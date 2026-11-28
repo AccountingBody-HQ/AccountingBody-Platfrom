@@ -5,7 +5,7 @@
 import { blueprintFor, sectionsFor } from './blueprints/index'
 import { blocksToText, countWords, describePath, isRecord, validateBlocks } from './blocks'
 import { isIsoDate } from './brief'
-import { BANNED_OPTIONS, LETTER_REFERENCE_PATTERNS } from './packs/assessment'
+import { BANNED_OPTIONS, LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS } from './packs/assessment'
 import { findBodyNames } from './packs/body-names'
 import { FORBIDDEN_PHRASE_LIST } from './packs/house-style'
 import { extractJson } from './parse'
@@ -332,12 +332,17 @@ function checkQuestions(r: Report, set: Record<string, unknown>, compiled: Compi
       if (typeof text !== 'string') continue
       result.texts.push({ path: `${path}.${key}`, text })
       result.words += countWords(text)
+      const part = key === 'questionText' ? 'the question text' : 'the explanation'
       LETTER_REFERENCE_PATTERNS.forEach((pattern, p) => {
         if (pattern.test(text)) {
-          const part = key === 'questionText' ? 'the question text' : 'the explanation'
           r.error('q.letterRefs', `${label}: ${part} refers to an option by its letter or position (pattern P${p + 1}).`, `${path}.${key}`)
         }
       })
+      for (const n of [1, 4] as const) {
+        if (LETTER_REFERENCE_WARNING_PATTERNS[n].test(text) && !LETTER_REFERENCE_PATTERNS[n - 1].test(text)) {
+          r.warn('q.letterRefs', `${label}: ${part} may refer to an option by its letter or position (pattern P${n}). If it does, name the option by its content.`, `${path}.${key}`)
+        }
+      }
     }
     if (typeof raw.primaryTopic === 'string') result.texts.push({ path: `${path}.primaryTopic`, text: raw.primaryTopic })
     if (typeof raw.explanation === 'string') {
