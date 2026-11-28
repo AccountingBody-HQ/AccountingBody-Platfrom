@@ -180,16 +180,34 @@ export const ANSWER_BALANCE = `ANSWER BALANCE: Across the set, put the correct a
 export const OPTION_REFERENCES = 'Refer to every option by its content, never by its letter or position (the site shuffles options).'
 
 /**
- * Explanations that point at an option by letter or place (P1-P5). The same
- * rule counts the repairs on the live site, so keep these exactly as they are.
+ * Explanations that point at an option by letter or place (P1-P5). These
+ * BLOCK publishing, so they only match a clear label or place (owner decision
+ * D380): an option, answer or choice word followed by a letter label ("Option
+ * B", "answer (c)", "option a."), a place word before "option" ("the first
+ * option") or before "answer" with a letter label ("the first answer (A)"),
+ * and the bracket and list forms. A lone lower-case "a" after the word is an
+ * English article ("the answer a reviewer expects"), so it is not a label
+ * unless a bracket or punctuation follows it. The E4 repair count uses this
+ * same rule.
  */
 export const LETTER_REFERENCE_PATTERNS: readonly RegExp[] = [
-  /\b(option|answer|choice)\s*\(?[a-d]\)?(\b|[.,:;)])/i,
+  /\b(?:[Oo]ption|[Aa]nswer|[Cc]hoice|OPTION|ANSWER|CHOICE)(?:\s*\(\s*[a-dA-D]\s*\)|\s+[A-D]\b|\s+[b-d]\b|\s+a(?=[).:;,]|$))/,
   /\(([a-d])\)\s/i,
   /\b([a-d])\)\s/i,
-  /\b(first|second|third|fourth|last|final)\s+(option|answer|choice)/i,
+  /\b(?:[Ff]irst|[Ss]econd|[Tt]hird|[Ff]ourth|[Ll]ast|[Ff]inal|FIRST|SECOND|THIRD|FOURTH|LAST|FINAL)\s+(?:(?:[Oo]ption|OPTION)s?\b|(?:[Aa]nswer|ANSWER)(?:\s*\(\s*[a-dA-D]\s*\)|\s+[A-D]\b|\s+[b-d]\b|\s+a(?=[).:;,]|$)))/,
   /\boptions?\s+[a-d]\s+(and|or)\s+[a-d]\b/i,
 ]
+
+/**
+ * The earlier, wider forms of P1 and P4 (before D380). Text they match that
+ * the blocking pattern of the same number does not match MAY point at an
+ * option ("the first answer", "the answer a reviewer expects"), so the gate
+ * shows a warning and does not block. Keys are the pattern numbers.
+ */
+export const LETTER_REFERENCE_WARNING_PATTERNS: Readonly<Record<1 | 4, RegExp>> = {
+  1: /\b(option|answer|choice)\s*\(?[a-d]\)?(\b|[.,:;)])/i,
+  4: /\b(first|second|third|fourth|last|final)\s+(option|answer|choice)/i,
+}
 
 /** Options that are never allowed (compared lower-case, trimmed, trailing punctuation ignored). */
 export const BANNED_OPTIONS: readonly string[] = [

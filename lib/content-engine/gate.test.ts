@@ -6,7 +6,7 @@ import { FIXTURE_BRIEFS, QUESTION_SET_BRIEF } from './fixtures/briefs'
 import { ARTICLE, EXPLAINER, INVALID_FIXTURES, QUESTIONS, TAX, mustCompile } from './fixtures/invalid'
 import { documentOutput, explainerOutput, prose, questionSetOutput } from './fixtures/outputs'
 import { NOT_CHECKED_ANSWERS, NOT_CHECKED_EXPLANATION_PARTS, NOT_CHECKED_FACTS, runGate } from './gate'
-import { LETTER_REFERENCE_PATTERNS } from './packs/assessment'
+import { LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS } from './packs/assessment'
 import { CHECK_ORDER, type CompiledPrompt, type EngineOutput } from './types'
 
 function validFor(compiled: CompiledPrompt): EngineOutput {
@@ -284,7 +284,14 @@ describe('letter-reference pattern parity', () => {
     ['Choice d) ignores the reversal.', 3],
     ['The first option forgets the accrual.', 4],
     ['Options a and b both treat the cost as a prepayment.', 5],
-    ['The last answer records nothing at all.', 4],
+    ['option b is wrong.', 1],
+    ['Answer A.', 1],
+    ['The first answer (A) is wrong.', 4],
+    ['The first answer B is wrong.', 4],
+    ['See (b) for the error.', 2],
+    ['options A and C are both prepayments.', 5],
+    ['Option A’s treatment is wrong.', 1],
+    ['OPTION B is wrong.', 1],
   ]
   const CLEAN = [
     'The correct answer is the depreciation charge of £4,000.',
@@ -293,6 +300,17 @@ describe('letter-reference pattern parity', () => {
     'A business that waits for the invoice understates its liabilities.',
     'The answer depends on when the service was used, not when it was paid.',
     'Choosing between the two treatments needs the dates in the scenario.',
+  ]
+  // D380: plain English the earlier, wider P1/P4 matched. Never blocks; the
+  // gate shows a warning for each.
+  const MAYBE: [string, 1 | 4][] = [
+    ['Remember: separate the two dates and let only the first answer drive profit.', 4],
+    ['This is the answer a reviewer expects to see.', 1],
+    ['The last answer records nothing at all.', 4],
+    ['The final answer is £4,000.', 4],
+    ['The first choice for most firms is straight-line depreciation.', 4],
+    ['The first answer (for the earned date) drives profit.', 4],
+    ['It is the choice a manager makes at the year end.', 1],
   ]
 
   it('flags each sample with the expected pattern', () => {
@@ -305,6 +323,50 @@ describe('letter-reference pattern parity', () => {
     for (const text of CLEAN) {
       expect(LETTER_REFERENCE_PATTERNS.some(p => p.test(text)), text).toBe(false)
     }
+  })
+
+  it('D380: the plain-English samples never block, and each matches its warning pattern', () => {
+    for (const [text, pattern] of MAYBE) {
+      expect(LETTER_REFERENCE_PATTERNS.some(p => p.test(text)), text).toBe(false)
+      expect(LETTER_REFERENCE_WARNING_PATTERNS[pattern].test(text), text).toBe(true)
+    }
+  })
+
+  it('D380: everything the earlier rule blocked is still blocked or warned (no worse than before)', () => {
+    for (const [text] of [...MATCHING, ...MAYBE]) {
+      const blocked = LETTER_REFERENCE_PATTERNS.some(p => p.test(text))
+      const warned = Object.values(LETTER_REFERENCE_WARNING_PATTERNS).some(p => p.test(text))
+      expect(blocked || warned, text).toBe(true)
+    }
+  })
+
+  it('D380: the gate warns, and does not block, on "the first answer" in plain English', () => {
+    const output = questionSetOutput(QUESTIONS)
+    output.questionSet.questions[2].explanation = output.questionSet.questions[2].explanation.replace('Remember:', 'Separate the two dates and let only the first answer drive profit. Remember:')
+    const card = runGate(output, QUESTIONS)
+    expect(card.ok).toBe(true)
+    const letterFindings = card.findings.filter(f => f.check === 'q.letterRefs')
+    expect(letterFindings).toEqual([{
+      check: 'q.letterRefs',
+      severity: 'warning',
+      message: 'Question 3: the explanation may refer to an option by its letter or position (pattern P4). If it does, name the option by its content.',
+      path: 'questionSet.questions[2].explanation',
+    }])
+  })
+
+  it('D380: a text that blocks gets no extra warning for the same pattern', () => {
+    const output = questionSetOutput(QUESTIONS)
+    output.questionSet.questions[2].explanation = output.questionSet.questions[2].explanation.replace('Remember:', 'The first answer (A) forgets the accrual. Remember:')
+    const card = runGate(output, QUESTIONS)
+    expect(card.ok).toBe(false)
+    expect(card.findings.filter(f => f.check === 'q.letterRefs' && f.severity === 'warning')).toEqual([])
+  })
+
+  it('D380: the patterns stay fast on very long text', () => {
+    const long = 'the answer '.repeat(30000) + 'a'
+    const started = Date.now()
+    for (const p of [...LETTER_REFERENCE_PATTERNS, ...Object.values(LETTER_REFERENCE_WARNING_PATTERNS)]) p.test(long)
+    expect(Date.now() - started).toBeLessThan(1000)
   })
 
   it('the gate reports a letter reference in an explanation with its pattern number', () => {

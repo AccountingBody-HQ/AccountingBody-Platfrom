@@ -5,6 +5,7 @@ import {
   DISTRACTOR_LIBRARY,
   EXPLANATION_STANDARDS,
   LETTER_REFERENCE_PATTERNS,
+  LETTER_REFERENCE_WARNING_PATTERNS,
   OPTION_REFERENCES,
   SCENARIO_ENGINEERING,
   STUDIO_QUESTION_STANDARD,
@@ -37,14 +38,26 @@ describe('assessment pack', () => {
     }
   })
 
-  it('keeps the five letter-reference patterns exactly (parity with the live repair count)', () => {
+  it('keeps the five letter-reference patterns exactly (D380: narrowed; the E4 repair count uses the same rule)', () => {
     expect(LETTER_REFERENCE_PATTERNS.map(p => `/${p.source}/${p.flags}`)).toEqual([
-      '/\\b(option|answer|choice)\\s*\\(?[a-d]\\)?(\\b|[.,:;)])/i',
+      '/\\b(?:[Oo]ption|[Aa]nswer|[Cc]hoice|OPTION|ANSWER|CHOICE)(?:\\s*\\(\\s*[a-dA-D]\\s*\\)|\\s+[A-D]\\b|\\s+[b-d]\\b|\\s+a(?=[).:;,]|$))/',
       '/\\(([a-d])\\)\\s/i',
       '/\\b([a-d])\\)\\s/i',
-      '/\\b(first|second|third|fourth|last|final)\\s+(option|answer|choice)/i',
+      '/\\b(?:[Ff]irst|[Ss]econd|[Tt]hird|[Ff]ourth|[Ll]ast|[Ff]inal|FIRST|SECOND|THIRD|FOURTH|LAST|FINAL)\\s+(?:(?:[Oo]ption|OPTION)s?\\b|(?:[Aa]nswer|ANSWER)(?:\\s*\\(\\s*[a-dA-D]\\s*\\)|\\s+[A-D]\\b|\\s+[b-d]\\b|\\s+a(?=[).:;,]|$)))/',
       '/\\boptions?\\s+[a-d]\\s+(and|or)\\s+[a-d]\\b/i',
     ])
+  })
+
+  it('keeps the two earlier, wider forms as warning patterns for P1 and P4 (D380)', () => {
+    expect(Object.keys(LETTER_REFERENCE_WARNING_PATTERNS)).toEqual(['1', '4'])
+    expect(`/${LETTER_REFERENCE_WARNING_PATTERNS[1].source}/${LETTER_REFERENCE_WARNING_PATTERNS[1].flags}`).toBe('/\\b(option|answer|choice)\\s*\\(?[a-d]\\)?(\\b|[.,:;)])/i')
+    expect(`/${LETTER_REFERENCE_WARNING_PATTERNS[4].source}/${LETTER_REFERENCE_WARNING_PATTERNS[4].flags}`).toBe('/\\b(first|second|third|fourth|last|final)\\s+(option|answer|choice)/i')
+  })
+
+  it('the explanation template matches no warning pattern either', () => {
+    for (const pattern of Object.values(LETTER_REFERENCE_WARNING_PATTERNS)) {
+      expect(pattern.test(EXPLANATION_STANDARDS)).toBe(false)
+    }
   })
 
   it('lists the nine banned options in lower case', () => {
