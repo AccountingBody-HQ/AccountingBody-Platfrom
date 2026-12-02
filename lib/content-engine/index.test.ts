@@ -10,7 +10,7 @@ const PUBLIC_NAMES = [
   'DIFFICULTIES', 'ENGINE_NAME', 'ENGINE_VERSION', 'ETICPA_LEVELS', 'ETICPA_MODULES', 'JURISDICTIONS', 'LEVEL_IDS',
   'PACKS', 'PACKS_FINGERPRINT', 'STEP_SIZE', 'SUBJECT_KEYS',
   'blocksToText', 'blueprintFor', 'compilePrompt', 'compileReviewerPrompt', 'countWords', 'earlierQuestionsOf', 'extractJson',
-  'isCompiled', 'mergeStepAnswers', 'parseReviewerNotes', 'planSteps', 'renderBlocks', 'renderDocument', 'runGate',
+  'isCompiled', 'mergeStepAnswers', 'parseReviewerNotes', 'planSteps', 'renderBlocks', 'renderDocument', 'runGate', 'sectionBlocks',
   'sectionsFor', 'sourceFromHtml', 'stepPromptText', 'subjectContext', 'toSubjectKey', 'validateBlocks', 'validateBrief',
 ]
 

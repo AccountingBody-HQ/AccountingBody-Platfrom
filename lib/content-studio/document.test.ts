@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { normaliseArticle } from '@/lib/article-normaliser'
-import { CONTENT_TYPES, SUBJECT_KEYS, blueprintFor, compilePrompt, isCompiled } from '@/lib/content-engine'
+import { CONTENT_TYPES, SUBJECT_KEYS, blueprintFor, compilePrompt, isCompiled, sectionsFor } from '@/lib/content-engine'
 import { documentOutput } from '@/lib/content-engine/fixtures/outputs'
-import { DOCUMENT_TYPES, NOTE_SUBJECTS, documentBrief, documentHtml, noteRowOf, parseDocumentChoices } from './document'
+import { DOCUMENT_TYPES, NOTE_SUBJECTS, documentBrief, documentHtml, documentPreview, noteRowOf, parseDocumentChoices } from './document'
 import { WORDING } from './wording'
 
 const BASE = { contentType: 'study-note', topic: 'Accruals at the year end', subject: 'financial-accounting', level: 'acca' }
@@ -146,5 +146,23 @@ describe('the row', () => {
     const compiled = compilePrompt(made.brief)
     if (!isCompiled(compiled)) throw new Error('not compiled')
     expect(noteRowOf(documentOutput(compiled, '£ — £'), compiled, REGISTRY, new Date())).toEqual({ ok: false, message: WORDING.notPublishable })
+  })
+})
+
+describe('a note whose sections start by repeating their titles (D391)', () => {
+  it('shows and publishes each title once, and the prompt asks for no repeat', () => {
+    const made = documentBrief({ contentType: 'study-note', topic: 'Accruals', subject: 'economics', level: 'aat' }, null)
+    if (!made.ok) throw new Error(made.message)
+    const compiled = compilePrompt(made.brief)
+    if (!isCompiled(compiled)) throw new Error('not compiled')
+    expect(compiled.text).toContain('The page prints each section\'s title above its blocks: do not begin a section with a heading that repeats its title.')
+    const output = documentOutput(compiled, 'Accruals: recording expenses in the right period')
+    const clean = documentHtml(output, compiled)
+    const titleOf = new Map(sectionsFor(blueprintFor('study-note')).map(s => [s.id, s.title] as const))
+    const doubled = JSON.parse(JSON.stringify(output)) as typeof output
+    doubled.document.sections.forEach(s => s.blocks.unshift({ type: 'heading', level: 2, text: titleOf.get(s.id) ?? s.id }))
+    expect(doubled.document.sections.length).toBeGreaterThan(3)
+    expect(documentHtml(doubled, compiled)).toBe(clean)
+    expect(documentPreview(doubled, compiled)).toEqual(documentPreview(output, compiled))
   })
 })

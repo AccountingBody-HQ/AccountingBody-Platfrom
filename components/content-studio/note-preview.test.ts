@@ -4,7 +4,7 @@
 import React, { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { renderDocument } from '@/lib/content-engine/render'
+import { renderDocument, sectionBlocks } from '@/lib/content-engine/render'
 import { ONE_OF_EACH } from '@/lib/content-engine/fixtures/blocks'
 import type { Block, BlueprintSection, DocumentOutput } from '@/lib/content-engine/types'
 import NotePreview, { inlineNodes } from './NotePreview'
@@ -31,7 +31,9 @@ function both(sections: { title: string; blocks: Block[] }[]): [string, string] 
   const defs = sections.map((s, i) => ({ id: `s${i}`, title: s.title }) as BlueprintSection)
   const output = { document: { sections: sections.map((s, i) => ({ id: `s${i}`, blocks: s.blocks })) } } as unknown as DocumentOutput
   const page = renderDocument(output, defs).replace(/\n(?=<|$)/g, '')
-  const preview = renderToStaticMarkup(createElement(NotePreview, { sections })).replace(/&#x27;/g, '&#39;')
+  // The screen gets its sections through documentPreview, which drops a repeated title heading as the page does (D391).
+  const shown = sections.map(s => ({ title: s.title, blocks: sectionBlocks(s.title, s.blocks) }))
+  const preview = renderToStaticMarkup(createElement(NotePreview, { sections: shown })).replace(/&#x27;/g, '&#39;')
   return [preview, page]
 }
 

@@ -9,6 +9,7 @@ import {
   LEVEL_IDS,
   blueprintFor,
   renderDocument,
+  sectionBlocks,
   sectionsFor,
   validateBrief,
 } from '@/lib/content-engine'
@@ -144,7 +145,7 @@ export function documentPreview(output: DocumentOutput, compiled: CompiledPrompt
   const byId = new Map(output.document.sections.map(s => [s.id, s.blocks] as const))
   const sections = sectionsFor(blueprintFor(compiled.brief.contentType))
     .filter(s => byId.has(s.id))
-    .map(s => ({ title: s.title, blocks: byId.get(s.id) ?? [] }))
+    .map(s => ({ title: s.title, blocks: sectionBlocks(s.title, byId.get(s.id) ?? []) }))
   return { title: output.title, summary: output.summary, sections }
 }
 

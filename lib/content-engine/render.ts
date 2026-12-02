@@ -110,6 +110,22 @@ export function renderDocument(output: DocumentOutput, sections: BlueprintSectio
   const byId = new Map(output.document.sections.map(s => [s.id, s.blocks] as const))
   return sections
     .filter(s => byId.has(s.id))
-    .map(s => `<h2>${escapeHtml(s.title)}</h2>\n${renderBlocks(byId.get(s.id) ?? [])}`)
+    .map(s => `<h2>${escapeHtml(s.title)}</h2>\n${renderBlocks(sectionBlocks(s.title, byId.get(s.id) ?? []))}`)
     .join('\n')
+}
+
+/** A heading's words compared loosely: case, runs of spaces and a closing colon or full stop do not count. */
+export function sameHeading(a: string, b: string): boolean {
+  const norm = (t: string) => t.replace(/\s+/g, ' ').trim().replace(/[:.]+$/, '').trim().toLowerCase()
+  return norm(a) === norm(b)
+}
+
+/**
+ * A section's blocks as the page shows them. The page prints the section's
+ * title itself, so a first heading block that only repeats that title is left
+ * out (D391). Every other block is kept as it is.
+ */
+export function sectionBlocks(title: string, blocks: Block[]): Block[] {
+  const first = blocks[0]
+  return first?.type === 'heading' && sameHeading(first.text, title) ? blocks.slice(1) : blocks
 }

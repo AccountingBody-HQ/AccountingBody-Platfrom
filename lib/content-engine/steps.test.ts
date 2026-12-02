@@ -158,16 +158,18 @@ describe('mergeStepAnswers', () => {
 describe('compiled prompts are unchanged by this batch', () => {
   // Fingerprints of the E1b fixture briefs' compiled prompts (ENGINE_VERSION 1.0.0;
   // packs changed on purpose by D380, the narrowed letter-reference rule, and
-  // by D381, no question count in a question set's summary).
+  // by D381, no question count in a question set's summary; the note and guide
+  // texts changed on purpose by D391: one line saying the page prints each
+  // section's title, so no section starts with a heading that repeats it).
   const EXPECTED: Record<string, string> = {
-    'article': 'a0aa1f34a55cb904/b76b7f0fdd98ebf3',
-    'exam-technique-guide': 'd828fdb9d3a920d7/29b8c6815ea64312',
+    'article': 'a0aa1f34a55cb904/e458577b72f9317b',
+    'exam-technique-guide': 'd828fdb9d3a920d7/3e8e6f63c6c34798',
     'practice-question-set': '270f73e85781cf48/d83d6bffce1d552f',
     'question-explainer': 'a38b1e31b356674a/148f9c18d9b2bf45',
-    'study-note': '04ba97806596f624/2006a5263adcc2ad',
-    'subject-overview': '70cc858198e344f4/98fd19d404b862b3',
-    'topic-guide': '865be6512f0c51d1/ff9ad2d28c175095',
-    'topic-guide (tax-guide)': 'd3b1e3c808e5d9b6/b158d3e2938f3659',
+    'study-note': '04ba97806596f624/39cf0f9b6b1594f3',
+    'subject-overview': '70cc858198e344f4/8843af8368b81a3c',
+    'topic-guide': '865be6512f0c51d1/2fd6e586d2caaf7d',
+    'topic-guide (tax-guide)': 'd3b1e3c808e5d9b6/406fbfacfd320a0d',
   }
   it('compiles every fixture brief to the same text and id', () => {
     const got: Record<string, string> = {}

@@ -109,7 +109,7 @@ function structureBlock(brief: Brief, choice: BlueprintChoice, sections: Bluepri
     }
     return lines.join('\n')
   }
-  const lines = [`Return the sections below in "document.sections", in this order, each as { "id": "<section id>", "blocks": [ … ] }. Total: ${blueprint.totalWords.min} to ${blueprint.totalWords.max} words.`]
+  const lines = [`Return the sections below in "document.sections", in this order, each as { "id": "<section id>", "blocks": [ … ] }. Total: ${blueprint.totalWords.min} to ${blueprint.totalWords.max} words.`, 'The page prints each section\'s title above its blocks: do not begin a section with a heading that repeats its title.']
   for (const s of sections) {
     const optional = s.id === 'related-notes'
       ? ((brief.relatedNotes ?? []).length > 0 ? ' (required: the brief lists related notes)' : ' (optional: leave it out, as no related notes are given)')
