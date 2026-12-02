@@ -1,28 +1,62 @@
 import type { Question, QuestionCase } from '@/lib/db'
+import { LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS } from '@/lib/content-engine/packs/assessment'
+
+/** An option's own letter label at its start: "A) …", "B. …", "C: …". */
+const SELF_LABEL = /^\s*([A-D])[).:]\s+/
+
+/**
+ * True when every option starts with its own letter, A, B, C, D in order
+ * (D390). The quiz shows its own letters, so these labels are taken off the
+ * option text and the options keep their order.
+ */
+export function selfLabelled(options: string[]): boolean {
+  return options.length >= 2 && options.every((o, i) => SELF_LABEL.exec(o)?.[1] === 'ABCD'[i])
+}
+
+/**
+ * True when an explanation names an option by its letter or place ("option
+ * D", "(b) ", "the first option") — the engine's own rule, blocking and
+ * warning patterns alike (D380, D390). Such a question keeps its options in
+ * their stored order, so the letter or place is right on the page.
+ */
+export function namesOptionByPlace(explanation: string): boolean {
+  return LETTER_REFERENCE_PATTERNS.some(p => p.test(explanation))
+    || Object.values(LETTER_REFERENCE_WARNING_PATTERNS).some(p => p.test(explanation))
+}
 
 // The quiz data QuizRenderer reads (components/QuizRenderer.tsx), built from a
 // set's stored questions. Shared by the practice set page and the questions
-// under a study note (PQB-4), so both show a question the same way.
+// under a study note (PQB-4), so both show a question the same way. A
+// question whose explanation names an option by letter or place, or whose
+// options carry their own A-D labels, keeps its option order (D390).
 export function buildQuizJson(questionType: string | undefined, questions: Question[], cases: QuestionCase[]): string {
   return JSON.stringify({
     question_type: questionType ?? 'multiple-choice',
-    questions: questions.map((q, i) => ({
-      id: `q${i + 1}`,
-      type: q.type ?? 'multiple-choice',
-      question: q.question_text,
-      options: [q.option_a, q.option_b, q.option_c, q.option_d]
-        .filter(Boolean)
-        .map(o => ({ label: String(o), value: String(o) })),
-      correctIndex: q.correct_index,
-      correct: [q.option_a, q.option_b, q.option_c, q.option_d][q.correct_index ?? 0],
-      explanation: q.explanation ?? '',
-      writing: q.type === 'writing' ? {
-        model_answer_html: q.writing_model_answer ?? '',
-        explanation_html:  q.writing_explanation ?? '',
-      } : undefined,
-      case_id: q.case_id ?? undefined,
-      meta: { primaryTopic: q.primary_topic ?? '' },
-    })),
+    questions: questions.map((q, i) => {
+      const raw = [q.option_a, q.option_b, q.option_c, q.option_d]
+      const shown = raw.filter(Boolean).map(o => String(o))
+      const labelled = selfLabelled(shown)
+      const text = (o: unknown) => (labelled && typeof o === 'string' ? o.replace(SELF_LABEL, '') : o)
+      const keepOrder = labelled || namesOptionByPlace(q.explanation ?? '')
+      return {
+        id: `q${i + 1}`,
+        type: q.type ?? 'multiple-choice',
+        question: q.question_text,
+        options: shown
+          .map(o => String(text(o)))
+          .map(o => ({ label: o, value: o })),
+        correctIndex: q.correct_index,
+        correct: text(raw[q.correct_index ?? 0]),
+        ...(keepOrder ? { keepOrder: true } : {}),
+        explanation: q.explanation ?? '',
+        writing: q.type === 'writing' ? {
+          model_answer_html: q.writing_model_answer ?? '',
+          explanation_html:  q.writing_explanation ?? '',
+        } : undefined,
+        case_id: q.case_id ?? undefined,
+        meta: { primaryTopic: q.primary_topic ?? '' },
+      }
+    }),
     cases: cases.map(c => ({
       case_id:      c.case_id,
       title:        c.title,
