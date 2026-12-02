@@ -15,6 +15,7 @@ interface QuizQuestion {
   correct?:     string | number
   correctIndex?: number
   explanation?: string
+  keepOrder?:   boolean
   case_id?:     string
   meta?:        { primaryTopic?: string }
   writing?: {
@@ -145,8 +146,8 @@ export default function QuizRenderer({ quizJson, setSlug, heading, intro, moreHr
         const q          = qs[i]
         const opts       = normaliseOptions(q)
         const correctLabel = getCorrectLabel(q, opts)
-        const shuf       = !hasBothAB(opts) ? shuffle(opts) : opts
-        return { orig: i, q, opts: pinSpecial(shuf), correctLabel }
+        const shuf       = !hasBothAB(opts) && !q.keepOrder ? shuffle(opts) : opts
+        return { orig: i, q, opts: q.keepOrder ? opts : pinSpecial(shuf), correctLabel }
       })
       setSelected(entries)
     }
