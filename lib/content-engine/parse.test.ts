@@ -106,3 +106,47 @@ describe('extractJson findings', () => {
     }
   })
 })
+
+describe('answers copied as formatted text (D388)', () => {
+  const ANSWER = {
+    engine: 'ab-content-engine',
+    title: 'Environmental accounting',
+    keyTerms: ['Environmental performance', 'Carbon_cost'],
+    validAsAt: null,
+    note: 'Line one\nLine two with a "quote" and a back\\slash',
+    document: { sections: [{ id: 'topic-overview', blocks: [{ type: 'paragraph', text: 'Costs *before* tax [see below] #1.' }] }] },
+  }
+  const PRETTY = JSON.stringify(ANSWER, null, 2)
+  /** What a chat app's formatted copy did to an answer (the owner's paste, 2 Dec). */
+  const asFormattedCopy = (text: string) =>
+    text
+      .split('\n')
+      .map(line => line.replace(/_/g, '\\_').replace(/\*/g, '\\*').replace(/\[/g, '\\[').replace(/#/g, '\\#').replace(/^ /, '&#x20;'))
+      .join('\\\n')
+
+  it('reads the answer back exactly, and says it was tidied', () => {
+    const raw = asFormattedCopy(PRETTY)
+    expect(raw).toContain('&#x20; "title"')
+    expect(raw).toContain('\\_')
+    const result = extractJson(raw)
+    expect(result.value).toEqual(ANSWER)
+    expect(result.findings).toEqual([
+      { check: 'parse.cleaned', severity: 'info', message: 'The answer was tidied before reading: read text copied as formatted text (spaces and line breaks). No content was changed.' },
+    ])
+  })
+
+  it('also reads no-break spaces, Windows line ends, code fences and trailing commas in such a copy', () => {
+    const raw = '```json\n' + asFormattedCopy(PRETTY).replace(/&#x20;/g, '&nbsp;').replace(/\n/g, '\r\n').replace('"validAsAt": null', '"validAsAt": null,').replace('null,,', 'null,') + '\n```'
+    expect(extractJson(raw).value).toEqual(ANSWER)
+  })
+
+  it('never runs on an answer that already reads, and keeps JSON\'s own escapes', () => {
+    expect(extractJson(PRETTY)).toEqual({ value: ANSWER, findings: [] })
+    const escapes = '{"a": "q\\"uote \\\\ back \\/ slash \\n new \\t tab \\u00e9"}\\'
+    expect(extractJson(escapes).value).toEqual({ a: 'q"uote \\ back / slash \n new \t tab é' })
+  })
+
+  it('still refuses what is not JSON', () => {
+    for (const raw of ['&#x20;no json\\\nhere', '\\{ broken \\', '&nbsp;']) expect(extractJson(raw).value).toBeNull()
+  })
+})
