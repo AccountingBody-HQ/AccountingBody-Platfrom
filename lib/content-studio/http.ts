@@ -29,9 +29,18 @@ import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { askAi } from './ai'
 import { briefFor, defaultLevelOf, needsValidAsAt, parseChoices } from './brief'
-import { MAX_ANSWER_CHARS, MAX_OUTPUT_TOKENS_QUESTIONS, MAX_OUTPUT_TOKENS_REVIEW, MAX_STEPS, OUTSIDE_AI_MODEL, PLAN_PAGE_SIZE, STUDIO_MODEL } from './config'
+import {
+  MAX_ANSWER_CHARS,
+  MAX_OUTPUT_TOKENS_DOCUMENT,
+  MAX_OUTPUT_TOKENS_QUESTIONS,
+  MAX_OUTPUT_TOKENS_REVIEW,
+  MAX_STEPS,
+  OUTSIDE_AI_MODEL,
+  PLAN_PAGE_SIZE,
+  STUDIO_MODEL,
+} from './config'
 import { estimateUsd, formatUsd, stepInputSizes } from './cost'
-import { documentBrief, noteRowOf, parseDocumentChoices } from './document'
+import { documentBrief, documentPreview, noteRowOf, parseDocumentChoices } from './document'
 import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
 import { buildPlan, moduleTitleOf } from './plan'
 import { publishPayloadOf, type Door } from './publish'
@@ -55,6 +64,9 @@ export const FIELDS = {
   generateQuestions: ['kind', ...CHOICE_FIELDS, 'step', 'earlier'],
   generateReview: ['kind', ...CHOICE_FIELDS, 'answer', 'parts'],
   publishNote: [...DOCUMENT_FIELDS, 'door', 'answer'],
+  promptDocument: ['mode', ...DOCUMENT_FIELDS],
+  checkDocument: ['mode', ...DOCUMENT_FIELDS, 'door', 'answer'],
+  generateDocument: ['kind', ...DOCUMENT_FIELDS],
 } as const
 
 // ── Answers ──────────────────────────────────────────────────────────────────
@@ -190,6 +202,18 @@ function shown(findings: Finding[], severity: 'error' | 'warning') {
     .map(f => (f.path !== undefined ? { message: f.message, path: f.path } : { message: f.message }))
 }
 
+/** The scorecard as the screen shows it. */
+function cardView(card: Scorecard, ready: boolean, extraProblems: string[]) {
+  return {
+    ok: ready,
+    score: extraProblems.length ? 0 : card.score,
+    problems: [...extraProblems.map(message => ({ message })), ...shown(card.findings, 'error')],
+    warnings: shown(card.findings, 'warning'),
+    notChecked: card.notChecked,
+    stats: card.stats,
+  }
+}
+
 function previewOf(card: Scorecard) {
   const output = card.output
   if (!output || !('questionSet' in output)) return null
@@ -279,6 +303,16 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
         estimate: formatUsd(estimateUsd(stepInputSizes(p.compiled.text.length, steps), MAX_OUTPUT_TOKENS_QUESTIONS)),
       })
     }
+    if (body.mode === 'document') {
+      onlyFields(body, FIELDS.promptDocument)
+      const p = await prepareDocument(body)
+      return reply({
+        text: p.compiled.text,
+        promptId: p.compiled.promptId,
+        promptVersion: p.compiled.promptVersion,
+        estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_DOCUMENT)),
+      })
+    }
     if (body.mode === 'review') {
       onlyFields(body, FIELDS.promptReview)
       const p = await prepare(body)
@@ -300,6 +334,7 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
       const notes = parseReviewerNotes(body.reviewAnswer)
       return reply(notes.ok ? { ok: true, notes: notes.notes } : { ok: false, error: notes.message })
     }
+    if (body.mode === 'document') return checkDocument(body)
     if (body.mode !== 'questions') throw bad()
     onlyFields(body, FIELDS.checkQuestions)
     const door = body.door
@@ -315,14 +350,7 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
     const ready = card.ok && extraProblems.length === 0
     const made = ready ? publishPayloadOf(p.note, p.compiled, card, door as Door) : null
     return reply({
-      card: {
-        ok: ready,
-        score: extraProblems.length ? 0 : card.score,
-        problems: [...extraProblems.map(message => ({ message })), ...shown(card.findings, 'error')],
-        warnings: shown(card.findings, 'warning'),
-        notChecked: card.notChecked,
-        stats: card.stats,
-      },
+      card: cardView(card, ready, extraProblems),
       preview: previewOf(card),
       publish: made && made.ok ? made.payload : null,
       publishProblem: made && !made.ok ? made.message : null,
@@ -351,6 +379,13 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
       if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
       return reply({ raw: answer.text, step, steps: plan.length })
     }
+    if (body.kind === 'document') {
+      onlyFields(body, FIELDS.generateDocument)
+      const p = await prepareDocument(body)
+      const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_DOCUMENT)
+      if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
+      return reply({ raw: answer.text })
+    }
     if (body.kind === 'review') {
       onlyFields(body, FIELDS.generateReview)
       const p = await prepare(body)
@@ -376,6 +411,40 @@ async function prepareDocument(body: Body): Promise<PreparedDocument> {
   const compiled = compilePrompt(made.brief)
   if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
   return { brief: made.brief, compiled }
+}
+
+/**
+ * Checks a note's answer: the scorecard, the preview (the blocks as data, in
+ * the page's order) and, when it is ready, whether it can be published (its
+ * address must still be free).
+ */
+async function checkDocument(body: Body): Promise<NextResponse> {
+  onlyFields(body, FIELDS.checkDocument)
+  const door = body.door
+  if (door !== 'copy' && door !== 'generate') throw bad()
+  const answer = answerText(body.answer)
+  const p = await prepareDocument(body)
+  const card = runGate(answer, p.compiled)
+  const output = card.output && 'document' in card.output ? card.output : null
+  let publishProblem: string | null = null
+  if (card.ok && output) {
+    const made = noteRowOf(output, p.compiled, { prompt_id: p.compiled.promptId, prompt_version: p.compiled.promptVersion, model: OUTSIDE_AI_MODEL, quality_score: card.score }, new Date())
+    if (!made.ok) publishProblem = made.message
+    else {
+      const taken = checkRead(
+        await getServerSupabase('admin').from('articles').select('content_id').eq('slug', made.row.slug).limit(1).maybeSingle(),
+        'content studio: note address check',
+      )
+      if (taken.ok && taken.data) publishProblem = WORDING.titleTaken
+    }
+  }
+  const ready = card.ok && output !== null && publishProblem === null
+  return reply({
+    card: cardView(card, card.ok && output !== null, []),
+    preview: output ? documentPreview(output, p.compiled) : null,
+    ready,
+    publishProblem,
+  })
 }
 
 /**

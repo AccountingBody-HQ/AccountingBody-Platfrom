@@ -1,6 +1,6 @@
-// Every text the Content Studio shows (D379, D370 and the new texts shown to
-// the owner at the E2 checkpoint, and E3's). No other file of the Studio holds visible
-// text. Runs in the browser too: it imports nothing.
+// Every text the Content Studio shows (D379, D370, D384 and the new texts
+// shown to the owner with E2, E3a and E3b). No other file of the Studio holds
+// visible text. Runs in the browser too: it imports nothing.
 
 export const LEVEL_OPTIONS = [
   { id: 'acca', label: 'ACCA level' },
@@ -11,12 +11,50 @@ export const LEVEL_OPTIONS = [
   { id: 'eticpa-atq', label: 'ETICPA ATQ' },
 ] as const
 
+/** The eleven things the notes tab makes (D384), in the engine's order of the document types. */
+export const TYPE_OPTIONS = [
+  { id: 'study-note', label: 'Study note' },
+  { id: 'article', label: 'Article' },
+  { id: 'exam-technique-guide', label: 'Exam technique guide' },
+  { id: 'subject-overview', label: 'Subject overview' },
+  { id: 'accounting-guide', label: 'Accounting guide' },
+  { id: 'management-accounting-guide', label: 'Management accounting guide' },
+  { id: 'tax-guide', label: 'Tax guide' },
+  { id: 'audit-assurance-guide', label: 'Audit and assurance guide' },
+  { id: 'financial-management-guide', label: 'Financial management guide' },
+  { id: 'ethics-professional-standards-guide', label: 'Ethics and professional standards guide' },
+  { id: 'business-law-regulation-guide', label: 'Business law and regulation guide' },
+] as const
+
+/** The subjects of a note (the site's study category names). */
+export const SUBJECT_OPTIONS = [
+  { id: 'financial-accounting', label: 'Financial Accounting' },
+  { id: 'management-accounting', label: 'Management Accounting' },
+  { id: 'financial-management', label: 'Financial Management' },
+  { id: 'audit-assurance', label: 'Audit and Assurance' },
+  { id: 'taxation', label: 'Taxation' },
+  { id: 'business-management', label: 'Business Management' },
+  { id: 'economics', label: 'Economics' },
+  { id: 'financial-market', label: 'Financial Market' },
+  { id: 'ethics-professional-standards', label: 'Ethics and Professional Standards' },
+  { id: 'business-law-regulation', label: 'Business Law and Regulation' },
+] as const
+
+/** The open ETICPA modules (value "level/module"). */
+export const ETICPA_MODULE_OPTIONS = [
+  { id: 'level-1/introduction-to-accounting', label: 'Level 1 · Introduction to Accounting' },
+  { id: 'level-1/cost-accounting', label: 'Level 1 · Cost Accounting' },
+  { id: 'level-2/financial-accounting', label: 'Level 2 · Financial Accounting' },
+  { id: 'level-2/management-accounting', label: 'Level 2 · Management Accounting' },
+  { id: 'level-2/assurance-controls-ethics', label: 'Level 2 · Assurance, Controls & Ethics' },
+] as const
+
 export const WORDING = {
   // Approved (D379, D370)
   menuLabel: 'Content Studio',
   menuSub: 'Plan, make and check content',
   pageTitle: 'Content Studio',
-  pageIntro: 'Make practice questions from a study note. Every answer is checked before it can be published.',
+  pageIntro: 'Make practice questions, study notes and guides. Every answer is checked before it can be published.',
   tabPlan: 'Plan',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
@@ -82,6 +120,33 @@ export const WORDING = {
   // New in E3 (shown to the owner with the E3a brief)
   topicNeeded: 'Please type a topic of 3 to 120 characters.',
   titleTaken: 'A note with this title already exists. Change the title in the answer, then check again.',
+  // The notes tab (D384, approved by picture; new texts shown to the owner at the E3b checkpoint)
+  tabNotes: 'Make notes and guides',
+  whatToMake: 'What to make',
+  typeLabel: 'Type',
+  typeOptions: TYPE_OPTIONS,
+  topicLabel: 'Topic',
+  topicHelp: 'What the note is about, in a few words.',
+  subjectLabel: 'Subject',
+  subjectOptions: SUBJECT_OPTIONS,
+  subjectHelp: 'Sets where the note appears on the study pages.',
+  guideSubjectHelp: 'A guide is always written for its own subject.',
+  noteLevelHelp: 'Sets the depth. It is never named in the note.',
+  moduleLabel: 'ETICPA module (optional)',
+  moduleNone: 'None',
+  moduleOptions: ETICPA_MODULE_OPTIONS,
+  moduleHelp: 'For ETICPA levels: the module the note belongs to. ETICPA notes follow Ethiopian rules; all others follow UK and IFRS rules.',
+  sourceLabel: 'Based on a study note (optional)',
+  sourceHelp: "Type a study note's ID to write from it. Leave it empty to write from the topic.",
+  noteDateHelp: 'Tax rules change. The note is written as at this date.',
+  writingNote: 'Writing the note…',
+  titleLabel: 'Title',
+  whereLabel: 'Where it goes',
+  where: (category: string) => `Study › ${category} · both sites`,
+  previewPage: 'Preview the page',
+  hidePreview: 'Hide the preview',
+  notePublished: (id: string) => `Published: ${id}. It is on both sites.`,
+  openPage: 'Open the page',
 } as const
 
 /** The module label when a note has no ETICPA module. */

@@ -1,0 +1,327 @@
+'use client'
+
+// The notes and guides maker (E3, D384): what to make, the two doors, the
+// check and its scorecard, the page preview and Publish. All text comes from
+// WORDING; every content text is plain React text (the preview is built from
+// the blocks as elements, never from HTML). State lives in memory only.
+import { useEffect, useState } from 'react'
+import { ClipboardCopy, Sparkles, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { adminFetch } from '@/lib/admin-fetch'
+import { WORDING } from '@/lib/content-studio/wording'
+import NotePreview from './NotePreview'
+import {
+  canPublishNote,
+  initialNoteForm,
+  isGuide,
+  moduleOpen,
+  needsDate,
+  noteBodies,
+  noteChoicesOf,
+  publishedNoteOf,
+  subjectOf,
+  topicReady,
+  typeLabelOf,
+  whereLine,
+  type NoteAnswer,
+  type NoteCheckResult,
+  type NoteForm,
+} from './notes-view'
+import { BUTTON, C, CARD, FIELD, FOCUS, HEADING } from './styles'
+import { cardLines, copyText, failure, jsonPost, londonToday, type LevelId } from './view'
+
+type Busy = null | 'checking' | 'generating' | 'publishing'
+
+/** How long the form must be still before its prompt is asked for. */
+const PROMPT_WAIT_MS = 400
+
+export default function NotesMaker({ apiBase }: { apiBase: string }) {
+  const [form, setForm] = useState<NoteForm>(() => initialNoteForm(londonToday(new Date())))
+  const [prompt, setPrompt] = useState<{ text: string; estimate: string } | null>(null)
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [answer, setAnswer] = useState('')
+  const [busy, setBusy] = useState<Busy>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [result, setResult] = useState<NoteCheckResult | null>(null)
+  const [checked, setChecked] = useState<NoteAnswer | null>(null)
+  const [showPreview, setShowPreview] = useState(false)
+  const [published, setPublished] = useState<{ contentId: string; path: string } | null>(null)
+
+  /** Any change of the choices clears what was made from the old ones. */
+  const change = (patch: Partial<NoteForm>) => {
+    setForm(f => ({ ...f, ...patch }))
+    setPrompt(null)
+    setAnswer('')
+    setResult(null)
+    setChecked(null)
+    setShowPreview(false)
+    setMessage(null)
+    setPublished(null)
+    setCopyState('idle')
+  }
+
+  const ready = topicReady(form.topic)
+  const choices = noteChoicesOf(form)
+  const choiceKey = ready ? JSON.stringify(choices) : ''
+
+  // The prompt (and its estimate) for the current choices, from the server.
+  useEffect(() => {
+    if (!choiceKey) return
+    let live = true
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await adminFetch(`${apiBase}/prompt`, jsonPost(noteBodies.prompt(JSON.parse(choiceKey))))
+          if (!live) return
+          if (!res.ok) {
+            if (!res.signedOut) setMessage(await failure(res))
+            return
+          }
+          setPrompt((await res.json()) as { text: string; estimate: string })
+        } catch {
+          if (live) setMessage(WORDING.somethingWrong)
+        }
+      })()
+    }, PROMPT_WAIT_MS)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [apiBase, choiceKey])
+
+  const onCopyPrompt = async () => {
+    if (!prompt) return
+    setCopyState((await copyText(prompt.text)) ? 'copied' : 'failed')
+  }
+
+  const runCheck = async (from: NoteAnswer) => {
+    const res = await adminFetch(`${apiBase}/check`, jsonPost(noteBodies.check(choices, from)))
+    if (!res.ok) {
+      if (!res.signedOut) setMessage(await failure(res))
+      return
+    }
+    setResult((await res.json()) as NoteCheckResult)
+    setChecked(from)
+    setShowPreview(false)
+    setPublished(null)
+  }
+
+  const onCheckPasted = async () => {
+    setMessage(null)
+    if (answer.trim() === '') {
+      setMessage(WORDING.pasteFirst)
+      return
+    }
+    setBusy('checking')
+    try {
+      await runCheck({ door: 'copy', answer })
+    } catch {
+      setMessage(WORDING.somethingWrong)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const onGenerate = async () => {
+    if (!prompt) return
+    setMessage(null)
+    setResult(null)
+    setBusy('generating')
+    try {
+      const res = await adminFetch(`${apiBase}/generate`, jsonPost(noteBodies.generate(choices)))
+      if (!res.ok) {
+        if (!res.signedOut) setMessage(WORDING.aiFailed)
+        return
+      }
+      const raw = ((await res.json()) as { raw: string }).raw
+      setBusy('checking')
+      await runCheck({ door: 'generate', answer: raw })
+    } catch {
+      setMessage(WORDING.aiFailed)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const state = { busy: busy !== null, answer, result, checked }
+
+  const onPublish = async () => {
+    if (!checked || !canPublishNote(state)) return
+    setMessage(null)
+    setBusy('publishing')
+    try {
+      const res = await adminFetch(`${apiBase}/publish-note`, jsonPost(noteBodies.publish(choices, checked)))
+      if (!res.ok) {
+        if (!res.signedOut) setMessage(await failure(res))
+        return
+      }
+      const done = publishedNoteOf(await res.json())
+      if (!done) {
+        setMessage(WORDING.somethingWrong)
+        return
+      }
+      setPublished(done)
+      setResult(null)
+      setChecked(null)
+      setShowPreview(false)
+    } catch {
+      setMessage(WORDING.somethingWrong)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const guide = isGuide(form.type)
+  const lines = result ? cardLines(result.card) : null
+
+  return (
+    <>
+      <div className={CARD} style={C.card}>
+        <h2 className={`${HEADING} mb-4`}>{WORDING.whatToMake}</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label htmlFor="cs-n-type" className={`${HEADING} block mb-1`}>{WORDING.typeLabel}</label>
+            <select id="cs-n-type" className={FIELD} style={C.input} value={form.type}
+              onChange={e => change({ type: e.target.value as NoteForm['type'] })}>
+              {WORDING.typeOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="cs-n-topic" className={`${HEADING} block mb-1`}>{WORDING.topicLabel}</label>
+            <input id="cs-n-topic" aria-describedby="cs-n-topic-help" className={FIELD} style={C.input} value={form.topic} maxLength={200}
+              onChange={e => change({ topic: e.target.value })} />
+            <p id="cs-n-topic-help" className="text-xs mt-1" style={C.muted}>{WORDING.topicHelp}</p>
+            {form.topic.trim() !== '' && !ready && <p className="text-xs mt-1" style={C.warning}>{WORDING.topicNeeded}</p>}
+          </div>
+          <div>
+            <label htmlFor="cs-n-subject" className={`${HEADING} block mb-1`}>{WORDING.subjectLabel}</label>
+            <select id="cs-n-subject" aria-describedby="cs-n-subject-help" className={FIELD} style={C.input} value={subjectOf(form)} disabled={guide}
+              onChange={e => change({ subject: e.target.value as NoteForm['subject'] })}>
+              {WORDING.subjectOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+            <p id="cs-n-subject-help" className="text-xs mt-1" style={C.muted}>{guide ? WORDING.guideSubjectHelp : WORDING.subjectHelp}</p>
+          </div>
+          <div>
+            <label htmlFor="cs-n-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
+            <select id="cs-n-level" aria-describedby="cs-n-level-help" className={FIELD} style={C.input} value={form.level}
+              onChange={e => change({ level: e.target.value as LevelId, module: '' })}>
+              {WORDING.levelOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+            <p id="cs-n-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteLevelHelp}</p>
+          </div>
+          <div>
+            <label htmlFor="cs-n-module" className={`${HEADING} block mb-1`}>{WORDING.moduleLabel}</label>
+            <select id="cs-n-module" aria-describedby="cs-n-module-help" className={FIELD} style={C.input} value={moduleOpen(form.level) ? form.module : ''}
+              disabled={!moduleOpen(form.level)} onChange={e => change({ module: e.target.value })}>
+              <option value="">{WORDING.moduleNone}</option>
+              {WORDING.moduleOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+            <p id="cs-n-module-help" className="text-xs mt-1" style={C.muted}>{WORDING.moduleHelp}</p>
+          </div>
+          <div>
+            <label htmlFor="cs-n-source" className={`${HEADING} block mb-1`}>{WORDING.sourceLabel}</label>
+            <input id="cs-n-source" aria-describedby="cs-n-source-help" className={FIELD} style={C.input} value={form.sourceNoteId} maxLength={40}
+              onChange={e => change({ sourceNoteId: e.target.value })} />
+            <p id="cs-n-source-help" className="text-xs mt-1" style={C.muted}>{WORDING.sourceHelp}</p>
+          </div>
+          {needsDate(form) && (
+            <div>
+              <label htmlFor="cs-n-date" className={`${HEADING} block mb-1`}>{WORDING.validAsAtLabel}</label>
+              <input id="cs-n-date" type="date" aria-describedby="cs-n-date-help" className={FIELD} style={C.input} value={form.validAsAt}
+                onChange={e => change({ validAsAt: e.target.value })} />
+              <p id="cs-n-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteDateHelp}</p>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void onCopyPrompt()}>
+            <ClipboardCopy size={14} />{WORDING.copyPrompt}
+          </button>
+          <button type="button" className={BUTTON} style={C.idle} disabled={!prompt || busy !== null} onClick={() => void onGenerate()}>
+            <Sparkles size={14} />{WORDING.generateHere}
+          </button>
+        </div>
+        <p className="text-xs mt-2" style={C.muted}>{WORDING.copyHelp}</p>
+        {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelp(prompt.estimate)}</p>}
+        {copyState === 'copied' && <p className="text-xs mt-2" style={C.success}>{WORDING.copied}</p>}
+        {copyState === 'failed' && prompt && (
+          <>
+            <p id="cs-n-copy-failed" className="text-xs mt-2" style={C.warning}>{WORDING.copyFailed}</p>
+            <textarea readOnly aria-labelledby="cs-n-copy-failed" className={`${FIELD} font-mono mt-2`} rows={6} style={C.input} value={prompt.text} />
+          </>
+        )}
+        {busy === 'generating' && <p className="text-xs mt-2 text-white">{WORDING.writingNote}</p>}
+      </div>
+
+      <div className={CARD} style={C.card}>
+        <label htmlFor="cs-n-answer" className={`${HEADING} block mb-3`}>{WORDING.pasteLabel}</label>
+        <textarea id="cs-n-answer" className={`${FIELD} font-mono mb-3`} rows={8} style={C.input} value={answer}
+          onChange={e => setAnswer(e.target.value)} />
+        <button type="button" className={BUTTON} style={C.active} disabled={busy !== null || !ready} onClick={() => void onCheckPasted()}>
+          {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
+        </button>
+        {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
+      </div>
+
+      {result && lines && (
+        <div className={CARD} style={C.card}>
+          <div className="flex items-center gap-2 mb-2">
+            {result.ready ? <CheckCircle2 size={16} style={C.success} /> : <AlertTriangle size={16} style={C.warning} />}
+            <h2 className={HEADING}>{lines.score}</h2>
+          </div>
+          <p className="rounded-xl p-3 mb-4 text-xs" style={result.card.ok ? C.success : C.warning}>{lines.verdict}</p>
+          {lines.problems.length > 0 && (
+            <>
+              <h3 className={`${HEADING} mb-1`}>{lines.problemsTitle}</h3>
+              <ul className="list-disc pl-5 mb-4 text-xs text-white">{lines.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>
+            </>
+          )}
+          {lines.warnings.length > 0 && (
+            <>
+              <h3 className={`${HEADING} mb-1`}>{lines.warningsTitle}</h3>
+              <ul className="list-disc pl-5 mb-4 text-xs text-white">{lines.warnings.map((p, i) => <li key={i}>{p}</li>)}</ul>
+            </>
+          )}
+          <h3 className={`${HEADING} mb-1`}>{WORDING.notCheckedTitle}</h3>
+          <ul className="list-disc pl-5 mb-4 text-xs" style={C.muted}>{lines.notChecked.map((p, i) => <li key={i}>{p}</li>)}</ul>
+          {result.publishProblem && <p className="rounded-xl p-3 mb-4 text-xs" style={C.danger}>{result.publishProblem}</p>}
+
+          {result.preview && (
+            <>
+              <h3 className={`${HEADING} mb-1`}>{WORDING.titleLabel}</h3>
+              <p className="text-sm text-white mb-4">{result.preview.title}</p>
+              <h3 className={`${HEADING} mb-1`}>{WORDING.whereLabel}</h3>
+              <p className="text-sm mb-4 flex items-center gap-2 flex-wrap" style={C.muted}>
+                <span>{whereLine(form)}</span>
+                <span className="text-xs rounded-md px-2 py-0.5" style={C.idle}>{typeLabelOf(form.type)}</span>
+              </p>
+              <div className="flex items-center gap-2 flex-wrap mb-4">
+                <button type="button" className={BUTTON} style={C.active} aria-expanded={showPreview} aria-controls="cs-n-preview"
+                  onClick={() => setShowPreview(v => !v)}>
+                  {showPreview ? WORDING.hidePreview : WORDING.previewPage}
+                </button>
+                <button type="button" className={BUTTON} style={C.success} disabled={!canPublishNote(state)} onClick={() => void onPublish()}>
+                  {busy === 'publishing' ? WORDING.publishing : WORDING.publish}
+                </button>
+              </div>
+              {showPreview && (
+                <div id="cs-n-preview" className="html-content bg-white rounded-xl p-6 mb-2">
+                  <NotePreview sections={result.preview.sections} />
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {published && (
+        <div className="rounded-xl p-4 text-xs" style={C.success}>
+          <p className="text-inherit">
+            {WORDING.notePublished(published.contentId)}{' '}
+            <a href={published.path} target="_blank" rel="noopener noreferrer" className={`underline text-inherit ${FOCUS}`}>{WORDING.openPage}</a>
+          </p>
+        </div>
+      )}
+    </>
+  )
+}

@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { parseReviewerNotes } from '@/lib/content-engine'
 import { REGISTRY_INVALID } from '@/lib/question-registry'
-import { LEVEL_OPTIONS, NO_MODULE_LABEL, WORDING } from './wording'
+import { ETICPA_MODULE_OPTIONS, LEVEL_OPTIONS, NO_MODULE_LABEL, SUBJECT_OPTIONS, TYPE_OPTIONS, WORDING } from './wording'
 
-// The owner's approved texts (D379, D370), copied here character for character.
+// The owner's approved texts (D379, D370, D384), copied here character for character.
 const APPROVED: Record<string, string> = {
   menuLabel: 'Content Studio',
   menuSub: 'Plan, make and check content',
   pageTitle: 'Content Studio',
-  pageIntro: 'Make practice questions from a study note. Every answer is checked before it can be published.',
+  // D384 changed the intro when the notes tab came (approved by picture)
+  pageIntro: 'Make practice questions, study notes and guides. Every answer is checked before it can be published.',
   tabPlan: 'Plan',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
@@ -41,6 +42,24 @@ const APPROVED: Record<string, string> = {
   previewTitle: 'Preview',
   correctAnswer: 'Correct answer',
   publish: 'Publish',
+  // The notes tab (D384, approved by picture)
+  tabNotes: 'Make notes and guides',
+  whatToMake: 'What to make',
+  typeLabel: 'Type',
+  topicLabel: 'Topic',
+  topicHelp: 'What the note is about, in a few words.',
+  subjectLabel: 'Subject',
+  subjectHelp: 'Sets where the note appears on the study pages.',
+  noteLevelHelp: 'Sets the depth. It is never named in the note.',
+  moduleLabel: 'ETICPA module (optional)',
+  moduleNone: 'None',
+  moduleHelp: 'For ETICPA levels: the module the note belongs to. ETICPA notes follow Ethiopian rules; all others follow UK and IFRS rules.',
+  sourceLabel: 'Based on a study note (optional)',
+  sourceHelp: "Type a study note's ID to write from it. Leave it empty to write from the topic.",
+  titleLabel: 'Title',
+  whereLabel: 'Where it goes',
+  previewPage: 'Preview the page',
+  openPage: 'Open the page',
 }
 
 const NEW: Record<string, string> = {
@@ -62,12 +81,18 @@ const NEW: Record<string, string> = {
   // E3 (shown to the owner with the E3a brief)
   topicNeeded: 'Please type a topic of 3 to 120 characters.',
   titleTaken: 'A note with this title already exists. Change the title in the answer, then check again.',
+  // E3b (shown to the owner at the E3b checkpoint)
+  guideSubjectHelp: 'A guide is always written for its own subject.',
+  noteDateHelp: 'Tax rules change. The note is written as at this date.',
+  writingNote: 'Writing the note…',
+  hidePreview: 'Hide the preview',
 }
 
 const APPROVED_FUNCTIONS = [
   'subjectLine', 'otherTitle', 'eticpaMissing', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
-  'warnings', 'checkerNotes', 'publishTitle', 'published',
+  'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
+const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions']
 const NEW_FUNCTIONS = ['questionLabel']
 
 describe('the Content Studio wording', () => {
@@ -89,6 +114,25 @@ describe('the Content Studio wording', () => {
     expect(WORDING.publishTitle('T')).toBe('Title: T — Practice Questions')
     expect(WORDING.published('AB-QZ-00183', 20)).toBe('Published: AB-QZ-00183 · 20 questions. It is on both sites.')
     expect(NO_MODULE_LABEL).toBe('Accounting Body')
+    expect(WORDING.where('Financial Accounting')).toBe('Study › Financial Accounting · both sites')
+    expect(WORDING.notePublished('AB-ART-02018')).toBe('Published: AB-ART-02018. It is on both sites.')
+  })
+
+  it('has the eleven types, ten subjects and five ETICPA modules of the notes tab', () => {
+    expect(TYPE_OPTIONS.map(o => o.label)).toEqual([
+      'Study note', 'Article', 'Exam technique guide', 'Subject overview', 'Accounting guide', 'Management accounting guide',
+      'Tax guide', 'Audit and assurance guide', 'Financial management guide', 'Ethics and professional standards guide',
+      'Business law and regulation guide',
+    ])
+    expect(SUBJECT_OPTIONS.map(o => o.label)).toEqual([
+      'Financial Accounting', 'Management Accounting', 'Financial Management', 'Audit and Assurance', 'Taxation',
+      'Business Management', 'Economics', 'Financial Market', 'Ethics and Professional Standards', 'Business Law and Regulation',
+    ])
+    expect(ETICPA_MODULE_OPTIONS.map(o => o.label)).toEqual([
+      'Level 1 · Introduction to Accounting', 'Level 1 · Cost Accounting', 'Level 2 · Financial Accounting',
+      'Level 2 · Management Accounting', 'Level 2 · Assurance, Controls & Ethics',
+    ])
+    expect([WORDING.typeOptions, WORDING.subjectOptions, WORDING.moduleOptions]).toEqual([TYPE_OPTIONS, SUBJECT_OPTIONS, ETICPA_MODULE_OPTIONS])
   })
 
   it('has the six level options in order', () => {
@@ -102,7 +146,7 @@ describe('the Content Studio wording', () => {
   it('holds exactly the new texts, and nothing else', () => {
     for (const [key, text] of Object.entries(NEW)) expect([key, WORDING[key as keyof typeof WORDING]]).toEqual([key, text])
     expect(WORDING.questionLabel(4)).toBe('Question 4')
-    const all = [...Object.keys(APPROVED), ...APPROVED_FUNCTIONS, 'levelOptions', ...Object.keys(NEW), ...NEW_FUNCTIONS].sort()
+    const all = [...Object.keys(APPROVED), ...APPROVED_FUNCTIONS, ...OPTION_LISTS, ...Object.keys(NEW), ...NEW_FUNCTIONS].sort()
     expect(Object.keys(WORDING).sort()).toEqual(all)
   })
 

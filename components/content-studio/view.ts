@@ -1,6 +1,8 @@
-// Pure helpers of the Content Studio screen: the state rules, the request
-// bodies (the exact shapes the server reads) and the display splits. Runs in
-// the browser; imports only the wording and types.
+// Helpers of the Content Studio screen: the state rules, the request bodies
+// (the exact shapes the server reads), the display splits and the two small
+// browser helpers (an answer's error, copying). Runs in the browser; imports
+// only the wording and types.
+import type { AdminResponse } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
 import type { PublishPayload } from '@/lib/content-studio/publish'
 
@@ -159,4 +161,20 @@ export function publishedOf(body: unknown): { contentId: string; questionCount: 
 
 export function errorOf(body: unknown, fallback: string): string {
   return isRecord(body) && typeof body.error === 'string' && body.error ? body.error : fallback
+}
+
+/** A failed answer's own message, or the plain "something went wrong". */
+export async function failure(res: AdminResponse): Promise<string> {
+  const body: unknown = await res.json()
+  const message = errorOf(body, WORDING.somethingWrong)
+  return /^Request failed/.test(message) ? WORDING.somethingWrong : message
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
 }
