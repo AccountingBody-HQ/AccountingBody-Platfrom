@@ -123,6 +123,23 @@ describe('the row', () => {
     expect(Object.keys(r.row)).not.toContain('content_id')
   })
 
+  it('puts ethics and business law notes in the existing study categories (D386)', () => {
+    for (const [type, subject, category, title] of [
+      ['ethics-professional-standards-guide', 'ethics-professional-standards', 'audit-assurance', 'Audit and Assurance'],
+      ['business-law-regulation-guide', 'business-law-regulation', 'business-management', 'Business Management'],
+      ['study-note', 'ethics-professional-standards', 'audit-assurance', 'Audit and Assurance'],
+    ] as const) {
+      const made = documentBrief({ contentType: type, topic: 'Independence', subject, level: 'acca' }, null)
+      if (!made.ok) throw new Error(made.message)
+      expect(made.brief.subject).toBe(subject)
+      const compiled = compilePrompt(made.brief)
+      if (!isCompiled(compiled)) throw new Error('not compiled')
+      const r = noteRowOf(documentOutput(compiled, `Independence ${type}`), compiled, REGISTRY, new Date())
+      if (!r.ok) throw new Error(r.message)
+      expect([r.row.category, r.row.category_title]).toEqual([category, title])
+    }
+  })
+
   it('refuses an answer whose title gives no address', () => {
     const made = documentBrief({ contentType: 'study-note', topic: 'Accruals', subject: 'economics', level: 'aat' }, null)
     if (!made.ok) throw new Error(made.message)

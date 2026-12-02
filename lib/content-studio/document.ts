@@ -12,34 +12,28 @@ import {
   sectionsFor,
   validateBrief,
 } from '@/lib/content-engine'
-import type { Brief, CompiledPrompt, ContentType, DocumentOutput, LevelId, SubjectKey } from '@/lib/content-engine'
+import type { Block, Brief, CompiledPrompt, ContentType, DocumentOutput, LevelId, SubjectKey } from '@/lib/content-engine'
 import { normaliseArticle, validateNormalisedArticle } from '@/lib/article-normaliser'
 import type { RegistryColumns } from '@/lib/question-registry'
 import { topicOf } from './brief'
 import { normaliseNoteId, type StudyNote } from './note'
-import { WORDING } from './wording'
+import { CATEGORY_OF, categoryTitleOf, noteNeedsDate } from './note-options'
+import { SUBJECT_OPTIONS, WORDING } from './wording'
 
 /** The eleven content types written as a document (a note or a guide). */
 export const DOCUMENT_TYPES: readonly ContentType[] = CONTENT_TYPES.filter(t => blueprintFor(t).blueprint.output === 'document')
 
 /**
- * The subjects a note can be made for, each a study category (slug = subject
- * key). The first eight are the site's known categories; the last two are the
- * subjects of the ethics and business law guides. "general" has no study
- * category, so it is not offered.
+ * The subjects a note can be made for (the screen's list), each with the study
+ * category its notes appear in (D386: ethics under Audit and Assurance,
+ * business law under Business Management). "general" has no study category,
+ * so it is not offered.
  */
-export const NOTE_SUBJECTS: readonly { key: SubjectKey; title: string }[] = [
-  { key: 'financial-accounting', title: 'Financial Accounting' },
-  { key: 'management-accounting', title: 'Management Accounting' },
-  { key: 'financial-management', title: 'Financial Management' },
-  { key: 'audit-assurance', title: 'Audit and Assurance' },
-  { key: 'taxation', title: 'Taxation' },
-  { key: 'business-management', title: 'Business Management' },
-  { key: 'economics', title: 'Economics' },
-  { key: 'financial-market', title: 'Financial Market' },
-  { key: 'ethics-professional-standards', title: 'Ethics and Professional Standards' },
-  { key: 'business-law-regulation', title: 'Business Law and Regulation' },
-]
+export const NOTE_SUBJECTS: readonly { key: SubjectKey; category: string; title: string }[] = SUBJECT_OPTIONS.map(s => ({
+  key: s.id,
+  category: CATEGORY_OF[s.id],
+  title: categoryTitleOf(s.id),
+}))
 
 export const TOPIC_MIN = 3
 export const TOPIC_MAX = 120
@@ -111,7 +105,7 @@ export function parseDocumentChoices(body: unknown): Made<{ choices: DocumentCho
 
 /** Tax notes and tax guides are written as at a date. */
 export function documentNeedsValidAsAt(choices: Pick<DocumentChoices, 'subject' | 'contentType'>): boolean {
-  return choices.subject === 'taxation' || choices.contentType === 'tax-guide'
+  return noteNeedsDate(choices.contentType as never, choices.subject as never)
 }
 
 /** The engine's brief. The same choices always make the same brief (and so the same prompt). */
@@ -139,6 +133,21 @@ export function documentHtml(output: DocumentOutput, compiled: CompiledPrompt): 
   return renderDocument(output, sectionsFor(blueprintFor(compiled.brief.contentType)))
 }
 
+/** What the screen shows of a checked answer: its blocks as data, in the page's order (never HTML). */
+export interface DocumentPreview {
+  title: string
+  summary: string
+  sections: { title: string; blocks: Block[] }[]
+}
+
+export function documentPreview(output: DocumentOutput, compiled: CompiledPrompt): DocumentPreview {
+  const byId = new Map(output.document.sections.map(s => [s.id, s.blocks] as const))
+  const sections = sectionsFor(blueprintFor(compiled.brief.contentType))
+    .filter(s => byId.has(s.id))
+    .map(s => ({ title: s.title, blocks: byId.get(s.id) ?? [] }))
+  return { title: output.title, summary: output.summary, sections }
+}
+
 export type NoteRow = Record<string, unknown> & { title: string; slug: string; category: string }
 
 /** The articles row of a checked answer, without its content_id (given at publish). */
@@ -162,7 +171,7 @@ export function noteRowOf(
       title,
       content: html,
       excerpt: summary,
-      category: subject.key,
+      category: subject.category,
       category_title: subject.title,
       status: 'published',
     })).article

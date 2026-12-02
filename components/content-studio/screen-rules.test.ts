@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { LEVEL_OPTIONS, WORDING } from '@/lib/content-studio/wording'
 import ContentStudio from './ContentStudio'
+import NotesMaker from './NotesMaker'
 
 // As components/AdminSignedOutNotice.test.ts does: the test build uses the classic JSX form.
 vi.stubGlobal('React', React)
@@ -17,8 +18,8 @@ const FILES = readdirSync(FOLDER).filter(f => /\.tsx?$/.test(f) && !/\.test\.tsx
 
 /** Constants that hold class names and styles only. */
 const STYLE_CONSTANTS = ['C', 'FOCUS', 'BUTTON', 'FIELD', 'CARD', 'HEADING', 'HELP']
-/** Attributes whose values are class names or styles. */
-const STYLE_ATTRIBUTES = ['className', 'style']
+/** Attributes whose values are class names, styles or a link's rel (never shown). */
+const STYLE_ATTRIBUTES = ['className', 'style', 'rel']
 
 const WORDING_TEXTS = new Set<string>([
   ...(Object.values(WORDING) as unknown[]).filter((v): v is string => typeof v === 'string'),
@@ -63,7 +64,7 @@ function strayTexts(file: ts.SourceFile): string[] {
 
 describe('the Content Studio screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['ContentStudio.tsx', 'view.ts'])
+    expect(FILES.sort()).toEqual(['ContentStudio.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'notes-view.ts', 'styles.ts', 'view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -84,15 +85,31 @@ describe('the Content Studio screen source', () => {
   })
 
   it('calls the server only through adminFetch', () => {
-    const text = readFileSync(path.join(FOLDER, 'ContentStudio.tsx'), 'utf8')
-    expect(text).toContain("from '@/lib/admin-fetch'")
-    expect(text).not.toMatch(/(^|[^a-zA-Z])fetch\(/)
+    for (const file of ['ContentStudio.tsx', 'NotesMaker.tsx']) {
+      const text = readFileSync(path.join(FOLDER, file), 'utf8')
+      expect(text, file).toContain("from '@/lib/admin-fetch'")
+      expect(text, file).not.toMatch(/(^|[^a-zA-Z])fetch\(/)
+    }
+    for (const file of FILES.filter(f => f !== 'ContentStudio.tsx' && f !== 'NotesMaker.tsx')) {
+      expect(readFileSync(path.join(FOLDER, file), 'utf8'), file).not.toMatch(/(^|[^a-zA-Z])fetch\(|adminFetch\(/)
+    }
   })
 
   it('renders the first view with the approved texts', () => {
     const html = renderToStaticMarkup(createElement(ContentStudio, { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish' }))
-    for (const text of [WORDING.pageTitle, WORDING.pageIntro, WORDING.tabPlan, WORDING.tabMake, WORDING.planTitle]) {
+    for (const text of [WORDING.pageTitle, WORDING.pageIntro, WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.planTitle]) {
       expect(html).toContain(text)
     }
+  })
+
+  it('renders the notes tab with the approved texts', () => {
+    const html = renderToStaticMarkup(createElement(NotesMaker, { apiBase: '/api/test/content-studio' }))
+    for (const text of [WORDING.whatToMake, WORDING.typeLabel, WORDING.topicLabel, WORDING.topicHelp, WORDING.subjectLabel, WORDING.subjectHelp,
+      WORDING.levelLabel, WORDING.noteLevelHelp, WORDING.moduleLabel, WORDING.moduleNone, WORDING.sourceLabel, WORDING.sourceHelp,
+      WORDING.copyPrompt, WORDING.generateHere, WORDING.pasteLabel, WORDING.checkAnswer]) {
+      expect(html).toContain(text.replace(/'/g, '&#x27;'))
+    }
+    for (const o of WORDING.typeOptions) expect(html).toContain(`>${o.label}</option>`)
+    expect(html).not.toContain(WORDING.validAsAtLabel)
   })
 })

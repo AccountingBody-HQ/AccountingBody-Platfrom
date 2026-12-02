@@ -1,12 +1,11 @@
 'use client'
 
-// The Content Studio screen (D373 E2): the plan of what to make next and the
-// practice-question maker. All text comes from WORDING; every content text is
+// The Content Studio screen (D373 E2, E3): the plan of what to make next, the
+// practice-question maker and the notes and guides maker (NotesMaker.tsx). All text comes from WORDING; every content text is
 // shown as plain React text. State lives in memory only: a reload starts again.
 import { useCallback, useEffect, useState } from 'react'
 import { Layers, ClipboardCopy, Sparkles, CheckCircle2, AlertTriangle } from 'lucide-react'
-import { adminFetch, type AdminResponse } from '@/lib/admin-fetch'
-import { ADMIN_COLORS } from '@/lib/admin-theme'
+import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
 import {
   bodies,
@@ -16,7 +15,8 @@ import {
   cardLines,
   choicesOf,
   clearOnChange,
-  errorOf,
+  copyText,
+  failure,
   foundLine,
   jsonPost,
   londonToday,
@@ -30,47 +30,13 @@ import {
   type PlanRow,
   type PlanView,
 } from './view'
-
-// The Studio's look (its card, input and state styles), from the admin colours.
-const C = {
-  card: { background: ADMIN_COLORS.bg, border: `1px solid ${ADMIN_COLORS.border}`, borderRadius: 16 },
-  input: { background: ADMIN_COLORS.card, border: `1px solid ${ADMIN_COLORS.borderLight}`, borderRadius: 10, color: ADMIN_COLORS.text },
-  active: { background: ADMIN_COLORS.border, border: `1px solid ${ADMIN_COLORS.gold}`, color: ADMIN_COLORS.text },
-  idle: { background: ADMIN_COLORS.card, border: `1px solid ${ADMIN_COLORS.borderLight}`, color: ADMIN_COLORS.textMuted },
-  success: { background: ADMIN_COLORS.successBg, border: `1px solid ${ADMIN_COLORS.success}`, color: ADMIN_COLORS.success },
-  warning: { background: ADMIN_COLORS.warningBg, border: `1px solid ${ADMIN_COLORS.warning}`, color: ADMIN_COLORS.warning },
-  danger: { background: ADMIN_COLORS.dangerBg, border: `1px solid ${ADMIN_COLORS.danger}`, color: ADMIN_COLORS.danger },
-  muted: { color: ADMIN_COLORS.textMuted },
-  gold: { color: ADMIN_COLORS.gold },
-} as const
-
-const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-white'
-const BUTTON = `flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-xl disabled:opacity-50 ${FOCUS}`
-const FIELD = `w-full text-sm rounded-xl px-3 py-2.5 ${FOCUS}`
-const CARD = 'rounded-2xl border p-6 mb-6'
-const HEADING = 'text-white font-bold text-sm'
-const HELP = 'text-xs mb-3'
+import NotesMaker from './NotesMaker'
+import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishing'
 
-/** A failed answer's own message, or the plain "something went wrong". */
-async function failure(res: AdminResponse): Promise<string> {
-  const body: unknown = await res.json()
-  const message = errorOf(body, WORDING.somethingWrong)
-  return /^Request failed/.test(message) ? WORDING.somethingWrong : message
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
-  }
-}
-
 export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string; publishUrl: string }) {
-  const [tab, setTab] = useState<'plan' | 'make'>('plan')
+  const [tab, setTab] = useState<'plan' | 'make' | 'notes'>('plan')
 
   // ── Plan ──
   const [plan, setPlan] = useState<PlanView | null>(null)
@@ -386,9 +352,9 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
       <p className="text-sm mb-6" style={C.muted}>{WORDING.pageIntro}</p>
 
       <div className="flex items-center gap-2 mb-6" role="tablist">
-        {(['plan', 'make'] as const).map(t => (
+        {(['plan', 'make', 'notes'] as const).map(t => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={BUTTON} style={tab === t ? C.active : C.idle} onClick={() => setTab(t)}>
-            {t === 'plan' ? WORDING.tabPlan : WORDING.tabMake}
+            {t === 'plan' ? WORDING.tabPlan : t === 'make' ? WORDING.tabMake : WORDING.tabNotes}
           </button>
         ))}
       </div>
@@ -606,6 +572,8 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
           )}
         </>
       )}
+
+      {tab === 'notes' && <NotesMaker apiBase={apiBase} />}
     </div>
   )
 }
