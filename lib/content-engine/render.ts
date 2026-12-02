@@ -1,11 +1,11 @@
 // The safe HTML renderer for content blocks. Every text is escaped; the only
 // markup is a fixed set of tags with a fixed set of class names, and there are
 // no URL attributes at all. Same blocks → same HTML.
-import type { Block } from './types'
+import type { Block, BlueprintSection, DocumentOutput } from './types'
 
 export const RENDER_TAGS: readonly string[] = [
   'section', 'h2', 'h3', 'p', 'strong', 'em', 'ul', 'ol', 'li', 'dl', 'dt', 'dd',
-  'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td', 'aside', 'div',
+  'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td', 'aside', 'div', 'details', 'summary',
 ]
 
 export const RENDER_LABELS = {
@@ -16,6 +16,7 @@ export const RENDER_LABELS = {
   examTip: 'Exam tip',
   checkUnderstanding: 'Check your understanding',
   answer: 'Answer',
+  showAnswer: 'Show answer',
   takeaways: 'Key takeaways',
   definition: 'Definition',
 } as const
@@ -82,7 +83,7 @@ function renderBlock(block: Block): string {
     case 'exam_tip':
       return `<aside class="ce-exam_tip">${label(RENDER_LABELS.examTip)}${para(block.text)}</aside>`
     case 'check_understanding':
-      return `<div class="ce-check_understanding">${label(RENDER_LABELS.checkUnderstanding)}${para(block.question)}${label(RENDER_LABELS.answer)}${para(block.answer)}</div>`
+      return `<div class="ce-check_understanding">${label(RENDER_LABELS.checkUnderstanding)}${para(block.question)}<details><summary>${escapeHtml(RENDER_LABELS.showAnswer)}</summary>${para(block.answer)}</details></div>`
     case 'takeaway':
       return `<aside class="ce-takeaway">${label(RENDER_LABELS.takeaways)}<ul>${block.points.map(li).join('')}</ul></aside>`
     case 'list': {
@@ -98,4 +99,17 @@ function renderBlock(block: Block): string {
 /** Safe HTML for validated blocks. */
 export function renderBlocks(blocks: Block[]): string {
   return blocks.map(renderBlock).join('\n')
+}
+
+/**
+ * Safe HTML for a whole document: each section the answer returned, in the
+ * blueprint's order, as the section's title (h2) and then its blocks. A
+ * section id the blueprint does not know renders nothing.
+ */
+export function renderDocument(output: DocumentOutput, sections: BlueprintSection[]): string {
+  const byId = new Map(output.document.sections.map(s => [s.id, s.blocks] as const))
+  return sections
+    .filter(s => byId.has(s.id))
+    .map(s => `<h2>${escapeHtml(s.title)}</h2>\n${renderBlocks(byId.get(s.id) ?? [])}`)
+    .join('\n')
 }

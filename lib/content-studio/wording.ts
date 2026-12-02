@@ -1,5 +1,5 @@
 // Every text the Content Studio shows (D379, D370 and the new texts shown to
-// the owner at the E2 checkpoint). No other file of the Studio holds visible
+// the owner at the E2 checkpoint, and E3's). No other file of the Studio holds visible
 // text. Runs in the browser too: it imports nothing.
 
 export const LEVEL_OPTIONS = [
@@ -79,6 +79,9 @@ export const WORDING = {
   publishing: 'Publishing…',
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
   stepGenerateReview: 'Asking for a second opinion…',
+  // New in E3 (shown to the owner with the E3a brief)
+  topicNeeded: 'Please type a topic of 3 to 120 characters.',
+  titleTaken: 'A note with this title already exists. Change the title in the answer, then check again.',
 } as const
 
 /** The module label when a note has no ETICPA module. */

@@ -59,6 +59,9 @@ const NEW: Record<string, string> = {
   publishing: 'Publishing…',
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
   stepGenerateReview: 'Asking for a second opinion…',
+  // E3 (shown to the owner with the E3a brief)
+  topicNeeded: 'Please type a topic of 3 to 120 characters.',
+  titleTaken: 'A note with this title already exists. Change the title in the answer, then check again.',
 }
 
 const APPROVED_FUNCTIONS = [

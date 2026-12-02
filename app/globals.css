@@ -842,6 +842,28 @@ font { display: inline !important; }
   font-style: italic;
 }
 
+/* Blocks of notes made in the Content Studio (E3, D383): only .ce-* classes, so older notes look exactly as before */
+.html-content .ce-label { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9a7420; margin: 0 0 .4rem; }
+.html-content .ce-definition, .html-content .ce-worked_example, .html-content .ce-check_understanding, .html-content .ce-calculation, .html-content .ce-journal_entry { border: 1px solid #e2e8f0; border-radius: .75rem; padding: 1rem 1.25rem; margin: 0 0 1.25rem; background: #fff; }
+.html-content .ce-definition dl { margin: 0; }
+.html-content .ce-definition dt { font-weight: 700; color: #0C1A3D; }
+.html-content .ce-definition dd { margin: .2rem 0 0; }
+.html-content .ce-worked_example { background: #f8fafc; }
+.html-content .ce-worked_example ol { margin-bottom: .75rem; }
+.html-content .ce-journal_entry table, .html-content .ce-calculation table { margin-bottom: .5rem; }
+.html-content .ce-journal_entry td:nth-child(2), .html-content .ce-journal_entry td:nth-child(3), .html-content .ce-journal_entry th:nth-child(2), .html-content .ce-journal_entry th:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+.html-content .ce-table caption, .html-content .ce-calculation caption, .html-content .ce-journal_entry caption { caption-side: top; text-align: left; font-weight: 700; color: #0C1A3D; padding-bottom: .5rem; }
+.html-content .ce-key_point, .html-content .ce-common_mistake, .html-content .ce-exam_tip, .html-content .ce-takeaway { border-left: 3px solid #C9982A; border-radius: 0 .5rem .5rem 0; padding: .875rem 1.25rem; margin: 0 0 1.25rem; }
+.html-content .ce-key_point { background: #f0f7f4; }
+.html-content .ce-common_mistake { background: #fff7ed; border-left-color: #c2410c; }
+.html-content .ce-common_mistake .ce-label { color: #c2410c; }
+.html-content .ce-exam_tip { background: #eff4fb; border-left-color: #1e3a6e; }
+.html-content .ce-exam_tip .ce-label { color: #1e3a6e; }
+.html-content .ce-takeaway { background: #fdf8ec; }
+.html-content .ce-key_point p:last-child, .html-content .ce-common_mistake p:last-child, .html-content .ce-exam_tip p:last-child, .html-content .ce-check_understanding p:last-child, .html-content .ce-worked_example p:last-child { margin-bottom: 0; }
+.html-content .ce-check_understanding details summary { cursor: pointer; font-weight: 700; color: #1e3a6e; margin-top: .25rem; }
+.html-content .ce-check_understanding details[open] summary { margin-bottom: .4rem; }
+
 /* Cookie banner (CC-1): only while it shows, keep its height free so it never covers the focused item,
    the end of the page or the bars pinned to the bottom (job apply bar, course bar, back to top). */
 html[data-consent-open] { scroll-padding-bottom: var(--consent-height, 0px); }
