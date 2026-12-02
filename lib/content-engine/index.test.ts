@@ -10,8 +10,8 @@ const PUBLIC_NAMES = [
   'DIFFICULTIES', 'ENGINE_NAME', 'ENGINE_VERSION', 'ETICPA_LEVELS', 'ETICPA_MODULES', 'JURISDICTIONS', 'LEVEL_IDS',
   'PACKS', 'PACKS_FINGERPRINT', 'STEP_SIZE', 'SUBJECT_KEYS',
   'blocksToText', 'blueprintFor', 'compilePrompt', 'compileReviewerPrompt', 'countWords', 'earlierQuestionsOf', 'extractJson',
-  'isCompiled', 'mergeStepAnswers', 'parseReviewerNotes', 'planSteps', 'renderBlocks', 'runGate', 'sourceFromHtml',
-  'stepPromptText', 'subjectContext', 'toSubjectKey', 'validateBlocks', 'validateBrief',
+  'isCompiled', 'mergeStepAnswers', 'parseReviewerNotes', 'planSteps', 'renderBlocks', 'renderDocument', 'runGate',
+  'sectionsFor', 'sourceFromHtml', 'stepPromptText', 'subjectContext', 'toSubjectKey', 'validateBlocks', 'validateBrief',
 ]
 
 describe('public API', () => {
@@ -37,5 +37,7 @@ describe('public API', () => {
     if (!output || !('document' in output)) throw new Error('no document')
     const html = api.renderBlocks(output.document.sections[0].blocks)
     expect(html.startsWith('<p class="ce-paragraph">')).toBe(true)
+    const page = api.renderDocument(output, api.sectionsFor(api.blueprintFor(output.contentType)))
+    expect(page.startsWith('<h2>')).toBe(true)
   })
 })

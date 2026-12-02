@@ -1,0 +1,94 @@
+// A stand-in for the supabase-js client for the note publish tests (E3): the
+// reads the publish handler and the note reader make (select, eq, like,
+// order, limit, maybeSingle) and one insert (insert, select, single). Every
+// read and insert is recorded; nothing else is offered.
+
+type Row = Record<string, unknown>
+
+export interface FakeWriteDb {
+  tables: Record<string, Row[]>
+  /** Tables whose reads fail. */
+  failing: Set<string>
+  /** The next insert's error, if set (used once). */
+  insertError: { message: string; code: string } | null
+  reads: string[]
+  inserts: { table: string; row: Row }[]
+}
+
+export function fakeWriteDb(tables: Record<string, Row[]> = {}): FakeWriteDb {
+  return { tables, failing: new Set(), insertError: null, reads: [], inserts: [] }
+}
+
+const FAILED = { message: 'invented failure', code: 'XX000' }
+
+class Read {
+  private filters: ((row: Row) => boolean)[] = []
+  private descending: string | null = null
+  private cap: number | null = null
+  constructor(private db: FakeWriteDb, private table: string, private columns: string) {
+    db.reads.push(`${table}:${columns}`)
+  }
+  eq(column: string, value: unknown): this {
+    this.filters.push(row => row[column] === value)
+    return this
+  }
+  like(column: string, pattern: string): this {
+    const prefix = pattern.replace(/%$/, '')
+    this.filters.push(row => typeof row[column] === 'string' && (row[column] as string).startsWith(prefix))
+    return this
+  }
+  order(column: string, options: { ascending: boolean }): this {
+    this.descending = options.ascending ? null : column
+    return this
+  }
+  limit(n: number): this {
+    this.cap = n
+    return this
+  }
+  async maybeSingle(): Promise<{ data: Row | null; error: typeof FAILED | null }> {
+    if (this.db.failing.has(this.table)) return { data: null, error: FAILED }
+    let rows = (this.db.tables[this.table] ?? []).filter(r => this.filters.every(f => f(r)))
+    if (this.descending) {
+      const key = this.descending
+      rows = [...rows].sort((a, b) => String(b[key]).localeCompare(String(a[key])))
+    }
+    if (this.cap !== null) rows = rows.slice(0, this.cap)
+    const first = rows[0]
+    if (!first) return { data: null, error: null }
+    const out: Row = {}
+    for (const c of this.columns.split(',').map(s => s.trim())) out[c] = first[c] ?? null
+    return { data: out, error: null }
+  }
+}
+
+export function fakeWriteClient(db: FakeWriteDb) {
+  return {
+    from(table: string) {
+      return {
+        select(columns: string) {
+          return new Read(db, table, columns)
+        },
+        insert(row: Row) {
+          return {
+            select(columns: string) {
+              return {
+                async single(): Promise<{ data: Row | null; error: { message: string; code: string } | null }> {
+                  if (db.insertError) {
+                    const error = db.insertError
+                    db.insertError = null
+                    return { data: null, error }
+                  }
+                  db.inserts.push({ table, row })
+                  ;(db.tables[table] ??= []).push(row)
+                  const out: Row = {}
+                  for (const c of columns.split(',').map(s => s.trim())) out[c] = row[c] ?? null
+                  return { data: out, error: null }
+                },
+              }
+            },
+          }
+        },
+      }
+    },
+  }
+}

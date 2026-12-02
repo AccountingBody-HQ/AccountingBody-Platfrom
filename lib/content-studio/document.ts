@@ -1,0 +1,210 @@
+// Study notes and guides in the Content Studio (E3; D383, D384): the owner's
+// choices, the brief they make, and the articles row a checked answer
+// becomes. The server builds the brief, the page HTML and the row itself;
+// nothing the browser sends is used as a prompt, as HTML or as a row.
+import { isIsoDate } from '@/lib/content-engine/brief'
+import {
+  CONTENT_TYPES,
+  ETICPA_MODULES,
+  LEVEL_IDS,
+  blueprintFor,
+  renderDocument,
+  sectionsFor,
+  validateBrief,
+} from '@/lib/content-engine'
+import type { Brief, CompiledPrompt, ContentType, DocumentOutput, LevelId, SubjectKey } from '@/lib/content-engine'
+import { normaliseArticle, validateNormalisedArticle } from '@/lib/article-normaliser'
+import type { RegistryColumns } from '@/lib/question-registry'
+import { topicOf } from './brief'
+import { normaliseNoteId, type StudyNote } from './note'
+import { WORDING } from './wording'
+
+/** The eleven content types written as a document (a note or a guide). */
+export const DOCUMENT_TYPES: readonly ContentType[] = CONTENT_TYPES.filter(t => blueprintFor(t).blueprint.output === 'document')
+
+/**
+ * The subjects a note can be made for, each a study category (slug = subject
+ * key). The first eight are the site's known categories; the last two are the
+ * subjects of the ethics and business law guides. "general" has no study
+ * category, so it is not offered.
+ */
+export const NOTE_SUBJECTS: readonly { key: SubjectKey; title: string }[] = [
+  { key: 'financial-accounting', title: 'Financial Accounting' },
+  { key: 'management-accounting', title: 'Management Accounting' },
+  { key: 'financial-management', title: 'Financial Management' },
+  { key: 'audit-assurance', title: 'Audit and Assurance' },
+  { key: 'taxation', title: 'Taxation' },
+  { key: 'business-management', title: 'Business Management' },
+  { key: 'economics', title: 'Economics' },
+  { key: 'financial-market', title: 'Financial Market' },
+  { key: 'ethics-professional-standards', title: 'Ethics and Professional Standards' },
+  { key: 'business-law-regulation', title: 'Business Law and Regulation' },
+]
+
+export const TOPIC_MIN = 3
+export const TOPIC_MAX = 120
+
+export interface DocumentChoices {
+  contentType: ContentType
+  topic: string
+  subject: SubjectKey
+  level: LevelId
+  eticpa?: { level: string; module: string }
+  sourceNoteId?: string
+  validAsAt?: string
+}
+
+type Made<T> = { ok: true } & T | { ok: false; message: string }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** An optional text field: absent or blank → undefined; not text → null (refused). */
+function optionalText(value: unknown): string | undefined | null {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') return null
+  return value.trim() === '' ? undefined : value.trim()
+}
+
+/** The owner's choices from a request body. */
+export function parseDocumentChoices(body: unknown): Made<{ choices: DocumentChoices }> {
+  const wrong = { ok: false as const, message: WORDING.somethingWrong }
+  if (!isRecord(body)) return wrong
+  const { contentType, topic, subject, level } = body
+  if (typeof contentType !== 'string' || !(DOCUMENT_TYPES as readonly string[]).includes(contentType)) return wrong
+  if (typeof subject !== 'string' || !NOTE_SUBJECTS.some(s => s.key === subject)) return wrong
+  if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) return wrong
+  // A guide is written for its own subject (a tax guide is always Taxation).
+  const preset = blueprintFor(contentType as ContentType).preset
+  if (preset && preset.subject !== subject) return wrong
+  if (typeof topic !== 'string') return wrong
+  const cleanTopic = topic.trim().replace(/\s+/g, ' ')
+  if (cleanTopic.length < TOPIC_MIN || cleanTopic.length > TOPIC_MAX) return { ok: false, message: WORDING.topicNeeded }
+
+  const moduleText = optionalText(body.eticpaModule)
+  const sourceText = optionalText(body.sourceNoteId)
+  const validAsAt = optionalText(body.validAsAt)
+  if (moduleText === null || sourceText === null || validAsAt === null) return wrong
+
+  const choices: DocumentChoices = {
+    contentType: contentType as ContentType,
+    topic: cleanTopic,
+    subject: subject as SubjectKey,
+    level: level as LevelId,
+  }
+  if (moduleText !== undefined) {
+    // An open ETICPA module ("level-2/financial-accounting"); open modules are ATQ levels.
+    const [moduleLevel, moduleSlug, extra] = moduleText.split('/')
+    if (extra !== undefined || level !== 'eticpa-atq') return wrong
+    if (!ETICPA_MODULES.some(m => m.level === moduleLevel && m.module === moduleSlug)) return wrong
+    choices.eticpa = { level: moduleLevel, module: moduleSlug }
+  }
+  if (sourceText !== undefined) {
+    const id = normaliseNoteId(sourceText)
+    if (!id) return { ok: false, message: WORDING.notFound }
+    choices.sourceNoteId = id
+  }
+  if (validAsAt !== undefined) choices.validAsAt = validAsAt
+  return { ok: true, choices }
+}
+
+/** Tax notes and tax guides are written as at a date. */
+export function documentNeedsValidAsAt(choices: Pick<DocumentChoices, 'subject' | 'contentType'>): boolean {
+  return choices.subject === 'taxation' || choices.contentType === 'tax-guide'
+}
+
+/** The engine's brief. The same choices always make the same brief (and so the same prompt). */
+export function documentBrief(choices: DocumentChoices, source: StudyNote | null): Made<{ brief: Brief }> {
+  const brief: Brief = {
+    contentType: choices.contentType,
+    topic: choices.topic,
+    level: choices.level,
+    subject: choices.subject,
+    jurisdiction: choices.level.startsWith('eticpa') ? 'ethiopia' : 'uk-ifrs',
+    ...(choices.eticpa ? { eticpa: choices.eticpa } : {}),
+    ...(source ? { source: { contentId: source.contentId, title: topicOf(source.title), slug: source.slug, html: source.html } } : {}),
+  }
+  if (documentNeedsValidAsAt(choices)) {
+    if (!isIsoDate(choices.validAsAt)) return { ok: false, message: WORDING.validAsAtNeeded }
+    brief.validAsAt = choices.validAsAt
+  }
+  const checked = validateBrief(brief)
+  if (!checked.brief) return { ok: false, message: WORDING.somethingWrong }
+  return { ok: true, brief: checked.brief }
+}
+
+/** The page: the safe HTML made from the checked answer's blocks, section titles from the blueprint. */
+export function documentHtml(output: DocumentOutput, compiled: CompiledPrompt): string {
+  return renderDocument(output, sectionsFor(blueprintFor(compiled.brief.contentType)))
+}
+
+export type NoteRow = Record<string, unknown> & { title: string; slug: string; category: string }
+
+/** The articles row of a checked answer, without its content_id (given at publish). */
+export function noteRowOf(
+  output: DocumentOutput,
+  compiled: CompiledPrompt,
+  registry: RegistryColumns,
+  now: Date,
+): Made<{ row: NoteRow }> {
+  const notReady = { ok: false as const, message: WORDING.notPublishable }
+  const brief = compiled.brief
+  const subject = NOTE_SUBJECTS.find(s => s.key === brief.subject)
+  if (!subject) return notReady
+  const title = output.title.trim()
+  const summary = output.summary.trim()
+  const html = documentHtml(output, compiled)
+  if (!title || !summary || !html) return notReady
+  let article
+  try {
+    article = normaliseArticle(JSON.stringify({
+      title,
+      content: html,
+      excerpt: summary,
+      category: subject.key,
+      category_title: subject.title,
+      status: 'published',
+    })).article
+  } catch {
+    return notReady
+  }
+  if (validateNormalisedArticle(article).length > 0 || article.slug === 'untitled-article') return notReady
+  return {
+    ok: true,
+    row: {
+      title,
+      slug: article.slug,
+      content: html,
+      excerpt: summary,
+      category: article.category,
+      category_title: article.category_title,
+      exam_body: [],
+      show_on_sites: ['ab', 'et'],
+      featured_image_url: null,
+      seo_title: article.seo_title,
+      seo_description: article.seo_description,
+      mcq_url: null,
+      read_time: article.read_time,
+      author_name: article.author_name,
+      last_reviewed: null,
+      status: 'published',
+      platform: 'ab',
+      canonical_owner: 'accountingbody',
+      wp_id: null,
+      ai_summary: summary,
+      ai_key_terms: output.keyTerms,
+      ai_searchable: true,
+      eticpa_level: brief.eticpa?.level ?? null,
+      eticpa_module: brief.eticpa?.module ?? null,
+      eticpa_topic: null,
+      content_type: brief.contentType,
+      difficulty: null,
+      published_at: now.toISOString(),
+      content_blocks: output.document,
+      blueprint: compiled.blueprintId,
+      ...registry,
+      valid_as_at: output.validAsAt,
+    },
+  }
+}

@@ -4,7 +4,7 @@ import { refreshArticleCaches } from '@/lib/article-cache'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { SITE_CODE_MAP } from '@/lib/site-codes'
 import type { NormalisedArticle } from '@/lib/article-normaliser'
-import { checkRead } from '@/lib/db-check'
+import { nextArticleContentId } from '@/lib/article-content-id'
 import { reportServerError } from '@/lib/report-error'
 
 export const runtime = 'nodejs'
@@ -60,28 +60,12 @@ export async function POST(req: NextRequest) {
     ))
     const platform = SITE_CODE_MAP[canonicalOwner] ?? canonicalOwner
 
-    // Query the highest existing AB-ART-XXXXX content_id and use the next one in sequence
-    const lastRead = checkRead(
-      await supabase
-        .from('articles')
-        .select('content_id')
-        .like('content_id', 'AB-ART-%')
-        .order('content_id', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      'articles/publish: last content_id',
-    )
-    if (!lastRead.ok) {
+    // The next AB-ART-XXXXX content_id (lib/article-content-id.ts)
+    const next = await nextArticleContentId(supabase, 'articles/publish: last content_id')
+    if (!next.ok) {
       return NextResponse.json({ error: 'Could not assign a content ID. Nothing was published.' }, { status: 500 })
     }
-    const lastRow = lastRead.data
-
-    let nextNum = 1
-    if (lastRow?.content_id) {
-      const match = (lastRow.content_id as string).match(/AB-ART-(\d+)$/)
-      if (match) nextNum = parseInt(match[1], 10) + 1
-    }
-    const contentId = 'AB-ART-' + String(nextNum).padStart(5, '0')
+    const contentId = next.contentId
 
     // Trust the slug the normaliser already generated; only fall back if the
     // caller bypassed /import and posted an article without one.

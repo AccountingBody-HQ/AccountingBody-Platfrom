@@ -1,5 +1,6 @@
 // The content engine's public API. Re-exports only: E2 (the Content Studio)
-// calls compilePrompt, then runGate on the answer, then renderBlocks.
+// calls compilePrompt, then runGate on the answer, then renderBlocks (or
+// renderDocument for a note or guide).
 export { ENGINE_NAME, ENGINE_VERSION } from './version'
 export {
   BLOCK_TYPES,
@@ -23,6 +24,7 @@ export type {
   CompiledPrompt,
   ContentType,
   Difficulty,
+  DocumentOutput,
   EngineOutput,
   Finding,
   Jurisdiction,
@@ -37,9 +39,9 @@ export { subjectContext, toSubjectKey } from './packs/subjects'
 export { ETICPA_LEVELS, ETICPA_MODULES } from './packs/jurisdictions'
 export { BODY_NAMES, BODY_NAME_RULE } from './packs/body-names'
 export { blocksToText, countWords, validateBlocks } from './blocks'
-export { renderBlocks } from './render'
+export { renderBlocks, renderDocument } from './render'
 export { sourceFromHtml } from './source'
-export { BLUEPRINTS, blueprintFor } from './blueprints/index'
+export { BLUEPRINTS, blueprintFor, sectionsFor } from './blueprints/index'
 export { validateBrief } from './brief'
 export { compilePrompt, compileReviewerPrompt, isCompiled } from './compiler'
 export { extractJson } from './parse'

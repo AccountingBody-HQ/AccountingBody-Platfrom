@@ -1,10 +1,15 @@
 // The Content Studio's four admin API handlers. Each checks the session first,
 // reads its body field by field, rebuilds the brief from the database and
 // recompiles the prompt; nothing the browser sends is trusted as a prompt.
-// None of them writes to the database: publishing goes through the existing
-// publish route.
+// Only the note publish handler (E3) writes: one new articles row, made on
+// the server from the checked answer. Practice sets are published through
+// the existing questions publish route.
 import { NextResponse, type NextRequest } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
+import { nextArticleContentId } from '@/lib/article-content-id'
+import { refreshArticleCaches } from '@/lib/article-cache'
+import { resolveArticlePath } from '@/lib/article-path'
+import { checkRead } from '@/lib/db-check'
 import {
   compilePrompt,
   compileReviewerPrompt,
@@ -19,11 +24,14 @@ import {
 } from '@/lib/content-engine'
 import type { Brief, CompiledPrompt, Finding, Scorecard } from '@/lib/content-engine'
 import { alreadyHasSetMessage } from '@/lib/question-publish-checks'
+import { parseRegistry } from '@/lib/question-registry'
 import { reportServerError } from '@/lib/report-error'
+import { getServerSupabase } from '@/lib/supabase-server'
 import { askAi } from './ai'
 import { briefFor, defaultLevelOf, needsValidAsAt, parseChoices } from './brief'
-import { MAX_ANSWER_CHARS, MAX_OUTPUT_TOKENS_QUESTIONS, MAX_OUTPUT_TOKENS_REVIEW, MAX_STEPS, PLAN_PAGE_SIZE } from './config'
+import { MAX_ANSWER_CHARS, MAX_OUTPUT_TOKENS_QUESTIONS, MAX_OUTPUT_TOKENS_REVIEW, MAX_STEPS, OUTSIDE_AI_MODEL, PLAN_PAGE_SIZE, STUDIO_MODEL } from './config'
 import { estimateUsd, formatUsd, stepInputSizes } from './cost'
+import { documentBrief, noteRowOf, parseDocumentChoices } from './document'
 import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
 import { buildPlan, moduleTitleOf } from './plan'
 import { publishPayloadOf, type Door } from './publish'
@@ -34,7 +42,8 @@ export const MAX_BODY_CHARS = 2000000
 type Body = Record<string, unknown>
 
 const CHOICE_FIELDS = ['noteId', 'level', 'questionCount', 'validAsAt']
-const OPTIONAL_FIELDS = ['validAsAt', 'answer', 'parts']
+const OPTIONAL_FIELDS = ['validAsAt', 'answer', 'parts', 'eticpaModule', 'sourceNoteId']
+const DOCUMENT_FIELDS = ['contentType', 'topic', 'subject', 'level', 'eticpaModule', 'sourceNoteId', 'validAsAt']
 
 /** The allowed fields of each request kind (the mode or kind field included). */
 export const FIELDS = {
@@ -45,6 +54,7 @@ export const FIELDS = {
   checkReview: ['mode', 'reviewAnswer'],
   generateQuestions: ['kind', ...CHOICE_FIELDS, 'step', 'earlier'],
   generateReview: ['kind', ...CHOICE_FIELDS, 'answer', 'parts'],
+  publishNote: [...DOCUMENT_FIELDS, 'door', 'answer'],
 } as const
 
 // ── Answers ──────────────────────────────────────────────────────────────────
@@ -350,5 +360,77 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
       return reply({ raw: answer.text })
     }
     throw bad()
+  })
+}
+
+// ── Notes and guides (E3) ────────────────────────────────────────────────────
+
+interface PreparedDocument { brief: Brief; compiled: CompiledPrompt }
+
+async function prepareDocument(body: Body): Promise<PreparedDocument> {
+  const parsed = parseDocumentChoices(body)
+  if (!parsed.ok) throw new Refusal(400, parsed.message)
+  const source = parsed.choices.sourceNoteId ? await noteFor(parsed.choices.sourceNoteId) : null
+  const made = documentBrief(parsed.choices, source)
+  if (!made.ok) throw new Refusal(400, made.message)
+  const compiled = compilePrompt(made.brief)
+  if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
+  return { brief: made.brief, compiled }
+}
+
+/**
+ * Publishes a study note or guide: checks the answer again on the server,
+ * makes the page HTML and the row here, and inserts one row. The address
+ * must be new: a title already used is refused, never given a suffix.
+ */
+export async function handlePublishNote(req: NextRequest): Promise<NextResponse> {
+  if (!(await isAuthenticated(req))) return signedOutResponse()
+  return guarded(async () => {
+    const body = await readBody(req)
+    onlyFields(body, FIELDS.publishNote)
+    const door = body.door
+    if (door !== 'copy' && door !== 'generate') throw bad()
+    const answer = answerText(body.answer)
+    const p = await prepareDocument(body)
+    const card = runGate(answer, p.compiled)
+    const output = card.output
+    if (!card.ok || !output || !('document' in output)) throw new Refusal(400, WORDING.notReady)
+    const registry = parseRegistry({
+      promptId: p.compiled.promptId,
+      promptVersion: p.compiled.promptVersion,
+      model: door === 'generate' ? STUDIO_MODEL : OUTSIDE_AI_MODEL,
+      qualityScore: card.score,
+    })
+    if (!registry.ok || !registry.columns) throw new Refusal(500, WORDING.somethingWrong)
+    const made = noteRowOf(output, p.compiled, registry.columns, new Date())
+    if (!made.ok) throw new Refusal(400, made.message)
+    const { row } = made
+
+    const supabase = getServerSupabase('admin')
+    const taken = checkRead(
+      await supabase.from('articles').select('content_id').eq('slug', row.slug).limit(1).maybeSingle(),
+      'content studio: note address check',
+    )
+    if (!taken.ok) throw new Refusal(500, WORDING.somethingWrong)
+    if (taken.data) throw new Refusal(409, WORDING.titleTaken)
+    const next = await nextArticleContentId(supabase, 'content studio: last content_id')
+    if (!next.ok) throw new Refusal(500, WORDING.somethingWrong)
+
+    const { data, error } = await supabase
+      .from('articles')
+      .insert({ ...row, content_id: next.contentId })
+      .select('content_id, slug')
+      .single()
+    if (error && error.code === '23505') {
+      throw new Refusal(error.message.includes('slug') ? 409 : 500, error.message.includes('slug') ? WORDING.titleTaken : WORDING.somethingWrong)
+    }
+    if (error || !data) throw new Error('content studio: note insert failed')
+    const slug = typeof data.slug === 'string' ? data.slug : row.slug
+    refreshArticleCaches({ slugs: [slug] })
+    return reply({
+      contentId: typeof data.content_id === 'string' ? data.content_id : next.contentId,
+      slug,
+      path: resolveArticlePath({ slug, category: row.category }),
+    })
   })
 }

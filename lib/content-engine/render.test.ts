@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ONE_OF_EACH } from './fixtures/blocks'
-import { RENDER_LABELS, RENDER_TAGS, escapeHtml, formatAmount, inline, renderBlocks } from './render'
-import { BLOCK_TYPES, type Block } from './types'
+import { RENDER_LABELS, RENDER_TAGS, escapeHtml, formatAmount, inline, renderBlocks, renderDocument } from './render'
+import { BLOCK_TYPES, type Block, type BlueprintSection, type DocumentOutput } from './types'
 
 const ALLOWED_CLASSES = new Set<string>([...BLOCK_TYPES.map(t => `ce-${t}`), 'ce-label'])
 
@@ -99,9 +99,10 @@ describe('renderBlocks', () => {
   it('uses the fixed English labels', () => {
     const html = renderBlocks(ONE_OF_EACH)
     for (const text of Object.values(RENDER_LABELS)) {
-      if (text === 'Answer' || text === 'Definition' || text === 'Key takeaways') continue
+      if (text === 'Answer' || text === 'Definition' || text === 'Key takeaways' || text === 'Show answer') continue
       expect(html).toContain(`<p class="ce-label">${text}</p>`)
     }
+    expect(html).toContain('<details><summary>Show answer</summary>')
     expect(html).toContain('<p class="ce-label">Answer</p>')
     expect(html).toContain('<p class="ce-label">Definition</p>')
     expect(html).toContain('<p class="ce-label">Key takeaways</p>')
@@ -127,7 +128,7 @@ describe('renderBlocks', () => {
       '<aside class="ce-key_point"><p class="ce-label">Key point</p><p>Match the cost to the period.</p></aside>',
       '<aside class="ce-common_mistake"><p class="ce-label">Common mistake</p><p>Recording the cost when paid.</p><p>Record it when incurred.</p></aside>',
       '<aside class="ce-exam_tip"><p class="ce-label">Exam tip</p><p>Read the dates first.</p></aside>',
-      '<div class="ce-check_understanding"><p class="ce-label">Check your understanding</p><p>When is rent for March recorded?</p><p class="ce-label">Answer</p><p>In March.</p></div>',
+      '<div class="ce-check_understanding"><p class="ce-label">Check your understanding</p><p>When is rent for March recorded?</p><details><summary>Show answer</summary><p>In March.</p></details></div>',
       '<aside class="ce-takeaway"><p class="ce-label">Key takeaways</p><ul><li>Accrue what you owe.</li><li>Reverse it next period.</li></ul></aside>',
       '<ul class="ce-list"><li>Invoices</li><li>Contracts</li></ul>',
     ].join('\n'))
@@ -155,5 +156,57 @@ describe('renderBlocks', () => {
 
   it('is deterministic', () => {
     expect(renderBlocks(ONE_OF_EACH)).toBe(renderBlocks(JSON.parse(JSON.stringify(ONE_OF_EACH))))
+  })
+})
+
+describe('check your understanding hides the answer', () => {
+  it('puts the answer behind a "Show answer" summary, with no script and no attribute', () => {
+    const html = renderBlocks([{ type: 'check_understanding', question: 'Q?', answer: 'A.' }])
+    expect(html).toBe('<div class="ce-check_understanding"><p class="ce-label">Check your understanding</p><p>Q?</p><details><summary>Show answer</summary><p>A.</p></details></div>')
+    expect(scan(html)).toEqual([])
+    expect(RENDER_TAGS).toContain('details')
+    expect(RENDER_TAGS).toContain('summary')
+  })
+})
+
+describe('renderDocument', () => {
+  const sections: BlueprintSection[] = [
+    { id: 'one', title: 'First <part>', purpose: '', minWords: 1, maxWords: 9, requiredBlockTypes: ['paragraph'], optional: false },
+    { id: 'two', title: 'Second', purpose: '', minWords: 1, maxWords: 9, requiredBlockTypes: ['paragraph'], optional: true },
+    { id: 'three', title: 'Third', purpose: '', minWords: 1, maxWords: 9, requiredBlockTypes: ['paragraph'], optional: false },
+  ]
+  const outputOf = (list: { id: string; blocks: Block[] }[]) => ({ document: { sections: list } }) as unknown as DocumentOutput
+
+  it('writes each returned section in the blueprint order, its title as h2 (escaped) and then its blocks', () => {
+    const html = renderDocument(outputOf([
+      { id: 'three', blocks: [{ type: 'paragraph', text: 'c' }] },
+      { id: 'one', blocks: [{ type: 'paragraph', text: 'a' }] },
+    ]), sections)
+    expect(html).toBe([
+      '<h2>First &lt;part&gt;</h2>',
+      '<p class="ce-paragraph">a</p>',
+      '<h2>Third</h2>',
+      '<p class="ce-paragraph">c</p>',
+    ].join('\n'))
+  })
+
+  it('renders nothing for a section id the blueprint does not know, and nothing for no sections', () => {
+    expect(renderDocument(outputOf([{ id: 'zz"><script>', blocks: [{ type: 'paragraph', text: 'x' }] }]), sections)).toBe('')
+    expect(renderDocument(outputOf([]), sections)).toBe('')
+  })
+
+  it('escapes hostile text in titles and blocks', () => {
+    for (const bad of HOSTILE) {
+      const html = renderDocument(outputOf([{ id: 'one', blocks: [{ type: 'paragraph', text: bad }, { type: 'check_understanding', question: bad, answer: bad }] }]),
+        [{ ...sections[0], title: bad }])
+      expect(scan(html.replace(/<\/?h2>/g, '')), bad).toEqual([])
+      expect(html).not.toContain('<script')
+      expect(html).not.toMatch(/\son[a-z]+="/i)
+    }
+  })
+
+  it('is deterministic', () => {
+    const output = outputOf([{ id: 'one', blocks: ONE_OF_EACH }])
+    expect(renderDocument(output, sections)).toBe(renderDocument(JSON.parse(JSON.stringify(output)), sections))
   })
 })
