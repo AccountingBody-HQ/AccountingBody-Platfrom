@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ONE_OF_EACH } from './fixtures/blocks'
-import { RENDER_LABELS, RENDER_TAGS, escapeHtml, formatAmount, inline, renderBlocks, renderDocument } from './render'
+import { RENDER_LABELS, RENDER_TAGS, escapeHtml, formatAmount, inline, renderBlocks, renderDocument, sameHeading, sectionBlocks } from './render'
 import { BLOCK_TYPES, type Block, type BlueprintSection, type DocumentOutput } from './types'
 
 const ALLOWED_CLASSES = new Set<string>([...BLOCK_TYPES.map(t => `ce-${t}`), 'ce-label'])
@@ -208,5 +208,49 @@ describe('renderDocument', () => {
   it('is deterministic', () => {
     const output = outputOf([{ id: 'one', blocks: ONE_OF_EACH }])
     expect(renderDocument(output, sections)).toBe(renderDocument(JSON.parse(JSON.stringify(output)), sections))
+  })
+})
+
+describe('a section that starts by repeating its own title (D391)', () => {
+  const sections: BlueprintSection[] = [
+    { id: 'overview', title: 'Topic overview', purpose: '', minWords: 1, maxWords: 9, requiredBlockTypes: ['paragraph'], optional: false },
+    { id: 'terms', title: 'Core concepts & definitions', purpose: '', minWords: 1, maxWords: 9, requiredBlockTypes: ['paragraph'], optional: false },
+  ]
+  const outputOf = (list: { id: string; blocks: Block[] }[]) => ({ document: { sections: list } }) as unknown as DocumentOutput
+  const para: Block = { type: 'paragraph', text: 'Words.' }
+
+  it('prints the title once: a first heading that repeats it is left out', () => {
+    const html = renderDocument(outputOf([
+      { id: 'overview', blocks: [{ type: 'heading', level: 2, text: 'Topic overview' }, para] },
+      { id: 'terms', blocks: [{ type: 'heading', level: 3, text: '  core CONCEPTS &  definitions: ' }, para] },
+    ]), sections)
+    expect(html).toBe('<h2>Topic overview</h2>\n<p class="ce-paragraph">Words.</p>\n<h2>Core concepts &amp; definitions</h2>\n<p class="ce-paragraph">Words.</p>')
+  })
+
+  it('keeps every other heading: a different first heading, a repeat later on, and a section with only the heading', () => {
+    const own: Block = { type: 'heading', level: 3, text: 'Topic overview in practice' }
+    const repeat: Block = { type: 'heading', level: 2, text: 'Topic overview' }
+    expect(sectionBlocks('Topic overview', [own, para])).toEqual([own, para])
+    expect(sectionBlocks('Topic overview', [para, repeat])).toEqual([para, repeat])
+    expect(sectionBlocks('Topic overview', [repeat])).toEqual([])
+    expect(sectionBlocks('Topic overview', [])).toEqual([])
+    expect(sectionBlocks('Topic overview', [repeat, repeat])).toEqual([repeat])
+  })
+
+  it('compares loosely only for case, runs of spaces and a closing colon or full stop', () => {
+    expect(sameHeading('Topic overview', 'topic  OVERVIEW.')).toBe(true)
+    expect(sameHeading('Topic overview', 'Topic overview:')).toBe(true)
+    expect(sameHeading('Topic overview', 'Topic overviews')).toBe(false)
+    expect(sameHeading('Topic overview', '**Topic overview**')).toBe(false)
+    expect(sameHeading('Topic overview', 'The topic overview')).toBe(false)
+  })
+
+  it('never changes the stored answer', () => {
+    const blocks: Block[] = [{ type: 'heading', level: 2, text: 'Topic overview' }, para]
+    const output = outputOf([{ id: 'overview', blocks }])
+    const before = JSON.stringify(output)
+    renderDocument(output, sections)
+    sectionBlocks('Topic overview', blocks)
+    expect(JSON.stringify(output)).toBe(before)
   })
 })
