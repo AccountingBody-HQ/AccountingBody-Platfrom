@@ -14,6 +14,8 @@ import {
   OPTION_REFERENCES,
   SCENARIO_ENGINEERING,
   STUDIO_QUESTION_STANDARD,
+  SUMMARY_COUNT_PATTERN,
+  SUMMARY_NO_COUNT,
 } from './assessment'
 import { BODY_NAMES, BODY_NAME_RULE } from './body-names'
 import {
@@ -55,6 +57,8 @@ export const PACKS = {
     LETTER_REFERENCE_PATTERNS: LETTER_REFERENCE_PATTERNS.map(pattern => `/${pattern.source}/${pattern.flags}`),
     LETTER_REFERENCE_WARNING_PATTERNS: Object.fromEntries(Object.entries(LETTER_REFERENCE_WARNING_PATTERNS).map(([n, pattern]) => [n, `/${pattern.source}/${pattern.flags}`])),
     BANNED_OPTIONS,
+    SUMMARY_NO_COUNT,
+    SUMMARY_COUNT_PATTERN: `/${SUMMARY_COUNT_PATTERN.source}/${SUMMARY_COUNT_PATTERN.flags}`,
   },
   bodyNames: { BODY_NAMES, BODY_NAME_RULE },
   reviewer: { REVIEWER_RULES },

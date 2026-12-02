@@ -5,7 +5,7 @@
 import { blueprintFor, sectionsFor } from './blueprints/index'
 import { blocksToText, countWords, describePath, isRecord, validateBlocks } from './blocks'
 import { isIsoDate } from './brief'
-import { BANNED_OPTIONS, LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS } from './packs/assessment'
+import { BANNED_OPTIONS, LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS, SUMMARY_COUNT_PATTERN } from './packs/assessment'
 import { findBodyNames } from './packs/body-names'
 import { FORBIDDEN_PHRASE_LIST } from './packs/house-style'
 import { extractJson } from './parse'
@@ -24,6 +24,8 @@ import { ENGINE_NAME } from './version'
 
 export const NOT_CHECKED_FACTS = 'Facts and figures are not checked (owner decision D335); please review them.'
 export const NOT_CHECKED_ANSWERS = 'Whether each correct answer is right is not checked; please review it.'
+/** Shown (as a warning) when a question set's summary states how many questions it has (D381). */
+export const SUMMARY_COUNT_WARNING = 'The summary says how many questions the set has; leave the number out (the site shows a few questions at a time).'
 export const NOT_CHECKED_EXPLANATION_PARTS = 'The five parts of each explanation (why the correct answer is right, why each other option is wrong, the underlying idea, the standard reference and the takeaway) are not checked one by one; please review them.'
 
 const ENVELOPE_FIELDS = ['engine', 'promptId', 'promptVersion', 'blueprint', 'contentType', 'title', 'summary', 'keyTerms', 'validAsAt', 'sourceSectionsCovered']
@@ -135,6 +137,9 @@ function checkEnvelope(r: Report, value: Record<string, unknown>, compiled: Comp
     if (typeof value.summary !== 'string') r.error('envelope.fields', 'The summary must be text.', 'summary')
     else if (value.summary.trim().length < 120 || value.summary.trim().length > 200) {
       r.warn('envelope.fields', `The summary is ${value.summary.trim().length} characters; it should be 120 to 200.`, 'summary')
+    }
+    if (payload === 'questionSet' && typeof value.summary === 'string' && SUMMARY_COUNT_PATTERN.test(value.summary)) {
+      r.warn('envelope.fields', SUMMARY_COUNT_WARNING, 'summary')
     }
   }
   if ('keyTerms' in value) {
