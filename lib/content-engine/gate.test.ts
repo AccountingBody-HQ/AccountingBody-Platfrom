@@ -5,8 +5,8 @@ import { compilePrompt } from './compiler'
 import { FIXTURE_BRIEFS, QUESTION_SET_BRIEF } from './fixtures/briefs'
 import { ARTICLE, EXPLAINER, INVALID_FIXTURES, QUESTIONS, TAX, mustCompile } from './fixtures/invalid'
 import { documentOutput, explainerOutput, prose, questionSetOutput } from './fixtures/outputs'
-import { NOT_CHECKED_ANSWERS, NOT_CHECKED_EXPLANATION_PARTS, NOT_CHECKED_FACTS, runGate } from './gate'
-import { LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS } from './packs/assessment'
+import { NOT_CHECKED_ANSWERS, NOT_CHECKED_EXPLANATION_PARTS, NOT_CHECKED_FACTS, SUMMARY_COUNT_WARNING, runGate } from './gate'
+import { LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS, SUMMARY_NO_COUNT } from './packs/assessment'
 import { CHECK_ORDER, type CompiledPrompt, type EngineOutput } from './types'
 
 function validFor(compiled: CompiledPrompt): EngineOutput {
@@ -378,5 +378,47 @@ describe('letter-reference pattern parity', () => {
 
   it('the fixture prose itself never matches a pattern', () => {
     expect(LETTER_REFERENCE_PATTERNS.some(p => p.test(prose(400)))).toBe(false)
+  })
+})
+
+describe('no question count in a question set summary (D381)', () => {
+  const COUNTED = 'Twenty applied questions on business transactions: recognition, the accounting equation, accruals, payroll, petty cash, credit risk, payment methods and controls.'
+
+  it('warns, never blocks, when a question set summary states a number of questions', () => {
+    const clean = runGate(questionSetOutput(QUESTIONS), QUESTIONS)
+    const output = questionSetOutput(QUESTIONS)
+    output.summary = COUNTED
+    const card = runGate(output, QUESTIONS)
+    expect(card.ok).toBe(true)
+    expect(card.findings).toEqual([{ check: 'envelope.fields', severity: 'warning', message: SUMMARY_COUNT_WARNING, path: 'summary' }])
+    expect(card.score).toBe(clean.score - 5)
+  })
+
+  it('keeps the warning text exactly', () => {
+    expect(SUMMARY_COUNT_WARNING).toBe('The summary says how many questions the set has; leave the number out (the site shows a few questions at a time).')
+  })
+
+  it('does not warn on the same summary without the number', () => {
+    const output = questionSetOutput(QUESTIONS)
+    output.summary = COUNTED.replace('Twenty applied', 'Applied')
+    expect(runGate(output, QUESTIONS).findings).toEqual([])
+  })
+
+  it('does not apply to documents or explainers', () => {
+    const doc = documentOutput(ARTICLE)
+    doc.summary = 'This note works through twenty questions a bookkeeper asks about accruals, and answers each with the matching rule and a short example.'
+    expect(runGate(doc, ARTICLE).findings).toEqual([])
+    const explainer = explainerOutput(EXPLAINER)
+    explainer.summary = 'Explains why the accrual is the right answer to one of the 20 questions in the set, and why the three other options miss the point.'
+    expect(runGate(explainer, EXPLAINER).findings).toEqual([])
+  })
+
+  it('the rule is in the question set prompt and in no other prompt', () => {
+    for (const [label, brief] of FIXTURE_BRIEFS) {
+      const compiled = mustCompile(brief)
+      const isSet = compiled.blueprintId === 'practice-question-set'
+      expect([label, compiled.text.includes(SUMMARY_NO_COUNT)]).toEqual([label, isSet])
+      expect([label, compiled.text.includes('- The summary does not say how many questions the set has.')]).toEqual([label, isSet])
+    }
   })
 })

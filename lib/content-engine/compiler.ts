@@ -12,6 +12,7 @@ import {
   EXPLANATION_STANDARDS,
   OPTION_REFERENCES,
   STUDIO_QUESTION_STANDARD,
+  SUMMARY_NO_COUNT,
 } from './packs/assessment'
 import { BODY_NAME_RULE } from './packs/body-names'
 import {
@@ -64,6 +65,7 @@ export const GATE_SELF_CHECK = `THE AUTOMATIC CHECKS YOUR ANSWER WILL FACE:
 - No forbidden phrase appears.`
 
 const QUESTION_SELF_CHECK = `- Exactly the requested number of questions, ids q1, q2, … in order, each with every field of the template.
+- The summary does not say how many questions the set has.
 - Exactly 4 options per question, none empty, no two the same, none of "all of the above", "none of the above" or similar.
 - correctIndex is a whole number from 0 to 3; the correct answer positions are balanced across the set.
 - No explanation or question text refers to an option by its letter or position.
@@ -238,7 +240,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     TECHNICAL_ACCURACY,
     ORIGINALITY_AND_LEGAL,
     `BODY-NAME RULE: ${BODY_NAME_RULE}`,
-    ...(isQuestions ? [STUDIO_QUESTION_STANDARD, DISTRACTOR_LIBRARY, EXPLANATION_STANDARDS, ANSWER_BALANCE, OPTION_REFERENCES] : []),
+    ...(isQuestions ? [STUDIO_QUESTION_STANDARD, DISTRACTOR_LIBRARY, EXPLANATION_STANDARDS, ANSWER_BALANCE, OPTION_REFERENCES, SUMMARY_NO_COUNT] : []),
     ...(blueprint.output === 'explainer' ? [OPTION_REFERENCES] : []),
     'TEXT AND LINKS: Text fields are plain text; the only marks are **bold** and *italic*. Never write an internal path other than the related notes paths, and never write a web link.',
     `DATE: ${validAsAt}`,

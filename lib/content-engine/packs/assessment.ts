@@ -209,6 +209,22 @@ export const LETTER_REFERENCE_WARNING_PATTERNS: Readonly<Record<1 | 4, RegExp>> 
   4: /\b(first|second|third|fourth|last|final)\s+(option|answer|choice)/i,
 }
 
+/**
+ * A practice set's summary never states how many questions the set has
+ * (owner decision D381): the site shows a few questions at a time, so a
+ * number in the summary does not match the page.
+ */
+export const SUMMARY_NO_COUNT = 'SUMMARY OF A QUESTION SET: Never state how many questions the set has (not "Twenty questions", "20 questions" or similar), because the site shows a few questions at a time. Say what the questions cover instead.'
+
+/**
+ * A number of questions in a summary ("Twenty applied questions", "20
+ * questions", "ten practice questions", "a 10-question set"). The gate only
+ * WARNS on it (D381). A number joined to a word by a hyphen ("two-step
+ * questions") is not a count, and "of" or "the" after the number ("three of
+ * the questions") is not either.
+ */
+export const SUMMARY_COUNT_PATTERN = /\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)(?:-(?:one|two|three|four|five|six|seven|eight|nine))?(?:-|(?:\s+(?!of\b|the\b)[a-z][a-z-]*){0,3}\s+)questions?\b/i
+
 /** Options that are never allowed (compared lower-case, trimmed, trailing punctuation ignored). */
 export const BANNED_OPTIONS: readonly string[] = [
   'all of the above',
