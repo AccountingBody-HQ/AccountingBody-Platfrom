@@ -94,6 +94,13 @@ describe('checking a note', () => {
     expect(db.inserts).toEqual([])
   })
 
+  it('reads an answer copied as formatted text (D388) and finds it ready', async () => {
+    const pretty = JSON.stringify(documentOutput(compiledFor(CHOICES)), null, 2)
+    const copied = pretty.split('\n').map(line => line.replace(/_/g, '\\_').replace(/^ /, '&#x20;')).join('\\\n')
+    const r = await call(handleCheck, { mode: 'document', ...CHOICES, door: 'copy', answer: copied })
+    expect(r.json).toMatchObject({ ready: true, card: { ok: true, problems: [] } })
+  })
+
   it('says before Publish when the title\'s address is already used', async () => {
     db.tables.articles.push({ content_id: 'AB-ART-00001', slug: 'accrued-costs-at-a-small-tile-maker' })
     const r = await call(handleCheck, { mode: 'document', ...CHOICES, door: 'copy', answer: JSON.stringify(documentOutput(compiledFor(CHOICES))) })

@@ -1,7 +1,9 @@
 // Tolerant JSON reading. Strategies 1-3 are the question generator's
-// extractJSON, ported exactly; strategy 4 is new and repairs only JSON
-// punctuation (smart quotes used as string delimiters, trailing commas), never
-// a word of content. Returns findings instead of throwing.
+// extractJSON, ported exactly; strategy 4 repairs only JSON punctuation (smart
+// quotes used as string delimiters, trailing commas); strategy 5 (D388) undoes
+// what copying an answer as formatted text does to it (encoded spaces, a
+// backslash at each line end, backslashes before punctuation) — never a word
+// of content. Returns findings instead of throwing.
 import type { Finding } from './types'
 
 function tryParse(text: string): { ok: true; value: unknown } | { ok: false } {
@@ -106,6 +108,37 @@ function repairPunctuation(text: string): { text: string; smartQuotes: boolean; 
   return { text: out, smartQuotes, trailingCommas }
 }
 
+/** JSON's own escapes: a backslash before one of these is kept. */
+const JSON_ESCAPES = new Set(['"', '\\', '/', 'b', 'f', 'n', 'r', 't', 'u'])
+
+/**
+ * Undoes formatted-text copying (D388): encoded or no-break spaces become
+ * spaces; a backslash at a line end (a formatted line break) is dropped; a
+ * backslash before punctuation that JSON never escapes (\_ \* \[ and the like)
+ * is dropped. JSON's own escapes (\" \\ \n …) are kept as they are.
+ */
+function repairCopiedFormatting(text: string): { text: string; changed: boolean } {
+  const spaced = text.replace(/&#x20;|&#32;|&nbsp;|&#160;|\u00a0/gi, ' ')
+  let out = ''
+  for (let i = 0; i < spaced.length; i++) {
+    const ch = spaced[i]
+    if (ch !== '\\') {
+      out += ch
+      continue
+    }
+    const next = spaced[i + 1]
+    if (next === '\n' || (next === '\r' && spaced[i + 2] === '\n')) continue
+    if (next !== undefined && JSON_ESCAPES.has(next)) {
+      out += ch + next
+      i++
+      continue
+    }
+    if (next !== undefined && /[_*[\]#+\-.!|~`<>{}()]/.test(next)) continue
+    out += ch
+  }
+  return { text: out, changed: out !== text }
+}
+
 /** Reads the JSON object out of a pasted answer. Never throws; never changes content. */
 export function extractJson(raw: string): { value: unknown; findings: Finding[] } {
   if (typeof raw !== 'string' || raw.trim() === '') {
@@ -125,6 +158,20 @@ export function extractJson(raw: string): { value: unknown; findings: Finding[] 
         ...(repaired.smartQuotes ? ['read smart quotes as JSON quotes'] : []),
         ...(repaired.trailingCommas ? ['ignored trailing commas'] : []),
       ]
+    }
+  }
+  if (!result) {
+    const copied = repairCopiedFormatting(stripped)
+    if (copied.changed) {
+      const punctuation = repairPunctuation(copied.text)
+      result = threeStrategies(copied.text) ?? threeStrategies(punctuation.text)
+      if (result) {
+        repairs = [
+          'read text copied as formatted text (spaces and line breaks)',
+          ...(punctuation.smartQuotes ? ['read smart quotes as JSON quotes'] : []),
+          ...(punctuation.trailingCommas ? ['ignored trailing commas'] : []),
+        ]
+      }
     }
   }
   if (!result) {
