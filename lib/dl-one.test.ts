@@ -513,7 +513,7 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
   const files = () => execFileSync('git', ['ls-files', 'migrations'], { encoding: 'utf8' }).split('\n').filter(Boolean)
   const FILE = 'migrations/0022_jobs_drop_raw_source_data.sql'
 
-  it('exactly one 0022 file and, after it, only the three LB-1 records, the two BP-1 records, the BP-2 record, the PQ-1e record, the PRIV-7 record, the PRIV-9 record, the E1a record, the E2 record, the two D381 records and the E3 record', () => {
+  it('exactly one 0022 file and, after it, only the three LB-1 records, the two BP-1 records, the BP-2 record, the PQ-1e record, the PRIV-7 record, the PRIV-9 record, the E1a record, the E2 record, the two D381 records, the E3 record and the E4a record', () => {
     expect(files().filter((f) => /^migrations\/0022_/.test(f))).toStrictEqual([FILE])
     expect(files().filter((f) => /^migrations\/(002[3-9]|00[3-9]\d|0[1-9]\d\d)_/.test(f))).toStrictEqual([
       'migrations/0023_ops_database_size.sql',
@@ -530,6 +530,7 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0034_question_set_summary_count.sql',
       'migrations/0035_question_set_summary_count_two.sql',
       'migrations/0036_articles_engine_registry.sql',
+      'migrations/0037_note_link_repairs.sql',
     ])
   })
 
