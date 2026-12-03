@@ -82,6 +82,7 @@ function compiledFor(row: typeof NOTE_ROW, choices: Choices): CompiledPrompt {
 
 const TEN = { noteId: 'AB-ART-00042', level: 'aat', questionCount: 10 } as const
 const TWENTY = { noteId: 'AB-ART-00042', level: 'aat', questionCount: 20 } as const
+const TWENTY_FIVE = { noteId: 'AB-ART-00042', level: 'aat', questionCount: 25 } as const
 
 function halvesOf(c: CompiledPrompt): [string, string] {
   const whole: QuestionSetOutput = questionSetOutput(c)
@@ -175,6 +176,13 @@ describe('POST prompt', () => {
     expect(r.json.estimate).toMatch(/^\$[0-9]+\.[0-9]{2}$/)
     const one = await post(handlePrompt, { mode: 'questions', ...TEN })
     expect(one.json.steps).toBe(1)
+    // D397: 25 questions are written in three steps (10, 10 and 5), and cost a little more than 20.
+    const three = await post(handlePrompt, { mode: 'questions', ...TWENTY_FIVE })
+    const c25 = compiledFor(NOTE_ROW, { level: 'aat', questionCount: 25 })
+    expect(three.json).toMatchObject({ text: c25.text, steps: 3 })
+    expect(c25.text).toContain('Write exactly 25 multiple-choice questions, ids q1 to q25')
+    const usd = (s: unknown) => Number(String(s).slice(1))
+    expect(usd(three.json.estimate)).toBeGreaterThan(usd(r.json.estimate))
   })
 
   it('asks for the date of a tax note', async () => {

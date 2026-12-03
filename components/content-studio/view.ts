@@ -7,7 +7,7 @@ import { WORDING } from '@/lib/content-studio/wording'
 import type { PublishPayload } from '@/lib/content-studio/publish'
 
 export type LevelId = (typeof WORDING.levelOptions)[number]['id']
-export type Count = 10 | 20
+export type Count = 10 | 20 | 25
 
 export interface PlanRow { contentId: string; title: string; subjectTitle: string }
 export interface PlanSubject { slug: string; title: string; poolSize: number; notesWithoutSet: number }

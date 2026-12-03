@@ -79,6 +79,8 @@ export const WORDING = {
   notFound: 'No published study note has that ID.',
   count10: '10 questions',
   count20: '20 questions (two steps)',
+  // D397: the owner asked for 25 questions per topic (shown by picture)
+  count25: '25 questions (three steps)',
   levelLabel: 'Level',
   levelOptions: LEVEL_OPTIONS,
   levelHelp: 'Sets the depth. It is never named in the questions.',

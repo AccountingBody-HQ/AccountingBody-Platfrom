@@ -89,13 +89,14 @@ describe('briefFor', () => {
 })
 
 describe('parseChoices', () => {
-  it('reads the level, the count (10 or 20) and the optional date', () => {
+  it('reads the level, the count (10, 20 or 25) and the optional date', () => {
     expect(parseChoices({ level: 'cima', questionCount: 10 })).toEqual({ level: 'cima', questionCount: 10 })
+    expect(parseChoices({ level: 'cima', questionCount: 25 })).toEqual({ level: 'cima', questionCount: 25 })
     expect(parseChoices({ level: 'cima', questionCount: 20, validAsAt: '2026-04-06' })).toEqual({ level: 'cima', questionCount: 20, validAsAt: '2026-04-06' })
   })
 
   it('refuses anything else', () => {
-    for (const body of [null, 'x', [], {}, { level: 'x', questionCount: 10 }, { level: 'cima', questionCount: 15 }, { level: 'cima', questionCount: '10' }, { level: 'cima', questionCount: 10, validAsAt: 5 }]) {
+    for (const body of [null, 'x', [], {}, { level: 'x', questionCount: 10 }, { level: 'cima', questionCount: 15 }, { level: 'cima', questionCount: 24 }, { level: 'cima', questionCount: 26 }, { level: 'cima', questionCount: 30 }, { level: 'cima', questionCount: '25' }, { level: 'cima', questionCount: '10' }, { level: 'cima', questionCount: 10, validAsAt: 5 }]) {
       expect(parseChoices(body)).toBeNull()
     }
   })

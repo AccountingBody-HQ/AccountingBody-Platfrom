@@ -6,7 +6,7 @@ import type { Brief, LevelId, SubjectKey } from '@/lib/content-engine'
 import type { StudyNote } from './note'
 import { WORDING } from './wording'
 
-export type Choices = { level: LevelId; questionCount: 10 | 20; validAsAt?: string }
+export type Choices = { level: LevelId; questionCount: 10 | 20 | 25; validAsAt?: string }
 
 const TOPIC_MAX = 300
 
@@ -72,7 +72,7 @@ export function parseChoices(body: unknown): Choices | null {
   if (!isRecord(body)) return null
   const { level, questionCount, validAsAt } = body
   if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) return null
-  if (questionCount !== 10 && questionCount !== 20) return null
+  if (questionCount !== 10 && questionCount !== 20 && questionCount !== 25) return null
   if (validAsAt !== undefined && typeof validAsAt !== 'string') return null
   return { level: level as LevelId, questionCount, ...(validAsAt !== undefined ? { validAsAt } : {}) }
 }

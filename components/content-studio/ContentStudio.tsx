@@ -81,7 +81,8 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
   const [note, setNote] = useState<NoteInfo | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
   const [level, setLevel] = useState<LevelId>('acca')
-  const [count, setCount] = useState<Count>(20)
+  // D397: 25 questions per topic by default; 10 and 20 stay available.
+  const [count, setCount] = useState<Count>(25)
   const [validAsAt, setValidAsAt] = useState(() => londonToday(new Date()))
   const [prompt, setPrompt] = useState<{ text: string; estimate: string; steps: number } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
@@ -418,10 +419,10 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
                   <p id="cs-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.levelHelp}</p>
                 </div>
                 <fieldset className="flex flex-col gap-2">
-                  {([10, 20] as const).map(n => (
+                  {([10, 20, 25] as const).map(n => (
                     <label key={n} className="flex items-center gap-2 text-xs text-white">
                       <input type="radio" name="cs-count" className={FOCUS} checked={count === n} onChange={() => { clear(); setCount(n) }} />
-                      {n === 10 ? WORDING.count10 : WORDING.count20}
+                      {n === 10 ? WORDING.count10 : n === 20 ? WORDING.count20 : WORDING.count25}
                     </label>
                   ))}
                 </fieldset>
