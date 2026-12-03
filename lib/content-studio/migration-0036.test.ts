@@ -58,7 +58,7 @@ describe('migration 0036 (the note record columns)', () => {
     if (!made.ok) throw new Error(made.message)
     const compiled = compilePrompt(made.brief)
     if (!isCompiled(compiled)) throw new Error('not compiled')
-    const row = noteRowOf(documentOutput(compiled), compiled, { prompt_id: '0123456789abcdef', prompt_version: 'v', model: 'm', quality_score: 1 }, new Date())
+    const row = noteRowOf(documentOutput(compiled), compiled, { prompt_id: '0123456789abcdef', prompt_version: 'v', model: 'm', quality_score: 1 }, new Date(), 'accountingbody')
     if (!row.ok) throw new Error(row.message)
     expect(added).toEqual(Object.keys(row.row).filter(k => !OLD_COLUMNS.includes(k)).sort())
     const rules = Array.from(b.matchAll(/ADD CONSTRAINT (\w+)\s+CHECK \((\w+) IS NULL/g), m => [m[1], m[2]])

@@ -17,6 +17,7 @@ import {
   needsDate,
   noteBodies,
   noteChoicesOf,
+  ownerHome,
   publishedNoteOf,
   subjectOf,
   topicReady,
@@ -25,6 +26,7 @@ import {
   type NoteAnswer,
   type NoteCheckResult,
   type NoteForm,
+  type OwnerId,
 } from './notes-view'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING } from './styles'
 import { cardLines, copyText, failure, jsonPost, londonToday, type LevelId } from './view'
@@ -44,7 +46,7 @@ export default function NotesMaker({ apiBase }: { apiBase: string }) {
   const [result, setResult] = useState<NoteCheckResult | null>(null)
   const [checked, setChecked] = useState<NoteAnswer | null>(null)
   const [showPreview, setShowPreview] = useState(false)
-  const [published, setPublished] = useState<{ contentId: string; path: string } | null>(null)
+  const [published, setPublished] = useState<{ contentId: string; path: string; owner: OwnerId } | null>(null)
 
   /** Any change of the choices clears what was made from the old ones. */
   const change = (patch: Partial<NoteForm>) => {
@@ -142,14 +144,14 @@ export default function NotesMaker({ apiBase }: { apiBase: string }) {
     }
   }
 
-  const state = { busy: busy !== null, answer, result, checked }
+  const state = { busy: busy !== null, answer, result, checked, owner: form.owner }
 
   const onPublish = async () => {
-    if (!checked || !canPublishNote(state)) return
+    if (!checked || form.owner === '' || !canPublishNote(state)) return
     setMessage(null)
     setBusy('publishing')
     try {
-      const res = await adminFetch(`${apiBase}/publish-note`, jsonPost(noteBodies.publish(choices, checked)))
+      const res = await adminFetch(`${apiBase}/publish-note`, jsonPost(noteBodies.publish(choices, checked, form.owner)))
       if (!res.ok) {
         if (!res.signedOut) setMessage(await failure(res))
         return
@@ -222,6 +224,16 @@ export default function NotesMaker({ apiBase }: { apiBase: string }) {
             <input id="cs-n-source" aria-describedby="cs-n-source-help" className={FIELD} style={C.input} value={form.sourceNoteId} maxLength={40}
               onChange={e => change({ sourceNoteId: e.target.value })} />
             <p id="cs-n-source-help" className="text-xs mt-1" style={C.muted}>{WORDING.sourceHelp}</p>
+          </div>
+          <div>
+            <label htmlFor="cs-n-owner" className={`${HEADING} block mb-1`}>{WORDING.ownerLabel}</label>
+            {/* The owner is not part of the prompt, so choosing it keeps the answer and the check (D395). */}
+            <select id="cs-n-owner" aria-describedby="cs-n-owner-help" required className={FIELD} style={C.input} value={form.owner}
+              onChange={e => { setForm(f => ({ ...f, owner: e.target.value as NoteForm['owner'] })); setPublished(null) }}>
+              <option value="" disabled>{WORDING.ownerChoose}</option>
+              {WORDING.ownerOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+            <p id="cs-n-owner-help" className="text-xs mt-1" style={C.muted}>{WORDING.ownerHelp}</p>
           </div>
           {needsDate(form) && (
             <div>
@@ -304,6 +316,7 @@ export default function NotesMaker({ apiBase }: { apiBase: string }) {
                   {busy === 'publishing' ? WORDING.publishing : WORDING.publish}
                 </button>
               </div>
+              {result.ready && form.owner === '' && <p className="rounded-xl p-3 mb-4 text-xs" style={C.warning}>{WORDING.ownerNeeded}</p>}
               {showPreview && (
                 <div id="cs-n-preview" className="html-content bg-white rounded-xl p-6 mb-2">
                   <NotePreview sections={result.preview.sections} />
@@ -317,7 +330,7 @@ export default function NotesMaker({ apiBase }: { apiBase: string }) {
       {published && (
         <div className="rounded-xl p-4 text-xs" style={C.success}>
           <p className="text-inherit">
-            {WORDING.notePublished(published.contentId)}{' '}
+            {WORDING.notePublished(published.contentId, ownerHome(published.owner))}{' '}
             <a href={published.path} target="_blank" rel="noopener noreferrer" className={`underline text-inherit ${FOCUS}`}>{WORDING.openPage}</a>
           </p>
         </div>

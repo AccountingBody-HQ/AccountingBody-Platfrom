@@ -40,7 +40,7 @@ import {
   STUDIO_MODEL,
 } from './config'
 import { estimateUsd, formatUsd, stepInputSizes } from './cost'
-import { documentBrief, documentPreview, noteRowOf, parseDocumentChoices } from './document'
+import { documentBrief, documentPreview, noteOwnerOf, noteRowOf, parseDocumentChoices } from './document'
 import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
 import { buildPlan, moduleTitleOf } from './plan'
 import { publishPayloadOf, type Door } from './publish'
@@ -51,7 +51,8 @@ export const MAX_BODY_CHARS = 2000000
 type Body = Record<string, unknown>
 
 const CHOICE_FIELDS = ['noteId', 'level', 'questionCount', 'validAsAt']
-const OPTIONAL_FIELDS = ['validAsAt', 'answer', 'parts', 'eticpaModule', 'sourceNoteId']
+// canonicalOwner is read by its own rule (D395), so a missing owner gets its own message.
+const OPTIONAL_FIELDS = ['validAsAt', 'answer', 'parts', 'eticpaModule', 'sourceNoteId', 'canonicalOwner']
 const DOCUMENT_FIELDS = ['contentType', 'topic', 'subject', 'level', 'eticpaModule', 'sourceNoteId', 'validAsAt']
 
 /** The allowed fields of each request kind (the mode or kind field included). */
@@ -63,7 +64,7 @@ export const FIELDS = {
   checkReview: ['mode', 'reviewAnswer'],
   generateQuestions: ['kind', ...CHOICE_FIELDS, 'step', 'earlier'],
   generateReview: ['kind', ...CHOICE_FIELDS, 'answer', 'parts'],
-  publishNote: [...DOCUMENT_FIELDS, 'door', 'answer'],
+  publishNote: [...DOCUMENT_FIELDS, 'canonicalOwner', 'door', 'answer'],
   promptDocument: ['mode', ...DOCUMENT_FIELDS],
   checkDocument: ['mode', ...DOCUMENT_FIELDS, 'door', 'answer'],
   generateDocument: ['kind', ...DOCUMENT_FIELDS],
@@ -428,7 +429,8 @@ async function checkDocument(body: Body): Promise<NextResponse> {
   const output = card.output && 'document' in card.output ? card.output : null
   let publishProblem: string | null = null
   if (card.ok && output) {
-    const made = noteRowOf(output, p.compiled, { prompt_id: p.compiled.promptId, prompt_version: p.compiled.promptVersion, model: OUTSIDE_AI_MODEL, quality_score: card.score }, new Date())
+    // The check stores nothing, so the owner here only lets the row be made (the address check); Publish uses the chosen one.
+    const made = noteRowOf(output, p.compiled, { prompt_id: p.compiled.promptId, prompt_version: p.compiled.promptVersion, model: OUTSIDE_AI_MODEL, quality_score: card.score }, new Date(), 'accountingbody')
     if (!made.ok) publishProblem = made.message
     else {
       const taken = checkRead(
@@ -459,6 +461,8 @@ export async function handlePublishNote(req: NextRequest): Promise<NextResponse>
     onlyFields(body, FIELDS.publishNote)
     const door = body.door
     if (door !== 'copy' && door !== 'generate') throw bad()
+    const owner = noteOwnerOf(body.canonicalOwner)
+    if (!owner) throw new Refusal(400, WORDING.ownerNeeded)
     const answer = answerText(body.answer)
     const p = await prepareDocument(body)
     const card = runGate(answer, p.compiled)
@@ -471,7 +475,7 @@ export async function handlePublishNote(req: NextRequest): Promise<NextResponse>
       qualityScore: card.score,
     })
     if (!registry.ok || !registry.columns) throw new Refusal(500, WORDING.somethingWrong)
-    const made = noteRowOf(output, p.compiled, registry.columns, new Date())
+    const made = noteRowOf(output, p.compiled, registry.columns, new Date(), owner)
     if (!made.ok) throw new Refusal(400, made.message)
     const { row } = made
 
@@ -500,6 +504,7 @@ export async function handlePublishNote(req: NextRequest): Promise<NextResponse>
       contentId: typeof data.content_id === 'string' ? data.content_id : next.contentId,
       slug,
       path: resolveArticlePath({ slug, category: row.category }),
+      canonicalOwner: owner,
     })
   })
 }
