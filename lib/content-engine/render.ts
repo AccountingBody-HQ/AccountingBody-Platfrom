@@ -75,7 +75,8 @@ function renderBlock(block: Block): string {
       return `<div class="ce-journal_entry"><table><caption>${inline(block.title)}</caption><thead><tr>${th('Account')}${th('Debit')}${th('Credit')}</tr></thead><tbody>${rows}</tbody></table>${narrative}</div>`
     }
     case 'table':
-      return `<table class="ce-table"><caption>${inline(block.caption)}</caption><thead><tr>${block.columns.map(th).join('')}</tr></thead><tbody>${block.rows.map(r => `<tr>${r.map(td).join('')}</tr>`).join('')}</tbody></table>`
+      // D393: the wrapper lets a wide table scroll inside its own box on a phone.
+      return `<div class="ce-table-wrap"><table class="ce-table"><caption>${inline(block.caption)}</caption><thead><tr>${block.columns.map(th).join('')}</tr></thead><tbody>${block.rows.map(r => `<tr>${r.map(td).join('')}</tr>`).join('')}</tbody></table></div>`
     case 'key_point':
       return `<aside class="ce-key_point">${label(RENDER_LABELS.keyPoint)}${para(block.text)}</aside>`
     case 'common_mistake':

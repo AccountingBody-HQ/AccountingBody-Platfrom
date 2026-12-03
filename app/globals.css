@@ -863,6 +863,17 @@ font { display: inline !important; }
 .html-content .ce-key_point p:last-child, .html-content .ce-common_mistake p:last-child, .html-content .ce-exam_tip p:last-child, .html-content .ce-check_understanding p:last-child, .html-content .ce-worked_example p:last-child { margin-bottom: 0; }
 .html-content .ce-check_understanding details summary { cursor: pointer; font-weight: 700; color: #1e3a6e; margin-top: .25rem; }
 .html-content .ce-check_understanding details[open] summary { margin-bottom: .4rem; }
+/* D393: on a phone a wide table scrolls inside its own box instead of pushing the page sideways */
+.html-content .ce-table-wrap, .html-content .ce-calculation, .html-content .ce-journal_entry { overflow-x: auto; }
+.html-content .ce-table-wrap { margin: 0 0 1.5rem; }
+.html-content .ce-table-wrap table { margin-bottom: 0; }
+/* D393: EthioTax look of these blocks - navy text and the exam-tip blue use the EthioTax green family (as ET-4);
+   same specificity as the rules above, so these win on EthioTax pages only. */
+:where(html[data-brand="ethiotax"]) .html-content .ce-definition dt,
+:where(html[data-brand="ethiotax"]) .html-content :is(.ce-table, .ce-calculation, .ce-journal_entry) caption { color: #1A4731; }
+:where(html[data-brand="ethiotax"]) .html-content .ce-exam_tip { background: #f4f6f5; border-left-color: #335f48; }
+:where(html[data-brand="ethiotax"]) .html-content .ce-exam_tip .ce-label,
+:where(html[data-brand="ethiotax"]) .html-content .ce-check_understanding details summary { color: #335f48; }
 
 /* Cookie banner (CC-1): only while it shows, keep its height free so it never covers the focused item,
    the end of the page or the bars pinned to the bottom (job apply bar, course bar, back to top). */
