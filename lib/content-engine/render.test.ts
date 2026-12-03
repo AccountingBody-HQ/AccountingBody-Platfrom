@@ -3,7 +3,8 @@ import { ONE_OF_EACH } from './fixtures/blocks'
 import { RENDER_LABELS, RENDER_TAGS, escapeHtml, formatAmount, inline, renderBlocks, renderDocument, sameHeading, sectionBlocks } from './render'
 import { BLOCK_TYPES, type Block, type BlueprintSection, type DocumentOutput } from './types'
 
-const ALLOWED_CLASSES = new Set<string>([...BLOCK_TYPES.map(t => `ce-${t}`), 'ce-label'])
+// D393: 'ce-table-wrap' is the fixed wrapper that lets a wide table scroll on a phone.
+const ALLOWED_CLASSES = new Set<string>([...BLOCK_TYPES.map(t => `ce-${t}`), 'ce-label', 'ce-table-wrap'])
 
 /** A small tag scanner: every tag and attribute in the output must be on the whitelist. */
 function scan(html: string): string[] {
@@ -124,7 +125,7 @@ describe('renderBlocks', () => {
       '<div class="ce-worked_example"><p class="ce-label">Worked example</p><p><strong>Brightwater Mills</strong></p><p>An invoice of £3,417 arrives after year end.</p><ol><li>Find the period.</li><li>Record the expense.</li></ol><p class="ce-label">Answer</p><p>Accrue £3,417.</p></div>',
       '<div class="ce-calculation"><p class="ce-label">Calculation</p><table><caption>Accrued rent</caption><thead><tr><th scope="col">Step</th><th scope="col">Working</th><th scope="col">Result</th></tr></thead><tbody><tr><td>Monthly rent</td><td>£12,684 / 12</td><td>£1,057</td></tr></tbody></table></div>',
       '<div class="ce-journal_entry"><table><caption>Year-end accrual</caption><thead><tr><th scope="col">Account</th><th scope="col">Debit</th><th scope="col">Credit</th></tr></thead><tbody><tr><td>Rent expense</td><td>1,057.00</td><td></td></tr><tr><td>Accruals</td><td></td><td>1,057.00</td></tr></tbody></table><p>Being rent for March.</p></div>',
-      '<table class="ce-table"><caption>Balances</caption><thead><tr><th scope="col">Account</th><th scope="col">Amount</th></tr></thead><tbody><tr><td>Accruals</td><td>£1,057</td></tr></tbody></table>',
+      '<div class="ce-table-wrap"><table class="ce-table"><caption>Balances</caption><thead><tr><th scope="col">Account</th><th scope="col">Amount</th></tr></thead><tbody><tr><td>Accruals</td><td>£1,057</td></tr></tbody></table></div>',
       '<aside class="ce-key_point"><p class="ce-label">Key point</p><p>Match the cost to the period.</p></aside>',
       '<aside class="ce-common_mistake"><p class="ce-label">Common mistake</p><p>Recording the cost when paid.</p><p>Record it when incurred.</p></aside>',
       '<aside class="ce-exam_tip"><p class="ce-label">Exam tip</p><p>Read the dates first.</p></aside>',

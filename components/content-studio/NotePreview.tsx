@@ -82,11 +82,13 @@ export function PreviewBlock({ block }: { block: Block }) {
       )
     case 'table':
       return (
-        <table className="ce-table">
-          <caption>{inlineNodes(block.caption)}</caption>
-          <thead><tr>{block.columns.map((c, i) => <Th key={i} text={c} />)}</tr></thead>
-          <tbody>{block.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <Td key={j} text={c} />)}</tr>)}</tbody>
-        </table>
+        <div className="ce-table-wrap">
+          <table className="ce-table">
+            <caption>{inlineNodes(block.caption)}</caption>
+            <thead><tr>{block.columns.map((c, i) => <Th key={i} text={c} />)}</tr></thead>
+            <tbody>{block.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <Td key={j} text={c} />)}</tr>)}</tbody>
+          </table>
+        </div>
       )
     case 'key_point':
       return <aside className="ce-key_point"><Label text={RENDER_LABELS.keyPoint} /><Para text={block.text} /></aside>
