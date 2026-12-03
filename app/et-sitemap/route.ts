@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { getJobSitemapEntries } from '@/lib/jobs'
-import { contentOwner, jobCanonicalOwner, resolveArticleCanonicalUrl } from '@/lib/canonical'
+import { contentOwner, jobCanonicalOwner, questionSetOwner, resolveArticleCanonicalUrl } from '@/lib/canonical'
 
 const ET_BASE_URL = 'https://ethiotax.com'
 
@@ -37,10 +37,18 @@ function url(path: string, priority: number, changefreq: string, lastmod?: Date)
   </url>`
 }
 
+// A failed read answers 500 and is never cached.
+function sitemapFailed(): NextResponse {
+  return new NextResponse('Internal Server Error', {
+    status: 500,
+    headers: { 'Cache-Control': 'no-store' },
+  })
+}
+
 // Lists only what ethiotax.com owns (owner rule D272): the EthioTax pages,
 // the owner-pending pages (get-help, firms-freelancers, terms — unchanged
-// until their owner is decided), EthioTax-owned articles and EthioTax-owned
-// jobs. Shared Accounting Body pages are listed in accountingbody.com's
+// until their owner is decided), EthioTax-owned articles, the practice sets
+// of those articles (D396) and EthioTax-owned jobs. Shared Accounting Body pages are listed in accountingbody.com's
 // sitemaps only.
 export async function GET() {
   const staticUrls = [
@@ -85,16 +93,20 @@ export async function GET() {
   ]
 
   const supabase = getServerSupabase('publicRead')
-  const { data: etArticles } = await supabase
+  const etArticlesRead = await supabase
     .from('articles')
     .select('slug, updated_at, category, canonical_owner, show_on_sites')
     .eq('status', 'published')
     .eq('canonical_owner', 'ethiotax')
     .order('updated_at', { ascending: false })
+  // A failed read is a 500 that is never cached, not a list that quietly leaves
+  // EthioTax's own notes out for an hour (the same rule as the jobs read below).
+  if (etArticlesRead.error || !etArticlesRead.data) return sitemapFailed()
 
   // Only articles whose one owner is ethiotax.com (the same rule the article
   // pages use), so the sitemap and the page always agree.
-  const articleUrls = (etArticles ?? []).filter(a => contentOwner(a) === 'ethiotax').map(a =>
+  const etArticles = etArticlesRead.data.filter(a => contentOwner(a) === 'ethiotax')
+  const articleUrls = etArticles.map(a =>
     `  <url>
     <loc>${resolveArticleCanonicalUrl(a)}</loc>
     <lastmod>${new Date(a.updated_at).toISOString()}</lastmod>
@@ -103,14 +115,27 @@ export async function GET() {
   </url>`
   )
 
+  // The practice sets of those notes: a set takes its study note's owner (D396).
+  const noteBySlug = new Map(etArticles.map(a => [a.slug, a]))
+  let setUrls: string[] = []
+  if (noteBySlug.size > 0) {
+    const setsRead = await supabase
+      .from('question_sets')
+      .select('slug, updated_at, article_slug')
+      .eq('status', 'published')
+      .eq('platform', 'ab')
+      .in('article_slug', Array.from(noteBySlug.keys()))
+    if (setsRead.error || !setsRead.data) return sitemapFailed()
+    setUrls = setsRead.data
+      .filter(p => questionSetOwner(p.article_slug ? noteBySlug.get(p.article_slug) : null) === 'ethiotax')
+      .map(p => url(`/practice-questions/${p.slug}`, 0.65, 'monthly', p.updated_at ? new Date(p.updated_at) : undefined))
+  }
+
   const jobResult = await getJobSitemapEntries('et')
   if (!jobResult.ok) {
     // Same as app/sitemaps/jobs/[file]/route.ts: a failed job read is a 500
     // that is never cached, not a 200 list without jobs kept for an hour.
-    return new NextResponse('Internal Server Error', {
-      status: 500,
-      headers: { 'Cache-Control': 'no-store' },
-    })
+    return sitemapFailed()
   }
   // Only jobs whose one owner is ethiotax.com (the job page's own rule).
   const jobUrls = jobResult.entries
@@ -119,7 +144,7 @@ export async function GET() {
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[...staticUrls, ...articleUrls, ...jobUrls].join('\n')}
+${[...staticUrls, ...articleUrls, ...setUrls, ...jobUrls].join('\n')}
 </urlset>`
 
   return new NextResponse(xml, {

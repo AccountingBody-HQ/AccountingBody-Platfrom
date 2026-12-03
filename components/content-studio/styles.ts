@@ -11,6 +11,8 @@ export const C = {
   warning: { background: ADMIN_COLORS.warningBg, border: `1px solid ${ADMIN_COLORS.warning}`, color: ADMIN_COLORS.warning },
   danger: { background: ADMIN_COLORS.dangerBg, border: `1px solid ${ADMIN_COLORS.danger}`, color: ADMIN_COLORS.danger },
   muted: { color: ADMIN_COLORS.textMuted },
+  // A short confirmation such as "Copied": green text, no box.
+  successText: { color: ADMIN_COLORS.success },
   gold: { color: ADMIN_COLORS.gold },
 } as const
 

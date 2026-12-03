@@ -36,7 +36,7 @@ describe('/sitemaps/pages.xml GET', () => {
     vi.mocked(getPagesSitemapContent).mockResolvedValue({
       ok: true,
       articles: [{ slug: 'fixed-costs', updated_at: '2026-10-01T00:00:00Z', category: 'cost', show_on_sites: ['ab'] }],
-      questionSets: [{ slug: 'variance-quiz', updated_at: '2026-10-02T00:00:00Z' }],
+      questionSets: [{ slug: 'variance-quiz', updated_at: '2026-10-02T00:00:00Z', article_slug: 'fixed-costs' }],
       courses: [],
     })
 
@@ -50,6 +50,34 @@ describe('/sitemaps/pages.xml GET', () => {
     expect(body).toContain('<loc>https://accountingbody.com/study</loc>')
     expect(body).toMatch(/<loc>https:\/\/accountingbody\.com\/[^<]*fixed-costs<\/loc>/)
     expect(body).toContain('<loc>https://accountingbody.com/practice-questions/variance-quiz</loc>')
+  })
+
+  it('lists a practice set only when its study note is owned by accountingbody.com (D396)', async () => {
+    vi.mocked(getPagesSitemapContent).mockResolvedValue({
+      ok: true,
+      articles: [
+        { slug: 'ab-note', updated_at: null, category: 'taxation', canonical_owner: 'accountingbody', show_on_sites: ['ab', 'et'] },
+        { slug: 'et-note', updated_at: null, category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] },
+      ],
+      questionSets: [
+        { slug: 'ab-set', updated_at: null, article_slug: 'ab-note' },
+        { slug: 'et-set', updated_at: null, article_slug: 'et-note' },
+        // A note not in the list (or no note) keeps accountingbody (D272's default).
+        { slug: 'lost-note-set', updated_at: null, article_slug: 'not-listed' },
+        { slug: 'no-note-set', updated_at: null, article_slug: null },
+      ],
+      courses: [],
+    })
+
+    const body = await (await GET()).text()
+    const setLocs = Array.from(body.matchAll(/<loc>([^<]*\/practice-questions\/[^<]*)<\/loc>/g)).map(m => m[1])
+
+    expect(setLocs).toEqual([
+      'https://accountingbody.com/practice-questions/ab-set',
+      'https://accountingbody.com/practice-questions/lost-note-set',
+      'https://accountingbody.com/practice-questions/no-note-set',
+    ])
+    expect(body).not.toContain('et-note')
   })
 
   it('lists each course and its lessons once, at the addresses their own canonicals name (VF-2)', async () => {

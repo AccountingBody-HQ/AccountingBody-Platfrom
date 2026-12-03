@@ -289,6 +289,7 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
           needsValidAsAt: needsValidAsAt(note),
           setTitle: note.setTitle,
           setMessage: note.setTitle ? alreadyHasSetMessage(note.setTitle) : null,
+          home: note.home,
         },
       })
     }

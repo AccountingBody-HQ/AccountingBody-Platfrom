@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getPagesSitemapContent } from '@/lib/db'
-import { contentOwner, ownerUrl, resolveArticleCanonicalUrl } from '@/lib/canonical'
+import { contentOwner, ownerUrl, questionSetOwner, resolveArticleCanonicalUrl } from '@/lib/canonical'
 import { buildUrlset, type UrlsetEntry } from '@/lib/sitemap-chunks'
 import { getOpenMockExamSubjects } from '@/lib/mock-exam-subjects'
 
@@ -65,6 +65,9 @@ export async function GET() {
     })),
   ]
 
+  // A set takes its study note's owner (D396); a note not in this list keeps accountingbody.
+  const noteBySlug = new Map(articles.map(a => [a.slug, a]))
+
   const entries: UrlsetEntry[] = [
     ...staticPages,
     // Only articles whose one owner is accountingbody.com (owner rule D272;
@@ -75,7 +78,7 @@ export async function GET() {
       changeFrequency: 'monthly' as const,
       priority:        0.75,
     })),
-    ...questionSets.map(p => ({
+    ...questionSets.filter(p => questionSetOwner(p.article_slug ? noteBySlug.get(p.article_slug) : null) === 'accountingbody').map(p => ({
       url:             `${AB_BASE_URL}/practice-questions/${p.slug}`,
       lastModified:    new Date(p.updated_at ?? Date.now()),
       changeFrequency: 'monthly' as const,

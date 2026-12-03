@@ -144,7 +144,7 @@ describe('POST prompt', () => {
     expect([r.status, r.json]).toEqual([200, {
       note: {
         contentId: 'AB-ART-00042', title: NOTE_ROW.title, subjectTitle: 'Financial Accounting', moduleLabel: 'Accounting Body',
-        defaultLevel: 'acca', needsValidAsAt: false, setTitle: null, setMessage: null,
+        defaultLevel: 'acca', needsValidAsAt: false, setTitle: null, setMessage: null, home: 'accountingbody.com',
       },
     }])
     const et = await post(handlePrompt, { mode: 'find', noteId: 'AB-ART-00044' })

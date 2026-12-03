@@ -105,7 +105,9 @@ export const WORDING = {
   correctAnswer: 'Correct answer',
   publish: 'Publish',
   publishTitle: (title: string) => `Title: ${title} — Practice Questions`,
-  published: (id: string, n: number) => `Published: ${id} · ${n} questions. It is on both sites.`,
+  // D396: a practice set takes its study note's owner (texts shown to the owner by picture)
+  setHome: (home: string) => `Home: ${home}, the same as its study note.`,
+  published: (id: string, n: number, home: string) => `Published: ${id} · ${n} questions. It is on both sites. Its home is ${home}.`,
   // New in E2 (shown to the owner at the checkpoint)
   validAsAtNeeded: "Please enter the 'Valid as at' date.",
   pasteFirst: "Paste the AI's answer first.",

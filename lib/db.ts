@@ -165,8 +165,9 @@ export interface PagesSitemapArticle {
 }
 
 export interface PagesSitemapQuestionSet {
-  slug:       string
-  updated_at: string | null
+  slug:         string
+  updated_at:   string | null
+  article_slug: string | null
 }
 
 export interface PagesSitemapCourse {
@@ -234,7 +235,7 @@ export async function getPagesSitemapContent(): Promise<PagesSitemapContent> {
 
   const questionSetsRead = await supabase
     .from('question_sets')
-    .select('slug, updated_at')
+    .select('slug, updated_at, article_slug')
     .eq('status', 'published')
     .eq('platform', 'ab')
 

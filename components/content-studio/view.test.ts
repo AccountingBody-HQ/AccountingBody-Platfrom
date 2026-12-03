@@ -21,7 +21,7 @@ import {
 
 const NOTE: NoteInfo = {
   contentId: 'AB-ART-00042', title: 'Invented note', subjectTitle: 'Financial Accounting', moduleLabel: 'Accounting Body',
-  defaultLevel: 'acca', needsValidAsAt: false, setTitle: null, setMessage: null,
+  defaultLevel: 'acca', needsValidAsAt: false, setTitle: null, setMessage: null, home: 'accountingbody.com',
 }
 const PAYLOAD = {
   bundle: { title: 't', slug: 's', excerpt: 'e', difficulty: 'intermediate', questionType: 'multiple-choice', topic: 't', tags: [], cases: [], questions: [] },

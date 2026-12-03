@@ -5,7 +5,7 @@
 // WORDING; every content text is plain React text (the preview is built from
 // the blocks as elements, never from HTML). State lives in memory only.
 import { useEffect, useState } from 'react'
-import { ClipboardCopy, Sparkles, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
 import NotePreview from './NotePreview'
@@ -255,7 +255,7 @@ export default function NotesMaker({ apiBase }: { apiBase: string }) {
         </div>
         <p className="text-xs mt-2" style={C.muted}>{WORDING.copyHelp}</p>
         {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelp(prompt.estimate)}</p>}
-        {copyState === 'copied' && <p className="text-xs mt-2" style={C.success}>{WORDING.copied}</p>}
+        {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
         {copyState === 'failed' && prompt && (
           <>
             <p id="cs-n-copy-failed" className="text-xs mt-2" style={C.warning}>{WORDING.copyFailed}</p>

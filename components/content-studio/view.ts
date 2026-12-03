@@ -29,6 +29,8 @@ export interface NoteInfo {
   needsValidAsAt: boolean
   setTitle: string | null
   setMessage: string | null
+  /** The study note's home site, which its practice set takes (D396). */
+  home: string
 }
 
 export interface Choices { noteId: string; level: LevelId; questionCount: Count; validAsAt?: string }

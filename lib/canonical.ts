@@ -94,6 +94,14 @@ export function contentOwner(item: { canonical_owner?: string | null; show_on_si
   return confirmedOwner(item.canonical_owner, item.show_on_sites) ?? 'accountingbody'
 }
 
+// The one owner of a practice question set (D396): its study note's owner, so
+// a set and its note always name the same home; a set without a readable
+// note keeps accountingbody (D272's default). Shared by the practice page and
+// both sitemaps, which must always agree.
+export function questionSetOwner(note: { canonical_owner?: string | null; show_on_sites?: readonly string[] | null } | null | undefined): SiteOwner {
+  return note ? contentOwner(note) : 'accountingbody'
+}
+
 // The one owner of a job: the confirmed owner (canonical_owner whose site
 // code is in platform), otherwise accountingbody when the job is listed on
 // Accounting Body, else ethiotax. A job on both sites therefore has one
