@@ -13,24 +13,88 @@ vi.mock('@/lib/jobs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/jobs')>()),
   getJobSitemapEntries: vi.fn(),
 }))
+// Each table answers what the test sets (default: no rows); the reads are recorded.
+const DB = vi.hoisted(() => ({
+  rows: {} as Record<string, unknown[]>,
+  fail: {} as Record<string, boolean>,
+  reads: [] as { table: string; in?: unknown[] }[],
+}))
 vi.mock('@/lib/supabase-server', async (importOriginal) => {
-  const builder = {
-    from: () => builder,
-    select: () => builder,
-    eq: () => builder,
-    order: () => Promise.resolve({ data: [], error: null }),
+  const client = {
+    from: (table: string) => {
+      const read: { table: string; in?: unknown[] } = { table }
+      DB.reads.push(read)
+      const answer = () => Promise.resolve(DB.fail[table] ? { data: null, error: { code: 'XX000' } } : { data: DB.rows[table] ?? [], error: null })
+      const builder = {
+        select: () => builder,
+        eq: () => builder,
+        in: (_column: string, values: unknown[]) => { read.in = values; return answer() },
+        order: () => answer(),
+      }
+      return builder
+    },
   }
   return {
     ...(await importOriginal<typeof import('@/lib/supabase-server')>()),
-    getServerSupabase: vi.fn(() => builder),
+    getServerSupabase: vi.fn(() => client),
   }
 })
 
 afterEach(() => {
   vi.clearAllMocks()
+  DB.rows = {}
+  DB.fail = {}
+  DB.reads = []
 })
 
 describe('/et-sitemap GET', () => {
+  it('lists ethiotax.com-owned notes and the practice sets of those notes only (D396)', async () => {
+    const { GET } = await import('./route')
+    const jobs = await import('@/lib/jobs')
+    vi.mocked(jobs.getJobSitemapEntries).mockResolvedValue({ ok: true, entries: [] })
+    DB.rows.articles = [
+      { slug: 'et-vat', updated_at: '2026-12-01T00:00:00Z', category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] },
+      // Not confirmed (no 'et' in its sites): not EthioTax's, so neither it nor its set is listed.
+      { slug: 'unconfirmed', updated_at: '2026-12-01T00:00:00Z', category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab'] },
+    ]
+    DB.rows.question_sets = [{ slug: 'et-vat-practice-questions', updated_at: '2026-12-02T00:00:00Z', article_slug: 'et-vat' }]
+
+    const res = await GET()
+    const xml = await res.text()
+
+    expect(res.status).toBe(200)
+    expect(xml).toMatch(/<loc>https:\/\/ethiotax\.com\/[^<]*et-vat<\/loc>/)
+    expect(xml).toContain('<loc>https://ethiotax.com/practice-questions/et-vat-practice-questions</loc>')
+    expect(xml).toContain('<lastmod>2026-12-02T00:00:00.000Z</lastmod>')
+    expect(xml).not.toContain('unconfirmed')
+    expect(DB.reads.find(r => r.table === 'question_sets')?.in).toEqual(['et-vat'])
+    expect(xml.match(/<url>/g)).toHaveLength(29 + 2)
+  })
+
+  it('reads no practice sets when ethiotax.com owns no note', async () => {
+    const { GET } = await import('./route')
+    const jobs = await import('@/lib/jobs')
+    vi.mocked(jobs.getJobSitemapEntries).mockResolvedValue({ ok: true, entries: [] })
+
+    expect((await GET()).status).toBe(200)
+    expect(DB.reads.map(r => r.table)).toEqual(['articles'])
+  })
+
+  it('answers 500 that is never cached when the notes or the sets read fails', async () => {
+    const { GET } = await import('./route')
+    const jobs = await import('@/lib/jobs')
+    vi.mocked(jobs.getJobSitemapEntries).mockResolvedValue({ ok: true, entries: [] })
+    DB.fail.articles = true
+    let res = await GET()
+    expect([res.status, res.headers.get('cache-control')]).toEqual([500, 'no-store'])
+
+    DB.fail = { question_sets: true }
+    DB.rows.articles = [{ slug: 'et-vat', updated_at: '2026-12-01T00:00:00Z', category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] }]
+    res = await GET()
+    expect([res.status, res.headers.get('cache-control')]).toEqual([500, 'no-store'])
+    expect(await res.text()).not.toContain('<urlset')
+  })
+
   it('answers 500 that is never cached, not a 200 list without jobs, when the job read fails', async () => {
     const { GET } = await import('./route')
     const jobs = await import('@/lib/jobs')

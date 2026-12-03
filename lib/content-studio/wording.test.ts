@@ -98,7 +98,7 @@ const APPROVED_FUNCTIONS = [
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
 const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions']
-const NEW_FUNCTIONS = ['questionLabel']
+const NEW_FUNCTIONS = ['questionLabel', 'setHome']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text exactly', () => {
@@ -117,7 +117,8 @@ describe('the Content Studio wording', () => {
     expect(WORDING.warnings(1)).toBe('Warnings (1)')
     expect(WORDING.checkerNotes(3)).toBe('Checker notes (3)')
     expect(WORDING.publishTitle('T')).toBe('Title: T — Practice Questions')
-    expect(WORDING.published('AB-QZ-00183', 20)).toBe('Published: AB-QZ-00183 · 20 questions. It is on both sites.')
+    expect(WORDING.published('AB-QZ-00183', 20, 'ethiotax.com')).toBe('Published: AB-QZ-00183 · 20 questions. It is on both sites. Its home is ethiotax.com.')
+    expect(WORDING.setHome('ethiotax.com')).toBe('Home: ethiotax.com, the same as its study note.')
     expect(NO_MODULE_LABEL).toBe('Accounting Body')
     expect(WORDING.where('Financial Accounting')).toBe('Study › Financial Accounting · both sites')
     expect(WORDING.notePublished('AB-ART-02018', 'ethiotax.com')).toBe('Published: AB-ART-02018. It is on both sites. Its home is ethiotax.com.')

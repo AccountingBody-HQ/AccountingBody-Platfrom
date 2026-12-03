@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { resolveArticleCanonicalUrl, resolveArticlePath } from './canonical'
+import { questionSetOwner, resolveArticleCanonicalUrl, resolveArticlePath } from './canonical'
 
 // resolveArticleCanonicalUrl is pure and synchronous — it never calls
 // headers() (only getSiteUrl() and the helpers built on it do, which this
@@ -61,5 +61,20 @@ describe('resolveArticlePath', () => {
   it('returns /articles/{slug} when category is omitted entirely', () => {
     expect(resolveArticlePath({ slug: 'no-category-article' }))
       .toBe('/articles/no-category-article')
+  })
+})
+
+describe('questionSetOwner (D396)', () => {
+  it("takes the study note's confirmed owner", () => {
+    expect(questionSetOwner({ canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] })).toBe('ethiotax')
+    expect(questionSetOwner({ canonical_owner: 'accountingbody', show_on_sites: ['ab', 'et'] })).toBe('accountingbody')
+  })
+
+  it('keeps accountingbody for no note, an unreadable note or an unconfirmed owner', () => {
+    expect(questionSetOwner(null)).toBe('accountingbody')
+    expect(questionSetOwner(undefined)).toBe('accountingbody')
+    expect(questionSetOwner({ canonical_owner: 'ethiotax', show_on_sites: ['ab'] })).toBe('accountingbody')
+    expect(questionSetOwner({ canonical_owner: 'EthioTax', show_on_sites: ['ab', 'et'] })).toBe('accountingbody')
+    expect(questionSetOwner({})).toBe('accountingbody')
   })
 })

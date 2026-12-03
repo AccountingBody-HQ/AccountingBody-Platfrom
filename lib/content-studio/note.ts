@@ -1,5 +1,6 @@
 // Reads one published study note, the whole of it, for the Content Studio.
 // The server always rebuilds the brief from this read, never from the browser.
+import { questionSetOwner } from '@/lib/canonical'
 import { checkRead } from '@/lib/db-check'
 import { getServerSupabase } from '@/lib/supabase-server'
 
@@ -13,11 +14,13 @@ export interface StudyNote {
   eticpaModule: string | null
   html: string
   setTitle: string | null
+  /** The note's home site; its practice set takes the same owner (D396). */
+  home: 'accountingbody.com' | 'ethiotax.com'
 }
 
 export type NoteRead = { kind: 'found'; note: StudyNote } | { kind: 'not-found' } | { kind: 'error' }
 
-const NOTE_COLUMNS = 'content_id, title, slug, category, category_title, eticpa_level, eticpa_module, content'
+const NOTE_COLUMNS = 'content_id, title, slug, category, category_title, eticpa_level, eticpa_module, content, canonical_owner, show_on_sites'
 
 /** A study note ID as AB-ART-<digits>, upper-case, or null. */
 export function normaliseNoteId(raw: unknown): string | null {
@@ -32,6 +35,13 @@ function text(value: unknown): string {
 
 function optional(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+}
+
+/** The note's home domain by the site's own owner rule (lib/canonical.ts). */
+function homeOf(row: Record<string, unknown>): StudyNote['home'] {
+  const sites = Array.isArray(row.show_on_sites) ? row.show_on_sites.filter((s): s is string => typeof s === 'string') : null
+  const owner = questionSetOwner({ canonical_owner: optional(row.canonical_owner), show_on_sites: sites })
+  return owner === 'ethiotax' ? 'ethiotax.com' : 'accountingbody.com'
 }
 
 export async function readStudyNote(contentId: string): Promise<NoteRead> {
@@ -67,6 +77,7 @@ export async function readStudyNote(contentId: string): Promise<NoteRead> {
       eticpaModule: optional(row.eticpa_module),
       html,
       setTitle: set ? text(set.title) || null : null,
+      home: homeOf(row),
     },
   }
 }

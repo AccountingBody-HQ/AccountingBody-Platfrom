@@ -4,7 +4,7 @@
 // practice-question maker and the notes and guides maker (NotesMaker.tsx). All text comes from WORDING; every content text is
 // shown as plain React text. State lives in memory only: a reload starts again.
 import { useCallback, useEffect, useState } from 'react'
-import { Layers, ClipboardCopy, Sparkles, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { Layers, ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
 import {
@@ -306,7 +306,7 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
         setMessage(WORDING.somethingWrong)
         return
       }
-      setPublished([WORDING.published(done.contentId, done.questionCount), ...(done.linkWarning ? [done.linkWarning] : [])])
+      setPublished([WORDING.published(done.contentId, done.questionCount, note?.home ?? ''), ...(done.linkWarning ? [done.linkWarning] : [])])
       setResult(null)
       setChecked(null)
       void loadPlan()
@@ -402,6 +402,7 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
             </div>
             {noteError && <p className="text-xs" style={C.danger}>{noteError}</p>}
             {note && <p className="text-xs text-white mb-2">{foundLine(note)}</p>}
+            {note && <p className="text-xs mb-2" style={C.muted}>{WORDING.setHome(note.home)}</p>}
             {note?.setMessage && <p className="rounded-xl p-3 text-xs" style={C.warning}>{note.setMessage}</p>}
           </div>
 
@@ -440,7 +441,7 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
                     <ClipboardCopy size={14} />{WORDING.copyPrompt}
                   </button>
                   <p className="text-xs mt-2" style={C.muted}>{WORDING.copyHelp}</p>
-                  {copyState === 'copied' && <p className="text-xs mt-2" style={C.success}>{WORDING.copied}</p>}
+                  {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
                   {copyState === 'failed' && prompt && (
                     <>
                       <p id="cs-copy-failed" className="text-xs mt-2" style={C.warning}>{WORDING.copyFailed}</p>
@@ -516,7 +517,7 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
                     </button>
                   </div>
                   {busy === 'review' && <p className="text-xs mb-2 text-white">{WORDING.stepGenerateReview}</p>}
-                  {reviewCopy === 'copied' && <p className="text-xs mb-2" style={C.success}>{WORDING.copied}</p>}
+                  {reviewCopy === 'copied' && <p className="text-xs mb-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
                   {reviewCopy === 'failed' && reviewText && (
                     <>
                       <p id="cs-review-copy-failed" className="text-xs mb-2" style={C.warning}>{WORDING.copyFailed}</p>

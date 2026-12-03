@@ -33,6 +33,7 @@ vi.mock('next/cache', () => ({
 const DB = vi.hoisted(() => ({
   calls: [] as Array<[string, ...unknown[]]>,
   articles: [] as unknown[],
+  sets: [] as unknown[],
 }))
 vi.mock('@/lib/supabase-server', async (importOriginal) => {
   const builder: Record<string, (...args: unknown[]) => unknown> = {}
@@ -49,6 +50,8 @@ vi.mock('@/lib/supabase-server', async (importOriginal) => {
     })
     return thenable
   }
+  // D396: the practice-set read ends with .in(); awaited directly, it answers DB.sets.
+  builder.then = (...args: unknown[]) => (args[0] as (v: unknown) => unknown)({ data: DB.sets, error: null })
   builder.limit = (...args: unknown[]) => {
     DB.calls.push(['limit', ...args])
     return Promise.resolve({ data: [], error: null })
@@ -125,6 +128,7 @@ beforeEach(() => {
   H.reads = 0
   DB.calls.length = 0
   DB.articles = []
+  DB.sets = []
   vi.clearAllMocks()
 })
 
@@ -290,7 +294,7 @@ describe('K1 shared pages name https://accountingbody.com on every view (and G11
     }
   })
 
-  it('practice set (no owner field) → https://accountingbody.com on every view, title unchanged', async () => {
+  it('practice set of a note without an owner → https://accountingbody.com on every view, title unchanged', async () => {
     const { generateMetadata } = await import('@/app/practice-questions/[slug]/page')
     vi.mocked(getPublicQuestionSetBySlug).mockResolvedValue({ title: 'Budgets', excerpt: 'Short.' } as never)
     for (const view of ALL_VIEWS) {
@@ -302,6 +306,20 @@ describe('K1 shared pages name https://accountingbody.com on every view (and G11
     setView('ab')
     expect(((await generateMetadata({ params: Promise.resolve({ slug: 'budgets' }) })) as Meta).title)
       .toBe('Budgets | Accounting Body Practice Questions')
+  })
+
+  it("practice set takes its study note's owner on every view; an unreadable note keeps accountingbody.com (D396)", async () => {
+    const { generateMetadata } = await import('@/app/practice-questions/[slug]/page')
+    vi.mocked(getPublicQuestionSetBySlug).mockResolvedValue({ title: 'VAT', excerpt: 'Short.', article_slug: 'vat-et' } as never)
+    vi.mocked(getArticleBySlug).mockResolvedValue({ slug: 'vat-et', category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] } as never)
+    for (const view of ALL_VIEWS) {
+      setView(view)
+      const m = (await generateMetadata({ params: Promise.resolve({ slug: 'vat' }) })) as Meta
+      expect(urls(m)).toEqual({ canonical: `${ET}/practice-questions/vat`, og: `${ET}/practice-questions/vat` })
+    }
+    vi.mocked(getArticleBySlug).mockRejectedValue(new Error('read failed'))
+    const m = (await generateMetadata({ params: Promise.resolve({ slug: 'vat' }) })) as Meta
+    expect(urls(m)).toEqual({ canonical: `${AB}/practice-questions/vat`, og: `${AB}/practice-questions/vat` })
   })
 })
 
@@ -599,6 +617,12 @@ describe('G9 /et-sitemap lists only what ethiotax.com owns', () => {
       ['eq', 'status', 'published'],
       ['eq', 'canonical_owner', 'ethiotax'],
       ['order', 'updated_at', { ascending: false }],
+      // D396: the practice sets of the ethiotax.com-owned notes only
+      ['from', 'question_sets'],
+      ['select', 'slug, updated_at, article_slug'],
+      ['eq', 'status', 'published'],
+      ['eq', 'platform', 'ab'],
+      ['in', 'article_slug', ['vat-et']],
     ])
     expect(getJobSitemapEntries).toHaveBeenCalledWith('et')
   })

@@ -44,5 +44,6 @@ export function noteOf(row: typeof NOTE_ROW | typeof TAX_ROW | typeof ETICPA_ROW
     eticpaModule: row.eticpa_module,
     html: row.content,
     setTitle,
+    home: 'accountingbody.com',
   }
 }

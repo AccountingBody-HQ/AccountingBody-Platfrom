@@ -310,7 +310,8 @@ describe('getPagesSitemapContent', () => {
       {
         table: 'question_sets',
         calls: [
-          { method: 'select', args: ['slug, updated_at'] },
+          // D396: article_slug, so a set takes its study note's owner
+          { method: 'select', args: ['slug, updated_at, article_slug'] },
           { method: 'eq', args: ['status', 'published'] },
           { method: 'eq', args: ['platform', 'ab'] },
         ],

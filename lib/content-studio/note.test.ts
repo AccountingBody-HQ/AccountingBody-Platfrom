@@ -42,13 +42,28 @@ describe('readStudyNote', () => {
       note: {
         contentId: 'AB-ART-00042', title: NOTE_ROW.title, slug: NOTE_ROW.slug, category: 'financial-accounting',
         categoryTitle: 'Financial Accounting', eticpaLevel: null, eticpaModule: null, html: NOTE_ROW.content, setTitle: null,
+        home: 'accountingbody.com',
       },
     })
     expect(state.contexts).toEqual(['admin'])
     expect(db.reads).toEqual([
-      'articles:content_id, title, slug, category, category_title, eticpa_level, eticpa_module, content',
+      'articles:content_id, title, slug, category, category_title, eticpa_level, eticpa_module, content, canonical_owner, show_on_sites',
       'question_sets:title',
     ])
+  })
+
+  it("names the note's home by the site's owner rule, which its practice set takes (D396)", async () => {
+    const home = async (row: Record<string, unknown>) => {
+      db.tables.articles = [{ ...NOTE_ROW, ...row }]
+      const read = await readStudyNote('AB-ART-00042')
+      return read.kind === 'found' ? read.note.home : null
+    }
+    expect(await home({ canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] })).toBe('ethiotax.com')
+    expect(await home({ canonical_owner: 'accountingbody', show_on_sites: ['ab', 'et'] })).toBe('accountingbody.com')
+    // Not confirmed by the site list, or not a known owner: accountingbody.com (D272's default).
+    expect(await home({ canonical_owner: 'ethiotax', show_on_sites: ['ab'] })).toBe('accountingbody.com')
+    expect(await home({ canonical_owner: 'ethiotax', show_on_sites: 'et' })).toBe('accountingbody.com')
+    expect(await home({ canonical_owner: 'EthioTax', show_on_sites: ['ab', 'et'] })).toBe('accountingbody.com')
   })
 
   it('finds an existing set of any status', async () => {

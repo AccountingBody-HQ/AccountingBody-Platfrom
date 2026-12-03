@@ -5,7 +5,7 @@ import { headers } from 'next/headers'
 import { getPublicQuestionSetBySlug, getPublicQuestionsBySetId, getPublicCasesBySetId, getArticleBySlug } from '@/lib/db'
 import QuizRenderer from '@/components/QuizRenderer'
 import { JobsRecruitmentBanner } from '@/components/JobsRecruitmentSection'
-import { ownerCanonical, resolveArticlePath } from '@/lib/canonical'
+import { ownerCanonical, questionSetOwner, resolveArticlePath } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'
 import StructuredData from '@/components/StructuredData'
 import { quizSchema } from '@/lib/structured-data'
@@ -20,11 +20,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const qset = await getPublicQuestionSetBySlug(slug)
   if (!qset) return { title: 'Page Not Found' }
   const { name } = await getRequestBrand()
+  // A set takes its study note's owner (D396). The note read is the page's own
+  // (cached per request); if it fails, the set keeps accountingbody (D272).
+  const note = qset.article_slug ? await getArticleBySlug(qset.article_slug).catch(() => null) : null
   return {
     title:       `${qset.title} | ${name} Practice Questions`,
     description: qset.excerpt,
-    // Question sets have no owner field: owned by accountingbody.com (D272).
-    ...ownerCanonical('accountingbody', `/practice-questions/${slug}`),
+    ...ownerCanonical(questionSetOwner(note), `/practice-questions/${slug}`),
   }
 }
 
@@ -74,7 +76,7 @@ export default async function PracticePostPage({ params }: { params: Promise<{ s
       {/* Hidden label: the set's name and description as shown — never its questions or answers (D350 E). */}
       <StructuredData data={quizSchema({
         name: post.title, description: post.excerpt || undefined,
-        url: ownerCanonical('accountingbody', `/practice-questions/${slug}`).openGraph.url, isEthioTax,
+        url: ownerCanonical(questionSetOwner(relatedArticleData), `/practice-questions/${slug}`).openGraph.url, isEthioTax,
       })} />
       {/* HERO */}
       <section className='relative overflow-hidden bg-navy-950 py-14 md:py-20'>
