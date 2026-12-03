@@ -65,7 +65,7 @@ beforeEach(() => {
 describe('publishing a note (E3)', () => {
   it('answers 401 signed out, before any read or write', async () => {
     state.signedIn = false
-    const r = await post({ ...CHOICES, door: 'copy', answer: answerFor(CHOICES) })
+    const r = await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer: answerFor(CHOICES) })
     expect(r.status).toBe(401)
     expect(db.reads).toEqual([])
     expect(db.inserts).toEqual([])
@@ -74,12 +74,13 @@ describe('publishing a note (E3)', () => {
   it('publishes one row made on the server and answers its ID, address and path', async () => {
     const compiled = compiledFor(CHOICES)
     const output = documentOutput(compiled)
-    const r = await post({ ...CHOICES, door: 'copy', answer: JSON.stringify(output) })
+    const r = await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer: JSON.stringify(output) })
     expect(r.status).toBe(200)
     expect(r.json).toEqual({
       contentId: 'AB-ART-02018',
       slug: 'accrued-costs-at-a-small-tile-maker',
       path: '/study/financial-accounting/accrued-costs-at-a-small-tile-maker',
+      canonicalOwner: 'accountingbody',
     })
     expect(db.inserts).toHaveLength(1)
     const row = db.inserts[0].row
@@ -115,15 +116,33 @@ describe('publishing a note (E3)', () => {
     expect(state.reports).toEqual([])
   })
 
+  it('stores the chosen canonical owner and names it in the answer (D395)', async () => {
+    const r = await post({ ...CHOICES, canonicalOwner: 'ethiotax', door: 'copy', answer: answerFor(CHOICES) })
+    expect(r.status).toBe(200)
+    expect(r.json.canonicalOwner).toBe('ethiotax')
+    expect(db.inserts[0].row).toMatchObject({ canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] })
+  })
+
+  it('refuses to publish without one of the two owners, before any read or write (D395)', async () => {
+    const answer = answerFor(CHOICES)
+    for (const owner of [undefined, '', 'EthioTax', 'ethiotax.com', 'et', null, 1]) {
+      const body: Record<string, unknown> = { ...CHOICES, door: 'copy', answer }
+      if (owner !== undefined) body.canonicalOwner = owner
+      expect(await post(body)).toEqual({ status: 400, json: { error: WORDING.ownerNeeded } })
+    }
+    expect(db.reads).toEqual([])
+    expect(db.inserts).toEqual([])
+  })
+
   it('records the site\'s model for "Generate here"', async () => {
-    const r = await post({ ...CHOICES, door: 'generate', answer: answerFor(CHOICES) })
+    const r = await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'generate', answer: answerFor(CHOICES) })
     expect(r.status).toBe(200)
     expect(db.inserts[0].row.model).toBe('claude-sonnet-4-6')
   })
 
   it('refuses an answer that does not pass the check, and writes nothing', async () => {
     for (const answer of ['{not json', answerFor(CHOICES, o => { o.promptId = '0000000000000000' }), answerFor(CHOICES, o => { o.document = { sections: [] } })]) {
-      const r = await post({ ...CHOICES, door: 'copy', answer })
+      const r = await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer })
       expect([r.status, r.json]).toEqual([400, { error: WORDING.notReady }])
     }
     expect(db.inserts).toEqual([])
@@ -131,57 +150,57 @@ describe('publishing a note (E3)', () => {
 
   it('refuses a title whose address is taken, and writes nothing', async () => {
     db.tables.articles.push({ content_id: 'AB-ART-00007', slug: 'accrued-costs-at-a-small-tile-maker', status: 'draft' })
-    const r = await post({ ...CHOICES, door: 'copy', answer: answerFor(CHOICES) })
+    const r = await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer: answerFor(CHOICES) })
     expect([r.status, r.json]).toEqual([409, { error: WORDING.titleTaken }])
     expect(db.inserts).toEqual([])
   })
 
   it('refuses when the insert meets an address clash, and reports nothing', async () => {
     db.insertError = { message: 'duplicate key value violates unique constraint "articles_slug_key"', code: '23505' }
-    const r = await post({ ...CHOICES, door: 'copy', answer: answerFor(CHOICES) })
+    const r = await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer: answerFor(CHOICES) })
     expect([r.status, r.json]).toEqual([409, { error: WORDING.titleTaken }])
     expect(state.reports).toEqual([])
   })
 
   it('answers "nothing was saved" when a read or the insert fails', async () => {
     db.failing.add('articles')
-    expect(await post({ ...CHOICES, door: 'copy', answer: answerFor(CHOICES) })).toEqual({ status: 500, json: { error: WORDING.somethingWrong } })
+    expect(await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer: answerFor(CHOICES) })).toEqual({ status: 500, json: { error: WORDING.somethingWrong } })
     db.failing.clear()
     db.insertError = { message: 'invented failure', code: 'XX000' }
-    expect(await post({ ...CHOICES, door: 'copy', answer: answerFor(CHOICES) })).toEqual({ status: 500, json: { error: WORDING.somethingWrong } })
+    expect(await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer: answerFor(CHOICES) })).toEqual({ status: 500, json: { error: WORDING.somethingWrong } })
     expect(db.inserts).toEqual([])
   })
 
   it('reads the request strictly', async () => {
     const answer = answerFor(CHOICES)
     const bodies: unknown[] = [
-      '{not json', '[1]', {}, { ...CHOICES, door: 'copy' }, { ...CHOICES, door: 'paste', answer },
-      { ...CHOICES, door: 'copy', answer, extra: 1 }, { ...CHOICES, contentType: 'practice-question-set', door: 'copy', answer },
-      { ...CHOICES, subject: 'general', door: 'copy', answer }, { ...CHOICES, level: 'cpa', door: 'copy', answer },
-      { ...CHOICES, eticpaModule: 'level-2/financial-accounting', door: 'copy', answer },
-      { ...CHOICES, level: 'eticpa-atq', eticpaModule: 'level-3/anything', door: 'copy', answer },
-      { ...CHOICES, topic: 7, door: 'copy', answer },
+      '{not json', '[1]', {}, { ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy' }, { ...CHOICES, canonicalOwner: 'accountingbody', door: 'paste', answer },
+      { ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer, extra: 1 }, { ...CHOICES, contentType: 'practice-question-set', canonicalOwner: 'accountingbody', door: 'copy', answer },
+      { ...CHOICES, subject: 'general', canonicalOwner: 'accountingbody', door: 'copy', answer }, { ...CHOICES, level: 'cpa', canonicalOwner: 'accountingbody', door: 'copy', answer },
+      { ...CHOICES, eticpaModule: 'level-2/financial-accounting', canonicalOwner: 'accountingbody', door: 'copy', answer },
+      { ...CHOICES, level: 'eticpa-atq', eticpaModule: 'level-3/anything', canonicalOwner: 'accountingbody', door: 'copy', answer },
+      { ...CHOICES, topic: 7, canonicalOwner: 'accountingbody', door: 'copy', answer },
     ]
     for (const body of bodies) expect(await post(body)).toEqual({ status: 400, json: { error: WORDING.somethingWrong } })
-    expect(await post({ ...CHOICES, topic: ' ab ', door: 'copy', answer })).toEqual({ status: 400, json: { error: WORDING.topicNeeded } })
-    expect(await post({ ...CHOICES, door: 'copy', answer: ' ' })).toEqual({ status: 400, json: { error: WORDING.pasteFirst } })
-    expect(await post({ ...CHOICES, subject: 'taxation', door: 'copy', answer })).toEqual({ status: 400, json: { error: WORDING.validAsAtNeeded } })
-    expect(await post({ ...CHOICES, sourceNoteId: 'AB-ART-99999', door: 'copy', answer })).toEqual({ status: 404, json: { error: WORDING.notFound } })
+    expect(await post({ ...CHOICES, topic: ' ab ', canonicalOwner: 'accountingbody', door: 'copy', answer })).toEqual({ status: 400, json: { error: WORDING.topicNeeded } })
+    expect(await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer: ' ' })).toEqual({ status: 400, json: { error: WORDING.pasteFirst } })
+    expect(await post({ ...CHOICES, subject: 'taxation', canonicalOwner: 'accountingbody', door: 'copy', answer })).toEqual({ status: 400, json: { error: WORDING.validAsAtNeeded } })
+    expect(await post({ ...CHOICES, sourceNoteId: 'AB-ART-99999', canonicalOwner: 'accountingbody', door: 'copy', answer })).toEqual({ status: 404, json: { error: WORDING.notFound } })
     expect(db.inserts).toEqual([])
   })
 
   it('writes an ETICPA note with its level and module, and a tax note with its date', async () => {
     const eticpa = { ...CHOICES, level: 'eticpa-atq', eticpaModule: 'level-2/financial-accounting' }
-    expect((await post({ ...eticpa, door: 'copy', answer: answerFor(eticpa) })).status).toBe(200)
+    expect((await post({ ...eticpa, canonicalOwner: 'accountingbody', door: 'copy', answer: answerFor(eticpa) })).status).toBe(200)
     expect(db.inserts[0].row).toMatchObject({ eticpa_level: 'level-2', eticpa_module: 'financial-accounting' })
     const tax = { ...CHOICES, subject: 'taxation', validAsAt: '2026-04-06' }
-    expect((await post({ ...tax, door: 'copy', answer: answerFor(tax, o => { o.title = 'Invented tax timing' }) })).status).toBe(200)
+    expect((await post({ ...tax, canonicalOwner: 'accountingbody', door: 'copy', answer: answerFor(tax, o => { o.title = 'Invented tax timing' }) })).status).toBe(200)
     expect(db.inserts[1].row).toMatchObject({ valid_as_at: '2026-04-06', category: 'taxation', content_id: 'AB-ART-02019' })
   })
 
   it('writes from a source note when one is given', async () => {
     const based = { ...CHOICES, sourceNoteId: ' ab-art-00042 ' }
-    const r = await post({ ...based, door: 'copy', answer: answerFor(based) })
+    const r = await post({ ...based, canonicalOwner: 'accountingbody', door: 'copy', answer: answerFor(based) })
     expect(r.status).toBe(200)
     expect(db.reads.some(read => read.startsWith('articles:content_id, title, slug'))).toBe(true)
   })
@@ -191,12 +210,12 @@ describe('publishing a note (E3)', () => {
       const doc = o.document as { sections: { blocks: { type: string; text?: string }[] }[] }
       doc.sections[0].blocks.unshift({ type: 'paragraph', text: 'Look <script>alert(1)</script> here' })
     })
-    expect(await post({ ...CHOICES, door: 'copy', answer: withMarkup })).toEqual({ status: 400, json: { error: WORDING.notReady } })
+    expect(await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer: withMarkup })).toEqual({ status: 400, json: { error: WORDING.notReady } })
     expect(db.inserts).toEqual([])
     const hostile = '"onerror="alert(1)\' onmouseover=\'x javascript:alert(1) &amp; & "quoted"'
     const r = await post({
       ...CHOICES,
-      door: 'copy',
+      canonicalOwner: 'accountingbody', door: 'copy',
       answer: answerFor(CHOICES, o => {
         const doc = o.document as { sections: { blocks: { type: string; text?: string }[] }[] }
         doc.sections[0].blocks.unshift({ type: 'paragraph', text: hostile })

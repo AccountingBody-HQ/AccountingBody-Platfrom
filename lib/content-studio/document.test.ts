@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { normaliseArticle } from '@/lib/article-normaliser'
 import { CONTENT_TYPES, SUBJECT_KEYS, blueprintFor, compilePrompt, isCompiled, sectionsFor } from '@/lib/content-engine'
 import { documentOutput } from '@/lib/content-engine/fixtures/outputs'
-import { DOCUMENT_TYPES, NOTE_SUBJECTS, documentBrief, documentHtml, documentPreview, noteRowOf, parseDocumentChoices } from './document'
+import { DOCUMENT_TYPES, NOTE_SUBJECTS, documentBrief, documentHtml, documentPreview, noteOwnerOf, noteRowOf, parseDocumentChoices } from './document'
 import { WORDING } from './wording'
 
 const BASE = { contentType: 'study-note', topic: 'Accruals at the year end', subject: 'financial-accounting', level: 'acca' }
@@ -104,7 +104,7 @@ describe('the row', () => {
     const compiled = compilePrompt(made.brief)
     if (!isCompiled(compiled)) throw new Error('not compiled')
     const output = documentOutput(compiled, 'Accruals: recording expenses in the right period')
-    const r = noteRowOf(output, compiled, REGISTRY, new Date('2026-12-03T10:00:00Z'))
+    const r = noteRowOf(output, compiled, REGISTRY, new Date('2026-12-03T10:00:00Z'), 'accountingbody')
     if (!r.ok) throw new Error(r.message)
     const html = documentHtml(output, compiled)
     const same = normaliseArticle(JSON.stringify({ title: output.title, content: html, excerpt: output.summary, category: 'economics', category_title: 'Economics', status: 'published' })).article
@@ -134,10 +134,27 @@ describe('the row', () => {
       expect(made.brief.subject).toBe(subject)
       const compiled = compilePrompt(made.brief)
       if (!isCompiled(compiled)) throw new Error('not compiled')
-      const r = noteRowOf(documentOutput(compiled, `Independence ${type}`), compiled, REGISTRY, new Date())
+      const r = noteRowOf(documentOutput(compiled, `Independence ${type}`), compiled, REGISTRY, new Date(), 'accountingbody')
       if (!r.ok) throw new Error(r.message)
       expect([r.row.category, r.row.category_title]).toEqual([category, title])
     }
+  })
+
+  it('stores the chosen canonical owner, on both sites, so the owner is trusted (D395)', () => {
+    const made = documentBrief({ contentType: 'tax-guide', topic: 'Ethiopian VAT registration', subject: 'taxation', level: 'eticpa-cpa', validAsAt: '2026-12-03' }, null)
+    if (!made.ok) throw new Error(made.message)
+    const compiled = compilePrompt(made.brief)
+    if (!isCompiled(compiled)) throw new Error('not compiled')
+    for (const owner of ['accountingbody', 'ethiotax'] as const) {
+      const r = noteRowOf(documentOutput(compiled, 'Ethiopian VAT registration'), compiled, REGISTRY, new Date(), owner)
+      if (!r.ok) throw new Error(r.message)
+      expect([r.row.canonical_owner, r.row.show_on_sites]).toEqual([owner, ['ab', 'et']])
+    }
+  })
+
+  it('reads only the two owners, never a default (D395)', () => {
+    expect([noteOwnerOf('accountingbody'), noteOwnerOf('ethiotax')]).toEqual(['accountingbody', 'ethiotax'])
+    for (const bad of [undefined, null, '', 'EthioTax', 'ethiotax.com', 'ab', 'et', 1, ['ethiotax'], { owner: 'ethiotax' }]) expect(noteOwnerOf(bad)).toBeNull()
   })
 
   it('refuses an answer whose title gives no address', () => {
@@ -145,7 +162,7 @@ describe('the row', () => {
     if (!made.ok) throw new Error(made.message)
     const compiled = compilePrompt(made.brief)
     if (!isCompiled(compiled)) throw new Error('not compiled')
-    expect(noteRowOf(documentOutput(compiled, '£ — £'), compiled, REGISTRY, new Date())).toEqual({ ok: false, message: WORDING.notPublishable })
+    expect(noteRowOf(documentOutput(compiled, '£ — £'), compiled, REGISTRY, new Date(), 'accountingbody')).toEqual({ ok: false, message: WORDING.notPublishable })
   })
 })
 

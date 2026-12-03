@@ -10,6 +10,7 @@ import {
   needsDate,
   noteBodies,
   noteChoicesOf,
+  ownerHome,
   publishedNoteOf,
   subjectOf,
   topicReady,
@@ -19,6 +20,15 @@ import {
 } from './notes-view'
 
 const FORM: NoteForm = { ...initialNoteForm('2026-12-02'), topic: 'Accruals at the year end' }
+
+describe('the canonical owner (D395)', () => {
+  it('starts unchosen, stays out of the prompt, and names the home domain once published', () => {
+    expect(initialNoteForm('2026-12-02').owner).toBe('')
+    expect(Object.keys(noteChoicesOf({ ...FORM, owner: 'ethiotax' }))).not.toContain('canonicalOwner')
+    expect(noteChoicesOf({ ...FORM, owner: 'ethiotax' })).toEqual(noteChoicesOf({ ...FORM, owner: 'accountingbody' }))
+    expect([ownerHome('accountingbody'), ownerHome('ethiotax')]).toEqual(['accountingbody.com', 'ethiotax.com'])
+  })
+})
 
 describe('the notes tab choices', () => {
   it('offers exactly the eleven document types and gives every guide its engine subject', () => {
@@ -84,7 +94,7 @@ describe('the form', () => {
     expect(noteBodies.prompt(c)).toEqual({ mode: 'document', ...c })
     expect(noteBodies.check(c, { door: 'copy', answer: 'x' })).toEqual({ mode: 'document', ...c, door: 'copy', answer: 'x' })
     expect(noteBodies.generate(c)).toEqual({ kind: 'document', ...c })
-    expect(noteBodies.publish(c, { door: 'generate', answer: 'y' })).toEqual({ ...c, door: 'generate', answer: 'y' })
+    expect(noteBodies.publish(c, { door: 'generate', answer: 'y' }, 'ethiotax')).toEqual({ ...c, canonicalOwner: 'ethiotax', door: 'generate', answer: 'y' })
   })
 })
 
@@ -92,18 +102,23 @@ describe('publishing', () => {
   const result = (ready: boolean): NoteCheckResult => ({ card: { ok: ready, score: 100, problems: [], warnings: [], notChecked: [] }, preview: null, ready, publishProblem: null })
 
   it('is open only for a ready check of the answer as it is now', () => {
-    expect(canPublishNote({ busy: false, answer: 'a', result: result(true), checked: { door: 'copy', answer: 'a' } })).toBe(true)
-    expect(canPublishNote({ busy: false, answer: 'a changed', result: result(true), checked: { door: 'copy', answer: 'a' } })).toBe(false)
-    expect(canPublishNote({ busy: false, answer: '', result: result(true), checked: { door: 'generate', answer: 'raw' } })).toBe(true)
-    expect(canPublishNote({ busy: true, answer: 'a', result: result(true), checked: { door: 'copy', answer: 'a' } })).toBe(false)
-    expect(canPublishNote({ busy: false, answer: 'a', result: result(false), checked: { door: 'copy', answer: 'a' } })).toBe(false)
-    expect(canPublishNote({ busy: false, answer: 'a', result: null, checked: null })).toBe(false)
+    expect(canPublishNote({ busy: false, answer: 'a', result: result(true), checked: { door: 'copy', answer: 'a' }, owner: 'accountingbody' })).toBe(true)
+    expect(canPublishNote({ busy: false, answer: 'a changed', result: result(true), checked: { door: 'copy', answer: 'a' }, owner: 'accountingbody' })).toBe(false)
+    expect(canPublishNote({ busy: false, answer: '', result: result(true), checked: { door: 'generate', answer: 'raw' }, owner: 'ethiotax' })).toBe(true)
+    expect(canPublishNote({ busy: true, answer: 'a', result: result(true), checked: { door: 'copy', answer: 'a' }, owner: 'accountingbody' })).toBe(false)
+    expect(canPublishNote({ busy: false, answer: 'a', result: result(false), checked: { door: 'copy', answer: 'a' }, owner: 'accountingbody' })).toBe(false)
+    expect(canPublishNote({ busy: false, answer: 'a', result: null, checked: null, owner: 'accountingbody' })).toBe(false)
+    // D395: never without a chosen owner
+    expect(canPublishNote({ busy: false, answer: 'a', result: result(true), checked: { door: 'copy', answer: 'a' }, owner: '' })).toBe(false)
   })
 
-  it('reads only a real ID and a study page path from the answer', () => {
-    expect(publishedNoteOf({ contentId: 'AB-ART-02018', slug: 's', path: '/study/financial-accounting/s-1' })).toEqual({ contentId: 'AB-ART-02018', path: '/study/financial-accounting/s-1' })
-    for (const body of [null, {}, { contentId: 'AB-ART-02018' }, { contentId: 'X', path: '/study/a/b' }, { contentId: 'AB-ART-02018', path: 'https://evil.example/x' },
-      { contentId: 'AB-ART-02018', path: '//evil.example/study/a/b' }, { contentId: 'AB-ART-02018', path: '/study/a/b?x=1' }, { contentId: 'AB-ART-02018', path: 'javascript:alert(1)' }]) {
+  it('reads only a real ID, a study page path and one of the two owners from the answer', () => {
+    expect(publishedNoteOf({ contentId: 'AB-ART-02018', slug: 's', path: '/study/financial-accounting/s-1', canonicalOwner: 'ethiotax' }))
+      .toEqual({ contentId: 'AB-ART-02018', path: '/study/financial-accounting/s-1', owner: 'ethiotax' })
+    const ok = { contentId: 'AB-ART-02018', path: '/study/a/b', canonicalOwner: 'accountingbody' }
+    for (const body of [null, {}, { contentId: 'AB-ART-02018' }, { ...ok, contentId: 'X' }, { ...ok, path: 'https://evil.example/x' },
+      { ...ok, path: '//evil.example/study/a/b' }, { ...ok, path: '/study/a/b?x=1' }, { ...ok, path: 'javascript:alert(1)' },
+      { ...ok, canonicalOwner: undefined }, { ...ok, canonicalOwner: 'EthioTax' }, { ...ok, canonicalOwner: '' }]) {
       expect(publishedNoteOf(body)).toBeNull()
     }
   })

@@ -49,6 +49,12 @@ export const ETICPA_MODULE_OPTIONS = [
   { id: 'level-2/assurance-controls-ethics', label: 'Level 2 · Assurance, Controls & Ethics' },
 ] as const
 
+/** The two canonical owners (D272, D394): the site Google treats as an item's home. */
+export const OWNER_OPTIONS = [
+  { id: 'accountingbody', label: 'AccountingBody · global content' },
+  { id: 'ethiotax', label: 'EthioTax · Ethiopia-specific content' },
+] as const
+
 export const WORDING = {
   // Approved (D379, D370)
   menuLabel: 'Content Studio',
@@ -145,7 +151,13 @@ export const WORDING = {
   where: (category: string) => `Study › ${category} · both sites`,
   previewPage: 'Preview the page',
   hidePreview: 'Hide the preview',
-  notePublished: (id: string) => `Published: ${id}. It is on both sites.`,
+  // D395: the canonical owner is chosen for every note and guide (D394; texts shown to the owner by picture)
+  ownerLabel: 'Canonical owner',
+  ownerChoose: 'Choose the owner',
+  ownerOptions: OWNER_OPTIONS,
+  ownerHelp: "The site Google treats as this page's home. Both sites still show it.",
+  ownerNeeded: 'Choose the canonical owner before you publish.',
+  notePublished: (id: string, home: string) => `Published: ${id}. It is on both sites. Its home is ${home}.`,
   openPage: 'Open the page',
 } as const
 

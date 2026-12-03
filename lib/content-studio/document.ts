@@ -151,12 +151,20 @@ export function documentPreview(output: DocumentOutput, compiled: CompiledPrompt
 
 export type NoteRow = Record<string, unknown> & { title: string; slug: string; category: string }
 
+/** The canonical owner of a new note (D272, D394, D395): chosen for every note, never defaulted. */
+export type NoteOwner = 'accountingbody' | 'ethiotax'
+
+export function noteOwnerOf(value: unknown): NoteOwner | null {
+  return value === 'accountingbody' || value === 'ethiotax' ? value : null
+}
+
 /** The articles row of a checked answer, without its content_id (given at publish). */
 export function noteRowOf(
   output: DocumentOutput,
   compiled: CompiledPrompt,
   registry: RegistryColumns,
   now: Date,
+  owner: NoteOwner,
 ): Made<{ row: NoteRow }> {
   const notReady = { ok: false as const, message: WORDING.notPublishable }
   const brief = compiled.brief
@@ -190,6 +198,7 @@ export function noteRowOf(
       category: article.category,
       category_title: article.category_title,
       exam_body: [],
+      // Both sites show it; the owner's site code is in the list, so lib/canonical.ts trusts the owner.
       show_on_sites: ['ab', 'et'],
       featured_image_url: null,
       seo_title: article.seo_title,
@@ -200,7 +209,7 @@ export function noteRowOf(
       last_reviewed: null,
       status: 'published',
       platform: 'ab',
-      canonical_owner: 'accountingbody',
+      canonical_owner: owner,
       wp_id: null,
       ai_summary: summary,
       ai_key_terms: output.keyTerms,

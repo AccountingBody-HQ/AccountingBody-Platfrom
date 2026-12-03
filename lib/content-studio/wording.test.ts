@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseReviewerNotes } from '@/lib/content-engine'
 import { REGISTRY_INVALID } from '@/lib/question-registry'
-import { ETICPA_MODULE_OPTIONS, LEVEL_OPTIONS, NO_MODULE_LABEL, SUBJECT_OPTIONS, TYPE_OPTIONS, WORDING } from './wording'
+import { ETICPA_MODULE_OPTIONS, LEVEL_OPTIONS, NO_MODULE_LABEL, OWNER_OPTIONS, SUBJECT_OPTIONS, TYPE_OPTIONS, WORDING } from './wording'
 
 // The owner's approved texts (D379, D370, D384), copied here character for character.
 const APPROVED: Record<string, string> = {
@@ -86,13 +86,18 @@ const NEW: Record<string, string> = {
   noteDateHelp: 'Tax rules change. The note is written as at this date.',
   writingNote: 'Writing the note…',
   hidePreview: 'Hide the preview',
+  // D395 (shown to the owner by picture)
+  ownerLabel: 'Canonical owner',
+  ownerChoose: 'Choose the owner',
+  ownerHelp: "The site Google treats as this page's home. Both sites still show it.",
+  ownerNeeded: 'Choose the canonical owner before you publish.',
 }
 
 const APPROVED_FUNCTIONS = [
   'subjectLine', 'otherTitle', 'eticpaMissing', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
-const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions']
+const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions']
 const NEW_FUNCTIONS = ['questionLabel']
 
 describe('the Content Studio wording', () => {
@@ -115,7 +120,7 @@ describe('the Content Studio wording', () => {
     expect(WORDING.published('AB-QZ-00183', 20)).toBe('Published: AB-QZ-00183 · 20 questions. It is on both sites.')
     expect(NO_MODULE_LABEL).toBe('Accounting Body')
     expect(WORDING.where('Financial Accounting')).toBe('Study › Financial Accounting · both sites')
-    expect(WORDING.notePublished('AB-ART-02018')).toBe('Published: AB-ART-02018. It is on both sites.')
+    expect(WORDING.notePublished('AB-ART-02018', 'ethiotax.com')).toBe('Published: AB-ART-02018. It is on both sites. Its home is ethiotax.com.')
   })
 
   it('has the eleven types, ten subjects and five ETICPA modules of the notes tab', () => {
@@ -133,6 +138,13 @@ describe('the Content Studio wording', () => {
       'Level 2 · Management Accounting', 'Level 2 · Assurance, Controls & Ethics',
     ])
     expect([WORDING.typeOptions, WORDING.subjectOptions, WORDING.moduleOptions]).toEqual([TYPE_OPTIONS, SUBJECT_OPTIONS, ETICPA_MODULE_OPTIONS])
+  })
+
+  it('offers the two canonical owners in order, with nothing preselected (D395)', () => {
+    expect(OWNER_OPTIONS.map(o => [o.id, o.label])).toEqual([
+      ['accountingbody', 'AccountingBody · global content'], ['ethiotax', 'EthioTax · Ethiopia-specific content'],
+    ])
+    expect(WORDING.ownerOptions).toBe(OWNER_OPTIONS)
   })
 
   it('has the six level options in order', () => {
