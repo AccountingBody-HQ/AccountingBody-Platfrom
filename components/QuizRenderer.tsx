@@ -574,7 +574,7 @@ function QuestionItem({ entry, index, submitted, answers, writing, revealed, set
           {submitted && isExplainerHref(q.explainer_href) && (
             <a href={q.explainer_href} target="_blank" rel="noopener"
               className="inline-flex items-center gap-1 mt-3 text-sm font-semibold text-navy-950 underline underline-offset-4 hover:text-navy-700 transition-colors">
-              Read the full explanation <span aria-hidden="true">→</span><span className="sr-only"> (opens in a new tab)</span>
+              Read the full explanation <span aria-hidden="true">→</span><span className="sr-only"> of question {index + 1} (opens in a new tab)</span>
             </a>
           )}
 
