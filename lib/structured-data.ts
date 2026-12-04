@@ -169,6 +169,34 @@ export function quizSchema({
   }
 }
 
+// A question explainer page (D401): its title and summary only — never the
+// question, its options or its answer (the same rule as quizSchema, D350 E).
+export function explainerSchema({
+  name,
+  description,
+  url,
+  set,
+  isEthioTax,
+}: {
+  name:         string
+  description?: string
+  url:          string
+  set:          { name: string; url: string }
+  isEthioTax:   boolean
+}) {
+  return {
+    '@context':           CONTEXT,
+    '@type':              'LearningResource',
+    name,
+    ...(description ? { description } : {}),
+    url,
+    learningResourceType: 'explanation',
+    isAccessibleForFree:  true,
+    isPartOf:             { '@type': 'Quiz', name: set.name, url: set.url },
+    provider:             organisation(isEthioTax),
+  }
+}
+
 export function webPageSchema({
   type,
   name,

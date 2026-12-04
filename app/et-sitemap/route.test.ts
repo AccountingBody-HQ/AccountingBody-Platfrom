@@ -57,7 +57,7 @@ describe('/et-sitemap GET', () => {
       // Not confirmed (no 'et' in its sites): not EthioTax's, so neither it nor its set is listed.
       { slug: 'unconfirmed', updated_at: '2026-12-01T00:00:00Z', category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab'] },
     ]
-    DB.rows.question_sets = [{ slug: 'et-vat-practice-questions', updated_at: '2026-12-02T00:00:00Z', article_slug: 'et-vat' }]
+    DB.rows.question_sets = [{ id: 's-et', slug: 'et-vat-practice-questions', updated_at: '2026-12-02T00:00:00Z', article_slug: 'et-vat' }]
 
     const res = await GET()
     const xml = await res.text()
@@ -68,7 +68,34 @@ describe('/et-sitemap GET', () => {
     expect(xml).toContain('<lastmod>2026-12-02T00:00:00.000Z</lastmod>')
     expect(xml).not.toContain('unconfirmed')
     expect(DB.reads.find(r => r.table === 'question_sets')?.in).toEqual(['et-vat'])
+    // D401: the explainers of those sets are read (none here)
+    expect(DB.reads.find(r => r.table === 'question_explainers')?.in).toEqual(['s-et'])
     expect(xml.match(/<url>/g)).toHaveLength(29 + 2)
+  })
+
+  it('lists the published explainers of its practice sets at their own addresses (D401)', async () => {
+    const { GET } = await import('./route')
+    const jobs = await import('@/lib/jobs')
+    vi.mocked(jobs.getJobSitemapEntries).mockResolvedValue({ ok: true, entries: [] })
+    DB.rows.articles = [{ slug: 'et-vat', updated_at: '2026-12-01T00:00:00Z', category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] }]
+    DB.rows.question_sets = [{ id: 's-et', slug: 'et-vat-practice-questions', updated_at: '2026-12-02T00:00:00Z', article_slug: 'et-vat' }]
+    DB.rows.question_explainers = [{ set_id: 's-et', slug: 'how-to-charge-vat-on-a-mixed-supply', updated_at: '2026-12-06T00:00:00Z' }]
+
+    const xml = await (await GET()).text()
+
+    expect(xml).toContain('<loc>https://ethiotax.com/practice-questions/et-vat-practice-questions/explained/how-to-charge-vat-on-a-mixed-supply</loc>')
+    expect(xml).toContain('<lastmod>2026-12-06T00:00:00.000Z</lastmod>')
+    expect(xml.match(/<url>/g)).toHaveLength(29 + 3)
+  })
+
+  it('reads no explainers when ethiotax.com owns no practice set', async () => {
+    const { GET } = await import('./route')
+    const jobs = await import('@/lib/jobs')
+    vi.mocked(jobs.getJobSitemapEntries).mockResolvedValue({ ok: true, entries: [] })
+    DB.rows.articles = [{ slug: 'et-vat', updated_at: '2026-12-01T00:00:00Z', category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] }]
+
+    expect((await GET()).status).toBe(200)
+    expect(DB.reads.map(r => r.table)).toEqual(['articles', 'question_sets'])
   })
 
   it('reads no practice sets when ethiotax.com owns no note', async () => {
@@ -80,7 +107,7 @@ describe('/et-sitemap GET', () => {
     expect(DB.reads.map(r => r.table)).toEqual(['articles'])
   })
 
-  it('answers 500 that is never cached when the notes or the sets read fails', async () => {
+  it('answers 500 that is never cached when the notes, the sets or the explainers read fails', async () => {
     const { GET } = await import('./route')
     const jobs = await import('@/lib/jobs')
     vi.mocked(jobs.getJobSitemapEntries).mockResolvedValue({ ok: true, entries: [] })
@@ -90,6 +117,13 @@ describe('/et-sitemap GET', () => {
 
     DB.fail = { question_sets: true }
     DB.rows.articles = [{ slug: 'et-vat', updated_at: '2026-12-01T00:00:00Z', category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] }]
+    res = await GET()
+    expect([res.status, res.headers.get('cache-control')]).toEqual([500, 'no-store'])
+    expect(await res.text()).not.toContain('<urlset')
+
+    // D401: a failed explainer read is a 500 too, not a list that leaves them out
+    DB.fail = { question_explainers: true }
+    DB.rows.question_sets = [{ id: 's-et', slug: 'et-vat-practice-questions', updated_at: '2026-12-02T00:00:00Z', article_slug: 'et-vat' }]
     res = await GET()
     expect([res.status, res.headers.get('cache-control')]).toEqual([500, 'no-store'])
     expect(await res.text()).not.toContain('<urlset')

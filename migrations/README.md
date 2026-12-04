@@ -55,6 +55,7 @@ jobs  job_providers  provider_runs  job_applications
 employer_briefs  job_seeker_registrations  firms_applications
 site_counts  job_similar  admin_recycle_bin
 question_sets  questions  question_cases
+question_explainers
 ```
 
 `question_sets` (one row per practice question set: its title, web address,
@@ -65,6 +66,11 @@ explanation) is owned here (owner approval D339).
 
 `question_cases` (the case texts that scenario questions of a set refer to) is
 owned here (owner approval D339).
+
+`question_explainers` (added by `0039`: one teaching page per practice
+question, with its own address, title, blocks, page HTML and quality record)
+is owned here (owner approval D401). Only the Content Studio's publish route
+writes it; the public explainer page and the sitemaps read it on the server.
 
 `admin_recycle_bin` (added by `0027`) holds a full copy of anything the admin
 area deletes or a Course Factory save replaces; only the admin routes write
@@ -129,6 +135,8 @@ extend a migration here to touch another product's tables.
 | `0036_articles_engine_registry.sql` | **Not applied when committed; run once by the E3 database step after a fresh backup and before the E3 release is merged (D373, D383). The outcome is recorded in ab-control.** Adds seven empty columns to `articles` — `content_blocks` (the blocks a Content Studio note was written in; the page itself stays the safe HTML in `content`), `blueprint`, `prompt_id`, `prompt_version`, `model`, `quality_score` and `valid_as_at` — with six CHECK rules, for the record of study notes and guides made in the Content Studio. No existing value, row, table, policy, grant or trigger changes; nothing is backfilled and no column has a default. Part A is a read-only check (it also counts, read-only, the published notes per study category), Part B the change (one transaction that stops itself if a column already exists or a browser role has rights on the table), Part C the undo (owner approval only, together with a rollback of the E3 release). |
 | `0037_note_link_repairs.sql` | **Not applied when committed; run once by the E4a database step after a fresh backup and before the E4a release is merged (D373 batch E4, D389). The outcome is recorded in ab-control.** Repairs 83 links in 68 published study notes that pointed to notes that do not exist: 78 now point to the existing note on the same subject and 5 are removed with their words kept. Only the `content` column of those 68 notes changes, only at the 79 listed link texts, and only if each note is exactly as read on 2 Dec 2026 (checked by md5 before and after); `updated_at` is not touched. Part A is a read-only check (it also counts broken note links: 83 before, 0 after), Part B the change (one transaction that stops itself if anything differs), Part C the undo (restore the 68 notes' content from the backup taken just before; owner approval only). |
 | `0038_note_repeated_titles.sql` | **Not applied when committed; run once by the D391 database step after a fresh backup and before the D391 release is merged (D391). The outcome is recorded in ab-control.** In notes made by the Content Studio (`blueprint` is set), removes a heading that comes straight after a section title and only repeats it (ignoring case, runs of spaces and a closing colon or full stop), with the line break before it, so each title shows once; the result is exactly what the D391 renderer writes for the same answer. Only the `content` column of those notes changes; `content_blocks` and `updated_at` are not touched; notes not made by the Content Studio are never touched. Part A is a read-only check (it counts the notes and repeated headings, and lists each Content Studio note's md5), Part B the change (one transaction that checks every note's result and stops itself unless 1 to 50 notes need it), Part C the undo (restore those notes' content from the backup taken just before; owner approval only). |
+| `0039_question_explainers.sql` | **Not applied when committed; run once by the E4b-1 database step after a fresh backup and before the E4b-1 release is merged (D401). The outcome is recorded in ab-control.** Adds ONE new, empty table `question_explainers` (one explainer page per practice question: its set, address, title, summary, page HTML, blocks, quality record, status and dates) with fourteen rules (one explainer per question, one address per set, formats and ranges), row level security on with no policy, and no rights for the browser roles anon and authenticated. No existing table, row, column, policy, grant or trigger changes. Part A is a read-only check, Part B the change (one transaction that stops itself if the table already exists and checks its own result), Part C the undo (owner approval only, together with a rollback of the E4b-1 release). |
+| `0040_question_explainers_server_rights.sql` | **Not applied when committed; run once by the E4b-1 database step after a fresh backup and after 0039, before the E4b-1 release is merged (D404).** Gives the site's server role (service_role) SELECT and INSERT on `question_explainers` — since D231 the Data API does not expose new tables automatically, so every new table needs its rights given explicitly. No UPDATE or DELETE, no right for anon or authenticated, nothing else changes; the Data API reloads its schema at COMMIT. Part A is a read-only check, Part B the change (one transaction that stops itself unless the table exists with no server or browser rights, and checks its own result), Part C the undo (owner approval only, together with a rollback of the E4b-1 release). |
 
 ## Compare with the live database before any replace
 

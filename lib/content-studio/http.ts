@@ -8,6 +8,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { nextArticleContentId } from '@/lib/article-content-id'
 import { refreshArticleCaches } from '@/lib/article-cache'
+import { explainerPath } from '@/lib/explainer'
 import { resolveArticlePath } from '@/lib/article-path'
 import { checkRead } from '@/lib/db-check'
 import {
@@ -16,6 +17,7 @@ import {
   earlierQuestionsOf,
   extractJson,
   isCompiled,
+  LEVEL_IDS,
   mergeStepAnswers,
   parseReviewerNotes,
   planSteps,
@@ -24,6 +26,7 @@ import {
 } from '@/lib/content-engine'
 import type { Brief, CompiledPrompt, Finding, Scorecard } from '@/lib/content-engine'
 import { alreadyHasSetMessage } from '@/lib/question-publish-checks'
+import { refreshExplainerCaches } from '@/lib/question-cache'
 import { parseRegistry } from '@/lib/question-registry'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
@@ -41,6 +44,7 @@ import {
 } from './config'
 import { estimateUsd, formatUsd, stepInputSizes } from './cost'
 import { documentBrief, documentPreview, noteOwnerOf, noteRowOf, parseDocumentChoices } from './document'
+import { explainerBrief, explainerRowOf, readExplainerTarget } from './explainer'
 import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
 import { buildPlan, moduleTitleOf } from './plan'
 import { publishPayloadOf, type Door } from './publish'
@@ -68,6 +72,7 @@ export const FIELDS = {
   promptDocument: ['mode', ...DOCUMENT_FIELDS],
   checkDocument: ['mode', ...DOCUMENT_FIELDS, 'door', 'answer'],
   generateDocument: ['kind', ...DOCUMENT_FIELDS],
+  publishExplainer: ['questionId', 'level', 'validAsAt', 'door', 'answer'],
 } as const
 
 // ── Answers ──────────────────────────────────────────────────────────────────
@@ -506,6 +511,79 @@ export async function handlePublishNote(req: NextRequest): Promise<NextResponse>
       slug,
       path: resolveArticlePath({ slug, category: row.category }),
       canonicalOwner: owner,
+    })
+  })
+}
+
+// ── Question explainers (E4b-1, D401) ────────────────────────────────────────
+
+/**
+ * Publishes a question explainer: reads the question, its published set and
+ * the set's study note from the database, rebuilds the brief, checks the
+ * answer again on the server, makes the page HTML here and inserts one row.
+ * One explainer per question, and one address per set: a second explainer or
+ * a title already used in the set is refused, never given a suffix. Its home
+ * site is its set's (its study note's, D396), so nothing about it is chosen here.
+ */
+export async function handlePublishExplainer(req: NextRequest): Promise<NextResponse> {
+  if (!(await isAuthenticated(req))) return signedOutResponse()
+  return guarded(async () => {
+    const body = await readBody(req)
+    onlyFields(body, FIELDS.publishExplainer)
+    const door = body.door
+    if (door !== 'copy' && door !== 'generate') throw bad()
+    const level = body.level
+    if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) throw bad()
+    if (body.validAsAt !== undefined && typeof body.validAsAt !== 'string') throw bad()
+    const answer = answerText(body.answer)
+
+    const read = await readExplainerTarget(body.questionId)
+    if (read.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
+    if (read.kind === 'refused') throw new Refusal(read.status, read.message)
+    const { target } = read
+    const made = explainerBrief(target.note, target.question, target.difficulty, {
+      level: level as (typeof LEVEL_IDS)[number],
+      ...(typeof body.validAsAt === 'string' ? { validAsAt: body.validAsAt } : {}),
+    })
+    if (!made.ok) throw new Refusal(400, made.message)
+    const compiled = compilePrompt(made.brief)
+    if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
+    const card = runGate(answer, compiled)
+    const output = card.output
+    if (!card.ok || !output || !('explainer' in output)) throw new Refusal(400, WORDING.notReady)
+    const registry = parseRegistry({
+      promptId: compiled.promptId,
+      promptVersion: compiled.promptVersion,
+      model: door === 'generate' ? STUDIO_MODEL : OUTSIDE_AI_MODEL,
+      qualityScore: card.score,
+    })
+    if (!registry.ok || !registry.columns) throw new Refusal(500, WORDING.somethingWrong)
+    const rowMade = explainerRowOf(output, compiled, registry.columns, new Date(), { questionId: target.questionId, setId: target.setId })
+    if (!rowMade.ok) throw new Refusal(400, rowMade.message)
+    const { row } = rowMade
+
+    const supabase = getServerSupabase('admin')
+    const existing = checkRead(
+      await supabase.from('question_explainers').select('question_id, slug').eq('set_id', target.setId),
+      'content studio: explainers of the set',
+    )
+    if (!existing.ok) throw new Refusal(500, WORDING.somethingWrong)
+    const rows = (existing.data ?? []) as Record<string, unknown>[]
+    if (rows.some(r => r.question_id === target.questionId)) throw new Refusal(409, WORDING.explainerExists)
+    if (rows.some(r => r.slug === row.slug)) throw new Refusal(409, WORDING.explainerTitleTaken)
+
+    const { data, error } = await supabase.from('question_explainers').insert(row).select('slug').single()
+    if (error && error.code === '23505') {
+      const byQuestion = error.message.includes('one_per_question')
+      throw new Refusal(409, byQuestion ? WORDING.explainerExists : WORDING.explainerTitleTaken)
+    }
+    if (error || !data) throw new Error('content studio: explainer insert failed')
+    const slug = typeof data.slug === 'string' ? data.slug : row.slug
+    refreshExplainerCaches([target.setId])
+    return reply({
+      slug,
+      path: explainerPath(target.setSlug, slug),
+      home: target.note.home,
     })
   })
 }

@@ -3,6 +3,7 @@
 // computed before the text is written, so it is part of the text, and the
 // same brief always gives the same id and the same text.
 import { blueprintFor, sectionsFor, type BlueprintChoice } from './blueprints/index'
+import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { QUESTION_COUNT_DEFAULT, validateBrief } from './brief'
 import { canonicalJson, sha16 } from './canonical'
 import { PACKS_FINGERPRINT } from './packs/index'
@@ -101,6 +102,8 @@ function structureBlock(brief: Brief, choice: BlueprintChoice, sections: Bluepri
     const lines = [
       `Write one list of blocks in "explainer.blocks", ${blueprint.totalWords.min} to ${blueprint.totalWords.max} words in total.`,
       ...blueprint.rules.map(r => `- ${r}`),
+      // D401: the title is the explainer page's heading (kept out of the blueprint, so no other prompt changes).
+      `- The title is the page's heading: up to ${EXPLAINER_TITLE_MAX} characters, naming the skill the question tests (for example "How to measure a restoration provision"), never its answer or the correct option.`,
     ]
     if (q) {
       lines.push('', 'THE QUESTION TO EXPLAIN:', q.questionText, '', 'Its options (refer to them by their content only):')

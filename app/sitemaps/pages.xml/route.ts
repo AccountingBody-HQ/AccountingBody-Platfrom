@@ -3,6 +3,7 @@ import { getPagesSitemapContent } from '@/lib/db'
 import { contentOwner, ownerUrl, questionSetOwner, resolveArticleCanonicalUrl } from '@/lib/canonical'
 import { buildUrlset, type UrlsetEntry } from '@/lib/sitemap-chunks'
 import { getOpenMockExamSubjects } from '@/lib/mock-exam-subjects'
+import { explainerPath } from '@/lib/explainer'
 
 const AB_BASE_URL = 'https://accountingbody.com'
 
@@ -25,7 +26,7 @@ export async function GET() {
       headers: { 'Cache-Control': 'no-store' },
     })
   }
-  const { articles, questionSets, courses } = result
+  const { articles, questionSets, explainers, courses } = result
   // The open mock-exam subjects, in the hub's order; a subject still under
   // 50 questions ("Coming soon") is left out (lib/mock-exam-subjects.ts).
   const mockExamSubjects = await getOpenMockExamSubjects()
@@ -67,6 +68,7 @@ export async function GET() {
 
   // A set takes its study note's owner (D396); a note not in this list keeps accountingbody.
   const noteBySlug = new Map(articles.map(a => [a.slug, a]))
+  const setById = new Map(questionSets.map(p => [p.id, p]))
 
   const entries: UrlsetEntry[] = [
     ...staticPages,
@@ -84,6 +86,17 @@ export async function GET() {
       changeFrequency: 'monthly' as const,
       priority:        0.65,
     })),
+    // A question explainer follows its practice set's owner (D401, D396).
+    ...explainers.flatMap(e => {
+      const set = setById.get(e.set_id)
+      if (!set || questionSetOwner(set.article_slug ? noteBySlug.get(set.article_slug) : null) !== 'accountingbody') return []
+      return [{
+        url:             `${AB_BASE_URL}${explainerPath(set.slug, e.slug)}`,
+        lastModified:    new Date(e.updated_at ?? Date.now()),
+        changeFrequency: 'monthly' as const,
+        priority:        0.6,
+      }]
+    }),
     // The same owner rule as the course and lesson pages' own canonicals (D272);
     // a lesson takes its course's owner and date.
     ...courses.filter(c => contentOwner(c) === 'accountingbody').flatMap(c => [

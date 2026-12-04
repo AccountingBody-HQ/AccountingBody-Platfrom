@@ -7,6 +7,7 @@ import { reportServerError } from '@/lib/report-error'
 import { readPaged, readPagedIn } from '@/lib/mock-exam-pool'
 import { MOCK_EXAM_SUBJECTS, findMockExamSubject } from '@/lib/mock-exam-subjects'
 import { errorCode } from '@/lib/recycle-bin'
+import type { SitemapExplainer } from '@/lib/explainer'
 
 // Every function in this file that has a caller serves public pages, so all
 // use the public read limit (the default), except the whole-table counts,
@@ -165,6 +166,7 @@ export interface PagesSitemapArticle {
 }
 
 export interface PagesSitemapQuestionSet {
+  id:           string
   slug:         string
   updated_at:   string | null
   article_slug: string | null
@@ -179,7 +181,7 @@ export interface PagesSitemapCourse {
 }
 
 export type PagesSitemapContent =
-  | { ok: true; articles: PagesSitemapArticle[]; questionSets: PagesSitemapQuestionSet[]; courses: PagesSitemapCourse[] }
+  | { ok: true; articles: PagesSitemapArticle[]; questionSets: PagesSitemapQuestionSet[]; explainers: SitemapExplainer[]; courses: PagesSitemapCourse[] }
   | { ok: false }
 
 type PagesSitemapCourseRow = Omit<PagesSitemapCourse, 'lessonSlugs'> & { id: string }
@@ -235,19 +237,26 @@ export async function getPagesSitemapContent(): Promise<PagesSitemapContent> {
 
   const questionSetsRead = await supabase
     .from('question_sets')
-    .select('slug, updated_at, article_slug')
+    .select('id, slug, updated_at, article_slug')
     .eq('status', 'published')
     .eq('platform', 'ab')
 
+  // Published question explainers (D401); each follows its set's owner.
+  const explainersRead = await supabase
+    .from('question_explainers')
+    .select('set_id, slug, updated_at')
+    .eq('status', 'published')
+
   try {
-    const problem = articlesRead.error ?? questionSetsRead.error
-    if (problem || !articlesRead.data || !questionSetsRead.data) {
+    const problem = articlesRead.error ?? questionSetsRead.error ?? explainersRead.error
+    if (problem || !articlesRead.data || !questionSetsRead.data || !explainersRead.data) {
       throw readProblem(problem ? 'sitemap pages read failed' : 'sitemap pages read returned no data', problem ?? {})
     }
     return {
       ok:           true,
       articles:     articlesRead.data as PagesSitemapArticle[],
       questionSets: questionSetsRead.data as PagesSitemapQuestionSet[],
+      explainers:   explainersRead.data as SitemapExplainer[],
       courses:      await readSitemapCourses(supabase),
     }
   } catch (err) {

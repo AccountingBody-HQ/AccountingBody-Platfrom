@@ -619,7 +619,7 @@ describe('G9 /et-sitemap lists only what ethiotax.com owns', () => {
       ['order', 'updated_at', { ascending: false }],
       // D396: the practice sets of the ethiotax.com-owned notes only
       ['from', 'question_sets'],
-      ['select', 'slug, updated_at, article_slug'],
+      ['select', 'id, slug, updated_at, article_slug'],
       ['eq', 'status', 'published'],
       ['eq', 'platform', 'ab'],
       ['in', 'article_slug', ['vat-et']],
@@ -652,6 +652,7 @@ describe('G10 the Accounting Body sitemaps leave out what ethiotax.com owns', ()
         { slug: 'et-art', updated_at: '2026-10-01T00:00:00Z', category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] },
       ],
       questionSets: [],
+      explainers: [],
       courses: [
         { slug: 'shared-course', updated_at: null, canonical_owner: 'accountingbody', show_on_sites: ['ab', 'et'], lessonSlugs: ['intro'] },
         { slug: 'et-course', updated_at: null, canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'], lessonSlugs: ['intro'] },

@@ -3,6 +3,7 @@
 // word of the answer, never checks facts (owner decision D335) and never
 // throws.
 import { blueprintFor, sectionsFor } from './blueprints/index'
+import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { blocksToText, countWords, describePath, isRecord, validateBlocks } from './blocks'
 import { isIsoDate } from './brief'
 import { BANNED_OPTIONS, LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS, SUMMARY_COUNT_PATTERN } from './packs/assessment'
@@ -479,6 +480,9 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       stats.blocks = blocks.length
       stats.words = countWords(blocksToText(blocks))
       checkTotalWords(r, stats.words, choice.blueprint.totalWords, 'explainer')
+      if (typeof value.title === 'string' && value.title.trim().length > EXPLAINER_TITLE_MAX) {
+        r.error('envelope.fields', `The explainer's title is ${value.title.trim().length} characters; it must be at most ${EXPLAINER_TITLE_MAX}.`, 'title')
+      }
     } else if (payload === 'questionSet' && isRecord(part)) {
       const q = checkQuestions(r, part, compiled)
       texts.push(...q.texts)

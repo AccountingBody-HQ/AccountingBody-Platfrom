@@ -133,7 +133,8 @@ describe('F4: brand-aware hero glow', () => {
       expect(bare, f).not.toMatch(/#3a4f9a/i)
       uses += s.split(GLOW).length - 1 + s.split(GLOW_SEARCH).length - 1
     }
-    expect(uses).toBe(22)
+    // 23 since E4b-1 (D401): the question explainer page's hero uses the same glow.
+    expect(uses).toBe(23)
   })
   it('privacy policy and disclaimer use the same glow on both sites (no separate gold glow)', () => {
     for (const f of ['app/privacy-policy/page.tsx', 'app/disclaimer/page.tsx']) {

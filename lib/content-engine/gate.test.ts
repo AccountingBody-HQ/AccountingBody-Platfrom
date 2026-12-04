@@ -196,6 +196,20 @@ describe('more gate rules', () => {
     expect(runGate(explainerOutput(EXPLAINER, 380), EXPLAINER).findings.map(f => `${f.check}:${f.severity}`)).toEqual(['words.total:warning'])
     expect(runGate(explainerOutput(EXPLAINER, 1200), EXPLAINER).findings.map(f => `${f.check}:${f.severity}`)).toEqual(['words.total:error'])
   })
+
+  it('an explainer title over 90 characters is an error; 90 is allowed (D401: it is the page heading)', () => {
+    const ninety = explainerOutput(EXPLAINER)
+    ninety.title = 'A'.repeat(90)
+    expect(runGate(ninety, EXPLAINER).findings).toEqual([])
+    const long = explainerOutput(EXPLAINER)
+    long.title = 'A'.repeat(91)
+    expect(runGate(long, EXPLAINER).findings.map(f => `${f.check}:${f.severity}:${f.path}:${f.message}`)).toEqual([
+      "envelope.fields:error:title:The explainer's title is 91 characters; it must be at most 90.",
+    ])
+    const doc = documentOutput(ARTICLE)
+    doc.title = 'A'.repeat(150)
+    expect(runGate(doc, ARTICLE).findings.filter(f => f.path === 'title')).toEqual([])
+  })
 })
 
 describe('never throws on junk', () => {
