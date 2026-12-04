@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
+import { takeSessionFlag } from '@/lib/session-flag'
 
 export default function RouteProgressBar() {
   const pathname = usePathname()
@@ -96,10 +97,8 @@ export default function RouteProgressBar() {
 
   // ET language switch: resume bar after reload, hold until Google Translate finishes
   useEffect(() => {
-    if (typeof sessionStorage === "undefined") return
-    const flag = sessionStorage.getItem("et-lang-reload")
-    if (!flag) return
-    sessionStorage.removeItem("et-lang-reload")
+    // A browser that blocks storage gives no flag (lib/session-flag.ts).
+    if (!takeSessionFlag("et-lang-reload")) return
     started.current = false
     startBar()
     const interval = setInterval(() => {

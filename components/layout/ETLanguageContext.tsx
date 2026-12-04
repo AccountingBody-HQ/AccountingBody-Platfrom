@@ -1,6 +1,7 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect } from 'react'
+import { setSessionFlag } from '@/lib/session-flag'
 
 export type Language = 'en' | 'am' | 'om'
 
@@ -40,7 +41,8 @@ function setGoogTransCookie(langCode: string) {
     document.cookie = 'googtrans=' + value + '; path=/; domain=' + window.location.hostname + ';'
   }
   // Flag for RouteProgressBar to continue bar after reload (ET only)
-  sessionStorage.setItem('et-lang-reload', '1')
+  // Skipped quietly if the browser blocks storage; the reload still happens.
+  setSessionFlag('et-lang-reload')
   // Reload to apply translation
   window.location.reload()
 }
