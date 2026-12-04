@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { getJobSitemapEntries } from '@/lib/jobs'
 import { contentOwner, jobCanonicalOwner, questionSetOwner, resolveArticleCanonicalUrl } from '@/lib/canonical'
+import { explainerPath } from '@/lib/explainer'
 
 const ET_BASE_URL = 'https://ethiotax.com'
 
@@ -121,14 +122,30 @@ export async function GET() {
   if (noteBySlug.size > 0) {
     const setsRead = await supabase
       .from('question_sets')
-      .select('slug, updated_at, article_slug')
+      .select('id, slug, updated_at, article_slug')
       .eq('status', 'published')
       .eq('platform', 'ab')
       .in('article_slug', Array.from(noteBySlug.keys()))
     if (setsRead.error || !setsRead.data) return sitemapFailed()
-    setUrls = setsRead.data
+    const etSets = setsRead.data
       .filter(p => questionSetOwner(p.article_slug ? noteBySlug.get(p.article_slug) : null) === 'ethiotax')
+    setUrls = etSets
       .map(p => url(`/practice-questions/${p.slug}`, 0.65, 'monthly', p.updated_at ? new Date(p.updated_at) : undefined))
+
+    // Their published question explainers (D401): an explainer follows its set's owner.
+    if (etSets.length > 0) {
+      const setById = new Map(etSets.map(p => [p.id, p]))
+      const explainersRead = await supabase
+        .from('question_explainers')
+        .select('set_id, slug, updated_at')
+        .eq('status', 'published')
+        .in('set_id', Array.from(setById.keys()))
+      if (explainersRead.error || !explainersRead.data) return sitemapFailed()
+      for (const e of explainersRead.data) {
+        const set = setById.get(e.set_id)
+        if (set) setUrls.push(url(explainerPath(set.slug, e.slug), 0.6, 'monthly', e.updated_at ? new Date(e.updated_at) : undefined))
+      }
+    }
   }
 
   const jobResult = await getJobSitemapEntries('et')

@@ -36,7 +36,8 @@ describe('/sitemaps/pages.xml GET', () => {
     vi.mocked(getPagesSitemapContent).mockResolvedValue({
       ok: true,
       articles: [{ slug: 'fixed-costs', updated_at: '2026-10-01T00:00:00Z', category: 'cost', show_on_sites: ['ab'] }],
-      questionSets: [{ slug: 'variance-quiz', updated_at: '2026-10-02T00:00:00Z', article_slug: 'fixed-costs' }],
+      questionSets: [{ id: 's-1', slug: 'variance-quiz', updated_at: '2026-10-02T00:00:00Z', article_slug: 'fixed-costs' }],
+      explainers: [],
       courses: [],
     })
 
@@ -60,12 +61,13 @@ describe('/sitemaps/pages.xml GET', () => {
         { slug: 'et-note', updated_at: null, category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] },
       ],
       questionSets: [
-        { slug: 'ab-set', updated_at: null, article_slug: 'ab-note' },
-        { slug: 'et-set', updated_at: null, article_slug: 'et-note' },
+        { id: 's-ab', slug: 'ab-set', updated_at: null, article_slug: 'ab-note' },
+        { id: 's-et', slug: 'et-set', updated_at: null, article_slug: 'et-note' },
         // A note not in the list (or no note) keeps accountingbody (D272's default).
-        { slug: 'lost-note-set', updated_at: null, article_slug: 'not-listed' },
-        { slug: 'no-note-set', updated_at: null, article_slug: null },
+        { id: 's-lost', slug: 'lost-note-set', updated_at: null, article_slug: 'not-listed' },
+        { id: 's-none', slug: 'no-note-set', updated_at: null, article_slug: null },
       ],
+      explainers: [],
       courses: [],
     })
 
@@ -80,11 +82,41 @@ describe('/sitemaps/pages.xml GET', () => {
     expect(body).not.toContain('et-note')
   })
 
+  it('lists a question explainer only when its practice set is owned by accountingbody.com (D401, D396)', async () => {
+    vi.mocked(getPagesSitemapContent).mockResolvedValue({
+      ok: true,
+      articles: [
+        { slug: 'ab-note', updated_at: null, category: 'taxation', canonical_owner: 'accountingbody', show_on_sites: ['ab', 'et'] },
+        { slug: 'et-note', updated_at: null, category: 'taxation', canonical_owner: 'ethiotax', show_on_sites: ['ab', 'et'] },
+      ],
+      questionSets: [
+        { id: 's-ab', slug: 'ab-set', updated_at: null, article_slug: 'ab-note' },
+        { id: 's-et', slug: 'et-set', updated_at: null, article_slug: 'et-note' },
+      ],
+      explainers: [
+        { set_id: 's-ab', slug: 'how-to-accrue', updated_at: '2026-12-05T00:00:00Z' },
+        { set_id: 's-et', slug: 'how-to-withhold', updated_at: null },
+        // A set that is not published (not in the list) lists nothing.
+        { set_id: 's-gone', slug: 'orphan', updated_at: null },
+      ],
+      courses: [],
+    })
+
+    const body = await (await GET()).text()
+    const locs = Array.from(body.matchAll(/<loc>([^<]*\/explained\/[^<]*)<\/loc>/g)).map(m => m[1])
+
+    expect(locs).toEqual(['https://accountingbody.com/practice-questions/ab-set/explained/how-to-accrue'])
+    expect(body).toContain('<lastmod>2026-12-05T00:00:00.000Z</lastmod>')
+    expect(body).not.toContain('how-to-withhold')
+    expect(body).not.toContain('orphan')
+  })
+
   it('lists each course and its lessons once, at the addresses their own canonicals name (VF-2)', async () => {
     vi.mocked(getPagesSitemapContent).mockResolvedValue({
       ok: true,
       articles: [],
       questionSets: [],
+      explainers: [],
       courses: [
         { slug: 'costing', updated_at: '2026-10-03T00:00:00Z', canonical_owner: 'accountingbody', show_on_sites: ['ab', 'et'], lessonSlugs: ['intro', 'overheads'] },
         { slug: 'no-owner', updated_at: null, canonical_owner: null, show_on_sites: ['ab'], lessonSlugs: [] },
@@ -107,7 +139,7 @@ describe('/sitemaps/pages.xml GET', () => {
   })
 
   it('still answers 200 with the static pages when there are no articles or question sets', async () => {
-    vi.mocked(getPagesSitemapContent).mockResolvedValue({ ok: true, articles: [], questionSets: [], courses: [] })
+    vi.mocked(getPagesSitemapContent).mockResolvedValue({ ok: true, articles: [], questionSets: [], explainers: [], courses: [] })
 
     const res = await GET()
     const body = await res.text()
@@ -122,7 +154,7 @@ describe('/sitemaps/pages.xml GET', () => {
   // pages (get-help services, /faq, /how-it-works, /study/mock-exams) stay in the
   // EthioTax sitemap only, because their canonicals name ethiotax.com.
   it('lists /mock-exams and each subject the hub lists, once, and no EthioTax-owned page', async () => {
-    vi.mocked(getPagesSitemapContent).mockResolvedValue({ ok: true, articles: [], questionSets: [], courses: [] })
+    vi.mocked(getPagesSitemapContent).mockResolvedValue({ ok: true, articles: [], questionSets: [], explainers: [], courses: [] })
     const body = await (await GET()).text()
     const locs = Array.from(body.matchAll(/<loc>([^<]+)<\/loc>/g)).map(m => m[1])
     expect(locs.filter(l => l.includes('/mock-exams'))).toEqual([
@@ -141,7 +173,7 @@ describe('/sitemaps/pages.xml GET', () => {
   // ME-1 S3: a subject still under 50 questions ("Coming soon") is left out;
   // the open ones stay exactly as before. A failed pool read keeps it in.
   it('leaves out a Coming soon subject and keeps the open ones', async () => {
-    vi.mocked(getPagesSitemapContent).mockResolvedValue({ ok: true, articles: [], questionSets: [], courses: [] })
+    vi.mocked(getPagesSitemapContent).mockResolvedValue({ ok: true, articles: [], questionSets: [], explainers: [], courses: [] })
     for (const slug of ['financial-market', 'business-management', 'taxation', 'economics']) P.sizes.set(slug, 0)
     P.sizes.set('audit-assurance', null)
     const body = await (await GET()).text()

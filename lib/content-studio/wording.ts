@@ -164,6 +164,12 @@ export const WORDING = {
   ownerNeeded: 'Choose the canonical owner before you publish.',
   notePublished: (id: string, home: string) => `Published: ${id}. It is on both sites. Its home is ${home}.`,
   openPage: 'Open the page',
+  // E4b-1 (D401): the explainer publish route's refusals (shown to the owner with the E4b-1 pictures)
+  questionNotFound: 'No published practice question has that ID.',
+  explainerNotSuitable: 'This question cannot be explained here: it needs four options and a correct answer.',
+  explainerNoNote: 'This question cannot be explained yet: its practice set has no published study note.',
+  explainerExists: 'This question already has an explainer.',
+  explainerTitleTaken: 'Another explainer in this set has this title. Change the title in the output, then check again.',
 } as const
 
 /** The module label when a note has no ETICPA module. */

@@ -1,7 +1,9 @@
 // A stand-in for the supabase-js client for the note publish tests (E3): the
 // reads the publish handler and the note reader make (select, eq, like,
-// order, limit, maybeSingle) and one insert (insert, select, single). Every
-// read and insert is recorded; nothing else is offered.
+// order, limit, maybeSingle; a read awaited without maybeSingle answers its
+// list, as the explainer publish handler's set read does, E4b-1) and one
+// insert (insert, select, single). Every read and insert is recorded;
+// nothing else is offered.
 
 type Row = Record<string, unknown>
 
@@ -44,6 +46,18 @@ class Read {
   limit(n: number): this {
     this.cap = n
     return this
+  }
+  /** A list read: awaiting the query without maybeSingle answers every matching row. */
+  then<T>(resolve: (value: { data: Row[] | null; error: typeof FAILED | null }) => T, reject?: (reason: unknown) => T): Promise<T> {
+    const answer = this.db.failing.has(this.table)
+      ? { data: null, error: FAILED }
+      : { data: (this.db.tables[this.table] ?? []).filter(r => this.filters.every(f => f(r))).map(r => this.pick(r)), error: null }
+    return Promise.resolve(answer).then(resolve, reject)
+  }
+  private pick(row: Row): Row {
+    const out: Row = {}
+    for (const c of this.columns.split(',').map(s => s.trim())) out[c] = row[c] ?? null
+    return out
   }
   async maybeSingle(): Promise<{ data: Row | null; error: typeof FAILED | null }> {
     if (this.db.failing.has(this.table)) return { data: null, error: FAILED }

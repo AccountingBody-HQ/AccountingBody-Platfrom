@@ -2,6 +2,9 @@
 // content generator's Practice Question Explainer structure.
 import type { Blueprint } from '../types'
 
+/** An explainer's title is its page heading (D401): kept short enough for one or two lines. */
+export const EXPLAINER_TITLE_MAX = 90
+
 export const QUESTION_EXPLAINER: Blueprint = {
   id: 'question-explainer',
   version: '1.0.0',

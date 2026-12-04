@@ -94,6 +94,12 @@ const NEW: Record<string, string> = {
   ownerChoose: 'Choose the owner',
   ownerHelp: "The site Google treats as this page's home. Both sites still show it.",
   ownerNeeded: 'Choose the canonical owner before you publish.',
+  // E4b-1 (D401; shown to the owner with the E4b-1 pictures)
+  questionNotFound: 'No published practice question has that ID.',
+  explainerNotSuitable: 'This question cannot be explained here: it needs four options and a correct answer.',
+  explainerNoNote: 'This question cannot be explained yet: its practice set has no published study note.',
+  explainerExists: 'This question already has an explainer.',
+  explainerTitleTaken: 'Another explainer in this set has this title. Change the title in the output, then check again.',
 }
 
 const APPROVED_FUNCTIONS = [

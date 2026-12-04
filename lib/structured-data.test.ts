@@ -113,6 +113,19 @@ describe('course, lesson, quiz, pages, terms', () => {
     expect(JSON.stringify(q)).not.toMatch(/hasPart|Question|acceptedAnswer|suggestedAnswer/)
   })
 
+  it('LearningResource for a question explainer: its title, summary and set only, never the question or its answer (D401, D350 E)', () => {
+    const e = SD.explainerSchema({
+      name: 'How to record an accrual', description: 'Why the accrual is right.', url: 'https://ethiotax.com/practice-questions/vat/explained/how-to',
+      set: { name: 'VAT practice questions', url: 'https://ethiotax.com/practice-questions/vat' }, isEthioTax: true,
+    })
+    expect(e).toEqual({
+      '@context': 'https://schema.org', '@type': 'LearningResource', name: 'How to record an accrual', description: 'Why the accrual is right.',
+      url: 'https://ethiotax.com/practice-questions/vat/explained/how-to', learningResourceType: 'explanation', isAccessibleForFree: true,
+      isPartOf: { '@type': 'Quiz', name: 'VAT practice questions', url: 'https://ethiotax.com/practice-questions/vat' }, provider: ET,
+    })
+    expect(JSON.stringify(e)).not.toMatch(/hasPart|"Question"|acceptedAnswer|suggestedAnswer|"text"/)
+  })
+
   it('WebPage / CollectionPage and BreadcrumbList', () => {
     expect(SD.webPageSchema({ type: 'CollectionPage', name: 'Mock Exams', description: 'd', url: 'https://accountingbody.com/mock-exams' })).toEqual({
       '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Mock Exams', description: 'd', url: 'https://accountingbody.com/mock-exams',
@@ -140,6 +153,7 @@ describe('what is never emitted', () => {
     SD.courseSchema({ name: 'n', url: 'https://accountingbody.com/c', isEthioTax: false }),
     SD.lessonSchema({ name: 'n', url: 'u', course: { name: 'c', url: 'u' }, isEthioTax: false }),
     SD.quizSchema({ name: 'n', url: 'u', isEthioTax: false }),
+    SD.explainerSchema({ name: 'n', url: 'u', set: { name: 'n', url: 'u' }, isEthioTax: false }),
     SD.webPageSchema({ type: 'WebPage', name: 'n', url: 'u' }),
     SD.definedTermSetSchema({ name: 'n', url: 'u', terms: [{ name: 't' }] }),
     SD.itemListSchema([{ name: 'n', url: 'u' }]), SD.breadcrumbSchema([{ name: 'n', url: 'u' }]),

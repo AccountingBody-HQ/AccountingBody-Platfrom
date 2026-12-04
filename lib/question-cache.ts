@@ -25,3 +25,19 @@ export function refreshQuestionCaches(known: { slugs?: Names; setIds?: Names; ar
     reportServerError('admin question cache refresh failed', error, { area: 'admin' })
   }
 }
+
+/**
+ * Refreshes the public explainer pages of the given sets after an explainer
+ * write that succeeded (the tags are set in lib/explainer.ts). Never throws,
+ * for the same reason as above.
+ */
+export function refreshExplainerCaches(setIds: Names): void {
+  const tags = new Set(['question-explainers'])
+  for (const id of setIds) if (id) tags.add(`question-explainers-set:${id}`)
+  try {
+    tags.forEach((tag) => revalidateTag(tag))
+  } catch (error) {
+    console.error('explainer cache refresh failed')
+    reportServerError('admin explainer cache refresh failed', error, { area: 'admin' })
+  }
+}

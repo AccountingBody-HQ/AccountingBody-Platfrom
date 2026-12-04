@@ -290,15 +290,16 @@ function fakeSitemapClient(results: Record<string, { data: unknown; error: unkno
 
 describe('getPagesSitemapContent', () => {
   const ARTICLE = { slug: 'fixed-costs', updated_at: '2026-10-01T00:00:00Z', category: 'cost', canonical_owner: null, show_on_sites: ['ab'] }
-  const QUESTION_SET = { slug: 'variance-quiz', updated_at: '2026-10-02T00:00:00Z' }
+  const QUESTION_SET = { id: 's1', slug: 'variance-quiz', updated_at: '2026-10-02T00:00:00Z' }
+  const EXPLAINER = { set_id: 's1', slug: 'how-to-split-a-variance', updated_at: '2026-12-05T00:00:00Z' }
   const ok = (data: unknown) => ({ data, error: null })
   const failed = { data: null, error: { message: 'database detail', code: '57014' } }
 
   it('reads published AB articles and question sets with the same columns and filters as before', async () => {
-    const queries = fakeSitemapClient({ articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), courses: ok([]) })
+    const queries = fakeSitemapClient({ articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), question_explainers: ok([EXPLAINER]), courses: ok([]) })
 
-    expect(await getPagesSitemapContent()).toStrictEqual({ ok: true, articles: [ARTICLE], questionSets: [QUESTION_SET], courses: [] })
-    expect(queries.slice(0, 2)).toStrictEqual([
+    expect(await getPagesSitemapContent()).toStrictEqual({ ok: true, articles: [ARTICLE], questionSets: [QUESTION_SET], explainers: [EXPLAINER], courses: [] })
+    expect(queries.slice(0, 3)).toStrictEqual([
       {
         table: 'articles',
         calls: [
@@ -310,10 +311,17 @@ describe('getPagesSitemapContent', () => {
       {
         table: 'question_sets',
         calls: [
-          // D396: article_slug, so a set takes its study note's owner
-          { method: 'select', args: ['slug, updated_at, article_slug'] },
+          // D396: article_slug, so a set takes its study note's owner; D401: id, so an explainer finds its set
+          { method: 'select', args: ['id, slug, updated_at, article_slug'] },
           { method: 'eq', args: ['status', 'published'] },
           { method: 'eq', args: ['platform', 'ab'] },
+        ],
+      },
+      {
+        table: 'question_explainers',
+        calls: [
+          { method: 'select', args: ['set_id, slug, updated_at'] },
+          { method: 'eq', args: ['status', 'published'] },
         ],
       },
     ])
@@ -324,7 +332,7 @@ describe('getPagesSitemapContent', () => {
 
   it('reads published courses shown on AB only, flat, and each lesson inside a chapter of its own course (VF-2)', async () => {
     const queries = fakeSitemapClient({
-      articles: ok([]), question_sets: ok([]),
+      articles: ok([]), question_sets: ok([]), question_explainers: ok([]),
       courses: ok([{ id: 'c1', ...COURSE }, { id: 'c2', ...COURSE, slug: 'tax' }]),
       course_chapters: ok([{ id: 'ch1', course_id: 'c1' }, { id: 'ch2', course_id: 'c2' }]),
       course_lessons: ok([
@@ -338,11 +346,11 @@ describe('getPagesSitemapContent', () => {
     })
 
     expect(await getPagesSitemapContent()).toStrictEqual({
-      ok: true, articles: [], questionSets: [],
+      ok: true, articles: [], questionSets: [], explainers: [],
       courses: [{ ...COURSE, lessonSlugs: ['intro'] }, { ...COURSE, slug: 'tax', lessonSlugs: ['vat'] }],
     })
     // The status filter is what keeps a draft course (and so its lessons) out of the sitemap.
-    expect(queries.slice(2)).toStrictEqual([
+    expect(queries.slice(3)).toStrictEqual([
       {
         table: 'courses',
         calls: [
@@ -358,19 +366,20 @@ describe('getPagesSitemapContent', () => {
   })
 
   it('treats real empty lists as a good result', async () => {
-    fakeSitemapClient({ articles: ok([]), question_sets: ok([]), courses: ok([]) })
-    expect(await getPagesSitemapContent()).toStrictEqual({ ok: true, articles: [], questionSets: [], courses: [] })
+    fakeSitemapClient({ articles: ok([]), question_sets: ok([]), question_explainers: ok([]), courses: ok([]) })
+    expect(await getPagesSitemapContent()).toStrictEqual({ ok: true, articles: [], questionSets: [], explainers: [], courses: [] })
     expect(reportServerError).not.toHaveBeenCalled()
   })
 
   const COURSES_OK = { courses: ok([{ id: 'c1', ...COURSE }]), course_chapters: ok([]), course_lessons: ok([]) }
 
   it.each([
-    ['articles', { articles: failed, question_sets: ok([QUESTION_SET]) }],
-    ['question sets', { articles: ok([ARTICLE]), question_sets: failed }],
-    ['courses', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), ...COURSES_OK, courses: failed }],
-    ['course chapters', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), ...COURSES_OK, course_chapters: failed }],
-    ['course lessons', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), ...COURSES_OK, course_lessons: failed }],
+    ['articles', { articles: failed, question_sets: ok([QUESTION_SET]), question_explainers: ok([EXPLAINER]) }],
+    ['question sets', { articles: ok([ARTICLE]), question_sets: failed, question_explainers: ok([EXPLAINER]) }],
+    ['question explainers', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), question_explainers: failed }],
+    ['courses', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), question_explainers: ok([EXPLAINER]), ...COURSES_OK, courses: failed }],
+    ['course chapters', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), question_explainers: ok([EXPLAINER]), ...COURSES_OK, course_chapters: failed }],
+    ['course lessons', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), question_explainers: ok([EXPLAINER]), ...COURSES_OK, course_lessons: failed }],
   ] as [string, Record<string, { data: unknown; error: unknown }>][])('fails, logs the short code only and reports once when the %s read fails', async (_name, results) => {
     fakeSitemapClient(results)
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -387,11 +396,12 @@ describe('getPagesSitemapContent', () => {
   })
 
   it.each([
-    ['articles', { articles: ok(null), question_sets: ok([QUESTION_SET]) }],
-    ['question sets', { articles: ok([ARTICLE]), question_sets: ok(null) }],
-    ['courses', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), ...COURSES_OK, courses: ok(null) }],
-    ['course chapters', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), ...COURSES_OK, course_chapters: ok(null) }],
-    ['course lessons', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), ...COURSES_OK, course_lessons: ok(null) }],
+    ['articles', { articles: ok(null), question_sets: ok([QUESTION_SET]), question_explainers: ok([EXPLAINER]) }],
+    ['question sets', { articles: ok([ARTICLE]), question_sets: ok(null), question_explainers: ok([EXPLAINER]) }],
+    ['question explainers', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), question_explainers: ok(null) }],
+    ['courses', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), question_explainers: ok([EXPLAINER]), ...COURSES_OK, courses: ok(null) }],
+    ['course chapters', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), question_explainers: ok([EXPLAINER]), ...COURSES_OK, course_chapters: ok(null) }],
+    ['course lessons', { articles: ok([ARTICLE]), question_sets: ok([QUESTION_SET]), question_explainers: ok([EXPLAINER]), ...COURSES_OK, course_lessons: ok(null) }],
   ] as [string, Record<string, { data: unknown; error: unknown }>][])('fails and reports once when the %s read returns no data', async (_name, results) => {
     fakeSitemapClient(results)
     vi.spyOn(console, 'error').mockImplementation(() => {})
