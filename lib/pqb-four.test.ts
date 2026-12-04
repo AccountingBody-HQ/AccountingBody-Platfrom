@@ -129,7 +129,8 @@ describe('the shared quiz data (lib/quiz-data.ts)', () => {
   it('the practice set page uses it, still with its setSlug', () => {
     const page = read('app/practice-questions/[slug]/page.tsx')
     expect(page).toContain("import { buildQuizJson } from '@/lib/quiz-data'")
-    expect(page).toContain('  const quizJson = buildQuizJson(qset.question_type, questions, cases)')
+    // E4b-3 (D401): the page also passes its explainer links
+    expect(page).toContain('  const quizJson = buildQuizJson(qset.question_type, questions, cases, explainerHrefs(qset.slug, explainerLinks))')
     expect(page).not.toContain('JSON.stringify')
     expect(page).toContain('<QuizRenderer quizJson={post.quizJson} setSlug={post.slug} />')
   })

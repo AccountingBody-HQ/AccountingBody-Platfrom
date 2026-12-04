@@ -10,6 +10,8 @@
 import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { guardCachedRead } from '@/lib/cache-guard'
+import { errorCode } from '@/lib/recycle-bin'
+import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 
 /** The address of an explainer page. */
@@ -74,4 +76,55 @@ export interface SitemapExplainer {
   set_id:     string
   slug:       string
   updated_at: string | null
+}
+
+// ── Links from the practice set page (E4b-3, D401) ───────────────────────────
+
+/** One published explainer of a set: its question and its address part. */
+export interface ExplainerLink {
+  question_id: string
+  slug:        string
+}
+
+/** The published explainers of a set (question id and slug only), or []. Throws on a failed read. */
+export async function getPublishedExplainerLinks(setId: string): Promise<ExplainerLink[]> {
+  const { data, error, status } = await getServerSupabase('publicRead')
+    .from('question_explainers')
+    .select('question_id, slug')
+    .eq('set_id', setId)
+    .eq('status', 'published')
+  if (error) throw readFailed(`getPublishedExplainerLinks: question_explainers query failed (status ${status})`, error)
+  return ((data ?? []) as Record<string, unknown>[])
+    .filter((r): r is Record<string, unknown> & ExplainerLink => typeof r.question_id === 'string' && normaliseExplainerSlug(r.slug) !== null)
+    .map(r => ({ question_id: r.question_id, slug: r.slug }))
+}
+
+const PUBLIC_EXPLAINER_LINKS_KEY = ['public-explainer-links-by-set']
+
+const guardedPublicExplainerLinks = guardCachedRead(PUBLIC_EXPLAINER_LINKS_KEY, (setId: string) =>
+  unstable_cache(getPublishedExplainerLinks, PUBLIC_EXPLAINER_LINKS_KEY, {
+    revalidate: 3600,
+    tags: ['question-explainers', `question-explainers-set:${setId}`],
+  })(setId)
+)
+
+/**
+ * The links are secondary on the practice set page: a failed read is logged
+ * and reported, and the quiz shows without them (the failure is never cached).
+ */
+export const getPublicExplainerLinks = cache(async (setId: string): Promise<ExplainerLink[]> => {
+  try {
+    return await guardedPublicExplainerLinks(setId)
+  } catch (error) {
+    console.error('getPublicExplainerLinks error:', errorCode(error))
+    reportServerError('explainer links read failed', error, { area: 'public' })
+    return []
+  }
+})
+
+/** Each explained question's page address, by question id. */
+export function explainerHrefs(setSlug: string, links: readonly ExplainerLink[]): Record<string, string> {
+  const hrefs: Record<string, string> = {}
+  for (const link of links) hrefs[link.question_id] = explainerPath(setSlug, link.slug)
+  return hrefs
 }

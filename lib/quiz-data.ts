@@ -28,8 +28,10 @@ export function namesOptionByPlace(explanation: string): boolean {
 // set's stored questions. Shared by the practice set page and the questions
 // under a study note (PQB-4), so both show a question the same way. A
 // question whose explanation names an option by letter or place, or whose
-// options carry their own A-D labels, keeps its option order (D390).
-export function buildQuizJson(questionType: string | undefined, questions: Question[], cases: QuestionCase[]): string {
+// options carry their own A-D labels, keeps its option order (D390). A
+// question with a published explainer carries its page's address (E4b-3,
+// D401); the questions under a study note pass none.
+export function buildQuizJson(questionType: string | undefined, questions: Question[], cases: QuestionCase[], explainerHrefs: Record<string, string> = {}): string {
   return JSON.stringify({
     question_type: questionType ?? 'multiple-choice',
     questions: questions.map((q, i) => {
@@ -49,6 +51,7 @@ export function buildQuizJson(questionType: string | undefined, questions: Quest
         correct: text(raw[q.correct_index ?? 0]),
         ...(keepOrder ? { keepOrder: true } : {}),
         explanation: q.explanation ?? '',
+        ...(Object.prototype.hasOwnProperty.call(explainerHrefs, q.id) ? { explainer_href: explainerHrefs[q.id] } : {}),
         writing: q.type === 'writing' ? {
           model_answer_html: q.writing_model_answer ?? '',
           explanation_html:  q.writing_explanation ?? '',
