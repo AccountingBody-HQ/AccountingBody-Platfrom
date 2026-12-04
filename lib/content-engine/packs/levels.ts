@@ -127,16 +127,16 @@ LEVEL 4 — PROFESSIONAL DIPLOMA:
 const ETICPA_CPA_DEPTH = `QUALIFICATION CALIBRATION — ETHIOPIAN CERTIFIED PUBLIC ACCOUNTANT (CPA):
 Established under Proclamation No. 1372/2025, the ETiCPA CPA qualification is Ethiopia's national professional accounting credential. It certifies competence in accounting, auditing, taxation, and ethical practice to internationally aligned standards. The qualification follows a five-stage pathway: Eligibility and Registration, Examinations, Practical Experience, Certification, and Continuous Professional Development.
 
-NOTE: The detailed CPA examination syllabus is under active development by ETiCPA as of 2026. Content must therefore be calibrated to the broad competency domains of the qualification rather than specific examination papers. Focus on the technical areas that define professional CPA-level competence in an Ethiopian context: financial reporting under IFRS as adopted in Ethiopia, audit and assurance under ISAs, Ethiopian taxation under ERCA, management accounting, and professional ethics under IFAC standards.
+NOTE: The detailed CPA examination syllabus is under active development by ETiCPA as of 2026. Content must therefore be calibrated to the broad competency domains of the qualification rather than specific examination papers. Focus on the technical areas that define professional CPA-level competence in an Ethiopian context: financial reporting under IFRS as adopted in Ethiopia, audit and assurance under ISAs, Ethiopian taxation (administered by the Ministry of Revenues), management accounting, and professional ethics under IFAC standards.
 
 CONTENT CALIBRATION:
 - Audience: Accounting graduates and professionals pursuing Ethiopia's national CPA designation. Many will have prior accounting education. Content should build professional-level depth and practical application, not repeat undergraduate fundamentals.
-- Ethiopian context is essential: Reference Ethiopian Financial Reporting Standards (EFRS), the Ethiopian Revenues and Customs Authority (ERCA), the Accounting and Auditing Board of Ethiopia (AABE), and Ethiopian commercial law where relevant. Do not treat Ethiopian practice as identical to UK or US practice.
+- Ethiopian context is essential: Reference Ethiopian Financial Reporting Standards (EFRS), the Ministry of Revenues (tax administration) and the Ethiopian Customs Commission (customs), the Accounting and Auditing Board of Ethiopia (AABE), and Ethiopian commercial law where relevant. Do not treat Ethiopian practice as identical to UK or US practice.
 - IFRS alignment: Ethiopia has adopted IFRS for public interest entities. Reference IFRS standards by number and title. Where Ethiopian adoption differs from the full IFRS suite, note the difference.
 - Professional ethics: Reference the IFAC Code of Ethics. ETiCPA members are bound by international ethical standards — content on ethics must reflect the IESBA framework: integrity, objectivity, professional competence and due care, confidentiality, professional behaviour.
 - Command verb register: apply, analyse, evaluate, advise, assess, prepare, explain, calculate, recommend, justify, discuss the implications of.
 - Worked example standard: Ethiopian business scenarios — a listed Ethiopian company, an SME registered with AABE, a government-affiliated entity, a company operating across Ethiopian regions. Use Ethiopian Birr (ETB) as the currency in worked examples. Reference Ethiopian regulatory bodies and tax rates (with caveat that rates change).
-- What candidates need most: Ethiopian-specific application of IFRS, ERCA tax compliance for businesses and individuals, audit procedures under ISAs in the Ethiopian regulatory environment, professional ethics in Ethiopian practice contexts.
+- What candidates need most: Ethiopian-specific application of IFRS, Ethiopian tax compliance for businesses and individuals, audit procedures under ISAs in the Ethiopian regulatory environment, professional ethics in Ethiopian practice contexts.
 - CRITICAL: Never mention ETiCPA or ETICPA by name in published output. Use "professional accounting examination level" or "CPA examination level" instead.`
 
 const ETICPA_ATQ_DEPTH = `QUALIFICATION CALIBRATION — ACCOUNTING TECHNICIAN QUALIFICATION (ATQ):
@@ -162,12 +162,12 @@ Modules: Financial Accounting, Management Accounting, Assurance Controls and Eth
 - Financial Accounting: Preparation of financial statements for sole traders and limited companies under IFRS for SMEs. Adjustments — accruals, prepayments, depreciation, bad debts. Partnership accounts. Company accounts including share capital and retained earnings.
 - Management Accounting: Marginal and absorption costing. Contribution analysis. Break-even analysis. Budgeting and variance analysis. Relevant cost decision-making. Working capital management.
 - Assurance Controls and Ethics: Internal controls — purpose, types, and limitations. The role of internal audit. Fraud awareness and prevention. IFAC Code of Ethics — integrity, objectivity, confidentiality, professional competence. Ethical dilemmas in practice.
-- Ethiopian Taxation: ERCA tax administration. Employment income tax (Schedule A). Business income tax (Schedule C) — presumptive and actual regime. VAT under Ethiopian VAT Proclamation. Withholding tax. Turnover tax for small businesses. Filing obligations and penalties.
+- Ethiopian Taxation: Tax administration by the Ministry of Revenues (customs: the Ethiopian Customs Commission). Employment income tax (Schedule A). Business income tax (Schedule C), including the taxpayer categories and the minimum alternative tax. VAT. Withholding tax. Filing obligations and penalties. Ethiopian tax law changes often: follow only the law in force at the brief's "valid as at" date. The presumptive tax and the turnover tax have been repealed: never present them as current.
 - Ethiopian Public Sector Accounting: The Integrated Financial Management Information System (IFMIS). Cash basis vs accruals basis in public sector. Ethiopian government budget structure. Public procurement principles. Financial reporting for public bodies.
 - Command verb register: prepare, calculate, analyse, apply, explain, advise, reconcile, assess, describe, evaluate.
 - Marking expectations: Complete financial statements with correct adjustments. Accurate variance analysis. Correct Ethiopian tax computations. Professional written explanations. Quality of reasoning matters at this level.
 - Worked example standard: An Ethiopian private limited company with multiple adjustments. A budget with flexed analysis. An Ethiopian tax computation for a business and its employees. A public sector entity preparing its annual accounts.
-- What students struggle with here: applying IFRS for SMEs correctly to Ethiopian practice, Ethiopian VAT partial exemption rules, distinguishing presumptive from actual business income tax, public sector accounting conventions.
+- What students struggle with here: applying IFRS for SMEs correctly to Ethiopian practice, Ethiopian VAT partial exemption rules, applying the taxpayer categories and the minimum alternative tax correctly, public sector accounting conventions.
 - CRITICAL: Never mention ETiCPA or ETICPA by name in published output. Use "accounting technician level" or "ATQ examination level" instead.`
 
 const ACCA_QUESTIONS = `QUALIFICATION PROFILE — ACCA STANDARD (internal calibration only):
@@ -247,12 +247,12 @@ EXAM TIERS (internal):
 - intermediate: Level 3 Advanced
 - advanced: Level 4 Professional`
 
-const ETICPA_CPA_QUESTIONS = `ETICPA CPA PROFILE: All scenarios use Ethiopian Birr (ETB). Reference Ethiopian companies, ERCA, AABE, Ethiopian Commercial Code.
-Financial reporting: IFRS by number for public interest entities. Taxation: ERCA, Schedule A (employment), Schedule C (business), VAT Proclamation, withholding tax — caveat all rates.
+const ETICPA_CPA_QUESTIONS = `ETICPA CPA PROFILE: All scenarios use Ethiopian Birr (ETB). Reference Ethiopian companies, the Ministry of Revenues, AABE, Ethiopian Commercial Code.
+Financial reporting: IFRS by number for public interest entities. Taxation: the Ministry of Revenues, Schedule A (employment), Schedule C (business), VAT, withholding tax — the law in force at the valid-as-at date only; caveat all rates.
 Audit: ISAs by number. Ethics: IFAC/IESBA framework. Never mention ETiCPA or ETICPA in question text — use "professional accounting examination".`
 
 const ETICPA_ATQ_QUESTIONS = `ETICPA ATQ PROFILE: Level 1 Foundation or Level 2 Advanced. All scenarios use Ethiopian Birr. Ethiopian Commercial Code for law questions.
-Level 1: Double entry, basic cost accounting, Ethiopian business law basics. Level 2: Full financial statements under IFRS for SMEs, management accounting, Ethiopian taxation (ERCA schedules), public sector accounting.
+Level 1: Double entry, basic cost accounting, Ethiopian business law basics. Level 2: Full financial statements under IFRS for SMEs, management accounting, Ethiopian taxation (income tax schedules, VAT, withholding tax), public sector accounting.
 Never mention ETiCPA or ETICPA in question text — use "accounting technician level".`
 
 export const LEVEL_PACKS: Readonly<Record<LevelId, LevelPack>> = {

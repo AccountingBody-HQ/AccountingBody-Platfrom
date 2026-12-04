@@ -109,12 +109,14 @@ describe('planFrom', () => {
       note('financial-accounting', { eticpa_level: 'level-1', eticpa_module: 'introduction-to-accounting' }),
     ]
     const plan = planFrom(notes, [notes[2].slug], sizes({}))
-    expect(plan.eticpaMissing).toEqual([
+    expect(plan.eticpaMissing.map(m => m.title)).toEqual([
       'Business Skills', 'Ethiopian Business Law', 'Assurance, Controls & Ethics', 'Ethiopian Public Sector Accounting',
       'Ethiopian Taxation', 'Management Accounting', 'CPA',
     ])
+    expect(plan.eticpaMissing[0]).toEqual({ level: 'level-1', module: 'business-skills', title: 'Business Skills' })
+    expect(plan.eticpaMissing.at(-1)).toEqual({ level: 'level-3', module: '', title: 'CPA' })
     const withCpa = planFrom([note('x', { eticpa_level: 'level-3', eticpa_module: 'anything' })], [], sizes({}))
-    expect(withCpa.eticpaMissing).not.toContain('CPA')
+    expect(withCpa.eticpaMissing.map(m => m.title)).not.toContain('CPA')
   })
 })
 

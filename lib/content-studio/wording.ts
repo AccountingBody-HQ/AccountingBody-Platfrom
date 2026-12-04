@@ -40,13 +40,17 @@ export const SUBJECT_OPTIONS = [
   { id: 'business-law-regulation', label: 'Business Law and Regulation' },
 ] as const
 
-/** The open ETICPA modules (value "level/module"). */
+/** The ETICPA ATQ modules notes can be made for (value "level/module"). */
 export const ETICPA_MODULE_OPTIONS = [
   { id: 'level-1/introduction-to-accounting', label: 'Level 1 · Introduction to Accounting' },
   { id: 'level-1/cost-accounting', label: 'Level 1 · Cost Accounting' },
+  { id: 'level-1/business-skills', label: 'Level 1 · Business Skills' },
+  { id: 'level-1/ethiopian-business-law', label: 'Level 1 · Ethiopian Business Law' },
   { id: 'level-2/financial-accounting', label: 'Level 2 · Financial Accounting' },
   { id: 'level-2/management-accounting', label: 'Level 2 · Management Accounting' },
   { id: 'level-2/assurance-controls-ethics', label: 'Level 2 · Assurance, Controls & Ethics' },
+  { id: 'level-2/ethiopian-taxation', label: 'Level 2 · Ethiopian Taxation' },
+  { id: 'level-2/ethiopian-public-sector-accounting', label: 'Level 2 · Ethiopian Public Sector Accounting' },
 ] as const
 
 /** The two canonical owners (D272, D394): the site Google treats as an item's home. */
@@ -69,7 +73,6 @@ export const WORDING = {
   emptySubjectsHelp: 'These subjects have no practice questions yet. Each needs 50 questions before its mock exam opens.',
   subjectLine: (subject: string, n: number, m: number) => `${subject}: ${n} of 50 questions · ${m} study notes without a set`,
   otherTitle: (n: number) => `Other study notes without a practice set (${n})`,
-  eticpaMissing: (list: readonly string[]) => `ETICPA modules with no study notes yet: ${list.join(', ')}. They are made later, with the study notes.`,
   makeQuestions: 'Make questions',
   showMore: 'Show 10 more',
   planFailed: 'Could not read the plan. Please try again.',
@@ -204,6 +207,11 @@ export const WORDING = {
   upgradeWriting: 'Rewriting the note…',
   publishUpgrade: 'Publish the upgrade',
   upgraded: (id: string) => `Upgraded: ${id}. Its address is unchanged and the old version is saved.`,
+  // ET-1: the Plan tab's ETICPA gaps, each with a shortcut to the notes tab (shown to the owner by picture)
+  eticpaGapsTitle: 'ETICPA modules with no study notes yet',
+  eticpaGapsHelp: 'Make a note opens the notes tab with the level, module and subject filled in. You still choose the home site (EthioTax for Ethiopia-specific content).',
+  makeNoteHere: 'Make a note',
+  eticpaCpaWaits: 'CPA: waits for the full CPA syllabus.',
   upgradeChanged: 'This note changed while you were working. Nothing was changed. Find the note again, then check the output again.',
 } as const
 

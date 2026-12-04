@@ -55,7 +55,7 @@ describe('the owner\'s choices', () => {
     const wrong = { ok: false, message: WORDING.somethingWrong }
     for (const body of [null, [], 'x', { ...BASE, contentType: 'question-explainer' }, { ...BASE, subject: 'general' }, { ...BASE, level: 'x' },
       { ...BASE, topic: 1 }, { ...BASE, eticpaModule: 'level-1/cost-accounting' }, { ...BASE, level: 'eticpa-cpa', eticpaModule: 'level-1/cost-accounting' },
-      { ...BASE, level: 'eticpa-atq', eticpaModule: 'level-1/cost-accounting/x' }, { ...BASE, level: 'eticpa-atq', eticpaModule: 'level-1/business-skills' },
+      { ...BASE, level: 'eticpa-atq', eticpaModule: 'level-1/cost-accounting/x' }, { ...BASE, level: 'eticpa-atq', eticpaModule: 'level-1/no-such-module' }, { ...BASE, level: 'eticpa-atq', eticpaModule: 'level-2/business-skills' },
       { ...BASE, sourceNoteId: 5 }, { ...BASE, validAsAt: 20260406 }, { ...BASE, contentType: 'tax-guide' }, { ...BASE, contentType: 'accounting-guide', subject: 'economics' }]) {
       expect(parseDocumentChoices(body)).toEqual(wrong)
     }

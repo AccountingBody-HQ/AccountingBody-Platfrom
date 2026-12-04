@@ -3,7 +3,7 @@
 // browser; imports only the wording, the shared note options and types.
 import type { Block } from '@/lib/content-engine/types'
 import { GUIDE_SUBJECT, categoryTitleOf, noteNeedsDate, type NoteSubjectId, type NoteTypeId } from '@/lib/content-studio/note-options'
-import { OWNER_OPTIONS, TYPE_OPTIONS, WORDING } from '@/lib/content-studio/wording'
+import { ETICPA_MODULE_OPTIONS, OWNER_OPTIONS, TYPE_OPTIONS, WORDING } from '@/lib/content-studio/wording'
 import type { CardView, LevelId } from './view'
 
 export interface NoteForm {
@@ -47,6 +47,29 @@ export const TOPIC_MAX = 120
 
 export function initialNoteForm(today: string): NoteForm {
   return { type: 'study-note', topic: '', subject: 'financial-accounting', level: 'acca', module: '', sourceNoteId: '', validAsAt: today, owner: '' }
+}
+
+/** The subject an ETICPA module's notes are written for (where they appear on the study pages; editable). */
+export const MODULE_SUBJECT: Record<(typeof ETICPA_MODULE_OPTIONS)[number]['id'], NoteSubjectId> = {
+  'level-1/introduction-to-accounting': 'financial-accounting',
+  'level-1/cost-accounting': 'management-accounting',
+  'level-1/business-skills': 'business-management',
+  'level-1/ethiopian-business-law': 'business-law-regulation',
+  'level-2/financial-accounting': 'financial-accounting',
+  'level-2/management-accounting': 'management-accounting',
+  'level-2/assurance-controls-ethics': 'audit-assurance',
+  'level-2/ethiopian-taxation': 'taxation',
+  'level-2/ethiopian-public-sector-accounting': 'financial-accounting',
+}
+
+/**
+ * The form opened from the Plan tab's ETICPA shortcut: a study note at ETICPA ATQ
+ * level for that module and its subject. The owner is never preselected (D395).
+ */
+export function presetNoteForm(today: string, moduleId: string): NoteForm {
+  const form = initialNoteForm(today)
+  if (!(moduleId in MODULE_SUBJECT)) return form
+  return { ...form, level: 'eticpa-atq', module: moduleId, subject: MODULE_SUBJECT[moduleId as keyof typeof MODULE_SUBJECT] }
 }
 
 /** The subject a type is written for: a guide's own, else the chosen one. */

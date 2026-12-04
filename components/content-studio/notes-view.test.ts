@@ -81,7 +81,7 @@ describe('the form', () => {
         }
       }
     }
-    expect(n).toBe(11 * 10 * 6 * 6)
+    expect(n).toBe(11 * 10 * 6 * 10)
   })
 
   it('asks for a prompt only for a topic of 3 to 120 characters', () => {
@@ -121,5 +121,23 @@ describe('publishing', () => {
       { ...ok, canonicalOwner: undefined }, { ...ok, canonicalOwner: 'EthioTax' }, { ...ok, canonicalOwner: '' }]) {
       expect(publishedNoteOf(body)).toBeNull()
     }
+  })
+})
+
+describe('the Plan tab ETICPA shortcut (ET-1)', () => {
+  it('has a subject for every module the notes tab offers, and only those', async () => {
+    const { MODULE_SUBJECT } = await import('./notes-view')
+    expect(Object.keys(MODULE_SUBJECT)).toEqual(ETICPA_MODULE_OPTIONS.map(o => o.id))
+    for (const s of Object.values(MODULE_SUBJECT)) expect(SUBJECT_OPTIONS.map(o => o.id)).toContain(s)
+  })
+
+  it('opens a study note at ETICPA ATQ level for the module, never choosing the home site', async () => {
+    const { presetNoteForm, initialNoteForm } = await import('./notes-view')
+    expect(presetNoteForm('2026-12-04', 'level-2/ethiopian-taxation')).toEqual({
+      ...initialNoteForm('2026-12-04'), level: 'eticpa-atq', module: 'level-2/ethiopian-taxation', subject: 'taxation', owner: '',
+    })
+    expect(presetNoteForm('2026-12-04', 'level-1/business-skills')).toMatchObject({ subject: 'business-management', owner: '' })
+    expect(presetNoteForm('2026-12-04', 'level-3/')).toEqual(initialNoteForm('2026-12-04'))
+    expect(presetNoteForm('2026-12-04', 'nope')).toEqual(initialNoteForm('2026-12-04'))
   })
 })

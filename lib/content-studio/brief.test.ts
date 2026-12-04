@@ -33,7 +33,9 @@ describe('defaults from the note', () => {
 
   it('keeps an ETICPA pair only when it is an open module of the engine', () => {
     expect(eticpaOf({ eticpaLevel: 'level-1', eticpaModule: 'introduction-to-accounting' })).toEqual({ level: 'level-1', module: 'introduction-to-accounting' })
-    expect(eticpaOf({ eticpaLevel: 'level-1', eticpaModule: 'business-skills' })).toBeNull()
+    expect(eticpaOf({ eticpaLevel: 'level-1', eticpaModule: 'business-skills' })).toEqual({ level: 'level-1', module: 'business-skills' })
+    expect(eticpaOf({ eticpaLevel: 'level-1', eticpaModule: 'no-such-module' })).toBeNull()
+    expect(eticpaOf({ eticpaLevel: 'level-2', eticpaModule: 'business-skills' })).toBeNull()
     expect(eticpaOf({ eticpaLevel: 'level-1', eticpaModule: null })).toBeNull()
   })
 })
@@ -77,7 +79,7 @@ describe('briefFor', () => {
   })
 
   it('leaves out an ETICPA module the engine does not have, still for Ethiopia', () => {
-    const made = briefFor({ ...noteOf(ETICPA_ROW), eticpaModule: 'business-skills' }, { level: 'eticpa-atq', questionCount: 10 })
+    const made = briefFor({ ...noteOf(ETICPA_ROW), eticpaModule: 'no-such-module' }, { level: 'eticpa-atq', questionCount: 10 })
     if (!made.ok) throw new Error(made.message)
     expect(made.brief.jurisdiction).toBe('ethiopia')
     expect('eticpa' in made.brief).toBe(false)

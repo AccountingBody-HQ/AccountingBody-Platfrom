@@ -40,6 +40,13 @@ type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishin
 export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string; publishUrl: string }) {
   const [tab, setTab] = useState<'plan' | 'make' | 'notes' | 'explain'>('plan')
   const [notesMode, setNotesMode] = useState<'new' | 'upgrade'>('new')
+  // The Plan tab's ETICPA shortcut: the module to open the notes tab with, and a key that starts a fresh form.
+  const [notesPreset, setNotesPreset] = useState<{ module: string; key: number } | null>(null)
+  const openNoteFor = (module: string) => {
+    setNotesPreset(p => ({ module, key: (p?.key ?? 0) + 1 }))
+    setNotesMode('new')
+    setTab('notes')
+  }
 
   // ── Plan ──
   const [plan, setPlan] = useState<PlanView | null>(null)
@@ -385,7 +392,26 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
               {plan.queue2.length < plan.queue2Total && (
                 <button type="button" className={`${BUTTON} mb-6`} style={C.idle} onClick={() => void showMore(2)}>{WORDING.showMore}</button>
               )}
-              {plan.eticpaMissing.length > 0 && <p className="text-xs" style={C.muted}>{WORDING.eticpaMissing(plan.eticpaMissing)}</p>}
+              {plan.eticpaMissing.length > 0 && (
+                <>
+                  <h3 className={`${HEADING} mb-1 mt-6`}>{WORDING.eticpaGapsTitle}</h3>
+                  <p className={HELP} style={C.muted}>{WORDING.eticpaGapsHelp}</p>
+                  <ul className="flex flex-col gap-2">
+                    {plan.eticpaMissing.map(m => (
+                      <li key={`${m.level}/${m.module}`} className="flex items-center gap-3 flex-wrap">
+                        {m.level === 'level-3' ? (
+                          <span className="text-xs" style={C.muted}>{WORDING.eticpaCpaWaits}</span>
+                        ) : (
+                          <>
+                            <span className="text-xs text-white">{WORDING.moduleOptions.find(o => o.id === `${m.level}/${m.module}`)?.label ?? m.title}</span>
+                            <button type="button" className={BUTTON} style={C.idle} onClick={() => openNoteFor(`${m.level}/${m.module}`)}>{WORDING.makeNoteHere}</button>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </>
           )}
         </div>
@@ -588,7 +614,9 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
               </button>
             ))}
           </div>
-          {notesMode === 'new' ? <NotesMaker apiBase={apiBase} /> : <UpgradeMaker apiBase={apiBase} />}
+          {notesMode === 'new'
+            ? <NotesMaker key={notesPreset?.key ?? 0} apiBase={apiBase} presetModule={notesPreset?.module} />
+            : <UpgradeMaker apiBase={apiBase} />}
         </>
       )}
       {tab === 'explain' && <ExplainMaker apiBase={apiBase} />}

@@ -33,7 +33,7 @@ const MODULES = [
     number: 4,
     slug: 'ethiopian-taxation',
     name: 'Ethiopian Taxation',
-    description: 'ERCA and tax administration, income tax for individuals and businesses, VAT, customs and other taxes.',
+    description: 'Tax administration by the Ministry of Revenues, income tax for individuals and businesses, VAT, customs and other taxes.',
     topics: 5,
     href: '/study/eticpa/atq/level-2/ethiopian-taxation',
   },
