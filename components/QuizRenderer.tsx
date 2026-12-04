@@ -15,6 +15,8 @@ interface QuizQuestion {
   correct?:     string | number
   correctIndex?: number
   explanation?: string
+  /** The question's explainer page (E4b-3, D401), when one is published. */
+  explainer_href?: string
   keepOrder?:   boolean
   case_id?:     string
   meta?:        { primaryTopic?: string }
@@ -49,6 +51,11 @@ interface Props { quizJson: string; setSlug?: string; heading?: string; intro?: 
 const SPECIAL = ['all of the above','all of these','all of the given','none of the above']
 const isSpecial = (t: string) => SPECIAL.includes(t.trim().toLowerCase())
 const hasBothAB = (opts: QuizOption[]) => opts.some(o => /\bboth\s+[a-z]\s+and\s+[a-z]\b/i.test(o.label))
+
+/** Only an explainer page address of this site is linked (E4b-3). */
+export function isExplainerHref(href: unknown): href is string {
+  return typeof href === 'string' && /^\/practice-questions\/[a-z0-9]+(-[a-z0-9]+)*\/explained\/[a-z0-9]+(-[a-z0-9]+)*$/.test(href)
+}
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
@@ -561,6 +568,14 @@ function QuestionItem({ entry, index, submitted, answers, writing, revealed, set
           {/* Explanation */}
           {submitted && q.explanation && (
             <ExplanationRenderer id={explId} explanation={q.explanation} dark={false} />
+          )}
+
+          {/* The question's explainer page (E4b-3, D401): a new tab, so the results stay on this page. */}
+          {submitted && isExplainerHref(q.explainer_href) && (
+            <a href={q.explainer_href} target="_blank" rel="noopener"
+              className="inline-flex items-center gap-1 mt-3 text-sm font-semibold text-navy-950 underline underline-offset-4 hover:text-navy-700 transition-colors">
+              Read the full explanation <span aria-hidden="true">→</span><span className="sr-only"> (opens in a new tab)</span>
+            </a>
           )}
 
           {/* No answer warning */}

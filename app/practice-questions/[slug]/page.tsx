@@ -10,6 +10,7 @@ import { getRequestBrand } from '@/lib/brand-server'
 import StructuredData from '@/components/StructuredData'
 import { quizSchema } from '@/lib/structured-data'
 import { buildQuizJson } from '@/lib/quiz-data'
+import { explainerHrefs, getPublicExplainerLinks } from '@/lib/explainer'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,15 +46,17 @@ export default async function PracticePostPage({ params }: { params: Promise<{ s
   const crumbLink = 'text-inherit hover:text-white hover:underline transition-colors'
   const qset = await getPublicQuestionSetBySlug(slug)
   if (!qset) notFound()
-  const [questions, cases, relatedArticleData] = await Promise.all([
+  const [questions, cases, relatedArticleData, explainerLinks] = await Promise.all([
     getPublicQuestionsBySetId(qset.id),
     getPublicCasesBySetId(qset.id),
     // The related-article link is secondary here, so a failed article lookup
     // (already logged by getArticleBySlug) just hides the link rather than
     // failing the whole question page.
     qset.article_slug ? getArticleBySlug(qset.article_slug).catch(() => null) : Promise.resolve(null),
+    // The explainer links are secondary too (E4b-3): a failed read is reported and gives none.
+    getPublicExplainerLinks(qset.id),
   ])
-  const quizJson = buildQuizJson(qset.question_type, questions, cases)
+  const quizJson = buildQuizJson(qset.question_type, questions, cases, explainerHrefs(qset.slug, explainerLinks))
   const post = {
     title: qset.title,
     slug: qset.slug,

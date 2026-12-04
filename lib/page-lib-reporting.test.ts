@@ -532,6 +532,8 @@ const REPORTING: Record<string, string[]> = {
   'lib/course-cache.ts:refreshCourseCaches': ["reportServerError('admin course cache refresh failed', error, { area: 'admin' })"],
   'lib/db.ts:getCategoryCounts': ["reportServerError('article category count read failed', error, { area: 'public' })"],
   'lib/db.ts:getQuestionSetCount': ["reportServerError('question set count read failed', error, { area: 'public' })"],
+  // E4b-3 (D401): the practice set page's explainer links
+  'lib/explainer.ts:getPublicExplainerLinks': ["reportServerError('explainer links read failed', error, { area: 'public' })"],
   'lib/db.ts:getPublishedQuestionCount': ["reportServerError('question count read failed', error, { area: 'public' })"],
   'lib/db.ts:getPublishedArticleCount': ["reportServerError('article count read failed', error, { area: 'public' })"],
   'lib/db.ts:getPagesSitemapContent': ["reportServerError('sitemap pages read failed', error, { area: 'public' })"],

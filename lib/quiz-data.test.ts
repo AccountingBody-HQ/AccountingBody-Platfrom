@@ -75,3 +75,14 @@ describe('the quiz data', () => {
     expect(src).toContain("{isThisRight ? '✓' : isThisWrong ? '✗' : String.fromCharCode(65 + oi)}")
   })
 })
+
+describe('the explainer page link of a question (E4b-3, D401)', () => {
+  it('a question with a published explainer carries its address; the others and the note questions carry none', () => {
+    const qs = [question({ id: 'q-1' }), question({ id: 'q-2' })]
+    const withLinks = JSON.parse(buildQuizJson(undefined, qs, [], { 'q-2': '/practice-questions/s/explained/e' })) as { questions: Record<string, unknown>[] }
+    expect(withLinks.questions.map(q => q.explainer_href)).toEqual([undefined, '/practice-questions/s/explained/e'])
+    expect(buildQuizJson(undefined, qs, [])).toBe(buildQuizJson(undefined, qs, [], {}))
+    expect(buildQuizJson(undefined, qs, [])).not.toContain('explainer_href')
+    expect(JSON.parse(buildQuizJson(undefined, [question({ id: 'toString' })], [], {})).questions[0].explainer_href).toBeUndefined()
+  })
+})
