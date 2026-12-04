@@ -60,7 +60,8 @@ export const WORDING = {
   menuLabel: 'Content Studio',
   menuSub: 'Plan, make and check content',
   pageTitle: 'Content Studio',
-  pageIntro: 'Make practice questions, study notes and guides. Every output is checked before it can be published.',
+  // E4b-2 (D401): the intro names the explainers too (shown to the owner by picture)
+  pageIntro: 'Make practice questions, study notes, guides and question explainers. Every output is checked before it can be published.',
   tabPlan: 'Plan',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
@@ -170,6 +171,30 @@ export const WORDING = {
   explainerNoNote: 'This question cannot be explained yet: its practice set has no published study note.',
   explainerExists: 'This question already has an explainer.',
   explainerTitleTaken: 'Another explainer in this set has this title. Change the title in the output, then check again.',
+  // E4b-2 (D401): the "Explain a question" tab (shown to the owner by picture)
+  tabExplain: 'Explain a question',
+  setBoxTitle: 'Practice set',
+  setHelp: "Type the practice set's ID (AB-QZ-…), its address, or a few words of its title.",
+  findSet: 'Find set',
+  setNotFound: 'No published practice set matches that.',
+  setChoose: 'More than one set matches. Choose one:',
+  setFound: (title: string, home: string) => `Found: ${title} · Home: ${home}`,
+  questionsTitle: 'Questions in this set',
+  questionsHelp: 'Choose a question to explain. Each question can have one explainer, on its own page.',
+  explained: 'Explained',
+  openExplainer: 'Open its page',
+  notSuitable: 'Cannot be explained (needs four options)',
+  explainThis: 'Explain',
+  explaining: (n: number) => `Explaining question ${n}`,
+  explainerLevelHelp: 'Sets the depth. It is never named in the explainer.',
+  explainerDateHelp: 'Tax rules change. The explainer is written as at this date.',
+  writingExplainer: 'Writing the explainer…',
+  explainerWhere: (setTitle: string) => `Practice Questions › ${setTitle} › Question explained · both sites`,
+  explainerHome: (home: string) => `Home: ${home}, the same as its practice set.`,
+  explainerPublished: (title: string, home: string) => `Published: ${title}. It is on both sites. Its home is ${home}.`,
+  // The page's own words, so the preview looks like the page (app/practice-questions/[slug]/explained/[explainer]/page.tsx)
+  pageQuestionLabel: 'The question',
+  pageCorrectMark: '✓ correct answer',
 } as const
 
 /** The module label when a note has no ETICPA module. */

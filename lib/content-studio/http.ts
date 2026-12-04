@@ -35,6 +35,7 @@ import { briefFor, defaultLevelOf, needsValidAsAt, parseChoices } from './brief'
 import {
   MAX_ANSWER_CHARS,
   MAX_OUTPUT_TOKENS_DOCUMENT,
+  MAX_OUTPUT_TOKENS_EXPLAINER,
   MAX_OUTPUT_TOKENS_QUESTIONS,
   MAX_OUTPUT_TOKENS_REVIEW,
   MAX_STEPS,
@@ -44,7 +45,8 @@ import {
 } from './config'
 import { estimateUsd, formatUsd, stepInputSizes } from './cost'
 import { documentBrief, documentPreview, noteOwnerOf, noteRowOf, parseDocumentChoices } from './document'
-import { explainerBrief, explainerRowOf, readExplainerTarget } from './explainer'
+import { findExplainSet, setLookupOf } from './explain-set'
+import { explainerBrief, explainerRowOf, readExplainerTarget, type ExplainerTarget } from './explainer'
 import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
 import { buildPlan, moduleTitleOf } from './plan'
 import { publishPayloadOf, type Door } from './publish'
@@ -73,6 +75,10 @@ export const FIELDS = {
   checkDocument: ['mode', ...DOCUMENT_FIELDS, 'door', 'answer'],
   generateDocument: ['kind', ...DOCUMENT_FIELDS],
   publishExplainer: ['questionId', 'level', 'validAsAt', 'door', 'answer'],
+  promptFindSet: ['mode', 'set'],
+  promptExplainer: ['mode', 'questionId', 'level', 'validAsAt'],
+  checkExplainer: ['mode', 'questionId', 'level', 'validAsAt', 'door', 'answer'],
+  generateExplainer: ['kind', 'questionId', 'level', 'validAsAt'],
 } as const
 
 // ── Answers ──────────────────────────────────────────────────────────────────
@@ -320,6 +326,25 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
         estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_DOCUMENT)),
       })
     }
+    if (body.mode === 'find-set') {
+      onlyFields(body, FIELDS.promptFindSet)
+      const lookup = setLookupOf(body.set)
+      if (!lookup) throw new Refusal(404, WORDING.setNotFound)
+      const found = await findExplainSet(lookup)
+      if (found.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
+      if (found.kind === 'none') throw new Refusal(404, WORDING.setNotFound)
+      return reply(found.kind === 'set' ? { set: found.set } : { matches: found.matches })
+    }
+    if (body.mode === 'explainer') {
+      onlyFields(body, FIELDS.promptExplainer)
+      const p = await prepareExplainer(body)
+      return reply({
+        text: p.compiled.text,
+        promptId: p.compiled.promptId,
+        promptVersion: p.compiled.promptVersion,
+        estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_EXPLAINER)),
+      })
+    }
     if (body.mode === 'review') {
       onlyFields(body, FIELDS.promptReview)
       const p = await prepare(body)
@@ -342,6 +367,7 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
       return reply(notes.ok ? { ok: true, notes: notes.notes } : { ok: false, error: notes.message })
     }
     if (body.mode === 'document') return checkDocument(body)
+    if (body.mode === 'explainer') return checkExplainer(body)
     if (body.mode !== 'questions') throw bad()
     onlyFields(body, FIELDS.checkQuestions)
     const door = body.door
@@ -390,6 +416,13 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
       onlyFields(body, FIELDS.generateDocument)
       const p = await prepareDocument(body)
       const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_DOCUMENT)
+      if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
+      return reply({ raw: answer.text })
+    }
+    if (body.kind === 'explainer') {
+      onlyFields(body, FIELDS.generateExplainer)
+      const p = await prepareExplainer(body)
+      const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_EXPLAINER)
       if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
       return reply({ raw: answer.text })
     }
@@ -532,22 +565,8 @@ export async function handlePublishExplainer(req: NextRequest): Promise<NextResp
     onlyFields(body, FIELDS.publishExplainer)
     const door = body.door
     if (door !== 'copy' && door !== 'generate') throw bad()
-    const level = body.level
-    if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) throw bad()
-    if (body.validAsAt !== undefined && typeof body.validAsAt !== 'string') throw bad()
     const answer = answerText(body.answer)
-
-    const read = await readExplainerTarget(body.questionId)
-    if (read.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
-    if (read.kind === 'refused') throw new Refusal(read.status, read.message)
-    const { target } = read
-    const made = explainerBrief(target.note, target.question, target.difficulty, {
-      level: level as (typeof LEVEL_IDS)[number],
-      ...(typeof body.validAsAt === 'string' ? { validAsAt: body.validAsAt } : {}),
-    })
-    if (!made.ok) throw new Refusal(400, made.message)
-    const compiled = compilePrompt(made.brief)
-    if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
+    const { target, compiled } = await prepareExplainer(body)
     const card = runGate(answer, compiled)
     const output = card.output
     if (!card.ok || !output || !('explainer' in output)) throw new Refusal(400, WORDING.notReady)
@@ -585,5 +604,62 @@ export async function handlePublishExplainer(req: NextRequest): Promise<NextResp
       path: explainerPath(target.setSlug, slug),
       home: target.note.home,
     })
+  })
+}
+
+/** The explainer's choices (level, date) from the body, the target read from the database, and its compiled prompt. */
+async function prepareExplainer(body: Body): Promise<{ target: ExplainerTarget; compiled: CompiledPrompt }> {
+  const level = body.level
+  if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) throw bad()
+  if (body.validAsAt !== undefined && typeof body.validAsAt !== 'string') throw bad()
+  const read = await readExplainerTarget(body.questionId)
+  if (read.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
+  if (read.kind === 'refused') throw new Refusal(read.status, read.message)
+  const { target } = read
+  const made = explainerBrief(target.note, target.question, target.difficulty, {
+    level: level as (typeof LEVEL_IDS)[number],
+    ...(typeof body.validAsAt === 'string' ? { validAsAt: body.validAsAt } : {}),
+  })
+  if (!made.ok) throw new Refusal(400, made.message)
+  const compiled = compilePrompt(made.brief)
+  if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
+  return { target, compiled }
+}
+
+/**
+ * Checks an explainer's answer (E4b-2): the scorecard, the preview (the title,
+ * the summary and the blocks as data, never HTML) and, when it is ready,
+ * whether it can still be published (one explainer per question; its address
+ * must be free in the set). Stores nothing.
+ */
+async function checkExplainer(body: Body): Promise<NextResponse> {
+  onlyFields(body, FIELDS.checkExplainer)
+  const door = body.door
+  if (door !== 'copy' && door !== 'generate') throw bad()
+  const answer = answerText(body.answer)
+  const { target, compiled } = await prepareExplainer(body)
+  const card = runGate(answer, compiled)
+  const output = card.output && 'explainer' in card.output ? card.output : null
+  let publishProblem: string | null = null
+  if (card.ok && output) {
+    const made = explainerRowOf(output, compiled, { prompt_id: compiled.promptId, prompt_version: compiled.promptVersion, model: OUTSIDE_AI_MODEL, quality_score: card.score }, new Date(), { questionId: target.questionId, setId: target.setId })
+    if (!made.ok) publishProblem = made.message
+    else {
+      const existing = checkRead(
+        await getServerSupabase('admin').from('question_explainers').select('question_id, slug').eq('set_id', target.setId),
+        'content studio: explainer address check',
+      )
+      if (!existing.ok) throw new Refusal(500, WORDING.somethingWrong)
+      const rows = (existing.data ?? []) as Record<string, unknown>[]
+      if (rows.some(r => r.question_id === target.questionId)) publishProblem = WORDING.explainerExists
+      else if (rows.some(r => r.slug === made.row.slug)) publishProblem = WORDING.explainerTitleTaken
+    }
+  }
+  const ready = card.ok && output !== null && publishProblem === null
+  return reply({
+    card: cardView(card, card.ok && output !== null, []),
+    preview: output ? { title: output.title, summary: output.summary, blocks: output.explainer.blocks } : null,
+    ready,
+    publishProblem,
   })
 }

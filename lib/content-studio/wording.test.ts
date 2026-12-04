@@ -8,8 +8,8 @@ const APPROVED: Record<string, string> = {
   menuLabel: 'Content Studio',
   menuSub: 'Plan, make and check content',
   pageTitle: 'Content Studio',
-  // D384 changed the intro when the notes tab came (approved by picture)
-  pageIntro: 'Make practice questions, study notes and guides. Every output is checked before it can be published.',
+  // D384 changed the intro when the notes tab came, E4b-2 when the explainer tab came (approved by picture)
+  pageIntro: 'Make practice questions, study notes, guides and question explainers. Every output is checked before it can be published.',
   tabPlan: 'Plan',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
@@ -100,6 +100,24 @@ const NEW: Record<string, string> = {
   explainerNoNote: 'This question cannot be explained yet: its practice set has no published study note.',
   explainerExists: 'This question already has an explainer.',
   explainerTitleTaken: 'Another explainer in this set has this title. Change the title in the output, then check again.',
+  // E4b-2 (D401; shown to the owner by picture)
+  tabExplain: 'Explain a question',
+  setBoxTitle: 'Practice set',
+  setHelp: "Type the practice set's ID (AB-QZ-…), its address, or a few words of its title.",
+  findSet: 'Find set',
+  setNotFound: 'No published practice set matches that.',
+  setChoose: 'More than one set matches. Choose one:',
+  questionsTitle: 'Questions in this set',
+  questionsHelp: 'Choose a question to explain. Each question can have one explainer, on its own page.',
+  explained: 'Explained',
+  openExplainer: 'Open its page',
+  notSuitable: 'Cannot be explained (needs four options)',
+  explainThis: 'Explain',
+  explainerLevelHelp: 'Sets the depth. It is never named in the explainer.',
+  explainerDateHelp: 'Tax rules change. The explainer is written as at this date.',
+  writingExplainer: 'Writing the explainer…',
+  pageQuestionLabel: 'The question',
+  pageCorrectMark: '✓ correct answer',
 }
 
 const APPROVED_FUNCTIONS = [
@@ -107,7 +125,7 @@ const APPROVED_FUNCTIONS = [
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
 const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions']
-const NEW_FUNCTIONS = ['questionLabel', 'setHome']
+const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text exactly', () => {
@@ -168,6 +186,11 @@ describe('the Content Studio wording', () => {
   it('holds exactly the new texts, and nothing else', () => {
     for (const [key, text] of Object.entries(NEW)) expect([key, WORDING[key as keyof typeof WORDING]]).toEqual([key, text])
     expect(WORDING.questionLabel(4)).toBe('Question 4')
+    expect(WORDING.setFound('Accruals practice questions', 'ethiotax.com')).toBe('Found: Accruals practice questions · Home: ethiotax.com')
+    expect(WORDING.explaining(7)).toBe('Explaining question 7')
+    expect(WORDING.explainerWhere('Accruals')).toBe('Practice Questions › Accruals › Question explained · both sites')
+    expect(WORDING.explainerHome('accountingbody.com')).toBe('Home: accountingbody.com, the same as its practice set.')
+    expect(WORDING.explainerPublished('How to record an accrual', 'ethiotax.com')).toBe('Published: How to record an accrual. It is on both sites. Its home is ethiotax.com.')
     const all = [...Object.keys(APPROVED), ...APPROVED_FUNCTIONS, ...OPTION_LISTS, ...Object.keys(NEW), ...NEW_FUNCTIONS].sort()
     expect(Object.keys(WORDING).sort()).toEqual(all)
   })
@@ -176,5 +199,14 @@ describe('the Content Studio wording', () => {
     expect(parseReviewerNotes('nothing')).toEqual({ ok: false, message: WORDING.reviewNoJson })
     expect(parseReviewerNotes('{"x": 1}')).toEqual({ ok: false, message: WORDING.reviewBadShape })
     expect(REGISTRY_INVALID).toBe('Nothing was published. The quality record of this set is not valid.')
+  })
+})
+
+describe("the explainer preview uses the page's own words (E4b-2)", () => {
+  it('the explainer page shows the same question label and correct-answer mark', async () => {
+    const { readFileSync } = await import('node:fs')
+    const page = readFileSync('app/practice-questions/[slug]/explained/[explainer]/page.tsx', 'utf8')
+    expect(page).toContain(`>${WORDING.pageQuestionLabel}</p>`)
+    expect(page).toContain(`>${WORDING.pageCorrectMark}</span>`)
   })
 })
