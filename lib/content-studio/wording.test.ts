@@ -9,7 +9,7 @@ const APPROVED: Record<string, string> = {
   menuSub: 'Plan, make and check content',
   pageTitle: 'Content Studio',
   // D384 changed the intro when the notes tab came (approved by picture)
-  pageIntro: 'Make practice questions, study notes and guides. Every answer is checked before it can be published.',
+  pageIntro: 'Make practice questions, study notes and guides. Every output is checked before it can be published.',
   tabPlan: 'Plan',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
@@ -31,11 +31,12 @@ const APPROVED: Record<string, string> = {
   validAsAtLabel: 'Valid as at',
   validAsAtHelp: 'Tax rules change. The questions are written as at this date.',
   copyPrompt: 'Copy prompt',
-  copyHelp: 'Free. Paste it into any AI (Claude, ChatGPT, Gemini…), then paste the answer below.',
+  copyHelp: 'Free. Paste it into any AI (Claude, ChatGPT, Gemini…), then paste the output below.',
   generateHere: 'Generate here',
   aiFailed: 'The AI did not answer in time. Nothing was saved. Please try again.',
-  pasteLabel: "Paste the AI's answer here",
-  checkAnswer: 'Check answer',
+  // D398 (the owner's own wording): "output" replaces "answer" for what the AI writes
+  pasteLabel: "Paste the AI's output here",
+  checkAnswer: 'Check the output',
   ready: 'Ready to publish',
   notReady: 'Not ready: fix the problems below, then check again.',
   notCheckedTitle: 'Not checked',
@@ -66,8 +67,8 @@ const APPROVED: Record<string, string> = {
 
 const NEW: Record<string, string> = {
   validAsAtNeeded: "Please enter the 'Valid as at' date.",
-  pasteFirst: "Paste the AI's answer first.",
-  notPublishable: 'The answer passed the checks but could not be made ready to publish.',
+  pasteFirst: "Paste the AI's output first.",
+  notPublishable: 'The output passed the checks but could not be made ready to publish.',
   reviewNoJson: 'The second opinion has no JSON.',
   reviewBadShape: 'The second opinion is not in the expected shape.',
   noteWhere: 'Where:',
@@ -82,7 +83,7 @@ const NEW: Record<string, string> = {
   stepGenerateReview: 'Asking for a second opinion…',
   // E3 (shown to the owner with the E3a brief)
   topicNeeded: 'Please type a topic of 3 to 120 characters.',
-  titleTaken: 'A note with this title already exists. Change the title in the answer, then check again.',
+  titleTaken: 'A note with this title already exists. Change the title in the output, then check again.',
   // E3b (shown to the owner at the E3b checkpoint)
   guideSubjectHelp: 'A guide is always written for its own subject.',
   noteDateHelp: 'Tax rules change. The note is written as at this date.',
