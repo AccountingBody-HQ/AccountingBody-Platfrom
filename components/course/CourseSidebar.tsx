@@ -34,10 +34,17 @@ export default function CourseSidebar({
   allLessons,
   brandBg = '#081428',
 }: CourseSidebarProps) {
+  // Remembering open chapters is a convenience: a browser that blocks storage
+  // simply starts with the default and remembers nothing.
+  const storageKey = `sidebar_open_${courseSlug}`
+  const remember = (value: Record<number, boolean>) => {
+    try { localStorage.setItem(storageKey, JSON.stringify(value)) } catch { /* storage blocked */ }
+  }
   const getInitialOpen = () => {
-    const stored = typeof window !== 'undefined'
-      ? localStorage.getItem(`sidebar_open_${courseSlug}`)
-      : null
+    let stored: string | null = null
+    try {
+      stored = typeof window !== 'undefined' ? localStorage.getItem(storageKey) : null
+    } catch { /* storage blocked */ }
     if (stored) {
       try { return JSON.parse(stored) } catch { /* ignore */ }
     }
@@ -55,14 +62,14 @@ export default function CourseSidebar({
   const toggle = (i: number) =>
     setOpenChapters(prev => {
       const next = { ...prev, [i]: !prev[i] }
-      localStorage.setItem(`sidebar_open_${courseSlug}`, JSON.stringify(next))
+      remember(next)
       return next
     })
 
   const allOpen = Object.values(openChapters).every(Boolean)
   const toggleAll = () => {
     const next = Object.fromEntries(chapters.map((_, i) => [i, !allOpen]))
-    localStorage.setItem(`sidebar_open_${courseSlug}`, JSON.stringify(next))
+    remember(next)
     setOpenChapters(next)
   }
 

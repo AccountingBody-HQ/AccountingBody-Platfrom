@@ -54,6 +54,10 @@ export interface DeduplicationResult {
 // reported, and the job is counted as an ordinary duplicate.
 
 export const REFRESH_PART_SIZE = 100
+// The existing-hash read asks in parts: one request naming hundreds of
+// 64-character hashes is too long for the database's web address and is
+// refused ("Bad Request"). 100 hashes is about 6.6 KB of address.
+export const READ_PART_SIZE = 100
 export const REVIVE_PART_SIZE = 10
 
 type ExistingRow = {
@@ -203,15 +207,18 @@ export async function deduplicate(
   // 23505 handling still catches true duplicates.
   const hashes = uniqueInBatch.map(j => j.dedup_hash)
   const supabase = getSupabase()
-  let existingRows: ExistingRow[] = []
+  // Any part failing counts as the whole read failing, as before.
+  const existingRows: ExistingRow[] = []
   try {
-    const { data, error } = await supabase
-      .from('jobs')
-      .select('id, dedup_hash, source, status, expires_at')
-      .in('dedup_hash', hashes)
-      .neq('status', 'rejected')
-    if (error) throw error
-    existingRows = (data ?? []) as ExistingRow[]
+    for (let i = 0; i < hashes.length; i += READ_PART_SIZE) {
+      const { data, error } = await supabase
+        .from('jobs')
+        .select('id, dedup_hash, source, status, expires_at')
+        .in('dedup_hash', hashes.slice(i, i + READ_PART_SIZE))
+        .neq('status', 'rejected')
+      if (error) throw error
+      existingRows.push(...((data ?? []) as ExistingRow[]))
+    }
   } catch (err: unknown) {
     console.error('[dedup] read failed:', shortCode(err))
     reportServerError('job import duplicate read failed', err, { area: 'ingest' })

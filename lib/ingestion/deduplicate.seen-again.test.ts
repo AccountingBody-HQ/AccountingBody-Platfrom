@@ -18,7 +18,7 @@ vi.mock('next/cache', () => ({
   unstable_cache: (fn: (...args: unknown[]) => Promise<unknown>) => (...args: unknown[]) => fn(...args),
 }))
 
-import { computeDedupHash, deduplicate, REFRESH_PART_SIZE } from './deduplicate'
+import { computeDedupHash, deduplicate, READ_PART_SIZE, REFRESH_PART_SIZE } from './deduplicate'
 
 const DB_URL = 'https://example.supabase.co'
 const NOW = Date.parse('2026-11-14T12:00:00.000Z')
@@ -245,5 +245,36 @@ describe('counts', () => {
   it('an empty list makes no request', async () => {
     expect(await deduplicate([])).toStrictEqual({ toInsert: [], duplicateCount: 0, duplicateHashes: [], refreshed: 0, revived: 0 })
     expect(db.requests).toHaveLength(0)
+  })
+})
+
+describe('the existing-hash read asks in parts (READ_PART_SIZE)', () => {
+  it('reads a large batch in parts of 100 hashes and still finds rows from every part', async () => {
+    db.tables.jobs = [await existing(5, {}), await existing(150, {}), await existing(249, {})]
+    const jobs = Array.from({ length: 250 }, (_, n) => job(n))
+
+    const result = await deduplicate(jobs)
+
+    const reads = db.requests.filter((r) => r.method === 'GET' && r.table === 'jobs')
+    expect(reads).toHaveLength(3)
+    const sizes = reads.map((r) => {
+      const inParam = r.params.find(([k]) => k === 'dedup_hash')?.[1] ?? ''
+      return inParam.replace(/^in\.\(/, '').replace(/\)$/, '').split(',').length
+    })
+    expect(sizes).toEqual([READ_PART_SIZE, READ_PART_SIZE, 50])
+    expect(result.duplicateCount).toBe(3)
+    expect(result.toInsert).toHaveLength(247)
+  })
+
+  it('treats every job as new when any part fails, as before', async () => {
+    db.tables.jobs = [await existing(5, {})]
+    let gets = 0
+    db.problem = (r) => (r.method === 'GET' && r.table === 'jobs' && ++gets === 2 ? 'fail' : undefined)
+    const jobs = Array.from({ length: 150 }, (_, n) => job(n))
+
+    const result = await deduplicate(jobs)
+
+    expect(result).toMatchObject({ duplicateCount: 0, refreshed: 0, revived: 0 })
+    expect(result.toInsert).toHaveLength(150)
   })
 })
