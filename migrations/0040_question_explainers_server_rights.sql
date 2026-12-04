@@ -14,6 +14,12 @@
 -- pages sitemap answered 500 on the E4b-1 Preview. Every new table needs its
 -- rights given explicitly.
 --
+-- Found live (E4b-1G FILE G1, 4 Dec 14:40 UTC): on a new table the platform
+-- still gives service_role the four non-data rights MAINTAIN, REFERENCES,
+-- TRIGGER and TRUNCATE, but none of SELECT, INSERT, UPDATE or DELETE. Those
+-- four are left exactly as they are; this file checks and changes only the
+-- four data rights.
+--
 -- What changes: service_role gets SELECT and INSERT on public.question_explainers
 -- (the public page, the sitemaps and the Studio's reads; the Studio's publish
 -- route inserts). Nothing else: no UPDATE or DELETE (no code changes or deletes
@@ -34,6 +40,7 @@
 -- SELECT 'a|table|' || count(*) FROM pg_class WHERE oid = to_regclass('public.question_explainers');
 -- SELECT 'a|owner|' || coalesce((SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = to_regclass('public.question_explainers')), 'none');
 -- SELECT 'a|server_rights|' || coalesce((SELECT string_agg(a.privilege_type, ',' ORDER BY a.privilege_type) FROM pg_class c, aclexplode(c.relacl) a WHERE c.oid = to_regclass('public.question_explainers') AND a.grantee = 'service_role'::regrole::oid), 'none');
+-- SELECT 'a|server_data_rights|' || coalesce((SELECT string_agg(a.privilege_type, ',' ORDER BY a.privilege_type) FROM pg_class c, aclexplode(c.relacl) a WHERE c.oid = to_regclass('public.question_explainers') AND a.grantee = 'service_role'::regrole::oid AND a.privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE')), 'none');
 -- SELECT 'a|browser_rights|' || (SELECT count(*) FROM pg_class c, aclexplode(c.relacl) a WHERE c.oid = to_regclass('public.question_explainers') AND a.grantee IN ('anon'::regrole::oid, 'authenticated'::regrole::oid, 0));
 -- SELECT 'a|rls|' || coalesce((SELECT relrowsecurity::text FROM pg_class WHERE oid = to_regclass('public.question_explainers')), 'none');
 -- SELECT 'a|current_user|' || current_user;
@@ -55,12 +62,13 @@ BEGIN
     RAISE EXCEPTION 'e4b1g_stop: public.question_explainers does not exist (migration 0039 first)';
   END IF;
   SELECT count(*) INTO n_server FROM pg_class c, aclexplode(c.relacl) a
-   WHERE c.oid = 'public.question_explainers'::regclass AND a.grantee = 'service_role'::regrole::oid;
+   WHERE c.oid = 'public.question_explainers'::regclass AND a.grantee = 'service_role'::regrole::oid
+     AND a.privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE');
   SELECT count(*) INTO n_browser FROM pg_class c, aclexplode(c.relacl) a
    WHERE c.oid = 'public.question_explainers'::regclass
      AND a.grantee IN ('anon'::regrole::oid, 'authenticated'::regrole::oid, 0);
   IF n_server <> 0 OR n_browser <> 0 THEN
-    RAISE EXCEPTION 'e4b1g_stop: server rights %, browser rights % (expected 0 and 0)', n_server, n_browser;
+    RAISE EXCEPTION 'e4b1g_stop: server data rights %, browser rights % (expected 0 and 0)', n_server, n_browser;
   END IF;
 END $$;
 
@@ -73,7 +81,8 @@ DECLARE
 BEGIN
   SELECT string_agg(a.privilege_type, ',' ORDER BY a.privilege_type) INTO server_rights
     FROM pg_class c, aclexplode(c.relacl) a
-   WHERE c.oid = 'public.question_explainers'::regclass AND a.grantee = 'service_role'::regrole::oid;
+   WHERE c.oid = 'public.question_explainers'::regclass AND a.grantee = 'service_role'::regrole::oid
+     AND a.privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE');
   SELECT count(*) INTO n_browser FROM pg_class c, aclexplode(c.relacl) a
    WHERE c.oid = 'public.question_explainers'::regclass
      AND a.grantee IN ('anon'::regrole::oid, 'authenticated'::regrole::oid, 0);
@@ -81,13 +90,13 @@ BEGIN
      OR NOT has_table_privilege('service_role', 'public.question_explainers', 'SELECT')
      OR has_table_privilege('anon', 'public.question_explainers', 'SELECT')
      OR has_table_privilege('authenticated', 'public.question_explainers', 'SELECT') THEN
-    RAISE EXCEPTION 'e4b1g_check_failed: server rights %, browser rights %', server_rights, n_browser;
+    RAISE EXCEPTION 'e4b1g_check_failed: server data rights %, browser rights %', server_rights, n_browser;
   END IF;
 END $$;
 
 NOTIFY pgrst, 'reload schema';
 
-SELECT 'b|granted|question_explainers|service_role|INSERT,SELECT|browser_rights|0';
+SELECT 'b|granted|question_explainers|service_role_data|INSERT,SELECT|browser_rights|0';
 COMMIT;
 
 

@@ -23,26 +23,29 @@ function partB(text: string): string {
 
 describe('migration 0040 (the server rights on the explainer table)', () => {
   it('is the reviewed file with the reviewed Part B', () => {
-    expect(sha16(FILE)).toBe('b80fe50557a921da')
-    expect(FILE.split('\n').length - 1).toBe(101)
+    expect(sha16(FILE)).toBe('163dfd93393abfd2')
+    expect(FILE.split('\n').length - 1).toBe(110)
     const b = partB(FILE)
-    expect(sha16(b)).toBe('d7715ea8c1e2029a')
-    expect(b.split('\n').length - 1).toBe(47)
+    expect(sha16(b)).toBe('e23ba5ba85ed2311')
+    expect(b.split('\n').length - 1).toBe(49)
   })
 
   it('gives service_role SELECT and INSERT only, and nothing to anyone else', () => {
     const b = partB(FILE)
     expect(b.match(/^GRANT .*$/gm)).toEqual(['GRANT SELECT, INSERT ON TABLE public.question_explainers TO service_role;'])
-    expect(b).not.toMatch(/\b(UPDATE|DELETE|TRUNCATE|CREATE|DROP|ALTER|REVOKE|INSERT INTO)\b/)
+    expect(b.replace(/'(SELECT|INSERT|UPDATE|DELETE)'/g, '')).not.toMatch(/\b(UPDATE|DELETE|TRUNCATE|CREATE|DROP|ALTER|REVOKE|INSERT INTO)\b/)
     expect(b).toContain("IF server_rights IS DISTINCT FROM 'INSERT,SELECT' OR n_browser <> 0")
     expect(b).toContain("NOTIFY pgrst, 'reload schema';")
-    expect(b).toContain("SELECT 'b|granted|question_explainers|service_role|INSERT,SELECT|browser_rights|0';")
+    expect(b).toContain("SELECT 'b|granted|question_explainers|service_role_data|INSERT,SELECT|browser_rights|0';")
+    // Only the four data rights are checked; the four non-data rights the platform gives (MAINTAIN, REFERENCES,
+    // TRIGGER, TRUNCATE; found live 4 Dec) are left as they are.
+    expect(b.match(/a\.privilege_type IN \('SELECT', 'INSERT', 'UPDATE', 'DELETE'\)/g)).toHaveLength(2)
   })
 
   it('stops itself unless the table exists with no rights yet', () => {
     const b = partB(FILE)
     expect(b).toContain("RAISE EXCEPTION 'e4b1g_stop: public.question_explainers does not exist (migration 0039 first)';")
-    expect(b).toContain("RAISE EXCEPTION 'e4b1g_stop: server rights %, browser rights % (expected 0 and 0)', n_server, n_browser;")
+    expect(b).toContain("RAISE EXCEPTION 'e4b1g_stop: server data rights %, browser rights % (expected 0 and 0)', n_server, n_browser;")
   })
 
   it('keeps the undo as comments only', () => {
