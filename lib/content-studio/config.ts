@@ -9,6 +9,8 @@ export const MAX_OUTPUT_TOKENS_QUESTIONS = 12000
 export const MAX_OUTPUT_TOKENS_REVIEW = 4000
 /** A whole note or guide in one answer (the longest blueprint allows about 2,100 words). */
 export const MAX_OUTPUT_TOKENS_DOCUMENT = 12000
+/** One question explainer in one answer (the blueprint allows at most 900 words). */
+export const MAX_OUTPUT_TOKENS_EXPLAINER = 4000
 /** Under the generate route's 300-second limit. */
 export const AI_TIMEOUT_MS = 270000
 /** Estimates only, used for the "up to" cost shown on the screen. */

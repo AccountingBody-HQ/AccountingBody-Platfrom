@@ -1,6 +1,6 @@
 // A stand-in for the supabase-js client for the note publish tests (E3): the
 // reads the publish handler and the note reader make (select, eq, like,
-// order, limit, maybeSingle; a read awaited without maybeSingle answers its
+// ilike, order, limit, maybeSingle; a read awaited without maybeSingle answers its
 // list, as the explainer publish handler's set read does, E4b-1) and one
 // insert (insert, select, single). Every read and insert is recorded;
 // nothing else is offered.
@@ -26,6 +26,7 @@ const FAILED = { message: 'invented failure', code: 'XX000' }
 class Read {
   private filters: ((row: Row) => boolean)[] = []
   private descending: string | null = null
+  private ascending: string | null = null
   private cap: number | null = null
   constructor(private db: FakeWriteDb, private table: string, private columns: string) {
     db.reads.push(`${table}:${columns}`)
@@ -39,8 +40,15 @@ class Read {
     this.filters.push(row => typeof row[column] === 'string' && (row[column] as string).startsWith(prefix))
     return this
   }
+  ilike(column: string, pattern: string): this {
+    // E4b-2: '%words%' with \% \_ \\ escapes, matched without case.
+    const inner = pattern.replace(/^%/, '').replace(/%$/, '').replace(/\\([\\%_])/g, '$1').toLowerCase()
+    this.filters.push(row => typeof row[column] === 'string' && (row[column] as string).toLowerCase().includes(inner))
+    return this
+  }
   order(column: string, options: { ascending: boolean }): this {
     this.descending = options.ascending ? null : column
+    this.ascending = options.ascending ? column : null
     return this
   }
   limit(n: number): this {
@@ -51,8 +59,18 @@ class Read {
   then<T>(resolve: (value: { data: Row[] | null; error: typeof FAILED | null }) => T, reject?: (reason: unknown) => T): Promise<T> {
     const answer = this.db.failing.has(this.table)
       ? { data: null, error: FAILED }
-      : { data: (this.db.tables[this.table] ?? []).filter(r => this.filters.every(f => f(r))).map(r => this.pick(r)), error: null }
+      : { data: this.listed().map(r => this.pick(r)), error: null }
     return Promise.resolve(answer).then(resolve, reject)
+  }
+  /** A list read's rows: filtered, then ordered and capped when asked (E4b-2; earlier list reads ask neither). */
+  private listed(): Row[] {
+    let rows = (this.db.tables[this.table] ?? []).filter(r => this.filters.every(f => f(r)))
+    const key = this.ascending ?? this.descending
+    if (key) {
+      const sign = this.ascending ? 1 : -1
+      rows = [...rows].sort((a, b) => sign * (typeof a[key] === 'number' && typeof b[key] === 'number' ? (a[key] as number) - (b[key] as number) : String(a[key]).localeCompare(String(b[key]))))
+    }
+    return this.cap === null ? rows : rows.slice(0, this.cap)
   }
   private pick(row: Row): Row {
     const out: Row = {}

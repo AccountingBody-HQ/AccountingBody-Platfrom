@@ -1,7 +1,7 @@
 'use client'
 
 // The Content Studio screen (D373 E2, E3): the plan of what to make next, the
-// practice-question maker and the notes and guides maker (NotesMaker.tsx). All text comes from WORDING; every content text is
+// practice-question maker, the notes and guides maker (NotesMaker.tsx) and the question explainer (ExplainMaker.tsx). All text comes from WORDING; every content text is
 // shown as plain React text. State lives in memory only: a reload starts again.
 import { useCallback, useEffect, useState } from 'react'
 import { Layers, ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
@@ -30,13 +30,14 @@ import {
   type PlanRow,
   type PlanView,
 } from './view'
+import ExplainMaker from './ExplainMaker'
 import NotesMaker from './NotesMaker'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishing'
 
 export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string; publishUrl: string }) {
-  const [tab, setTab] = useState<'plan' | 'make' | 'notes'>('plan')
+  const [tab, setTab] = useState<'plan' | 'make' | 'notes' | 'explain'>('plan')
 
   // ── Plan ──
   const [plan, setPlan] = useState<PlanView | null>(null)
@@ -353,9 +354,9 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
       <p className="text-sm mb-6" style={C.muted}>{WORDING.pageIntro}</p>
 
       <div className="flex items-center gap-2 mb-6" role="tablist">
-        {(['plan', 'make', 'notes'] as const).map(t => (
+        {(['plan', 'make', 'notes', 'explain'] as const).map(t => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={BUTTON} style={tab === t ? C.active : C.idle} onClick={() => setTab(t)}>
-            {t === 'plan' ? WORDING.tabPlan : t === 'make' ? WORDING.tabMake : WORDING.tabNotes}
+            {t === 'plan' ? WORDING.tabPlan : t === 'make' ? WORDING.tabMake : t === 'notes' ? WORDING.tabNotes : WORDING.tabExplain}
           </button>
         ))}
       </div>
@@ -576,6 +577,7 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
       )}
 
       {tab === 'notes' && <NotesMaker apiBase={apiBase} />}
+      {tab === 'explain' && <ExplainMaker apiBase={apiBase} />}
     </div>
   )
 }
