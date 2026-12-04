@@ -172,8 +172,15 @@ describe('components/StructuredData escapes <', () => {
     expect(html.match(/<\/script>/g)).toHaveLength(1)
   })
 
-  it('an array of labels renders as one script', () => {
-    const html = renderToStaticMarkup(createElement(StructuredData, { data: [SD.organizationSchema(false), SD.websiteSchema(false)] }))
-    expect(JSON.parse(html.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, ''))).toEqual([SD.organizationSchema(false), SD.websiteSchema(false)])
+  it('a list of labels renders as one script per label, each a single object with its @context', () => {
+    const labels = [SD.organizationSchema(false), SD.websiteSchema(false)]
+    const html = renderToStaticMarkup(createElement(StructuredData, { data: labels }))
+    const scripts = Array.from(html.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)).map(m => JSON.parse(m[1]))
+    expect(scripts).toEqual(labels)
+    for (const s of scripts) {
+      expect(Array.isArray(s)).toBe(false)
+      expect(typeof s['@context']).toBe('string')
+    }
+    expect(html.match(/<script /g)).toHaveLength(2)
   })
 })

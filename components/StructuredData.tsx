@@ -15,15 +15,24 @@ export function structuredDataJson(data: JSONLDObject | JSONLDObject[]): string 
   return JSON.stringify(data).replace(/</g, '\\u003c')
 }
 
+// A list of labels is written as one script per label: search engines read
+// either form, but some browser add-ons read each script as a single object
+// and fail on a list.
 export default function StructuredData({
   data,
 }: {
   data: JSONLDObject | JSONLDObject[]
 }) {
+  const labels = Array.isArray(data) ? data : [data]
   return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: structuredDataJson(data) }}
-    />
+    <>
+      {labels.map((label, i) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: structuredDataJson(label) }}
+        />
+      ))}
+    </>
   )
 }
