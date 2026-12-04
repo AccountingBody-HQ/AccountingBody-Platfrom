@@ -56,6 +56,7 @@ employer_briefs  job_seeker_registrations  firms_applications
 site_counts  job_similar  admin_recycle_bin
 question_sets  questions  question_cases
 question_explainers
+article_revisions
 ```
 
 `question_sets` (one row per practice question set: its title, web address,
@@ -71,6 +72,11 @@ owned here (owner approval D339).
 question, with its own address, title, blocks, page HTML and quality record)
 is owned here (owner approval D401). Only the Content Studio's publish route
 writes it; the public explainer page and the sitemaps read it on the server.
+
+`article_revisions` (added by `0041`: before the Content Studio upgrades an
+existing study note, the note's old values are saved here, one row per
+upgrade) is owned here (owner approval D410). Only the Studio's upgrade route
+writes it (insert only); nothing public reads it.
 
 `admin_recycle_bin` (added by `0027`) holds a full copy of anything the admin
 area deletes or a Course Factory save replaces; only the admin routes write
@@ -137,6 +143,7 @@ extend a migration here to touch another product's tables.
 | `0038_note_repeated_titles.sql` | **Not applied when committed; run once by the D391 database step after a fresh backup and before the D391 release is merged (D391). The outcome is recorded in ab-control.** In notes made by the Content Studio (`blueprint` is set), removes a heading that comes straight after a section title and only repeats it (ignoring case, runs of spaces and a closing colon or full stop), with the line break before it, so each title shows once; the result is exactly what the D391 renderer writes for the same answer. Only the `content` column of those notes changes; `content_blocks` and `updated_at` are not touched; notes not made by the Content Studio are never touched. Part A is a read-only check (it counts the notes and repeated headings, and lists each Content Studio note's md5), Part B the change (one transaction that checks every note's result and stops itself unless 1 to 50 notes need it), Part C the undo (restore those notes' content from the backup taken just before; owner approval only). |
 | `0039_question_explainers.sql` | **Not applied when committed; run once by the E4b-1 database step after a fresh backup and before the E4b-1 release is merged (D401). The outcome is recorded in ab-control.** Adds ONE new, empty table `question_explainers` (one explainer page per practice question: its set, address, title, summary, page HTML, blocks, quality record, status and dates) with fourteen rules (one explainer per question, one address per set, formats and ranges), row level security on with no policy, and no rights for the browser roles anon and authenticated. No existing table, row, column, policy, grant or trigger changes. Part A is a read-only check, Part B the change (one transaction that stops itself if the table already exists and checks its own result), Part C the undo (owner approval only, together with a rollback of the E4b-1 release). |
 | `0040_question_explainers_server_rights.sql` | **Not applied when committed; run once by the E4b-1 database step after a fresh backup and after 0039, before the E4b-1 release is merged (D404).** Gives the site's server role (service_role) SELECT and INSERT on `question_explainers` — since D231 the Data API does not expose new tables automatically, so every new table needs its rights given explicitly. No UPDATE or DELETE, no right for anon or authenticated, nothing else changes; the Data API reloads its schema at COMMIT. Part A is a read-only check, Part B the change (one transaction that stops itself unless the table exists with no server or browser rights, and checks its own result), Part C the undo (owner approval only, together with a rollback of the E4b-1 release). |
+| `0041_article_revisions.sql` | **Not applied when committed; run once by the UP-1 database step after a fresh backup and before the UP-1 release is merged (D410).** Creates the empty table `article_revisions` (one row per study-note upgrade: the note's ID and address, the reason, and the old values of the columns the upgrade overwrites as one JSON object), row level security on with no policy, no right for the browser roles, and for the server role (service_role) exactly SELECT and INSERT in the same file (D231, D404, D405). Part A is a read-only check, Part B the change (one transaction that stops itself if the table exists and checks its rights before COMMIT), Part C the undo (drop the table; owner approval only, with a rollback of the UP-1 release). |
 
 ## Compare with the live database before any replace
 

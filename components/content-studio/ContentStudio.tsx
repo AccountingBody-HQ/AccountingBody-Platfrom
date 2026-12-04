@@ -32,12 +32,14 @@ import {
 } from './view'
 import ExplainMaker from './ExplainMaker'
 import NotesMaker from './NotesMaker'
+import UpgradeMaker from './UpgradeMaker'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishing'
 
 export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string; publishUrl: string }) {
   const [tab, setTab] = useState<'plan' | 'make' | 'notes' | 'explain'>('plan')
+  const [notesMode, setNotesMode] = useState<'new' | 'upgrade'>('new')
 
   // ── Plan ──
   const [plan, setPlan] = useState<PlanView | null>(null)
@@ -576,7 +578,19 @@ export default function ContentStudio({ apiBase, publishUrl }: { apiBase: string
         </>
       )}
 
-      {tab === 'notes' && <NotesMaker apiBase={apiBase} />}
+      {tab === 'notes' && (
+        <>
+          {/* D410: the notes tab makes a new note or upgrades an existing one. */}
+          <div className="flex items-center gap-2 mb-4" role="group">
+            {(['new', 'upgrade'] as const).map(m => (
+              <button key={m} type="button" aria-pressed={notesMode === m} className={BUTTON} style={notesMode === m ? C.active : C.idle} onClick={() => setNotesMode(m)}>
+                {m === 'new' ? WORDING.notesModeNew : WORDING.notesModeUpgrade}
+              </button>
+            ))}
+          </div>
+          {notesMode === 'new' ? <NotesMaker apiBase={apiBase} /> : <UpgradeMaker apiBase={apiBase} />}
+        </>
+      )}
       {tab === 'explain' && <ExplainMaker apiBase={apiBase} />}
     </div>
   )
