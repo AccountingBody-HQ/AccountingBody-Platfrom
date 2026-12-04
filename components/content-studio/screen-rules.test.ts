@@ -65,7 +65,7 @@ function strayTexts(file: ts.SourceFile): string[] {
 
 describe('the Content Studio screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['ContentStudio.tsx', 'ExplainMaker.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'explain-view.ts', 'notes-view.ts', 'styles.ts', 'view.ts'])
+    expect(FILES.sort()).toEqual(['ContentStudio.tsx', 'ExplainMaker.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'UpgradeMaker.tsx', 'explain-view.ts', 'notes-view.ts', 'styles.ts', 'upgrade-view.ts', 'view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -86,12 +86,12 @@ describe('the Content Studio screen source', () => {
   })
 
   it('calls the server only through adminFetch', () => {
-    for (const file of ['ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx']) {
+    for (const file of ['ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx']) {
       const text = readFileSync(path.join(FOLDER, file), 'utf8')
       expect(text, file).toContain("from '@/lib/admin-fetch'")
       expect(text, file).not.toMatch(/(^|[^a-zA-Z])fetch\(/)
     }
-    for (const file of FILES.filter(f => !['ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx'].includes(f))) {
+    for (const file of FILES.filter(f => !['ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx'].includes(f))) {
       expect(readFileSync(path.join(FOLDER, file), 'utf8'), file).not.toMatch(/(^|[^a-zA-Z])fetch\(|adminFetch\(/)
     }
   })

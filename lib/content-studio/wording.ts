@@ -195,6 +195,16 @@ export const WORDING = {
   // The page's own words, so the preview looks like the page (app/practice-questions/[slug]/explained/[explainer]/page.tsx)
   pageQuestionLabel: 'The question',
   pageCorrectMark: '✓ correct answer',
+  // D410: upgrading an existing study note (shown to the owner by picture)
+  notesModeNew: 'Make a new note',
+  notesModeUpgrade: 'Upgrade an existing note',
+  upgradeHelp: "Type the study note's ID (AB-ART-…). It is rewritten in the new format from its own text. Its title, address and practice set stay the same.",
+  upgradeHome: (home: string) => `Home: ${home} (unchanged).`,
+  titleKept: 'Title (kept)',
+  upgradeWriting: 'Rewriting the note…',
+  publishUpgrade: 'Publish the upgrade',
+  upgraded: (id: string) => `Upgraded: ${id}. Its address is unchanged and the old version is saved.`,
+  upgradeChanged: 'This note changed while you were working. Nothing was changed. Find the note again, then check the output again.',
 } as const
 
 /** The module label when a note has no ETICPA module. */

@@ -118,6 +118,14 @@ const NEW: Record<string, string> = {
   writingExplainer: 'Writing the explainer…',
   pageQuestionLabel: 'The question',
   pageCorrectMark: '✓ correct answer',
+  // D410 (shown to the owner by picture)
+  notesModeNew: 'Make a new note',
+  notesModeUpgrade: 'Upgrade an existing note',
+  upgradeHelp: "Type the study note's ID (AB-ART-…). It is rewritten in the new format from its own text. Its title, address and practice set stay the same.",
+  titleKept: 'Title (kept)',
+  upgradeWriting: 'Rewriting the note…',
+  publishUpgrade: 'Publish the upgrade',
+  upgradeChanged: 'This note changed while you were working. Nothing was changed. Find the note again, then check the output again.',
 }
 
 const APPROVED_FUNCTIONS = [
@@ -125,7 +133,7 @@ const APPROVED_FUNCTIONS = [
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
 const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions']
-const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished']
+const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text exactly', () => {
@@ -188,6 +196,8 @@ describe('the Content Studio wording', () => {
     expect(WORDING.questionLabel(4)).toBe('Question 4')
     expect(WORDING.setFound('Accruals practice questions', 'ethiotax.com')).toBe('Found: Accruals practice questions · Home: ethiotax.com')
     expect(WORDING.explaining(7)).toBe('Explaining question 7')
+    expect(WORDING.upgradeHome('ethiotax.com')).toBe('Home: ethiotax.com (unchanged).')
+    expect(WORDING.upgraded('AB-ART-00042')).toBe('Upgraded: AB-ART-00042. Its address is unchanged and the old version is saved.')
     expect(WORDING.explainerWhere('Accruals')).toBe('Practice Questions › Accruals › Question explained · both sites')
     expect(WORDING.explainerHome('accountingbody.com')).toBe('Home: accountingbody.com, the same as its practice set.')
     expect(WORDING.explainerPublished('How to record an accrual', 'ethiotax.com')).toBe('Published: How to record an accrual. It is on both sites. Its home is ethiotax.com.')

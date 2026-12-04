@@ -4,6 +4,7 @@
 // Only the note publish handler (E3) writes: one new articles row, made on
 // the server from the checked answer. Practice sets are published through
 // the existing questions publish route.
+import { createHash } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { nextArticleContentId } from '@/lib/article-content-id'
@@ -48,6 +49,7 @@ import { documentBrief, documentPreview, noteOwnerOf, noteRowOf, parseDocumentCh
 import { findExplainSet, setLookupOf } from './explain-set'
 import { explainerBrief, explainerRowOf, readExplainerTarget, type ExplainerTarget } from './explainer'
 import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
+import { UPGRADE_COLUMNS, upgradeBrief, upgradeUpdateOf } from './upgrade'
 import { buildPlan, moduleTitleOf } from './plan'
 import { publishPayloadOf, type Door } from './publish'
 import { NO_MODULE_LABEL, WORDING } from './wording'
@@ -79,6 +81,10 @@ export const FIELDS = {
   promptExplainer: ['mode', 'questionId', 'level', 'validAsAt'],
   checkExplainer: ['mode', 'questionId', 'level', 'validAsAt', 'door', 'answer'],
   generateExplainer: ['kind', 'questionId', 'level', 'validAsAt'],
+  promptUpgrade: ['mode', 'noteId', 'level', 'validAsAt'],
+  checkUpgrade: ['mode', 'noteId', 'level', 'validAsAt', 'version', 'door', 'answer'],
+  generateUpgrade: ['kind', 'noteId', 'level', 'validAsAt', 'version'],
+  publishUpgrade: ['noteId', 'level', 'validAsAt', 'version', 'door', 'answer'],
 } as const
 
 // ── Answers ──────────────────────────────────────────────────────────────────
@@ -335,6 +341,17 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
       if (found.kind === 'none') throw new Refusal(404, WORDING.setNotFound)
       return reply(found.kind === 'set' ? { set: found.set } : { matches: found.matches })
     }
+    if (body.mode === 'upgrade') {
+      onlyFields(body, FIELDS.promptUpgrade)
+      const p = await prepareUpgrade(body, false)
+      return reply({
+        text: p.compiled.text,
+        promptId: p.compiled.promptId,
+        promptVersion: p.compiled.promptVersion,
+        version: noteVersion(p.note),
+        estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_DOCUMENT)),
+      })
+    }
     if (body.mode === 'explainer') {
       onlyFields(body, FIELDS.promptExplainer)
       const p = await prepareExplainer(body)
@@ -368,6 +385,7 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
     }
     if (body.mode === 'document') return checkDocument(body)
     if (body.mode === 'explainer') return checkExplainer(body)
+    if (body.mode === 'upgrade') return checkUpgrade(body)
     if (body.mode !== 'questions') throw bad()
     onlyFields(body, FIELDS.checkQuestions)
     const door = body.door
@@ -415,6 +433,13 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
     if (body.kind === 'document') {
       onlyFields(body, FIELDS.generateDocument)
       const p = await prepareDocument(body)
+      const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_DOCUMENT)
+      if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
+      return reply({ raw: answer.text })
+    }
+    if (body.kind === 'upgrade') {
+      onlyFields(body, FIELDS.generateUpgrade)
+      const p = await prepareUpgrade(body, true)
       const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_DOCUMENT)
       if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
       return reply({ raw: answer.text })
@@ -661,5 +686,110 @@ async function checkExplainer(body: Body): Promise<NextResponse> {
     preview: output ? { title: output.title, summary: output.summary, blocks: output.explainer.blocks } : null,
     ready,
     publishProblem,
+  })
+}
+
+// ── Upgrading an existing study note (D410) ──────────────────────────────────
+
+/** The note's version: a fingerprint of the title and text the prompt is written from. */
+function noteVersion(note: StudyNote): string {
+  return createHash('sha256').update(`${note.title}\n${note.html}`).digest('hex').slice(0, 16)
+}
+
+/**
+ * The note (read again from the database), the level and date checked, and the prompt written from the note itself.
+ * After the prompt, every step sends the version the prompt was written from: a note changed since then is refused.
+ */
+async function prepareUpgrade(body: Body, needsVersion: boolean): Promise<{ note: StudyNote; compiled: CompiledPrompt }> {
+  const level = body.level
+  if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) throw bad()
+  if (body.validAsAt !== undefined && typeof body.validAsAt !== 'string') throw bad()
+  if (needsVersion && (typeof body.version !== 'string' || !/^[0-9a-f]{16}$/.test(body.version))) throw bad()
+  const note = await noteFor(body.noteId)
+  if (needsVersion && body.version !== noteVersion(note)) throw new Refusal(409, WORDING.upgradeChanged)
+  const made = upgradeBrief(note, {
+    level: level as (typeof LEVEL_IDS)[number],
+    ...(typeof body.validAsAt === 'string' ? { validAsAt: body.validAsAt } : {}),
+  })
+  if (!made.ok) throw new Refusal(400, made.message)
+  const compiled = compilePrompt(made.brief)
+  if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
+  return { note, compiled }
+}
+
+/** Checks an upgrade's output: the scorecard and the page preview (blocks as data); stores nothing. */
+async function checkUpgrade(body: Body): Promise<NextResponse> {
+  onlyFields(body, FIELDS.checkUpgrade)
+  const door = body.door
+  if (door !== 'copy' && door !== 'generate') throw bad()
+  const answer = answerText(body.answer)
+  const { note, compiled } = await prepareUpgrade(body, true)
+  const card = runGate(answer, compiled)
+  const output = card.output && 'document' in card.output ? card.output : null
+  let publishProblem: string | null = null
+  if (card.ok && output) {
+    const made = upgradeUpdateOf(note, output, compiled, { prompt_id: compiled.promptId, prompt_version: compiled.promptVersion, model: OUTSIDE_AI_MODEL, quality_score: card.score }, new Date())
+    if (!made.ok) publishProblem = made.message
+  }
+  return reply({
+    card: cardView(card, card.ok && output !== null, []),
+    preview: output ? { ...documentPreview(output, compiled), title: note.title } : null,
+    ready: card.ok && output !== null && publishProblem === null,
+    publishProblem,
+  })
+}
+
+/**
+ * Publishes an upgrade: checks the output again on the server, saves the
+ * note's old values in article_revisions FIRST, then updates the same row
+ * (only if it is still exactly as read). The address, ID, title, subject,
+ * owner, sites and publish date never change.
+ */
+export async function handlePublishUpgrade(req: NextRequest): Promise<NextResponse> {
+  if (!(await isAuthenticated(req))) return signedOutResponse()
+  return guarded(async () => {
+    const body = await readBody(req)
+    onlyFields(body, FIELDS.publishUpgrade)
+    const door = body.door
+    if (door !== 'copy' && door !== 'generate') throw bad()
+    const answer = answerText(body.answer)
+    const { note, compiled } = await prepareUpgrade(body, true)
+    const card = runGate(answer, compiled)
+    const output = card.output
+    if (!card.ok || !output || !('document' in output)) throw new Refusal(400, WORDING.notReady)
+    const registry = parseRegistry({
+      promptId: compiled.promptId,
+      promptVersion: compiled.promptVersion,
+      model: door === 'generate' ? STUDIO_MODEL : OUTSIDE_AI_MODEL,
+      qualityScore: card.score,
+    })
+    if (!registry.ok || !registry.columns) throw new Refusal(500, WORDING.somethingWrong)
+    const made = upgradeUpdateOf(note, output, compiled, registry.columns, new Date())
+    if (!made.ok) throw new Refusal(400, made.message)
+
+    const supabase = getServerSupabase('admin')
+    const oldRead = checkRead(
+      await supabase.from('articles').select(['slug', 'category', ...UPGRADE_COLUMNS].join(', ')).eq('content_id', note.contentId).eq('status', 'published').limit(1).maybeSingle(),
+      'content studio: note before upgrade',
+    )
+    if (!oldRead.ok) throw new Refusal(500, WORDING.somethingWrong)
+    const old = oldRead.data as Record<string, unknown> | null
+    if (!old || old.slug !== note.slug) throw new Refusal(409, WORDING.upgradeChanged)
+    const previous: Record<string, unknown> = {}
+    for (const column of UPGRADE_COLUMNS) previous[column] = old[column] ?? null
+
+    const saved = await supabase.from('article_revisions').insert({ content_id: note.contentId, article_slug: note.slug, reason: 'upgrade', previous }).select('id').single()
+    if (saved.error || !saved.data) throw new Error('content studio: revision insert failed')
+
+    let update = supabase.from('articles').update(made.update).eq('content_id', note.contentId).eq('status', 'published').eq('slug', note.slug)
+    update = old.updated_at === null || old.updated_at === undefined ? update.is('updated_at', null) : update.eq('updated_at', old.updated_at as string)
+    const { data, error } = await update.select('content_id')
+    if (error) throw new Error('content studio: note upgrade failed')
+    if (!Array.isArray(data) || data.length !== 1) throw new Refusal(409, WORDING.upgradeChanged)
+    refreshArticleCaches({ slugs: [note.slug] })
+    return reply({
+      contentId: note.contentId,
+      path: resolveArticlePath({ slug: note.slug, category: typeof old.category === 'string' ? old.category : note.category }),
+    })
   })
 }

@@ -15,10 +15,12 @@ export interface FakeWriteDb {
   insertError: { message: string; code: string } | null
   reads: string[]
   inserts: { table: string; row: Row }[]
+  /** D410: updates (the note upgrade), each with the rows it matched. */
+  updates: { table: string; values: Row; matched: number }[]
 }
 
 export function fakeWriteDb(tables: Record<string, Row[]> = {}): FakeWriteDb {
-  return { tables, failing: new Set(), insertError: null, reads: [], inserts: [] }
+  return { tables, failing: new Set(), insertError: null, reads: [], inserts: [], updates: [] }
 }
 
 const FAILED = { message: 'invented failure', code: 'XX000' }
@@ -99,6 +101,22 @@ export function fakeWriteClient(db: FakeWriteDb) {
       return {
         select(columns: string) {
           return new Read(db, table, columns)
+        },
+        update(values: Row) {
+          // D410: update(...).eq/is(...).select(columns) answers the matched rows (after the change).
+          const filters: ((row: Row) => boolean)[] = []
+          const chain = {
+            eq(column: string, value: unknown) { filters.push(r => r[column] === value); return chain },
+            is(column: string, value: unknown) { filters.push(r => (r[column] ?? null) === value); return chain },
+            async select(columns: string): Promise<{ data: Row[] | null; error: typeof FAILED | null }> {
+              if (db.failing.has(table)) return { data: null, error: FAILED }
+              const rows = (db.tables[table] ?? []).filter(r => filters.every(f => f(r)))
+              for (const r of rows) Object.assign(r, values)
+              db.updates.push({ table, values, matched: rows.length })
+              return { data: rows.map(r => { const out: Row = {}; for (const c of columns.split(',').map(s => s.trim())) out[c] = r[c] ?? null; return out }), error: null }
+            },
+          }
+          return chain
         },
         insert(row: Row) {
           return {
