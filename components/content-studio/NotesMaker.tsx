@@ -12,6 +12,7 @@ import NotePreview from './NotePreview'
 import {
   canPublishNote,
   initialNoteForm,
+  presetNoteForm,
   isGuide,
   moduleOpen,
   needsDate,
@@ -36,8 +37,10 @@ type Busy = null | 'checking' | 'generating' | 'publishing'
 /** How long the form must be still before its prompt is asked for. */
 const PROMPT_WAIT_MS = 400
 
-export default function NotesMaker({ apiBase }: { apiBase: string }) {
-  const [form, setForm] = useState<NoteForm>(() => initialNoteForm(londonToday(new Date())))
+export default function NotesMaker({ apiBase, presetModule }: { apiBase: string; presetModule?: string }) {
+  const [form, setForm] = useState<NoteForm>(() =>
+    presetModule ? presetNoteForm(londonToday(new Date()), presetModule) : initialNoteForm(londonToday(new Date())),
+  )
   const [prompt, setPrompt] = useState<{ text: string; estimate: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [answer, setAnswer] = useState('')

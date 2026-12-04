@@ -17,7 +17,7 @@ export interface PlanView {
   queue1Total: number
   queue2: PlanRow[]
   queue2Total: number
-  eticpaMissing: string[]
+  eticpaMissing: { level: string; module: string; title: string }[]
 }
 
 export interface NoteInfo {

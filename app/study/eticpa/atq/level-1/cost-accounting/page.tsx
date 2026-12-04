@@ -118,7 +118,7 @@ export default async function CostAccountingPage() {
                   { label: 'Module', value: 'Cost Accounting' },
                   { label: 'Topics', value: '5 core topics' },
                   { label: 'Study Notes', value: `${totalArticles} published` },
-                  { label: 'Practice Questions', value: 'Coming soon' },
+                  { label: 'Practice Questions', value: `${totalQuestions}+ questions` },
                 ].map(item => (
                   <div key={item.label} className="flex justify-between items-center py-3 border-b border-white/60">
                     <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">{item.label}</span>

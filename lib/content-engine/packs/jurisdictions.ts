@@ -16,13 +16,21 @@ export const JURISDICTION_PACKS: Readonly<Record<Jurisdiction, string>> = {
 - Take the ETICPA level and module from the brief.`,
 }
 
-/** The ETICPA modules open today, in the site's order (a test checks the site's own list). */
+/**
+ * Every ETICPA ATQ module with a study page, in the site's order (tests check
+ * the module pages and that every mock-exam module is here). Notes can be made
+ * for each; the mock exams stay limited to their own list.
+ */
 export const ETICPA_MODULES: readonly { level: string; module: string }[] = [
   { level: 'level-1', module: 'introduction-to-accounting' },
   { level: 'level-1', module: 'cost-accounting' },
+  { level: 'level-1', module: 'business-skills' },
+  { level: 'level-1', module: 'ethiopian-business-law' },
   { level: 'level-2', module: 'financial-accounting' },
   { level: 'level-2', module: 'management-accounting' },
   { level: 'level-2', module: 'assurance-controls-ethics' },
+  { level: 'level-2', module: 'ethiopian-taxation' },
+  { level: 'level-2', module: 'ethiopian-public-sector-accounting' },
 ]
 
 /** The ETICPA levels. level-3 has no open module today. */

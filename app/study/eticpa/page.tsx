@@ -30,7 +30,7 @@ const ATQ_LEVELS = [
       { name: 'Financial Accounting', desc: 'Preparation of financial statements under Ethiopian GAAP, accounting standards and financial reporting requirements.', href: '/study/eticpa/atq/level-2/financial-accounting' },
       { name: 'Management Accounting', desc: 'Budgeting, variance analysis, performance measurement and management reporting for organisations.', href: '/study/eticpa/atq/level-2/management-accounting' },
       { name: 'Assurance, Controls & Ethics', desc: 'Internal controls, audit procedures, professional ethics and the assurance framework.', href: '/study/eticpa/atq/level-2/assurance-controls-ethics' },
-      { name: 'Ethiopian Taxation', desc: 'ERCA requirements, income tax, VAT, customs duty and tax compliance for individuals and businesses.', href: '/study/eticpa/atq/level-2/ethiopian-taxation' },
+      { name: 'Ethiopian Taxation', desc: 'Ministry of Revenues requirements, income tax, VAT, customs duty and tax compliance for individuals and businesses.', href: '/study/eticpa/atq/level-2/ethiopian-taxation' },
       { name: 'Ethiopian Public Sector Accounting', desc: 'Government accounting standards, public financial management and reporting for public sector entities.', href: '/study/eticpa/atq/level-2/ethiopian-public-sector-accounting' },
     ],
     status: 'available',
@@ -149,7 +149,7 @@ const SUBJECT_AREAS = [
   },
   {
     name: 'Ethiopian Taxation',
-    description: 'ERCA requirements, income tax, VAT, customs duty and tax compliance for individuals and businesses in Ethiopia.',
+    description: 'Ministry of Revenues requirements, income tax, VAT, customs duty and tax compliance for individuals and businesses in Ethiopia.',
     href: '/study/eticpa/atq/level-2/ethiopian-taxation',
     level: 'ATQ Level 2',
     icon: (
@@ -539,7 +539,7 @@ export default async function ETICPAStudyPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
-                { title: 'Tax Filing & Compliance', desc: 'ERCA filings, income tax and VAT compliance for Ethiopian businesses.', href: '/get-help/tax-filing-compliance' },
+                { title: 'Tax Filing & Compliance', desc: 'Ministry of Revenues filings, income tax and VAT compliance for Ethiopian businesses.', href: '/get-help/tax-filing-compliance' },
                 { title: 'Accounting & Bookkeeping', desc: 'ETICPA-standard accounts and financial reporting.', href: '/get-help/accounting-bookkeeping' },
                 { title: 'Audit & Assurance', desc: 'ETICPA-standard audit for Ethiopian entities and diaspora businesses.', href: '/get-help/audit-assurance' },
                 { title: 'Business Consulting', desc: 'Strategic advice for businesses operating in or with Ethiopia.', href: '/get-help/business-consulting' },

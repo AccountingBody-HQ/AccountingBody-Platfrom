@@ -126,10 +126,15 @@ const NEW: Record<string, string> = {
   upgradeWriting: 'Rewriting the note…',
   publishUpgrade: 'Publish the upgrade',
   upgradeChanged: 'This note changed while you were working. Nothing was changed. Find the note again, then check the output again.',
+  // ET-1 (shown to the owner by picture)
+  eticpaGapsTitle: 'ETICPA modules with no study notes yet',
+  eticpaGapsHelp: 'Make a note opens the notes tab with the level, module and subject filled in. You still choose the home site (EthioTax for Ethiopia-specific content).',
+  makeNoteHere: 'Make a note',
+  eticpaCpaWaits: 'CPA: waits for the full CPA syllabus.',
 }
 
 const APPROVED_FUNCTIONS = [
-  'subjectLine', 'otherTitle', 'eticpaMissing', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
+  'subjectLine', 'otherTitle', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
 const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions']
@@ -143,7 +148,6 @@ describe('the Content Studio wording', () => {
   it('builds the approved texts with their values', () => {
     expect(WORDING.subjectLine('Tax', 0, 22)).toBe('Tax: 0 of 50 questions · 22 study notes without a set')
     expect(WORDING.otherTitle(1835)).toBe('Other study notes without a practice set (1835)')
-    expect(WORDING.eticpaMissing(['Business Skills', 'CPA'])).toBe('ETICPA modules with no study notes yet: Business Skills, CPA. They are made later, with the study notes.')
     expect(WORDING.found('T', 'S', 'Accounting Body')).toBe('Found: T · S · Accounting Body')
     expect(WORDING.generateHelp('$0.42')).toBe('The site asks the AI for you. Estimated cost: up to $0.42.')
     expect(WORDING.stepProgress(1, 2)).toBe('Step 1 of 2: writing questions…')
@@ -170,8 +174,9 @@ describe('the Content Studio wording', () => {
       'Business Management', 'Economics', 'Financial Market', 'Ethics and Professional Standards', 'Business Law and Regulation',
     ])
     expect(ETICPA_MODULE_OPTIONS.map(o => o.label)).toEqual([
-      'Level 1 · Introduction to Accounting', 'Level 1 · Cost Accounting', 'Level 2 · Financial Accounting',
-      'Level 2 · Management Accounting', 'Level 2 · Assurance, Controls & Ethics',
+      'Level 1 · Introduction to Accounting', 'Level 1 · Cost Accounting', 'Level 1 · Business Skills', 'Level 1 · Ethiopian Business Law',
+      'Level 2 · Financial Accounting', 'Level 2 · Management Accounting', 'Level 2 · Assurance, Controls & Ethics',
+      'Level 2 · Ethiopian Taxation', 'Level 2 · Ethiopian Public Sector Accounting',
     ])
     expect([WORDING.typeOptions, WORDING.subjectOptions, WORDING.moduleOptions]).toEqual([TYPE_OPTIONS, SUBJECT_OPTIONS, ETICPA_MODULE_OPTIONS])
   })

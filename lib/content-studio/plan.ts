@@ -21,7 +21,8 @@ export const ETICPA_ALL_MODULES: readonly { level: string; module: string; title
 
 export interface PlanRow { contentId: string; title: string; subjectTitle: string }
 export interface PlanSubject { slug: string; title: string; poolSize: number; notesWithoutSet: number }
-export interface Plan { subjects: PlanSubject[]; queue1: PlanRow[]; queue2: PlanRow[]; eticpaMissing: string[] }
+export interface EticpaGap { level: string; module: string; title: string }
+export interface Plan { subjects: PlanSubject[]; queue1: PlanRow[]; queue2: PlanRow[]; eticpaMissing: EticpaGap[] }
 
 interface NoteRow {
   content_id: string | null
@@ -70,7 +71,7 @@ export function planFrom(notes: NoteRow[], setSlugs: (string | null)[], poolSize
 
   const eticpaMissing = ETICPA_ALL_MODULES.filter(m =>
     !notes.some(n => n.eticpa_level === m.level && (m.level === 'level-3' || n.eticpa_module === m.module)),
-  ).map(m => m.title)
+  ).map(m => ({ level: m.level, module: m.module, title: m.title }))
 
   return { subjects, queue1, queue2, eticpaMissing }
 }
