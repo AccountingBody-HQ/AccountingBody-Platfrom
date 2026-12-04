@@ -13,14 +13,14 @@ describe('the quiz link to a question explainer (E4b-3)', () => {
     }
   })
 
-  it('the link shows only after submitting, opens a new tab safely, and says so to screen readers', () => {
+  it('the link shows only after submitting, opens a new tab safely, and tells screen readers its question and the new tab', () => {
     const src = readFileSync('components/QuizRenderer.tsx', 'utf8')
     const at = src.indexOf('Read the full explanation')
     expect(at).toBeGreaterThan(-1)
     const block = src.slice(src.lastIndexOf('{submitted && isExplainerHref(q.explainer_href) && (', at), at + 200)
     expect(block).toContain('{submitted && isExplainerHref(q.explainer_href) && (')
     expect(block).toContain('target="_blank" rel="noopener"')
-    expect(block).toContain('<span aria-hidden="true">→</span><span className="sr-only"> (opens in a new tab)</span>')
+    expect(block).toContain('<span aria-hidden="true">→</span><span className="sr-only"> of question {index + 1} (opens in a new tab)</span>')
     expect(src.split('Read the full explanation').length).toBe(2)
   })
 })

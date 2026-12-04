@@ -1,6 +1,7 @@
 import { withSentryConfig } from '@sentry/nextjs/config'
 import { LEGACY_WORDPRESS_REDIRECTS } from './lib/legacy-wordpress-redirects.mjs'
 import { LEGACY_WORDPRESS_PATTERNS } from './lib/legacy-wordpress-redirects.mjs'
+import { OLD_PRACTICE_SET_REDIRECTS } from './lib/old-practice-set-redirects.mjs'
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -60,6 +61,8 @@ const nextConfig = {
       // One course has a new address (owner decision D320)
       { source: '/free-courses/test-3', destination: '/free-courses/bookkeeping-essentials-recording-financial-transactions', permanent: true },
       { source: '/free-courses/test-3/:path*', destination: '/free-courses/bookkeeping-essentials-recording-financial-transactions/:path*', permanent: true },
+      // Old practice-set addresses Google still asks for (Search Console, 4 Dec 2026; frozen list)
+      ...OLD_PRACTICE_SET_REDIRECTS.map(({ source, destination }) => ({ source, destination, permanent: true })),
 
       // Legacy WordPress URLs — safe redirects (no existing routes affected)
       { source: '/module/:slug', destination: '/articles/:slug', permanent: true },

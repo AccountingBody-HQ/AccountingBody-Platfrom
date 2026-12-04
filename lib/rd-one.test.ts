@@ -304,6 +304,10 @@ describe('G6 scope: only the planned lines change', () => {
     '      // One course has a new address (owner decision D320)',
     "      { source: '/free-courses/test-3', destination: '/free-courses/bookkeeping-essentials-recording-financial-transactions', permanent: true },",
     "      { source: '/free-courses/test-3/:path*', destination: '/free-courses/bookkeeping-essentials-recording-financial-transactions/:path*', permanent: true },",
+    // Search Console fix (D409): the five old practice-set addresses (lib/old-practice-set-redirects.test.ts).
+    "import { OLD_PRACTICE_SET_REDIRECTS } from './lib/old-practice-set-redirects.mjs'",
+    '      // Old practice-set addresses Google still asks for (Search Console, 4 Dec 2026; frozen list)',
+    '      ...OLD_PRACTICE_SET_REDIRECTS.map(({ source, destination }) => ({ source, destination, permanent: true })),',
   ]
   it('next.config.mjs = main\'s file plus exactly the import, comment and spread lines', () => {
     const text = readFileSync('next.config.mjs', 'utf8')
