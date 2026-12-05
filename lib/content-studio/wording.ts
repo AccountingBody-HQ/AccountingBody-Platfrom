@@ -60,11 +60,11 @@ export const VIDEO_LENGTH_OPTIONS = [
   { id: 'deep', label: 'Deep dive · about 8 to 12 minutes' },
 ] as const
 
-/** MV-1: the voices for the pilot (D419 (6)): the owner picks one by ear. */
+/** MV-1: the voices for the pilot (D419 (6)); MV-1b (D428): Heart first and chosen by default, the voice judged most natural. */
 export const VIDEO_VOICE_OPTIONS = [
+  { id: 'af_heart', label: 'American English, female (Heart) · most natural' },
   { id: 'bf_emma', label: 'British English, female (Emma)' },
   { id: 'bm_george', label: 'British English, male (George)' },
-  { id: 'af_heart', label: 'American English, female (Heart)' },
 ] as const
 
 /** MV-1: the scene layouts in plain words, for the script preview. */

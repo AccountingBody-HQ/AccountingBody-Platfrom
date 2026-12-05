@@ -3,7 +3,7 @@
 // computed before the text is written, so it is part of the text, and the
 // same brief always gives the same id and the same text.
 import { blueprintFor, sectionsFor, type BlueprintChoice } from './blueprints/index'
-import { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, videoLengthOf } from './blueprints/lesson-script'
+import { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, SCRIPT_ROLE, videoLengthOf } from './blueprints/lesson-script'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { QUESTION_COUNT_DEFAULT, validateBrief } from './brief'
 import { canonicalJson, sha16 } from './canonical'
@@ -70,12 +70,12 @@ export const GATE_SELF_CHECK = `THE AUTOMATIC CHECKS YOUR ANSWER WILL FACE:
 /** The quality questions for a lesson script (MV-1): a retelling of the note, so no new insight is asked for. */
 export const SCRIPT_QUALITY_CHECK = `QUALITY SELF-CHECK — RUN BEFORE FINALISING OUTPUT:
 1. Does every fact, figure and example come from the source note, with nothing added?
-2. Would a listener with no screen follow every line?
-3. Does each scene teach one idea, in the note's order, building on the scene before?
-4. Is every number, symbol and abbreviation in the narration written the way it is spoken?
-5. Is the on-screen text short and exact, with the detail in the narration?
-6. Does the worked example walk through the note's own figures step by step?
-7. Would a qualified accountant call this a clear, accurate and well-paced lesson?
+2. Read every line aloud in your head: does it sound like a warm teacher talking, with contractions and "you", never like a document read out?
+3. Is every line one thought, mostly 6 to 14 words, never over 25, with a short beat now and then?
+4. Does each scene open with a question or a hook and end with a one-line takeaway?
+5. Would a listener with no screen follow every line, and does no line read the screen word for word?
+6. Is every figure said the way a person would say it, and every abbreviation written without dots?
+7. Would a qualified accountant call this a clear, accurate and well-paced lesson that is a pleasure to listen to?
 If any answer is no — rewrite that scene.`
 
 /** The gate's checks of a lesson script in plain words (MV-1). */
@@ -84,8 +84,9 @@ export const SCRIPT_SELF_CHECK = `THE AUTOMATIC CHECKS YOUR ANSWER WILL FACE:
 - The title is at most ${SCRIPT_LIMITS.titleChars} characters; the summary is 120 to 200 characters; keyTerms has 3 to 12 terms.
 - The number of scenes and the words of narration are inside the ranges in STRUCTURE; scene ids run 1, 2, 3 … in order.
 - Scene 1 is the title card; the scene before the last is the quick check (two elements: question, answer); the last scene is the recap; at least one scene is a worked example.
-- Every scene has exactly its fields; every element has exactly cue, type, title and text; cues run 1, 2, 3 … and every scene has one more narration line than elements.
-- Every on-screen text is inside its word limit; every narration line has 1 to ${SCRIPT_LIMITS.lineWords} words, with no digits and no symbols.
+- Every scene has exactly its fields; every element has exactly cue, type, title and text; cues rise from 1 and each is below the scene's number of narration lines.
+- Every on-screen text is inside its word limit; every narration line has 1 to ${SCRIPT_LIMITS.lineWords} words (lines average ${SCRIPT_LIMITS.lineAverage.min} to ${SCRIPT_LIMITS.lineAverage.max}), with no digits, no symbols and no dotted abbreviations.
+- No line reads its element's text word for word.
 - No line says "as you can see", "on screen", "this slide" or "in this video".
 - The description is ${SCRIPT_LIMITS.descriptionWords.min} to ${SCRIPT_LIMITS.descriptionWords.max} words with no links; thumbnailText is 1 to ${SCRIPT_LIMITS.thumbnailWords} words; tags are ${SCRIPT_LIMITS.tags.min} to ${SCRIPT_LIMITS.tags.max} phrases of at most ${SCRIPT_LIMITS.tagChars} characters.
 - No text contains asterisks, < or >, a web link or an internal path.
@@ -226,7 +227,7 @@ function template(compiled: { promptId: string; promptVersion: string }, brief: 
       `        "heading": "<up to ${SCRIPT_LIMITS.headingWords} words>",`,
       `        "subheading": "<up to ${SCRIPT_LIMITS.subheadingWords} words, or an empty text>",`,
       `        "elements": [ { "cue": 1, "type": "<an element type>", "title": "<up to ${SCRIPT_LIMITS.elementTitleWords} words>", "text": "<up to ${SCRIPT_LIMITS.elementTextWords} words>" } ],`,
-      '        "narration": ["<line 0, spoken as the heading appears>", "<line 1, spoken as the element with cue 1 appears>"]',
+      '        "narration": ["<line 0, spoken as the heading appears>", "<line 1>", "<line 2> … one short spoken beat per line"]',
       '      }',
       `      … ${length.scenes.min} to ${length.scenes.max} scenes in all, ids 1, 2, 3 …`,
       '    ]',
@@ -326,7 +327,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
   ].join('\n')
 
   const text = assemble([
-    ['ROLE', VOICE],
+    ['ROLE', isScript ? SCRIPT_ROLE : VOICE],
     ['TASK', task],
     ['SOURCE NOTE', sourceBlock(source)],
     ['RELATED NOTES', related],

@@ -282,7 +282,8 @@ describe('the Content Studio wording', () => {
     ])
     expect(VIDEO_LENGTH_OPTIONS.map(o => o.id)).toEqual([...VIDEO_LENGTH_IDS])
     expect(VIDEO_VOICE_OPTIONS.map(o => [o.id, o.label])).toEqual([
-      ['bf_emma', 'British English, female (Emma)'], ['bm_george', 'British English, male (George)'], ['af_heart', 'American English, female (Heart)'],
+      // MV-1b (D428): Heart first and chosen by default
+      ['af_heart', 'American English, female (Heart) · most natural'], ['bf_emma', 'British English, female (Emma)'], ['bm_george', 'British English, male (George)'],
     ])
     expect(VIDEO_VOICE_OPTIONS.map(o => o.id)).toEqual([...VIDEO_VOICE_IDS])
     expect([WORDING.videoLengthOptions, WORDING.videoVoiceOptions]).toEqual([VIDEO_LENGTH_OPTIONS, VIDEO_VOICE_OPTIONS])

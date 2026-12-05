@@ -41,22 +41,23 @@ describe('lesson script brief', () => {
   })
 
   it('the three lengths keep their words, scenes and minutes in order', () => {
-    expect(VIDEO_LENGTHS.short).toEqual({ words: { min: 150, max: 400 }, scenes: { min: 5, max: 8 }, minutes: { min: 1, max: 3 } })
-    expect(VIDEO_LENGTHS.standard).toEqual({ words: { min: 550, max: 1000 }, scenes: { min: 7, max: 12 }, minutes: { min: 4, max: 7 } })
-    expect(VIDEO_LENGTHS.deep).toEqual({ words: { min: 1100, max: 1700 }, scenes: { min: 10, max: 16 }, minutes: { min: 8, max: 12 } })
+    // MV-1b (D428): the calm pace speaks about 128 words a minute with the pauses
+    expect(VIDEO_LENGTHS.short).toEqual({ words: { min: 130, max: 380 }, scenes: { min: 5, max: 8 }, minutes: { min: 1, max: 3 } })
+    expect(VIDEO_LENGTHS.standard).toEqual({ words: { min: 500, max: 880 }, scenes: { min: 8, max: 13 }, minutes: { min: 4, max: 7 } })
+    expect(VIDEO_LENGTHS.deep).toEqual({ words: { min: 1000, max: 1500 }, scenes: { min: 11, max: 18 }, minutes: { min: 8, max: 12 } })
   })
 })
 
 describe('lesson script prompt', () => {
   it('asks for the length chosen, the allowed values and the script template', () => {
     const text = SCRIPT.text
-    expect(text).toContain('Write the lesson script in "script" of the OUTPUT template: 7 to 12 scenes, about 4 to 7 minutes spoken. The narration has 550 to 1000 words in total; aim for about 780. More than 1250 words of narration is refused, so count before you answer.')
+    expect(text).toContain('Write the lesson script in "script" of the OUTPUT template: 8 to 13 scenes, about 4 to 7 minutes spoken. The narration has 500 to 880 words in total; aim for about 690. More than 1100 words of narration is refused, so count before you answer.')
     expect(text).toContain('layout: title_card, definition_diagram, card_grid, two_column_compare, pros_cons, numbered_process, checklist, worked_example, quick_check.')
     expect(text).toContain('"script": {')
     expect(text).toContain('Depth: the depth of the source note; never go beyond it.')
     expect(text).toContain('A lesson script uses plain text fields only (no blocks).')
     const deep = mustCompile({ ...LESSON_SCRIPT_BRIEF, videoLength: 'deep' })
-    expect(deep.text).toContain('10 to 16 scenes, about 8 to 12 minutes spoken. The narration has 1100 to 1700 words in total')
+    expect(deep.text).toContain('11 to 18 scenes, about 8 to 12 minutes spoken. The narration has 1000 to 1500 words in total')
     expect(deep.promptId).not.toBe(SCRIPT.promptId)
   })
 
@@ -94,8 +95,8 @@ describe('lesson script gate', () => {
     const shortErrors = checks(scriptOutput(short), short).errors
     expect(shortErrors).toHaveLength(2)
     expect(shortErrors[1]).toBe('script.scenes: There are 9 scenes; this length needs 5 to 8.')
-    expect(shortErrors[0]).toMatch(/^words\.total: The narration has \d+ words, far outside the 150 to 400 words asked for\.$/)
-    expect(checks(changed(o => { o.script.scenes = o.script.scenes.slice(0, 2).concat(o.script.scenes.slice(7)) })).errors).toContain('script.scenes: There are 4 scenes; this length needs 7 to 12.')
+    expect(shortErrors[0]).toMatch(/^words\.total: The narration has \d+ words, far outside the 130 to 380 words asked for\.$/)
+    expect(checks(changed(o => { o.script.scenes = o.script.scenes.slice(0, 2).concat(o.script.scenes.slice(7)) })).errors).toContain('script.scenes: There are 4 scenes; this length needs 8 to 13.')
     expect(checks(changed(o => { o.script.scenes[2].purpose = 'story' })).errors).toEqual(['script.scenes: Scene 3: its purpose must be one of title, concept, diagram, list, comparison, process, example, check, recap.'])
     expect(checks(changed(o => { o.script.scenes[2].elements[0].type = 'chart' })).errors).toEqual(['script.scenes: Scene 3, element 1: its type must be one of card, node, arrow, bullet, callout, example_box.'])
     expect(checks(changed(o => { (o.script.scenes[2] as unknown as Record<string, unknown>).music = 'on' })).errors).toEqual(['script.scenes: Scene 3: has an unexpected field "music".'])
@@ -108,12 +109,24 @@ describe('lesson script gate', () => {
     expect(card.output).toBeNull()
   })
 
-  it('every scene has one more narration line than elements, and cues run in order', () => {
-    expect(checks(changed(o => { o.script.scenes[2].narration.pop() })).errors).toEqual(['script.cues: Scene 3: has 2 elements, so it needs 3 narration lines (one for the heading, then one per element); it has 2.'])
-    expect(checks(changed(o => { o.script.scenes[3].elements[0].cue = 2; o.script.scenes[3].elements[1].cue = 1 })).errors).toEqual([
-      'script.cues: Scene 4, element 1: its cue should be 1.',
-      'script.cues: Scene 4, element 2: its cue should be 2.',
-    ])
+  it('each element names the line it appears with: cues rise from 1, below the number of lines; a line may show nothing new (MV-1b)', () => {
+    const lines = SCRIPT_SCENES[3].narration.length
+    expect(checks(changed(o => { o.script.scenes[3].elements[0].cue = lines })).errors[0]).toBe(`script.cues: Scene 4, element 1: its cue must be a whole number above 0 and below ${lines}, the number of narration lines.`)
+    const swapped = checks(changed(o => { const e = o.script.scenes[3].elements; const t0 = e[0].cue; e[0].cue = e[1].cue; e[1].cue = t0 })).errors
+    expect(swapped).toContain(`script.cues: Scene 4, element 2: its cue must be a whole number above ${SCRIPT_SCENES[3].elements[1].cue} and below ${lines}, the number of narration lines.`)
+    expect(checks(changed(o => { o.script.scenes[3].elements[0].cue = 1.5 })).errors[0]).toMatch(/^script\.cues: Scene 4, element 1: its cue must be a whole number/)
+    expect(checks(changed(o => { o.script.scenes[2].narration = o.script.scenes[2].narration.slice(0, 2) })).errors).toContain('script.cues: Scene 3: has 2 elements, so it needs at least 3 narration lines (one for the heading, then one for each element to appear with); it has 2.')
+    expect(SCRIPT_SCENES.some(sc => sc.narration.length > sc.elements.length + 1)).toBe(true)
+  })
+
+  it('short spoken beats: dotted abbreviations are refused, a long average and reading the screen are flagged (MV-1b)', () => {
+    expect(checks(changed(o => { o.script.scenes[1].narration[1] = 'An E.U. company reports under I.F.R.S. standards.' })).errors).toEqual(['script.narration: Scene 2, narration line 1: writes an abbreviation with dots; write it in capitals with no dots (IFRS, EU).'])
+    expect(checks(changed(o => { o.script.scenes[1].narration[1] = 'An EU company reports under IFRS standards.' })).errors).toEqual([])
+    const wordy = changed(o => { o.script.scenes.forEach(sc => { sc.narration = sc.narration.map(l => `${l} And that is a point you should certainly keep firmly in your mind.`) }) })
+    expect(checks(wordy).warnings.filter(w => w.includes('average'))).toEqual([expect.stringMatching(/^script\.narration: The narration lines average [\d.]+ words; short spoken beats average 6 to 14\.$/)])
+    const el = SCRIPT_SCENES[1].elements[0]
+    const read = changed(o => { o.script.scenes[1].elements[0].text = 'records a cost in the period'; o.script.scenes[1].narration[el.cue] = 'An accrual records a cost in the period in which it was used.' })
+    expect(checks(read).warnings).toEqual([`script.narration: Scene 2, narration line ${el.cue}: reads its element's text word for word; say a full sentence around it instead.`])
   })
 
   it('keeps on-screen text inside its limits and free of marks', () => {
@@ -129,13 +142,13 @@ describe('lesson script gate', () => {
     expect(checks(nine).errors).toEqual(['script.screen: Scene 4: has 9 elements; at most 8 fit on screen.'])
   })
 
-  it('narration is spoken: no digits, no symbols, at most 45 words a line, and it makes sense with no picture', () => {
+  it('narration is spoken: no digits, no symbols, at most 25 words a line, no dotted abbreviations, and it makes sense with no picture', () => {
     expect(checks(changed(o => { o.script.scenes[4].narration[1] = 'The amount is twenty per cent of the bill, or £463.' })).errors).toEqual([
       'script.narration: Scene 5, narration line 1: contains a digit; write numbers as they are spoken.',
       'script.narration: Scene 5, narration line 1: contains a symbol such as £, % or /; write it as it is spoken.',
     ])
     expect(checks(changed(o => { o.script.scenes[4].narration[1] = 'Debit and/or credit.' })).errors).toEqual(['script.narration: Scene 5, narration line 1: contains a symbol such as £, % or /; write it as it is spoken.'])
-    expect(checks(changed(o => { o.script.scenes[4].narration[1] = Array.from({ length: 46 }, () => 'word').join(' ') })).errors).toEqual(['script.narration: Scene 5, narration line 1: has 46 words; a line has at most 45.'])
+    expect(checks(changed(o => { o.script.scenes[4].narration[1] = Array.from({ length: 26 }, () => 'word').join(' ') })).errors).toEqual(['script.narration: Scene 5, narration line 1: has 26 words; a line has at most 25.'])
     expect(checks(changed(o => { o.script.scenes[4].narration[1] = '  ' })).errors).toEqual(['script.narration: Scene 5, narration line 1: must be spoken text.'])
     expect(checks(changed(o => { o.script.scenes[1].narration[1] = 'In this video, the pottery runs its kilns to the last day.' })).warnings).toEqual(['script.audio: Scene 2, narration line 1: says "in this video"; the lesson is also heard with no picture.'])
     expect(checks(changed(o => { o.script.scenes[1].narration[1] = 'The figures shown here belong to the year.' })).warnings).toEqual(['script.audio: Scene 2, narration line 1: says "shown here"; the lesson is also heard with no picture.'])
@@ -174,13 +187,13 @@ describe('lesson script gate', () => {
   })
 
   it('counts only the narration and refuses far too much or far too little', () => {
-    const long = changed(o => { o.script.scenes.forEach(s => { s.narration = s.narration.map(l => `${l} This extra sentence adds exactly twelve more words to every single line.`) }) })
+    const long = changed(o => { o.script.scenes.forEach(s => { s.narration = s.narration.map(l => `${l} Keep that in mind.`) }) })
     expect(checks(long).errors.filter(e => e.startsWith('words.total'))).toEqual([])
     expect(checks(long).warnings.filter(e => e.startsWith('words.total'))).toHaveLength(1)
     const far = changed(o => { o.script.scenes.forEach(s => { s.narration = s.narration.map(l => `${l} ${l} ${l}`) }) })
     expect(checks(far).errors.filter(e => e.startsWith('words.total'))).toHaveLength(1)
     const thin = changed(o => { o.script.scenes.forEach(s => { s.narration = s.narration.map(() => 'A short line.') }) })
-    expect(checks(thin).errors).toEqual(['words.total: The narration has 99 words, far outside the 550 to 1000 words asked for.'])
+    expect(checks(thin).errors).toEqual(['words.total: The narration has 195 words, far outside the 500 to 880 words asked for.'])
   })
 
   it('names no professional body and links nowhere, as every other answer', () => {

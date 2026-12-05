@@ -35,11 +35,11 @@ export interface VideoLengthSpec {
   minutes: { min: number; max: number }
 }
 
-/** About 150 spoken words a minute, plus the pauses between lines and scenes. */
+/** About 160 spoken words a minute at the kit's calm pace, about 128 with the pauses (MV-1b, D428). */
 export const VIDEO_LENGTHS: Readonly<Record<VideoLength, VideoLengthSpec>> = {
-  short: { words: { min: 150, max: 400 }, scenes: { min: 5, max: 8 }, minutes: { min: 1, max: 3 } },
-  standard: { words: { min: 550, max: 1000 }, scenes: { min: 7, max: 12 }, minutes: { min: 4, max: 7 } },
-  deep: { words: { min: 1100, max: 1700 }, scenes: { min: 10, max: 16 }, minutes: { min: 8, max: 12 } },
+  short: { words: { min: 130, max: 380 }, scenes: { min: 5, max: 8 }, minutes: { min: 1, max: 3 } },
+  standard: { words: { min: 500, max: 880 }, scenes: { min: 8, max: 13 }, minutes: { min: 4, max: 7 } },
+  deep: { words: { min: 1000, max: 1500 }, scenes: { min: 11, max: 18 }, minutes: { min: 8, max: 12 } },
 }
 
 /** Hard limits of the on-screen text and the narration (the gate refuses more). */
@@ -52,7 +52,9 @@ export const SCRIPT_LIMITS = {
   elementTitleWords: 5,
   elementTextWords: 14,
   elementsPerScene: 8,
-  lineWords: 45,
+  lineWords: 25,
+  /** The average spoken beat (MV-1b): short, like a teacher talking. */
+  lineAverage: { min: 6, max: 14 },
   descriptionWords: { min: 120, max: 300 },
   tags: { min: 10, max: 15 },
   tagChars: 30,
@@ -65,6 +67,11 @@ export function videoLengthOf(brief: Pick<Brief, 'videoLength'>): VideoLengthSpe
   return VIDEO_LENGTHS[brief.videoLength ?? 'standard']
 }
 
+/** The writer of a lesson script (MV-1b, D428): a teacher talking, not the written-guide voice of the notes. */
+export const SCRIPT_ROLE = `AUDIENCE: Accounting and finance students at every level, and practising accountants, finance managers and business owners who want a clear explanation.
+VOICE: A warm, expert accounting teacher talking to ONE learner, the way the best online instructors speak: calm, clear, friendly and precise. You are speaking, not writing. The listener hears every word once, at speaking pace, so every line must be easy to follow by ear.
+WHAT THE LESSON NEVER DOES: names a professional body; adds a fact, figure, rule or claim that is not in the source note; reads the screen aloud; sounds like a document read out.`
+
 export const LESSON_SCRIPT: Blueprint = {
   id: 'lesson-script',
   version: '1.0.0',
@@ -74,14 +81,21 @@ export const LESSON_SCRIPT: Blueprint = {
   sections: [],
   totalWords: VIDEO_LENGTHS.standard.words,
   rules: [
-    'Teach the source note as a spoken lesson. Use only the facts, figures and examples of the source note; add no new facts.',
+    'Teach the source note as a spoken lesson. Use only its facts, figures and examples: you may re-phrase for speech, re-order for teaching and add plain-English framing, but never add a fact, figure, rule or claim.',
     'Write for the ear first: the same narration is a podcast episode with no picture, so every line must make complete sense without the screen. Never say "as you can see", "on screen", "on the screen", "shown here", "this slide" or "in this video"; say "in this lesson".',
-    'Scene 1 is the title card (purpose "title", layout "title_card"): it welcomes the listener and says what the lesson covers and why it matters. The last scene is the recap (purpose "recap", layout "checklist"): the one place where the key points are said again, briefly. Do not write an end card: the site adds it.',
-    'Between the first and the last scene, teach the note in its own order. Choose each layout to suit its content and vary them; include at least one worked example from the note with its figures (purpose "example", layout "worked_example").',
-    'Just before the recap, one quick check (purpose "check", layout "quick_check") asks the listener to recall the most important idea: exactly two elements, a callout with the question (cue 1) and a card with the answer (cue 2). Line 0 says it is time for a quick check; line 1 asks the question and invites the listener to answer it in their head before going on; line 2 gives the answer and the reason. The question and the answer come from the note.',
-    'Each element appears on screen at the moment its narration line starts: narration[0] is spoken as the heading appears and narration[k] as the element with cue k appears. Cues run 1, 2, 3 … in order, and every scene has exactly one more narration line than it has elements.',
-    'On-screen text is short and exact: kicker up to 4 words, heading up to 8 words, subheading up to 14 words (or an empty text), element title up to 5 words and element text up to 14 words, at most 8 elements in a scene. The narration carries the detail. On-screen text may show figures such as £2,317 or 20%.',
-    'Narration is spoken English in short sentences, each line at most 45 words. Write every number, sum, date and symbol as it is spoken ("two thousand three hundred and seventeen pounds", "twenty per cent", "the thirty-first of March"): no digits and no symbols such as £, $, %, & or /. Write abbreviations the way they are said ("V.A.T.", "I.F.R.S."), and the site as "accounting body dot com".',
+    'Speak in short beats: each narration line is ONE thought, usually 6 to 14 words and never more than 25. Mix short and longer beats for rhythm, and use a very short beat now and then ("Here\'s the trap.", "Let\'s recap.").',
+    'Talk like a teacher: contractions everywhere (it\'s, you\'ll, here\'s, isn\'t, let\'s), "you" and "your", signposts and connectors (So, First, Next, For example, That\'s why, But, And finally), and the last item of a list starts with "And".',
+    'Give every scene a teacher\'s shape: open with a question or a hook, say the idea in plain words ("Put simply, it\'s …"), give one concrete example from the note, and end with a one-line takeaway.',
+    'You may split one sentence over two beats, ending the first with a comma, so that a picture appears mid-sentence ("A business provides goods to a customer," then "and the customer pays for them.").',
+    'Scene 1 is the title card (purpose "title", layout "title_card"): a brief welcome ("Welcome to Accounting Body.") and what the learner will get from the lesson. The last scene is the recap (purpose "recap", layout "checklist"): the one place where the key points are said again, briefly. Do not write an end card: the site adds it.',
+    'Between the first and the last scene, teach the note in its own order, one idea per scene. Choose each layout to suit its content and vary them; include at least one worked example from the note with its figures (purpose "example", layout "worked_example").',
+    'Just before the recap, one quick check (purpose "check", layout "quick_check") asks the listener to recall the most important idea: exactly two elements, a callout with the question and a card with the answer. One line asks the question and invites the listener to answer it in their head ("Take a moment."); the answer card appears with the line that gives the answer and the reason. The site leaves a three-second pause just before the answer. The question and the answer come from the note.',
+    'Elements and beats: an element appears on screen as the narration line with the index of its cue starts (narration[0] is spoken as the heading appears). Cues are whole numbers, from 1, in increasing order, each below the number of narration lines. A line may have no element: it simply speaks over what is already there.',
+    'Never read the screen: on-screen text is a short label; the spoken line is a full natural sentence around it, never the label word for word.',
+    'On-screen text is short and exact: kicker up to 4 words, heading up to 8 words, subheading up to 14 words (or an empty text), element title up to 5 words and element text up to 14 words, at most 8 elements in a scene. On-screen text shows figures exactly as the note gives them (£2,317, 20%).',
+    'Say figures the way a person would. Every number, sum, date and symbol in the narration is written in words, with no digits and no symbols such as £, $, %, & or /. Where the exact figure is on screen at that moment, say it naturally ("just over one and a half million euros", "about two hundred and sixteen thousand"); otherwise say it in full ("two thousand three hundred and seventeen pounds").',
+    'Write abbreviations in capitals with no dots (IFRS, IAS, VAT, GDPR, EU): the site spells them out for the voice. Write the site as "accounting body dot com".',
+    'Keep the meaning of a caveat in the note, but say it naturally: "(as of 2026 — verify with official sources)" becomes "as of twenty twenty-six; rates can change, so check the current figure".',
     'The title is the video and podcast episode title: up to 70 characters, naming what the learner will be able to do. The description is 120 to 300 words of plain sentences saying what the lesson covers and who it is for, with no links (the site adds them). thumbnailText is 1 to 4 words. tags are 10 to 15 search phrases a learner would type, each up to 30 characters.',
     'Never use asterisks, < or >, or any other marks in any text.',
   ],

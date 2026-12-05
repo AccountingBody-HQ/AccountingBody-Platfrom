@@ -23,6 +23,8 @@ const ELEMENT_FIELDS = ['cue', 'type', 'title', 'text']
 const DIGIT = /[0-9]/
 const SYMBOL = /[£$€%&/@#+=]/
 const MARKS = /[*<>]/
+/** A dotted abbreviation (E.U., I.F.R.S., e.g.): the voice reads each dot as the end of a sentence (MV-1b). */
+const DOTTED = /\b(?:[A-Za-z]\.){2,}/
 const LINK = /https?:\/\/|www\./i
 /** Lines that only make sense with a picture; the same audio is a podcast episode. */
 export const VISUAL_PHRASES = ['as you can see', 'on screen', 'on the screen', 'shown here', 'this slide', 'in this video']
@@ -117,6 +119,7 @@ export function checkScript(add: Add, part: Record<string, unknown>, compiled: C
   const layouts: string[] = []
   let examples = 0
   let checks = 0
+  const lineCounts: number[] = []
   scenes.forEach((raw, i) => {
     const path = `script.scenes[${i}]`
     const label = `Scene ${i + 1}`
@@ -174,7 +177,12 @@ export function checkScript(add: Add, part: Record<string, unknown>, compiled: C
         for (const key of Object.keys(el)) {
           if (ELEMENT_FIELDS.indexOf(key) < 0) error('script.scenes', `${eLabel}: has an unexpected field "${key.slice(0, 40)}".`, ePath)
         }
-        if ('cue' in el && el.cue !== j + 1) error('script.cues', `${eLabel}: its cue should be ${j + 1}.`, `${ePath}.cue`)
+        // MV-1b: an element names the narration line it appears with; cues rise, from 1, below the number of lines.
+        const lines = Array.isArray(raw.narration) ? raw.narration.length : 0
+        const before = j === 0 ? 0 : (isRecord(elements[j - 1]) && typeof (elements[j - 1] as Record<string, unknown>).cue === 'number' ? (elements[j - 1] as Record<string, unknown>).cue as number : 0)
+        if ('cue' in el && !(typeof el.cue === 'number' && Number.isInteger(el.cue) && el.cue > before && el.cue >= 1 && el.cue < lines)) {
+          error('script.cues', `${eLabel}: its cue must be a whole number above ${before} and below ${lines}, the number of narration lines.`, `${ePath}.cue`)
+        }
         if ('type' in el && !(isText(el.type) && (SCRIPT_ELEMENT_TYPES as readonly string[]).indexOf(el.type) >= 0)) {
           error('script.scenes', `${eLabel}: its type must be one of ${list(SCRIPT_ELEMENT_TYPES)}.`, `${ePath}.type`)
         }
@@ -189,8 +197,8 @@ export function checkScript(add: Add, part: Record<string, unknown>, compiled: C
       if ('narration' in raw) error('script.scenes', `${label}: narration must be a list of lines.`, `${path}.narration`)
       return
     }
-    if (elementCount >= 0 && narration.length !== elementCount + 1) {
-      error('script.cues', `${label}: has ${elementCount} elements, so it needs ${elementCount + 1} narration lines (one for the heading, then one per element); it has ${narration.length}.`, `${path}.narration`)
+    if (elementCount >= 0 && narration.length < elementCount + 1) {
+      error('script.cues', `${label}: has ${elementCount} elements, so it needs at least ${elementCount + 1} narration lines (one for the heading, then one for each element to appear with); it has ${narration.length}.`, `${path}.narration`)
     }
     narration.forEach((line, k) => {
       const lPath = `${path}.narration[${k}]`
@@ -205,12 +213,24 @@ export function checkScript(add: Add, part: Record<string, unknown>, compiled: C
       if (DIGIT.test(line)) error('script.narration', `${lLabel}: contains a digit; write numbers as they are spoken.`, lPath)
       if (SYMBOL.test(line)) error('script.narration', `${lLabel}: contains a symbol such as £, % or /; write it as it is spoken.`, lPath)
       if (MARKS.test(line)) error('script.narration', `${lLabel}: contains an asterisk, < or >.`, lPath)
+      if (DOTTED.test(line)) error('script.narration', `${lLabel}: writes an abbreviation with dots; write it in capitals with no dots (IFRS, EU).`, lPath)
+      lineCounts.push(words)
+      // MV-1b: the voice never reads the screen word for word.
+      const shown = Array.isArray(elements) ? elements.find(e => isRecord(e) && e.cue === k) as Record<string, unknown> | undefined : undefined
+      const label4 = shown && isText(shown.text) && countWords(shown.text) >= 4 ? shown.text.trim().toLowerCase().replace(/[.!?]+$/, '') : ''
+      if (label4 && line.toLowerCase().includes(label4)) warn('script.narration', `${lLabel}: reads its element's text word for word; say a full sentence around it instead.`, lPath)
       const lower = line.toLowerCase().replace(/[‘’]/g, "'")
       const visual = VISUAL_PHRASES.find(p => lower.indexOf(p) >= 0)
       if (visual) warn('script.audio', `${lLabel}: says "${visual}"; the lesson is also heard with no picture.`, lPath)
       result.texts.push({ path: lPath, text: line })
     })
   })
+  if (lineCounts.length > 0) {
+    const avg = lineCounts.reduce((n, w) => n + w, 0) / lineCounts.length
+    if (avg < L.lineAverage.min || avg > L.lineAverage.max) {
+      warn('script.narration', `The narration lines average ${Math.round(avg * 10) / 10} words; short spoken beats average ${L.lineAverage.min} to ${L.lineAverage.max}.`, 'script.scenes')
+    }
+  }
   if (scenes.length > 0 && checks === 0) warn('script.scenes', 'There is no quick check; add one just before the recap.', 'script.scenes')
   if (checks > 1) warn('script.scenes', `There are ${checks} quick checks; one is enough.`, 'script.scenes')
   if (scenes.length > 0 && examples === 0) warn('script.scenes', 'No scene is a worked example; add one from the note if it has one.', 'script.scenes')
