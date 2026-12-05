@@ -23,7 +23,6 @@ const ADMIN_APIS = [
   'articles/publish',
   'articles/search',
   'categories',
-  'content-factory/publish',
   'course-factory/delete-course',
   'course-factory/fetch-article',
   'course-factory/load-course',
@@ -41,11 +40,7 @@ const ADMIN_APIS = [
   'providers',
   'questions/[setId]',
   'questions/publish',
-  'studio/article-content',
-  'studio/daily-articles',
   'studio/post-social',
-  'studio/references',
-  'studio/session',
 ].map((path) => `app/api/${ADMIN}/${path}/route.ts`)
 
 const ADMIN_PAGES = [
@@ -72,8 +67,6 @@ const FILES: [string, keyof typeof DB_LIMITS_MS][] = [
 
 // Number of places each file creates a client.
 const CLIENTS: Record<string, number> = {
-  [`app/api/${ADMIN}/studio/references/route.ts`]: 3,
-  [`app/api/${ADMIN}/studio/session/route.ts`]: 2,
   [`app/${ADMIN}/articles/page.tsx`]: 2,
   [`app/${ADMIN}/courses/page.tsx`]: 2,
   [`app/${ADMIN}/questions/page.tsx`]: 2,
@@ -104,8 +97,9 @@ function creations(path: string, source = readFileSync(join(process.cwd(), path)
 
 describe('admin, scheduled and import code uses one context per file', () => {
   it('covers every moved file once', () => {
-    expect(FILES).toHaveLength(43)
-    expect(new Set(FILES.map(([path]) => path)).size).toBe(43)
+    // E5-1 (D415): 43 → 38 — five removed routes (content-factory publish; studio article-content, daily-articles, references, session).
+    expect(FILES).toHaveLength(38)
+    expect(new Set(FILES.map(([path]) => path)).size).toBe(38)
   })
 
   it.each(FILES)('%s uses only the %s context', (path, context) => {

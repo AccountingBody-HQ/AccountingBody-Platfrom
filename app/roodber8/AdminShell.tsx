@@ -5,8 +5,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard, Inbox, Users, Briefcase, Building2,
-  Factory, Settings, LogOut, ExternalLink,
-  ChevronRight, BookOpen, FileText, Sparkles, Server, ArchiveRestore, UserSearch, Layers
+  Settings, LogOut, ExternalLink,
+  ChevronRight, BookOpen, FileText, Server, ArchiveRestore, UserSearch, Layers
 } from 'lucide-react'
 
 // Sanity Studio nav entry removed — Sanity CMS is fully decommissioned (replaced by Supabase).
@@ -19,13 +19,10 @@ const NAV = [
   { href: '/roodber8/providers',       exact: false, icon: Server,          label: 'Providers',       sub: 'Job data sources & pipeline' },
   { href: '/roodber8/candidates',      exact: false, icon: Users,           label: 'Candidates',      sub: 'Candidate registrations'   },
   { href: '/roodber8/employers',        exact: false, icon: Building2,        label: 'Employers',       sub: 'Employer briefs'           },
-  { href: '/roodber8/studio',           exact: false, icon: Sparkles,        label: 'Studio',          sub: 'Daily content refresh'      },
   { href: '/roodber8/content-studio',   exact: false, icon: Layers,          label: 'Content Studio',  sub: 'Plan, make and check content' },
-  { href: '/roodber8/questions',        exact: false, icon: BookOpen,        label: 'Questions',       sub: 'Generate and manage MCQs'  },
+  { href: '/roodber8/questions',        exact: false, icon: BookOpen,        label: 'Questions',       sub: 'Manage and publish question sets' },
   { href: '/roodber8/articles',        exact: false, icon: FileText,        label: 'Articles',        sub: 'Manage and import content' },
-  { href: '/roodber8/content-factory', exact: false, icon: Factory,         label: 'Content Factory', sub: 'AI content generation'     },
-  { href: '/roodber8/courses',          exact: false, icon: BookOpen,        label: 'Courses',         sub: 'Manage and publish courses'  },
-  { href: '/roodber8/course-factory',   exact: false, icon: Factory,         label: 'Course Factory',  sub: 'Assemble structured courses' },
+  { href: '/roodber8/courses',          exact: false, icon: BookOpen,        label: 'Courses',         sub: 'Assemble, manage and publish courses', alsoActive: '/roodber8/course-factory' },
   { href: '/roodber8/ab-press',         exact: false, icon: BookOpen,        label: 'AB Press',        sub: 'Generate KDP-ready books'    },
   { href: '/roodber8/recycle-bin',     exact: false, icon: ArchiveRestore,  label: 'Recycle bin',     sub: 'Restore deleted items'     },
   { href: '/roodber8/personal-data',   exact: false, icon: UserSearch,      label: 'Personal data',   sub: 'Find, export or erase one person' },
@@ -51,10 +48,7 @@ function getBreadcrumb(pathname: string) {
     '/roodber8/candidates':         'Candidates',
     '/roodber8/employers':          'Employers',
     '/roodber8/questions':          'Questions',
-    '/roodber8/questions/generate': 'Generate',
     '/roodber8/questions/import':   'Import',
-    '/roodber8/content-factory':    'Content Factory',
-    '/roodber8/studio':             'Studio',
     '/roodber8/articles':           'Articles',
     '/roodber8/articles/import':    'Import Article',
     '/roodber8/courses':            'Courses',
@@ -126,7 +120,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Nav */}
         <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
           {NAV.map(item => {
-            const active = isActive(pathname, item.href, item.exact)
+            // D414: the course assembler (Course Factory) belongs to Courses in the menu.
+            const active = isActive(pathname, item.href, item.exact) || (item.alsoActive ? isActive(pathname, item.alsoActive, false) : false)
             return (
               <Link key={item.href} href={item.href} target={item.href.startsWith("https://") ? "_blank" : undefined} rel={item.href.startsWith("https://") ? "noopener noreferrer" : undefined}
                 className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all relative"

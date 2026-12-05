@@ -373,13 +373,11 @@ describe('article publish', () => {
     expect(db.tables.articles[0].show_on_sites).toEqual(['ab'])
   })
 
-  it('both publish routes use the shared refresh and nothing else', () => {
-    for (const path of ['app/api/<admin>/articles/publish/route.ts', 'app/api/<admin>/content-factory/publish/route.ts']) {
-      const text = source(path)
-      expect(text).toContain("import { refreshArticleCaches } from '@/lib/article-cache'")
-      expect(text).not.toContain('revalidateTag')
-    }
-    expect(source('app/api/<admin>/content-factory/publish/route.ts')).toContain('refreshArticleCaches({ slugs: [slug] })')
+  // E5-1 (D415): the Content Factory's publish route is gone; the article publish route remains.
+  it('the publish route uses the shared refresh and nothing else', () => {
+    const text = source('app/api/<admin>/articles/publish/route.ts')
+    expect(text).toContain("import { refreshArticleCaches } from '@/lib/article-cache'")
+    expect(text).not.toContain('revalidateTag')
   })
 })
 
@@ -423,8 +421,6 @@ describe('new content starts on both sites', () => {
   const pages = [
     'app/<admin>/questions/import/page.tsx',
     'app/<admin>/articles/import/page.tsx',
-    'app/<admin>/content-factory/page.tsx',
-    'app/<admin>/questions/generate/page.tsx',
   ]
 
   it.each(pages)('%s has no single-site default or ETICPA switch', (path) => {
@@ -439,21 +435,6 @@ describe('new content starts on both sites', () => {
   it('the question publish route defaults to both sites', () => {
     expect(source('app/api/<admin>/questions/publish/route.ts')).toContain("      showOnSites = ['accountingbody', 'ethiotax'],\n")
   })
-})
-
-// ── 6. Model clients ────────────────────────────────────────────────────────
-
-describe('model clients', () => {
-  it.each(['app/api/<admin>/questions/generate/route.ts', 'app/api/<admin>/content-factory/generate/route.ts'])(
-    '%s makes its client inside the request',
-    (path) => {
-      const text = source(path)
-      expect(text).not.toMatch(/^const \w+ = new Anthropic\(/m)
-      expect(text.match(/new Anthropic\(/g)).toHaveLength(1)
-      const post = text.slice(text.indexOf('export async function POST('))
-      expect(post).toContain('const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })')
-    },
-  )
 })
 
 // ── 5. The 71 AB-only practice sets go on both sites (D373 E) ──────────────

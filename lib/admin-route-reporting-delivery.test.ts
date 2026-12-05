@@ -143,11 +143,13 @@ function expectReport(events: { text: string; event: Record<string, unknown> }[]
 
 describe('admin problem reports as Sentry receives them', () => {
   it('reports an AI failure without the prompt, the title or the request', async () => {
-    const { POST } = await load('/content-factory/generate')
-    const events = await during('/content-factory/generate', () =>
-      POST(adminRequest('/content-factory/generate', { contentType: 'article', qualification: 'ACCA', topic: PROMPT, title: TITLE, contentId: CONTENT_ID })),
-    )
-    const event = expectReport(events, 'admin AI content generate failed')
+    // E5-1 (D415): the old generate routes are gone; the Content Studio's AI call is the admin AI path now.
+    const { askAi } = await import('@/lib/content-studio/ai')
+    const events = await during('/content-studio/generate', async () => {
+      await askAi(`${PROMPT} ${TITLE} ${CONTENT_ID}`, 100)
+      return new Response(null, { status: 502 })
+    })
+    const event = expectReport(events, 'admin content studio AI call failed')
     expect(event.exception.values[0].value).toBe('529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}')
   })
 
@@ -172,8 +174,8 @@ describe('admin problem reports as Sentry receives them', () => {
   })
 
   it('makes no report for a signed-out admin request', async () => {
-    const { POST } = await load('/content-factory/generate')
-    const events = await during('/content-factory/generate', () => POST(adminRequest('/content-factory/generate', { topic: PROMPT }, false)))
+    const { POST } = await load('/articles/publish')
+    const events = await during('/articles/publish', () => POST(adminRequest('/articles/publish', { article: { title: TITLE, content: PROMPT } }, false)))
     expect(events).toStrictEqual([])
   })
 

@@ -8,7 +8,7 @@ export default async function SettingsPage() {
     { name: "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", required: true, description: "Supabase anon key" },
     { name: "SUPABASE_SECRET_KEY", required: true, description: "Supabase service role key — server only" },
     { name: "RESEND_API_KEY", required: true, description: "Resend email API key" },
-    { name: "ANTHROPIC_API_KEY", required: true, description: "Claude AI — Content Factory" },
+    { name: "ANTHROPIC_API_KEY", required: true, description: "Claude AI — Content Studio and social posts" },
     { name: "ADMIN_SECRET", required: true, description: "Admin console password" },
     { name: "ADMIN_SESSION_SECRET", required: true, description: "Admin session signing key" },
     { name: "NEXT_PUBLIC_SITE_URL", required: true, description: "Public site URL" },

@@ -228,20 +228,12 @@ const CASES: DeleteCase[] = [
     kind: 'question',
     label: 'What is a temporary difference?',
   },
-  {
-    name: 'studio reference delete',
-    call: async () => (await api('studio/references/route.ts')).DELETE(request('DELETE', `studio/references?id=${ID}`), { params: {} }),
-    rows: { studio_references: [{ id: ID, label: 'BBC Business', url: 'https://www.bbc.com/news/business' }] },
-    target: 'studio_references',
-    snapshotOnly: 'studio_references',
-    kind: 'studio_reference',
-    label: 'BBC Business',
-  },
 ]
 
 describe('every admin delete keeps a recycle bin copy first', () => {
-  it('covers the 11 user-triggered delete sites', () => {
-    expect(CASES).toHaveLength(11)
+  // E5-1 (D415): 11 → 10 — the old Studio's reference delete was removed with its route.
+  it('covers the 10 user-triggered delete sites', () => {
+    expect(CASES).toHaveLength(10)
   })
 
   it.each(CASES)('$name: copy first, then the delete, and the answer names the copy', async (c) => {
