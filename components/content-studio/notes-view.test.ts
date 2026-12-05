@@ -94,6 +94,8 @@ describe('the form', () => {
     expect(noteBodies.prompt(c)).toEqual({ mode: 'document', ...c })
     expect(noteBodies.check(c, { door: 'copy', answer: 'x' })).toEqual({ mode: 'document', ...c, door: 'copy', answer: 'x' })
     expect(noteBodies.generate(c)).toEqual({ kind: 'document', ...c })
+    // D417: the one shortening step sends the same choices and the first answer.
+    expect(noteBodies.shorten(c, 'FIRST')).toEqual({ kind: 'document-shorten', ...c, previous: 'FIRST' })
     expect(noteBodies.publish(c, { door: 'generate', answer: 'y' }, 'ethiotax')).toEqual({ ...c, canonicalOwner: 'ethiotax', door: 'generate', answer: 'y' })
   })
 })

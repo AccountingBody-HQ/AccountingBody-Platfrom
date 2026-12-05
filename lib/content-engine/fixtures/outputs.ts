@@ -185,3 +185,31 @@ export function questionSetOutput(compiled: CompiledPrompt): QuestionSetOutput {
   }
   return { ...envelope(compiled, 'Practice questions on accrued costs'), questionSet: { questions } }
 }
+
+// ── D417: a note that is too long ────────────────────────────────────────────
+
+const LONG_WORDS = ['ledger', 'accrual', 'invoice', 'supplier', 'period', 'expense', 'balance', 'journal', 'creditor', 'matching',
+  'estimate', 'payment', 'year', 'end', 'cost', 'record', 'account', 'charge', 'month', 'statement']
+
+/** A plain paragraph of n words, different for each seed (no two paragraphs alike). */
+function longParagraph(n: number, seed: number): Block {
+  const words: string[] = []
+  for (let i = 0; i < n; i++) words.push(LONG_WORDS[(i * 7 + seed * 3 + Math.floor(i / 20) * seed) % LONG_WORDS.length])
+  return { type: 'paragraph', text: `${words.join(' ')}.` }
+}
+
+/** A valid document answer with `extra` more words spread over its sections (D417: an answer that is too long). */
+export function longDocumentOutput(compiled: CompiledPrompt, extra: number): DocumentOutput {
+  const out = documentOutput(compiled)
+  const per = Math.ceil(extra / out.document.sections.length)
+  return {
+    ...out,
+    document: {
+      sections: out.document.sections.map((s, i) => {
+        const blocks = [...s.blocks]
+        for (let left = per, k = 0; left > 0; left -= 120, k++) blocks.push(longParagraph(Math.min(120, left), i * 11 + k))
+        return { ...s, blocks }
+      }),
+    },
+  }
+}

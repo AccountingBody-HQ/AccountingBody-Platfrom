@@ -16,6 +16,7 @@ export const upgradeBodies = {
   prompt: (c: UpgradeChoices) => ({ mode: 'upgrade', ...c }),
   check: (c: UpgradeChoices, version: string, a: UpgradeAnswer) => ({ mode: 'upgrade', ...c, version, door: a.door, answer: a.answer }),
   generate: (c: UpgradeChoices, version: string) => ({ kind: 'upgrade', ...c, version }),
+  shorten: (c: UpgradeChoices, version: string, previous: string) => ({ kind: 'upgrade-shorten', ...c, version, previous }),
   publish: (c: UpgradeChoices, version: string, a: UpgradeAnswer) => ({ ...c, version, door: a.door, answer: a.answer }),
 }
 

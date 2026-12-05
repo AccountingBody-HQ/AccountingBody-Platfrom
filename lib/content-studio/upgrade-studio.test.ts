@@ -5,8 +5,8 @@
 import { createHash } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { compilePrompt, isCompiled, type CompiledPrompt } from '@/lib/content-engine'
-import { documentOutput } from '@/lib/content-engine/fixtures/outputs'
+import { ceilingOf, compilePrompt, isCompiled, type CompiledPrompt } from '@/lib/content-engine'
+import { documentOutput, longDocumentOutput } from '@/lib/content-engine/fixtures/outputs'
 import { fakeWriteClient, fakeWriteDb, type FakeWriteDb } from './fixtures/fake-write-db'
 import { NOTE_ROW, TAX_ROW, noteOf } from './fixtures/notes'
 import { UPGRADE_COLUMNS, upgradeBrief } from './upgrade'
@@ -104,6 +104,22 @@ describe('upgrading an existing study note (D410)', () => {
   it('Generate here asks once with the note limit', async () => {
     const r = await call(handleGenerate, { kind: 'upgrade', ...STEP })
     expect([r.status, r.json, state.ai]).toEqual([200, { raw: 'RAW' }, [12000]])
+  })
+
+  it('D417: the prompt gives the shortening cost; a "Generate here" upgrade that is only too long can be shortened once', async () => {
+    const prompt = await call(handlePrompt, { mode: 'upgrade', ...BASE })
+    expect(String(prompt.json.shortenEstimate)).toMatch(/^\$\d+\.\d\d$/)
+    const tooLong = JSON.stringify(longDocumentOutput(compiledFor(), ceilingOf({ max: 1600 })))
+    expect((await call(handleCheck, { mode: 'upgrade', ...STEP, door: 'generate', answer: tooLong })).json).toMatchObject({ ready: false, canShorten: true })
+    expect((await call(handleCheck, { mode: 'upgrade', ...STEP, door: 'copy', answer: tooLong })).json).toMatchObject({ canShorten: false })
+    expect(state.ai).toEqual([])
+    expect(await call(handleGenerate, { kind: 'upgrade-shorten', ...STEP, previous: tooLong })).toEqual({ status: 200, json: { raw: 'RAW' } })
+    expect(state.ai).toEqual([12000])
+    expect(await call(handleGenerate, { kind: 'upgrade-shorten', ...STEP, previous: answer() })).toEqual({ status: 400, json: { error: WORDING.nothingToShorten } })
+    expect(await call(handleGenerate, { kind: 'upgrade-shorten', ...BASE, version: '0000000000000000', previous: tooLong })).toEqual({ status: 409, json: { error: WORDING.upgradeChanged } })
+    expect(state.ai).toEqual([12000])
+    expect(db.inserts).toEqual([])
+    expect(db.updates).toEqual([])
   })
 
   it('publish saves the old values first, then updates the same row; address, ID, title, owner and dates kept', async () => {

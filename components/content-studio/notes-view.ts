@@ -38,6 +38,8 @@ export interface NoteCheckResult {
   preview: NotePreviewView | null
   ready: boolean
   publishProblem: string | null
+  /** D417: a "Generate here" answer whose only problem is its length (the site may shorten it once). */
+  canShorten?: boolean
 }
 
 export type NoteAnswer = { door: 'copy' | 'generate'; answer: string }
@@ -117,6 +119,7 @@ export const noteBodies = {
   prompt: (c: NoteChoices) => ({ mode: 'document', ...c }),
   check: (c: NoteChoices, a: NoteAnswer) => ({ mode: 'document', ...c, door: a.door, answer: a.answer }),
   generate: (c: NoteChoices) => ({ kind: 'document', ...c }),
+  shorten: (c: NoteChoices, previous: string) => ({ kind: 'document-shorten', ...c, previous }),
   publish: (c: NoteChoices, a: NoteAnswer, owner: OwnerId) => ({ ...c, canonicalOwner: owner, door: a.door, answer: a.answer }),
 }
 
