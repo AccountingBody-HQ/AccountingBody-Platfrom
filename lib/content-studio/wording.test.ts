@@ -154,6 +154,11 @@ const NEW: Record<string, string> = {
   socialLinkedInHelp: 'Create a LinkedIn Company Page to enable direct posting. Until then, copy the caption and post manually.',
   socialCopyLinkedIn: 'Copy caption + Open LinkedIn',
   socialLinkedInWait: 'Generate a post first — the caption will be available here.',
+  // D417: the one shortening step
+  shortening: 'The answer was too long. Asking the AI once to shorten it…',
+  shortened: "The AI's first answer was too long, so the site asked it once to shorten it. This is the shortened answer.",
+  shortenFailed: 'The AI could not shorten the answer. The first answer is shown below; you can generate again.',
+  nothingToShorten: 'Only an answer whose one problem is its length can be shortened.',
   // ET-1 (shown to the owner by picture)
   eticpaGapsTitle: 'ETICPA modules with no study notes yet',
   eticpaGapsHelp: 'Make a note opens the notes tab with the level, module and subject filled in. You still choose the home site (EthioTax for Ethiopia-specific content).',
@@ -166,7 +171,7 @@ const APPROVED_FUNCTIONS = [
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
 const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions']
-const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted']
+const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text exactly', () => {
@@ -233,6 +238,7 @@ describe('the Content Studio wording', () => {
     expect(WORDING.upgraded('AB-ART-00042')).toBe('Upgraded: AB-ART-00042. Its address is unchanged and the old version is saved.')
     expect(WORDING.socialPosted('123_456')).toBe('Posted successfully — ID: 123_456')
     expect(WORDING.socialPosted(null)).toBe('Posted successfully')
+    expect(WORDING.generateHelpShorten('$0.21', '$0.38')).toBe('The site asks the AI for you. Estimated cost: up to $0.21. If the answer is too long, the site asks the AI once more to shorten it: up to $0.38 more.')
     expect(WORDING.explainerWhere('Accruals')).toBe('Practice Questions › Accruals › Question explained · both sites')
     expect(WORDING.explainerHome('accountingbody.com')).toBe('Home: accountingbody.com, the same as its practice set.')
     expect(WORDING.explainerPublished('How to record an accrual', 'ethiotax.com')).toBe('Published: How to record an accrual. It is on both sites. Its home is ethiotax.com.')

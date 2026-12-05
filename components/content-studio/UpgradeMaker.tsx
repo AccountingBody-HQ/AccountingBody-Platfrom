@@ -15,8 +15,8 @@ import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 import { bodies, cardLines, copyText, failure, foundLine, jsonPost, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
 import { canPublishUpgrade, publishedUpgradeOf, upgradeBodies, upgradeChoicesOf, type UpgradeAnswer } from './upgrade-view'
 
-type Busy = null | 'finding' | 'checking' | 'generating' | 'publishing'
-interface UpgradeCheck { card: CardView; preview: NotePreviewView | null; ready: boolean; publishProblem: string | null }
+type Busy = null | 'finding' | 'checking' | 'generating' | 'shortening' | 'publishing'
+interface UpgradeCheck { card: CardView; preview: NotePreviewView | null; ready: boolean; publishProblem: string | null; canShorten?: boolean }
 
 const PROMPT_WAIT_MS = 400
 
@@ -26,7 +26,7 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
   const [noteError, setNoteError] = useState<string | null>(null)
   const [level, setLevel] = useState<LevelId>('acca')
   const [validAsAt, setValidAsAt] = useState(() => londonToday(new Date()))
-  const [prompt, setPrompt] = useState<{ text: string; estimate: string; version: string } | null>(null)
+  const [prompt, setPrompt] = useState<{ text: string; estimate: string; shortenEstimate: string; version: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
@@ -35,6 +35,8 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
   const [checked, setChecked] = useState<UpgradeAnswer | null>(null)
   const [showPreview, setShowPreview] = useState(false)
   const [published, setPublished] = useState<{ contentId: string; path: string } | null>(null)
+  // D417: true when the answer shown is the AI's shortened second answer.
+  const [shortened, setShortened] = useState(false)
 
   const clearMade = () => {
     setPrompt(null)
@@ -61,7 +63,7 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
             if (!res.signedOut) setMessage(await failure(res))
             return
           }
-          setPrompt((await res.json()) as { text: string; estimate: string; version: string })
+          setPrompt((await res.json()) as { text: string; estimate: string; shortenEstimate: string; version: string })
         } catch {
           if (live) setMessage(WORDING.somethingWrong)
         }
@@ -95,16 +97,18 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
     }
   }
 
-  const runCheck = async (from: UpgradeAnswer) => {
-    if (!choices || !prompt) return
+  const runCheck = async (from: UpgradeAnswer): Promise<UpgradeCheck | null> => {
+    if (!choices || !prompt) return null
     const res = await adminFetch(`${apiBase}/check`, jsonPost(upgradeBodies.check(choices, prompt.version, from)))
     if (!res.ok) {
       if (!res.signedOut) setMessage(await failure(res))
-      return
+      return null
     }
-    setResult((await res.json()) as UpgradeCheck)
+    const checkedResult = (await res.json()) as UpgradeCheck
+    setResult(checkedResult)
     setChecked(from)
     setShowPreview(false)
+    return checkedResult
   }
 
   const onCheckPasted = async () => {
@@ -114,6 +118,7 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
       return
     }
     setBusy('checking')
+    setShortened(false)
     try {
       await runCheck({ door: 'copy', answer })
     } catch {
@@ -127,6 +132,7 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
     if (!prompt || !choices) return
     setMessage(null)
     setResult(null)
+    setShortened(false)
     setBusy('generating')
     try {
       const res = await adminFetch(`${apiBase}/generate`, jsonPost(upgradeBodies.generate(choices, prompt.version)))
@@ -136,7 +142,19 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
       }
       const raw = ((await res.json()) as { raw: string }).raw
       setBusy('checking')
-      await runCheck({ door: 'generate', answer: raw })
+      const first = await runCheck({ door: 'generate', answer: raw })
+      // D417: too long and nothing else wrong — ask the AI once to shorten it, then check again.
+      if (first?.canShorten) {
+        setBusy('shortening')
+        const again = await adminFetch(`${apiBase}/generate`, jsonPost(upgradeBodies.shorten(choices, prompt.version, raw)))
+        if (!again.ok) {
+          if (!again.signedOut) setMessage(again.status === 409 ? await failure(again) : WORDING.shortenFailed)
+          return
+        }
+        const shorter = ((await again.json()) as { raw: string }).raw
+        setBusy('checking')
+        if (await runCheck({ door: 'generate', answer: shorter })) setShortened(true)
+      }
     } catch {
       setMessage(WORDING.aiFailed)
     } finally {
@@ -218,7 +236,7 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
               </button>
             </div>
             <p className="text-xs mt-2" style={C.muted}>{WORDING.copyHelp}</p>
-            {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelp(prompt.estimate)}</p>}
+            {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelpShorten(prompt.estimate, prompt.shortenEstimate)}</p>}
             {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
             {copyState === 'failed' && prompt && (
               <>
@@ -227,6 +245,7 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
               </>
             )}
             {busy === 'generating' && <p className="text-xs mt-2 text-white">{WORDING.upgradeWriting}</p>}
+            {busy === 'shortening' && <p className="text-xs mt-2 text-white">{WORDING.shortening}</p>}
           </>
         )}
       </div>
@@ -250,6 +269,7 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
             <h2 className={HEADING}>{lines.score}</h2>
           </div>
           <p className="rounded-xl p-3 mb-4 text-xs" style={result.card.ok ? C.success : C.warning}>{lines.verdict}</p>
+          {shortened && <p className="text-xs mb-4" style={C.muted}>{WORDING.shortened}</p>}
           {lines.problems.length > 0 && (
             <>
               <h3 className={`${HEADING} mb-1`}>{lines.problemsTitle}</h3>

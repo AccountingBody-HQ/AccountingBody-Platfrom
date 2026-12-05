@@ -23,7 +23,9 @@ import {
   parseReviewerNotes,
   planSteps,
   runGate,
+  shortenPromptText,
   stepPromptText,
+  tooLongOnly,
 } from '@/lib/content-engine'
 import type { Brief, CompiledPrompt, Finding, Scorecard } from '@/lib/content-engine'
 import { alreadyHasSetMessage } from '@/lib/question-publish-checks'
@@ -76,6 +78,8 @@ export const FIELDS = {
   promptDocument: ['mode', ...DOCUMENT_FIELDS],
   checkDocument: ['mode', ...DOCUMENT_FIELDS, 'door', 'answer'],
   generateDocument: ['kind', ...DOCUMENT_FIELDS],
+  // D417: the one shortening step for a note or guide whose only problem is its length.
+  shortenDocument: ['kind', ...DOCUMENT_FIELDS, 'previous'],
   publishExplainer: ['questionId', 'level', 'validAsAt', 'door', 'answer'],
   promptFindSet: ['mode', 'set'],
   promptExplainer: ['mode', 'questionId', 'level', 'validAsAt'],
@@ -84,6 +88,7 @@ export const FIELDS = {
   promptUpgrade: ['mode', 'noteId', 'level', 'validAsAt'],
   checkUpgrade: ['mode', 'noteId', 'level', 'validAsAt', 'version', 'door', 'answer'],
   generateUpgrade: ['kind', 'noteId', 'level', 'validAsAt', 'version'],
+  shortenUpgrade: ['kind', 'noteId', 'level', 'validAsAt', 'version', 'previous'],
   publishUpgrade: ['noteId', 'level', 'validAsAt', 'version', 'door', 'answer'],
 } as const
 
@@ -330,6 +335,7 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
         promptId: p.compiled.promptId,
         promptVersion: p.compiled.promptVersion,
         estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_DOCUMENT)),
+        shortenEstimate: formatUsd(shortenEstimateUsd(p.compiled.text.length)),
       })
     }
     if (body.mode === 'find-set') {
@@ -350,6 +356,7 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
         promptVersion: p.compiled.promptVersion,
         version: noteVersion(p.note),
         estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_DOCUMENT)),
+        shortenEstimate: formatUsd(shortenEstimateUsd(p.compiled.text.length)),
       })
     }
     if (body.mode === 'explainer') {
@@ -437,6 +444,16 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
       if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
       return reply({ raw: answer.text })
     }
+    if (body.kind === 'document-shorten') {
+      onlyFields(body, FIELDS.shortenDocument)
+      const p = await prepareDocument(body)
+      return shorten(p.compiled, body.previous)
+    }
+    if (body.kind === 'upgrade-shorten') {
+      onlyFields(body, FIELDS.shortenUpgrade)
+      const p = await prepareUpgrade(body, true)
+      return shorten(p.compiled, body.previous)
+    }
     if (body.kind === 'upgrade') {
       onlyFields(body, FIELDS.generateUpgrade)
       const p = await prepareUpgrade(body, true)
@@ -461,6 +478,25 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
     }
     throw bad()
   })
+}
+
+/**
+ * The one shortening step (D417): only for an answer whose ONLY problem is
+ * that it is too long (checked again here); the AI gets the same
+ * instructions and its own answer, and is asked to cut it to size.
+ */
+async function shorten(compiled: CompiledPrompt, previous: unknown): Promise<NextResponse> {
+  const text = answerText(previous)
+  const card = runGate(text, compiled)
+  if (!tooLongOnly(card, compiled)) throw new Refusal(400, WORDING.nothingToShorten)
+  const answer = await askAi(shortenPromptText(compiled, text, card.stats.words), MAX_OUTPUT_TOKENS_DOCUMENT)
+  if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
+  return reply({ raw: answer.text })
+}
+
+/** The most the shortening step can cost: the instructions plus a full-length answer in, a full answer out. */
+function shortenEstimateUsd(promptChars: number): number {
+  return estimateUsd([promptChars + MAX_OUTPUT_TOKENS_DOCUMENT * 4], MAX_OUTPUT_TOKENS_DOCUMENT)
 }
 
 // ── Notes and guides (E3) ────────────────────────────────────────────────────
@@ -510,6 +546,7 @@ async function checkDocument(body: Body): Promise<NextResponse> {
     preview: output ? documentPreview(output, p.compiled) : null,
     ready,
     publishProblem,
+    canShorten: door === 'generate' && tooLongOnly(card, p.compiled),
   })
 }
 
@@ -736,6 +773,7 @@ async function checkUpgrade(body: Body): Promise<NextResponse> {
     preview: output ? { ...documentPreview(output, compiled), title: note.title } : null,
     ready: card.ok && output !== null && publishProblem === null,
     publishProblem,
+    canShorten: door === 'generate' && tooLongOnly(card, compiled),
   })
 }
 

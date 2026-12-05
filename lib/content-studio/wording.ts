@@ -94,8 +94,14 @@ export const WORDING = {
   copyHelp: 'Free. Paste it into any AI (Claude, ChatGPT, Gemini…), then paste the output below.',
   generateHere: 'Generate here',
   generateHelp: (cost: string) => `The site asks the AI for you. Estimated cost: up to ${cost}.`,
+  // D417: the one shortening step (shown to the owner by picture)
+  generateHelpShorten: (cost: string, more: string) => `The site asks the AI for you. Estimated cost: up to ${cost}. If the answer is too long, the site asks the AI once more to shorten it: up to ${more} more.`,
   stepProgress: (i: number, n: number) => `Step ${i} of ${n}: writing questions…`,
   aiFailed: 'The AI did not answer in time. Nothing was saved. Please try again.',
+  shortening: 'The answer was too long. Asking the AI once to shorten it…',
+  shortened: "The AI's first answer was too long, so the site asked it once to shorten it. This is the shortened answer.",
+  shortenFailed: 'The AI could not shorten the answer. The first answer is shown below; you can generate again.',
+  nothingToShorten: 'Only an answer whose one problem is its length can be shortened.',
   // D398 (owner's wording, 3 Dec): the AI's "output", not its "answer", on both tabs
   pasteLabel: "Paste the AI's output here",
   checkAnswer: 'Check the output',

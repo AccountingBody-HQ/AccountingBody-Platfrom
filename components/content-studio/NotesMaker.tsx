@@ -32,7 +32,7 @@ import {
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING } from './styles'
 import { cardLines, copyText, failure, jsonPost, londonToday, type LevelId } from './view'
 
-type Busy = null | 'checking' | 'generating' | 'publishing'
+type Busy = null | 'checking' | 'generating' | 'shortening' | 'publishing'
 
 /** How long the form must be still before its prompt is asked for. */
 const PROMPT_WAIT_MS = 400
@@ -41,7 +41,7 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
   const [form, setForm] = useState<NoteForm>(() =>
     presetModule ? presetNoteForm(londonToday(new Date()), presetModule) : initialNoteForm(londonToday(new Date())),
   )
-  const [prompt, setPrompt] = useState<{ text: string; estimate: string } | null>(null)
+  const [prompt, setPrompt] = useState<{ text: string; estimate: string; shortenEstimate: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
@@ -50,6 +50,8 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
   const [checked, setChecked] = useState<NoteAnswer | null>(null)
   const [showPreview, setShowPreview] = useState(false)
   const [published, setPublished] = useState<{ contentId: string; path: string; owner: OwnerId } | null>(null)
+  // D417: true when the answer shown is the AI's shortened second answer.
+  const [shortened, setShortened] = useState(false)
 
   /** Any change of the choices clears what was made from the old ones. */
   const change = (patch: Partial<NoteForm>) => {
@@ -81,7 +83,7 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
             if (!res.signedOut) setMessage(await failure(res))
             return
           }
-          setPrompt((await res.json()) as { text: string; estimate: string })
+          setPrompt((await res.json()) as { text: string; estimate: string; shortenEstimate: string })
         } catch {
           if (live) setMessage(WORDING.somethingWrong)
         }
@@ -98,16 +100,18 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
     setCopyState((await copyText(prompt.text)) ? 'copied' : 'failed')
   }
 
-  const runCheck = async (from: NoteAnswer) => {
+  const runCheck = async (from: NoteAnswer): Promise<NoteCheckResult | null> => {
     const res = await adminFetch(`${apiBase}/check`, jsonPost(noteBodies.check(choices, from)))
     if (!res.ok) {
       if (!res.signedOut) setMessage(await failure(res))
-      return
+      return null
     }
-    setResult((await res.json()) as NoteCheckResult)
+    const checkedResult = (await res.json()) as NoteCheckResult
+    setResult(checkedResult)
     setChecked(from)
     setShowPreview(false)
     setPublished(null)
+    return checkedResult
   }
 
   const onCheckPasted = async () => {
@@ -117,6 +121,7 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
       return
     }
     setBusy('checking')
+    setShortened(false)
     try {
       await runCheck({ door: 'copy', answer })
     } catch {
@@ -130,6 +135,7 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
     if (!prompt) return
     setMessage(null)
     setResult(null)
+    setShortened(false)
     setBusy('generating')
     try {
       const res = await adminFetch(`${apiBase}/generate`, jsonPost(noteBodies.generate(choices)))
@@ -139,7 +145,19 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
       }
       const raw = ((await res.json()) as { raw: string }).raw
       setBusy('checking')
-      await runCheck({ door: 'generate', answer: raw })
+      const first = await runCheck({ door: 'generate', answer: raw })
+      // D417: too long and nothing else wrong — ask the AI once to shorten it, then check again.
+      if (first?.canShorten) {
+        setBusy('shortening')
+        const again = await adminFetch(`${apiBase}/generate`, jsonPost(noteBodies.shorten(choices, raw)))
+        if (!again.ok) {
+          if (!again.signedOut) setMessage(WORDING.shortenFailed)
+          return
+        }
+        const shorter = ((await again.json()) as { raw: string }).raw
+        setBusy('checking')
+        if (await runCheck({ door: 'generate', answer: shorter })) setShortened(true)
+      }
     } catch {
       setMessage(WORDING.aiFailed)
     } finally {
@@ -257,7 +275,7 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
           </button>
         </div>
         <p className="text-xs mt-2" style={C.muted}>{WORDING.copyHelp}</p>
-        {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelp(prompt.estimate)}</p>}
+        {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelpShorten(prompt.estimate, prompt.shortenEstimate)}</p>}
         {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
         {copyState === 'failed' && prompt && (
           <>
@@ -266,6 +284,7 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
           </>
         )}
         {busy === 'generating' && <p className="text-xs mt-2 text-white">{WORDING.writingNote}</p>}
+        {busy === 'shortening' && <p className="text-xs mt-2 text-white">{WORDING.shortening}</p>}
       </div>
 
       <div className={CARD} style={C.card}>
@@ -285,6 +304,7 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
             <h2 className={HEADING}>{lines.score}</h2>
           </div>
           <p className="rounded-xl p-3 mb-4 text-xs" style={result.card.ok ? C.success : C.warning}>{lines.verdict}</p>
+          {shortened && <p className="text-xs mb-4" style={C.muted}>{WORDING.shortened}</p>}
           {lines.problems.length > 0 && (
             <>
               <h3 className={`${HEADING} mb-1`}>{lines.problemsTitle}</h3>

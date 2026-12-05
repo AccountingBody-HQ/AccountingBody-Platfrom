@@ -32,6 +32,7 @@ import { subjectContext } from './packs/subjects'
 import { sourceFromHtml } from './source'
 import type { Blueprint, BlueprintSection, Brief, CompileFailure, CompiledPrompt, SourceNote } from './types'
 import { ENGINE_NAME, ENGINE_VERSION } from './version'
+import { aimFor, ceilingOf } from './word-limits'
 
 export const REVIEWER_VERSION = '1.0.0'
 
@@ -100,7 +101,7 @@ function structureBlock(brief: Brief, choice: BlueprintChoice, sections: Bluepri
   if (blueprint.output === 'explainer') {
     const q = brief.question
     const lines = [
-      `Write one list of blocks in "explainer.blocks", ${blueprint.totalWords.min} to ${blueprint.totalWords.max} words in total.`,
+      `Write one list of blocks in "explainer.blocks", ${blueprint.totalWords.min} to ${blueprint.totalWords.max} words in total; aim for about ${aimFor(blueprint.totalWords)}. More than ${ceilingOf(blueprint.totalWords)} words is refused, so count before you answer.`,
       ...blueprint.rules.map(r => `- ${r}`),
       // D401: the title is the explainer page's heading (kept out of the blueprint, so no other prompt changes).
       `- The title is the page's heading: up to ${EXPLAINER_TITLE_MAX} characters, naming the skill the question tests (for example "How to measure a restoration provision"), never its answer or the correct option.`,
@@ -112,12 +113,12 @@ function structureBlock(brief: Brief, choice: BlueprintChoice, sections: Bluepri
     }
     return lines.join('\n')
   }
-  const lines = [`Return the sections below in "document.sections", in this order, each as { "id": "<section id>", "blocks": [ … ] }. Total: ${blueprint.totalWords.min} to ${blueprint.totalWords.max} words.`, 'The page prints each section\'s title above its blocks: do not begin a section with a heading that repeats its title.']
+  const lines = [`Return the sections below in "document.sections", in this order, each as { "id": "<section id>", "blocks": [ … ] }. Total: ${blueprint.totalWords.min} to ${blueprint.totalWords.max} words; aim for about ${aimFor(blueprint.totalWords)}. More than ${ceilingOf(blueprint.totalWords)} words in total is refused, so count each section before you answer and keep it near its aim.`, 'The page prints each section\'s title above its blocks: do not begin a section with a heading that repeats its title.']
   for (const s of sections) {
     const optional = s.id === 'related-notes'
       ? ((brief.relatedNotes ?? []).length > 0 ? ' (required: the brief lists related notes)' : ' (optional: leave it out, as no related notes are given)')
       : s.optional ? ' (optional)' : ''
-    lines.push(`[${s.id}] ${s.title}${optional} — ${s.minWords} to ${s.maxWords} words; must include: ${s.requiredBlockTypes.join(', ')}\n  ${s.purpose}`)
+    lines.push(`[${s.id}] ${s.title}${optional} — ${s.minWords} to ${s.maxWords} words (aim for about ${aimFor({ min: s.minWords, max: s.maxWords })}); must include: ${s.requiredBlockTypes.join(', ')}\n  ${s.purpose}`)
   }
   if (blueprint.rules.length) lines.push('', ...blueprint.rules.map(r => `- ${r}`))
   return lines.join('\n')

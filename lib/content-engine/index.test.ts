@@ -7,11 +7,11 @@ import { documentOutput } from './fixtures/outputs'
 
 const PUBLIC_NAMES = [
   'BLOCK_TYPES', 'BLUEPRINTS', 'BLUEPRINT_IDS', 'BODY_NAMES', 'BODY_NAME_RULE', 'CHECK_ORDER', 'CONTENT_TYPES',
-  'DIFFICULTIES', 'ENGINE_NAME', 'ENGINE_VERSION', 'ETICPA_LEVELS', 'ETICPA_MODULES', 'JURISDICTIONS', 'LEVEL_IDS',
+  'DIFFICULTIES', 'ENGINE_NAME', 'ENGINE_VERSION', 'ETICPA_LEVELS', 'ETICPA_MODULES', 'FAR_OVER', 'FAR_UNDER', 'JURISDICTIONS', 'LEVEL_IDS',
   'PACKS', 'PACKS_FINGERPRINT', 'STEP_SIZE', 'SUBJECT_KEYS',
-  'blocksToText', 'blueprintFor', 'compilePrompt', 'compileReviewerPrompt', 'countWords', 'earlierQuestionsOf', 'extractJson',
+  'aimFor', 'blocksToText', 'blueprintFor', 'ceilingOf', 'compilePrompt', 'compileReviewerPrompt', 'countWords', 'earlierQuestionsOf', 'extractJson',
   'isCompiled', 'mergeStepAnswers', 'parseReviewerNotes', 'planSteps', 'renderBlocks', 'renderDocument', 'runGate', 'sectionBlocks',
-  'sectionsFor', 'sourceFromHtml', 'stepPromptText', 'subjectContext', 'toSubjectKey', 'validateBlocks', 'validateBrief',
+  'sectionsFor', 'shortenPromptText', 'sourceFromHtml', 'stepPromptText', 'subjectContext', 'toSubjectKey', 'tooLongOnly', 'validateBlocks', 'validateBrief',
 ]
 
 describe('public API', () => {

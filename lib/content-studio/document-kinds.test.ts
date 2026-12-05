@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { compilePrompt, isCompiled, type CompiledPrompt } from '@/lib/content-engine'
-import { documentOutput } from '@/lib/content-engine/fixtures/outputs'
+import { ceilingOf, compilePrompt, isCompiled, shortenPromptText, type CompiledPrompt } from '@/lib/content-engine'
+import { documentOutput, longDocumentOutput } from '@/lib/content-engine/fixtures/outputs'
 import { documentBrief, parseDocumentChoices } from './document'
 import { fakeWriteClient, fakeWriteDb, type FakeWriteDb } from './fixtures/fake-write-db'
 import { WORDING } from './wording'
@@ -142,6 +142,57 @@ describe('"Generate here" for a note', () => {
     await call(handleGenerate, { kind: 'document', ...CHOICES, topic: 'a' })
     state.signedIn = false
     expect((await call(handleGenerate, { kind: 'document', ...CHOICES })).status).toBe(401)
+    expect(state.ai).toEqual([])
+  })
+})
+
+describe('the one shortening step for a note (D417)', () => {
+  const tooLong = () => JSON.stringify(longDocumentOutput(compiledFor(CHOICES), ceilingOf({ max: 1600 })))
+
+  it('the prompt also gives the most the shortening step can cost', async () => {
+    const r = await call(handlePrompt, { mode: 'document', ...CHOICES })
+    expect(String(r.json.shortenEstimate)).toMatch(/^\$\d+\.\d\d$/)
+    expect(Number(String(r.json.shortenEstimate).slice(1))).toBeGreaterThan(Number(String(r.json.estimate).slice(1)))
+  })
+
+  it('a "Generate here" answer that is only too long can be shortened; a pasted one or a good one cannot', async () => {
+    expect((await call(handleCheck, { mode: 'document', ...CHOICES, door: 'generate', answer: tooLong() })).json).toMatchObject({ ready: false, canShorten: true })
+    expect((await call(handleCheck, { mode: 'document', ...CHOICES, door: 'copy', answer: tooLong() })).json).toMatchObject({ ready: false, canShorten: false })
+    const good = JSON.stringify(documentOutput(compiledFor(CHOICES)))
+    expect((await call(handleCheck, { mode: 'document', ...CHOICES, door: 'generate', answer: good })).json).toMatchObject({ ready: true, canShorten: false })
+    expect((await call(handleCheck, { mode: 'document', ...CHOICES, door: 'generate', answer: '{"engine": "x"}' })).json).toMatchObject({ canShorten: false })
+  })
+
+  it('asks the AI once with the shortening prompt and answers the raw text', async () => {
+    const compiled = compiledFor(CHOICES)
+    const previous = tooLong()
+    state.aiAnswer = { ok: true, text: 'shorter answer' }
+    const r = await call(handleGenerate, { kind: 'document-shorten', ...CHOICES, previous })
+    expect(r).toEqual({ status: 200, json: { raw: 'shorter answer' } })
+    expect(state.ai).toHaveLength(1)
+    expect(state.ai[0].max).toBe(12000)
+    const words = Number(/Your answer below has (\d+) words/.exec(state.ai[0].text)?.[1])
+    expect(words).toBeGreaterThan(2000)
+    expect(state.ai[0].text).toBe(shortenPromptText(compiled, previous, words))
+    expect(db.inserts).toEqual([])
+  })
+
+  it('refuses, without asking the AI, an answer that is not only too long', async () => {
+    for (const previous of [JSON.stringify(documentOutput(compiledFor(CHOICES))), '{"engine": "x"}', 'not json']) {
+      expect(await call(handleGenerate, { kind: 'document-shorten', ...CHOICES, previous })).toEqual({ status: 400, json: { error: WORDING.nothingToShorten } })
+    }
+    expect(state.ai).toEqual([])
+  })
+
+  it('says the AI did not answer; reads the request strictly; answers 401 signed out', async () => {
+    state.aiAnswer = { ok: false }
+    expect(await call(handleGenerate, { kind: 'document-shorten', ...CHOICES, previous: tooLong() })).toEqual({ status: 502, json: { error: WORDING.aiFailed } })
+    state.ai = []
+    expect(await call(handleGenerate, { kind: 'document-shorten', ...CHOICES, previous: tooLong(), answer: 'x' })).toEqual({ status: 400, json: { error: WORDING.somethingWrong } })
+    expect(await call(handleGenerate, { kind: 'document-shorten', ...CHOICES })).toEqual({ status: 400, json: { error: WORDING.somethingWrong } })
+    expect(await call(handleGenerate, { kind: 'document-shorten', ...CHOICES, previous: ' ' })).toEqual({ status: 400, json: { error: WORDING.pasteFirst } })
+    state.signedIn = false
+    expect((await call(handleGenerate, { kind: 'document-shorten', ...CHOICES, previous: tooLong() })).status).toBe(401)
     expect(state.ai).toEqual([])
   })
 })

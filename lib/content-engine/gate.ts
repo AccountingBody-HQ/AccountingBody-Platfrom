@@ -22,6 +22,7 @@ import {
   type Severity,
 } from './types'
 import { ENGINE_NAME } from './version'
+import { FAR_OVER, FAR_UNDER } from './word-limits'
 
 export const NOT_CHECKED_FACTS = 'Facts and figures are not checked (owner decision D335); please review them.'
 export const NOT_CHECKED_ANSWERS = 'Whether each correct answer is right is not checked; please review it.'
@@ -239,7 +240,7 @@ function checkDocument(r: Report, doc: Record<string, unknown>, compiled: Compil
 }
 
 function checkTotalWords(r: Report, words: number, range: { min: number; max: number }, path: string): void {
-  if (words < 0.8 * range.min || words > 1.25 * range.max) {
+  if (words < FAR_UNDER * range.min || words > FAR_OVER * range.max) {
     r.error('words.total', `The content has ${words} words, far outside the ${range.min} to ${range.max} words asked for.`, path)
   } else if (words < range.min || words > range.max) {
     r.warn('words.total', `The content has ${words} words; it should have ${range.min} to ${range.max}.`, path)

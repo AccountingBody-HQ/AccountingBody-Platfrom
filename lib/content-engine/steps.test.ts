@@ -165,16 +165,19 @@ describe('compiled prompts are unchanged by this batch', () => {
   // which is the explainer page's heading; ET-1 opened the four empty ETICPA
   // modules and replaced the Ethiopian tax lines that named a body abolished in
   // 2018 and two repealed regimes — the ETICPA texts change, every other prompt's
-  // text is unchanged apart from its prompt id, which follows the packs).
+  // text is unchanged apart from its prompt id, which follows the packs; the
+  // length fix (D417) changed the note, guide and explainer texts on purpose:
+  // each range now names the length to aim for and the word count the gate
+  // refuses — the question-set prompt and every prompt id are unchanged).
   const EXPECTED: Record<string, string> = {
-    'article': 'fcdb42c5223086e0/4e375f5a0ea999e9',
-    'exam-technique-guide': 'a05a2690b1fd7475/632289f3eaf75149',
+    'article': 'fcdb42c5223086e0/9883af24801f7e86',
+    'exam-technique-guide': 'a05a2690b1fd7475/f4f30272b7803a9b',
     'practice-question-set': 'aaf124f6892128ef/0edd376e1978ad9a',
-    'question-explainer': 'eb928181feec3db7/59c9ecfe5b62f10e',
-    'study-note': '6127ef03b551c5b2/6f2d87c680c9d0b6',
-    'subject-overview': '632cf33879b16c8c/d48eedde3b8a921f',
-    'topic-guide': '9b65c56e6182ce45/81aa9f72c8314907',
-    'topic-guide (tax-guide)': '2d330d35490b415d/ca1e5a39da1671ca',
+    'question-explainer': 'eb928181feec3db7/d471e82997acdb3b',
+    'study-note': '6127ef03b551c5b2/123d55b7dbda5c30',
+    'subject-overview': '632cf33879b16c8c/7100cb69d744cbb5',
+    'topic-guide': '9b65c56e6182ce45/8cf70b2a51a0f8e2',
+    'topic-guide (tax-guide)': '2d330d35490b415d/6513b88239aebbe2',
   }
   it('compiles every fixture brief to the same text and id', () => {
     const got: Record<string, string> = {}
