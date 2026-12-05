@@ -168,16 +168,21 @@ describe('compiled prompts are unchanged by this batch', () => {
   // text is unchanged apart from its prompt id, which follows the packs; the
   // length fix (D417) changed the note, guide and explainer texts on purpose:
   // each range now names the length to aim for and the word count the gate
-  // refuses — the question-set prompt and every prompt id are unchanged).
+  // refuses — the question-set prompt and every prompt id are unchanged);
+  // MV-1 added the lesson-script blueprint: the packs fingerprint covers every
+  // blueprint, so every prompt id and version changes, while every other
+  // prompt's text is unchanged apart from those two values (proven byte for
+  // byte against main); the lesson-script prompt is new.
   const EXPECTED: Record<string, string> = {
-    'article': 'fcdb42c5223086e0/9883af24801f7e86',
-    'exam-technique-guide': 'a05a2690b1fd7475/f4f30272b7803a9b',
-    'practice-question-set': 'aaf124f6892128ef/0edd376e1978ad9a',
-    'question-explainer': 'eb928181feec3db7/d471e82997acdb3b',
-    'study-note': '6127ef03b551c5b2/123d55b7dbda5c30',
-    'subject-overview': '632cf33879b16c8c/7100cb69d744cbb5',
-    'topic-guide': '9b65c56e6182ce45/8cf70b2a51a0f8e2',
-    'topic-guide (tax-guide)': '2d330d35490b415d/6513b88239aebbe2',
+    'article': '3068f3be4affeb48/d1d7cb039e9e21d5',
+    'exam-technique-guide': '101dcc4bfcfabd6d/c38733a0a49f7f13',
+    'lesson-script': '1995d1c10a776119/cf434fedad32f4e3',
+    'practice-question-set': 'fbc32415de9d703f/f0286f632a66cea7',
+    'question-explainer': '0ca23a8e8c3c8ecd/b9b830bad1edd2e8',
+    'study-note': '78ac0b13f19778d2/8c5ca06f6ff4b168',
+    'subject-overview': '986121775879058c/db5c017bfbe71378',
+    'topic-guide': '82e93337632639cf/73b0579b498faad0',
+    'topic-guide (tax-guide)': '8cbb6f3e14dc7754/9cd6f1c5cae12994',
   }
   it('compiles every fixture brief to the same text and id', () => {
     const got: Record<string, string> = {}

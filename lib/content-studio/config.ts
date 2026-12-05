@@ -11,6 +11,8 @@ export const MAX_OUTPUT_TOKENS_REVIEW = 4000
 export const MAX_OUTPUT_TOKENS_DOCUMENT = 12000
 /** One question explainer in one answer (the blueprint allows at most 900 words). */
 export const MAX_OUTPUT_TOKENS_EXPLAINER = 4000
+/** One lesson script in one answer (MV-1): up to about 2,100 spoken words plus the on-screen text and the upload texts. */
+export const MAX_OUTPUT_TOKENS_SCRIPT = 10000
 /** Under the generate route's 300-second limit. */
 export const AI_TIMEOUT_MS = 270000
 /** Estimates only, used for the "up to" cost shown on the screen. */

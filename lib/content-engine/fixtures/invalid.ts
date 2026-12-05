@@ -1,9 +1,9 @@
 // One invalid fixture per check: each starts from a valid answer and breaks
 // exactly one rule. Every text is invented.
 import { compilePrompt, isCompiled } from '../compiler'
-import type { CheckId, CompiledPrompt, DocumentOutput, QuestionSetOutput } from '../types'
-import { ARTICLE_BRIEF, EXPLAINER_BRIEF, QUESTION_SET_BRIEF, TAX_GUIDE_BRIEF } from './briefs'
-import { documentOutput, explainerOutput, prose, questionSetOutput } from './outputs'
+import type { CheckId, CompiledPrompt, DocumentOutput, QuestionSetOutput, ScriptOutput } from '../types'
+import { ARTICLE_BRIEF, EXPLAINER_BRIEF, LESSON_SCRIPT_BRIEF, QUESTION_SET_BRIEF, TAX_GUIDE_BRIEF } from './briefs'
+import { documentOutput, explainerOutput, prose, questionSetOutput, scriptOutput } from './outputs'
 
 export function mustCompile(brief: unknown): CompiledPrompt {
   const result = compilePrompt(brief)
@@ -15,6 +15,7 @@ export const ARTICLE = mustCompile(ARTICLE_BRIEF)
 export const TAX = mustCompile(TAX_GUIDE_BRIEF)
 export const QUESTIONS = mustCompile(QUESTION_SET_BRIEF)
 export const EXPLAINER = mustCompile(EXPLAINER_BRIEF)
+export const SCRIPT = mustCompile(LESSON_SCRIPT_BRIEF)
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
@@ -26,6 +27,12 @@ function article(change: (o: DocumentOutput) => void): DocumentOutput {
 
 function questions(change: (o: QuestionSetOutput) => void): QuestionSetOutput {
   const o = clone(questionSetOutput(QUESTIONS))
+  change(o)
+  return o
+}
+
+function script(change: (o: ScriptOutput) => void): ScriptOutput {
+  const o = clone(scriptOutput(SCRIPT))
   change(o)
   return o
 }
@@ -89,4 +96,11 @@ export const INVALID_FIXTURES: InvalidFixture[] = [
   { check: 'q.explanation', compiled: QUESTIONS, severity: 'error', raw: questions(o => { const q = o.questionSet.questions[0]; q.explanation = q.explanation.split(' Remember:')[0] + ' That is the rule.' }) },
   { check: 'q.dupStem', compiled: QUESTIONS, severity: 'error', raw: questions(o => { o.questionSet.questions[1].questionText = o.questionSet.questions[0].questionText }) },
   { check: 'q.source', compiled: QUESTIONS, severity: 'error', raw: questions(o => { o.questionSet.questions[0].sourceSection = 's9' }) },
+  // MV-1: the lesson script's own checks
+  { check: 'script.scenes', compiled: SCRIPT, severity: 'error', raw: script(o => { o.script.scenes[1].id = 9 }) },
+  { check: 'script.cues', compiled: SCRIPT, severity: 'error', raw: script(o => { o.script.scenes[1].elements[1].cue = 5 }) },
+  { check: 'script.screen', compiled: SCRIPT, severity: 'error', raw: script(o => { o.script.scenes[1].heading = 'What an accrual is and why every business needs one' }) },
+  { check: 'script.narration', compiled: SCRIPT, severity: 'error', raw: script(o => { o.script.scenes[4].narration[1] = 'First, the amount is estimated from the meter reading: 2317 pounds.' }) },
+  { check: 'script.audio', compiled: SCRIPT, severity: 'warning', raw: script(o => { o.script.scenes[2].narration[0] = 'As you can see, without the accrual the accounts tell the wrong story.' }) },
+  { check: 'script.upload', compiled: SCRIPT, severity: 'error', raw: script(o => { o.script.thumbnailText = 'How to record and reverse accruals' }) },
 ]

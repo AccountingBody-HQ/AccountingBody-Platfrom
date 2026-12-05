@@ -1,0 +1,370 @@
+'use client'
+
+// The "Video and podcast" tab (MV-1, D419): find a published study note, make
+// its lesson script by either door, check it, read it, then copy the fixed
+// production prompt for a Claude chat with a workspace, which makes the video
+// and the upload pack. Nothing is saved on the site. All text comes from
+// WORDING; content is plain React text. State lives in memory only.
+import { useEffect, useState } from 'react'
+import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Clapperboard } from 'lucide-react'
+import { adminFetch } from '@/lib/admin-fetch'
+import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
+import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
+import { bodies, cardLines, copyText, failure, foundLine, jsonPost, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
+import {
+  canMakeProduction,
+  canMakeVideo,
+  videoBodies,
+  videoChoicesOf,
+  type VideoAnswer,
+  type VideoLengthId,
+  type VoiceId,
+} from './video-view'
+
+type Busy = null | 'finding' | 'checking' | 'generating' | 'production'
+
+interface Scene {
+  id: number
+  layout: string
+  kicker: string
+  heading: string
+  subheading: string
+  elements: { cue: number; title: string; text: string }[]
+  narration: string[]
+}
+interface VideoPreview { title: string; thumbnailText: string; description: string; tags: string[]; minutes: number; scenes: Scene[] }
+interface VideoCheck { card: CardView; preview: VideoPreview | null; ready: boolean }
+
+const PROMPT_WAIT_MS = 400
+
+export default function VideoMaker({ apiBase }: { apiBase: string }) {
+  const [typed, setTyped] = useState('')
+  const [note, setNote] = useState<NoteInfo | null>(null)
+  const [noteError, setNoteError] = useState<string | null>(null)
+  const [level, setLevel] = useState<LevelId>('acca')
+  const [videoLength, setVideoLength] = useState<VideoLengthId>('standard')
+  const [validAsAt, setValidAsAt] = useState(() => londonToday(new Date()))
+  const [prompt, setPrompt] = useState<{ text: string; estimate: string } | null>(null)
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [answer, setAnswer] = useState('')
+  const [busy, setBusy] = useState<Busy>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [result, setResult] = useState<VideoCheck | null>(null)
+  const [checked, setChecked] = useState<VideoAnswer | null>(null)
+  const [showScript, setShowScript] = useState(false)
+  const [voice, setVoice] = useState<VoiceId>('bf_emma')
+  const [production, setProduction] = useState<{ text: string; state: 'copied' | 'failed' } | null>(null)
+
+  const clearMade = () => {
+    setPrompt(null)
+    setAnswer('')
+    setResult(null)
+    setChecked(null)
+    setShowScript(false)
+    setMessage(null)
+    setCopyState('idle')
+    setProduction(null)
+  }
+
+  const choices = note ? videoChoicesOf(note, level, videoLength, validAsAt) : null
+  const choiceKey = choices ? JSON.stringify(choices) : ''
+
+  useEffect(() => {
+    if (!choiceKey) return
+    let live = true
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await adminFetch(`${apiBase}/prompt`, jsonPost(videoBodies.prompt(JSON.parse(choiceKey))))
+          if (!live) return
+          if (!res.ok) {
+            if (!res.signedOut) setMessage(await failure(res))
+            return
+          }
+          setPrompt((await res.json()) as { text: string; estimate: string })
+        } catch {
+          if (live) setMessage(WORDING.somethingWrong)
+        }
+      })()
+    }, PROMPT_WAIT_MS)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [apiBase, choiceKey])
+
+  const find = async (id: string) => {
+    clearMade()
+    setNote(null)
+    setNoteError(null)
+    setBusy('finding')
+    try {
+      const res = await adminFetch(`${apiBase}/prompt`, jsonPost(bodies.find(id)))
+      if (!res.ok) {
+        if (!res.signedOut) setNoteError(await failure(res))
+        return
+      }
+      const found = ((await res.json()) as { note: NoteInfo }).note
+      setNote(found)
+      setLevel(found.defaultLevel)
+    } catch {
+      setNoteError(WORDING.somethingWrong)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const runCheck = async (from: VideoAnswer) => {
+    if (!choices) return
+    const res = await adminFetch(`${apiBase}/check`, jsonPost(videoBodies.check(choices, from)))
+    if (!res.ok) {
+      if (!res.signedOut) setMessage(await failure(res))
+      return
+    }
+    setResult((await res.json()) as VideoCheck)
+    setChecked(from)
+    setShowScript(false)
+    setProduction(null)
+  }
+
+  const onCheckPasted = async () => {
+    setMessage(null)
+    if (answer.trim() === '') {
+      setMessage(WORDING.pasteFirst)
+      return
+    }
+    setBusy('checking')
+    try {
+      await runCheck({ door: 'copy', answer })
+    } catch {
+      setMessage(WORDING.somethingWrong)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const onGenerate = async () => {
+    if (!prompt || !choices) return
+    setMessage(null)
+    setResult(null)
+    setBusy('generating')
+    try {
+      const res = await adminFetch(`${apiBase}/generate`, jsonPost(videoBodies.generate(choices)))
+      if (!res.ok) {
+        if (!res.signedOut) setMessage(WORDING.aiFailed)
+        return
+      }
+      const raw = ((await res.json()) as { raw: string }).raw
+      setBusy('checking')
+      await runCheck({ door: 'generate', answer: raw })
+    } catch {
+      setMessage(WORDING.aiFailed)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const state = { busy: busy !== null, answer, ready: result?.ready === true, checked }
+
+  const onCopyProduction = async () => {
+    if (!choices || !checked || !canMakeProduction(state)) return
+    setMessage(null)
+    setBusy('production')
+    try {
+      const res = await adminFetch(`${apiBase}/prompt`, jsonPost(videoBodies.production(choices, voice, checked)))
+      if (!res.ok) {
+        if (!res.signedOut) setMessage(await failure(res))
+        return
+      }
+      const text = ((await res.json()) as { text: string }).text
+      setProduction({ text, state: (await copyText(text)) ? 'copied' : 'failed' })
+    } catch {
+      setMessage(WORDING.somethingWrong)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const lines = result ? cardLines(result.card) : null
+  const usable = canMakeVideo(note)
+
+  return (
+    <>
+      <div className={CARD} style={C.card}>
+        <label htmlFor="cs-v-note" className={`${HEADING} block mb-1`}>{WORDING.noteBoxTitle}</label>
+        <p id="cs-v-note-help" className={HELP} style={C.muted}>{WORDING.videoHelp}</p>
+        <div className="flex items-center gap-2 mb-3">
+          <input id="cs-v-note" aria-describedby="cs-v-note-help" className={FIELD} style={C.input} value={typed} maxLength={40}
+            onChange={e => setTyped(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && busy === null) void find(typed) }} />
+          <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || typed.trim() === ''} onClick={() => void find(typed)}>
+            {busy === 'finding' ? WORDING.finding : WORDING.findNote}
+          </button>
+        </div>
+        {noteError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{noteError}</p>}
+        {note && (
+          <>
+            <p className="text-xs mb-4" style={C.successText}>{foundLine(note)}</p>
+            {!usable && <p className="rounded-xl p-3 text-xs" style={C.danger}>{WORDING.videoEthioTaxParked}</p>}
+          </>
+        )}
+        {note && usable && (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label htmlFor="cs-v-length" className={`${HEADING} block mb-1`}>{WORDING.videoLengthLabel}</label>
+                <select id="cs-v-length" aria-describedby="cs-v-length-help" className={FIELD} style={C.input} value={videoLength}
+                  onChange={e => { setVideoLength(e.target.value as VideoLengthId); clearMade() }}>
+                  {WORDING.videoLengthOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+                <p id="cs-v-length-help" className="text-xs mt-1" style={C.muted}>{WORDING.videoLengthHelp}</p>
+              </div>
+              <div>
+                <label htmlFor="cs-v-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
+                <select id="cs-v-level" aria-describedby="cs-v-level-help" className={FIELD} style={C.input} value={level}
+                  onChange={e => { setLevel(e.target.value as LevelId); clearMade() }}>
+                  {WORDING.levelOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+                <p id="cs-v-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.videoLevelHelp}</p>
+              </div>
+              {note.needsValidAsAt && (
+                <div>
+                  <label htmlFor="cs-v-date" className={`${HEADING} block mb-1`}>{WORDING.validAsAtLabel}</label>
+                  <input id="cs-v-date" type="date" aria-describedby="cs-v-date-help" className={FIELD} style={C.input} value={validAsAt}
+                    onChange={e => { setValidAsAt(e.target.value); clearMade() }} />
+                  <p id="cs-v-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.videoDateHelp}</p>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void (async () => { if (prompt) setCopyState((await copyText(prompt.text)) ? 'copied' : 'failed') })()}>
+                <ClipboardCopy size={14} />{WORDING.copyPrompt}
+              </button>
+              <button type="button" className={BUTTON} style={C.idle} disabled={!prompt || busy !== null} onClick={() => void onGenerate()}>
+                <Sparkles size={14} />{WORDING.generateHere}
+              </button>
+            </div>
+            <p className="text-xs mt-2" style={C.muted}>{WORDING.copyHelp}</p>
+            {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelp(prompt.estimate)}</p>}
+            {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
+            {copyState === 'failed' && prompt && (
+              <>
+                <p id="cs-v-copy-failed" className="text-xs mt-2" style={C.warning}>{WORDING.copyFailed}</p>
+                <textarea readOnly aria-labelledby="cs-v-copy-failed" className={`${FIELD} font-mono mt-2`} rows={6} style={C.input} value={prompt.text} />
+              </>
+            )}
+            {busy === 'generating' && <p className="text-xs mt-2 text-white">{WORDING.writingScript}</p>}
+          </>
+        )}
+      </div>
+
+      {note && usable && (
+        <div className={CARD} style={C.card}>
+          <label htmlFor="cs-v-answer" className={`${HEADING} block mb-3`}>{WORDING.pasteLabel}</label>
+          <textarea id="cs-v-answer" className={`${FIELD} font-mono mb-3`} rows={8} style={C.input} value={answer}
+            onChange={e => setAnswer(e.target.value)} />
+          <button type="button" className={BUTTON} style={C.active} disabled={busy !== null} onClick={() => void onCheckPasted()}>
+            {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
+          </button>
+          {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
+        </div>
+      )}
+
+      {note && usable && result && lines && (
+        <div className={CARD} style={C.card}>
+          <div className="flex items-center gap-2 mb-2">
+            {result.ready ? <CheckCircle2 size={16} style={C.success} /> : <AlertTriangle size={16} style={C.warning} />}
+            <h2 className={HEADING}>{lines.score}</h2>
+          </div>
+          <p className="rounded-xl p-3 mb-4 text-xs" style={result.ready ? C.success : C.warning}>{result.ready ? WORDING.scriptReady : WORDING.notReady}</p>
+          {lines.problems.length > 0 && (
+            <>
+              <h3 className={`${HEADING} mb-1`}>{lines.problemsTitle}</h3>
+              <ul className="list-disc pl-5 mb-4 text-xs text-white">{lines.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>
+            </>
+          )}
+          {lines.warnings.length > 0 && (
+            <>
+              <h3 className={`${HEADING} mb-1`}>{lines.warningsTitle}</h3>
+              <ul className="list-disc pl-5 mb-4 text-xs text-white">{lines.warnings.map((p, i) => <li key={i}>{p}</li>)}</ul>
+            </>
+          )}
+          <h3 className={`${HEADING} mb-1`}>{WORDING.notCheckedTitle}</h3>
+          <ul className="list-disc pl-5 mb-4 text-xs" style={C.muted}>{lines.notChecked.map((p, i) => <li key={i}>{p}</li>)}</ul>
+          {result.preview && (
+            <>
+              <p className="text-xs mb-3" style={C.muted}>{WORDING.scriptSummary(result.preview.scenes.length, result.preview.minutes)}</p>
+              <h3 className={`${HEADING} mb-1`}>{WORDING.videoTitleLabel}</h3>
+              <p className="text-sm text-white mb-3">{result.preview.title}</p>
+              <h3 className={`${HEADING} mb-1`}>{WORDING.thumbnailLabel}</h3>
+              <p className="text-sm text-white mb-3">{result.preview.thumbnailText}</p>
+              <h3 className={`${HEADING} mb-1`}>{WORDING.descriptionLabel}</h3>
+              <p className="text-xs text-white mb-3 whitespace-pre-line">{result.preview.description}</p>
+              <h3 className={`${HEADING} mb-1`}>{WORDING.tagsLabel}</h3>
+              <p className="text-xs mb-4" style={C.muted}>{result.preview.tags.join(' · ')}</p>
+              <button type="button" className={`${BUTTON} mb-4`} style={C.active} aria-expanded={showScript} aria-controls="cs-v-script" onClick={() => setShowScript(v => !v)}>
+                {showScript ? WORDING.hideScript : WORDING.showScript}
+              </button>
+              {showScript && (
+                <ol id="cs-v-script" className="flex flex-col gap-3 mb-2">
+                  {result.preview.scenes.map(scene => (
+                    <li key={scene.id} className="rounded-xl p-4" style={C.input}>
+                      <p className="text-xs font-bold mb-2" style={C.gold}>{WORDING.sceneHeading(scene.id, LAYOUT_NAMES[scene.layout] ?? scene.layout)}</p>
+                      {scene.kicker.trim() !== '' && <p className="text-xs uppercase tracking-wide mb-1" style={C.muted}>{scene.kicker}</p>}
+                      <p className="text-sm font-bold text-white">{scene.heading}</p>
+                      {scene.subheading.trim() !== '' && <p className="text-xs text-white mb-1">{scene.subheading}</p>}
+                      {scene.elements.length > 0 && (
+                        <ul className="mt-2 mb-2 flex flex-col gap-1">
+                          {scene.elements.map(el => (
+                            <li key={el.cue} className="text-xs text-white"><span style={C.gold}>{el.cue}</span> · <span className="font-bold">{el.title}</span>{el.title && el.text ? ' — ' : ''}{el.text}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="text-xs font-bold mt-2 mb-1" style={C.muted}>{WORDING.narrationLabel}</p>
+                      <ol className="flex flex-col gap-1">
+                        {scene.narration.map((line, k) => (
+                          <li key={k} className="text-xs" style={C.muted}><span style={C.gold}>{k}</span> · {line}</li>
+                        ))}
+                      </ol>
+                    </li>
+                  ))}
+                  <li className="text-xs" style={C.muted}>{WORDING.endCardNote}</li>
+                </ol>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {note && usable && result?.ready && (
+        <div className={CARD} style={C.card}>
+          <div className="flex items-center gap-2 mb-1">
+            <Clapperboard size={16} style={C.gold} />
+            <h2 className={HEADING}>{WORDING.productionTitle}</h2>
+          </div>
+          <p className={HELP} style={C.muted}>{WORDING.productionHelp}</p>
+          <div className="mb-4 max-w-md">
+            <label htmlFor="cs-v-voice" className={`${HEADING} block mb-1`}>{WORDING.voiceLabel}</label>
+            <select id="cs-v-voice" aria-describedby="cs-v-voice-help" className={FIELD} style={C.input} value={voice}
+              onChange={e => { setVoice(e.target.value as VoiceId); setProduction(null) }}>
+              {WORDING.videoVoiceOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+            <p id="cs-v-voice-help" className="text-xs mt-1" style={C.muted}>{WORDING.voiceHelp}</p>
+          </div>
+          <button type="button" className={BUTTON} style={C.success} disabled={!canMakeProduction(state)} onClick={() => void onCopyProduction()}>
+            <ClipboardCopy size={14} />{WORDING.copyProduction}
+          </button>
+          {production?.state === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
+          {production?.state === 'failed' && (
+            <>
+              <p id="cs-v-production-failed" className="text-xs mt-2" style={C.warning}>{WORDING.copyFailed}</p>
+              <textarea readOnly aria-labelledby="cs-v-production-failed" className={`${FIELD} font-mono mt-2`} rows={6} style={C.input} value={production.text} />
+            </>
+          )}
+          <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.listenFirst}</p>
+          <p className="text-xs mt-3" style={C.muted}>{WORDING.videoNothingSaved}</p>
+        </div>
+      )}
+    </>
+  )
+}

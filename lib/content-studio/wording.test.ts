@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parseReviewerNotes } from '@/lib/content-engine'
 import { REGISTRY_INVALID } from '@/lib/question-registry'
-import { ETICPA_MODULE_OPTIONS, LEVEL_OPTIONS, NO_MODULE_LABEL, OWNER_OPTIONS, SUBJECT_OPTIONS, TYPE_OPTIONS, WORDING } from './wording'
+import { ETICPA_MODULE_OPTIONS, LAYOUT_NAMES, LEVEL_OPTIONS, NO_MODULE_LABEL, OWNER_OPTIONS, SUBJECT_OPTIONS, TYPE_OPTIONS, VIDEO_LENGTH_OPTIONS, VIDEO_VOICE_OPTIONS, WORDING } from './wording'
+import { SCRIPT_LAYOUTS, VIDEO_LENGTH_IDS } from '@/lib/content-engine'
+import { VIDEO_VOICE_IDS } from './video'
 
 // The owner's approved texts (D379, D370, D384), copied here character for character.
 const APPROVED: Record<string, string> = {
@@ -9,7 +11,8 @@ const APPROVED: Record<string, string> = {
   menuSub: 'Plan, make and check content',
   pageTitle: 'Content Studio',
   // D384 changed the intro when the notes tab came, E4b-2 when the explainer tab came (approved by picture)
-  pageIntro: 'Make practice questions, study notes, guides and question explainers. Every output is checked before it can be published.',
+  // MV-1 (D427, approved by picture): the intro names the video lessons too
+  pageIntro: 'Make practice questions, study notes, guides, question explainers and video lessons. Every output is checked before it is used.',
   tabPlan: 'Plan',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
@@ -164,14 +167,39 @@ const NEW: Record<string, string> = {
   eticpaGapsHelp: 'Make a note opens the notes tab with the level, module and subject filled in. You still choose the home site (EthioTax for Ethiopia-specific content).',
   makeNoteHere: 'Make a note',
   eticpaCpaWaits: 'CPA: waits for the full CPA syllabus.',
+  // MV-1 (D427, approved by picture)
+  tabVideo: 'Video and podcast',
+  videoHelp: "Type the study note's ID (AB-ART-…). The lesson is written from this note only, as one video that is also a podcast episode.",
+  videoEthioTaxParked: 'Videos for EthioTax notes are not made yet. Choose an Accounting Body note.',
+  videoLengthLabel: 'Length',
+  videoLengthHelp: 'How long the video and the episode will be.',
+  videoLevelHelp: 'Sets the depth. It is never named in the lesson.',
+  videoDateHelp: 'Tax rules change. The lesson is written as at this date.',
+  writingScript: 'Writing the lesson script…',
+  scriptReady: 'Ready: choose a voice and copy the production prompt below.',
+  videoTitleLabel: 'Video and episode title',
+  thumbnailLabel: 'Thumbnail text',
+  descriptionLabel: 'Description',
+  tagsLabel: 'Tags',
+  showScript: 'Show the script',
+  hideScript: 'Hide the script',
+  narrationLabel: 'Narration',
+  endCardNote: 'The site adds the same end card to every video: accountingbody.com · Free study notes and practice questions on this topic.',
+  productionTitle: 'Production prompt',
+  productionHelp: 'Paste it into a new Claude chat that has a workspace. Claude makes the video, the captions, the thumbnail and the upload pack for YouTube and the podcast.',
+  voiceLabel: 'Voice',
+  voiceHelp: 'For the pilot, try more than one voice and choose by ear.',
+  copyProduction: 'Copy production prompt',
+  listenFirst: 'Before you publish, listen to the whole video once: Claude cannot hear it.',
+  videoNothingSaved: 'Nothing is saved on the site. The script stays on this screen until you leave the tab.',
 }
 
 const APPROVED_FUNCTIONS = [
   'subjectLine', 'otherTitle', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
-const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions']
-const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten']
+const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
+const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text exactly', () => {
@@ -242,8 +270,24 @@ describe('the Content Studio wording', () => {
     expect(WORDING.explainerWhere('Accruals')).toBe('Practice Questions › Accruals › Question explained · both sites')
     expect(WORDING.explainerHome('accountingbody.com')).toBe('Home: accountingbody.com, the same as its practice set.')
     expect(WORDING.explainerPublished('How to record an accrual', 'ethiotax.com')).toBe('Published: How to record an accrual. It is on both sites. Its home is ethiotax.com.')
+    expect(WORDING.scriptSummary(9, 4.5)).toBe('9 scenes · about 4.5 minutes with the end card')
+    expect(WORDING.sceneHeading(2, 'Diagram')).toBe('Scene 2 · Diagram')
     const all = [...Object.keys(APPROVED), ...APPROVED_FUNCTIONS, ...OPTION_LISTS, ...Object.keys(NEW), ...NEW_FUNCTIONS].sort()
     expect(Object.keys(WORDING).sort()).toEqual(all)
+  })
+
+  it('has the three lengths, three voices and a plain name for every layout of the video tab (MV-1)', () => {
+    expect(VIDEO_LENGTH_OPTIONS.map(o => [o.id, o.label])).toEqual([
+      ['short', 'Short · about 1 to 3 minutes'], ['standard', 'Standard · about 4 to 7 minutes'], ['deep', 'Deep dive · about 8 to 12 minutes'],
+    ])
+    expect(VIDEO_LENGTH_OPTIONS.map(o => o.id)).toEqual([...VIDEO_LENGTH_IDS])
+    expect(VIDEO_VOICE_OPTIONS.map(o => [o.id, o.label])).toEqual([
+      ['bf_emma', 'British English, female (Emma)'], ['bm_george', 'British English, male (George)'], ['af_heart', 'American English, female (Heart)'],
+    ])
+    expect(VIDEO_VOICE_OPTIONS.map(o => o.id)).toEqual([...VIDEO_VOICE_IDS])
+    expect([WORDING.videoLengthOptions, WORDING.videoVoiceOptions]).toEqual([VIDEO_LENGTH_OPTIONS, VIDEO_VOICE_OPTIONS])
+    expect(Object.keys(LAYOUT_NAMES)).toEqual([...SCRIPT_LAYOUTS])
+    expect(Object.values(LAYOUT_NAMES)).toEqual(['Title card', 'Diagram', 'Cards', 'Two columns', 'Two sides', 'Numbered steps', 'Checklist', 'Worked example', 'Quick check'])
   })
 
   it('uses the same texts as the engine and the quality record', () => {

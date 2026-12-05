@@ -3,6 +3,7 @@
 // computed before the text is written, so it is part of the text, and the
 // same brief always gives the same id and the same text.
 import { blueprintFor, sectionsFor, type BlueprintChoice } from './blueprints/index'
+import { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, videoLengthOf } from './blueprints/lesson-script'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { QUESTION_COUNT_DEFAULT, validateBrief } from './brief'
 import { canonicalJson, sha16 } from './canonical'
@@ -66,6 +67,33 @@ export const GATE_SELF_CHECK = `THE AUTOMATIC CHECKS YOUR ANSWER WILL FACE:
 - sourceSectionsCovered lists every source section of 40 words or more that you used, and only real section ids.
 - No forbidden phrase appears.`
 
+/** The quality questions for a lesson script (MV-1): a retelling of the note, so no new insight is asked for. */
+export const SCRIPT_QUALITY_CHECK = `QUALITY SELF-CHECK — RUN BEFORE FINALISING OUTPUT:
+1. Does every fact, figure and example come from the source note, with nothing added?
+2. Would a listener with no screen follow every line?
+3. Does each scene teach one idea, in the note's order, building on the scene before?
+4. Is every number, symbol and abbreviation in the narration written the way it is spoken?
+5. Is the on-screen text short and exact, with the detail in the narration?
+6. Does the worked example walk through the note's own figures step by step?
+7. Would a qualified accountant call this a clear, accurate and well-paced lesson?
+If any answer is no — rewrite that scene.`
+
+/** The gate's checks of a lesson script in plain words (MV-1). */
+export const SCRIPT_SELF_CHECK = `THE AUTOMATIC CHECKS YOUR ANSWER WILL FACE:
+- The answer is one JSON object with exactly the fields of the OUTPUT template; engine, promptId, promptVersion, blueprint and contentType are copied exactly.
+- The title is at most ${SCRIPT_LIMITS.titleChars} characters; the summary is 120 to 200 characters; keyTerms has 3 to 12 terms.
+- The number of scenes and the words of narration are inside the ranges in STRUCTURE; scene ids run 1, 2, 3 … in order.
+- Scene 1 is the title card; the scene before the last is the quick check (two elements: question, answer); the last scene is the recap; at least one scene is a worked example.
+- Every scene has exactly its fields; every element has exactly cue, type, title and text; cues run 1, 2, 3 … and every scene has one more narration line than elements.
+- Every on-screen text is inside its word limit; every narration line has 1 to ${SCRIPT_LIMITS.lineWords} words, with no digits and no symbols.
+- No line says "as you can see", "on screen", "this slide" or "in this video".
+- The description is ${SCRIPT_LIMITS.descriptionWords.min} to ${SCRIPT_LIMITS.descriptionWords.max} words with no links; thumbnailText is 1 to ${SCRIPT_LIMITS.thumbnailWords} words; tags are ${SCRIPT_LIMITS.tags.min} to ${SCRIPT_LIMITS.tags.max} phrases of at most ${SCRIPT_LIMITS.tagChars} characters.
+- No text contains asterisks, < or >, a web link or an internal path.
+- No professional body name appears anywhere.
+- validAsAt is exactly as the RULES say.
+- sourceSectionsCovered lists the source sections the lesson teaches, and only real section ids.
+- No forbidden phrase appears.`
+
 const QUESTION_SELF_CHECK = `- Exactly the requested number of questions, ids q1, q2, … in order, each with every field of the template.
 - The summary does not say how many questions the set has.
 - Exactly 4 options per question, none empty, no two the same, none of "all of the above", "none of the above" or similar.
@@ -95,6 +123,14 @@ function structureBlock(brief: Brief, choice: BlueprintChoice, sections: Bluepri
   if (blueprint.output === 'questionSet') {
     return [
       `Write exactly ${questionCount} multiple-choice questions, ids q1 to q${questionCount}, in the "questionSet" of the OUTPUT template.`,
+      ...blueprint.rules.map(r => `- ${r}`),
+    ].join('\n')
+  }
+  if (blueprint.output === 'script') {
+    const length = videoLengthOf(brief)
+    return [
+      `Write the lesson script in "script" of the OUTPUT template: ${length.scenes.min} to ${length.scenes.max} scenes, about ${length.minutes.min} to ${length.minutes.max} minutes spoken. The narration has ${length.words.min} to ${length.words.max} words in total; aim for about ${aimFor(length.words)}. More than ${ceilingOf(length.words)} words of narration is refused, so count before you answer.`,
+      `Allowed values. purpose: ${SCRIPT_PURPOSES.join(', ')}. layout: ${SCRIPT_LAYOUTS.join(', ')}. element type: ${SCRIPT_ELEMENT_TYPES.join(', ')}.`,
       ...blueprint.rules.map(r => `- ${r}`),
     ].join('\n')
   }
@@ -173,6 +209,31 @@ function template(compiled: { promptId: string; promptVersion: string }, brief: 
   if (blueprint.output === 'explainer') {
     return [...head, '  "explainer": {', '    "blocks": [ <blocks> ]', '  }', '}'].join('\n')
   }
+  if (blueprint.output === 'script') {
+    const length = videoLengthOf(brief)
+    return [
+      ...head,
+      '  "script": {',
+      `    "thumbnailText": "<1 to ${SCRIPT_LIMITS.thumbnailWords} words>",`,
+      `    "description": "<${SCRIPT_LIMITS.descriptionWords.min} to ${SCRIPT_LIMITS.descriptionWords.max} words of plain sentences, no links>",`,
+      `    "tags": ["<${SCRIPT_LIMITS.tags.min} to ${SCRIPT_LIMITS.tags.max} search phrases>"],`,
+      '    "scenes": [',
+      '      {',
+      '        "id": 1,',
+      '        "purpose": "<a purpose>",',
+      '        "layout": "<a layout>",',
+      `        "kicker": "<up to ${SCRIPT_LIMITS.kickerWords} words>",`,
+      `        "heading": "<up to ${SCRIPT_LIMITS.headingWords} words>",`,
+      `        "subheading": "<up to ${SCRIPT_LIMITS.subheadingWords} words, or an empty text>",`,
+      `        "elements": [ { "cue": 1, "type": "<an element type>", "title": "<up to ${SCRIPT_LIMITS.elementTitleWords} words>", "text": "<up to ${SCRIPT_LIMITS.elementTextWords} words>" } ],`,
+      '        "narration": ["<line 0, spoken as the heading appears>", "<line 1, spoken as the element with cue 1 appears>"]',
+      '      }',
+      `      … ${length.scenes.min} to ${length.scenes.max} scenes in all, ids 1, 2, 3 …`,
+      '    ]',
+      '  }',
+      '}',
+    ].join('\n')
+  }
   const wanted = sections.filter(s => s.id !== 'related-notes' || (brief.relatedNotes ?? []).length > 0)
   return [
     ...head,
@@ -207,13 +268,16 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
   const subject = choice.preset?.subject ?? brief.subject
   const difficulty = brief.difficulty ?? 'intermediate'
   const isQuestions = blueprint.output === 'questionSet'
+  const isScript = blueprint.output === 'script'
 
   const task = [
     `Content type: ${brief.contentType} (blueprint ${blueprint.id} ${blueprint.version})`,
     `Purpose: ${blueprint.purpose}`,
     ...(choice.preset ? [`Emphasis: ${choice.preset.emphasis}`] : []),
     `Topic: ${brief.topic}`,
-    `Difficulty: ${difficulty} — ${DIFFICULTY_GUIDE[difficulty]}`,
+    isScript
+      ? 'Depth: the depth of the source note; never go beyond it.'
+      : `Difficulty: ${difficulty} — ${DIFFICULTY_GUIDE[difficulty]}`,
     ...(brief.eticpa ? [`ETICPA level: ${brief.eticpa.level}; module: ${brief.eticpa.module}`] : []),
     '',
     'LEVEL CALIBRATION (internal only — use it to set depth; never name the level or any body in the content):',
@@ -240,17 +304,20 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
 
   const rules = [
     FORBIDDEN_PHRASES,
-    INSIGHT_DENSITY,
-    TECHNICAL_ACCURACY,
+    // A lesson script retells the reviewed note: it is not asked for new insight,
+    // new figures or added caveats, which those two packs ask of a new text (MV-1).
+    ...(isScript ? [] : [INSIGHT_DENSITY, TECHNICAL_ACCURACY]),
     ORIGINALITY_AND_LEGAL,
     `BODY-NAME RULE: ${BODY_NAME_RULE}`,
     ...(isQuestions ? [STUDIO_QUESTION_STANDARD, DISTRACTOR_LIBRARY, EXPLANATION_STANDARDS, ANSWER_BALANCE, OPTION_REFERENCES, SUMMARY_NO_COUNT] : []),
     ...(blueprint.output === 'explainer' ? [OPTION_REFERENCES] : []),
-    'TEXT AND LINKS: Text fields are plain text; the only marks are **bold** and *italic*. Never write an internal path other than the related notes paths, and never write a web link.',
+    isScript
+      ? 'TEXT AND LINKS: Every text is plain text with no marks at all. Never write an internal path or a web link.'
+      : 'TEXT AND LINKS: Text fields are plain text; the only marks are **bold** and *italic*. Never write an internal path other than the related notes paths, and never write a web link.',
     `DATE: ${validAsAt}`,
   ].join('\n\n')
 
-  const selfCheck = [QUALITY_SELF_CHECK, GATE_SELF_CHECK, ...(isQuestions ? [QUESTION_SELF_CHECK] : [])].join('\n\n')
+  const selfCheck = [isScript ? SCRIPT_QUALITY_CHECK : QUALITY_SELF_CHECK, isScript ? SCRIPT_SELF_CHECK : GATE_SELF_CHECK, ...(isQuestions ? [QUESTION_SELF_CHECK] : [])].join('\n\n')
 
   const output = [
     template({ promptId, promptVersion }, brief, choice, sections, questionCount, source),
@@ -265,7 +332,9 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     ['RELATED NOTES', related],
     ['AVOID', avoid],
     ['STRUCTURE', structureBlock(brief, choice, sections, questionCount)],
-    ['BLOCKS', blueprint.output === 'questionSet' ? 'Questions use plain text fields only (no blocks). The only marks allowed are **bold** and *italic*; never use < or >.' : BLOCK_GUIDE],
+    ['BLOCKS', blueprint.output === 'questionSet'
+      ? 'Questions use plain text fields only (no blocks). The only marks allowed are **bold** and *italic*; never use < or >.'
+      : isScript ? 'A lesson script uses plain text fields only (no blocks). Never use asterisks, < or >, or any other marks.' : BLOCK_GUIDE],
     ['RULES', rules],
     ['SELF-CHECK', selfCheck],
     ['OUTPUT', output],

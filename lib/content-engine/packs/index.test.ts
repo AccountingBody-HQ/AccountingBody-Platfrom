@@ -19,6 +19,6 @@ describe('packs', () => {
 
   it('the fingerprint is pinned: any change to a pack or blueprint text must change this line on purpose', () => {
     expect(PACKS_FINGERPRINT).toMatch(/^[0-9a-f]{16}$/)
-    expect(PACKS_FINGERPRINT).toBe('660607df2c724961')
+    expect(PACKS_FINGERPRINT).toBe('0953e4d5900adf99')
   })
 })

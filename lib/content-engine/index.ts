@@ -28,6 +28,9 @@ export type {
   DocumentOutput,
   EngineOutput,
   ExplainerOutput,
+  ScriptElement,
+  ScriptOutput,
+  ScriptScene,
   Finding,
   Jurisdiction,
   LevelId,
@@ -44,6 +47,9 @@ export { blocksToText, countWords, validateBlocks } from './blocks'
 export { renderBlocks, renderDocument, sectionBlocks } from './render'
 export { sourceFromHtml } from './source'
 export { BLUEPRINTS, blueprintFor, sectionsFor } from './blueprints/index'
+export { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, VIDEO_LENGTHS, VIDEO_LENGTH_IDS, videoLengthOf } from './blueprints/lesson-script'
+export type { VideoLength, VideoLengthSpec } from './blueprints/lesson-script'
+export { VISUAL_PHRASES } from './script-gate'
 export { validateBrief } from './brief'
 export { compilePrompt, compileReviewerPrompt, isCompiled } from './compiler'
 export { extractJson } from './parse'

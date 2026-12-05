@@ -4,7 +4,7 @@ import { normalise, validateNormalisedBundle } from '@/lib/question-normaliser'
 import { compilePrompt } from './compiler'
 import { FIXTURE_BRIEFS, QUESTION_SET_BRIEF } from './fixtures/briefs'
 import { ARTICLE, EXPLAINER, INVALID_FIXTURES, QUESTIONS, TAX, mustCompile } from './fixtures/invalid'
-import { documentOutput, explainerOutput, prose, questionSetOutput } from './fixtures/outputs'
+import { documentOutput, explainerOutput, prose, questionSetOutput, scriptOutput } from './fixtures/outputs'
 import { NOT_CHECKED_ANSWERS, NOT_CHECKED_EXPLANATION_PARTS, NOT_CHECKED_FACTS, SUMMARY_COUNT_WARNING, runGate } from './gate'
 import { LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS, SUMMARY_NO_COUNT } from './packs/assessment'
 import { CHECK_ORDER, type CompiledPrompt, type EngineOutput } from './types'
@@ -12,6 +12,7 @@ import { CHECK_ORDER, type CompiledPrompt, type EngineOutput } from './types'
 function validFor(compiled: CompiledPrompt): EngineOutput {
   if (compiled.blueprintId === 'practice-question-set') return questionSetOutput(compiled)
   if (compiled.blueprintId === 'question-explainer') return explainerOutput(compiled)
+  if (compiled.blueprintId === 'lesson-script') return scriptOutput(compiled)
   return documentOutput(compiled)
 }
 

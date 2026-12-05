@@ -1,4 +1,4 @@
-// The Content Studio's four admin API handlers. Each checks the session first,
+// The Content Studio's admin API handlers. Each checks the session first,
 // reads its body field by field, rebuilds the brief from the database and
 // recompiles the prompt; nothing the browser sends is trusted as a prompt.
 // Only the note publish handler (E3) writes: one new articles row, made on
@@ -27,7 +27,7 @@ import {
   stepPromptText,
   tooLongOnly,
 } from '@/lib/content-engine'
-import type { Brief, CompiledPrompt, Finding, Scorecard } from '@/lib/content-engine'
+import type { Brief, CompiledPrompt, Finding, Scorecard, VideoLength } from '@/lib/content-engine'
 import { alreadyHasSetMessage } from '@/lib/question-publish-checks'
 import { refreshExplainerCaches } from '@/lib/question-cache'
 import { parseRegistry } from '@/lib/question-registry'
@@ -41,6 +41,7 @@ import {
   MAX_OUTPUT_TOKENS_EXPLAINER,
   MAX_OUTPUT_TOKENS_QUESTIONS,
   MAX_OUTPUT_TOKENS_REVIEW,
+  MAX_OUTPUT_TOKENS_SCRIPT,
   MAX_STEPS,
   OUTSIDE_AI_MODEL,
   PLAN_PAGE_SIZE,
@@ -54,6 +55,7 @@ import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
 import { UPGRADE_COLUMNS, upgradeBrief, upgradeUpdateOf } from './upgrade'
 import { buildPlan, moduleTitleOf } from './plan'
 import { publishPayloadOf, type Door } from './publish'
+import { parseVideoChoices, parseVoice, productionPrompt, videoBrief, videoPreview } from './video'
 import { NO_MODULE_LABEL, WORDING } from './wording'
 
 export const MAX_BODY_CHARS = 2000000
@@ -90,6 +92,11 @@ export const FIELDS = {
   generateUpgrade: ['kind', 'noteId', 'level', 'validAsAt', 'version'],
   shortenUpgrade: ['kind', 'noteId', 'level', 'validAsAt', 'version', 'previous'],
   publishUpgrade: ['noteId', 'level', 'validAsAt', 'version', 'door', 'answer'],
+  // MV-1: the lesson script and its production prompt (nothing is stored)
+  promptVideo: ['mode', 'noteId', 'level', 'videoLength', 'validAsAt'],
+  checkVideo: ['mode', 'noteId', 'level', 'videoLength', 'validAsAt', 'door', 'answer'],
+  generateVideo: ['kind', 'noteId', 'level', 'videoLength', 'validAsAt'],
+  productionVideo: ['mode', 'noteId', 'level', 'videoLength', 'validAsAt', 'voice', 'answer'],
 } as const
 
 // ── Answers ──────────────────────────────────────────────────────────────────
@@ -369,6 +376,17 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
         estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_EXPLAINER)),
       })
     }
+    if (body.mode === 'video') {
+      onlyFields(body, FIELDS.promptVideo)
+      const p = await prepareVideo(body)
+      return reply({
+        text: p.compiled.text,
+        promptId: p.compiled.promptId,
+        promptVersion: p.compiled.promptVersion,
+        estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_SCRIPT)),
+      })
+    }
+    if (body.mode === 'production') return production(body)
     if (body.mode === 'review') {
       onlyFields(body, FIELDS.promptReview)
       const p = await prepare(body)
@@ -393,6 +411,7 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
     if (body.mode === 'document') return checkDocument(body)
     if (body.mode === 'explainer') return checkExplainer(body)
     if (body.mode === 'upgrade') return checkUpgrade(body)
+    if (body.mode === 'video') return checkVideo(body)
     if (body.mode !== 'questions') throw bad()
     onlyFields(body, FIELDS.checkQuestions)
     const door = body.door
@@ -465,6 +484,13 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
       onlyFields(body, FIELDS.generateExplainer)
       const p = await prepareExplainer(body)
       const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_EXPLAINER)
+      if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
+      return reply({ raw: answer.text })
+    }
+    if (body.kind === 'video') {
+      onlyFields(body, FIELDS.generateVideo)
+      const p = await prepareVideo(body)
+      const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_SCRIPT)
       if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
       return reply({ raw: answer.text })
     }
@@ -830,4 +856,51 @@ export async function handlePublishUpgrade(req: NextRequest): Promise<NextRespon
       path: resolveArticlePath({ slug: note.slug, category: typeof old.category === 'string' ? old.category : note.category }),
     })
   })
+}
+
+// ── Video and podcast (MV-1, D419) ───────────────────────────────────────────
+
+/** The note (read again from the database), the choices checked, and the lesson-script prompt written from the note. */
+async function prepareVideo(body: Body): Promise<{ note: StudyNote; compiled: CompiledPrompt; videoLength: VideoLength }> {
+  const choices = parseVideoChoices(body)
+  if (!choices) throw bad()
+  const note = await noteFor(body.noteId)
+  const made = videoBrief(note, choices)
+  if (!made.ok) throw new Refusal(400, made.message)
+  const compiled = compilePrompt(made.brief)
+  if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
+  return { note, compiled, videoLength: choices.videoLength }
+}
+
+/** Checks a lesson script: the scorecard and the script as data (never HTML). Stores nothing. */
+async function checkVideo(body: Body): Promise<NextResponse> {
+  onlyFields(body, FIELDS.checkVideo)
+  const door = body.door
+  if (door !== 'copy' && door !== 'generate') throw bad()
+  const answer = answerText(body.answer)
+  const { compiled } = await prepareVideo(body)
+  const card = runGate(answer, compiled)
+  const output = card.output && 'script' in card.output ? card.output : null
+  return reply({
+    card: cardView(card, card.ok && output !== null, []),
+    preview: output ? videoPreview(output) : null,
+    ready: card.ok && output !== null,
+  })
+}
+
+/**
+ * The production prompt for a checked script: the script is checked again
+ * here, and the fixed standard is filled from it with the chosen voice. Only
+ * a script with no problem gets one. Stores nothing.
+ */
+async function production(body: Body): Promise<NextResponse> {
+  onlyFields(body, FIELDS.productionVideo)
+  const voice = parseVoice(body.voice)
+  if (!voice) throw bad()
+  const answer = answerText(body.answer)
+  const { note, compiled, videoLength } = await prepareVideo(body)
+  const card = runGate(answer, compiled)
+  const output = card.output
+  if (!card.ok || !output || !('script' in output)) throw new Refusal(400, WORDING.notReady)
+  return reply({ text: productionPrompt(output, note, voice, videoLength) })
 }
