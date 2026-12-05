@@ -1,6 +1,7 @@
 // MV-1 (D419, D427): the "Video and podcast" tab's server side. The prompt is
 // written from the published note itself; the check and the production prompt
 // re-run the gate on the server and store nothing; EthioTax notes are parked.
+import { createHash } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { compilePrompt, isCompiled, type CompiledPrompt } from '@/lib/content-engine'
@@ -13,6 +14,7 @@ import {
   HONEST_LINE,
   aboutMinutes,
   fileStemOf,
+  kitScript,
   parseVideoChoices,
   parseVoice,
   productionPrompt,
@@ -20,6 +22,7 @@ import {
   taggedLink,
   videoBrief,
 } from './video'
+import { VIDEO_KIT_EXAMPLE, VIDEO_KIT_PY, VIDEO_KIT_SHA16 } from './video-kit'
 import { WORDING } from './wording'
 
 const state = vi.hoisted(() => ({ signedIn: true, db: null as unknown, ai: [] as number[], aiOk: true }))
@@ -91,65 +94,67 @@ describe('the video choices and brief', () => {
   })
 })
 
-describe('the production prompt (fixed standard, filled from the checked script)', () => {
+describe('the production prompt (MV-1b, D428: the kit, the checked script and the fixed steps)', () => {
   const output = scriptOutput(compiledFor())
-  const text = productionPrompt(output, NOTE, 'bf_emma', 'standard')
+  const text = productionPrompt(output, NOTE, 'af_heart', 'standard')
+  const between = (name: string) => text.slice(text.indexOf(`=====BEGIN ${name}=====\n`) + `=====BEGIN ${name}=====\n`.length, text.indexOf(`\n=====END ${name}=====`))
 
   it('names the lesson, the source note, the voice and the four deliverables', () => {
     expect(text).toContain('Title: How to record and reverse an accrual')
     expect(text).toContain('Written from the published study note "Accruals at a small manufacturer": https://accountingbody.com/study/financial-accounting/invented-accruals-note')
     expect(text).toContain(`Length: about 4 to 7 minutes. ${SCRIPT_SCENES.length} scenes, then the fixed end card.`)
-    expect(text).toContain('Voice: British English, female (Emma).')
-    expect(text).toContain('voice "bf_emma"')
-    for (const file of ['how-to-record-and-reverse-an-accrual.mp4', 'how-to-record-and-reverse-an-accrual.srt', 'how-to-record-and-reverse-an-accrual-thumbnail.png', 'how-to-record-and-reverse-an-accrual-upload-pack.txt']) {
-      expect(text).toContain(`"${file}"`)
-    }
+    expect(text).toContain('Voice: American English, female (Heart) · most natural (Kokoro voice "af_heart").')
+    expect(text).toContain('- python3 abkit.py voice script.json af_heart')
+    expect(text).toContain('DELIVERABLES: give me how-to-record-and-reverse-an-accrual.mp4, how-to-record-and-reverse-an-accrual.srt, how-to-record-and-reverse-an-accrual-thumbnail.png and how-to-record-and-reverse-an-accrual-upload-pack.txt.')
   })
 
-  it('keeps the fixed standard: the real brand, the timing, no music, the quality checks and the human listen', () => {
+  it('carries the tested kit byte for byte, with its pinned fingerprint', () => {
+    expect(between('abkit.py')).toBe(VIDEO_KIT_PY.trimEnd())
+    expect(createHash('sha256').update(VIDEO_KIT_PY).digest('hex').slice(0, 16)).toBe(VIDEO_KIT_SHA16)
+    expect(VIDEO_KIT_SHA16).toBe('607e758147748d00')
+    expect(text).toContain(`the first 16 characters of its SHA-256 must be ${VIDEO_KIT_SHA16}`)
+    expect(between('example-scenes.py')).toBe(VIDEO_KIT_EXAMPLE.trimEnd())
+  })
+
+  it('carries the checked script exactly, as the kit reads it', () => {
+    const json = between('script.json')
+    expect(json).toBe(kitScript(output))
+    const parsed = JSON.parse(json) as { title: string; fileStem: string; script: { scenes: unknown[] } }
+    expect(parsed.title).toBe(output.title)
+    expect(parsed.fileStem).toBe('how-to-record-and-reverse-an-accrual')
+    expect(parsed.script.scenes).toEqual(SCRIPT_SCENES)
+  })
+
+  it('keeps the fixed steps: the sites\' own fonts and the voice from public sources, drawing by hand, previews, quality checks and the human listen', () => {
     for (const line of [
-      '- Video: 1920x1080, 30 fps, H.264 (libx264), CRF 18, yuv420p, +faststart.',
-      '- Audio: AAC 192 kbps, 48 kHz, loudness -14 LUFS integrated, true peak -1.5 dB.',
-      '- No music and no sound effects.',
-      'Background navy #0C1A3D. Text white #FFFFFF. Accent gold #C9982A',
-      'Headings in DM Serif Display; every other text in DM Sans.',
-      'github.com/AccountingBody-HQ/AccountingBody-Platfrom, folder app/_fonts',
-      '"Accounting Body®" in DM Sans semibold, white',
-      '0.7 s lead-in, then each line with a 0.45 s gap between lines, then a 1.4 s tail',
-      '- In the quick_check scene, leave a 3 s pause after line 1, before line 2',
+      'https://raw.githubusercontent.com/AccountingBody-HQ/AccountingBody-Platfrom/main/app/_fonts/dm-serif-display-latin-400-normal.woff2',
+      'https://raw.githubusercontent.com/AccountingBody-HQ/AccountingBody-Platfrom/main/app/_fonts/dm-sans-latin-opsz-normal.woff2',
+      'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx',
+      'Never use any other font',
+      'Draw each scene BY HAND for what it says',
+      'nothing is on screen before it is spoken, and once it lands it stays still',
+      'Show every kicker, heading, subheading and element text exactly as written in script.json',
+      'STEP 4 — CHECK BEFORE RENDERING',
+      '(-14 LUFS within 1 LU, true peak no higher than -1.5 dB)',
       'Tell me plainly that you cannot listen to audio.',
-      'Do not add facts, figures or words.',
+      'Do not change the kit, the script or any spoken or on-screen word',
     ]) expect(text).toContain(line)
-    expect(text).not.toMatch(/#D4A017|Inter\b|music: on|teal/i)
+    expect(text).not.toMatch(/#D4A017|\bInter\b|teal/i)
   })
 
-  it('adds the same end card and honest lines to every video, and no company details', () => {
-    expect(text).toContain(`"${END_CARD.site}" below it in gold, and under that, in white: "${END_CARD.line}".`)
-    expect(text).toContain(`- Narration: "${END_CARD.narration}"`)
+  it('the kit adds the same end card to every video; the honest lines appear once each; no company details', () => {
+    expect(VIDEO_KIT_PY).toContain(`'${END_CARD.site}'`)
+    expect(VIDEO_KIT_PY).toContain(`'${END_CARD.line}'`)
+    expect(END_CARD.narration).toBe('That is the end of this lesson. The full study note, with free practice questions, is on accounting body dot com.')
+    expect(VIDEO_KIT_PY).toContain("END_LINES = ['That is the end of this lesson.', 'The full study note, with free practice questions, is on accounting body dot com.']")
+    expect(VIDEO_KIT_PY).toContain(`'${END_CARD.chapter}'`)
     expect(text.split(HONEST_LINE.video)).toHaveLength(2)
     expect(text.split(HONEST_LINE.podcast)).toHaveLength(2)
     expect(text).not.toMatch(/17014642|Shelton Street|registered office|company number/i)
   })
 
-  it('carries every scene, element and narration line exactly, in order', () => {
-    let at = 0
-    for (const scene of SCRIPT_SCENES) {
-      const head = `Scene ${scene.id} of ${SCRIPT_SCENES.length} — ${scene.purpose} — layout: ${scene.layout}`
-      const found = text.indexOf(head, at)
-      expect(found, head).toBeGreaterThan(at - 1)
-      at = found
-      for (const el of scene.elements) expect(text).toContain(`    ${el.cue}: ${el.type} — ${el.title} — ${el.text}`)
-      scene.narration.forEach((line, k) => {
-        const next = text.indexOf(`    [${k}] ${line}`, at)
-        expect(next, line).toBeGreaterThan(at)
-        at = next
-      })
-    }
-  })
-
-  it('writes the upload pack: chapters for every scene and the end card, tagged links for each outlet', () => {
-    const chapters = text.slice(text.indexOf('Chapters:'), text.indexOf('Read the free study note:'))
-    expect(chapters.trim().split('\n').slice(1)).toEqual([...SCRIPT_SCENES.map(s => `[time] ${s.heading}`), `[time] ${END_CARD.chapter}`])
+  it('writes the upload pack: chapters from the render, tagged links for each outlet', () => {
+    expect(text).toContain('Chapters:\n<the lines of how-to-record-and-reverse-an-accrual-chapters.txt>')
     expect(text).toContain('Read the free study note: https://accountingbody.com/study/financial-accounting/invented-accruals-note?utm_source=youtube&utm_medium=video&utm_campaign=ab-art-00042')
     expect(text).toContain('Read the free study note: https://accountingbody.com/study/financial-accounting/invented-accruals-note?utm_source=podcast&utm_medium=audio&utm_campaign=ab-art-00042')
     expect(text).toContain(`YOUTUBE TAGS\n${output.script.tags.join(', ')}`)
@@ -161,9 +166,9 @@ describe('the production prompt (fixed standard, filled from the checked script)
     expect(fileStemOf('IFRS 16: leases — the lessee’s view!')).toBe('ifrs-16-leases-the-lessee-s-view')
     expect(fileStemOf('£££')).toBe('lesson')
     expect(taggedLink({ slug: 'a-note', category: '', contentId: 'AB-ART-00001' }, 'youtube')).toBe('https://accountingbody.com/articles/a-note?utm_source=youtube&utm_medium=video&utm_campaign=ab-art-00001')
-    expect(spokenSeconds([])).toBe(9)
-    const one = [{ ...SCRIPT_SCENES[0], narration: [Array.from({ length: 150 }, () => 'word').join(' ')] }]
-    expect(spokenSeconds(one)).toBeCloseTo(9 + 0.7 + 1.4 + 60, 5)
+    expect(spokenSeconds([])).toBe(10)
+    const one = [{ ...SCRIPT_SCENES[0], layout: 'title_card', narration: [Array.from({ length: 150 }, () => 'word').join(' ')] }]
+    expect(spokenSeconds(one)).toBeCloseTo(10 + 0.8 + 1.6 + 60, 5)
     expect(aboutMinutes(SCRIPT_SCENES)).toBe(Math.max(0.5, Math.round(spokenSeconds(SCRIPT_SCENES) / 30) / 2))
   })
 })

@@ -52,7 +52,7 @@ export default function VideoMaker({ apiBase }: { apiBase: string }) {
   const [result, setResult] = useState<VideoCheck | null>(null)
   const [checked, setChecked] = useState<VideoAnswer | null>(null)
   const [showScript, setShowScript] = useState(false)
-  const [voice, setVoice] = useState<VoiceId>('bf_emma')
+  const [voice, setVoice] = useState<VoiceId>('af_heart')
   const [production, setProduction] = useState<{ text: string; state: 'copied' | 'failed' } | null>(null)
 
   const clearMade = () => {

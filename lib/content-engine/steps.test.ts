@@ -174,15 +174,15 @@ describe('compiled prompts are unchanged by this batch', () => {
   // prompt's text is unchanged apart from those two values (proven byte for
   // byte against main); the lesson-script prompt is new.
   const EXPECTED: Record<string, string> = {
-    'article': '3068f3be4affeb48/d1d7cb039e9e21d5',
-    'exam-technique-guide': '101dcc4bfcfabd6d/c38733a0a49f7f13',
-    'lesson-script': '1995d1c10a776119/cf434fedad32f4e3',
-    'practice-question-set': 'fbc32415de9d703f/f0286f632a66cea7',
-    'question-explainer': '0ca23a8e8c3c8ecd/b9b830bad1edd2e8',
-    'study-note': '78ac0b13f19778d2/8c5ca06f6ff4b168',
-    'subject-overview': '986121775879058c/db5c017bfbe71378',
-    'topic-guide': '82e93337632639cf/73b0579b498faad0',
-    'topic-guide (tax-guide)': '8cbb6f3e14dc7754/9cd6f1c5cae12994',
+    'article': '9006d47c4c39f5bf/689bc8ecca24b674',
+    'exam-technique-guide': '81e43dd40376259a/39bec2a19c15580c',
+    'lesson-script': '5496254750c4ab41/580d7a67db9f05d6',
+    'practice-question-set': 'a51886fcec103f69/a9be62a0d99158af',
+    'question-explainer': '6dbbf35ee917f5a6/203739ebbe4389d3',
+    'study-note': '1c6a487b64478511/291b920d744edf29',
+    'subject-overview': '5845b56ab8aa7a99/cec0986fb08af2d0',
+    'topic-guide': 'b0b6c08cb8f5a510/b33e5398dd41f630',
+    'topic-guide (tax-guide)': 'd38c264120835c46/3ce4561a6bf09cfd',
   }
   it('compiles every fixture brief to the same text and id', () => {
     const got: Record<string, string> = {}

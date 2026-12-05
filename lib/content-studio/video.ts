@@ -9,26 +9,28 @@ import type { Brief, LevelId, ScriptOutput, ScriptScene, VideoLength } from '@/l
 import { resolveArticlePath } from '@/lib/article-path'
 import { eticpaOf, needsValidAsAt, subjectOf, topicOf } from './brief'
 import type { StudyNote } from './note'
+import { VIDEO_KIT_EXAMPLE, VIDEO_KIT_PY, VIDEO_KIT_SHA16 } from './video-kit'
 import { WORDING } from './wording'
 
 type Made<T> = ({ ok: true } & T) | { ok: false; message: string }
 
 /** The Kokoro voices offered for the pilot (D419 (6): the owner picks by ear). */
-export const VIDEO_VOICE_IDS = ['bf_emma', 'bm_george', 'af_heart'] as const
+/** af_heart first (MV-1b, D428): the voice of the video the owner judged human (L661). */
+export const VIDEO_VOICE_IDS = ['af_heart', 'bf_emma', 'bm_george'] as const
 export type VideoVoice = (typeof VIDEO_VOICE_IDS)[number]
 
 export interface VideoChoices { level: LevelId; videoLength: VideoLength; validAsAt?: string }
 
 const SITE = 'https://accountingbody.com'
-/** About 150 spoken words a minute, plus the pauses of the fixed timing standard. */
+/** The kit's calm pace (MV-1b): about 150 spoken words a minute, pauses by meaning (about 0.7 s), 0.8 s lead, 1.6 s tail. */
 const WORDS_PER_MINUTE = 150
-const LEAD_IN_S = 0.7
-const GAP_S = 0.45
-const TAIL_S = 1.4
+const LEAD_IN_S = 0.8
+const GAP_S = 0.7
+const TAIL_S = 1.6
 /** The thinking pause before the answer in the quick check (D427). */
 const CHECK_PAUSE_S = 3
 /** The end card the site adds: its narration and two seconds more. */
-const END_CARD_S = 9
+const END_CARD_S = 10
 
 /** The fixed end card (MV-1): its text and narration are the same in every video. */
 export const END_CARD = {
@@ -120,25 +122,20 @@ export function fileStemOf(title: string): string {
   return stem || 'lesson'
 }
 
-function sceneText(scene: ScriptScene, total: number): string {
-  const lines = [
-    `Scene ${scene.id} of ${total} — ${scene.purpose} — layout: ${scene.layout}`,
-    `  Kicker: ${scene.kicker.trim() || '(none)'}`,
-    `  Heading: ${scene.heading}`,
-    `  Subheading: ${scene.subheading.trim() || '(none)'}`,
-    '  Elements (cue: type — title — text):',
-    ...(scene.elements.length ? scene.elements.map(e => `    ${e.cue}: ${e.type} — ${e.title.trim() || '(none)'} — ${e.text.trim() || '(none)'}`) : ['    (none)']),
-    '  Narration (one line per cue; line 0 with the heading):',
-    ...scene.narration.map((line, k) => `    [${k}] ${line}`),
-  ]
-  return lines.join('\n')
+const RAW = 'https://raw.githubusercontent.com/AccountingBody-HQ/AccountingBody-Platfrom/main/app/_fonts'
+const MODEL_RELEASE = 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0'
+
+/** The checked script as the kit reads it (script.json). */
+export function kitScript(output: ScriptOutput): string {
+  return JSON.stringify({ title: output.title, fileStem: fileStemOf(output.title), script: { scenes: output.script.scenes } }, null, 1)
 }
 
 /**
- * The production prompt: the fixed standard, filled from a checked script.
- * Every fixed line is the same in every video, so every video meets the same
- * standard (owner note §5, with the D419 changes: the sites' real brand,
- * audio first, the podcast outlet, the honest line and tagged links).
+ * The production prompt (MV-1b, D428): the reference method, in the brand. The
+ * render chat sets up the tested kit (carried word for word, fingerprint
+ * checked), writes the checked script, records the voice, draws each scene by
+ * hand for its content, previews, renders and writes the upload pack. Every
+ * fixed line is the same in every video.
  */
 export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'title' | 'slug' | 'category' | 'contentId'>, voice: VideoVoice, videoLength: VideoLength): string {
   const scenes = output.script.scenes
@@ -150,59 +147,55 @@ export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'ti
   const podcast = taggedLink(note, 'podcast')
   const notePage = `${SITE}${resolveArticlePath({ slug: note.slug, category: note.category })}`
 
-  const chapters = [...scenes.map(s => `[time] ${s.heading}`), `[time] ${END_CARD.chapter}`]
-
   return [
-    'You are producing one professional educational video for Accounting Body (accountingbody.com), a free accounting and finance learning platform. The same video is also published as a podcast episode, and its sound alone goes to podcast apps, so the narration must work with no picture. The result must look and sound like a calm, studio-made lesson for accounting students and professionals.',
+    'You are producing one professional educational video for Accounting Body (accountingbody.com), a free accounting and finance learning platform. The same video is also a podcast episode, so its sound must work with no picture. It must look and sound like a calm, studio-made lesson by a warm, expert teacher: natural, never mechanical.',
     '',
     'THE LESSON',
     `Title: ${output.title}`,
     `Written from the published study note "${note.title}": ${notePage}`,
     `Length: about ${length.minutes.min} to ${length.minutes.max} minutes. ${n} scenes, then the fixed end card.`,
-    `Voice: ${voiceLabel}.`,
+    `Voice: ${voiceLabel} (Kokoro voice "${voice}").`,
     '',
-    'DELIVERABLES (make all four, then give me each file)',
-    `1. The video: "${stem}.mp4".`,
-    `2. The captions: "${stem}.srt", made from the narration lines and their real timings (the end card included).`,
-    `3. The thumbnail: "${stem}-thumbnail.png", 1280x720, showing "${output.script.thumbnailText}" large in DM Serif Display, white on navy, with the logo and a gold accent line.`,
-    `4. The upload pack: "${stem}-upload-pack.txt", written exactly as in UPLOAD PACK below, with only the chapter times filled in from the real render.`,
+    'HOW THIS WORKS',
+    'You use the Accounting Body video kit below. It is a tested framework: it records the voice one spoken beat at a time, times every scene from the real audio (pauses chosen by meaning), reuses unchanged frames, adds the fixed end card, mixes the sound to YouTube loudness and writes the captions and chapters. You write only one file, scenes.py, drawing each scene by hand for its content. Do not change the kit, the script or any spoken or on-screen word; if something in them seems wrong, stop and tell me.',
     '',
-    'FIXED PRODUCTION STANDARD (do not change any of it)',
-    '- Video: 1920x1080, 30 fps, H.264 (libx264), CRF 18, yuv420p, +faststart.',
-    '- Draw every frame at twice the size (3840x2160) and scale it down, for clean edges. Encode each scene to its own file, join the scenes with the concat demuxer (-c copy), then add the narration track.',
-    '- Audio: AAC 192 kbps, 48 kHz, loudness -14 LUFS integrated, true peak -1.5 dB.',
-    `- Voice: Kokoro TTS through kokoro-onnx, with the model files from the GitHub release "model-files-v1.0" of thewh1teagle/kokoro-onnx, voice "${voice}". Record each narration line as its own clip and trim the silence. Time each scene as: ${LEAD_IN_S} s lead-in, then each line with a ${GAP_S} s gap between lines, then a ${TAIL_S} s tail. Take every animation start from the real clip lengths.`,
-    '- Speak exactly the narration lines given, in order. Do not add, drop or reword anything.',
-    '- No music and no sound effects.',
+    'STEP 1 — SET UP (in your workspace)',
+    '- pip install kokoro-onnx soundfile fonttools brotli (add --break-system-packages if pip asks).',
+    `- Download the voice model into a folder called models: ${MODEL_RELEASE}/kokoro-v1.0.onnx and ${MODEL_RELEASE}/voices-v1.0.bin`,
+    `- Download the sites' own fonts and convert them to .ttf in a folder called fonts (fontTools: TTFont(woff2); font.flavor = None; save): ${RAW}/dm-serif-display-latin-400-normal.woff2 → fonts/dm-serif-display-latin-400-normal.ttf, and ${RAW}/dm-sans-latin-opsz-normal.woff2 → fonts/dm-sans-latin-opsz-normal.ttf. Never use any other font; if a download fails, stop and tell me.`,
+    `- Write abkit.py exactly as given at the end, then check: the first 16 characters of its SHA-256 must be ${VIDEO_KIT_SHA16}. Different → write it again; still different → stop and tell me.`,
+    '- Write script.json exactly as given at the end.',
     '',
-    'BRAND (the sites\' real look; use no other colours, fonts or logo)',
-    '- Background navy #0C1A3D. Text white #FFFFFF. Accent gold #C9982A, for lines, numbers, ticks, highlights and the kicker only, never for small body text. Cards are a slightly lighter navy panel with a thin white or gold border. Off-white #F8F7F4 only for a panel with navy text.',
-    '- Headings in DM Serif Display; every other text in DM Sans. Take both from the site\'s public code: github.com/AccountingBody-HQ/AccountingBody-Platfrom, folder app/_fonts (dm-serif-display-latin-400-normal.woff2 and dm-sans-latin-opsz-normal.woff2, with their licence files); convert them to TTF for drawing if you need to (fontTools). If you cannot get them, stop and tell me; never use another font.',
-    '- Logo, top-left of every scene: the Accounting Body mark in white — on a 20 by 20 grid, a bar 9 wide and 20 tall on the left, and two squares 9 by 9 stacked on the right (at x 11, y 0 and y 11) — followed by "Accounting Body®" in DM Sans semibold, white. The scene counter "n / N" top-right, in DM Sans, white at 70%.',
-    '- Every text must be easy to read: at least 4.5 to 1 contrast against its background.',
+    'STEP 2 — RECORD THE VOICE',
+    `- python3 abkit.py voice script.json ${voice}`,
     '',
-    'MOTION AND LAYOUT',
-    '- The heading appears with narration line 0. Each element fades and slides in (ease-out, about 0.6 s) exactly when its narration line starts. Each scene ends with a 0.4 s fade. Calm, clean and professional: no flashy effects.',
-    '- Draw each layout as its name says: title_card (kicker, a large heading, the subheading); definition_diagram (nodes joined by arrows); card_grid (cards in a grid); two_column_compare and pros_cons (two columns side by side); numbered_process (numbered steps joined by a line); checklist (lines with gold ticks); worked_example (steps in boxes, with the figures large and clear); quick_check (the question large in a gold-edged callout; the answer card appears with line 2).',
-    `- In the quick_check scene, leave a ${CHECK_PAUSE_S} s pause after line 1, before line 2, so the listener can answer in their head; the question stays on screen during the pause.`,
-    '- Show every on-screen text exactly as given, and nothing more. Do not add facts, figures or words.',
+    'STEP 3 — DRAW THE SCENES (scenes.py)',
+    `- Start with: from abkit import *  — then one function per scene, s01 to s${String(n).padStart(2, '0')}, each def sNN(f, t), drawing that scene at time t (seconds from its start). The kit adds the logo, the scene counter, the fade between scenes and the end card.`,
+    '- Draw each scene BY HAND for what it says, as a motion designer would, never as a generic template: a diagram for a relationship (nodes joined by arrows that draw themselves), circles for a set of ideas, a line that fills step by step for a process, two panels for a comparison, rows whose figures count up as they are spoken for a worked example, gold ticks for the recap. Use the layout name only as a starting point.',
+    '- Every element appears exactly with its cue: p = ap(t, c(cue)) gives its entrance (fade and rise, 0.6 s, ease-out); nothing is on screen before it is spoken, and once it lands it stays still. Narration lines without an element add nothing new to the screen.',
+    '- Use only the kit\'s helpers, colours (NAVY, CARD, CARD2, TEXT, MUTED, DIM, GOLD, GOLD_SOFT) and fonts: font(weight, size) for DM Sans, font(\'Regular\', size, True) for DM Serif Display titles. Gold is for accents, lines, ticks, kickers and key figures, never for small body text. header(f, t, kicker, heading) on every scene except the title card.',
+    '- Show every kicker, heading, subheading and element text exactly as written in script.json, and nothing more. Keep 120 px side margins, titles at least 56 px, body text at least 26 px, and give text room: nothing touches an edge or overlaps.',
+    '- The quick-check scene shows the question large in a gold-edged panel, and the answer appears with its cue (the kit leaves a three-second pause just before it).',
+    '- An example of the drawing style, from a proven lesson (do not copy it; draw for THIS lesson):',
+    '=====BEGIN example-scenes.py=====',
+    VIDEO_KIT_EXAMPLE.trimEnd(),
+    '=====END example-scenes.py=====',
     '',
-    `THE END CARD (after scene ${n}; fixed, use exactly this)`,
-    `- The logo large in the centre, "${END_CARD.site}" below it in gold, and under that, in white: "${END_CARD.line}".`,
-    `- Narration: "${END_CARD.narration}"`,
-    '- It stays on screen for its narration plus 2 seconds.',
+    'STEP 4 — CHECK BEFORE RENDERING',
+    `- For every scene 0 to ${n}, draw its busiest frame (python3 abkit.py preview script.json <scene> <its length minus 0.6> <file>.png), look at it, and fix any overflow, overlap, clipping or hard-to-read text. Then look at the frames once more side by side: the scenes should feel varied, calm and of one family.`,
     '',
-    'QUALITY CHECKS (do every one and report each result to me)',
-    '1. Before the full render: draw the busiest frame of every scene at full size, look at it, and fix any overflow, overlap, clipping or hard-to-read text.',
-    '2. After the render: take frames at several spoken moments in every scene and confirm the right element is on screen as its line is spoken. Confirm the total length, 1920x1080, 30 fps, and the loudness (-14 LUFS, within 1 LU, true peak no higher than -1.5 dB).',
-    '3. Check the captions against the narration: every line present, in order, with timings inside the video.',
-    '4. Check the chapters: the first at 0:00, in order, each at least 10 seconds long.',
-    '5. Tell me plainly that you cannot listen to audio. Ask me to listen to the whole video once and tell you any word that is said wrongly, with its time, so that only that line is recorded again.',
+    'STEP 5 — RENDER',
+    `- python3 abkit.py render script.json → ${stem}.mp4 (1920x1080, 30 fps, H.264, AAC 48 kHz, -14 LUFS), ${stem}.srt and ${stem}-chapters.txt.`,
+    `- The thumbnail: ${stem}-thumbnail.png, 1280x720, navy, "${output.script.thumbnailText}" large in DM Serif Display, white, with a short gold line under it and the white logo mark with "Accounting Body®" top-left; one simple gold line icon that fits the topic may sit to the right. No photos.`,
     '',
-    'SCENES',
-    scenes.map(s => sceneText(s, n)).join('\n\n'),
+    'STEP 6 — QUALITY CHECKS (do every one and report each result to me)',
+    '1. Take frames at several spoken moments in every scene and confirm each element is on screen as its line is spoken, and not before.',
+    '2. Confirm the length, 1920x1080, 30 fps, and the loudness (-14 LUFS within 1 LU, true peak no higher than -1.5 dB).',
+    '3. Check the captions: every line present, in order, in time; and the chapters: the first at 0:00, in order, each at least 10 seconds long.',
+    '4. Tell me plainly that you cannot listen to audio. Ask me to listen to the whole video once and tell you any word that is said wrongly, with its time, so that only that beat is recorded again.',
     '',
-    'UPLOAD PACK (write the file exactly like this; replace each [time] with the real start time, m:ss)',
+    'STEP 7 — THE UPLOAD PACK',
+    `Write ${stem}-upload-pack.txt exactly like this, with the chapter lines copied from ${stem}-chapters.txt:`,
     'YOUTUBE TITLE',
     output.title,
     '',
@@ -210,7 +203,7 @@ export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'ti
     output.script.description,
     '',
     'Chapters:',
-    ...chapters,
+    `<the lines of ${stem}-chapters.txt>`,
     '',
     `Read the free study note: ${youtube}`,
     '',
@@ -228,6 +221,16 @@ export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'ti
     `Read the free study note: ${podcast}`,
     '',
     HONEST_LINE.podcast,
+    '',
+    `DELIVERABLES: give me ${stem}.mp4, ${stem}.srt, ${stem}-thumbnail.png and ${stem}-upload-pack.txt.`,
+    '',
+    '=====BEGIN script.json=====',
+    kitScript(output),
+    '=====END script.json=====',
+    '',
+    '=====BEGIN abkit.py=====',
+    VIDEO_KIT_PY.trimEnd(),
+    '=====END abkit.py=====',
   ].join('\n')
 }
 
