@@ -35,7 +35,7 @@ const etServices = [
     category: 'Tax Filing & Compliance',
     href: '/get-help/tax-filing-compliance',
     description: 'UK, US, Canadian and Ethiopian tax returns — cross-border expertise for the diaspora.',
-    bullets: ['UK Self Assessment & corporation tax', 'US Federal returns, FBAR & FATCA', 'Ethiopian ERCA income & business tax', 'Cross-border tax planning & relief'],
+    bullets: ['UK Self Assessment & corporation tax', 'US Federal returns, FBAR & FATCA', 'Ethiopian income & business tax', 'Cross-border tax planning & relief'],
   },
   {
     category: 'Business Consulting',
@@ -47,7 +47,7 @@ const etServices = [
     category: 'Payroll Services',
     href: '/get-help/payroll-services',
     description: 'UK PAYE, Ethiopian payroll and pension compliance — fully managed.',
-    bullets: ['UK PAYE setup & monthly processing', 'Ethiopian payroll & ERCA compliance', 'Pension auto-enrolment (UK)', 'US payroll tax & W-2 preparation'],
+    bullets: ['UK PAYE setup & monthly processing', 'Ethiopian payroll & tax compliance', 'Pension auto-enrolment (UK)', 'US payroll tax & W-2 preparation'],
   },
   {
     category: 'Company Formation',

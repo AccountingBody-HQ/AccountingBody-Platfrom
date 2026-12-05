@@ -339,7 +339,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     {
       number: '02',
       title: 'Built for the Ethiopian Community',
-      body: 'We understand Amharic, Afaan Oromoo, ERCA, Ethiopian business law and the cross-border reality of diaspora life. Generalist firms simply do not.',
+      body: 'We understand Amharic, Afaan Oromoo, Ethiopian tax and business law and the cross-border reality of diaspora life. Generalist firms simply do not.',
       stat: '4+', statLabel: 'Languages',
     },
     {
@@ -543,7 +543,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
           <div className="flex flex-col gap-2 p-5 flex-1">
             {[
-              { label: 'Tax & Self Assessment', desc: 'UK, US, Ethiopian ERCA and cross-border filings' },
+              { label: 'Tax & Self Assessment', desc: 'UK, US, Ethiopian and cross-border filings' },
               { label: 'Accounting & Bookkeeping', desc: 'Monthly accounts, management reports, Xero setup' },
               { label: 'Business Consulting', desc: 'Company formation, diaspora investment, financial modelling' },
               { label: 'Payroll & Audit', desc: 'UK PAYE, Ethiopian payroll, ETICPA-standard audit' },
@@ -644,7 +644,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {[
         {
           title: 'Tax & Self Assessment',
-          desc: 'UK Self Assessment, US returns, Ethiopian ERCA filings and cross-border treaty claims.',
+          desc: 'UK Self Assessment, US returns, Ethiopian tax filings and cross-border treaty claims.',
           icon: 'M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 11h.01M12 11h.01M15 11h.01M4 19h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v10a2 2 0 002 2z',
         },
         {
@@ -1065,7 +1065,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         Tax updates, exam tips and job alerts — straight to your inbox
       </h2>
       <p className="text-white/65 text-lg mb-8 leading-relaxed">
-        ERCA deadlines, ETICPA news, new practice question releases and Ethiopian finance job alerts — delivered weekly. No spam, ever.
+        Ethiopian tax deadlines, ETICPA news, new practice question releases and Ethiopian finance job alerts — delivered weekly. No spam, ever.
       </p>
       <EmailSignupForm isEthioTax={isEthioTax} />
       <div className="w-full flex justify-center mt-4">

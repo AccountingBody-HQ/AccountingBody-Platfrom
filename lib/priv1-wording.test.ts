@@ -113,7 +113,7 @@ describe('PRIV-1 wording', () => {
 
   it('the four existing "unsubscribe any time" promises are unchanged (now true)', () => {
     expect(read('components/layout/Footer.tsx')).toContain(
-      "'ERCA deadlines, ETICPA news, new practice question releases and finance job alerts. No spam, unsubscribe any time.'",
+      "'Ethiopian tax deadlines, ETICPA news, new practice question releases and finance job alerts. No spam, unsubscribe any time.'",
     )
     expect(read('components/layout/Footer.tsx')).toContain(
       "'New accounting and finance job alerts, managed placement updates, and weekly exam tips. No spam, unsubscribe any time.'",
