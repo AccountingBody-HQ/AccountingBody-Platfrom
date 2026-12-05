@@ -115,6 +115,16 @@ export const TAX_GUIDE_BRIEF: Brief = {
   validAsAt: '2026-04-06',
 }
 
+export const LESSON_SCRIPT_BRIEF: Brief = {
+  contentType: 'lesson-script',
+  topic: 'Recording and reversing accruals',
+  level: 'acca',
+  subject: 'financial-accounting',
+  jurisdiction: 'uk-ifrs',
+  source: SOURCE,
+  videoLength: 'standard',
+}
+
 /** One brief per blueprint, then the tax-guide preset. */
 export const FIXTURE_BRIEFS: readonly [string, Brief][] = [
   ['article', ARTICLE_BRIEF],
@@ -125,4 +135,5 @@ export const FIXTURE_BRIEFS: readonly [string, Brief][] = [
   ['subject-overview', SUBJECT_OVERVIEW_BRIEF],
   ['topic-guide', ACCOUNTING_GUIDE_BRIEF],
   ['topic-guide (tax-guide)', TAX_GUIDE_BRIEF],
+  ['lesson-script', LESSON_SCRIPT_BRIEF],
 ]

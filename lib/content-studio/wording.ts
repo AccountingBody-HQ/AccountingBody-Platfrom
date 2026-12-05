@@ -53,6 +53,33 @@ export const ETICPA_MODULE_OPTIONS = [
   { id: 'level-2/ethiopian-public-sector-accounting', label: 'Level 2 · Ethiopian Public Sector Accounting' },
 ] as const
 
+/** MV-1: the three lengths of a video and episode (VIDEO_LENGTHS in the engine). */
+export const VIDEO_LENGTH_OPTIONS = [
+  { id: 'short', label: 'Short · about 1 to 3 minutes' },
+  { id: 'standard', label: 'Standard · about 4 to 7 minutes' },
+  { id: 'deep', label: 'Deep dive · about 8 to 12 minutes' },
+] as const
+
+/** MV-1: the voices for the pilot (D419 (6)): the owner picks one by ear. */
+export const VIDEO_VOICE_OPTIONS = [
+  { id: 'bf_emma', label: 'British English, female (Emma)' },
+  { id: 'bm_george', label: 'British English, male (George)' },
+  { id: 'af_heart', label: 'American English, female (Heart)' },
+] as const
+
+/** MV-1: the scene layouts in plain words, for the script preview. */
+export const LAYOUT_NAMES: Readonly<Record<string, string>> = {
+  title_card: 'Title card',
+  definition_diagram: 'Diagram',
+  card_grid: 'Cards',
+  two_column_compare: 'Two columns',
+  pros_cons: 'Two sides',
+  numbered_process: 'Numbered steps',
+  checklist: 'Checklist',
+  worked_example: 'Worked example',
+  quick_check: 'Quick check',
+}
+
 /** The two canonical owners (D272, D394): the site Google treats as an item's home. */
 export const OWNER_OPTIONS = [
   { id: 'accountingbody', label: 'AccountingBody · global content' },
@@ -65,7 +92,8 @@ export const WORDING = {
   menuSub: 'Plan, make and check content',
   pageTitle: 'Content Studio',
   // E4b-2 (D401): the intro names the explainers too (shown to the owner by picture)
-  pageIntro: 'Make practice questions, study notes, guides and question explainers. Every output is checked before it can be published.',
+  // MV-1: the intro names the video lessons too (shown to the owner by picture)
+  pageIntro: 'Make practice questions, study notes, guides, question explainers and video lessons. Every output is checked before it is used.',
   tabPlan: 'Plan',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
@@ -248,6 +276,35 @@ export const WORDING = {
   socialLinkedInHelp: 'Create a LinkedIn Company Page to enable direct posting. Until then, copy the caption and post manually.',
   socialCopyLinkedIn: 'Copy caption + Open LinkedIn',
   socialLinkedInWait: 'Generate a post first — the caption will be available here.',
+  // MV-1 (D419): the "Video and podcast" tab (shown to the owner by picture)
+  tabVideo: 'Video and podcast',
+  videoHelp: "Type the study note's ID (AB-ART-…). The lesson is written from this note only, as one video that is also a podcast episode.",
+  videoEthioTaxParked: 'Videos for EthioTax notes are not made yet. Choose an Accounting Body note.',
+  videoLengthLabel: 'Length',
+  videoLengthOptions: VIDEO_LENGTH_OPTIONS,
+  videoLengthHelp: 'How long the video and the episode will be.',
+  videoLevelHelp: 'Sets the depth. It is never named in the lesson.',
+  videoDateHelp: 'Tax rules change. The lesson is written as at this date.',
+  writingScript: 'Writing the lesson script…',
+  scriptReady: 'Ready: choose a voice and copy the production prompt below.',
+  scriptSummary: (scenes: number, minutes: number) => `${scenes} scenes · about ${minutes} minutes with the end card`,
+  videoTitleLabel: 'Video and episode title',
+  thumbnailLabel: 'Thumbnail text',
+  descriptionLabel: 'Description',
+  tagsLabel: 'Tags',
+  showScript: 'Show the script',
+  hideScript: 'Hide the script',
+  sceneHeading: (n: number, layout: string) => `Scene ${n} · ${layout}`,
+  narrationLabel: 'Narration',
+  endCardNote: 'The site adds the same end card to every video: accountingbody.com · Free study notes and practice questions on this topic.',
+  productionTitle: 'Production prompt',
+  productionHelp: 'Paste it into a new Claude chat that has a workspace. Claude makes the video, the captions, the thumbnail and the upload pack for YouTube and the podcast.',
+  voiceLabel: 'Voice',
+  videoVoiceOptions: VIDEO_VOICE_OPTIONS,
+  voiceHelp: 'For the pilot, try more than one voice and choose by ear.',
+  copyProduction: 'Copy production prompt',
+  listenFirst: 'Before you publish, listen to the whole video once: Claude cannot hear it.',
+  videoNothingSaved: 'Nothing is saved on the site. The script stays on this screen until you leave the tab.',
 } as const
 
 /** The module label when a note has no ETICPA module. */

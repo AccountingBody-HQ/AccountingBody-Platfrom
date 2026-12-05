@@ -12,6 +12,8 @@ import type {
   ExplainerOutput,
   Question,
   QuestionSetOutput,
+  ScriptOutput,
+  ScriptScene,
 } from '../types'
 
 const SENTENCES = [
@@ -210,6 +212,147 @@ export function longDocumentOutput(compiled: CompiledPrompt, extra: number): Doc
         for (let left = per, k = 0; left > 0; left -= 120, k++) blocks.push(longParagraph(Math.min(120, left), i * 11 + k))
         return { ...s, blocks }
       }),
+    },
+  }
+}
+
+/** The scenes of a valid lesson script (MV-1): an invented lesson on the accruals note, about 650 spoken words. */
+export const SCRIPT_SCENES: ScriptScene[] = [
+  {
+    id: 1, purpose: 'title', layout: 'title_card', kicker: 'Financial accounting', heading: 'Recording and reversing accruals',
+    subheading: 'How to record a cost you have used but not yet been billed for', elements: [],
+    narration: ['Welcome to this lesson from Accounting Body. A business often uses a service before the supplier sends the bill. In this lesson you will learn how to record that cost in the right year, how to estimate it, and why you reverse it.'],
+  },
+  {
+    id: 2, purpose: 'concept', layout: 'definition_diagram', kicker: 'The idea', heading: 'What an accrual is', subheading: '',
+    elements: [
+      { cue: 1, type: 'node', title: 'Cost used', text: 'Electricity used in the final month of the year' },
+      { cue: 2, type: 'arrow', title: 'No invoice yet', text: 'The supplier bills after the year end' },
+      { cue: 3, type: 'node', title: 'Accrual', text: 'Record the cost and a liability now' },
+    ],
+    narration: [
+      'An accrual records a cost in the period in which the business used the goods or the service.',
+      'Picture a small pottery that runs its kilns right up to the last day of its financial year. The electricity is used in that year.',
+      'But the supplier only sends the invoice a few weeks after the year end, so nothing has been posted yet.',
+      'The accrual closes that gap. The business records the cost now, together with a liability for the amount it owes.',
+    ],
+  },
+  {
+    id: 3, purpose: 'comparison', layout: 'two_column_compare', kicker: 'Why it matters', heading: 'Without and with the accrual', subheading: '',
+    elements: [
+      { cue: 1, type: 'card', title: 'Without the accrual', text: 'Profit overstated and liabilities understated' },
+      { cue: 2, type: 'card', title: 'With the accrual', text: 'The cost sits in the right year and the debt is shown' },
+    ],
+    narration: [
+      'Why does this matter? Because without the accrual the accounts tell the wrong story.',
+      'Leave it out and the profit for the year is too high, while the statement of financial position hides money the business already owes.',
+      'Put it in and the cost sits in the year that used it, and the liability is there for any reader to see.',
+    ],
+  },
+  {
+    id: 4, purpose: 'list', layout: 'card_grid', kicker: 'Estimating', heading: 'Where the amount comes from', subheading: '',
+    elements: [
+      { cue: 1, type: 'card', title: 'Meter readings', text: 'A reading taken at the year end' },
+      { cue: 2, type: 'card', title: 'Contract rates', text: 'The agreed rate for the service' },
+      { cue: 3, type: 'card', title: 'Earlier invoices', text: 'The pattern of past bills' },
+      { cue: 4, type: 'callout', title: 'Keep the evidence', text: 'A reviewer must be able to follow it' },
+    ],
+    narration: [
+      'Because the invoice has not arrived, the amount is usually an estimate. There are three common places it comes from.',
+      'The first is a meter reading taken at the year end, which shows exactly how much was used.',
+      'The second is a contract rate, where the price of the service was agreed in advance.',
+      'The third is the pattern of earlier invoices, which shows what a normal month costs.',
+      'Whichever you use, the estimate should be reasonable and backed by evidence that a reviewer could follow.',
+    ],
+  },
+  {
+    id: 5, purpose: 'example', layout: 'worked_example', kicker: 'Worked example', heading: 'Hollin Brook Pottery at the year end',
+    subheading: 'Electricity used in the final month: £2,317',
+    elements: [
+      { cue: 1, type: 'example_box', title: 'Step 1', text: 'Estimate from the meter reading: £2,317' },
+      { cue: 2, type: 'example_box', title: 'Step 2', text: 'Debit electricity expense £2,317' },
+      { cue: 3, type: 'example_box', title: 'Step 3', text: 'Credit accruals £2,317' },
+      { cue: 4, type: 'callout', title: 'The result', text: 'The cost is in this year and the liability is shown' },
+    ],
+    narration: [
+      'Let us work through an example. Hollin Brook Pottery used electricity costing two thousand three hundred and seventeen pounds in its final month.',
+      'First, the amount is estimated from the meter reading at the year end: two thousand three hundred and seventeen pounds.',
+      'Second, the pottery debits its electricity expense with that amount, so the cost lands in the year it was used.',
+      'Third, it credits accruals with the same amount. Accruals is a liability: it shows what the pottery owes its supplier.',
+      'The result is that this year carries the full cost of its electricity, and the year end balance sheet shows the debt.',
+    ],
+  },
+  {
+    id: 6, purpose: 'process', layout: 'numbered_process', kicker: 'Next period', heading: 'Reversing the accrual', subheading: '',
+    elements: [
+      { cue: 1, type: 'bullet', title: 'Start of next period', text: 'Reverse the accrual' },
+      { cue: 2, type: 'bullet', title: 'Invoice arrives', text: 'Post it in the normal way' },
+      { cue: 3, type: 'bullet', title: 'Any difference', text: 'A change in estimate for the new period' },
+    ],
+    narration: [
+      'The accrual has done its job once the year end accounts are drawn up. Now it has to be undone.',
+      'At the start of the next period, the accrual is reversed with the opposite entry.',
+      'When the invoice arrives, it is posted in the normal way, and the reversal cancels out the cost already counted.',
+      'If the invoice differs from the estimate, that difference is simply a change in estimate for the new period.',
+    ],
+  },
+  {
+    id: 7, purpose: 'comparison', layout: 'pros_cons', kicker: 'A common error', heading: 'What happens if you forget', subheading: '',
+    elements: [
+      { cue: 1, type: 'card', title: 'Reversed', text: 'The cost is counted once' },
+      { cue: 2, type: 'card', title: 'Not reversed', text: 'The cost is counted twice and next year looks worse' },
+    ],
+    narration: [
+      'Forgetting the reversal is one of the most common errors with accruals.',
+      'When the accrual is reversed, the cost is counted once, in the year that used it.',
+      'When it is not, the invoice adds the same cost again, so the second year carries it twice and its profit is too low by the full amount.',
+    ],
+  },
+  {
+    id: 8, purpose: 'check', layout: 'quick_check', kicker: 'Quick check', heading: 'Test yourself', subheading: '',
+    elements: [
+      { cue: 1, type: 'callout', title: 'Question', text: 'The invoice arrives next year. Why reverse the accrual first?' },
+      { cue: 2, type: 'card', title: 'Answer', text: 'So the cost is not counted twice' },
+    ],
+    narration: [
+      'Time for a quick check.',
+      'The electricity invoice arrives early in the new year. Why does the pottery reverse its accrual first? Take a moment to answer in your head before we go on.',
+      'Because the reversal cancels the cost already counted, so when the invoice is posted the cost is counted once, in the year that used it.',
+    ],
+  },
+  {
+    id: 9, purpose: 'recap', layout: 'checklist', kicker: 'Recap', heading: 'Key points', subheading: '',
+    elements: [
+      { cue: 1, type: 'bullet', title: 'Record when used', text: 'The cost belongs to the period of use' },
+      { cue: 2, type: 'bullet', title: 'Estimate with evidence', text: 'Meter, contract or earlier invoices' },
+      { cue: 3, type: 'bullet', title: 'Reverse next period', text: 'So the invoice is not counted twice' },
+      { cue: 4, type: 'bullet', title: 'Differences', text: 'Treat them as a change in estimate' },
+    ],
+    narration: [
+      'Let us bring it together.',
+      'An accrual records a cost in the period that used it, even before the invoice arrives.',
+      'The amount is an estimate, from a meter reading, a contract rate or earlier invoices, and the evidence is kept.',
+      'At the start of the next period the accrual is reversed, so the invoice is not counted twice.',
+      'And any difference between the estimate and the invoice belongs to the new period.',
+    ],
+  },
+]
+
+/** A valid lesson-script answer (MV-1). */
+export function scriptOutput(compiled: CompiledPrompt): ScriptOutput {
+  return {
+    ...envelope(compiled, 'How to record and reverse an accrual'),
+    script: {
+      thumbnailText: 'Accruals made simple',
+      description: [
+        'An accrual records a cost in the year the business used it, even when the supplier has not yet sent the invoice.',
+        'In this lesson you will learn what an accrual is and why leaving one out overstates profit and hides money the business owes.',
+        'You will see the three usual ways to estimate the amount, follow a worked example at a small pottery step by step, and learn why the accrual is reversed at the start of the next period.',
+        'The lesson ends with the most common error, forgetting the reversal, and a short recap of the key points.',
+        'It is for accounting students working towards professional exams and for anyone who prepares year end accounts for a small business.',
+      ].join(' '),
+      tags: ['accruals', 'accrued expenses', 'year end accounts', 'accrual journal entry', 'reversing an accrual', 'matching concept', 'financial accounting', 'bookkeeping basics', 'accounting for beginners', 'accrual estimate', 'liabilities', 'accounting lesson'],
+      scenes: JSON.parse(JSON.stringify(SCRIPT_SCENES)) as ScriptScene[],
     },
   }
 }

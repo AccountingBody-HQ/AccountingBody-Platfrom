@@ -6,7 +6,7 @@ import { BLUEPRINTS, blueprintFor, sectionsFor } from './index'
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
 describe('blueprints', () => {
-  it('has the seven blueprints, each at version 1.0.0 and keyed by its own id', () => {
+  it('has the eight blueprints, each at version 1.0.0 and keyed by its own id', () => {
     expect(Object.keys(BLUEPRINTS)).toEqual([...BLUEPRINT_IDS])
     for (const id of BLUEPRINT_IDS) {
       expect(BLUEPRINTS[id].id).toBe(id)
@@ -16,7 +16,7 @@ describe('blueprints', () => {
     }
   })
 
-  it('maps every one of the 13 content types to exactly one blueprint', () => {
+  it('maps every one of the 14 content types to exactly one blueprint', () => {
     for (const type of CONTENT_TYPES) {
       const owners = BLUEPRINT_IDS.filter(id => BLUEPRINTS[id].contentTypes.indexOf(type) >= 0)
       expect(owners, type).toHaveLength(1)
@@ -98,6 +98,8 @@ describe('blueprints', () => {
     expect(BLUEPRINTS['practice-question-set'].output).toBe('questionSet')
     expect(BLUEPRINTS['question-explainer'].output).toBe('explainer')
     expect(BLUEPRINTS['question-explainer'].totalWords).toEqual({ min: 400, max: 900 })
+    expect(BLUEPRINTS['lesson-script'].output).toBe('script')
+    expect(BLUEPRINTS['lesson-script'].contentTypes).toEqual(['lesson-script'])
     for (const id of ['article', 'study-note', 'exam-technique-guide', 'subject-overview', 'topic-guide'] as const) {
       expect(BLUEPRINTS[id].output).toBe('document')
     }

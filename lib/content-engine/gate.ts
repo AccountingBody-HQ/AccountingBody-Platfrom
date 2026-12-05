@@ -8,6 +8,7 @@ import { blocksToText, countWords, describePath, isRecord, validateBlocks } from
 import { isIsoDate } from './brief'
 import { BANNED_OPTIONS, LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS, SUMMARY_COUNT_PATTERN } from './packs/assessment'
 import { findBodyNames } from './packs/body-names'
+import { checkScript } from './script-gate'
 import { FORBIDDEN_PHRASE_LIST } from './packs/house-style'
 import { extractJson } from './parse'
 import {
@@ -31,13 +32,13 @@ export const SUMMARY_COUNT_WARNING = 'The summary says how many questions the se
 export const NOT_CHECKED_EXPLANATION_PARTS = 'The five parts of each explanation (why the correct answer is right, why each other option is wrong, the underlying idea, the standard reference and the takeaway) are not checked one by one; please review them.'
 
 const ENVELOPE_FIELDS = ['engine', 'promptId', 'promptVersion', 'blueprint', 'contentType', 'title', 'summary', 'keyTerms', 'validAsAt', 'sourceSectionsCovered']
-const PAYLOADS = ['document', 'questionSet', 'explainer'] as const
+const PAYLOADS = ['document', 'questionSet', 'explainer', 'script'] as const
 const QUESTION_FIELDS = [
   'id', 'type', 'questionText', 'options', 'correctIndex', 'explanation', 'writingModelAnswer',
   'writingExplanation', 'caseId', 'primaryTopic', 'difficulty', 'timeTargetMinutes', 'points', 'sourceSection',
 ]
 /** Findings that mean the answer does not have the contract's shape. */
-const SHAPE_CHECKS: CheckId[] = ['parse.json', 'envelope.fields', 'structure.sections', 'blocks.shape', 'q.shape', 'q.options', 'q.answer']
+const SHAPE_CHECKS: CheckId[] = ['parse.json', 'envelope.fields', 'structure.sections', 'blocks.shape', 'q.shape', 'q.options', 'q.answer', 'script.scenes']
 const INTERNAL_PATH = /(^|[\s("'[])(\/(?:study|articles|practice-questions|free-courses)(?:\/[^\s)"'\],;<>]*)?)/g
 const WEB_LINK = /https?:\/\/[^\s)"'<>]+/i
 const COVERAGE_MIN_WORDS = 40
@@ -484,6 +485,12 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       if (typeof value.title === 'string' && value.title.trim().length > EXPLAINER_TITLE_MAX) {
         r.error('envelope.fields', `The explainer's title is ${value.title.trim().length} characters; it must be at most ${EXPLAINER_TITLE_MAX}.`, 'title')
       }
+    } else if (payload === 'script' && isRecord(part)) {
+      const sc = checkScript((check, severity, message, path) => r.add(check, severity, message, path), part, compiled, value.title)
+      texts.push(...sc.texts)
+      stats.words = sc.words
+      stats.sections = sc.scenes
+      stats.blocks = sc.elements
     } else if (payload === 'questionSet' && isRecord(part)) {
       const q = checkQuestions(r, part, compiled)
       texts.push(...q.texts)
@@ -527,6 +534,9 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
           if (stats.questions >= big.length && questionSources.indexOf(s.id) < 0) {
             r.error('coverage.source', `No question is tied to source section ${s.id} ("${s.heading.slice(0, 60)}").`, 'questionSet.questions')
           }
+        } else if (covered.indexOf(s.id) < 0 && payload === 'script') {
+          // A spoken lesson may leave a part of a long note out (MV-1): shown, not refused.
+          r.warn('coverage.source', `Source section ${s.id} ("${s.heading.slice(0, 60)}") is not covered in the lesson.`, 'sourceSectionsCovered')
         } else if (covered.indexOf(s.id) < 0) {
           r.error('coverage.source', `Source section ${s.id} ("${s.heading.slice(0, 60)}") is not covered.`, 'sourceSectionsCovered')
         }

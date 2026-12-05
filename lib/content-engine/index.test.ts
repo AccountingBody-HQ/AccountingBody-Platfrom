@@ -8,7 +8,8 @@ import { documentOutput } from './fixtures/outputs'
 const PUBLIC_NAMES = [
   'BLOCK_TYPES', 'BLUEPRINTS', 'BLUEPRINT_IDS', 'BODY_NAMES', 'BODY_NAME_RULE', 'CHECK_ORDER', 'CONTENT_TYPES',
   'DIFFICULTIES', 'ENGINE_NAME', 'ENGINE_VERSION', 'ETICPA_LEVELS', 'ETICPA_MODULES', 'FAR_OVER', 'FAR_UNDER', 'JURISDICTIONS', 'LEVEL_IDS',
-  'PACKS', 'PACKS_FINGERPRINT', 'STEP_SIZE', 'SUBJECT_KEYS',
+  'PACKS', 'PACKS_FINGERPRINT', 'SCRIPT_ELEMENT_TYPES', 'SCRIPT_LAYOUTS', 'SCRIPT_LIMITS', 'SCRIPT_PURPOSES', 'STEP_SIZE', 'SUBJECT_KEYS',
+  'VIDEO_LENGTHS', 'VIDEO_LENGTH_IDS', 'VISUAL_PHRASES', 'videoLengthOf',
   'aimFor', 'blocksToText', 'blueprintFor', 'ceilingOf', 'compilePrompt', 'compileReviewerPrompt', 'countWords', 'earlierQuestionsOf', 'extractJson',
   'isCompiled', 'mergeStepAnswers', 'parseReviewerNotes', 'planSteps', 'renderBlocks', 'renderDocument', 'runGate', 'sectionBlocks',
   'sectionsFor', 'shortenPromptText', 'sourceFromHtml', 'stepPromptText', 'subjectContext', 'toSubjectKey', 'tooLongOnly', 'validateBlocks', 'validateBrief',

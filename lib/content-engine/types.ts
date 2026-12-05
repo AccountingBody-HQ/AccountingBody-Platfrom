@@ -15,6 +15,7 @@ export const CONTENT_TYPES = [
   'financial-management-guide',
   'ethics-professional-standards-guide',
   'business-law-regulation-guide',
+  'lesson-script',
 ] as const
 export type ContentType = (typeof CONTENT_TYPES)[number]
 
@@ -26,6 +27,7 @@ export const BLUEPRINT_IDS = [
   'question-explainer',
   'subject-overview',
   'topic-guide',
+  'lesson-script',
 ] as const
 export type BlueprintId = (typeof BLUEPRINT_IDS)[number]
 
@@ -137,6 +139,12 @@ export const CHECK_ORDER = [
   'q.explanation',
   'q.dupStem',
   'q.source',
+  'script.scenes',
+  'script.cues',
+  'script.screen',
+  'script.narration',
+  'script.audio',
+  'script.upload',
 ] as const
 export type CheckId = (typeof CHECK_ORDER)[number]
 
@@ -172,6 +180,8 @@ export interface Brief {
   questionCount?: number
   /** question-explainer only. */
   question?: BriefQuestion
+  /** lesson-script only (MV-1): the length of the video and episode. */
+  videoLength?: 'short' | 'standard' | 'deep'
 }
 
 // ── Source note ──────────────────────────────────────────────────────────────
@@ -181,7 +191,7 @@ export interface SourceNote { title: string; sections: SourceSection[]; words: n
 
 // ── Blueprints ───────────────────────────────────────────────────────────────
 
-export type BlueprintOutput = 'document' | 'questionSet' | 'explainer'
+export type BlueprintOutput = 'document' | 'questionSet' | 'explainer' | 'script'
 
 export interface BlueprintSection {
   id: string
@@ -264,7 +274,23 @@ export interface DocumentOutput extends EngineOutputBase { document: { sections:
 export interface QuestionSetOutput extends EngineOutputBase { questionSet: { questions: Question[] } }
 export interface ExplainerOutput extends EngineOutputBase { explainer: { blocks: Block[] } }
 
-export type EngineOutput = DocumentOutput | QuestionSetOutput | ExplainerOutput
+/** One item that appears on screen as its narration line starts (lesson script, MV-1). */
+export interface ScriptElement { cue: number; type: string; title: string; text: string }
+export interface ScriptScene {
+  id: number
+  purpose: string
+  layout: string
+  kicker: string
+  heading: string
+  subheading: string
+  elements: ScriptElement[]
+  narration: string[]
+}
+export interface ScriptOutput extends EngineOutputBase {
+  script: { thumbnailText: string; description: string; tags: string[]; scenes: ScriptScene[] }
+}
+
+export type EngineOutput = DocumentOutput | QuestionSetOutput | ExplainerOutput | ScriptOutput
 
 // ── Scorecard ────────────────────────────────────────────────────────────────
 

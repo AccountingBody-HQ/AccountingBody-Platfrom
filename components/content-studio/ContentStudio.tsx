@@ -34,12 +34,13 @@ import ExplainMaker from './ExplainMaker'
 import SocialPoster from './SocialPoster'
 import NotesMaker from './NotesMaker'
 import UpgradeMaker from './UpgradeMaker'
+import VideoMaker from './VideoMaker'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishing'
 
 export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiBase: string; publishUrl: string; socialUrl: string }) {
-  const [tab, setTab] = useState<'plan' | 'make' | 'notes' | 'explain' | 'social'>('plan')
+  const [tab, setTab] = useState<'plan' | 'make' | 'notes' | 'explain' | 'video' | 'social'>('plan')
   const [notesMode, setNotesMode] = useState<'new' | 'upgrade'>('new')
   // The Plan tab's ETICPA shortcut: the module to open the notes tab with, and a key that starts a fresh form.
   const [notesPreset, setNotesPreset] = useState<{ module: string; key: number } | null>(null)
@@ -363,10 +364,10 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
       </div>
       <p className="text-sm mb-6" style={C.muted}>{WORDING.pageIntro}</p>
 
-      <div className="flex items-center gap-2 mb-6" role="tablist">
-        {(['plan', 'make', 'notes', 'explain', 'social'] as const).map(t => (
+      <div className="flex items-center gap-2 mb-6 flex-wrap" role="tablist">
+        {(['plan', 'make', 'notes', 'explain', 'video', 'social'] as const).map(t => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} className={BUTTON} style={tab === t ? C.active : C.idle} onClick={() => setTab(t)}>
-            {t === 'plan' ? WORDING.tabPlan : t === 'make' ? WORDING.tabMake : t === 'notes' ? WORDING.tabNotes : t === 'explain' ? WORDING.tabExplain : WORDING.tabSocial}
+            {t === 'plan' ? WORDING.tabPlan : t === 'make' ? WORDING.tabMake : t === 'notes' ? WORDING.tabNotes : t === 'explain' ? WORDING.tabExplain : t === 'video' ? WORDING.tabVideo : WORDING.tabSocial}
           </button>
         ))}
       </div>
@@ -621,6 +622,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
         </>
       )}
       {tab === 'explain' && <ExplainMaker apiBase={apiBase} />}
+      {tab === 'video' && <VideoMaker apiBase={apiBase} />}
       {tab === 'social' && <SocialPoster socialUrl={socialUrl} />}
     </div>
   )

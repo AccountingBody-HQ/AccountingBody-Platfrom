@@ -13,15 +13,16 @@ import {
 const unique = (list: readonly string[]) => new Set(list).size === list.length
 
 describe('engine value lists', () => {
-  it('has the 13 content types', () => {
-    expect(CONTENT_TYPES).toHaveLength(13)
+  it('has the 14 content types (the lesson script is the 14th, MV-1)', () => {
+    expect(CONTENT_TYPES).toHaveLength(14)
+    expect(CONTENT_TYPES[13]).toBe('lesson-script')
     expect(unique(CONTENT_TYPES)).toBe(true)
   })
 
-  it('has the 7 blueprints', () => {
+  it('has the 8 blueprints', () => {
     expect(BLUEPRINT_IDS).toEqual([
       'article', 'study-note', 'exam-technique-guide', 'practice-question-set',
-      'question-explainer', 'subject-overview', 'topic-guide',
+      'question-explainer', 'subject-overview', 'topic-guide', 'lesson-script',
     ])
   })
 
@@ -42,6 +43,7 @@ describe('engine value lists', () => {
     expect(unique(CHECK_ORDER)).toBe(true)
     expect(CHECK_ORDER.indexOf('parse.json')).toBeLessThan(CHECK_ORDER.indexOf('envelope.engine'))
     expect(CHECK_ORDER.indexOf('style.forbidden')).toBeLessThan(CHECK_ORDER.indexOf('q.count'))
-    expect(CHECK_ORDER).toHaveLength(30)
+    expect(CHECK_ORDER).toHaveLength(36)
+    expect(CHECK_ORDER.slice(30)).toEqual(['script.scenes', 'script.cues', 'script.screen', 'script.narration', 'script.audio', 'script.upload'])
   })
 })

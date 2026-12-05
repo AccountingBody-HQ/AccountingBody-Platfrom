@@ -2,6 +2,7 @@
 // returns the findings instead; nothing here throws.
 import { blueprintFor } from './blueprints/index'
 import { isRecord } from './blocks'
+import { VIDEO_LENGTH_IDS } from './blueprints/lesson-script'
 import { ETICPA_LEVELS, ETICPA_MODULES } from './packs/jurisdictions'
 import {
   CONTENT_TYPES,
@@ -15,7 +16,7 @@ import {
 
 const BRIEF_FIELDS = [
   'contentType', 'topic', 'level', 'subject', 'jurisdiction', 'difficulty', 'eticpa', 'source',
-  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question',
+  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength',
 ]
 
 export const QUESTION_COUNT_DEFAULT = 20
@@ -53,7 +54,7 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
     if (BRIEF_FIELDS.indexOf(key) < 0) fail(key, `The brief has an unexpected field "${key.slice(0, 40)}".`)
   }
 
-  if (!oneOf(CONTENT_TYPES, value.contentType)) fail('contentType', 'The brief needs one of the 13 content types.')
+  if (!oneOf(CONTENT_TYPES, value.contentType)) fail('contentType', 'The brief needs one of the 14 content types.')
   if (!isText(value.topic, 300)) fail('topic', 'The brief needs a topic (up to 300 characters).')
   if (!oneOf(LEVEL_IDS, value.level)) fail('level', 'The brief needs a known level.')
   if (!oneOf(SUBJECT_KEYS, value.subject)) fail('subject', 'The brief needs a known subject.')
@@ -119,6 +120,16 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
   } else if (isExplainer) {
     fail('question', 'A question explainer needs the question to explain.')
   }
+
+  // MV-1: a lesson script is always made from a published study note, at one of three lengths.
+  const isScript = value.contentType === 'lesson-script'
+  if ('videoLength' in value) {
+    if (!isScript) fail('videoLength', 'Only a lesson script takes a video length.')
+    else if (!oneOf(VIDEO_LENGTH_IDS, value.videoLength)) fail('videoLength', 'The video length must be short, standard or deep.')
+  } else if (isScript) {
+    fail('videoLength', 'A lesson script needs a video length.')
+  }
+  if (isScript && !('source' in value)) fail('source', 'A lesson script needs a source note: it retells that note.')
 
   if (oneOf(CONTENT_TYPES, value.contentType) && oneOf(SUBJECT_KEYS, value.subject)) {
     const preset = blueprintFor(value.contentType).preset
