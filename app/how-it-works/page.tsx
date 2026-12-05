@@ -161,7 +161,7 @@ export default function HowItWorksPage() {
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 9l4 4 8-8" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
               <h3 className="font-display text-xl text-white mb-3">Community understanding</h3>
-              <p className="text-green-100 text-sm leading-relaxed">Our team understands Ethiopian business culture, ERCA regulations, diaspora tax obligations and the specific challenges our community faces.</p>
+              <p className="text-green-100 text-sm leading-relaxed">Our team understands Ethiopian business culture and tax rules, diaspora tax obligations and the specific challenges our community faces.</p>
             </div>
             <div className="bg-white bg-opacity-10 rounded-2xl p-7">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: '#C9982A' }}>

@@ -290,7 +290,7 @@ function EmailSignup({ isEthioTax }: { isEthioTax: boolean }) {
       </h2>
       <p className="text-sm text-white/60 mb-4 leading-relaxed">
         {isEthioTax
-          ? 'ERCA deadlines, ETICPA news, new practice question releases and finance job alerts. No spam, unsubscribe any time.'
+          ? 'Ethiopian tax deadlines, ETICPA news, new practice question releases and finance job alerts. No spam, unsubscribe any time.'
           : 'New accounting and finance job alerts, managed placement updates, and weekly exam tips. No spam, unsubscribe any time.'}
       </p>
 

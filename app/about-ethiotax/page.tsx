@@ -73,7 +73,7 @@ export default async function AboutEthioTaxPage() {
                 <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 2a4 4 0 100 8 4 4 0 000-8zm0 10c-4.42 0-8 1.79-8 4v2h16v-2c0-2.21-3.58-4-8-4z" fill="#C9982A"/></svg>
               </div>
               <h3 className="font-display text-xl text-gray-900 mb-3">Jurisdictional expertise</h3>
-              <p className="text-gray-600 text-sm leading-relaxed">From UK Self Assessment to ERCA filings, US Federal returns to Ethiopian statutory accounts &mdash; our specialists understand the regulatory landscape in every market we serve.</p>
+              <p className="text-gray-600 text-sm leading-relaxed">From UK Self Assessment to Ethiopian tax filings, US Federal returns to Ethiopian statutory accounts &mdash; our specialists understand the regulatory landscape in every market we serve.</p>
             </div>
             <div className="bg-white rounded-2xl p-8 border" style={{ borderColor: '#d1e8db' }}>
               <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-5" style={{ backgroundColor: '#1A4731' }}>

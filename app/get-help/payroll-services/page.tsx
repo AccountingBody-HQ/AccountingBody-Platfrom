@@ -26,7 +26,7 @@ const countries = [
 
 const whyEthioTax = [
   { title: 'Multi-Jurisdiction Payroll', desc: 'We handle payroll across UK, US, Canada, Ethiopia and beyond — including diaspora businesses that employ staff in multiple countries simultaneously.' },
-  { title: 'Ethiopian Payroll Specialists', desc: 'Our professionals understand Ethiopian income tax withholding, pension contributions and ERCA payroll compliance — critical for any business employing staff in Ethiopia.' },
+  { title: 'Ethiopian Payroll Specialists', desc: 'Our professionals understand Ethiopian income tax withholding, pension contributions and payroll tax compliance — critical for any business employing staff in Ethiopia.' },
   { title: 'Full Compliance Management', desc: 'Every submission is made on time to the relevant tax authority. Penalties for late or incorrect payroll submissions can be significant — EthioTax ensures you are always compliant.' },
   { title: 'Fixed-Fee Transparency', desc: 'Monthly payroll at a clear, fixed fee agreed upfront. You know exactly what you pay — no surprises, no hourly billing, no hidden costs.' },
 ]
@@ -161,7 +161,7 @@ export default function PayrollServicesPage() {
               <ul className="space-y-3">
                 {[
                   'UK PAYE setup, monthly processing and RTI submissions to HMRC',
-                  'Ethiopian payroll — income tax withholding and ERCA compliance',
+                  'Ethiopian payroll — income tax withholding and Ministry of Revenues compliance',
                   'US payroll tax filing, W-2 and 1099 preparation',
                   'Canadian payroll — CPP, EI and T4 compliance',
                   'Payslip generation and secure distribution to employees',
@@ -191,7 +191,7 @@ export default function PayrollServicesPage() {
                     'Any employer who wants payroll handled professionally and compliantly',
                     'Businesses setting up payroll for the first time',
                     'Companies switching payroll provider and needing a smooth transition',
-                    'Diaspora businesses employing staff in Ethiopia who need ERCA-compliant payroll',
+                    'Diaspora businesses employing staff in Ethiopia who need tax-compliant payroll',
                     'Employers who have fallen behind on submissions and need to regularise',
                     'Any business that wants to remove payroll administration completely from their workload',
                   ].map(w => (

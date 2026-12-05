@@ -165,11 +165,11 @@ export default function TaxFilingCompliancePage() {
                   'US Federal and state tax returns — 1040, 1120, 1065',
                   'US FBAR and FATCA reporting for overseas financial accounts',
                   'Canadian T1 personal and T2 corporate tax returns',
-                  'Ethiopian ERCA income tax and business profit tax',
+                  'Ethiopian income tax and business profit tax',
                   'VAT registration, quarterly returns and scheme advice',
                   'Cross-border tax planning and double taxation relief',
                   'Capital gains tax — UK and Ethiopian property and investments',
-                  'Tax investigation support — HMRC enquiries and ERCA audits',
+                  'Tax investigation support — HMRC enquiries and Ministry of Revenues audits',
                   'UAE, Swedish and Australian tax compliance',
                   'Worldwide income disclosure and residency-based tax advice',
                 ].map(b => (

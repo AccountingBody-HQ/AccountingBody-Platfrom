@@ -144,7 +144,7 @@ export default function FAQPage() {
                 onClick={() => toggle(5)}
                 className="w-full text-left px-7 py-5 flex items-center justify-between gap-4 font-semibold text-gray-900 hover:bg-gray-50 transition-colors"
               >
-                <span>Can you help with ERCA filings in Ethiopia?</span>
+                <span>Can you help with tax filings in Ethiopia?</span>
                 <span className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: openIndex === 5 ? '#1A4731' : '#f0f7f4' }}>
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ transform: openIndex === 5 ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
                     <path d="M2 4l4 4 4-4" stroke={openIndex === 5 ? 'white' : '#1A4731'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -153,7 +153,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 5 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">Yes. Our team includes specialists with expertise in Ethiopian tax regulations and ERCA compliance. We handle Ethiopian income tax, business tax and other ERCA-related filings.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">Yes. Our team includes specialists with expertise in Ethiopian tax regulations and Ministry of Revenues compliance. We handle Ethiopian income tax, business tax and other filings with the Ministry of Revenues.</p>
                 </div>
               )}
             </div>

@@ -60,7 +60,7 @@ const FILTERS: { id: ContentType; label: string }[] = [
 
 const ET_POPULAR_SEARCHES = [
   'ETICPA ATQ', 'VAT Ethiopia', 'income tax',
-  'trial balance', 'cost accounting', 'ERCA', 'audit',
+  'trial balance', 'cost accounting', 'Ethiopian tax', 'audit',
 ]
 const AB_POPULAR_SEARCHES = [
   'double entry', 'financial statements', 'cash flow',
