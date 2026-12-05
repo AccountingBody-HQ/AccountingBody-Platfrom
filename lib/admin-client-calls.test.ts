@@ -68,7 +68,8 @@ const clients = roots
 
 describe('admin screens call admin routes through the shared helper', () => {
   it('finds the admin screens', () => {
-    expect(clients.filter((client) => callsHelper(client.file)).length).toBeGreaterThanOrEqual(21)
+    // E5-1 (D415): 21 → 20 — the old Studio, Content Factory and Generate screens went; the Social posting tab came.
+    expect(clients.filter((client) => callsHelper(client.file)).length).toBeGreaterThanOrEqual(20)
   })
 
   it.each(clients.map((client) => [client.name, client.file] as const))('%s', (_name, file) => {

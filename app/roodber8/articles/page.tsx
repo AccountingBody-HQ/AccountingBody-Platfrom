@@ -3,7 +3,7 @@ import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { requireAdmin } from '@/lib/admin-auth'
-import { FileText, Sparkles, ExternalLink, FileJson, Search } from 'lucide-react'
+import { FileText, Layers, ExternalLink, FileJson, Search } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -226,10 +226,10 @@ export default async function ArticlesLibraryPage({
             style={{ background: 'rgba(212,160,23,0.12)', color: '#C9982A', border: '1px solid #C9982A' }}>
             <FileJson size={15} /> Import JSON
           </Link>
-          <Link href="/roodber8/content-factory"
+          <Link href="/roodber8/content-studio"
             className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
             style={{ background: '#C9982A', color: '#0C1A3D' }}>
-            <Sparkles size={15} /> Generate
+            <Layers size={15} /> Content Studio
           </Link>
         </div>
       </div>

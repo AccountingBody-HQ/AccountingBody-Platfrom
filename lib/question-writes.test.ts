@@ -608,7 +608,8 @@ describe('publish: an honest result', () => {
     expect(revalidated).toEqual([])
   })
 
-  it.each(['generate', 'import'])('the %s page shows the link warning in its success view', (name) => {
+  // E5-1 (D415): the generate page is gone; the import page keeps the warning.
+  it.each(['import'])('the %s page shows the link warning in its success view', (name) => {
     const source = readFileSync(join(process.cwd(), `app/${ADMIN}/questions/${name}/page.tsx`), 'utf8')
     expect(source).toContain('setPublishWarnings([data.linkWarning].filter(Boolean))')
     expect(source.split('publishWarnings.map(')).toHaveLength(2)

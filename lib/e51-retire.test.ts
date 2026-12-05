@@ -1,0 +1,67 @@
+// D414 + D415 (E5-1): the old content tools are removed — the old Studio page,
+// the Content Factory and Questions → Generate, with the server routes only they
+// used. Social posting is a Content Studio tab on the same route; the routes other
+// screens still use stay; Courses holds the course assembler in the menu.
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { getAdminPath } from './middleware-logic'
+
+const A = getAdminPath()
+const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), 'utf8')
+const there = (...p: string[]) => existsSync(join(process.cwd(), ...p))
+
+const REMOVED_PAGES = ['studio', 'content-factory', 'questions/generate']
+const REMOVED_ROUTES = ['content-factory/generate', 'content-factory/publish', 'questions/generate',
+  'studio/session', 'studio/references', 'studio/daily-articles', 'studio/article-content']
+const KEPT_ROUTES = ['studio/post-social', 'articles/lookup', 'articles/import', 'questions/import',
+  'course-factory/load-course', 'course-factory/save', 'course-factory/fetch-article', 'course-factory/delete-course']
+
+function navBlock(): string {
+  const shell = read('app', A, 'AdminShell.tsx')
+  const start = shell.indexOf('const NAV = [')
+  const end = shell.indexOf(']\n', start)
+  expect(start).toBeGreaterThan(-1)
+  return shell.slice(start, end)
+}
+
+describe('E5-1: the old content tools are removed (D414, D415)', () => {
+  it('the three old tool pages are gone', () => {
+    for (const p of REMOVED_PAGES) expect([p, there('app', A, ...p.split('/'), 'page.tsx')]).toEqual([p, false])
+  })
+
+  it('the server routes only they used are gone, and the routes other screens use stay', () => {
+    for (const r of REMOVED_ROUTES) expect([r, there('app', 'api', A, ...r.split('/'), 'route.ts')]).toEqual([r, false])
+    for (const r of KEPT_ROUTES) expect([r, there('app', 'api', A, ...r.split('/'), 'route.ts')]).toEqual([r, true])
+  })
+
+  it('the menu no longer lists the old Studio, the Content Factory or the Course Factory', () => {
+    const nav = navBlock()
+    for (const t of ['studio', 'content-factory', 'course-factory']) expect(nav).not.toContain(`href: '/${A}/${t}'`)
+    expect(nav).toContain(`href: '/${A}/content-studio'`)
+  })
+
+  it('Courses holds the course assembler in the menu', () => {
+    expect(navBlock()).toContain(`label: 'Courses',         sub: 'Assemble, manage and publish courses', alsoActive: '/${A}/course-factory'`)
+  })
+
+  it('no admin screen links to a removed tool', () => {
+    for (const page of [['AdminShell.tsx'], ['page.tsx'], ['questions', 'page.tsx'], ['articles', 'page.tsx'], ['courses', 'page.tsx']]) {
+      const text = read('app', A, ...page)
+      for (const t of REMOVED_PAGES) {
+        for (const q of ['"', "'"]) expect([page.join('/'), t, text.includes(`/${A}/${t}${q}`)]).toEqual([page.join('/'), t, false])
+      }
+    }
+    expect(read('app', A, 'page.tsx')).toContain(`href: "/${A}/content-studio"`)
+    expect(read('app', A, 'questions', 'page.tsx')).toContain(`href="/${A}/content-studio"`)
+    expect(read('app', A, 'articles', 'page.tsx')).toContain(`href="/${A}/content-studio"`)
+  })
+
+  it('the Content Studio page passes the existing social posting route to its new tab', () => {
+    expect(read('app', A, 'content-studio', 'page.tsx')).toContain(`socialUrl="/api/${A}/studio/post-social"`)
+  })
+
+  it('the locked AB Press still reads the course list through the Course Factory route', () => {
+    expect(read('app', A, 'ab-press', 'page.tsx')).toContain(`/api/${A}/course-factory/load-course?action=list`)
+  })
+})

@@ -126,6 +126,34 @@ const NEW: Record<string, string> = {
   upgradeWriting: 'Rewriting the note…',
   publishUpgrade: 'Publish the upgrade',
   upgradeChanged: 'This note changed while you were working. Nothing was changed. Find the note again, then check the output again.',
+  // E5-1 (D414): Social posting, moved from the old Studio page with its texts unchanged
+  tabSocial: 'Social posting',
+  socialHelp: 'Enter an Article ID or Question Set ID to generate and publish a post.',
+  socialIdPlaceholder: 'AB-ART-02017 or AB-QZ-00181',
+  socialIdInvalid: 'Enter a valid Article ID (AB-ART-XXXXX) or Question Set ID (AB-QZ-XXXXX)',
+  socialIdHint: 'Article IDs start with AB-ART- · Question Set IDs start with AB-QZ-',
+  socialFacebookMark: 'f',
+  socialFacebookTitle: 'Facebook — Accounting Body',
+  socialArticlePost: 'Article post',
+  socialQuestionsPost: 'Practice Questions post',
+  socialIncludeLink: 'Include link in post',
+  socialIncludeLinkHelp: 'Turn off if Facebook is suppressing your post. Post without link, then add the URL in the first comment.',
+  socialGenerate: 'Generate Post',
+  socialGenerating: 'Generating…',
+  socialPost: 'Post to Facebook',
+  socialPosting: 'Posting…',
+  socialRegenerate: 'Regenerate',
+  socialLinkReminder: 'Remember to add the article link as the first comment on this post.',
+  socialViewOnFacebook: 'View on Facebook',
+  socialPostAnother: 'Post another',
+  socialGenerateFailed: 'Failed to generate caption',
+  socialPostFailed: 'Failed to post to Facebook',
+  socialLinkedInMark: 'in',
+  socialLinkedInTitle: 'LinkedIn',
+  socialLinkedInBadge: 'Company page needed',
+  socialLinkedInHelp: 'Create a LinkedIn Company Page to enable direct posting. Until then, copy the caption and post manually.',
+  socialCopyLinkedIn: 'Copy caption + Open LinkedIn',
+  socialLinkedInWait: 'Generate a post first — the caption will be available here.',
   // ET-1 (shown to the owner by picture)
   eticpaGapsTitle: 'ETICPA modules with no study notes yet',
   eticpaGapsHelp: 'Make a note opens the notes tab with the level, module and subject filled in. You still choose the home site (EthioTax for Ethiopia-specific content).',
@@ -138,7 +166,7 @@ const APPROVED_FUNCTIONS = [
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
 const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions']
-const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded']
+const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text exactly', () => {
@@ -203,6 +231,8 @@ describe('the Content Studio wording', () => {
     expect(WORDING.explaining(7)).toBe('Explaining question 7')
     expect(WORDING.upgradeHome('ethiotax.com')).toBe('Home: ethiotax.com (unchanged).')
     expect(WORDING.upgraded('AB-ART-00042')).toBe('Upgraded: AB-ART-00042. Its address is unchanged and the old version is saved.')
+    expect(WORDING.socialPosted('123_456')).toBe('Posted successfully — ID: 123_456')
+    expect(WORDING.socialPosted(null)).toBe('Posted successfully')
     expect(WORDING.explainerWhere('Accruals')).toBe('Practice Questions › Accruals › Question explained · both sites')
     expect(WORDING.explainerHome('accountingbody.com')).toBe('Home: accountingbody.com, the same as its practice set.')
     expect(WORDING.explainerPublished('How to record an accrual', 'ethiotax.com')).toBe('Published: How to record an accrual. It is on both sites. Its home is ethiotax.com.')

@@ -10,6 +10,7 @@ import { LEVEL_OPTIONS, WORDING } from '@/lib/content-studio/wording'
 import ContentStudio from './ContentStudio'
 import ExplainMaker from './ExplainMaker'
 import NotesMaker from './NotesMaker'
+import SocialPoster from './SocialPoster'
 
 // As components/AdminSignedOutNotice.test.ts does: the test build uses the classic JSX form.
 vi.stubGlobal('React', React)
@@ -65,7 +66,7 @@ function strayTexts(file: ts.SourceFile): string[] {
 
 describe('the Content Studio screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['ContentStudio.tsx', 'ExplainMaker.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'UpgradeMaker.tsx', 'explain-view.ts', 'notes-view.ts', 'styles.ts', 'upgrade-view.ts', 'view.ts'])
+    expect(FILES.sort()).toEqual(['ContentStudio.tsx', 'ExplainMaker.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'UpgradeMaker.tsx', 'explain-view.ts', 'notes-view.ts', 'styles.ts', 'upgrade-view.ts', 'view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -86,19 +87,19 @@ describe('the Content Studio screen source', () => {
   })
 
   it('calls the server only through adminFetch', () => {
-    for (const file of ['ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx']) {
+    for (const file of ['ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'SocialPoster.tsx']) {
       const text = readFileSync(path.join(FOLDER, file), 'utf8')
       expect(text, file).toContain("from '@/lib/admin-fetch'")
       expect(text, file).not.toMatch(/(^|[^a-zA-Z])fetch\(/)
     }
-    for (const file of FILES.filter(f => !['ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx'].includes(f))) {
+    for (const file of FILES.filter(f => !['ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'SocialPoster.tsx'].includes(f))) {
       expect(readFileSync(path.join(FOLDER, file), 'utf8'), file).not.toMatch(/(^|[^a-zA-Z])fetch\(|adminFetch\(/)
     }
   })
 
   it('renders the first view with the approved texts', () => {
-    const html = renderToStaticMarkup(createElement(ContentStudio, { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish' }))
-    for (const text of [WORDING.pageTitle, WORDING.pageIntro, WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.planTitle]) {
+    const html = renderToStaticMarkup(createElement(ContentStudio, { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish', socialUrl: '/api/test/post-social' }))
+    for (const text of [WORDING.pageTitle, WORDING.pageIntro, WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabSocial, WORDING.planTitle]) {
       expect(html).toContain(text)
     }
   })
@@ -112,6 +113,18 @@ describe('the Content Studio screen source', () => {
     }
     for (const o of WORDING.typeOptions) expect(html).toContain(`>${o.label}</option>`)
     expect(html).not.toContain(WORDING.validAsAtLabel)
+  })
+
+  it('renders the social posting tab with the approved texts (D414), and nothing to post before a caption exists', () => {
+    const html = renderToStaticMarkup(createElement(SocialPoster, { socialUrl: '/api/test/post-social' }))
+    for (const text of [WORDING.tabSocial, WORDING.socialHelp, WORDING.socialIdPlaceholder, WORDING.socialIdHint, WORDING.socialFacebookTitle,
+      WORDING.socialIncludeLink, WORDING.socialIncludeLinkHelp, WORDING.socialGenerate, WORDING.socialLinkedInTitle, WORDING.socialLinkedInBadge,
+      WORDING.socialLinkedInHelp, WORDING.socialLinkedInWait]) {
+      expect(html).toContain(text.replace(/&/g, '&amp;').replace(/'/g, '&#x27;'))
+    }
+    for (const text of [WORDING.socialPost, WORDING.socialRegenerate, WORDING.socialCopyLinkedIn, WORDING.socialPostAnother]) {
+      expect(html).not.toContain(text.replace(/&/g, '&amp;'))
+    }
   })
 
   it('renders the explain tab with the approved texts, and nothing to make before a set is found', () => {

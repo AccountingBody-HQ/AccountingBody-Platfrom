@@ -436,18 +436,6 @@ const publishArticle = async () =>
     request('POST', 'articles/publish', { article: { title: 'Title', content: 'Body', slug: 'title' } }),
     { params: {} },
   )
-const publishGenerated = async () =>
-  (await api('content-factory/publish/route.ts')).POST(
-    request('POST', 'content-factory/publish', {
-      content: '# Heading\n\nSome text.',
-      topic: 'Topic',
-      qualification: 'ACCA',
-      contentType: 'Article',
-      canonicalOwner: 'accountingbody',
-      showOnSites: ['accountingbody'],
-    }),
-    { params: {} },
-  )
 const publishQuestions = async (articleSlug?: string) =>
   (await api('questions/publish/route.ts')).POST(
     request('POST', 'questions/publish', {
@@ -463,15 +451,6 @@ const articleAnswer = (contentId: string) => ({
   contentId,
   title: 'Title',
   slug: 'title',
-})
-const generatedAnswer = (contentId: string) => ({
-  success: true,
-  documentId: ID,
-  contentId,
-  title: 'Heading',
-  slug: 'heading',
-  showOnSites: ['accountingbody'],
-  canonicalOwner: 'accountingbody',
 })
 const questionsAnswer = (contentId: string) => ({
   success: true,
@@ -490,15 +469,6 @@ describe.each([
     last: 'AB-ART-00041',
     first: articleAnswer('AB-ART-00001'),
     next: articleAnswer('AB-ART-00042'),
-    writes: ['POST articles'],
-  },
-  {
-    name: 'generated article publish',
-    publish: () => publishGenerated(),
-    table: 'articles',
-    last: 'AB-ART-00041',
-    first: generatedAnswer('AB-ART-00001'),
-    next: generatedAnswer('AB-ART-00042'),
     writes: ['POST articles'],
   },
   {
@@ -608,56 +578,6 @@ describe('question set publish with a linked article', () => {
   })
 })
 
-// ── Studio session save ─────────────────────────────────────────────────────
-
-const SESSION_CHECK_FAILED = { error: 'Could not check this session. Nothing was saved.' }
-const saveSession = async () =>
-  (await api('studio/session/route.ts')).PATCH(request('PATCH', 'studio/session', { pq_tasks: [{ id: 'task' }] }), {
-    params: {},
-  })
-
-describe('studio session save', () => {
-  it("updates today's session when it exists, as before", async () => {
-    network.rows = { studio_sessions: [{ id: ID }] }
-    const result = await answer(saveSession)
-    expect(result).toEqual({
-      status: 200,
-      body: { session: { id: ID, updated_at: '2026-06-01T09:00:00.000Z', pq_tasks: [{ id: 'task' }] } },
-      requests: ['GET studio_sessions', 'PATCH studio_sessions'],
-      elapsed: 0,
-    })
-  })
-
-  it("creates today's session when there is none yet, as before", async () => {
-    const result = await answer(saveSession)
-    expect(result.status).toBe(200)
-    expect(result.requests).toEqual(['GET studio_sessions', 'POST studio_sessions'])
-    expect((network.calls[1].body as Row).session_date).toBe('2026-06-01')
-    expect((network.calls[1].body as Row).pq_tasks).toEqual([{ id: 'task' }])
-  })
-
-  it.each(['error', 'never'] as const)('saves nothing when the session cannot be checked (%s)', async (how) => {
-    network.rows = { studio_sessions: [{ id: ID }] }
-    network.fail = failOn('GET', 'studio_sessions', how)
-    expect(await answer(saveSession)).toEqual({
-      status: 500,
-      body: SESSION_CHECK_FAILED,
-      requests: ['GET studio_sessions'],
-      elapsed: how === 'never' ? LIMIT_MS : 0,
-    })
-  })
-
-  it('saves nothing when more than one session matches today', async () => {
-    network.rows = { studio_sessions: [{ id: ID }, { id: CHAPTER }] }
-    expect(await answer(saveSession)).toEqual({
-      status: 500,
-      body: SESSION_CHECK_FAILED,
-      requests: ['GET studio_sessions'],
-      elapsed: 0,
-    })
-  })
-})
-
 // ── Next position for new items ─────────────────────────────────────────────
 
 const NO_POSITION = { error: 'Could not work out the next position. Nothing was added.' }
@@ -676,11 +596,6 @@ const completeQuestion: Row = {
 }
 const addQuestion = (body: Row = completeQuestion) => async () =>
   (await api('questions/[setId]/route.ts')).POST(request('POST', `questions/${ID}`, body), { params: Promise.resolve({ setId: ID }) })
-const addReference = async () =>
-  (await api('studio/references/route.ts')).POST(
-    request('POST', 'studio/references', { label: 'BBC', url: 'https://bbc.com' }),
-    { params: {} },
-  )
 const courseAction = (body: Row) => async () =>
   (await api('courses/[courseId]/route.ts')).PATCH(request('PATCH', `courses/${ID}`, body), { params: Promise.resolve({ courseId: ID }) })
 
@@ -795,40 +710,6 @@ describe('question add', () => {
       body: NO_POSITION,
       requests: ['GET question_sets', 'GET questions'],
       elapsed: 0,
-    })
-  })
-})
-
-describe('reference add', () => {
-  it('places the new reference at the current count, as before', async () => {
-    network.counts = { studio_references: 3 }
-    const result = await answer(addReference)
-    expect(result.status).toBe(200)
-    expect(result.requests).toEqual(['HEAD studio_references', 'POST studio_references'])
-    expect((network.calls[1].body as Row).display_order).toBe(3)
-  })
-
-  it('places the first reference at 0, as before', async () => {
-    network.counts = { studio_references: 0 }
-    const result = await answer(addReference)
-    expect(result.status).toBe(200)
-    expect((network.calls[1].body as Row).display_order).toBe(0)
-  })
-
-  it('places a reference after the nine starting sources at 9, as before', async () => {
-    network.counts = { studio_references: 9 }
-    await answer(addReference)
-    expect((network.calls[1].body as Row).display_order).toBe(9)
-  })
-
-  it.each(['error', 'never'] as const)('adds nothing when the references cannot be counted (%s)', async (how) => {
-    network.counts = { studio_references: 3 }
-    network.fail = failOn('HEAD', 'studio_references', how)
-    expect(await answer(addReference)).toEqual({
-      status: 500,
-      body: NO_POSITION,
-      requests: ['HEAD studio_references'],
-      elapsed: how === 'never' ? LIMIT_MS : 0,
     })
   })
 })
@@ -985,9 +866,7 @@ describe.each<ListCheckCase>([
 
 describe('admin tools answer a signed-out request before reading', () => {
   it.each([
-    ['studio session save', saveSession],
     ['question add', addQuestion()],
-    ['reference add', addReference],
     ['course change', courseAction({ action: 'add_chapter' })],
   ])('%s', async (_name, call) => {
     session = 'not-a-session'

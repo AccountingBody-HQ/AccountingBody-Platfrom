@@ -357,25 +357,6 @@ const ROUTES: Route[] = [
     ['healthy list', { method: 'GET' }, 200, () => { db.tables.articles = [{ category: 'audit', category_title: 'Audit', status: 'published', platform: 'ab' }] }],
     ['empty list', { method: 'GET' }, 200],
   ]),
-  route('AI content generate', '/content-factory/generate', 'POST', () => undefined, [
-    { label: 'admin AI content generate failed', log: 'content-factory/generate error:', run: bodyProblem('/content-factory/generate', 'POST'), answer: { status: 500, body: error(PROBLEM) } },
-    {
-      label: 'admin AI content generate failed',
-      log: 'content-factory/generate error:',
-      run: (load, problem) => {
-        state.aiFails = problem
-        return call('/content-factory/generate', 'POST')(load, request({ method: 'POST', body: { contentType: 'article', qualification: 'ACCA', topic: 'Seed topic for a prompt' } }))
-      },
-      answer: { status: 500, body: error(PROBLEM) },
-    },
-  ], [
-    ['missing fields', { method: 'POST', body: {} }, 400],
-  ]),
-  route('AI content publish', '/content-factory/publish', 'POST', () => undefined, [
-    { label: 'admin AI content publish failed', log: 'content-factory/publish error:', run: bodyProblem('/content-factory/publish', 'POST'), answer: { status: 500, body: error(PROBLEM) } },
-  ], [
-    ['missing fields', { method: 'POST', body: {} }, 400],
-  ]),
   route('course factory delete', '/course-factory/delete-course', 'DELETE', () => undefined, [
     { label: 'admin course factory delete failed', log: null, run: bodyProblem('/course-factory/delete-course', 'DELETE'), answer: { status: 500, body: error(PROBLEM) } },
   ], [
@@ -522,18 +503,6 @@ const ROUTES: Route[] = [
     ['missing slug', { method: 'POST', body: {} }, 400],
     ['not an object', { method: 'POST', body: '1' }, 400],
   ]),
-  route('AI question generate', '/questions/generate', 'POST', () => undefined, [
-    { label: 'admin AI question generate failed', log: 'questions/generate error:', run: bodyProblem('/questions/generate', 'POST'), answer: { status: 500, body: error(PROBLEM) } },
-    {
-      label: 'admin AI question generate failed',
-      log: 'questions/generate error:',
-      run: (load, problem) => {
-        state.aiFails = problem
-        return call('/questions/generate', 'POST')(load, request({ method: 'POST', body: { topic: 'Seed topic for a prompt', count: 1 } }))
-      },
-      answer: { status: 500, body: error(PROBLEM) },
-    },
-  ], []),
   route('question set publish', '/questions/publish', 'POST', () => undefined, [
     { label: 'admin question set publish failed', log: 'questions/publish error:', run: bodyProblem('/questions/publish', 'POST'), answer: { status: 500, body: error(PROBLEM) } },
   ], [
@@ -712,22 +681,6 @@ describe('sign-in', () => {
   })
 })
 
-describe('AI routes', () => {
-  it.each([
-    ['/content-factory/generate', { contentType: 'article', qualification: 'ACCA', topic: 'Seed topic for a prompt' }, 'admin AI content generate failed'],
-    ['/questions/generate', { topic: 'Seed topic for a prompt', count: 1 }, 'admin AI question generate failed'],
-  ])('%s sends only the caught problem with an AI failure, never the prompt or request', async (suffix, body, label) => {
-    const problem = new Error(PROBLEM)
-    state.aiFails = problem
-    const { POST } = await loadCurrent(suffix)
-    await POST(request({ method: 'POST', body }))
-    expect(state.ai).toHaveLength(1)
-    expect(JSON.stringify(state.ai)).toContain('Seed topic for a prompt')
-    expect(state.reports).toStrictEqual([[label, problem, { area: 'admin' }]])
-    expect(state.reports[0][1]).toBe(problem)
-  })
-})
-
 // ── Source checks ───────────────────────────────────────────────────────────
 
 const ROOT = process.cwd()
@@ -765,8 +718,6 @@ const SOURCES: [string, (string | null)[]][] = [
   ['/articles/publish', ['admin article publish failed']],
   ['/articles/search', ['admin article search failed']],
   ['/categories', ['admin category list failed']],
-  ['/content-factory/generate', ['admin AI content generate failed']],
-  ['/content-factory/publish', ['admin AI content publish failed']],
   ['/course-factory/delete-course', ['admin course factory delete failed']],
   ['/course-factory/save', ['admin course save request unreadable', 'admin course save failed']],
   ['/courses/[courseId]', ['admin course update request unreadable', 'admin course delete failed']],
@@ -777,7 +728,6 @@ const SOURCES: [string, (string | null)[]][] = [
   ['/providers/[slug]/preview', ['admin provider preview request unreadable', 'admin provider preview adapter missing', 'admin provider preview failed']],
   ['/providers/[slug]/trigger', ['admin provider run start failed']],
   ['/providers/create', ['admin provider create request unreadable']],
-  ['/questions/generate', ['admin AI question generate failed']],
   ['/questions/publish', ['admin question set publish failed']],
   ['/reply', ['admin reply email failed']],
   ['/articles/import', [null]],
@@ -825,7 +775,8 @@ describe('admin route sources', () => {
     const calls = ['app', 'lib', 'components']
       .flatMap(walk)
       .flatMap((file) => readFileSync(join(ROOT, file), 'utf8').match(/reportServerError\([^)]*area: ['"]admin['"][^)]*\)/g) ?? [])
-    expect(calls).toHaveLength(46)
+    // E5-1 (D415): 46 → 43 — the removed content-factory generate/publish and questions/generate routes each reported once.
+    expect(calls).toHaveLength(43)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

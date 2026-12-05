@@ -6,7 +6,7 @@ import { getAllProviders } from "@/lib/providers"
 import { requireAdmin } from "@/lib/admin-auth"
 import {
   Mail, Users, HelpCircle, Building2, Briefcase,
-  ArrowRight, TrendingUp, Factory, Inbox, BookOpen, FileText, Sparkles, Server
+  ArrowRight, TrendingUp, Inbox, BookOpen, FileText, Layers, Server
 } from "lucide-react"
 
 export const dynamic = "force-dynamic"
@@ -240,17 +240,15 @@ export default async function AdminCommandCentre() {
 
   const QUICK_ACTIONS = [
     { label: "Provider Pipeline",  sub: "Manage job data sources",  href: "/roodber8/providers",       icon: Server,      color: "#60a5fa" },
-    { label: "Content Studio",     sub: "Daily refresh workflow",   href: "/roodber8/studio",          icon: Sparkles,    color: "#C9982A" },
+    { label: "Content Studio",     sub: "Plan, make and check content", href: "/roodber8/content-studio", icon: Layers, color: "#C9982A" },
     { label: "View Submissions",   sub: "Help & contact forms",     href: "/roodber8/submissions",     icon: Inbox,       color: "#3b82f6" },
     { label: "Manage Subscribers", sub: "Email list & CSV export",  href: "/roodber8/subscribers",     icon: Users,       color: "#10b981" },
-    { label: "Content Factory",    sub: "Generate AI study content",href: "/roodber8/content-factory", icon: Factory,     color: "#f59e0b" },
     { label: "Jobs & Firms",       sub: "Listings & applications",  href: "/roodber8/jobs-firms",      icon: Briefcase,   color: "#8b5cf6" },
     { label: "Manage Jobs",        sub: "Approve, reject & feature listings", href: "/roodber8/jobs",  icon: Briefcase,   color: "#60a5fa" },
     { label: "Post a Job",         sub: "Public employer posting form", href: "/jobs/post-a-job",      icon: Briefcase,   color: "#C9982A", external: true },
-    { label: "Questions",          sub: "Generate practice questions",href: "/roodber8/questions",       icon: HelpCircle,  color: "#C9982A" },
+    { label: "Questions",          sub: "Manage and publish question sets", href: "/roodber8/questions",       icon: HelpCircle,  color: "#C9982A" },
     { label: "Articles",           sub: "Manage and import study content", href: "/roodber8/articles",   icon: FileText,    color: "#C9982A" },
-    { label: "Courses",            sub: "Manage and publish structured courses", href: "/roodber8/courses", icon: BookOpen, color: "#14b4a3" },
-    { label: "Course Factory",     sub: "Assemble structured courses", href: "/roodber8/course-factory",  icon: Factory,     color: "#14b4a3" },
+    { label: "Courses",            sub: "Assemble, manage and publish courses", href: "/roodber8/courses", icon: BookOpen, color: "#14b4a3" },
     { label: "AB Press",           sub: "Generate KDP-ready study books", href: "/roodber8/ab-press",        icon: BookOpen,    color: "#C9982A" },
   ]
 

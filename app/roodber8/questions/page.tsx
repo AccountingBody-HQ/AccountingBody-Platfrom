@@ -4,7 +4,7 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { requireAdmin } from '@/lib/admin-auth'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import {
-  BookOpen, Plus, ExternalLink, CheckCircle2, FileText,
+  BookOpen, ExternalLink, CheckCircle2, FileText,
   Layers, PenLine, FileJson, Search
 } from 'lucide-react'
 
@@ -181,10 +181,10 @@ export default async function QuestionsLibraryPage({
             style={{ background: 'rgba(212,160,23,0.12)', color: '#C9982A', border: '1px solid #C9982A' }}>
             <FileJson size={15} /> Import JSON
           </Link>
-          <Link href="/roodber8/questions/generate"
+          <Link href="/roodber8/content-studio"
             className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
             style={{ background: '#C9982A', color: '#0C1A3D' }}>
-            <Plus size={15} /> Generate Questions
+            <Layers size={15} /> Content Studio
           </Link>
         </div>
       </div>
@@ -263,11 +263,11 @@ export default async function QuestionsLibraryPage({
           <div className="px-6 py-20 text-center">
             <BookOpen size={32} style={{ color: '#1a2238' }} className="mx-auto mb-4" />
             <p className="text-white font-semibold mb-2">No question sets yet</p>
-            <p className="text-sm mb-6" style={{ color: '#334155' }}>Generate your first set using the button above.</p>
-            <Link href="/roodber8/questions/generate"
+            <p className="text-sm mb-6" style={{ color: '#334155' }}>Make your first set in the Content Studio.</p>
+            <Link href="/roodber8/content-studio"
               className="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
               style={{ background: '#C9982A', color: '#0C1A3D' }}>
-              <Plus size={14} /> Generate Questions
+              <Layers size={14} /> Open the Content Studio
             </Link>
           </div>
         ) : (

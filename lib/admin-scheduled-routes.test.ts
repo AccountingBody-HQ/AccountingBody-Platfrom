@@ -486,33 +486,6 @@ const scenarios: Scenario[] = [
     },
   },
   {
-    name: 'reference list',
-    context: 'admin',
-    rows: { studio_references: [{ id: ID, label: 'BBC', url: 'https://bbc.com', category: 'news', display_order: 1 }] },
-    call: async () => (await api('studio/references/route.ts')).GET(request('GET', adminPath('studio/references')), { params: {} }),
-    healthy: {
-      status: 200,
-      body: { references: [{ id: ID, label: 'BBC', url: 'https://bbc.com', category: 'news', display_order: 1 }] },
-      dbRequests: 1,
-    },
-    stalled: { waits: 1, status: 500, body: { error: 'Failed to fetch references' }, dbRequests: 1 },
-  },
-  {
-    name: 'reference add',
-    context: 'admin',
-    call: async () =>
-      (await api('studio/references/route.ts')).POST(
-        request('POST', adminPath('studio/references'), { label: 'BBC', url: 'https://bbc.com' }),
-        { params: {} },
-      ),
-    healthy: {
-      status: 200,
-      body: { reference: { id: ID, label: 'BBC', url: 'https://bbc.com', category: 'news', display_order: 3 } },
-      dbRequests: 2,
-    },
-    stalled: { waits: 1, status: 500, body: { error: 'Could not work out the next position. Nothing was added.' }, dbRequests: 1 },
-  },
-  {
     name: 'submission delete',
     context: 'admin',
     call: async () =>
@@ -689,7 +662,7 @@ describe('admin, scheduled and import routes', () => {
   it('an admin API route answers a signed-out request before any database request', async () => {
     session = 'not-a-session'
     const result = await answer(async () =>
-      (await api('studio/references/route.ts')).GET(request('GET', adminPath('studio/references')), { params: {} }),
+      (await api('categories/route.ts')).GET(request('GET', adminPath('categories')), { params: {} }),
     )
     expectAnswer(result, { status: 401, body: { error: 'Signed out' }, dbRequests: 0 })
   })
