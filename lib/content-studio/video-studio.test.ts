@@ -111,9 +111,32 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
   it('carries the tested kit byte for byte, with its pinned fingerprint', () => {
     expect(between('abkit.py')).toBe(VIDEO_KIT_PY.trimEnd())
     expect(createHash('sha256').update(VIDEO_KIT_PY).digest('hex').slice(0, 16)).toBe(VIDEO_KIT_SHA16)
-    expect(VIDEO_KIT_SHA16).toBe('607e758147748d00')
+    expect(VIDEO_KIT_SHA16).toBe('ee142d94a91e1cba')
     expect(text).toContain(`the first 16 characters of its SHA-256 must be ${VIDEO_KIT_SHA16}`)
     expect(between('example-scenes.py')).toBe(VIDEO_KIT_EXAMPLE.trimEnd())
+  })
+
+  it('the style example calls only helpers that the kit or the example itself defines (MV-1c, L662)', () => {
+    const names = (text: string, pattern: RegExp) => Array.from(text.matchAll(pattern), m => m[1])
+    const defined = new Set(names(VIDEO_KIT_PY + '\n' + VIDEO_KIT_EXAMPLE, /^def ([a-z_]\w*)\(/gm))
+    const called = names(VIDEO_KIT_EXAMPLE, /\b([a-z_]\w*)\(f, t\b/g).filter((name, i, all) => all.indexOf(name) === i)
+    expect(called).toEqual(expect.arrayContaining(['header', 'callout', 'money_row']))
+    expect(called.filter(name => !defined.has(name))).toEqual([])
+    expect(defined.has('callout') && defined.has('card')).toBe(true)
+  })
+
+  it('the kit checks the downloads against the exact files of the approved lessons, then makes the fonts (MV-1c)', () => {
+    for (const line of [
+      "f'{MODELS}/kokoro-v1.0.onnx': '7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5',",
+      "f'{MODELS}/voices-v1.0.bin': 'bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d',",
+      "f'{FONTS}/dm-serif-display-latin-400-normal.woff2': 'fdf61e20fd2c0108e0ea28da4daca0035205b4b7fc031a3974b865b704de160a',",
+      "f'{FONTS}/dm-sans-latin-opsz-normal.woff2': 'ca72d2bcea8f4daa783dbdfa2d9b46068c3ce38168e05918fb867aa453b4f890',",
+    ]) expect(VIDEO_KIT_PY).toContain(line)
+    expect(VIDEO_KIT_PY).toContain("if sys.argv[1] == 'setup': setup(); sys.exit(0)")
+    expect(text).toContain('- python3 abkit.py setup  — it checks the four downloads against the exact files the approved lessons were made with, then makes the .ttf fonts. It must end with setup|done.')
+    expect(text.indexOf('- python3 abkit.py setup')).toBeGreaterThan(text.indexOf('- Write abkit.py exactly as given at the end'))
+    expect(text).not.toContain('fontTools: TTFont')
+    expect(text).not.toContain('Platfrom/main/')
   })
 
   it('carries the checked script exactly, as the kit reads it', () => {
@@ -127,8 +150,8 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
 
   it('keeps the fixed steps: the sites\' own fonts and the voice from public sources, drawing by hand, previews, quality checks and the human listen', () => {
     for (const line of [
-      'https://raw.githubusercontent.com/AccountingBody-HQ/AccountingBody-Platfrom/main/app/_fonts/dm-serif-display-latin-400-normal.woff2',
-      'https://raw.githubusercontent.com/AccountingBody-HQ/AccountingBody-Platfrom/main/app/_fonts/dm-sans-latin-opsz-normal.woff2',
+      'https://raw.githubusercontent.com/AccountingBody-HQ/AccountingBody-Platfrom/9ddfa405605db0b685d9bdfe3c084de906d65800/app/_fonts/dm-serif-display-latin-400-normal.woff2',
+      'https://raw.githubusercontent.com/AccountingBody-HQ/AccountingBody-Platfrom/9ddfa405605db0b685d9bdfe3c084de906d65800/app/_fonts/dm-sans-latin-opsz-normal.woff2',
       'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx',
       'Never use any other font',
       'Draw each scene BY HAND for what it says',

@@ -122,7 +122,8 @@ export function fileStemOf(title: string): string {
   return stem || 'lesson'
 }
 
-const RAW = 'https://raw.githubusercontent.com/AccountingBody-HQ/AccountingBody-Platfrom/main/app/_fonts'
+// Pinned to a commit (MV-1c), so the fonts cannot change under a render; abkit.py setup checks them.
+const RAW = 'https://raw.githubusercontent.com/AccountingBody-HQ/AccountingBody-Platfrom/9ddfa405605db0b685d9bdfe3c084de906d65800/app/_fonts'
 const MODEL_RELEASE = 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0'
 
 /** The checked script as the kit reads it (script.json). */
@@ -162,8 +163,9 @@ export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'ti
     'STEP 1 — SET UP (in your workspace)',
     '- pip install kokoro-onnx soundfile fonttools brotli (add --break-system-packages if pip asks).',
     `- Download the voice model into a folder called models: ${MODEL_RELEASE}/kokoro-v1.0.onnx and ${MODEL_RELEASE}/voices-v1.0.bin`,
-    `- Download the sites' own fonts and convert them to .ttf in a folder called fonts (fontTools: TTFont(woff2); font.flavor = None; save): ${RAW}/dm-serif-display-latin-400-normal.woff2 → fonts/dm-serif-display-latin-400-normal.ttf, and ${RAW}/dm-sans-latin-opsz-normal.woff2 → fonts/dm-sans-latin-opsz-normal.ttf. Never use any other font; if a download fails, stop and tell me.`,
+    `- Download the sites' own fonts into a folder called fonts, keeping their names: ${RAW}/dm-serif-display-latin-400-normal.woff2 and ${RAW}/dm-sans-latin-opsz-normal.woff2. Never use any other font; if a download fails, stop and tell me.`,
     `- Write abkit.py exactly as given at the end, then check: the first 16 characters of its SHA-256 must be ${VIDEO_KIT_SHA16}. Different → write it again; still different → stop and tell me.`,
+    '- python3 abkit.py setup  — it checks the four downloads against the exact files the approved lessons were made with, then makes the .ttf fonts. It must end with setup|done. If it says a file is missing or different, download that file again; still different → stop and tell me.',
     '- Write script.json exactly as given at the end.',
     '',
     'STEP 2 — RECORD THE VOICE',
@@ -173,7 +175,7 @@ export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'ti
     `- Start with: from abkit import *  — then one function per scene, s01 to s${String(n).padStart(2, '0')}, each def sNN(f, t), drawing that scene at time t (seconds from its start). The kit adds the logo, the scene counter, the fade between scenes and the end card.`,
     '- Draw each scene BY HAND for what it says, as a motion designer would, never as a generic template: a diagram for a relationship (nodes joined by arrows that draw themselves), circles for a set of ideas, a line that fills step by step for a process, two panels for a comparison, rows whose figures count up as they are spoken for a worked example, gold ticks for the recap. Use the layout name only as a starting point.',
     '- Every element appears exactly with its cue: p = ap(t, c(cue)) gives its entrance (fade and rise, 0.6 s, ease-out); nothing is on screen before it is spoken, and once it lands it stays still. Narration lines without an element add nothing new to the screen.',
-    '- Use only the kit\'s helpers, colours (NAVY, CARD, CARD2, TEXT, MUTED, DIM, GOLD, GOLD_SOFT) and fonts: font(weight, size) for DM Sans, font(\'Regular\', size, True) for DM Serif Display titles. Gold is for accents, lines, ticks, kickers and key figures, never for small body text. header(f, t, kicker, heading) on every scene except the title card.',
+    '- Use only the kit\'s helpers (card and callout among them), colours (NAVY, CARD, CARD2, TEXT, MUTED, DIM, GOLD, GOLD_SOFT) and fonts: font(weight, size) for DM Sans, font(\'Regular\', size, True) for DM Serif Display titles. Gold is for accents, lines, ticks, kickers and key figures, never for small body text. header(f, t, kicker, heading) on every scene except the title card.',
     '- Show every kicker, heading, subheading and element text exactly as written in script.json, and nothing more. Keep 120 px side margins, titles at least 56 px, body text at least 26 px, and give text room: nothing touches an edge or overlaps.',
     '- The quick-check scene shows the question large in a gold-edged panel, and the answer appears with its cue (the kit leaves a three-second pause just before it).',
     '- An example of the drawing style, from a proven lesson (do not copy it; draw for THIS lesson):',
