@@ -18,6 +18,7 @@ import {
   parseVideoChoices,
   parseVoice,
   productionPrompt,
+  seriesOf,
   spokenSeconds,
   taggedLink,
   videoBrief,
@@ -111,7 +112,7 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
   it('carries the tested kit byte for byte, with its pinned fingerprint', () => {
     expect(between('abkit.py')).toBe(VIDEO_KIT_PY.trimEnd())
     expect(createHash('sha256').update(VIDEO_KIT_PY).digest('hex').slice(0, 16)).toBe(VIDEO_KIT_SHA16)
-    expect(VIDEO_KIT_SHA16).toBe('ee142d94a91e1cba')
+    expect(VIDEO_KIT_SHA16).toBe('b3a64d26e7506542')
     expect(text).toContain(`the first 16 characters of its SHA-256 must be ${VIDEO_KIT_SHA16}`)
     expect(between('example-scenes.py')).toBe(VIDEO_KIT_EXAMPLE.trimEnd())
   })
@@ -141,10 +142,12 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
 
   it('carries the checked script exactly, as the kit reads it', () => {
     const json = between('script.json')
-    expect(json).toBe(kitScript(output))
-    const parsed = JSON.parse(json) as { title: string; fileStem: string; script: { scenes: unknown[] } }
+    expect(json).toBe(kitScript(output, 'Financial Accounting'))
+    const parsed = JSON.parse(json) as { title: string; fileStem: string; thumbnailText: string; series: string; script: { scenes: unknown[] } }
     expect(parsed.title).toBe(output.title)
     expect(parsed.fileStem).toBe('how-to-record-and-reverse-an-accrual')
+    expect(parsed.thumbnailText).toBe(output.script.thumbnailText)
+    expect(parsed.series).toBe('Financial Accounting')
     expect(parsed.script.scenes).toEqual(SCRIPT_SCENES)
   })
 
@@ -158,7 +161,7 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
       'nothing is on screen before it is spoken, and once it lands it stays still',
       'Show every kicker, heading, subheading and element text exactly as written in script.json',
       'STEP 4 — CHECK BEFORE RENDERING',
-      '(-14 LUFS within 1 LU, true peak no higher than -1.5 dB)',
+      '(-14 LUFS within 0.5 LU, true peak no higher than -1.5 dB)',
       'Tell me plainly that you cannot listen to audio.',
       'Do not change the kit, the script or any spoken or on-screen word',
     ]) expect(text).toContain(line)
@@ -174,6 +177,38 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
     expect(text.split(HONEST_LINE.video)).toHaveLength(2)
     expect(text.split(HONEST_LINE.podcast)).toHaveLength(2)
     expect(text).not.toMatch(/17014642|Shelton Street|registered office|company number/i)
+  })
+
+  it('the voice is given its own sound notation; abbreviations are said letter by letter, never spaced into "A I" (V-2, D432)', () => {
+    expect(VIDEO_KIT_PY).toContain("'e^ɪ': 'A'")
+    expect(VIDEO_KIT_PY).toContain("WORDS = {'GAAP': 'ɡˈæp', 'VAT': 'vˈæt',")
+    expect(VIDEO_KIT_PY).toContain('audio, sr = k.create(phonemes(line, lang), voice=name, speed=SPEED, lang=lang, is_phonemes=True)')
+    expect(VIDEO_KIT_PY).not.toContain('speakable(')
+    expect(VIDEO_KIT_PY).not.toContain("' '.join(m.group(1))")
+    expect(text).toContain('- pip install kokoro-onnx soundfile fonttools brotli pillow numpy (add --break-system-packages if pip asks).')
+  })
+
+  it('the brand lockup at the website\'s ratio, the web address top-right, even captions and exact loudness (V-2, D431)', () => {
+    expect(VIDEO_KIT_PY).toContain("logo(f, 120, mid - 10.5, 1.05, col); f.text(150, mid, 'Accounting Body®', fo, col, 'lm')")
+    expect(VIDEO_KIT_PY).toContain("if i < n - 1: f.text(1800, mid, 'accountingbody.com', font('Medium', 22), MUTED, 'rm')")
+    expect(VIDEO_KIT_PY).not.toContain("f'{i:02d} / {n-2:02d}'")
+    expect(VIDEO_KIT_PY).toContain('def _blocks(words):')
+    expect(VIDEO_KIT_PY).toContain('alimiter=limit=0.6')
+    expect(VIDEO_KIT_PY).toContain(':linear=true"')
+    expect(text).toContain('The kit adds the logo, the web address, the fade between scenes and the end card.')
+    expect(text).not.toContain('scene counter')
+  })
+
+  it('makes the series thumbnail from the kit, with the subject and the lesson\'s own picture (V-2, D431)', () => {
+    expect(VIDEO_KIT_PY).toContain("elif cmd == 'thumbnail': thumbnail(script)")
+    expect(VIDEO_KIT_PY).toContain('scenes.thumb(f, 740, 170, 480, 380)')
+    expect(VIDEO_KIT_EXAMPLE).toContain('def thumb(f, x, y, w, h):')
+    expect(text).toContain(`- python3 abkit.py thumbnail script.json → how-to-record-and-reverse-an-accrual-thumbnail.png (1280x720, the series template: the logo, the subject "Financial Accounting", the words "${output.script.thumbnailText}", your thumb picture and the web address).`)
+    expect(text).toContain('- Last, def thumb(f, x, y, w, h): one simple picture for the thumbnail, drawn from THIS lesson in gold line work')
+    expect(seriesOf('taxation')).toBe('Tax')
+    expect(seriesOf('audit-assurance')).toBe('Audit and Assurance')
+    expect(seriesOf('ifrs-updates')).toBe('Ifrs Updates')
+    expect(seriesOf('')).toBe('')
   })
 
   it('writes the upload pack: chapters from the render, tagged links for each outlet', () => {
