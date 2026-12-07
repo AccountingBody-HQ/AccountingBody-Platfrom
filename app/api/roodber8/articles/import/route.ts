@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { normaliseArticle, validateNormalisedArticle } from '@/lib/article-normaliser'
+import { importCategories } from '@/lib/subject-choices'
+import { readSubjects } from '@/lib/subjects'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -26,8 +28,10 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    // Run the normaliser — throws on unrecoverable parse failure
-    const { article, changes, warnings } = normaliseArticle(rawJson)
+    // Run the normaliser — throws on unrecoverable parse failure. It also
+    // matches the subjects added in the admin Subjects screen (S-1c); the
+    // list read never throws (the built-in list when the table cannot be read).
+    const { article, changes, warnings } = normaliseArticle(rawJson, importCategories(await readSubjects()))
 
     // Validate for publish-readiness
     const validationErrors = validateNormalisedArticle(article)

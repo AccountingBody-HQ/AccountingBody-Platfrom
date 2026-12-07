@@ -3,6 +3,8 @@
 
 import { useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
+import { categoryChoices } from '@/lib/subject-choices'
+import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import Link from 'next/link'
 import {
   ArrowLeft, Upload, CheckCircle2, AlertTriangle,
@@ -70,18 +72,8 @@ const DIFF_STYLE: Record<string, { bg: string; color: string; border: string }> 
   advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#ef4444', border: 'rgba(239,68,68,0.2)'   },
 }
 
-const KNOWN_CATEGORIES = [
-  { slug: 'financial-accounting',  label: 'Financial Accounting' },
-  { slug: 'management-accounting', label: 'Management Accounting' },
-  { slug: 'financial-management',  label: 'Financial Management' },
-  { slug: 'audit-assurance',       label: 'Audit & Assurance' },
-  { slug: 'taxation',              label: 'Taxation' },
-  { slug: 'business-management',   label: 'Business Management' },
-  { slug: 'economics',             label: 'Economics' },
-  { slug: 'financial-market',      label: 'Financial Market' },
-  { slug: 'cryptocurrency',        label: 'Cryptocurrency' },
-  { slug: 'tools-templates',       label: 'Tools & Templates' },
-]
+// The category buttons follow the admin Subjects list (S-1c): today's ten as
+// before, then any subject added there (lib/subject-choices.ts).
 
 const EXAM_BODIES  = ['acca', 'cima', 'icaew', 'aat', 'eticpa']
 const DIFFICULTIES = ['beginner', 'intermediate', 'advanced']
@@ -143,6 +135,10 @@ export default function ImportArticlePage() {
   const [publishError, setPublishError]   = useState('')
   const [publishedSlug, setPublishedSlug] = useState('')
 
+  const subjects = useSubjectsList('/api/roodber8/subjects')
+  // The category the import found keeps its button, even for a hidden subject.
+  const choices = categoryChoices(subjects, result?.article.category ?? '')
+
   async function handleParse() {
     if (!rawJson.trim()) { setParseError('Paste your JSON first'); return }
     setParsing(true); setParseError('')
@@ -180,7 +176,7 @@ export default function ImportArticlePage() {
     if (!result) return
     setPublishing(true); setPublishError('')
 
-    const selectedCategory = KNOWN_CATEGORIES.find(c => c.slug === metaCategory)
+    const selectedCategory = choices.find(c => c.slug === metaCategory)
 
     // Merge edited metadata back into the normalised article before publishing
     const articleToPublish: NormalisedArticle = {
@@ -452,7 +448,7 @@ export default function ImportArticlePage() {
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Category</p>
               <div className="grid grid-cols-3 gap-2">
-                {KNOWN_CATEGORIES.map(cat => (
+                {choices.map(cat => (
                   <button key={cat.slug} onClick={() => setMetaCategory(cat.slug)}
                     className="px-3 py-1.5 rounded-lg text-xs font-semibold text-left"
                     style={metaCategory === cat.slug ? C.active : C.idle}>
