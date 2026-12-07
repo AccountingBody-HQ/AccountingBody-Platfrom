@@ -22,7 +22,7 @@ const APPROVED: Record<string, string> = {
   showMore: 'Show 10 more',
   planFailed: 'Could not read the plan. Please try again.',
   noteBoxTitle: 'Study note',
-  noteHelp: "Type the study note's ID (AB-ART-…). The questions are written from this note and linked to it.",
+  noteHelp: "Type the study note's ID (AB-ART-…), its address, or a few words of its title. The questions are written from this note and linked to it.",
   findNote: 'Find note',
   notFound: 'No published study note has that ID.',
   count10: '10 questions',
@@ -61,7 +61,7 @@ const APPROVED: Record<string, string> = {
   moduleNone: 'None',
   moduleHelp: 'For ETICPA levels: the module the note belongs to. ETICPA notes follow Ethiopian rules; all others follow UK and IFRS rules.',
   sourceLabel: 'Based on a study note (optional)',
-  sourceHelp: "Type a study note's ID to write from it. Leave it empty to write from the topic.",
+  sourceHelp: "Type a study note's ID, its address, or a few words of its title, then Find. Leave it empty to write from the topic.",
   titleLabel: 'Title',
   whereLabel: 'Where it goes',
   previewPage: 'Preview the page',
@@ -109,7 +109,6 @@ const NEW: Record<string, string> = {
   setHelp: "Type the practice set's ID (AB-QZ-…), its address, or a few words of its title.",
   findSet: 'Find set',
   setNotFound: 'No published practice set matches that.',
-  setChoose: 'More than one set matches. Choose one:',
   questionsTitle: 'Questions in this set',
   questionsHelp: 'Choose a question to explain. Each question can have one explainer, on its own page.',
   explained: 'Explained',
@@ -124,15 +123,15 @@ const NEW: Record<string, string> = {
   // D410 (shown to the owner by picture)
   notesModeNew: 'Make a new note',
   notesModeUpgrade: 'Upgrade an existing note',
-  upgradeHelp: "Type the study note's ID (AB-ART-…). It is rewritten in the new format from its own text. Its title, address and practice set stay the same.",
+  upgradeHelp: "Type the study note's ID (AB-ART-…), its address, or a few words of its title. It is rewritten in the new format from its own text. Its title, address and practice set stay the same.",
   titleKept: 'Title (kept)',
   upgradeWriting: 'Rewriting the note…',
   publishUpgrade: 'Publish the upgrade',
   upgradeChanged: 'This note changed while you were working. Nothing was changed. Find the note again, then check the output again.',
   // E5-1 (D414): Social posting, moved from the old Studio page with its texts unchanged
   tabSocial: 'Social posting',
-  socialHelp: 'Enter an Article ID or Question Set ID to generate and publish a post.',
-  socialIdPlaceholder: 'AB-ART-02017 or AB-QZ-00181',
+  socialHelp: 'Enter an Article ID or Question Set ID to generate and publish a post. Not sure of the ID? Type a few words of the title and press Find.',
+  socialIdPlaceholder: 'AB-ART-02017, AB-QZ-00181 or title words',
   socialIdInvalid: 'Enter a valid Article ID (AB-ART-XXXXX) or Question Set ID (AB-QZ-XXXXX)',
   socialIdHint: 'Article IDs start with AB-ART- · Question Set IDs start with AB-QZ-',
   socialFacebookMark: 'f',
@@ -169,7 +168,7 @@ const NEW: Record<string, string> = {
   eticpaCpaWaits: 'CPA: waits for the full CPA syllabus.',
   // MV-1 (D427, approved by picture)
   tabVideo: 'Video and podcast',
-  videoHelp: "Type the study note's ID (AB-ART-…). The lesson is written from this note only, as one video that is also a podcast episode.",
+  videoHelp: "Type the study note's ID (AB-ART-…), its address, or a few words of its title. The lesson is written from this note only, as one video that is also a podcast episode.",
   videoEthioTaxParked: 'Videos for EthioTax notes are not made yet. Choose an Accounting Body note.',
   videoLengthLabel: 'Length',
   videoLengthHelp: 'How long the video and the episode will be.',
@@ -199,6 +198,13 @@ const NEW: Record<string, string> = {
   planSearchClear: 'Clear search',
   planSearchHelp: 'Searches every study note without a practice set, not only the ones shown below.',
   planNoResults: 'No study note without a practice set matches this search. Notes that already have a practice set are not in the plan.',
+  // P-2 (D434): the one search in every Content Studio box that asks for an ID
+  findButton: 'Find',
+  findChoose: 'More than one matches. Choose one:',
+  findChooseButton: 'Choose',
+  findNone: 'Nothing published matches that. Try other words, or the ID.',
+  findMore: 'Only the first 10 are shown. Add a word to narrow the search.',
+  findKindSet: 'Practice set',
 }
 
 const APPROVED_FUNCTIONS = [
@@ -207,7 +213,7 @@ const APPROVED_FUNCTIONS = [
 ]
 const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
 const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
-  'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes']
+  'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text exactly', () => {
@@ -285,6 +291,7 @@ describe('the Content Studio wording', () => {
     expect(WORDING.subjectQuestions(0)).toBe('0 of 50 questions')
     expect(WORDING.subjectNotes(22)).toBe('22 study notes without a set')
     expect(WORDING.subjectNotes(1)).toBe('1 study note without a set')
+    expect(WORDING.findChosen('AB-ART-00042', 'Accruals')).toBe('Chosen: AB-ART-00042 · Accruals')
     const all = [...Object.keys(APPROVED), ...APPROVED_FUNCTIONS, ...OPTION_LISTS, ...Object.keys(NEW), ...NEW_FUNCTIONS].sort()
     expect(Object.keys(WORDING).sort()).toEqual(all)
   })

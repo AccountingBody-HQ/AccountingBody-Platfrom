@@ -50,6 +50,7 @@ import {
 import { estimateUsd, formatUsd, stepInputSizes } from './cost'
 import { documentBrief, documentPreview, noteOwnerOf, noteRowOf, parseDocumentChoices } from './document'
 import { findExplainSet, setLookupOf } from './explain-set'
+import { contentLookupOf, findContent } from './find-content'
 import { explainerBrief, explainerRowOf, readExplainerTarget, type ExplainerTarget } from './explainer'
 import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
 import { UPGRADE_COLUMNS, upgradeBrief, upgradeUpdateOf } from './upgrade'
@@ -84,6 +85,7 @@ export const FIELDS = {
   shortenDocument: ['kind', ...DOCUMENT_FIELDS, 'previous'],
   publishExplainer: ['questionId', 'level', 'validAsAt', 'door', 'answer'],
   promptFindSet: ['mode', 'set'],
+  promptSearch: ['mode', 'what', 'kinds'],
   promptExplainer: ['mode', 'questionId', 'level', 'validAsAt'],
   checkExplainer: ['mode', 'questionId', 'level', 'validAsAt', 'door', 'answer'],
   generateExplainer: ['kind', 'questionId', 'level', 'validAsAt'],
@@ -356,6 +358,16 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
         estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_DOCUMENT)),
         shortenEstimate: formatUsd(shortenEstimateUsd(p.compiled.text.length)),
       })
+    }
+    if (body.mode === 'search') {
+      // P-2 (D434): one search for every box that asks for an ID; reads only.
+      onlyFields(body, FIELDS.promptSearch)
+      if ((body.kinds !== 'notes' && body.kinds !== 'notes-and-sets') || typeof body.what !== 'string') throw bad()
+      const lookup = contentLookupOf(body.what, body.kinds)
+      if (!lookup) return reply({ matches: [], more: false })
+      const found = await findContent(lookup, body.kinds)
+      if (found.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
+      return reply({ matches: found.matches, more: found.more })
     }
     if (body.mode === 'find-set') {
       onlyFields(body, FIELDS.promptFindSet)

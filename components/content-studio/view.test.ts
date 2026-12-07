@@ -12,8 +12,10 @@ import {
   foundLine,
   jsonPost,
   londonToday,
+  isNoteId,
   planSearchUrl,
   planUrl,
+  searchBody,
   publishedOf,
   type CheckResult,
   type MakeState,
@@ -99,6 +101,14 @@ describe('display', () => {
     expect(planUrl('/api/x/content-studio')).toBe('/api/x/content-studio/plan')
     expect(planUrl('/api/x/content-studio', 2, 20)).toBe('/api/x/content-studio/plan?group=2&offset=20')
     expect(planSearchUrl('/api/x/content-studio', '  deferred tax & VAT ', 10)).toBe('/api/x/content-studio/plan?q=deferred%20tax%20%26%20VAT&offset=10')
+  })
+
+  it('sends a typed note ID straight to Find and searches anything else (P-2)', () => {
+    expect(isNoteId(' ab-art-42 ')).toBe(true)
+    expect(isNoteId('AB-ART-00042')).toBe(true)
+    for (const other of ['AB-QZ-00183', 'deferred tax', '/study/taxation/deferred-tax', 'AB-ART-', '']) expect(isNoteId(other)).toBe(false)
+    expect(searchBody('  deferred tax ', 'notes')).toEqual({ mode: 'search', what: 'deferred tax', kinds: 'notes' })
+    expect(searchBody('AB-QZ-1', 'notes-and-sets')).toEqual({ mode: 'search', what: 'AB-QZ-1', kinds: 'notes-and-sets' })
   })
 })
 
