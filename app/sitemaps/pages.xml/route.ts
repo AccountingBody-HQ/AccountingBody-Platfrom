@@ -4,6 +4,7 @@ import { contentOwner, ownerUrl, questionSetOwner, resolveArticleCanonicalUrl } 
 import { buildUrlset, type UrlsetEntry } from '@/lib/sitemap-chunks'
 import { getOpenMockExamSubjects } from '@/lib/mock-exam-subjects'
 import { explainerPath } from '@/lib/explainer'
+import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
 
 const AB_BASE_URL = 'https://accountingbody.com'
 
@@ -30,6 +31,14 @@ export async function GET() {
   // The open mock-exam subjects, in the hub's order; a subject still under
   // 50 questions ("Coming soon") is left out (lib/mock-exam-subjects.ts).
   const mockExamSubjects = await getOpenMockExamSubjects()
+  // The study pages of the subjects list (S-1b, D443): each shown exam body and
+  // subject the study hub lists (a row added in the admin screen once it has a
+  // published note); Mock Exams has its own hub entry below.
+  const studyLists = await getStudyLists()
+  const studyPages = [
+    ...studyLists.examBodies.map(b => b.slug),
+    ...studyLists.subjects.filter(s => s.slug !== MOCK_EXAMS_SLUG).map(s => s.slug),
+  ]
 
   const staticPages: UrlsetEntry[] = [
     { url: AB_BASE_URL,                         lastModified: new Date(), changeFrequency: 'daily',   priority: 1.0 },
@@ -50,8 +59,8 @@ export async function GET() {
     { url: `${AB_BASE_URL}/privacy-policy`,     lastModified: new Date(), changeFrequency: 'yearly',  priority: 0.3 },
     { url: `${AB_BASE_URL}/terms`,              lastModified: new Date(), changeFrequency: 'yearly',  priority: 0.3 },
     { url: `${AB_BASE_URL}/cookie-policy`,      lastModified: new Date(), changeFrequency: 'yearly',  priority: 0.3 },
-    ...['acca', 'cima', 'aat', 'icaew'].map(body => ({
-      url:             `${AB_BASE_URL}/study/${body}`,
+    ...studyPages.map(slug => ({
+      url:             `${AB_BASE_URL}/study/${slug}`,
       lastModified:    new Date(),
       changeFrequency: 'weekly' as const,
       priority:        0.85,

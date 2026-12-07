@@ -205,6 +205,20 @@ describe('page counts', () => {
     await db.getCategoryCounts()
     expect(state.reports).toStrictEqual([])
   })
+
+  // S-1b: a new exam body's count (its card waits for a published note).
+  it('getExamBodyCounts reports each failed read with one label and keeps 0 for it', async () => {
+    net.fail = failOn('HEAD', 'articles')
+    expect(await db.getExamBodyCounts(['cipfa', 'acfe'])).toStrictEqual({ cipfa: 0, acfe: 0 })
+    expect(new Set(labels())).toStrictEqual(new Set(['article exam body count read failed']))
+    expect(state.reports).toHaveLength(2)
+    for (const args of state.reports) expect(args[2]).toStrictEqual({ area: 'public' })
+  })
+
+  it('getExamBodyCounts makes no report when the reads work', async () => {
+    await db.getExamBodyCounts(['cipfa'])
+    expect(state.reports).toStrictEqual([])
+  })
 })
 
 describe('cached reads', () => {
@@ -531,6 +545,7 @@ const REPORTING: Record<string, string[]> = {
   'lib/article-cache.ts:refreshArticleCaches': ["reportServerError('admin article cache refresh failed', error, { area: 'admin' })"],
   'lib/course-cache.ts:refreshCourseCaches': ["reportServerError('admin course cache refresh failed', error, { area: 'admin' })"],
   'lib/db.ts:getCategoryCounts': ["reportServerError('article category count read failed', error, { area: 'public' })"],
+  'lib/db.ts:getExamBodyCounts': ["reportServerError('article exam body count read failed', error, { area: 'public' })"],
   'lib/db.ts:getQuestionSetCount': ["reportServerError('question set count read failed', error, { area: 'public' })"],
   // E4b-3 (D401): the practice set page's explainer links
   'lib/explainer.ts:getPublicExplainerLinks': ["reportServerError('explainer links read failed', error, { area: 'public' })"],

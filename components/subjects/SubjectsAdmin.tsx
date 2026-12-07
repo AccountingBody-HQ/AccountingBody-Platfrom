@@ -35,8 +35,8 @@ function nextOrder(rows: readonly Row[], kind: SubjectKind): number {
   return Math.min(SUBJECT_LIMITS.orderMax, (orders.length ? Math.max(...orders) : 0) + 1)
 }
 
-function newForm(rows: readonly Row[]): Form {
-  return { mode: 'add', slug: '', slugTouched: false, kind: 'subject', name: '', description: '', order: String(nextOrder(rows, 'subject')), aiRules: '', hasMockExam: false, shown: true }
+function newForm(rows: readonly Row[], kind: SubjectKind): Form {
+  return { mode: 'add', slug: '', slugTouched: false, kind, name: '', description: '', order: String(nextOrder(rows, kind)), aiRules: '', hasMockExam: false, shown: true }
 }
 
 function editForm(row: Row): Form {
@@ -56,8 +56,8 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
   const [problem, setProblem] = useState('')
   const [done, setDone] = useState('')
   const formRef = useRef<HTMLDivElement>(null)
-  // Which form is open: 'add', 'edit:<address>' or ''.
-  const formTarget = form ? (form.mode === 'add' ? 'add' : `edit:${form.slug}`) : ''
+  // Which form is open: 'add:<kind>', 'edit:<address>' or ''.
+  const formTarget = form ? (form.mode === 'add' ? `add:${form.kind}` : `edit:${form.slug}`) : ''
 
   const load = useCallback(async () => {
     setLoadFailed(false)
@@ -81,7 +81,6 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
       if (!f) return f
       const next = { ...f, ...values }
       if (next.mode === 'add' && !next.slugTouched && values.name !== undefined) next.slug = suggestSubjectSlug(next.name)
-      if (next.mode === 'add' && values.kind !== undefined && values.kind !== f.kind && rows) next.order = String(nextOrder(rows, next.kind))
       return next
     })
   }
@@ -149,12 +148,12 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
 
       {form && (
         <div ref={formRef} className={CARD} style={C.card}>
-          <h2 className={`${HEADING} mb-4`}>{form.mode === 'add' ? W.addHeading : W.editHeading(rows?.find(r => r.slug === form.slug)?.name ?? form.name)}</h2>
+          <h2 className={`${HEADING} mb-4`}>{form.mode === 'add' ? (examBody ? W.addExamBodyHeading : W.addHeading) : W.editHeading(rows?.find(r => r.slug === form.slug)?.name ?? form.name)}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div>
               <label htmlFor="subject-name" className={`${HEADING} block mb-1`}>{W.nameLabel}</label>
               <input id="subject-name" className={FIELD} style={C.input} value={form.name} maxLength={SUBJECT_LIMITS.name + 20} onChange={e => change({ name: e.target.value })} />
-              <p className="text-xs mt-1" style={C.muted}>{W.nameHelp}</p>
+              <p className="text-xs mt-1" style={C.muted}>{examBody ? `${W.nameHelp} ${W.examBodyNameHelp}` : W.nameHelp}</p>
             </div>
             <div>
               <label htmlFor="subject-address" className={`${HEADING} block mb-1`}>{W.addressLabel}</label>
@@ -177,17 +176,12 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
               <p className="text-xs mt-1" style={C.muted}>{W.descriptionHelp}</p>
             </div>
             <div>
-              <label htmlFor="subject-type" className={`${HEADING} block mb-1`}>{W.typeLabel}</label>
-              <select id="subject-type" className={FIELD} style={C.input} value={form.kind} onChange={e => change({ kind: e.target.value === 'exam-body' ? 'exam-body' : 'subject' })}>
-                <option value="subject">{W.typeSubject}</option>
-                <option value="exam-body">{W.typeExamBody}</option>
-              </select>
-              <p className="text-xs mt-1" style={C.muted}>{W.typeHelp}</p>
-            </div>
-            <div>
               <label htmlFor="subject-order" className={`${HEADING} block mb-1`}>{W.orderLabel}</label>
               <input id="subject-order" className={FIELD} style={C.input} inputMode="numeric" value={form.order} maxLength={3} onChange={e => change({ order: e.target.value })} />
               <p className="text-xs mt-1" style={C.muted}>{W.orderHelp}</p>
+            </div>
+            <div className="flex items-end">
+              <p className="text-sm text-white pb-6">{W.typeFixed(form.kind)}</p>
             </div>
             {!examBody && (
               <div className="md:col-span-2">
@@ -209,7 +203,7 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
           {problem && <p className="text-sm mb-4 px-3 py-2 rounded-xl" role="alert" style={C.danger}>{problem}</p>}
           <div className="flex items-center gap-2">
             <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => void save()}>
-              {busy ? W.saving : form.mode === 'add' ? W.save : W.saveChanges}
+              {busy ? W.saving : form.mode === 'add' ? (examBody ? W.saveExamBody : W.save) : W.saveChanges}
             </button>
             <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => { setForm(null); setProblem('') }}>{W.cancel}</button>
           </div>
@@ -230,13 +224,18 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
             <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3">
               <h2 className={HEADING}>{W.subjectsHeading(subjects.length)}</h2>
               {!form && (
-                <button type="button" className={BUTTON} style={C.active} onClick={() => open(newForm(rows))}><Plus size={14} />{W.addButton}</button>
+                <button type="button" className={BUTTON} style={C.active} onClick={() => open(newForm(rows, 'subject'))}><Plus size={14} />{W.addButton}</button>
               )}
             </div>
             <ul className="flex flex-col gap-2">{subjects.map(rowView)}</ul>
           </div>
           <div className={CARD} style={C.card}>
-            <h2 className={`${HEADING} mb-1`}>{W.examBodiesHeading(bodies.length)}</h2>
+            <div className="flex items-baseline justify-between gap-3 flex-wrap mb-1">
+              <h2 className={HEADING}>{W.examBodiesHeading(bodies.length)}</h2>
+              {!form && (
+                <button type="button" className={BUTTON} style={C.active} onClick={() => open(newForm(rows, 'exam-body'))}><Plus size={14} />{W.addExamBodyButton}</button>
+              )}
+            </div>
             <p className={HELP} style={C.muted}>{W.examBodiesHelp}</p>
             <ul className="flex flex-col gap-2">{bodies.map(rowView)}</ul>
           </div>

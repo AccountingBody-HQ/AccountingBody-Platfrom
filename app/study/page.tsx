@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
-import { getCategoryCounts } from '@/lib/db'
+import { subjectIcon } from '@/components/study/subject-icons'
+import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
+import { hubExamBodyText, studyStyle } from '@/lib/study-styles'
 import { getOpenEticpaModuleCount, getOpenMockExamSubjects } from '@/lib/mock-exam-subjects'
 import { JobsRecruitmentSection } from '@/components/JobsRecruitmentSection'
 import { ownerCanonical } from '@/lib/canonical'
@@ -19,190 +21,6 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-const EXAM_BODIES = [
-  {
-    code: 'ACCA', slug: 'acca',
-    description: 'All 13 papers from Applied Knowledge through Strategic Professional.',
-    accent: 'bg-[#004B8D]', badgeBg: 'bg-blue-50', badgeText: 'text-[#004B8D]',
-    highlights: ['Applied Knowledge', 'Applied Skills', 'Strategic Professional', 'Ethics module'],
-  },
-  {
-    code: 'CIMA', slug: 'cima',
-    description: 'Operational, Management, and Strategic levels plus Case Study prep.',
-    accent: 'bg-[#0081C6]', badgeBg: 'bg-sky-50', badgeText: 'text-[#0369a1]',
-    highlights: ['Operational level', 'Management level', 'Strategic level', 'Case Study prep'],
-  },
-  {
-    code: 'ICAEW', slug: 'icaew',
-    description: 'ACA qualification — Certificate, Professional, and Advanced levels.',
-    accent: 'bg-[#8B0000]', badgeBg: 'bg-red-50', badgeText: 'text-red-800',
-    highlights: ['Certificate level', 'Professional level', 'Advanced level', 'Case Study'],
-  },
-  {
-    code: 'AAT', slug: 'aat',
-    description: 'Level 2 Foundation through Level 4 Professional Diploma.',
-    accent: 'bg-[#00857A]', badgeBg: 'bg-teal-50', badgeText: 'text-teal-700',
-    highlights: ['Level 2 Foundation', 'Level 3 Advanced', 'Level 4 Professional', 'Synoptic prep'],
-  },
-]
-
-const SUBJECT_AREAS = [
-  {
-    name: 'Financial Accounting',
-    slug: 'financial-accounting',
-    description: 'Financial statements, bookkeeping, accounting standards and reporting practices.',
-    count: '714+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <rect x="8" y="6" width="24" height="36" rx="3" stroke="currentColor" strokeWidth="2"/>
-        <path d="M14 16h12M14 22h12M14 28h8" stroke="#C9982A" strokeWidth="2" strokeLinecap="round"/>
-        <path d="M28 6v8h8" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
-        <rect x="28" y="14" width="12" height="16" rx="2" fill="#EEF2FF" stroke="currentColor" strokeWidth="1.5"/>
-        <path d="M31 20h6M31 24h4" stroke="#C9982A" strokeWidth="1.5" strokeLinecap="round"/>
-      </svg>
-    ),
-  },
-  {
-    name: 'Financial Management',
-    slug: 'financial-management',
-    description: 'Investment strategies, corporate finance, risk analysis and financial markets.',
-    count: '742+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <path d="M8 36l9-10 6 6 10-14 7 7" stroke="#C9982A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-        <circle cx="40" cy="25" r="3" fill="currentColor"/>
-        <path d="M8 14v22h32" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-        <rect x="10" y="8" width="8" height="6" rx="1.5" fill="#EEF2FF" stroke="currentColor" strokeWidth="1.5"/>
-      </svg>
-    ),
-  },
-  {
-    name: 'Management Accounting',
-    slug: 'management-accounting',
-    description: 'Budgeting, cost analysis, performance measurement and decision-making techniques.',
-    count: '446+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <rect x="8" y="28" width="8" height="12" rx="1.5" fill="#EEF2FF" stroke="currentColor" strokeWidth="1.5"/>
-        <rect x="20" y="20" width="8" height="20" rx="1.5" fill="#EEF2FF" stroke="currentColor" strokeWidth="1.5"/>
-        <rect x="32" y="10" width="8" height="30" rx="1.5" fill="#EEF2FF" stroke="currentColor" strokeWidth="1.5"/>
-        <path d="M12 22l8-8 8 6 8-12" stroke="#C9982A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-      </svg>
-    ),
-  },
-  {
-    name: 'Financial Market',
-    slug: 'financial-market',
-    description: 'Stocks, bonds, derivatives and investment instruments that shape the global economy.',
-    count: '211+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <circle cx="24" cy="24" r="16" stroke="currentColor" strokeWidth="2"/>
-        <path d="M24 8v4M24 36v4M8 24h4M36 24h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-        <path d="M16 24c0-4.4 3.6-8 8-8s8 3.6 8 8-3.6 8-8 8" stroke="#C9982A" strokeWidth="2" strokeLinecap="round"/>
-        <circle cx="24" cy="24" r="3" fill="#C9982A"/>
-      </svg>
-    ),
-  },
-  {
-    name: 'Business Management',
-    slug: 'business-management',
-    description: 'Organisational structures, strategy, operations and leadership for growing businesses.',
-    count: '187+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <rect x="16" y="24" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="2"/>
-        <rect x="6" y="30" width="12" height="10" rx="2" stroke="currentColor" strokeWidth="1.5"/>
-        <rect x="30" y="30" width="12" height="10" rx="2" stroke="currentColor" strokeWidth="1.5"/>
-        <circle cx="24" cy="16" r="6" stroke="currentColor" strokeWidth="2"/>
-        <path d="M24 24v-2M12 30v-4M36 30v-4" stroke="#C9982A" strokeWidth="2" strokeLinecap="round"/>
-      </svg>
-    ),
-  },
-  {
-    name: 'Audit and Assurance',
-    slug: 'audit-assurance',
-    description: 'Audit procedures, internal controls, risk assessment and financial reporting assurance.',
-    count: '61+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <circle cx="22" cy="22" r="12" stroke="currentColor" strokeWidth="2"/>
-        <path d="M30 30l8 8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
-        <path d="M17 22l3 3 6-6" stroke="#C9982A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-      </svg>
-    ),
-  },
-  {
-    name: 'Tax',
-    slug: 'taxation',
-    description: 'Tax principles, compliance requirements and how taxation impacts financial decisions.',
-    count: '40+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <rect x="10" y="8" width="28" height="32" rx="3" stroke="currentColor" strokeWidth="2"/>
-        <path d="M17 18h14M17 24h14M17 30h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-        <circle cx="35" cy="13" r="6" fill="currentColor"/>
-        <path d="M32 13h6M35 10v6" stroke="#C9982A" strokeWidth="1.5" strokeLinecap="round"/>
-      </svg>
-    ),
-  },
-  {
-    name: 'Economics',
-    slug: 'economics',
-    description: 'Macroeconomics, microeconomics, inflation and global policies that impact financial systems.',
-    count: '120+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <path d="M8 40h32" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-        <path d="M12 40V28M20 40V20M28 40V24M36 40V14" stroke="#C9982A" strokeWidth="2.5" strokeLinecap="round"/>
-        <path d="M12 20c0-6.6 5.4-12 12-12s12 5.4 12 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeDasharray="3 3"/>
-      </svg>
-    ),
-  },
-  {
-    name: 'Mock Exams',
-    slug: 'mock-exams',
-    description: 'Full exam simulations to test your knowledge and build exam confidence.',
-    count: '181+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <rect x="8" y="8" width="32" height="32" rx="3" stroke="currentColor" strokeWidth="2"/>
-        <path d="M16 18h16M16 24h16M16 30h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-        <circle cx="36" cy="36" r="8" fill="currentColor"/>
-        <path d="M33 36l2 2 4-4" stroke="#C9982A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      </svg>
-    ),
-  },
-  {
-    name: 'Cryptocurrency',
-    slug: 'cryptocurrency',
-    description: 'Blockchain fundamentals, Bitcoin, Ethereum and the impact of crypto on modern finance.',
-    count: '7+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <circle cx="24" cy="24" r="16" stroke="currentColor" strokeWidth="2"/>
-        <path d="M20 16v16M28 16v16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-        <path d="M18 20h8c2.2 0 4 1.8 4 4s-1.8 4-4 4h-8" stroke="#C9982A" strokeWidth="2" strokeLinecap="round"/>
-        <path d="M18 24h9" stroke="#C9982A" strokeWidth="2" strokeLinecap="round"/>
-      </svg>
-    ),
-  },
-  {
-    name: 'Tools and Templates',
-    slug: 'tools-templates',
-    description: 'Practical calculators, templates and downloadable tools to support your studies.',
-    count: '3+',
-    icon: (
-      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-navy-950">
-        <rect x="8" y="16" width="20" height="24" rx="2" stroke="currentColor" strokeWidth="2"/>
-        <path d="M14 22h8M14 27h8M14 32h5" stroke="#C9982A" strokeWidth="1.5" strokeLinecap="round"/>
-        <path d="M28 12l8 8-12 12-8-8z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
-        <path d="M36 20l2 2-4 4-2-2" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
-      </svg>
-    ),
-  },
-]
-
 export default async function StudyPage() {
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
@@ -212,15 +30,20 @@ export default async function StudyPage() {
     accent: 'bg-[#1A4731]', badgeBg: 'bg-[#f0f7f4]', badgeText: 'text-[#1A4731]',
     highlights: ['CPA Professional', 'ATQ Foundation', 'ATQ Advanced', 'Ethiopian Taxation'],
   }
-  const activeExamBodies = isEthioTax
-    ? [eticpaCard, ...EXAM_BODIES.filter(b => b.slug !== 'icaew')]
-    : EXAM_BODIES
   // The Mock Exams card counts the open mock exams: AB subjects, or ETICPA
   // modules on EthioTax (lib/mock-exam-subjects.ts).
-  const [categoryCounts, openMockExamCount] = await Promise.all([
-    getCategoryCounts(),
+  const [lists, openMockExamCount] = await Promise.all([
+    getStudyLists(),
     isEthioTax ? getOpenEticpaModuleCount() : getOpenMockExamSubjects().then(s => s.length),
   ])
+  const categoryCounts = lists.subjectCounts
+  // Cards from the subjects list (S-1b): names from the list; today's four keep
+  // their own card text and colours (lib/study-styles.ts).
+  const examBodies = lists.examBodies.map(b => ({ code: b.name, slug: b.slug, ...hubExamBodyText(b.slug, b.description), ...studyStyle(b.slug) }))
+  const activeExamBodies = isEthioTax
+    ? [eticpaCard, ...examBodies.filter(b => b.slug !== 'icaew')]
+    : examBodies
+  const subjectAreas = lists.subjects.map(s => ({ name: s.name, slug: s.slug, description: s.description, icon: subjectIcon(s.slug) }))
 
   return (
     <div>
@@ -304,8 +127,8 @@ export default async function StudyPage() {
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {SUBJECT_AREAS.map(area => {
-              const isMockExams = area.slug === 'mock-exams'
+            {subjectAreas.map(area => {
+              const isMockExams = area.slug === MOCK_EXAMS_SLUG
               const href = isMockExams ? (isEthioTax ? '/study/mock-exams' : '/mock-exams') : `/study/${area.slug}`
               const count = isMockExams
                 ? openMockExamCount.toLocaleString()

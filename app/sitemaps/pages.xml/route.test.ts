@@ -12,6 +12,12 @@ vi.mock('@/lib/mock-exam-pool', () => ({
   getEticpaMockPoolSize: vi.fn(async () => 300),
 }))
 
+// S-1b: the study pages come from the subjects list (today's 15 rows).
+vi.mock('@/lib/study-subjects', async (orig) => ({
+  ...(await orig<typeof import('@/lib/study-subjects')>()),
+  getStudyLists: async () => (await import('@/lib/test-helpers/study-lists')).builtInStudyLists(),
+}))
+
 import { GET } from './route'
 import { getPagesSitemapContent } from '@/lib/db'
 import { MOCK_EXAM_SUBJECTS } from '@/lib/mock-exam-subjects'
@@ -162,7 +168,8 @@ describe('/sitemaps/pages.xml GET', () => {
       ...['financial-accounting', 'financial-management', 'management-accounting', 'financial-market',
         'business-management', 'audit-assurance', 'taxation', 'economics'].map(s => `https://accountingbody.com/mock-exams/${s}`),
     ])
-    expect(locs).toHaveLength(31)
+    // S-1b: 31 + the ten subject pages of the subjects list.
+    expect(locs).toHaveLength(41)
     expect(new Set(locs).size).toBe(locs.length)
     expect(locs.some(l => /\/get-help\/|\/faq$|\/how-it-works$|\/study\/mock-exams$/.test(l))).toBe(false)
     // The subjects are exactly the ones the hub lists (the one list, ME-1 S3).
@@ -183,6 +190,6 @@ describe('/sitemaps/pages.xml GET', () => {
       ...['financial-accounting', 'financial-management', 'management-accounting', 'audit-assurance']
         .map(s => `https://accountingbody.com/mock-exams/${s}`),
     ])
-    expect(locs).toHaveLength(27)
+    expect(locs).toHaveLength(37) // S-1b: + the ten subject pages
   })
 })

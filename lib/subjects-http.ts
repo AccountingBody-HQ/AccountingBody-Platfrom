@@ -9,7 +9,7 @@ import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { refreshSubjectsCache } from '@/lib/subjects'
 import {
-  SUBJECT_COLUMNS, checkNewSubject, checkSubjectEdit, sortSubjects, subjectFromRow, subjectRowValues,
+  SUBJECT_COLUMNS, checkNewSubject, checkSubjectEdit, sortSubjects, subjectEditValues, subjectFromRow, subjectRowValues,
   type Subject,
 } from '@/lib/subjects-rules'
 import { SUBJECTS_WORDING as W } from '@/lib/subjects-wording'
@@ -98,7 +98,7 @@ export async function handleSubjectAdd(req: NextRequest): Promise<NextResponse> 
   }
 }
 
-/** PATCH: change one subject's editable fields (never its address). */
+/** PATCH: change one subject's editable fields (never its address or its kind: the row must still have the kind the screen showed). */
 export async function handleSubjectEdit(req: NextRequest): Promise<NextResponse> {
   const checked = checkSubjectEdit(await bodyOf(req))
   if (!checked.ok) return refuse(W.problems[checked.problem], 400)
@@ -106,8 +106,9 @@ export async function handleSubjectEdit(req: NextRequest): Promise<NextResponse>
   try {
     const { data, error } = await getServerSupabase('admin')
       .from('study_subjects')
-      .update({ ...subjectRowValues(fields), updated_at: new Date().toISOString() })
+      .update({ ...subjectEditValues(fields), updated_at: new Date().toISOString() })
       .eq('slug', slug)
+      .eq('kind', fields.kind)
       .select(SUBJECT_COLUMNS)
     if (error || !data) {
       console.error('admin subject edit failed:', errorCode(error))

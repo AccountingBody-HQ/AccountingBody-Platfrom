@@ -90,7 +90,6 @@ import { handleSubjectAdd, handleSubjectEdit, handleSubjectsList } from './subje
 
 const ROOT = process.cwd()
 const MIGRATION = readFileSync(path.join(ROOT, 'migrations', '0042_study_subjects.sql'), 'utf8')
-const STUDY_PAGE = readFileSync(path.join(ROOT, 'app', 'study', '[category]', 'page.tsx'), 'utf8')
 
 function rowOf(s: Subject): Row {
   return { slug: s.slug, kind: s.kind, name: s.name, description: s.description, sort_order: s.sortOrder, shown: s.shown, has_mock_exam: s.hasMockExam, ai_rules: s.aiRules }
@@ -104,12 +103,6 @@ function seedOf(sql: string): Subject[] {
     slug: m[1], kind: m[2] as Subject['kind'], name: m[3], description: m[4], sortOrder: Number(m[5]),
     shown: m[6] === 'true', hasMockExam: m[7] === 'true', aiRules: '',
   }))
-}
-
-function metaOf(name: string): [string, string, string][] {
-  const start = STUDY_PAGE.indexOf(`const ${name}`)
-  const text = STUDY_PAGE.slice(start, STUDY_PAGE.indexOf('\n}\n', start))
-  return Array.from(text.matchAll(/^\s*'?([a-z0-9-]+)'?:\s*\{\s*name:\s*'([^']+)',\s*description:\s*'([^']+)'/gm)).map(m => [m[1], m[2], m[3]])
 }
 
 const GOOD = { slug: 'forensic-accounting', kind: 'subject', name: 'Forensic Accounting', description: 'Fraud investigation and litigation support.', sortOrder: 12, shown: true, hasMockExam: false, aiRules: '' }
@@ -135,14 +128,16 @@ describe('the built-in list (no drift on day one)', () => {
     expect(seed).toEqual([...BUILT_IN_SUBJECTS])
   })
 
-  it('is the study pages\' own subjects and exam bodies, names and descriptions exactly', () => {
-    const subjects = metaOf('SUBJECT_META')
-    const bodies = metaOf('EXAM_BODY_META')
-    expect(subjects).toHaveLength(11)
-    expect(bodies).toHaveLength(4)
-    const own = (kind: Subject['kind']) => BUILT_IN_SUBJECTS.filter(s => s.kind === kind).map(s => [s.slug, s.name, s.description])
-    expect(own('subject')).toEqual(subjects)
-    expect([...own('exam-body')].sort()).toEqual([...bodies].sort())
+  it('is the study pages\' only list: the pages keep no copy of the names or descriptions (S-1b)', () => {
+    const read = (...p: string[]) => readFileSync(path.join(ROOT, ...p), 'utf8')
+    const page = read('app', 'study', '[category]', 'page.tsx')
+    const hub = read('app', 'study', 'page.tsx')
+    const glossary = read('app', 'glossary', 'page.tsx')
+    for (const [name, text] of [['subject page', page], ['study hub', hub], ['glossary', glossary]] as const) {
+      expect([name, /SUBJECT_META|EXAM_BODY_META|SUBJECT_AREAS|EXAM_BODIES/.test(text)]).toEqual([name, false])
+      for (const s of BUILT_IN_SUBJECTS) expect([name, s.slug, text.includes(`'${s.description}'`)]).toEqual([name, s.slug, false])
+    }
+    expect(glossary).not.toContain("'financial-accounting'")
   })
 
   it('has a mock exam exactly for the mock-exam subjects', () => {
@@ -277,9 +272,16 @@ describe('the admin route\'s work', () => {
     expect(r.status).toBe(200)
     expect(r.json.subject).toMatchObject({ slug: 'taxation', name: 'Tax and VAT', shown: false })
     const written = state.writes[0].values
-    expect(Object.keys(written).sort()).toEqual(['ai_rules', 'description', 'has_mock_exam', 'kind', 'name', 'shown', 'sort_order', 'updated_at'])
+    // The kind is fixed once saved, like the address (S-1b): an edit never writes it.
+    expect(Object.keys(written).sort()).toEqual(['ai_rules', 'description', 'has_mock_exam', 'name', 'shown', 'sort_order', 'updated_at'])
     expect(state.tables.study_subjects.filter(s => s.slug === 'taxation')).toHaveLength(1)
     expect(state.tags).toEqual(['subjects'])
+  })
+
+  it('an edit that names another kind than the row has changes nothing (the kind is fixed once saved)', async () => {
+    expect(await call(handleSubjectEdit, 'PATCH', { ...GOOD, slug: 'taxation', kind: 'exam-body', name: 'Tax body' })).toEqual({ status: 404, json: { error: W.notFound } })
+    expect(state.tables.study_subjects.find(s => s.slug === 'taxation')).toMatchObject({ kind: 'subject', name: 'Tax' })
+    expect(state.tags).toEqual([])
   })
 
   it('an edit of a subject that is not there changes nothing', async () => {
