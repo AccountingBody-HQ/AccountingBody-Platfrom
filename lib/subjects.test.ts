@@ -1,0 +1,289 @@
+// S-1a (D442, D443): the one subjects list. The built-in list equals the
+// migration's seed and the study pages' own subjects (no drift on day one);
+// the checks are the same on the screen and the server; the reader falls back
+// to the built-in list; the admin route lists, adds and edits but never
+// deletes and never changes an address.
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { NextRequest } from 'next/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MOCK_EXAM_SUBJECTS } from './mock-exam-subjects'
+import {
+  BUILT_IN_SUBJECTS, SUBJECT_LIMITS, checkNewSubject, checkSubjectEdit, isReservedSubjectSlug,
+  normaliseSubjectSlug, sortSubjects, subjectFromRow, suggestSubjectSlug, type Subject,
+} from './subjects-rules'
+import { SUBJECTS_WORDING as W } from './subjects-wording'
+
+type Row = Record<string, unknown>
+
+const state = vi.hoisted(() => ({
+  tables: {} as Record<string, Row[]>,
+  failing: new Set<string>(),
+  insertCode: null as string | null,
+  writes: [] as { op: string; table: string; values: Row }[],
+  tags: [] as string[],
+  cacheCalls: 0,
+}))
+
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: (...a: unknown[]) => unknown) => (...a: unknown[]) => { state.cacheCalls++; return fn(...a) },
+  revalidateTag: (t: string) => state.tags.push(t),
+}))
+vi.mock('@/lib/report-error', () => ({ reportServerError: () => {} }))
+vi.mock('@/lib/supabase-server', () => ({
+  getServerSupabase: () => ({
+    from(table: string) {
+      const filters: ((r: Row) => boolean)[] = []
+      const rowsOf = () => (state.tables[table] ?? []).filter(r => filters.every(f => f(r)))
+      const pick = (r: Row, cols: string) => Object.fromEntries(cols.split(',').map(c => c.trim()).map(c => [c, r[c] ?? null]))
+      const failed = { message: 'invented failure', code: 'XX000' }
+      return {
+        select(cols: string, opts?: { count?: string; head?: boolean }) {
+          const q = {
+            eq(c: string, v: unknown) { filters.push(r => r[c] === v); return q },
+            contains(c: string, v: unknown[]) { filters.push(r => Array.isArray(r[c]) && v.every(x => (r[c] as unknown[]).includes(x))); return q },
+            limit() { return q },
+            then<T>(resolve: (v: unknown) => T) {
+              if (state.failing.has(table)) return Promise.resolve({ data: null, count: null, error: failed, status: 500 }).then(resolve)
+              if (opts?.head) return Promise.resolve({ data: null, count: rowsOf().length, error: null, status: 200 }).then(resolve)
+              return Promise.resolve({ data: rowsOf().map(r => pick(r, cols)), error: null, status: 200 }).then(resolve)
+            },
+          }
+          return q
+        },
+        insert(values: Row) {
+          return {
+            select(cols: string) {
+              return {
+                async single() {
+                  if (state.insertCode) return { data: null, error: { message: 'x', code: state.insertCode } }
+                  if (state.failing.has(table)) return { data: null, error: failed }
+                  state.writes.push({ op: 'insert', table, values })
+                  ;(state.tables[table] ??= []).push({ ...values })
+                  return { data: pick(values, cols), error: null }
+                },
+              }
+            },
+          }
+        },
+        update(values: Row) {
+          const chain = {
+            eq(c: string, v: unknown) { filters.push(r => r[c] === v); return chain },
+            async select(cols: string) {
+              if (state.failing.has(table)) return { data: null, error: failed }
+              const rows = rowsOf()
+              for (const r of rows) Object.assign(r, values)
+              state.writes.push({ op: 'update', table, values })
+              return { data: rows.map(r => pick(r, cols)), error: null }
+            },
+          }
+          return chain
+        },
+        delete() { throw new Error('delete is never used') },
+      }
+    },
+  }),
+}))
+
+import { fetchSubjects, readSubjects } from './subjects'
+import { handleSubjectAdd, handleSubjectEdit, handleSubjectsList } from './subjects-http'
+
+const ROOT = process.cwd()
+const MIGRATION = readFileSync(path.join(ROOT, 'migrations', '0042_study_subjects.sql'), 'utf8')
+const STUDY_PAGE = readFileSync(path.join(ROOT, 'app', 'study', '[category]', 'page.tsx'), 'utf8')
+
+function rowOf(s: Subject): Row {
+  return { slug: s.slug, kind: s.kind, name: s.name, description: s.description, sort_order: s.sortOrder, shown: s.shown, has_mock_exam: s.hasMockExam, ai_rules: s.aiRules }
+}
+
+/** The 15 seed rows of the migration's INSERT, as Subjects. */
+function seedOf(sql: string): Subject[] {
+  const start = sql.indexOf('INSERT INTO public.study_subjects')
+  const block = sql.slice(start, sql.indexOf(';\n', start))
+  return Array.from(block.matchAll(/^\s*\('([^']*)', '([^']*)', '([^']*)', '([^']*)', (\d+), (true|false), (true|false)\)[,]?$/gm)).map(m => ({
+    slug: m[1], kind: m[2] as Subject['kind'], name: m[3], description: m[4], sortOrder: Number(m[5]),
+    shown: m[6] === 'true', hasMockExam: m[7] === 'true', aiRules: '',
+  }))
+}
+
+function metaOf(name: string): [string, string, string][] {
+  const start = STUDY_PAGE.indexOf(`const ${name}`)
+  const text = STUDY_PAGE.slice(start, STUDY_PAGE.indexOf('\n}\n', start))
+  return Array.from(text.matchAll(/^\s*'?([a-z0-9-]+)'?:\s*\{\s*name:\s*'([^']+)',\s*description:\s*'([^']+)'/gm)).map(m => [m[1], m[2], m[3]])
+}
+
+const GOOD = { slug: 'forensic-accounting', kind: 'subject', name: 'Forensic Accounting', description: 'Fraud investigation and litigation support.', sortOrder: 12, shown: true, hasMockExam: false, aiRules: '' }
+
+async function call(handler: (r: NextRequest) => Promise<Response>, method: string, body: unknown) {
+  const res = await handler(new NextRequest('http://localhost/api/test', { method, body: typeof body === 'string' ? body : JSON.stringify(body) }))
+  return { status: res.status, json: (await res.json()) as Record<string, unknown> }
+}
+
+beforeEach(() => {
+  state.tables = { study_subjects: BUILT_IN_SUBJECTS.map(rowOf), articles: [] }
+  state.failing = new Set()
+  state.insertCode = null
+  state.writes = []
+  state.tags = []
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+describe('the built-in list (no drift on day one)', () => {
+  it('is the migration seed, row for row', () => {
+    const seed = seedOf(MIGRATION)
+    expect(seed).toHaveLength(15)
+    expect(seed).toEqual([...BUILT_IN_SUBJECTS])
+  })
+
+  it('is the study pages\' own subjects and exam bodies, names and descriptions exactly', () => {
+    const subjects = metaOf('SUBJECT_META')
+    const bodies = metaOf('EXAM_BODY_META')
+    expect(subjects).toHaveLength(11)
+    expect(bodies).toHaveLength(4)
+    const own = (kind: Subject['kind']) => BUILT_IN_SUBJECTS.filter(s => s.kind === kind).map(s => [s.slug, s.name, s.description])
+    expect(own('subject')).toEqual(subjects)
+    expect([...own('exam-body')].sort()).toEqual([...bodies].sort())
+  })
+
+  it('has a mock exam exactly for the mock-exam subjects', () => {
+    expect(BUILT_IN_SUBJECTS.filter(s => s.hasMockExam).map(s => s.slug)).toEqual(MOCK_EXAM_SUBJECTS.map(s => s.slug))
+  })
+
+  it('is in the study hub\'s order, every row valid', () => {
+    expect(sortSubjects(BUILT_IN_SUBJECTS)).toEqual([...BUILT_IN_SUBJECTS])
+    expect(BUILT_IN_SUBJECTS.filter(s => s.kind === 'exam-body').map(s => s.slug)).toEqual(['acca', 'cima', 'icaew', 'aat'])
+    for (const s of BUILT_IN_SUBJECTS) expect(subjectFromRow(rowOf(s))).toEqual(s)
+  })
+})
+
+describe('the rules for one subject (the screen and the server use the same)', () => {
+  it('accepts a good new subject and tidies spaces', () => {
+    expect(checkNewSubject({ ...GOOD, name: '  Forensic   Accounting ', aiRules: '  rules\r\nline 2 ' })).toEqual({ ok: true, value: { ...GOOD, aiRules: 'rules\nline 2' } })
+  })
+
+  it('refuses a bad address, a reserved address, a missing or long name, a bad order, long text, unknown fields', () => {
+    const problem = (b: unknown) => { const c = checkNewSubject(b); return c.ok ? 'ok' : c.problem }
+    expect(problem({ ...GOOD, slug: 'Forensic Accounting' })).toBe('slugBad')
+    expect(problem({ ...GOOD, slug: 'forensic--accounting' })).toBe('slugBad')
+    expect(problem({ ...GOOD, slug: 'a'.repeat(61) })).toBe('slugBad')
+    expect(problem({ ...GOOD, slug: 'eticpa-new' })).toBe('slugReserved')
+    expect(problem({ ...GOOD, name: '   ' })).toBe('nameNeeded')
+    expect(problem({ ...GOOD, name: 'x'.repeat(61) })).toBe('nameTooLong')
+    expect(problem({ ...GOOD, kind: 'topic' })).toBe('kindBad')
+    expect(problem({ ...GOOD, sortOrder: 0 })).toBe('orderBad')
+    expect(problem({ ...GOOD, sortOrder: 1.5 })).toBe('orderBad')
+    expect(problem({ ...GOOD, sortOrder: NaN })).toBe('orderBad')
+    expect(problem({ ...GOOD, description: 'd'.repeat(301) })).toBe('descriptionTooLong')
+    expect(problem({ ...GOOD, aiRules: 'r'.repeat(SUBJECT_LIMITS.aiRules + 1) })).toBe('aiRulesTooLong')
+    expect(problem({ ...GOOD, shown: 'yes' })).toBe('flagBad')
+    expect(problem({ ...GOOD, id: 1 })).toBe('unexpectedField')
+    expect(problem(null)).toBe('unexpectedField')
+    expect(problem([GOOD])).toBe('unexpectedField')
+  })
+
+  it('an exam body never has a mock exam or writing rules of its own', () => {
+    const c = checkNewSubject({ ...GOOD, slug: 'cipfa', kind: 'exam-body', name: 'CIPFA', hasMockExam: true, aiRules: 'x' })
+    expect(c).toMatchObject({ ok: true, value: { kind: 'exam-body', hasMockExam: false, aiRules: '' } })
+  })
+
+  it('an edit names the subject by its fixed address and carries no new address', () => {
+    expect(checkSubjectEdit({ ...GOOD, slug: 'taxation', name: 'Tax and VAT' })).toMatchObject({ ok: true, value: { slug: 'taxation', fields: { name: 'Tax and VAT' } } })
+    expect(checkSubjectEdit({ ...GOOD, slug: 'taxation', newSlug: 'tax' })).toEqual({ ok: false, problem: 'unexpectedField' })
+  })
+
+  it('suggests an address from a name', () => {
+    expect(suggestSubjectSlug('Forensic Accounting & Fraud')).toBe('forensic-accounting-and-fraud')
+    expect(suggestSubjectSlug('  IFRS 17 — Insurance ')).toBe('ifrs-17-insurance')
+    expect(suggestSubjectSlug('Café Économie')).toBe('cafe-economie')
+    expect(suggestSubjectSlug('x'.repeat(59) + ' y')).toBe('x'.repeat(59))
+    expect(normaliseSubjectSlug(suggestSubjectSlug('Public Sector Accounting'))).toBe('public-sector-accounting')
+    expect(isReservedSubjectSlug('eticpa')).toBe(true)
+  })
+
+  it('every problem has its words', () => {
+    for (const text of Object.values(W.problems)) expect(text.length).toBeGreaterThan(10)
+  })
+})
+
+describe('readSubjects (for the site, from S-1b)', () => {
+  it('reads the table, sorted, leaving out a malformed row', async () => {
+    state.tables.study_subjects = [...state.tables.study_subjects].reverse()
+    state.tables.study_subjects.push({ slug: 'Bad', kind: 'subject', name: 'x', description: '', sort_order: 1, shown: true, has_mock_exam: false, ai_rules: '' })
+    expect(await fetchSubjects()).toEqual([...BUILT_IN_SUBJECTS])
+  })
+
+  it('falls back to the built-in list when the table cannot be read or is empty (never an empty list)', async () => {
+    state.failing.add('study_subjects')
+    await expect(fetchSubjects()).rejects.toThrow()
+    expect(await readSubjects()).toEqual([...BUILT_IN_SUBJECTS])
+    state.failing.clear()
+    state.tables.study_subjects = []
+    await expect(fetchSubjects()).rejects.toThrow('no usable rows')
+  })
+})
+
+describe('the admin route\'s work', () => {
+  it('lists every subject with its published-note count (subjects by category, exam bodies by exam_body)', async () => {
+    state.tables.articles = [
+      { id: 1, status: 'published', category: 'taxation', exam_body: ['acca'] },
+      { id: 2, status: 'published', category: 'taxation', exam_body: [] },
+      { id: 3, status: 'draft', category: 'taxation', exam_body: ['acca'] },
+    ]
+    const r = await handleSubjectsList()
+    const body = (await r.json()) as { subjects: (Subject & { notes: number })[] }
+    expect(r.status).toBe(200)
+    expect(body.subjects.map(s => s.slug)).toEqual(BUILT_IN_SUBJECTS.map(s => s.slug))
+    expect(body.subjects.find(s => s.slug === 'taxation')?.notes).toBe(2)
+    expect(body.subjects.find(s => s.slug === 'acca')?.notes).toBe(1)
+    expect(body.subjects.find(s => s.slug === 'economics')?.notes).toBe(0)
+  })
+
+  it('shows no count (not 0) when a count cannot be read, and fails plainly when the list cannot be read', async () => {
+    state.failing.add('articles')
+    const ok = (await (await handleSubjectsList()).json()) as { subjects: { notes: number | null }[] }
+    expect(ok.subjects.every(s => s.notes === null)).toBe(true)
+    state.failing.add('study_subjects')
+    const r = await handleSubjectsList()
+    expect([r.status, await r.json()]).toEqual([500, { error: W.loadFailed }])
+  })
+
+  it('adds a subject and refreshes the site\'s cached list', async () => {
+    const r = await call(handleSubjectAdd, 'POST', GOOD)
+    expect(r.status).toBe(200)
+    expect(r.json.subject).toEqual(GOOD)
+    expect(state.writes).toHaveLength(1)
+    expect(state.writes[0]).toMatchObject({ op: 'insert', table: 'study_subjects', values: { slug: 'forensic-accounting', sort_order: 12, has_mock_exam: false } })
+    expect(state.tags).toEqual(['subjects'])
+  })
+
+  it('refuses an address already in use, and bad input, without writing', async () => {
+    state.insertCode = '23505'
+    expect(await call(handleSubjectAdd, 'POST', { ...GOOD, slug: 'taxation' })).toEqual({ status: 409, json: { error: W.addressTaken } })
+    state.insertCode = null
+    expect(await call(handleSubjectAdd, 'POST', { ...GOOD, slug: 'eticpa-x' })).toEqual({ status: 400, json: { error: W.problems.slugReserved } })
+    expect(await call(handleSubjectAdd, 'POST', 'not json')).toEqual({ status: 400, json: { error: W.problems.unexpectedField } })
+    expect(state.writes).toEqual([])
+    expect(state.tags).toEqual([])
+  })
+
+  it('a failed add is reported as not saved', async () => {
+    state.failing.add('study_subjects')
+    expect(await call(handleSubjectAdd, 'POST', GOOD)).toEqual({ status: 500, json: { error: W.saveFailed } })
+    expect(state.tags).toEqual([])
+  })
+
+  it('edits a subject by its address; the address itself never changes', async () => {
+    const r = await call(handleSubjectEdit, 'PATCH', { ...GOOD, slug: 'taxation', name: 'Tax and VAT', sortOrder: 7, hasMockExam: true, shown: false })
+    expect(r.status).toBe(200)
+    expect(r.json.subject).toMatchObject({ slug: 'taxation', name: 'Tax and VAT', shown: false })
+    const written = state.writes[0].values
+    expect(Object.keys(written).sort()).toEqual(['ai_rules', 'description', 'has_mock_exam', 'kind', 'name', 'shown', 'sort_order', 'updated_at'])
+    expect(state.tables.study_subjects.filter(s => s.slug === 'taxation')).toHaveLength(1)
+    expect(state.tags).toEqual(['subjects'])
+  })
+
+  it('an edit of a subject that is not there changes nothing', async () => {
+    expect(await call(handleSubjectEdit, 'PATCH', { ...GOOD, slug: 'no-such-subject' })).toEqual({ status: 404, json: { error: W.notFound } })
+    expect(state.tags).toEqual([])
+  })
+})
