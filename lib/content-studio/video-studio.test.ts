@@ -207,8 +207,19 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
     expect(text).toContain('- Last, def thumb(f, x, y, w, h): one simple picture for the thumbnail, drawn from THIS lesson in gold line work')
     expect(seriesOf('taxation')).toBe('Tax')
     expect(seriesOf('audit-assurance')).toBe('Audit and Assurance')
-    expect(seriesOf('ifrs-updates')).toBe('Ifrs Updates')
+    expect(seriesOf('mock-exams')).toBe('Mock Exams')
     expect(seriesOf('')).toBe('')
+  })
+
+  it('never names an exam body or invents a subject on the thumbnail (V-2b, FINDINGS NZU)', () => {
+    for (const category of ['acca', 'cima', 'aat', 'icaew', 'eticpa', 'eticpa-atq', 'eticpa-cpa', 'ifrs-updates', 'constructor', 'toString', '__proto__']) {
+      expect([category, seriesOf(category)]).toEqual([category, ''])
+    }
+    const bodyNote = { ...NOTE, category: 'acca' }
+    const bodyText = productionPrompt(output, bodyNote, 'af_heart', 'standard')
+    expect(bodyText).toContain('(1280x720, the series template: the logo, the words "')
+    expect(bodyText).not.toContain('the subject "')
+    expect(JSON.parse(kitScript(output, seriesOf('acca'))).series).toBe('')
   })
 
   it('writes the upload pack: chapters from the render, tagged links for each outlet', () => {

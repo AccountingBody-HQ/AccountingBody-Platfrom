@@ -141,9 +141,9 @@ export default function SocialPoster({ socialUrl, apiBase }: { socialUrl: string
           <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={finder.searching || contentId.trim() === ''} onClick={() => void findContent()}>
             {finder.searching ? WORDING.finding : WORDING.findButton}
           </button>
-          {(finder.matches || finder.message || chosen) && (
-            <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle}
-              onClick={() => { finder.clear(); setChosen(null); setContentId(''); setIdError(null) }}>{WORDING.planSearchClear}</button>
+          {contentId.trim() !== '' && (
+            <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={generating || posting}
+              onClick={() => { finder.clear(); setChosen(null); setContentId(''); setIdError(null); setCaption(''); setPosted(false); setError(null); setContentType(null); setContentTitle(null) }}>{WORDING.planSearchClear}</button>
           )}
         </div>
         {chosen && <p className="text-xs" style={C.successText}>{chosen}</p>}

@@ -218,8 +218,9 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
           <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching || typed.trim() === ''} onClick={() => void findOrSearch(typed)}>
             {busy === 'finding' || finder.searching ? WORDING.finding : WORDING.findNote}
           </button>
-          {(finder.matches || finder.message) && (
-            <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} onClick={() => { finder.clear(); setTyped('') }}>{WORDING.planSearchClear}</button>
+          {typed.trim() !== '' && (
+            <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={busy !== null}
+              onClick={() => { finder.clear(); setTyped(''); clearMade(); setNote(null); setNoteError(null); setPublished(null) }}>{WORDING.planSearchClear}</button>
           )}
         </div>
         {noteError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{noteError}</p>}
