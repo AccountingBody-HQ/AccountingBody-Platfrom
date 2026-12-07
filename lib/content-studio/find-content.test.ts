@@ -68,6 +68,9 @@ describe('reading what the owner typed (P-2)', () => {
     expect(contentLookupOf('invented-deferred-tax-explained', 'notes-and-sets'))
       .toEqual({ kind: 'slug', tables: ['articles', 'question_sets'], slug: 'invented-deferred-tax-explained' })
     expect(contentLookupOf('  Deferred   TAX deferred ', 'notes')).toEqual({ kind: 'words', words: ['deferred', 'tax'] })
+    // P-2b (D436): * is a word separator, never sent to the database (a wildcard there)
+    expect(contentLookupOf('deferred*tax *', 'notes')).toEqual({ kind: 'words', words: ['deferred', 'tax'] })
+    expect(contentLookupOf('***', 'notes')).toBeNull()
   })
 
   it('refuses nothing, too little, too much, control characters and non-text', () => {
@@ -114,6 +117,12 @@ describe('finding published notes and sets (P-2)', () => {
     expect(found.kind === 'matches' && [found.matches.length, found.more]).toEqual([FIND_MATCHES_MAX, true])
   })
 
+  it('searches an address name that finds nothing as title words (P-2b)', async () => {
+    const found = await findContent({ kind: 'slug', tables: ['articles'], slug: 'deferred-tax' }, 'notes')
+    expect(found.kind === 'matches' && found.matches.map(m => m.contentId)).toEqual(['AB-ART-00042', 'AB-ART-00043'])
+    expect(await findContent({ kind: 'slug', tables: ['articles'], slug: 'no-such-thing-here' }, 'notes')).toEqual({ kind: 'matches', more: false, matches: [] })
+  })
+
   it('answers an error when a read fails', async () => {
     db.failing.add('articles')
     expect(await findContent({ kind: 'words', words: ['tax'] }, 'notes')).toEqual({ kind: 'error' })
@@ -129,6 +138,8 @@ describe('the search mode of the prompt request (P-2)', () => {
 
   it('finds by title words, ID, address and bare address name', async () => {
     expect(ids((await search({ mode: 'search', what: 'deferred tax', kinds: 'notes' })).json)).toEqual(['AB-ART-00042', 'AB-ART-00043'])
+    expect(ids((await search({ mode: 'search', what: 'deferred*tax', kinds: 'notes' })).json)).toEqual(['AB-ART-00042', 'AB-ART-00043'])
+    expect(ids((await search({ mode: 'search', what: 'invented-deferred-tax', kinds: 'notes-and-sets' })).json)).toEqual(['AB-ART-00042', 'AB-ART-00043', 'AB-QZ-00183'])
     expect(ids((await search({ mode: 'search', what: 'ab-art-44', kinds: 'notes' })).json)).toEqual(['AB-ART-00044'])
     expect(ids((await search({ mode: 'search', what: 'https://ethiotax.com/study/financial-accounting/invented-accruals-and-prepayments', kinds: 'notes' })).json)).toEqual(['AB-ART-00044'])
     expect(ids((await search({ mode: 'search', what: 'AB-QZ-00183', kinds: 'notes-and-sets' })).json)).toEqual(['AB-QZ-00183'])

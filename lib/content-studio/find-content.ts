@@ -33,10 +33,10 @@ export type ContentFind =
   | { kind: 'matches'; matches: ContentMatch[]; more: boolean }
   | { kind: 'error' }
 
-/** The words of a title search: lower case, split on spaces, each once, at most FIND_WORD_COUNT_MAX. */
+/** The words of a title search: lower case, split on spaces and on `*` (a wildcard to the database, so never sent), each once, at most FIND_WORD_COUNT_MAX. */
 export function wordsOf(text: string): string[] {
   const words: string[] = []
-  for (const w of text.toLowerCase().split(/\s+/)) if (w !== '' && !words.includes(w)) words.push(w)
+  for (const w of text.toLowerCase().split(/[\s*]+/)) if (w !== '' && !words.includes(w)) words.push(w)
   return words.slice(0, FIND_WORD_COUNT_MAX)
 }
 
@@ -69,7 +69,8 @@ export function contentLookupOf(raw: unknown, kinds: FindKinds): ContentLookup |
   }
   const words = typed.replace(/\s+/g, ' ')
   if (words.length < FIND_WORDS_MIN || words.length > FIND_WORDS_MAX) return null
-  return { kind: 'words', words: wordsOf(words) }
+  const list = wordsOf(words)
+  return list.length === 0 ? null : { kind: 'words', words: list }
 }
 
 function str(value: unknown): string {
@@ -109,6 +110,8 @@ export async function findContent(lookup: ContentLookup, kinds: FindKinds): Prom
       if (match) matches.push(match)
     }
   }
+  // P-2b (D436): an address name that finds nothing is searched as title words ("deferred-tax-explained").
+  if (matches.length === 0 && lookup.kind === 'slug') return findContent({ kind: 'words', words: wordsOf(lookup.slug.replace(/-/g, ' ')) }, kinds)
   if (matches.length > FIND_MATCHES_MAX) more = true
   return { kind: 'matches', matches: matches.slice(0, FIND_MATCHES_MAX), more }
 }

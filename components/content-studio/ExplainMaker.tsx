@@ -239,13 +239,17 @@ export default function ExplainMaker({ apiBase }: { apiBase: string }) {
       <div className={CARD} style={C.card}>
         <label htmlFor="cs-x-set" className={`${HEADING} block mb-1`}>{WORDING.setBoxTitle}</label>
         <p id="cs-x-set-help" className={HELP} style={C.muted}>{WORDING.setHelp}</p>
-        <div className="flex items-center gap-2 mb-3">
-          <input id="cs-x-set" aria-describedby="cs-x-set-help" className={FIELD} style={C.input} value={typed} maxLength={300}
-            onChange={e => setTyped(e.target.value)}
+        <div className="flex items-center gap-2 mb-3 flex-wrap sm:flex-nowrap">
+          <input id="cs-x-set" aria-describedby="cs-x-set-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={typed} maxLength={300}
+            onChange={e => { setMatches(null); setTyped(e.target.value) }}
             onKeyDown={e => { if (e.key === 'Enter' && busy === null) void findSet(typed) }} />
           <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || typed.trim() === ''} onClick={() => void findSet(typed)}>
             {busy === 'finding' ? WORDING.finding : WORDING.findSet}
           </button>
+          {(matches || setError) && (
+            <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={busy !== null}
+              onClick={() => { setMatches(null); setSetError(null); setTyped('') }}>{WORDING.planSearchClear}</button>
+          )}
         </div>
         {setError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{setError}</p>}
         {matches && (

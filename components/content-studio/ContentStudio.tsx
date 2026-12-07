@@ -535,13 +535,16 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
           <div className={CARD} style={C.card}>
             <label htmlFor="cs-note" className={`${HEADING} block mb-1`}>{WORDING.noteBoxTitle}</label>
             <p id="cs-note-help" className={HELP} style={C.muted}>{WORDING.noteHelp}</p>
-            <div className="flex items-center gap-2 mb-3">
-              <input id="cs-note" aria-describedby="cs-note-help" className={FIELD} style={C.input} value={noteInput} maxLength={300}
-                onChange={e => setNoteInput(e.target.value)}
+            <div className="flex items-center gap-2 mb-3 flex-wrap sm:flex-nowrap">
+              <input id="cs-note" aria-describedby="cs-note-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={noteInput} maxLength={300}
+                onChange={e => { finder.clear(); setNoteInput(e.target.value) }}
                 onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching) void findOrSearch(noteInput) }} />
               <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching} onClick={() => void findOrSearch(noteInput)}>
                 {busy === 'finding' || finder.searching ? WORDING.finding : WORDING.findNote}
               </button>
+              {(finder.matches || finder.message) && (
+                <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} onClick={() => { finder.clear(); setNoteInput('') }}>{WORDING.planSearchClear}</button>
+              )}
             </div>
             {noteError && <p className="text-xs" style={C.danger}>{noteError}</p>}
             {finder.message && <p className="text-xs" style={C.danger}>{finder.message}</p>}

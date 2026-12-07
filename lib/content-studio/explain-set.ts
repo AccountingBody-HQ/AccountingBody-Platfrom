@@ -81,8 +81,10 @@ export async function findExplainSet(lookup: SetLookup): Promise<SetFind> {
   let row: Record<string, unknown> | null = null
   if (lookup.kind === 'words') {
     // P-2 (D434): every word must appear, in any order, as in every other Content Studio search.
+    const words = wordsOf(lookup.words)
+    if (words.length === 0) return { kind: 'none' }
     let query = supabase.from('question_sets').select('content_id, title').eq('status', 'published')
-    for (const word of wordsOf(lookup.words)) query = query.ilike('title', wordPattern(word))
+    for (const word of words) query = query.ilike('title', wordPattern(word))
     const read = checkRead(
       await query.order('title', { ascending: true }).limit(SET_MATCHES_MAX),
       'content studio: explain set search',
@@ -101,6 +103,8 @@ export async function findExplainSet(lookup: SetLookup): Promise<SetFind> {
   )
   if (!read.ok) return { kind: 'error' }
   row = read.data as Record<string, unknown> | null
+  // P-2b (D436): an address name that finds nothing is searched as title words.
+  if (!row && lookup.kind === 'slug') return findExplainSet({ kind: 'words', words: lookup.slug.replace(/-/g, ' ') })
   if (!row || !str(row.id) || !str(row.slug) || !str(row.content_id)) return { kind: 'none' }
 
   const questionsRead = checkRead(
