@@ -3,6 +3,8 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
+import { categoryChoices } from '@/lib/subject-choices'
+import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -76,18 +78,8 @@ const DIFF_STYLE: Record<string, { bg: string; color: string; border: string }> 
   advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#ef4444', border: 'rgba(239,68,68,0.2)'   },
 }
 
-const KNOWN_CATEGORIES = [
-  { slug: 'financial-accounting',  label: 'Financial Accounting' },
-  { slug: 'management-accounting', label: 'Management Accounting' },
-  { slug: 'financial-management',  label: 'Financial Management' },
-  { slug: 'audit-assurance',       label: 'Audit & Assurance' },
-  { slug: 'taxation',              label: 'Taxation' },
-  { slug: 'business-management',   label: 'Business Management' },
-  { slug: 'economics',             label: 'Economics' },
-  { slug: 'financial-market',      label: 'Financial Market' },
-  { slug: 'cryptocurrency',        label: 'Cryptocurrency' },
-  { slug: 'tools-templates',       label: 'Tools & Templates' },
-]
+// The category buttons follow the admin Subjects list (S-1c): today's ten as
+// before, then any subject added there (lib/subject-choices.ts).
 
 const EXAM_BODIES  = ['acca', 'cima', 'icaew', 'aat', 'eticpa']
 const DIFFICULTIES = ['beginner', 'intermediate', 'advanced']
@@ -195,6 +187,7 @@ export default function ArticleEditorPage() {
   const [deleteError, setDeleteError] = useState('')
 
   const [showContent, setShowContent] = useState(false)
+  const subjects = useSubjectsList('/api/roodber8/subjects')
 
   const fetchArticle = useCallback(async () => {
     setLoading(true); setError('')
@@ -412,7 +405,7 @@ export default function ArticleEditorPage() {
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Category</p>
               <div className="grid grid-cols-3 gap-2">
-                {KNOWN_CATEGORIES.map(cat => (
+                {categoryChoices(subjects, article.category ?? '').map(cat => (
                   <button key={cat.slug}
                     onClick={() => setDraft(d => d && ({ ...d, category: cat.slug, category_title: cat.label }))}
                     className="px-3 py-1.5 rounded-lg text-xs font-semibold text-left"

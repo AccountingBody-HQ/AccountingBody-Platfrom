@@ -242,6 +242,19 @@ describe('the admin route\'s work', () => {
     expect([r.status, await r.json()]).toEqual([500, { error: W.loadFailed }])
   })
 
+  it('lists without counting when asked (the article editor and import screens, S-1c)', async () => {
+    state.failing.add('articles')
+    const r = await handleSubjectsList({ counts: false })
+    const body = (await r.json()) as { subjects: (Subject & { notes: number | null })[] }
+    expect(r.status).toBe(200)
+    expect(body.subjects.map(s => s.slug)).toEqual(BUILT_IN_SUBJECTS.map(s => s.slug))
+    expect(body.subjects.every(s => s.notes === null)).toBe(true)
+    // no count query ran: the failing articles table was never read
+    expect(vi.mocked(console.error).mock.calls.some(c => String(c[0]).includes('note count'))).toBe(false)
+    await handleSubjectsList()
+    expect(vi.mocked(console.error).mock.calls.some(c => String(c[0]).includes('note count'))).toBe(true)
+  })
+
   it('adds a subject and refreshes the site\'s cached list', async () => {
     const r = await call(handleSubjectAdd, 'POST', GOOD)
     expect(r.status).toBe(200)

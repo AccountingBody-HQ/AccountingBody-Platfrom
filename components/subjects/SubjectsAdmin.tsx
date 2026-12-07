@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, Plus } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
+import { ADMIN_COLORS } from '@/lib/admin-theme'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from '@/components/content-studio/styles'
 import {
   SUBJECT_LIMITS, checkNewSubject, checkSubjectEdit, suggestSubjectSlug,
@@ -181,7 +182,7 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
               <p className="text-xs mt-1" style={C.muted}>{W.orderHelp}</p>
             </div>
             <div className="flex items-end">
-              <p className="text-sm text-white pb-6">{W.typeFixed(form.kind)}</p>
+              <p className="text-sm pb-6" style={{ color: ADMIN_COLORS.text }}>{W.typeFixed(form.kind)}</p>
             </div>
             {!examBody && (
               <div className="md:col-span-2">

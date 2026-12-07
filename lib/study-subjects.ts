@@ -9,7 +9,7 @@
 //     sees an empty page (D443).
 // Presentation that the table does not hold (hub icons, exam-body colours and
 // highlights) stays in the code for today's rows; a new row gets the default
-// look (lib/study-styles.ts, components/study/SubjectIcon.tsx).
+// look (lib/study-styles.ts, components/study/subject-icons.tsx).
 import { getCategoryCounts, getExamBodyCounts } from '@/lib/db'
 import { readSubjects } from '@/lib/subjects'
 import { BUILT_IN_SUBJECTS, type Subject } from '@/lib/subjects-rules'

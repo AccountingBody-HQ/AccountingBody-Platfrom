@@ -193,8 +193,31 @@ function buildCategoryLookup(): Map<string, CategoryDef> {
 
 const CATEGORY_LOOKUP = buildCategoryLookup()
 
-function matchCategory(raw: string): CategoryDef | null {
-  return CATEGORY_LOOKUP.get(normKey(raw)) ?? null
+/**
+ * A subject from the admin Subjects list (S-1c): matched by its address and
+ * its name, beside the built-in names and short forms above. A built-in
+ * subject keeps its built-in title; a built-in name or short form always wins
+ * over a list name that reads the same. The list comes from
+ * lib/subject-choices.ts importCategories().
+ */
+export interface ListedCategory { slug: string; title: string }
+
+function categoryLookup(listed: readonly ListedCategory[]): Map<string, CategoryDef> {
+  if (listed.length === 0) return CATEGORY_LOOKUP
+  const map = new Map(CATEGORY_LOOKUP)
+  const bySlug = new Map(CATEGORY_DEFS.map(def => [def.slug, def]))
+  for (const item of listed) {
+    const def = bySlug.get(item.slug) ?? { slug: item.slug, title: item.title, variants: [] }
+    for (const key of [item.slug, item.title]) {
+      const k = normKey(key)
+      if (k && !map.has(k)) map.set(k, def)
+    }
+  }
+  return map
+}
+
+function matchCategory(raw: string, lookup: Map<string, CategoryDef>): CategoryDef | null {
+  return lookup.get(normKey(raw)) ?? null
 }
 
 // ── Generic utility helpers ─────────────────────────────────────────────────
@@ -367,6 +390,7 @@ function resolveCategory(
   isEticpa: boolean,
   changes: string[],
   warnings: string[],
+  lookup: Map<string, CategoryDef>,
 ): { category: string; category_title: string } {
   // 'topic' is reserved for eticpa_topic when the article is an ETICPA article
   const categoryKeys = isEticpa ? CATEGORY_KEYS.filter(k => k !== 'topic') : CATEGORY_KEYS
@@ -387,7 +411,7 @@ function resolveCategory(
     changes.push(`Remapped '${hit.key}' → category`)
   }
 
-  const matched = matchCategory(rawValue)
+  const matched = matchCategory(rawValue, lookup)
 
   if (matched) {
     if (normKey(rawValue) !== matched.slug) {
@@ -576,6 +600,7 @@ function resolveSlug(
 function buildNormalisedArticle(
   raw: Record<string, unknown>,
   seedChanges: string[],
+  lookup: Map<string, CategoryDef>,
 ): { article: NormalisedArticle; changes: string[]; warnings: string[] } {
   const changes: string[] = [...seedChanges]
   const warnings: string[] = []
@@ -610,7 +635,7 @@ function buildNormalisedArticle(
   const isEticpa = exam_body.some(e => e.startsWith('eticpa'))
 
   // ── Category ──
-  const { category, category_title } = resolveCategory(raw, isEticpa, changes, warnings)
+  const { category, category_title } = resolveCategory(raw, isEticpa, changes, warnings, lookup)
 
   // ── Excerpt ──
   const excerpt = extractField(raw, EXCERPT_KEYS, 'excerpt', changes) ?? ''
@@ -784,8 +809,9 @@ function extractArticleObjects(parsed: unknown): Record<string, unknown>[] {
  * Normalise a single article from raw JSON (string, markdown-fenced JSON, or
  * JSON embedded in surrounding text). Throws if the input resolves to more
  * than one article — use `normaliseManyArticles` for bulk import.
+ * `listed`: the subjects from the admin Subjects list to match as well (S-1c).
  */
-export function normaliseArticle(rawJson: string): NormaliseArticleResult {
+export function normaliseArticle(rawJson: string, listed: readonly ListedCategory[] = []): NormaliseArticleResult {
   const { parsed, changes: parseChanges } = parseJsonInput(rawJson)
   const objects = extractArticleObjects(parsed)
 
@@ -796,15 +822,16 @@ export function normaliseArticle(rawJson: string): NormaliseArticleResult {
     throw new Error(`Found ${objects.length} articles in the JSON — use normaliseManyArticles() for bulk import.`)
   }
 
-  const { article, changes, warnings } = buildNormalisedArticle(objects[0], parseChanges)
+  const { article, changes, warnings } = buildNormalisedArticle(objects[0], parseChanges, categoryLookup(listed))
   return { article, changes, warnings }
 }
 
 /**
  * Normalise every article found in raw JSON (an array, a wrapped
  * `{ articles: [...] }` object, or a single article) into a list.
+ * `listed`: the subjects from the admin Subjects list to match as well (S-1c).
  */
-export function normaliseManyArticles(rawJson: string): NormaliseManyArticlesResult {
+export function normaliseManyArticles(rawJson: string, listed: readonly ListedCategory[] = []): NormaliseManyArticlesResult {
   const { parsed, changes: parseChanges } = parseJsonInput(rawJson)
   const objects = extractArticleObjects(parsed)
 
@@ -816,8 +843,9 @@ export function normaliseManyArticles(rawJson: string): NormaliseManyArticlesRes
   const changes: string[][] = []
   const warnings: string[][] = []
 
+  const lookup = categoryLookup(listed)
   for (const raw of objects) {
-    const result = buildNormalisedArticle(raw, parseChanges)
+    const result = buildNormalisedArticle(raw, parseChanges, lookup)
     articles.push(result.article)
     changes.push(result.changes)
     warnings.push(result.warnings)

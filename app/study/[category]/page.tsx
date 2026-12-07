@@ -148,9 +148,9 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           list scrolls; it used to pin at the very top, behind that header) and,
           since S-1b, again after the list so the next letter needs no scrolling back. */}
       {letters.length > 0 && (
-        <div className="sticky top-16 z-20 bg-white border-b border-slate-200 shadow-sm">
+        <nav aria-label="Letters, top" className="sticky top-16 z-20 bg-white border-b border-slate-200 shadow-sm">
           <LetterBar keys={barKeys} letters={letters} chosen={chosen} category={category} defaultKey={defaultKey} />
-        </div>
+        </nav>
       )}
 
       <section className="section bg-slate-50">

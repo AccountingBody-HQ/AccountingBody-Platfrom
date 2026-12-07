@@ -49,8 +49,12 @@ async function countNotes(subject: Subject): Promise<number | null> {
   return count
 }
 
-/** GET: every subject and exam body (shown or hidden), sorted, with its published-note count. */
-export async function handleSubjectsList(): Promise<NextResponse> {
+/**
+ * GET: every subject and exam body (shown or hidden), sorted, with its
+ * published-note count. `counts: false` (the article editor and import
+ * screens, S-1c) reads the list only: no count queries, every count null.
+ */
+export async function handleSubjectsList({ counts = true }: { counts?: boolean } = {}): Promise<NextResponse> {
   try {
     const { data, error } = await getServerSupabase('admin')
       .from('study_subjects')
@@ -62,8 +66,8 @@ export async function handleSubjectsList(): Promise<NextResponse> {
       return refuse(W.loadFailed, 500)
     }
     const subjects = sortSubjects((data as unknown[]).map(subjectFromRow).filter((s): s is Subject => s !== null))
-    const counts = await Promise.all(subjects.map(countNotes))
-    const list: AdminSubject[] = subjects.map((s, i) => ({ ...s, notes: counts[i] }))
+    const notes = counts ? await Promise.all(subjects.map(countNotes)) : subjects.map(() => null)
+    const list: AdminSubject[] = subjects.map((s, i) => ({ ...s, notes: notes[i] }))
     return NextResponse.json({ subjects: list })
   } catch (error) {
     reportServerError('admin subjects list failed', error, { area: 'admin' })
