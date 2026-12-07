@@ -14,6 +14,9 @@ export const C = {
   // A short confirmation such as "Copied": green text, no box.
   successText: { color: ADMIN_COLORS.success },
   gold: { color: ADMIN_COLORS.gold },
+  // P-1: a Plan tab row, a subject summary card and a small subject label.
+  row: { background: ADMIN_COLORS.card, border: `1px solid ${ADMIN_COLORS.border}`, borderRadius: 12 },
+  pill: { background: ADMIN_COLORS.border, color: ADMIN_COLORS.gold, borderRadius: 9999 },
 } as const
 
 export const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-white'

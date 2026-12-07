@@ -346,4 +346,27 @@ describe('GET plan', () => {
     db.failing.add('articles')
     expect(await get()).toEqual({ status: 500, json: { error: WORDING.planFailed } })
   })
+
+  it('searches the whole plan by title words or note ID, empty subjects first, ten at a time (P-1)', async () => {
+    const r = await get('?q=%20Accruals%20MANUFACTURER%20&offset=0')
+    expect(r.status).toBe(200)
+    expect(r.json).toMatchObject({ q: 'Accruals MANUFACTURER', offset: 0, total: 2 })
+    expect((r.json.rows as { contentId: string }[]).map(x => x.contentId)).toEqual(['AB-ART-00045', 'AB-ART-00042'])
+    const byId = await get('?q=ab-art-00043&offset=0')
+    expect((byId.json.rows as { contentId: string }[]).map(x => x.contentId)).toEqual(['AB-ART-00043'])
+    const page2 = await get('?q=accruals&offset=1')
+    expect(page2.json).toMatchObject({ offset: 1, total: 3 })
+    expect((page2.json.rows as { contentId: string }[]).map(x => x.contentId)).toEqual(['AB-ART-00042', 'AB-ART-00044'])
+    expect((await get('?q=nothing%20like%20this&offset=0')).json).toEqual({ q: 'nothing like this', offset: 0, rows: [], total: 0 })
+  })
+
+  it('refuses a bad search (P-1)', async () => {
+    for (const q of ['?q=a', '?q=&offset=0', '?q=%20%20&offset=0', `?q=${'a'.repeat(101)}&offset=0`, '?q=a%01b&offset=0', '?q=a%7Fb&offset=0',
+      '?q=a&group=1&offset=0', '?q=a&q=b&offset=0', '?group=1&group=2&offset=0', '?q=a&offset=x']) {
+      expect(await get(q)).toEqual({ status: 400, json: { error: WORDING.somethingWrong } })
+    }
+    expect((await get(`?q=${'a'.repeat(100)}&offset=0`)).status).toBe(200)
+    db.failing.add('articles')
+    expect(await get('?q=accruals&offset=0')).toEqual({ status: 500, json: { error: WORDING.planFailed } })
+  })
 })
