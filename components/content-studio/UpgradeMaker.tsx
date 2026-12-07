@@ -9,10 +9,11 @@ import { useEffect, useState } from 'react'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
+import { MatchList, useContentSearch } from './ContentSearch'
 import NotePreview from './NotePreview'
 import type { NotePreviewView } from './notes-view'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
-import { bodies, cardLines, copyText, failure, foundLine, jsonPost, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
+import { bodies, cardLines, copyText, failure, foundLine, isNoteId, jsonPost, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
 import { canPublishUpgrade, publishedUpgradeOf, upgradeBodies, upgradeChoicesOf, type UpgradeAnswer } from './upgrade-view'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'shortening' | 'publishing'
@@ -96,6 +97,20 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
       setBusy(null)
     }
   }
+  // P-2 (D434): an ID goes straight to Find; an address or title words are searched first.
+  const finder = useContentSearch(apiBase, 'notes')
+  const findOrSearch = async (what: string) => {
+    finder.clear()
+    if (isNoteId(what)) return find(what)
+    setNote(null)
+    setNoteError(null)
+    const one = await finder.search(what)
+    if (one) {
+      setTyped(one.contentId)
+      await find(one.contentId)
+    }
+  }
+
 
   const runCheck = async (from: UpgradeAnswer): Promise<UpgradeCheck | null> => {
     if (!choices || !prompt) return null
@@ -197,14 +212,19 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
         <label htmlFor="cs-u-note" className={`${HEADING} block mb-1`}>{WORDING.noteBoxTitle}</label>
         <p id="cs-u-note-help" className={HELP} style={C.muted}>{WORDING.upgradeHelp}</p>
         <div className="flex items-center gap-2 mb-3">
-          <input id="cs-u-note" aria-describedby="cs-u-note-help" className={FIELD} style={C.input} value={typed} maxLength={40}
+          <input id="cs-u-note" aria-describedby="cs-u-note-help" className={FIELD} style={C.input} value={typed} maxLength={300}
             onChange={e => setTyped(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && busy === null) void find(typed) }} />
-          <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || typed.trim() === ''} onClick={() => void find(typed)}>
-            {busy === 'finding' ? WORDING.finding : WORDING.findNote}
+            onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching) void findOrSearch(typed) }} />
+          <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching || typed.trim() === ''} onClick={() => void findOrSearch(typed)}>
+            {busy === 'finding' || finder.searching ? WORDING.finding : WORDING.findNote}
           </button>
         </div>
         {noteError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{noteError}</p>}
+        {finder.message && <p className="rounded-xl p-3 text-xs" style={C.danger}>{finder.message}</p>}
+        {finder.matches && (
+          <MatchList matches={finder.matches} more={finder.more} disabled={busy !== null}
+            onPick={m => { finder.clear(); setTyped(m.contentId); void find(m.contentId) }} />
+        )}
         {note && (
           <>
             <p className="text-xs mb-1" style={C.successText}>{foundLine(note)}</p>

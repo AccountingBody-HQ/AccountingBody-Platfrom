@@ -5,7 +5,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { compilePrompt, isCompiled, type CompiledPrompt } from '@/lib/content-engine'
 import { explainerOutput } from '@/lib/content-engine/fixtures/outputs'
-import { setLookupOf, titlePattern } from './explain-set'
+import { setLookupOf } from './explain-set'
+import { wordPattern } from './find-content'
 import { briefQuestionOf, explainerBrief } from './explainer'
 import { fakeWriteClient, fakeWriteDb, type FakeWriteDb } from './fixtures/fake-write-db'
 import { NOTE_ROW, TAX_ROW, noteOf } from './fixtures/notes'
@@ -113,7 +114,8 @@ describe('reading what the owner typed (E4b-2)', () => {
   })
 
   it('matches % and _ in title words as themselves', () => {
-    expect(titlePattern('50% off_now')).toBe('%50\\% off\\_now%')
+    expect(wordPattern('50%')).toBe('%50\\%%')
+    expect(wordPattern('off_now')).toBe('%off\\_now%')
   })
 })
 
@@ -159,6 +161,9 @@ describe('finding a practice set to explain (E4b-2)', () => {
     const one = await call(handlePrompt, { mode: 'find-set', set: 'accruals tax' })
     expect((one.json.set as Record<string, unknown>).contentId).toBe('AB-QZ-00184')
     expect((one.json.set as Record<string, unknown>).needsValidAsAt).toBe(true)
+    // P-2 (D434): every word, in any order
+    const reversed = await call(handlePrompt, { mode: 'find-set', set: 'tax accruals' })
+    expect((reversed.json.set as Record<string, unknown>).contentId).toBe('AB-QZ-00184')
   })
 
   it('never finds a set that is not published, nor nonsense', async () => {

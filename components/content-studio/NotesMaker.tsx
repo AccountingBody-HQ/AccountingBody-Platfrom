@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
+import { MatchList, useContentSearch } from './ContentSearch'
 import NotePreview from './NotePreview'
 import {
   canPublishNote,
@@ -65,6 +66,20 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
     setPublished(null)
     setCopyState('idle')
   }
+  // P-2 (D434): Find turns an ID, an address or title words into the note to write from.
+  const finder = useContentSearch(apiBase, 'notes')
+  const [chosen, setChosen] = useState<string | null>(null)
+  const choose = (contentId: string, title: string) => {
+    finder.clear()
+    change({ sourceNoteId: contentId })
+    setChosen(WORDING.findChosen(contentId, title))
+  }
+  const findSource = async () => {
+    setChosen(null)
+    const one = await finder.search(form.sourceNoteId)
+    if (one) choose(one.contentId, one.title)
+  }
+
 
   const ready = topicReady(form.topic)
   const choices = noteChoicesOf(form)
@@ -242,9 +257,21 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
           </div>
           <div>
             <label htmlFor="cs-n-source" className={`${HEADING} block mb-1`}>{WORDING.sourceLabel}</label>
-            <input id="cs-n-source" aria-describedby="cs-n-source-help" className={FIELD} style={C.input} value={form.sourceNoteId} maxLength={40}
-              onChange={e => change({ sourceNoteId: e.target.value })} />
+            <div className="flex items-center gap-2">
+              <input id="cs-n-source" aria-describedby="cs-n-source-help" className={FIELD} style={C.input} value={form.sourceNoteId} maxLength={300}
+                onChange={e => { finder.clear(); setChosen(null); change({ sourceNoteId: e.target.value }) }}
+                onKeyDown={e => { if (e.key === 'Enter' && !finder.searching && form.sourceNoteId.trim() !== '') { e.preventDefault(); void findSource() } }} />
+              <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={finder.searching || form.sourceNoteId.trim() === ''} onClick={() => void findSource()}>
+                {finder.searching ? WORDING.finding : WORDING.findButton}
+              </button>
+            </div>
             <p id="cs-n-source-help" className="text-xs mt-1" style={C.muted}>{WORDING.sourceHelp}</p>
+            {chosen && <p className="text-xs mt-1" style={C.successText}>{chosen}</p>}
+            {finder.message && <p className="text-xs mt-1" style={C.danger}>{finder.message}</p>}
+            {finder.matches && (
+              <MatchList matches={finder.matches} more={finder.more} disabled={finder.searching}
+                onPick={m => choose(m.contentId, m.title)} />
+            )}
           </div>
           <div>
             <label htmlFor="cs-n-owner" className={`${HEADING} block mb-1`}>{WORDING.ownerLabel}</label>

@@ -3,7 +3,7 @@
 // The Content Studio screen (D373 E2, E3): the plan of what to make next, the
 // practice-question maker, the notes and guides maker (NotesMaker.tsx), the question explainer (ExplainMaker.tsx) and social posting (SocialPoster.tsx, D414). All text comes from WORDING; every content text is
 // shown as plain React text. State lives in memory only: a reload starts again.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Layers, ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
@@ -20,6 +20,7 @@ import {
   foundLine,
   jsonPost,
   londonToday,
+  isNoteId,
   planSearchUrl,
   planUrl,
   publishedOf,
@@ -32,6 +33,7 @@ import {
   type PlanSearch,
   type PlanView,
 } from './view'
+import { MatchList, useContentSearch } from './ContentSearch'
 import ExplainMaker from './ExplainMaker'
 import SocialPoster from './SocialPoster'
 import NotesMaker from './NotesMaker'
@@ -94,26 +96,33 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
   const [search, setSearch] = useState<PlanSearch | null>(null)
   const [searching, setSearching] = useState(false)
 
+  // P-1b: an answer is used only while it is still the latest request (no newer search, no Clear).
+  const searchSeq = useRef(0)
   const runSearch = async (q: string, offset: number) => {
     if (q.trim() === '') return
+    const mine = ++searchSeq.current
     setPlanError(false)
     setSearching(true)
     try {
       const res = await adminFetch(planSearchUrl(apiBase, q, offset))
+      if (mine !== searchSeq.current) return
       if (!res.ok) {
         if (!res.signedOut) setPlanError(true)
         return
       }
       const page = (await res.json()) as { q: string; rows: PlanRow[]; total: number }
+      if (mine !== searchSeq.current) return
       setSearch(p => (offset > 0 && p ? { ...p, rows: [...p.rows, ...page.rows], total: page.total } : { q: page.q, rows: page.rows, total: page.total }))
     } catch {
-      setPlanError(true)
+      if (mine === searchSeq.current) setPlanError(true)
     } finally {
-      setSearching(false)
+      if (mine === searchSeq.current) setSearching(false)
     }
   }
 
   const clearSearch = () => {
+    searchSeq.current += 1
+    setSearching(false)
     setSearch(null)
     setSearchText('')
   }
@@ -182,6 +191,20 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
       setBusy(null)
     }
   }
+  // P-2 (D434): an ID goes straight to Find; an address or title words are searched first.
+  const finder = useContentSearch(apiBase, 'notes')
+  const findOrSearch = async (what: string) => {
+    finder.clear()
+    if (isNoteId(what)) return find(what)
+    setNote(null)
+    setNoteError(null)
+    const one = await finder.search(what)
+    if (one) {
+      setNoteInput(one.contentId)
+      await find(one.contentId)
+    }
+  }
+
 
   // The prompt (and its estimate) for the current choices, from the server.
   const choiceKey = choices ? JSON.stringify(choices) : ''
@@ -364,6 +387,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
 
   const startFromPlan = (row: PlanRow) => {
     setTab('make')
+    finder.clear()
     setNoteInput(row.contentId)
     void find(row.contentId)
   }
@@ -512,14 +536,19 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
             <label htmlFor="cs-note" className={`${HEADING} block mb-1`}>{WORDING.noteBoxTitle}</label>
             <p id="cs-note-help" className={HELP} style={C.muted}>{WORDING.noteHelp}</p>
             <div className="flex items-center gap-2 mb-3">
-              <input id="cs-note" aria-describedby="cs-note-help" className={FIELD} style={C.input} value={noteInput}
+              <input id="cs-note" aria-describedby="cs-note-help" className={FIELD} style={C.input} value={noteInput} maxLength={300}
                 onChange={e => setNoteInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && busy === null) void find(noteInput) }} />
-              <button type="button" className={BUTTON} style={C.active} disabled={busy !== null} onClick={() => void find(noteInput)}>
-                {busy === 'finding' ? WORDING.finding : WORDING.findNote}
+                onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching) void findOrSearch(noteInput) }} />
+              <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching} onClick={() => void findOrSearch(noteInput)}>
+                {busy === 'finding' || finder.searching ? WORDING.finding : WORDING.findNote}
               </button>
             </div>
             {noteError && <p className="text-xs" style={C.danger}>{noteError}</p>}
+            {finder.message && <p className="text-xs" style={C.danger}>{finder.message}</p>}
+            {finder.matches && (
+              <MatchList matches={finder.matches} more={finder.more} disabled={busy !== null}
+                onPick={m => { finder.clear(); setNoteInput(m.contentId); void find(m.contentId) }} />
+            )}
             {note && <p className="text-xs text-white mb-2">{foundLine(note)}</p>}
             {note && <p className="text-xs mb-2" style={C.muted}>{WORDING.setHome(note.home)}</p>}
             {note?.setMessage && <p className="rounded-xl p-3 text-xs" style={C.warning}>{note.setMessage}</p>}
@@ -710,7 +739,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
       )}
       {tab === 'explain' && <ExplainMaker apiBase={apiBase} />}
       {tab === 'video' && <VideoMaker apiBase={apiBase} />}
-      {tab === 'social' && <SocialPoster socialUrl={socialUrl} />}
+      {tab === 'social' && <SocialPoster socialUrl={socialUrl} apiBase={apiBase} />}
     </div>
   )
 }

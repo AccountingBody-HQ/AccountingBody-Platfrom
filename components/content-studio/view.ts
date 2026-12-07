@@ -128,6 +128,19 @@ export function planSearchUrl(apiBase: string, q: string, offset: number): strin
   return `${apiBase}/plan?q=${encodeURIComponent(q.trim())}&offset=${offset}`
 }
 
+/** P-2 (D434): one item a Content Studio search found. Explain's set list sends contentId and title only. */
+export interface FoundItem { contentId: string; title: string; kind?: 'note' | 'set'; subjectTitle?: string }
+
+/** P-2: a typed study note ID (AB-ART-<digits>) goes straight to the tab's own Find; anything else is searched first. */
+export function isNoteId(typed: string): boolean {
+  return /^AB-ART-[0-9]{1,10}$/i.test(typed.trim())
+}
+
+/** P-2: the request body of a search. */
+export function searchBody(what: string, kinds: 'notes' | 'notes-and-sets') {
+  return { mode: 'search', what: what.trim(), kinds }
+}
+
 /** One search of the plan as the screen holds it: the words searched, the rows so far and how many match. */
 export interface PlanSearch { q: string; rows: PlanRow[]; total: number }
 

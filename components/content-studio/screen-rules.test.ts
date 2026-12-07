@@ -67,7 +67,7 @@ function strayTexts(file: ts.SourceFile): string[] {
 
 describe('the Content Studio screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['ContentStudio.tsx', 'ExplainMaker.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'explain-view.ts', 'notes-view.ts', 'styles.ts', 'upgrade-view.ts', 'video-view.ts', 'view.ts'])
+    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'explain-view.ts', 'notes-view.ts', 'styles.ts', 'upgrade-view.ts', 'video-view.ts', 'view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -88,12 +88,12 @@ describe('the Content Studio screen source', () => {
   })
 
   it('calls the server only through adminFetch', () => {
-    for (const file of ['ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx']) {
+    for (const file of ['ContentSearch.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx']) {
       const text = readFileSync(path.join(FOLDER, file), 'utf8')
       expect(text, file).toContain("from '@/lib/admin-fetch'")
       expect(text, file).not.toMatch(/(^|[^a-zA-Z])fetch\(/)
     }
-    for (const file of FILES.filter(f => !['ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx'].includes(f))) {
+    for (const file of FILES.filter(f => !['ContentSearch.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx'].includes(f))) {
       expect(readFileSync(path.join(FOLDER, file), 'utf8'), file).not.toMatch(/(^|[^a-zA-Z])fetch\(|adminFetch\(/)
     }
   })
@@ -122,10 +122,10 @@ describe('the Content Studio screen source', () => {
   })
 
   it('renders the social posting tab with the approved texts (D414), and nothing to post before a caption exists', () => {
-    const html = renderToStaticMarkup(createElement(SocialPoster, { socialUrl: '/api/test/post-social' }))
+    const html = renderToStaticMarkup(createElement(SocialPoster, { socialUrl: '/api/test/post-social', apiBase: '/api/test/content-studio' }))
     for (const text of [WORDING.tabSocial, WORDING.socialHelp, WORDING.socialIdPlaceholder, WORDING.socialIdHint, WORDING.socialFacebookTitle,
       WORDING.socialIncludeLink, WORDING.socialIncludeLinkHelp, WORDING.socialGenerate, WORDING.socialLinkedInTitle, WORDING.socialLinkedInBadge,
-      WORDING.socialLinkedInHelp, WORDING.socialLinkedInWait]) {
+      WORDING.socialLinkedInHelp, WORDING.socialLinkedInWait, WORDING.findButton]) {
       expect(html).toContain(text.replace(/&/g, '&amp;').replace(/'/g, '&#x27;'))
     }
     for (const text of [WORDING.socialPost, WORDING.socialRegenerate, WORDING.socialCopyLinkedIn, WORDING.socialPostAnother]) {

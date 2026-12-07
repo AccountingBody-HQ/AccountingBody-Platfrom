@@ -10,13 +10,14 @@ import { useState } from 'react'
 import { AlertTriangle, Check, Copy, ExternalLink, Loader2, RefreshCw, Share2, Sparkles } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
+import { MatchList, useContentSearch } from './ContentSearch'
 import { copyText } from './view'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
 
 const FACEBOOK_PAGE = 'https://www.facebook.com/profile.php?id=1221866157684247'
 const LINKEDIN = 'https://www.linkedin.com'
 
-export default function SocialPoster({ socialUrl }: { socialUrl: string }) {
+export default function SocialPoster({ socialUrl, apiBase }: { socialUrl: string; apiBase: string }) {
   const [contentId, setContentId] = useState('')
   const [contentType, setContentType] = useState<'article' | 'pq' | null>(null)
   const [contentTitle, setContentTitle] = useState<string | null>(null)
@@ -28,6 +29,20 @@ export default function SocialPoster({ socialUrl }: { socialUrl: string }) {
   const [posted, setPosted] = useState(false)
   const [postId, setPostId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // P-2 (D434): Find turns an ID, an address or title words into the note or set to post about.
+  const finder = useContentSearch(apiBase, 'notes-and-sets')
+  const [chosen, setChosen] = useState<string | null>(null)
+  const choose = (id: string, title: string) => {
+    finder.clear()
+    setContentId(id)
+    setIdError(null)
+    setChosen(WORDING.findChosen(id, title))
+  }
+  const findContent = async () => {
+    setChosen(null)
+    const one = await finder.search(contentId)
+    if (one) choose(one.contentId, one.title)
+  }
 
   async function generate() {
     const id = contentId.trim().toUpperCase()
@@ -86,6 +101,8 @@ export default function SocialPoster({ socialUrl }: { socialUrl: string }) {
     setPostId(null)
     setError(null)
     setContentId('')
+    finder.clear()
+    setChosen(null)
     setContentType(null)
     setContentTitle(null)
     setIncludeLink(true)
@@ -100,22 +117,37 @@ export default function SocialPoster({ socialUrl }: { socialUrl: string }) {
       <p className={`${HELP} mb-5`} style={C.muted}>{WORDING.socialHelp}</p>
 
       <div className="flex flex-col gap-2 mb-5">
-        <input
-          value={contentId}
-          onChange={e => {
-            setContentId(e.target.value)
-            setIdError(null)
-            setCaption('')
-            setPosted(false)
-            setError(null)
-            setContentType(null)
-            setContentTitle(null)
-          }}
-          placeholder={WORDING.socialIdPlaceholder}
-          aria-label={WORDING.socialHelp}
-          className={FIELD}
-          style={C.input}
-        />
+        <div className="flex items-center gap-2">
+          <input
+            value={contentId}
+            maxLength={300}
+            onKeyDown={e => { if (e.key === 'Enter' && !finder.searching && contentId.trim() !== '') void findContent() }}
+            onChange={e => {
+              finder.clear()
+              setChosen(null)
+              setContentId(e.target.value)
+              setIdError(null)
+              setCaption('')
+              setPosted(false)
+              setError(null)
+              setContentType(null)
+              setContentTitle(null)
+            }}
+            placeholder={WORDING.socialIdPlaceholder}
+            aria-label={WORDING.socialHelp}
+            className={FIELD}
+            style={C.input}
+          />
+          <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={finder.searching || contentId.trim() === ''} onClick={() => void findContent()}>
+            {finder.searching ? WORDING.finding : WORDING.findButton}
+          </button>
+        </div>
+        {chosen && <p className="text-xs" style={C.successText}>{chosen}</p>}
+        {finder.message && <p className="text-xs" style={C.danger}>{finder.message}</p>}
+        {finder.matches && (
+          <MatchList matches={finder.matches} more={finder.more} disabled={finder.searching}
+            onPick={m => choose(m.contentId, m.title)} />
+        )}
         {idError && <p className="text-xs" style={C.danger}>{idError}</p>}
         <p className="text-xs" style={C.muted}>{WORDING.socialIdHint}</p>
       </div>

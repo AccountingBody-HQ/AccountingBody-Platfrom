@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
+import { MatchList } from './ContentSearch'
 import { PreviewBlock } from './NotePreview'
 import {
   canExplain,
@@ -248,19 +249,8 @@ export default function ExplainMaker({ apiBase }: { apiBase: string }) {
         </div>
         {setError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{setError}</p>}
         {matches && (
-          <>
-            <p className="text-xs mb-2" style={C.muted}>{WORDING.setChoose}</p>
-            <ul className="flex flex-col gap-1">
-              {matches.map(m => (
-                <li key={m.contentId}>
-                  <button type="button" className={`text-left text-xs text-white underline ${FOCUS}`} disabled={busy !== null}
-                    onClick={() => { setTyped(m.contentId); void findSet(m.contentId) }}>
-                    {m.contentId} · {m.title}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
+          <MatchList matches={matches} more={false} disabled={busy !== null}
+            onPick={m => { setTyped(m.contentId); void findSet(m.contentId) }} />
         )}
         {set && <p className="text-xs" style={C.successText}>{WORDING.setFound(set.title, set.home)}</p>}
       </div>

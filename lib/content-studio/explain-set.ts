@@ -7,6 +7,7 @@ import { explainerPath } from '@/lib/explainer'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { defaultLevelOf, needsValidAsAt } from './brief'
 import { briefQuestionOf } from './explainer'
+import { wordPattern, wordsOf } from './find-content'
 import { readStudyNote } from './note'
 import { WORDING } from './wording'
 import type { LevelId } from '@/lib/content-engine'
@@ -35,10 +36,6 @@ export function setLookupOf(raw: unknown): SetLookup | null {
   return { kind: 'words', words }
 }
 
-/** The words as a safe ilike pattern: % and _ and \ are matched as themselves. */
-export function titlePattern(words: string): string {
-  return `%${words.replace(/[\\%_]/g, c => `\\${c}`)}%`
-}
 
 export interface ExplainQuestionView {
   id: string
@@ -83,9 +80,11 @@ export async function findExplainSet(lookup: SetLookup): Promise<SetFind> {
   const supabase = getServerSupabase('admin')
   let row: Record<string, unknown> | null = null
   if (lookup.kind === 'words') {
+    // P-2 (D434): every word must appear, in any order, as in every other Content Studio search.
+    let query = supabase.from('question_sets').select('content_id, title').eq('status', 'published')
+    for (const word of wordsOf(lookup.words)) query = query.ilike('title', wordPattern(word))
     const read = checkRead(
-      await supabase.from('question_sets').select('content_id, title').eq('status', 'published').ilike('title', titlePattern(lookup.words))
-        .order('title', { ascending: true }).limit(SET_MATCHES_MAX),
+      await query.order('title', { ascending: true }).limit(SET_MATCHES_MAX),
       'content studio: explain set search',
     )
     if (!read.ok) return { kind: 'error' }
