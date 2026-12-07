@@ -776,7 +776,8 @@ describe('admin route sources', () => {
       .flatMap(walk)
       .flatMap((file) => readFileSync(join(ROOT, file), 'utf8').match(/reportServerError\([^)]*area: ['"]admin['"][^)]*\)/g) ?? [])
     // E5-1 (D415): 46 → 43 — the removed content-factory generate/publish and questions/generate routes each reported once.
-    expect(calls).toHaveLength(43)
+    // S-1a (D443): 43 → 47 — the subjects list, add, edit and cache refresh each report once with their own label.
+    expect(calls).toHaveLength(47)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

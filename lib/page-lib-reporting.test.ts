@@ -595,6 +595,22 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError('saved jobs last seen save failed', new Error('saved jobs last seen save failed'), { area: 'public' })",
     "reportServerError('saved jobs last seen save threw', new Error('saved jobs last seen save threw'), { area: 'public' })",
   ],
+  // S-1a (D443): the subjects list for the site and the admin "Subjects" screen
+  'lib/subjects.ts:readSubjects': ["reportServerError('subjects read failed', error, { area: 'public' })"],
+  'lib/subjects.ts:refreshSubjectsCache': ["reportServerError('admin subjects cache refresh failed', error, { area: 'admin' })"],
+  'lib/subjects-http.ts:handleSubjectsList': [
+    "reportServerError('admin subjects read failed', new Error('admin subjects read failed'), { area: 'admin' })",
+    "reportServerError('admin subjects list failed', error, { area: 'admin' })",
+  ],
+  'lib/subjects-http.ts:handleSubjectAdd': [
+    "reportServerError('admin subject add write failed', new Error('admin subject add write failed'), { area: 'admin' })",
+    "reportServerError('admin subject add failed', error, { area: 'admin' })",
+  ],
+  'lib/subjects-http.ts:handleSubjectEdit': [
+    "reportServerError('admin subject edit write failed', new Error('admin subject edit write failed'), { area: 'admin' })",
+    "reportServerError('admin subject edit unexpected row', new Error('admin subject edit unexpected row'), { area: 'admin' })",
+    "reportServerError('admin subject edit failed', error, { area: 'admin' })",
+  ],
 }
 
 // Log lines that stay log lines, with the reason.
@@ -619,6 +635,7 @@ const LOG_ONLY: Record<string, string> = {
   'lib/question-article-link.ts:setArticleLink':'the admin is told the link was not saved; logged with its code only',
   'lib/personal-data.ts:findPerson': 'the admin is told nothing was shown; table and code only, never the address (a database message can echo it)',
   'lib/personal-data.ts:erasePerson': 'the admin gets the honest partial answer; table and code only, never the address',
+  'lib/subjects-http.ts:countNotes': 'the Subjects screen shows no count for that subject (never a false 0); logged with its code only',
   'lib/data-retention.ts:logRule': 'one line per clean-up rule: rule, mode, counts and an error code only; the cron answer carries the same',
 }
 
