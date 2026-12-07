@@ -41,6 +41,28 @@ function rowOf(note: NoteRow): PlanRow {
   return { contentId: note.content_id ?? '', title: note.title ?? '', subjectTitle: note.category_title || note.category || '' }
 }
 
+/** The longest search the Plan tab accepts (characters, after trimming). */
+export const PLAN_SEARCH_MAX = 100
+
+/** The words of a search: trimmed, lower case, split on spaces; null when the search is empty, too long or holds a control character. */
+export function searchWords(q: string): string[] | null {
+  const text = q.trim()
+  if (text === '' || text.length > PLAN_SEARCH_MAX) return null
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (code < 32 || code === 127) return null
+  }
+  return text.toLowerCase().split(/\s+/)
+}
+
+/** Pure: the plan's rows (empty subjects' notes first, then the others, in plan order) whose title or note ID holds every word. */
+export function searchPlan(plan: Plan, words: string[]): PlanRow[] {
+  return [...plan.queue1, ...plan.queue2].filter(row => {
+    const text = `${row.title} ${row.contentId}`.toLowerCase()
+    return words.every(w => text.includes(w))
+  })
+}
+
 /** The ETICPA module title of a level and module, if it is one. */
 export function moduleTitleOf(level: string | null, moduleSlug: string | null): string | null {
   if (!level || !moduleSlug) return null

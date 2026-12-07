@@ -192,14 +192,22 @@ const NEW: Record<string, string> = {
   copyProduction: 'Copy production prompt',
   listenFirst: 'Before you publish, listen to the whole video once: Claude cannot hear it.',
   videoNothingSaved: 'Nothing is saved on the site. The script stays on this screen until you leave the tab.',
+  // P-1: the Plan tab's search and layout
+  planSearchLabel: 'Search the plan',
+  planSearchPlaceholder: 'Study note title or ID (AB-ART-…)',
+  planSearchButton: 'Search',
+  planSearchClear: 'Clear search',
+  planSearchHelp: 'Searches every study note without a practice set, not only the ones shown below.',
+  planNoResults: 'No study note without a practice set matches this search. Notes that already have a practice set are not in the plan.',
 }
 
 const APPROVED_FUNCTIONS = [
-  'subjectLine', 'otherTitle', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
+  'otherTitle', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
 const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
-const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading']
+const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
+  'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text exactly', () => {
@@ -207,7 +215,6 @@ describe('the Content Studio wording', () => {
   })
 
   it('builds the approved texts with their values', () => {
-    expect(WORDING.subjectLine('Tax', 0, 22)).toBe('Tax: 0 of 50 questions · 22 study notes without a set')
     expect(WORDING.otherTitle(1835)).toBe('Other study notes without a practice set (1835)')
     expect(WORDING.found('T', 'S', 'Accounting Body')).toBe('Found: T · S · Accounting Body')
     expect(WORDING.generateHelp('$0.42')).toBe('The site asks the AI for you. Estimated cost: up to $0.42.')
@@ -272,6 +279,12 @@ describe('the Content Studio wording', () => {
     expect(WORDING.explainerPublished('How to record an accrual', 'ethiotax.com')).toBe('Published: How to record an accrual. It is on both sites. Its home is ethiotax.com.')
     expect(WORDING.scriptSummary(9, 4.5)).toBe('9 scenes · about 4.5 minutes with the end card')
     expect(WORDING.sceneHeading(2, 'Diagram')).toBe('Scene 2 · Diagram')
+    expect(WORDING.planResultsTitle('deferred tax', 3)).toBe('Results for "deferred tax" (3)')
+    expect(WORDING.showingOf(10, 140)).toBe('Showing 10 of 140')
+    expect(WORDING.queue1Title(140)).toBe('Study notes for the empty subjects, taken in turn (140)')
+    expect(WORDING.subjectQuestions(0)).toBe('0 of 50 questions')
+    expect(WORDING.subjectNotes(22)).toBe('22 study notes without a set')
+    expect(WORDING.subjectNotes(1)).toBe('1 study note without a set')
     const all = [...Object.keys(APPROVED), ...APPROVED_FUNCTIONS, ...OPTION_LISTS, ...Object.keys(NEW), ...NEW_FUNCTIONS].sort()
     expect(Object.keys(WORDING).sort()).toEqual(all)
   })

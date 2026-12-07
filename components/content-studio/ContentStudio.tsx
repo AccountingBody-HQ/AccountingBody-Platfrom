@@ -4,7 +4,7 @@
 // practice-question maker, the notes and guides maker (NotesMaker.tsx), the question explainer (ExplainMaker.tsx) and social posting (SocialPoster.tsx, D414). All text comes from WORDING; every content text is
 // shown as plain React text. State lives in memory only: a reload starts again.
 import { useCallback, useEffect, useState } from 'react'
-import { Layers, ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { Layers, ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
 import {
@@ -20,6 +20,7 @@ import {
   foundLine,
   jsonPost,
   londonToday,
+  planSearchUrl,
   planUrl,
   publishedOf,
   type Answer,
@@ -28,6 +29,7 @@ import {
   type LevelId,
   type NoteInfo,
   type PlanRow,
+  type PlanSearch,
   type PlanView,
 } from './view'
 import ExplainMaker from './ExplainMaker'
@@ -87,6 +89,35 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
       setPlanError(true)
     }
   }
+  // The Plan tab's search (P-1): the server searches the whole plan; "Show 10 more" pages through the results.
+  const [searchText, setSearchText] = useState('')
+  const [search, setSearch] = useState<PlanSearch | null>(null)
+  const [searching, setSearching] = useState(false)
+
+  const runSearch = async (q: string, offset: number) => {
+    if (q.trim() === '') return
+    setPlanError(false)
+    setSearching(true)
+    try {
+      const res = await adminFetch(planSearchUrl(apiBase, q, offset))
+      if (!res.ok) {
+        if (!res.signedOut) setPlanError(true)
+        return
+      }
+      const page = (await res.json()) as { q: string; rows: PlanRow[]; total: number }
+      setSearch(p => (offset > 0 && p ? { ...p, rows: [...p.rows, ...page.rows], total: page.total } : { q: page.q, rows: page.rows, total: page.total }))
+    } catch {
+      setPlanError(true)
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  const clearSearch = () => {
+    setSearch(null)
+    setSearchText('')
+  }
+
 
   // ── Make ──
   const [noteInput, setNoteInput] = useState('')
@@ -323,6 +354,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
       setResult(null)
       setChecked(null)
       void loadPlan()
+      if (search) void runSearch(search.q, 0)
     } catch {
       setMessage(WORDING.somethingWrong)
     } finally {
@@ -340,18 +372,28 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
   const planRows = (rows: PlanRow[]) => (
     <ul className="flex flex-col gap-2 mb-3">
       {rows.map(row => (
-        <li key={row.contentId} className="flex items-center gap-2 flex-wrap text-xs" style={C.muted}>
-          <span className="text-white">{row.title}</span>
-          <span>·</span>
-          <span>{row.subjectTitle}</span>
-          <span>·</span>
-          <span className="font-mono">{row.contentId}</span>
-          <button type="button" className={`${BUTTON} ml-auto`} style={C.idle} onClick={() => startFromPlan(row)}>
+        <li key={row.contentId} className="flex items-center gap-3 flex-wrap px-4 py-3" style={C.row}>
+          <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+            <p className="text-sm font-semibold text-white break-words">{row.title}</p>
+            <div className="flex items-center gap-2 flex-wrap mt-1">
+              {row.subjectTitle && <span className="text-xs px-2 py-0.5" style={C.pill}>{row.subjectTitle}</span>}
+              <span className="text-xs font-mono" style={C.muted}>{row.contentId}</span>
+            </div>
+          </div>
+          <button type="button" className={BUTTON} style={C.idle} onClick={() => startFromPlan(row)}>
             {WORDING.makeQuestions}
           </button>
         </li>
       ))}
     </ul>
+  )
+
+  /** A list's heading with "Showing x of y" on the right. */
+  const listHeading = (title: string, shown: number, total: number) => (
+    <div className="flex items-baseline justify-between gap-3 flex-wrap mb-3">
+      <h3 className={HEADING}>{title}</h3>
+      {total > 0 && <span className="text-xs" style={C.muted}>{WORDING.showingOf(shown, total)}</span>}
+    </div>
   )
 
   const lines = result ? cardLines(result.card) : null
@@ -376,20 +418,65 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
         <div className={CARD} style={C.card}>
           <h2 className={`${HEADING} mb-4`}>{WORDING.planTitle}</h2>
           {planError && <p className="rounded-xl p-3 mb-4 text-xs" style={C.danger}>{WORDING.planFailed}</p>}
-          {plan && (
+          <form
+            className="mb-6"
+            role="search"
+            onSubmit={e => {
+              e.preventDefault()
+              void runSearch(searchText, 0)
+            }}
+          >
+            <h3 className={`${HEADING} mb-1`}><label htmlFor="plan-search">{WORDING.planSearchLabel}</label></h3>
+            <p className={HELP} style={C.muted}>{WORDING.planSearchHelp}</p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                id="plan-search"
+                type="search"
+                className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`}
+                style={C.input}
+                placeholder={WORDING.planSearchPlaceholder}
+                maxLength={100}
+                value={searchText}
+                onChange={e => setSearchText(e.target.value)}
+              />
+              <button type="submit" className={BUTTON} style={C.active} disabled={searching || searchText.trim() === ''}>
+                <Search size={14} />
+                {WORDING.planSearchButton}
+              </button>
+              {search && (
+                <button type="button" className={BUTTON} style={C.idle} onClick={clearSearch}>{WORDING.planSearchClear}</button>
+              )}
+            </div>
+          </form>
+          {search && (
+            <>
+              {listHeading(WORDING.planResultsTitle(search.q, search.total), search.rows.length, search.total)}
+              {search.total === 0 && <p className="text-xs mb-3" style={C.muted}>{WORDING.planNoResults}</p>}
+              {planRows(search.rows)}
+              {search.rows.length < search.total && (
+                <button type="button" className={`${BUTTON} mb-6`} style={C.idle} disabled={searching} onClick={() => void runSearch(search.q, search.rows.length)}>{WORDING.showMore}</button>
+              )}
+            </>
+          )}
+          {plan && !search && (
             <>
               <h3 className={`${HEADING} mb-1`}>{WORDING.emptySubjectsTitle}</h3>
               <p className={HELP} style={C.muted}>{WORDING.emptySubjectsHelp}</p>
-              <ul className="flex flex-col gap-1 mb-3">
+              <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mb-6">
                 {plan.subjects.map(s => (
-                  <li key={s.slug} className="text-xs text-white">{WORDING.subjectLine(s.title, s.poolSize, s.notesWithoutSet)}</li>
+                  <li key={s.slug} className="px-4 py-3" style={C.row}>
+                    <p className="text-sm font-semibold text-white">{s.title}</p>
+                    <p className="text-xs mt-1" style={C.gold}>{WORDING.subjectQuestions(s.poolSize)}</p>
+                    <p className="text-xs" style={C.muted}>{WORDING.subjectNotes(s.notesWithoutSet)}</p>
+                  </li>
                 ))}
               </ul>
+              {plan.queue1Total > 0 && listHeading(WORDING.queue1Title(plan.queue1Total), plan.queue1.length, plan.queue1Total)}
               {planRows(plan.queue1)}
               {plan.queue1.length < plan.queue1Total && (
                 <button type="button" className={`${BUTTON} mb-6`} style={C.idle} onClick={() => void showMore(1)}>{WORDING.showMore}</button>
               )}
-              <h3 className={`${HEADING} mb-3`}>{WORDING.otherTitle(plan.queue2Total)}</h3>
+              <div className="mt-6">{listHeading(WORDING.otherTitle(plan.queue2Total), plan.queue2.length, plan.queue2Total)}</div>
               {planRows(plan.queue2)}
               {plan.queue2.length < plan.queue2Total && (
                 <button type="button" className={`${BUTTON} mb-6`} style={C.idle} onClick={() => void showMore(2)}>{WORDING.showMore}</button>
@@ -400,12 +487,12 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
                   <p className={HELP} style={C.muted}>{WORDING.eticpaGapsHelp}</p>
                   <ul className="flex flex-col gap-2">
                     {plan.eticpaMissing.map(m => (
-                      <li key={`${m.level}/${m.module}`} className="flex items-center gap-3 flex-wrap">
+                      <li key={`${m.level}/${m.module}`} className="flex items-center gap-3 flex-wrap px-4 py-3" style={C.row}>
                         {m.level === 'level-3' ? (
                           <span className="text-xs" style={C.muted}>{WORDING.eticpaCpaWaits}</span>
                         ) : (
                           <>
-                            <span className="text-xs text-white">{WORDING.moduleOptions.find(o => o.id === `${m.level}/${m.module}`)?.label ?? m.title}</span>
+                            <span className="flex-1 min-w-0 text-sm font-semibold text-white">{WORDING.moduleOptions.find(o => o.id === `${m.level}/${m.module}`)?.label ?? m.title}</span>
                             <button type="button" className={BUTTON} style={C.idle} onClick={() => openNoteFor(`${m.level}/${m.module}`)}>{WORDING.makeNoteHere}</button>
                           </>
                         )}

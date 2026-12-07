@@ -123,6 +123,14 @@ export function planUrl(apiBase: string, group?: 1 | 2, offset?: number): string
   return group === undefined ? `${apiBase}/plan` : `${apiBase}/plan?group=${group}&offset=${offset ?? 0}`
 }
 
+/** The address of one page of a search of the whole plan. */
+export function planSearchUrl(apiBase: string, q: string, offset: number): string {
+  return `${apiBase}/plan?q=${encodeURIComponent(q.trim())}&offset=${offset}`
+}
+
+/** One search of the plan as the screen holds it: the words searched, the rows so far and how many match. */
+export interface PlanSearch { q: string; rows: PlanRow[]; total: number }
+
 // ── Request bodies (the exact shapes of the server) ──────────────────────────
 
 export function choicesOf(note: NoteInfo, level: LevelId, questionCount: Count, validAsAt: string): Choices {

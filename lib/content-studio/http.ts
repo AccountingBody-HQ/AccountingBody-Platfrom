@@ -53,7 +53,7 @@ import { findExplainSet, setLookupOf } from './explain-set'
 import { explainerBrief, explainerRowOf, readExplainerTarget, type ExplainerTarget } from './explainer'
 import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
 import { UPGRADE_COLUMNS, upgradeBrief, upgradeUpdateOf } from './upgrade'
-import { buildPlan, moduleTitleOf } from './plan'
+import { buildPlan, moduleTitleOf, searchPlan, searchWords } from './plan'
 import { publishPayloadOf, type Door } from './publish'
 import { parseVideoChoices, parseVoice, productionPrompt, videoBrief, videoPreview } from './video'
 import { NO_MODULE_LABEL, WORDING } from './wording'
@@ -272,20 +272,32 @@ export async function handlePlan(req: NextRequest): Promise<NextResponse> {
   return guarded(async () => {
     const params = req.nextUrl.searchParams
     const group = params.get('group')
+    const q = params.get('q')
     const offsetText = params.get('offset')
+    const keys: string[] = []
     params.forEach((_value, key) => {
-      if (key !== 'group' && key !== 'offset') throw bad()
+      if (key !== 'group' && key !== 'offset' && key !== 'q') throw bad()
+      keys.push(key)
     })
-    if ((group === null) !== (offsetText === null)) throw bad()
+    if (new Set(keys).size !== keys.length) throw bad()
+    // Either nothing (the first view), group + offset (one list), or q + offset (a search of the whole plan).
+    if (group !== null && q !== null) throw bad()
+    if ((group === null && q === null) !== (offsetText === null)) throw bad()
     let offset = 0
-    if (group !== null) {
-      if (group !== '1' && group !== '2') throw bad()
-      if (!/^[0-9]{1,9}$/.test(offsetText ?? '')) throw bad()
+    if (offsetText !== null) {
+      if (!/^[0-9]{1,9}$/.test(offsetText)) throw bad()
       offset = Number(offsetText)
     }
+    if (group !== null && group !== '1' && group !== '2') throw bad()
+    const words = q === null ? null : searchWords(q)
+    if (q !== null && words === null) throw bad()
     const built = await buildPlan()
     if (!built.ok) return reply({ error: WORDING.planFailed }, 500)
     const { plan } = built
+    if (words !== null) {
+      const found = searchPlan(plan, words)
+      return reply({ q: (q ?? '').trim(), offset, rows: found.slice(offset, offset + PLAN_PAGE_SIZE), total: found.length })
+    }
     if (group === null) {
       return reply({
         subjects: plan.subjects,

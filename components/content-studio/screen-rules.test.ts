@@ -100,9 +100,14 @@ describe('the Content Studio screen source', () => {
 
   it('renders the first view with the approved texts', () => {
     const html = renderToStaticMarkup(createElement(ContentStudio, { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish', socialUrl: '/api/test/post-social' }))
-    for (const text of [WORDING.pageTitle, WORDING.pageIntro, WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.planTitle]) {
+    for (const text of [WORDING.pageTitle, WORDING.pageIntro, WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.planTitle,
+      WORDING.planSearchLabel, WORDING.planSearchHelp, WORDING.planSearchButton]) {
       expect(html).toContain(text)
     }
+    // P-1: the search box, and nothing about results before a search
+    expect(html).toContain('placeholder="Study note title or ID (AB-ART-…)"')
+    expect(html).not.toContain(WORDING.planSearchClear)
+    expect(html).not.toContain(WORDING.planNoResults)
   })
 
   it('renders the notes tab with the approved texts', () => {

@@ -12,6 +12,7 @@ import {
   foundLine,
   jsonPost,
   londonToday,
+  planSearchUrl,
   planUrl,
   publishedOf,
   type CheckResult,
@@ -97,6 +98,7 @@ describe('display', () => {
   it('builds the plan addresses', () => {
     expect(planUrl('/api/x/content-studio')).toBe('/api/x/content-studio/plan')
     expect(planUrl('/api/x/content-studio', 2, 20)).toBe('/api/x/content-studio/plan?group=2&offset=20')
+    expect(planSearchUrl('/api/x/content-studio', '  deferred tax & VAT ', 10)).toBe('/api/x/content-studio/plan?q=deferred%20tax%20%26%20VAT&offset=10')
   })
 })
 

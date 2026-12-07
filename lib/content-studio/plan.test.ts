@@ -14,7 +14,7 @@ vi.mock('@/lib/mock-exam-pool', async (importOriginal) => ({
   getAbMockPoolSize: async (category: string) => (category in state.sizes ? state.sizes[category] : 100),
 }))
 
-import { ETICPA_ALL_MODULES, buildPlan, moduleTitleOf, planFrom } from './plan'
+import { ETICPA_ALL_MODULES, PLAN_SEARCH_MAX, buildPlan, moduleTitleOf, planFrom, searchPlan, searchWords } from './plan'
 
 type Note = Parameters<typeof planFrom>[0][number]
 let seq = 0
@@ -141,5 +141,34 @@ describe('buildPlan', () => {
     state.db = db
     expect(await buildPlan()).toEqual({ ok: false })
     expect(state.reports.map(r => [r[0], r[2]])).toEqual([['admin content studio plan read failed', { area: 'admin' }]])
+  })
+})
+
+describe('the Plan tab search (P-1)', () => {
+  it('splits a search into lower-case words, and refuses an empty, too long or control-character search', () => {
+    expect(searchWords('  Deferred   TAX ')).toEqual(['deferred', 'tax'])
+    expect(searchWords('AB-ART-00042')).toEqual(['ab-art-00042'])
+    expect(searchWords('a'.repeat(PLAN_SEARCH_MAX))).toEqual(['a'.repeat(PLAN_SEARCH_MAX)])
+    for (const bad of ['', '   ', 'a'.repeat(PLAN_SEARCH_MAX + 1), `a${String.fromCharCode(0)}b`, `a${String.fromCharCode(10)}b`, `a${String.fromCharCode(127)}b`]) {
+      expect(searchWords(bad)).toBeNull()
+    }
+  })
+
+  it('finds rows whose title or ID holds every word, in plan order (empty subjects first)', () => {
+    const plan = {
+      subjects: [],
+      queue1: [{ contentId: 'AB-ART-00009', title: 'Tax on dividends', subjectTitle: 'Taxation' }],
+      queue2: [
+        { contentId: 'AB-ART-00001', title: 'Deferred tax explained', subjectTitle: 'Financial Accounting' },
+        { contentId: 'AB-ART-00002', title: 'Accruals and prepayments', subjectTitle: 'Financial Accounting' },
+        { contentId: 'AB-ART-00003', title: 'Tax, deferred: the journal', subjectTitle: 'Taxation' },
+      ],
+      eticpaMissing: [],
+    }
+    expect(searchPlan(plan, ['tax']).map(r => r.contentId)).toEqual(['AB-ART-00009', 'AB-ART-00001', 'AB-ART-00003'])
+    expect(searchPlan(plan, ['deferred', 'tax']).map(r => r.contentId)).toEqual(['AB-ART-00001', 'AB-ART-00003'])
+    expect(searchPlan(plan, ['ab-art-00002']).map(r => r.contentId)).toEqual(['AB-ART-00002'])
+    expect(searchPlan(plan, ['00002', 'accruals']).map(r => r.contentId)).toEqual(['AB-ART-00002'])
+    expect(searchPlan(plan, ['goodwill'])).toEqual([])
   })
 })
