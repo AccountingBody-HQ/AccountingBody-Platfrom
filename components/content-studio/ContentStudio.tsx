@@ -542,8 +542,9 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
               <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching} onClick={() => void findOrSearch(noteInput)}>
                 {busy === 'finding' || finder.searching ? WORDING.finding : WORDING.findNote}
               </button>
-              {(finder.matches || finder.message) && (
-                <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} onClick={() => { finder.clear(); setNoteInput('') }}>{WORDING.planSearchClear}</button>
+              {noteInput.trim() !== '' && (
+                <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={busy !== null}
+                  onClick={() => { finder.clear(); setNoteInput(''); clear(); setNote(null); setNoteError(null) }}>{WORDING.planSearchClear}</button>
               )}
             </div>
             {noteError && <p className="text-xs" style={C.danger}>{noteError}</p>}

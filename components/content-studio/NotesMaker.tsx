@@ -264,7 +264,7 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
               <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={finder.searching || form.sourceNoteId.trim() === ''} onClick={() => void findSource()}>
                 {finder.searching ? WORDING.finding : WORDING.findButton}
               </button>
-              {(finder.matches || finder.message || chosen) && (
+              {form.sourceNoteId.trim() !== '' && (
                 <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle}
                   onClick={() => { finder.clear(); setChosen(null); change({ sourceNoteId: '' }) }}>{WORDING.planSearchClear}</button>
               )}

@@ -246,9 +246,9 @@ export default function ExplainMaker({ apiBase }: { apiBase: string }) {
           <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || typed.trim() === ''} onClick={() => void findSet(typed)}>
             {busy === 'finding' ? WORDING.finding : WORDING.findSet}
           </button>
-          {(matches || setError) && (
+          {typed.trim() !== '' && (
             <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={busy !== null}
-              onClick={() => { setMatches(null); setSetError(null); setTyped('') }}>{WORDING.planSearchClear}</button>
+              onClick={() => { setMatches(null); setSetError(null); setTyped(''); clearMade(); setQuestionId(null); setSet(null); setPublished(null) }}>{WORDING.planSearchClear}</button>
           )}
         </div>
         {setError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{setError}</p>}

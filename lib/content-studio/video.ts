@@ -136,13 +136,18 @@ export const SERIES_NAMES: Record<string, string> = {
   'audit-assurance': 'Audit and Assurance',
   taxation: 'Tax',
   economics: 'Economics',
+  'mock-exams': 'Mock Exams',
   cryptocurrency: 'Cryptocurrency',
   'tools-templates': 'Tools and Templates',
 }
 
-/** The thumbnail's subject label for a note's category (its words, capitalised, when the category is not listed). */
+/**
+ * The thumbnail's subject label for a note's category: only the study pages' own subject names (V-2b, FINDINGS NZU).
+ * Any other category — an exam body's (acca, cima, aat, icaew, eticpa…) or one not yet listed — gets no label, so a
+ * thumbnail never names a professional body (D373 A) or shows a made-up subject name.
+ */
 export function seriesOf(category: string): string {
-  return SERIES_NAMES[category] ?? category.split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ')
+  return Object.prototype.hasOwnProperty.call(SERIES_NAMES, category) ? SERIES_NAMES[category] : ''
 }
 
 /** The checked script as the kit reads it (script.json). */
@@ -215,7 +220,7 @@ export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'ti
     '',
     'STEP 5 — RENDER',
     `- python3 abkit.py render script.json → ${stem}.mp4 (1920x1080, 30 fps, H.264, AAC 48 kHz, -14 LUFS), ${stem}.srt and ${stem}-chapters.txt.`,
-    `- python3 abkit.py thumbnail script.json → ${stem}-thumbnail.png (1280x720, the series template: the logo, the subject "${series}", the words "${output.script.thumbnailText}", your thumb picture and the web address). Look at it: the picture sits inside its box and touches nothing.`,
+    `- python3 abkit.py thumbnail script.json → ${stem}-thumbnail.png (1280x720, the series template: the logo, ${series ? `the subject "${series}", ` : ''}the words "${output.script.thumbnailText}", your thumb picture and the web address). Look at it: the picture sits inside its box and touches nothing.`,
     '',
     'STEP 6 — QUALITY CHECKS (do every one and report each result to me)',
     '1. Take frames at several spoken moments in every scene and confirm each element is on screen as its line is spoken, and not before.',
