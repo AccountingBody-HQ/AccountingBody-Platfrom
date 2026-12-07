@@ -2,6 +2,8 @@
 // written from the published note itself; the check and the production prompt
 // re-run the gate on the server and store nothing; EthioTax notes are parked.
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { compilePrompt, isCompiled, type CompiledPrompt } from '@/lib/content-engine'
@@ -18,6 +20,7 @@ import {
   parseVideoChoices,
   parseVoice,
   productionPrompt,
+  SERIES_NAMES,
   seriesOf,
   spokenSeconds,
   taggedLink,
@@ -209,6 +212,23 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
     expect(seriesOf('audit-assurance')).toBe('Audit and Assurance')
     expect(seriesOf('mock-exams')).toBe('Mock Exams')
     expect(seriesOf('')).toBe('')
+  })
+
+  it('labels thumbnails with exactly the study pages\' subjects, so a new subject cannot be missed (V-2c, FINDINGS NZY)', () => {
+    // Read from the study page itself: a subject added there without its label here fails this test.
+    const page = readFileSync(path.join(process.cwd(), 'app', 'study', '[category]', 'page.tsx'), 'utf8')
+    const block = (name: string) => {
+      const start = page.indexOf(`const ${name}`)
+      expect(start, name).toBeGreaterThan(-1)
+      return page.slice(start, page.indexOf('\n}\n', start))
+    }
+    const entries = (text: string) => Array.from(text.matchAll(/^\s*'?([a-z0-9-]+)'?:\s*\{\s*name:\s*'([^']+)'/gm)).map(m => [m[1], m[2]])
+    const subjects = entries(block('SUBJECT_META'))
+    const bodies = entries(block('EXAM_BODY_META'))
+    expect(subjects.length).toBeGreaterThanOrEqual(11)
+    expect(bodies.length).toBeGreaterThanOrEqual(4)
+    expect(Object.entries(SERIES_NAMES).sort()).toEqual(subjects.sort())
+    for (const [slug] of bodies) expect([slug, seriesOf(slug)]).toEqual([slug, ''])
   })
 
   it('never names an exam body or invents a subject on the thumbnail (V-2b, FINDINGS NZU)', () => {
