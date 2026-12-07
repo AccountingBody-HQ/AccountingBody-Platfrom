@@ -271,9 +271,11 @@ const QUALIFICATION_SLUGS = ['acca', 'cima', 'aat', 'icaew', 'eticpa', 'eticpa-a
 
 // The uncached query behind getArticlesByCategory. It throws on any error,
 // so unstable_cache never stores a failure as an empty category.
-async function fetchArticlesByCategory(categorySlug: string): Promise<ArticleSummary[]> {
+// byExamBody: the page knows the row's kind from the subjects list (S-1b);
+// without it the fixed list of qualification addresses decides, as before.
+async function fetchArticlesByCategory(categorySlug: string, byExamBody?: boolean): Promise<ArticleSummary[]> {
   const supabase = getSupabase()
-  const isQualification = QUALIFICATION_SLUGS.includes(categorySlug.toLowerCase())
+  const isQualification = byExamBody ?? QUALIFICATION_SLUGS.includes(categorySlug.toLowerCase())
   let query = supabase
     .from('articles')
     .select('id, title, slug, excerpt, category, category_title, exam_body, read_time, published_at, author_name')
@@ -303,18 +305,28 @@ async function fetchArticlesByCategory(categorySlug: string): Promise<ArticleSum
 // appear in its category list; that lag is accepted (FINDINGS DT).
 const ARTICLES_BY_CATEGORY_KEY = ['articles-by-category', 'published', 'ab']
 
-const guardedArticlesByCategory = guardCachedRead(ARTICLES_BY_CATEGORY_KEY, (categorySlug: string) =>
-  unstable_cache(fetchArticlesByCategory, ARTICLES_BY_CATEGORY_KEY, {
-    revalidate: 3600,
-    tags: ['articles', `articles-category:${categorySlug}`],
-  })(categorySlug)
+const guardedArticlesByCategory = guardCachedRead(ARTICLES_BY_CATEGORY_KEY, (categorySlug: string, byExamBody?: boolean) =>
+  byExamBody === undefined
+    ? unstable_cache(fetchArticlesByCategory, ARTICLES_BY_CATEGORY_KEY, {
+        revalidate: 3600,
+        tags: ['articles', `articles-category:${categorySlug}`],
+      })(categorySlug)
+    : unstable_cache(fetchArticlesByCategory, ARTICLES_BY_CATEGORY_KEY, {
+        revalidate: 3600,
+        tags: ['articles', `articles-category:${categorySlug}`],
+      })(categorySlug, byExamBody)
 )
 
 // Returns an empty list only for a genuine empty result. Any failure is
 // thrown, so the page renders its error page with a 500 instead of an
 // empty category.
-export async function getArticlesByCategory(categorySlug: string): Promise<ArticleSummary[]> {
-  return guardedArticlesByCategory(categorySlug)
+// byExamBody (S-1b): the row's kind from the subjects list. When it matches
+// the fixed qualification list (every row today) the read and its cache key
+// are exactly as before; only a row whose kind differs from that list (a new
+// exam body added in the admin Subjects screen) passes its kind on.
+export async function getArticlesByCategory(categorySlug: string, byExamBody?: boolean): Promise<ArticleSummary[]> {
+  const asBefore = byExamBody === undefined || byExamBody === QUALIFICATION_SLUGS.includes(categorySlug.toLowerCase())
+  return asBefore ? guardedArticlesByCategory(categorySlug) : guardedArticlesByCategory(categorySlug, byExamBody)
 }
 
 export async function getAllArticleSlugs(): Promise<string[]> {
@@ -354,12 +366,15 @@ const cachedCategoryCount = guardCachedRead(['getCategoryCounts'], unstable_cach
 // and the others keep their real values, as they did before caching. Read in
 // parallel, so a cold cache costs one round trip, not ten; keys keep the
 // category order.
-export async function getCategoryCounts(): Promise<Record<string, number>> {
-  const categories = [
-    'financial-accounting', 'financial-management', 'management-accounting',
-    'financial-market', 'business-management', 'audit-assurance',
-    'taxation', 'economics', 'cryptocurrency', 'tools-templates',
-  ]
+// The ten subjects counted before S-1b; the pages now pass the subjects list's
+// own addresses (S-1b), which for today's rows are these ten.
+const DEFAULT_COUNT_CATEGORIES = [
+  'financial-accounting', 'financial-management', 'management-accounting',
+  'financial-market', 'business-management', 'audit-assurance',
+  'taxation', 'economics', 'cryptocurrency', 'tools-templates',
+]
+
+export async function getCategoryCounts(categories: readonly string[] = DEFAULT_COUNT_CATEGORIES): Promise<Record<string, number>> {
   return Object.fromEntries(await Promise.all(categories.map(async (cat): Promise<[string, number]> => {
     try {
       return [cat, await cachedCategoryCount(cat)]
@@ -367,6 +382,40 @@ export async function getCategoryCounts(): Promise<Record<string, number>> {
       console.error('getCategoryCounts error:', errorCode(error))
       reportServerError('article category count read failed', error, { area: 'public' })
       return [cat, 0]
+    }
+  })))
+}
+
+// Published Accounting Body notes tagged with one exam body (S-1b): only asked
+// for an exam body added in the admin Subjects screen, whose page and card
+// appear once it has a note. Same shape as fetchCategoryCount.
+async function fetchExamBodyCount(examBody: string): Promise<number> {
+  const { count, error, status } = await getSupabase()
+    .from('articles')
+    .select('*', { count: 'exact', head: true })
+    .contains('exam_body', [examBody])
+    .eq('status', 'published')
+    .contains('show_on_sites', ['ab'])
+  if (error) throw readProblem(`exam body count query failed (status ${status})`, error)
+  if (count === null) throw new Error(`exam body count query returned no count (status ${status})`)
+  return count
+}
+
+const cachedExamBodyCount = guardCachedRead(['getExamBodyCounts'], unstable_cache(fetchExamBodyCount, ['getExamBodyCounts'], {
+  revalidate: 3600,
+  tags: ['counts', 'articles'],
+}))
+
+// A failed count reads as 0 for that exam body only (its card stays hidden
+// until the next read), as getCategoryCounts does.
+export async function getExamBodyCounts(examBodies: readonly string[]): Promise<Record<string, number>> {
+  return Object.fromEntries(await Promise.all(examBodies.map(async (body): Promise<[string, number]> => {
+    try {
+      return [body, await cachedExamBodyCount(body)]
+    } catch (error) {
+      console.error('getExamBodyCounts error:', errorCode(error))
+      reportServerError('article exam body count read failed', error, { area: 'public' })
+      return [body, 0]
     }
   })))
 }

@@ -129,10 +129,12 @@ describe('E4: the ETICPA hero glows are the one EthioTax glow', () => {
 
 describe('E5: icon marks on /study and /jobs follow the brand', () => {
   it('/study icons draw with currentColor on a text-navy-950 svg (green on EthioTax through the ET-4 rule)', () => {
-    const src = read('app/study/page.tsx')
+    // S-1b: the icons moved unchanged to components/study/subject-icons.tsx (11 + the new-subject book).
+    expect(read('app/study/page.tsx')).not.toMatch(/#0C1A3D/i)
+    const src = read('components/study/subject-icons.tsx')
     expect(src).not.toMatch(/#0C1A3D/i)
     const svgs = src.match(/<svg viewBox="0 0 48 48" fill="none" xmlns="http:\/\/www\.w3\.org\/2000\/svg" className="w-8 h-8 text-navy-950">/g) || []
-    expect(svgs.length).toBe(11)
+    expect(svgs.length).toBe(12)
     expect(read('app/globals.css')).toContain(':where(html[data-brand="ethiotax"]) .text-navy-950,')
   })
   it('/jobs employer check marks are green on EthioTax and navy on Accounting Body', () => {

@@ -4,51 +4,70 @@ import ScrollToTop from '@/components/ScrollToTop'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getArticlesByCategory } from '@/lib/db'
+import { findSubject, isBuiltInSubject } from '@/lib/study-subjects'
+import { studyStyle } from '@/lib/study-styles'
+import type { Subject } from '@/lib/subjects-rules'
 import { getRequestBrand } from '@/lib/brand-server'
 import { ownerCanonical } from '@/lib/canonical'
 import { OTHER_KEY, groupAlphabetically, pickLetter, letterHref } from '@/lib/study-letter'
 
-// One database read per request, shared by generateMetadata and the page.
-const readArticles = cache((category: string) => getArticlesByCategory(category))
+// One read per request, shared by generateMetadata and the page: the
+// address's row in the subjects list, then its notes (an exam body's notes by
+// its exam_body tag, a subject's by its category).
+const readCategory = cache(async (category: string) => {
+  const row = await findSubject(category)
+  const articles = await getArticlesByCategory(category, row ? row.kind === 'exam-body' : undefined)
+  return { row, articles }
+})
 
 type LetterSearchParams = { letter?: string | string[] }
 
-const EXAM_BODY_META: Record<string, { name: string; description: string; accent: string; badgeBg: string; badgeText: string }> = {
-  acca:  { name: 'ACCA',  description: 'Association of Chartered Certified Accountants — all 13 papers.', accent: 'bg-[#004B8D]', badgeBg: 'bg-blue-50',    badgeText: 'text-[#004B8D]' },
-  cima:  { name: 'CIMA',  description: 'Chartered Institute of Management Accountants full pathway.',     accent: 'bg-[#0081C6]', badgeBg: 'bg-sky-50',     badgeText: 'text-[#0369a1]' },
-  aat:   { name: 'AAT',   description: 'Association of Accounting Technicians — Levels 2 to 4.',          accent: 'bg-[#00857A]', badgeBg: 'bg-teal-50',    badgeText: 'text-teal-700'  },
-  icaew: { name: 'ICAEW', description: 'Institute of Chartered Accountants — ACA qualification pathway.',        accent: 'bg-[#8B0000]', badgeBg: 'bg-red-50',     badgeText: 'text-red-800'   },
-}
-
-const SUBJECT_META: Record<string, { name: string; description: string }> = {
-  'financial-accounting':  { name: 'Financial Accounting',  description: 'Financial statements, bookkeeping, accounting standards and reporting practices.' },
-  'financial-management':  { name: 'Financial Management',  description: 'Investment strategies, corporate finance, risk analysis and financial markets.' },
-  'management-accounting': { name: 'Management Accounting', description: 'Budgeting, cost analysis, performance measurement and decision-making techniques.' },
-  'financial-market':      { name: 'Financial Market',      description: 'Stocks, bonds, derivatives and investment instruments that shape the global economy.' },
-  'business-management':   { name: 'Business Management',   description: 'Organisational structures, strategy, operations and leadership for growing businesses.' },
-  'audit-assurance':       { name: 'Audit and Assurance',   description: 'Audit procedures, internal controls, risk assessment and financial reporting assurance.' },
-  'taxation':              { name: 'Tax',                   description: 'Tax principles, compliance requirements and how taxation impacts financial decisions.' },
-  'economics':             { name: 'Economics',             description: 'Macroeconomics, microeconomics, inflation and global policies that impact financial systems.' },
-  'mock-exams':            { name: 'Mock Exams',            description: 'Full exam simulations to test your knowledge and build exam confidence.' },
-  'cryptocurrency':        { name: 'Cryptocurrency',        description: 'Blockchain fundamentals, Bitcoin, Ethereum and the impact of crypto on modern finance.' },
-  'tools-templates':       { name: 'Tools and Templates',   description: 'Practical calculators, templates and downloadable tools to support your studies.' },
-}
-
-function getCategoryDisplay(slug: string) {
-  const examBody = EXAM_BODY_META[slug.toLowerCase()]
-  if (examBody) return examBody
-  const subject = SUBJECT_META[slug.toLowerCase()]
-  if (subject) return { ...subject, accent: 'bg-navy-950', badgeBg: 'bg-navy-50', badgeText: 'text-navy-700' }
+// Name and description from the subjects list (S-1b, D442); colours from
+// lib/study-styles.ts. An address that is not in the list (an old or unknown
+// category with published notes) keeps the name made from its address.
+function getCategoryDisplay(slug: string, row: Subject | null) {
+  const style = studyStyle(slug)
+  if (row) return { name: row.name, description: row.description, ...style }
   return {
     name: slug.split('-').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
     description: `Study notes and articles on ${slug.replace(/-/g, ' ')}.`,
-    accent: 'bg-navy-950', badgeBg: 'bg-navy-50', badgeText: 'text-navy-700',
+    ...style,
   }
 }
 
+// Today's 15 rows keep their page with no published note ("Articles coming
+// soon"); a row added in the admin screen, like any other address, has a page
+// only once it has a published note (D443).
 function isKnownCategory(slug: string): boolean {
-  const key = slug.toLowerCase()
-  return Object.prototype.hasOwnProperty.call(EXAM_BODY_META, key) || Object.prototype.hasOwnProperty.call(SUBJECT_META, key)
+  return isBuiltInSubject(slug)
+}
+
+// The row of letters, shown above the list and again below it (S-1b).
+function LetterBar({ keys, letters, chosen, category, defaultKey }: { keys: string[]; letters: string[]; chosen: string; category: string; defaultKey: string }) {
+  return (
+    <div className="container-site py-3">
+      <div className="flex items-center gap-1 flex-wrap">
+        <span className="text-xs font-semibold text-slate-400 mr-2 shrink-0">Jump to:</span>
+        {keys.map(l => {
+          const base = 'w-7 h-7 rounded flex items-center justify-center text-xs font-bold transition-colors'
+          if (!letters.includes(l)) {
+            return (
+              <span key={l} aria-disabled="true" className={[base, 'text-slate-500 cursor-default'].join(' ')} translate='no'>
+                {l}
+              </span>
+            )
+          }
+          const isChosen = l === chosen
+          return (
+            <Link key={l} href={letterHref(category, l, defaultKey)} aria-current={isChosen ? 'page' : undefined}
+              className={[base, isChosen ? 'bg-navy-950 text-white' : 'bg-navy-50 text-navy-700 hover:bg-navy-950 hover:text-white cursor-pointer'].join(' ')} translate='no'>
+              {l}
+            </Link>
+          )
+        })}
+      </div>
+    </div>
+  )
 }
 
 // ETICPA hubs are EthioTax only (owner decision D318): on Accounting Body an
@@ -69,8 +88,8 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const { category } = await params
   if (await isHiddenEticpaHub(category)) notFound()
   const query      = await searchParams
-  const meta       = getCategoryDisplay(category)
-  const articles   = await readArticles(category)
+  const { row, articles } = await readCategory(category)
+  const meta       = getCategoryDisplay(category, row)
   if (articles.length === 0 && !isKnownCategory(category)) notFound()
   const available  = groupAlphabetically(articles).map(g => g.letter)
   const defaultKey = available[0] ?? ''
@@ -87,8 +106,8 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const { category } = await params
   if (await isHiddenEticpaHub(category)) notFound()
   const query        = await searchParams
-  const meta         = getCategoryDisplay(category)
-  const articles     = await readArticles(category)
+  const { row, articles } = await readCategory(category)
+  const meta         = getCategoryDisplay(category, row)
   if (articles.length === 0 && !isKnownCategory(category)) notFound()
   const groups       = groupAlphabetically(articles)
   const letters      = groups.map(g => g.letter)
@@ -125,30 +144,12 @@ export default async function CategoryPage({ params, searchParams }: { params: P
         </div>
       </section>
 
+      {/* The letters, at the top (pinned under the site's fixed header while the
+          list scrolls; it used to pin at the very top, behind that header) and,
+          since S-1b, again after the list so the next letter needs no scrolling back. */}
       {letters.length > 0 && (
-        <div className="sticky top-0 z-20 bg-white border-b border-slate-200 shadow-sm">
-          <div className="container-site py-3">
-            <div className="flex items-center gap-1 flex-wrap">
-              <span className="text-xs font-semibold text-slate-400 mr-2 shrink-0">Jump to:</span>
-              {barKeys.map(l => {
-                const base = 'w-7 h-7 rounded flex items-center justify-center text-xs font-bold transition-colors'
-                if (!letters.includes(l)) {
-                  return (
-                    <span key={l} aria-disabled="true" className={[base, 'text-slate-500 cursor-default'].join(' ')} translate='no'>
-                      {l}
-                    </span>
-                  )
-                }
-                const isChosen = l === chosen
-                return (
-                  <Link key={l} href={letterHref(category, l, defaultKey)} aria-current={isChosen ? 'page' : undefined}
-                    className={[base, isChosen ? 'bg-navy-950 text-white' : 'bg-navy-50 text-navy-700 hover:bg-navy-950 hover:text-white cursor-pointer'].join(' ')} translate='no'>
-                    {l}
-                  </Link>
-                )
-              })}
-            </div>
-          </div>
+        <div className="sticky top-16 z-20 bg-white border-b border-slate-200 shadow-sm">
+          <LetterBar keys={barKeys} letters={letters} chosen={chosen} category={category} defaultKey={defaultKey} />
         </div>
       )}
 
@@ -204,6 +205,11 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           )}
         </div>
       </section>
+      {letters.length > 0 && (
+        <nav aria-label="Letters" className="bg-white border-t border-slate-200">
+          <LetterBar keys={barKeys} letters={letters} chosen={chosen} category={category} defaultKey={defaultKey} />
+        </nav>
+      )}
       <ScrollToTop />
     </div>
   )

@@ -189,8 +189,9 @@ describe('G4 values stay data; the intended corrections are pinned', () => {
   })
   it('kind 2: the /study/icaew page keeps its ICAEW name beside its description; its filter links keep their address', async () => {
     const { etWording } = await wording()
+    // S-1b: the name and description come from the subjects list (built-in row = migration 0042's seed).
     const s = read('app/study/[category]/page.tsx')
-    expect(s).toContain("icaew: { name: 'ICAEW', description: 'Institute of Chartered Accountants — ACA qualification pathway.'")
+    expect(read('lib/subjects-rules.ts')).toContain("{ slug: 'icaew',                 kind: 'exam-body', name: 'ICAEW',                 description: 'Institute of Chartered Accountants — ACA qualification pathway.',")
     expect(s).not.toMatch(/etWording|brandText/)
     expect(etWording('/study/icaew')).toBe('/study/eticpa')
   })

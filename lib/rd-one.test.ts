@@ -16,6 +16,11 @@ import { LEGACY_RENAMED_SLUGS, LEGACY_RENAMED_SLUG_COUNT } from '@/lib/legacy-re
 vi.mock('@/lib/db', () => ({
   getPagesSitemapContent: vi.fn(async () => ({ ok: true, articles: [], questionSets: [], explainers: [], courses: [] })),
 }))
+// S-1b: the study pages come from the subjects list (today's 15 rows).
+vi.mock('@/lib/study-subjects', async (orig) => ({
+  ...(await orig<typeof import('@/lib/study-subjects')>()),
+  getStudyLists: async () => (await import('@/lib/test-helpers/study-lists')).builtInStudyLists(),
+}))
 vi.mock('next/headers', () => ({
   headers: async () => ({ get: () => null }),
   cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false }),
@@ -278,14 +283,20 @@ describe('G5 /search is noindex, follow and out of the pages sitemap', () => {
     })
   })
 
-  it('the pages sitemap lists the same fixed pages as before, minus /search', async () => {
+  it('the pages sitemap lists the same fixed pages as before, minus /search (and, since S-1b, the ten subject pages)', async () => {
     const { GET } = await import('@/app/sitemaps/pages.xml/route')
     const xml = await (await GET()).text()
     const locs = Array.from(xml.matchAll(/<loc>([^<]*)<\/loc>/g)).map((m) => m[1])
     const AB = 'https://accountingbody.com'
     const want = ['', '/study', '/practice-questions', '/jobs', '/jobs/listings', '/articles', '/glossary', '/calculators',
       '/global-payroll', '/dictionary', '/free-courses', '/get-help', '/firms-freelancers', '/about', '/contact',
-      '/privacy-policy', '/terms', '/cookie-policy', '/study/acca', '/study/cima', '/study/aat', '/study/icaew',
+      '/privacy-policy', '/terms', '/cookie-policy',
+      // S-1b (D443): the study pages of the subjects list, in the hub's order (the
+      // four exam bodies, then the ten subjects; Mock Exams has its own hub below).
+      '/study/acca', '/study/cima', '/study/icaew', '/study/aat',
+      '/study/financial-accounting', '/study/financial-management', '/study/management-accounting', '/study/financial-market',
+      '/study/business-management', '/study/audit-assurance', '/study/taxation', '/study/economics',
+      '/study/cryptocurrency', '/study/tools-templates',
       // SEO-1 S6 (D350): the mock-exam hub and the subjects it lists.
       '/mock-exams', '/mock-exams/financial-accounting', '/mock-exams/financial-management', '/mock-exams/management-accounting',
       '/mock-exams/financial-market', '/mock-exams/business-management', '/mock-exams/audit-assurance', '/mock-exams/taxation',

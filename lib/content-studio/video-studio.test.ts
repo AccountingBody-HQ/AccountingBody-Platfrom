@@ -2,12 +2,11 @@
 // written from the published note itself; the check and the production prompt
 // re-run the gate on the server and store nothing; EthioTax notes are parked.
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { compilePrompt, isCompiled, type CompiledPrompt } from '@/lib/content-engine'
 import { SCRIPT_SCENES, scriptOutput } from '@/lib/content-engine/fixtures/outputs'
+import { BUILT_IN_SUBJECTS } from '@/lib/subjects-rules'
 import { MAX_OUTPUT_TOKENS_SCRIPT } from './config'
 import { fakeWriteClient, fakeWriteDb, type FakeWriteDb } from './fixtures/fake-write-db'
 import { NOTE_ROW, TAX_ROW, noteOf } from './fixtures/notes'
@@ -215,16 +214,11 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
   })
 
   it('labels thumbnails with exactly the study pages\' subjects, so a new subject cannot be missed (V-2c, FINDINGS NZY)', () => {
-    // Read from the study page itself: a subject added there without its label here fails this test.
-    const page = readFileSync(path.join(process.cwd(), 'app', 'study', '[category]', 'page.tsx'), 'utf8')
-    const block = (name: string) => {
-      const start = page.indexOf(`const ${name}`)
-      expect(start, name).toBeGreaterThan(-1)
-      return page.slice(start, page.indexOf('\n}\n', start))
-    }
-    const entries = (text: string) => Array.from(text.matchAll(/^\s*'?([a-z0-9-]+)'?:\s*\{\s*name:\s*'([^']+)'/gm)).map(m => [m[1], m[2]])
-    const subjects = entries(block('SUBJECT_META'))
-    const bodies = entries(block('EXAM_BODY_META'))
+    // S-1b: the study pages read the one subjects list; today's rows are BUILT_IN_SUBJECTS
+    // (= migration 0042's seed). A built-in subject without its label here fails this test.
+    // (S-1d moves the labels into the list itself.)
+    const subjects = BUILT_IN_SUBJECTS.filter(s => s.kind === 'subject').map(s => [s.slug, s.name])
+    const bodies = BUILT_IN_SUBJECTS.filter(s => s.kind === 'exam-body').map(s => [s.slug, s.name])
     expect(subjects.length).toBeGreaterThanOrEqual(11)
     expect(bodies.length).toBeGreaterThanOrEqual(4)
     expect(Object.entries(SERIES_NAMES).sort()).toEqual(subjects.sort())

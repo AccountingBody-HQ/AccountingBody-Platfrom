@@ -196,7 +196,7 @@ export function checkNewSubject(body: unknown): Checked<Subject> {
   return { ok: true, value: { slug, ...fields.value } }
 }
 
-/** An edit: which subject (its fixed address) and the new values of every editable field. The address itself never changes. */
+/** An edit: which subject (its fixed address and kind) and the new values of its other fields. The address and the kind never change. */
 export function checkSubjectEdit(body: unknown): Checked<{ slug: string; fields: SubjectFields }> {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return { ok: false, problem: 'unexpectedField' }
   const r = body as Record<string, unknown>
@@ -208,7 +208,23 @@ export function checkSubjectEdit(body: unknown): Checked<{ slug: string; fields:
   return { ok: true, value: { slug, fields: fields.value } }
 }
 
-/** The row values written for a subject's editable fields. */
+/**
+ * The row values an edit writes: every editable field except the kind, which
+ * is fixed once saved like the address (S-1b; the edit names the kind it
+ * expects and changes nothing if the row's kind differs).
+ */
+export function subjectEditValues(fields: SubjectFields): Record<string, unknown> {
+  return {
+    name: fields.name,
+    description: fields.description,
+    sort_order: fields.sortOrder,
+    shown: fields.shown,
+    has_mock_exam: fields.hasMockExam,
+    ai_rules: fields.aiRules,
+  }
+}
+
+/** The row values written for a new subject. */
 export function subjectRowValues(fields: SubjectFields): Record<string, unknown> {
   return {
     kind: fields.kind,

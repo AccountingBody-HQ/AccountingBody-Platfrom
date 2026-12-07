@@ -6,7 +6,8 @@ import React from 'react'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { ownerCanonical } from '@/lib/canonical'
-import { getCachedPublishedArticleCount, getCategoryCounts } from '@/lib/db'
+import { getCachedPublishedArticleCount } from '@/lib/db'
+import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
 import { formatCountLabel } from '@/lib/job-format'
 import { getRequestBrand } from '@/lib/brand-server'
 
@@ -53,19 +54,12 @@ export default async function GlossaryPage() {
   // link (/dictionary?category=…) lists, read through the cached per-category
   // count that /study also uses (one hour; a failed read shows 0 for that
   // category only).
-  const counts = await getCategoryCounts()
-  const categories = [
-    { slug: 'financial-accounting',  title: 'Financial Accounting'  },
-    { slug: 'financial-management',  title: 'Financial Management'  },
-    { slug: 'management-accounting', title: 'Management Accounting' },
-    { slug: 'financial-market',      title: 'Financial Market'      },
-    { slug: 'business-management',   title: 'Business Management'   },
-    { slug: 'audit-assurance',       title: 'Audit and Assurance'   },
-    { slug: 'taxation',              title: 'Tax'                   },
-    { slug: 'economics',             title: 'Economics'             },
-    { slug: 'cryptocurrency',        title: 'Cryptocurrency'        },
-    { slug: 'tools-templates',       title: 'Tools and Templates'   },
-  ].map(c => ({ ...c, count: counts[c.slug] ?? 0 }))
+  // The shown subjects from the subjects list, in their order (S-1b; Mock
+  // Exams is a link to the mock-exam hub, not a topic of terms).
+  const { subjects, subjectCounts: counts } = await getStudyLists()
+  const categories = subjects
+    .filter(s => s.slug !== MOCK_EXAMS_SLUG)
+    .map(s => ({ slug: s.slug, title: s.name, count: counts[s.slug] ?? 0 }))
 
   return (
     <>
