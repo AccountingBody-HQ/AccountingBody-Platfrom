@@ -257,13 +257,17 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
           </div>
           <div>
             <label htmlFor="cs-n-source" className={`${HEADING} block mb-1`}>{WORDING.sourceLabel}</label>
-            <div className="flex items-center gap-2">
-              <input id="cs-n-source" aria-describedby="cs-n-source-help" className={FIELD} style={C.input} value={form.sourceNoteId} maxLength={300}
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              <input id="cs-n-source" aria-describedby="cs-n-source-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={form.sourceNoteId} maxLength={300}
                 onChange={e => { finder.clear(); setChosen(null); change({ sourceNoteId: e.target.value }) }}
                 onKeyDown={e => { if (e.key === 'Enter' && !finder.searching && form.sourceNoteId.trim() !== '') { e.preventDefault(); void findSource() } }} />
               <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={finder.searching || form.sourceNoteId.trim() === ''} onClick={() => void findSource()}>
                 {finder.searching ? WORDING.finding : WORDING.findButton}
               </button>
+              {(finder.matches || finder.message || chosen) && (
+                <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle}
+                  onClick={() => { finder.clear(); setChosen(null); change({ sourceNoteId: '' }) }}>{WORDING.planSearchClear}</button>
+              )}
             </div>
             <p id="cs-n-source-help" className="text-xs mt-1" style={C.muted}>{WORDING.sourceHelp}</p>
             {chosen && <p className="text-xs mt-1" style={C.successText}>{chosen}</p>}

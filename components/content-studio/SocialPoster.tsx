@@ -117,7 +117,7 @@ export default function SocialPoster({ socialUrl, apiBase }: { socialUrl: string
       <p className={`${HELP} mb-5`} style={C.muted}>{WORDING.socialHelp}</p>
 
       <div className="flex flex-col gap-2 mb-5">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
           <input
             value={contentId}
             maxLength={300}
@@ -135,12 +135,16 @@ export default function SocialPoster({ socialUrl, apiBase }: { socialUrl: string
             }}
             placeholder={WORDING.socialIdPlaceholder}
             aria-label={WORDING.socialHelp}
-            className={FIELD}
+            className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`}
             style={C.input}
           />
           <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={finder.searching || contentId.trim() === ''} onClick={() => void findContent()}>
             {finder.searching ? WORDING.finding : WORDING.findButton}
           </button>
+          {(finder.matches || finder.message || chosen) && (
+            <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle}
+              onClick={() => { finder.clear(); setChosen(null); setContentId(''); setIdError(null) }}>{WORDING.planSearchClear}</button>
+          )}
         </div>
         {chosen && <p className="text-xs" style={C.successText}>{chosen}</p>}
         {finder.message && <p className="text-xs" style={C.danger}>{finder.message}</p>}

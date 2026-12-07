@@ -164,6 +164,12 @@ describe('finding a practice set to explain (E4b-2)', () => {
     // P-2 (D434): every word, in any order
     const reversed = await call(handlePrompt, { mode: 'find-set', set: 'tax accruals' })
     expect((reversed.json.set as Record<string, unknown>).contentId).toBe('AB-QZ-00184')
+    // P-2b (D436): * separates words; an address name that finds nothing is searched as title words
+    const starred = await call(handlePrompt, { mode: 'find-set', set: 'tax*accruals' })
+    expect((starred.json.set as Record<string, unknown>).contentId).toBe('AB-QZ-00184')
+    const dashed = await call(handlePrompt, { mode: 'find-set', set: 'invented-accruals-tax' })
+    expect((dashed.json.set as Record<string, unknown>).contentId).toBe('AB-QZ-00184')
+    expect((await call(handlePrompt, { mode: 'find-set', set: '***' })).status).toBe(404)
   })
 
   it('never finds a set that is not published, nor nonsense', async () => {

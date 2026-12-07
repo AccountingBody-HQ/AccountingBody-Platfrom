@@ -211,13 +211,16 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
       <div className={CARD} style={C.card}>
         <label htmlFor="cs-u-note" className={`${HEADING} block mb-1`}>{WORDING.noteBoxTitle}</label>
         <p id="cs-u-note-help" className={HELP} style={C.muted}>{WORDING.upgradeHelp}</p>
-        <div className="flex items-center gap-2 mb-3">
-          <input id="cs-u-note" aria-describedby="cs-u-note-help" className={FIELD} style={C.input} value={typed} maxLength={300}
-            onChange={e => setTyped(e.target.value)}
+        <div className="flex items-center gap-2 mb-3 flex-wrap sm:flex-nowrap">
+          <input id="cs-u-note" aria-describedby="cs-u-note-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={typed} maxLength={300}
+            onChange={e => { finder.clear(); setTyped(e.target.value) }}
             onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching) void findOrSearch(typed) }} />
           <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching || typed.trim() === ''} onClick={() => void findOrSearch(typed)}>
             {busy === 'finding' || finder.searching ? WORDING.finding : WORDING.findNote}
           </button>
+          {(finder.matches || finder.message) && (
+            <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} onClick={() => { finder.clear(); setTyped('') }}>{WORDING.planSearchClear}</button>
+          )}
         </div>
         {noteError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{noteError}</p>}
         {finder.message && <p className="rounded-xl p-3 text-xs" style={C.danger}>{finder.message}</p>}
