@@ -6,6 +6,11 @@ import { fakeClient, fakeDb, type FakeDb } from './fixtures/fake-db'
 
 const state = vi.hoisted(() => ({ db: null as unknown, sizes: {} as Record<string, number | null>, reports: [] as unknown[][] }))
 
+// S-1d-2: the mock-exam subjects come from the admin Subjects list (cached server read); here it is today's built-in list.
+vi.mock('@/lib/subjects', async () => {
+  const { BUILT_IN_SUBJECTS } = await import('@/lib/subjects-rules')
+  return { readSubjects: async () => [...BUILT_IN_SUBJECTS] }
+})
 vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown) => fn, revalidateTag: () => {} }))
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => fakeClient(state.db as FakeDb) }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: (...args: unknown[]) => state.reports.push(args) }))

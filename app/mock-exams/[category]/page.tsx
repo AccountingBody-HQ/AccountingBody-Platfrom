@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
   const { category } = await params
-  const cat = findMockExamSubject(category)
+  const cat = await findMockExamSubject(category)
   const title = cat?.title ?? 'Mock Exam'
   return {
     title: `${title} Mock Exam`,
@@ -32,7 +32,7 @@ export default async function CategoryMockExamPage({ params }: { params: Promise
 
   // An unknown subject goes back to the hub; a subject whose bank is under
   // 50 questions keeps its address and says it is not open yet.
-  const cat = findMockExamSubject(category)
+  const cat = await findMockExamSubject(category)
   if (!cat) redirect('/mock-exams')
   const open = await isMockExamSubjectOpen(cat)
 

@@ -5,7 +5,7 @@ import { getServerSupabase, type DbContext } from '@/lib/supabase-server'
 import { guardCachedRead } from '@/lib/cache-guard'
 import { reportServerError } from '@/lib/report-error'
 import { readPaged, readPagedIn } from '@/lib/mock-exam-pool'
-import { MOCK_EXAM_SUBJECTS, findMockExamSubject } from '@/lib/mock-exam-subjects'
+import { findMockExamSubject, readMockExamSubjects } from '@/lib/mock-exam-subjects'
 import { errorCode } from '@/lib/recycle-bin'
 import type { SitemapExplainer } from '@/lib/explainer'
 
@@ -624,14 +624,14 @@ export async function getQuestionSets(params: {
 const PUBLIC_QUESTION_SETS_LIST_KEY = ['public-question-sets-list']
 const PUBLIC_LIST_DIFFICULTIES = ['', 'beginner', 'intermediate', 'advanced']
 
-// A subject slug from MOCK_EXAM_SUBJECTS (exact match), or '' for none.
-function listSubject(category: string | undefined): string {
-  return (category && findMockExamSubject(category)?.slug) || ''
+// A subject slug of the mock-exam subjects (exact match), or '' for none.
+async function listSubject(category: string | undefined): Promise<string> {
+  return (category && (await findMockExamSubject(category))?.slug) || ''
 }
 
 // The set ids of a subject, or undefined for no subject.
 async function subjectSetIds(subjectSlug: string): Promise<string[] | undefined> {
-  const subject = subjectSlug ? findMockExamSubject(subjectSlug) : undefined
+  const subject = subjectSlug ? await findMockExamSubject(subjectSlug) : undefined
   if (!subject) return undefined
   return (await getPublicPracticeFilters()).subjectSetIds[subject.category] ?? []
 }
@@ -660,7 +660,7 @@ export async function getPublicQuestionSets(params: {
   sortBy?: string
 }): Promise<{ sets: QuestionSet[]; total: number }> {
   const { difficulty = '', search, startsWith, category, page = 1, perPage = 12, sortBy } = params
-  const subject = listSubject(category)
+  const subject = await listSubject(category)
   const cacheable =
     !search &&
     !startsWith &&
@@ -675,7 +675,10 @@ export async function getPublicQuestionSets(params: {
 export const QUESTION_SET_DIFFICULTIES = ['beginner', 'intermediate', 'advanced'] as const
 
 // The /practice-questions filters: how many live AB sets each level has, and
-// for each subject in MOCK_EXAM_SUBJECTS the ids of its sets. A set belongs
+// for each mock-exam subject the ids of its sets (S-1d-2: the subjects come
+// from the admin Subjects list, read outside the cache; their categories are
+// part of the cache key, so a list change is never served from an old entry,
+// and a failed list read is never stored). A set belongs
 // to a subject when its article is a published article of that category, the
 // same rule as the mock-exam pool (lib/mock-exam-pool.ts). Read with GET and
 // an exact total, in pages (readPaged), never head counts; kept for an hour
@@ -687,7 +690,7 @@ export interface PracticeFilters {
 
 const PUBLIC_PRACTICE_FILTERS_KEY = ['public-practice-filters']
 
-async function fetchPracticeFilters(): Promise<PracticeFilters> {
+async function fetchPracticeFilters(categories: string): Promise<PracticeFilters> {
   const supabase = getSupabase()
   const sets = await readPaged<{ id: string; article_slug: string | null; difficulty: string | null }>('practice-filters question_sets', () =>
     supabase.from('question_sets').select('id, article_slug, difficulty', { count: 'exact' })
@@ -703,7 +706,7 @@ async function fetchPracticeFilters(): Promise<PracticeFilters> {
   const difficultyCounts: Record<string, number> = {}
   for (const level of QUESTION_SET_DIFFICULTIES) difficultyCounts[level] = 0
   const subjectSetIds: Record<string, string[]> = {}
-  for (const subject of MOCK_EXAM_SUBJECTS) subjectSetIds[subject.category] = []
+  for (const category of categories.split(',').filter(Boolean)) subjectSetIds[category] = []
   const has = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key)
 
   for (const set of sets) {
@@ -717,15 +720,16 @@ async function fetchPracticeFilters(): Promise<PracticeFilters> {
 
 const guardedPracticeFilters = guardCachedRead(
   PUBLIC_PRACTICE_FILTERS_KEY,
-  () =>
+  (categories: string) =>
     unstable_cache(fetchPracticeFilters, PUBLIC_PRACTICE_FILTERS_KEY, {
       revalidate: 3600,
       tags: ['question-sets', 'question-sets-list'],
-    })()
+    })(categories)
 )
 
 export async function getPublicPracticeFilters(): Promise<PracticeFilters> {
-  return guardedPracticeFilters()
+  const categories = (await readMockExamSubjects()).map(s => s.category).join(',')
+  return guardedPracticeFilters(categories)
 }
 
 async function fetchQuestionSetCount(): Promise<number> {

@@ -16,6 +16,11 @@ vi.mock('@/lib/mock-exam-pool', () => ({
   getAbMockPoolSize: vi.fn(async (category: string) => (P.sizes.has(category) ? P.sizes.get(category) : 500)),
   getEticpaMockPoolSize: vi.fn(async (_level: string, module: string) => (P.sizes.has(module) ? P.sizes.get(module) : 300)),
 }))
+// S-1d-2: the subjects come from the admin Subjects list (cached server read); here it is today's built-in list.
+vi.mock('@/lib/subjects', async () => {
+  const { BUILT_IN_SUBJECTS } = await import('@/lib/subjects-rules')
+  return { readSubjects: async () => [...BUILT_IN_SUBJECTS] }
+})
 vi.mock('next/headers', () => ({
   headers: async () => ({ get: () => null }),
   cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false }),
@@ -47,13 +52,13 @@ const subjectHtml = async (category: string) =>
   renderToStaticMarkup((await SubjectPage({ params: Promise.resolve({ category }) })) as ReactElement)
 
 describe('one subject list', () => {
-  it('holds the 8 subjects in the hub order', () => {
+  it('holds the 8 subjects in the hub order', async () => {
     expect(MOCK_EXAM_SUBJECTS.map(s => s.title)).toEqual([
       'Financial Accounting', 'Financial Management', 'Management Accounting', 'Financial Market',
       'Business Management', 'Audit and Assurance', 'Tax', 'Economics'])
     expect(new Set(MOCK_EXAM_SUBJECTS.map(s => s.slug)).size).toBe(8)
-    expect(findMockExamSubject('taxation')?.title).toBe('Tax')
-    expect(findMockExamSubject('acca')).toBeUndefined()
+    expect((await findMockExamSubject('taxation'))?.title).toBe('Tax')
+    expect(await findMockExamSubject('acca')).toBeUndefined()
   })
 
   it('the hub, the subject page, the pages sitemap and llms.txt hold no copy of the subject slugs (git grep)', () => {
