@@ -8,6 +8,8 @@ import { ownerCanonical, ownerUrl } from '@/lib/canonical'
 import StructuredData from '@/components/StructuredData'
 import { breadcrumbSchema, webPageSchema } from '@/lib/structured-data'
 import { getMockExamSubjectStates } from '@/lib/mock-exam-subjects'
+import { PageHeader } from '@/components/page/PageHeader'
+import { EmptyState } from '@/components/page/EmptyState'
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -59,40 +61,21 @@ export default async function MockExamsPage() {
           { name: 'Mock Exams', url: ownerUrl('accountingbody', '/mock-exams') },
         ]),
       ]} />
-      {/* HERO */}
-      <section className="relative overflow-hidden bg-navy-950 py-20 md:py-28">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute inset-0 opacity-[0.04]"
-            style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"
-            style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #3a4f9a) 0%, transparent 70%)' }} />
-        </div>
-        <div className="container-site relative z-10">
-          <nav className="flex items-center gap-2 text-white/70 text-sm mb-8">
-            <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <Link href="/study" className="text-white/70 hover:text-white transition-colors">Study</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-white/70">Mock Exams</span>
-          </nav>
-          <div className="max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-gold-400 mb-4">Mock Exams</p>
-            <h1 className="font-display text-white mb-6 leading-[1.08]" style={{ letterSpacing: '-0.025em' }}>
-              Test your knowledge.<br />
-              <span className="text-gold-400">Build exam confidence.</span>
-            </h1>
-            <p className="text-white/70 text-xl leading-relaxed max-w-2xl mb-10">
-              Free timed mock exams organised by subject. Every attempt draws 50 fresh questions from the live question bank. Unlimited attempts.
-            </p>
-
-          </div>
-        </div>
-      </section>
+      {/* HERO — the PAGE STANDARD hub header (D460). */}
+      <PageHeader
+        kind="hub"
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Study', href: '/study' }, { label: 'Mock Exams' }]}
+        eyebrow="Mock Exams"
+        title="Test your knowledge."
+        accent="Build exam confidence."
+        intro="Free timed mock exams organised by subject. Every attempt draws 50 fresh questions from the live question bank. Unlimited attempts."
+        actions={[{ label: 'Choose your subject', href: '#subjects' }, { label: 'Practice Questions', href: '/practice-questions' }]}
+      />
 
       {/* STATS BAR */}
       <section className="bg-white border-b border-slate-100">
         <div className="container-site py-8">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8">
+          <div className="grid grid-cols-3 gap-4 sm:gap-8 max-w-2xl mx-auto">
             {[
               { value: '50',        label: 'Per exam' },
               { value: '75 mins',   label: 'Time allowed' },
@@ -108,7 +91,7 @@ export default async function MockExamsPage() {
       </section>
 
       {/* CATEGORY CARDS */}
-      <section className="section bg-slate-50">
+      <section id="subjects" className="section bg-slate-50 scroll-mt-24">
         <div className="container-site">
           <div className="max-w-2xl mb-12">
             <p className="eyebrow mb-3 block text-navy-950">By Subject</p>
@@ -119,9 +102,22 @@ export default async function MockExamsPage() {
           </div>
 
           {categories.length === 0 ? (
-            <div className="text-center py-20">
-              <p className="text-slate-400 text-lg">No exam subjects available yet.</p>
-            </div>
+            <EmptyState
+              icon={
+                <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                </svg>
+              }
+              title="No exam subjects yet"
+              text="Mock exams open subject by subject as their question banks grow. Practise with the question sets in the meantime."
+              action={{ label: 'Browse practice questions', href: '/practice-questions' }}
+              linksLabel="Also useful"
+              links={[
+                { label: 'Study notes', href: '/study' },
+                { label: 'Free courses', href: '/free-courses' },
+                { label: 'Glossary', href: '/glossary' },
+              ]}
+            />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {categories.map(({ subject: cat, open }) => {
@@ -132,7 +128,7 @@ export default async function MockExamsPage() {
                     <div
                       key={cat.slug}
                       data-coming-soon={cat.slug}
-                      className="flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden"
+                      className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden"
                     >
                       <div className="h-1 bg-slate-200" />
                       <div className="p-6 flex flex-col flex-1">
@@ -161,7 +157,7 @@ export default async function MockExamsPage() {
                   <Link
                     key={cat.slug}
                     href={`/mock-exams/${cat.slug}`}
-                    className="group flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden transition-all duration-200 hover:shadow-lg hover:-translate-y-1 hover:border-navy-300"
+                    className="group flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden transition-all duration-200 hover:shadow-lg hover:-translate-y-1 hover:border-navy-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2"
                   >
                     <div className="h-1 bg-navy-950" />
                     <div className="p-6 flex flex-col flex-1">

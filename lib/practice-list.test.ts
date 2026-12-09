@@ -125,7 +125,7 @@ describe('the page', () => {
     db.list.mockResolvedValue({ sets: [], total: 0 })
     const html = await render({ difficulty: 'beginner', page: '5' })
     expect(notFound).not.toHaveBeenCalled()
-    expect(html).toContain('No practice questions found.')
+    expect(html).toContain('No question sets found')
     expect(html).toContain('0 question sets')
   })
 
@@ -176,7 +176,7 @@ describe('the page', () => {
   it('an address with a level that has no sets still works (empty state, no redirect, no 404)', async () => {
     db.list.mockResolvedValue({ sets: [], total: 0 })
     const html = await render({ difficulty: 'beginner' })
-    expect(html).toContain('No practice questions found.')
+    expect(html).toContain('No question sets found')
     expect(db.list.mock.calls[0][0].difficulty).toBe('beginner')
     expect(notFound).not.toHaveBeenCalled()
   })
@@ -270,7 +270,7 @@ describe('the page: Subject filter', () => {
     db.list.mockResolvedValue({ sets: [], total: 0 })
     const html = await render({ category: 'taxation' })
     expect(db.list.mock.calls[0][0].category).toBe('taxation')
-    expect(html).toContain('No practice questions found.')
+    expect(html).toContain('No question sets found')
     expect(resultLine(html)).toBe('0 question sets · Tax')
     expect(notFound).not.toHaveBeenCalled()
   })

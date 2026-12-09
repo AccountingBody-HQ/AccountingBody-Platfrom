@@ -38,6 +38,7 @@ export function PageHeader({
   intro,
   actions,
   facts,
+  titleTag = 'h1',
 }: {
   kind: PageHeaderKind
   isEthioTax?: boolean
@@ -52,7 +53,10 @@ export function PageHeader({
   actions?: HeaderAction[]
   /** detail only: short facts shown as a row of chips */
   facts?: string[]
+  /** 'p' only where the page body already holds the page's one h1 (a mock exam's own card). */
+  titleTag?: 'h1' | 'p'
 }) {
+  const Title = titleTag
   const band = isEthioTax ? '#1A4731' : '#0C1A3D'
   return (
     <section className={`relative overflow-hidden ${PAD[kind]}`} style={{ background: band }}>
@@ -91,10 +95,10 @@ export function PageHeader({
         )}
         <div className="max-w-3xl">
           {eyebrow && <span className="eyebrow text-gold-400 mb-3 block">{eyebrow}</span>}
-          <h1 className={`font-display text-white leading-[1.1] mb-3 ${TITLE[kind]}`} style={{ letterSpacing: '-0.02em' }}>
+          <Title className={`font-display text-white leading-[1.1] mb-3 ${TITLE[kind]}`} style={{ letterSpacing: '-0.02em' }}>
             {title}
             {kind === 'hub' && accent && <span className="block text-gold-400">{accent}</span>}
-          </h1>
+          </Title>
           {intro && (
             <p className={kind === 'quiet' ? 'text-white/75 text-sm leading-relaxed' : 'text-white/75 text-lg leading-relaxed max-w-2xl'}>
               {intro}

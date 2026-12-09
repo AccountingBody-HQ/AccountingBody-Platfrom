@@ -7,6 +7,7 @@ import { ownerCanonical, ownerUrl } from '@/lib/canonical'
 import StructuredData from '@/components/StructuredData'
 import { breadcrumbSchema, webPageSchema } from '@/lib/structured-data'
 import { findMockExamSubject, isMockExamSubjectOpen } from '@/lib/mock-exam-subjects'
+import { PageHeader } from '@/components/page/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,20 +51,20 @@ export default async function CategoryMockExamPage({ params }: { params: Promise
           { name: cat.title, url: pageUrl },
         ]),
       ]} />
-      {/* HEADER BAR */}
-      <div className="bg-white border-b border-slate-200">
-        <div className="container-site py-4">
-          <nav className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
-            <a href="/" className="hover:text-slate-600 transition-colors">Home</a>
-            <span>/</span>
-            <a href="/study" className="hover:text-slate-600 transition-colors">Study</a>
-            <span>/</span>
-            <a href="/mock-exams" className="hover:text-slate-600 transition-colors">Mock Exams</a>
-            <span>/</span>
-            <span className="text-slate-600">{cat.title}</span>
-          </nav>
-        </div>
-      </div>
+      {/* HEADER — the PAGE STANDARD detail header (D460). The exam card below holds the
+          page's one h1 in every phase, so the band's title is not a heading here. */}
+      <PageHeader
+        kind="detail"
+        titleTag="p"
+        crumbs={[
+          { label: 'Home', href: '/' },
+          { label: 'Study', href: '/study' },
+          { label: 'Mock Exams', href: '/mock-exams' },
+          { label: cat.title },
+        ]}
+        eyebrow="Mock Exam"
+        title={cat.title}
+      />
 
       {/* EXAM */}
       <div className="container-site py-10 md:py-16">

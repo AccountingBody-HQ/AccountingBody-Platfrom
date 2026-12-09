@@ -39,6 +39,7 @@ export default async function NotFound() {
               { label: 'AAT', href: '/study/aat' },
               { label: 'Practice Questions', href: '/practice-questions' },
               { label: 'Get Help', href: '/get-help' },
+              { label: 'Study notes', href: '/study' },
             ]}
           />
         </div>

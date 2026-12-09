@@ -27,7 +27,7 @@ const PAGES: Array<[string, number, string]> = [
   ['app/articles/[slug]/page.tsx', 2, '    title:       `${metaTitle} | ${brand}`,'],
   // BP-2: the same title, with entities decoded for display (lib/html-entities.ts).
   ['app/jobs/[slug]/page.tsx', 1, '  const title = `${decodeHtmlEntities(job.title)} at ${decodeHtmlEntities(job.company_name)}`'],
-  ['app/practice-questions/[slug]/page.tsx', 1, '    title:       `${qset.title} | ${name} Practice Questions`,'],
+  ['app/practice-questions/[slug]/page.tsx', 1, '  const title = /practice questions\\s*$/i.test(qset.title) ? qset.title : `${qset.title} | Practice Questions`'],
 ]
 
 describe('ET-8 H1: missing items keep the not-found title', () => {

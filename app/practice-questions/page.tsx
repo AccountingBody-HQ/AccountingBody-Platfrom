@@ -10,6 +10,8 @@ import { JobsRecruitmentSection } from '@/components/JobsRecruitmentSection'
 import { PracticeQuestionsPagination } from './PracticeQuestionsPagination'
 import { buildPracticeQuestionsUrl } from './buildUrl'
 import { ownerCanonical } from '@/lib/canonical'
+import { PageHeader } from '@/components/page/PageHeader'
+import { EmptyState } from '@/components/page/EmptyState'
 
 export const dynamic = 'force-dynamic'
 
@@ -94,42 +96,20 @@ export default async function PracticeQuestionsPage({
 
   return (
     <div>
-      {/* HERO */}
-      <section className="relative overflow-hidden bg-navy-950 py-14 md:py-20">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[80%] opacity-20" style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #3a4f9a) 0%, transparent 70%)' }} />
-        </div>
-        <div className="container-site relative z-10">
-          <nav className="flex items-center gap-2 text-white/70 text-sm mb-8">
-            <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-white/70">Practice Questions</span>
-          </nav>
-          <p className="text-xs font-bold uppercase tracking-widest text-gold-400 mb-4">Practice Questions</p>
-          <h1 className="font-display text-white text-4xl md:text-5xl lg:text-6xl leading-tight mb-6" style={{ letterSpacing: "-0.02em" }}>
-            Exam-standard practice<br /><span className="text-gold-400">questions.</span>
-          </h1>
-          <p className="text-white/60 text-lg max-w-2xl">
-            Scenario-based and multiple choice questions for accounting qualifications. Every session picks a fresh random set.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 mt-8">
-            <a
-              href="#practice-content"
-              className="inline-flex items-center justify-center text-sm font-semibold text-navy-950 bg-gold-400 hover:bg-gold-300 transition-colors rounded-lg"
-              style={{ width: '220px', height: '48px', boxSizing: 'border-box' }}
-            >
-              Practice Questions
-            </a>
-            <Link
-              href={isEthioTax ? '/study/mock-exams' : '/mock-exams'}
-              className="inline-flex items-center justify-center text-sm font-semibold text-white border border-white/30 hover:border-white/60 hover:bg-white/10 transition-colors rounded-lg"
-              style={{ width: '220px', height: '48px', boxSizing: 'border-box' }}
-            >
-              Take Mock Exams
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* HERO — the PAGE STANDARD hub header (D460). */}
+      <PageHeader
+        kind="hub"
+        isEthioTax={isEthioTax}
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Practice Questions' }]}
+        eyebrow="Practice Questions"
+        title="Exam-standard practice"
+        accent="questions."
+        intro="Scenario-based and multiple choice questions for accounting qualifications. Every session picks a fresh random set."
+        actions={[
+          { label: 'Browse question sets', href: '#practice-content' },
+          { label: 'Take Mock Exams', href: isEthioTax ? '/study/mock-exams' : '/mock-exams' },
+        ]}
+      />
 
       {/* CONTENT */}
       <section id="practice-content" className="section bg-slate-50">
@@ -137,7 +117,7 @@ export default async function PracticeQuestionsPage({
           <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-8 items-start">
 
             {/* FILTER SIDEBAR */}
-            <aside className="bg-white rounded-xl border border-slate-200 p-5 lg:sticky lg:top-24">
+            <aside className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 lg:sticky lg:top-24">
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-4">Filter</p>
 
               {/* Search */}
@@ -242,10 +222,22 @@ export default async function PracticeQuestionsPage({
               </div>
 
               {posts.length === 0 ? (
-                <div className="text-center py-20">
-                  <p className="text-slate-500 text-lg">No practice questions found.</p>
-                  <Link href="/practice-questions" className="mt-4 inline-block text-sm text-navy-700 hover:underline">Clear filters</Link>
-                </div>
+                <EmptyState
+                  icon={
+                    <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                    </svg>
+                  }
+                  title="No question sets found"
+                  text="Try another letter, a different search word or fewer filters."
+                  action={{ label: 'Clear filters', href: '/practice-questions' }}
+                  linksLabel="Or try"
+                  links={[
+                    ...filters.categories.slice(0, 4).map(c => ({ label: c.title, href: `/practice-questions?category=${c.slug}` })),
+                    { label: 'Mock Exams', href: isEthioTax ? '/study/mock-exams' : '/mock-exams' },
+                    { label: 'Study notes', href: '/study' },
+                  ]}
+                />
               ) : (
                 <>
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -255,7 +247,7 @@ export default async function PracticeQuestionsPage({
                         <Link
                           key={post.id}
                           href={`/practice-questions/${post.slug}`}
-                          className="group bg-white rounded-xl border border-slate-200 p-5 hover:border-navy-300 hover:shadow-md transition-all flex flex-col"
+                          className="group bg-white rounded-2xl border border-slate-200 shadow-sm p-6 hover:border-navy-300 hover:shadow-md transition-all flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2"
                         >
                           {post.difficulty && (
                             <div className="flex flex-wrap gap-2 mb-3">

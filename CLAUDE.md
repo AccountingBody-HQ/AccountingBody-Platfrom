@@ -49,6 +49,7 @@ A change here can reach both sites, and markup changes can affect the Worker eve
 | `migrations/` | Numbered SQL record of database changes; read `migrations/README.md` first |
 | `middleware.ts` | Runs on every matched request. Never rename it |
 | `next.config.mjs` | Next.js config, redirects, Sentry wrapper |
+| `lib/ab-forward.ts` | Brand forwards: on accountingbody.com, addresses of pages that belong to EthioTax forward permanently (308) to Accounting Body's own pages; ethiotax.com is unchanged (owner decisions D458, D459) |
 | `vercel.json` | Cron schedules and response headers (no redirects since owner decision D195; never add one here) |
 | `sentry.client.config.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`, `instrumentation.ts` | Error reporting set-up |
 | `tailwind.config.ts` | Design tokens |
@@ -222,7 +223,7 @@ Full steps, checks and how to undo a release: `docs/RELEASE.md`.
 | Body font | DM Sans |
 | Mono font | JetBrains Mono |
 
-The Tailwind `gold-500` and `accent` tokens and `ADMIN_COLORS.gold` currently hold the old gold. On public pages, use `#C9982A` directly. In admin screens, keep using `ADMIN_COLORS`. Do not change a token's value without the owner's approval.
+The Tailwind `gold-500` and `accent` tokens and `ADMIN_COLORS.gold` hold the brand gold `#C9982A` (owner decision D233); `gold-600` (`#88671c`) is the gold for text on light backgrounds. In admin screens, keep using `ADMIN_COLORS`. Do not change a token's value without the owner's approval.
 
 ### Accessibility
 

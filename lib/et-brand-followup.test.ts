@@ -107,10 +107,14 @@ describe('F2: /jobs card icons on EthioTax', () => {
 describe('F3: practice-set hero breadcrumb links', () => {
   const page = read('app/practice-questions/[slug]/page.tsx')
   it('one class on both sites: the links take the breadcrumb white/70; on hover white and underlined', () => {
+    // W1-1 (D462): the breadcrumb is the shared PageHeader's (white/70, hover white) on both sites.
     // hover:text-white is needed: the base a:hover rule (gold-600, 2.85:1 on navy) outranks a plain text-inherit.
-    expect(page).toContain("const crumbLink = 'text-inherit hover:text-white hover:underline transition-colors'")
-    expect(page).not.toMatch(/const crumbLink = isEthioTax/)
-    expect(page.split('className={crumbLink}').length - 1).toBe(2)
+    expect(page).toContain('<PageHeader')
+    expect(page).toContain("crumbs={[{ label: 'Home', href: '/' }, { label: 'Practice Questions', href: '/practice-questions' }, { label: post.title }]}")
+    expect(page).not.toContain('crumbLink')
+    const header = read('components/page/PageHeader.tsx')
+    expect(header).toContain('className="text-white/70 hover:text-white transition-colors')
+    expect(header).not.toMatch(/isEthioTax \?[^\n]*text-white\/70/)
   })
   it('white/70 passes on navy and green; the base link colour navy-700 fails on navy', () => {
     expect(ratio(over(WHITE, 0.7, NAVY), NAVY)).toBeGreaterThanOrEqual(4.5)
@@ -133,8 +137,9 @@ describe('F4: brand-aware hero glow', () => {
       expect(bare, f).not.toMatch(/#3a4f9a/i)
       uses += s.split(GLOW).length - 1 + s.split(GLOW_SEARCH).length - 1
     }
-    // 23 since E4b-1 (D401): the question explainer page's hero uses the same glow.
-    expect(uses).toBe(23)
+    // 23 since E4b-1 (D401); 19 since W1-1 (D462): the practice list, practice set, question
+    // explainer and mock exams heroes are now the shared PageHeader (its own glow).
+    expect(uses).toBe(19)
   })
   it('privacy policy and disclaimer use the same glow on both sites (no separate gold glow)', () => {
     for (const f of ['app/privacy-policy/page.tsx', 'app/disclaimer/page.tsx']) {

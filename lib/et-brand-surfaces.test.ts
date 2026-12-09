@@ -199,10 +199,12 @@ describe('text on the EthioTax green stays readable (ET-3, WCAG 2.2 AA)', () => 
 describe('texts that would fail on the new green get an EthioTax colour (ET-3)', () => {
   it('the set page breadcrumb links take the breadcrumb white/70 on EthioTax (the base link colour is navy)', () => {
     const page = read('app/practice-questions/[slug]/page.tsx')
-    // ET-3b (F3): one class on both sites now (Accounting Body was 1.76:1 with the base link colour).
-    expect(page).toContain("const crumbLink = 'text-inherit hover:text-white hover:underline transition-colors'")
-    expect(page.split('className={crumbLink}').length - 1).toBe(2)
-    expect(page).toContain("<nav className='flex items-center gap-2 text-white/70 text-sm mb-8 flex-wrap'>")
+    // ET-3b (F3): one class on both sites; since W1-1 (D462) the shared PageHeader's breadcrumb.
+    expect(page).toContain('<PageHeader')
+    expect(page).toContain('isEthioTax={isEthioTax}')
+    const header = read('components/page/PageHeader.tsx')
+    expect(header).toContain('<ol className="flex flex-wrap items-center gap-2 text-sm text-white/70">')
+    expect(header).toContain('className="text-white/70 hover:text-white transition-colors')
     expect(ratio(over(WHITE, 0.7, GREEN), GREEN)).toBeGreaterThanOrEqual(4.5)
     expect(ratio(rgb('#30407e'), GREEN)).toBeLessThan(4.5)
   })

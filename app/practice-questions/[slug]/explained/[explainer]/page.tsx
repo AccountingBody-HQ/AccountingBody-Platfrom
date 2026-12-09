@@ -8,6 +8,7 @@ import { getRequestBrand } from '@/lib/brand-server'
 import HtmlRenderer from '@/components/HtmlRenderer'
 import StructuredData from '@/components/StructuredData'
 import { breadcrumbSchema, explainerSchema } from '@/lib/structured-data'
+import { PageHeader } from '@/components/page/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,10 +32,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug, explainer: explainerSlug } = await params
   const found = await readPage(slug, explainerSlug)
   if (!found) return { title: 'Page Not Found' }
-  const { name } = await getRequestBrand()
   const note = found.set.article_slug ? await getArticleBySlug(found.set.article_slug).catch(() => null) : null
   return {
-    title:       `${found.explainer.title} | ${name} Practice Questions`,
+    title:       `${found.explainer.title} | Practice Questions`,
     description: found.explainer.summary,
     ...ownerCanonical(questionSetOwner(note), explainerPath(slug, found.explainer.slug)),
   }
@@ -64,10 +64,6 @@ export default async function QuestionExplainerPage({ params }: Params) {
   const pageUrl = ownerCanonical(owner, explainerPath(set.slug, explainer.slug)).openGraph.url
   const setUrl = ownerCanonical(owner, setPath).openGraph.url
   const notePath = note ? resolveArticlePath(note) : null
-  const crumbLink = 'text-inherit hover:text-white hover:underline transition-colors'
-  const chevron = (
-    <svg className='w-3.5 h-3.5 shrink-0' fill='none' stroke='currentColor' viewBox='0 0 24 24' aria-hidden='true'><path strokeLinecap='round' strokeWidth='2' d='M9 5l7 7-7 7' /></svg>
-  )
 
   return (
     <div>
@@ -80,34 +76,26 @@ export default async function QuestionExplainerPage({ params }: Params) {
           { name: explainer.title, url: pageUrl },
         ]),
       ]} />
-      {/* HERO */}
-      <section className='relative overflow-hidden bg-navy-950 py-14 md:py-20'>
-        <div className='absolute inset-0 pointer-events-none'>
-          <div className='absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[80%] opacity-20' style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #3a4f9a) 0%, transparent 70%)' }} />
-        </div>
-        <div className='container-site relative z-10'>
-          <nav aria-label='Breadcrumb' className='flex items-center gap-2 text-white/70 text-sm mb-8 flex-wrap'>
-            <Link href='/' className={crumbLink}>Home</Link>
-            {chevron}
-            <Link href='/practice-questions' className={crumbLink}>Practice Questions</Link>
-            {chevron}
-            <Link href={setPath} className={`${crumbLink} line-clamp-1`}>{set.title}</Link>
-            {chevron}
-            <span className='text-white/70'>Question {index + 1} explained</span>
-          </nav>
-          <p className='text-xs font-semibold uppercase tracking-widest mb-4' style={{ color: '#C9982A' }}>Question explained</p>
-          <h1 className='font-display text-white text-3xl md:text-4xl lg:text-5xl leading-tight max-w-4xl' style={{ letterSpacing: '-0.02em' }}>
-            {explainer.title}
-          </h1>
-        </div>
-      </section>
+      {/* HERO — the PAGE STANDARD detail header (D460). */}
+      <PageHeader
+        kind="detail"
+        isEthioTax={isEthioTax}
+        crumbs={[
+          { label: 'Home', href: '/' },
+          { label: 'Practice Questions', href: '/practice-questions' },
+          { label: set.title, href: setPath },
+          { label: `Question ${index + 1} explained` },
+        ]}
+        eyebrow="Question explained"
+        title={explainer.title}
+      />
 
       {/* THE QUESTION AND ITS EXPLANATION */}
       <section className='section bg-white'>
         <div className='container-site'>
           <div className='max-w-3xl'>
             <div className='rounded-2xl border border-slate-200 bg-slate-50 p-6 mb-10'>
-              <p className='text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3'>The question</p>
+              <p className='text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3'>The question</p>
               <p className='text-navy-950 font-semibold leading-relaxed mb-4 whitespace-pre-line'>{question.question_text}</p>
               <ul className='space-y-2'>
                 {options.map((option, i) => option ? (

@@ -1,6 +1,6 @@
 // components/page/EmptyState.tsx — the PAGE STANDARD empty state (D453/D454).
 // Never a bare sentence on an empty screen: an icon, a short title, one
-// sentence saying what to do, ONE main next step, and 3–6 useful links.
+// sentence saying what to do, ONE main next step, and 3–7 useful links (seven on the 404 page, D461).
 // Server-safe and client-safe: no hooks, no browser storage.
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -47,8 +47,8 @@ export function EmptyState({
         <div className="mt-10 pt-8 border-t border-slate-100">
           {linksLabel && <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">{linksLabel}</p>}
           <ul className="flex flex-wrap justify-center gap-2">
-            {links.slice(0, 6).map(l => (
-              <li key={l.href}>
+            {links.slice(0, 7).map(l => (
+              <li key={`${l.label}|${l.href}`}>
                 <Link
                   href={l.href}
                   className="inline-flex items-center h-9 px-4 rounded-full text-sm font-medium bg-slate-50 text-navy-800 border border-slate-200 hover:border-navy-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2"
