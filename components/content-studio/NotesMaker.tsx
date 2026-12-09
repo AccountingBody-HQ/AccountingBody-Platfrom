@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
+import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { MatchList, useContentSearch } from './ContentSearch'
 import NotePreview from './NotePreview'
 import {
@@ -21,6 +22,7 @@ import {
   noteChoicesOf,
   ownerHome,
   publishedNoteOf,
+  subjectChoices,
   subjectOf,
   topicReady,
   typeLabelOf,
@@ -38,7 +40,9 @@ type Busy = null | 'checking' | 'generating' | 'shortening' | 'publishing'
 /** How long the form must be still before its prompt is asked for. */
 const PROMPT_WAIT_MS = 400
 
-export default function NotesMaker({ apiBase, presetModule }: { apiBase: string; presetModule?: string }) {
+export default function NotesMaker({ apiBase, subjectsUrl, presetModule }: { apiBase: string; subjectsUrl: string; presetModule?: string }) {
+  // S-1d (D450): subjects added in the admin Subjects list follow today's ten.
+  const subjects = useSubjectsList(subjectsUrl)
   const [form, setForm] = useState<NoteForm>(() =>
     presetModule ? presetNoteForm(londonToday(new Date()), presetModule) : initialNoteForm(londonToday(new Date())),
   )
@@ -234,7 +238,7 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
             <label htmlFor="cs-n-subject" className={`${HEADING} block mb-1`}>{WORDING.subjectLabel}</label>
             <select id="cs-n-subject" aria-describedby="cs-n-subject-help" className={FIELD} style={C.input} value={subjectOf(form)} disabled={guide}
               onChange={e => change({ subject: e.target.value as NoteForm['subject'] })}>
-              {WORDING.subjectOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+              {subjectChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
             <p id="cs-n-subject-help" className="text-xs mt-1" style={C.muted}>{guide ? WORDING.guideSubjectHelp : WORDING.subjectHelp}</p>
           </div>
@@ -358,7 +362,7 @@ export default function NotesMaker({ apiBase, presetModule }: { apiBase: string;
               <p className="text-sm text-white mb-4">{result.preview.title}</p>
               <h3 className={`${HEADING} mb-1`}>{WORDING.whereLabel}</h3>
               <p className="text-sm mb-4 flex items-center gap-2 flex-wrap" style={C.muted}>
-                <span>{whereLine(form)}</span>
+                <span>{whereLine(form, subjects)}</span>
                 <span className="text-xs rounded-md px-2 py-0.5" style={C.idle}>{typeLabelOf(form.type)}</span>
               </p>
               <div className="flex items-center gap-2 flex-wrap mb-4">

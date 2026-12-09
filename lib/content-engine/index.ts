@@ -38,6 +38,7 @@ export type {
   Scorecard,
   SourceNote,
   SubjectKey,
+  SubjectRules,
 } from './types'
 export { PACKS, PACKS_FINGERPRINT } from './packs/index'
 export { subjectContext, toSubjectKey } from './packs/subjects'

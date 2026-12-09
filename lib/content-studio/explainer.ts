@@ -7,9 +7,11 @@ import { DIFFICULTIES, renderBlocks, validateBrief } from '@/lib/content-engine'
 import type { Brief, BriefQuestion, CompiledPrompt, ExplainerOutput, LevelId } from '@/lib/content-engine'
 import { checkRead } from '@/lib/db-check'
 import type { RegistryColumns } from '@/lib/question-registry'
+import type { Subject } from '@/lib/subjects-rules'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { eticpaOf, needsValidAsAt, subjectOf, topicOf } from './brief'
 import { readStudyNote, type StudyNote } from './note'
+import { subjectFieldsOf } from './subject-rules'
 import { WORDING } from './wording'
 
 type Made<T> = ({ ok: true } & T) | { ok: false; message: string }
@@ -47,13 +49,13 @@ export function briefQuestionOf(row: Record<string, unknown>): BriefQuestion | n
 export type ExplainerChoices = { level: LevelId; validAsAt?: string }
 
 /** The brief of an explainer: the question from the database, the rest from its study note. */
-export function explainerBrief(note: StudyNote, question: BriefQuestion, difficulty: unknown, choices: ExplainerChoices): Made<{ brief: Brief }> {
+export function explainerBrief(note: StudyNote, question: BriefQuestion, difficulty: unknown, choices: ExplainerChoices, subjects: readonly Subject[] = []): Made<{ brief: Brief }> {
   const eticpa = eticpaOf(note)
   const brief: Brief = {
     contentType: 'question-explainer',
     topic: topicOf(note.title),
     level: choices.level,
-    subject: subjectOf(note),
+    ...subjectFieldsOf(note.category, subjectOf(note), subjects),
     jurisdiction: note.eticpaLevel && note.eticpaModule ? 'ethiopia' : 'uk-ifrs',
     ...((DIFFICULTIES as readonly unknown[]).includes(difficulty) ? { difficulty: difficulty as Brief['difficulty'] } : {}),
     ...(eticpa ? { eticpa } : {}),

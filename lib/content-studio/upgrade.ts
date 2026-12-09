@@ -9,9 +9,11 @@
 import { normaliseArticle } from '@/lib/article-normaliser'
 import type { Brief, CompiledPrompt, DocumentOutput, LevelId } from '@/lib/content-engine'
 import type { RegistryColumns } from '@/lib/question-registry'
+import type { Subject } from '@/lib/subjects-rules'
 import { eticpaOf, needsValidAsAt, subjectOf, topicOf } from './brief'
 import { documentBrief, documentHtml } from './document'
 import type { StudyNote } from './note'
+import { isAddedSubject, listedOf } from './subject-rules'
 import { WORDING } from './wording'
 
 type Made<T> = ({ ok: true } & T) | { ok: false; message: string }
@@ -25,18 +27,21 @@ export const UPGRADE_COLUMNS = [
 export type UpgradeChoices = { level: LevelId; validAsAt?: string }
 
 /** The brief of an upgrade: a study note on the note's own topic, subject and module, written from the note itself. */
-export function upgradeBrief(note: StudyNote, choices: UpgradeChoices): Made<{ brief: Brief }> {
+export function upgradeBrief(note: StudyNote, choices: UpgradeChoices, subjects: readonly Subject[] = []): Made<{ brief: Brief }> {
   const eticpa = eticpaOf(note)
   return documentBrief(
     {
       contentType: 'study-note',
       topic: topicOf(note.title),
-      subject: subjectOf(note),
+      // S-1d: a note in an added subject keeps that subject (its own rules); the rules come from the note's category.
+      subject: isAddedSubject(note.category, subjects) ? note.category : subjectOf(note),
+      category: note.category,
       level: choices.level,
       ...(eticpa ? { eticpa } : {}),
       ...(needsValidAsAt(note) && choices.validAsAt !== undefined ? { validAsAt: choices.validAsAt } : {}),
     },
     note,
+    subjects,
   )
 }
 
@@ -58,7 +63,7 @@ export function upgradeUpdateOf(note: StudyNote, output: DocumentOutput, compile
       category: note.category,
       category_title: note.categoryTitle,
       status: 'published',
-    })).article
+    }), listedOf(compiled.brief.subject === 'general' ? compiled.brief.subjectRules : undefined)).article
   } catch {
     return notReady
   }

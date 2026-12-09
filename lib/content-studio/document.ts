@@ -7,6 +7,7 @@ import {
   CONTENT_TYPES,
   ETICPA_MODULES,
   LEVEL_IDS,
+  SUBJECT_KEYS,
   blueprintFor,
   renderDocument,
   sectionBlocks,
@@ -16,9 +17,11 @@ import {
 import type { Block, Brief, CompiledPrompt, ContentType, DocumentOutput, LevelId, SubjectKey } from '@/lib/content-engine'
 import { normaliseArticle, validateNormalisedArticle } from '@/lib/article-normaliser'
 import type { RegistryColumns } from '@/lib/question-registry'
+import type { Subject } from '@/lib/subjects-rules'
 import { topicOf } from './brief'
 import { normaliseNoteId, type StudyNote } from './note'
 import { CATEGORY_OF, categoryTitleOf, noteNeedsDate } from './note-options'
+import { addedNoteSubjects, isAddedSubject, listedOf, subjectFieldsOf } from './subject-rules'
 import { SUBJECT_OPTIONS, WORDING } from './wording'
 
 /** The eleven content types written as a document (a note or a guide). */
@@ -42,7 +45,10 @@ export const TOPIC_MAX = 120
 export interface DocumentChoices {
   contentType: ContentType
   topic: string
-  subject: SubjectKey
+  /** One of NOTE_SUBJECTS' keys, or (S-1d) the address of a subject added in the admin Subjects list. */
+  subject: string
+  /** S-1d: the study category whose Subjects-list row gives the AI rules (an upgrade: the note's own); default the subject. */
+  category?: string
   level: LevelId
   eticpa?: { level: string; module: string }
   sourceNoteId?: string
@@ -62,13 +68,13 @@ function optionalText(value: unknown): string | undefined | null {
   return value.trim() === '' ? undefined : value.trim()
 }
 
-/** The owner's choices from a request body. */
-export function parseDocumentChoices(body: unknown): Made<{ choices: DocumentChoices }> {
+/** The owner's choices from a request body. `subjects`: the admin Subjects list (S-1d: its shown added subjects are offered too). */
+export function parseDocumentChoices(body: unknown, subjects: readonly Subject[] = []): Made<{ choices: DocumentChoices }> {
   const wrong = { ok: false as const, message: WORDING.somethingWrong }
   if (!isRecord(body)) return wrong
   const { contentType, topic, subject, level } = body
   if (typeof contentType !== 'string' || !(DOCUMENT_TYPES as readonly string[]).includes(contentType)) return wrong
-  if (typeof subject !== 'string' || !NOTE_SUBJECTS.some(s => s.key === subject)) return wrong
+  if (typeof subject !== 'string' || !(NOTE_SUBJECTS.some(s => s.key === subject) || addedNoteSubjects(subjects).some(s => s.id === subject))) return wrong
   if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) return wrong
   // A guide is written for its own subject (a tax guide is always Taxation).
   const preset = blueprintFor(contentType as ContentType).preset
@@ -85,7 +91,7 @@ export function parseDocumentChoices(body: unknown): Made<{ choices: DocumentCho
   const choices: DocumentChoices = {
     contentType: contentType as ContentType,
     topic: cleanTopic,
-    subject: subject as SubjectKey,
+    subject,
     level: level as LevelId,
   }
   if (moduleText !== undefined) {
@@ -109,13 +115,21 @@ export function documentNeedsValidAsAt(choices: Pick<DocumentChoices, 'subject' 
   return noteNeedsDate(choices.contentType as never, choices.subject as never)
 }
 
-/** The engine's brief. The same choices always make the same brief (and so the same prompt). */
-export function documentBrief(choices: DocumentChoices, source: StudyNote | null): Made<{ brief: Brief }> {
+/**
+ * The engine's brief. The same choices (and the same Subjects list) always make
+ * the same brief (and so the same prompt). S-1d: a subject added in the
+ * Subjects list is the engine's general subject with its own rules; a built-in
+ * subject carries rules only when its AI rules box is filled.
+ */
+export function documentBrief(choices: DocumentChoices, source: StudyNote | null, subjects: readonly Subject[] = []): Made<{ brief: Brief }> {
+  const category = choices.category ?? choices.subject
+  const known = (SUBJECT_KEYS as readonly string[]).includes(choices.subject)
+  if (!known && !isAddedSubject(choices.subject, subjects)) return { ok: false, message: WORDING.somethingWrong }
   const brief: Brief = {
     contentType: choices.contentType,
     topic: choices.topic,
     level: choices.level,
-    subject: choices.subject,
+    ...subjectFieldsOf(category, known ? choices.subject as SubjectKey : 'general', subjects),
     jurisdiction: choices.level.startsWith('eticpa') ? 'ethiopia' : 'uk-ifrs',
     ...(choices.eticpa ? { eticpa: choices.eticpa } : {}),
     ...(source ? { source: { contentId: source.contentId, title: topicOf(source.title), slug: source.slug, html: source.html } } : {}),
@@ -168,7 +182,9 @@ export function noteRowOf(
 ): Made<{ row: NoteRow }> {
   const notReady = { ok: false as const, message: WORDING.notPublishable }
   const brief = compiled.brief
-  const subject = NOTE_SUBJECTS.find(s => s.key === brief.subject)
+  // S-1d: a note for an added subject appears in that subject's own category, under its name.
+  const added = brief.subject === 'general' && brief.subjectRules ? { category: brief.subjectRules.slug, title: brief.subjectRules.name } : undefined
+  const subject = NOTE_SUBJECTS.find(s => s.key === brief.subject) ?? added
   if (!subject) return notReady
   const title = output.title.trim()
   const summary = output.summary.trim()
@@ -183,7 +199,7 @@ export function noteRowOf(
       category: subject.category,
       category_title: subject.title,
       status: 'published',
-    })).article
+    }), listedOf(added ? brief.subjectRules : undefined)).article
   } catch {
     return notReady
   }

@@ -3,13 +3,16 @@
 // browser; imports only the wording, the shared note options and types.
 import type { Block } from '@/lib/content-engine/types'
 import { GUIDE_SUBJECT, categoryTitleOf, noteNeedsDate, type NoteSubjectId, type NoteTypeId } from '@/lib/content-studio/note-options'
-import { ETICPA_MODULE_OPTIONS, OWNER_OPTIONS, TYPE_OPTIONS, WORDING } from '@/lib/content-studio/wording'
+import { addedNoteSubjects, addedSubjectName } from '@/lib/content-studio/subject-rules'
+import { ETICPA_MODULE_OPTIONS, OWNER_OPTIONS, SUBJECT_OPTIONS, TYPE_OPTIONS, WORDING } from '@/lib/content-studio/wording'
+import type { Subject } from '@/lib/subjects-rules'
 import type { CardView, LevelId } from './view'
 
 export interface NoteForm {
   type: NoteTypeId
   topic: string
-  subject: NoteSubjectId
+  /** One of today's ten subjects, or (S-1d) the address of a subject added in the admin Subjects list. */
+  subject: NoteSubjectId | string
   level: LevelId
   /** "level-x/module", or '' for none. */
   module: string
@@ -25,7 +28,7 @@ export type OwnerId = (typeof OWNER_OPTIONS)[number]['id']
 export interface NoteChoices {
   contentType: NoteTypeId
   topic: string
-  subject: NoteSubjectId
+  subject: NoteSubjectId | string
   level: LevelId
   eticpaModule?: string
   sourceNoteId?: string
@@ -75,8 +78,17 @@ export function presetNoteForm(today: string, moduleId: string): NoteForm {
 }
 
 /** The subject a type is written for: a guide's own, else the chosen one. */
-export function subjectOf(form: Pick<NoteForm, 'type' | 'subject'>): NoteSubjectId {
+export function subjectOf(form: Pick<NoteForm, 'type' | 'subject'>): NoteSubjectId | string {
   return GUIDE_SUBJECT[form.type] ?? form.subject
+}
+
+/**
+ * The Subject list's choices (S-1d, D450): today's ten exactly, then the shown
+ * subjects added in the admin Subjects list (null while it loads or when it
+ * cannot be read: today's ten only).
+ */
+export function subjectChoices(subjects: readonly Subject[] | null): { id: string; label: string }[] {
+  return [...SUBJECT_OPTIONS, ...addedNoteSubjects(subjects ?? [])]
 }
 
 export function isGuide(type: NoteTypeId): boolean {
@@ -89,7 +101,7 @@ export function moduleOpen(level: LevelId): boolean {
 }
 
 export function needsDate(form: NoteForm): boolean {
-  return noteNeedsDate(form.type, subjectOf(form))
+  return noteNeedsDate(form.type, subjectOf(form) as NoteSubjectId)
 }
 
 export function cleanTopic(topic: string): string {
@@ -137,8 +149,9 @@ export function canPublishNote(s: NoteState): boolean {
   return s.checked.door === 'generate' || s.checked.answer === s.answer
 }
 
-export function whereLine(form: Pick<NoteForm, 'type' | 'subject'>): string {
-  return WORDING.where(categoryTitleOf(subjectOf(form)))
+export function whereLine(form: Pick<NoteForm, 'type' | 'subject'>, subjects: readonly Subject[] | null = null): string {
+  const subject = subjectOf(form)
+  return WORDING.where(categoryTitleOf(subject as NoteSubjectId) || addedSubjectName(subject, subjects ?? []))
 }
 
 export function typeLabelOf(type: NoteTypeId): string {

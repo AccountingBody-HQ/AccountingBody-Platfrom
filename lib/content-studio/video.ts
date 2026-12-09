@@ -7,8 +7,10 @@ import { isIsoDate } from '@/lib/content-engine/brief'
 import { LEVEL_IDS, VIDEO_LENGTHS, VIDEO_LENGTH_IDS, validateBrief } from '@/lib/content-engine'
 import type { Brief, LevelId, ScriptOutput, ScriptScene, VideoLength } from '@/lib/content-engine'
 import { resolveArticlePath } from '@/lib/article-path'
+import type { Subject } from '@/lib/subjects-rules'
 import { eticpaOf, needsValidAsAt, subjectOf, topicOf } from './brief'
 import type { StudyNote } from './note'
+import { addedSubjectName, subjectFieldsOf } from './subject-rules'
 import { VIDEO_KIT_EXAMPLE, VIDEO_KIT_PY, VIDEO_KIT_SHA16 } from './video-kit'
 import { WORDING } from './wording'
 
@@ -70,7 +72,7 @@ export function parseVoice(value: unknown): VideoVoice | null {
  * module, written from the note itself. EthioTax notes are parked (owner,
  * D419: EthioTax video and Amharic wait until he says so).
  */
-export function videoBrief(note: StudyNote, choices: VideoChoices): Made<{ brief: Brief }> {
+export function videoBrief(note: StudyNote, choices: VideoChoices, subjects: readonly Subject[] = []): Made<{ brief: Brief }> {
   if (note.home !== 'accountingbody.com') return { ok: false, message: WORDING.videoEthioTaxParked }
   const topic = topicOf(note.title)
   const eticpa = eticpaOf(note)
@@ -78,7 +80,7 @@ export function videoBrief(note: StudyNote, choices: VideoChoices): Made<{ brief
     contentType: 'lesson-script',
     topic,
     level: choices.level,
-    subject: subjectOf(note),
+    ...subjectFieldsOf(note.category, subjectOf(note), subjects),
     jurisdiction: note.eticpaLevel && note.eticpaModule ? 'ethiopia' : 'uk-ifrs',
     ...(eticpa ? { eticpa } : {}),
     source: { contentId: note.contentId, title: topic, slug: note.slug, html: note.html },
@@ -142,12 +144,14 @@ export const SERIES_NAMES: Record<string, string> = {
 }
 
 /**
- * The thumbnail's subject label for a note's category: only the study pages' own subject names (V-2b, FINDINGS NZU).
- * Any other category — an exam body's (acca, cima, aat, icaew, eticpa…) or one not yet listed — gets no label, so a
- * thumbnail never names a professional body (D373 A) or shows a made-up subject name.
+ * The thumbnail's subject label for a note's category: only the study pages' own subject names (V-2b, FINDINGS NZU),
+ * and (S-1d, D450) the name of a subject added in the admin Subjects list. Any other category — an exam body's
+ * (acca, cima, aat, icaew, eticpa…) or one not listed — gets no label, so a thumbnail never names a professional
+ * body (D373 A) or shows a made-up subject name.
  */
-export function seriesOf(category: string): string {
-  return Object.prototype.hasOwnProperty.call(SERIES_NAMES, category) ? SERIES_NAMES[category] : ''
+export function seriesOf(category: string, subjects: readonly Subject[] = []): string {
+  if (Object.prototype.hasOwnProperty.call(SERIES_NAMES, category)) return SERIES_NAMES[category]
+  return addedSubjectName(category, subjects)
 }
 
 /** The checked script as the kit reads it (script.json). */
@@ -168,7 +172,7 @@ export function kitScript(output: ScriptOutput, series = ''): string {
  * hand for its content, previews, renders and writes the upload pack. Every
  * fixed line is the same in every video.
  */
-export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'title' | 'slug' | 'category' | 'contentId'>, voice: VideoVoice, videoLength: VideoLength): string {
+export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'title' | 'slug' | 'category' | 'contentId'>, voice: VideoVoice, videoLength: VideoLength, subjects: readonly Subject[] = []): string {
   const scenes = output.script.scenes
   const n = scenes.length
   const length = VIDEO_LENGTHS[videoLength]
@@ -177,7 +181,7 @@ export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'ti
   const youtube = taggedLink(note, 'youtube')
   const podcast = taggedLink(note, 'podcast')
   const notePage = `${SITE}${resolveArticlePath({ slug: note.slug, category: note.category })}`
-  const series = seriesOf(note.category)
+  const series = seriesOf(note.category, subjects)
 
   return [
     'You are producing one professional educational video for Accounting Body (accountingbody.com), a free accounting and finance learning platform. The same video is also a podcast episode, so its sound must work with no picture. It must look and sound like a calm, studio-made lesson by a warm, expert teacher: natural, never mechanical.',

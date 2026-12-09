@@ -21,6 +21,11 @@ vi.mock('@/lib/admin-auth', () => ({
 }))
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => fakeWriteClient(state.db as FakeWriteDb) }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: (...args: unknown[]) => state.reports.push(args) }))
+// S-1d: the Content Studio reads the admin Subjects list (cached server read); here it is today's built-in list.
+vi.mock('@/lib/subjects', async () => {
+  const { BUILT_IN_SUBJECTS } = await import('@/lib/subjects-rules')
+  return { readSubjects: async () => [...BUILT_IN_SUBJECTS] }
+})
 vi.mock('./ai', () => ({
   askAi: async (text: string, max: number) => {
     state.ai.push({ text, max })

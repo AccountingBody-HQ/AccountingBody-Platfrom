@@ -182,7 +182,17 @@ export interface Brief {
   question?: BriefQuestion
   /** lesson-script only (MV-1): the length of the video and episode. */
   videoLength?: 'short' | 'standard' | 'deep'
+  /**
+   * S-1d (D450): a subject from the admin Subjects list: a subject added there
+   * (its address, name and AI writing rules; empty rules → the general rules),
+   * or a built-in subject whose AI writing rules box is filled (those rules
+   * replace its built-in ones). Absent → the subject key's built-in rules, as
+   * before, so every earlier brief (and prompt id) is unchanged.
+   */
+  subjectRules?: SubjectRules
 }
+
+export interface SubjectRules { slug: string; name: string; rules: string }
 
 // ── Source note ──────────────────────────────────────────────────────────────
 
