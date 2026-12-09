@@ -3,6 +3,7 @@ import { headers } from 'next/headers'
 import CompanyFormationClient from './_client'
 import ServicePageClient from '../_service-page-client'
 import { canonicalMetadata, ownerCanonical } from '@/lib/canonical'
+import { abServiceMetadata } from '../_services-data'
 
 // Moved here from ./layout.tsx for consistency with ../page.tsx (/get-help) —
 // title/description/openGraph sub-fields carried over verbatim; only
@@ -18,6 +19,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const { alternates, openGraph } = isEthioTax
     ? ownerCanonical('ethiotax', '/get-help/company-formation')
     : await canonicalMetadata('/get-help/company-formation')
+  // The Accounting Body view gets Accounting Body's own title (BL-1, D459).
+  if (!isEthioTax) {
+    const own = abServiceMetadata('company-formation', openGraph.url)
+    if (own) return own
+  }
   return {
     title: 'Company Formation | EthioTax',
     description: 'Set up your UK or Ethiopian company with confidence. EthioTax guides you through every step of company formation with expert support and local knowledge.',

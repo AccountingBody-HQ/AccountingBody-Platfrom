@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { forwardOnAccountingBody } from '@/lib/ab-forward'
 
 export const metadata: Metadata = {
   title: 'Payroll Services | EthioTax',
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
   },
 }
 
-export default function Layout({ children }: { children: React.ReactNode }) {
+// EthioTax-only page: on Accounting Body the address forwards (BL-1, D458).
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  await forwardOnAccountingBody('/get-help/payroll-services')
   return <>{children}</>
 }

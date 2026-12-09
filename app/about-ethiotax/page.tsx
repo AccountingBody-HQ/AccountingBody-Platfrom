@@ -1,9 +1,9 @@
-import { headers } from 'next/headers'
+import { forwardOnAccountingBody } from '@/lib/ab-forward'
 
 export default async function AboutEthioTaxPage() {
-  const headersList = await headers()
-  const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
-  if (!isEthioTax) return null
+  // EthioTax-only page: on Accounting Body the address forwards to /about
+  // (BL-1, D458) instead of showing an empty page.
+  await forwardOnAccountingBody('/about-ethiotax')
 
   return (
     <div className="min-h-screen bg-white">
