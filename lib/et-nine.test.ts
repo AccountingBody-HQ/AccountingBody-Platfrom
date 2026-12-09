@@ -346,7 +346,7 @@ describe('G4 EthioTax-only pages name https://ethiotax.com on every view', () =>
     }
   })
 
-  it('/get-help/company-formation: EthioTax view → ethiotax.com; Accounting Body view unchanged (host-based)', async () => {
+  it('/get-help/company-formation: EthioTax view → ethiotax.com; Accounting Body view host-based, with its own wording (BL-1, D459)', async () => {
     const { generateMetadata } = await import('@/app/get-help/company-formation/page')
     const P = '/get-help/company-formation'
     const og = {
@@ -365,7 +365,15 @@ describe('G4 EthioTax-only pages name https://ethiotax.com on every view', () =>
     setView('ab')
     m = (await generateMetadata()) as Meta
     expect(m.alternates).toEqual({ canonical: `${AB}${P}` })
-    expect(m.openGraph).toEqual({ ...og, url: `${AB}${P}` })
+    expect(m.openGraph).toEqual({
+      title: 'Company Formation Services | Accounting Body',
+      description: "Get your business set up correctly from the very first day. Managed by Accounting Body's network of verified specialists.",
+      siteName: 'Accounting Body',
+      locale: 'en_GB',
+      type: 'website',
+      url: `${AB}${P}`,
+    })
+    expect(m.title).toEqual({ absolute: 'Company Formation Services | Accounting Body' })
     // The owner-pending Accounting Body view keeps its host-based value.
     H.map.set('host', 'ethiotax.com')
     m = (await generateMetadata()) as Meta

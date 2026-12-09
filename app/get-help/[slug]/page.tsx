@@ -2,14 +2,21 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import ServicePageClient from '../_service-page-client'
 import { canonicalMetadata } from '@/lib/canonical'
+import { getRequestBrand } from '@/lib/brand-server'
+import { abServiceMetadata } from '../_services-data'
 
-// No title/description here deliberately — this route never had one (it
-// previously inherited ../layout.tsx's, which was wrong for every slug but
-// one). Only canonical/og:url are added; title/description are commit 1
-// of a different, not-yet-scheduled fix.
+// Accounting Body's service pages carry their own title and description
+// (BL-1, D459). The EthioTax view, and any unknown slug, keep only the
+// canonical/og:url as before.
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
-  return { ...(await canonicalMetadata(`/get-help/${slug}`)) }
+  const base = await canonicalMetadata(`/get-help/${slug}`)
+  const { isEthioTax } = await getRequestBrand()
+  if (!isEthioTax) {
+    const own = abServiceMetadata(slug, base.openGraph.url)
+    if (own) return own
+  }
+  return { ...base }
 }
 
 export default async function GetHelpSlugPage({ params }: { params: Promise<{ slug: string }> }) {

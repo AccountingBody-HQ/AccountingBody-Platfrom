@@ -1,14 +1,36 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { canonicalMetadata } from '@/lib/canonical'
+import { getRequestBrand } from '@/lib/brand-server'
 
 // Moved here from ./layout.tsx: that layout also wraps /get-help/[slug], so a
 // canonical/openGraph.url defined at the layout level was being applied,
 // unchanged, to every dynamic slug under it too — not just this index page.
 // Title/description/openGraph sub-fields are carried over verbatim; only
 // alternates.canonical and openGraph.url are corrected.
+// BL-1 (D458/D459): Accounting Body's own title and description; the
+// EthioTax view keeps its wording below unchanged.
+const AB_GET_HELP_TITLE = 'Professional Accounting Services | Accounting Body'
+const AB_GET_HELP_DESCRIPTION = "Tax, bookkeeping, payroll, audit, VAT, company formation and advisory services from Accounting Body's managed network of verified specialists."
+
 export async function generateMetadata(): Promise<Metadata> {
   const { alternates, openGraph } = await canonicalMetadata('/get-help')
+  const { isEthioTax } = await getRequestBrand()
+  if (!isEthioTax) {
+    return {
+      title: { absolute: AB_GET_HELP_TITLE },
+      description: AB_GET_HELP_DESCRIPTION,
+      alternates,
+      openGraph: {
+        title: AB_GET_HELP_TITLE,
+        description: AB_GET_HELP_DESCRIPTION,
+        siteName: 'Accounting Body',
+        locale: 'en_GB',
+        type: 'website',
+        url: openGraph.url,
+      },
+    }
+  }
   return {
     title: { absolute: 'Get Help | EthioTax Professional Services' },
     description: 'Explore EthioTax professional services — tax filing, accounting, payroll, business consulting, company formation, audit and financial planning for the Ethiopian community.',
