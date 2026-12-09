@@ -90,7 +90,7 @@ describe('the question explainer page', () => {
   it('names its home in the canonical, og:url and labels: the study note\'s owner (D396, D401)', async () => {
     let meta = await generateMetadata(params())
     expect(meta).toEqual({
-      title: 'How to measure a restoration provision | Accounting Body Practice Questions',
+      title: 'How to measure a restoration provision | Practice Questions',
       description: EXPLAINER.summary,
       alternates: { canonical: `https://accountingbody.com${URL_PATH}` },
       openGraph: { url: `https://accountingbody.com${URL_PATH}` },
@@ -98,7 +98,7 @@ describe('the question explainer page', () => {
     S.owner = 'ethiotax'
     S.et = true
     meta = await generateMetadata(params())
-    expect(meta.title).toBe('How to measure a restoration provision | EthioTax Practice Questions')
+    expect(meta.title).toBe('How to measure a restoration provision | Practice Questions')
     expect(meta.alternates).toEqual({ canonical: `https://ethiotax.com${URL_PATH}` })
     expect(await html()).toContain(`"url":"https://ethiotax.com${URL_PATH}"`)
     // A failed note read keeps accountingbody (D272) and hides the study note button.

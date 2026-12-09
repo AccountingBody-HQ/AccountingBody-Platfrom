@@ -35,8 +35,9 @@ describe('/practice-questions text contrast', () => {
     expect(src).toContain('<Link href="/practice-questions" className="text-xs text-slate-500 hover:text-navy-950 transition-colors">')
   })
 
-  it('the empty-state line is slate-500', () => {
-    expect(src).toContain('<p className="text-slate-500 text-lg">No practice questions found.</p>')
+  it('the empty state is the shared EmptyState (slate-600 text; W1-1, D462)', () => {
+    expect(src).toContain('title="No question sets found"')
+    expect(src).not.toContain('No practice questions found.')
   })
 
   it('slate-500 passes 4.5:1 on white and slate-400 does not', () => {

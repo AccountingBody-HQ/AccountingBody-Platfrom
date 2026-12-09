@@ -63,14 +63,14 @@ describe('PageHeader', () => {
 })
 
 describe('EmptyState', () => {
-  it('shows icon, title, one sentence, one main step and at most six links', () => {
+  it('shows icon, title, one sentence, one main step and at most seven links (D461)', () => {
     const links = Array.from({ length: 8 }, (_, i) => ({ label: `L${i}`, href: `/l${i}` }))
     const out = html(React.createElement(EmptyState, { icon: ICON, title: 'Empty', text: 'Do this.', action: { label: 'Go', href: '/go' }, linksLabel: 'More', links }))
     expect(out).toContain('<h2')
     expect(out).toContain('Empty')
     expect(out).toContain('Do this.')
     expect(out).toContain('href="/go"')
-    expect(count(out, 'href="/l')).toBe(6)
+    expect(count(out, 'href="/l')).toBe(7)
     expect(out).toContain('aria-hidden="true"')
   })
 })

@@ -116,7 +116,7 @@ describe('page titles carry one brand suffix (the root template adds it)', () =>
   const expected: [string, string][] = [
     ['app/jobs/listings/page.tsx', "title: 'Accounting & Finance Jobs',"],
     ['app/practice-questions/page.tsx', "title:       'Practice Questions',"],
-    ['app/practice-questions/[slug]/page.tsx', 'title:       `${qset.title} | ${name} Practice Questions`,'],
+    ['app/practice-questions/[slug]/page.tsx', 'const title = /practice questions\\s*$/i.test(qset.title) ? qset.title : `${qset.title} | Practice Questions`'],
     ['app/study/page.tsx', "title: 'Study Notes',"],
     ['app/study/[category]/page.tsx', 'title: `${meta.name} Study Notes`,'],
     ['app/study/[category]/[slug]/page.tsx', 'title:       article.title,'],

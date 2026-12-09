@@ -305,7 +305,10 @@ describe('K1 shared pages name https://accountingbody.com on every view (and G11
     }
     setView('ab')
     expect(((await generateMetadata({ params: Promise.resolve({ slug: 'budgets' }) })) as Meta).title)
-      .toBe('Budgets | Accounting Body Practice Questions')
+      .toBe('Budgets | Practice Questions') // W1-1 (D462): the brand once; the root template adds it
+    vi.mocked(getPublicQuestionSetBySlug).mockResolvedValue({ title: 'Budgets — Practice Questions', excerpt: 'Short.' } as never)
+    expect(((await generateMetadata({ params: Promise.resolve({ slug: 'budgets' }) })) as Meta).title)
+      .toBe('Budgets — Practice Questions')
   })
 
   it("practice set takes its study note's owner on every view; an unreadable note keeps accountingbody.com (D396)", async () => {

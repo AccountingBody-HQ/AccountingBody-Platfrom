@@ -6,11 +6,11 @@ import { getPublicQuestionSetBySlug, getPublicQuestionsBySetId, getPublicCasesBy
 import QuizRenderer from '@/components/QuizRenderer'
 import { JobsRecruitmentBanner } from '@/components/JobsRecruitmentSection'
 import { ownerCanonical, questionSetOwner, resolveArticlePath } from '@/lib/canonical'
-import { getRequestBrand } from '@/lib/brand-server'
 import StructuredData from '@/components/StructuredData'
 import { quizSchema } from '@/lib/structured-data'
 import { buildQuizJson } from '@/lib/quiz-data'
 import { explainerHrefs, getPublicExplainerLinks } from '@/lib/explainer'
+import { PageHeader } from '@/components/page/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,12 +20,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // late; admin tools read the uncached functions.
   const qset = await getPublicQuestionSetBySlug(slug)
   if (!qset) return { title: 'Page Not Found' }
-  const { name } = await getRequestBrand()
   // A set takes its study note's owner (D396). The note read is the page's own
   // (cached per request); if it fails, the set keeps accountingbody (D272).
   const note = qset.article_slug ? await getArticleBySlug(qset.article_slug).catch(() => null) : null
+  // The brand once (PAGE STANDARD rule 9): the root template adds " | <brand>";
+  // most set titles already end "— Practice Questions".
+  const title = /practice questions\s*$/i.test(qset.title) ? qset.title : `${qset.title} | Practice Questions`
   return {
-    title:       `${qset.title} | ${name} Practice Questions`,
+    title,
     description: qset.excerpt,
     ...ownerCanonical(questionSetOwner(note), `/practice-questions/${slug}`),
   }
@@ -41,9 +43,6 @@ export default async function PracticePostPage({ params }: { params: Promise<{ s
   const { slug } = await params
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
-  // Hero breadcrumb links take the breadcrumb's white/70 on both sites (the base link colour is navy);
-  // on hover white and underlined (the base hover colour is gold-600, too dark on the hero).
-  const crumbLink = 'text-inherit hover:text-white hover:underline transition-colors'
   const qset = await getPublicQuestionSetBySlug(slug)
   if (!qset) notFound()
   const [questions, cases, relatedArticleData, explainerLinks] = await Promise.all([
@@ -81,40 +80,22 @@ export default async function PracticePostPage({ params }: { params: Promise<{ s
         name: post.title, description: post.excerpt || undefined,
         url: ownerCanonical(questionSetOwner(relatedArticleData), `/practice-questions/${slug}`).openGraph.url, isEthioTax,
       })} />
-      {/* HERO */}
-      <section className='relative overflow-hidden bg-navy-950 py-14 md:py-20'>
-        <div className='absolute inset-0 pointer-events-none'>
-          <div className='absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[80%] opacity-20' style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #3a4f9a) 0%, transparent 70%)' }} />
-        </div>
-        <div className='container-site relative z-10'>
-          <nav className='flex items-center gap-2 text-white/70 text-sm mb-8 flex-wrap'>
-            <Link href='/' className={crumbLink}>Home</Link>
-            <svg className='w-3.5 h-3.5 shrink-0' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path strokeLinecap='round' strokeWidth='2' d='M9 5l7 7-7 7' /></svg>
-            <Link href='/practice-questions' className={crumbLink}>Practice Questions</Link>
-            <svg className='w-3.5 h-3.5 shrink-0' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path strokeLinecap='round' strokeWidth='2' d='M9 5l7 7-7 7' /></svg>
-            <span className='text-white/70 line-clamp-1'>{post.title}</span>
-          </nav>
-          <div className='flex flex-wrap items-center gap-2 mb-5'>
-            {post.difficulty && (
-              <span className={`text-xs font-medium px-2.5 py-1 rounded-md border ${diffClass}`}>{post.difficulty}</span>
-            )}
-
-          </div>
-          <h1 className='font-display text-white text-3xl md:text-4xl lg:text-5xl leading-tight mb-6 max-w-4xl' style={{ letterSpacing: '-0.02em' }}>
-            {post.title}
-          </h1>
-
-        </div>
-      </section>
+      {/* HERO — the PAGE STANDARD detail header (D460). */}
+      <PageHeader
+        kind="detail"
+        isEthioTax={isEthioTax}
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Practice Questions', href: '/practice-questions' }, { label: post.title }]}
+        eyebrow="Practice Questions"
+        title={post.title}
+        intro={post.excerpt || undefined}
+        facts={[...(post.difficulty ? [`${post.difficulty.charAt(0).toUpperCase()}${post.difficulty.slice(1)} level`] : []), 'A fresh random set every session', 'Free, no sign-up']}
+      />
 
       {/* QUIZ */}
       <section className='section bg-white'>
         <div className='container-site'>
           <div className='grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-12 items-start'>
             <div>
-              {post.excerpt && (
-                <p className='text-slate-600 text-lg leading-relaxed mb-8 pb-8 border-b border-slate-200'>{post.excerpt}</p>
-              )}
               {post.quizJson ? (
                 <QuizRenderer quizJson={post.quizJson} setSlug={post.slug} />
               ) : (
@@ -133,7 +114,7 @@ export default async function PracticePostPage({ params }: { params: Promise<{ s
                       <svg className='w-5 h-5 text-white' fill='none' stroke='currentColor' viewBox='0 0 24 24'><path strokeLinecap='round' strokeWidth='2' d='M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253' /></svg>
                     </div>
                     <div className='flex-1'>
-                      <p className='text-xs font-semibold text-slate-400 uppercase tracking-widest mb-1'>Study this topic in depth</p>
+                      <p className='text-xs font-semibold text-slate-500 uppercase tracking-widest mb-1'>Study this topic in depth</p>
                       <p className='font-display text-navy-950 text-base font-semibold mb-1'>{post.relatedArticle.title}</p>
                       <p className='text-slate-500 text-sm mb-3'>Read the full study note to strengthen your understanding of this topic.</p>
                       <Link
@@ -152,7 +133,7 @@ export default async function PracticePostPage({ params }: { params: Promise<{ s
               {/* Details card */}
               {post.difficulty && (
                 <div className='bg-slate-50 rounded-xl border border-slate-200 p-5'>
-                  <p className='text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4'>Details</p>
+                  <p className='text-xs font-semibold text-slate-500 uppercase tracking-widest mb-4'>Details</p>
                   <dl className='space-y-3'>
                     <div className='flex justify-between text-sm'>
                       <dt className='text-slate-500'>Difficulty</dt>

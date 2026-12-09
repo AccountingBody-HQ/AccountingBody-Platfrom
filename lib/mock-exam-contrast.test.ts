@@ -25,13 +25,13 @@ const ratio = (a: string, b: string) => {
 }
 
 describe('mock-exam text contrast', () => {
-  it('no grey text-slate-400 text in these files (one icon and one never-shown empty line excepted)', () => {
+  it('no grey text-slate-400 text in these files (one icon excepted)', () => {
     const left = FILES.flatMap(f => read(f).split('\n').filter(l => l.includes('text-slate-400')).map(l => `${f}: ${l.trim()}`))
-    expect(left).toHaveLength(2)
+    expect(left).toHaveLength(1)
     // The chevron is an icon, not text.
     expect(left[0]).toMatch(/^components\/course\/MockExamClient\.tsx: <svg className=\{`w-4 h-4 text-slate-400 shrink-0/)
-    // The hub's empty line shows only when the subject list is empty (it never is).
-    expect(left[1]).toBe('app/mock-exams/page.tsx: <p className="text-slate-400 text-lg">No exam subjects available yet.</p>')
+    // W1-1 (D462): the hub's empty line is now the shared EmptyState (slate-600 text).
+    expect(read('app/mock-exams/page.tsx')).toContain('title="No exam subjects yet"')
   })
 
   it('no #C9982A text colour in these files; the topic label is #88671c', () => {
