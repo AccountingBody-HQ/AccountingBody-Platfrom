@@ -520,7 +520,7 @@ function MobileMenu({ open, onClose, onSearch, sections, isEthioTax }: { open: b
 
 // ── Main Navigation ───────────────────────────────────────────────────────────
 
-export function Navigation({ studyQualificationLinks, etGetHelpLinks, etCompanyLinks }: { studyQualificationLinks?: NavLink[], etGetHelpLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } }, etCompanyLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } } }) {
+export function Navigation({ studyQualificationLinks, studySubjectLinks, etGetHelpLinks, etCompanyLinks }: { studyQualificationLinks?: NavLink[], studySubjectLinks?: NavLink[], etGetHelpLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } }, etCompanyLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } } }) {
   const isEthioTax = Boolean(etGetHelpLinks)
   const etCompanySection: NavSection | null = etCompanyLinks ? {
     id: 'company',
@@ -541,10 +541,11 @@ export function Navigation({ studyQualificationLinks, etGetHelpLinks, etCompanyL
               return { ...group, links: studyQualificationLinks }
             }
             if (group.title === 'By Subject') {
+              // S-1e: the subjects list's links when given (lib/menu-subjects.ts); else today's.
               return {
                 ...group,
-                links: group.links.map(link =>
-                  link.label === 'Mock Exams'
+                links: (studySubjectLinks ?? group.links).map(link =>
+                  link.href === '/study/mock-exams'
                     ? { ...link, href: isET ? '/study/mock-exams' : '/mock-exams' }
                     : link
                 ),
