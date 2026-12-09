@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { formatSalary, formatRelativeDate, getCompanyInitials, getCompanyColor } from '@/lib/job-format'
 import { formatJobLocation } from '@/app/jobs/listings/jobLocation'
-import { savedJobsErrorMessage } from '@/lib/saved-jobs'
+import { savedJobsErrorMessage, SAVED_JOBS_RETENTION_DAYS } from '@/lib/saved-jobs'
+import { EmptyState } from '@/components/page/EmptyState'
 import type { SavedJobJoinedRow } from '@/lib/saved-jobs-store'
 import { runLegacyImportIfPresent } from './useSavedJobs'
 
@@ -218,15 +219,22 @@ export default function SavedJobsClient() {
 
   if (entries.length === 0) {
     return (
-      <div className="text-center py-20 border border-slate-200 rounded-2xl bg-white">
-        <p className="text-navy-950 font-semibold text-lg mb-1">You haven&apos;t saved any jobs yet.</p>
-        <Link
-          href="/jobs/listings"
-          className="inline-flex items-center justify-center h-11 px-6 mt-4 rounded-lg border border-navy-950 text-navy-950 text-sm font-semibold hover:bg-navy-950 hover:text-white transition-colors"
-        >
-          Browse jobs
-        </Link>
-      </div>
+      <EmptyState
+        icon={
+          <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+          </svg>
+        }
+        title="No saved jobs yet"
+        text={`Tap the bookmark on any job and it will be kept here for ${SAVED_JOBS_RETENTION_DAYS} days.`}
+        action={{ label: 'Browse jobs', href: '/jobs/listings' }}
+        linksLabel="Also useful"
+        links={[
+          { label: 'Find work', href: '/jobs/find-work' },
+          { label: 'How placement works', href: '/jobs/how-it-works' },
+          { label: 'Jobs home', href: '/jobs' },
+        ]}
+      />
     )
   }
 
