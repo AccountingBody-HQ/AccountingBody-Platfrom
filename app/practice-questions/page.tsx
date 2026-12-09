@@ -4,7 +4,7 @@ import { getPublicQuestionSets, getPublicPracticeFilters, QUESTION_SET_DIFFICULT
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { parseListPage, pickSubject, visibleDifficulties, visibleSubjects } from '@/lib/practice-list'
-import { MOCK_EXAM_SUBJECTS } from '@/lib/mock-exam-subjects'
+import { readMockExamSubjects } from '@/lib/mock-exam-subjects'
 import { reportServerError } from '@/lib/report-error'
 import { JobsRecruitmentSection } from '@/components/JobsRecruitmentSection'
 import { PracticeQuestionsPagination } from './PracticeQuestionsPagination'
@@ -59,7 +59,8 @@ export default async function PracticeQuestionsPage({
   const facts        = await practiceFilters()
   // Only a known subject counts, and only when the filters could be read;
   // anything else is no subject (not kept in links).
-  const subject      = facts ? pickSubject(MOCK_EXAM_SUBJECTS, sp.category) : undefined
+  const mockSubjects = await readMockExamSubjects()
+  const subject      = facts ? pickSubject(mockSubjects, sp.category) : undefined
   const category     = subject?.slug ?? ''
 
   // The letter filter takes priority over text search: a letter matches
@@ -75,7 +76,7 @@ export default async function PracticeQuestionsPage({
   })
   const filters: { difficulties: string[]; categories: { slug: string; title: string }[] } = {
     difficulties: visibleDifficulties(QUESTION_SET_DIFFICULTIES, facts?.difficultyCounts ?? null),
-    categories:   facts ? visibleSubjects(MOCK_EXAM_SUBJECTS, facts.subjectSetIds) : [],
+    categories:   facts ? visibleSubjects(mockSubjects, facts.subjectSetIds) : [],
   }
 
   const totalPages = Math.ceil(total / PER_PAGE)

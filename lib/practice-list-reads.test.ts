@@ -21,6 +21,11 @@ const fake = vi.hoisted(() => ({
   store: new Map<string, unknown>(),
 }))
 
+// S-1d-2: the mock-exam subjects come from the admin Subjects list (cached server read); here it is today's built-in list.
+vi.mock('@/lib/subjects', async () => {
+  const { BUILT_IN_SUBJECTS } = await import('@/lib/subjects-rules')
+  return { readSubjects: async () => [...BUILT_IN_SUBJECTS] }
+})
 vi.mock('@/lib/supabase-server', () => ({
   getServerSupabase: (context: string) => {
     fake.contexts.push(context)

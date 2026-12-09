@@ -1,6 +1,13 @@
-// lib/mock-exam-subjects.ts — the ONE list of Accounting Body mock-exam
-// subjects, used by the /mock-exams hub, each subject page, the pages sitemap
-// and /llms.txt, and the five live ETICPA mock-exam modules counted on /study.
+// lib/mock-exam-subjects.ts — the Accounting Body mock-exam subjects, used by
+// the /mock-exams hub, each subject page, the practice-questions filter, the
+// pages sitemap and /llms.txt, and the five live ETICPA mock-exam modules
+// counted on /study.
+//
+// S-1d-2 (D442, D450): the subjects come from the admin Subjects list: every
+// SHOWN subject with "Has a mock exam" ticked, in the list's order, under its
+// name (readMockExamSubjects). MOCK_EXAM_SUBJECTS is what today's list gives
+// (a test keeps the two the same) and stays the built-in fallback through
+// readSubjects. A subject without an icon of its own gets the hub's default.
 //
 // A subject is open when its question pool (lib/mock-exam-pool.ts) holds at
 // least MOCK_EXAM_OPEN_MIN questions; otherwise it is shown as "Coming soon"
@@ -8,6 +15,8 @@
 // the subject is treated as open, as it was before this list existed, so a
 // database problem never hides a working exam.
 import { getAbMockPoolSize, getEticpaMockPoolSize } from '@/lib/mock-exam-pool'
+import { readSubjects } from '@/lib/subjects'
+import { sortSubjects, type Subject } from '@/lib/subjects-rules'
 
 export const MOCK_EXAM_OPEN_MIN = 50
 
@@ -33,8 +42,24 @@ export const MOCK_EXAM_SUBJECTS: readonly MockExamSubject[] = [
   { slug: 'economics',             title: 'Economics',             icon: 'presentation', category: 'economics' },
 ]
 
-export function findMockExamSubject(slug: string): MockExamSubject | undefined {
-  return MOCK_EXAM_SUBJECTS.find(s => s.slug === slug)
+/** The hub icon of each of today's subjects; any other subject gets the hub's default icon. */
+const ICON_OF: Readonly<Record<string, string>> = Object.fromEntries(MOCK_EXAM_SUBJECTS.map(s => [s.slug, s.icon]))
+export const DEFAULT_MOCK_EXAM_ICON = 'book'
+
+/** The mock-exam subjects of a subjects list: shown subjects with a mock exam, in list order, under their names. */
+export function mockExamSubjectsOf(subjects: readonly Subject[]): MockExamSubject[] {
+  return sortSubjects(subjects)
+    .filter(s => s.kind === 'subject' && s.shown && s.hasMockExam)
+    .map(s => ({ slug: s.slug, title: s.name, icon: ICON_OF[s.slug] ?? DEFAULT_MOCK_EXAM_ICON, category: s.slug }))
+}
+
+/** Today's mock-exam subjects from the admin Subjects list (cached; the built-in list when it cannot be read). */
+export async function readMockExamSubjects(): Promise<MockExamSubject[]> {
+  return mockExamSubjectsOf(await readSubjects())
+}
+
+export async function findMockExamSubject(slug: string): Promise<MockExamSubject | undefined> {
+  return (await readMockExamSubjects()).find(s => s.slug === slug)
 }
 
 /** Open unless the pool was read and holds fewer than 50 questions. */
@@ -48,8 +73,9 @@ export async function isMockExamSubjectOpen(subject: MockExamSubject): Promise<b
 
 /** Every subject with whether it is open, in the hub's order. */
 export async function getMockExamSubjectStates(): Promise<{ subject: MockExamSubject; open: boolean }[]> {
-  const sizes = await Promise.all(MOCK_EXAM_SUBJECTS.map(s => getAbMockPoolSize(s.category)))
-  return MOCK_EXAM_SUBJECTS.map((subject, i) => ({ subject, open: isOpenPool(sizes[i]) }))
+  const subjects = await readMockExamSubjects()
+  const sizes = await Promise.all(subjects.map(s => getAbMockPoolSize(s.category)))
+  return subjects.map((subject, i) => ({ subject, open: isOpenPool(sizes[i]) }))
 }
 
 export async function getOpenMockExamSubjects(): Promise<MockExamSubject[]> {

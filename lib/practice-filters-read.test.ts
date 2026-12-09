@@ -15,6 +15,11 @@ const state = vi.hoisted(() => ({
   cacheCalls: [] as Array<{ keyParts: string[]; options: unknown; args: unknown[] }>,
 }))
 
+// S-1d-2: the mock-exam subjects come from the admin Subjects list (cached server read); here it is today's built-in list.
+vi.mock('@/lib/subjects', async () => {
+  const { BUILT_IN_SUBJECTS } = await import('@/lib/subjects-rules')
+  return { readSubjects: async () => [...BUILT_IN_SUBJECTS] }
+})
 vi.mock('@/lib/supabase-server', () => ({
   getServerSupabase: (context: string) => {
     state.contexts.push(context)
@@ -161,13 +166,13 @@ describe('getPublicPracticeFilters: paging and chunking', () => {
     expect([...out.subjectSetIds['financial-accounting']].sort()).toStrictEqual(out.subjectSetIds['financial-accounting'])
   })
 
-  it('is cached for an hour under the list tags, one key, no arguments', async () => {
+  it('is cached for an hour under the list tags, one key; its one argument is the mock-exam subjects\' categories (S-1d-2)', async () => {
     state.db = fakeDb({ question_sets: [set('s1', null, 'advanced')], articles: [] })
     await getPublicPracticeFilters()
     expect(state.cacheCalls).toStrictEqual([{
       keyParts: ['public-practice-filters'],
       options: { revalidate: 3600, tags: ['question-sets', 'question-sets-list'] },
-      args: [],
+      args: ['financial-accounting,financial-management,management-accounting,financial-market,business-management,audit-assurance,taxation,economics'],
     }])
     expect(state.store.size).toBe(1)
   })

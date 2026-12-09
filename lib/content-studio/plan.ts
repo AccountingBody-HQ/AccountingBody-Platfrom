@@ -1,7 +1,7 @@
 // "What to make next": the empty mock-exam subjects first, their study notes
 // taken in turn, then every other study note without a practice set.
 import { readPaged, getAbMockPoolSize } from '@/lib/mock-exam-pool'
-import { MOCK_EXAM_OPEN_MIN, MOCK_EXAM_SUBJECTS } from '@/lib/mock-exam-subjects'
+import { MOCK_EXAM_OPEN_MIN, MOCK_EXAM_SUBJECTS, readMockExamSubjects, type MockExamSubject } from '@/lib/mock-exam-subjects'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 
@@ -69,14 +69,14 @@ export function moduleTitleOf(level: string | null, moduleSlug: string | null): 
   return ETICPA_ALL_MODULES.find(m => m.level === level && m.module === moduleSlug)?.title ?? null
 }
 
-/** Pure: the plan from the rows read (exported for tests). */
-export function planFrom(notes: NoteRow[], setSlugs: (string | null)[], poolSizes: (number | null)[]): Plan {
+/** Pure: the plan from the rows read (exported for tests). `mockSubjects`: the mock-exam subjects, poolSizes in their order (S-1d-2: from the admin Subjects list). */
+export function planFrom(notes: NoteRow[], setSlugs: (string | null)[], poolSizes: (number | null)[], mockSubjects: readonly MockExamSubject[] = MOCK_EXAM_SUBJECTS): Plan {
   const withSet = new Set(setSlugs.filter((s): s is string => typeof s === 'string' && s !== ''))
   const without = notes.filter(n => !(n.slug && withSet.has(n.slug)))
 
   const subjects: PlanSubject[] = []
   const lists: NoteRow[][] = []
-  MOCK_EXAM_SUBJECTS.forEach((subject, i) => {
+  mockSubjects.forEach((subject, i) => {
     const size = poolSizes[i]
     if (typeof size !== 'number' || size >= MOCK_EXAM_OPEN_MIN) return
     const list = without.filter(n => n.category === subject.category)
@@ -88,7 +88,7 @@ export function planFrom(notes: NoteRow[], setSlugs: (string | null)[], poolSize
   for (let round = 0; lists.some(l => l.length > round); round++) {
     for (const list of lists) if (round < list.length) queue1.push(rowOf(list[round]))
   }
-  const emptyCategories = new Set(MOCK_EXAM_SUBJECTS.filter(s => subjects.some(e => e.slug === s.slug)).map(s => s.category))
+  const emptyCategories = new Set(mockSubjects.filter(s => subjects.some(e => e.slug === s.slug)).map(s => s.category))
   const queue2 = without.filter(n => !(n.category && emptyCategories.has(n.category))).map(rowOf)
 
   const eticpaMissing = ETICPA_ALL_MODULES.filter(m =>
@@ -106,8 +106,9 @@ export async function buildPlan(): Promise<{ ok: true; plan: Plan } | { ok: fals
         .order('created_at', { ascending: true }).order('content_id', { ascending: true }))
     const sets = await readPaged<{ article_slug: string | null }>('question_sets', () =>
       supabase.from('question_sets').select('article_slug', { count: 'exact' }).order('id', { ascending: true }))
-    const sizes = await Promise.all(MOCK_EXAM_SUBJECTS.map(s => getAbMockPoolSize(s.category)))
-    return { ok: true, plan: planFrom(notes, sets.map(s => s.article_slug), sizes) }
+    const mockSubjects = await readMockExamSubjects()
+    const sizes = await Promise.all(mockSubjects.map(s => getAbMockPoolSize(s.category)))
+    return { ok: true, plan: planFrom(notes, sets.map(s => s.article_slug), sizes, mockSubjects) }
   } catch (error) {
     reportServerError('admin content studio plan read failed', error, { area: 'admin' })
     return { ok: false }
