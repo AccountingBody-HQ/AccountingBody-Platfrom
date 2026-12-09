@@ -16,8 +16,12 @@ import {
 
 const BRIEF_FIELDS = [
   'contentType', 'topic', 'level', 'subject', 'jurisdiction', 'difficulty', 'eticpa', 'source',
-  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength',
+  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules',
 ]
+
+// S-1d: the admin Subjects list's limits (lib/subjects-rules.ts SUBJECT_LIMITS; a test keeps them the same).
+export const SUBJECT_RULES_LIMITS = { slug: 60, name: 60, rules: 20000 } as const
+const SUBJECT_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 export const QUESTION_COUNT_DEFAULT = 20
 export const QUESTION_COUNT_MIN = 10
@@ -91,6 +95,14 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
   if ('avoidTitles' in value) {
     const titles = value.avoidTitles
     if (!Array.isArray(titles) || !titles.every(t => typeof t === 'string')) fail('avoidTitles', 'The titles to avoid must be a list of texts.')
+  }
+
+  if ('subjectRules' in value) {
+    const r = value.subjectRules
+    const ok = isRecord(r) && Object.keys(r).sort().join(',') === 'name,rules,slug' &&
+      typeof r.slug === 'string' && r.slug.length <= SUBJECT_RULES_LIMITS.slug && SUBJECT_SLUG.test(r.slug) &&
+      isText(r.name, SUBJECT_RULES_LIMITS.name) && typeof r.rules === 'string' && r.rules.length <= SUBJECT_RULES_LIMITS.rules
+    if (!ok) fail('subjectRules', 'The subject rules need exactly an address, a name (up to 60 characters) and rules (up to 20,000 characters).')
   }
 
   if ('validAsAt' in value && !isIsoDate(value.validAsAt)) fail('validAsAt', 'The "valid as at" date must be a real date written YYYY-MM-DD.')

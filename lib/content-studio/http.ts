@@ -32,6 +32,8 @@ import { alreadyHasSetMessage } from '@/lib/question-publish-checks'
 import { refreshExplainerCaches } from '@/lib/question-cache'
 import { parseRegistry } from '@/lib/question-registry'
 import { reportServerError } from '@/lib/report-error'
+import { readSubjects } from '@/lib/subjects'
+import type { Subject } from '@/lib/subjects-rules'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { askAi } from './ai'
 import { briefFor, defaultLevelOf, needsValidAsAt, parseChoices } from './brief'
@@ -184,7 +186,7 @@ async function prepare(body: Body): Promise<Prepared> {
   const choices = parseChoices(body)
   if (!choices) throw bad()
   const note = await noteFor(body.noteId)
-  const made = briefFor(note, choices)
+  const made = briefFor(note, choices, await readSubjects())
   if (!made.ok) throw new Refusal(400, made.message)
   const compiled = compilePrompt(made.brief)
   if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
@@ -554,10 +556,11 @@ function shortenEstimateUsd(promptChars: number): number {
 interface PreparedDocument { brief: Brief; compiled: CompiledPrompt }
 
 async function prepareDocument(body: Body): Promise<PreparedDocument> {
-  const parsed = parseDocumentChoices(body)
+  const subjects = await readSubjects()
+  const parsed = parseDocumentChoices(body, subjects)
   if (!parsed.ok) throw new Refusal(400, parsed.message)
   const source = parsed.choices.sourceNoteId ? await noteFor(parsed.choices.sourceNoteId) : null
-  const made = documentBrief(parsed.choices, source)
+  const made = documentBrief(parsed.choices, source, subjects)
   if (!made.ok) throw new Refusal(400, made.message)
   const compiled = compilePrompt(made.brief)
   if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
@@ -731,7 +734,7 @@ async function prepareExplainer(body: Body): Promise<{ target: ExplainerTarget; 
   const made = explainerBrief(target.note, target.question, target.difficulty, {
     level: level as (typeof LEVEL_IDS)[number],
     ...(typeof body.validAsAt === 'string' ? { validAsAt: body.validAsAt } : {}),
-  })
+  }, await readSubjects())
   if (!made.ok) throw new Refusal(400, made.message)
   const compiled = compilePrompt(made.brief)
   if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
@@ -797,7 +800,7 @@ async function prepareUpgrade(body: Body, needsVersion: boolean): Promise<{ note
   const made = upgradeBrief(note, {
     level: level as (typeof LEVEL_IDS)[number],
     ...(typeof body.validAsAt === 'string' ? { validAsAt: body.validAsAt } : {}),
-  })
+  }, await readSubjects())
   if (!made.ok) throw new Refusal(400, made.message)
   const compiled = compilePrompt(made.brief)
   if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
@@ -885,15 +888,16 @@ export async function handlePublishUpgrade(req: NextRequest): Promise<NextRespon
 // ── Video and podcast (MV-1, D419) ───────────────────────────────────────────
 
 /** The note (read again from the database), the choices checked, and the lesson-script prompt written from the note. */
-async function prepareVideo(body: Body): Promise<{ note: StudyNote; compiled: CompiledPrompt; videoLength: VideoLength }> {
+async function prepareVideo(body: Body): Promise<{ note: StudyNote; compiled: CompiledPrompt; videoLength: VideoLength; subjects: Subject[] }> {
   const choices = parseVideoChoices(body)
   if (!choices) throw bad()
   const note = await noteFor(body.noteId)
-  const made = videoBrief(note, choices)
+  const subjects = await readSubjects()
+  const made = videoBrief(note, choices, subjects)
   if (!made.ok) throw new Refusal(400, made.message)
   const compiled = compilePrompt(made.brief)
   if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)
-  return { note, compiled, videoLength: choices.videoLength }
+  return { note, compiled, videoLength: choices.videoLength, subjects }
 }
 
 /** Checks a lesson script: the scorecard and the script as data (never HTML). Stores nothing. */
@@ -922,9 +926,9 @@ async function production(body: Body): Promise<NextResponse> {
   const voice = parseVoice(body.voice)
   if (!voice) throw bad()
   const answer = answerText(body.answer)
-  const { note, compiled, videoLength } = await prepareVideo(body)
+  const { note, compiled, videoLength, subjects } = await prepareVideo(body)
   const card = runGate(answer, compiled)
   const output = card.output
   if (!card.ok || !output || !('script' in output)) throw new Refusal(400, WORDING.notReady)
-  return reply({ text: productionPrompt(output, note, voice, videoLength) })
+  return reply({ text: productionPrompt(output, note, voice, videoLength, subjects) })
 }

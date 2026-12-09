@@ -43,7 +43,7 @@ import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishing'
 
-export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiBase: string; publishUrl: string; socialUrl: string }) {
+export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjectsUrl }: { apiBase: string; publishUrl: string; socialUrl: string; subjectsUrl: string }) {
   const [tab, setTab] = useState<'plan' | 'make' | 'notes' | 'explain' | 'video' | 'social'>('plan')
   const [notesMode, setNotesMode] = useState<'new' | 'upgrade'>('new')
   // The Plan tab's ETICPA shortcut: the module to open the notes tab with, and a key that starts a fresh form.
@@ -737,7 +737,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl }: { apiB
             ))}
           </div>
           {notesMode === 'new'
-            ? <NotesMaker key={notesPreset?.key ?? 0} apiBase={apiBase} presetModule={notesPreset?.module} />
+            ? <NotesMaker key={notesPreset?.key ?? 0} apiBase={apiBase} subjectsUrl={subjectsUrl} presetModule={notesPreset?.module} />
             : <UpgradeMaker apiBase={apiBase} />}
         </>
       )}

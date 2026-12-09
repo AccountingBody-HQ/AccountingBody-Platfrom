@@ -10,6 +10,7 @@ export default async function ContentStudioPage() {
       apiBase="/api/roodber8/content-studio"
       publishUrl="/api/roodber8/questions/publish"
       socialUrl="/api/roodber8/studio/post-social"
+      subjectsUrl="/api/roodber8/subjects"
     />
   )
 }

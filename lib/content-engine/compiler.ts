@@ -31,7 +31,7 @@ import { LEVEL_PACKS } from './packs/levels'
 import { REVIEWER_RULES } from './packs/reviewer'
 import { subjectContext } from './packs/subjects'
 import { sourceFromHtml } from './source'
-import type { Blueprint, BlueprintSection, Brief, CompileFailure, CompiledPrompt, SourceNote } from './types'
+import type { Blueprint, BlueprintSection, Brief, CompileFailure, CompiledPrompt, SourceNote, SubjectKey } from './types'
 import { ENGINE_NAME, ENGINE_VERSION } from './version'
 import { aimFor, ceilingOf } from './word-limits'
 
@@ -103,6 +103,17 @@ const QUESTION_SELF_CHECK = `- Exactly the requested number of questions, ids q1
 - Every explanation is 120 to 300 words and its last sentence starts with "Remember:".
 - No two question texts are the same or nearly the same.
 - Every question's sourceSection is a real source section id.`
+
+/**
+ * S-1d (D450): a subject from the admin Subjects list is named, then its own
+ * rules (empty: the key's rules — the general rules for an added subject).
+ * Without one, the key's built-in rules exactly as before.
+ */
+function subjectStandards(brief: Brief, subject: SubjectKey): string[] {
+  const own = brief.subjectRules
+  if (!own) return [subjectContext(subject)]
+  return [`Subject: ${own.name}`, own.rules.trim() || subjectContext(subject)]
+}
 
 export function promptVersionFor(blueprint: Blueprint): string {
   return `${blueprint.id}@${blueprint.version}/engine@${ENGINE_VERSION}/packs@${PACKS_FINGERPRINT}`
@@ -286,7 +297,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     ...(isQuestions ? ['', level.questionCalibration] : []),
     '',
     'SUBJECT STANDARDS:',
-    subjectContext(subject),
+    ...subjectStandards(brief, subject),
     '',
     JURISDICTION_PACKS[brief.jurisdiction],
   ].join('\n')

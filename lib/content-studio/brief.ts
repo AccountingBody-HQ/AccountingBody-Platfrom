@@ -3,7 +3,9 @@
 import { isIsoDate } from '@/lib/content-engine/brief'
 import { ETICPA_MODULES, LEVEL_IDS, SUBJECT_KEYS, toSubjectKey, validateBrief } from '@/lib/content-engine'
 import type { Brief, LevelId, SubjectKey } from '@/lib/content-engine'
+import type { Subject } from '@/lib/subjects-rules'
 import type { StudyNote } from './note'
+import { subjectFieldsOf } from './subject-rules'
 import { WORDING } from './wording'
 
 export type Choices = { level: LevelId; questionCount: 10 | 20 | 25; validAsAt?: string }
@@ -45,14 +47,15 @@ export function eticpaOf(note: Pick<StudyNote, 'eticpaLevel' | 'eticpaModule'>):
   return ETICPA_MODULES.some(m => m.level === level && m.module === moduleSlug) ? { level, module: moduleSlug } : null
 }
 
-export function briefFor(note: StudyNote, choices: Choices): { ok: true; brief: Brief } | { ok: false; message: string } {
+/** `subjects`: the admin Subjects list (S-1d: the note's subject's AI rules when it has any). */
+export function briefFor(note: StudyNote, choices: Choices, subjects: readonly Subject[] = []): { ok: true; brief: Brief } | { ok: false; message: string } {
   const topic = topicOf(note.title)
   const eticpa = eticpaOf(note)
   const brief: Brief = {
     contentType: 'practice-question-set',
     topic,
     level: choices.level,
-    subject: subjectOf(note),
+    ...subjectFieldsOf(note.category, subjectOf(note), subjects),
     jurisdiction: note.eticpaLevel && note.eticpaModule ? 'ethiopia' : 'uk-ifrs',
     ...(eticpa ? { eticpa } : {}),
     source: { contentId: note.contentId, title: topic, slug: note.slug, html: note.html },

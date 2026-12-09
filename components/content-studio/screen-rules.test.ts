@@ -99,7 +99,7 @@ describe('the Content Studio screen source', () => {
   })
 
   it('renders the first view with the approved texts', () => {
-    const html = renderToStaticMarkup(createElement(ContentStudio, { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish', socialUrl: '/api/test/post-social' }))
+    const html = renderToStaticMarkup(createElement(ContentStudio, { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish', socialUrl: '/api/test/post-social', subjectsUrl: '/api/test/subjects' }))
     for (const text of [WORDING.pageTitle, WORDING.pageIntro, WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.planTitle,
       WORDING.planSearchLabel, WORDING.planSearchHelp, WORDING.planSearchButton]) {
       expect(html).toContain(text)
@@ -111,7 +111,7 @@ describe('the Content Studio screen source', () => {
   })
 
   it('renders the notes tab with the approved texts', () => {
-    const html = renderToStaticMarkup(createElement(NotesMaker, { apiBase: '/api/test/content-studio' }))
+    const html = renderToStaticMarkup(createElement(NotesMaker, { apiBase: '/api/test/content-studio', subjectsUrl: '/api/test/subjects' }))
     for (const text of [WORDING.whatToMake, WORDING.typeLabel, WORDING.topicLabel, WORDING.topicHelp, WORDING.subjectLabel, WORDING.subjectHelp,
       WORDING.levelLabel, WORDING.noteLevelHelp, WORDING.moduleLabel, WORDING.moduleNone, WORDING.sourceLabel, WORDING.sourceHelp,
       WORDING.copyPrompt, WORDING.generateHere, WORDING.pasteLabel, WORDING.checkAnswer]) {
