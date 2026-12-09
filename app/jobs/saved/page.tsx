@@ -1,5 +1,7 @@
 import { SAVED_JOBS_RETENTION_DAYS } from '@/lib/saved-jobs'
 import SavedJobsClient from './SavedJobsClient'
+import { PageHeader } from '@/components/page/PageHeader'
+import { getRequestBrand } from '@/lib/brand-server'
 
 export const metadata = {
   title: 'Saved jobs',
@@ -15,16 +17,23 @@ export const metadata = {
 
 export const dynamic = 'force-dynamic'
 
-export default function SavedJobsPage() {
+export default async function SavedJobsPage() {
+  const { isEthioTax } = await getRequestBrand()
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="container-wide pt-8 pb-16 max-w-2xl">
-        <h1 className="font-display text-2xl md:text-3xl font-medium text-navy-950 mb-1">Saved jobs</h1>
-        <p className="text-sm text-slate-500 mb-6">
-          Saved jobs are kept for {SAVED_JOBS_RETENTION_DAYS} days after your last visit.
-        </p>
-        <SavedJobsClient />
-      </div>
-    </div>
+    <>
+      <PageHeader
+        kind="quiet"
+        isEthioTax={isEthioTax}
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Jobs', href: '/jobs' }, { label: 'Saved jobs' }]}
+        eyebrow="Jobs"
+        title="Saved jobs"
+        intro={`Saved jobs are kept on this device for ${SAVED_JOBS_RETENTION_DAYS} days after your last visit.`}
+      />
+      <section className="bg-slate-50 section-sm min-h-[50vh]">
+        <div className="container-site max-w-3xl">
+          <SavedJobsClient />
+        </div>
+      </section>
+    </>
   )
 }

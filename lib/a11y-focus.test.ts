@@ -103,6 +103,7 @@ describe('keyboard focus (A11-F4)', () => {
       'app/search/SearchClient.tsx': 1, // search field in the navy hero
       'components/QuizBankRenderer.tsx': 1, // writing answer field, dark variant only (the light variant is navy)
       'components/layout/Footer.tsx': 2, // newsletter field and EthioTax footer logo
+      'components/page/PageHeader.tsx': 2, // breadcrumb links and second button, both on the navy / EthioTax green header band (PS-1, D460)
     }
     const found: Record<string, number> = {}
     for (const f of publicTsx) {

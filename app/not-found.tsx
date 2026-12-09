@@ -1,66 +1,48 @@
-import Link from 'next/link'
 import type { Metadata } from 'next'
 import { getRequestBrand } from '@/lib/brand-server'
 import { brandText } from '@/lib/et-wording'
+import { PageHeader } from '@/components/page/PageHeader'
+import { EmptyState } from '@/components/page/EmptyState'
 
 export const metadata: Metadata = {
   title: 'Page Not Found',
 }
 
+// PAGE STANDARD (D453/D454): quiet header + the standard empty state.
 export default async function NotFound() {
   const { isEthioTax } = await getRequestBrand()
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
-      <div className="max-w-lg w-full text-center">
-        <div className="w-20 h-20 rounded-2xl bg-navy-950 flex items-center justify-center mx-auto mb-8">
-          <span className="font-display text-3xl font-bold text-gold-400">404</span>
-        </div>
-        <h1 className="font-display text-3xl text-navy-950 mb-4 leading-tight">
-          Page not found
-        </h1>
-        <p className="text-slate-500 text-lg leading-relaxed mb-8">
-          The page you are looking for does not exist or may have moved.
-          Try browsing our study notes, exploring our services, or returning to the homepage.
-        </p>
-        <div className="flex flex-wrap justify-center gap-4">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 h-11 px-6 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors"
-          >
-            Go to homepage
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-            </svg>
-          </Link>
-          <Link
-            href="/study"
-            className="inline-flex items-center gap-2 h-11 px-6 rounded-lg text-sm font-medium border border-slate-300 text-navy-950 hover:border-navy-950 transition-colors"
-          >
-            Browse study notes
-          </Link>
-        </div>
-        <div className="mt-12 pt-8 border-t border-slate-200">
-          <p className="text-xs text-slate-400 mb-4">Looking for something specific?</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            {[
-              { label: 'ACCA',             href: '/study/acca' },
-              { label: 'CIMA',             href: '/study/cima' },
+    <>
+      <PageHeader
+        kind="quiet"
+        isEthioTax={isEthioTax}
+        eyebrow="Error 404"
+        title="Page not found"
+        intro="The page you are looking for does not exist or may have moved."
+      />
+      <section className="bg-slate-50 section-sm">
+        <div className="container-site max-w-3xl">
+          <EmptyState
+            icon={
+              <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+              </svg>
+            }
+            title="Let's get you back on track"
+            text="Try browsing our study notes, exploring our services, or returning to the homepage."
+            action={{ label: 'Go to homepage', href: '/' }}
+            linksLabel="Looking for something specific?"
+            links={[
+              { label: 'ACCA', href: '/study/acca' },
+              { label: 'CIMA', href: '/study/cima' },
               { label: brandText(isEthioTax, 'ICAEW'), href: brandText(isEthioTax, '/study/icaew') },
-              { label: 'AAT',              href: '/study/aat' },
+              { label: 'AAT', href: '/study/aat' },
               { label: 'Practice Questions', href: '/practice-questions' },
-              { label: 'Get Help',         href: '/get-help' },
-            ].map(link => (
-              <Link
-                key={link.label}
-                href={link.href}
-                className="text-xs font-medium px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-navy-700 hover:border-navy-400 transition-colors"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </div>
+              { label: 'Get Help', href: '/get-help' },
+            ]}
+          />
         </div>
-      </div>
-    </div>
+      </section>
+    </>
   )
 }
