@@ -78,7 +78,8 @@ describe('template text names the brand through lib/brand.ts', () => {
       ['<JobListingsStructuredData isEthioTax={isEthioTax} />']],
     ['app/jobs/post-a-job/page.tsx',
       ["'Post a Job | AccountingBody — Accounting & Finance Recruitment'", 'vacancy on AccountingBody.'],
-      ['`Post a Job | ${brand.compactName} — Accounting & Finance Recruitment`', 'vacancy on ${brand.compactName}.']],
+      // W2-1 (D465): "vacancy on <brand> for free."
+      ['`Post a Job | ${brand.compactName} — Accounting & Finance Recruitment`', 'vacancy on ${brand.compactName} for free.']],
   ]
 
   for (const [file, gone, present] of swaps) {

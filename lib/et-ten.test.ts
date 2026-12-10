@@ -321,9 +321,10 @@ describe('G10 page metadata: Accounting Body unchanged, EthioTax = the proxy str
     const { etWording } = await wording()
     const gen = (await import('@/app/jobs/post-a-job/page')).generateMetadata as Gen
     view(false)
-    expect((await gen()).description).toBe('Post your accounting or finance job vacancy on AccountingBody. Reach thousands of qualified ACCA, CIMA, ICAEW and AAT professionals. Listings reviewed and live within 24 hours.')
+    // W2-1 (D465): free posting wording.
+    expect((await gen()).description).toBe('Post your accounting or finance job vacancy on AccountingBody for free. Reach thousands of qualified ACCA, CIMA, ICAEW and AAT professionals. Every listing is reviewed, usually within 24 hours.')
     view(true)
-    expect((await gen()).description).toBe(etWording('Post your accounting or finance job vacancy on EthioTax. Reach thousands of qualified ACCA, CIMA, ICAEW and AAT professionals. Listings reviewed and live within 24 hours.'))
-    expect((await gen()).description).toBe('Post your accounting or finance job vacancy on EthioTax. Reach thousands of qualified ACCA, CIMA, ETICPA and AAT professionals. Listings reviewed and live within 24 hours.')
+    expect((await gen()).description).toBe(etWording('Post your accounting or finance job vacancy on EthioTax for free. Reach thousands of qualified ACCA, CIMA, ICAEW and AAT professionals. Every listing is reviewed, usually within 24 hours.'))
+    expect((await gen()).description).toBe('Post your accounting or finance job vacancy on EthioTax for free. Reach thousands of qualified ACCA, CIMA, ETICPA and AAT professionals. Every listing is reviewed, usually within 24 hours.')
   })
 })

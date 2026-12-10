@@ -45,7 +45,7 @@ export default async function PostAJobSuccessPage() {
             </Link>
             <Link href="/jobs/post-a-job"
               className="flex-1 h-11 px-6 rounded-lg text-sm font-semibold flex items-center justify-center transition-opacity hover:opacity-90"
-              style={{ border: `2px solid ${gold}`, color: gold }}>
+              style={{ border: `2px solid ${gold}`, color: '#88671c' }}>
               Post another job →
             </Link>
           </div>

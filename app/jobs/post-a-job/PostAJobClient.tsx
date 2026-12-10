@@ -1,9 +1,9 @@
 'use client'
 
-import { useId, useMemo, useState } from 'react'
-import Link from 'next/link'
+import { useId, useMemo, useRef, useState } from 'react'
 import { invalidProps, useFocusFirstInvalid, useFormIds } from '@/lib/form-a11y'
 import PrivacyNote from '@/components/PrivacyNote'
+import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 
 type ApplyMethod = 'platform' | 'external' | 'email'
 
@@ -81,7 +81,7 @@ const INITIAL_STATE: FormState = {
 const STEPS = [
   { number: 1, label: 'Job Details', shortLabel: 'Details' },
   { number: 2, label: 'Application Method', shortLabel: 'Method' },
-  { number: 3, label: 'Your Details & Payment', shortLabel: 'Payment' },
+  { number: 3, label: 'Your Details & Submit', shortLabel: 'Submit' },
 ]
 
 function ProgressBar({ currentStep, brand }: { currentStep: number; brand: string }) {
@@ -109,7 +109,7 @@ function ProgressBar({ currentStep, brand }: { currentStep: number; brand: strin
           style={{ width: `${((currentStep - 1) / (STEPS.length - 1)) * 100}%`, background: brand }} />
       </div>
       <div className="flex sm:hidden justify-between items-center mt-2">
-        <span className="text-xs text-slate-400">Step {currentStep} of {STEPS.length}</span>
+        <span className="text-xs text-slate-500">Step {currentStep} of {STEPS.length}</span>
         <span className="text-xs font-semibold" style={{ color: brand }}>{STEPS[currentStep - 1].shortLabel}</span>
       </div>
     </div>
@@ -159,6 +159,8 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
   const [stepError, setStepError] = useState<StepError | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const personCheck = useRef<PersonCheckHandle>(null)
+  const [personCheckToken, setPersonCheckToken] = useState('')
   const ids = useFormIds()
   const [cardRef, focusFirstInvalid] = useFocusFirstInvalid<HTMLDivElement>()
   // The one step message is tied to the field it is about while it is shown.
@@ -257,21 +259,24 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
       employer_email: form.employerEmail.trim(),
       employer_company: form.companyName.trim(),
       employer_phone: form.employerPhone.trim() || undefined,
+      'cf-turnstile-response': personCheckToken,
     }
 
     try {
-      const res = await fetch('/api/jobs/employer/checkout', {
+      // Free posting (D306): the listing is saved for review; nothing goes live before approval.
+      const res = await fetch('/api/jobs/employer/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
       const data = await res.json()
-      if (!res.ok || !data.checkoutUrl) {
+      if (!res.ok || data.ok !== true) {
         setSubmitError(data.error || 'Something went wrong. Please try again.')
         setSubmitting(false)
+        personCheck.current?.reset()
         return
       }
-      window.location.href = data.checkoutUrl
+      window.location.href = '/jobs/post-a-job/success'
     } catch {
       setSubmitError('Could not reach the server. Please check your connection and try again.')
       setSubmitting(false)
@@ -279,36 +284,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
   }
 
   return (
-    <div className="min-h-screen bg-surface">
-
-      {/* HERO */}
-      <section className="relative overflow-hidden py-16 md:py-20" style={{ background: brand }}>
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"
-            style={{ background: 'radial-gradient(ellipse at center top, rgba(212,160,23,0.3) 0%, transparent 70%)' }} />
-          <div className="absolute inset-0 opacity-[0.03]"
-            style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-        </div>
-        <div className="container-site relative z-10">
-          <nav className="flex items-center gap-2 text-white/70 text-sm mb-8">
-            <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <Link href="/jobs" className="text-white/70 hover:text-white transition-colors">Jobs</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-white/70">Post a Job</span>
-          </nav>
-          <span className="eyebrow text-gold-400 mb-4 block">{platformName} Recruitment</span>
-          <h1 className="font-display text-white text-4xl md:text-5xl mb-4 leading-tight" style={{ letterSpacing: '-0.02em' }}>
-            {isEthioTax ? 'Post a Job on EthioTax' : 'Post a Job'}
-          </h1>
-          <p className="text-white/60 text-xl leading-relaxed max-w-2xl">
-            {isEthioTax
-              ? 'Reach the Ethiopian accounting and finance community worldwide.'
-              : 'Reach thousands of qualified accounting and finance professionals. Listings go live within 24 hours after review.'}
-          </p>
-        </div>
-      </section>
-
+    <div>
       {/* MAIN CONTENT */}
       <section className="py-16 px-6">
         <div className="max-w-2xl mx-auto">
@@ -448,7 +424,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                 </Field>
                 <Field label="Your email" required htmlFor={ids.id('eemail')}>
                   <input id={ids.id('eemail')} aria-required="true" autoComplete="email" {...inv('employerEmail')} className={inputClass} type="email" value={form.employerEmail} onChange={e => update('employerEmail', e.target.value)} placeholder="you@company.com" />
-                  <p className="text-xs mt-1 text-slate-400">Approval and rejection notifications go here.</p>
+                  <p className="text-xs mt-1 text-slate-500">Approval and rejection notifications go here.</p>
                 </Field>
                 <Field label="Your phone" htmlFor={ids.id('ephone')}>
                   <input id={ids.id('ephone')} autoComplete="tel" className={inputClass} value={form.employerPhone} onChange={e => update('employerPhone', e.target.value)} placeholder="Optional" />
@@ -458,7 +434,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                 </Field>
 
                 <div className="rounded-xl border border-slate-200 p-5 mb-6" style={{ background: '#FAFAF8' }}>
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Summary</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Summary</p>
                   <dl className="space-y-1.5 text-sm">
                     <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Job title</dt><dd className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.title || '—'}</dd></div>
                     <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Company</dt><dd className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.companyName || '—'}</dd></div>
@@ -469,9 +445,13 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                 </div>
 
                 <div className="rounded-xl p-6 mb-6" style={{ background: brand }}>
-                  <p className="text-white font-display text-4xl mb-2">£9.00</p>
+                  <p className="text-white font-display text-4xl mb-2">Free</p>
                   <p className="text-white/70 text-sm mb-1">60-day listing · Hiring Direct badge · Top placement</p>
-                  <p className="text-white/70 text-xs">All taxes handled · Secure payment via Lemon Squeezy</p>
+                  <p className="text-white/70 text-xs">Our team checks every listing before it goes live, usually within 24 hours.</p>
+                </div>
+
+                <div className="mb-6">
+                  <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
                 </div>
 
                 {submitError && (
@@ -490,9 +470,9 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
                         </svg>
-                        Processing...
+                        Submitting...
                       </>
-                    : <>Post Job & Pay £9 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg></>
+                    : <>Submit for review <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg></>
                   }
                 </button>
                 <PrivacyNote className="text-xs text-slate-500 text-center mt-4" />

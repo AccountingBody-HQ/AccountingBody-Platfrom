@@ -1,0 +1,71 @@
+// Reads an employer's job listing from a public form body (W2-1, D306: free
+// employer posting). The same fields and rules as the Post a Job form; the
+// caller decides what happens next. Never throws.
+import type { ApplyMethod, EmploymentType, JobInsert, SeniorityLevel } from '@/lib/jobs'
+
+const REQUIRED_FIELDS = [
+  'title', 'company_name', 'description', 'location_text',
+  'employer_email', 'employer_name', 'employer_company',
+] as const
+
+const APPLY_METHODS: readonly ApplyMethod[] = ['external', 'email', 'platform']
+const EMPLOYMENT_TYPES: readonly EmploymentType[] = ['permanent', 'contract', 'temporary', 'part_time', 'internship']
+const SENIORITY_LEVELS: readonly SeniorityLevel[] = ['junior', 'mid', 'senior', 'executive', 'director']
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+const text = (v: unknown): string | undefined => (typeof v === 'string' ? v.trim() || undefined : undefined)
+const list = (v: unknown): string[] | undefined =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined
+
+export type EmployerJobResult = { ok: true; job: JobInsert } | { ok: false; error: string }
+
+export function readEmployerJob(body: unknown, isEthioTax: boolean): EmployerJobResult {
+  if (!isRecord(body)) return { ok: false, error: 'Invalid request body' }
+
+  for (const field of REQUIRED_FIELDS) {
+    const value = body[field]
+    if (typeof value !== 'string' || !value.trim()) return { ok: false, error: `Missing required field: ${field}` }
+  }
+
+  const applyMethod: ApplyMethod = APPLY_METHODS.includes(body.apply_method as ApplyMethod)
+    ? (body.apply_method as ApplyMethod)
+    : 'external'
+  if (applyMethod === 'platform' && !text(body.application_url) && !text(body.application_email)) {
+    return { ok: false, error: 'application_url or application_email is required for this application method' }
+  }
+
+  return {
+    ok: true,
+    job: {
+      title: String(body.title).trim(),
+      company_name: String(body.company_name).trim(),
+      description: String(body.description).trim(),
+      location_text: String(body.location_text).trim(),
+      employer_email: String(body.employer_email).trim().toLowerCase(),
+      employer_name: String(body.employer_name).trim(),
+      employer_company: String(body.employer_company).trim(),
+      employer_phone: text(body.employer_phone),
+      salary_text: text(body.salary_text),
+      salary_min: typeof body.salary_min === 'number' ? body.salary_min : undefined,
+      salary_max: typeof body.salary_max === 'number' ? body.salary_max : undefined,
+      employment_type: EMPLOYMENT_TYPES.find(t => t === body.employment_type),
+      seniority_level: SENIORITY_LEVELS.find(t => t === body.seniority_level),
+      category: text(body.category),
+      qualifications_required: list(body.qualifications_required),
+      skills_required: list(body.skills_required),
+      location_city: text(body.location_city),
+      location_country: text(body.location_country),
+      location_remote: typeof body.location_remote === 'boolean' ? body.location_remote : undefined,
+      apply_method: applyMethod,
+      application_url: text(body.application_url),
+      application_email: text(body.application_email),
+      platform: [isEthioTax ? 'et' : 'ab'],
+      source: 'employer',
+      free_listing: true,
+      manage_token: crypto.randomUUID(),
+    },
+  }
+}
