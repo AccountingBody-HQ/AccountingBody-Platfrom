@@ -10,7 +10,6 @@ import {
   seniorityLabel,
   formatRelativeDate,
   formatAbsoluteDate,
-  getCompanyInitials,
 } from '@/lib/job-format'
 import { getJobCanonicalUrl, ownerUrl } from '@/lib/canonical'
 import { formatJobLocation } from '@/app/jobs/listings/jobLocation'
@@ -19,6 +18,7 @@ import { JobPostingStructuredData } from './structured-data'
 import { ApplyBarWithSticky } from './ApplyBarWithSticky'
 import { BackToListingsLink } from './BackToListingsLink'
 import { ShareButton } from './ShareButton'
+import { PageHeader } from '@/components/page/PageHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -96,7 +96,7 @@ function SkillList({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null
   return (
     <div className="mt-10">
-      <h2 className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-2">{title}</h2>
+      <h2 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">{title}</h2>
       <div className="flex flex-wrap gap-2">
         {items.map(item => (
           <span key={item} className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-navy-700">
@@ -161,6 +161,14 @@ export default async function JobDetailPage({
   const bodyText = job.description || job.excerpt || ''
   const paragraphs = bodyText.split('\n').map(p => p.trim()).filter(Boolean)
   const locationDisplay = formatJobLocation(job.location_text, job.location_country)
+  // The detail header's facts row (PAGE STANDARD, D460): each fact only
+  // when present, exactly the values the decision card's row showed.
+  const headerFacts = [
+    seniority,
+    empLabel,
+    job.location_remote ? 'Remote' : 'On-site',
+    `Posted ${formatRelativeDate(postedDate)}`,
+  ].filter((fact): fact is string => Boolean(fact))
 
   const closingLineParts = (isOpen
     ? [
@@ -188,175 +196,145 @@ export default async function JobDetailPage({
           no longer describes a posting (owner decision D55). */}
       {isOpen && <JobPostingStructuredData job={job} brandName={brandName} />}
 
+      {/* PAGE STANDARD detail header (D460): breadcrumb, company, title,
+          location and the facts row. */}
+      <PageHeader
+        kind="detail"
+        isEthioTax={isEthioTax}
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Jobs', href: '/jobs' }, { label: displayTitle }]}
+        eyebrow={displayCompany}
+        title={displayTitle}
+        intro={locationDisplay}
+        facts={headerFacts}
+      />
+
       {/* The extra phone bottom padding makes room for the sticky apply bar,
           which only open jobs have. */}
-      <section className={isOpen ? 'py-12 md:py-16 pb-[96px] md:pb-16' : 'py-12 md:py-16'}>
-        <div className="max-w-[760px] mx-auto px-4 sm:px-6">
-          {/* 1. Top bar */}
-          <div className="flex items-center justify-between pb-[26px]">
-            <BackToListingsLink />
-            <ShareButton url={shareUrl} jobTitle={displayTitle} brandColor={brandColor} />
-          </div>
-
-          {/* 2. Identity block */}
-          <div className="flex items-start gap-4">
-            <div className="w-[52px] h-[52px] rounded-[13px] shrink-0 flex items-center justify-center bg-navy-950">
-              <span className="font-display text-[19px] text-[#F3D68A]">
-                {getCompanyInitials(displayCompany)}
-              </span>
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1
-                className="font-display text-navy-950 text-[clamp(30px,5.4vw,41px)] leading-[1.12] tracking-[-0.015em]"
-              >
-                {displayTitle}
-              </h1>
-              <p className="text-[16.5px] font-medium text-slate-700 mt-1.5">{displayCompany}</p>
-              <p className="text-[15px] text-slate-500 mt-0.5">{locationDisplay}</p>
-            </div>
-          </div>
-
-          {/* 3. Decision card */}
-          <div className="bg-white border border-slate-200 rounded-xl p-[26px] mt-[30px]">
-            <div className="flex items-baseline gap-2 flex-wrap">
-              <span
-                className={`font-display text-[clamp(34px,6.4vw,44px)] leading-none tracking-[-0.02em] ${salary ? 'text-gold-600' : 'text-slate-500'}`}
-              >
-                {salary ?? 'Salary not listed'}
-              </span>
-              {salary && <span className="text-[14.5px] text-slate-500">a year</span>}
-              {salary && job.salary_is_predicted && (
-                <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-gold-50 text-gold-600 border border-gold-200">
-                  Estimated, not confirmed by the employer
-                </span>
-              )}
+      <section className={isOpen ? 'pt-8 pb-[96px] md:pt-10 md:pb-16' : 'pt-8 pb-12 md:pt-10 md:pb-16'}>
+        <div className="container-site">
+          <div className="max-w-3xl">
+            {/* 1. Top bar */}
+            <div className="flex items-center justify-between pb-6">
+              <BackToListingsLink />
+              <ShareButton url={shareUrl} jobTitle={displayTitle} brandColor={brandColor} />
             </div>
 
-            {/* Each fact is independently conditional and omitted entirely
-                when absent — employment_type in particular is only 32.6%
-                populated, so this row is frequently partial by design. */}
-            <dl className="border-t border-slate-200 mt-5 pt-5 flex flex-wrap gap-x-[30px] gap-y-3">
-              {seniority && (
-                <div>
-                  <dt className="text-[12.5px] text-slate-400">Level</dt>
-                  <dd className="text-[15px] font-medium text-navy-950">{seniority}</dd>
-                </div>
-              )}
-              {empLabel && (
-                <div>
-                  <dt className="text-[12.5px] text-slate-400">Contract</dt>
-                  <dd className="text-[15px] font-medium text-navy-950">{empLabel}</dd>
-                </div>
-              )}
-              <div>
-                <dt className="text-[12.5px] text-slate-400">On site or Remote</dt>
-                <dd className="text-[15px] font-medium text-navy-950">{job.location_remote ? 'Remote' : 'On-site'}</dd>
-              </div>
-              <div>
-                <dt className="text-[12.5px] text-slate-400">Posted</dt>
-                <dd className="text-[15px] font-medium text-navy-950">{formatRelativeDate(postedDate)}</dd>
-              </div>
-            </dl>
-          </div>
-
-          {/* Closed notice (owner decision D55), positioned above the
-              description. */}
-          {!isOpen && (
-            <div className="rounded-xl p-5 mt-8" style={{ background: 'rgba(12,26,61,0.04)' }}>
-              <h2 className="font-display font-medium text-[21px] text-navy-950 mb-2">This job has closed</h2>
-              <p className="text-sm text-slate-600 leading-relaxed">{closedNoticeText}</p>
-              <p className="mt-3 text-sm">
-                <Link
-                  href="/jobs/listings"
-                  className="font-semibold text-navy-950 underline underline-offset-2 rounded hover:text-[#0C1A3D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0C1A3D]"
+            {/* 2. Decision card: the salary (the facts are in the header). */}
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 md:p-8">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span
+                  className={`font-display text-[clamp(34px,6.4vw,44px)] leading-none tracking-[-0.02em] ${salary ? 'text-gold-600' : 'text-slate-500'}`}
                 >
-                  See open jobs
-                </Link>
-              </p>
-            </div>
-          )}
-
-          {/* 4. About this role */}
-          <div className="mt-10">
-            <h2 className="font-display font-medium text-[21px] text-navy-950 mb-3">About this role</h2>
-            <div className="max-w-[62ch] space-y-4">
-              {paragraphs.map((para, i) => (
-                <p key={i} className="text-[16.5px] leading-[1.72] text-slate-700">{para}</p>
-              ))}
-            </div>
-            {/* Only true for employer-posted jobs' own routed apply flow —
-                an 'external' listing's description is a summary of the
-                employer's own posting, not the whole thing. */}
-            {job.apply_method === 'external' && (
-              <p className="mt-4 pl-4 border-l-2 border-slate-200 text-[14px] text-slate-500 max-w-[62ch]">
-                This is a summary. The employer&apos;s full description, including requirements and benefits, is on their own listing.
-              </p>
-            )}
-          </div>
-
-          {/* 5/6. Apply block, deliberately after the description and
-              immediately before similar roles (operator's explicit
-              decision, a change from the original mockup position), plus
-              the sticky mobile apply bar below 768px. Both live inside one
-              client component so the bar can watch the inline button's own
-              viewport visibility and the two are never on screen together.
-              Open jobs only: a closed job takes no applications. */}
-          {isOpen && <ApplyBarWithSticky job={job} isEthioTax={isEthioTax} />}
-
-          {/* 7. Qualifications — 1.8% of jobs have any; kept quiet and last
-              so its near-total absence is never load-bearing for whether
-              the page looks complete. */}
-          <SkillList title="Qualifications" items={job.qualifications_required ?? []} />
-
-          {/* 9. Similar roles — a single bordered list with hairline
-              dividers, not a grid of cards. Real per-row `border-top`
-              (Tailwind's divide-y), not the earlier gap-over-a-coloured-
-              -background simulation — see the divider-diagnosis note in
-              tmp-audit/p4b-consistency.md for why that technique wasn't
-              reliable at every width, and why this one is: the exact same
-              slate-200 hairline colour already renders correctly everywhere
-              ELSE on this page (the decision card's border, the facts-row
-              divider) via a real `border`, never via a simulated gap. */}
-          {similarJobs.length > 0 && (
-            <div className="mt-[52px] pt-[52px] border-t border-slate-200">
-              <h2 className="font-display font-medium text-[21px] text-navy-950 mb-4">Similar current roles</h2>
-              <div className="rounded-[14px] border border-slate-200 overflow-hidden divide-y divide-slate-200">
-                {similarJobs.map(similar => {
-                  const similarSalary = formatSalary(similar)
-                  // Same helper as the main job above and as the listings
-                  // card — this list previously showed the country alone
-                  // (dropping the city) instead of combining both, the
-                  // exact defect fixed for the card in 2eecf05; using the
-                  // shared helper here closes that same gap on this page.
-                  const similarLocation = formatJobLocation(similar.location_text, similar.location_country)
-                  return (
-                    <Link
-                      key={similar.id}
-                      href={`/jobs/${similar.slug}`}
-                      className="flex items-center justify-between gap-4 bg-white px-[18px] py-[14px] min-h-[64px] hover:bg-slate-50 transition-colors max-[520px]:flex-col max-[520px]:items-start max-[520px]:gap-[5px] max-[520px]:min-h-0"
-                    >
-                      <div className="min-w-0 flex-1 max-[520px]:self-stretch">
-                        <p className="text-[15.5px] font-medium text-navy-950 truncate">{decodeHtmlEntities(similar.title)}</p>
-                        <p className="text-[13.5px] text-slate-500 truncate">{decodeHtmlEntities(similar.company_name)} · {similarLocation}</p>
-                      </div>
-                      <p
-                        className={`text-[14px] font-medium whitespace-nowrap shrink-0 tabular-nums min-w-[90px] text-right max-[520px]:min-w-0 max-[520px]:text-left ${
-                          similarSalary ? 'text-gold-700' : 'text-slate-400'
-                        }`}
-                      >
-                        {similarSalary ?? 'Salary not listed'}
-                      </p>
-                    </Link>
-                  )
-                })}
+                  {salary ?? 'Salary not listed'}
+                </span>
+                {salary && <span className="text-[14.5px] text-slate-500">a year</span>}
+                {salary && job.salary_is_predicted && (
+                  <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-gold-50 text-gold-600 border border-gold-200">
+                    Estimated, not confirmed by the employer
+                  </span>
+                )}
               </div>
             </div>
-          )}
 
-          {/* 10. Closing line */}
-          <p className="mt-[30px] text-[13.5px] text-slate-400">
-            {closingLineParts.join(' · ')}
-          </p>
+            {/* Closed notice (owner decision D55), positioned above the
+                description. */}
+            {!isOpen && (
+              <div className="rounded-xl p-5 mt-8" style={{ background: 'rgba(12,26,61,0.04)' }}>
+                <h2 className="font-display font-medium text-[21px] text-navy-950 mb-2">This job has closed</h2>
+                <p className="text-sm text-slate-600 leading-relaxed">{closedNoticeText}</p>
+                <p className="mt-3 text-sm">
+                  <Link
+                    href="/jobs/listings"
+                    className="font-semibold text-navy-950 underline underline-offset-2 rounded hover:text-[#0C1A3D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0C1A3D]"
+                  >
+                    See open jobs
+                  </Link>
+                </p>
+              </div>
+            )}
+
+            {/* 4. About this role */}
+            <div className="mt-10">
+              <h2 className="font-display font-medium text-[21px] text-navy-950 mb-3">About this role</h2>
+              <div className="max-w-[62ch] space-y-4">
+                {paragraphs.map((para, i) => (
+                  <p key={i} className="text-[16.5px] leading-[1.72] text-slate-700">{para}</p>
+                ))}
+              </div>
+              {/* Only true for employer-posted jobs' own routed apply flow —
+                  an 'external' listing's description is a summary of the
+                  employer's own posting, not the whole thing. */}
+              {job.apply_method === 'external' && (
+                <p className="mt-4 pl-4 border-l-2 border-slate-200 text-[14px] text-slate-500 max-w-[62ch]">
+                  This is a summary. The employer&apos;s full description, including requirements and benefits, is on their own listing.
+                </p>
+              )}
+            </div>
+
+            {/* 5/6. Apply block, deliberately after the description and
+                immediately before similar roles (operator's explicit
+                decision, a change from the original mockup position), plus
+                the sticky mobile apply bar below 768px. Both live inside one
+                client component so the bar can watch the inline button's own
+                viewport visibility and the two are never on screen together.
+                Open jobs only: a closed job takes no applications. */}
+            {isOpen && <ApplyBarWithSticky job={job} isEthioTax={isEthioTax} />}
+
+            {/* 7. Qualifications — 1.8% of jobs have any; kept quiet and last
+                so its near-total absence is never load-bearing for whether
+                the page looks complete. */}
+            <SkillList title="Qualifications" items={job.qualifications_required ?? []} />
+
+            {/* 9. Similar roles — a single bordered list with hairline
+                dividers, not a grid of cards. Real per-row `border-top`
+                (Tailwind's divide-y), not the earlier gap-over-a-coloured-
+                -background simulation — see the divider-diagnosis note in
+                tmp-audit/p4b-consistency.md for why that technique wasn't
+                reliable at every width, and why this one is: the exact same
+                slate-200 hairline colour already renders correctly everywhere
+                ELSE on this page (the decision card's border, the facts-row
+                divider) via a real `border`, never via a simulated gap. */}
+            {similarJobs.length > 0 && (
+              <div className="mt-[52px] pt-[52px] border-t border-slate-200">
+                <h2 className="font-display font-medium text-[21px] text-navy-950 mb-4">Similar current roles</h2>
+                <div className="rounded-[14px] border border-slate-200 overflow-hidden divide-y divide-slate-200">
+                  {similarJobs.map(similar => {
+                    const similarSalary = formatSalary(similar)
+                    // Same helper as the main job above and as the listings
+                    // card — this list previously showed the country alone
+                    // (dropping the city) instead of combining both, the
+                    // exact defect fixed for the card in 2eecf05; using the
+                    // shared helper here closes that same gap on this page.
+                    const similarLocation = formatJobLocation(similar.location_text, similar.location_country)
+                    return (
+                      <Link
+                        key={similar.id}
+                        href={`/jobs/${similar.slug}`}
+                        className="flex items-center justify-between gap-4 bg-white px-[18px] py-[14px] min-h-[64px] hover:bg-slate-50 transition-colors max-[520px]:flex-col max-[520px]:items-start max-[520px]:gap-[5px] max-[520px]:min-h-0"
+                      >
+                        <div className="min-w-0 flex-1 max-[520px]:self-stretch">
+                          <p className="text-[15.5px] font-medium text-navy-950 truncate">{decodeHtmlEntities(similar.title)}</p>
+                          <p className="text-[13.5px] text-slate-500 truncate">{decodeHtmlEntities(similar.company_name)} · {similarLocation}</p>
+                        </div>
+                        <p
+                          className={`text-[14px] font-medium whitespace-nowrap shrink-0 tabular-nums min-w-[90px] text-right max-[520px]:min-w-0 max-[520px]:text-left ${
+                            similarSalary ? 'text-gold-700' : 'text-slate-500'
+                          }`}
+                        >
+                          {similarSalary ?? 'Salary not listed'}
+                        </p>
+                      </Link>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 10. Closing line */}
+            <p className="mt-[30px] text-[13.5px] text-slate-500">
+              {closingLineParts.join(' · ')}
+            </p>
+          </div>
         </div>
       </section>
     </div>

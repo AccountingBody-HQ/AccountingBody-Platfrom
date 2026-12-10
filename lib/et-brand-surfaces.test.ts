@@ -153,25 +153,28 @@ describe('the /jobs hub on EthioTax (ET-3)', () => {
   const et = renderToStaticMarkup(createElement(JobsHubClient, { isEthioTax: true, jobCount: 10 }))
   const ab = renderToStaticMarkup(createElement(JobsHubClient, { isEthioTax: false, jobCount: 10 }))
   it('paints the hero and the filled buttons green on EthioTax and keeps navy text on gold', () => {
-    expect(et).toContain('<section class="relative overflow-hidden py-20 md:py-28" style="background:#1A4731">')
+    // W2-2 (D466): the hero is the shared PageHeader (hub kind).
+    expect(et).toContain('<section class="relative overflow-hidden pt-14 pb-14 md:pt-20 md:pb-20" style="background:#1A4731">')
     expect(et).not.toMatch(/background:#0C1A3D/)
     // The hero, "Tell us your hiring need", "Find a job", plus the EthioTax-only section that was already green.
     expect((et.match(/style="background:#1A4731"/g) || []).length).toBe(4)
     expect(et).toContain('style="background:#C9982A;color:#0C1A3D"')
   })
-  it('uses the EthioTax gold for the small gold text on the green (D238), the one gold elsewhere', () => {
-    // Three stat pills use #e8b030; ET-4: the two card labels and the "Register as a candidate" outline link
-    // sit on the card tint under the glow and use the pale gold #efc85d (same D238 family), all small text.
-    expect((et.match(/(?<![-\w])color:#e8b030/g) || []).length).toBe(3)
-    expect((et.match(/(?<![-\w])color:#efc85d/g) || []).length).toBe(3)
+  it('no small gold text is left on the green (D238): pills gone, card labels on white cards (W2-2)', () => {
+    // W2-2 (D466): the three pills were removed; the card labels use the shared eyebrow (gold-600 on white)
+    // and the "Register as a candidate" outline link takes the brand colour.
+    expect((et.match(/(?<![-\w])color:#e8b030/g) || []).length).toBe(0)
+    expect((et.match(/(?<![-\w])color:#efc85d/g) || []).length).toBe(0)
     expect(et).not.toMatch(/(?<![-\w])color:#C9982A/)
+    expect((et.match(/<p class="eyebrow mb-2">/g) || []).length).toBe(2)
     expect(ratio(rgb('#e8b030'), GREEN)).toBeGreaterThanOrEqual(4.5)
     expect(ratio(rgb('#C9982A'), GREEN)).toBeLessThan(4.5)
   })
   it('keeps the Accounting Body /jobs hub as it was', () => {
-    expect(ab).toContain('<section class="relative overflow-hidden py-20 md:py-28" style="background:#0C1A3D">')
+    expect(ab).toContain('<section class="relative overflow-hidden pt-14 pb-14 md:pt-20 md:pb-20" style="background:#0C1A3D">')
     expect((ab.match(/style="background:#0C1A3D"/g) || []).length).toBe(3)
-    expect((ab.match(/(?<![-\w])color:#C9982A/g) || []).length).toBe(6)
+    // W2-2 (D466): no gold text left on the AB hub either (pills removed, cards white).
+    expect((ab.match(/(?<![-\w])color:#C9982A/g) || []).length).toBe(0)
     expect(ab).not.toMatch(/#1A4731|#e8b030/)
   })
 })
