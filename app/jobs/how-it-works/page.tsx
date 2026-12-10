@@ -3,6 +3,7 @@ import { headers } from 'next/headers'
 import type { Metadata } from 'next'
 import { ownerCanonical } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'
+import { PageHeader } from '@/components/page/PageHeader'
 
 export async function generateMetadata(): Promise<Metadata> {
   const { name } = await getRequestBrand()
@@ -61,31 +62,15 @@ export default async function HowItWorksPage() {
   return (
     <div className="min-h-screen bg-surface">
 
-      {/* HERO */}
-      <section className="relative overflow-hidden py-16 md:py-20" style={{ background: brand }}>
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"
-            style={{ background: 'radial-gradient(ellipse at center top, rgba(212,160,23,0.3) 0%, transparent 70%)' }} />
-          <div className="absolute inset-0 opacity-[0.03]"
-            style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-        </div>
-        <div className="container-site relative z-10">
-          <nav className="flex items-center gap-2 text-white/70 text-sm mb-8">
-            <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <Link href="/jobs" className="text-white/70 hover:text-white transition-colors">Jobs</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-white/70">How It Works</span>
-          </nav>
-          <span className="eyebrow text-gold-400 mb-4 block">{platformName} Recruitment</span>
-          <h1 className="font-display text-white text-4xl md:text-5xl mb-4 leading-tight" style={{ letterSpacing: '-0.02em' }}>
-            A fully managed recruitment service
-          </h1>
-          <p className="text-white/60 text-xl leading-relaxed max-w-2xl">
-            We sit in the middle of every placement. Candidates never deal with employers directly, and employers only meet candidates we have selected. Here is exactly how the process works.
-          </p>
-        </div>
-      </section>
+      {/* HERO — PAGE STANDARD detail header (D460, W2-3) */}
+      <PageHeader
+        kind="detail"
+        isEthioTax={isEthioTax}
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Jobs', href: '/jobs' }, { label: 'How It Works' }]}
+        eyebrow={`${platformName} Recruitment`}
+        title="A fully managed recruitment service"
+        intro="We sit in the middle of every placement. Candidates never deal with employers directly, and employers only meet candidates we have selected. Here is exactly how the process works."
+      />
 
       {/* STEPS */}
       <section className="py-20 px-6">

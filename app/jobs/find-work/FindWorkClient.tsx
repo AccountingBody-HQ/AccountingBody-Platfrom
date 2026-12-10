@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic'
 
 import { useState, useRef } from 'react'
 import Link from 'next/link'
+import { PageHeader } from '@/components/page/PageHeader'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { LINK_RETRY_HEADING, VERIFY_LINK_RETRY_TEXT, verifyLinkStatus } from '@/lib/message-rules'
 import { invalidProps, useFocusFirstInvalid, useFocusOnShow, useFormIds } from '@/lib/form-a11y'
@@ -63,7 +64,7 @@ function ProgressBar({ currentStep, brand }: { currentStep: number; brand: strin
           style={{ width: `${((currentStep - 1) / (STEPS.length - 1)) * 100}%`, background: brand }} />
       </div>
       <div className="flex sm:hidden justify-between items-center mt-2">
-        <span className="text-xs text-slate-400">Step {currentStep} of {STEPS.length}</span>
+        <span className="text-xs text-slate-500">Step {currentStep} of {STEPS.length}</span>
         <span className="text-xs font-semibold" style={{ color: brand }}>{STEPS[currentStep - 1].label}</span>
       </div>
     </div>
@@ -266,33 +267,17 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
     <>
       <div className="min-h-screen bg-surface">
 
-        {/* HERO */}
-        <section className="relative overflow-hidden py-16 md:py-20" style={{ background: brand }}>
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"
-              style={{ background: 'radial-gradient(ellipse at center top, rgba(212,160,23,0.3) 0%, transparent 70%)' }} />
-            <div className="absolute inset-0 opacity-[0.03]"
-              style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-          </div>
-          <div className="container-site relative z-10">
-            <nav className="flex items-center gap-2 text-white/70 text-sm mb-8">
-              <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-              <Link href="/jobs" className="text-white/70 hover:text-white transition-colors">Jobs</Link>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-              <span className="text-white/70">Find Work</span>
-            </nav>
-            <span className="eyebrow text-gold-400 mb-4 block">{platformName} Recruitment</span>
-            <h1 className="font-display text-white text-4xl md:text-5xl mb-4 leading-tight" style={{ letterSpacing: '-0.02em' }}>
-              Register as a Candidate
-            </h1>
-            <p className="text-white/60 text-xl leading-relaxed max-w-2xl">
-              {isEthioTax
-                ? 'Register with EthioTax and we will match you to permanent and contract roles with employers who value Ethiopian-origin finance professionals. Every profile is reviewed personally.'
-                : 'Register with us and we will match you to suitable accounting and finance roles. We advocate for you — you never deal with employers directly. Every profile is reviewed personally by our team.'}
-            </p>
-          </div>
-        </section>
+        {/* HERO — PAGE STANDARD detail header (D460, W2-3) */}
+        <PageHeader
+          kind="detail"
+          isEthioTax={isEthioTax}
+          crumbs={[{ label: 'Home', href: '/' }, { label: 'Jobs', href: '/jobs' }, { label: 'Find Work' }]}
+          eyebrow={`${platformName} Recruitment`}
+          title="Register as a Candidate"
+          intro={isEthioTax
+            ? 'Register with EthioTax and we will match you to permanent and contract roles with employers who value Ethiopian-origin finance professionals. Every profile is reviewed personally.'
+            : 'Register with us and we will match you to suitable accounting and finance roles. We advocate for you — you never deal with employers directly. Every profile is reviewed personally by our team.'}
+        />
 
         {/* MAIN CONTENT */}
         <section className="py-16 px-6">
@@ -313,12 +298,12 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
                     {status === 'success' && <>
                       <h2 ref={successHeading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: brand }}>Registration Received</h2>
                       <p className="text-slate-500 leading-relaxed mb-4">Thank you for registering. We have sent a verification link to your email address. Please click it to confirm your email — your application will not be reviewed until you do.</p>
-                      <p className="text-xs text-slate-400 text-center">Did not receive the email? Check your spam folder.</p>
+                      <p className="text-xs text-slate-500 text-center">Did not receive the email? Check your spam folder.</p>
                     </>}
                     {status === 'verified' && <>
                       <h2 className="font-display text-2xl mb-3" style={{ color: brand }}>Email Verified</h2>
                       <p className="text-slate-500 leading-relaxed mb-4">Your email address has been confirmed. Your profile is now with our team for review. We will be in touch only when a suitable role becomes available.</p>
-                      <p className="text-xs text-slate-400 text-center">You do not need to do anything else.</p>
+                      <p className="text-xs text-slate-500 text-center">You do not need to do anything else.</p>
                     </>}
                     {status === 'already' && <>
                       <h2 className="font-display text-2xl mb-3" style={{ color: brand }}>Already Verified</h2>
@@ -382,7 +367,7 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
                             <input id={ids.id('linkedin_url')} autoComplete="url" type="url" value={form.linkedin_url} onChange={e => setForm({...form, linkedin_url: e.target.value})}
                               className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                               placeholder="https://linkedin.com/in/yourprofile" />
-                            <p className="text-xs text-slate-400 mt-1">Strongly recommended — helps us match you faster</p>
+                            <p className="text-xs text-slate-500 mt-1">Strongly recommended — helps us match you faster</p>
                           </div>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -524,7 +509,7 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
                           className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                           placeholder="e.g. I am an ACCA-qualified accountant with 8 years of experience in financial reporting and tax compliance, having worked with clients across the UK and Ethiopia. I specialise in..." />
                         <p className="text-sm text-slate-500">Please do not include health, religion or other sensitive details.</p>
-                        <p className="text-xs text-slate-400">{form.biography.trim() ? form.biography.trim().split(/\s+/).length : 0} words</p>
+                        <p className="text-xs text-slate-500">{form.biography.trim() ? form.biography.trim().split(/\s+/).length : 0} words</p>
                         <NavButtons />
                       </div>
                     )}
@@ -577,7 +562,7 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
                               )}
                             </button>
                           </div>
-                          <p className="text-xs text-slate-400 text-center mt-4">We review every registration personally. You will hear from us within 5 working days of email verification.</p>
+                          <p className="text-xs text-slate-500 text-center mt-4">We review every registration personally. You will hear from us within 5 working days of email verification.</p>
                         </div>
                       </div>
                     )}
