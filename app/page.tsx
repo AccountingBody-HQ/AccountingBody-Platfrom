@@ -11,8 +11,7 @@ import EmailSignupForm from '@/components/EmailSignupForm'
 import HomepageJobSearch from '@/components/HomepageJobSearch'
 import { ownerCanonical, resolveArticlePath } from '@/lib/canonical'
 import { getCachedBrowsableJobsCount } from '@/lib/jobs'
-import { getCachedPublishedArticleCount, getCachedPublishedQuestionCount } from '@/lib/db'
-import { formatJobCountLabel, formatCountLabel } from '@/lib/job-format'
+import { formatJobCountLabel } from '@/lib/job-format'
 
 // No static metadata existed here before — title/description/openGraph are
 // still inherited from the root layout. This restores only the canonical/
@@ -72,95 +71,6 @@ const qualificationPaths = [
   },
 ]
 
-const howItWorks = [
-  {
-    step:  '01',
-    title: 'Find your next role',
-    body:  'Browse live accounting and finance vacancies. Filter by role, location and contract type. New roles added every day.',
-  },
-  {
-    step:  '02',
-    title: 'Test and build your skills',
-    body:  'Exam-standard practice questions across ACCA, CIMA, AAT and ICAEW, with instant marking and detailed explanations.',
-  },
-  {
-    step:  '03',
-    title: 'Get placed or get help',
-    body:  'Register for managed recruitment and let our team match you to permanent or contract roles. Or engage our professional services for tax, audit and advisory.',
-  },
-]
-
-
-const pillars = [
-  {
-    id:          'study',
-    title:       'Study Notes',
-    description: 'Comprehensive study notes for every paper — written by qualified accountants and updated each exam sitting.',
-    href:        '/study',
-    icon: (
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeWidth="1.75" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-      </svg>
-    ),
-    highlights:  ['All papers covered', 'Worked examples', 'Examiner insights', 'Regular updates'],
-    iconBg:      'bg-teal-600',
-    iconColor:   'text-white',
-    accentText:  'text-teal-700',
-  },
-  {
-    id:          'practice',
-    title:       'Practice Questions',
-    description: 'MCQs, written tasks, and full mock exams built to exam standard. Instant marking with detailed explanations.',
-    href:        '/practice-questions',
-    icon: (
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeWidth="1.75" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-      </svg>
-    ),
-    highlights:  ['Exam-standard questions', 'Full mock exams', 'Instant marking', 'Detailed solutions'],
-    iconBg:      'bg-gold-500',
-    iconColor:   'text-navy-950',
-    accentText:  'text-gold-600',
-  },
-  {
-    id:          'get-help',
-    title:       'Professional Services',
-    description: 'Engage Accounting Body for tax, audit, bookkeeping, payroll, and advisory. We manage every engagement through our verified professional network.',
-    href:        '/get-help',
-    icon: (
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeWidth="1.75" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-      </svg>
-    ),
-    highlights:  ['Tax & audit', 'Bookkeeping & payroll', 'Business advisory', 'Global coverage'],
-    iconBg:      'bg-navy-950',
-    iconColor:   'text-white',
-    accentText:  'text-navy-700',
-  },
-  {
-    id:          'firms',
-    title:       'Join Our Network',
-    description: 'Accounting firms and independent professionals can apply to join the Accounting Body managed network and receive matched client engagements.',
-    href:        '/firms-freelancers',
-    icon: (
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeWidth="1.75" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-      </svg>
-    ),
-    highlights:  ['Verified network', 'Managed engagements', 'Global coverage', 'Firms & independents'],
-    iconBg:      'bg-slate-700',
-    iconColor:   'text-white',
-    accentText:  'text-slate-700',
-  },
-]
-
-// The stats-bar tile data used to be a module-level constant with three
-// fabricated values in it ("3,000+ Articles", "20,000+ Practice
-// Questions", "Since 2018") — moved inside HomePage() below, where real
-// counts are available, so every tile is either real or gone. See the P5
-// report for why "Since 2018" isn't replaced with anything: there is no
-// true founding date to put there instead.
-
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 function ArticleCard({ article }: { article: FeaturedArticle }) {
@@ -218,7 +128,7 @@ function ArticleCard({ article }: { article: FeaturedArticle }) {
         )}
         <div className="flex items-center justify-between pt-3 border-t border-slate-100 mt-auto">
           {article.read_time && (
-            <div className="flex items-center gap-1 text-xs text-slate-400">
+            <div className="flex items-center gap-1 text-xs text-slate-500">
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="10" strokeWidth="2"/>
                 <path strokeLinecap="round" strokeWidth="2" d="M12 6v6l4 2"/>
@@ -265,70 +175,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   const platform = isEthioTax ? 'et' : 'ab'
-  // All three are the same cache()-wrapped functions the root layout
-  // already calls once per request for the Footer (see app/layout.tsx) —
-  // React's cache() dedupes a repeated call with the same arguments within
-  // one request, so calling them again here costs zero additional database
-  // round trips, not three more.
-  const [jobCount, articleCount, questionCount] = await Promise.all([
-    getCachedBrowsableJobsCount(platform),
-    getCachedPublishedArticleCount(platform),
-    getCachedPublishedQuestionCount(),
-  ])
+  // The same cache()-wrapped function the root layout already calls once per
+  // request for the Footer (see app/layout.tsx) — React's cache() dedupes it,
+  // so this costs no extra database round trip. (W1-2, D464: the home page's
+  // own numbers strip is gone — the footer shows the same numbers right below.)
+  const jobCount = await getCachedBrowsableJobsCount(platform)
   const jobCountLabel = formatJobCountLabel(jobCount)
-  const articleCountLabel = formatCountLabel(articleCount)
-  // Individual questions, not question sets — see getPublishedQuestionCount
-  // in lib/db.ts. P7 caught the "Practice Questions" label everywhere on
-  // the site claiming individual questions while actually counting sets.
-  const questionCountLabel = formatCountLabel(questionCount)
-  // Real stats only. Jobs and "Free To Start" always show (Jobs falls back
-  // to non-numeric "Live" copy, same as the footer); Articles and Practice
-  // Questions are simply omitted if their count is zero or failed, rather
-  // than showing a placeholder word for what would otherwise be a fabricated
-  // claim — this is the same tile-count-varies-and-that's-fine pattern the
-  // footer already uses.
-  const stats = [
-    {
-      value:    jobCountLabel ?? 'Live',
-      label:    'Jobs',
-      sublabel: isEthioTax ? 'For the Ethiopian diaspora' : 'Live accounting & finance roles',
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeWidth="2" d="M20 7h-3V5a2 2 0 00-2-2h-6a2 2 0 00-2 2v2H4a2 2 0 00-2 2v9a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2zM9 5h6v2H9V5z" />
-        </svg>
-      ),
-    },
-    ...(articleCountLabel ? [{
-      value:    articleCountLabel,
-      label:    'Articles',
-      sublabel: 'Guides, briefs and technical resources',
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-        </svg>
-      ),
-    }] : []),
-    ...(questionCountLabel ? [{
-      value:    questionCountLabel,
-      label:    'Practice Questions',
-      sublabel: 'ACCA, CIMA, AAT and ICAEW',
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-    }] : []),
-    {
-      value:    'Since 2018',
-      label:    'Trusted Platform',
-      sublabel: 'Built for accounting and finance professionals',
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeWidth="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064" />
-        </svg>
-      ),
-    },
-  ]
   const etTrustPoints = [
     {
       number: '01',
@@ -944,7 +796,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
           <span className="stat-number mb-1" style={{ color: '#1A4731' }}><span translate="no">{stat.value}</span></span>
           <span className="text-sm font-semibold text-navy-950">{stat.label}</span>
-          <span className="text-xs text-slate-400 mt-0.5">{stat.sublabel}</span>
+          <span className="text-xs text-slate-500 mt-0.5">{stat.sublabel}</span>
         </div>
       ))}
     </div>
@@ -1048,7 +900,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </Link>
       ))}
     </div>
-    <p className="text-xs text-slate-400 border-t border-slate-100 pt-5">
+    <p className="text-xs text-slate-500 border-t border-slate-100 pt-5">
       EthioTax is an independent study platform and is not affiliated with, endorsed by, or connected to ACCA, CIMA, ETICPA, or AAT. These names are used solely to identify the qualifications our study materials are designed to support.
     </p>
   </div>
@@ -1355,10 +1207,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 </div>
                 <p className="text-sm text-slate-500 leading-relaxed flex-1">{job.descriptor}</p>
                 <div className="flex items-center gap-1.5 mt-4">
-                  <svg className="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
-                  <span className="text-xs text-slate-400">Global</span>
+                  <span className="text-xs text-slate-500">Global</span>
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-100">
                   <span className="text-xs font-semibold text-navy-700 group-hover:text-gold-600 transition-colors">
@@ -1756,134 +1608,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </section>
 
       {/* ════════════════════════════════════════════════════════════════
-          6. STATS BAR
-          ════════════════════════════════════════════════════════════════ */}
-        <section className="bg-slate-50 border-y border-slate-200">
-          <div className="container-site py-10">
-            {/* P7 centred this (flex+justify-center) — reverted in P8:
-                reviewed live, centring left dead space either side and made
-                "Since 2018" wrap onto two lines, breaking the row's rhythm.
-                Back to the original left-aligned grid with its per-item
-                divider; whitespace-nowrap on the value stops that wrap. */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
-              {stats.map((stat, i) => (
-                <div
-                  key={stat.label}
-                  className={`flex flex-col items-start ${i < stats.length - 1 ? 'lg:border-r lg:border-slate-200 lg:pr-8' : ''}`}
-                >
-                  <div className="w-9 h-9 rounded-lg bg-navy-50 flex items-center justify-center text-navy-600 mb-3">
-                    {stat.icon}
-                  </div>
-                  <span className="stat-number mb-1 whitespace-nowrap"><span translate="no">{stat.value}</span></span>
-                  <span className="text-sm font-semibold text-navy-950">{stat.label}</span>
-                  <span className="text-xs text-slate-400 mt-0.5">{stat.sublabel}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-      {/* ════════════════════════════════════════════════════════════════
-          7. PLATFORM FEATURES (CONDENSED)
-          ════════════════════════════════════════════════════════════════ */}
-      <section className="section bg-white">
-        <div className="container-site">
-              <div className="max-w-2xl mb-12">
-                <span className="eyebrow mb-3 block">The Full Platform</span>
-                <h2 className="section-title mb-4">Jobs, practice questions, and professional services — all in one place</h2>
-                <p className="text-slate-500 text-lg leading-relaxed">
-                  Accounting Body is built exclusively for accounting and finance professionals. Browse live jobs, practise with exam-standard questions, get matched to roles via our managed placement service, or engage our professional services team — everything you need, on one platform.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {pillars.map((pillar) => (
-                  <Link
-                    key={pillar.id}
-                    href={pillar.href}
-                    className="group flex flex-col bg-white rounded-xl border-2 border-slate-200 p-6 hover:shadow-lg hover:-translate-y-1 transition-all duration-200"
-                  >
-                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center mb-4 ${pillar.iconBg} ${pillar.iconColor}`}>
-                      {pillar.icon}
-                    </div>
-                    <h3 className="font-display text-lg text-navy-950 mb-2 group-hover:text-navy-700 transition-colors">
-                      {pillar.title}
-                    </h3>
-                    <p className="text-sm text-slate-500 leading-relaxed mb-4 flex-1">
-                      {pillar.description}
-                    </p>
-                    <ul className="space-y-1.5 mb-5">
-                      {pillar.highlights.map(h => (
-                        <li key={h} className="flex items-center gap-2 text-xs text-slate-600">
-                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${pillar.iconBg}`} />
-                          {h}
-                        </li>
-                      ))}
-                    </ul>
-                    <span className={`flex items-center gap-1.5 text-xs font-semibold ${pillar.accentText} group-hover:gap-2.5 transition-all`}>
-                      Explore
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-                      </svg>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-
-        </div>
-      </section>
-
-      {/* ════════════════════════════════════════════════════════════════
-          8. HOW IT WORKS
-          ════════════════════════════════════════════════════════════════ */}
-      <section className="section bg-slate-50">
-        <div className="container-site">
-
-          <div className="max-w-2xl mx-auto text-center mb-16">
-            <span className="eyebrow mb-3 block">How It Works</span>
-            <h2 className="section-title mb-4">Three ways Accounting Body works for you</h2>
-            <p className="text-slate-500 text-lg leading-relaxed">
-              Find your next role, sharpen your exam skills, or get matched to a permanent position — all on one platform.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-0 md:grid-cols-3">
-            {howItWorks.map((step, i) => (
-              <div key={step.step} className="relative flex flex-col items-start md:items-center text-left md:text-center px-0 md:px-8 mb-10 md:mb-0">
-
-                {i < howItWorks.length - 1 && (
-                  <div className="hidden md:block absolute top-9 left-[calc(50%+2.5rem)] right-0 h-px bg-slate-200" />
-                )}
-
-                <div className="relative z-10 flex items-center justify-center w-16 h-16 rounded-full bg-white border-2 border-gold-500 mb-6 shadow-sm">
-                  <span className="font-display text-xl font-bold text-gold-600" translate="no">{step.step}</span>
-                </div>
-
-                <h3 className="font-display text-lg text-navy-950 mb-3">{step.title}</h3>
-                <p className="text-slate-500 text-sm leading-relaxed max-w-xs">{step.body}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-14 flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              href="/jobs/listings"
-              className="inline-flex items-center gap-2 h-11 px-6 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors"
-            >
-              Browse live jobs
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-              </svg>
-            </Link>
-          </div>
-
-        </div>
-      </section>
-
-      {/* ════════════════════════════════════════════════════════════════
           9. QUALIFICATION PATHWAYS
           ════════════════════════════════════════════════════════════════ */}
-      <section className="section bg-white">
+      <section className="section bg-slate-50">
         <div className="container-site">
 
           <div className="max-w-2xl mb-12">
@@ -1929,7 +1656,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             ))}
           </div>
 
-          <p className="text-xs text-slate-400 border-t border-slate-100 pt-5">
+          <p className="text-xs text-slate-500 border-t border-slate-100 pt-5">
             Accounting Body is an independent study platform and is not affiliated with,
             endorsed by, or connected to ACCA, CIMA, ICAEW, or AAT. These names are used
             solely to identify the qualifications our study materials are designed to support.
@@ -1941,7 +1668,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {/* ════════════════════════════════════════════════════════════════
           10. TRUST & AUTHORITY
           ════════════════════════════════════════════════════════════════ */}
-        <section className="section bg-slate-50">
+        <section className="section bg-white">
           <div className="container-site">
   <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
 
