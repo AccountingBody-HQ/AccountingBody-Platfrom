@@ -5,7 +5,7 @@
 
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { LanguageSwitcher, MobileLangSwitcher } from './LanguageSwitcher'
@@ -13,6 +13,7 @@ import { JOBS_NAV, ET_JOBS_NAV } from './nav-data'
 import { nextOpenSection, shouldCloseOnFocusOut } from '@/lib/nav-disclosure'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { brandName } from '@/lib/brand'
+import { menuPlacement } from '@/lib/menu-placement'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -58,19 +59,15 @@ const navSections: NavSection[] = [
     href:  '/practice-questions',
     groups: [
       {
-        title: 'Question Types',
+        title: 'Practise',
         links: [
-          { label: 'MCQ Questions',     href: '/practice-questions?type=mcq',      badge: 'New', description: 'Multiple choice — 4 options, one correct answer', noTranslate: true },
-          { label: 'Scenario',          href: '/practice-questions?type=scenario',              description: 'Case-based questions with linked exhibit' },
-          { label: 'Writing',           href: '/practice-questions?type=writing',               description: 'Constructed response with model answer' },
+          { label: 'All Question Sets', href: '/practice-questions',                            description: 'Exam-standard sets by subject — a fresh random set every session' },
           { label: 'Mock Examinations', href: '/study/mock-exams',                              description: 'Full timed mock exams' },
         ],
       },
       {
         title: 'By Difficulty',
         links: [
-          { label: 'All Questions',     href: '/practice-questions' },
-          { label: 'Beginner',          href: '/practice-questions?difficulty=beginner' },
           { label: 'Intermediate',      href: '/practice-questions?difficulty=intermediate' },
           { label: 'Advanced',          href: '/practice-questions?difficulty=advanced' },
         ],
@@ -246,18 +243,44 @@ function ChevronDown({ open }: { open: boolean }) {
 }
 
 // ── Mega-menu dropdown ────────────────────────────────────────────────────────
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function MegaMenu({ section, onClose, rightAlign }: { section: NavSection; onClose: () => void; rightAlign?: boolean }) {
+// W1-2: the panel's left edge used to sit at the middle of its button (the
+// slide-down animation's transform overrode the centring class), so the
+// right-hand menus ran off the screen on 1280–1440px laptops. When the panel
+// opens it is now centred under its button and kept 16px inside the window;
+// the pointer arrow still points at the button. Measured with margin-left,
+// which the animation does not touch.
+const MENU_EDGE_GAP = 16
+
+function MegaMenu({ section, onClose, open }: { section: NavSection; onClose: () => void; open: boolean }) {
   const hasFeatured = Boolean(section.featured)
   const colCount    = section.groups?.length ?? 0
+  const panelRef    = useRef<HTMLDivElement>(null)
+  const marginRef   = useRef(0)
+  const [place, setPlace] = useState({ margin: 0, arrow: 0 })
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const fit = () => {
+      const el = panelRef.current
+      if (!el) return
+      const box   = el.getBoundingClientRect()
+      const next  = menuPlacement(box.left - marginRef.current, box.width, document.documentElement.clientWidth, MENU_EDGE_GAP)
+      marginRef.current = next.margin
+      setPlace(next)
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [open])
 
   return (
     <div
-      className="absolute top-full left-1/2 -translate-x-1/2 mt-1 animate-slide-down"
-      style={{ minWidth: hasFeatured ? '680px' : colCount >= 2 ? '560px' : '280px' }}
+      ref={panelRef}
+      className="absolute top-full left-1/2 mt-1 animate-slide-down"
+      style={{ minWidth: hasFeatured ? '680px' : colCount >= 2 ? '560px' : '280px', marginLeft: place.margin }}
     >
       {/* Pointer arrow */}
-      <div className="w-full flex justify-center -mb-1">
+      <div className="w-full flex justify-center -mb-1" style={{ transform: `translateX(${place.arrow}px)` }}>
         <div className="w-3 h-3 rotate-45 bg-white border-l border-t border-slate-200 relative z-10" />
       </div>
 
@@ -289,7 +312,7 @@ function MegaMenu({ section, onClose, rightAlign }: { section: NavSection; onClo
             <div className={`grid gap-6 ${colCount >= 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {section.groups?.map(group => (
                 <div key={group.title}>
-                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">
                     {group.title}
                   </p>
                   <ul className="space-y-0.5">
@@ -316,7 +339,7 @@ function MegaMenu({ section, onClose, rightAlign }: { section: NavSection; onClo
                               {link.external && <ExternalIcon />}
                             </span>
                             {link.description && (
-                              <span className="text-xs text-slate-400 mt-0.5 block leading-tight">
+                              <span className="text-xs text-slate-500 mt-0.5 block leading-tight">
                                 {link.description}
                               </span>
                             )}
@@ -332,7 +355,7 @@ function MegaMenu({ section, onClose, rightAlign }: { section: NavSection; onClo
             {/* CTA bar */}
             {section.cta && (
               <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
-                <p className="text-xs text-slate-400">{section.cta.description}</p>
+                <p className="text-xs text-slate-500">{section.cta.description}</p>
                 <Link
                   href={section.cta.href}
                   onClick={onClose}
@@ -375,6 +398,7 @@ function MobileMenu({ open, onClose, onSearch, sections, isEthioTax }: { open: b
         role="dialog"
         aria-modal="true"
         aria-label="Mobile navigation"
+        data-open={open ? 'true' : 'false'}
         ref={drawerRef}
         inert={!open}
       >
@@ -439,12 +463,12 @@ function MobileMenu({ open, onClose, onSearch, sections, isEthioTax }: { open: b
                         className="flex items-center justify-between px-5 py-3 text-sm font-semibold text-navy-950 hover:bg-slate-100 transition-colors border-b border-slate-200 mb-2"
                       >
                         <span>{section.label}</span>
-                        <svg className="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
+                        <svg className="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
                       </Link>
                     )}
                     {section.groups?.map(group => (
                       <div key={group.title} className="mb-3">
-                        <p className="px-5 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-widest">
+                        <p className="px-5 py-1.5 text-xs font-semibold text-slate-500 uppercase tracking-widest">
                           {group.title}
                         </p>
                         {group.links.map(link => {
@@ -567,7 +591,7 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, etGetHe
         return {
           ...section,
           groups: section.groups?.map(group => {
-            if (group.title !== 'Question Types') return group
+            if (group.title !== 'Practise') return group
             return {
               ...group,
               links: group.links.map(link =>
@@ -775,6 +799,7 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, etGetHe
                   >
                     <MegaMenu
                       section={section}
+                      open={isActive}
                       onClose={() => setActiveDropdown(null)}
                     />
                   </div>
@@ -816,7 +841,7 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, etGetHe
             <button
               type="button"
               onClick={() => router.push('/search')}
-              className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-navy-950 hover:bg-slate-100 transition-colors duration-150"
+              className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-navy-950 hover:bg-slate-100 transition-colors duration-150"
               aria-label="Search"
             >
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">

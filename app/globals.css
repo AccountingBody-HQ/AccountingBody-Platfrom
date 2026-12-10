@@ -1028,4 +1028,8 @@ html[data-brand="ethiotax"] ::selection { background-color: #d6e7dd; color: #1A4
   outline-offset: 2px;
   box-shadow: 0 0 0 6px #0C1A3D, 0 6px 24px rgba(37, 211, 102, 0.6);
 }
+/* W1-2: the button hides while the phone menu is open (it floated over the menu). */
+html:has([aria-label="Mobile navigation"][data-open="true"]) #et-wa-btn {
+  display: none;
+}
 /* End of ET-10 */

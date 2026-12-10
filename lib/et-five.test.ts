@@ -154,7 +154,8 @@ describe('E6: the proxy icon-tile selectors match nothing the EthioTax home rend
     expect(etStart).toBeGreaterThan(-1)
     expect(abStart).toBeGreaterThan(etStart)
     const uses = Array.from(src.matchAll(/w-9 h-9 rounded-lg bg-navy-50/g)).map((m) => m.index ?? 0)
-    expect(uses.length).toBe(2)
+    // 2 until W1-2 (D464) removed the Accounting Body home's numbers strip; 1 since.
+    expect(uses.length).toBe(1)
     for (const u of uses) expect(u).toBeGreaterThan(abStart)
   })
 })
