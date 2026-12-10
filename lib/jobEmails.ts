@@ -2,6 +2,7 @@ import { Resend, type CreateEmailResponse } from 'resend'
 import type { Job } from '@/lib/jobs'
 import { AB_BRAND_NAME, ET_BRAND_NAME, isEthioTaxJobPlatform } from '@/lib/brand'
 import { getAdminPath } from '@/lib/middleware-logic'
+import { escapeHtml } from '@/lib/html-escape'
 
 // Shared transactional email templates for the direct-employer jobs flow.
 //
@@ -64,14 +65,14 @@ function manageListingButton(brand: Brand, manageToken: string): string {
 
 function jobSummaryTable(job: Pick<Job, 'title' | 'company_name' | 'location_text' | 'employment_type'>): string {
   return `<table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:24px;">
-    <tr style="background:#f8fafc;"><td style="padding:10px 12px;color:#64748b;font-weight:600;width:140px;">Role</td><td style="padding:10px 12px;color:#1e293b;font-weight:700;">${job.title}</td></tr>
-    <tr><td style="padding:10px 12px;color:#64748b;font-weight:600;">Company</td><td style="padding:10px 12px;color:#1e293b;">${job.company_name}</td></tr>
-    <tr style="background:#f8fafc;"><td style="padding:10px 12px;color:#64748b;font-weight:600;">Location</td><td style="padding:10px 12px;color:#1e293b;">${job.location_text}</td></tr>
-    ${job.employment_type ? `<tr><td style="padding:10px 12px;color:#64748b;font-weight:600;">Type</td><td style="padding:10px 12px;color:#1e293b;">${job.employment_type}</td></tr>` : ''}
+    <tr style="background:#f8fafc;"><td style="padding:10px 12px;color:#64748b;font-weight:600;width:140px;">Role</td><td style="padding:10px 12px;color:#1e293b;font-weight:700;">${escapeHtml(job.title)}</td></tr>
+    <tr><td style="padding:10px 12px;color:#64748b;font-weight:600;">Company</td><td style="padding:10px 12px;color:#1e293b;">${escapeHtml(job.company_name)}</td></tr>
+    <tr style="background:#f8fafc;"><td style="padding:10px 12px;color:#64748b;font-weight:600;">Location</td><td style="padding:10px 12px;color:#1e293b;">${escapeHtml(job.location_text)}</td></tr>
+    ${job.employment_type ? `<tr><td style="padding:10px 12px;color:#64748b;font-weight:600;">Type</td><td style="padding:10px 12px;color:#1e293b;">${escapeHtml(job.employment_type)}</td></tr>` : ''}
   </table>`
 }
 
-// ── Employer: payment received, listing under review ──────────────────────────
+// ── Employer: listing received, under review ──────────────────────────
 
 export async function sendJobConfirmationEmail(job: Job, manageToken: string): Promise<void> {
   const brand = brandFor(job.platform)
@@ -80,8 +81,8 @@ export async function sendJobConfirmationEmail(job: Job, manageToken: string): P
     brand,
     `${brand.name} — Job Listings`,
     'Your job listing is being reviewed.',
-    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Dear ${firstName},</p>
-     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Thank you for your payment. Your job listing has been received and is now with our team for review.</p>
+    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Dear ${escapeHtml(firstName)},</p>
+     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Thank you. Your job listing has been received and is now with our team for review.</p>
      ${jobSummaryTable(job)}
      <div style="background:#f8fafc;border-radius:8px;border-left:3px solid #C9982A;padding:16px 20px;margin:0 0 24px;">
        <p style="margin:0;color:#475569;font-size:13px;line-height:1.6;">Our team will review your listing within 24 hours. You'll receive a confirmation email as soon as it goes live.</p>
@@ -98,7 +99,7 @@ export async function sendJobConfirmationEmail(job: Job, manageToken: string): P
   })
 }
 
-// ── Admin: new paid listing pending approval ───────────────────────────────────
+// ── Admin: new listing pending approval ───────────────────────────────────
 
 export async function sendAdminJobNotificationEmail(job: Job): Promise<void> {
   const brand = brandFor(job.platform)
@@ -108,7 +109,7 @@ export async function sendAdminJobNotificationEmail(job: Job): Promise<void> {
     `${brand.name} — Admin`,
     'New job listing pending approval.',
     `${jobSummaryTable(job)}
-     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 24px;">Submitted by ${job.employer_name} (${job.employer_email}) for ${job.employer_company}.</p>
+     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 24px;">Submitted by ${escapeHtml(job.employer_name)} (${escapeHtml(job.employer_email)}) for ${escapeHtml(job.employer_company)}.</p>
      <a href="${reviewUrl}" style="display:inline-block;background:${brand.color};color:#fff;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;">Review in admin panel</a>`
   )
 
@@ -130,8 +131,8 @@ export async function sendJobApprovalEmail(job: Job, manageToken: string): Promi
     brand,
     `${brand.name} — Job Listings`,
     'Your job listing is now live.',
-    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Dear ${firstName},</p>
-     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Congratulations — your listing for <strong>${job.title}</strong> at ${job.company_name} is now live and visible to candidates.</p>
+    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Dear ${escapeHtml(firstName)},</p>
+     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Congratulations — your listing for <strong>${escapeHtml(job.title)}</strong> at ${escapeHtml(job.company_name)} is now live and visible to candidates.</p>
      ${jobSummaryTable(job)}
      <div style="background:#f0fdf4;border-radius:8px;border-left:3px solid #16a34a;padding:16px 20px;margin:0 0 24px;">
        <p style="margin:0;color:#166534;font-size:13px;line-height:1.6;">Your listing runs for 60 days from today and will automatically expire after that.</p>
@@ -159,9 +160,9 @@ export async function sendJobRejectionEmail(job: Job): Promise<void> {
     brand,
     `${brand.name} — Job Listings`,
     'Update on your job listing.',
-    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Dear ${firstName},</p>
-     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Thank you for submitting your listing for <strong>${job.title}</strong> at ${job.company_name}. After review, we were unable to publish it as submitted.</p>
-     ${job.rejection_reason ? `<div style="background:#f8fafc;border-radius:8px;border-left:3px solid #C9982A;padding:16px 20px;margin:0 0 24px;"><p style="margin:0;color:#475569;font-size:13px;line-height:1.6;"><strong>Reason:</strong> ${job.rejection_reason}</p></div>` : ''}
+    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Dear ${escapeHtml(firstName)},</p>
+     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Thank you for submitting your listing for <strong>${escapeHtml(job.title)}</strong> at ${escapeHtml(job.company_name)}. After review, we were unable to publish it as submitted.</p>
+     ${job.rejection_reason ? `<div style="background:#f8fafc;border-radius:8px;border-left:3px solid #C9982A;padding:16px 20px;margin:0 0 24px;"><p style="margin:0;color:#475569;font-size:13px;line-height:1.6;"><strong>Reason:</strong> ${escapeHtml(job.rejection_reason)}</p></div>` : ''}
      <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 24px;">You're welcome to submit a new listing at any time — we're happy to review a revised version.</p>
      <a href="${postUrl}" style="display:inline-block;background:${brand.color};color:#fff;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;">Post a new listing</a>`
   )
@@ -184,8 +185,8 @@ export async function sendJobExpiryWarningEmail(job: Job, manageToken: string): 
     brand,
     `${brand.name} — Job Listings`,
     'Your job listing expires in 7 days.',
-    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Dear ${firstName},</p>
-     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Your listing for <strong>${job.title}</strong> at ${job.company_name} expires in 7 days. After that, it will come down from ${brand.name} and no longer be visible to candidates.</p>
+    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Dear ${escapeHtml(firstName)},</p>
+     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Your listing for <strong>${escapeHtml(job.title)}</strong> at ${escapeHtml(job.company_name)} expires in 7 days. After that, it will come down from ${brand.name} and no longer be visible to candidates.</p>
      <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Click below to view your listing details.</p>
      ${manageListingButton(brand, manageToken)}
      <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 24px;">If the role is still open, repost it to keep it visible.</p>
@@ -210,8 +211,8 @@ export async function sendJobExpiredEmail(job: Job): Promise<CreateEmailResponse
     brand,
     `${brand.name} — Job Listings`,
     'Your job listing has expired.',
-    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Dear ${firstName},</p>
-     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Your listing for <strong>${job.title}</strong> at ${job.company_name} has reached its 60-day expiry and has come down from ${brand.name}.</p>
+    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Dear ${escapeHtml(firstName)},</p>
+     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Your listing for <strong>${escapeHtml(job.title)}</strong> at ${escapeHtml(job.company_name)} has reached its 60-day expiry and has come down from ${brand.name}.</p>
      <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 24px;">If the role is still open, you can post a new listing at any time.</p>
      <a href="${postUrl}" style="display:inline-block;background:${brand.color};color:#fff;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;">Post a new listing</a>`
   )

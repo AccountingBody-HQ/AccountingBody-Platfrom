@@ -63,7 +63,8 @@ async function getJobStats() {
     { count: expiringThisWeek },
     { count: totalAllTime },
   ] = await Promise.all([
-    supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('payment_status', 'paid').eq('status', 'pending_approval'),
+    // Every listing waiting for review — free employer listings too (D306), as on the admin home.
+    supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('status', 'pending_approval'),
     supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('status', 'active'),
     supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('source', 'employer').eq('status', 'active'),
     supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('status', 'active').lte('expires_at', sevenDaysFromNow),

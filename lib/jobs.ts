@@ -118,6 +118,8 @@ export interface JobInsert {
   application_email?: string
   platform?: string[]
   source?: JobSource
+  /** An employer listing posted free (D306): it goes straight to review, no payment step. */
+  free_listing?: boolean
   source_job_id?: string
   source_url?: string
   stripe_session_id?: string
@@ -1410,8 +1412,11 @@ export async function createJob(data: JobInsert): Promise<Job> {
   const sourceScore = SOURCE_SCORE[source]
   const excerpt = computeExcerpt(data.description)
 
-  const status: JobStatus = source === 'employer' ? 'pending_payment' : 'pending_approval'
-  const paymentStatus: PaymentStatus = source === 'employer' ? 'unpaid' : 'free'
+  // An employer listing waits for payment unless it is posted free (D306);
+  // either way nothing goes live before an admin approves it.
+  const awaitsPayment = source === 'employer' && data.free_listing !== true
+  const status: JobStatus = awaitsPayment ? 'pending_payment' : 'pending_approval'
+  const paymentStatus: PaymentStatus = awaitsPayment ? 'unpaid' : 'free'
 
   const row = {
     source,

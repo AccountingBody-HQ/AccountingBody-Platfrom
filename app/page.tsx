@@ -373,7 +373,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <line x1="9" y1="14.5" x2="15" y2="14.5"/>
           </svg>
           <span style={{ color: 'rgba(255,255,255,0.8)', fontWeight: 500 }}>Hiring in Ethiopia?</span>
-          <span>Post a job from £9 →</span>
+          <span>Post a job free →</span>
         </Link>
       </div>
 
@@ -1053,7 +1053,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   <line x1="9" y1="14.5" x2="15" y2="14.5"/>
                 </svg>
                 <span style={{ color: 'rgba(255,255,255,0.8)', fontWeight: 500 }}>Hiring?</span>
-                <span>Post a job from £9 →</span>
+                <span>Post a job free →</span>
               </Link>
             </div>
 
