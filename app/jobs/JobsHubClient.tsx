@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { formatJobCountLabel } from '@/lib/job-format'
 import { brandName } from '@/lib/brand'
+import { PageHeader } from '@/components/page/PageHeader'
 
 function CheckIcon({ color = '#C9982A' }: { color?: string }) {
   return (
@@ -18,9 +19,6 @@ export default function JobsHubClient({ isEthioTax, jobCount: jobCountRaw }: { i
   const brand        = isEthioTax ? '#1A4731' : '#0C1A3D'
   const brandText    = '#0C1A3D'
   const gold         = '#C9982A'
-  const goldText     = isEthioTax ? '#e8b030' : gold
-  // Small gold text on the card tint, where the glow is brightest: the pale gold keeps 4.5:1 there (ET-4, D238).
-  const goldOnCard   = isEthioTax ? '#efc85d' : gold
   const platformName = brandName(isEthioTax)
   const jobCount      = formatJobCountLabel(jobCountRaw)
 
@@ -59,25 +57,15 @@ export default function JobsHubClient({ isEthioTax, jobCount: jobCountRaw }: { i
   return (
     <div className="min-h-screen bg-white">
 
-      {/* HERO */}
-      <section className="relative overflow-hidden py-20 md:py-28" style={{ background: brand }}>
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"
-            style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, rgba(212,160,23,0.3)) 0%, transparent 70%)' }} />
-          <div className="absolute inset-0 opacity-[0.03]"
-            style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-        </div>
-
-        <div className="container-site relative z-10">
-          <span className="eyebrow text-gold-400 mb-5 block">Accounting & Finance Jobs</span>
-          <h1 className="font-display text-white text-4xl md:text-5xl lg:text-6xl mb-6 leading-tight"
-            style={{ letterSpacing: '-0.02em' }}>
-            Find your next accounting or finance role
-          </h1>
-          <p className="text-white/60 text-xl leading-relaxed mb-10 max-w-2xl">
-            Browse {jobCount ? `${jobCount} ` : ''}live accounting, tax, audit and finance vacancies. Updated daily, accounting and finance only.
-          </p>
-
+      {/* HERO — PAGE STANDARD hub header (D460) with the search box in the band */}
+      <PageHeader
+        kind="hub"
+        isEthioTax={isEthioTax}
+        eyebrow="Accounting & Finance Jobs"
+        title="Find your next accounting"
+        accent="or finance role"
+        intro={`Browse ${jobCount ? `${jobCount} ` : ''}live accounting, tax, audit and finance vacancies. Updated daily, accounting and finance only.`}
+      >
           <div className="bg-white rounded-2xl max-w-2xl overflow-hidden flex flex-col sm:flex-row">
             <input
               type="text"
@@ -111,41 +99,27 @@ export default function JobsHubClient({ isEthioTax, jobCount: jobCountRaw }: { i
             </button>
           </div>
 
-          <Link href="/jobs/listings" className="text-white/70 text-sm mt-4 inline-block hover:text-white/70 transition-colors">
+          <Link href="/jobs/listings" className="text-white/70 text-sm mt-4 inline-block hover:text-white transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">
             or browse all live jobs →
           </Link>
+      </PageHeader>
 
-          {/* STAT PILLS */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-2xl mt-8">
-            {[
-              jobCount ? `${jobCount} live jobs` : 'Live jobs',
-              'Updated daily',
-              'Accounting & finance only',
-            ].map((pill) => (
-              <div
-                key={pill}
-                className="flex items-center justify-center rounded-full py-2 px-3 text-xs font-medium text-center"
-                style={{ border: '1px solid rgba(212,160,23,0.4)', color: goldText }}
-              >
-                {pill}
-              </div>
-            ))}
-          </div>
-
-          {/* TWO WAYS TO FIND WORK */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-10">
+      {/* TWO WAYS TO FIND WORK — standard white cards (PAGE STANDARD §3) */}
+      <section className="section-sm bg-slate-50">
+        <div className="container-site">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             {/* Card A — Browse Live Jobs */}
-            <div className="flex flex-col rounded-2xl p-8 border" style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}>
-              <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center mb-5">
-                <svg className="w-6 h-6" fill="none" stroke={goldText} viewBox="0 0 24 24">
+            <div className="flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
+              <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mb-5">
+                <svg className="w-6 h-6" fill="none" stroke={brand} viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2" />
                 </svg>
               </div>
-              <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: goldOnCard }}>Live Vacancies</p>
-              <h2 className="font-display text-white text-2xl mb-3 leading-snug">Browse live jobs</h2>
-              <p className="text-white/70 text-sm leading-relaxed mb-6">
+              <p className="eyebrow mb-2">Live Vacancies</p>
+              <h2 className="font-display text-navy-950 text-2xl mb-3 leading-snug">Browse live jobs</h2>
+              <p className="text-slate-600 text-sm leading-relaxed mb-6">
                 Search {jobCount ? `${jobCount} ` : ''}live accounting and finance vacancies from employers across the UK and beyond. New roles posted daily.
               </p>
               <ul className="space-y-3 mb-8 flex-1">
@@ -154,33 +128,33 @@ export default function JobsHubClient({ isEthioTax, jobCount: jobCountRaw }: { i
                   'Updated daily from top employers',
                   'Filter by role, location and contract type',
                 ].map(item => (
-                  <li key={item} className="flex items-center gap-3 text-sm text-white/70">
-                    <CheckIcon />
+                  <li key={item} className="flex items-center gap-3 text-sm text-slate-600">
+                    <CheckIcon color={brand} />
                     {item}
                   </li>
                 ))}
               </ul>
               <Link
                 href="/jobs/listings"
-                style={{ backgroundColor: gold, color: brandText }}
-                className="mt-auto inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
+                style={{ backgroundColor: brand }}
+                className="mt-auto inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl text-sm font-semibold text-white transition-opacity hover:opacity-90"
               >
                 Browse jobs →
               </Link>
             </div>
 
             {/* Card B — Managed Placement */}
-            <div className="flex flex-col rounded-2xl p-8 border" style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}>
-              <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center mb-5">
-                <svg className="w-6 h-6" fill="none" stroke={goldText} viewBox="0 0 24 24">
+            <div className="flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
+              <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mb-5">
+                <svg className="w-6 h-6" fill="none" stroke={brand} viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M12 11a4 4 0 100-8 4 4 0 000 8z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M17 11l2 2 4-4" />
                 </svg>
               </div>
-              <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: goldOnCard }}>Managed Service</p>
-              <h2 className="font-display text-white text-2xl mb-3 leading-snug">Get matched by our team</h2>
-              <p className="text-white/70 text-sm leading-relaxed mb-6">
+              <p className="eyebrow mb-2">Managed Service</p>
+              <h2 className="font-display text-navy-950 text-2xl mb-3 leading-snug">Get matched by our team</h2>
+              <p className="text-slate-600 text-sm leading-relaxed mb-6">
                 Register with us and we will personally match you to permanent or contract roles. You never deal with employers directly. Every profile reviewed personally.
               </p>
               <ul className="space-y-3 mb-8 flex-1">
@@ -189,15 +163,15 @@ export default function JobsHubClient({ isEthioTax, jobCount: jobCountRaw }: { i
                   'We represent you to employers',
                   '90-day placement guarantee',
                 ].map(item => (
-                  <li key={item} className="flex items-center gap-3 text-sm text-white/70">
-                    <CheckIcon />
+                  <li key={item} className="flex items-center gap-3 text-sm text-slate-600">
+                    <CheckIcon color={brand} />
                     {item}
                   </li>
                 ))}
               </ul>
               <Link
                 href="/jobs/find-work"
-                style={{ border: '2px solid #C9982A', color: goldOnCard, background: 'transparent' }}
+                style={{ border: `2px solid ${brand}`, color: brand, background: 'transparent' }}
                 className="mt-auto inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
               >
                 Register as a candidate →
@@ -306,7 +280,7 @@ export default function JobsHubClient({ isEthioTax, jobCount: jobCountRaw }: { i
               <div key={stat.label} className={i < 3 ? 'lg:border-r lg:border-slate-200 lg:pr-8' : ''}>
                 <span className="font-display text-3xl block mb-1" style={{ color: brand }}><span translate="no">{stat.value}</span></span>
                 <span className="text-sm font-semibold text-navy-950 block">{stat.label}</span>
-                <span className="text-xs text-slate-400 mt-0.5 block">{stat.sub}</span>
+                <span className="text-xs text-slate-500 mt-0.5 block">{stat.sub}</span>
               </div>
             ))}
           </div>

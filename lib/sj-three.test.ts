@@ -19,8 +19,8 @@ const ROW_CLASS =
   'className="flex items-center justify-between gap-4 bg-white px-[18px] py-[14px] min-h-[64px] hover:bg-slate-50 transition-colors max-[520px]:flex-col max-[520px]:items-start max-[520px]:gap-[5px] max-[520px]:min-h-0"'
 const SALARY_CLASS = [
   'className={`text-[14px] font-medium whitespace-nowrap shrink-0 tabular-nums min-w-[90px] text-right max-[520px]:min-w-0 max-[520px]:text-left ${',
-  "                          similarSalary ? 'text-gold-700' : 'text-slate-400'",
-  '                        }`}',
+  "                            similarSalary ? 'text-gold-700' : 'text-slate-500'",
+  '                          }`}',
 ].join('\n')
 // The page without SJ-3's one addition. Was 'ccecb3ea74edc96c' (main
 // 6999779, 314 lines, before SJ-3); re-pinned by JP-1 (owner decision D55:
@@ -29,8 +29,9 @@ const SALARY_CLASS = [
 // '564bbf106d0030f7' by BP-2 (titles and company names decoded for display,
 // lib/html-entities.ts): 359 lines, 16,944 bytes with SJ-3's addition.
 // Re-pinned from 'b9bef8f36c3f90a6' by B2 (D321: the robots rule for very
-// short descriptions).
-const BEFORE_SHA16 = 'dfa25c1fc856c22f'
+// short descriptions). Re-pinned from 'dfa25c1fc856c22f' by W2-2 (D466: the
+// PAGE STANDARD detail header; 342 lines, 16,226 bytes with SJ-3's addition).
+const BEFORE_SHA16 = '0bfdee28dd96987c'
 
 function similarBlock(src: string): string {
   const start = src.indexOf('Similar current roles')

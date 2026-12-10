@@ -223,18 +223,21 @@ describe('G5: the last navy shades are green on EthioTax', () => {
 describe('G1: /jobs labels readable on real pixels and one EthioTax hero glow', () => {
   const et = renderToStaticMarkup(createElement(JobsHubClient, { isEthioTax: true, jobCount: 10 }))
   const ab = renderToStaticMarkup(createElement(JobsHubClient, { isEthioTax: false, jobCount: 10 }))
-  it('the two card labels and the card outline link use the pale gold on EthioTax; the pills keep #e8b030', () => {
-    expect((et.match(/(?<![-\w])color:#efc85d/g) || []).length).toBe(3)
-    expect((et.match(/(?<![-\w])color:#e8b030/g) || []).length).toBe(3)
-    expect((ab.match(/(?<![-\w])color:#C9982A/g) || []).length).toBe(6)
+  it('the card labels and outline link no longer sit on the green: no pale or EthioTax gold text left (W2-2)', () => {
+    // W2-2 (D466): the cards are white cards below the band and the pills are gone.
+    expect((et.match(/(?<![-\w])color:#efc85d/g) || []).length).toBe(0)
+    expect((et.match(/(?<![-\w])color:#e8b030/g) || []).length).toBe(0)
+    expect((ab.match(/(?<![-\w])color:#C9982A/g) || []).length).toBe(0)
     expect(ab).not.toContain('#efc85d')
     // LV-70 / ET-4 brightest real pixel under the labels: #efc85d passes there, #e8b030 does not (pure maths).
     expect(ratio(rgb('#efc85d'), rgb('#2e5641'))).toBeGreaterThanOrEqual(4.5)
     expect(ratio(rgb('#e8b030'), rgb('#2e5641'))).toBeLessThan(4.5)
   })
-  it('both /jobs gold glows read the EthioTax glow variable with the gold glow as fallback', () => {
+  it('the /jobs hero is the shared PageHeader (its own glow); the Ethiopian band keeps the glow variable', () => {
     const src = read('app/jobs/JobsHubClient.tsx')
-    expect(src).toContain("style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, rgba(212,160,23,0.3)) 0%, transparent 70%)' }} />")
+    // W2-2 (D466): the hero glow is PageHeader's, as on every PAGE STANDARD header.
+    expect(src).toContain('<PageHeader\n        kind="hub"')
+    expect(src).not.toContain('var(--hero-glow, rgba(212,160,23,0.3))')
     expect(src).toContain("style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, rgba(212,160,23,0.4)) 0%, transparent 70%)' }} />")
     expect(src).not.toContain("'radial-gradient(ellipse at center top, rgba(212,160,23,")
   })
@@ -243,8 +246,9 @@ describe('G1: /jobs labels readable on real pixels and one EthioTax hero glow', 
     expect(src).toContain("style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #C9982A) 0%, transparent 70%)' }} />")
   })
   it('the navy outline links on the /jobs hub follow the brand colour', () => {
-    expect((et.match(/border:2px solid #1A4731;color:#1A4731/g) || []).length).toBe(2)
-    expect((ab.match(/border:2px solid #0C1A3D;color:#0C1A3D/g) || []).length).toBe(2)
+    // W2-2 (D466): + the "Register as a candidate" card link (outlined in the brand colour on its white card).
+    expect((et.match(/border:2px solid #1A4731;color:#1A4731/g) || []).length).toBe(3)
+    expect((ab.match(/border:2px solid #0C1A3D;color:#0C1A3D/g) || []).length).toBe(3)
   })
   it('the stat values on the white /jobs band follow the brand colour; text on gold stays navy', () => {
     expect((et.match(/<span class="font-display text-3xl block mb-1" style="color:#1A4731">/g) || []).length).toBe(4)

@@ -7,6 +7,8 @@
 //            title, a short facts row.
 //   quiet  — legal and utility pages (saved jobs, 404, policies): eyebrow,
 //            title, one line (a date or a short note).
+// `children` (optional): a tool that belongs in the band under the header
+// text, such as the jobs search box (W2-2); full container width.
 // Colours stay exactly as today (D453): navy band on Accounting Body, the
 // EthioTax green on EthioTax, gold accents, white title. Server-safe and
 // client-safe: no hooks, no browser storage.
@@ -39,6 +41,7 @@ export function PageHeader({
   actions,
   facts,
   titleTag = 'h1',
+  children,
 }: {
   kind: PageHeaderKind
   isEthioTax?: boolean
@@ -55,6 +58,8 @@ export function PageHeader({
   facts?: string[]
   /** 'p' only where the page body already holds the page's one h1 (a mock exam's own card). */
   titleTag?: 'h1' | 'p'
+  /** a tool shown in the band under the header text (e.g. a search box) */
+  children?: ReactNode
 }) {
   const Title = titleTag
   const band = isEthioTax ? '#1A4731' : '#0C1A3D'
@@ -63,7 +68,7 @@ export function PageHeader({
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
         <div
           className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"
-          style={{ background: 'radial-gradient(ellipse at center top, rgba(212,160,23,0.3) 0%, transparent 70%)' }}
+          style={{ background: 'radial-gradient(ellipse at center top, rgba(201,152,42,0.3) 0%, transparent 70%)' }}
         />
         <div
           className="absolute inset-0 opacity-[0.03]"
@@ -131,6 +136,7 @@ export function PageHeader({
             </div>
           )}
         </div>
+        {children && <div className="mt-8">{children}</div>}
       </div>
     </section>
   )

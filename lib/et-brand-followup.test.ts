@@ -88,13 +88,16 @@ describe('F1: home role cards (Accounting Body)', () => {
 })
 
 describe('F2: /jobs card icons on EthioTax', () => {
+  // W2-2 (D466): the two cards left the band and are standard white cards; the icon tiles are
+  // slate-100 and the icons take the brand colour (navy / EthioTax green), no gold on white.
   const et = renderToStaticMarkup(createElement(JobsHubClient, { isEthioTax: true, jobCount: 10 }))
   const ab = renderToStaticMarkup(createElement(JobsHubClient, { isEthioTax: false, jobCount: 10 }))
-  const TILE = '<div class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center mb-5"><svg class="w-6 h-6" fill="none" stroke="'
-  it('the two tile icons use the EthioTax gold on EthioTax and the one gold on Accounting Body', () => {
-    expect(et.split(TILE + '#e8b030"').length - 1).toBe(2)
-    expect(ab.split(TILE + '#C9982A"').length - 1).toBe(2)
+  const TILE = '<div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center mb-5"><svg class="w-6 h-6" fill="none" stroke="'
+  it('the two tile icons use the brand colour on both sites (W2-2)', () => {
+    expect(et.split(TILE + '#1A4731"').length - 1).toBe(2)
+    expect(ab.split(TILE + '#0C1A3D"').length - 1).toBe(2)
     expect(ab).not.toContain('#e8b030')
+    expect(et).not.toContain('bg-white/10 flex items-center justify-center mb-5')
   })
   it('the EthioTax gold reaches 3:1 on the white/10 tile over the card over the green; the one gold does not', () => {
     const tile = over(WHITE, 0.1, over(WHITE, 0.06, GREEN))

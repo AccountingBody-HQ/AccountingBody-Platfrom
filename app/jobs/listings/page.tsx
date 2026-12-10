@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { headers } from 'next/headers'
 import JobListingsClient from './JobListingsClient'
 import JobSearchHero from './JobSearchHero'
@@ -57,7 +58,9 @@ export default async function JobListingsPage({ searchParams }: { searchParams: 
   return (
     <>
       <JobListingsStructuredData isEthioTax={isEthioTax} />
-      {/* HERO — matches /study page pattern exactly */}
+      {/* HERO — PAGE STANDARD (D460): the header is the search tool, so it
+          keeps its wide band; breadcrumb, eyebrow and gold title line as
+          components/page/PageHeader.tsx. */}
       <section className="relative overflow-hidden bg-navy-950 py-10 md:py-16">
         {/* Background effects — identical to study page */}
         <div className="absolute inset-0 pointer-events-none">
@@ -67,6 +70,25 @@ export default async function JobListingsPage({ searchParams }: { searchParams: 
             style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
         </div>
         <div className="container-wide relative z-10">
+          <nav aria-label="Breadcrumb" className="mb-6 md:mb-8">
+            <ol className="flex flex-wrap items-center gap-2 text-sm text-white/70">
+              <li className="flex items-center gap-2">
+                <Link href="/" className="text-white/70 hover:text-white transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">Home</Link>
+              </li>
+              <li className="flex items-center gap-2">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                </svg>
+                <Link href="/jobs" className="text-white/70 hover:text-white transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">Jobs</Link>
+              </li>
+              <li className="flex items-center gap-2">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                </svg>
+                <span aria-current="page">Job listings</span>
+              </li>
+            </ol>
+          </nav>
           {/* Headline */}
           <div className="max-w-2xl mb-7 md:mb-9">
             <span className="eyebrow text-gold-400 mb-3 block text-sm font-semibold uppercase tracking-widest">
@@ -74,11 +96,9 @@ export default async function JobListingsPage({ searchParams }: { searchParams: 
             </span>
             <h1 className="font-display text-white leading-tight mb-4" style={{ fontSize: 'clamp(1.75rem, 4vw, 2.75rem)', letterSpacing: '-0.02em' }}>
               Find your next{' '}
-              <span style={{ background: 'linear-gradient(135deg, #C9982A 0%, #e8c050 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
-                accounting role.
-              </span>
+              <span className="text-gold-400">accounting role.</span>
             </h1>
-            <p className="text-white/60 text-base md:text-lg leading-relaxed">
+            <p className="text-white/75 text-base md:text-lg leading-relaxed">
               {isEthioTax
                 ? 'ACCA, CIMA, ETICPA and AAT qualified roles across Africa and beyond.'
                 : 'Roles for ACCA, CIMA, ICAEW, CPA and AAT professionals across the UK, US, Australia, Canada, Singapore and Africa.'}

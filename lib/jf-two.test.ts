@@ -514,7 +514,14 @@ describe('G7 scope and identity', () => {
     // disabled Previous/Next (muted).
     const NON_VISIBLE = new Set<string>(['en-GB', 'Page {page.toLocaleString(\'en-GB\')}', '${displayTitle} at ${displayCompany}',
       'mx-auto text-center text-xs text-slate-400 mb-3',
-      'aria-disabled:pointer-events-none aria-disabled:border-slate-200 aria-disabled:!bg-slate-50'])
+      'aria-disabled:pointer-events-none aria-disabled:border-slate-200 aria-disabled:!bg-slate-50',
+      // W2-2 (D466): the listings header's breadcrumb (its current-page label
+      // "Job listings" is owner-approved wording), the plain gold title line
+      // and the white/75 intro; the rest are class names and attributes.
+      'Job listings', 'mb-6 md:mb-8', 'flex flex-wrap items-center gap-2 text-sm text-white/70', 'flex items-center gap-2',
+      'className=', 'w-3.5 h-3.5', 'd=',
+      'text-white/70 hover:text-white transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
+      'text-gold-400', 'text-white/75 text-base md:text-lg leading-relaxed'])
     for (const file of ['app/jobs/listings/page.tsx', 'app/jobs/listings/JobListingsClient.tsx', 'components/Pagination.tsx']) {
       const before = textCandidates(execFileSync('git', ['show', `${base}:${file}`], { encoding: 'utf8' }))
       const added = Array.from(textCandidates(read(file))).filter((s) => !before.has(s) && !NON_VISIBLE.has(s))

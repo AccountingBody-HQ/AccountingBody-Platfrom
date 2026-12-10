@@ -361,7 +361,7 @@ describe('G4 the closed page and the open page', () => {
         expect(all.filter(e => e.type === ApplyBarWithSticky)).toHaveLength(0)
         expect(all.filter(e => e.type === JobPostingStructuredData)).toHaveLength(0)
         expect(paras).toContain(`Posted ${formatAbsoluteDate(job.published_at)} · Closed ${formatAbsoluteDate(job.expires_at)}`)
-        expect(all.find(e => e.type === 'section')?.props?.className).toBe('py-12 md:py-16')
+        expect(all.find(e => e.type === 'section')?.props?.className).toBe('pt-8 pb-12 md:pt-10 md:pb-16')
       })
     }
   }
@@ -389,7 +389,7 @@ describe('G4 the closed page and the open page', () => {
       const paras = all.filter(e => e.type === 'p').map(text)
       expect(paras).toContain(`Posted ${formatAbsoluteDate(OPEN.published_at)} · Expires ${formatAbsoluteDate(OPEN.expires_at)}`)
       expect(paras.join('\n')).not.toMatch(/no longer|closed on/)
-      expect(all.find(e => e.type === 'section')?.props?.className).toBe('py-12 md:py-16 pb-[96px] md:pb-16')
+      expect(all.find(e => e.type === 'section')?.props?.className).toBe('pt-8 pb-[96px] md:pt-10 md:pb-16')
     })
   }
 
