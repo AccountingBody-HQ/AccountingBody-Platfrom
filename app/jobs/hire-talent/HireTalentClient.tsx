@@ -3,7 +3,7 @@
 export const dynamic = 'force-dynamic'
 
 import { useState, useRef, useEffect } from 'react'
-import Link from 'next/link'
+import { PageHeader } from '@/components/page/PageHeader'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { BRIEF_LINK_RETRY_TEXT, LINK_RETRY_HEADING, briefLinkStatus } from '@/lib/message-rules'
 import { invalidProps, useFocusFirstInvalid, useFocusOnShow, useFormIds } from '@/lib/form-a11y'
@@ -249,33 +249,17 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
     <>
       <div className="min-h-screen bg-surface">
 
-        {/* HERO */}
-        <section className="relative overflow-hidden py-16 md:py-20" style={{ background: brand }}>
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"
-              style={{ background: 'radial-gradient(ellipse at center top, rgba(212,160,23,0.3) 0%, transparent 70%)' }} />
-            <div className="absolute inset-0 opacity-[0.03]"
-              style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-          </div>
-          <div className="container-site relative z-10">
-            <nav className="flex items-center gap-2 text-white/70 text-sm mb-8">
-              <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-              <Link href="/jobs" className="text-white/70 hover:text-white transition-colors">Jobs</Link>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-              <span className="text-white/70">Hire Talent</span>
-            </nav>
-            <span className="eyebrow text-gold-400 mb-4 block">{platformName} Recruitment</span>
-            <h1 className="font-display text-white text-4xl md:text-5xl mb-4 leading-tight" style={{ letterSpacing: '-0.02em' }}>
-              Tell us your hiring need
-            </h1>
-            <p className="text-white/60 text-xl leading-relaxed max-w-2xl">
-              {isEthioTax
-                ? 'Tell us the role you need to fill. We search our vetted pool of Ethiopian-origin finance professionals and present you with the right candidates. We will send you a Fee Agreement Letter before any search begins.'
-                : 'Complete this brief and we will search our vetted candidate pool. We present you with shortlisted professionals — you only meet candidates we recommend. We will send you a Fee Agreement Letter before any search begins.'}
-            </p>
-          </div>
-        </section>
+        {/* HERO — PAGE STANDARD detail header (D460, W2-3) */}
+        <PageHeader
+          kind="detail"
+          isEthioTax={isEthioTax}
+          crumbs={[{ label: 'Home', href: '/' }, { label: 'Jobs', href: '/jobs' }, { label: 'Hire Talent' }]}
+          eyebrow={`${platformName} Recruitment`}
+          title="Tell us your hiring need"
+          intro={isEthioTax
+            ? 'Tell us the role you need to fill. We search our vetted pool of Ethiopian-origin finance professionals and present you with the right candidates. We will send you a Fee Agreement Letter before any search begins.'
+            : 'Complete this brief and we will search our vetted candidate pool. We present you with shortlisted professionals — you only meet candidates we recommend. We will send you a Fee Agreement Letter before any search begins.'}
+        />
 
         <section className="py-16 px-6">
           <div ref={topRef} />
@@ -293,12 +277,12 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
                 {status === 'success' && <>
                   <h2 ref={successHeading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: brand }}>Brief Received</h2>
                   <p className="text-slate-500 leading-relaxed mb-4">Thank you. Please check your inbox — we have sent you a confirmation email with your full brief details. Please review and confirm before we begin our search.</p>
-                  <p className="text-xs text-slate-400 text-center">Did not receive the email? Check your spam folder.</p>
+                  <p className="text-xs text-slate-500 text-center">Did not receive the email? Check your spam folder.</p>
                 </>}
                 {status === 'confirmed' && <>
                   <h2 className="font-display text-2xl mb-3" style={{ color: brand }}>Brief Confirmed</h2>
                   <p className="text-slate-500 leading-relaxed mb-4">Your hiring brief has been confirmed. Our team will review it and be in touch within 2 working days. We will send you a Fee Agreement Letter before any search begins.</p>
-                  <p className="text-xs text-slate-400 text-center">You do not need to do anything else.</p>
+                  <p className="text-xs text-slate-500 text-center">You do not need to do anything else.</p>
                 </>}
                 {status === 'cancelled' && <>
                   <h2 className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>Brief Cancelled</h2>
@@ -457,7 +441,7 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
                       <div ref={refs.role_description}>
                         <label htmlFor={ids.id('role_description')} className="block text-sm font-semibold mb-2" style={errLabel('role_description')}>Role Description <span aria-hidden="true">*</span></label>
                         {fieldErrors.role_description && <p id={ids.errId('role_description')} className="text-xs font-semibold mb-1" style={{ color: '#88671c' }}>Please describe the role.</p>}
-                        <p className="text-xs text-slate-400 mb-2">Describe the role, responsibilities, and what success looks like.</p>
+                        <p className="text-xs text-slate-500 mb-2">Describe the role, responsibilities, and what success looks like.</p>
                         <textarea id={ids.id('role_description')} aria-required="true" {...fe('role_description')} rows={6} value={form.role_description} onChange={e => { setForm({...form, role_description: e.target.value}); if (e.target.value.trim()) setFieldErrors(p => ({...p, role_description: false})) }}
                           className="w-full border rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                           placeholder="e.g. We are looking for an experienced accountant to manage month-end close, prepare management accounts, and liaise with external auditors..."

@@ -52,7 +52,7 @@ export function PageHeader({
   accent?: string
   /** one line under the title (hub: the intro; quiet: a date or note) */
   intro?: ReactNode
-  /** hub only: at most two; the first is the gold main button */
+  /** hub only: at most two, always the same width (owner, 10 Dec: symmetry); the first is the gold main button */
   actions?: HeaderAction[]
   /** detail only: short facts shown as a row of chips */
   facts?: string[]
@@ -119,16 +119,16 @@ export function PageHeader({
             </ul>
           )}
           {kind === 'hub' && actions && actions.length > 0 && (
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:max-w-md">
               {actions.slice(0, 2).map((a, i) => (
                 <Link
                   key={a.href}
                   href={a.href}
-                  className={
+                  className={'justify-center ' + (
                     i === 0
                       ? 'inline-flex items-center h-11 px-6 rounded-lg text-sm font-semibold bg-gold-500 text-navy-950 hover:bg-gold-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-navy-950'
                       : 'inline-flex items-center h-11 px-6 rounded-lg text-sm font-semibold border border-white/40 text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400'
-                  }
+                  )}
                 >
                   {a.label}
                 </Link>

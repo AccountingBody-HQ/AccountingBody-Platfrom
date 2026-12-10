@@ -90,7 +90,10 @@ describe('inline colour contrast (A11-F3)', () => {
   it('R7: the Ethiopian professionals buttons use dark text on the gold', () => {
     const src = read('app/jobs/ethiopian-professionals/page.tsx')
     const gold = styleObjects(src).filter((s) => /background(?:Color)?\s*:\s*'#C9982A'/i.test(s.style))
-    expect(gold.length).toBeGreaterThanOrEqual(2)
+    // W2-3 (D467): the hero's gold button is now PageHeader's (bg-gold-500 text-navy-950);
+    // the closing call-to-action keeps its inline gold.
+    expect(gold.length).toBeGreaterThanOrEqual(1)
+    expect(src).toContain("actions={[{ label: 'Register as a Candidate', href: '/jobs/find-work' }, { label: 'How It Works', href: '/jobs/how-it-works' }]}")
     for (const s of gold) expect(s.cls, `line ${s.line}`).not.toMatch(/(?<![\w:-])text-white(?![\w/-])/)
   })
 

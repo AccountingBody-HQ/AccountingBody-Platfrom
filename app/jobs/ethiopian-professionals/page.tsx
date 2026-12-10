@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { ownerCanonical } from '@/lib/canonical'
+import { PageHeader } from '@/components/page/PageHeader'
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -21,43 +22,17 @@ export default async function EthiopianProfessionalsPage() {
   return (
     <div className="min-h-screen bg-surface">
 
-      {/* HERO */}
-      <section className="relative overflow-hidden py-16 md:py-24" style={{ background: '#1A4731' }}>
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"
-            style={{ background: 'radial-gradient(ellipse at center top, rgba(212,160,23,0.4) 0%, transparent 70%)' }} />
-          <div className="absolute inset-0 opacity-[0.03]"
-            style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-        </div>
-        <div className="container-site relative z-10">
-          <nav className="flex items-center gap-2 text-white/70 text-sm mb-8">
-            <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <Link href="/jobs" className="text-white/70 hover:text-white transition-colors">Jobs</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-white/70">Ethiopian Professionals</span>
-          </nav>
-          <span className="eyebrow text-gold-400 mb-4 block">EthioTax Recruitment</span>
-          <h1 className="font-display text-white text-4xl md:text-5xl mb-6 leading-tight max-w-3xl" style={{ letterSpacing: '-0.02em' }}>
-            You are qualified. You should be working in finance.
-          </h1>
-          <p className="text-white/70 text-xl leading-relaxed max-w-2xl mb-8">
-            Thousands of Ethiopian-origin professionals hold ACCA, CIMA, ETICPA, or CPA qualifications and are working in roles that do not reflect their training. We exist to change that.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4">
-            <Link href="/jobs/find-work"
-              className="inline-flex items-center justify-center font-semibold h-11 px-6 rounded-lg text-[#0f2d1e] transition-colors hover:opacity-90 sm:flex-1"
-              style={{ background: '#C9982A' }}>
-              Register as a Candidate
-            </Link>
-            <Link href="/jobs/how-it-works"
-              className="inline-flex items-center justify-center font-semibold h-11 px-6 rounded-lg transition-colors hover:opacity-80 sm:flex-1"
-              style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', border: '1px solid rgba(255,255,255,0.25)' }}>
-              How It Works
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* HERO — PAGE STANDARD hub header (D460, W2-3); EthioTax-only page */}
+      <PageHeader
+        kind="hub"
+        isEthioTax
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Jobs', href: '/jobs' }, { label: 'Ethiopian Professionals' }]}
+        eyebrow="EthioTax Recruitment"
+        title="You are qualified."
+        accent="You should be working in finance."
+        intro="Thousands of Ethiopian-origin professionals hold ACCA, CIMA, ETICPA, or CPA qualifications and are working in roles that do not reflect their training. We exist to change that."
+        actions={[{ label: 'Register as a Candidate', href: '/jobs/find-work' }, { label: 'How It Works', href: '/jobs/how-it-works' }]}
+      />
 
       {/* WHO THIS IS FOR */}
       <section className="py-20 px-6">
@@ -162,7 +137,7 @@ export default async function EthiopianProfessionalsPage() {
             ].map(item => (
               <div key={item.q} className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 text-center">
                 <p className="font-black text-navy-950 text-lg mb-1">{item.q}</p>
-                <p className="text-xs text-slate-400 leading-tight">{item.d}</p>
+                <p className="text-xs text-slate-500 leading-tight">{item.d}</p>
               </div>
             ))}
           </div>
