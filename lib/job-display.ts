@@ -48,11 +48,21 @@ const HEADING_WORDS = new Set([
   'benefits', 'what we offer', "what's on offer", 'how to apply',
 ])
 const BULLET = /^(?:[•·▪●◦‣]|[-–*])\s+/
+// Small words a title may keep in lower case.
+const TITLE_SMALL_WORDS = new Set(['a', 'an', 'and', 'at', 'for', 'in', 'of', 'on', 'or', 'our', 'the', 'to', 'with', 'your'])
 const LEAD = /^([A-Z][^.:!?]{0,47}):\s+(\S.*)$/
+
+// A lead label is written like a title ("Month-End Close", "Experience"):
+// every word but a few small ones starts with a capital, a digit or "&", so a
+// sentence that happens to hold a colon stays plain (RJ-3, D478).
+function isTitleWords(words: string[]): boolean {
+  return words.every(w => TITLE_SMALL_WORDS.has(w) || /^[A-Z0-9&]/.test(w))
+}
 
 function splitLead(line: string): DescriptionItem {
   const m = LEAD.exec(line)
-  if (!m || m[1].trim().split(/\s+/).length > 7) return { lead: null, text: line }
+  const words = m ? m[1].trim().split(/\s+/) : []
+  if (!m || words.length > 7 || !isTitleWords(words)) return { lead: null, text: line }
   return { lead: m[1].trim(), text: m[2] }
 }
 
@@ -64,24 +74,43 @@ function headingText(line: string): string | null {
   return null
 }
 
+// A short title-style line with no colon (e.g. "Join Our Global Mission",
+// "Employment Terms") is a heading too (RJ-3, D478) — but only when what comes
+// next is body text (a line of 60+ characters) or another such heading, so a
+// lone short line, or one at the very end, stays a plain paragraph.
+const TITLE_MAX = 40
+const BODY_MIN = 60
+
+function looksLikeTitle(line: string): boolean {
+  if (line.length > TITLE_MAX || BULLET.test(line) || /[.,;:!?…"“”()]/.test(line) || !/^[A-Z]/.test(line)) return false
+  const words = line.split(/\s+/)
+  return words.length <= 6 && isTitleWords(words)
+}
+
 export function describeDescription(text: string): DescriptionBlock[] {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean)
+  // From the end: a title-style line is a heading when the next line is body
+  // text or another title-style heading.
+  const titleHeading: boolean[] = new Array(lines.length).fill(false)
+  for (let i = lines.length - 2; i >= 0; i--) {
+    const next = lines[i + 1]
+    titleHeading[i] = looksLikeTitle(lines[i]) && (next.length >= BODY_MIN || titleHeading[i + 1])
+  }
   const blocks: DescriptionBlock[] = []
-  for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    if (!line) continue
-    const heading = headingText(line)
+  lines.forEach((line, i) => {
+    const heading = headingText(line) ?? (titleHeading[i] ? line : null)
     if (heading !== null) {
       blocks.push({ kind: 'heading', text: heading })
-      continue
+      return
     }
     if (BULLET.test(line)) {
       const item = splitLead(line.replace(BULLET, ''))
       const last = blocks[blocks.length - 1]
       if (last && last.kind === 'list') last.items.push(item)
       else blocks.push({ kind: 'list', items: [item] })
-      continue
+      return
     }
     blocks.push({ kind: 'para', ...splitLead(line) })
-  }
+  })
   return blocks
 }
