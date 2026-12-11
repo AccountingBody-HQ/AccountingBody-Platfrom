@@ -4,6 +4,7 @@ import { getJobById, approveJob, rejectJob, expireJob } from '@/lib/jobs'
 import { sendJobApprovalEmail, sendJobRejectionEmail } from '@/lib/jobEmails'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
+import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
 
 export const runtime = 'nodejs'
 
@@ -86,6 +87,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       } catch (emailErr: unknown) {
         console.error('admin job approval email failed (non-fatal)', shortCode(emailErr))
       }
+      queueIndexNow([jobIndexNowUrl(job)])
       return NextResponse.json({ job })
     }
 
@@ -105,6 +107,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
     if (action === 'expire') {
       await expireJob(id)
+      if (existing.status === 'active') queueIndexNow([jobIndexNowUrl(existing)])
       return NextResponse.json({ success: true })
     }
 
@@ -165,5 +168,6 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: 'Job close failed' }, { status: 500 })
   }
 
+  if (existing.status === 'active') queueIndexNow([jobIndexNowUrl(existing)])
   return NextResponse.json({ success: true })
 }
