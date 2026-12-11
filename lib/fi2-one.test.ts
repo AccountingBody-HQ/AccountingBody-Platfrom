@@ -72,12 +72,12 @@ describe('readServiceAccount', () => {
 })
 
 describe('signedAssertion', () => {
-  it('is an RS256 token for the indexing scope, valid one hour, signed by the key', () => {
+  it('is an RS256 token for the indexing and site-verification scopes, valid one hour, signed by the key', () => {
     const token = signedAssertion(ACCOUNT, 1_000_000)
     const [h, c, s] = token.split('.')
     expect(JSON.parse(Buffer.from(h, 'base64url').toString())).toEqual({ alg: 'RS256', typ: 'JWT' })
     expect(JSON.parse(Buffer.from(c, 'base64url').toString())).toEqual({
-      iss: EMAIL, scope: GOOGLE_INDEXING_SCOPE, aud: GOOGLE_TOKEN_URL, iat: 1_000_000, exp: 1_003_600,
+      iss: EMAIL, scope: `${GOOGLE_INDEXING_SCOPE} https://www.googleapis.com/auth/siteverification`, aud: GOOGLE_TOKEN_URL, iat: 1_000_000, exp: 1_003_600,
     })
     const v = createVerify('RSA-SHA256')
     v.update(`${h}.${c}`)
@@ -105,7 +105,7 @@ describe('plannedUrls', () => {
   })
 })
 
-type Call = { url: string; init: { method: string; headers: Record<string, string>; body: string } }
+type Call = { url: string; init: { method: string; headers: Record<string, string>; body?: string } }
 function fakeGoogle(publishStatus: (n: number) => number, tokenStatus = 200) {
   const calls: Call[] = []
   let n = 0
@@ -128,7 +128,7 @@ describe('sendToGoogle', () => {
     expect(g.calls[0].init.body).toContain('grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer')
     const publishes = g.calls.slice(1)
     expect(publishes.every((c) => c.url === GOOGLE_PUBLISH_URL && c.init.headers.Authorization === 'Bearer tok-123')).toBe(true)
-    expect(publishes.map((c) => JSON.parse(c.init.body)).sort((a, b) => a.url.localeCompare(b.url))).toEqual(
+    expect(publishes.map((c) => JSON.parse(c.init.body ?? '')).sort((a, b) => a.url.localeCompare(b.url))).toEqual(
       [...urls].sort().map((url) => ({ url, type: 'URL_UPDATED' })),
     )
   })
@@ -195,22 +195,34 @@ describe('the cron route', () => {
     vi.stubEnv('VERCEL_ENV', 'production')
     vi.stubEnv('GOOGLE_INDEXING_SA_JSON', SA_JSON)
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const urls: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url)
+      if (url === GOOGLE_TOKEN_URL) return { status: 200, json: async () => ({ access_token: 't' }) }
+      return { status: 200, json: async () => ({ items: [{ site: { identifier: 'https://accountingbody.com/' } }, { site: { identifier: 'https://ethiotax.com/' } }] }) }
+    })
     candidates.mockResolvedValue({ opened: [], closedEmployer: [], closedImported: [] })
     const res = await GET(req('Bearer cron-test-secret'))
-    expect(await res.json()).toEqual({ ok: true, planned: 0, sent: 0 })
+    expect(await res.json()).toEqual({ ok: true, sites: { 'accountingbody.com': 'owned', 'ethiotax.com': 'owned' }, planned: 0, sent: 0 })
     expect(candidates).toHaveBeenCalledTimes(1)
     expect(candidates.mock.calls[0][2]).toBe(180)
-    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(urls.some((u) => u === GOOGLE_PUBLISH_URL)).toBe(false)
+    vi.unstubAllGlobals()
   })
   it('a read failure answers 500 with fixed text', async () => {
     vi.stubEnv('VERCEL_ENV', 'production')
     vi.stubEnv('GOOGLE_INDEXING_SA_JSON', SA_JSON)
     vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === GOOGLE_TOKEN_URL) return { status: 200, json: async () => ({ access_token: 't' }) }
+      return { status: 200, json: async () => ({ items: [] }) }
+    })
     candidates.mockRejectedValue(Object.assign(new Error('x'), { code: '57014' }))
     const res = await GET(req('Bearer cron-test-secret'))
     expect(res.status).toBe(500)
     expect(await res.json()).toEqual({ error: 'Cron run failed' })
+    vi.unstubAllGlobals()
   })
 })
 
