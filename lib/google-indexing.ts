@@ -10,6 +10,11 @@
 //   changed; a closed page still answers 200 with no JobPosting).
 // - The service account key is the owner's secret GOOGLE_INDEXING_SA_JSON
 //   (the whole JSON key Google gives). Without it the run does nothing.
+// - The robot proves it owns both sites itself (FI-2b, D486), because Search
+//   Console's "Add user" rejects new robot accounts: Google's Site
+//   Verification API gives it a file name (google<16 hex>.html) that
+//   app/api/google-site-file serves, and each run verifies a site the robot
+//   does not own yet. Addresses are sent only for sites it owns.
 // - Only the live site sends (VERCEL_ENV "production").
 // - Logs counts and status codes only; never an address, the key or a token.
 // - No personal data: public page addresses only.
@@ -20,6 +25,14 @@ import type { GoogleIndexingCandidate } from '@/lib/jobs'
 
 export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 export const GOOGLE_INDEXING_SCOPE = 'https://www.googleapis.com/auth/indexing'
+export const GOOGLE_SITE_VERIFICATION_SCOPE = 'https://www.googleapis.com/auth/siteverification'
+export const GOOGLE_SITE_VERIFICATION_URL = 'https://www.googleapis.com/siteVerification/v1'
+// The two sites the robot must own, as Google's Site Verification names them.
+export const GOOGLE_SITES: Readonly<Record<string, string>> = {
+  'accountingbody.com': 'https://accountingbody.com/',
+  'ethiotax.com': 'https://ethiotax.com/',
+}
+export const GOOGLE_SITE_FILE = /^google[0-9a-f]{16}\.html$/
 export const GOOGLE_PUBLISH_URL = 'https://indexing.googleapis.com/v3/urlNotifications:publish'
 export const GOOGLE_DEFAULT_DAILY_MAX = 180
 export const GOOGLE_HIGHEST_DAILY_MAX = 200
@@ -64,7 +77,7 @@ export function signedAssertion(account: ServiceAccount, nowSeconds: number): st
   const header = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
   const claims = base64url(JSON.stringify({
     iss: account.clientEmail,
-    scope: GOOGLE_INDEXING_SCOPE,
+    scope: `${GOOGLE_INDEXING_SCOPE} ${GOOGLE_SITE_VERIFICATION_SCOPE}`,
     aud: GOOGLE_TOKEN_URL,
     iat: nowSeconds,
     exp: nowSeconds + 3600,
@@ -99,7 +112,7 @@ export function plannedUrls(
   return urls
 }
 
-type FetchLike = (input: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ status: number; json: () => Promise<unknown> }>
+type FetchLike = (input: string, init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal }) => Promise<{ status: number; json: () => Promise<unknown> }>
 
 async function timed<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -115,17 +128,15 @@ async function timed<T>(work: Promise<T>): Promise<T> {
 
 export type GoogleSendResult = { token: number | 'failed'; sent: number; codes: Record<string, number>; stoppedAt: number | null }
 
-// Gets an access token, then sends one URL_UPDATED per address, a few at a
-// time, until done or the end time. Never throws. A 429 (quota) ends the run.
-export async function sendToGoogle(
-  urls: readonly string[],
+export type AccessTokenResult = { status: number | 'failed'; accessToken: string | null }
+
+// Exchanges the signed token request for a one-hour access token. Never throws.
+export async function fetchAccessToken(
   account: ServiceAccount,
-  deps: { fetcher?: FetchLike; now?: () => number; endAt: number },
-): Promise<GoogleSendResult> {
+  deps: { fetcher?: FetchLike; now?: () => number } = {},
+): Promise<AccessTokenResult> {
   const fetcher = deps.fetcher ?? (fetch as unknown as FetchLike)
   const now = deps.now ?? Date.now
-  const result: GoogleSendResult = { token: 'failed', sent: 0, codes: {}, stoppedAt: null }
-  let accessToken: string
   try {
     const res = await timed(fetcher(GOOGLE_TOKEN_URL, {
       method: 'POST',
@@ -136,18 +147,125 @@ export async function sendToGoogle(
       }).toString(),
       signal: AbortSignal.timeout(GOOGLE_REQUEST_TIMEOUT_MS),
     }))
-    result.token = res.status
-    if (res.status !== 200) return result
+    if (res.status !== 200) return { status: res.status, accessToken: null }
     const body = await res.json()
     const token = typeof body === 'object' && body !== null ? (body as { access_token?: unknown }).access_token : undefined
-    if (typeof token !== 'string' || token === '') {
-      result.token = 'failed'
-      return result
-    }
-    accessToken = token
+    if (typeof token !== 'string' || token === '') return { status: 'failed', accessToken: null }
+    return { status: 200, accessToken: token }
   } catch {
-    result.token = 'failed'
-    return result
+    return { status: 'failed', accessToken: null }
+  }
+}
+
+function bearer(accessToken: string): Record<string, string> {
+  return { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` }
+}
+
+// The robot's ownership file name for one site (FILE method), or null.
+// Never throws.
+export async function siteVerificationFile(
+  accessToken: string,
+  siteUrl: string,
+  fetcher: FetchLike = fetch as unknown as FetchLike,
+): Promise<string | null> {
+  try {
+    const res = await timed(fetcher(`${GOOGLE_SITE_VERIFICATION_URL}/token`, {
+      method: 'POST',
+      headers: bearer(accessToken),
+      body: JSON.stringify({ verificationMethod: 'FILE', site: { type: 'SITE', identifier: siteUrl } }),
+      signal: AbortSignal.timeout(GOOGLE_REQUEST_TIMEOUT_MS),
+    }))
+    if (res.status !== 200) return null
+    const body = await res.json()
+    const token = typeof body === 'object' && body !== null ? (body as { token?: unknown }).token : undefined
+    return typeof token === 'string' && GOOGLE_SITE_FILE.test(token) ? token : null
+  } catch {
+    return null
+  }
+}
+
+// The sites the robot already owns (their identifiers), or null when Google
+// cannot be read. Never throws.
+export async function ownedSites(accessToken: string, fetcher: FetchLike = fetch as unknown as FetchLike): Promise<string[] | null> {
+  try {
+    const res = await timed(fetcher(`${GOOGLE_SITE_VERIFICATION_URL}/webResource`, {
+      method: 'GET',
+      headers: bearer(accessToken),
+      signal: AbortSignal.timeout(GOOGLE_REQUEST_TIMEOUT_MS),
+    }))
+    if (res.status !== 200) return null
+    const body = await res.json()
+    const items = typeof body === 'object' && body !== null ? (body as { items?: unknown }).items : undefined
+    if (items === undefined) return []
+    if (!Array.isArray(items)) return null
+    return items
+      .map((item) => (typeof item === 'object' && item !== null ? (item as { site?: { identifier?: unknown } }).site?.identifier : undefined))
+      .filter((id): id is string => typeof id === 'string')
+  } catch {
+    return null
+  }
+}
+
+// Asks Google to check the robot's ownership file on one site. Returns the
+// status code, or 'failed'. Never throws.
+export async function verifySite(
+  accessToken: string,
+  siteUrl: string,
+  fetcher: FetchLike = fetch as unknown as FetchLike,
+): Promise<number | 'failed'> {
+  try {
+    const res = await timed(fetcher(`${GOOGLE_SITE_VERIFICATION_URL}/webResource?verificationMethod=FILE`, {
+      method: 'POST',
+      headers: bearer(accessToken),
+      body: JSON.stringify({ site: { type: 'SITE', identifier: siteUrl } }),
+      signal: AbortSignal.timeout(GOOGLE_REQUEST_TIMEOUT_MS),
+    }))
+    return res.status
+  } catch {
+    return 'failed'
+  }
+}
+
+// Which of the two sites the robot owns after this run: already owned, newly
+// verified, or not (with the code). Never throws; a site Google cannot
+// confirm counts as not owned.
+export async function ensureOwnedSites(
+  accessToken: string,
+  fetcher: FetchLike = fetch as unknown as FetchLike,
+): Promise<Record<string, 'owned' | 'verified' | string>> {
+  const result: Record<string, 'owned' | 'verified' | string> = {}
+  const owned = await ownedSites(accessToken, fetcher)
+  for (const [host, siteUrl] of Object.entries(GOOGLE_SITES)) {
+    if (owned !== null && owned.includes(siteUrl)) {
+      result[host] = 'owned'
+      continue
+    }
+    const code = await verifySite(accessToken, siteUrl, fetcher)
+    result[host] = code === 200 ? 'verified' : `no-${code}`
+  }
+  return result
+}
+
+// Gets an access token (unless one is given), then sends one URL_UPDATED per
+// address, a few at a time, until done or the end time. Never throws. A 429
+// (quota) ends the run.
+export async function sendToGoogle(
+  urls: readonly string[],
+  account: ServiceAccount,
+  deps: { fetcher?: FetchLike; now?: () => number; endAt: number; accessToken?: string },
+): Promise<GoogleSendResult> {
+  const fetcher = deps.fetcher ?? (fetch as unknown as FetchLike)
+  const now = deps.now ?? Date.now
+  const result: GoogleSendResult = { token: 'failed', sent: 0, codes: {}, stoppedAt: null }
+  let accessToken: string
+  if (deps.accessToken) {
+    result.token = 200
+    accessToken = deps.accessToken
+  } else {
+    const got = await fetchAccessToken(account, { fetcher, now })
+    result.token = got.status
+    if (got.accessToken === null) return result
+    accessToken = got.accessToken
   }
 
   let next = 0

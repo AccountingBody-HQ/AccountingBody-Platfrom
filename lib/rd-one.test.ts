@@ -326,7 +326,8 @@ describe('G6 scope: only the planned lines change', () => {
     for (const l of NEW_LINES) expect(lines.filter((x) => x === l), l).toHaveLength(1)
     expect(lines.indexOf(NEW_LINES[2])).toBe(lines.findIndex((x) => x.includes('...LEGACY_WORDPRESS_REDIRECTS.map(')) + 2)
     const without = lines.filter((x) => !NEW_LINES.includes(x)).join('\n')
-    expect(sha256(without)).toBe('233fc0b44529d41a3cc9fbf3e494fcfc6695fb13fd037178aa253a819eb5bc7a')
+    // FI-2b (D486): the rewrites() block for /google<16 hex>.html is part of this fingerprint.
+    expect(sha256(without)).toBe('080314d0c2f5b0b35ef9251d377498ac57c11df35f883b81b67384e49b6199ef')
   })
 
   it.each([

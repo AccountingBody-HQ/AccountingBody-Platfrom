@@ -81,6 +81,16 @@ const nextConfig = {
       ...LEGACY_WORDPRESS_PATTERNS.map(({ source, destination }) => ({ source, destination, permanent: true })),
     ]
   },
+  async rewrites() {
+    return {
+      // Google's site-ownership file for the daily Google notice's robot
+      // account (FI-2b, D486): /google<16 hex>.html is answered by
+      // app/api/google-site-file, which serves only the robot's own token.
+      afterFiles: [
+        { source: '/:file(google[0-9a-f]{16}\\.html)', destination: '/api/google-site-file?file=:file' },
+      ],
+    }
+  },
 }
 export default withSentryConfig(nextConfig, {
   org: 'accounting-body',

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getGoogleIndexingCandidates } from '@/lib/jobs'
 import {
   GOOGLE_WINDOW_MS,
+  ensureOwnedSites,
+  fetchAccessToken,
   googleDailyMax,
   plannedUrls,
   readServiceAccount,
@@ -27,6 +29,8 @@ function isAuthorised(req: NextRequest, secret: string): boolean {
 
 // Once a day: tells Google which job pages went live or closed in the last
 // 25 hours, within the daily budget (lib/google-indexing.ts, FI-2, D484).
+// First it makes sure the robot owns both sites (FI-2b, D486) and sends
+// only addresses on a site it owns.
 // Without the owner's service-account secret, or off the live site, it does
 // nothing and says so.
 export async function GET(req: NextRequest) {
@@ -52,19 +56,24 @@ export async function GET(req: NextRequest) {
   try {
     const budget = googleDailyMax(process.env.GOOGLE_INDEXING_DAILY_MAX)
     const since = new Date(start - GOOGLE_WINDOW_MS).toISOString()
+    const signIn = await fetchAccessToken(account)
+    if (signIn.accessToken === null) {
+      console.log(`cron/google-indexing: token ${signIn.status}`)
+      return NextResponse.json({ error: 'Google sign-in failed', token: signIn.status }, { status: 502 })
+    }
+    const sites = await ensureOwnedSites(signIn.accessToken)
+    const siteLine = Object.entries(sites).map(([host, state]) => `${host}:${state}`).join(',')
+    const ownedHosts = Object.entries(sites).filter(([, state]) => state === 'owned' || state === 'verified').map(([host]) => host)
     const lists = await getGoogleIndexingCandidates(since, start, budget)
-    const urls = plannedUrls(lists, budget)
+    const urls = plannedUrls(lists, budget).filter((url) => ownedHosts.includes(new URL(url).hostname))
     if (urls.length === 0) {
-      console.log('cron/google-indexing: planned 0')
-      return NextResponse.json({ ok: true, planned: 0, sent: 0 })
+      console.log(`cron/google-indexing: sites ${siteLine} planned 0`)
+      return NextResponse.json({ ok: true, sites, planned: 0, sent: 0 })
     }
-    const result = await sendToGoogle(urls, account, { endAt: start + SEND_END_MS })
+    const result = await sendToGoogle(urls, account, { endAt: start + SEND_END_MS, accessToken: signIn.accessToken })
     const codes = Object.entries(result.codes).map(([code, n]) => `${code}:${n}`).join(',')
-    console.log(`cron/google-indexing: planned ${urls.length} token ${result.token} sent ${result.sent} codes ${codes || 'none'}`)
-    if (result.token !== 200) {
-      return NextResponse.json({ error: 'Google sign-in failed', token: result.token, planned: urls.length }, { status: 502 })
-    }
-    return NextResponse.json({ ok: true, planned: urls.length, sent: result.sent, codes: result.codes, stoppedAt: result.stoppedAt })
+    console.log(`cron/google-indexing: sites ${siteLine} planned ${urls.length} sent ${result.sent} codes ${codes || 'none'}`)
+    return NextResponse.json({ ok: true, sites, planned: urls.length, sent: result.sent, codes: result.codes, stoppedAt: result.stoppedAt })
   } catch (err: unknown) {
     console.error('cron/google-indexing: fatal error', errorCode(err))
     reportServerError('google indexing run failed', err, { area: 'cron' })

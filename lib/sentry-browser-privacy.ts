@@ -70,6 +70,7 @@ export const PUBLIC_API_SEGMENTS: readonly string[] = [
   'cron',
   'eticpa',
   'firms-application',
+  'google-site-file',
   'health',
   'help-request',
   'ingest',
