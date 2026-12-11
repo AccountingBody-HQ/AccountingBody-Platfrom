@@ -206,7 +206,12 @@ describe('newsletter forms', () => {
     expect(subscribers()[0]).toMatchObject({ status: 'pending', source: 'footer' })
     const link = /href="(https:\/\/accountingbody\.com\/api\/confirm-subscription\?token=[^"]+)"/.exec(confirmations()[0].html)?.[1] ?? ''
     expect(new URL(link).searchParams.get('token')).toMatch(/^[A-Za-z0-9_-]{43}$/)
-    expect(link).not.toContain('ada')
+    // Fixed checks only: the token is random, so a bare 'ada' can appear by chance (FT-1).
+    expect(link.toLowerCase()).not.toContain('ada@')
+    expect(link.toLowerCase()).not.toContain('ada%40')
+    expect(link.toLowerCase()).not.toContain('example.com')
+    expect(link).not.toContain('@')
+    expect(link).not.toContain('%40')
   })
 })
 

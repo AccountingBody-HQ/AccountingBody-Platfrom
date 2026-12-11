@@ -146,12 +146,19 @@ describe('newsletter sign-up', () => {
     await run()
     const hrefs = Array.from(sent[0].html.matchAll(/href="([^"]+)"/g), (m) => m[1])
     expect(hrefs).toHaveLength(3)
+    // Fixed checks only: each link holds a random token, and a bare short
+    // substring such as 'ada' can turn up in it by chance (FT-1).
     for (const href of hrefs) {
-      expect(href.toLowerCase()).not.toContain('ada')
+      expect(href.toLowerCase()).not.toContain('ada@')
+      expect(href.toLowerCase()).not.toContain('ada%40')
+      expect(href.toLowerCase()).not.toContain('example.com')
       expect(href).not.toContain('@')
       expect(href).not.toContain('%40')
     }
-    for (const line of logs) expect(line).not.toContain('ada')
+    for (const line of logs) {
+      expect(line.toLowerCase()).not.toContain('ada@')
+      expect(line.toLowerCase()).not.toContain('example.com')
+    }
   })
 })
 
