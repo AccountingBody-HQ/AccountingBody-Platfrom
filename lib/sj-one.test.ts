@@ -662,7 +662,7 @@ describe('G5 the cron route', () => {
 describe('G6 vercel.json', () => {
   const config = () => JSON.parse(read('vercel.json')) as { crons: unknown[]; headers: unknown }
 
-  it('the six crons unchanged in order, then the nightly similar-jobs run at 03:04 UTC', () => {
+  it('the six crons unchanged in order, then the nightly similar-jobs run at 03:04 UTC, then the daily Google notice (FI-2)', () => {
     expect(config().crons).toStrictEqual([
       { path: '/api/cron/expire-jobs', schedule: '0 6 * * *' },
       { path: '/api/ingest/orchestrator', schedule: '*/15 * * * *' },
@@ -671,8 +671,9 @@ describe('G6 vercel.json', () => {
       { path: '/api/cron/prune-expired-jobs', schedule: '30 7 * * *' },
       { path: '/api/cron/prune-import-logs', schedule: '45 7 * * *' },
       { path: '/api/cron/similar-jobs', schedule: '4 3 * * *' },
+      { path: '/api/cron/google-indexing', schedule: '17 8 * * *' },
     ])
-    expect(read('vercel.json')).toContain('    { "path": "/api/cron/similar-jobs", "schedule": "4 3 * * *" }\n  ],')
+    expect(read('vercel.json')).toContain('    { "path": "/api/cron/similar-jobs", "schedule": "4 3 * * *" },\n    { "path": "/api/cron/google-indexing", "schedule": "17 8 * * *" }\n  ],')
   })
 
   it('the headers block is exactly as on main (fingerprint pinned at fb4d411)', () => {
