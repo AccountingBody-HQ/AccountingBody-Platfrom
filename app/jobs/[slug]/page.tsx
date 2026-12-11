@@ -18,6 +18,8 @@ import { JobPostingStructuredData } from './structured-data'
 import { ApplyBarWithSticky } from './ApplyBarWithSticky'
 import { BackToListingsLink } from './BackToListingsLink'
 import { ShareButton } from './ShareButton'
+import { SaveJobButton } from './SaveJobButton'
+import { stripTrailingBoardTag, workModeLabel } from '@/lib/job-display'
 import { PageHeader } from '@/components/page/PageHeader'
 
 export const dynamic = 'force-dynamic'
@@ -32,6 +34,8 @@ const getCachedJob = cache(async (slug: string) => getJobBySlug(slug))
 
 interface ResolvedJob {
   job: Job
+  // The stored description's length decides noindex (D321), as before.
+  storedDescriptionLength: number
   isEthioTax: boolean
 }
 
@@ -47,7 +51,17 @@ async function resolveJob(slug: string): Promise<ResolvedJob | null> {
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   const platform = isEthioTax ? 'et' : 'ab'
   if (!job.platform.includes(platform)) return null
-  return { job, isEthioTax }
+  // Shown text without a job board's trailing reference tag (RJ-1, D472);
+  // the stored row is unchanged.
+  return {
+    job: {
+      ...job,
+      description: stripTrailingBoardTag(job.description),
+      excerpt: job.excerpt === null ? null : stripTrailingBoardTag(job.excerpt),
+    },
+    storedDescriptionLength: job.description.length,
+    isEthioTax,
+  }
 }
 
 export async function generateMetadata({
@@ -58,7 +72,7 @@ export async function generateMetadata({
   const { slug } = await params
   const resolved = await resolveJob(slug)
   if (!resolved) return { title: 'Page Not Found' }
-  const { job } = resolved
+  const { job, storedDescriptionLength } = resolved
   const lifecycle = getJobLifecycleState(job)
 
   // No manual brand suffix here — the root layout's title.template ('%s |
@@ -86,7 +100,7 @@ export async function generateMetadata({
     // CLOSED_NOINDEX_AFTER_DAYS (lib/jobs.ts); open and recently closed jobs
     // stay indexable (owner decision D55). A job whose stored description is
     // under SHORT_DESCRIPTION_CHARS is noindex too (owner decision D321).
-    robots: lifecycle === 'closed_noindex' || job.description.length < SHORT_DESCRIPTION_CHARS
+    robots: lifecycle === 'closed_noindex' || storedDescriptionLength < SHORT_DESCRIPTION_CHARS
       ?{ index: false, follow: true }
       : { index: true, follow: true },
   }
@@ -166,7 +180,7 @@ export default async function JobDetailPage({
   const headerFacts = [
     seniority,
     empLabel,
-    job.location_remote ? 'Remote' : 'On-site',
+    workModeLabel(job),
     `Posted ${formatRelativeDate(postedDate)}`,
   ].filter((fact): fact is string => Boolean(fact))
 
@@ -216,25 +230,31 @@ export default async function JobDetailPage({
             {/* 1. Top bar */}
             <div className="flex items-center justify-between pb-6">
               <BackToListingsLink />
-              <ShareButton url={shareUrl} jobTitle={displayTitle} brandColor={brandColor} />
-            </div>
-
-            {/* 2. Decision card: the salary (the facts are in the header). */}
-            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 md:p-8">
-              <div className="flex items-baseline gap-2 flex-wrap">
-                <span
-                  className={`font-display text-[clamp(34px,6.4vw,44px)] leading-none tracking-[-0.02em] ${salary ? 'text-gold-600' : 'text-slate-500'}`}
-                >
-                  {salary ?? 'Salary not listed'}
-                </span>
-                {salary && <span className="text-[14.5px] text-slate-500">a year</span>}
-                {salary && job.salary_is_predicted && (
-                  <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-gold-50 text-gold-600 border border-gold-200">
-                    Estimated, not confirmed by the employer
-                  </span>
-                )}
+              <div className="flex items-center gap-2">
+                {isOpen && <SaveJobButton jobId={job.id} jobTitle={displayTitle} brandColor={brandColor} />}
+                <ShareButton url={shareUrl} jobTitle={displayTitle} brandColor={brandColor} />
               </div>
             </div>
+
+            {/* 2. Decision card: the salary (the facts are in the header).
+                No salary → one quiet line instead of a big card (RJ-1, D472). */}
+            {salary ? (
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 md:p-8">
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="font-display text-[clamp(34px,6.4vw,44px)] leading-none tracking-[-0.02em] text-gold-600">
+                    {salary}
+                  </span>
+                  <span className="text-[14.5px] text-slate-500">a year</span>
+                  {job.salary_is_predicted && (
+                    <span className="text-2xs font-semibold px-2 py-0.5 rounded-full bg-gold-50 text-gold-600 border border-gold-200">
+                      Estimated, not confirmed by the employer
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[15px] text-slate-500">Salary not listed</p>
+            )}
 
             {/* Closed notice (owner decision D55), positioned above the
                 description. */}
