@@ -14,7 +14,7 @@ describe('function region', () => {
     expect(config.regions).toStrictEqual(['dub1'])
   })
 
-  it('the seven crons are unchanged', () => {
+  it('the seven crons are unchanged, then the daily Google notice (FI-2)', () => {
     expect(config.crons).toStrictEqual([
       { path: '/api/cron/expire-jobs', schedule: '0 6 * * *' },
       { path: '/api/ingest/orchestrator', schedule: '*/15 * * * *' },
@@ -23,6 +23,7 @@ describe('function region', () => {
       { path: '/api/cron/prune-expired-jobs', schedule: '30 7 * * *' },
       { path: '/api/cron/prune-import-logs', schedule: '45 7 * * *' },
       { path: '/api/cron/similar-jobs', schedule: '4 3 * * *' },
+      { path: '/api/cron/google-indexing', schedule: '17 8 * * *' },
     ])
   })
 
@@ -35,6 +36,6 @@ describe('function region', () => {
     const lines = text.split('\n')
     const line = '  "regions": ["dub1"],'
     expect(lines.filter((x) => x === line)).toHaveLength(1)
-    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('c333bf786950054aca5ae357e5a9a48d9e475e724603a97e8d2a79b005bb299a')
+    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('bdb4b27ff2409b5fe14f040b9dcd97920e20671f4602c258f2406f086a55c028')
   })
 })

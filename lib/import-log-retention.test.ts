@@ -465,7 +465,7 @@ describe('import log clean-up problems', () => {
 describe('import log clean-up setup', () => {
   const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 
-  it('runs nightly at 07:45 UTC after the other scheduled routes', () => {
+  it('runs nightly at 07:45 UTC after the other clean-up routes (the daily Google notice, FI-2, runs at 08:17)', () => {
     expect((JSON.parse(read('vercel.json')) as { crons: unknown[] }).crons).toStrictEqual([
       { path: '/api/cron/expire-jobs', schedule: '0 6 * * *' },
       { path: '/api/ingest/orchestrator', schedule: '*/15 * * * *' },
@@ -474,6 +474,7 @@ describe('import log clean-up setup', () => {
       { path: '/api/cron/prune-expired-jobs', schedule: '30 7 * * *' },
       { path: '/api/cron/prune-import-logs', schedule: '45 7 * * *' },
       { path: '/api/cron/similar-jobs', schedule: '4 3 * * *' },
+      { path: '/api/cron/google-indexing', schedule: '17 8 * * *' },
     ])
   })
 

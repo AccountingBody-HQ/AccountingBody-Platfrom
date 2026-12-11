@@ -331,7 +331,7 @@ describe('G6 scope: only the planned lines change', () => {
 
   it.each([
     // B3 (D325): the function region line (lib/function-region.test.ts).
-    ['vercel.json', 'a9296250253e5c077d85ce411dbac37227a456aa3db2813632c54b2e49a568ec'],
+    ['vercel.json', 'cc0b764d80c01c5bbe4c38b9a779f64eef4ea6155b69bedc1f29845b54109513'],
     ['middleware.ts', 'd93412b73d16b115b288ab6d78999e2f3982a3485ada3c135a7c70122b14e92c'],
     // BP-2 (B): getAdminPath treats an empty ADMIN_PATH like unset.
     ['lib/middleware-logic.ts', 'e0378e7b89ad5007cf928664444f0d322620a534051d96fcb63421854f130612'],

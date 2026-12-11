@@ -1797,6 +1797,76 @@ export async function expireJob(id: string): Promise<void> {
 // Used by the daily expiry run: closes the listed jobs that are still active
 // in one update and returns the ids it closed. Jobs closed already are left
 // as they are.
+// ── Google Indexing API candidates (FI-2, D484) ─────────────────────────────
+// The daily Google notice (app/api/cron/google-indexing) reads, flat and
+// small, the jobs whose public page changed in the last window: jobs that
+// went live (published_at, which approval sets to now) and jobs that closed
+// (closed_at). Only pages the sitemaps list or listed (no brief description,
+// D321). Each list is capped; the caller orders and budgets them.
+export const GOOGLE_INDEXING_COLUMNS = 'id, slug, source, platform, canonical_owner, quality_flags'
+
+export type GoogleIndexingCandidate = {
+  id: string
+  slug: string
+  source: string
+  platform: string[] | null
+  canonical_owner: string | null
+  quality_flags: string[] | null
+}
+
+export async function getGoogleIndexingCandidates(
+  sinceIso: string,
+  nowMs: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<{ opened: GoogleIndexingCandidate[]; closedEmployer: GoogleIndexingCandidate[]; closedImported: GoogleIndexingCandidate[] }> {
+  const supabase = getSupabase('cron')
+  // Live now and published in the window, newest first (idx_jobs_active_platform).
+  let opened = supabase
+    .from('jobs')
+    .select(GOOGLE_INDEXING_COLUMNS)
+    .eq('status', 'active')
+    .gte('published_at', sinceIso)
+    .or(NOT_BRIEF_FILTER)
+    .or(openJobsExpiryFilter(nowMs))
+    .order('published_at', { ascending: false })
+    .limit(limit)
+  // Employer jobs closed in the window (idx_jobs_source).
+  let closedEmployer = supabase
+    .from('jobs')
+    .select(GOOGLE_INDEXING_COLUMNS)
+    .eq('source', 'employer')
+    .in('status', ['expired', 'closed'])
+    .gte('closed_at', sinceIso)
+    .or(NOT_BRIEF_FILTER)
+    .order('closed_at', { ascending: false })
+    .limit(limit)
+  // Imported jobs closed by the expiry run in the window (idx_jobs_retention_due).
+  let closedImported = supabase
+    .from('jobs')
+    .select(GOOGLE_INDEXING_COLUMNS)
+    .eq('status', 'expired')
+    .neq('source', 'employer')
+    .gte('closed_at', sinceIso)
+    .or(NOT_BRIEF_FILTER)
+    .order('closed_at', { ascending: false })
+    .limit(limit)
+  if (signal) {
+    opened = opened.abortSignal(signal)
+    closedEmployer = closedEmployer.abortSignal(signal)
+    closedImported = closedImported.abortSignal(signal)
+  }
+  const [a, b, c] = await Promise.all([opened, closedEmployer, closedImported])
+  for (const r of [a, b, c]) {
+    if (r.error) throw readProblem('google indexing candidates read failed', r.error)
+  }
+  return {
+    opened: (a.data ?? []) as GoogleIndexingCandidate[],
+    closedEmployer: (b.data ?? []) as GoogleIndexingCandidate[],
+    closedImported: (c.data ?? []) as GoogleIndexingCandidate[],
+  }
+}
+
 export async function expireJobsByIds(ids: string[], at: Date, signal?: AbortSignal): Promise<string[]> {
   if (ids.length === 0) return []
   const supabase = getSupabase('cron')

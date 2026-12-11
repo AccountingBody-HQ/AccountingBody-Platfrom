@@ -324,7 +324,7 @@ describe('G6 nothing else changed', () => {
     ['lib/middleware-logic.ts', 'e0378e7b89ad5007cf928664444f0d322620a534051d96fcb63421854f130612'],
     ['middleware.ts', 'd93412b73d16b115b288ab6d78999e2f3982a3485ada3c135a7c70122b14e92c'],
     // B3 (D325): the function region line (lib/function-region.test.ts).
-    ['vercel.json', 'a9296250253e5c077d85ce411dbac37227a456aa3db2813632c54b2e49a568ec'],
+    ['vercel.json', 'cc0b764d80c01c5bbe4c38b9a779f64eef4ea6155b69bedc1f29845b54109513'],
     // B2 (D320): two redirects for the one course with a new address; Search Console fix (D409): five old practice-set addresses.
     ['next.config.mjs', 'bbad359a0aaecc1988a9614fe0917d366205830ac071af0877950d2cc5695f29'],
     ['sentry.server.config.ts', '7606957e849e77260a359d7166ab7e42b71e4ef8a505e7d84a84897c7fe016ae'],
