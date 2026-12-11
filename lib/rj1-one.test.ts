@@ -60,8 +60,8 @@ describe('the importer', () => {
     expect(job.description).toBe('Manage a client portfolio and ensure statutory compliance.')
     expect(job.excerpt ?? '').not.toContain('Ljbffr')
   })
-  it('keeps every other description exactly as before', () => {
-    expect(run('<p>Own the ledgers.</p><ul><li>Close</li><li>Report</li></ul>').description).toBe('Own the ledgers.\n Close\n Report')
+  it('keeps every other description exactly as before (list items keep a bullet since RJ-2, D476)', () => {
+    expect(run('<p>Own the ledgers.</p><ul><li>Close</li><li>Report</li></ul>').description).toBe('Own the ledgers.\n \n• Close\n\n• Report')
   })
 })
 

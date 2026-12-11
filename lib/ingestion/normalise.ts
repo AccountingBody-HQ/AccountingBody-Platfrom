@@ -249,6 +249,8 @@ function stripHtml(html: string): string {
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n')
     .replace(/<\/li>/gi, '\n')
+    // A list item keeps a bullet, so the job page can show the list (RJ-2).
+    .replace(/<li\b[^>]*>/gi, '\n• ')
     .replace(/<\/h[1-6]>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&amp;/g, '&')
