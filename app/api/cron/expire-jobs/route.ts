@@ -3,6 +3,8 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { getExpiringJobs, expireJobsByIds } from '@/lib/jobs'
 import { sendJobExpiredEmail, sendJobExpiryWarningEmail } from '@/lib/jobEmails'
 import { reportServerError } from '@/lib/report-error'
+import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
+import type { Job } from '@/lib/jobs'
 import { RESET_END_MS, jobExpiryMaxPerRun, problemCode, reportableProblem, runJobExpiry, untilEnd } from '@/lib/job-expiry'
 
 export const dynamic = 'force-dynamic'
@@ -32,6 +34,10 @@ export async function GET(req: NextRequest) {
 
   let expired = 0
   let warned = 0
+  // The jobs read for closing, and the public addresses of those closed, for
+  // IndexNow (FI-1).
+  const readForClosing = new Map<string, Job>()
+  const closedUrls: (string | null)[] = []
 
   try {
     // 1–4. Close jobs past their expiry and send the emails (lib/job-expiry.ts).
@@ -41,14 +47,27 @@ export async function GET(req: NextRequest) {
     const run = await runJobExpiry({
       now: () => Date.now(),
       maxClosed: jobExpiryMaxPerRun(process.env.JOB_EXPIRY_MAX_PER_RUN),
-      readPage: (step, page) =>
-        step === 'expire' ? getExpiringJobs(0, page) : getExpiringJobs(7, { ...page, fromDays: 6, withImpressions: true }),
-      closeIds: expireJobsByIds,
+      readPage: async (step, page) => {
+        if (step !== 'expire') return getExpiringJobs(7, { ...page, fromDays: 6, withImpressions: true })
+        const rows = await getExpiringJobs(0, page)
+        for (const row of rows) readForClosing.set(row.id, row)
+        return rows
+      },
+      closeIds: async (ids, at, signal) => {
+        const closed = await expireJobsByIds(ids, at, signal)
+        for (const id of closed) {
+          const job = readForClosing.get(id)
+          if (job) closedUrls.push(jobIndexNowUrl(job))
+        }
+        return closed
+      },
       sendExpired: (job) => sendJobExpiredEmail(job),
       sendWarning: (job) => sendJobExpiryWarningEmail(job, job.manage_token ?? ''),
     })
     expired = run.expired
     warned = run.warned
+    // Tell IndexNow about the closed jobs, after the answer (never fails the run).
+    queueIndexNow(closedUrls)
     if (run.closeFailed) console.error('cron/expire-jobs: failed to expire jobs', problemCode(run.problem), expired)
     if (run.emailCapReached) console.warn('cron/expire-jobs: email cap reached', run.emails)
 

@@ -4,6 +4,7 @@ import { getJobByManageToken, closeJobByManageToken, type Job, type JobStatus } 
 import { reportServerError } from '@/lib/report-error'
 import { brandName, compactBrandName, isEthioTaxJobPlatform } from '@/lib/brand'
 import { errorCode } from '@/lib/recycle-bin'
+import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -101,6 +102,7 @@ export async function POST(req: NextRequest) {
     } catch (emailErr: unknown) {
       console.error('jobs/manage POST: withdrawal email failed (non-fatal):', errorCode(emailErr))
     }
+    if (existing.status === 'active') queueIndexNow([jobIndexNowUrl(job)])
 
     return NextResponse.json({ success: true, job: toPublicJob(job) })
   } catch (err: unknown) {

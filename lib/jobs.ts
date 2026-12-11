@@ -1321,10 +1321,10 @@ export const getCachedActiveJobCountries = cache(async (platform: string): Promi
   return list
 })
 
-// Columns the daily expiry run uses: the paging key, the email rules and the
-// fields its two emails show.
+// Columns the daily expiry run uses: the paging key, the email rules, the
+// fields its two emails show and the job's public address (IndexNow, FI-1).
 export const EXPIRY_RUN_COLUMNS: string =
-  'id, expires_at, source, employer_email, employer_name, title, company_name, platform, manage_token, impression_count'
+  'id, expires_at, source, employer_email, employer_name, title, company_name, platform, manage_token, impression_count, slug, canonical_owner, quality_flags'
 
 // The position after the last row of a page: rows come oldest first, and
 // rows with the same expiry time in id order.

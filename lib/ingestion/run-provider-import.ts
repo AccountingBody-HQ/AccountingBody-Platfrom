@@ -30,6 +30,7 @@ import { validate } from '@/lib/ingestion/validate'
 import { computeQualityMetrics, type QualityMetrics } from '@/lib/ingestion/quality'
 import { deriveAlertState, maybeSendProviderAlert } from '@/lib/provider-alerts'
 import { reportServerError } from '@/lib/report-error'
+import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
 
 export type ImportTrigger = 'cron' | 'manual'
 
@@ -207,6 +208,8 @@ async function importProvider(slug: string, trigger: ImportTrigger): Promise<Pro
     const supabase = getSupabase()
     let insertedCount = 0
     const insertErrors: string[] = []
+    // The public addresses of the jobs this run added, for IndexNow (FI-1).
+    const addedUrls: (string | null)[] = []
 
     // Batch insert — BATCH_SIZE jobs per round-trip to avoid timeouts
     for (let i = 0; i < toInsert.length; i += BATCH_SIZE) {
@@ -329,12 +332,17 @@ async function importProvider(slug: string, trigger: ImportTrigger): Promise<Pro
             }
           } else {
             insertedCount++
+            addedUrls.push(jobIndexNowUrl({ ...job, slug: rowSlug }))
           }
         }
       } else {
         // data can be null even on success (e.g. if .select() returns nothing) —
         // only count confirmed inserted rows here, never fall back to batch.length.
         insertedCount += data?.length ?? 0
+        // A batch insert succeeds or fails as a whole.
+        if (data && data.length === batch.length) {
+          for (const job of batch) addedUrls.push(jobIndexNowUrl(job))
+        }
       }
     }
 
@@ -402,6 +410,9 @@ async function importProvider(slug: string, trigger: ImportTrigger): Promise<Pro
       console.error('[ingest] provider alert failed:', shortCode(alertErr))
       // do NOT rethrow — ingestion must proceed regardless
     }
+
+    // Tell IndexNow about the added jobs, after the answer (never fails the run).
+    queueIndexNow(addedUrls)
 
     // Cap the error list in the response payload only — logProviderError
     // above already logged every single one.

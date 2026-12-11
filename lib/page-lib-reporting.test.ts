@@ -652,6 +652,8 @@ const LOG_ONLY: Record<string, string> = {
   'lib/personal-data.ts:erasePerson': 'the admin gets the honest partial answer; table and code only, never the address',
   'lib/subjects-http.ts:countNotes': 'the Subjects screen shows no count for that subject (never a false 0); logged with its code only',
   'lib/data-retention.ts:logRule': 'one line per clean-up rule: rule, mode, counts and an error code only; the cron answer carries the same',
+  'lib/indexnow.ts:sendIndexNow': 'one line per IndexNow request: host, count and status code only; a failed notice changes nothing on the site',
+  'lib/indexnow.ts:queueIndexNow': 'the notice was not queued; nothing on the site depends on it',
 }
 
 describe('log lines in server pages and shared code', () => {

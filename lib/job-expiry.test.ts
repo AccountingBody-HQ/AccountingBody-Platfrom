@@ -502,7 +502,7 @@ describe('job expiry paging', () => {
     await run()
     const read = jobReads()[0]
     expect(param(read, 'select')).toStrictEqual([
-      'id,expires_at,source,employer_email,employer_name,title,company_name,platform,manage_token,impression_count',
+      'id,expires_at,source,employer_email,employer_name,title,company_name,platform,manage_token,impression_count,slug,canonical_owner,quality_flags',
     ])
     expect(param(read, 'status')).toStrictEqual(['eq.active'])
     expect(param(read, 'expires_at')).toStrictEqual(['not.is.null', `lte.${new Date(NOW).toISOString()}`])
