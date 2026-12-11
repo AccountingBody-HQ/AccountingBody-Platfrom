@@ -19,7 +19,7 @@ import { ApplyBarWithSticky } from './ApplyBarWithSticky'
 import { BackToListingsLink } from './BackToListingsLink'
 import { ShareButton } from './ShareButton'
 import { SaveJobButton } from './SaveJobButton'
-import { stripTrailingBoardTag, workModeLabel } from '@/lib/job-display'
+import { describeDescription, stripTrailingBoardTag, workModeLabel, type DescriptionItem } from '@/lib/job-display'
 import { PageHeader } from '@/components/page/PageHeader'
 
 export const dynamic = 'force-dynamic'
@@ -106,6 +106,16 @@ export async function generateMetadata({
   }
 }
 
+// A description line with an optional bold lead label ("Label: text").
+function LeadText({ item }: { item: DescriptionItem }) {
+  if (item.lead === null) return <>{item.text}</>
+  return (
+    <>
+      <strong className="font-semibold text-navy-950">{item.lead}:</strong> {item.text}
+    </>
+  )
+}
+
 function SkillList({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null
   return (
@@ -173,7 +183,8 @@ export default async function JobDetailPage({
   // unreachable in practice — kept defensively rather than assuming that
   // constraint never changes.
   const bodyText = job.description || job.excerpt || ''
-  const paragraphs = bodyText.split('\n').map(p => p.trim()).filter(Boolean)
+  // Headings, lists and bold lead labels from the plain text (RJ-2).
+  const blocks = describeDescription(bodyText)
   const locationDisplay = formatJobLocation(job.location_text, job.location_country)
   // The detail header's facts row (PAGE STANDARD, D460): each fact only
   // when present, exactly the values the decision card's row showed.
@@ -277,9 +288,19 @@ export default async function JobDetailPage({
             <div className="mt-10">
               <h2 className="font-display font-medium text-[21px] text-navy-950 mb-3">About this role</h2>
               <div className="max-w-[62ch] space-y-4">
-                {paragraphs.map((para, i) => (
-                  <p key={i} className="text-[16.5px] leading-[1.72] text-slate-700">{para}</p>
-                ))}
+                {blocks.map((block, i) =>
+                  block.kind === 'heading' ? (
+                    <h3 key={i} className="pt-3 font-semibold text-[17px] leading-snug text-navy-950">{block.text}</h3>
+                  ) : block.kind === 'list' ? (
+                    <ul key={i} className="list-disc pl-5 space-y-2 marker:text-slate-500">
+                      {block.items.map((item, j) => (
+                        <li key={j} className="text-[16.5px] leading-[1.72] text-slate-700"><LeadText item={item} /></li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p key={i} className="text-[16.5px] leading-[1.72] text-slate-700"><LeadText item={block} /></p>
+                  ),
+                )}
               </div>
               {/* Only true for employer-posted jobs' own routed apply flow —
                   an 'external' listing's description is a summary of the
