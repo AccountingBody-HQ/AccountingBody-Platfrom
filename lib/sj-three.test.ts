@@ -31,7 +31,9 @@ const SALARY_CLASS = [
 // Re-pinned from 'b9bef8f36c3f90a6' by B2 (D321: the robots rule for very
 // short descriptions). Re-pinned from 'dfa25c1fc856c22f' by W2-2 (D466: the
 // PAGE STANDARD detail header; 342 lines, 16,226 bytes with SJ-3's addition).
-const BEFORE_SHA16 = '0bfdee28dd96987c'
+// Re-pinned from '0bfdee28dd96987c' by RJ-1 (D473: work-mode label, no-salary
+// line, Save button, trailing board tag; 362 lines, 17,106 bytes with SJ-3's addition).
+const BEFORE_SHA16 = '4fe1214cf06ef438'
 
 function similarBlock(src: string): string {
   const start = src.indexOf('Similar current roles')

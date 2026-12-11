@@ -65,7 +65,8 @@ describe('the job page source', () => {
     expect(src).toContain('eyebrow={displayCompany}')
     expect(src).toContain('intro={locationDisplay}')
     expect(src).toContain('facts={headerFacts}')
-    expect(src).toContain("    job.location_remote ? 'Remote' : 'On-site',\n    `Posted ${formatRelativeDate(postedDate)}`,\n")
+    // RJ-1 (D473): the work-mode fact comes from workModeLabel (Remote / Hybrid / On-site).
+    expect(src).toContain('    workModeLabel(job),\n    `Posted ${formatRelativeDate(postedDate)}`,\n')
     expect(count(src, '<h1')).toBe(0)
   })
   it('the initials square and the in-card fact labels are gone', () => {

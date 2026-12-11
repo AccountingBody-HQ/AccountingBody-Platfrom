@@ -1,6 +1,7 @@
 import type { RawJob } from '../adapters/types'
 import type { JobProvider } from '../providers'
 import { COUNTRY_CODES, COUNTRY_KEYS } from './countries'
+import { stripTrailingBoardTag } from '../job-display'
 
 // ── Safe integer parsing for salary_min / salary_max (Postgres integer columns) ──
 // Guarantees the result is either null or a finite, rounded integer — never NaN,
@@ -610,7 +611,8 @@ export function normalise(rawJob: RawJob, provider: JobProvider): NormalisedJob 
   }
 
   const rawDescription = String(resolvePath(rawJob, mapping.description ?? '') ?? '')
-  const description = stripHtml(rawDescription)
+  // A job board's trailing reference tag (e.g. "J-18808-Ljbffr") is not kept (RJ-1, D472).
+  const description = stripTrailingBoardTag(stripHtml(rawDescription))
 
   const qualificationsRequired = extractQualifications(title, description)
 

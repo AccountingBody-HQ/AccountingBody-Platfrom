@@ -39,6 +39,7 @@ import {
 } from './urlState'
 import { Pagination, PrevNextPagination } from '@/components/Pagination'
 import { useSavedJobs } from '@/app/jobs/saved/useSavedJobs'
+import { stripTrailingBoardTag } from '@/lib/job-display'
 import { parseTotal, summariseResults } from './resultsSummary'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { brandText } from '@/lib/et-wording'
@@ -632,7 +633,7 @@ function JobCard({ job, saved, pending, onSave, now }: {
           always-present flexible slot. */}
       <div className="hidden md:block md:flex-1">
         {job.excerpt && (
-          <p className="text-sm leading-relaxed line-clamp-2 mb-3 text-slate-500">{job.excerpt}</p>
+          <p className="text-sm leading-relaxed line-clamp-2 mb-3 text-slate-500">{stripTrailingBoardTag(job.excerpt)}</p>
         )}
       </div>
 
