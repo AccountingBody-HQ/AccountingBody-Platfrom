@@ -10,6 +10,8 @@ import type { Subject } from '@/lib/subjects-rules'
 import { getRequestBrand } from '@/lib/brand-server'
 import { ownerCanonical } from '@/lib/canonical'
 import { OTHER_KEY, groupAlphabetically, pickLetter, letterHref } from '@/lib/study-letter'
+import { PageHeader } from '@/components/page/PageHeader'
+import { EmptyState } from '@/components/page/EmptyState'
 
 // One read per request, shared by generateMetadata and the page: the
 // address's row in the subjects list, then its notes (an exam body's notes by
@@ -47,7 +49,7 @@ function LetterBar({ keys, letters, chosen, category, defaultKey }: { keys: stri
   return (
     <div className="container-site py-3">
       <div className="flex items-center gap-1 flex-wrap">
-        <span className="text-xs font-semibold text-slate-400 mr-2 shrink-0">Jump to:</span>
+        <span className="text-xs font-semibold text-slate-500 mr-2 shrink-0">Jump to:</span>
         {keys.map(l => {
           const base = 'w-7 h-7 rounded flex items-center justify-center text-xs font-bold transition-colors'
           if (!letters.includes(l)) {
@@ -118,31 +120,17 @@ export default async function CategoryPage({ params, searchParams }: { params: P
 
   return (
     <div>
-      <section className="relative overflow-hidden bg-navy-950 py-16 md:py-20">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[80%] opacity-20" style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #3a4f9a) 0%, transparent 70%)' }} />
-        </div>
-        <div className="container-site relative z-10">
-          <nav className="flex items-center gap-2 text-white/70 text-sm mb-8 flex-wrap">
-            <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-            <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <Link href="/study" className="text-white/70 hover:text-white transition-colors">Study</Link>
-            <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-white/70">{meta.name}</span>
-          </nav>
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6">
-            <div>
-              <span className={`inline-block text-sm font-bold px-3 py-1 rounded-md mb-4 ${meta.badgeBg} ${meta.badgeText}`}>{meta.name}</span>
-              <h1 className="font-display text-white text-4xl md:text-5xl leading-tight mb-3" style={{ letterSpacing: '-0.02em' }}>{meta.name} Study Notes</h1>
-              <p className="text-white/60 text-lg leading-relaxed max-w-xl">{meta.description}</p>
-            </div>
-            <div className="shrink-0 text-right">
-              <p className="font-display text-4xl text-white">{articles.length.toLocaleString()}</p>
-              <p className="text-white/70 text-sm">articles &amp; study notes</p>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Detail header (PAGE STANDARD, W3-1): the count moves into the facts row. The
+          band colour comes from CSS, so the page still reads the brand only for ETICPA addresses. */}
+      <PageHeader
+        kind="detail"
+        brandFromCss
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Study', href: '/study' }, { label: meta.name }]}
+        eyebrow={row?.kind === 'exam-body' ? 'Qualification' : 'Subject'}
+        title={`${meta.name} Study Notes`}
+        intro={meta.description}
+        facts={articles.length > 0 ? [`${articles.length.toLocaleString('en-GB')} ${articles.length === 1 ? 'study note' : 'study notes'}`, 'A–Z by title', 'Free, no sign-up'] : ['Free, no sign-up']}
+      />
 
       {/* The letters, at the top (pinned under the site's fixed header while the
           list scrolls; it used to pin at the very top, behind that header) and,
@@ -156,13 +144,21 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       <section className="section bg-slate-50">
         <div className="container-site">
           {articles.length === 0 ? (
-            <div className="max-w-md mx-auto text-center py-20">
-              <div className="w-16 h-16 rounded-2xl bg-navy-50 flex items-center justify-center mx-auto mb-6">
-                <svg className="w-8 h-8 text-navy-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="1.75" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
-              </div>
-              <h2 className="font-display text-2xl text-navy-950 mb-3">Articles coming soon</h2>
-              <p className="text-slate-500 text-base leading-relaxed mb-8">We are publishing study notes for {meta.name} shortly.</p>
-              <Link href="/study" className="inline-flex items-center gap-2 h-11 px-6 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors">Back to Study</Link>
+            <div className="max-w-3xl mx-auto">
+              <EmptyState
+                icon={<svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="1.75" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>}
+                title="Study notes coming soon"
+                text={`We are publishing study notes for ${meta.name} shortly. Meanwhile, everything below is free and open now.`}
+                action={{ label: 'Back to Study', href: '/study' }}
+                linksLabel="Also useful"
+                links={[
+                  { label: 'Practice Questions', href: '/practice-questions' },
+                  // /mock-exams forwards to /study/mock-exams on EthioTax, so this page needs no brand read.
+                  { label: 'Mock Exams', href: '/mock-exams' },
+                  { label: 'Free Courses', href: '/free-courses' },
+                  { label: 'Accounting Dictionary', href: '/dictionary' },
+                ]}
+              />
             </div>
           ) : (
             <div className="space-y-12">
@@ -173,7 +169,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
                       <span className="font-display text-xl text-white font-bold" translate="no">{letter}</span>
                     </div>
                     <div className="h-px flex-1 bg-slate-200" />
-                    <span className="text-xs text-slate-400 font-medium shrink-0">{groupArticles.length} {groupArticles.length === 1 ? 'article' : 'articles'}</span>
+                    <span className="text-xs text-slate-500 font-medium shrink-0">{groupArticles.length} {groupArticles.length === 1 ? 'study note' : 'study notes'}</span>
                   </div>
                   <div className="bg-white rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
                     {groupArticles.map(article => {
@@ -190,7 +186,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
                               {article.excerpt && <p className="text-xs text-slate-500 mt-0.5 line-clamp-1 leading-relaxed">{article.excerpt}</p>}
                             </div>
                           </div>
-                          <div className="flex items-center gap-4 shrink-0 text-xs text-slate-400">
+                          <div className="flex items-center gap-4 shrink-0 text-xs text-slate-500">
                             {article.read_time && <span className="hidden sm:block">{article.read_time} min</span>}
                             {formattedDate && <span className="hidden">{formattedDate}</span>}
                             <svg className="w-4 h-4 text-slate-500 group-hover:text-navy-400 group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>

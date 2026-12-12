@@ -85,6 +85,21 @@ vi.mock('@/lib/dictionary-articles', async (importOriginal) => ({
   getDictionaryArticlesByCategory: vi.fn(async () => D.terms),
 }))
 vi.mock('@/lib/legacy-renamed-path', () => ({ resolveLegacyRenamedPath: vi.fn(async () => null) }))
+// The mock exam pages read the subjects list; without this the read goes to the
+// network (CI has a placeholder database address) and can outlast the test's
+// time limit. The list is the one the pages fall back to when the table cannot
+// be read, so the pages render exactly as before (W3-1; CI run 48975032889).
+vi.mock('@/lib/subjects', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/subjects')>()
+  const rules = await import('@/lib/subjects-rules')
+  return { ...real, readSubjects: vi.fn(async () => rules.sortSubjects(rules.BUILT_IN_SUBJECTS)) }
+})
+// The practice set page reads its explainer links the same way; a failed read
+// gives no links, which is what the page showed here before.
+vi.mock('@/lib/explainer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/explainer')>()),
+  getPublicExplainerLinks: vi.fn(async () => []),
+}))
 
 import * as ReactModule from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'

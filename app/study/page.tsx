@@ -9,6 +9,7 @@ import { JobsRecruitmentSection } from '@/components/JobsRecruitmentSection'
 import { ownerCanonical } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'
 import { brandText } from '@/lib/et-wording'
+import { PageHeader } from '@/components/page/PageHeader'
 
 export const revalidate = 3600
 
@@ -47,38 +48,23 @@ export default async function StudyPage() {
 
   return (
     <div>
-      {/* HERO */}
-      <section className="relative overflow-hidden bg-navy-950 py-20 md:py-28">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-25"
-            style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #3a4f9a) 0%, transparent 70%)' }} />
-          <div className="absolute inset-0 opacity-[0.04]"
-            style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-        </div>
-        <div className="container-site relative z-10">
-          <div className="max-w-3xl">
-            <nav className="flex items-center gap-2 text-white/70 text-sm mb-8">
-              <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-              <span className="text-white/70">Study</span>
-            </nav>
-            <span className="eyebrow text-gold-400 mb-4 block">Study Notes</span>
-            <h1 className="font-display text-white mb-6 leading-[1.08]" style={{ letterSpacing: '-0.025em' }}>
-              Everything you need to
-              <br />
-              <span style={{ background: 'linear-gradient(135deg, #C9982A 0%, #e8c050 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
-                pass your exams.
-              </span>
-            </h1>
-            <p className="text-white/65 text-xl leading-relaxed max-w-2xl">
-              {isEthioTax ? <><span translate="no">ACCA</span>, <span translate="no">CIMA</span>, <span translate="no">ETICPA</span> and <span translate="no">AAT</span> study notes, worked examples, and exam technique guides.</> : <><span translate="no">ACCA</span>, <span translate="no">CIMA</span>, <span translate="no">ICAEW</span> and <span translate="no">AAT</span> study notes, worked examples, and exam technique guides.</>}
-            </p>
-          </div>
-        </div>
-      </section>
+      {/* HERO — PageHeader hub (PAGE STANDARD, W3-1) */}
+      <PageHeader
+        kind="hub"
+        isEthioTax={isEthioTax}
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Study' }]}
+        eyebrow="Study Notes"
+        title="Everything you need to"
+        accent="pass your exams."
+        intro={isEthioTax ? <><span translate="no">ACCA</span>, <span translate="no">CIMA</span>, <span translate="no">ETICPA</span> and <span translate="no">AAT</span> study notes, worked examples, and exam technique guides.</> : <><span translate="no">ACCA</span>, <span translate="no">CIMA</span>, <span translate="no">ICAEW</span> and <span translate="no">AAT</span> study notes, worked examples, and exam technique guides.</>}
+        actions={[
+          { label: 'Choose a qualification', href: '#qualifications' },
+          { label: 'Browse by subject', href: '#subjects' },
+        ]}
+      />
 
       {/* QUALIFICATIONS */}
-      <section className="section bg-slate-50">
+      <section id="qualifications" className="section bg-slate-50 scroll-mt-16">
         <div className="container-site">
           <div className="max-w-2xl mb-12">
             <span className="eyebrow mb-3 block">Qualifications</span>
@@ -117,7 +103,7 @@ export default async function StudyPage() {
       </section>
 
       {/* BROWSE BY SUBJECT */}
-      <section className="section bg-white border-t border-slate-100">
+      <section id="subjects" className="section bg-white border-t border-slate-100 scroll-mt-16">
         <div className="container-site">
           <div className="max-w-2xl mb-12">
             <span className="eyebrow mb-3 block">Browse by Subject</span>
