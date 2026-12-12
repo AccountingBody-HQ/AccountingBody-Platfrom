@@ -132,8 +132,9 @@ describe('the built-in list (no drift on day one)', () => {
     const read = (...p: string[]) => readFileSync(path.join(ROOT, ...p), 'utf8')
     const page = read('app', 'study', '[category]', 'page.tsx')
     const hub = read('app', 'study', 'page.tsx')
-    const glossary = read('app', 'glossary', 'page.tsx')
-    for (const [name, text] of [['subject page', page], ['study hub', hub], ['glossary', glossary]] as const) {
+    // W3-4 (D505): the subjects moved from the glossary page to the dictionary's front.
+    const glossary = read('app', 'dictionary', 'page.tsx')
+    for (const [name, text] of [['subject page', page], ['study hub', hub], ['dictionary', glossary]] as const) {
       expect([name, /SUBJECT_META|EXAM_BODY_META|SUBJECT_AREAS|EXAM_BODIES/.test(text)]).toEqual([name, false])
       for (const s of BUILT_IN_SUBJECTS) expect([name, s.slug, text.includes(`'${s.description}'`)]).toEqual([name, s.slug, false])
     }

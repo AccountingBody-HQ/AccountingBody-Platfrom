@@ -60,14 +60,15 @@ describe('/calculators metadata', () => {
   })
 })
 
-describe('/glossary category counts', () => {
+// W3-4 (D505): the category counts moved from the glossary page to the dictionary's front.
+describe('/dictionary front: category counts', () => {
   it('shows the live count for each category, in the same order, and no old fixed number', async () => {
-    const Page = (await import('@/app/glossary/page')).default as unknown as () => Promise<ReactModule.ReactElement>
-    const html = renderToStaticMarkup(await Page())
+    const Page = (await import('@/app/dictionary/page')).default as unknown as (p: unknown) => Promise<ReactModule.ReactElement>
+    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }))
     expect(db.getCategoryCounts).toHaveBeenCalledTimes(1)
     const shown = Array.from(html.matchAll(/href="\/dictionary\?category=([a-z-]+)"[\s\S]*?>(\d[\d,]*)</g)).map(m => [m[1], m[2]])
     expect(shown).toEqual(Object.entries(COUNTS).map(([slug, n]) => [slug, n.toLocaleString()]))
-    const src = read('app/glossary/page.tsx')
+    const src = read('app/dictionary/page.tsx')
     expect(src).not.toMatch(/count: \d/)
   })
 })

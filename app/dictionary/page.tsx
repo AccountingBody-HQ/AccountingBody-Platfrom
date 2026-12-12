@@ -1,12 +1,18 @@
 // app/dictionary/page.tsx
-// Accounting Body.com — Accounting Dictionary
-// A-Z filtered view of all articles, browsable by first letter or category
+// Accounting Body.com — Accounting Dictionary: the one home for terms (W3-4,
+// D491 call A; /glossary forwards here). Front: A–Z and the subjects;
+// a letter or a subject lists the site's study notes, A to Z.
 
 import React from 'react'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { ownerCanonical, ownerUrl, resolveArticlePath } from '@/lib/canonical'
 import StructuredData from '@/components/StructuredData'
+import { PageHeader } from '@/components/page/PageHeader'
+import { getRequestBrand } from '@/lib/brand-server'
+import { getCachedPublishedArticleCount } from '@/lib/db'
+import { formatCountLabel } from '@/lib/job-format'
+import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
 import { definedTermSetSchema } from '@/lib/structured-data'
 import {
   getDictionaryArticlesByLetter,
@@ -28,7 +34,7 @@ export async function generateMetadata({
   const letter   = query.letter?.toUpperCase() ?? ''
   const category = query.category ?? ''
   if (category) {
-    const title = category.replace(/-/g, ' ').replace(/\w/g, c => c.toUpperCase())
+    const title = await subjectName(category)
     return {
       title: `${title} — Accounting Dictionary`,
       description: `Browse accounting terms and study notes in ${title}.`,
@@ -47,6 +53,25 @@ export async function generateMetadata({
     ...ownerCanonical('accountingbody', '/dictionary'),
   }
 }
+
+// The readable name of a subject address: its name in the subjects list, else
+// the address in words with a capital each.
+async function subjectName(slug: string): Promise<string> {
+  const { subjects } = await getStudyLists()
+  const known = subjects.find(s => s.slug === slug)
+  return known ? known.name : slug.split('-').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+}
+
+const CATEGORY_COLOURS = [
+  'bg-navy-50 text-navy-700 border-navy-100',
+  'bg-teal-50 text-teal-700 border-teal-100',
+  'bg-gold-50 text-gold-700 border-gold-100',
+  'bg-slate-100 text-slate-700 border-slate-200',
+  'bg-blue-50 text-blue-700 border-blue-100',
+  'bg-rose-50 text-rose-700 border-rose-100',
+  'bg-purple-50 text-purple-700 border-purple-100',
+  'bg-green-50 text-green-700 border-green-100',
+]
 
 function LetterNav({ activeLetter }: { activeLetter: string }) {
   return (
@@ -119,8 +144,10 @@ export default async function DictionaryPage({
   let categoryTitle = ''
 
   if (activeCategory) {
-    articles = await getDictionaryArticlesByCategory(activeCategory)
-    categoryTitle = activeCategory.replace(/-/g, ' ').replace(/\w/g, c => c.toUpperCase())
+    const { subjects } = await getStudyLists()
+    const known = subjects.some(s => s.slug === activeCategory)
+    articles = await getDictionaryArticlesByCategory(activeCategory, known)
+    categoryTitle = await subjectName(activeCategory)
   } else if (activeLetter) {
     articles = await getDictionaryArticlesByLetter(activeLetter)
   }
@@ -129,6 +156,14 @@ export default async function DictionaryPage({
   const nextLetter = activeLetter ? LETTERS[LETTERS.indexOf(activeLetter) + 1] : null
 
   const isFiltered = activeLetter || activeCategory
+  const { name: platformName, isEthioTax } = await getRequestBrand()
+  // The front only: the subjects with their live counts (the same cached
+  // per-subject counts /study uses) and the site's note count.
+  const front = isFiltered ? null : await getStudyLists()
+  const categories = front
+    ? front.subjects.filter(s => s.slug !== MOCK_EXAMS_SLUG).map(s => ({ slug: s.slug, title: s.name, count: front.subjectCounts[s.slug] ?? 0 }))
+    : []
+  const articleCountLabel = front ? formatCountLabel(await getCachedPublishedArticleCount('ab')) : null
 
   return (
     <>
@@ -140,21 +175,15 @@ export default async function DictionaryPage({
           terms: articles.map(a => ({ name: a.title, description: a.excerpt || undefined })),
         })} />
       )}
-      {/* Header */}
-      <section className="bg-navy-950 py-14 md:py-20">
-        <div className="container-site">
-          <div className="max-w-3xl">
-            <span className="eyebrow text-gold-400 mb-4 block">Reference</span>
-            <h1 className="font-display text-white text-4xl md:text-5xl mb-4 leading-tight">
-              Accounting Dictionary
-            </h1>
-            <p className="text-white/60 text-lg leading-relaxed">
-              Browse accounting and finance terms — clearly defined for students and professionals.
-              Select a letter or topic to get started.
-            </p>
-          </div>
-        </div>
-      </section>
+      {/* HERO — PageHeader hub (PAGE STANDARD, W3-4): the one home for terms. */}
+      <PageHeader
+        kind="hub"
+        isEthioTax={isEthioTax}
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Dictionary' }]}
+        eyebrow="Reference"
+        title="Accounting Dictionary"
+        intro="Every study note, A to Z and by subject. Pick a letter or a subject to start."
+      />
 
       {/* Sticky A-Z nav */}
       <section className="bg-white border-b border-slate-200 py-4 sticky top-16 z-20 shadow-sm">
@@ -167,30 +196,63 @@ export default async function DictionaryPage({
       <section className="section bg-slate-50 min-h-[60vh]">
         <div className="container-site">
           {!isFiltered ? (
-            <div className="max-w-xl mx-auto text-center py-16">
-              <div className="w-16 h-16 rounded-2xl bg-navy-50 border border-navy-100 flex items-center justify-center mx-auto mb-6">
-                <svg className="w-8 h-8 text-navy-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeWidth="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                </svg>
-              </div>
-              <h2 className="font-display text-2xl text-navy-950 mb-3">Select a letter to browse</h2>
-              <p className="text-slate-500 text-base leading-relaxed mb-8">
-                Use the A–Z navigation above to browse accounting terms by their first letter, or visit the{" "}
-                <Link href="/glossary" className="text-navy-700 font-semibold hover:text-gold-600 transition-colors">
-                  Glossary hub
-                </Link>{" "}
-                to browse by topic area.
-              </p>
-              <div className="flex flex-wrap justify-center gap-2">
-                {['A','C','D','I','P','R'].map(l => (
-                  <Link
-                    key={l}
-                    href={`/dictionary?letter=${l}`}
-                    className="w-10 h-10 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-sm font-bold text-navy-700 hover:bg-navy-950 hover:text-white hover:border-navy-950 transition-all"
-                  >
-                    <span translate="no">{l}</span>
-                  </Link>
-                ))}
+            <div className="max-w-4xl">
+              {categories.length > 0 && (
+                <div id="subjects" className="scroll-mt-40 mb-12">
+                  <h2 className="font-display text-2xl text-navy-950 mb-2">Browse by subject</h2>
+                  <p className="text-slate-600 mb-6 text-base leading-relaxed">Every study note of a subject, A to Z.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {categories.map((topic, i) => (
+                      <Link
+                        key={topic.slug}
+                        href={`/dictionary?category=${topic.slug}`}
+                        className="group flex items-center gap-4 p-5 rounded-xl bg-white border border-slate-200 hover:border-navy-950 hover:shadow-md transition-all duration-200"
+                      >
+                        <div className={`px-2.5 py-1 rounded-lg border text-xs font-bold shrink-0 ${CATEGORY_COLOURS[i % CATEGORY_COLOURS.length]}`}>
+                          {topic.count.toLocaleString('en-GB')}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold text-navy-950 text-sm group-hover:text-navy-600 transition-colors truncate">{topic.title}</h3>
+                          <p className="text-xs text-slate-500 mt-0.5">study notes</p>
+                        </div>
+                        <svg className="w-4 h-4 text-slate-500 group-hover:text-navy-700 transition-colors shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="bg-navy-950 rounded-2xl p-8 md:p-10 relative overflow-hidden">
+                <div
+                  className="absolute inset-0 opacity-10"
+                  style={{ backgroundImage: 'radial-gradient(circle at 80% 20%, #C9982A 0%, transparent 50%)' }}
+                />
+                <div className="relative z-10 flex flex-col md:flex-row md:items-center gap-8">
+                  <div className="flex-1">
+                    <p className="text-gold-400 text-xs font-semibold uppercase tracking-widest mb-3">
+                      Why trust us?
+                    </p>
+                    <h2 className="font-display text-2xl text-white mb-3 leading-snug">
+                      Every definition written by a qualified accountant
+                    </h2>
+                    <p className="text-white/60 text-sm leading-relaxed">
+                      {`The internet is full of accounting content written by people who have never sat an exam. Every term on ${platformName} is written or reviewed by a qualified accountant. We have been trusted by students since 2018.`}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-3 md:items-end shrink-0">
+                    {articleCountLabel && (
+                      <div className="flex items-center gap-3 bg-white/8 border border-white/10 rounded-xl px-4 py-3">
+                        <span className="font-display text-2xl text-white">{articleCountLabel}</span>
+                        <span className="text-white/70 text-xs">study articles</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-3 bg-white/8 border border-white/10 rounded-xl px-4 py-3">
+                      <span className="font-display text-2xl text-white">Since 2018</span>
+                      <span className="text-white/70 text-xs">trusted by educators</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           ) : articles.length === 0 ? (
@@ -203,7 +265,7 @@ export default async function DictionaryPage({
               </h2>
               <p className="text-slate-500 leading-relaxed">
                 We are continuously adding new content. Try another letter or{" "}
-                <Link href="/glossary" className="text-navy-700 font-semibold hover:text-gold-600 transition-colors">browse the glossary</Link>.
+                <Link href="/dictionary#subjects" className="text-navy-700 font-semibold hover:text-gold-600 transition-colors">browse by subject</Link>.
               </p>
             </div>
           ) : (
@@ -241,9 +303,9 @@ export default async function DictionaryPage({
                   </div>
                 )}
                 {activeCategory && (
-                  <Link href="/glossary" className="text-xs font-semibold text-slate-500 hover:text-navy-950 transition-colors flex items-center gap-1">
+                  <Link href="/dictionary#subjects" className="text-xs font-semibold text-slate-500 hover:text-navy-950 transition-colors flex items-center gap-1">
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
-                    All topics
+                    All subjects
                   </Link>
                 )}
               </div>
@@ -263,25 +325,6 @@ export default async function DictionaryPage({
         </div>
       </section>
 
-      {/* Bottom CTA */}
-      <section className="bg-white border-t border-slate-200 py-8">
-        <div className="container-site">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div>
-              <p className="font-display text-xl text-navy-950">Looking for the full glossary?</p>
-              <p className="text-sm text-slate-500 mt-0.5">Browse by topic, qualification, or featured terms.</p>
-            </div>
-            <div className="flex items-center gap-3 shrink-0">
-              <Link href="/glossary" className="h-10 px-5 flex items-center text-sm font-medium rounded-lg border border-slate-300 text-navy-950 hover:border-navy-950 transition-colors">
-                View Glossary hub
-              </Link>
-              <Link href="/articles" className="h-10 px-5 flex items-center text-sm font-semibold rounded-lg bg-navy-950 text-white hover:bg-navy-900 transition-colors shadow-sm">
-                All articles
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
     </>
   )
 }

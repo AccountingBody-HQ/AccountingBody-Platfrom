@@ -1,8 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { getServerSupabase } from './supabase-server'
 import { getDictionaryArticlesByLetter, getDictionaryArticlesByCategory } from './dictionary-articles'
+import { resetCacheGuard } from './cache-guard'
 
 vi.mock('./supabase-server', () => ({ getServerSupabase: vi.fn() }))
+// W3-4: the readers are cached; no Next incremental cache outside a Next
+// server (same reasons as lib/study-category-read.test.ts).
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
+}))
 
 type Result = { data: unknown; error: unknown; status: number }
 type Call = [method: string, ...args: unknown[]]
@@ -63,11 +69,12 @@ const DIGITS =
 // checked once for each.
 const READERS: Array<[name: string, run: () => Promise<unknown>]> = [
   ['getDictionaryArticlesByLetter', () => getDictionaryArticlesByLetter('b')],
-  ['getDictionaryArticlesByCategory', () => getDictionaryArticlesByCategory('financial-accounting')],
+  ['getDictionaryArticlesByCategory', () => getDictionaryArticlesByCategory('financial-accounting', true)],
 ]
 
 beforeEach(() => {
   vi.mocked(getServerSupabase).mockReset()
+  resetCacheGuard()
 })
 
 describe.each(READERS)('%s: a failed read is thrown, not shown as an empty list', (name, run) => {
@@ -121,7 +128,7 @@ describe('the two fixed messages, written out', () => {
 
   it('the category reader names itself', async () => {
     use({ data: null, error: DB_PROBLEM, status: 500 })
-    const thrown = await thrownBy(() => getDictionaryArticlesByCategory('tax'))
+    const thrown = await thrownBy(() => getDictionaryArticlesByCategory('tax', true))
     expect(thrown?.message).toBe('getDictionaryArticlesByCategory: articles query failed (status 500)')
   })
 })
@@ -140,7 +147,7 @@ describe.each(READERS)('%s: answers that are not failures', (_name, run) => {
   it('a normal result is returned unchanged', async () => {
     use({ data: ROWS, error: null, status: 200 })
     const articles = await run()
-    expect(articles).toBe(ROWS)
+    expect(articles).toStrictEqual(ROWS)
     expect(articles).toStrictEqual([
       {
         id: 'a1',
@@ -209,7 +216,7 @@ describe('getDictionaryArticlesByLetter: the query it builds', () => {
 describe('getDictionaryArticlesByCategory: the query it builds', () => {
   it('one read of the published terms in that category, A to Z, at most 5000', async () => {
     const { tables, calls } = use({ data: ROWS, error: null, status: 200 })
-    await getDictionaryArticlesByCategory('financial-accounting')
+    await getDictionaryArticlesByCategory('financial-accounting', true)
     expect(tables).toStrictEqual(['articles'])
     expect(calls).toStrictEqual([
       ['select', COLUMNS],
@@ -223,7 +230,7 @@ describe('getDictionaryArticlesByCategory: the query it builds', () => {
 
   it('the whole query is applied before a failure is thrown', async () => {
     const { tables, calls } = use({ data: null, error: DB_PROBLEM, status: 500 })
-    await thrownBy(() => getDictionaryArticlesByCategory('tax'))
+    await thrownBy(() => getDictionaryArticlesByCategory('tax', true))
     expect(tables).toStrictEqual(['articles'])
     expect(calls).toHaveLength(6)
   })

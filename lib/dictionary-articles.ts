@@ -1,4 +1,6 @@
+import { unstable_cache } from 'next/cache'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { guardCachedRead } from '@/lib/cache-guard'
 
 export interface DictionaryArticle {
   id:              string
@@ -21,7 +23,7 @@ function readProblem(message: string, error: { code?: unknown }): Error & { code
 // The published dictionary terms whose title starts with one letter ('#'
 // means a digit), A to Z. Returns an empty list only for a genuine empty
 // result; any failure is thrown, so the page renders its error page with a 500.
-export async function getDictionaryArticlesByLetter(letter: string): Promise<DictionaryArticle[]> {
+async function fetchDictionaryArticlesByLetter(letter: string): Promise<DictionaryArticle[]> {
   const supabase = getServerSupabase('publicRead')
   let query = supabase
     .from('articles')
@@ -47,7 +49,7 @@ export async function getDictionaryArticlesByLetter(letter: string): Promise<Dic
 // The published dictionary terms in one category, A to Z. Returns an empty
 // list only for a genuine empty result; any failure is thrown, so the page
 // renders its error page with a 500.
-export async function getDictionaryArticlesByCategory(categorySlug: string): Promise<DictionaryArticle[]> {
+async function fetchDictionaryArticlesByCategory(categorySlug: string): Promise<DictionaryArticle[]> {
   const supabase = getServerSupabase('publicRead')
   const { data, error, status } = await supabase
     .from('articles')
@@ -60,4 +62,27 @@ export async function getDictionaryArticlesByCategory(categorySlug: string): Pro
   if (error) throw readProblem(`getDictionaryArticlesByCategory: articles query failed (status ${status})`, error)
   if (!data) return []
   return data as DictionaryArticle[]
+}
+
+// W3-4: both lists are cached for an hour, as the other public article lists
+// are (the 'articles' tag refreshes them when a note is saved), behind the
+// cache guard; a failure is thrown and never cached.
+const LETTER_KEY = ['dictionary-by-letter']
+const cachedByLetter = guardCachedRead(LETTER_KEY, (letter: string) =>
+  unstable_cache(fetchDictionaryArticlesByLetter, LETTER_KEY, { revalidate: 3600, tags: ['articles'] })(letter)
+)
+const CATEGORY_KEY = ['dictionary-by-category']
+const cachedByCategory = guardCachedRead(CATEGORY_KEY, (categorySlug: string) =>
+  unstable_cache(fetchDictionaryArticlesByCategory, CATEGORY_KEY, { revalidate: 3600, tags: ['articles'] })(categorySlug)
+)
+
+export async function getDictionaryArticlesByLetter(letter: string): Promise<DictionaryArticle[]> {
+  return cachedByLetter(letter)
+}
+
+// Only an address of the subjects list is cached (`known`); any other value a
+// visitor types is read directly, as before, so typed addresses cannot fill
+// the cache.
+export async function getDictionaryArticlesByCategory(categorySlug: string, known: boolean): Promise<DictionaryArticle[]> {
+  return known ? cachedByCategory(categorySlug) : fetchDictionaryArticlesByCategory(categorySlug)
 }
