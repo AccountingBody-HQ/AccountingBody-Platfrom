@@ -31,14 +31,27 @@ export async function computeDedupHash(
 // ── Deduplication result ──────────────────────────────────────────────────
 // duplicateCount counts every job that is not inserted: matches found in the
 // database (including those refreshed or revived below) plus duplicates
-// within the batch. refreshed and revived are the rows actually changed.
+// within the batch. refreshed and revived are the rows actually changed;
+// revivedJobs are the revived rows' public-address fields, so the import can
+// tell IndexNow their pages are live again (FI-3).
 export interface DeduplicationResult {
   toInsert: (NormalisedJob & { dedup_hash: string })[]
   duplicateCount: number
   duplicateHashes: string[]
   refreshed: number
   revived: number
+  revivedJobs: RevivedJob[]
 }
+
+// What a revived row's public address is made from (see jobIndexNowUrl).
+export type RevivedJob = {
+  slug: string | null
+  platform: string[] | null
+  canonical_owner: string | null
+  quality_flags: string[] | null
+}
+
+export const REVIVED_JOB_COLUMNS = 'id, slug, platform, canonical_owner, quality_flags'
 
 // ── "Seen again" (owner decision D140) ────────────────────────────────────
 // A job that matches an existing imported row is not inserted again:
@@ -147,9 +160,9 @@ async function reviveRows(
   supabase: ReturnType<typeof getSupabase>,
   items: { row: ExistingRow; job: HashedJob }[],
   nowIso: string,
-): Promise<number> {
-  let revived = 0
-  const reviveOne = async ({ row, job }: { row: ExistingRow; job: HashedJob }): Promise<number> => {
+): Promise<{ revived: number; jobs: RevivedJob[] }> {
+  const jobs: RevivedJob[] = []
+  const reviveOne = async ({ row, job }: { row: ExistingRow; job: HashedJob }): Promise<RevivedJob | null> => {
     try {
       const { data, error } = await supabase
         .from('jobs')
@@ -157,20 +170,27 @@ async function reviveRows(
         .eq('id', row.id)
         .neq('source', 'employer')
         .in('status', ['expired', 'active'])
-        .select('id')
+        .select(REVIVED_JOB_COLUMNS)
       if (error) throw error
-      return (data ?? []).length > 0 ? 1 : 0
+      const first = (data ?? [])[0] as Partial<RevivedJob> | undefined
+      if (!first) return null
+      return {
+        slug: typeof first.slug === 'string' ? first.slug : null,
+        platform: Array.isArray(first.platform) ? first.platform : null,
+        canonical_owner: typeof first.canonical_owner === 'string' ? first.canonical_owner : null,
+        quality_flags: Array.isArray(first.quality_flags) ? first.quality_flags : null,
+      }
     } catch (err: unknown) {
       console.error('[dedup] revive failed:', shortCode(err))
       reportServerError('job import revive failed', err, { area: 'ingest' })
-      return 0
+      return null
     }
   }
   for (let start = 0; start < items.length; start += REVIVE_PART_SIZE) {
     const results = await Promise.all(items.slice(start, start + REVIVE_PART_SIZE).map(reviveOne))
-    for (const n of results) revived += n
+    for (const one of results) if (one) jobs.push(one)
   }
-  return revived
+  return { revived: jobs.length, jobs }
 }
 
 // ── Main deduplication function ────────────────────────────────────────────
@@ -182,7 +202,7 @@ export async function deduplicate(
   jobs: NormalisedJob[]
 ): Promise<DeduplicationResult> {
   if (jobs.length === 0) {
-    return { toInsert: [], duplicateCount: 0, duplicateHashes: [], refreshed: 0, revived: 0 }
+    return { toInsert: [], duplicateCount: 0, duplicateHashes: [], refreshed: 0, revived: 0, revivedJobs: [] }
   }
 
   // Compute hashes for all jobs
@@ -222,7 +242,7 @@ export async function deduplicate(
   } catch (err: unknown) {
     console.error('[dedup] read failed:', shortCode(err))
     reportServerError('job import duplicate read failed', err, { area: 'ingest' })
-    return { toInsert: uniqueInBatch, duplicateCount: batchDuplicates, duplicateHashes: [], refreshed: 0, revived: 0 }
+    return { toInsert: uniqueInBatch, duplicateCount: batchDuplicates, duplicateHashes: [], refreshed: 0, revived: 0, revivedJobs: [] }
   }
 
   const existing = new Map<string, ExistingRow>()
@@ -249,11 +269,11 @@ export async function deduplicate(
   }
 
   const refreshed = toRefresh.length > 0 ? await refreshRows(supabase, toRefresh) : 0
-  const revived = toRevive.length > 0 ? await reviveRows(supabase, toRevive, nowIso) : 0
+  const revive = toRevive.length > 0 ? await reviveRows(supabase, toRevive, nowIso) : { revived: 0, jobs: [] }
 
   // Total duplicates = DB matches (refreshed, revived or left alone) +
   // within-batch duplicates
   const duplicateCount = duplicateHashes.length + batchDuplicates
 
-  return { toInsert, duplicateCount, duplicateHashes, refreshed, revived }
+  return { toInsert, duplicateCount, duplicateHashes, refreshed, revived: revive.revived, revivedJobs: revive.jobs }
 }

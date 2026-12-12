@@ -1794,9 +1794,6 @@ export async function expireJob(id: string): Promise<void> {
   if (error) throw readProblem('expireJob: update failed', error)
 }
 
-// Used by the daily expiry run: closes the listed jobs that are still active
-// in one update and returns the ids it closed. Jobs closed already are left
-// as they are.
 // ── Google Indexing API candidates (FI-2, D484) ─────────────────────────────
 // The daily Google notice (app/api/cron/google-indexing) reads, flat and
 // small, the jobs whose public page changed in the last window: jobs that
@@ -1867,6 +1864,9 @@ export async function getGoogleIndexingCandidates(
   }
 }
 
+// Used by the daily expiry run: closes the listed jobs that are still active
+// in one update and returns the ids it closed. Jobs closed already are left
+// as they are.
 export async function expireJobsByIds(ids: string[], at: Date, signal?: AbortSignal): Promise<string[]> {
   if (ids.length === 0) return []
   const supabase = getSupabase('cron')
