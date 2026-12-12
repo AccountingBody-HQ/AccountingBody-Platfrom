@@ -6,7 +6,7 @@ import React from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { headers } from 'next/headers'
-import { getFeaturedArticlesForSite, type FeaturedArticle } from '@/lib/featured-articles'
+import { getHomeLatestForSite, type FeaturedArticle } from '@/lib/featured-articles'
 import EmailSignupForm from '@/components/EmailSignupForm'
 import HomepageJobSearch from '@/components/HomepageJobSearch'
 import { ownerCanonical, resolveArticlePath } from '@/lib/canonical'
@@ -219,7 +219,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const activeQualificationPaths = isEthioTax
     ? [eticpaCard, ...qualificationPaths.filter(q => q.slug !== 'icaew')]
     : qualificationPaths
-  const featuredArticles = await getFeaturedArticlesForSite(isEthioTax ? 'et' : 'ab')
+  const featuredArticles = await getHomeLatestForSite(isEthioTax ? 'et' : 'ab')
   const articles = featuredArticles
 
   return (

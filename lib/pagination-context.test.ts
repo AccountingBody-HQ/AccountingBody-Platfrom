@@ -38,7 +38,7 @@ describe('C5: the pagination context line', () => {
     expect(html).toContain('aria-label="Articles pages"')
     expect(html).not.toContain('2,017')
     expect(readFileSync(join(process.cwd(), 'app/articles/page.tsx'), 'utf8'))
-      .toContain("const countLine = `${total.toLocaleString('en-GB')} articles${totalPages > 1 ? ` · Page ${page} of ${totalPages}` : ''}`")
+      .toContain("const countLine = `${total.toLocaleString('en-GB')} study notes${totalPages > 1 ? ` · Page ${page} of ${totalPages}` : ''}`")
   })
 
   it('no other list passes showContext', () => {

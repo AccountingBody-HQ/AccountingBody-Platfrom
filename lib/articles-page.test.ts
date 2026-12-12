@@ -15,7 +15,8 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {} }),
 }))
 vi.mock('next/headers', () => ({ headers: async () => H.map }))
-vi.mock('@/lib/articles-list', () => ({ getPublishedArticlesForSite: vi.fn() }))
+// LF-1: nothing labelled Latest here (lib/lf1-one.test.ts covers the Latest block).
+vi.mock('@/lib/articles-list', () => ({ getPublishedArticlesForSite: vi.fn(), getLatestForSite: vi.fn(async () => []) }))
 
 import { getPublishedArticlesForSite } from '@/lib/articles-list'
 import ArticlesPage, { generateMetadata } from '@/app/articles/page'
@@ -60,7 +61,7 @@ describe('which page is read', () => {
     const out = await html('2')
     expect(reader.mock.calls).toEqual([['et', 2]])
     expect(out).toContain('Latest from EthioTax')
-    expect(out).toContain('2,017 articles · Page 2 of 41')
+    expect(out).toContain('2,017 study notes · Page 2 of 41')
   })
   it.each(['42', '100000', '99999999999999999999999'])('a number above the last page (%s) is not found, page and metadata', async (value) => {
     await expect(ArticlesPage(props(value))).rejects.toBe(NOT_FOUND)
@@ -77,7 +78,7 @@ describe('which page is read', () => {
 describe('what the page shows', () => {
   it('the full total with a thousands separator, the page number, and real page links', async () => {
     const out = await html()
-    expect(out).toContain('>2,017 articles · Page 1 of 41</p>')
+    expect(out).toContain('>2,017 study notes · Page 1 of 41</p>')
     expect(out).toContain('<nav aria-label="Articles pages"')
     expect(out).toContain('href="/articles?page=2"')
     expect(out).toContain('href="/articles?page=41"')
@@ -91,12 +92,12 @@ describe('what the page shows', () => {
   it('one page only: no page number and no pagination', async () => {
     reader.mockResolvedValue({ articles: [article], total: 31, totalPages: 1 })
     const out = await html()
-    expect(out).toContain('>31 articles</p>')
+    expect(out).toContain('>31 study notes</p>')
     expect(out).not.toContain('Articles pages')
   })
   it('a genuine empty site keeps its own message', async () => {
     reader.mockResolvedValue({ articles: [], total: 0, totalPages: 1 })
-    expect(await html()).toContain('Articles coming soon')
+    expect(await html()).toContain('Study notes coming soon')
   })
 })
 

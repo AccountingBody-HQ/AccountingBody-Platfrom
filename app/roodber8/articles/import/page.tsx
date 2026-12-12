@@ -6,6 +6,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { categoryChoices } from '@/lib/subject-choices'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import Link from 'next/link'
+import { ARTICLE_LABELS } from '@/lib/article-labels'
 import {
   ArrowLeft, Upload, CheckCircle2, AlertTriangle,
   Loader2, Send, RefreshCw, ChevronDown, ChevronUp,
@@ -124,6 +125,7 @@ export default function ImportArticlePage() {
   const [metaSeoTitle, setMetaSeoTitle]     = useState('')
   const [metaSeoDesc, setMetaSeoDesc]       = useState('')
   const [showOnSites, setShowOnSites]       = useState<string[]>(['accountingbody', 'ethiotax'])
+  const [labels, setLabels]                 = useState<string[]>([])
   const [canonical, setCanonical]           = useState('accountingbody')
 
   // Content preview
@@ -201,6 +203,7 @@ export default function ImportArticlePage() {
         body:    JSON.stringify({
           article:        articleToPublish,
           showOnSites,
+          labels,
           canonicalOwner: canonical,
         }),
       })
@@ -222,7 +225,7 @@ export default function ImportArticlePage() {
     setMetaExcerpt(''); setMetaAuthor(''); setMetaCategory('')
     setMetaStatus('published'); setMetaDifficulty('')
     setMetaExamBody([]); setMetaSeoTitle(''); setMetaSeoDesc('')
-    setShowOnSites(['accountingbody', 'ethiotax']); setCanonical('accountingbody')
+    setShowOnSites(['accountingbody', 'ethiotax']); setLabels([]); setCanonical('accountingbody')
     setShowFullContent(false); setContentCollapsed(false)
     setPublishedSlug('')
   }
@@ -539,6 +542,26 @@ export default function ImportArticlePage() {
                   ))}
                 </div>
               </div>
+            </div>
+
+            {/* LF-1 (D499): labels — where else this item appears (off by default). */}
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Also Show In</p>
+              <div className="flex gap-2 flex-wrap">
+                {ARTICLE_LABELS.map(l => {
+                  const active = labels.includes(l.value)
+                  return (
+                    <button key={l.value}
+                      aria-pressed={active}
+                      onClick={() => setLabels(prev => prev.includes(l.value) ? prev.filter(x => x !== l.value) : [...prev, l.value])}
+                      className="px-4 py-1.5 rounded-lg text-xs font-semibold"
+                      style={active ? C.active : C.idle}>
+                      {active ? '✓ ' : ''}{l.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-xs mt-1.5" style={{ color: '#64748b' }}>{ARTICLE_LABELS[0].hint}. Its subject and qualifications stay as they are.</p>
             </div>
 
             <div>
