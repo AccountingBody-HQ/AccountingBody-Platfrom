@@ -121,7 +121,8 @@ const navSections: NavSection[] = [
       {
         title: 'Free Tools',
         links: [
-          { label: 'Accounting Calculators', href: '/calculators', badge: 'New', description: '22 free calculators for students' },
+          { label: 'Accounting Calculators', href: '/calculators', badge: 'New', description: 'Free calculators for students' },
+          { label: 'Dictionary',             href: '/dictionary',                description: 'Every study note, A to Z and by subject' },
         ],
       },
     ],
