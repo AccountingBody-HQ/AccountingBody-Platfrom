@@ -9,6 +9,10 @@ export interface ArticleSummary {
   excerpt?:      string
   category?:     string
   published_at?: string
+  // Read only by getLatestForSite (the home cards show them).
+  category_title?: string
+  exam_body?:      string[]
+  read_time?:      number
 }
 
 // Same small rule as readProblem in lib/db.ts (private there): a real Error
@@ -91,4 +95,32 @@ export async function getPublishedArticlesForSite(siteCode: 'ab' | 'et', page: n
     if ((error as { code?: unknown }).code === EMPTY_PAGE_CODE) return null
     throw error
   }
+}
+
+// LF-1 (D499): the newest items labelled "Latest" for one site (the home
+// "Latest from …" section and the top of the Articles page). Cached for an
+// hour like the list above; the same 'articles' tag refreshes it when an item
+// is saved. A failed read is thrown here; callers decide what to show.
+export const LATEST_LIMIT = 6
+async function fetchLatestForSite(siteCode: 'ab' | 'et'): Promise<ArticleSummary[]> {
+  const supabase = getServerSupabase('publicRead')
+  const { data, error, status } = await supabase
+    .from('articles')
+    .select('id, title, slug, excerpt, category, category_title, exam_body, read_time, published_at')
+    .eq('status', 'published')
+    .contains('show_on_sites', [siteCode])
+    .contains('labels', ['latest'])
+    .order('published_at', { ascending: false })
+    .order('id', { ascending: true })
+    .limit(LATEST_LIMIT)
+  if (error) throw readProblem(`getLatestForSite: articles query failed (status ${status})`, error)
+  if (!data) throw new Error('getLatestForSite: empty response')
+  return data as ArticleSummary[]
+}
+const LATEST_KEY = ['latest-articles-for-site']
+const cachedLatest = guardCachedRead(LATEST_KEY, (siteCode: 'ab' | 'et') =>
+  unstable_cache(fetchLatestForSite, LATEST_KEY, { revalidate: 3600, tags: ['articles', `latest:${siteCode}`] })(siteCode)
+)
+export async function getLatestForSite(siteCode: 'ab' | 'et'): Promise<ArticleSummary[]> {
+  return cachedLatest(siteCode)
 }

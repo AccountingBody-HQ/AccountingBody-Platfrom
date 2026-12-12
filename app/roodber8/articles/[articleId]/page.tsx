@@ -4,6 +4,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { categoryChoices } from '@/lib/subject-choices'
+import { ARTICLE_LABELS } from '@/lib/article-labels'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -24,6 +25,7 @@ interface Article {
   category_title?:     string
   exam_body?:          string[]
   show_on_sites?:      string[]
+  labels?:             string[]
   featured_image_url?: string
   seo_title?:          string
   seo_description?:    string
@@ -57,7 +59,7 @@ const ALLOWED_FIELDS = [
   'seo_description', 'mcq_url', 'read_time', 'author_name',
   'last_reviewed', 'status', 'canonical_owner', 'ai_summary',
   'ai_key_terms', 'ai_searchable', 'eticpa_level', 'eticpa_module',
-  'eticpa_topic', 'content_type', 'difficulty',
+  'eticpa_topic', 'content_type', 'difficulty', 'labels',
 ]
 
 // ── Style constants ───────────────────────────────────────────────────────────
@@ -488,6 +490,31 @@ export default function ArticleEditorPage() {
                   )
                 })}
               </div>
+            </div>
+
+            {/* LF-1 (D499): labels — where else this item appears; several may be on at once. */}
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Also Show In</p>
+              <div className="flex gap-2 flex-wrap">
+                {ARTICLE_LABELS.map(l => {
+                  const active = (draft.labels ?? []).includes(l.value)
+                  return (
+                    <button key={l.value}
+                      aria-pressed={active}
+                      onClick={() => setDraft(d => {
+                        if (!d) return d
+                        const current = d.labels ?? []
+                        const next = current.includes(l.value) ? current.filter(x => x !== l.value) : [...current, l.value]
+                        return { ...d, labels: next }
+                      })}
+                      className="px-4 py-1.5 rounded-lg text-xs font-semibold"
+                      style={active ? C.active : C.idle}>
+                      {active ? '✓ ' : ''}{l.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-xs mt-1.5" style={{ color: '#64748b' }}>{ARTICLE_LABELS[0].hint}. Its subject and qualifications stay as they are.</p>
             </div>
 
             <div>

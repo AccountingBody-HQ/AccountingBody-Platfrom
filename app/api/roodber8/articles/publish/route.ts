@@ -6,6 +6,7 @@ import { SITE_CODE_MAP } from '@/lib/site-codes'
 import type { NormalisedArticle } from '@/lib/article-normaliser'
 import { nextArticleContentId } from '@/lib/article-content-id'
 import { reportServerError } from '@/lib/report-error'
+import { cleanLabels } from '@/lib/article-labels'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -87,6 +88,7 @@ export async function POST(req: NextRequest) {
         category_title:      articleInput.category_title ?? null,
         exam_body:           articleInput.exam_body ?? null,
         show_on_sites:       showOnSitesCodes,
+        labels:              cleanLabels(body.labels),
         featured_image_url:  articleInput.featured_image_url ?? null,
         seo_title:           articleInput.seo_title ?? null,
         seo_description:     articleInput.seo_description ?? null,

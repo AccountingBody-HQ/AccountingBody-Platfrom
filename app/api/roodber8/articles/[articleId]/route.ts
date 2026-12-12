@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { cleanLabels } from '@/lib/article-labels'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotArticle } from '@/lib/recycle-bin'
@@ -29,7 +30,7 @@ const ALLOWED_FIELDS = [
   'seo_description', 'mcq_url', 'read_time', 'author_name',
   'last_reviewed', 'status', 'canonical_owner', 'ai_summary',
   'ai_key_terms', 'ai_searchable', 'eticpa_level', 'eticpa_module',
-  'eticpa_topic', 'content_type', 'difficulty',
+  'eticpa_topic', 'content_type', 'difficulty', 'labels',
 ]
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -80,6 +81,8 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   for (const key of ALLOWED_FIELDS) {
     if (key in fields) sanitised[key] = fields[key]
   }
+  // LF-1: only known labels are stored (lib/article-labels.ts).
+  if ('labels' in sanitised) sanitised.labels = cleanLabels(sanitised.labels)
   sanitised.updated_at = new Date().toISOString()
 
   const supabase = getClient()
