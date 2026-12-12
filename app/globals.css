@@ -637,6 +637,8 @@ font { display: inline !important; }
   padding-bottom: 0.5rem;
   border-bottom: 1px solid #e2e8f0;
 }
+/* A heading reached from "On this page" (W3-2) stops below the fixed site header. */
+.html-content h2[id] { scroll-margin-top: 6rem; }
 .html-content h3 { font-size: 1.15rem; font-weight: 600; margin-top: 1.75rem; }
 .html-content h4 { font-size: 1.05rem; font-weight: 600; margin-top: 1.5rem; }
 .html-content h5 { font-size: 1rem; font-weight: 600; margin-top: 1.25rem; }

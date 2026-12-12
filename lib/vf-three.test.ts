@@ -49,9 +49,10 @@ describe('H2 both article pages show the brand list only', () => {
     // the stored value is read once, by the helper
     expect(src.match(/article\.exam_body/g)).toHaveLength(1)
     expect(src).toContain('const examBodies = brandExamBodies(article.exam_body, isEthioTax)')
-    // accent bar, hero badges, side-panel Qualification row
+    // accent bar, the header facts row (W3-2: plain chips), side-panel Qualification row
     expect(src).toContain(accent)
-    expect(src.match(/\{examBodies\.map\(/g)).toHaveLength(2)
+    expect(src).toContain('...examBodies.map((body: string) => body.toUpperCase()),')
+    expect(src.match(/\{examBodies\.map\(/g)).toHaveLength(1)
     expect(src).toMatch(/\{examBodies\.length > 0 && \(\s*<div [^>]*>\s*<dt [^>]*>Qualification<\/dt>/)
   })
 })
