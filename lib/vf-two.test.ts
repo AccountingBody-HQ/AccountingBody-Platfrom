@@ -100,7 +100,8 @@ describe('F5 the article breadcrumb shows a readable subject name', () => {
     expect(studyCategoryName(category, article)).toBe(name)
   })
   it('the breadcrumb link keeps its address', () => {
-    expect(read('app/study/[category]/[slug]/page.tsx')).toMatch(/<Link href=\{`\/study\/\$\{category\}`\} [^>]*>\s*\{studyCategoryName\(category, article\)\}\s*<\/Link>/)
+    // W3-2: the breadcrumb is the shared PageHeader's; the subject crumb keeps its address.
+    expect(read('app/study/[category]/[slug]/page.tsx')).toContain("{ label: studyCategoryName(category, article), href: `/study/${category}` }")
   })
 })
 

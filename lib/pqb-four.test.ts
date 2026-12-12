@@ -186,7 +186,8 @@ describe('where the block sits', () => {
     expect(page).toContain("import { notePracticeQuiz } from '@/lib/note-practice'")
     expect(page).toContain("import QuizRenderer from '@/components/QuizRenderer'")
     expect(page).toContain('  if (!article) return null\n  const notePractice = await notePracticeQuiz(article.mcq_url)\n')
-    expect(page).toContain("<HtmlRenderer html={article.content ?? ''} stripLeadingH1 />\n\n              {notePractice && <QuizRenderer {...notePractice} />}\n\n              {/* Test your knowledge — bottom of article */}")
+    // W3-2: the note's HTML now carries its heading ids ("On this page").
+    expect(page).toContain("<HtmlRenderer html={contents.html} stripLeadingH1 />\n\n              {notePractice && <QuizRenderer {...notePractice} />}\n\n              {/* Test your knowledge — bottom of article */}")
     expect(page.split('<QuizRenderer').length - 1).toBe(1)
   })
 

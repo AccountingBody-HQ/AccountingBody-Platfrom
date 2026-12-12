@@ -5,6 +5,9 @@ import { headers } from 'next/headers'
 import { getArticleBySlug } from '@/lib/db'
 import { resolveLegacyRenamedPath } from '@/lib/legacy-renamed-path'
 import HtmlRenderer from '@/components/HtmlRenderer'
+import { PageHeader } from '@/components/page/PageHeader'
+import { OnThisPage } from '@/components/page/OnThisPage'
+import { CONTENTS_MIN_HEADINGS, noteContents } from '@/lib/note-contents'
 import QuizRenderer from '@/components/QuizRenderer'
 import { JobsRecruitmentBanner } from '@/components/JobsRecruitmentSection'
 import { brandExamBodies } from '@/lib/brand'
@@ -74,6 +77,9 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
       })
     : null
 
+  // "On this page": the note's headings with stable ids (W3-2).
+  const contents = noteContents(article.content ?? '')
+
   // Hidden labels repeat what this page shows (no description: this page does not show the excerpt);
   // each address is that page's own canonical.
   const canonicalUrl = resolveArticleCanonical(article).openGraph.url
@@ -88,85 +94,20 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           { name: article.title, url: canonicalUrl },
         ]),
       ]} />
-      {/* ── Hero ──────────────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden bg-navy-950 py-14 md:py-20">
-        <div className="absolute inset-0 pointer-events-none">
-          <div
-            className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[80%] opacity-20"
-            style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #3a4f9a) 0%, transparent 70%)' }}
-          />
-        </div>
-
-        <div className="container-site relative z-10">
-          {/* Breadcrumb */}
-          <nav className="flex items-center gap-2 text-white/70 text-sm mb-8 flex-wrap">
-            <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-            <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-            </svg>
-            <Link href="/articles" className="text-white/70 hover:text-white transition-colors">Articles</Link>
-            <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-            </svg>
-            <span className="text-white/70 line-clamp-1">{article.title}</span>
-          </nav>
-
-          {/* Badges */}
-          <div className="flex flex-wrap items-center gap-2 mb-5">
-            {examBodies.map((body: string) => {
-              const bc = EXAM_BODY_BADGE[body.toUpperCase()] ?? 'bg-slate-100 text-slate-600 border-slate-200'
-              return (
-                <span key={body} className={`inline-flex items-center text-xs font-bold px-2.5 py-1 rounded-md border ${bc}`}>
-                  {body.toUpperCase()}
-                </span>
-              )
-            })}
-            {article.category_title && (
-              <span className="text-xs font-medium px-2.5 py-1 rounded-md bg-white/10 text-white/70 border border-white/15">
-                {article.category_title}
-              </span>
-            )}
-          </div>
-
-          {/* Title */}
-          <h1
-            className="font-display text-white text-3xl md:text-4xl lg:text-5xl leading-tight mb-6 max-w-4xl"
-            style={{ letterSpacing: '-0.02em' }}
-          >
-            {article.title}
-          </h1>
-
-          {/* Meta row */}
-          <div className="flex flex-wrap items-center gap-4 text-sm text-white/70">
-            {article.author_name && (
-              <span className="flex items-center gap-1.5">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-                {article.author_name}
-              </span>
-            )}
-
-            {formattedReviewed && (
-              <span className="flex items-center gap-1.5 text-gold-400">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Reviewed {formattedReviewed}
-              </span>
-            )}
-            {article.read_time && (
-              <span className="flex items-center gap-1.5">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <circle cx="12" cy="12" r="10" strokeWidth="2" />
-                  <path strokeLinecap="round" strokeWidth="2" d="M12 6v6l4 2" />
-                </svg>
-                {article.read_time} min read
-              </span>
-            )}
-          </div>
-        </div>
-      </section>
+      {/* ── Hero — PageHeader detail (PAGE STANDARD, W3-2) ──────────────────── */}
+      <PageHeader
+        kind="detail"
+        isEthioTax={isEthioTax}
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Articles', href: '/articles' }, { label: article.title }]}
+        eyebrow={article.category_title || 'Study note'}
+        title={article.title}
+        // No review date up here (owner, 12 Dec, D494): it stays in the closing line and the side box.
+        facts={[
+          ...examBodies.map((body: string) => body.toUpperCase()),
+          ...(article.author_name ? [`By ${article.author_name}`] : []),
+          ...(article.read_time ? [`${article.read_time} min read`] : []),
+        ]}
+      />
 
       {/* Qualification accent bar */}
       <div className={`h-1 w-full brand-accent-bar ${accentBar}`} />
@@ -180,7 +121,9 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             <div>
 
 
-              <HtmlRenderer html={article.content ?? ''} stripLeadingH1 />
+              <OnThisPage headings={contents.headings.length >= CONTENTS_MIN_HEADINGS ? contents.headings : []} />
+
+              <HtmlRenderer html={contents.html} stripLeadingH1 />
 
               {notePractice && <QuizRenderer {...notePractice} />}
 
