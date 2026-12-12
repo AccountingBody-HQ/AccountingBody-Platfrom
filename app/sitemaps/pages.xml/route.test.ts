@@ -169,7 +169,7 @@ describe('/sitemaps/pages.xml GET', () => {
         'business-management', 'audit-assurance', 'taxation', 'economics'].map(s => `https://accountingbody.com/mock-exams/${s}`),
     ])
     // S-1b: 31 + the ten subject pages of the subjects list.
-    expect(locs).toHaveLength(41)
+    expect(locs).toHaveLength(40) // W3-4 (D505): /glossary forwards to /dictionary
     expect(new Set(locs).size).toBe(locs.length)
     expect(locs.some(l => /\/get-help\/|\/faq$|\/how-it-works$|\/study\/mock-exams$/.test(l))).toBe(false)
     // The subjects are exactly the ones the hub lists (the one list, ME-1 S3).
@@ -190,6 +190,6 @@ describe('/sitemaps/pages.xml GET', () => {
       ...['financial-accounting', 'financial-management', 'management-accounting', 'audit-assurance']
         .map(s => `https://accountingbody.com/mock-exams/${s}`),
     ])
-    expect(locs).toHaveLength(37) // S-1b: + the ten subject pages
+    expect(locs).toHaveLength(36) // S-1b: + the ten subject pages; W3-4: − /glossary
   })
 })

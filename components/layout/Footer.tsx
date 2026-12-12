@@ -53,7 +53,6 @@ const footerColumns: FooterColumn[] = [
   {
     title: 'Resources',
     links: [
-      { label: 'Accounting Glossary',       href: '/glossary' },
       { label: 'Accounting Dictionary',     href: '/dictionary' },
       { label: 'Ask a Question',            href: '/get-help' },
       { label: 'Exam Tips',                 href: '/study' },
@@ -465,7 +464,6 @@ export function Footer({
       { label: 'Practice Questions',        href: '/practice-questions' },
       { label: 'Mock Exams',                href: '/mock-exams' },
       { label: 'Accounting Dictionary',     href: '/dictionary' },
-      { label: 'Accounting Glossary',       href: '/glossary' },
     ],
   }
 

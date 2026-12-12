@@ -115,7 +115,7 @@ export default async function MockExamsPage() {
               links={[
                 { label: 'Study notes', href: '/study' },
                 { label: 'Free courses', href: '/free-courses' },
-                { label: 'Glossary', href: '/glossary' },
+                { label: 'Dictionary', href: '/dictionary' },
               ]}
             />
           ) : (

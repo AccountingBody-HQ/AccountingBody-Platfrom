@@ -211,11 +211,9 @@ describe('texts that would fail on the new green get an EthioTax colour (ET-3)',
     expect(ratio(over(WHITE, 0.7, GREEN), GREEN)).toBeGreaterThanOrEqual(4.5)
     expect(ratio(rgb('#30407e'), GREEN)).toBeLessThan(4.5)
   })
-  it('the glossary "View full A–Z" chip uses gold-300 on the green (gold-400 is 4.09 there)', () => {
-    expect(read('app/glossary/page.tsx')).toContain("bg-gold-500/20 ${isEthioTax ? 'text-gold-300' : 'text-gold-400'} border border-gold-500/30")
-    const chip = over(rgb('#C9982A'), 0.2, GREEN)
-    expect(ratio(rgb('#efc85d'), chip)).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(rgb('#e8b030'), chip)).toBeLessThan(4.5)
+  it('the glossary "View full A–Z" chip is gone with the glossary page (W3-4, D505: it forwards to /dictionary)', () => {
+    expect(read('app/glossary/page.tsx')).toContain("permanentRedirect('/dictionary')")
+    expect(read('app/glossary/page.tsx')).not.toContain('text-gold-400')
   })
   it('the contact newsletter field border is white/50 on EthioTax (3:1 non-text)', () => {
     expect(read('app/contact/ContactForm.tsx')).toContain("bg-white/10 border ${isEthioTax ? 'border-white/50' : 'border-white/20'} text-white")

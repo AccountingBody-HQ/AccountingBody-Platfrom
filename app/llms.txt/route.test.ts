@@ -114,9 +114,9 @@ describe('Accounting Body /llms.txt', () => {
   it('exact sections and links, all on accountingbody.com, all real public pages', async () => {
     const { text } = await get('ab')
     expect(headings(text)).toEqual(['# Accounting Body', '## Study by qualification', '## Practice questions', '## Mock exams', '## Free courses',
-      '## Dictionary and glossary', '## Calculators', '## Jobs', '## Firms and freelancers', '## Get help', '## About and contact', '## Optional'])
+      '## Dictionary', '## Calculators', '## Jobs', '## Firms and freelancers', '## Get help', '## About and contact', '## Optional'])
     const paths = links(text).map(([, url]) => url)
-    expect(paths).toHaveLength(36)
+    expect(paths).toHaveLength(35) // W3-4: /glossary left out (it forwards to /dictionary)
     for (const url of paths) {
       expect(url.startsWith('https://accountingbody.com/')).toBe(true)
       const path = url.slice('https://accountingbody.com'.length)

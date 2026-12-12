@@ -288,7 +288,7 @@ describe('G5 /search is noindex, follow and out of the pages sitemap', () => {
     const xml = await (await GET()).text()
     const locs = Array.from(xml.matchAll(/<loc>([^<]*)<\/loc>/g)).map((m) => m[1])
     const AB = 'https://accountingbody.com'
-    const want = ['', '/study', '/practice-questions', '/jobs', '/jobs/listings', '/articles', '/glossary', '/calculators',
+    const want = ['', '/study', '/practice-questions', '/jobs', '/jobs/listings', '/articles', '/calculators', // W3-4 (D505): − /glossary
       '/global-payroll', '/dictionary', '/free-courses', '/get-help', '/firms-freelancers', '/about', '/contact',
       '/privacy-policy', '/terms', '/cookie-policy',
       // S-1b (D443): the study pages of the subjects list, in the hub's order (the

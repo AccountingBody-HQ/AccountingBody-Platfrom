@@ -46,9 +46,8 @@ function abSections(c: LlmsCounts, mockExams: MockExams): readonly Section[] {
     ['Free courses', [
       ['Free courses', '/free-courses', `${count(c.courses, 'structured courses')}${c.lessons > 0 ? `, ${fmt(c.lessons)} lessons` : ''}, no registration`],
     ]],
-    ['Dictionary and glossary', [
-      ['Accounting dictionary', '/dictionary', 'accounting terms A to Z, each with a short definition and a full article'],
-      ['Glossary', '/glossary', 'terms grouped by subject'],
+    ['Dictionary', [
+      ['Accounting dictionary', '/dictionary', 'every study note A to Z and by subject, each with a short definition and a full article'],
     ]],
     ['Calculators', [
       ['Accounting calculators', '/calculators', 'free instant calculators for accounting students; results update as you type'],

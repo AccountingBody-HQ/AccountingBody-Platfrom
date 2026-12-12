@@ -242,7 +242,7 @@ const SHARED: Array<{ path: string; load: () => Promise<Gen>; title?: string; de
     title: 'Free Accounting Courses', description: 'Free online accounting courses for accounting and finance students. Structured lessons, worked examples, and built-in practice questions. No signup required.' },
   { path: '/freelancing-pathways', load: async () => (await import('@/app/freelancing-pathways/page')).generateMetadata as Gen,
     title: 'Freelancing Pathways | Accounting & Finance' },
-  { path: '/glossary', load: async () => (await import('@/app/glossary/page')).generateMetadata as Gen, title: 'Accounting Glossary' },
+  // W3-4 (D505): /glossary forwards to /dictionary (lib/w34-one.test.ts); it has no metadata of its own.
   { path: '/jobs', load: async () => (await import('@/app/jobs/page')).generateMetadata as Gen },
   { path: '/jobs/listings', load: async () => (await import('@/app/jobs/listings/page')).generateMetadata as Gen,
     title: 'Accounting & Finance Jobs' },
@@ -277,7 +277,7 @@ const SHARED: Array<{ path: string; load: () => Promise<Gen>; title?: string; de
   { path: '/dictionary', load: async () => {
     const g = (await import('@/app/dictionary/page')).generateMetadata
     return (() => g({ searchParams: Promise.resolve({ category: 'cost-accounting' }) })) as Gen
-  }, title: 'cost accounting — Accounting Dictionary' },
+  }, title: 'Cost Accounting — Accounting Dictionary' }, // W3-4: the subjects list name (the old capitalising never ran)
 ]
 
 describe('K1 shared pages name https://accountingbody.com on every view (and G11: wording unchanged)', () => {
