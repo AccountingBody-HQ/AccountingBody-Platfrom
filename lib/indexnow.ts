@@ -12,10 +12,14 @@
 // - Sending happens after the answer has gone (next/server after()), with a
 //   time limit; it never throws, never delays or fails its caller, and logs
 //   counts and status codes only (no addresses, no answer text).
+// - An answer other than 200/202, or no answer, is also sent to Sentry as one
+//   short report with the status code only, so a refused notice reaches the
+//   owner's alert e-mail (FI-3, D489).
 // - No personal data: public page addresses only.
 
 import { after } from 'next/server'
 import { getJobCanonicalUrl } from '@/lib/canonical'
+import { reportServerError } from '@/lib/report-error'
 
 export const INDEXNOW_KEY = '36342c1e0bae2abfb54b738948b3ff99'
 export const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow'
@@ -116,8 +120,10 @@ export async function sendIndexNow(urls: readonly unknown[], fetcher: FetchLike 
       ]).finally(() => clearTimeout(timer))
       const status = typeof res?.status === 'number' ? res.status : 0
       console.log(`[indexnow] ${batch.host} ${batch.urlList.length} ${status}`)
+      if (status !== 200 && status !== 202) reportServerError('indexnow notice refused', new Error('indexnow notice refused'), { code: `status-${status}` })
     } catch {
       console.warn(`[indexnow] ${batch.host} ${batch.urlList.length} failed`)
+      reportServerError('indexnow notice failed', new Error('indexnow notice failed'))
     }
   }
 }

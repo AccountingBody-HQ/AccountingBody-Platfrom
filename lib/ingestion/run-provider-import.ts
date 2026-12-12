@@ -208,8 +208,10 @@ async function importProvider(slug: string, trigger: ImportTrigger): Promise<Pro
     const supabase = getSupabase()
     let insertedCount = 0
     const insertErrors: string[] = []
-    // The public addresses of the jobs this run added, for IndexNow (FI-1).
+    // The public addresses of the jobs this run added (FI-1) or revived
+    // (FI-3), for IndexNow.
     const addedUrls: (string | null)[] = []
+    for (const job of Array.isArray(dedup.revivedJobs) ? dedup.revivedJobs : []) addedUrls.push(jobIndexNowUrl(job))
 
     // Batch insert — BATCH_SIZE jobs per round-trip to avoid timeouts
     for (let i = 0; i < toInsert.length; i += BATCH_SIZE) {
@@ -411,7 +413,8 @@ async function importProvider(slug: string, trigger: ImportTrigger): Promise<Pro
       // do NOT rethrow — ingestion must proceed regardless
     }
 
-    // Tell IndexNow about the added jobs, after the answer (never fails the run).
+    // Tell IndexNow about the added and revived jobs, after the answer (never
+    // fails the run).
     queueIndexNow(addedUrls)
 
     // Cap the error list in the response payload only — logProviderError

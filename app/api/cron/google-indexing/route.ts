@@ -29,8 +29,11 @@ function isAuthorised(req: NextRequest, secret: string): boolean {
 
 // Once a day: tells Google which job pages went live or closed in the last
 // 25 hours, within the daily budget (lib/google-indexing.ts, FI-2, D484).
-// First it makes sure the robot owns both sites (FI-2b, D486) and sends
-// only addresses on a site it owns.
+// When something is planned, it signs in, makes sure the robot owns both
+// sites (FI-2b, D486) and sends only addresses on a site it owns; with
+// nothing planned it makes no call to Google at all (FI-3).
+// A site not owned, a refused sign-in or a notice not answered 200 is also
+// sent to Sentry as one short report with a code only (FI-3, D489).
 // Without the owner's service-account secret, or off the live site, it does
 // nothing and says so.
 export async function GET(req: NextRequest) {
@@ -56,16 +59,24 @@ export async function GET(req: NextRequest) {
   try {
     const budget = googleDailyMax(process.env.GOOGLE_INDEXING_DAILY_MAX)
     const since = new Date(start - GOOGLE_WINDOW_MS).toISOString()
+    const lists = await getGoogleIndexingCandidates(since, start, budget)
+    const planned = plannedUrls(lists, budget)
+    if (planned.length === 0) {
+      console.log('cron/google-indexing: planned 0')
+      return NextResponse.json({ ok: true, planned: 0, sent: 0 })
+    }
     const signIn = await fetchAccessToken(account)
     if (signIn.accessToken === null) {
       console.log(`cron/google-indexing: token ${signIn.status}`)
+      reportServerError('google indexing sign-in refused', new Error('google indexing sign-in refused'), { area: 'cron', code: `token-${signIn.status}` })
       return NextResponse.json({ error: 'Google sign-in failed', token: signIn.status }, { status: 502 })
     }
     const sites = await ensureOwnedSites(signIn.accessToken)
     const siteLine = Object.entries(sites).map(([host, state]) => `${host}:${state}`).join(',')
     const ownedHosts = Object.entries(sites).filter(([, state]) => state === 'owned' || state === 'verified').map(([host]) => host)
-    const lists = await getGoogleIndexingCandidates(since, start, budget)
-    const urls = plannedUrls(lists, budget).filter((url) => ownedHosts.includes(new URL(url).hostname))
+    const notOwned = Object.entries(sites).find(([, state]) => state !== 'owned' && state !== 'verified')
+    if (notOwned) reportServerError('google indexing site not owned', new Error('google indexing site not owned'), { area: 'cron', code: `${notOwned[0]}-${notOwned[1]}` })
+    const urls = planned.filter((url) => ownedHosts.includes(new URL(url).hostname))
     if (urls.length === 0) {
       console.log(`cron/google-indexing: sites ${siteLine} planned 0`)
       return NextResponse.json({ ok: true, sites, planned: 0, sent: 0 })
@@ -73,6 +84,8 @@ export async function GET(req: NextRequest) {
     const result = await sendToGoogle(urls, account, { endAt: start + SEND_END_MS, accessToken: signIn.accessToken })
     const codes = Object.entries(result.codes).map(([code, n]) => `${code}:${n}`).join(',')
     console.log(`cron/google-indexing: sites ${siteLine} planned ${urls.length} sent ${result.sent} codes ${codes || 'none'}`)
+    const refused = Object.keys(result.codes).find((code) => code !== '200')
+    if (refused) reportServerError('google indexing notices refused', new Error('google indexing notices refused'), { area: 'cron', code: `status-${refused}` })
     return NextResponse.json({ ok: true, sites, planned: urls.length, sent: result.sent, codes: result.codes, stoppedAt: result.stoppedAt })
   } catch (err: unknown) {
     console.error('cron/google-indexing: fatal error', errorCode(err))

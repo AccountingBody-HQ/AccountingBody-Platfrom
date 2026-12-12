@@ -203,10 +203,11 @@ describe('the cron route', () => {
     })
     candidates.mockResolvedValue({ opened: [], closedEmployer: [], closedImported: [] })
     const res = await GET(req('Bearer cron-test-secret'))
-    expect(await res.json()).toEqual({ ok: true, sites: { 'accountingbody.com': 'owned', 'ethiotax.com': 'owned' }, planned: 0, sent: 0 })
+    // FI-3: with nothing planned, no call to Google at all.
+    expect(await res.json()).toEqual({ ok: true, planned: 0, sent: 0 })
     expect(candidates).toHaveBeenCalledTimes(1)
     expect(candidates.mock.calls[0][2]).toBe(180)
-    expect(urls.some((u) => u === GOOGLE_PUBLISH_URL)).toBe(false)
+    expect(urls).toEqual([])
     vi.unstubAllGlobals()
   })
   it('a read failure answers 500 with fixed text', async () => {

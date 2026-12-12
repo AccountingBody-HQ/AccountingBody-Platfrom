@@ -243,7 +243,7 @@ describe('counts', () => {
   })
 
   it('an empty list makes no request', async () => {
-    expect(await deduplicate([])).toStrictEqual({ toInsert: [], duplicateCount: 0, duplicateHashes: [], refreshed: 0, revived: 0 })
+    expect(await deduplicate([])).toStrictEqual({ toInsert: [], duplicateCount: 0, duplicateHashes: [], refreshed: 0, revived: 0, revivedJobs: [] })
     expect(db.requests).toHaveLength(0)
   })
 })
