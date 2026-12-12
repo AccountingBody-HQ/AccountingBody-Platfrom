@@ -141,6 +141,10 @@ export default async function StudyPage() {
               )
             })}
           </div>
+          <p className="mt-8 text-sm text-slate-600">
+            Looking for a term?{' '}
+            <Link href="/dictionary" className="font-semibold text-navy-700 hover:text-gold-600 transition-colors">Browse the Dictionary, A to Z →</Link>
+          </p>
         </div>
       </section>
 
