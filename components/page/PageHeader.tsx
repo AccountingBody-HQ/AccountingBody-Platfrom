@@ -12,6 +12,9 @@
 // Colours stay exactly as today (D453): navy band on Accounting Body, the
 // EthioTax green on EthioTax, gold accents, white title. Server-safe and
 // client-safe: no hooks, no browser storage.
+// `brandFromCss` (W3-1): for a page that must not read the request brand
+// (/study/<subject>, D318), the band takes the navy class that the EthioTax
+// <html> already turns green (app/globals.css, ET-3) — the same two colours.
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
@@ -41,6 +44,7 @@ export function PageHeader({
   actions,
   facts,
   titleTag = 'h1',
+  brandFromCss = false,
   children,
 }: {
   kind: PageHeaderKind
@@ -58,13 +62,15 @@ export function PageHeader({
   facts?: string[]
   /** 'p' only where the page body already holds the page's one h1 (a mock exam's own card). */
   titleTag?: 'h1' | 'p'
+  /** the band colour from the page's brand class instead of isEthioTax (no request brand read) */
+  brandFromCss?: boolean
   /** a tool shown in the band under the header text (e.g. a search box) */
   children?: ReactNode
 }) {
   const Title = titleTag
   const band = isEthioTax ? '#1A4731' : '#0C1A3D'
   return (
-    <section className={`relative overflow-hidden ${PAD[kind]}`} style={{ background: band }}>
+    <section className={`relative overflow-hidden ${PAD[kind]}${brandFromCss ? ' bg-navy-950' : ''}`} style={brandFromCss ? undefined : { background: band }}>
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
         <div
           className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"

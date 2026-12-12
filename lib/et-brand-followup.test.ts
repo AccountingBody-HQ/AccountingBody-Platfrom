@@ -141,8 +141,9 @@ describe('F4: brand-aware hero glow', () => {
       uses += s.split(GLOW).length - 1 + s.split(GLOW_SEARCH).length - 1
     }
     // 23 since E4b-1 (D401); 19 since W1-1 (D462): the practice list, practice set, question
-    // explainer and mock exams heroes are now the shared PageHeader (its own glow).
-    expect(uses).toBe(19)
+    // explainer and mock exams heroes are now the shared PageHeader (its own glow); 17 since
+    // W3-1 (D492): the study hub and subject list heroes too.
+    expect(uses).toBe(17)
   })
   it('privacy policy and disclaimer use the same glow on both sites (no separate gold glow)', () => {
     for (const f of ['app/privacy-policy/page.tsx', 'app/disclaimer/page.tsx']) {

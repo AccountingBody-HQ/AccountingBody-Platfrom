@@ -87,8 +87,12 @@ function looksLikeTitle(line: string): boolean {
   return words.length <= 6 && isTitleWords(words)
 }
 
+// A line that is only a bullet mark (an empty list item in the source, D477)
+// shows nothing.
+const BARE_BULLET = /^(?:[•·▪●◦‣]|[-–*])$/
+
 export function describeDescription(text: string): DescriptionBlock[] {
-  const lines = text.split('\n').map(l => l.trim()).filter(Boolean)
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l !== '' && !BARE_BULLET.test(l))
   // From the end: a title-style line is a heading when the next line is body
   // text or another title-style heading.
   const titleHeading: boolean[] = new Array(lines.length).fill(false)

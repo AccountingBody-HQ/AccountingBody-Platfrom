@@ -446,9 +446,9 @@ export function Footer({
     title: 'Professional Services',
     links: [
       { label: 'Get a Free Quote',          href: '/get-help' },
-      { label: 'Tax & Compliance',          href: '/get-help#tax' },
-      { label: 'Accounting & Bookkeeping',  href: '/get-help#accounting' },
-      { label: 'Business Consulting',       href: '/get-help#consulting' },
+      { label: 'Tax & Compliance',          href: '/get-help/tax-filing-compliance' },
+      { label: 'Accounting & Bookkeeping',  href: '/get-help/accounting-bookkeeping' },
+      { label: 'Business Consulting',       href: '/get-help/business-consulting' },
     ],
   } : {
     title: 'Professionals',
