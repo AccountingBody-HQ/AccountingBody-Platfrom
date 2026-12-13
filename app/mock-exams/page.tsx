@@ -7,7 +7,7 @@ import { JobsRecruitmentSection } from '@/components/JobsRecruitmentSection'
 import { ownerCanonical, ownerUrl } from '@/lib/canonical'
 import StructuredData from '@/components/StructuredData'
 import { breadcrumbSchema, webPageSchema } from '@/lib/structured-data'
-import { getMockExamSubjectStates } from '@/lib/mock-exam-subjects'
+import { getMockExamSubjectStates, pickQualificationFromList, readQualificationChoices } from '@/lib/mock-exam-subjects'
 import { PageHeader } from '@/components/page/PageHeader'
 import { EmptyState } from '@/components/page/EmptyState'
 
@@ -35,16 +35,25 @@ const CATEGORY_ICONS: Record<string, string> = {
 
 const DEFAULT_ICON = 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'
 
-export default async function MockExamsPage() {
+// The props are read with `?.` (not destructured): Next.js always passes them,
+// and an older caller with no argument still gets today's page.
+export default async function MockExamsPage(props: { searchParams?: Promise<{ qualification?: string }> }) {
   const headersList = await headers()
   const isEthioTax  = headersList.get('x-et-platform') === 'ethiotax'
 
   // ET users stay on their own mock exams page
   if (isEthioTax) redirect('/study/mock-exams')
 
+  // QF-2b (D542): the qualifications of the admin list, and the one chosen in
+  // the address (a known one only; anything else = all qualifications).
+  const qualifications = await readQualificationChoices()
+  const qual           = await pickQualificationFromList((await props?.searchParams)?.qualification)
+  const withQual       = qual ? `?qualification=${qual.slug}` : ''
+
   // Each subject with whether its question bank has reached 50 (a failed
-  // read counts as open, as before: lib/mock-exam-subjects.ts).
-  const categories = await getMockExamSubjectStates()
+  // read counts as open, as before: lib/mock-exam-subjects.ts) — counted on
+  // the sets that suit the chosen qualification, when there is one.
+  const categories = await getMockExamSubjectStates(qual?.market)
 
   return (
     <div>
@@ -69,7 +78,7 @@ export default async function MockExamsPage() {
         title="Test your knowledge."
         accent="Build exam confidence."
         intro="Free timed mock exams organised by subject. Every attempt draws 50 fresh questions from the live question bank. Unlimited attempts."
-        actions={[{ label: 'Choose your subject', href: '#subjects' }, { label: 'Practice Questions', href: '/practice-questions' }]}
+        actions={[{ label: 'Choose your subject', href: '#subjects' }, { label: 'Practice Questions', href: `/practice-questions${withQual}` }]}
       />
 
       {/* STATS BAR */}
@@ -94,12 +103,32 @@ export default async function MockExamsPage() {
       <section id="subjects" className="section bg-slate-50 scroll-mt-24">
         <div className="container-site">
           <div className="max-w-2xl mb-12">
-            <p className="eyebrow mb-3 block text-navy-950">By Subject</p>
+            <p className="eyebrow mb-3 block text-navy-950">By Subject{qual && <> · for {qual.name}</>}</p>
             <h2 className="section-title mb-4">Choose your subject</h2>
             <p className="text-slate-500 text-lg leading-relaxed">
               Select a subject to start a 50-question timed exam. Every attempt draws a fresh random set from that subject&apos;s question bank.
             </p>
           </div>
+
+          {/* Qualification (QF-2b, D542): from the admin list; the chosen one is kept in every subject link. */}
+          {qualifications.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mb-10">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest mr-2">Qualification</p>
+              {[{ label: 'All qualifications', slug: '' }, ...qualifications.map(q => ({ label: q.name, slug: q.slug }))].map(opt => {
+                const chosen = (qual?.slug ?? '') === opt.slug
+                return (
+                  <Link
+                    key={opt.slug}
+                    href={opt.slug ? `/mock-exams?qualification=${opt.slug}#subjects` : '/mock-exams#subjects'}
+                    aria-current={chosen ? 'true' : undefined}
+                    className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${chosen ? 'bg-navy-950 text-white font-semibold' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}`}
+                  >
+                    {opt.label}
+                  </Link>
+                )
+              })}
+            </div>
+          )}
 
           {categories.length === 0 ? (
             <EmptyState
@@ -156,7 +185,7 @@ export default async function MockExamsPage() {
                 return (
                   <Link
                     key={cat.slug}
-                    href={`/mock-exams/${cat.slug}`}
+                    href={`/mock-exams/${cat.slug}${withQual}`}
                     className="group flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden transition-all duration-200 hover:shadow-lg hover:-translate-y-1 hover:border-navy-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2"
                   >
                     <div className="h-1 bg-navy-950" />

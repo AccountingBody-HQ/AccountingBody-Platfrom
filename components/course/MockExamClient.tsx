@@ -27,11 +27,14 @@ interface Props {
   // The subject's question bank is under 50 questions: the intro says so,
   // with no tiles and no start button (lib/mock-exam-subjects.ts).
   notOpen?: boolean
+  // QF-2b (D542): the chosen qualification's slug (Accounting Body only); the
+  // questions are drawn from the sets that suit it.
+  qualification?: string
 }
 
 type Phase = 'intro' | 'exam' | 'results'
 
-export default function MockExamClient({ level, module, moduleName, backHref, apiPath = '/api/eticpa/mock-exam', notOpen = false }: Props) {
+export default function MockExamClient({ level, module, moduleName, backHref, apiPath = '/api/eticpa/mock-exam', notOpen = false, qualification }: Props) {
   const [phase, setPhase] = useState<Phase>('intro')
   const [questions, setQuestions] = useState<Question[]>([])
   const [answers, setAnswers] = useState<Record<number, number>>({})
@@ -79,7 +82,7 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
     setLoading(true); setError('')
     try {
       const apiUrl = apiPath === '/api/mock-exam'
-        ? `${apiPath}?category=${module}&count=50`
+        ? `${apiPath}?category=${module}&count=50${qualification ? `&qualification=${encodeURIComponent(qualification)}` : ''}`
         : `${apiPath}?level=${level}&module=${module}&count=50`
       const res = await fetch(apiUrl, { cache: 'no-store' })
       const data = await res.json()
@@ -102,7 +105,7 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
       setError('Could not load the exam. Please try again.')
     }
     setLoading(false)
-  }, [level, module, apiPath])
+  }, [level, module, apiPath, qualification])
 
   // Continue: the saved questions, answers, flags and question, with the
   // saved end time (time away counts); warnings already passed are not said.
@@ -238,7 +241,7 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
           </button>
           )}
           </>)}
-          <Link href={backHref} className="inline-block mt-4 text-sm text-slate-500 hover:text-slate-600 transition-colors">← {backHref === "/mock-exams" ? "Back to Mock Exams" : "Back to module"}</Link>
+          <Link href={backHref} className="inline-block mt-4 text-sm text-slate-500 hover:text-slate-600 transition-colors">← {backHref.startsWith("/mock-exams") ? "Back to Mock Exams" : "Back to module"}</Link>
         </div>
       </div>
     </>)
@@ -262,7 +265,7 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
           {error && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3 mb-4">{error}</p>}
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <button onClick={loadExam} disabled={loading} className="h-11 px-6 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50" style={{ backgroundColor: GREEN, color: 'white' }}>{loading ? 'Preparing your exam…' : 'Take a fresh exam'}</button>
-            <Link href={backHref} className="h-11 px-6 rounded-lg text-sm font-semibold border-2 inline-flex items-center justify-center transition-colors" style={{ borderColor: GREEN, color: GREEN }}>{backHref === "/mock-exams" ? "Back to Mock Exams" : "Back to module"}</Link>
+            <Link href={backHref} className="h-11 px-6 rounded-lg text-sm font-semibold border-2 inline-flex items-center justify-center transition-colors" style={{ borderColor: GREEN, color: GREEN }}>{backHref.startsWith("/mock-exams") ? "Back to Mock Exams" : "Back to module"}</Link>
           </div>
         </div>
         {topics.length > 1 && (

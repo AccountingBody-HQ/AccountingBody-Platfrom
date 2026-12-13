@@ -241,7 +241,7 @@ export default async function PracticeQuestionsPage({
                   {qual && <span className="ml-1">· for {qual.name}</span>}
                   {difficulty && <span className="ml-1">· {difficulty}</span>}
                 </p>
-                {(letter || search || difficulty || category) && (
+                {(letter || search || difficulty || category || qual) && (
                   <Link href="/practice-questions" className="text-xs text-slate-500 hover:text-navy-950 transition-colors">
                     Clear filters
                   </Link>

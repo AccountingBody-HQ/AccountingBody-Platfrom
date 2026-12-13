@@ -7,6 +7,7 @@ import { reportServerError } from '@/lib/report-error'
 import { SERVER_PROBLEM_TEXT } from '@/lib/message-rules'
 import { parseMockExamCount } from '@/lib/mock-exam-question'
 import { getAbMockPool, isMockPoolReadError, serveFromPool } from '@/lib/mock-exam-pool'
+import { pickQualificationFromList } from '@/lib/mock-exam-subjects'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -31,7 +32,10 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const pool = await getAbMockPool(category)
+    // QF-2b (D542): a known qualification limits the pool to the sets that
+    // suit its market; an unknown or missing one means every set, as before.
+    const qualification = await pickQualificationFromList(req.nextUrl.searchParams.get('qualification'))
+    const pool = await getAbMockPool(category, qualification?.market)
     return NextResponse.json(await serveFromPool(pool, count))
   } catch (e: unknown) {
     if (isMockPoolReadError(e)) return readFailed(e)

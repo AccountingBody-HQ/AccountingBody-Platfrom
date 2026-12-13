@@ -67,13 +67,13 @@ describe('the five pages use the shared header (D460, D462)', () => {
     expect(set).toContain("'A fresh random set every session', 'Free, no sign-up']")
     expect(set).toContain('intro={post.excerpt || undefined}')
     const mx = read('app/mock-exams/page.tsx')
-    expect(mx).toContain("actions={[{ label: 'Choose your subject', href: '#subjects' }, { label: 'Practice Questions', href: '/practice-questions' }]}")
+    expect(mx).toContain("actions={[{ label: 'Choose your subject', href: '#subjects' }, { label: 'Practice Questions', href: `/practice-questions${withQual}` }]}")
     expect(mx).toContain('<section id="subjects"')
     expect(mx).toContain('title="No exam subjects yet"')
     expect(mx).toContain('text="Mock exams open subject by subject as their question banks grow. Practise with the question sets in the meantime."')
     const cat = read('app/mock-exams/[category]/page.tsx')
     expect(cat).toContain('titleTag="p"')
-    expect(cat).toContain('eyebrow="Mock Exam"')
+    expect(cat).toContain('eyebrow={qual ? `Mock Exam · for ${qual.name}` : \'Mock Exam\'}')
   })
 
   it('the mock exam card keeps the one h1 in every phase (MockExamClient unchanged)', () => {
