@@ -43,9 +43,11 @@ describe('quiz and mock-exam answers', () => {
 })
 
 describe('template link names', () => {
-  it('home "View all" links are named with their section heading', () => {
-    const src = read('app/page.tsx')
-    expect(count(src, /aria-labelledby="home-articles-(?:et|ab)-link home-articles-(?:et|ab)-heading"/g)).toBe(2)
+  it('home "Latest from" links say where they go (LF-3: "All news and updates" / "All study notes")', () => {
+    expect(count(read('app/page.tsx'), /home-articles-(?:et|ab)-link/g)).toBe(0)
+    const src = read('components/home/LatestFront.tsx')
+    expect(src).toContain("const allLabel = news ? 'All news and updates' : 'All study notes'")
+    expect(count(src, /\{allLabel\} <span aria-hidden="true">→<\/span>/g)).toBe(2)
   })
 
   it('course page "Start Course" carries the course title for screen readers', () => {

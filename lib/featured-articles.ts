@@ -16,6 +16,10 @@ export interface FeaturedArticle {
   published_at?:   string
 }
 
+// The home "Latest from …" section shows eight items (LF-3, D513: a lead,
+// four in "Most recent" and three more).
+export const HOME_LATEST_COUNT = 8
+
 // Same small rule as readProblem in lib/db.ts (private there): a real Error
 // with fixed text and the database's short code only.
 function readProblem(message: string, error: { code?: unknown }): Error & { code?: string } {
@@ -34,7 +38,7 @@ async function fetchFeaturedArticles(siteCode: 'ab' | 'et'): Promise<FeaturedArt
     .eq('status', 'published')
     .contains('show_on_sites', [siteCode])
     .order('published_at', { ascending: false })
-    .limit(4)
+    .limit(HOME_LATEST_COUNT)
   if (error) throw readProblem(`getFeaturedArticlesForSite: articles query failed (status ${status})`, error)
   if (!data) return []
   return data as FeaturedArticle[]
@@ -51,7 +55,7 @@ const cachedFeaturedArticles = guardCachedRead(FEATURED_KEY, (siteCode: 'ab' | '
   })(siteCode)
 )
 
-// The four newest published articles shown on the home page of one site.
+// The newest published articles (HOME_LATEST_COUNT) for the home page of one site.
 // The home page must keep rendering, so a failed read is reported with a
 // fixed label and answers an empty list; it is never thrown. A genuine empty
 // result is not a failure and is not reported.
@@ -64,7 +68,6 @@ export async function getFeaturedArticlesForSite(siteCode: 'ab' | 'et'): Promise
   }
 }
 
-export const HOME_LATEST_COUNT = 4
 
 // LF-1 (D499): the items labelled "Latest" lead, newest first (at most four);
 // the rest of the places are filled with the newest articles, each item once,
@@ -81,12 +84,14 @@ export function topUpLatest<T extends { id: string }>(latest: T[], newest: T[], 
   return out
 }
 
-// The home page's "Latest from ..." section of one site (LF-1, D499): the
-// items labelled "Latest" first, topped up with the four newest published
-// articles above (four in all). The home page must keep rendering, so a
+// The home page's "Latest from ..." section of one site (LF-1, D499; LF-3,
+// D513): the items labelled "Latest" first, topped up with the newest
+// published articles (HOME_LATEST_COUNT in all). `news` is true when at least
+// one labelled item is shown; while it is false the section shows its honest
+// "New study notes" state (D508). The home page must keep rendering, so a
 // failed read of the labelled items is reported with its own fixed label and
-// the section shows the newest articles, as before; it is never thrown.
-export async function getHomeLatestForSite(siteCode: 'ab' | 'et'): Promise<FeaturedArticle[]> {
+// the section shows the newest articles as study notes; it is never thrown.
+export async function getHomeLatestFront(siteCode: 'ab' | 'et'): Promise<{ items: FeaturedArticle[]; news: boolean }> {
   const newest = await getFeaturedArticlesForSite(siteCode)
   let latest: FeaturedArticle[] = []
   try {
@@ -94,5 +99,11 @@ export async function getHomeLatestForSite(siteCode: 'ab' | 'et'): Promise<Featu
   } catch (error) {
     reportServerError('home latest articles read failed', error, { area: 'public' })
   }
-  return topUpLatest(latest, newest)
+  const items = topUpLatest(latest, newest)
+  const labelled = new Set(latest.map(a => a.id))
+  return { items, news: items.some(a => labelled.has(a.id)) }
+}
+
+export async function getHomeLatestForSite(siteCode: 'ab' | 'et'): Promise<FeaturedArticle[]> {
+  return (await getHomeLatestFront(siteCode)).items
 }
