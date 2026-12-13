@@ -10,8 +10,8 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { ADMIN_COLORS } from '@/lib/admin-theme'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from '@/components/content-studio/styles'
 import {
-  SUBJECT_LIMITS, checkNewSubject, checkSubjectEdit, suggestSubjectSlug,
-  type Subject, type SubjectKind,
+  BADGE_COLOURS, MARKETS, SUBJECT_LIMITS, checkNewSubject, checkSubjectEdit, suggestSubjectSlug,
+  type BadgeColour, type Market, type Subject, type SubjectKind,
 } from '@/lib/subjects-rules'
 import { SUBJECTS_WORDING as W } from '@/lib/subjects-wording'
 
@@ -29,6 +29,11 @@ type Form = {
   aiRules: string
   hasMockExam: boolean
   shown: boolean
+  market: Market | ''
+  fullName: string
+  /** The pathway stages as typed: one per line. */
+  pathway: string
+  colour: BadgeColour | ''
 }
 
 function nextOrder(rows: readonly Row[], kind: SubjectKind): number {
@@ -37,16 +42,19 @@ function nextOrder(rows: readonly Row[], kind: SubjectKind): number {
 }
 
 function newForm(rows: readonly Row[], kind: SubjectKind): Form {
-  return { mode: 'add', slug: '', slugTouched: false, kind, name: '', description: '', order: String(nextOrder(rows, kind)), aiRules: '', hasMockExam: false, shown: true }
+  return { mode: 'add', slug: '', slugTouched: false, kind, name: '', description: '', order: String(nextOrder(rows, kind)), aiRules: '', hasMockExam: false, shown: true, market: '', fullName: '', pathway: '', colour: '' }
 }
 
 function editForm(row: Row): Form {
-  return { mode: 'edit', slug: row.slug, slugTouched: true, kind: row.kind, name: row.name, description: row.description, order: String(row.sortOrder), aiRules: row.aiRules, hasMockExam: row.hasMockExam, shown: row.shown }
+  return { mode: 'edit', slug: row.slug, slugTouched: true, kind: row.kind, name: row.name, description: row.description, order: String(row.sortOrder), aiRules: row.aiRules, hasMockExam: row.hasMockExam, shown: row.shown, market: row.market, fullName: row.fullName, pathway: row.pathway.join('\n'), colour: row.colour }
 }
 
 function payloadOf(f: Form) {
   const order = /^\d{1,3}$/.test(f.order.trim()) ? Number(f.order.trim()) : NaN
-  return { slug: f.slug.trim(), kind: f.kind, name: f.name, description: f.description, sortOrder: order, shown: f.shown, hasMockExam: f.hasMockExam, aiRules: f.aiRules }
+  return {
+    slug: f.slug.trim(), kind: f.kind, name: f.name, description: f.description, sortOrder: order, shown: f.shown, hasMockExam: f.hasMockExam, aiRules: f.aiRules,
+    market: f.market, fullName: f.fullName, pathway: f.pathway.split('\n'), colour: f.colour,
+  }
 }
 
 export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
@@ -130,6 +138,8 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
           <span className="text-xs font-mono" style={C.muted}>/study/{r.slug}</span>
           {r.notes !== null && <span className="text-xs" style={C.muted}>· {W.notes(r.notes)}</span>}
           {r.hasMockExam && <span className="text-xs px-2 py-0.5" style={C.pill}>{W.mockExam}</span>}
+          {r.kind === 'exam-body' && r.market && <span className="text-xs px-2 py-0.5" style={C.pill}>{W.markets[r.market]}</span>}
+          {r.kind === 'exam-body' && r.pathway.length > 0 && <span className="text-xs" style={C.muted}>· {W.stages(r.pathway.length)}</span>}
         </div>
       </div>
       <span className="text-xs" style={r.shown ? C.successText : C.muted}>{r.shown ? W.shown : W.hidden}</span>
@@ -184,6 +194,35 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
             <div className="flex items-end">
               <p className="text-sm pb-6" style={{ color: ADMIN_COLORS.text }}>{W.typeFixed(form.kind)}</p>
             </div>
+            {examBody && (
+              <>
+                <div>
+                  <label htmlFor="subject-market" className={`${HEADING} block mb-1`}>{W.marketLabel}</label>
+                  <select id="subject-market" className={FIELD} style={C.input} value={form.market} onChange={e => change({ market: e.target.value as Market | '' })}>
+                    {form.market === '' && <option value="">{W.marketChoose}</option>}
+                    {MARKETS.map(m => <option key={m} value={m}>{W.markets[m]}</option>)}
+                  </select>
+                  <p className="text-xs mt-1" style={C.muted}>{W.marketHelp}</p>
+                </div>
+                <div>
+                  <label htmlFor="subject-colour" className={`${HEADING} block mb-1`}>{W.colourLabel}</label>
+                  <select id="subject-colour" className={FIELD} style={C.input} value={form.colour} onChange={e => change({ colour: e.target.value as BadgeColour | '' })}>
+                    {(['', ...BADGE_COLOURS] as const).map(c => <option key={c || 'navy'} value={c}>{W.colours[c]}</option>)}
+                  </select>
+                  <p className="text-xs mt-1" style={C.muted}>{W.colourHelp}</p>
+                </div>
+                <div className="md:col-span-2">
+                  <label htmlFor="subject-full-name" className={`${HEADING} block mb-1`}>{W.fullNameLabel}</label>
+                  <input id="subject-full-name" className={FIELD} style={C.input} value={form.fullName} maxLength={SUBJECT_LIMITS.fullName + 20} onChange={e => change({ fullName: e.target.value })} />
+                  <p className="text-xs mt-1" style={C.muted}>{W.fullNameHelp}</p>
+                </div>
+                <div className="md:col-span-2">
+                  <label htmlFor="subject-pathway" className={`${HEADING} block mb-1`}>{W.pathwayLabel}</label>
+                  <textarea id="subject-pathway" className={FIELD} rows={4} style={C.input} value={form.pathway} onChange={e => change({ pathway: e.target.value })} />
+                  <p className="text-xs mt-1" style={C.muted}>{W.pathwayHelp}</p>
+                </div>
+              </>
+            )}
             {!examBody && (
               <div className="md:col-span-2">
                 <label htmlFor="subject-rules" className={`${HEADING} block mb-1`}>{W.aiRulesLabel}</label>

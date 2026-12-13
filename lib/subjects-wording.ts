@@ -1,13 +1,13 @@
 // Every visible text of the admin "Subjects" screen (S-1a, D443) and of the
 // subjects admin route's refusals, in one place.
-import { SUBJECT_LIMITS, type SubjectProblem } from './subjects-rules'
+import { SUBJECT_LIMITS, type BadgeColour, type Market, type SubjectProblem } from './subjects-rules'
 
 export const SUBJECTS_WORDING = {
   title: 'Subjects',
   intro: 'The subjects and exam bodies of the study pages. Add one here, with no code change: once it has a published study note it appears on the study hub, the glossary and the sitemap.',
   subjectsHeading: (n: number) => `Subjects (${n})`,
   examBodiesHeading: (n: number) => `Exam bodies (${n})`,
-  examBodiesHelp: 'Their own study pages list notes for that qualification. Their names never appear in notes, questions or thumbnails.',
+  examBodiesHelp: 'The qualifications. Each has its own study page, its market, its pathway and its badge colour, all set here with no code change. Their names never appear in notes, questions or thumbnails.',
   addButton: 'Add a subject',
   addHeading: 'Add a subject',
   addExamBodyButton: 'Add an exam body',
@@ -28,6 +28,32 @@ export const SUBJECTS_WORDING = {
   aiRulesHelp: 'The technical standards the AI follows for this subject. Leave it empty to keep the built-in rules (the general rules for a new subject).',
   mockExamLabel: 'Has a mock exam (opens at 50 questions)',
   shownLabel: 'Show on the study pages',
+  marketLabel: 'Market',
+  marketHelp: 'Where the qualification is based. The site groups qualifications by market.',
+  marketChoose: 'Choose a market…',
+  markets: {
+    'uk-international': 'UK & International',
+    us: 'United States',
+    canada: 'Canada',
+    'australia-nz': 'Australia & New Zealand',
+  } satisfies Record<Market, string>,
+  fullNameLabel: 'Full name',
+  fullNameHelp: 'The awarding body in full, for example "Association of Chartered Certified Accountants".',
+  pathwayLabel: 'Pathway stages',
+  pathwayHelp: `One stage per line, in order (up to ${SUBJECT_LIMITS.stages}). Used for the qualification pathway.`,
+  colourLabel: 'Badge colour',
+  colourHelp: 'The colour of its badge and stripe on the site.',
+  colours: {
+    '': 'Navy (default)',
+    blue: 'Blue',
+    sky: 'Sky',
+    teal: 'Teal',
+    red: 'Red',
+    green: 'Green',
+    purple: 'Purple',
+    amber: 'Amber',
+  } satisfies Record<BadgeColour | '', string>,
+  stages: (n: number) => (n === 1 ? '1 stage' : `${n} stages`),
   goesLiveNote: 'Its study page goes live once it has a published study note, so Google never sees an empty page.',
   save: 'Save subject',
   saveExamBody: 'Save exam body',
@@ -58,5 +84,9 @@ export const SUBJECTS_WORDING = {
     aiRulesTooLong: `The AI writing rules can be up to ${SUBJECT_LIMITS.aiRules.toLocaleString('en-GB')} characters.`,
     flagBad: 'Tick or untick the boxes and try again.',
     unexpectedField: 'Reload the page and try again.',
+    marketNeeded: 'Choose the market the qualification belongs to.',
+    fullNameTooLong: `The full name can be up to ${SUBJECT_LIMITS.fullName} characters.`,
+    pathwayBad: `The pathway can have up to ${SUBJECT_LIMITS.stages} stages, each up to ${SUBJECT_LIMITS.stage} characters.`,
+    colourBad: 'Choose a badge colour from the list.',
   } satisfies Record<SubjectProblem, string>,
 } as const

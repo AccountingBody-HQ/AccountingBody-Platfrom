@@ -34,7 +34,7 @@ const BEFORE = [
   ['tools-templates', 'Tools & Templates'],
 ].map(([slug, label]) => ({ slug, label }))
 
-const ADDED: Subject = { slug: 'public-sector-accounting', kind: 'subject', name: 'Public Sector Accounting', description: 'IPSAS and government accounts.', sortOrder: 12, shown: true, hasMockExam: false, aiRules: '' }
+const ADDED: Subject = { slug: 'public-sector-accounting', kind: 'subject', name: 'Public Sector Accounting', description: 'IPSAS and government accounts.', sortOrder: 12, shown: true, hasMockExam: false, aiRules: '', market: '', fullName: '', pathway: [], colour: '' }
 const HIDDEN_ADDED: Subject = { ...ADDED, slug: 'forensic-accounting', name: 'Forensic Accounting', sortOrder: 13, shown: false }
 const NEW_BODY: Subject = { ...ADDED, slug: 'cipfa', kind: 'exam-body', name: 'CIPFA', sortOrder: 5 }
 const withRows = (...rows: Subject[]) => [...BUILT_IN_SUBJECTS, ...rows]
@@ -137,7 +137,7 @@ describe('the screens and the import route use the list', () => {
       const src = read('app', admin, ...file)
       expect(src).not.toContain('KNOWN_CATEGORIES')
       expect(src).not.toContain("'Audit & Assurance'")
-      expect(src).toContain("import { categoryChoices } from '@/lib/subject-choices'")
+      expect(src).toContain("import { categoryChoices, examBodyChoices } from '@/lib/subject-choices'")
       expect(src).toContain(`useSubjectsList('/api/${admin}/subjects')`)
     }
     expect(read('app', admin, 'articles', '[articleId]', 'page.tsx')).toContain("categoryChoices(subjects, article.category ?? '').map(cat => (")

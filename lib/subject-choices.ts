@@ -60,6 +60,38 @@ export function categoryChoices(subjects: readonly Subject[] | null, current = '
   return [...builtIn, ...added]
 }
 
+// ── Exam bodies (QF-1, D516, D518) ───────────────────────────────────────────
+
+export interface ExamBodyChoice {
+  /** The tag stored in articles.exam_body / question_sets.exam_body. */
+  slug:  string
+  /** The button text (shown in capitals). */
+  label: string
+}
+
+// Exactly the buttons the article editor, the article import and the question
+// import showed before QF-1, in that order; ETICPA (EthioTax's own hubs, never a
+// row of the list) stays last.
+const BUILT_IN_EXAM_BODIES = ['acca', 'cima', 'icaew', 'aat'] as const
+export const ETICPA_EXAM_BODY: ExamBodyChoice = { slug: 'eticpa', label: 'eticpa' }
+
+/**
+ * The exam-body buttons for one screen: today's four (unless hidden, and not
+ * on this item), then every exam body added in the admin Subjects screen (shown,
+ * or already on this item) under its name, then ETICPA. `subjects` null (not
+ * read yet, or unreadable) → today's five buttons, as before.
+ */
+export function examBodyChoices(subjects: readonly Subject[] | null, current: readonly string[] = []): ExamBodyChoice[] {
+  const builtIn = BUILT_IN_EXAM_BODIES.map(slug => ({ slug, label: slug as string }))
+  if (!subjects) return [...builtIn, ETICPA_EXAM_BODY]
+  const bySlug = new Map(subjects.map(s => [s.slug, s]))
+  const keep = (slug: string, shown: boolean) => shown || current.includes(slug)
+  const added = sortSubjects(subjects)
+    .filter(s => s.kind === 'exam-body' && !(BUILT_IN_EXAM_BODIES as readonly string[]).includes(s.slug) && s.slug !== 'eticpa' && keep(s.slug, s.shown))
+    .map(s => ({ slug: s.slug, label: s.name }))
+  return [...builtIn.filter(c => keep(c.slug, bySlug.get(c.slug)?.shown ?? true)), ...added, ETICPA_EXAM_BODY]
+}
+
 /**
  * The subjects the article import matches by address and by name, beside the
  * built-in names and short forms (lib/article-normaliser.ts): every shown

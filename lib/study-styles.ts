@@ -1,4 +1,9 @@
+import type { BadgeColour } from '@/lib/subjects-rules'
+
 // The look of the study pages that the subjects table does not hold (S-1b).
+// QF-1 (D523): an exam body's colours follow its badge colour in the admin
+// Subjects screen; today's four keep exactly their colours (the palette's
+// blue, sky, teal and red are their classes).
 // Moved unchanged from app/study/page.tsx (hub cards) and
 // app/study/[category]/page.tsx (badge colours). Names and descriptions come
 // from the subjects list; a row added in the admin Subjects screen gets the
@@ -20,8 +25,24 @@ const EXAM_BODY_STYLES: Record<string, StudyStyle> = {
   icaew: { accent: 'bg-[#8B0000]', badgeBg: 'bg-red-50',  badgeText: 'text-red-800'   },
 }
 
-/** An address's colours: an exam body's own, otherwise the navy look. */
-export function studyStyle(slug: string): StudyStyle {
+/** The badge colours an exam body can take in the admin Subjects screen. */
+export const BADGE_COLOUR_STYLES: Record<BadgeColour, StudyStyle> = {
+  blue:   EXAM_BODY_STYLES.acca,
+  sky:    EXAM_BODY_STYLES.cima,
+  teal:   EXAM_BODY_STYLES.aat,
+  red:    EXAM_BODY_STYLES.icaew,
+  green:  { accent: 'bg-emerald-700', badgeBg: 'bg-emerald-50', badgeText: 'text-emerald-800' },
+  purple: { accent: 'bg-violet-700',  badgeBg: 'bg-violet-50',  badgeText: 'text-violet-800'  },
+  amber:  { accent: 'bg-amber-600',   badgeBg: 'bg-amber-50',   badgeText: 'text-amber-800'   },
+}
+
+/**
+ * An address's colours. `colour` is the row's badge colour from the subjects
+ * list ('' = the navy look); without a row (the list's built-in fallback has
+ * the same colours), today's four keep their own and anything else is navy.
+ */
+export function studyStyle(slug: string, colour?: BadgeColour | ''): StudyStyle {
+  if (colour !== undefined) return colour === '' ? DEFAULT_STUDY_STYLE : BADGE_COLOUR_STYLES[colour]
   return EXAM_BODY_STYLES[slug.toLowerCase()] ?? DEFAULT_STUDY_STYLE
 }
 

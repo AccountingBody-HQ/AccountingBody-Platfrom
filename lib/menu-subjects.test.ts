@@ -39,7 +39,7 @@ const DAY_ONE = [...OLD_MENU.slice(0, 8), ...NEW_TWO, OLD_MENU[8]]
 const LIVE_COUNTS = { cryptocurrency: 7, 'tools-templates': 2 }
 
 function added(slug: string, name: string, sortOrder: number, extra: Partial<Subject> = {}): Subject {
-  return { slug, kind: 'subject', name, description: 'x', sortOrder, shown: true, hasMockExam: false, aiRules: '', ...extra }
+  return { slug, kind: 'subject', name, description: 'x', sortOrder, shown: true, hasMockExam: false, aiRules: '', market: '', fullName: '', pathway: [], colour: '', ...extra }
 }
 
 beforeEach(() => {
