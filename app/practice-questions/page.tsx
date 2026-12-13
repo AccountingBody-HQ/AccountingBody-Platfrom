@@ -3,7 +3,9 @@ import type { Metadata } from 'next'
 import { getPublicQuestionSets, getPublicPracticeFilters, QUESTION_SET_DIFFICULTIES, type PracticeFilters } from '@/lib/db'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { parseListPage, pickSubject, visibleDifficulties, visibleSubjects } from '@/lib/practice-list'
+import { parseListPage, pickQualification, pickSubject, practiceQualifications, visibleDifficulties, visibleSubjects } from '@/lib/practice-list'
+import { readSubjects } from '@/lib/subjects'
+import { sortSubjects } from '@/lib/subjects-rules'
 import { readMockExamSubjects } from '@/lib/mock-exam-subjects'
 import { reportServerError } from '@/lib/report-error'
 import { JobsRecruitmentSection } from '@/components/JobsRecruitmentSection'
@@ -48,7 +50,7 @@ async function practiceFilters(): Promise<PracticeFilters | null> {
 export default async function PracticeQuestionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ difficulty?: string; search?: string; page?: string; letter?: string; sort?: string; category?: string; type?: string }>
+  searchParams: Promise<{ difficulty?: string; search?: string; page?: string; letter?: string; sort?: string; category?: string; type?: string; qualification?: string }>
 }) {
   const headersList  = await headers()
   const isEthioTax   = headersList.get('x-et-platform') === 'ethiotax'
@@ -64,6 +66,10 @@ export default async function PracticeQuestionsPage({
   const mockSubjects = await readMockExamSubjects()
   const subject      = facts ? pickSubject(mockSubjects, sp.category) : undefined
   const category     = subject?.slug ?? ''
+  // QF-2 (D539): a known, shown qualification from the admin list; only when
+  // the filters could be read (its sets come from them). Anything else = all.
+  const qualifications = facts ? practiceQualifications(sortSubjects(await readSubjects())) : []
+  const qual           = pickQualification(qualifications, sp.qualification)
 
   // The letter filter takes priority over text search: a letter matches
   // titles that start with it; a search matches titles that contain it.
@@ -72,6 +78,7 @@ export default async function PracticeQuestionsPage({
     search:     letter ? undefined : (search || undefined),
     startsWith: letter || undefined,
     category:   category || undefined,
+    market:     qual?.market,
     page,
     perPage:    PER_PAGE,
     sortBy:     sort,
@@ -89,7 +96,7 @@ export default async function PracticeQuestionsPage({
   // actual logic lives in buildUrl.ts (framework-free) so it can also run
   // inside PracticeQuestionsPagination.tsx, a Client Component that can't
   // receive this as a closure directly — see that file for why.
-  const filterState = { difficulty, search, letter, sort, category, page }
+  const filterState = { difficulty, search, letter, sort, category, qualification: qual?.slug ?? '', page }
   function buildUrl(overrides: Record<string, string | number>) {
     return buildPracticeQuestionsUrl(filterState, overrides)
   }
@@ -125,6 +132,7 @@ export default async function PracticeQuestionsPage({
                 {difficulty && <input type="hidden" name="difficulty" value={difficulty} />}
                 {sort && sort !== 'alpha' && <input type="hidden" name="sort" value={sort} />}
                 {category && <input type="hidden" name="category" value={category} />}
+                {qual && <input type="hidden" name="qualification" value={qual.slug} />}
                 <input
                   type="text"
                   name="search"
@@ -136,6 +144,24 @@ export default async function PracticeQuestionsPage({
                   Search
                 </button>
               </form>
+
+              {/* Qualification (QF-2, D539): from the admin list. */}
+              {qualifications.length > 0 && (
+                <>
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">Qualification</p>
+                  <div className="space-y-1 mb-5">
+                    {[{ label: 'All qualifications', slug: '' }, ...qualifications.map(q => ({ label: q.name, slug: q.slug }))].map(opt => (
+                      <Link
+                        key={opt.slug}
+                        href={buildUrl({ qualification: opt.slug, page: 1 })}
+                        className={`block w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${(qual?.slug ?? '') === opt.slug ? 'bg-navy-950 text-white font-semibold' : 'text-slate-600 hover:bg-slate-100'}`}
+                      >
+                        {opt.label}
+                      </Link>
+                    ))}
+                  </div>
+                </>
+              )}
 
               {/* Sort */}
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">Sort by</p>
@@ -212,6 +238,7 @@ export default async function PracticeQuestionsPage({
                   {letter && <span className="ml-1 font-medium text-navy-950">starting with {letter}</span>}
                   {search && !letter && <span className="ml-1 font-medium text-navy-950">matching &ldquo;{search}&rdquo;</span>}
                   {subject && <span className="ml-1">· {subject.title}</span>}
+                  {qual && <span className="ml-1">· for {qual.name}</span>}
                   {difficulty && <span className="ml-1">· {difficulty}</span>}
                 </p>
                 {(letter || search || difficulty || category) && (

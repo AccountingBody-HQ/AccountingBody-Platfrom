@@ -247,9 +247,31 @@ describe('getPublicQuestionSets: the subject', () => {
     use(FILTER_SETS, FILTER_ARTICLES, LIST)
     expect(await getPublicQuestionSets({ category: 'financial-accounting', page: 1, perPage: 12, sortBy: 'alpha' })).toStrictEqual({ sets: ROWS, total: 2 })
     expect(listArgs()).toStrictEqual([['', 1, 'alpha', 'financial-accounting']])
-    expect(fake.cacheCalls.map((c) => c.keyParts[0])).toStrictEqual(['public-question-sets-list', 'public-practice-filters'])
+    expect(fake.cacheCalls.map((c) => c.keyParts[0])).toStrictEqual(['public-question-sets-list', 'public-practice-filters-qf2'])
     expect(fake.queries.map((q) => q[0][1])).toStrictEqual(['question_sets', 'articles', 'question_sets'])
     expect(fake.queries[2]).toContainEqual(['in', 'id', ['s1', 's3']])
+  })
+
+  it('QF-2: a market limits the read to the sets whose note suits it, with or without a subject; never the cached list', async () => {
+    const REGIONED: Result = {
+      data: [{ slug: 'aa-1', category: 'audit-assurance', regions: ['us'] }, { slug: 'fa-1', category: 'financial-accounting', regions: [] }],
+      error: null, count: 2, status: 200,
+    }
+    use(FILTER_SETS, REGIONED, LIST)
+    await getPublicQuestionSets({ market: 'uk-international', page: 1, perPage: 12, sortBy: 'alpha' })
+    expect(listArgs()).toStrictEqual([])
+    expect(fake.queries[2]).toContainEqual(['in', 'id', ['s1', 's3']])
+    expect(fake.queries[2]).not.toContainEqual(['in', 'id', ['s1', 's2', 's3']])
+  })
+
+  it('QF-2: a market and a subject read only the sets in both', async () => {
+    const REGIONED: Result = {
+      data: [{ slug: 'aa-1', category: 'audit-assurance', regions: [] }, { slug: 'fa-1', category: 'financial-accounting', regions: ['uk-international'] }],
+      error: null, count: 2, status: 200,
+    }
+    use(FILTER_SETS, REGIONED, LIST)
+    expect(await getPublicQuestionSets({ market: 'us', category: 'financial-accounting', page: 1, perPage: 12, sortBy: 'alpha' })).toStrictEqual({ sets: [], total: 0 })
+    expect(fake.queries.map((q) => q[0][1])).toStrictEqual(['question_sets', 'articles'])
   })
 
   it('a subject with a level: both in the key and the read', async () => {
