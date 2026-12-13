@@ -550,7 +550,7 @@ export default function ImportQuestionsPage() {
                 </div>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Exam Body</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Qualification</p>
                 <div className="flex gap-2 flex-wrap">
                   {examBodyChoices(subjects, [metaExamBody]).map(({ slug: b, label }) => (
                     <button key={b} onClick={() => setMetaExamBody(b)}
