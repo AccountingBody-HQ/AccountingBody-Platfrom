@@ -35,11 +35,9 @@ const CATEGORY_ICONS: Record<string, string> = {
 
 const DEFAULT_ICON = 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'
 
-export default async function MockExamsPage({
-  searchParams,
-}: {
-  searchParams?: Promise<{ qualification?: string }>
-} = {}) {
+// The props are read with `?.` (not destructured): Next.js always passes them,
+// and an older caller with no argument still gets today's page.
+export default async function MockExamsPage(props: { searchParams?: Promise<{ qualification?: string }> }) {
   const headersList = await headers()
   const isEthioTax  = headersList.get('x-et-platform') === 'ethiotax'
 
@@ -49,7 +47,7 @@ export default async function MockExamsPage({
   // QF-2b (D542): the qualifications of the admin list, and the one chosen in
   // the address (a known one only; anything else = all qualifications).
   const qualifications = await readQualificationChoices()
-  const qual           = await pickQualificationFromList((await searchParams)?.qualification)
+  const qual           = await pickQualificationFromList((await props?.searchParams)?.qualification)
   const withQual       = qual ? `?qualification=${qual.slug}` : ''
 
   // Each subject with whether its question bank has reached 50 (a failed

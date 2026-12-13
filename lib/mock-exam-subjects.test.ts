@@ -47,7 +47,7 @@ beforeEach(() => {
   P.sizes.clear()
 })
 
-const hubHtml = async () => renderToStaticMarkup((await HubPage()) as ReactElement)
+const hubHtml = async () => renderToStaticMarkup((await HubPage({})) as ReactElement)
 const subjectHtml = async (category: string) =>
   renderToStaticMarkup((await SubjectPage({ params: Promise.resolve({ category }) })) as ReactElement)
 
