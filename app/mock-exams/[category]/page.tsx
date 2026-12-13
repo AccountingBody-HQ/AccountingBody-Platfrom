@@ -6,7 +6,7 @@ import type { Metadata } from 'next'
 import { ownerCanonical, ownerUrl } from '@/lib/canonical'
 import StructuredData from '@/components/StructuredData'
 import { breadcrumbSchema, webPageSchema } from '@/lib/structured-data'
-import { findMockExamSubject, isMockExamSubjectOpen } from '@/lib/mock-exam-subjects'
+import { findMockExamSubject, isMockExamSubjectOpen, pickQualificationFromList } from '@/lib/mock-exam-subjects'
 import { PageHeader } from '@/components/page/PageHeader'
 
 export const dynamic = 'force-dynamic'
@@ -22,7 +22,13 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   }
 }
 
-export default async function CategoryMockExamPage({ params }: { params: Promise<{ category: string }> }) {
+export default async function CategoryMockExamPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ category: string }>
+  searchParams?: Promise<{ qualification?: string }>
+}) {
   const { category } = await params
 
   const headersList = await headers()
@@ -35,7 +41,11 @@ export default async function CategoryMockExamPage({ params }: { params: Promise
   // 50 questions keeps its address and says it is not open yet.
   const cat = await findMockExamSubject(category)
   if (!cat) redirect('/mock-exams')
-  const open = await isMockExamSubjectOpen(cat)
+  // QF-2b (D542): a known qualification draws only from the sets that suit it
+  // (open when those hold 50 questions); anything else = every set, as before.
+  const qual = await pickQualificationFromList((await searchParams)?.qualification)
+  const open = await isMockExamSubjectOpen(cat, qual?.market)
+  const hubHref = qual ? `/mock-exams?qualification=${qual.slug}` : '/mock-exams'
 
   // Hidden labels: the breadcrumb as shown (Accounting Body only; EthioTax redirects above).
   const pageUrl = ownerUrl('accountingbody', `/mock-exams/${category}`)
@@ -59,10 +69,10 @@ export default async function CategoryMockExamPage({ params }: { params: Promise
         crumbs={[
           { label: 'Home', href: '/' },
           { label: 'Study', href: '/study' },
-          { label: 'Mock Exams', href: '/mock-exams' },
+          { label: 'Mock Exams', href: hubHref },
           { label: cat.title },
         ]}
-        eyebrow="Mock Exam"
+        eyebrow={qual ? `Mock Exam · for ${qual.name}` : 'Mock Exam'}
         title={cat.title}
       />
 
@@ -72,9 +82,10 @@ export default async function CategoryMockExamPage({ params }: { params: Promise
           level="ab"
           module={category}
           moduleName={cat.title}
-          backHref="/mock-exams"
+          backHref={hubHref}
           apiPath="/api/mock-exam"
           notOpen={!open}
+          qualification={qual?.slug}
         />
       </div>
     </div>

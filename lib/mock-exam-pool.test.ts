@@ -144,6 +144,27 @@ describe('paged pool read', () => {
     expect(Array.from(state.store.keys()).every(k => k.includes('mock-exam-pool'))).toBe(true)
   })
 
+  it('QF-2b: a market keeps only the sets whose article suits it; without one, every set; one entry per subject and market', async () => {
+    state.db = fakeDb({
+      articles: [
+        { slug: 'art-0', category: 'financial-accounting', status: 'published', regions: [] },
+        { slug: 'art-1', category: 'financial-accounting', status: 'published', regions: ['us'] },
+        { slug: 'art-2', category: 'financial-accounting', status: 'published', regions: ['uk-international', 'canada'] },
+        { slug: 'art-3', category: 'financial-accounting', status: 'published', regions: null },
+      ],
+      question_sets: [0, 1, 2, 3].map(s => ({ id: `set-${pad(s, 3)}`, title: `Topic ${s}`, article_slug: `art-${s}`, status: 'published', show_on_sites: ['ab'] })),
+      questions: [0, 1, 2, 3].flatMap(s => [0, 1, 2, 3, 4].map(i => question(`set-${pad(s, 3)}`, i))),
+    })
+    const ids = (pool: MockPool) => pool.sets.map(x => x.id)
+    expect(ids(await getAbMockPool('financial-accounting'))).toEqual(['set-000', 'set-001', 'set-002', 'set-003'])
+    expect(ids(await getAbMockPool('financial-accounting', 'us'))).toEqual(['set-000', 'set-001', 'set-003'])
+    expect(ids(await getAbMockPool('financial-accounting', 'uk-international'))).toEqual(['set-000', 'set-002', 'set-003'])
+    expect(ids(await getAbMockPool('financial-accounting', 'australia-nz'))).toEqual(['set-000', 'set-003'])
+    expect(await getAbMockPoolSize('financial-accounting', 'us')).toBe(15)
+    expect(state.stored).toBe(4)
+    expect(Array.from(state.store.keys()).every(k => k.includes('mock-exam-pool-qf2b'))).toBe(true)
+  })
+
   it('the ETICPA pool takes the module sets only', async () => {
     state.db = seed(4, 5)
     const pool = await getEticpaMockPool('level-1', 'cost-accounting')

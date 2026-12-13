@@ -17,6 +17,7 @@
 import { getAbMockPoolSize, getEticpaMockPoolSize } from '@/lib/mock-exam-pool'
 import { readSubjects } from '@/lib/subjects'
 import { sortSubjects, type Subject } from '@/lib/subjects-rules'
+import { pickQualification, practiceQualifications, type PracticeQualification } from '@/lib/practice-list'
 
 export const MOCK_EXAM_OPEN_MIN = 50
 
@@ -67,15 +68,28 @@ export function isOpenPool(size: number | null): boolean {
   return size === null || size >= MOCK_EXAM_OPEN_MIN
 }
 
-export async function isMockExamSubjectOpen(subject: MockExamSubject): Promise<boolean> {
-  return isOpenPool(await getAbMockPoolSize(subject.category))
+/** Open for everyone, or (QF-2b) for one market: counted on the sets that suit it. */
+export async function isMockExamSubjectOpen(subject: MockExamSubject, market?: string): Promise<boolean> {
+  return isOpenPool(await getAbMockPoolSize(subject.category, market))
 }
 
 /** Every subject with whether it is open, in the hub's order. */
-export async function getMockExamSubjectStates(): Promise<{ subject: MockExamSubject; open: boolean }[]> {
+export async function getMockExamSubjectStates(market?: string): Promise<{ subject: MockExamSubject; open: boolean }[]> {
   const subjects = await readMockExamSubjects()
-  const sizes = await Promise.all(subjects.map(s => getAbMockPoolSize(s.category)))
+  const sizes = await Promise.all(subjects.map(s => getAbMockPoolSize(s.category, market)))
   return subjects.map((subject, i) => ({ subject, open: isOpenPool(sizes[i]) }))
+}
+
+// QF-2b (D542): the qualification chosen in an address (?qualification=<slug>):
+// only a SHOWN qualification of the admin list with a market (the same rule as
+// the Practice Questions filter, lib/practice-list.ts); anything else = none.
+export async function readQualificationChoices(): Promise<PracticeQualification[]> {
+  return practiceQualifications(sortSubjects(await readSubjects()))
+}
+
+export async function pickQualificationFromList(raw: unknown): Promise<PracticeQualification | undefined> {
+  if (typeof raw !== 'string' || raw.trim() === '') return undefined
+  return pickQualification(await readQualificationChoices(), raw)
 }
 
 export async function getOpenMockExamSubjects(): Promise<MockExamSubject[]> {

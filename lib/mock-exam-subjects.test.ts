@@ -160,7 +160,7 @@ describe('the subject page', () => {
 describe('source', () => {
   it('the hub reads the subject states, not a list of its own', () => {
     const hub = readFileSync(join(ROOT, 'app/mock-exams/page.tsx'), 'utf8')
-    expect(hub).toContain('getMockExamSubjectStates()')
+    expect(hub).toContain('getMockExamSubjectStates(qual?.market)')
     expect(hub).not.toMatch(/\{ slug: '/)
   })
 })

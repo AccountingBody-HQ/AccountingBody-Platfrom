@@ -58,7 +58,7 @@ describe('results screen', () => {
   })
 
   it('the AB results link says "Back to Mock Exams"; ETICPA keeps "Back to module"', () => {
-    expect(results).toContain('{backHref === "/mock-exams" ? "Back to Mock Exams" : "Back to module"}</Link>')
+    expect(results).toContain('{backHref.startsWith("/mock-exams") ? "Back to Mock Exams" : "Back to module"}</Link>')
     expect(results).not.toMatch(/>Back to module<\/Link>/)
   })
 

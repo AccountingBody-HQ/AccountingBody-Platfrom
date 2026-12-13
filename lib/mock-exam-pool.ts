@@ -15,6 +15,7 @@ import { unstable_cache } from 'next/cache'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { guardCachedRead } from '@/lib/cache-guard'
 import { toServableQuestion, type PoolQuestion, type QuestionRow } from '@/lib/mock-exam-question'
+import { noteSuitsMarket } from '@/lib/article-regions'
 
 const PAGE_ROWS = 1000 // one request never asks for more rows than this
 const IN_CHUNK = 100 // values per .in() list
@@ -103,13 +104,15 @@ async function poolOf(sets: { id: string; title: string | null }[]): Promise<Moc
 }
 
 // AB: the published AB sets whose article is a published article of the
-// subject (the same rule as before).
-async function readAbPool(category: string): Promise<MockPool> {
+// subject (the same rule as before). QF-2b (D542): with a market, only the
+// articles that suit it (their regions are empty or hold the market,
+// lib/article-regions.ts); without one, every article, as before.
+async function readAbPool(category: string, market?: string): Promise<MockPool> {
   const supabase = getServerSupabase('publicRead')
-  const articles = await readPaged<{ slug: string }>('articles', () =>
-    supabase.from('articles').select('slug', { count: 'exact' })
+  const articles = await readPaged<{ slug: string; regions: string[] | null }>('articles', () =>
+    supabase.from('articles').select('slug, regions', { count: 'exact' })
       .eq('category', category).eq('status', 'published').order('slug', { ascending: true }))
-  const slugs = new Set(articles.map(a => a.slug))
+  const slugs = new Set(articles.filter(a => !market || noteSuitsMarket(a.regions, market)).map(a => a.slug))
   const sets = await readPaged<{ id: string; title: string | null; article_slug: string | null }>('question_sets', () =>
     supabase.from('question_sets').select('id, title, article_slug', { count: 'exact' })
       .eq('status', 'published').contains('show_on_sites', ['ab']).not('article_slug', 'is', null)
@@ -128,18 +131,20 @@ async function readEticpaPool(level: string, moduleSlug: string): Promise<MockPo
   return poolOf(sets)
 }
 
-const AB_POOL_KEY = ['mock-exam-pool', 'ab']
+// QF-2b: a new key, so an entry kept before the market argument existed is never served.
+const AB_POOL_KEY = ['mock-exam-pool-qf2b', 'ab']
 const ETICPA_POOL_KEY = ['mock-exam-pool', 'eticpa']
 
-const guardedAbPool = guardCachedRead(AB_POOL_KEY, (category: string) =>
-  unstable_cache(readAbPool, AB_POOL_KEY, { revalidate: 3600, tags: ['question-sets', 'mock-exam-pool'] })(category))
+// One entry per subject, and per subject and market.
+const guardedAbPool = guardCachedRead(AB_POOL_KEY, (category: string, market: string) =>
+  unstable_cache(readAbPool, AB_POOL_KEY, { revalidate: 3600, tags: ['question-sets', 'mock-exam-pool'] })(category, market))
 
 const guardedEticpaPool = guardCachedRead(ETICPA_POOL_KEY, (level: string, moduleSlug: string) =>
   unstable_cache(readEticpaPool, ETICPA_POOL_KEY, { revalidate: 3600, tags: ['question-sets', 'mock-exam-pool'] })(level, moduleSlug))
 
-/** The AB pool of one subject; throws on any failed read. */
-export function getAbMockPool(category: string): Promise<MockPool> {
-  return guardedAbPool(category)
+/** The AB pool of one subject (only the sets that suit the market, when one is given); throws on any failed read. */
+export function getAbMockPool(category: string, market?: string): Promise<MockPool> {
+  return guardedAbPool(category, market ?? '')
 }
 
 /** The ETICPA pool of one module; throws on any failed read. */
@@ -151,10 +156,10 @@ export function poolSize(pool: MockPool): number {
   return pool.sets.reduce((sum, s) => sum + s.qids.length, 0)
 }
 
-/** Questions in an AB subject's pool, or null when the read failed. */
-export async function getAbMockPoolSize(category: string): Promise<number | null> {
+/** Questions in an AB subject's pool (for a market, when one is given), or null when the read failed. */
+export async function getAbMockPoolSize(category: string, market?: string): Promise<number | null> {
   try {
-    return poolSize(await getAbMockPool(category))
+    return poolSize(await getAbMockPool(category, market))
   } catch {
     return null
   }
