@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
-import { categoryChoices } from '@/lib/subject-choices'
+import { categoryChoices, examBodyChoices } from '@/lib/subject-choices'
 import { ARTICLE_LABELS } from '@/lib/article-labels'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { useParams, useRouter } from 'next/navigation'
@@ -83,7 +83,7 @@ const DIFF_STYLE: Record<string, { bg: string; color: string; border: string }> 
 // The category buttons follow the admin Subjects list (S-1c): today's ten as
 // before, then any subject added there (lib/subject-choices.ts).
 
-const EXAM_BODIES  = ['acca', 'cima', 'icaew', 'aat', 'eticpa']
+// The exam-body buttons follow the admin Subjects list too (QF-1): lib/subject-choices.ts examBodyChoices.
 const DIFFICULTIES = ['beginner', 'intermediate', 'advanced']
 // The show_on_sites column stores SITE_CODE_MAP codes ('ab'/'et'), not full
 // site names — editing must toggle the same codes already on the row,
@@ -451,7 +451,7 @@ export default function ArticleEditorPage() {
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Exam Body</p>
               <div className="flex gap-2 flex-wrap">
-                {EXAM_BODIES.map(b => {
+                {examBodyChoices(subjects, article.exam_body ?? []).map(({ slug: b, label }) => {
                   const active = (draft.exam_body ?? []).includes(b)
                   return (
                     <button key={b}
@@ -463,7 +463,7 @@ export default function ArticleEditorPage() {
                       })}
                       className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase"
                       style={active ? C.active : C.idle}>
-                      {b}
+                      {label}
                     </button>
                   )
                 })}

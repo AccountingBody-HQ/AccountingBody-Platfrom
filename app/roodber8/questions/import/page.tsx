@@ -4,6 +4,8 @@
 import { useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import Link from 'next/link'
+import { useSubjectsList } from '@/components/subjects/use-subjects-list'
+import { examBodyChoices } from '@/lib/subject-choices'
 import {
   ArrowLeft, Upload, CheckCircle2, AlertTriangle,
   Loader2, Send, RefreshCw, Eye, ChevronDown, ChevronUp,
@@ -213,6 +215,7 @@ export default function ImportQuestionsPage() {
   const [metaExcerpt, setMetaExcerpt]     = useState('')
   const [metaDifficulty, setMetaDiff]     = useState('intermediate')
   const [metaExamBody, setMetaExamBody]   = useState('acca')
+  const subjects = useSubjectsList('/api/roodber8/subjects')
   const [showOnSites, setShowOnSites]     = useState<string[]>(['accountingbody', 'ethiotax'])
   const [canonical, setCanonical]         = useState('accountingbody')
 
@@ -325,7 +328,7 @@ export default function ImportQuestionsPage() {
     setArticleFetchStatus('idle')
   }
 
-  const EXAM_BODIES = ['acca', 'cima', 'icaew', 'aat', 'eticpa']
+  // The exam-body buttons follow the admin Subjects list (QF-1): lib/subject-choices.ts examBodyChoices.
   const SITES       = ['accountingbody', 'ethiotax']
 
   return (
@@ -549,11 +552,11 @@ export default function ImportQuestionsPage() {
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Exam Body</p>
                 <div className="flex gap-2 flex-wrap">
-                  {EXAM_BODIES.map(b => (
+                  {examBodyChoices(subjects, [metaExamBody]).map(({ slug: b, label }) => (
                     <button key={b} onClick={() => setMetaExamBody(b)}
                       className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase"
                       style={metaExamBody === b ? C.active : C.idle}>
-                      {b}
+                      {label}
                     </button>
                   ))}
                 </div>

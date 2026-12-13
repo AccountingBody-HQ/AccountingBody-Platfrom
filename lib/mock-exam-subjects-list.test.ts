@@ -41,7 +41,7 @@ import SubjectPage from '@/app/mock-exams/[category]/page'
 
 const TODAY: Subject[] = [...BUILT_IN_SUBJECTS]
 function added(slug: string, name: string, extra: Partial<Subject> = {}): Subject {
-  return { slug, kind: 'subject', name, description: 'An added subject.', sortOrder: 12, shown: true, hasMockExam: true, aiRules: '', ...extra }
+  return { slug, kind: 'subject', name, description: 'An added subject.', sortOrder: 12, shown: true, hasMockExam: true, aiRules: '', market: '', fullName: '', pathway: [], colour: '', ...extra }
 }
 const IPSAS = added('public-sector-accounting', 'Public Sector Accounting')
 const WITH_NEW: Subject[] = [

@@ -28,7 +28,7 @@ type LetterSearchParams = { letter?: string | string[] }
 // lib/study-styles.ts. An address that is not in the list (an old or unknown
 // category with published notes) keeps the name made from its address.
 function getCategoryDisplay(slug: string, row: Subject | null) {
-  const style = studyStyle(slug)
+  const style = studyStyle(slug, row?.kind === 'exam-body' ? row.colour : undefined)
   if (row) return { name: row.name, description: row.description, ...style }
   return {
     name: slug.split('-').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),

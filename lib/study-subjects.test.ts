@@ -27,8 +27,8 @@ vi.mock('@/lib/db', () => ({
 import { findSubject, getStudyLists, isBuiltInSubject } from './study-subjects'
 import { hubExamBodyText, studyStyle, DEFAULT_STUDY_STYLE } from './study-styles'
 
-const NEW_SUBJECT: Subject = { slug: 'forensic-accounting', kind: 'subject', name: 'Forensic Accounting', description: 'Fraud.', sortOrder: 12, shown: true, hasMockExam: false, aiRules: '' }
-const NEW_BODY: Subject = { slug: 'cipfa', kind: 'exam-body', name: 'CIPFA', description: 'Public finance.', sortOrder: 5, shown: true, hasMockExam: false, aiRules: '' }
+const NEW_SUBJECT: Subject = { slug: 'forensic-accounting', kind: 'subject', name: 'Forensic Accounting', description: 'Fraud.', sortOrder: 12, shown: true, hasMockExam: false, aiRules: '', market: '', fullName: '', pathway: [], colour: '' }
+const NEW_BODY: Subject = { slug: 'cipfa', kind: 'exam-body', name: 'CIPFA', description: 'Public finance.', sortOrder: 5, shown: true, hasMockExam: false, aiRules: '', market: 'uk-international', fullName: '', pathway: [], colour: '' }
 const TEN = ['financial-accounting', 'financial-management', 'management-accounting', 'financial-market', 'business-management',
   'audit-assurance', 'taxation', 'economics', 'cryptocurrency', 'tools-templates']
 

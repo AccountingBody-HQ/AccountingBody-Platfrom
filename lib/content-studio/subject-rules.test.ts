@@ -24,7 +24,7 @@ import { SUBJECT_OPTIONS } from './wording'
 const TODAY: Subject[] = [...BUILT_IN_SUBJECTS]
 
 function added(slug: string, name: string, extra: Partial<Subject> = {}): Subject {
-  return { slug, kind: 'subject', name, description: 'An added subject.', sortOrder: 20, shown: true, hasMockExam: false, aiRules: '', ...extra }
+  return { slug, kind: 'subject', name, description: 'An added subject.', sortOrder: 20, shown: true, hasMockExam: false, aiRules: '', market: '', fullName: '', pathway: [], colour: '', ...extra }
 }
 
 const FORENSIC = added('forensic-accounting', 'Forensic Accounting', { sortOrder: 13 })

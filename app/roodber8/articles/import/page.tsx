@@ -3,7 +3,7 @@
 
 import { useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
-import { categoryChoices } from '@/lib/subject-choices'
+import { categoryChoices, examBodyChoices } from '@/lib/subject-choices'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import Link from 'next/link'
 import { ARTICLE_LABELS } from '@/lib/article-labels'
@@ -76,7 +76,7 @@ const DIFF_STYLE: Record<string, { bg: string; color: string; border: string }> 
 // The category buttons follow the admin Subjects list (S-1c): today's ten as
 // before, then any subject added there (lib/subject-choices.ts).
 
-const EXAM_BODIES  = ['acca', 'cima', 'icaew', 'aat', 'eticpa']
+// The exam-body buttons follow the admin Subjects list too (QF-1): lib/subject-choices.ts examBodyChoices.
 const DIFFICULTIES = ['beginner', 'intermediate', 'advanced']
 const SITES        = ['accountingbody', 'ethiotax']
 
@@ -501,12 +501,12 @@ export default function ImportArticlePage() {
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Exam Body</p>
               <div className="flex gap-2 flex-wrap">
-                {EXAM_BODIES.map(b => (
+                {examBodyChoices(subjects, metaExamBody).map(({ slug: b, label }) => (
                   <button key={b}
                     onClick={() => setMetaExamBody(prev => prev.includes(b) ? prev.filter(x => x !== b) : [...prev, b])}
                     className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase"
                     style={metaExamBody.includes(b) ? C.active : C.idle}>
-                    {b}
+                    {label}
                   </button>
                 ))}
               </div>

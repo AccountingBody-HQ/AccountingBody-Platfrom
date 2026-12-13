@@ -40,7 +40,7 @@ export default async function StudyPage() {
   const categoryCounts = lists.subjectCounts
   // Cards from the subjects list (S-1b): names from the list; today's four keep
   // their own card text and colours (lib/study-styles.ts).
-  const examBodies = lists.examBodies.map(b => ({ code: b.name, slug: b.slug, ...hubExamBodyText(b.slug, b.description), ...studyStyle(b.slug) }))
+  const examBodies = lists.examBodies.map(b => ({ code: b.name, slug: b.slug, ...hubExamBodyText(b.slug, b.description), ...studyStyle(b.slug, b.colour) }))
   const activeExamBodies = isEthioTax
     ? [eticpaCard, ...examBodies.filter(b => b.slug !== 'icaew')]
     : examBodies

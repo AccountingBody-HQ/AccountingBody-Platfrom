@@ -90,9 +90,20 @@ import { handleSubjectAdd, handleSubjectEdit, handleSubjectsList } from './subje
 
 const ROOT = process.cwd()
 const MIGRATION = readFileSync(path.join(ROOT, 'migrations', '0042_study_subjects.sql'), 'utf8')
+const MIGRATION_QF = readFileSync(path.join(ROOT, 'migrations', '0044_qualification_fields.sql'), 'utf8')
 
 function rowOf(s: Subject): Row {
-  return { slug: s.slug, kind: s.kind, name: s.name, description: s.description, sort_order: s.sortOrder, shown: s.shown, has_mock_exam: s.hasMockExam, ai_rules: s.aiRules }
+  return { slug: s.slug, kind: s.kind, name: s.name, description: s.description, sort_order: s.sortOrder, shown: s.shown, has_mock_exam: s.hasMockExam, ai_rules: s.aiRules,
+    market: s.market, full_name: s.fullName, pathway: s.pathway, badge_colour: s.colour }
+}
+
+/** QF-1: the values migration 0044 sets on today's four exam bodies, by address. */
+function qualificationValuesOf(sql: string): Map<string, Pick<Subject, 'market' | 'fullName' | 'pathway' | 'colour'>> {
+  const out = new Map<string, Pick<Subject, 'market' | 'fullName' | 'pathway' | 'colour'>>()
+  for (const m of Array.from(sql.matchAll(/^UPDATE public\.study_subjects SET market = '([^']*)', badge_colour = '([^']*)',\n  full_name = '([^']*)',\n  pathway = ARRAY\[([^\]]*)\]\n WHERE slug = '([^']*)' AND kind = 'exam-body';$/gm))) {
+    out.set(m[5], { market: m[1] as Subject['market'], colour: m[2] as Subject['colour'], fullName: m[3], pathway: m[4].slice(1, -1).split("', '") })
+  }
+  return out
 }
 
 /** The 15 seed rows of the migration's INSERT, as Subjects. */
@@ -102,10 +113,11 @@ function seedOf(sql: string): Subject[] {
   return Array.from(block.matchAll(/^\s*\('([^']*)', '([^']*)', '([^']*)', '([^']*)', (\d+), (true|false), (true|false)\)[,]?$/gm)).map(m => ({
     slug: m[1], kind: m[2] as Subject['kind'], name: m[3], description: m[4], sortOrder: Number(m[5]),
     shown: m[6] === 'true', hasMockExam: m[7] === 'true', aiRules: '',
+    market: '' as const, fullName: '', pathway: [] as string[], colour: '' as const,
   }))
 }
 
-const GOOD = { slug: 'forensic-accounting', kind: 'subject', name: 'Forensic Accounting', description: 'Fraud investigation and litigation support.', sortOrder: 12, shown: true, hasMockExam: false, aiRules: '' }
+const GOOD = { slug: 'forensic-accounting', kind: 'subject', name: 'Forensic Accounting', description: 'Fraud investigation and litigation support.', sortOrder: 12, shown: true, hasMockExam: false, aiRules: '', market: '', fullName: '', pathway: [] as string[], colour: '' }
 
 async function call(handler: (r: NextRequest) => Promise<Response>, method: string, body: unknown) {
   const res = await handler(new NextRequest('http://localhost/api/test', { method, body: typeof body === 'string' ? body : JSON.stringify(body) }))
@@ -123,7 +135,9 @@ beforeEach(() => {
 
 describe('the built-in list (no drift on day one)', () => {
   it('is the migration seed, row for row', () => {
-    const seed = seedOf(MIGRATION)
+    const qf = qualificationValuesOf(MIGRATION_QF)
+    expect(Array.from(qf.keys())).toEqual(['acca', 'cima', 'icaew', 'aat'])
+    const seed = seedOf(MIGRATION).map(s => ({ ...s, ...qf.get(s.slug) }))
     expect(seed).toHaveLength(15)
     expect(seed).toEqual([...BUILT_IN_SUBJECTS])
   })
@@ -178,7 +192,7 @@ describe('the rules for one subject (the screen and the server use the same)', (
   })
 
   it('an exam body never has a mock exam or writing rules of its own', () => {
-    const c = checkNewSubject({ ...GOOD, slug: 'cipfa', kind: 'exam-body', name: 'CIPFA', hasMockExam: true, aiRules: 'x' })
+    const c = checkNewSubject({ ...GOOD, slug: 'cipfa', kind: 'exam-body', name: 'CIPFA', hasMockExam: true, aiRules: 'x', market: 'uk-international' })
     expect(c).toMatchObject({ ok: true, value: { kind: 'exam-body', hasMockExam: false, aiRules: '' } })
   })
 
@@ -287,13 +301,13 @@ describe('the admin route\'s work', () => {
     expect(r.json.subject).toMatchObject({ slug: 'taxation', name: 'Tax and VAT', shown: false })
     const written = state.writes[0].values
     // The kind is fixed once saved, like the address (S-1b): an edit never writes it.
-    expect(Object.keys(written).sort()).toEqual(['ai_rules', 'description', 'has_mock_exam', 'name', 'shown', 'sort_order', 'updated_at'])
+    expect(Object.keys(written).sort()).toEqual(['ai_rules', 'badge_colour', 'description', 'full_name', 'has_mock_exam', 'market', 'name', 'pathway', 'shown', 'sort_order', 'updated_at'])
     expect(state.tables.study_subjects.filter(s => s.slug === 'taxation')).toHaveLength(1)
     expect(state.tags).toEqual(['subjects'])
   })
 
   it('an edit that names another kind than the row has changes nothing (the kind is fixed once saved)', async () => {
-    expect(await call(handleSubjectEdit, 'PATCH', { ...GOOD, slug: 'taxation', kind: 'exam-body', name: 'Tax body' })).toEqual({ status: 404, json: { error: W.notFound } })
+    expect(await call(handleSubjectEdit, 'PATCH', { ...GOOD, slug: 'taxation', kind: 'exam-body', name: 'Tax body', market: 'uk-international' })).toEqual({ status: 404, json: { error: W.notFound } })
     expect(state.tables.study_subjects.find(s => s.slug === 'taxation')).toMatchObject({ kind: 'subject', name: 'Tax' })
     expect(state.tags).toEqual([])
   })
