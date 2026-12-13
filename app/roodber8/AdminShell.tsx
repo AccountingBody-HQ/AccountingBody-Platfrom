@@ -22,7 +22,7 @@ const NAV = [
   { href: '/roodber8/content-studio',   exact: false, icon: Layers,          label: 'Content Studio',  sub: 'Plan, make and check content' },
   { href: '/roodber8/questions',        exact: false, icon: BookOpen,        label: 'Questions',       sub: 'Manage and publish question sets' },
   { href: '/roodber8/articles',        exact: false, icon: FileText,        label: 'Articles',        sub: 'Manage and import content' },
-  { href: '/roodber8/subjects',        exact: false, icon: Library,         label: 'Subjects',        sub: 'Study subjects and exam bodies' },
+  { href: '/roodber8/subjects',        exact: false, icon: Library,         label: 'Subjects',        sub: 'Study subjects and qualifications' },
   { href: '/roodber8/courses',          exact: false, icon: BookOpen,        label: 'Courses',         sub: 'Assemble, manage and publish courses', alsoActive: '/roodber8/course-factory' },
   { href: '/roodber8/ab-press',         exact: false, icon: BookOpen,        label: 'AB Press',        sub: 'Generate KDP-ready books'    },
   { href: '/roodber8/recycle-bin',     exact: false, icon: ArchiveRestore,  label: 'Recycle bin',     sub: 'Restore deleted items'     },

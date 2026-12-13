@@ -362,7 +362,7 @@ export default function ImportArticlePage() {
           <div className="grid grid-cols-4 gap-3">
             <StatPill label="Word Count"  value={words}                                        color="#C9982A" bg="rgba(212,160,23,0.08)" />
             <StatPill label="Read Time"   value={result.article.read_time ?? 'estimated'}       color="#10b981" bg="rgba(16,185,129,0.08)" />
-            <StatPill label="Exam Bodies" value={result.article.exam_body.join(', ') || 'None'} color="#3b82f6" bg="rgba(59,130,246,0.08)" />
+            <StatPill label="Qualifications" value={result.article.exam_body.join(', ') || 'None'} color="#3b82f6" bg="rgba(59,130,246,0.08)" />
             <StatPill label="Status"      value={result.article.status}                         color="#8b5cf6" bg="rgba(139,92,246,0.08)" />
           </div>
 
@@ -499,7 +499,7 @@ export default function ImportArticlePage() {
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Exam Body</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Qualification</p>
               <div className="flex gap-2 flex-wrap">
                 {examBodyChoices(subjects, metaExamBody).map(({ slug: b, label }) => (
                   <button key={b}

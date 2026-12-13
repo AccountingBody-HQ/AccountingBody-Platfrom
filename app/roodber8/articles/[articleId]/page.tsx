@@ -5,6 +5,8 @@ import { useEffect, useState, useCallback } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { categoryChoices, examBodyChoices } from '@/lib/subject-choices'
 import { ARTICLE_LABELS } from '@/lib/article-labels'
+import { REGION_WORDING, cleanRegions, toggleRegion } from '@/lib/article-regions'
+import { MARKETS } from '@/lib/subjects-rules'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -26,6 +28,7 @@ interface Article {
   exam_body?:          string[]
   show_on_sites?:      string[]
   labels?:             string[]
+  regions?:            string[]
   featured_image_url?: string
   seo_title?:          string
   seo_description?:    string
@@ -59,7 +62,7 @@ const ALLOWED_FIELDS = [
   'seo_description', 'mcq_url', 'read_time', 'author_name',
   'last_reviewed', 'status', 'canonical_owner', 'ai_summary',
   'ai_key_terms', 'ai_searchable', 'eticpa_level', 'eticpa_module',
-  'eticpa_topic', 'content_type', 'difficulty', 'labels',
+  'eticpa_topic', 'content_type', 'difficulty', 'labels', 'regions',
 ]
 
 // ── Style constants ───────────────────────────────────────────────────────────
@@ -449,7 +452,7 @@ export default function ArticleEditorPage() {
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Exam Body</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Qualification</p>
               <div className="flex gap-2 flex-wrap">
                 {examBodyChoices(subjects, article.exam_body ?? []).map(({ slug: b, label }) => {
                   const active = (draft.exam_body ?? []).includes(b)
@@ -468,6 +471,27 @@ export default function ArticleEditorPage() {
                   )
                 })}
               </div>
+            </div>
+
+            {/* QF-3 (D536): the regions the note is for; none chosen = all regions. */}
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>{REGION_WORDING.heading}</p>
+              <div className="flex gap-2 flex-wrap">
+                {(['all', ...MARKETS] as const).map(choice => {
+                  const chosen = cleanRegions(draft.regions)
+                  const active = choice === 'all' ? chosen.length === 0 : chosen.includes(choice)
+                  return (
+                    <button key={choice}
+                      aria-pressed={active}
+                      onClick={() => setDraft(d => d && ({ ...d, regions: toggleRegion(d.regions, choice) }))}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                      style={active ? C.active : C.idle}>
+                      {active ? '✓ ' : ''}{choice === 'all' ? REGION_WORDING.all : REGION_WORDING.names[choice]}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-xs mt-1.5" style={{ color: '#64748b' }}>{REGION_WORDING.help}</p>
             </div>
 
             <div>
