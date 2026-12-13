@@ -14,6 +14,8 @@ export interface PracticeQuestionsFilterState {
   letter: string
   sort: string
   category: string
+  // QF-2: a qualification's slug ('' = all qualifications).
+  qualification?: string
   page: number
 }
 
@@ -21,13 +23,14 @@ export function buildPracticeQuestionsUrl(
   current: PracticeQuestionsFilterState,
   overrides: Record<string, string | number>,
 ): string {
-  const { difficulty, search, letter, sort, category, page } = current
+  const { difficulty, search, letter, sort, category, qualification, page } = current
   const params = new URLSearchParams()
   if (difficulty) params.set('difficulty', difficulty)
   if (search && !letter) params.set('search', search)
   if (letter) params.set('letter', letter)
   if (sort && sort !== 'alpha') params.set('sort', sort)
   if (category) params.set('category', category)
+  if (qualification) params.set('qualification', qualification)
   if (page > 1) params.set('page', String(page))
   Object.entries(overrides).forEach(([k, v]) => {
     if (v === '' || v === 0) params.delete(k)

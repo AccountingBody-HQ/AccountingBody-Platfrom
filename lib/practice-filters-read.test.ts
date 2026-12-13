@@ -51,6 +51,8 @@ const SUBJECT_CATEGORIES = [
   'business-management', 'audit-assurance', 'taxation', 'economics',
 ]
 const emptySubjects = () => Object.fromEntries(SUBJECT_CATEGORIES.map((c) => [c, [] as string[]]))
+// QF-2: the same ids for every market (no note carries a region here).
+const everyMarket = (ids: string[]) => ({ 'uk-international': ids, us: ids, canada: ids, 'australia-nz': ids })
 
 const set = (id: string, article_slug: string | null, difficulty: string | null, extra: Row = {}): Row => ({
   id, article_slug, difficulty, status: 'published', show_on_sites: ['ab'], title: `T ${id}`, ...extra,
@@ -111,6 +113,7 @@ describe('getPublicPracticeFilters: what it returns', () => {
     expect(await getPublicPracticeFilters()).toStrictEqual({
       difficultyCounts: { beginner: 0, intermediate: 2, advanced: 6 },
       subjectSetIds: { ...emptySubjects(), 'financial-accounting': ['s01', 's05', 's08', 's09'], 'audit-assurance': ['s02'] },
+      marketSetIds: everyMarket(['s01', 's02', 's03', 's04', 's05', 's06', 's07', 's08', 's09']),
     })
   })
 
@@ -119,7 +122,7 @@ describe('getPublicPracticeFilters: what it returns', () => {
     await getPublicPracticeFilters()
     expect(state.db.calls).toStrictEqual([
       { table: 'question_sets', columns: 'id,article_slug,difficulty', exactCount: true, filters: ['status=eq.published', 'show_on_sites=cs.ab'], range: [0, 999] },
-      { table: 'articles', columns: 'slug,category', exactCount: true, filters: ['status=eq.published', 'slug=in.(1)'], range: [0, 999] },
+      { table: 'articles', columns: 'slug,category,regions', exactCount: true, filters: ['status=eq.published', 'slug=in.(1)'], range: [0, 999] },
     ])
     expect(state.contexts).toStrictEqual(['publicRead'])
   })
@@ -129,6 +132,7 @@ describe('getPublicPracticeFilters: what it returns', () => {
     expect(await getPublicPracticeFilters()).toStrictEqual({
       difficultyCounts: { beginner: 0, intermediate: 0, advanced: 1 },
       subjectSetIds: emptySubjects(),
+      marketSetIds: everyMarket(['s1']),
     })
   })
 
@@ -137,8 +141,28 @@ describe('getPublicPracticeFilters: what it returns', () => {
     expect(await getPublicPracticeFilters()).toStrictEqual({
       difficultyCounts: { beginner: 0, intermediate: 0, advanced: 0 },
       subjectSetIds: emptySubjects(),
+      marketSetIds: everyMarket([]),
     })
     expect(state.db.calls.map((c) => c.table)).toStrictEqual(['question_sets'])
+  })
+})
+
+describe('getPublicPracticeFilters: markets (QF-2)', () => {
+  it('a set suits a market when its note has no region or holds the market; a set without a published note suits every market', async () => {
+    state.db = fakeDb({
+      question_sets: [set('u1', 'us-note', 'advanced'), set('i1', 'ifrs-note', 'advanced'), set('g1', 'gen-note', 'advanced'), set('n1', null, 'advanced')],
+      articles: [
+        { slug: 'us-note', category: 'taxation', status: 'published', regions: ['us'] },
+        { slug: 'ifrs-note', category: 'financial-accounting', status: 'published', regions: ['uk-international', 'canada', 'australia-nz'] },
+        { slug: 'gen-note', category: 'financial-accounting', status: 'published', regions: [] },
+      ],
+    })
+    expect((await getPublicPracticeFilters()).marketSetIds).toStrictEqual({
+      'uk-international': ['g1', 'i1', 'n1'],
+      us: ['g1', 'n1', 'u1'],
+      canada: ['g1', 'i1', 'n1'],
+      'australia-nz': ['g1', 'i1', 'n1'],
+    })
   })
 })
 
@@ -170,7 +194,7 @@ describe('getPublicPracticeFilters: paging and chunking', () => {
     state.db = fakeDb({ question_sets: [set('s1', null, 'advanced')], articles: [] })
     await getPublicPracticeFilters()
     expect(state.cacheCalls).toStrictEqual([{
-      keyParts: ['public-practice-filters'],
+      keyParts: ['public-practice-filters-qf2'],
       options: { revalidate: 3600, tags: ['question-sets', 'question-sets-list'] },
       args: ['financial-accounting,financial-management,management-accounting,financial-market,business-management,audit-assurance,taxation,economics'],
     }])

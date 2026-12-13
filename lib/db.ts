@@ -6,6 +6,8 @@ import { guardCachedRead } from '@/lib/cache-guard'
 import { reportServerError } from '@/lib/report-error'
 import { readPaged, readPagedIn } from '@/lib/mock-exam-pool'
 import { findMockExamSubject, readMockExamSubjects } from '@/lib/mock-exam-subjects'
+import { noteSuitsMarket } from '@/lib/article-regions'
+import { MARKETS } from '@/lib/subjects-rules'
 import { errorCode } from '@/lib/recycle-bin'
 import type { SitemapExplainer } from '@/lib/explainer'
 
@@ -655,12 +657,20 @@ export async function getPublicQuestionSets(params: {
   search?: string
   startsWith?: string
   category?: string
+  // QF-2: a qualification's market; only the sets that suit it.
+  market?: string
   page?: number
   perPage?: number
   sortBy?: string
 }): Promise<{ sets: QuestionSet[]; total: number }> {
-  const { difficulty = '', search, startsWith, category, page = 1, perPage = 12, sortBy } = params
+  const { difficulty = '', search, startsWith, category, market, page = 1, perPage = 12, sortBy } = params
   const subject = await listSubject(category)
+  if (market) {
+    const marketIds = (await getPublicPracticeFilters()).marketSetIds[market] ?? []
+    const subjectIds = await subjectSetIds(subject)
+    const ids = subjectIds ? marketIds.filter(id => subjectIds.includes(id)) : marketIds
+    return getQuestionSets({ ...params, ids })
+  }
   const cacheable =
     !search &&
     !startsWith &&
@@ -686,9 +696,13 @@ export const QUESTION_SET_DIFFICULTIES = ['beginner', 'intermediate', 'advanced'
 export interface PracticeFilters {
   difficultyCounts: Record<string, number>
   subjectSetIds: Record<string, string[]>
+  // QF-2 (D539): for each market, the ids of the sets whose note suits it
+  // (the note's regions are empty or hold the market; lib/article-regions.ts).
+  marketSetIds: Record<string, string[]>
 }
 
-const PUBLIC_PRACTICE_FILTERS_KEY = ['public-practice-filters']
+// QF-2: a new key, so an entry stored before marketSetIds existed is never served.
+const PUBLIC_PRACTICE_FILTERS_KEY = ['public-practice-filters-qf2']
 
 async function fetchPracticeFilters(categories: string): Promise<PracticeFilters> {
   const supabase = getSupabase()
@@ -697,25 +711,32 @@ async function fetchPracticeFilters(categories: string): Promise<PracticeFilters
       .eq('status', 'published').contains('show_on_sites', ['ab'])
       .order('id', { ascending: true }))
   const slugs = Array.from(new Set(sets.map(s => s.article_slug).filter((s): s is string => !!s))).sort()
-  const articles = await readPagedIn<{ slug: string; category: string | null }>('practice-filters articles', slugs, chunk =>
-    supabase.from('articles').select('slug, category', { count: 'exact' })
+  const articles = await readPagedIn<{ slug: string; category: string | null; regions: string[] | null }>('practice-filters articles', slugs, chunk =>
+    supabase.from('articles').select('slug, category, regions', { count: 'exact' })
       .eq('status', 'published').in('slug', chunk)
       .order('slug', { ascending: true }))
   const categoryOf = new Map(articles.map(a => [a.slug, a.category]))
+  const regionsOf = new Map(articles.map(a => [a.slug, a.regions ?? []]))
 
   const difficultyCounts: Record<string, number> = {}
   for (const level of QUESTION_SET_DIFFICULTIES) difficultyCounts[level] = 0
   const subjectSetIds: Record<string, string[]> = {}
   for (const category of categories.split(',').filter(Boolean)) subjectSetIds[category] = []
+  const marketSetIds: Record<string, string[]> = {}
+  for (const market of MARKETS) marketSetIds[market] = []
   const has = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key)
 
   for (const set of sets) {
     if (set.difficulty && has(difficultyCounts, set.difficulty)) difficultyCounts[set.difficulty]++
     const category = set.article_slug ? categoryOf.get(set.article_slug) : undefined
     if (category && has(subjectSetIds, category)) subjectSetIds[category].push(set.id)
+    // A set whose note is not a published note has no region: it suits every market.
+    const regions = set.article_slug ? regionsOf.get(set.article_slug) : undefined
+    for (const market of MARKETS) if (noteSuitsMarket(regions ?? [], market)) marketSetIds[market].push(set.id)
   }
   for (const ids of Object.values(subjectSetIds)) ids.sort()
-  return { difficultyCounts, subjectSetIds }
+  for (const ids of Object.values(marketSetIds)) ids.sort()
+  return { difficultyCounts, subjectSetIds, marketSetIds }
 }
 
 const guardedPracticeFilters = guardCachedRead(

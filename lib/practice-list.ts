@@ -37,3 +37,22 @@ export function visibleSubjects<S extends { slug: string; title: string; categor
     .filter((s) => (setIds[s.category]?.length ?? 0) > 0)
     .map((s) => ({ slug: s.slug, title: s.title }))
 }
+
+// QF-2 (D539): the qualification filter. The qualifications are the SHOWN
+// exam-body rows of the admin list (lib/subjects-rules.ts) that have a market,
+// in the list's order. Only a known one counts; anything else is no filter.
+export interface PracticeQualification { slug: string; name: string; market: string }
+
+export function practiceQualifications(
+  rows: readonly { slug: string; name: string; kind: string; shown: boolean; market?: string }[],
+): PracticeQualification[] {
+  return rows
+    .filter(r => r.kind === 'exam-body' && r.shown && typeof r.market === 'string' && r.market !== '')
+    .map(r => ({ slug: r.slug, name: r.name, market: r.market as string }))
+}
+
+export function pickQualification(list: readonly PracticeQualification[], raw: unknown): PracticeQualification | undefined {
+  if (typeof raw !== 'string') return undefined
+  const key = raw.trim().toLowerCase()
+  return list.find(q => q.slug === key)
+}
