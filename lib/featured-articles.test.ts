@@ -120,7 +120,7 @@ describe('getFeaturedArticlesForSite: a failed read is reported, never thrown', 
 })
 
 describe('getFeaturedArticlesForSite: the query it builds', () => {
-  it.each(['ab', 'et'] as const)('%s: one public read of the four newest published articles for that site', async (siteCode) => {
+  it.each(['ab', 'et'] as const)('%s: one public read of the eight newest published articles for that site (LF-3)', async (siteCode) => {
     const { contexts, tables, calls } = use({ data: ROWS, error: null, status: 200 })
     await getFeaturedArticlesForSite(siteCode)
     expect(contexts).toStrictEqual(['publicRead'])
@@ -130,7 +130,7 @@ describe('getFeaturedArticlesForSite: the query it builds', () => {
       ['eq', 'status', 'published'],
       ['contains', 'show_on_sites', [siteCode]],
       ['order', 'published_at', { ascending: false }],
-      ['limit', 4],
+      ['limit', 8],
     ])
   })
 })

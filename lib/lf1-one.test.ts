@@ -128,27 +128,27 @@ describe('topUpLatest: the home section is labelled items first, then the newest
   const NEWEST = ['n1', 'n2', 'n3', 'n4'].map(item)
 
   it('nothing labelled: the four newest, as before LF-1', () => {
-    expect(ids(topUpLatest([], NEWEST))).toStrictEqual(['n1', 'n2', 'n3', 'n4'])
-    expect(HOME_LATEST_COUNT).toBe(4)
+    expect(ids(topUpLatest([], NEWEST, 4))).toStrictEqual(['n1', 'n2', 'n3', 'n4'])
+    expect(HOME_LATEST_COUNT).toBe(8) // LF-3 (D513): eight places; the rule below is checked with four
   })
 
   it('labelled items lead, the newest fill the rest, each item once', () => {
-    expect(ids(topUpLatest([item('L1')], NEWEST))).toStrictEqual(['L1', 'n1', 'n2', 'n3'])
-    expect(ids(topUpLatest([item('n2')], NEWEST))).toStrictEqual(['n2', 'n1', 'n3', 'n4'])
-    expect(ids(topUpLatest([item('n4'), item('n1')], NEWEST))).toStrictEqual(['n4', 'n1', 'n2', 'n3'])
-    expect(ids(topUpLatest([item('L1'), item('L2'), item('L3')], NEWEST))).toStrictEqual(['L1', 'L2', 'L3', 'n1'])
+    expect(ids(topUpLatest([item('L1')], NEWEST, 4))).toStrictEqual(['L1', 'n1', 'n2', 'n3'])
+    expect(ids(topUpLatest([item('n2')], NEWEST, 4))).toStrictEqual(['n2', 'n1', 'n3', 'n4'])
+    expect(ids(topUpLatest([item('n4'), item('n1')], NEWEST, 4))).toStrictEqual(['n4', 'n1', 'n2', 'n3'])
+    expect(ids(topUpLatest([item('L1'), item('L2'), item('L3')], NEWEST, 4))).toStrictEqual(['L1', 'L2', 'L3', 'n1'])
   })
 
   it('four or more labelled: the four newest labelled only', () => {
     const latest = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].map(item)
-    expect(ids(topUpLatest(latest, NEWEST))).toStrictEqual(['L1', 'L2', 'L3', 'L4'])
+    expect(ids(topUpLatest(latest, NEWEST, 4))).toStrictEqual(['L1', 'L2', 'L3', 'L4'])
   })
 
   it('always four while four newest exist, whatever is labelled', () => {
     const pool = ['n1', 'n2', 'n3', 'n4', 'L1', 'L2', 'L3', 'L4', 'L5']
     for (let mask = 0; mask < 1 << pool.length; mask++) {
       const latest = pool.filter((_, i) => mask & (1 << i)).map(item)
-      const out = ids(topUpLatest(latest, NEWEST))
+      const out = ids(topUpLatest(latest, NEWEST, 4))
       expect(out).toHaveLength(4)
       expect(new Set(out).size).toBe(4)
       expect(out.slice(0, Math.min(4, latest.length))).toStrictEqual(ids(latest).slice(0, 4))

@@ -104,7 +104,7 @@ describe('G2: decorative exam-body stripes and section bars are the one gold on 
     expect(read('app/articles/[slug]/page.tsx')).toContain('<div className={`h-1 w-full brand-accent-bar ${accentBar}`} />')
     expect(read('app/study/[category]/[slug]/page.tsx')).toContain('<div className={`h-1 w-full brand-accent-bar ${accentBar}`} />')
     const home = read('app/page.tsx')
-    expect(home).toContain('<div className="h-1 brand-accent-bar" style={{ backgroundColor: bodyColor }} />')
+    expect(home).not.toContain('bodyColor') // LF-3 (D513): the old article cards (and their bar) left the home page
     expect(home.split('<div className={`h-1.5 brand-accent-bar ${q.accent}`} />').length - 1).toBe(2)
     expect(read('app/study/page.tsx')).toContain('<div className={`h-1.5 brand-accent-bar ${body.accent}`} />')
     expect(read('app/calculators/page.tsx')).toContain("<div className=\"brand-accent-bar\" style={{ width: 4, height: 28, borderRadius: 4, background: color }} />")

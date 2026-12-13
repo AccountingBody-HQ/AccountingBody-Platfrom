@@ -6,10 +6,11 @@ import React from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { headers } from 'next/headers'
-import { getHomeLatestForSite, type FeaturedArticle } from '@/lib/featured-articles'
+import { getHomeLatestFront } from '@/lib/featured-articles'
+import LatestFront from '@/components/home/LatestFront'
 import EmailSignupForm from '@/components/EmailSignupForm'
 import HomepageJobSearch from '@/components/HomepageJobSearch'
-import { ownerCanonical, resolveArticlePath } from '@/lib/canonical'
+import { ownerCanonical } from '@/lib/canonical'
 import { getCachedBrowsableJobsCount } from '@/lib/jobs'
 import { formatJobCountLabel } from '@/lib/job-format'
 
@@ -73,74 +74,6 @@ const qualificationPaths = [
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-function ArticleCard({ article }: { article: FeaturedArticle }) {
-  const examBodyFirst = Array.isArray(article.exam_body) ? article.exam_body[0] : article.exam_body
-  const bodyColor =
-    examBodyFirst === 'acca'  ? '#004B8D' :
-    examBodyFirst === 'cima'  ? '#0081C6' :
-    examBodyFirst === 'aat'   ? '#00857A' :
-    examBodyFirst === 'icaew' ? '#1e3a7a' : '#0C1A3D'
-
-  const tagLabels: Record<string, string> = {
-    'trending':          'Trending',
-    'new':               'New',
-    'exam-relevant':     'Exam Relevant',
-    'technical-update':  'Technical Update',
-    'industry-change':   'Industry Change',
-    'regulatory-update': 'Regulatory Update',
-  }
-  // Not tracked in Supabase yet — kept as always-off so the badges below stay dead code, not deleted markup.
-  const isHotTopic = false
-  const insightTag: string | null = null
-
-  return (
-    <article className="group flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 relative">
-      <div className="h-1 brand-accent-bar" style={{ backgroundColor: bodyColor }} />
-      {isHotTopic && (
-        <div className="absolute top-4 right-4 z-10">
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.6rem] font-black uppercase tracking-wider"
-            style={{ background: '#be123c', color: '#fff' }}>
-            🔥 Hot
-          </span>
-        </div>
-      )}
-      <div className="flex flex-col flex-1 p-5">
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          {insightTag && (
-            <span className="text-[0.6rem] font-black uppercase tracking-wider px-2 py-0.5 rounded-full"
-              style={{ background: 'rgba(212,160,23,0.1)', color: '#88671c', border: '1px solid rgba(212,160,23,0.25)' }}>
-              {tagLabels[insightTag] ?? insightTag}
-            </span>
-          )}
-          {article.category_title && (
-            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-              {article.category_title}
-            </span>
-          )}
-        </div>
-        <Link href={resolveArticlePath(article)} className="block mb-2 flex-1">
-          <h3 className="font-display text-lg text-navy-950 leading-snug group-hover:text-navy-700 transition-colors">
-            {article.title}
-          </h3>
-        </Link>
-        {article.excerpt && (
-          <p className="text-sm text-slate-500 line-clamp-2 mb-4">{article.excerpt}</p>
-        )}
-        <div className="flex items-center justify-between pt-3 border-t border-slate-100 mt-auto">
-          {article.read_time && (
-            <div className="flex items-center gap-1 text-xs text-slate-500">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="10" strokeWidth="2"/>
-                <path strokeLinecap="round" strokeWidth="2" d="M12 6v6l4 2"/>
-              </svg>
-              {article.read_time} min
-            </div>
-          )}
-        </div>
-      </div>
-    </article>
-  )
-}
 function EmailSignupSection({ isEthioTax = false }: { isEthioTax?: boolean }) {
   return (
     <section className="section-navy section relative overflow-hidden">
@@ -219,8 +152,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const activeQualificationPaths = isEthioTax
     ? [eticpaCard, ...qualificationPaths.filter(q => q.slug !== 'icaew')]
     : qualificationPaths
-  const featuredArticles = await getHomeLatestForSite(isEthioTax ? 'et' : 'ab')
-  const articles = featuredArticles
+  const latestFront = await getHomeLatestFront(isEthioTax ? 'et' : 'ab')
+  const now = new Date()
 
   return (
     <>
@@ -731,52 +664,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 </section>
 
 {/* ══════════════════════════════════════════════════════
-    5. LATEST INSIGHTS
+    5. LATEST FROM ETHIOTAX (LF-3, D513)
     ══════════════════════════════════════════════════════ */}
-<section className="section" style={{ backgroundColor: '#f0f7f4' }}>
-  <div className="container-site">
-    <div className="flex items-end justify-between mb-10 gap-4">
-      <div>
-        <span className="eyebrow mb-3 block">Daily Digest</span>
-        <h2 id="home-articles-et-heading" className="section-title">Latest from EthioTax</h2>
-        <p className="text-slate-500 text-base leading-relaxed mt-2 max-w-xl">
-          Industry updates, tax briefs and insights for Ethiopian finance professionals and the diaspora.
-        </p>
-      </div>
-      <Link
-        href="/articles"
-        id="home-articles-et-link"
-        aria-labelledby="home-articles-et-link home-articles-et-heading"
-        className="shrink-0 flex items-center gap-1.5 text-sm font-semibold transition-colors whitespace-nowrap"
-        style={{ color: '#1A4731' }}
-      >
-        View all
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-        </svg>
-      </Link>
-    </div>
-
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-      {articles.slice(0, 4).map(article => (
-        <ArticleCard key={article.id} article={article} />
-      ))}
-    </div>
-
-    <div className="mt-8 text-center">
-      <Link
-        href="/articles"
-        className="inline-flex items-center gap-2 h-11 px-6 rounded-lg text-sm font-semibold transition-colors shadow-sm text-white hover:opacity-90"
-        style={{ backgroundColor: '#1A4731' }}
-      >
-        Browse all insights
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-        </svg>
-      </Link>
-    </div>
-  </div>
-</section>
+<LatestFront items={latestFront.items} news={latestFront.news} isEthioTax now={now} />
 
 {/* ══════════════════════════════════════════════════════
     6. STATS BAR
@@ -1553,59 +1443,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </section>
 
       {/* ════════════════════════════════════════════════════════════════
-          5. LATEST INSIGHTS
+          5. LATEST FROM … (LF-3, D513)
           ════════════════════════════════════════════════════════════════ */}
-      <section className={`section ${isEthioTax ? 'bg-[#f0f7f4]' : 'bg-white'}`}>
-        <div className="container-site">
-
-          <div className="flex items-end justify-between mb-10 gap-4">
-            <div>
-              <span className={`eyebrow mb-3 block`}>
-                {isEthioTax ? 'Daily Digest' : 'Daily Digest'}
-              </span>
-              <h2 id="home-articles-ab-heading" className="section-title">
-                {isEthioTax ? 'Latest from EthioTax' : 'Latest from Accounting Body'}
-              </h2>
-              <p className="text-slate-500 text-base leading-relaxed mt-2 max-w-xl">
-                {isEthioTax
-                  ? 'Industry updates, tax briefs and insights for Ethiopian finance professionals and the diaspora.'
-                  : 'The latest accounting news, finance briefs and study insights from our editorial team.'}
-              </p>
-            </div>
-            <Link
-              href="/articles"
-              id="home-articles-ab-link"
-              aria-labelledby="home-articles-ab-link home-articles-ab-heading"
-              className={`shrink-0 flex items-center gap-1.5 text-sm font-semibold transition-colors whitespace-nowrap ${isEthioTax ? 'text-[#1A4731] hover:text-gold-600' : 'text-navy-700 hover:text-gold-600'}`}
-            >
-              View all
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-              </svg>
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {articles.slice(0, 4).map(article => (
-              <ArticleCard key={article.id} article={article} />
-            ))}
-          </div>
-
-          <div className="mt-8 text-center">
-            <Link
-              href="/articles"
-              className={`inline-flex items-center gap-2 h-11 px-6 rounded-lg text-sm font-semibold transition-colors shadow-sm ${isEthioTax ? 'text-white hover:opacity-90' : 'bg-navy-950 text-white hover:bg-navy-900'}`}
-              style={isEthioTax ? {backgroundColor: '#1A4731'} : {}}
-            >
-              {isEthioTax ? 'Browse all insights' : 'Browse all articles'}
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-              </svg>
-            </Link>
-          </div>
-
-        </div>
-      </section>
+      <LatestFront items={latestFront.items} news={latestFront.news} isEthioTax={isEthioTax} now={now} />
 
       {/* ════════════════════════════════════════════════════════════════
           9. QUALIFICATION PATHWAYS

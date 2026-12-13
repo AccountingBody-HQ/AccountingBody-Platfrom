@@ -123,10 +123,10 @@ const NEWEST = ['n1', 'n2', 'n3', 'n4'].map(id => ({ id, title: id, slug: id }))
 const ids = (rows: { id: string }[]) => rows.map(r => r.id)
 
 describe('home "Latest from ..." (getHomeLatestForSite)', () => {
-  it('labelled items first, topped up with the newest notes, four in all', async () => {
+  it('labelled items first, topped up with the newest notes (eight places, LF-3)', async () => {
     newestAre(NEWEST)
     latest.mockResolvedValue(NEWS)
-    expect(ids(await getHomeLatestForSite('ab'))).toStrictEqual(['L1', 'L2', 'n1', 'n2'])
+    expect(ids(await getHomeLatestForSite('ab'))).toStrictEqual(['L1', 'L2', 'n1', 'n2', 'n3', 'n4'])
     expect(latest.mock.calls).toEqual([['ab']])
     expect(report).not.toHaveBeenCalled()
   })
