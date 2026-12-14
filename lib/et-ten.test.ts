@@ -134,7 +134,9 @@ describe('G2 class-(b) sites render the proxy string on the EthioTax view only',
   })
   it('/jobs/listings filter: the label follows the view, the value stays the Accounting Body key', () => {
     const s = read('app/jobs/listings/JobListingsClient.tsx')
-    expect(s).toContain("const QUALIFICATIONS = ['ACCA', 'CIMA', 'ICAEW', 'CPA', 'AAT', 'CFA'] as const")
+    // QF-4a: the list moved, unchanged, to urlState.ts so the qualification home can read it.
+    expect(read('app/jobs/listings/urlState.ts')).toContain("export const JOB_QUALIFICATIONS = ['ACCA', 'CIMA', 'ICAEW', 'CPA', 'AAT', 'CFA'] as const")
+    expect(s).toContain('const QUALIFICATIONS = JOB_QUALIFICATIONS')
     expect(s).toMatch(/key=\{q\}\s+label=\{brandText\(isEthioTax, q\)\}\s+checked=\{filters\.qualifications\.includes\(q\)\}/)
     expect(s).toContain('qualifications: toggleInArray(filters.qualifications, q)')
   })

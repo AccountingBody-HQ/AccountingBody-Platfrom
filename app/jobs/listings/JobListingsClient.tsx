@@ -36,6 +36,7 @@ import {
   type SortBy,
   type SortChoice,
   type ListingsUrlState,
+  JOB_QUALIFICATIONS,
 } from './urlState'
 import { Pagination, PrevNextPagination } from '@/components/Pagination'
 import { useSavedJobs } from '@/app/jobs/saved/useSavedJobs'
@@ -63,7 +64,7 @@ const TABLET_BREAKPOINT_PX = 768
 // plan exists AND the alerts backend is built.
 const JOB_ALERTS_ENABLED = false
 
-const QUALIFICATIONS = ['ACCA', 'CIMA', 'ICAEW', 'CPA', 'AAT', 'CFA'] as const
+const QUALIFICATIONS = JOB_QUALIFICATIONS
 
 const SENIORITY_OPTIONS: { value: SeniorityLevel; label: string }[] = (
   Object.entries(SENIORITY_LABELS) as [SeniorityLevel, string][]

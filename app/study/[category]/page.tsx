@@ -12,6 +12,8 @@ import { ownerCanonical } from '@/lib/canonical'
 import { OTHER_KEY, groupAlphabetically, pickLetter, letterHref } from '@/lib/study-letter'
 import { PageHeader } from '@/components/page/PageHeader'
 import { EmptyState } from '@/components/page/EmptyState'
+import { QualificationHome } from '@/components/study/QualificationHome'
+import { REGION_WORDING } from '@/lib/article-regions'
 
 // One read per request, shared by generateMetadata and the page: the
 // address's row in the subjects list, then its notes (an exam body's notes by
@@ -126,11 +128,20 @@ export default async function CategoryPage({ params, searchParams }: { params: P
         kind="detail"
         brandFromCss
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Study', href: '/study' }, { label: meta.name }]}
-        eyebrow={row?.kind === 'exam-body' ? 'Qualification' : 'Subject'}
-        title={`${meta.name} Study Notes`}
+        eyebrow={row?.kind === 'exam-body' ? (row.market ? `Qualification · ${REGION_WORDING.names[row.market]}` : 'Qualification') : 'Subject'}
+        title={row?.kind === 'exam-body' ? meta.name : `${meta.name} Study Notes`}
         intro={meta.description}
         facts={articles.length > 0 ? [`${articles.length.toLocaleString('en-GB')} ${articles.length === 1 ? 'study note' : 'study notes'}`, 'A–Z by title', 'Free, no sign-up'] : ['Free, no sign-up']}
       />
+
+      {row?.kind === 'exam-body' && <QualificationHome row={row} style={meta} hasNotes={articles.length > 0} />}
+      {row?.kind === 'exam-body' && articles.length > 0 && (
+        <div id="notes" className="scroll-mt-16 bg-slate-50 border-t border-slate-200">
+          <div className="container-site pt-10 md:pt-12 pb-4">
+            <h2 className="font-display text-navy-950 text-2xl md:text-3xl"><span translate="no">{meta.name}</span> study notes, A–Z</h2>
+          </div>
+        </div>
+      )}
 
       {/* The letters, at the top (pinned under the site's fixed header while the
           list scrolls; it used to pin at the very top, behind that header) and,

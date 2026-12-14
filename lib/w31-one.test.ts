@@ -92,8 +92,9 @@ describe('subject list /study/<subject>', () => {
   it('the detail header: label, title, facts row; the count is no longer a big number', async () => {
     const s = await html(cat('acca'))
     expect(count(s, '<h1')).toBe(1)
-    expect(s).toContain('>Qualification</span>')
-    expect(s).toContain('ACCA Study Notes</h1>')
+    // QF-4a (D546): a qualification's eyebrow names its market and its title is the name.
+    expect(s).toContain('>Qualification · UK &amp; International</span>')
+    expect(s).toContain('>ACCA</h1>')
     expect(s).toContain('aria-label="Key facts"')
     for (const f of ['3 study notes', 'A–Z by title', 'Free, no sign-up']) expect(s).toContain(`>${f}</li>`)
     expect(s).not.toContain('articles &amp; study notes')
