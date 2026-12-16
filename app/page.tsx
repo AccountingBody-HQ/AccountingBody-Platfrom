@@ -850,21 +850,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
             <div className="flex flex-col gap-4 h-full">
 
-              {/* CARD 1 — Managed Recruitment (H-1: led, gold frame) */}
+              {/* CARD 1 — Managed Recruitment (H-1: led; a clean card with a gold frame) */}
               <div
-                className="flex-1 rounded-2xl overflow-hidden border flex flex-col relative"
-                style={{ background: 'linear-gradient(160deg, rgba(201,152,42,0.16) 0%, rgba(255,255,255,0.05) 55%)', borderColor: 'rgba(201,152,42,0.6)', borderWidth: '1.5px', boxShadow: '0 18px 50px rgba(0,0,0,0.28)' }}
+                className="flex-1 rounded-2xl overflow-hidden border flex flex-col"
+                style={{ background: 'rgba(255,255,255,0.06)', borderColor: '#C9982A', borderWidth: '1.5px' }}
               >
-                <div className="h-1 w-full" style={{ background: 'linear-gradient(90deg, #C9982A 0%, #e8c050 100%)' }} aria-hidden="true" />
-                <div className="px-6 pt-5 pb-4 flex items-start justify-between gap-4" style={{ borderBottom: '1px solid rgba(201,152,42,0.25)' }}>
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Managed Recruitment</p>
-                    <h2 className="font-display text-white text-lg mt-1 leading-snug">Get personally matched to roles</h2>
-                  </div>
-                  <div className="shrink-0 w-[4.75rem] h-[4.75rem] rounded-full flex flex-col items-center justify-center text-center" style={{ border: '1.5px solid #C9982A', background: 'rgba(12,26,61,0.6)' }}>
-                    <span className="font-display text-white text-xl leading-none">90</span>
-                    <span className="text-[8px] font-bold uppercase tracking-[0.06em] leading-tight mt-0.5" style={{ color: '#C9982A' }}>day<br />guarantee</span>
-                  </div>
+                <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Managed Recruitment</p>
+                  <h2 className="font-display text-white text-lg mt-1 leading-snug">Get personally matched to roles</h2>
                 </div>
 
                 <div className="flex flex-col gap-3 p-5 flex-1">

@@ -86,6 +86,13 @@ describe('the home page follows the list', () => {
     expect(html).not.toContain('href="/study/icaew"')
     expect(html).toMatch(/Latest from EthioTax\s*<\/h2>/)
   })
+  it('HB-2 (D564): the Managed Recruitment card is clean — gold frame, no fade, no seal', async () => {
+    const html = await home('', FIVE)
+    expect(html).toContain('Get personally matched to roles')
+    expect(html).not.toContain('linear-gradient(160deg')
+    expect(html).not.toContain('day<br/>guarantee')
+    expect(html).toContain('90-day replacement guarantee on every permanent placement')
+  })
   it('app/page.tsx keeps no hand-typed list of qualifications', () => {
     const src = readFileSync('app/page.tsx', 'utf8')
     expect(src).not.toContain('qualificationPaths')
