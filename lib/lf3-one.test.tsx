@@ -124,9 +124,9 @@ describe('the section', () => {
     expect((five.match(/<h4/g) || []).length).toBe(4)
     expect(five).not.toContain('sm:grid-cols-3')
   })
-  it('gold only as text on the light page: no gold-500 text or fill', () => {
+  it('gold only as text on the light page: no gold-500 text or fill (a hover fill on the button only, D520)', () => {
     const h = html(EIGHT, true)
-    expect(h).not.toMatch(/text-gold-500|bg-gold-/)
+    expect(h).not.toMatch(/text-gold-500|(?<!hover:)bg-gold-/)
     expect(h).not.toMatch(/<article/)
   })
 })

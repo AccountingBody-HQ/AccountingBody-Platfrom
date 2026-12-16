@@ -13,6 +13,9 @@ import HomepageJobSearch from '@/components/HomepageJobSearch'
 import { ownerCanonical } from '@/lib/canonical'
 import { getCachedBrowsableJobsCount } from '@/lib/jobs'
 import { formatJobCountLabel } from '@/lib/job-format'
+import { getShownExamBodies } from '@/lib/study-subjects'
+import { QualificationNames } from '@/components/study/QualificationNames'
+import { homeQualifications, QualificationPills, QuestionBankRows, PathwayGroups } from '@/components/home/HomeQualifications'
 
 // No static metadata existed here before — title/description/openGraph are
 // still inherited from the root layout. This restores only the canonical/
@@ -30,47 +33,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return { ...ownerCanonical(isEthioTax ? 'ethiotax' : 'accountingbody', '/') }
 }
 
-
-// ── Data ──────────────────────────────────────────────────────────────────────
-
-const qualificationPaths = [
-  {
-    code:        'ACCA',
-    slug:        'acca',
-    description: 'All 13 papers from Applied Knowledge through Strategic Professional.',
-    accent:      'bg-[#004B8D]',
-    badgeBg:     'bg-blue-50',
-    badgeText:   'text-[#004B8D]',
-    highlights:  ['Applied Knowledge', 'Applied Skills', 'Strategic Professional', 'Ethics module'],
-  },
-  {
-    code:        'CIMA',
-    slug:        'cima',
-    description: 'Operational, Management, and Strategic levels plus Case Study prep.',
-    accent:      'bg-[#0081C6]',
-    badgeBg:     'bg-sky-50',
-    badgeText:   'text-[#0369a1]',
-    highlights:  ['Operational level', 'Management level', 'Strategic level', 'Case Study prep'],
-  },
-  {
-    code:        'ICAEW',
-    slug:        'icaew',
-    description: 'ACA qualification — Certificate, Professional, and Advanced levels.',
-    accent:      'bg-[#8B0000]',
-    badgeBg:     'bg-red-50',
-    badgeText:   'text-red-800',
-    highlights:  ['Certificate level', 'Professional level', 'Advanced level', 'Case Study'],
-  },
-  {
-    code:        'AAT',
-    slug:        'aat',
-    description: 'Level 2 Foundation through Level 4 Professional Diploma.',
-    accent:      'bg-[#00857A]',
-    badgeBg:     'bg-teal-50',
-    badgeText:   'text-teal-700',
-    highlights:  ['Level 2 Foundation', 'Level 3 Advanced', 'Level 4 Professional', 'Synoptic prep'],
-  },
-]
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
@@ -140,18 +102,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       stat: '6+', statLabel: 'Countries',
     },
   ]
-  const eticpaCard = {
-    code:        'ETICPA',
-    slug:        'eticpa',
-    description: "Ethiopia's national accountancy body — CPA and ATQ qualifications for finance professionals.",
-    accent:      'bg-[#1A4731]',
-    badgeBg:     'bg-[#f0f7f4]',
-    badgeText:   'text-[#1A4731]',
-    highlights:  ['CPA Professional', 'ATQ Foundation', 'ATQ Advanced', 'Ethiopian Taxation'],
-  }
-  const activeQualificationPaths = isEthioTax
-    ? [eticpaCard, ...qualificationPaths.filter(q => q.slug !== 'icaew')]
-    : qualificationPaths
+  // H-batch (D526, D528): the qualifications come from the admin list, in its order
+  // (EthioTax: ETICPA first, then the list without ICAEW — the menu's rule).
+  const quals = homeQualifications(isEthioTax, await getShownExamBodies())
+  const qualNames = quals.map(q => q.name)
+  const listNames = quals.filter(q => q.slug !== 'eticpa').map(q => q.name)
   const latestFront = await getHomeLatestFront(isEthioTax ? 'et' : 'ab')
   const now = new Date()
 
@@ -237,7 +192,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </h1>
 
       <p className="text-white/60 text-lg leading-relaxed mb-10 max-w-xl">
-        {jobCountLabel ? `${jobCountLabel} accounting` : 'Accounting'} and finance jobs for the Ethiopian diaspora. Expert professional services across tax, accounting and consulting. ETICPA, ACCA, CIMA and AAT exam practice — all in one place.
+        {jobCountLabel ? `${jobCountLabel} accounting` : 'Accounting'} and finance jobs for the Ethiopian diaspora. Expert professional services across tax, accounting and consulting. <QualificationNames names={qualNames} /> exam practice — all in one place.
       </p>
 
       <div className="flex flex-col gap-3 mb-8 w-full max-w-2xl">
@@ -281,7 +236,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-2xl">
         {[
           jobCountLabel ? `${jobCountLabel} diaspora accounting jobs` : 'Live diaspora accounting jobs',
-          'ETICPA · ACCA · CIMA · AAT',
+          qualNames.join(' · '),
           'UK · USA · Canada · UAE · Ethiopia',
         ].map(label => (
           <span key={label} className="flex items-center gap-1.5 text-xs font-medium text-white/70">
@@ -365,24 +320,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <h2 className="font-display text-white text-lg mt-1 leading-snug">Exam-standard questions — free to start</h2>
           </div>
 
-          <div className="flex flex-col gap-2 p-5 flex-1">
-            {[
-              { badge: 'ETICPA', badgeBg: 'bg-[#f0f7f4]', badgeText: 'text-[#1A4731]', body: "Ethiopia's national accountancy body — CPA and ATQ qualifications" },
-              { badge: 'ACCA', badgeBg: 'bg-blue-50', badgeText: 'text-[#004B8D]', body: 'All 13 papers — Applied Knowledge to Strategic Professional' },
-              { badge: 'CIMA', badgeBg: 'bg-sky-50', badgeText: 'text-[#0369a1]', body: 'Certificate to Strategic level, including Case Study prep' },
-              { badge: 'AAT', badgeBg: 'bg-teal-50', badgeText: 'text-teal-700', body: 'Level 2 Foundation through Level 4 Professional Diploma' },
-            ].map(item => (
-              <div
-                key={item.badge}
-                className="flex items-center gap-3 rounded-xl px-4 py-2.5"
-                style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
-              >
-                <span className={`text-xs font-bold px-2 py-0.5 rounded shrink-0 ${item.badgeBg} ${item.badgeText}`} translate="no">
-                  {item.badge}
-                </span>
-                <p className="text-white/70 text-xs leading-snug">{item.body}</p>
-              </div>
-            ))}
+          <div className="flex flex-col justify-center gap-3 p-5 flex-1">
+            <QualificationPills quals={quals} />
+            <p className="text-white/70 text-xs leading-snug">Choose a qualification — free study notes, practice questions and mock exams.</p>
           </div>
 
           <div className="px-5 pb-5">
@@ -566,14 +506,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <span className="eyebrow mb-3 block">Exam Practice Questions</span>
         <h2 className="section-title mb-4">Exam-standard questions — free to start</h2>
         <p className="text-slate-500 text-lg leading-relaxed mb-8">
-          ETICPA, ACCA, CIMA and AAT question banks. Exam-standard MCQs with instant marking and detailed explanations. Walk into the exam room ready.
+          <QualificationNames names={qualNames} /> question banks. Exam-standard MCQs with instant marking and detailed explanations. Walk into the exam room ready.
         </p>
 
         <div className="space-y-4">
           {[
             {
               title: 'ETICPA and international qualifications covered',
-              body: "Ethiopia's national accountancy body alongside ACCA, CIMA and AAT — all in one platform.",
+              body: <>Ethiopia&apos;s national accountancy body alongside <QualificationNames names={listNames} /> — all in one platform.</>,
               d: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
             },
             {
@@ -631,24 +571,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="px-7 pt-7 pb-6" style={{ background: '#1A4731' }}>
             <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#e8b030' }}>Question bank</p>
             <p className="font-display text-white text-2xl">Exam-standard questions</p>
-            <p className="text-white/70 text-sm mt-1">ETICPA · ACCA · CIMA · AAT — all in one place</p>
+            <p className="text-white/70 text-sm mt-1">Choose your qualification — all in one place</p>
           </div>
 
-          <div className="divide-y divide-slate-100">
-            {[
-              { badge: 'ETICPA', badgeBg: 'bg-[#f0f7f4]', badgeText: 'text-[#1A4731]', stats: "Ethiopia's national accountancy body — CPA and ATQ" },
-              { badge: 'ACCA', badgeBg: 'bg-blue-50', badgeText: 'text-[#004B8D]', stats: 'The global standard for accounting professionals' },
-              { badge: 'CIMA', badgeBg: 'bg-sky-50', badgeText: 'text-[#0369a1]', stats: "The world's largest management accounting body" },
-              { badge: 'AAT', badgeBg: 'bg-teal-50', badgeText: 'text-teal-700', stats: 'The practical accounting foundation qualification' },
-            ].map(row => (
-              <div key={row.badge} className="flex items-center justify-between px-7 py-4">
-                <span className={`text-xs font-bold px-2.5 py-1 rounded ${row.badgeBg} ${row.badgeText}`} translate="no">
-                  {row.badge}
-                </span>
-                <span className="text-sm text-slate-500 text-right max-w-[200px]">{row.stats}</span>
-              </div>
-            ))}
-          </div>
+          <QuestionBankRows quals={quals} linkClass="text-[#1A4731]" />
 
           <div className="px-7 py-5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
             <p className="text-xs text-slate-500">Instant marking · Detailed solutions · Free to start</p>
@@ -756,42 +682,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <span className="eyebrow mb-3 block">Qualification Pathways</span>
       <h2 className="section-title mb-4">Study with EthioTax — free to start</h2>
       <p className="text-slate-500 text-lg leading-relaxed">
-        Full coverage for <span translate="no">ETICPA</span>, <span translate="no">ACCA</span>, <span translate="no">CIMA</span> and <span translate="no">AAT</span> — study notes, practice questions and mock exams.
+        Full coverage for <QualificationNames names={qualNames} /> — study notes, practice questions and mock exams.
       </p>
     </div>
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-      {activeQualificationPaths.map(q => (
-        <Link
-          key={q.slug}
-          href={`/study/${q.slug}`}
-          className="group flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-lg hover:-translate-y-1 transition-all duration-200"
-        >
-          <div className={`h-1.5 brand-accent-bar ${q.accent}`} />
-          <div className="p-6 flex flex-col flex-1">
-            <div className="flex items-start justify-between mb-4">
-              <span className={`text-xs font-bold px-2.5 py-1 rounded-md ${q.badgeBg} ${q.badgeText}`} translate="no">{q.code}</span>
-            </div>
-            <p className="text-xs text-slate-500 mb-4 leading-relaxed flex-1">{q.description}</p>
-            <ul className="space-y-1.5 mb-5">
-              {q.highlights.map(h => (
-                <li key={h} className="flex items-center gap-2 text-xs text-slate-600">
-                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${q.accent}`} />
-                  {h}
-                </li>
-              ))}
-            </ul>
-            <span className={`flex items-center gap-1.5 text-xs font-semibold ${q.badgeText} group-hover:gap-2.5 transition-all`} translate="no">
-              Browse {q.code} notes
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-              </svg>
-            </span>
-          </div>
-        </Link>
-      ))}
-    </div>
+    <PathwayGroups quals={quals} grouped={false} />
     <p className="text-xs text-slate-500 border-t border-slate-100 pt-5">
-      EthioTax is an independent study platform and is not affiliated with, endorsed by, or connected to ACCA, CIMA, ETICPA, or AAT. These names are used solely to identify the qualifications our study materials are designed to support.
+      EthioTax is an independent study platform and is not affiliated with, endorsed by, or connected to the bodies that award <QualificationNames names={qualNames} />. These names are used solely to identify the qualifications our study materials are designed to support.
     </p>
   </div>
 </section>
@@ -889,7 +785,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             >
               <div className="w-1.5 h-1.5 rounded-full bg-gold-400" />
               <span className="text-xs font-semibold text-gold-400 uppercase tracking-widest">
-                Jobs · Practice Questions · Services
+                Jobs · Study · Practice · Services
               </span>
             </div>
 
@@ -907,20 +803,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   backgroundClip: 'text',
                 }}
               >
-                Exam practice questions.
+                Study and practise.
               </span>
               <br />
-              Expert placement.
+              Expert services.
             </h1>
 
             <p className="text-white/70 text-lg leading-relaxed mb-10 max-w-xl">
-              The dedicated platform for accounting and finance professionals. Live job listings, exam practice questions, and expert managed placement — all in one place.
+              The complete platform for accounting and finance professionals: live jobs, managed placement, free study notes and exam practice for <QualificationNames names={listNames} />, and expert accounting services — all in one place.
             </p>
 
             <HomepageJobSearch />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-6 w-full max-w-2xl">
-              {['Live job listings', 'Exam-standard practice questions', 'Free to start'].map(label => (
+              {['Live job listings', 'Free notes and practice questions', 'No account needed to learn'].map(label => (
                 <span key={label} className="flex items-center gap-1.5 text-xs font-medium text-white/70">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="#C9982A" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
@@ -954,55 +850,21 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
             <div className="flex flex-col gap-4 h-full">
 
-              {/* CARD 1 — Practice Questions */}
+              {/* CARD 1 — Managed Recruitment (H-1: led, gold frame) */}
               <div
-                className="flex-1 rounded-2xl overflow-hidden border flex flex-col"
-                style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}
+                className="flex-1 rounded-2xl overflow-hidden border flex flex-col relative"
+                style={{ background: 'linear-gradient(160deg, rgba(201,152,42,0.16) 0%, rgba(255,255,255,0.05) 55%)', borderColor: 'rgba(201,152,42,0.6)', borderWidth: '1.5px', boxShadow: '0 18px 50px rgba(0,0,0,0.28)' }}
               >
-                <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Practice Questions</p>
-                  <h2 className="font-display text-white text-lg mt-1 leading-snug">Exam-standard questions</h2>
-                </div>
-
-                <div className="flex flex-col gap-2 p-5 flex-1">
-                  {[
-                    { badge: 'ACCA', badgeBg: 'bg-blue-50', badgeText: 'text-[#004B8D]', body: 'All 13 papers — Applied Knowledge to Strategic Professional' },
-                    { badge: 'CIMA', badgeBg: 'bg-sky-50', badgeText: 'text-[#0369a1]', body: 'Certificate to Strategic level, including Case Study prep' },
-                    { badge: 'AAT', badgeBg: 'bg-teal-50', badgeText: 'text-teal-700', body: 'Level 2 Foundation through Level 4 Professional Diploma' },
-                    { badge: 'ICAEW', badgeBg: 'bg-red-50', badgeText: 'text-red-800', body: 'ACA — Certificate, Professional and Advanced levels' },
-                  ].map(item => (
-                    <div
-                      key={item.badge}
-                      className="flex items-center gap-3 rounded-xl px-4 py-2.5"
-                      style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
-                    >
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded shrink-0 ${item.badgeBg} ${item.badgeText}`} translate="no">
-                        {item.badge}
-                      </span>
-                      <p className="text-white/70 text-xs leading-snug">{item.body}</p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="px-5 pb-5">
-                  <Link
-                    href="/practice-questions"
-                    className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
-                    style={{ background: '#C9982A', color: '#0C1A3D' }}
-                  >
-                    Start practising free →
-                  </Link>
-                </div>
-              </div>
-
-              {/* CARD 2 — Managed Recruitment */}
-              <div
-                className="flex-1 rounded-2xl overflow-hidden border flex flex-col"
-                style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}
-              >
-                <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Managed Recruitment</p>
-                  <h2 className="font-display text-white text-lg mt-1 leading-snug">Get personally matched to roles</h2>
+                <div className="h-1 w-full" style={{ background: 'linear-gradient(90deg, #C9982A 0%, #e8c050 100%)' }} aria-hidden="true" />
+                <div className="px-6 pt-5 pb-4 flex items-start justify-between gap-4" style={{ borderBottom: '1px solid rgba(201,152,42,0.25)' }}>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Managed Recruitment</p>
+                    <h2 className="font-display text-white text-lg mt-1 leading-snug">Get personally matched to roles</h2>
+                  </div>
+                  <div className="shrink-0 w-[4.75rem] h-[4.75rem] rounded-full flex flex-col items-center justify-center text-center" style={{ border: '1.5px solid #C9982A', background: 'rgba(12,26,61,0.6)' }}>
+                    <span className="font-display text-white text-xl leading-none">90</span>
+                    <span className="text-[8px] font-bold uppercase tracking-[0.06em] leading-tight mt-0.5" style={{ color: '#C9982A' }}>day<br />guarantee</span>
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-3 p-5 flex-1">
@@ -1029,10 +891,37 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 <div className="px-5 pb-5">
                   <Link
                     href="/jobs/find-work"
+                    className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
+                    style={{ background: '#C9982A', color: '#0C1A3D' }}
+                  >
+                    Register as a candidate →
+                  </Link>
+                </div>
+              </div>
+
+
+              {/* CARD 2 — Practice Questions (H-1: equal pills from the admin list) */}
+              <div
+                className="flex-1 rounded-2xl overflow-hidden border flex flex-col"
+                style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}
+              >
+                <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Practice Questions</p>
+                  <h2 className="font-display text-white text-lg mt-1 leading-snug">Exam-standard questions</h2>
+                </div>
+
+                <div className="flex flex-col justify-center gap-3 p-5 flex-1">
+                  <QualificationPills quals={quals} />
+                  <p className="text-white/70 text-xs leading-snug">Choose a qualification — free study notes, practice questions and mock exams. No account needed.</p>
+                </div>
+
+                <div className="px-5 pb-5">
+                  <Link
+                    href="/practice-questions"
                     className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
                     style={{ border: '1.5px solid rgba(212,160,23,0.5)', color: '#C9982A', background: 'transparent' }}
                   >
-                    Register as a candidate →
+                    Start practising free →
                   </Link>
                 </div>
               </div>
@@ -1048,9 +937,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           2. JOBS PILLAR STRIP
           ════════════════════════════════════════════════════════════════ */}
       <section className="bg-white border-b border-slate-100">
-        <div className="container-site py-14 md:py-20">
+        <div className="container-site py-12 md:py-14">
 
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
               <span className="eyebrow mb-2 block">Live Accounting &amp; Finance Jobs</span>
               <h2 className="section-title">New roles updated daily</h2>
@@ -1060,13 +949,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </div>
             <Link
               href="/jobs/listings"
-              className="hidden md:flex items-center gap-1.5 text-sm font-semibold text-navy-700 hover:text-gold-600 transition-colors whitespace-nowrap"
+              className="flex items-center gap-1.5 text-sm font-semibold text-navy-700 hover:text-gold-600 transition-colors whitespace-nowrap"
             >
               Browse all jobs →
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
               {
                 title: 'Financial Accountant',
@@ -1111,22 +1000,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto mt-6">
-            <Link
-              href="/jobs/listings"
-              className="h-12 flex items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors w-full"
-              style={{ background: '#0C1A3D' }}
-            >
-              Browse live jobs →
-            </Link>
-            <Link
-              href="/jobs"
-              className="h-12 flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors w-full"
-              style={{ border: '2px solid #0C1A3D', color: '#0C1A3D', background: 'transparent' }}
-            >
-              Managed recruitment
-            </Link>
-          </div>
 
         </div>
       </section>
@@ -1336,7 +1209,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {/* ════════════════════════════════════════════════════════════════
           4. PRACTICE QUESTIONS PILLAR
           ════════════════════════════════════════════════════════════════ */}
-      <section className="section bg-slate-50">
+      <section className="section bg-white">
         <div className="container-site">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
 
@@ -1345,7 +1218,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <span className="eyebrow mb-3 block">Practice Questions</span>
               <h2 className="section-title mb-4">Exam-standard questions</h2>
               <p className="text-slate-500 text-lg leading-relaxed mb-8">
-                MCQs, written tasks and full mock exams for ACCA, CIMA, AAT and ICAEW. Instant marking with detailed explanations. Walk into the exam room ready.
+                MCQs, written tasks and full mock exams for <QualificationNames names={qualNames} />. Instant marking with detailed explanations. Walk into the exam room ready.
               </p>
 
               <div className="space-y-4">
@@ -1410,24 +1283,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 <div className="bg-navy-950 px-7 pt-7 pb-6">
                   <p className="text-xs font-bold uppercase tracking-widest text-gold-400 mb-2">Question bank</p>
                   <p className="font-display text-white text-2xl">Exam-standard questions</p>
-                  <p className="text-white/70 text-sm mt-1">ACCA · CIMA · AAT · ICAEW — all in one place</p>
+                  <p className="text-white/70 text-sm mt-1">Choose your qualification — all in one place</p>
                 </div>
 
-                <div className="divide-y divide-slate-100">
-                  {[
-                    { badge: 'ACCA', badgeBg: 'bg-blue-50', badgeText: 'text-[#004B8D]', stats: 'The global standard for accounting professionals' },
-                    { badge: 'CIMA', badgeBg: 'bg-sky-50', badgeText: 'text-[#0369a1]', stats: "The world's largest management accounting body" },
-                    { badge: 'AAT', badgeBg: 'bg-teal-50', badgeText: 'text-teal-700', stats: 'The practical accounting foundation qualification' },
-                    { badge: 'ICAEW', badgeBg: 'bg-red-50', badgeText: 'text-red-800', stats: 'The ACA — one of the most respected finance qualifications' },
-                  ].map(row => (
-                    <div key={row.badge} className="flex items-center justify-between px-7 py-4">
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded ${row.badgeBg} ${row.badgeText}`} translate="no">
-                        {row.badge}
-                      </span>
-                      <span className="text-sm text-slate-500">{row.stats}</span>
-                    </div>
-                  ))}
-                </div>
+                <QuestionBankRows quals={quals} linkClass="text-navy-700" />
 
                 <div className="px-7 py-5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
                   <p className="text-xs text-slate-500">Instant marking · Detailed solutions · Free to start</p>
@@ -1462,43 +1321,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-            {activeQualificationPaths.map(q => (
-              <Link
-                key={q.slug}
-                href={`/study/${q.slug}`}
-                className="group flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-lg hover:-translate-y-1 transition-all duration-200"
-              >
-                <div className={`h-1.5 brand-accent-bar ${q.accent}`} />
-                <div className="p-6 flex flex-col flex-1">
-                  <div className="flex items-start justify-between mb-4">
-                    <span className={`text-xs font-bold px-2.5 py-1 rounded-md ${q.badgeBg} ${q.badgeText}`}>
-                      {q.code}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 mb-4 leading-relaxed flex-1">{q.description}</p>
-                  <ul className="space-y-1.5 mb-5">
-                    {q.highlights.map(h => (
-                      <li key={h} className="flex items-center gap-2 text-xs text-slate-600">
-                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${q.accent}`} />
-                        {h}
-                      </li>
-                    ))}
-                  </ul>
-                  <span className={`flex items-center gap-1.5 text-xs font-semibold ${q.badgeText} group-hover:gap-2.5 transition-all`}>
-                    Browse {q.code} notes
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-                    </svg>
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
+          <PathwayGroups quals={quals} grouped />
 
           <p className="text-xs text-slate-500 border-t border-slate-100 pt-5">
             Accounting Body is an independent study platform and is not affiliated with,
-            endorsed by, or connected to ACCA, CIMA, ICAEW, or AAT. These names are used
+            endorsed by, or connected to the bodies that award <QualificationNames names={qualNames} />. These names are used
             solely to identify the qualifications our study materials are designed to support.
           </p>
 
@@ -1540,7 +1367,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           },
           {
             title: 'Exam-standard practice questions',
-            body: 'ACCA, CIMA, AAT and ICAEW question banks. Instant marking with full worked explanations. Free to start — no credit card required.',
+            body: <>Question banks for <QualificationNames names={qualNames} />. Instant marking with full worked explanations. Free to start — no credit card required.</>,
             icon: (
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />

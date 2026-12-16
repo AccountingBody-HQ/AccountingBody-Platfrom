@@ -14,8 +14,9 @@ const NAME = /\b(ACCA|CIMA|ICAEW|AAT|US CPA)\b/
 
 // Reviewed exceptions (file → code lines naming a qualification), and why.
 const ALLOWED: Record<string, number> = {
-  // Home page: the hero pills and qualification sections move to the list in the H-batch (D527).
-  'app/page.tsx': 32,
+  // Home page (H-batch, D561): every qualification list follows the admin list; left are EthioTax's
+  // job-market credentials (recruitment) and its "ETICPA or ACCA exams" example line.
+  'app/page.tsx': 3,
   // Site keywords (search-engine metadata words, not a list of what we teach).
   'app/layout.tsx': 2,
   // Legal wording (owner-only).

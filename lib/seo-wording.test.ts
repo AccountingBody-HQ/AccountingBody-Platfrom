@@ -38,8 +38,9 @@ describe('Terms section 3', () => {
 describe('home page practice blocks (both brands)', () => {
   const src = read('app/page.tsx')
   it('the two intro sentences end "Walk into the exam room ready."', () => {
-    expect(src).toContain('ETICPA, ACCA, CIMA and AAT question banks. Exam-standard MCQs with instant marking and detailed explanations. Walk into the exam room ready.')
-    expect(src).toContain('MCQs, written tasks and full mock exams for ACCA, CIMA, AAT and ICAEW. Instant marking with detailed explanations. Walk into the exam room ready.')
+    // H-batch (D561): the names come from the admin list
+    expect(src).toContain('<QualificationNames names={qualNames} /> question banks. Exam-standard MCQs with instant marking and detailed explanations. Walk into the exam room ready.')
+    expect(src).toContain('MCQs, written tasks and full mock exams for <QualificationNames names={qualNames} />. Instant marking with detailed explanations. Walk into the exam room ready.')
     expect(src).not.toContain('Track your progress')
   })
   it('the progress cards become "Practise by topic"', () => {

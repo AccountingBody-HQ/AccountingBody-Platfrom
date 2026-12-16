@@ -47,7 +47,7 @@ describe('template link names', () => {
     expect(count(read('app/page.tsx'), /home-articles-(?:et|ab)-link/g)).toBe(0)
     const src = read('components/home/LatestFront.tsx')
     expect(src).toContain("const allLabel = news ? 'All news and updates' : 'All study notes'")
-    expect(count(src, /\{allLabel\} <span aria-hidden="true">→<\/span>/g)).toBe(2)
+    expect(count(src, /\{allLabel\} <span aria-hidden="true"[^>]*>→<\/span>/g)).toBe(2)
   })
 
   it('course page "Start Course" carries the course title for screen readers', () => {
