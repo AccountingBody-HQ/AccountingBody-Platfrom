@@ -18,7 +18,7 @@
 //   - a note made at its level is saved tagged with it (exam_body [address]),
 //     so it reaches /study/<address> without a manual tick.
 import type { Jurisdiction, LevelId, SubjectRules } from '@/lib/content-engine/types'
-import { BUILT_IN_SUBJECTS, sortSubjects, type Subject } from '@/lib/subjects-rules'
+import { isAddedQualificationSlug, sortSubjects, type Subject } from '@/lib/subjects-rules'
 
 /** Today's levels, as the Studio offers them (the engine's 'qualification' is never chosen directly). */
 export const STUDIO_LEVEL_IDS = ['acca', 'cima', 'icaew', 'aat', 'eticpa-cpa', 'eticpa-atq'] as const
@@ -27,11 +27,11 @@ export type StudioLevelId = (typeof STUDIO_LEVEL_IDS)[number]
 /** A level the Studio can write at: one of today's six, or the address of a qualification added in the list. */
 export type StudioLevel = string
 
-const BUILT_IN_ROWS = new Set(BUILT_IN_SUBJECTS.map(s => s.slug))
 const STUDIO_LEVELS = new Set<string>(STUDIO_LEVEL_IDS)
 
 function addedRow(slug: string, subjects: readonly Subject[]): Subject | undefined {
-  if (BUILT_IN_ROWS.has(slug) || STUDIO_LEVELS.has(slug) || slug === 'qualification') return undefined
+  // LE-1 (D566): the same rule as the admin Subjects form (today's six levels are built-in or ETICPA addresses).
+  if (!isAddedQualificationSlug(slug)) return undefined
   return subjects.find(s => s.slug === slug && s.kind === 'exam-body')
 }
 

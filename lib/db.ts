@@ -9,6 +9,7 @@ import { findMockExamSubject, readMockExamSubjects } from '@/lib/mock-exam-subje
 import { noteSuitsMarket } from '@/lib/article-regions'
 import { MARKETS } from '@/lib/subjects-rules'
 import { errorCode } from '@/lib/recycle-bin'
+import { withOneRetry } from '@/lib/read-retry'
 import type { SitemapExplainer } from '@/lib/explainer'
 
 // Every function in this file that has a caller serves public pages, so all
@@ -403,7 +404,8 @@ async function fetchExamBodyCount(examBody: string): Promise<number> {
   return count
 }
 
-const cachedExamBodyCount = guardCachedRead(['getExamBodyCounts'], unstable_cache(fetchExamBodyCount, ['getExamBodyCounts'], {
+// LE-1 (D566): one retry inside the read, so one slow first count does not hide an added qualification (NZZZV).
+const cachedExamBodyCount = guardCachedRead(['getExamBodyCounts'], unstable_cache((examBody: string) => withOneRetry(() => fetchExamBodyCount(examBody)), ['getExamBodyCounts'], {
   revalidate: 3600,
   tags: ['counts', 'articles'],
 }))

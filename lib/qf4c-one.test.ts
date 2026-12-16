@@ -174,7 +174,9 @@ describe('social posts name the qualification from the list', () => {
 describe('admin screens read the list (source)', () => {
   it('Settings lists the qualifications from the list and the real Next.js version; the Studio offers the added levels', () => {
     const settings = readFileSync(String(execAdminPath('settings/page.tsx')), 'utf8')
-    expect(settings).toContain('(await readSubjects()).filter(s => s.kind === "exam-body")')
+    // LE-1 (D566): Settings reads the list with its source (and says when the built-in list stands in).
+    expect(settings).toContain('const { subjects, fromTable } = await readSubjectsWithSource()')
+    expect(settings).toContain('...subjects.filter(s => s.kind === "exam-body")')
     expect(settings).toContain('value: `Next.js ${nextVersion}`')
     expect(settings).not.toContain('14.2.35')
     for (const f of ['ContentStudio', 'NotesMaker', 'ExplainMaker', 'UpgradeMaker', 'VideoMaker']) {

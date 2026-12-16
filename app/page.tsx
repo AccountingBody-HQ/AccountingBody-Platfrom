@@ -810,7 +810,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </h1>
 
             <p className="text-white/70 text-lg leading-relaxed mb-10 max-w-xl">
-              The complete platform for accounting and finance professionals: live jobs, managed placement, free study notes and exam practice for <QualificationNames names={listNames} />, and expert accounting services — all in one place.
+              The complete platform for accounting and finance professionals: live jobs, managed placement, free study notes and exam practice{listNames.length > 0 ? <> for <QualificationNames names={listNames} /></> : null}, and expert accounting services — all in one place.
             </p>
 
             <HomepageJobSearch />

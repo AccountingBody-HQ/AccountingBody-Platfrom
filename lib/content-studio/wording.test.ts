@@ -59,7 +59,8 @@ const APPROVED: Record<string, string> = {
   noteLevelHelp: 'Sets the depth. It is never named in the note.',
   moduleLabel: 'ETICPA module (optional)',
   moduleNone: 'None',
-  moduleHelp: 'For ETICPA levels: the module the note belongs to. ETICPA notes follow Ethiopian rules; all others follow UK and IFRS rules.',
+  // LE-1 (D566): an added qualification follows its own market (QF-4c jurisdictionOf).
+  moduleHelp: 'For ETICPA levels: the module the note belongs to. ETICPA notes follow Ethiopian rules; a qualification added in Admin › Subjects follows its own market (US CPA: US GAAP); all others follow UK and IFRS rules.',
   sourceLabel: 'Based on a study note (optional)',
   sourceHelp: "Type a study note's ID, its address, or a few words of its title, then Find. Leave it empty to write from the topic.",
   titleLabel: 'Title',

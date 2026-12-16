@@ -245,8 +245,18 @@ function checkFields(r: Record<string, unknown>): Checked<SubjectFields> {
   }
 }
 
-// The four qualifications built into the code: the Content Studio writes at their levels with its own rules.
-const BUILT_IN_EXAM_BODY_SLUGS: ReadonlySet<string> = new Set(BUILT_IN_SUBJECTS.filter(s => s.kind === 'exam-body').map(s => s.slug))
+// The rows built into the code (the four qualifications and the eleven subjects): the Content Studio writes at the
+// four qualifications' levels with its own rules.
+const BUILT_IN_SLUGS: ReadonlySet<string> = new Set(BUILT_IN_SUBJECTS.map(s => s.slug))
+
+/**
+ * LE-1 (D566): the one rule for an added qualification's address, shared by the admin Subjects form
+ * (hasOwnWritingRules) and the Content Studio levels (lib/content-studio/qualification-levels.ts): not a row built
+ * into the code, not an ETICPA address (isReservedSubjectSlug) and not the engine's reserved word 'qualification'.
+ */
+export function isAddedQualificationSlug(slug: string): boolean {
+  return !BUILT_IN_SLUGS.has(slug) && !isReservedSubjectSlug(slug) && slug !== 'qualification'
+}
 
 /**
  * QF-4d: does this row keep AI writing rules of its own? Every subject does; a qualification only when it was
@@ -256,7 +266,7 @@ const BUILT_IN_EXAM_BODY_SLUGS: ReadonlySet<string> = new Set(BUILT_IN_SUBJECTS.
  */
 export function hasOwnWritingRules(kind: SubjectKind, slug: string): boolean {
   if (kind === 'subject') return true
-  return !BUILT_IN_EXAM_BODY_SLUGS.has(slug) && slug !== 'qualification'
+  return isAddedQualificationSlug(slug)
 }
 
 function withOwnRulesOnly(slug: string, fields: SubjectFields): SubjectFields {

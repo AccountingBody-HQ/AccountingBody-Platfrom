@@ -58,10 +58,11 @@ export function byMarket(quals: readonly HomeQualification[]): { market: Subject
   return groups
 }
 
-// Equal pills in balanced rows: up to five in one row, then two equal rows (6 → 3 + 3, 10 → 5 + 5).
+// Equal pills in balanced rows of at most five: 6 → 3 + 3, 10 → 5 + 5, 11 → 4 + 4 + 3, 12 → 4 + 4 + 4 (LE-1).
 const COLS = ['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-5'] as const
 export function pillColumns(n: number): string {
-  const c = n <= 5 ? n : Math.ceil(n / 2)
+  const rows = Math.max(1, Math.ceil(n / 5))
+  const c = Math.ceil(n / rows)
   return COLS[Math.min(Math.max(c, 1), 5)]
 }
 

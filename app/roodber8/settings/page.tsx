@@ -1,13 +1,16 @@
 import { CheckCircle, Circle, HelpCircle, Server } from "lucide-react"
 import { requireAdmin } from "@/lib/admin-auth"
-import { readSubjects } from "@/lib/subjects"
+import { readSubjectsWithSource } from "@/lib/subjects"
+import { SUBJECTS_WORDING } from "@/lib/subjects-wording"
 import { version as nextVersion } from "next/package.json"
 
 export default async function SettingsPage() {
   await requireAdmin()
   // QF-4c (D525): the qualifications as the admin Subjects list holds them (hidden ones marked), then EthioTax's own two.
+  // LE-1 (D566): say so when the built-in list stands in for the table.
+  const { subjects, fromTable } = await readSubjectsWithSource()
   const qualifications = [
-    ...(await readSubjects()).filter(s => s.kind === "exam-body").map(s => (s.shown ? s.name : `${s.name} (hidden)`)),
+    ...subjects.filter(s => s.kind === "exam-body").map(s => (s.shown ? s.name : `${s.name} (hidden)`)),
     "ETICPA CPA",
     "ETICPA ATQ",
   ].join(", ")
@@ -147,12 +150,13 @@ export default async function SettingsPage() {
             { label: "Database", value: "Supabase" },
             { label: "Email", value: "Resend" },
             { label: "Deployment", value: "Vercel" },
-            { label: "Qualifications", value: qualifications },
+            { label: "Qualifications", value: qualifications, note: fromTable ? "" : SUBJECTS_WORDING.listFallbackNote },
             { label: "Repository", value: "AccountingBody-Platfrom" },
           ].map((item) => (
             <div key={item.label}>
               <div style={{ fontSize: "11px", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "4px" }}>{item.label}</div>
               <div style={{ fontSize: "14px", color: "#ffffff", fontWeight: "500" }}>{item.value}</div>
+              {"note" in item && item.note ? <div role="status" style={{ fontSize: "12px", color: "#fbbf24", marginTop: "4px" }}>{item.note}</div> : null}
             </div>
           ))}
         </div>

@@ -7,6 +7,7 @@ export const SUBJECTS_WORDING = {
   intro: 'The subjects and qualifications of the study pages. Add one here, with no code change: once it has a published study note it appears on the study hub, the glossary and the sitemap.',
   subjectsHeading: (n: number) => `Subjects (${n})`,
   examBodiesHeading: (n: number) => `Qualifications (${n})`,
+  listFallbackNote: 'Showing the built-in list: the Subjects table could not be read just now. Reload the page to try again.',
   examBodiesHelp: 'The qualifications. Each has its own study page, its market, its pathway and its badge colour, all set here with no code change. Their names never appear in notes, questions or thumbnails.',
   addButton: 'Add a subject',
   addHeading: 'Add a subject',

@@ -7,7 +7,7 @@ export function QualificationNames({ names }: { names: readonly string[] }) {
   return (
     <>
       {names.map((name, i) => (
-        <Fragment key={name}>
+        <Fragment key={`${i}-${name}`}>
           {i === 0 ? '' : i === names.length - 1 ? ' and ' : ', '}
           <span translate="no">{name}</span>
         </Fragment>

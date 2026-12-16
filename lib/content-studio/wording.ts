@@ -205,7 +205,7 @@ export const WORDING = {
   moduleLabel: 'ETICPA module (optional)',
   moduleNone: 'None',
   moduleOptions: ETICPA_MODULE_OPTIONS,
-  moduleHelp: 'For ETICPA levels: the module the note belongs to. ETICPA notes follow Ethiopian rules; all others follow UK and IFRS rules.',
+  moduleHelp: 'For ETICPA levels: the module the note belongs to. ETICPA notes follow Ethiopian rules; a qualification added in Admin › Subjects follows its own market (US CPA: US GAAP); all others follow UK and IFRS rules.',
   sourceLabel: 'Based on a study note (optional)',
   sourceHelp: "Type a study note's ID, its address, or a few words of its title, then Find. Leave it empty to write from the topic.",
   noteDateHelp: 'Tax rules change. The note is written as at this date.',
