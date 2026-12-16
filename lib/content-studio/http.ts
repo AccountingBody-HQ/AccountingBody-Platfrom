@@ -18,7 +18,6 @@ import {
   earlierQuestionsOf,
   extractJson,
   isCompiled,
-  LEVEL_IDS,
   mergeStepAnswers,
   parseReviewerNotes,
   planSteps,
@@ -55,6 +54,7 @@ import { findExplainSet, setLookupOf } from './explain-set'
 import { contentLookupOf, findContent } from './find-content'
 import { explainerBrief, explainerRowOf, readExplainerTarget, type ExplainerTarget } from './explainer'
 import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
+import { STUDIO_LEVEL_IDS, isStudioLevel } from './qualification-levels'
 import { UPGRADE_COLUMNS, upgradeBrief, upgradeUpdateOf } from './upgrade'
 import { buildPlan, moduleTitleOf, searchPlan, searchWords } from './plan'
 import { publishPayloadOf, type Door } from './publish'
@@ -182,8 +182,17 @@ async function noteFor(rawId: unknown): Promise<StudyNote> {
 
 interface Prepared { note: StudyNote; brief: Brief; compiled: CompiledPrompt; questionCount: number }
 
+/**
+ * QF-4c: the Subjects list a level needs to be checked: none for today's six
+ * levels (no read, as before); the list for anything else (an added
+ * qualification's address is a level too).
+ */
+async function levelSubjects(level: unknown): Promise<Subject[]> {
+  return typeof level === 'string' && (STUDIO_LEVEL_IDS as readonly string[]).includes(level) ? [] : readSubjects()
+}
+
 async function prepare(body: Body): Promise<Prepared> {
-  const choices = parseChoices(body)
+  const choices = parseChoices(body, await levelSubjects(body.level))
   if (!choices) throw bad()
   const note = await noteFor(body.noteId)
   const made = briefFor(note, choices, await readSubjects())
@@ -444,7 +453,7 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
     if (door !== 'copy' && door !== 'generate') throw bad()
     if (door === 'copy' && (body.answer === undefined || body.parts !== undefined)) throw bad()
     if (door === 'generate' && (body.parts === undefined || body.answer !== undefined)) throw bad()
-    const choices = parseChoices(body)
+    const choices = parseChoices(body, await levelSubjects(body.level))
     if (!choices) throw bad()
     const answer = door === 'copy' ? answerText(body.answer) : null
     const parts = door === 'generate' ? partTexts(body.parts, planSteps(choices.questionCount).length) : null
@@ -467,7 +476,7 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
     const body = await readBody(req)
     if (body.kind === 'questions') {
       onlyFields(body, FIELDS.generateQuestions)
-      const choices = parseChoices(body)
+      const choices = parseChoices(body, await levelSubjects(body.level))
       if (!choices) throw bad()
       const plan = planSteps(choices.questionCount)
       const step = body.step
@@ -725,14 +734,14 @@ export async function handlePublishExplainer(req: NextRequest): Promise<NextResp
 /** The explainer's choices (level, date) from the body, the target read from the database, and its compiled prompt. */
 async function prepareExplainer(body: Body): Promise<{ target: ExplainerTarget; compiled: CompiledPrompt }> {
   const level = body.level
-  if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) throw bad()
+  if (!isStudioLevel(level, await levelSubjects(level))) throw bad()
   if (body.validAsAt !== undefined && typeof body.validAsAt !== 'string') throw bad()
   const read = await readExplainerTarget(body.questionId)
   if (read.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
   if (read.kind === 'refused') throw new Refusal(read.status, read.message)
   const { target } = read
   const made = explainerBrief(target.note, target.question, target.difficulty, {
-    level: level as (typeof LEVEL_IDS)[number],
+    level,
     ...(typeof body.validAsAt === 'string' ? { validAsAt: body.validAsAt } : {}),
   }, await readSubjects())
   if (!made.ok) throw new Refusal(400, made.message)
@@ -792,13 +801,13 @@ function noteVersion(note: StudyNote): string {
  */
 async function prepareUpgrade(body: Body, needsVersion: boolean): Promise<{ note: StudyNote; compiled: CompiledPrompt }> {
   const level = body.level
-  if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) throw bad()
+  if (!isStudioLevel(level, await levelSubjects(level))) throw bad()
   if (body.validAsAt !== undefined && typeof body.validAsAt !== 'string') throw bad()
   if (needsVersion && (typeof body.version !== 'string' || !/^[0-9a-f]{16}$/.test(body.version))) throw bad()
   const note = await noteFor(body.noteId)
   if (needsVersion && body.version !== noteVersion(note)) throw new Refusal(409, WORDING.upgradeChanged)
   const made = upgradeBrief(note, {
-    level: level as (typeof LEVEL_IDS)[number],
+    level,
     ...(typeof body.validAsAt === 'string' ? { validAsAt: body.validAsAt } : {}),
   }, await readSubjects())
   if (!made.ok) throw new Refusal(400, made.message)
@@ -889,7 +898,7 @@ export async function handlePublishUpgrade(req: NextRequest): Promise<NextRespon
 
 /** The note (read again from the database), the choices checked, and the lesson-script prompt written from the note. */
 async function prepareVideo(body: Body): Promise<{ note: StudyNote; compiled: CompiledPrompt; videoLength: VideoLength; subjects: Subject[] }> {
-  const choices = parseVideoChoices(body)
+  const choices = parseVideoChoices(body, await levelSubjects(body.level))
   if (!choices) throw bad()
   const note = await noteFor(body.noteId)
   const subjects = await readSubjects()

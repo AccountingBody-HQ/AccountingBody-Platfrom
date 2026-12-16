@@ -13,7 +13,8 @@ import { MatchList, useContentSearch } from './ContentSearch'
 import NotePreview from './NotePreview'
 import type { NotePreviewView } from './notes-view'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
-import { bodies, cardLines, copyText, failure, foundLine, isNoteId, jsonPost, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
+import { bodies, cardLines, copyText, failure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
+import type { Subject } from '@/lib/subjects-rules'
 import { canPublishUpgrade, publishedUpgradeOf, upgradeBodies, upgradeChoicesOf, type UpgradeAnswer } from './upgrade-view'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'shortening' | 'publishing'
@@ -21,7 +22,7 @@ interface UpgradeCheck { card: CardView; preview: NotePreviewView | null; ready:
 
 const PROMPT_WAIT_MS = 400
 
-export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
+export default function UpgradeMaker({ apiBase, subjects = null }: { apiBase: string; subjects?: readonly Subject[] | null }) {
   const [typed, setTyped] = useState('')
   const [note, setNote] = useState<NoteInfo | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
@@ -238,7 +239,7 @@ export default function UpgradeMaker({ apiBase }: { apiBase: string }) {
                 <label htmlFor="cs-u-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
                 <select id="cs-u-level" aria-describedby="cs-u-level-help" className={FIELD} style={C.input} value={level}
                   onChange={e => { setLevel(e.target.value as LevelId); clearMade() }}>
-                  {WORDING.levelOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </select>
                 <p id="cs-u-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteLevelHelp}</p>
               </div>

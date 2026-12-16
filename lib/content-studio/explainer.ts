@@ -4,13 +4,14 @@
 // the set's study note; nothing the browser sends is used as the question.
 import { isIsoDate } from '@/lib/content-engine/brief'
 import { DIFFICULTIES, renderBlocks, validateBrief } from '@/lib/content-engine'
-import type { Brief, BriefQuestion, CompiledPrompt, ExplainerOutput, LevelId } from '@/lib/content-engine'
+import type { Brief, BriefQuestion, CompiledPrompt, ExplainerOutput } from '@/lib/content-engine'
 import { checkRead } from '@/lib/db-check'
 import type { RegistryColumns } from '@/lib/question-registry'
 import type { Subject } from '@/lib/subjects-rules'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { eticpaOf, needsValidAsAt, subjectOf, topicOf } from './brief'
 import { readStudyNote, type StudyNote } from './note'
+import { jurisdictionOf, levelFieldsOf, type StudioLevel } from './qualification-levels'
 import { subjectFieldsOf } from './subject-rules'
 import { WORDING } from './wording'
 
@@ -46,7 +47,8 @@ export function briefQuestionOf(row: Record<string, unknown>): BriefQuestion | n
   return { questionText, options, correctIndex, explanation: typeof row.explanation === 'string' ? row.explanation.trim() : '' }
 }
 
-export type ExplainerChoices = { level: LevelId; validAsAt?: string }
+/** `level`: one of today's six, or (QF-4c) the address of a qualification added in the Subjects list. */
+export type ExplainerChoices = { level: StudioLevel; validAsAt?: string }
 
 /** The brief of an explainer: the question from the database, the rest from its study note. */
 export function explainerBrief(note: StudyNote, question: BriefQuestion, difficulty: unknown, choices: ExplainerChoices, subjects: readonly Subject[] = []): Made<{ brief: Brief }> {
@@ -54,9 +56,9 @@ export function explainerBrief(note: StudyNote, question: BriefQuestion, difficu
   const brief: Brief = {
     contentType: 'question-explainer',
     topic: topicOf(note.title),
-    level: choices.level,
+    ...levelFieldsOf(choices.level, subjects),
     ...subjectFieldsOf(note.category, subjectOf(note), subjects),
-    jurisdiction: note.eticpaLevel && note.eticpaModule ? 'ethiopia' : 'uk-ifrs',
+    jurisdiction: jurisdictionOf(choices.level, subjects, note.eticpaLevel && note.eticpaModule ? 'ethiopia' : 'uk-ifrs'),
     ...((DIFFICULTIES as readonly unknown[]).includes(difficulty) ? { difficulty: difficulty as Brief['difficulty'] } : {}),
     ...(eticpa ? { eticpa } : {}),
     question,

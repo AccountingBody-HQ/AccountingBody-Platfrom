@@ -11,9 +11,14 @@ export const BODY_NAMES: readonly string[] = [
   'Chartered Institute of Management Accountants',
   'Institute of Chartered Accountants in England and Wales',
   'Association of Accounting Technicians',
+  // QF-4c (adviser call under D373): the US bodies behind the CPA qualification.
+  'AICPA',
+  'NASBA',
+  'American Institute of Certified Public Accountants',
+  'National Association of State Boards of Accountancy',
 ]
 
-export const BODY_NAME_RULE = 'Never name ACCA, CIMA, ICAEW or AAT (or their full names) in the content; write for the level described, not for a named body.'
+export const BODY_NAME_RULE = 'Never name ACCA, CIMA, ICAEW, AAT, AICPA or NASBA (or their full names) in the content; write for the level described, not for a named body.'
 
 function escapeForRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

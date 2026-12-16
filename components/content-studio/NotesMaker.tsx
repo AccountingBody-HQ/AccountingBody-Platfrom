@@ -9,6 +9,7 @@ import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'luc
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
+import { addedLevelName } from '@/lib/content-studio/qualification-levels'
 import { MatchList, useContentSearch } from './ContentSearch'
 import NotePreview from './NotePreview'
 import {
@@ -33,7 +34,7 @@ import {
   type OwnerId,
 } from './notes-view'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING } from './styles'
-import { cardLines, copyText, failure, jsonPost, londonToday, type LevelId } from './view'
+import { cardLines, copyText, failure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 
 type Busy = null | 'checking' | 'generating' | 'shortening' | 'publishing'
 
@@ -246,9 +247,9 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule }: { api
             <label htmlFor="cs-n-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
             <select id="cs-n-level" aria-describedby="cs-n-level-help" className={FIELD} style={C.input} value={form.level}
               onChange={e => change({ level: e.target.value as LevelId, module: '' })}>
-              {WORDING.levelOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+              {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
-            <p id="cs-n-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteLevelHelp}</p>
+            <p id="cs-n-level-help" className="text-xs mt-1" style={C.muted}>{addedLevelName(form.level, subjects) ? WORDING.noteLevelTagged(addedLevelName(form.level, subjects)) : WORDING.noteLevelHelp}</p>
           </div>
           <div>
             <label htmlFor="cs-n-module" className={`${HEADING} block mb-1`}>{WORDING.moduleLabel}</label>

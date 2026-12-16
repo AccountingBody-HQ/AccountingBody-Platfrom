@@ -1,8 +1,16 @@
 import { CheckCircle, Circle, HelpCircle, Server } from "lucide-react"
 import { requireAdmin } from "@/lib/admin-auth"
+import { readSubjects } from "@/lib/subjects"
+import { version as nextVersion } from "next/package.json"
 
 export default async function SettingsPage() {
   await requireAdmin()
+  // QF-4c (D525): the qualifications as the admin Subjects list holds them (hidden ones marked), then EthioTax's own two.
+  const qualifications = [
+    ...(await readSubjects()).filter(s => s.kind === "exam-body").map(s => (s.shown ? s.name : `${s.name} (hidden)`)),
+    "ETICPA CPA",
+    "ETICPA ATQ",
+  ].join(", ")
   const envVars = [
     { name: "NEXT_PUBLIC_SUPABASE_URL", required: true, description: "Supabase project URL" },
     { name: "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", required: true, description: "Supabase anon key" },
@@ -134,12 +142,12 @@ export default async function SettingsPage() {
         <h2 style={{ fontSize: "16px", fontWeight: "600", color: "#ffffff", margin: "0 0 16px 0" }}>Platform Configuration</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
           {[
-            { label: "Framework", value: "Next.js 14.2.35" },
+            { label: "Framework", value: `Next.js ${nextVersion}` },
             { label: "CMS", value: "Supabase" },
             { label: "Database", value: "Supabase" },
             { label: "Email", value: "Resend" },
             { label: "Deployment", value: "Vercel" },
-            { label: "Qualifications", value: "ACCA, CIMA, ICAEW, AAT, ETICPA CPA, ETICPA ATQ" },
+            { label: "Qualifications", value: qualifications },
             { label: "Repository", value: "AccountingBody-Platfrom" },
           ].map((item) => (
             <div key={item.label}>

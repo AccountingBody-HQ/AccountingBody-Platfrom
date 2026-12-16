@@ -31,7 +31,9 @@ export const BLUEPRINT_IDS = [
 ] as const
 export type BlueprintId = (typeof BLUEPRINT_IDS)[number]
 
-export const LEVEL_IDS = ['acca', 'cima', 'icaew', 'aat', 'eticpa-cpa', 'eticpa-atq'] as const
+// QF-4c (D525): 'qualification' is a qualification added in the admin Subjects
+// list; its brief carries qualificationRules (name, address, AI writing rules).
+export const LEVEL_IDS = ['acca', 'cima', 'icaew', 'aat', 'eticpa-cpa', 'eticpa-atq', 'qualification'] as const
 export type LevelId = (typeof LEVEL_IDS)[number]
 
 export const SUBJECT_KEYS = [
@@ -49,7 +51,8 @@ export const SUBJECT_KEYS = [
 ] as const
 export type SubjectKey = (typeof SUBJECT_KEYS)[number]
 
-export const JURISDICTIONS = ['uk-ifrs', 'ethiopia'] as const
+// QF-4c: 'us-gaap' (a US-market qualification) and 'local-gaap' (another market) — rules only (D335).
+export const JURISDICTIONS = ['uk-ifrs', 'ethiopia', 'us-gaap', 'local-gaap'] as const
 export type Jurisdiction = (typeof JURISDICTIONS)[number]
 
 export const DIFFICULTIES = ['beginner', 'intermediate', 'advanced'] as const
@@ -190,6 +193,12 @@ export interface Brief {
    * before, so every earlier brief (and prompt id) is unchanged.
    */
   subjectRules?: SubjectRules
+  /**
+   * QF-4c (D525): a qualification added in the admin Subjects list (level
+   * 'qualification' only, and always with it): its address, name and AI
+   * writing rules (empty rules → the general professional calibration).
+   */
+  qualificationRules?: SubjectRules
 }
 
 export interface SubjectRules { slug: string; name: string; rules: string }

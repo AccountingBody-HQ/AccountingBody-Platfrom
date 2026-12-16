@@ -16,7 +16,7 @@ import {
 
 const BRIEF_FIELDS = [
   'contentType', 'topic', 'level', 'subject', 'jurisdiction', 'difficulty', 'eticpa', 'source',
-  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules',
+  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules',
 ]
 
 // S-1d: the admin Subjects list's limits (lib/subjects-rules.ts SUBJECT_LIMITS; a test keeps them the same).
@@ -62,7 +62,7 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
   if (!isText(value.topic, 300)) fail('topic', 'The brief needs a topic (up to 300 characters).')
   if (!oneOf(LEVEL_IDS, value.level)) fail('level', 'The brief needs a known level.')
   if (!oneOf(SUBJECT_KEYS, value.subject)) fail('subject', 'The brief needs a known subject.')
-  if (!oneOf(JURISDICTIONS, value.jurisdiction)) fail('jurisdiction', 'The brief needs a jurisdiction: uk-ifrs or ethiopia.')
+  if (!oneOf(JURISDICTIONS, value.jurisdiction)) fail('jurisdiction', 'The brief needs a jurisdiction: uk-ifrs, ethiopia, us-gaap or local-gaap.')
   if ('difficulty' in value && !oneOf(DIFFICULTIES, value.difficulty)) fail('difficulty', 'The difficulty must be beginner, intermediate or advanced.')
 
   if ('eticpa' in value) {
@@ -103,6 +103,18 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
       typeof r.slug === 'string' && r.slug.length <= SUBJECT_RULES_LIMITS.slug && SUBJECT_SLUG.test(r.slug) &&
       isText(r.name, SUBJECT_RULES_LIMITS.name) && typeof r.rules === 'string' && r.rules.length <= SUBJECT_RULES_LIMITS.rules
     if (!ok) fail('subjectRules', 'The subject rules need exactly an address, a name (up to 60 characters) and rules (up to 20,000 characters).')
+  }
+
+  // QF-4c: an added qualification's level always comes with its rules, and only then.
+  if ('qualificationRules' in value) {
+    const r = value.qualificationRules
+    const ok = isRecord(r) && Object.keys(r).sort().join(',') === 'name,rules,slug' &&
+      typeof r.slug === 'string' && r.slug.length <= SUBJECT_RULES_LIMITS.slug && SUBJECT_SLUG.test(r.slug) &&
+      isText(r.name, SUBJECT_RULES_LIMITS.name) && typeof r.rules === 'string' && r.rules.length <= SUBJECT_RULES_LIMITS.rules
+    if (!ok) fail('qualificationRules', 'The qualification rules need exactly an address, a name (up to 60 characters) and rules (up to 20,000 characters).')
+  }
+  if ((value.level === 'qualification') !== ('qualificationRules' in value)) {
+    fail('qualificationRules', 'A qualification added in the Subjects list needs its rules, and only that level takes them.')
   }
 
   if ('validAsAt' in value && !isIsoDate(value.validAsAt)) fail('validAsAt', 'The "valid as at" date must be a real date written YYYY-MM-DD.')

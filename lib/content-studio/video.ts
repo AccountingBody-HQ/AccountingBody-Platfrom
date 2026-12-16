@@ -4,12 +4,13 @@
 // into a Claude chat with a workspace. That chat renders the MP4 and the
 // upload pack. The site never renders video and stores nothing here.
 import { isIsoDate } from '@/lib/content-engine/brief'
-import { LEVEL_IDS, VIDEO_LENGTHS, VIDEO_LENGTH_IDS, validateBrief } from '@/lib/content-engine'
-import type { Brief, LevelId, ScriptOutput, ScriptScene, VideoLength } from '@/lib/content-engine'
+import { VIDEO_LENGTHS, VIDEO_LENGTH_IDS, validateBrief } from '@/lib/content-engine'
+import type { Brief, ScriptOutput, ScriptScene, VideoLength } from '@/lib/content-engine'
 import { resolveArticlePath } from '@/lib/article-path'
 import type { Subject } from '@/lib/subjects-rules'
 import { eticpaOf, needsValidAsAt, subjectOf, topicOf } from './brief'
 import type { StudyNote } from './note'
+import { isStudioLevel, jurisdictionOf, levelFieldsOf, type StudioLevel } from './qualification-levels'
 import { addedSubjectName, subjectFieldsOf } from './subject-rules'
 import { VIDEO_KIT_EXAMPLE, VIDEO_KIT_PY, VIDEO_KIT_SHA16 } from './video-kit'
 import { WORDING } from './wording'
@@ -21,7 +22,7 @@ type Made<T> = ({ ok: true } & T) | { ok: false; message: string }
 export const VIDEO_VOICE_IDS = ['af_heart', 'bf_emma', 'bm_george'] as const
 export type VideoVoice = (typeof VIDEO_VOICE_IDS)[number]
 
-export interface VideoChoices { level: LevelId; videoLength: VideoLength; validAsAt?: string }
+export interface VideoChoices { level: StudioLevel; videoLength: VideoLength; validAsAt?: string }
 
 const SITE = 'https://accountingbody.com'
 /** The kit's calm pace (MV-1b): about 150 spoken words a minute, pauses by meaning (about 0.7 s), 0.8 s lead, 1.6 s tail. */
@@ -52,14 +53,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** The owner's choices from a request body, or null. */
-export function parseVideoChoices(body: unknown): VideoChoices | null {
+/** The owner's choices from a request body, or null. `subjects`: the admin Subjects list (QF-4c: its added qualifications are levels too). */
+export function parseVideoChoices(body: unknown, subjects: readonly Subject[] = []): VideoChoices | null {
   if (!isRecord(body)) return null
   const { level, videoLength, validAsAt } = body
-  if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) return null
+  if (!isStudioLevel(level, subjects)) return null
   if (typeof videoLength !== 'string' || !(VIDEO_LENGTH_IDS as readonly string[]).includes(videoLength)) return null
   if (validAsAt !== undefined && typeof validAsAt !== 'string') return null
-  return { level: level as LevelId, videoLength: videoLength as VideoLength, ...(validAsAt !== undefined ? { validAsAt } : {}) }
+  return { level, videoLength: videoLength as VideoLength, ...(validAsAt !== undefined ? { validAsAt } : {}) }
 }
 
 /** A voice id from a request body, or null. */
@@ -79,9 +80,9 @@ export function videoBrief(note: StudyNote, choices: VideoChoices, subjects: rea
   const brief: Brief = {
     contentType: 'lesson-script',
     topic,
-    level: choices.level,
+    ...levelFieldsOf(choices.level, subjects),
     ...subjectFieldsOf(note.category, subjectOf(note), subjects),
-    jurisdiction: note.eticpaLevel && note.eticpaModule ? 'ethiopia' : 'uk-ifrs',
+    jurisdiction: jurisdictionOf(choices.level, subjects, note.eticpaLevel && note.eticpaModule ? 'ethiopia' : 'uk-ifrs'),
     ...(eticpa ? { eticpa } : {}),
     source: { contentId: note.contentId, title: topic, slug: note.slug, html: note.html },
     videoLength: choices.videoLength,

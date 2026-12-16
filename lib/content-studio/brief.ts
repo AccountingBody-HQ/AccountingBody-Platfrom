@@ -1,14 +1,16 @@
 // Turns a study note and the owner's three choices (level, count, date) into
 // the engine's brief. Everything else comes from the note in the database.
 import { isIsoDate } from '@/lib/content-engine/brief'
-import { ETICPA_MODULES, LEVEL_IDS, SUBJECT_KEYS, toSubjectKey, validateBrief } from '@/lib/content-engine'
+import { ETICPA_MODULES, SUBJECT_KEYS, toSubjectKey, validateBrief } from '@/lib/content-engine'
 import type { Brief, LevelId, SubjectKey } from '@/lib/content-engine'
 import type { Subject } from '@/lib/subjects-rules'
 import type { StudyNote } from './note'
+import { isStudioLevel, jurisdictionOf, levelFieldsOf, type StudioLevel } from './qualification-levels'
 import { subjectFieldsOf } from './subject-rules'
 import { WORDING } from './wording'
 
-export type Choices = { level: LevelId; questionCount: 10 | 20 | 25; validAsAt?: string }
+/** `level`: one of today's six, or (QF-4c) the address of a qualification added in the Subjects list. */
+export type Choices = { level: StudioLevel; questionCount: 10 | 20 | 25; validAsAt?: string }
 
 const TOPIC_MAX = 300
 
@@ -54,9 +56,9 @@ export function briefFor(note: StudyNote, choices: Choices, subjects: readonly S
   const brief: Brief = {
     contentType: 'practice-question-set',
     topic,
-    level: choices.level,
+    ...levelFieldsOf(choices.level, subjects),
     ...subjectFieldsOf(note.category, subjectOf(note), subjects),
-    jurisdiction: note.eticpaLevel && note.eticpaModule ? 'ethiopia' : 'uk-ifrs',
+    jurisdiction: jurisdictionOf(choices.level, subjects, note.eticpaLevel && note.eticpaModule ? 'ethiopia' : 'uk-ifrs'),
     ...(eticpa ? { eticpa } : {}),
     source: { contentId: note.contentId, title: topic, slug: note.slug, html: note.html },
     questionCount: choices.questionCount,
@@ -70,12 +72,12 @@ export function briefFor(note: StudyNote, choices: Choices, subjects: readonly S
   return { ok: true, brief: checked.brief }
 }
 
-/** The owner's choices from a request body, or null. */
-export function parseChoices(body: unknown): Choices | null {
+/** The owner's choices from a request body, or null. `subjects`: the admin Subjects list (QF-4c: its added qualifications are levels too). */
+export function parseChoices(body: unknown, subjects: readonly Subject[] = []): Choices | null {
   if (!isRecord(body)) return null
   const { level, questionCount, validAsAt } = body
-  if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) return null
+  if (!isStudioLevel(level, subjects)) return null
   if (questionCount !== 10 && questionCount !== 20 && questionCount !== 25) return null
   if (validAsAt !== undefined && typeof validAsAt !== 'string') return null
-  return { level: level as LevelId, questionCount, ...(validAsAt !== undefined ? { validAsAt } : {}) }
+  return { level, questionCount, ...(validAsAt !== undefined ? { validAsAt } : {}) }
 }

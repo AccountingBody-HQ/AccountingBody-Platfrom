@@ -255,6 +255,23 @@ const ETICPA_ATQ_QUESTIONS = `ETICPA ATQ PROFILE: Level 1 Foundation or Level 2 
 Level 1: Double entry, basic cost accounting, Ethiopian business law basics. Level 2: Full financial statements under IFRS for SMEs, management accounting, Ethiopian taxation (income tax schedules, VAT, withholding tax), public sector accounting.
 Never mention ETiCPA or ETICPA in question text — use "accounting technician level".`
 
+// QF-4c (D525): the calibration of a qualification added in the admin
+// Subjects list when its AI writing rules box is empty. Its own rules, when
+// filled, replace this text (lib/content-engine/compiler.ts).
+const QUALIFICATION_DEPTH = `QUALIFICATION CALIBRATION — PROFESSIONAL ACCOUNTANCY QUALIFICATION (GENERAL):
+- Write for a candidate of a professional accountancy qualification at the level the brief's difficulty sets.
+- Beginner: the core concepts, the vocabulary and the basic techniques, each explained from first principles with a small worked example.
+- Intermediate: applying the standards and techniques to a realistic business scenario; calculations shown step by step; the judgement behind each step explained.
+- Advanced: professional judgement — analysing a complex scenario, weighing alternatives, explaining the effect on the financial statements, the tax position or the audit opinion, and advising.
+- Use the reporting framework, tax system and auditing standards of the jurisdiction section below; never assume another country's rules.
+- Never name the qualification, its examining body or any other professional body in the content.`
+
+const QUALIFICATION_QUESTIONS = `QUALIFICATION PROFILE — PROFESSIONAL ACCOUNTANCY QUALIFICATION (internal calibration only):
+- Beginner: recall and single-step application. Command verbs: identify, state, calculate (one step), define.
+- Intermediate: multi-step application in a short business scenario. Command verbs: calculate, prepare, apply, explain.
+- Advanced: analysis and judgement in an integrated scenario. Command verbs: analyse, evaluate, advise, recommend.
+- Every figure in a question follows the jurisdiction section below; never mix frameworks in one question.`
+
 export const LEVEL_PACKS: Readonly<Record<LevelId, LevelPack>> = {
   acca: { id: 'acca', internalLabel: 'ACCA', depth: ACCA_DEPTH, questionCalibration: ACCA_QUESTIONS },
   cima: { id: 'cima', internalLabel: 'CIMA', depth: CIMA_DEPTH, questionCalibration: CIMA_QUESTIONS },
@@ -262,4 +279,5 @@ export const LEVEL_PACKS: Readonly<Record<LevelId, LevelPack>> = {
   aat: { id: 'aat', internalLabel: 'AAT', depth: AAT_DEPTH, questionCalibration: AAT_QUESTIONS },
   'eticpa-cpa': { id: 'eticpa-cpa', internalLabel: 'ETICPA / CPA', depth: ETICPA_CPA_DEPTH, questionCalibration: ETICPA_CPA_QUESTIONS },
   'eticpa-atq': { id: 'eticpa-atq', internalLabel: 'ETICPA / ATQ', depth: ETICPA_ATQ_DEPTH, questionCalibration: ETICPA_ATQ_QUESTIONS },
+  qualification: { id: 'qualification', internalLabel: 'A qualification added in the Subjects list', depth: QUALIFICATION_DEPTH, questionCalibration: QUALIFICATION_QUESTIONS },
 }

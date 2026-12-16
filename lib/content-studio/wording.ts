@@ -200,6 +200,8 @@ export const WORDING = {
   subjectHelp: 'Sets where the note appears on the study pages.',
   guideSubjectHelp: 'A guide is always written for its own subject.',
   noteLevelHelp: 'Sets the depth. It is never named in the note.',
+  /** QF-4c: under the level, when it is a qualification added in the Subjects list. */
+  noteLevelTagged: (name: string) => `The note is saved tagged ${name}, so it also appears on the ${name} page once that qualification is shown.`,
   moduleLabel: 'ETICPA module (optional)',
   moduleNone: 'None',
   moduleOptions: ETICPA_MODULE_OPTIONS,

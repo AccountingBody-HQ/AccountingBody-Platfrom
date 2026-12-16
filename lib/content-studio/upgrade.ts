@@ -7,12 +7,13 @@
 // quality record and the updated date. The old values are saved first in
 // public.article_revisions, so every version can be restored.
 import { normaliseArticle } from '@/lib/article-normaliser'
-import type { Brief, CompiledPrompt, DocumentOutput, LevelId } from '@/lib/content-engine'
+import type { Brief, CompiledPrompt, DocumentOutput } from '@/lib/content-engine'
 import type { RegistryColumns } from '@/lib/question-registry'
 import type { Subject } from '@/lib/subjects-rules'
 import { eticpaOf, needsValidAsAt, subjectOf, topicOf } from './brief'
 import { documentBrief, documentHtml } from './document'
 import type { StudyNote } from './note'
+import type { StudioLevel } from './qualification-levels'
 import { isAddedSubject, listedOf } from './subject-rules'
 import { WORDING } from './wording'
 
@@ -24,7 +25,7 @@ export const UPGRADE_COLUMNS = [
   'content_type', 'blueprint', 'prompt_id', 'prompt_version', 'model', 'quality_score', 'valid_as_at', 'updated_at',
 ] as const
 
-export type UpgradeChoices = { level: LevelId; validAsAt?: string }
+export type UpgradeChoices = { level: StudioLevel; validAsAt?: string }
 
 /** The brief of an upgrade: a study note on the note's own topic, subject and module, written from the note itself. */
 export function upgradeBrief(note: StudyNote, choices: UpgradeChoices, subjects: readonly Subject[] = []): Made<{ brief: Brief }> {

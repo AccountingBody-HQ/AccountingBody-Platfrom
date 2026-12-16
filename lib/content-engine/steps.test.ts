@@ -172,17 +172,20 @@ describe('compiled prompts are unchanged by this batch', () => {
   // MV-1 added the lesson-script blueprint: the packs fingerprint covers every
   // blueprint, so every prompt id and version changes, while every other
   // prompt's text is unchanged apart from those two values (proven byte for
-  // byte against main); the lesson-script prompt is new.
+  // byte against main); the lesson-script prompt is new. QF-4c: the body-name
+  // rule adds AICPA and NASBA and the packs fingerprint moves, so every id and
+  // version changes; no other line of any fixture prompt changes (proven
+  // byte for byte against main).
   const EXPECTED: Record<string, string> = {
-    'article': '9006d47c4c39f5bf/689bc8ecca24b674',
-    'exam-technique-guide': '81e43dd40376259a/39bec2a19c15580c',
-    'lesson-script': '5496254750c4ab41/580d7a67db9f05d6',
-    'practice-question-set': 'a51886fcec103f69/a9be62a0d99158af',
-    'question-explainer': '6dbbf35ee917f5a6/203739ebbe4389d3',
-    'study-note': '1c6a487b64478511/291b920d744edf29',
-    'subject-overview': '5845b56ab8aa7a99/cec0986fb08af2d0',
-    'topic-guide': 'b0b6c08cb8f5a510/b33e5398dd41f630',
-    'topic-guide (tax-guide)': 'd38c264120835c46/3ce4561a6bf09cfd',
+    'article': '06d5eb21abdff9a4/03c64ef9fbeeddd2',
+    'exam-technique-guide': '51cfaf044ffad934/1401e4b451b6e8e6',
+    'lesson-script': 'f14b1dfa8897b281/9fffd066243989e8',
+    'practice-question-set': '4a9a9a1d6c01daa5/2d5ab7d32de462af',
+    'question-explainer': '0cd61d00016c8ca1/5c5944f924387935',
+    'study-note': 'd3509f9775c825e2/4c80b398c648a0aa',
+    'subject-overview': 'cd48f2d847a3677f/d5cddc05fbc01f63',
+    'topic-guide': '10a6150c21fc634f/6f5bbc081eb58f29',
+    'topic-guide (tax-guide)': '6894a43974d7a9e2/e7c43b53ffc19480',
   }
   it('compiles every fixture brief to the same text and id', () => {
     const got: Record<string, string> = {}

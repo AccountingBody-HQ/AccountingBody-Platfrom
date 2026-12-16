@@ -11,7 +11,8 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
-import { bodies, cardLines, copyText, failure, foundLine, isNoteId, jsonPost, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
+import { bodies, cardLines, copyText, failure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
+import type { Subject } from '@/lib/subjects-rules'
 import {
   canMakeProduction,
   canMakeVideo,
@@ -38,7 +39,7 @@ interface VideoCheck { card: CardView; preview: VideoPreview | null; ready: bool
 
 const PROMPT_WAIT_MS = 400
 
-export default function VideoMaker({ apiBase }: { apiBase: string }) {
+export default function VideoMaker({ apiBase, subjects = null }: { apiBase: string; subjects?: readonly Subject[] | null }) {
   const [typed, setTyped] = useState('')
   const [note, setNote] = useState<NoteInfo | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
@@ -247,7 +248,7 @@ export default function VideoMaker({ apiBase }: { apiBase: string }) {
                 <label htmlFor="cs-v-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
                 <select id="cs-v-level" aria-describedby="cs-v-level-help" className={FIELD} style={C.input} value={level}
                   onChange={e => { setLevel(e.target.value as LevelId); clearMade() }}>
-                  {WORDING.levelOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </select>
                 <p id="cs-v-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.videoLevelHelp}</p>
               </div>

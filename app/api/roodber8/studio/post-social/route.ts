@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import Anthropic from '@anthropic-ai/sdk'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { readSubjects } from '@/lib/subjects'
+import type { Subject } from '@/lib/subjects-rules'
+import { buildHashtags, socialQualificationName } from '@/lib/content-studio/social-tags'
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -54,9 +57,10 @@ async function generateArticleCaption(article: {
   category: string | null
   category_title: string | null
   exam_body: string[] | null
-}, includeLink: boolean): Promise<string> {
+}, includeLink: boolean, subjects: readonly Subject[]): Promise<string> {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
-  const examBody = (article.exam_body?.[0] ?? 'ACCA').toUpperCase()
+  // QF-4c (D525): the qualification's name and hashtag from the admin Subjects list; none when the note has none.
+  const examBody = socialQualificationName(article.exam_body, subjects)
   const category = article.category ?? 'financial-accounting'
   const articleUrl = `https://accountingbody.com/study/${category}/${article.slug}`
   const hashtags = buildHashtags(examBody, article.category_title ?? article.category ?? '')
@@ -104,7 +108,7 @@ ${hashtags}`}
 ARTICLE:
 Title: ${article.title}
 Category: ${article.category_title ?? article.category ?? 'Accounting'}
-Exam Body: ${examBody}
+Exam Body: ${examBody || 'none'}
 Summary: ${article.excerpt ?? article.title}
 
 Return ONLY the post text. No preamble, no explanation, no quotes around the output.`
@@ -127,9 +131,9 @@ async function generatePqCaption(qs: {
   topic: string | null
   exam_body: string[] | null
   difficulty: string | null
-}, includeLink: boolean): Promise<string> {
+}, includeLink: boolean, subjects: readonly Subject[]): Promise<string> {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
-  const examBody = (qs.exam_body?.[0] ?? 'ACCA').toUpperCase()
+  const examBody = socialQualificationName(qs.exam_body, subjects)
   const pqUrl = `https://accountingbody.com/practice-questions/${qs.slug}`
   const hashtags = buildHashtags(examBody, qs.topic ?? '', true)
 
@@ -175,7 +179,7 @@ ${hashtags}`}
 QUESTION SET:
 Title: ${qs.title}
 Topic: ${qs.topic ?? 'Accounting'}
-Exam Body: ${examBody}
+Exam Body: ${examBody || 'none'}
 Difficulty: ${qs.difficulty ?? 'intermediate'}
 Summary: ${qs.excerpt ?? qs.title}
 
@@ -190,26 +194,6 @@ Return ONLY the post text. No preamble, no explanation, no quotes around the out
   const content = message.content[0]
   if (content.type !== 'text') throw new Error('Unexpected response type')
   return content.text.trim()
-}
-
-function buildHashtags(examBody: string, topic: string, isPq = false): string {
-  const tags = new Set(['#Accounting', `#${examBody}`, '#AccountingBody'])
-  if (isPq) tags.add('#PracticeQuestions')
-  const topicLower = topic.toLowerCase()
-  if (topicLower.includes('tax')) tags.add('#Taxation')
-  if (topicLower.includes('audit')) tags.add('#Audit')
-  if (topicLower.includes('financial') && topicLower.includes('report')) tags.add('#FinancialReporting')
-  if (topicLower.includes('management')) tags.add('#ManagementAccounting')
-  if (topicLower.includes('finance') || topicLower.includes('financial management')) tags.add('#FinancialManagement')
-  if (topicLower.includes('currency') || topicLower.includes('forex') || topicLower.includes('exchange')) tags.add('#ForeignExchange')
-  if (topicLower.includes('ias') || topicLower.includes('ifrs')) tags.add('#IFRS')
-  if (examBody === 'ACCA') tags.add('#ACCA')
-  if (examBody === 'CIMA') tags.add('#CIMA')
-  if (examBody === 'ICAEW') tags.add('#ICAEW')
-  if (examBody === 'AAT') tags.add('#AAT')
-  if (examBody === 'ETICPA') tags.add('#ETICPA')
-  // Keep to 5 hashtags max
-  return Array.from(tags).slice(0, 5).join(' ')
 }
 
 // ── Facebook poster ───────────────────────────────────────
@@ -273,11 +257,11 @@ export async function POST(req: NextRequest) {
       let title: string
       if (id.startsWith('AB-ART-')) {
         const article = await fetchArticleById(id)
-        caption = await generateArticleCaption(article, includeLink)
+        caption = await generateArticleCaption(article, includeLink, await readSubjects())
         title = article.title
       } else if (id.startsWith('AB-QZ-')) {
         const qs = await fetchQuestionSetById(id)
-        caption = await generatePqCaption(qs, includeLink)
+        caption = await generatePqCaption(qs, includeLink, await readSubjects())
         title = qs.title
       } else {
         return NextResponse.json({ error: 'Invalid ID' }, { status: 400 })

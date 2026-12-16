@@ -82,8 +82,8 @@ describe('the qualification home (exam bodies)', () => {
     expect(s).toContain('>US CPA</h1>')
     expect(hrefs(s)).toContain('/practice-questions?qualification=us-cpa')
     expect(hrefs(s)).toContain('/mock-exams?qualification=us-cpa')
-    // the jobs filter does not know "US CPA": every job, not an empty filter
-    expect(hrefs(s)).toContain('/jobs/listings')
+    // QF-4c: the jobs filter's CPA (the last word of "US CPA")
+    expect(hrefs(s)).toContain('/jobs/listings?qualifications=CPA')
     expect(count(s, 'w-1 rounded-r bg-emerald-700')).toBe(6)
     // blank stages are skipped
     expect(count(s, 'rounded-full bg-emerald-700 text-white')).toBe(3)
@@ -136,7 +136,9 @@ describe('the doors and the jobs link rule', () => {
     expect(JOB_QUALIFICATIONS).toEqual(['ACCA', 'CIMA', 'ICAEW', 'CPA', 'AAT', 'CFA'])
     for (const q of JOB_QUALIFICATIONS) expect(qualificationJobsHref(q.toLowerCase())).toBe(`/jobs/listings?qualifications=${q}`)
     expect(qualificationJobsHref(' cfa ')).toBe('/jobs/listings?qualifications=CFA')
-    for (const n of ['US CPA', 'CPA Australia', 'ACCA & CIMA', '']) expect(qualificationJobsHref(n)).toBe('/jobs/listings')
+    // QF-4c: a name whose LAST word is the one value the filter offers takes it (US CPA → CPA).
+    expect(qualificationJobsHref('US CPA')).toBe('/jobs/listings?qualifications=CPA')
+    for (const n of ['CPA Australia', 'ACCA & CIMA', 'ACCA CIMA', '']) expect(qualificationJobsHref(n)).toBe('/jobs/listings')
   })
   it('a slug is encoded in the practice and mock links; no number in any label (D382)', () => {
     const d = qualificationDoors({ ...SIM, slug: 'a-b' }, true)

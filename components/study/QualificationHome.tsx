@@ -24,8 +24,13 @@ const ICONS: Record<string, () => ReactNode> = {
 
 /** The jobs list filtered to this qualification when the jobs filter knows its name; otherwise every job. */
 export function qualificationJobsHref(name: string): string {
-  const key = name.trim().toUpperCase()
-  return (JOB_QUALIFICATIONS as readonly string[]).includes(key) ? `/jobs/listings?qualifications=${encodeURIComponent(key)}` : '/jobs/listings'
+  // QF-4c: the name, else its last word when that is the only word the filter
+  // offers ("US CPA" → CPA; "ACCA & CIMA" stays every job: two qualifications).
+  const offered = (w: string) => (JOB_QUALIFICATIONS as readonly string[]).includes(w)
+  const words = name.trim().toUpperCase().split(/\s+/).filter(Boolean)
+  const last = words[words.length - 1] ?? ''
+  const key = offered(words.join(' ')) ? words.join(' ') : offered(last) && words.filter(offered).length === 1 ? last : ''
+  return key ? `/jobs/listings?qualifications=${encodeURIComponent(key)}` : '/jobs/listings'
 }
 
 export function qualificationDoors(row: Subject, hasNotes: boolean): Door[] {
