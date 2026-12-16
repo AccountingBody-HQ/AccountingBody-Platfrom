@@ -611,7 +611,8 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError('saved jobs last seen save threw', new Error('saved jobs last seen save threw'), { area: 'public' })",
   ],
   // S-1a (D443): the subjects list for the site and the admin "Subjects" screen
-  'lib/subjects.ts:readSubjects': ["reportServerError('subjects read failed', error, { area: 'public' })"],
+  // LE-1 (D566): the report moved with the retry into readSubjectsWithSource (readSubjects reads through it).
+  'lib/subjects.ts:readSubjectsWithSource': ["reportServerError('subjects read failed', error, { area: 'public' })"],
   'lib/subjects.ts:refreshSubjectsCache': ["reportServerError('admin subjects cache refresh failed', error, { area: 'admin' })"],
   'lib/subjects-http.ts:handleSubjectsList': [
     "reportServerError('admin subjects read failed', new Error('admin subjects read failed'), { area: 'admin' })",

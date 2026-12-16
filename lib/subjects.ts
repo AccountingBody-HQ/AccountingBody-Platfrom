@@ -11,6 +11,7 @@ import { cache } from 'react'
 import { revalidateTag, unstable_cache } from 'next/cache'
 import { guardCachedRead } from '@/lib/cache-guard'
 import { errorCode } from '@/lib/recycle-bin'
+import { withOneRetry } from '@/lib/read-retry'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { BUILT_IN_SUBJECTS, SUBJECT_COLUMNS, sortSubjects, subjectFromRow, type Subject } from '@/lib/subjects-rules'
@@ -32,19 +33,23 @@ export async function fetchSubjects(): Promise<Subject[]> {
 const SUBJECTS_KEY = ['study-subjects']
 
 const guardedSubjects = guardCachedRead(SUBJECTS_KEY, () =>
-  unstable_cache(fetchSubjects, SUBJECTS_KEY, { revalidate: 3600, tags: [SUBJECTS_CACHE_TAG] })()
+  // LE-1 (D566): one retry inside the read, so one slow first read does not put the built-in list in its place (NZZZV).
+  unstable_cache(() => withOneRetry(fetchSubjects), SUBJECTS_KEY, { revalidate: 3600, tags: [SUBJECTS_CACHE_TAG] })()
 )
 
-/** The subjects list (shown or not), sorted; the built-in list when the table cannot be read. */
-export const readSubjects = cache(async (): Promise<Subject[]> => {
+/** The subjects list and where it came from: `fromTable` is false when the built-in list stands in (admin Settings says so, LE-1, D566). */
+export const readSubjectsWithSource = cache(async (): Promise<{ subjects: Subject[]; fromTable: boolean }> => {
   try {
-    return await guardedSubjects()
+    return { subjects: await guardedSubjects(), fromTable: true }
   } catch (error) {
     console.error('readSubjects error:', errorCode(error))
     reportServerError('subjects read failed', error, { area: 'public' })
-    return sortSubjects(BUILT_IN_SUBJECTS)
+    return { subjects: sortSubjects(BUILT_IN_SUBJECTS), fromTable: false }
   }
 })
+
+/** The subjects list (shown or not), sorted; the built-in list when the table cannot be read. */
+export const readSubjects = cache(async (): Promise<Subject[]> => (await readSubjectsWithSource()).subjects)
 
 /** After an admin save: the pages read the new list at once. Never throws (the save is already done). */
 export function refreshSubjectsCache(): void {
