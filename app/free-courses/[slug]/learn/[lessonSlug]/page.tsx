@@ -3,7 +3,7 @@
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { getPublicLessonData, getCourseBySlug, getPublishedCourses } from '@/lib/coursesNew'
 import MarkCompleteButton, { CourseProgressBar, ResetLessonButton, ResetChapterInlineButton } from '@/components/course/ProgressTracker'
@@ -15,7 +15,7 @@ import { contentOwner, ownerCanonical, resolveArticlePath } from '@/lib/canonica
 import { brandName } from '@/lib/brand'
 import StructuredData from '@/components/StructuredData'
 import { lessonSchema } from '@/lib/structured-data'
-import { courseTitleFor } from '@/lib/course-display'
+import { courseTitleFor, movedLessonSlug } from '@/lib/course-display'
 
 export async function generateStaticParams() {
   const courses = await getPublishedCourses()
@@ -62,7 +62,13 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
   const brandAlpha = isEthioTax ? 'rgba(26,71,49,0.08)' : 'rgba(12,26,61,0.08)'
 
   const data = await getPublicLessonData(slug, lessonSlug)
-  if (!data) notFound()
+  if (!data) {
+    // W3-5b (D575): a renamed lesson's old address forwards permanently (308) to its new one.
+    // Only when the new address really is a lesson, so a mistyped old address is still a plain 404.
+    const moved = movedLessonSlug(slug, lessonSlug)
+    if (moved && (await getPublicLessonData(slug, moved))) permanentRedirect(`/free-courses/${slug}/learn/${moved}`)
+    notFound()
+  }
   const { course, lesson, prevLesson, nextLesson } = data
   const courseTitle = courseTitleFor(course.title, isEthioTax)
 

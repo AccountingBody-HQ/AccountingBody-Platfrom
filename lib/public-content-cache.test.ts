@@ -155,7 +155,7 @@ const readers: Reader[] = [
   {
     name: 'getPublicCourseBySlug',
     runA: () => getPublicCourseBySlug('alpha'), runB: () => getPublicCourseBySlug('beta'), argsA: ['alpha'],
-    keyParts: ['public-course-by-slug'], tags: ['courses', 'course:alpha'],
+    keyParts: ['public-course-by-slug', 'v2'], tags: ['courses', 'course:alpha'],
     matchA: { slug: 'alpha', chapters: [{ lessons: [{ slug: 'costs' }, { slug: 'revenue' }] }] }, matchB: { slug: 'beta' },
     failTable: 'course_chapters', failText: 'getCourseBySlug: course_chapters query failed',
     notFound: () => getPublicCourseBySlug('missing'), notFoundValue: null,
@@ -163,7 +163,7 @@ const readers: Reader[] = [
   {
     name: 'getPublicLessonData',
     runA: () => getPublicLessonData('alpha', 'costs'), runB: () => getPublicLessonData('alpha', 'revenue'), argsA: ['alpha', 'costs'],
-    keyParts: ['public-lesson-data'], tags: ['courses', 'course:alpha'],
+    keyParts: ['public-lesson-data', 'v2'], tags: ['courses', 'course:alpha'],
     matchA: { course: { slug: 'alpha' }, lesson: { slug: 'costs', articles: [{ id: 'a1', content: '<p>a1</p>' }] }, nextLesson: { slug: 'revenue' } },
     matchB: { lesson: { slug: 'revenue', articles: [{ id: 'a2' }] }, prevLesson: { slug: 'costs' } },
     failTable: 'course_lesson_articles', failText: 'getCourseBySlug: course_lesson_articles query failed',

@@ -2,6 +2,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { currentLessonSlugs } from '@/lib/course-display'
 
 const getKey = (courseSlug: string) => `course_progress_${courseSlug}`
 
@@ -12,7 +13,8 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
   useEffect(() => {
     try {
       const stored = localStorage.getItem(getKey(courseSlug))
-      if (stored) setCompleted(JSON.parse(stored))
+      // W3-5b (D575): ticks saved under a renamed lesson's old address still count.
+      if (stored) setCompleted(currentLessonSlugs(courseSlug, JSON.parse(stored)))
     } catch { /* silent */ }
     setMounted(true)
   }, [courseSlug])
