@@ -105,7 +105,8 @@ describe('G2: decorative exam-body stripes and section bars are the one gold on 
     expect(read('app/study/[category]/[slug]/page.tsx')).toContain('<div className={`h-1 w-full brand-accent-bar ${accentBar}`} />')
     const home = read('app/page.tsx')
     expect(home).not.toContain('bodyColor') // LF-3 (D513): the old article cards (and their bar) left the home page
-    expect(home.split('<div className={`h-1.5 brand-accent-bar ${q.accent}`} />').length - 1).toBe(2)
+    expect(home).not.toContain('brand-accent-bar ${q.accent}') // H-batch (D561): the pathway cards moved to components/home/HomeQualifications.tsx
+    expect(read('components/home/HomeQualifications.tsx').split('<div className={`h-1.5 brand-accent-bar ${q.style.accent}`} />').length - 1).toBe(1)
     expect(read('app/study/page.tsx')).toContain('<div className={`h-1.5 brand-accent-bar ${body.accent}`} />')
     expect(read('app/calculators/page.tsx')).toContain("<div className=\"brand-accent-bar\" style={{ width: 4, height: 28, borderRadius: 4, background: color }} />")
     expect(read('app/page.tsx')).not.toMatch(/rounded-full shrink-0 brand-accent-bar/)

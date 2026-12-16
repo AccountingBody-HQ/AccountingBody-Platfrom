@@ -229,15 +229,14 @@ describe('G5 the 404 page quick links (K4)', () => {
 describe('G6 the EthioTax home ETICPA card (K3)', () => {
   it('the ETICPA card comes first and no ICAEW card shows on the EthioTax view', async () => {
     const { etWording } = await wording()
-    const s = read('app/page.tsx')
-    expect(s).toContain("code:        'ETICPA',")
-    expect(s).toContain(`description: "Ethiopia's national accountancy body — CPA and ATQ qualifications for finance professionals.",`)
-    expect(s).toContain("accent:      'bg-[#1A4731]',")
-    expect(s).toContain("badgeBg:     'bg-[#f0f7f4]',")
-    expect(s).toContain("badgeText:   'text-[#1A4731]',")
-    expect(s).toContain("highlights:  ['CPA Professional', 'ATQ Foundation', 'ATQ Advanced', 'Ethiopian Taxation'],")
-    expect(s).toContain("? [eticpaCard, ...qualificationPaths.filter(q => q.slug !== 'icaew')]")
-    expect(s).toContain('Browse {q.code} notes')
+    // H-batch (D561): the cards come from the admin list (components/home/HomeQualifications.tsx);
+    // ETICPA keeps its text, colours and highlights, first; ICAEW is left out on EthioTax.
+    const s = read('components/home/HomeQualifications.tsx')
+    expect(s).toContain("const ETICPA_STYLE: StudyStyle = { accent: 'bg-[#1A4731]', badgeBg: 'bg-[#f0f7f4]', badgeText: 'text-[#1A4731]' }")
+    expect(s).toContain("highlights: ['CPA Professional', 'ATQ Foundation', 'ATQ Advanced', 'Ethiopian Taxation'],")
+    expect(s).toContain(".filter(r => !(isEthioTax && r.slug === 'icaew'))")
+    expect(s).toContain('Browse <span translate="no">{q.name}</span> notes')
+    expect(read('app/page.tsx')).toContain('const quals = homeQualifications(isEthioTax, await getShownExamBodies())')
     expect(etWording('ICAEW')).toBe('ETICPA')
   })
 })
