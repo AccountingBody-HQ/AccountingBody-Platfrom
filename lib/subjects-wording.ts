@@ -26,6 +26,7 @@ export const SUBJECTS_WORDING = {
   orderHelp: 'Where it sits in lists: 1 is first.',
   aiRulesLabel: 'AI writing rules (optional)',
   aiRulesHelp: 'The technical standards the AI follows for this subject. Leave it empty to keep the built-in rules (the general rules for a new subject).',
+  aiRulesQualificationHelp: "The standards the Content Studio follows when it writes notes and questions at this qualification's level. Leave it empty for the general professional rules.",
   mockExamLabel: 'Has a mock exam (opens at 50 questions)',
   shownLabel: 'Show on the study pages',
   marketLabel: 'Market',

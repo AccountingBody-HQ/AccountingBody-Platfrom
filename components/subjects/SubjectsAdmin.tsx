@@ -10,7 +10,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { ADMIN_COLORS } from '@/lib/admin-theme'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from '@/components/content-studio/styles'
 import {
-  BADGE_COLOURS, MARKETS, SUBJECT_LIMITS, checkNewSubject, checkSubjectEdit, suggestSubjectSlug,
+  BADGE_COLOURS, MARKETS, SUBJECT_LIMITS, checkNewSubject, checkSubjectEdit, hasOwnWritingRules, suggestSubjectSlug,
   type BadgeColour, type Market, type Subject, type SubjectKind,
 } from '@/lib/subjects-rules'
 import { SUBJECTS_WORDING as W } from '@/lib/subjects-wording'
@@ -223,11 +223,11 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
                 </div>
               </>
             )}
-            {!examBody && (
+            {hasOwnWritingRules(form.kind, form.slug.trim()) && (
               <div className="md:col-span-2">
                 <label htmlFor="subject-rules" className={`${HEADING} block mb-1`}>{W.aiRulesLabel}</label>
-                <textarea id="subject-rules" className={`${FIELD} font-mono`} rows={4} style={C.input} value={form.aiRules} onChange={e => change({ aiRules: e.target.value })} />
-                <p className="text-xs mt-1" style={C.muted}>{W.aiRulesHelp}</p>
+                <textarea id="subject-rules" className={`${FIELD} font-mono`} rows={examBody ? 8 : 4} style={C.input} value={form.aiRules} onChange={e => change({ aiRules: e.target.value })} />
+                <p className="text-xs mt-1" style={C.muted}>{examBody ? W.aiRulesQualificationHelp : W.aiRulesHelp}</p>
               </div>
             )}
           </div>

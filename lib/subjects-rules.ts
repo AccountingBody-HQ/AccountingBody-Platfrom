@@ -40,7 +40,7 @@ export interface Subject {
   shown:       boolean
   /** Has a mock exam (it opens at 50 questions). */
   hasMockExam: boolean
-  /** The subject's own AI writing rules; empty keeps the built-in rules (the general rules for a new subject). */
+  /** Its own AI writing rules; empty keeps the built-in rules (the general rules for a new subject or an added qualification). A built-in qualification has none (QF-4d). */
   aiRules:     string
   /** Exam body only: its market; '' for a subject. */
   market:      Market | ''
@@ -205,7 +205,9 @@ function checkFields(r: Record<string, unknown>): Checked<SubjectFields> {
   if (typeof r.aiRules !== 'string') return { ok: false, problem: 'aiRulesTooLong' }
   const aiRules = r.aiRules.replace(/\r\n/g, '\n').trim()
   if (aiRules.length > SUBJECT_LIMITS.aiRules) return { ok: false, problem: 'aiRulesTooLong' }
-  // An exam body has no mock exam and no writing rules of its own: notes are never written for an exam body (D373).
+  // An exam body has no mock exam. Its writing rules are kept only for a qualification added in this list (QF-4d):
+  // the Content Studio writes at an added qualification's level with them (QF-4c, D554); the built-in levels use
+  // their own rules, so a built-in qualification keeps none (checkNewSubject / checkSubjectEdit).
   const examBody = r.kind === 'exam-body'
   // The qualification fields (QF-1): an exam body needs its market; a subject has none of them.
   let market: Market | '' = ''
@@ -234,13 +236,31 @@ function checkFields(r: Record<string, unknown>): Checked<SubjectFields> {
       sortOrder: r.sortOrder,
       shown: r.shown,
       hasMockExam: examBody ? false : r.hasMockExam,
-      aiRules: examBody ? '' : aiRules,
+      aiRules,
       market,
       fullName,
       pathway,
       colour,
     },
   }
+}
+
+// The four qualifications built into the code: the Content Studio writes at their levels with its own rules.
+const BUILT_IN_EXAM_BODY_SLUGS: ReadonlySet<string> = new Set(BUILT_IN_SUBJECTS.filter(s => s.kind === 'exam-body').map(s => s.slug))
+
+/**
+ * QF-4d: does this row keep AI writing rules of its own? Every subject does; a qualification only when it was
+ * added in the list (not ACCA, CIMA, ICAEW or AAT, and not the engine's reserved word 'qualification'): the
+ * Content Studio writes at an added qualification's level with them (QF-4c). The admin form shows the box
+ * exactly when this is true.
+ */
+export function hasOwnWritingRules(kind: SubjectKind, slug: string): boolean {
+  if (kind === 'subject') return true
+  return !BUILT_IN_EXAM_BODY_SLUGS.has(slug) && slug !== 'qualification'
+}
+
+function withOwnRulesOnly(slug: string, fields: SubjectFields): SubjectFields {
+  return hasOwnWritingRules(fields.kind, slug) ? fields : { ...fields, aiRules: '' }
 }
 
 function onlyFields(r: Record<string, unknown>, allowed: readonly string[]): boolean {
@@ -257,7 +277,7 @@ export function checkNewSubject(body: unknown): Checked<Subject> {
   if (isReservedSubjectSlug(slug)) return { ok: false, problem: 'slugReserved' }
   const fields = checkFields(r)
   if (!fields.ok) return fields
-  return { ok: true, value: { slug, ...fields.value } }
+  return { ok: true, value: { slug, ...withOwnRulesOnly(slug, fields.value) } }
 }
 
 /** An edit: which subject (its fixed address and kind) and the new values of its other fields. The address and the kind never change. */
@@ -269,7 +289,7 @@ export function checkSubjectEdit(body: unknown): Checked<{ slug: string; fields:
   if (!slug) return { ok: false, problem: 'slugBad' }
   const fields = checkFields(r)
   if (!fields.ok) return fields
-  return { ok: true, value: { slug, fields: fields.value } }
+  return { ok: true, value: { slug, fields: withOwnRulesOnly(slug, fields.value) } }
 }
 
 /**
