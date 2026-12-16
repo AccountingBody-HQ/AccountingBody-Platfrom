@@ -14,6 +14,19 @@ export const JURISDICTION_PACKS: Readonly<Record<Jurisdiction, string>> = {
 - NEVER invent a rate, threshold, proclamation number or date.
 - Tie every tax figure to the "valid as at" date in the brief and say so in the text.
 - Take the ETICPA level and module from the brief.`,
+  // QF-4c: a qualification of the US market (admin Subjects list, market "us").
+  'us-gaap': `JURISDICTION — UNITED STATES:
+- Use US GAAP as the reporting framework; cite a standard by its FASB Accounting Standards Codification topic only where the source note or the brief does.
+- Use US federal tax (the Internal Revenue Code) ONLY as the source note or the brief states it; state and local taxes differ by state — never generalise one state's rule.
+- Use US auditing standards only as the source note or the brief states them (private-company audits and public-company audits follow different standard setters).
+- Write US English spelling and dollar amounts ($).
+- NEVER invent a rate, threshold, section number or date.
+- Tie every tax figure to the "valid as at" date in the brief and say so in the text.`,
+  // QF-4c: a qualification of another market (Canada, Australia and New Zealand).
+  'local-gaap': `JURISDICTION — THE QUALIFICATION'S OWN COUNTRY:
+- Use the reporting framework, tax law and auditing standards of the qualification's own country ONLY as the source note or the brief states them; where they do not, write the principle without country-specific figures.
+- NEVER invent a rate, threshold, section number or date.
+- Tie every tax figure to the "valid as at" date in the brief and say so in the text.`,
 }
 
 /**

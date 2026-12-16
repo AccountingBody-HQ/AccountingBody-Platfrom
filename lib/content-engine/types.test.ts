@@ -31,11 +31,12 @@ describe('engine value lists', () => {
     expect(unique(BLOCK_TYPES)).toBe(true)
   })
 
-  it('has the 6 levels, 11 subject keys, 2 jurisdictions and 3 difficulties', () => {
-    expect(LEVEL_IDS).toEqual(['acca', 'cima', 'icaew', 'aat', 'eticpa-cpa', 'eticpa-atq'])
+  // QF-4c: 'qualification' (a qualification added in the admin Subjects list) and the us-gaap / local-gaap jurisdictions.
+  it('has the 7 levels, 11 subject keys, 4 jurisdictions and 3 difficulties', () => {
+    expect(LEVEL_IDS).toEqual(['acca', 'cima', 'icaew', 'aat', 'eticpa-cpa', 'eticpa-atq', 'qualification'])
     expect(SUBJECT_KEYS).toHaveLength(11)
     expect(SUBJECT_KEYS[SUBJECT_KEYS.length - 1]).toBe('general')
-    expect(JURISDICTIONS).toEqual(['uk-ifrs', 'ethiopia'])
+    expect(JURISDICTIONS).toEqual(['uk-ifrs', 'ethiopia', 'us-gaap', 'local-gaap'])
     expect(DIFFICULTIES).toEqual(['beginner', 'intermediate', 'advanced'])
   })
 

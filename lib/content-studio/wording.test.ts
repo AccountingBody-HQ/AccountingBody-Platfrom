@@ -213,7 +213,9 @@ const APPROVED_FUNCTIONS = [
 ]
 const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
 const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
-  'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen']
+  'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen',
+  // QF-4c (D525): under the level, for a qualification added in the Subjects list.
+  'noteLevelTagged']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text exactly', () => {
@@ -292,6 +294,7 @@ describe('the Content Studio wording', () => {
     expect(WORDING.subjectNotes(22)).toBe('22 study notes without a set')
     expect(WORDING.subjectNotes(1)).toBe('1 study note without a set')
     expect(WORDING.findChosen('AB-ART-00042', 'Accruals')).toBe('Chosen: AB-ART-00042 · Accruals')
+    expect(WORDING.noteLevelTagged('US CPA')).toBe('The note is saved tagged US CPA, so it also appears on the US CPA page once that qualification is shown.')
     const all = [...Object.keys(APPROVED), ...APPROVED_FUNCTIONS, ...OPTION_LISTS, ...Object.keys(NEW), ...NEW_FUNCTIONS].sort()
     expect(Object.keys(WORDING).sort()).toEqual(all)
   })

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Layers, ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
+import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { WORDING } from '@/lib/content-studio/wording'
 import {
   bodies,
@@ -21,6 +22,7 @@ import {
   jsonPost,
   londonToday,
   isNoteId,
+  levelChoices,
   planSearchUrl,
   planUrl,
   publishedOf,
@@ -46,6 +48,8 @@ type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishin
 export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjectsUrl }: { apiBase: string; publishUrl: string; socialUrl: string; subjectsUrl: string }) {
   const [tab, setTab] = useState<'plan' | 'make' | 'notes' | 'explain' | 'video' | 'social'>('plan')
   const [notesMode, setNotesMode] = useState<'new' | 'upgrade'>('new')
+  // QF-4c (D525): qualifications added in the admin Subjects list are levels too.
+  const subjects = useSubjectsList(subjectsUrl)
   // The Plan tab's ETICPA shortcut: the module to open the notes tab with, and a key that starts a fresh form.
   const [notesPreset, setNotesPreset] = useState<{ module: string; key: number } | null>(null)
   const openNoteFor = (module: string) => {
@@ -565,7 +569,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                   <label htmlFor="cs-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
                   <select id="cs-level" aria-describedby="cs-level-help" className={FIELD} style={C.input} value={level}
                     onChange={e => { clear(); setLevel(e.target.value as LevelId) }}>
-                    {WORDING.levelOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                    {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                   </select>
                   <p id="cs-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.levelHelp}</p>
                 </div>
@@ -738,11 +742,11 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
           </div>
           {notesMode === 'new'
             ? <NotesMaker key={notesPreset?.key ?? 0} apiBase={apiBase} subjectsUrl={subjectsUrl} presetModule={notesPreset?.module} />
-            : <UpgradeMaker apiBase={apiBase} />}
+            : <UpgradeMaker apiBase={apiBase} subjects={subjects} />}
         </>
       )}
-      {tab === 'explain' && <ExplainMaker apiBase={apiBase} />}
-      {tab === 'video' && <VideoMaker apiBase={apiBase} />}
+      {tab === 'explain' && <ExplainMaker apiBase={apiBase} subjects={subjects} />}
+      {tab === 'video' && <VideoMaker apiBase={apiBase} subjects={subjects} />}
       {tab === 'social' && <SocialPoster socialUrl={socialUrl} apiBase={apiBase} />}
     </div>
   )

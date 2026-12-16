@@ -27,7 +27,8 @@ import {
   type ExplainSet,
 } from './explain-view'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
-import { cardLines, copyText, failure, jsonPost, londonToday, type LevelId } from './view'
+import { cardLines, copyText, failure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
+import type { Subject } from '@/lib/subjects-rules'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'publishing'
 
@@ -53,7 +54,7 @@ function QuestionBox({ q }: { q: ExplainQuestion }) {
   )
 }
 
-export default function ExplainMaker({ apiBase }: { apiBase: string }) {
+export default function ExplainMaker({ apiBase, subjects = null }: { apiBase: string; subjects?: readonly Subject[] | null }) {
   const [typed, setTyped] = useState('')
   const [matches, setMatches] = useState<{ contentId: string; title: string }[] | null>(null)
   const [set, setSet] = useState<ExplainSet | null>(null)
@@ -300,7 +301,7 @@ export default function ExplainMaker({ apiBase }: { apiBase: string }) {
               <label htmlFor="cs-x-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
               <select id="cs-x-level" aria-describedby="cs-x-level-help" className={FIELD} style={C.input} value={level}
                 onChange={e => { setLevel(e.target.value as LevelId); clearMade() }}>
-                {WORDING.levelOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>
               <p id="cs-x-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.explainerLevelHelp}</p>
             </div>

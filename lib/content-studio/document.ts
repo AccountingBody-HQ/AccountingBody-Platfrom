@@ -6,7 +6,6 @@ import { isIsoDate } from '@/lib/content-engine/brief'
 import {
   CONTENT_TYPES,
   ETICPA_MODULES,
-  LEVEL_IDS,
   SUBJECT_KEYS,
   blueprintFor,
   renderDocument,
@@ -14,13 +13,14 @@ import {
   sectionsFor,
   validateBrief,
 } from '@/lib/content-engine'
-import type { Block, Brief, CompiledPrompt, ContentType, DocumentOutput, LevelId, SubjectKey } from '@/lib/content-engine'
+import type { Block, Brief, CompiledPrompt, ContentType, DocumentOutput, SubjectKey } from '@/lib/content-engine'
 import { normaliseArticle, validateNormalisedArticle } from '@/lib/article-normaliser'
 import type { RegistryColumns } from '@/lib/question-registry'
 import type { Subject } from '@/lib/subjects-rules'
 import { topicOf } from './brief'
 import { normaliseNoteId, type StudyNote } from './note'
 import { CATEGORY_OF, categoryTitleOf, noteNeedsDate } from './note-options'
+import { isStudioLevel, jurisdictionOf, levelFieldsOf, type StudioLevel } from './qualification-levels'
 import { addedNoteSubjects, isAddedSubject, listedOf, subjectFieldsOf } from './subject-rules'
 import { SUBJECT_OPTIONS, WORDING } from './wording'
 
@@ -49,7 +49,8 @@ export interface DocumentChoices {
   subject: string
   /** S-1d: the study category whose Subjects-list row gives the AI rules (an upgrade: the note's own); default the subject. */
   category?: string
-  level: LevelId
+  /** One of today's six levels, or (QF-4c) the address of a qualification added in the Subjects list. */
+  level: StudioLevel
   eticpa?: { level: string; module: string }
   sourceNoteId?: string
   validAsAt?: string
@@ -75,7 +76,7 @@ export function parseDocumentChoices(body: unknown, subjects: readonly Subject[]
   const { contentType, topic, subject, level } = body
   if (typeof contentType !== 'string' || !(DOCUMENT_TYPES as readonly string[]).includes(contentType)) return wrong
   if (typeof subject !== 'string' || !(NOTE_SUBJECTS.some(s => s.key === subject) || addedNoteSubjects(subjects).some(s => s.id === subject))) return wrong
-  if (typeof level !== 'string' || !(LEVEL_IDS as readonly string[]).includes(level)) return wrong
+  if (!isStudioLevel(level, subjects)) return wrong
   // A guide is written for its own subject (a tax guide is always Taxation).
   const preset = blueprintFor(contentType as ContentType).preset
   if (preset && preset.subject !== subject) return wrong
@@ -92,7 +93,7 @@ export function parseDocumentChoices(body: unknown, subjects: readonly Subject[]
     contentType: contentType as ContentType,
     topic: cleanTopic,
     subject,
-    level: level as LevelId,
+    level,
   }
   if (moduleText !== undefined) {
     // An open ETICPA module ("level-2/financial-accounting"); open modules are ATQ levels.
@@ -128,9 +129,9 @@ export function documentBrief(choices: DocumentChoices, source: StudyNote | null
   const brief: Brief = {
     contentType: choices.contentType,
     topic: choices.topic,
-    level: choices.level,
+    ...levelFieldsOf(choices.level, subjects),
     ...subjectFieldsOf(category, known ? choices.subject as SubjectKey : 'general', subjects),
-    jurisdiction: choices.level.startsWith('eticpa') ? 'ethiopia' : 'uk-ifrs',
+    jurisdiction: jurisdictionOf(choices.level, subjects, choices.level.startsWith('eticpa') ? 'ethiopia' : 'uk-ifrs'),
     ...(choices.eticpa ? { eticpa: choices.eticpa } : {}),
     ...(source ? { source: { contentId: source.contentId, title: topicOf(source.title), slug: source.slug, html: source.html } } : {}),
   }
@@ -213,7 +214,8 @@ export function noteRowOf(
       excerpt: summary,
       category: article.category,
       category_title: article.category_title,
-      exam_body: [],
+      // QF-4c: a note written at an added qualification's level is tagged with it (reaches /study/<address>); otherwise none, as before.
+      exam_body: brief.qualificationRules ? [brief.qualificationRules.slug] : [],
       // Both sites show it; the owner's site code is in the list, so lib/canonical.ts trusts the owner.
       show_on_sites: ['ab', 'et'],
       featured_image_url: null,

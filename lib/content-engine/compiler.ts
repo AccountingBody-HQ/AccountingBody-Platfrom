@@ -115,6 +115,23 @@ function subjectStandards(brief: Brief, subject: SubjectKey): string[] {
   return [`Subject: ${own.name}`, own.rules.trim() || subjectContext(subject)]
 }
 
+/**
+ * QF-4c (D525): a qualification added in the admin Subjects list is named for
+ * the writer only, then calibrated by its own AI writing rules (empty: the
+ * general professional calibration). Built-in levels exactly as before.
+ */
+function levelCalibration(brief: Brief, isQuestions: boolean): string[] {
+  const level = LEVEL_PACKS[brief.level]
+  const own = brief.qualificationRules
+  if (!own) return [level.depth, ...(isQuestions ? ['', level.questionCalibration] : [])]
+  const rules = own.rules.trim()
+  return [
+    `Qualification (internal only; never name it): ${own.name}`,
+    rules || level.depth,
+    ...(isQuestions && !rules ? ['', level.questionCalibration] : []),
+  ]
+}
+
 export function promptVersionFor(blueprint: Blueprint): string {
   return `${blueprint.id}@${blueprint.version}/engine@${ENGINE_VERSION}/packs@${PACKS_FINGERPRINT}`
 }
@@ -276,7 +293,6 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
   const promptVersion = promptVersionFor(blueprint)
   const promptId = sha16(canonicalJson({ promptVersion, brief, sectionIds }))
 
-  const level = LEVEL_PACKS[brief.level]
   const subject = choice.preset?.subject ?? brief.subject
   const difficulty = brief.difficulty ?? 'intermediate'
   const isQuestions = blueprint.output === 'questionSet'
@@ -293,8 +309,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     ...(brief.eticpa ? [`ETICPA level: ${brief.eticpa.level}; module: ${brief.eticpa.module}`] : []),
     '',
     'LEVEL CALIBRATION (internal only — use it to set depth; never name the level or any body in the content):',
-    level.depth,
-    ...(isQuestions ? ['', level.questionCalibration] : []),
+    ...levelCalibration(brief, isQuestions),
     '',
     'SUBJECT STANDARDS:',
     ...subjectStandards(brief, subject),

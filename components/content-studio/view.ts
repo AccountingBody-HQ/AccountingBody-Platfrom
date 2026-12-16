@@ -1,12 +1,20 @@
 // Helpers of the Content Studio screen: the state rules, the request bodies
 // (the exact shapes the server reads), the display splits and the two small
 // browser helpers (an answer's error, copying). Runs in the browser; imports
-// only the wording and types.
+// only the wording, types and the pure Subjects-list rules.
 import type { AdminResponse } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
 import type { PublishPayload } from '@/lib/content-studio/publish'
+import { addedLevelOptions } from '@/lib/content-studio/qualification-levels'
+import type { Subject } from '@/lib/subjects-rules'
 
-export type LevelId = (typeof WORDING.levelOptions)[number]['id']
+/** A level: one of today's six, or (QF-4c) the address of a qualification added in the admin Subjects list. */
+export type LevelId = string
+
+/** The level choices: today's six, then the qualifications added in the Subjects list ("<name> level"; none while the list loads). */
+export function levelChoices(subjects: readonly Subject[] | null): { id: string; label: string }[] {
+  return [...WORDING.levelOptions, ...addedLevelOptions(subjects ?? [])]
+}
 export type Count = 10 | 20 | 25
 
 export interface PlanRow { contentId: string; title: string; subjectTitle: string }
