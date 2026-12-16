@@ -343,11 +343,13 @@ describe('G6 scope: only the planned lines change', () => {
     // W0-1 C1: the search words come from lib/search-words.ts (hyphens split too).
     // PRIV-3 S5: the failed-query log line carries the error code only.
     ['app/api/search/route.ts', 'cb0e5ac79afbd0f7b8453ba5b01dd4bdcbec81a1391f6aeeb8ca3d8e165ad098'],
-    ['app/search/page.tsx', '507941ca50c62c81c966d532d9e153c98dacd49f7d24e3e094e4d9eb34611b2a'],
+    // QF-4a part 2 (D525): the browse links and result colours follow the admin list.
+    ['app/search/page.tsx', '5d12dd21c0e34f23d5aa7b5e97ef2ab37b3703386178504a80a027b917edb859'],
     // VF-2 (F2, F6): the clear button is 24 by 24 px and the only one shown.
     // VF-2b (G2, G3): readable subject chips; the clear button is centred.
     // ET-2: the EthioTax popular search 'ERCA' became 'Ethiopian tax'.
-    ['app/search/SearchClient.tsx', '01f3c0a9c6495757515f173b03eb0b40d923bcb9d55f8d3bf0d67c031b84e747'],
+    // QF-4a part 2 (D525): the same.
+    ['app/search/SearchClient.tsx', 'f9f9a9f516377949e827a0a7c70ae811fc079a2068026a9d986e276d041d4478'],
     ['app/api/ingest/[slug]/route.test.ts', '99c20fa8a9d3934f6cd3cc9daa43e9030bdcb04e0e196dec89274262c22eb627'],
   ])('%s is byte-identical to main', (file, hash) => {
     expect(sha256(readFileSync(file, 'utf8'))).toBe(hash)

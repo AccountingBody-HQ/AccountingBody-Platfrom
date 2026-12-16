@@ -5,6 +5,7 @@
 // own pages on its own domain. Pure: the route reads the counts.
 import { AB_URL, ET_URL } from '@/lib/canonical'
 import { MOCK_EXAM_SUBJECTS, type MockExamSubject } from '@/lib/mock-exam-subjects'
+import { BUILT_IN_EXAM_BODIES, joinNames, type QualificationRow } from '@/lib/qualification-links'
 
 export interface LlmsCounts {
   articles:  number
@@ -26,14 +27,15 @@ const count = (n: number, words: string) => (n > 0 ? `${fmt(n)} ${words}` : word
 // (lib/mock-exam-subjects.ts); a subject still "Coming soon" is left out.
 type MockExams = readonly Pick<MockExamSubject, 'title' | 'slug'>[]
 
-function abSections(c: LlmsCounts, mockExams: MockExams): readonly Section[] {
+// The qualifications to name: the route passes the shown exam bodies of the
+// admin list (QF-4a part 2, D525), in the list's order.
+type Qualifications = readonly Pick<QualificationRow, 'slug' | 'name'>[]
+
+function abSections(c: LlmsCounts, mockExams: MockExams, qualifications: Qualifications): readonly Section[] {
   return [
     ['Study by qualification', [
       ['Study hub', '/study', 'every study topic, by qualification'],
-      ['ACCA', '/study/acca', 'study notes for ACCA students'],
-      ['CIMA', '/study/cima', 'study notes for CIMA students'],
-      ['AAT', '/study/aat', 'study notes for AAT students'],
-      ['ICAEW', '/study/icaew', 'study notes for ICAEW students'],
+      ...qualifications.map(({ name, slug }): Link => [name, `/study/${slug}`, `study notes for ${name} students`]),
       ['All articles', '/articles', 'the full list of study articles'],
     ]],
     ['Practice questions', [
@@ -122,7 +124,7 @@ function sectionLines(base: string, sections: readonly Section[]): string[] {
   ])
 }
 
-export function buildLlmsTxt(isEthioTax: boolean, c: LlmsCounts, mockExams: MockExams = MOCK_EXAM_SUBJECTS): string {
+export function buildLlmsTxt(isEthioTax: boolean, c: LlmsCounts, mockExams: MockExams = MOCK_EXAM_SUBJECTS, qualifications: Qualifications = BUILT_IN_EXAM_BODIES): string {
   if (isEthioTax) {
     return [
       '# EthioTax',
@@ -137,10 +139,10 @@ export function buildLlmsTxt(isEthioTax: boolean, c: LlmsCounts, mockExams: Mock
   return [
     '# Accounting Body',
     '',
-    '> Free study notes, practice questions, mock exams and courses for accounting students preparing for ACCA, CIMA, AAT and ICAEW exams, plus accounting and finance jobs, a network of firms and freelancers, and professional help for businesses. All learning is free and needs no account.',
+    `> Free study notes, practice questions, mock exams and courses for accounting students preparing for ${joinNames(qualifications.map(q => q.name))} exams, plus accounting and finance jobs, a network of firms and freelancers, and professional help for businesses. All learning is free and needs no account.`,
     '',
     `Accounting Body publishes ${count(c.articles, 'study articles')} written or reviewed by qualified accountants, ${count(c.sets, 'practice question sets')}${questions} and worked explanations, timed mock exams, and ${count(c.courses, 'free courses')}${lessons}. Course progress is kept in the learner's own browser.`,
-    ...sectionLines(AB_URL, abSections(c, mockExams)),
+    ...sectionLines(AB_URL, abSections(c, mockExams, qualifications)),
     '',
   ].join('\n')
 }

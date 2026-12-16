@@ -10,6 +10,7 @@ import { formatJobCountLabel, formatCountLabel } from '@/lib/job-format'
 import { safeUserFacingErrorMessage } from '@/lib/turnstile-error'
 import { openConsentSettings } from '@/lib/consent'
 import { brandName } from '@/lib/brand'
+import { BUILT_IN_EXAM_BODIES, brandQualifications, qualificationFooterLinks, type QualificationRow } from '@/lib/qualification-links'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -29,47 +30,17 @@ interface FooterColumn {
 
 // ── Footer data ───────────────────────────────────────────────────────────────
 
-const footerColumns: FooterColumn[] = [
-  {
-    title: 'Study',
-    links: [
-      { label: 'ACCA Study Hub',           href: '/study/acca',    badge: 'Popular', abbr: 'ACCA' },
-      { label: 'CIMA Study Hub',            href: '/study/cima', abbr: 'CIMA' },
-      { label: 'AAT Study Hub',             href: '/study/aat', abbr: 'AAT' },
-      { label: 'ICAEW / ACA',               href: '/study/icaew', abbr: 'ICAEW / ACA' },
-      { label: 'All Qualifications',        href: '/study' },
-      { label: 'Study Planner',             href: '/study', new: true },
-      { label: 'Free Courses',              href: '/courses', new: true },
-    ],
-  },
-  {
-    title: 'Practice',
-    links: [
-      { label: 'MCQ Question Banks',        href: '/practice-questions', abbr: 'MCQ' },
-      { label: 'Mock Exams',                href: '/mock-exams' },
-      { label: 'All Practice',              href: '/practice-questions' },
-    ],
-  },
-  {
-    title: 'Resources',
-    links: [
-      { label: 'Accounting Dictionary',     href: '/dictionary' },
-      { label: 'Ask a Question',            href: '/get-help' },
-      { label: 'Exam Tips',                 href: '/study' },
-      { label: 'Blog & Articles',           href: '/articles' },
-      { label: 'Free Calculators',          href: '/calculators' },
-    ],
-  },
-
-  {
-    title: 'Company',
-    links: [
-      { label: 'About Us',                  href: '/about' },
-      { label: 'Contact',                   href: '/contact' },
-      { label: 'Advertise',                 href: '/contact' },
-    ],
-  },
-]
+// Accounting Body's Company column (the only rendered column of the old
+// shared list; QF-4a part 2 removed the unused Study, Practice and
+// Resources data, which no page showed).
+const abCompanyColumn: FooterColumn = {
+  title: 'Company',
+  links: [
+    { label: 'About Us',                  href: '/about' },
+    { label: 'Contact',                   href: '/contact' },
+    { label: 'Advertise',                 href: '/contact' },
+  ],
+}
 
 const socialLinks = [
   {
@@ -363,11 +334,14 @@ export function Footer({
   jobCount = 0,
   articleCount = 0,
   questionCount = 0,
+  qualifications = BUILT_IN_EXAM_BODIES,
 }: {
   isEthioTax?: boolean
   jobCount?: number
   articleCount?: number
   questionCount?: number
+  /** The shown exam bodies of the admin list (app/layout.tsx); the built-in list by default. */
+  qualifications?: readonly QualificationRow[]
 }) {
 
   // formatJobCountLabel/formatCountLabel return null for a zero or failed
@@ -417,17 +391,15 @@ export function Footer({
 
   const studyColumn: FooterColumn = {
     title: isEthioTax ? 'Study & Practice' : 'Study',
+    // QF-4a part 2 (D525): the qualifications follow the admin list. EthioTax
+    // keeps its short column: ETICPA and the list's first qualification.
     links: isEthioTax ? [
       { label: 'All Qualifications',        href: '/study' },
-      { label: 'ETICPA / CPA',              href: '/study/eticpa',  badge: 'Popular', abbr: 'ETICPA / CPA' },
-      { label: 'ACCA Study Hub',            href: '/study/acca', abbr: 'ACCA' },
+      ...qualificationFooterLinks(brandQualifications(true, qualifications).slice(0, 2)).map((link, i) => (i === 0 ? { ...link, badge: 'Popular' } : link)),
       { label: 'Practice Questions',        href: '/practice-questions' },
     ] : [
       { label: 'All Qualifications',        href: '/study' },
-      { label: 'ACCA Study Hub',            href: '/study/acca', abbr: 'ACCA' },
-      { label: 'CIMA Study Hub',            href: '/study/cima', abbr: 'CIMA' },
-      { label: 'AAT Study Hub',             href: '/study/aat', abbr: 'AAT' },
-      { label: 'ICAEW / ACA',               href: '/study/icaew', abbr: 'ICAEW / ACA' },
+      ...qualificationFooterLinks(brandQualifications(false, qualifications)),
     ],
   }
 
@@ -439,7 +411,7 @@ export function Footer({
       { label: 'FAQ',            href: '/faq' },
       { label: 'Contact',        href: '/contact' },
     ],
-  } : footerColumns[footerColumns.length - 1]
+  } : abCompanyColumn
 
     const professionalsColumn: FooterColumn = isEthioTax ? {
     title: 'Professional Services',

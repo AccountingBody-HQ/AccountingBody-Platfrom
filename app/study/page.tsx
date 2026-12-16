@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { subjectIcon } from '@/components/study/subject-icons'
-import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
+import { getShownExamBodies, getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
 import { hubExamBodyText, studyStyle } from '@/lib/study-styles'
 import { getOpenEticpaModuleCount, getOpenMockExamSubjects } from '@/lib/mock-exam-subjects'
 import { JobsRecruitmentSection } from '@/components/JobsRecruitmentSection'
@@ -10,14 +10,18 @@ import { ownerCanonical } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'
 import { brandText } from '@/lib/et-wording'
 import { PageHeader } from '@/components/page/PageHeader'
+import { QualificationNames } from '@/components/study/QualificationNames'
+import { brandQualifications, joinNames } from '@/lib/qualification-links'
 
 export const revalidate = 3600
 
 export async function generateMetadata(): Promise<Metadata> {
   const { isEthioTax } = await getRequestBrand()
+  // QF-4a part 2 (D525): the names follow the admin list.
+  const names = brandQualifications(isEthioTax, await getShownExamBodies()).map(q => q.name)
   return {
     title: 'Study Notes',
-    description: brandText(isEthioTax, 'Comprehensive study notes for ACCA, CIMA, AAT, and ICAEW — the four leading professional accounting qualifications.'),
+    description: brandText(isEthioTax, `Comprehensive study notes for ${joinNames(names)} — leading professional accounting qualifications.`),
     ...ownerCanonical('accountingbody', '/study'),
   }
 }
@@ -44,6 +48,8 @@ export default async function StudyPage() {
   const activeExamBodies = isEthioTax
     ? [eticpaCard, ...examBodies.filter(b => b.slug !== 'icaew')]
     : examBodies
+  // QF-4a part 2 (D525): the sentences name the qualifications the cards show, in the same order.
+  const qualificationNames = <QualificationNames names={activeExamBodies.map(b => b.code)} />
   const subjectAreas = lists.subjects.map(s => ({ name: s.name, slug: s.slug, description: s.description, icon: subjectIcon(s.slug) }))
 
   return (
@@ -56,7 +62,7 @@ export default async function StudyPage() {
         eyebrow="Study Notes"
         title="Everything you need to"
         accent="pass your exams."
-        intro={isEthioTax ? <><span translate="no">ACCA</span>, <span translate="no">CIMA</span>, <span translate="no">ETICPA</span> and <span translate="no">AAT</span> study notes, worked examples, and exam technique guides.</> : <><span translate="no">ACCA</span>, <span translate="no">CIMA</span>, <span translate="no">ICAEW</span> and <span translate="no">AAT</span> study notes, worked examples, and exam technique guides.</>}
+        intro={<>{qualificationNames} study notes, worked examples, and exam technique guides.</>}
         actions={[
           { label: 'Choose a qualification', href: '#qualifications' },
           { label: 'Browse by subject', href: '#subjects' },
@@ -109,7 +115,7 @@ export default async function StudyPage() {
             <span className="eyebrow mb-3 block">Browse by Subject</span>
             <h2 className="section-title mb-4">Or explore by topic</h2>
             <p className="text-slate-500 text-lg leading-relaxed">
-              {isEthioTax ? <><span translate="no">ACCA</span>, <span translate="no">CIMA</span>, <span translate="no">ETICPA</span> and <span translate="no">AAT</span> — find what you need by topic.</> : <><span translate="no">ACCA</span>, <span translate="no">CIMA</span>, <span translate="no">ICAEW</span> and <span translate="no">AAT</span> — find what you need by topic.</>}
+              {qualificationNames} — find what you need by topic.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -158,7 +164,7 @@ export default async function StudyPage() {
           <span className="eyebrow text-gold-400 mb-4 block">Practice Questions</span>
           <h2 className="font-display text-4xl text-white mb-4 leading-tight">Ready to test your knowledge?</h2>
           <p className="text-white/65 text-lg mb-8 max-w-xl mx-auto leading-relaxed">
-            {isEthioTax ? <>Thousands of exam-standard practice questions for <span translate="no">ACCA</span>, <span translate="no">CIMA</span>, <span translate="no">ETICPA</span> and <span translate="no">AAT</span>.</> : <>Thousands of exam-standard practice questions for <span translate="no">ACCA</span>, <span translate="no">CIMA</span>, <span translate="no">ICAEW</span> and <span translate="no">AAT</span>.</>}
+            Thousands of exam-standard practice questions for {qualificationNames}.
           </p>
           <Link href="/practice-questions"
             className="inline-flex items-center gap-2 h-13 px-7 rounded-lg text-base font-semibold bg-gold-500 text-navy-950 hover:bg-gold-400 transition-colors shadow-gold">

@@ -50,6 +50,20 @@ export async function getStudyLists(): Promise<StudyLists> {
   }
 }
 
+/**
+ * The qualifications every public place names (QF-4a part 2, D525): the
+ * study hub's exam bodies, without the subject counts. Never throws (the
+ * list falls back to the built-in rows; a failed count leaves that added
+ * qualification out, as on the study hub).
+ */
+export async function getShownExamBodies(): Promise<Subject[]> {
+  const all = await readSubjects()
+  const bodyRows = all.filter(s => s.kind === 'exam-body' && s.shown)
+  const newBodies = bodyRows.filter(s => !isBuiltInSubject(s.slug)).map(s => s.slug)
+  const bodyCounts = newBodies.length > 0 ? await getExamBodyCounts(newBodies) : {}
+  return bodyRows.filter(s => isBuiltInSubject(s.slug) || (bodyCounts[s.slug] ?? 0) > 0)
+}
+
 /** The subjects-list row for an address (shown or hidden), or null. */
 export async function findSubject(slug: string): Promise<Subject | null> {
   const key = slug.toLowerCase()

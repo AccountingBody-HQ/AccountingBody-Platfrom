@@ -22,6 +22,12 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false }),
 }))
 
+// QF-4a part 2: the qualifications of the admin list (the built-in list here; no database).
+vi.mock('@/lib/study-subjects', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/study-subjects')>()),
+  getShownExamBodies: vi.fn(async () => (await import('@/lib/qualification-links')).BUILT_IN_EXAM_BODIES),
+}))
+
 const read = (f: string) => readFileSync(f, 'utf8')
 const view = (et: boolean) => {
   H.map.clear()
@@ -80,8 +86,9 @@ describe('G1 the EthioTax wording function', () => {
 
 // Every class-(b) site of the ET-10 census: the EthioTax view renders the
 // proxy's string, the Accounting Body view keeps its own.
-const CALC_HERO = '24 free instant calculators for ACCA, CIMA, ICAEW and AAT students. Results update as you type. No signup required.'
-const CALC_NOTE = 'These calculators use standard accounting formulas and are suitable for ACCA, CIMA, ICAEW and AAT exam preparation. For professional decisions always consult a qualified accountant.'
+// QF-4a part 2: the calculator sentences name no qualification any more (they suit every one).
+const CALC_HERO = '24 free instant calculators for accounting and finance students. Results update as you type. No signup required.'
+const CALC_NOTE = 'These calculators use standard accounting formulas and are suitable for professional accounting exam preparation. For professional decisions always consult a qualified accountant.'
 const COOKIE_INTRO = 'Cookies are small text files stored on your device. This policy explains every cookie Accounting Body uses and how to control your preferences.'
 const COOKIE_PURPOSE = 'Identifies which platform (Accounting Body or EthioTax) the visitor is using. No personal data stored.'
 const FC_TRUST = 'Every lesson is written or reviewed by ACCA, CIMA, or ICAEW members — not generic content writers.'
@@ -141,8 +148,11 @@ describe('G2 class-(b) sites render the proxy string on the EthioTax view only',
     expect(s).toContain('qualifications: toggleInArray(filters.qualifications, q)')
   })
   it('/search no-results links: ETICPA → /study/eticpa on the EthioTax view', () => {
+    // QF-4a part 2: the links follow the admin list; EthioTax shows ETICPA first and no ICAEW (lib/qualification-links.ts).
     const s = read('app/search/SearchClient.tsx')
-    expect(s).toContain("{(isEthioTax ? ['ACCA', 'CIMA', 'AAT', 'ETICPA'] : ['ACCA', 'CIMA', 'AAT', 'ICAEW']).map(body => (")
+    expect(s).toContain('{qualifications.map(q => (')
+    expect(s).toContain('<Link key={q.slug} href={`/study/${q.slug}`}')
+    expect(read('app/search/page.tsx')).toContain('brandQualifications(isEthioTax, examBodies).map(q => ({')
   })
 })
 
@@ -156,7 +166,7 @@ const SITES: Array<[string, string]> = [
   ['app/jobs/listings/page.tsx', 'Find accounting and finance jobs globally. Search roles for ACCA, CIMA, ICAEW, CPA and AAT qualified professionals across UK, US, Australia, Canada, Singapore and Africa.'],
   ['app/jobs/listings/structured-data.tsx', LISTINGS_LD],
   ['app/jobs/post-a-job/page.tsx', 'Reach thousands of qualified ACCA, CIMA, ICAEW and AAT professionals.'],
-  ['app/study/page.tsx', 'Comprehensive study notes for ACCA, CIMA, AAT, and ICAEW — the four leading professional accounting qualifications.'],
+  // QF-4a part 2: the /study description is written from the admin list (G10 below).
 ]
 describe('G3 no un-branched class-(b) literal left in the changed files', () => {
   for (const [file, literal] of SITES) {
@@ -303,11 +313,19 @@ describe('G9 e-mail addresses (D274): no ethiotax.com address from the app', () 
 
 type Gen = () => Promise<{ description?: string | null; title?: unknown }>
 const META: Array<[string, () => Promise<Gen>, string]> = [
-  ['/study', async () => (await import('@/app/study/page')).generateMetadata as Gen, 'Comprehensive study notes for ACCA, CIMA, AAT, and ICAEW — the four leading professional accounting qualifications.'],
   ['/jobs/listings', async () => (await import('@/app/jobs/listings/page')).generateMetadata as Gen, 'Find accounting and finance jobs globally. Search roles for ACCA, CIMA, ICAEW, CPA and AAT qualified professionals across UK, US, Australia, Canada, Singapore and Africa.'],
   ['/cookie-policy', async () => (await import('@/app/cookie-policy/page')).generateMetadata as Gen, 'How Accounting Body uses cookies and how to manage your preferences. Last updated November 2026.'],
 ]
 describe('G10 page metadata: Accounting Body unchanged, EthioTax = the proxy string', () => {
+  // QF-4a part 2 (D525): /study names the qualifications of the admin list (here
+  // the built-in list); EthioTax names ETICPA first, as its study hub does.
+  it('/study', async () => {
+    const gen = (await import('@/app/study/page')).generateMetadata as Gen
+    view(false)
+    expect((await gen()).description).toBe('Comprehensive study notes for ACCA, CIMA, ICAEW and AAT — leading professional accounting qualifications.')
+    view(true)
+    expect((await gen()).description).toBe('Comprehensive study notes for ETICPA, ACCA, CIMA and AAT — leading professional accounting qualifications.')
+  })
   for (const [path, load, ab] of META) {
     it(path, async () => {
       const { etWording } = await wording()

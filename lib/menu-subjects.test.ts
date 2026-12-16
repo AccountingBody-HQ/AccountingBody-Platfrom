@@ -106,7 +106,8 @@ describe('the list decides (S-1e)', () => {
 
   it('the menu gets the links from the server wrapper and keeps the Mock Exams address rule by address', () => {
     const wrapper = readFileSync(path.join(process.cwd(), 'components/layout/NavigationWrapper.tsx'), 'utf8')
-    expect(wrapper).toContain('const studySubjectLinks = await getMenuSubjectLinks()')
+    // QF-4a part 2: read together with the qualifications of the admin list.
+    expect(wrapper).toContain('const [studySubjectLinks, examBodies] = await Promise.all([getMenuSubjectLinks(), getShownExamBodies()])')
     expect(wrapper).toContain('studySubjectLinks={studySubjectLinks}')
     const nav = readFileSync(path.join(process.cwd(), 'components/layout/Navigation.tsx'), 'utf8')
     expect(nav).toContain("links: (studySubjectLinks ?? group.links).map(link =>\n                  link.href === '/study/mock-exams'")

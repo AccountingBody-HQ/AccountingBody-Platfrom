@@ -1,4 +1,4 @@
-import type { BadgeColour } from '@/lib/subjects-rules'
+import type { BadgeColour, Subject } from '@/lib/subjects-rules'
 
 // The look of the study pages that the subjects table does not hold (S-1b).
 // QF-1 (D523): an exam body's colours follow its badge colour in the admin
@@ -60,4 +60,36 @@ const HUB_EXAM_BODY_TEXT: Record<string, { description: string; highlights: stri
 
 export function hubExamBodyText(slug: string, description: string): { description: string; highlights: string[] } {
   return HUB_EXAM_BODY_TEXT[slug.toLowerCase()] ?? { description, highlights: [] }
+}
+
+// The light border of a qualification badge on a note page, by badge colour
+// (today's four keep exactly their classes).
+const BADGE_BORDER: Record<BadgeColour, string> = {
+  blue:   'border-blue-200',
+  sky:    'border-sky-200',
+  teal:   'border-teal-200',
+  red:    'border-red-200',
+  green:  'border-emerald-200',
+  purple: 'border-violet-200',
+  amber:  'border-amber-200',
+}
+
+/**
+ * QF-4a part 2 (D525): a note's qualification tag ("ACCA", "acca", "us-cpa")
+ * read through the admin list, matched by address or name, shown or hidden:
+ * its name as the list writes it, and its colours when it has a badge colour.
+ * Null for a tag that is not a qualification of the list (the page keeps its
+ * own text and its navy and grey look then).
+ */
+export function examBodyTagStyle(
+  tag: string | undefined,
+  rows: readonly Pick<Subject, 'slug' | 'name' | 'kind' | 'colour'>[],
+): { name: string; accent?: string; badge?: string } | null {
+  const key = tag?.trim().toLowerCase()
+  if (!key) return null
+  const row = rows.find(r => r.kind === 'exam-body' && (r.slug === key || r.name.toLowerCase() === key))
+  if (!row) return null
+  if (!row.colour) return { name: row.name }
+  const style = BADGE_COLOUR_STYLES[row.colour]
+  return { name: row.name, accent: style.accent, badge: `${style.badgeBg} ${style.badgeText} ${BADGE_BORDER[row.colour]}` }
 }
