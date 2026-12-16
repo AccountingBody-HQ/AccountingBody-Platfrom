@@ -466,9 +466,11 @@ export async function getLessonData(courseSlug: string, lessonSlug: string): Pro
 // render). Public-only on purpose: admin tools call the uncached functions
 // and always see fresh data; visitors may see an edit up to an hour late.
 // Each entry carries a per-course tag. A failure is thrown and never stored;
-// a genuine not-found (null) is.
-const PUBLIC_COURSE_KEY = ['public-course-by-slug']
-const PUBLIC_LESSON_KEY = ['public-lesson-data']
+// a genuine not-found (null) is. The second key part is the data version: it changes when stored
+// addresses change (W3-5b, migration 0046), so no entry read before the change is served after it;
+// the first part stays the name in the logs.
+const PUBLIC_COURSE_KEY = ['public-course-by-slug', 'v2']
+const PUBLIC_LESSON_KEY = ['public-lesson-data', 'v2']
 
 const guardedPublicCourse = guardCachedRead(PUBLIC_COURSE_KEY, (slug: string) =>
   unstable_cache((s: string) => getCourseBySlug(s, false), PUBLIC_COURSE_KEY, {
