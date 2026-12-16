@@ -191,9 +191,13 @@ describe('the rules for one subject (the screen and the server use the same)', (
     expect(problem([GOOD])).toBe('unexpectedField')
   })
 
-  it('an exam body never has a mock exam or writing rules of its own', () => {
+  // QF-4d: an added qualification keeps its own writing rules (the Content Studio writes at its level with them, QF-4c);
+  // a built-in one (ACCA, CIMA, ICAEW, AAT) keeps none, as before. No exam body has a mock exam.
+  it('an exam body never has a mock exam; only an added one keeps writing rules of its own', () => {
     const c = checkNewSubject({ ...GOOD, slug: 'cipfa', kind: 'exam-body', name: 'CIPFA', hasMockExam: true, aiRules: 'x', market: 'uk-international' })
-    expect(c).toMatchObject({ ok: true, value: { kind: 'exam-body', hasMockExam: false, aiRules: '' } })
+    expect(c).toMatchObject({ ok: true, value: { kind: 'exam-body', hasMockExam: false, aiRules: 'x' } })
+    const e = checkSubjectEdit({ ...GOOD, slug: 'acca', kind: 'exam-body', name: 'ACCA', hasMockExam: true, aiRules: 'x', market: 'uk-international' })
+    expect(e).toMatchObject({ ok: true, value: { slug: 'acca', fields: { kind: 'exam-body', hasMockExam: false, aiRules: '' } } })
   })
 
   it('an edit names the subject by its fixed address and carries no new address', () => {
