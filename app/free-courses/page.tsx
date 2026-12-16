@@ -12,6 +12,8 @@ import { contentOwner, ownerCanonical, ownerUrl } from '@/lib/canonical'
 import StructuredData from '@/components/StructuredData'
 import { itemListSchema } from '@/lib/structured-data'
 import { brandText } from '@/lib/et-wording'
+import { courseTitleFor, countLabel } from '@/lib/course-display'
+import { PageHeader } from '@/components/page/PageHeader'
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -30,9 +32,9 @@ const LEVEL_BADGE: Record<string, string> = {
 
 const WHY_FREE = [
   { title: 'Written by qualified accountants', body: 'Every lesson is written or reviewed by ACCA, CIMA, or ICAEW members — not generic content writers.' },
-  { title: 'Built-in practice questions',       body: 'Each lesson ends with MCQs so you test your understanding immediately, not hours later.' },
-  { title: 'No registration required',          body: 'Start any course right now. Your progress is active. No account needed.' },
-  { title: 'Updated every exam sitting',        body: 'Syllabus changes, examiner reports, and new question formats are reflected within days.' },
+  { title: 'Practise as you learn',             body: 'Test yourself on any topic in our free bank of exam-standard practice questions.' },
+  { title: 'No registration required',          body: 'Start any course right now. Your progress is saved on this device. No account needed.' },
+  { title: 'Free forever',                      body: 'Every course and lesson is free. No paywall, no credit card.' },
 ]
 
 // ── Page ───────────────────────────────────────────────────────────────────────
@@ -57,54 +59,33 @@ export default async function FreeCoursesPage({ searchParams }: { searchParams: 
     <div>
       {/* Hidden label: the course cards as listed, at each course's canonical address. */}
       <StructuredData data={itemListSchema(courses.map(c => ({
-        name: c.title,
+        name: courseTitleFor(c.title, isEthioTax),
         url: ownerUrl(contentOwner({ canonical_owner: c.canonicalOwner, show_on_sites: c.showOnSites }), `/free-courses/${c.slug}`),
       })))} />
 
-      {/* ── HERO ─────────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden bg-navy-950 py-20 md:py-28">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-25"
-            style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #3a4f9a) 0%, transparent 70%)' }} />
-          <div className="absolute inset-0 opacity-[0.04]"
-            style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-          <div className="absolute bottom-0 right-0 w-1/2 h-1/2 opacity-10"
-            style={{ background: 'radial-gradient(ellipse at bottom right, #C9982A 0%, transparent 60%)' }} />
+      {/* ── HERO — PageHeader hub (PAGE STANDARD, W3-5) ── */}
+      <PageHeader
+        kind="hub"
+        isEthioTax={isEthioTax}
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'Free Courses' }]}
+        eyebrow="Free Courses"
+        title="Free accounting courses."
+        accent="No signup. No paywall."
+        intro="Structured online courses for accounting and finance students. Written by qualified accountants. Always free."
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <a href="/free-courses"
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold border transition-all ${!activeLevel ? 'bg-gold-500 text-navy-950 border-gold-500' : 'bg-white/8 text-white/60 border-white/12 hover:bg-white/15 hover:text-white/90'}`}>
+            All Courses
+          </a>
+          {LEVELS.map(level => (
+            <a key={level} href={`/free-courses?level=${level.toLowerCase()}`}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold border transition-all ${activeLevel === level ? 'bg-gold-500 text-navy-950 border-gold-500' : 'bg-white/8 text-white/60 border-white/12 hover:bg-white/15 hover:text-white/90'}`}>
+              {level}
+            </a>
+          ))}
         </div>
-        <div className="container-site relative z-10">
-          <div className="max-w-4xl">
-            <nav className="flex items-center gap-2 text-white/70 text-sm mb-8">
-              <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-              <span className="text-white/70">Free Courses</span>
-            </nav>
-            <span className="eyebrow text-gold-400 mb-4 block">Free Courses</span>
-            <h1 className="font-display text-white mb-6 leading-[1.08]" style={{ letterSpacing: '-0.025em' }}>
-              Free accounting courses.
-              <br />
-              <span style={{ background: 'linear-gradient(135deg, #C9982A 0%, #e8c050 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
-                No signup. No paywall.
-              </span>
-            </h1>
-            <p className="text-white/65 text-xl leading-relaxed mb-10 max-w-2xl">
-              Structured online courses for accounting and finance students.
-              Written by qualified accountants. Built-in practice questions. Always free to start.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <a href="/free-courses"
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold border transition-all ${!activeLevel ? 'bg-gold-500 text-navy-950 border-gold-500' : 'bg-white/8 text-white/60 border-white/12 hover:bg-white/15 hover:text-white/90'}`}>
-                All Courses
-              </a>
-              {LEVELS.map(level => (
-                <a key={level} href={`/free-courses?level=${level.toLowerCase()}`}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold border transition-all ${activeLevel === level ? 'bg-gold-500 text-navy-950 border-gold-500' : 'bg-white/8 text-white/60 border-white/12 hover:bg-white/15 hover:text-white/90'}`}>
-                  {level}
-                </a>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+      </PageHeader>
 
       {/* ── WHY FREE ─────────────────────────────────────────────────── */}
       <section className="bg-white border-b border-slate-200">
@@ -138,7 +119,7 @@ export default async function FreeCoursesPage({ searchParams }: { searchParams: 
                     )}
                   </div>
                   <h2 className="font-display text-base text-navy-950 leading-snug mb-2 group-hover:text-navy-700 transition-colors flex-1">
-                    {course.title}
+                    {courseTitleFor(course.title, isEthioTax)}
                   </h2>
                   {course.description && (
                     <p className="text-xs text-slate-500 leading-relaxed mb-4 line-clamp-2">
@@ -150,13 +131,13 @@ export default async function FreeCoursesPage({ searchParams }: { searchParams: 
                       {course.chapterCount > 0 && (
                         <span className="flex items-center gap-1">
                           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-                          {course.chapterCount} chapters
+                          {countLabel(course.chapterCount, 'chapter', 'chapters')}
                         </span>
                       )}
                       {course.lessonCount > 0 && (
                         <span className="flex items-center gap-1">
                           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13" /></svg>
-                          {course.lessonCount} lessons
+                          {countLabel(course.lessonCount, 'lesson', 'lessons')}
                         </span>
                       )}
                     </div>

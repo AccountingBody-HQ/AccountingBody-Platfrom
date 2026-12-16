@@ -15,6 +15,7 @@ import { contentOwner, ownerCanonical, resolveArticlePath } from '@/lib/canonica
 import { brandName } from '@/lib/brand'
 import StructuredData from '@/components/StructuredData'
 import { lessonSchema } from '@/lib/structured-data'
+import { courseTitleFor } from '@/lib/course-display'
 
 export async function generateStaticParams() {
   const courses = await getPublishedCourses()
@@ -39,8 +40,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // hour late; admin tools read the uncached functions.
   const data = await getPublicLessonData(slug, lessonSlug)
   if (!data) return { title: 'Lesson Not Found' }
+  const isEthioTax = (await headers()).get('x-et-platform') === 'ethiotax'
   return {
-    title: `${data.lesson.title} — ${data.course.title}`,
+    title: `${data.lesson.title} — ${courseTitleFor(data.course.title, isEthioTax)}`,
     description: data.lesson.articles?.[0]?.excerpt ?? data.course.description ?? '',
     // A lesson takes its course's one owner (D272).
     ...ownerCanonical(
@@ -62,6 +64,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
   const data = await getPublicLessonData(slug, lessonSlug)
   if (!data) notFound()
   const { course, lesson, prevLesson, nextLesson } = data
+  const courseTitle = courseTitleFor(course.title, isEthioTax)
 
   const allLessons: string[] = []
   for (const ch of course.chapters ?? []) {
@@ -95,7 +98,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
 
   return (
     <div className="flex flex-col" style={{ minHeight: '100vh', background: '#EDE9E3' }}>
-      <StructuredData data={lessonSchema({ name: lesson.title, url: lessonUrl, course: { name: course.title, url: courseUrl }, isEthioTax })} />
+      <StructuredData data={lessonSchema({ name: lesson.title, url: lessonUrl, course: { name: courseTitle, url: courseUrl }, isEthioTax })} />
 
       {/* TOP BAR */}
       <header
@@ -116,7 +119,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
               </svg>
             </div>
             <span className="hidden md:block text-xs font-semibold" style={{ overflowWrap: "break-word", wordBreak: "break-word", maxWidth: "220px", color: 'rgba(255,255,255,0.7)' }}>
-              {course.title}
+              {courseTitle}
             </span>
           </Link>
 
@@ -221,19 +224,8 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
               }} />
             </div>
 
-            {/* Video */}
-            {lesson.videoUrl && (
-              <div className="mb-10 rounded-3xl overflow-hidden border" style={{ boxShadow: '0 20px 60px rgba(12,26,61,0.15)', borderColor: 'rgba(0,0,0,0.06)' }}>
-                <div style={{ aspectRatio: '16/9', background: brand }}>
-                  <iframe
-                    src={lesson.videoUrl.replace('watch?v=', 'embed/')}
-                    style={{ width: '100%', height: '100%' }}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
-              </div>
-            )}
+            {/* Video: no player until the consent-gated one (MV-2, COURSES-VIDEO-PODCASTS.md §4) — a plain
+                YouTube frame would load before consent (W3-5, D570). No lesson has a video today. */}
 
             {/* Study Notes */}
             {lesson.articles?.length > 0 && (

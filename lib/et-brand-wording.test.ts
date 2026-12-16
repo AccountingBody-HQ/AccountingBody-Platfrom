@@ -124,9 +124,9 @@ describe('page titles carry one brand suffix (the root template adds it)', () =>
     ['app/study/[category]/[slug]/page.tsx', 'title:       article.title,'],
     ['app/free-courses/page.tsx', "title: 'Free Accounting Courses',"],
     ['app/free-courses/[slug]/page.tsx', "if (!course) return { title: 'Course Not Found' }"],
-    ['app/free-courses/[slug]/page.tsx', 'title: course.title,'],
+    ['app/free-courses/[slug]/page.tsx', 'title: courseTitleFor(course.title, isEthioTax),'], // W3-5 (D570)
     ['app/free-courses/[slug]/learn/[lessonSlug]/page.tsx', "if (!data) return { title: 'Lesson Not Found' }"],
-    ['app/free-courses/[slug]/learn/[lessonSlug]/page.tsx', 'title: `${data.lesson.title} — ${data.course.title}`,'],
+    ['app/free-courses/[slug]/learn/[lessonSlug]/page.tsx', 'title: `${data.lesson.title} — ${courseTitleFor(data.course.title, isEthioTax)}`,'], // W3-5 (D570)
     ['app/dictionary/page.tsx', 'title: `${title} — Accounting Dictionary`,'],
     ['app/dictionary/page.tsx', '? `Accounting Dictionary — ${letter}`'],
     ['app/dictionary/page.tsx', ": 'Accounting Dictionary & Glossary',"],

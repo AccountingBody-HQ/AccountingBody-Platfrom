@@ -9,6 +9,7 @@ import { contentOwner, ownerCanonical } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'
 import StructuredData from '@/components/StructuredData'
 import { courseSchema } from '@/lib/structured-data'
+import { courseTitleFor, countLabel } from '@/lib/course-display'
 
 export async function generateStaticParams() {
   const courses = await getPublishedCourses()
@@ -21,8 +22,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // hour late; admin tools read the uncached getCourseBySlug.
   const course = await getPublicCourseBySlug(slug)
   if (!course) return { title: 'Course Not Found' }
+  const { isEthioTax } = await getRequestBrand()
   return {
-    title: course.title,
+    title: courseTitleFor(course.title, isEthioTax),
     description: course.metaDescription ?? course.description ?? '',
     // One owner per course (D272): its confirmed owner, else accountingbody.com.
     ...ownerCanonical(
@@ -42,6 +44,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
   const firstLesson  = course.chapters?.[0]?.lessons?.[0]
   const totalLessons = course.chapters?.reduce((acc, ch) => acc + (ch.lessons?.length ?? 0), 0) ?? 0
   const chapterCount = course.chapters?.length ?? 0
+  const title        = courseTitleFor(course.title, isEthioTax)
   // Hidden label: what the hero shows, at the page's canonical address.
   const canonicalUrl = ownerCanonical(
     contentOwner({ canonical_owner: course.canonicalOwner, show_on_sites: course.showOnSites }),
@@ -51,7 +54,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
   return (
     <>
       <StructuredData data={courseSchema({
-        name: course.title, description: course.description || undefined, url: canonicalUrl,
+        name: title, description: course.description || undefined, url: canonicalUrl,
         level: course.level ? capitalize(course.level) : undefined, isEthioTax,
       })} />
       {/* Hero */}
@@ -62,9 +65,9 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
           <nav className="flex items-center gap-2 text-xs text-white/70 mb-6">
             <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
             <span>/</span>
-            <Link href="/free-courses" className="text-white/70 hover:text-white transition-colors">Courses</Link>
+            <Link href="/free-courses" className="text-white/70 hover:text-white transition-colors">Free Courses</Link>
             <span>/</span>
-            <span className="text-white/60 truncate max-w-[200px]">{course.title}</span>
+            <span className="text-white/60 truncate max-w-[200px]">{title}</span>
           </nav>
           <div className="max-w-2xl">
             <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -75,23 +78,23 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
               )}
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-600 text-white uppercase tracking-wide">Free</span>
             </div>
-            <h1 className="font-display text-white text-3xl md:text-4xl leading-tight mb-4">{course.title}</h1>
+            <h1 className="font-display text-white text-3xl md:text-4xl leading-tight mb-4">{title}</h1>
             {course.description && <p className="text-white/65 text-lg leading-relaxed mb-6">{course.description}</p>}
             <div className="flex flex-wrap items-center gap-5 text-sm text-white/70 mb-8">
               <span className="flex items-center gap-1.5">
                 <svg className="w-4 h-4 text-gold-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-                {chapterCount} chapters
+                {countLabel(chapterCount, 'chapter', 'chapters')}
               </span>
               <span className="flex items-center gap-1.5">
                 <svg className="w-4 h-4 text-gold-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
-                {totalLessons} lessons
+                {countLabel(totalLessons, 'lesson', 'lessons')}
               </span>
             </div>
             <div className="flex flex-col sm:flex-row items-stretch gap-3">
               {firstLesson ? (
                 <Link href={`/free-courses/${course.slug}/learn/${firstLesson.slug}`}
                   className="sm:flex-1 inline-flex items-center justify-center gap-2 h-13 px-7 rounded-lg text-base font-semibold bg-gold-500 text-navy-950 hover:bg-gold-400 transition-colors shadow-gold">
-                  Start Course<span className="sr-only">: {course.title}</span>
+                  Start Course<span className="sr-only">: {title}</span>
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
                 </Link>
               ) : (
@@ -121,7 +124,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
                     </div>
                     <div>
                       <h3 className="font-display text-navy-950 text-base">{chapter.title}</h3>
-                      <p className="text-xs text-slate-400 mt-0.5">{chapter.lessons?.length ?? 0} lessons</p>
+                      <p className="text-xs text-slate-400 mt-0.5">{countLabel(chapter.lessons?.length ?? 0, 'lesson', 'lessons')}</p>
                     </div>
                   </div>
                   <div className="divide-y divide-slate-50">

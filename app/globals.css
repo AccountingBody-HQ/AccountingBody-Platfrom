@@ -1035,3 +1035,9 @@ html:has([aria-label="Mobile navigation"][data-open="true"]) #et-wa-btn {
   display: none;
 }
 /* End of ET-10 */
+
+/* W3-5 (D570): on phones the lesson page's fixed "Course Contents" bar must never cover the end of the page
+   (the site footer): the page leaves room for it. */
+@media (max-width: 1023px) {
+  body:has([data-course-mobile-bar]) { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+}

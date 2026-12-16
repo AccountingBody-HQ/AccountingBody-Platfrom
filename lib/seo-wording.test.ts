@@ -11,7 +11,8 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 describe('free courses card', () => {
   const src = read('app/free-courses/page.tsx')
   it('new body, same title', () => {
-    expect(src).toContain("{ title: 'No registration required',          body: 'Start any course right now. Your progress is active. No account needed.' },")
+    // W3-5 (D570): the progress line says where progress lives
+    expect(src).toContain("{ title: 'No registration required',          body: 'Start any course right now. Your progress is saved on this device. No account needed.' },")
     expect(src).not.toContain('Create a free account to save your progress.')
   })
 })

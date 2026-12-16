@@ -51,7 +51,8 @@ describe('template link names', () => {
   })
 
   it('course page "Start Course" carries the course title for screen readers', () => {
-    expect(read('app/free-courses/[slug]/page.tsx')).toMatch(/Start Course\s*<span className="sr-only">: \{course\.title\}<\/span>/)
+    // W3-5 (D570): the title as the brand shows it
+    expect(read('app/free-courses/[slug]/page.tsx')).toMatch(/Start Course\s*<span className="sr-only">: \{title\}<\/span>/)
   })
 })
 
