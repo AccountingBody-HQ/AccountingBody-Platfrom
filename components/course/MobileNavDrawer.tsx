@@ -42,6 +42,7 @@ export default function MobileNavDrawer({
     <>
       {/* Fixed bottom bar */}
       <div
+        data-course-mobile-bar=""
         className="fixed bottom-0 left-0 right-0 z-50 lg:hidden"
         style={{
           background: 'var(--brand-surface, #0C1A3D)',
