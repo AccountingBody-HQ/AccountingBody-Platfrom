@@ -79,6 +79,11 @@ vi.mock('@/lib/jobs', async (importOriginal) => ({
   getJobSitemapEntries: vi.fn(),
   getJobSitemapChunk: vi.fn(),
 }))
+// QF-4a part 2: the qualifications of the admin list (the built-in list here; no database).
+vi.mock('@/lib/study-subjects', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/study-subjects')>()),
+  getShownExamBodies: vi.fn(async () => (await import('@/lib/qualification-links')).BUILT_IN_EXAM_BODIES),
+}))
 vi.mock('@/lib/coursesNew', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/coursesNew')>()),
   getPublicCourseBySlug: vi.fn(),
@@ -265,7 +270,7 @@ const SHARED: Array<{ path: string; load: () => Promise<Gen>; title?: string; de
     title: 'Privacy Policy', description: 'How we collect, use, and protect your personal data. Last updated November 2026.' },
   { path: '/search', load: async () => (await import('@/app/search/layout')).generateMetadata as Gen },
   { path: '/study', load: async () => (await import('@/app/study/page')).generateMetadata as Gen,
-    title: 'Study Notes', description: 'Comprehensive study notes for ACCA, CIMA, AAT, and ICAEW — the four leading professional accounting qualifications.' },
+    title: 'Study Notes', description: 'Comprehensive study notes for ACCA, CIMA, ICAEW and AAT — leading professional accounting qualifications.' }, // QF-4a part 2: from the admin list (built-in here)
   { path: '/study/acca', load: async () => {
     const g = (await import('@/app/study/[category]/page')).generateMetadata
     return (() => g({ params: Promise.resolve({ category: 'acca' }), searchParams: Promise.resolve({}) })) as Gen

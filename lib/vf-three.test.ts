@@ -41,9 +41,10 @@ describe('H1 brandExamBodies', () => {
 
 describe('H2 both article pages show the brand list only', () => {
   it.each([
-    ['app/study/[category]/[slug]/page.tsx', "EXAM_BODY_ACCENT[examBodies[0]?.toUpperCase() ?? '']"],
+    // QF-4a part 2: colours and names from the admin list (lib/study-styles.ts examBodyTagStyle).
+    ['app/study/[category]/[slug]/page.tsx', "examBodyTagStyle(examBodies[0], examBodyRows)?.accent ?? 'bg-navy-950'"],
     // B2 (F6): the same look-up as the study page.
-    ['app/articles/[slug]/page.tsx', "EXAM_BODY_ACCENT[examBodies[0]?.toUpperCase() ?? '']"],
+    ['app/articles/[slug]/page.tsx', "examBodyTagStyle(examBodies[0], examBodyRows)?.accent ?? 'bg-navy-950'"],
   ])('%s', (file, accent) => {
     const src = read(file)
     // the stored value is read once, by the helper
@@ -51,7 +52,7 @@ describe('H2 both article pages show the brand list only', () => {
     expect(src).toContain('const examBodies = brandExamBodies(article.exam_body, isEthioTax)')
     // accent bar, the header facts row (W3-2: plain chips), side-panel Qualification row
     expect(src).toContain(accent)
-    expect(src).toContain('...examBodies.map((body: string) => body.toUpperCase()),')
+    expect(src).toContain('...examBodies.map((body: string) => examBodyTagStyle(body, examBodyRows)?.name ?? body.toUpperCase()),')
     expect(src.match(/\{examBodies\.map\(/g)).toHaveLength(1)
     expect(src).toMatch(/\{examBodies\.length > 0 && \(\s*<div [^>]*>\s*<dt [^>]*>Qualification<\/dt>/)
   })

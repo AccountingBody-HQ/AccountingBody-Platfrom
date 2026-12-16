@@ -19,6 +19,8 @@ import { toStoredSlug } from '@/lib/slug-param'
 import { studyCategoryName } from '@/lib/study-category-name'
 import { studyEticpaRedirect } from '@/lib/study-eticpa-redirect'
 import { notePracticeQuiz } from '@/lib/note-practice'
+import { readSubjects } from '@/lib/subjects'
+import { examBodyTagStyle } from '@/lib/study-styles'
 
 export async function generateStaticParams() {
   const slugs = await getAllArticleSlugs()
@@ -42,22 +44,6 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
     alternates,
     openGraph: { title: article.title, description: article.excerpt, type: 'article', url: openGraph.url },
   }
-}
-
-// ── Qualification accent colours ──────────────────────────────────────────────
-
-const EXAM_BODY_ACCENT: Record<string, string> = {
-  ACCA:  'bg-[#004B8D]',
-  CIMA:  'bg-[#0081C6]',
-  AAT:   'bg-[#00857A]',
-  ICAEW: 'bg-[#8B0000]',
-}
-
-const EXAM_BODY_BADGE: Record<string, string> = {
-  ACCA:  'bg-blue-50 text-[#004B8D] border-blue-200',
-  CIMA:  'bg-sky-50 text-[#0369a1] border-sky-200',
-  AAT:   'bg-teal-50 text-teal-700 border-teal-200',
-  ICAEW: 'bg-red-50 text-red-800 border-red-200',
 }
 
 // ── Author bio ────────────────────────────────────────────────────────────────
@@ -141,7 +127,9 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
   const notePractice = await notePracticeQuiz(article.mcq_url)
 
   const examBodies = brandExamBodies(article.exam_body, isEthioTax)
-  const accentBar = EXAM_BODY_ACCENT[examBodies[0]?.toUpperCase() ?? ''] ?? 'bg-navy-950'
+  // QF-4a part 2 (D525): qualification colours and names from the admin list.
+  const examBodyRows = await readSubjects()
+  const accentBar = examBodyTagStyle(examBodies[0], examBodyRows)?.accent ?? 'bg-navy-950'
 
   const formattedPublished = article.published_at
     ? new Date(article.published_at).toLocaleDateString('en-GB', {
@@ -183,7 +171,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
         title={article.title}
         // No review date up here (owner, 12 Dec, D494): it stays in the closing line and the side box.
         facts={[
-          ...examBodies.map((body: string) => body.toUpperCase()),
+          ...examBodies.map((body: string) => examBodyTagStyle(body, examBodyRows)?.name ?? body.toUpperCase()),
           ...(article.author_name ? [`By ${article.author_name}`] : []),
           ...(article.read_time ? [`${article.read_time} min read`] : []),
         ]}
@@ -238,8 +226,9 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
                       <dt className="text-slate-500 shrink-0">Qualification</dt>
                       <dd className="flex flex-wrap gap-1 justify-end" translate="no">
                         {examBodies.map((body: string) => {
-                          const cls = EXAM_BODY_BADGE[body.toUpperCase()] ?? 'bg-slate-100 text-slate-600 border-slate-200'
-                          return <span key={body} className={`text-xs font-bold px-2 py-0.5 rounded-md border ${cls}`} translate="no">{body.toUpperCase()}</span>
+                          const tagStyle = examBodyTagStyle(body, examBodyRows)
+                          const cls = tagStyle?.badge ?? 'bg-slate-100 text-slate-600 border-slate-200'
+                          return <span key={body} className={`text-xs font-bold px-2 py-0.5 rounded-md border ${cls}`} translate="no">{tagStyle?.name ?? body.toUpperCase()}</span>
                         })}
                       </dd>
                     </div>

@@ -4,12 +4,18 @@ import Link from 'next/link'
 import { canonicalMetadata } from '@/lib/canonical'
 import { getCachedPublishedArticleCount, getCachedPublishedQuestionCount } from '@/lib/db'
 import { formatCountLabel } from '@/lib/job-format'
+import { getShownExamBodies } from '@/lib/study-subjects'
+import { brandQualifications, joinNames, qualificationLine, type Qualification } from '@/lib/qualification-links'
+import { studyStyle } from '@/lib/study-styles'
+import { QualificationNames } from '@/components/study/QualificationNames'
 
 export async function generateMetadata(): Promise<Metadata> {
+  // QF-4a part 2 (D525): the names follow the admin list.
+  const names = brandQualifications(false, await getShownExamBodies()).map(q => q.name)
   return {
     title: 'About Accounting Body — Our Mission, Story & Values',
     description:
-      'Accounting Body is a professional accounting education and managed services platform. Study for ACCA, CIMA, ICAEW and AAT — and access our global network of verified accounting professionals.',
+      `Accounting Body is a professional accounting education and managed services platform. Study for ${joinNames(names)} — and access our global network of verified accounting professionals.`,
     ...(await canonicalMetadata('/about')),
   }
 }
@@ -61,12 +67,26 @@ const values = [
   },
 ]
 
-const qualifications = [
-  { name: 'ACCA',  detail: '13 papers covered',  accent: 'border-[#004B8D] text-[#004B8D]', bg: 'bg-[#004B8D]/5' },
-  { name: 'CIMA',  detail: 'Full pathway',        accent: 'border-[#0081C6] text-[#0369a1]', bg: 'bg-[#0081C6]/5' },
-  { name: 'AAT',   detail: 'Levels 2–4',          accent: 'border-[#00857A] text-teal-700', bg: 'bg-[#00857A]/5' },
-  { name: 'ICAEW', detail: 'ACA pathway',         accent: 'border-navy-600  text-navy-700',  bg: 'bg-navy-50' },
-]
+// QF-4a part 2 (D525): the Coverage cards follow the admin list. Today's four
+// keep their short line; a qualification added in admin shows its own line
+// (lib/qualification-links.ts). Colours = the qualification's badge colour.
+const ABOUT_DETAIL: Record<string, string> = {
+  acca:  '13 papers covered',
+  cima:  'Full pathway',
+  aat:   'Levels 2–4',
+  icaew: 'ACA pathway',
+}
+const aboutDetail = (q: Qualification) => ABOUT_DETAIL[q.slug] ?? qualificationLine(q)
+
+// Columns by number of cards, so a row never ends half empty on a wide screen.
+const COVERAGE_GRID: Record<number, string> = {
+  1: 'grid-cols-1 sm:grid-cols-1',
+  2: 'grid-cols-2 sm:grid-cols-2',
+  3: 'grid-cols-2 sm:grid-cols-3',
+  5: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5',
+  6: 'grid-cols-2 sm:grid-cols-3',
+}
+const coverageGrid = (n: number) => COVERAGE_GRID[n] ?? 'grid-cols-2 sm:grid-cols-4'
 
 export default async function AboutPage() {
   // /about is Accounting Body's own page (EthioTax has its own separate
@@ -75,10 +95,14 @@ export default async function AboutPage() {
   // the same cache()-wrapped functions the root layout calls once per
   // request for the Footer, so calling them again here is a free,
   // deduped read, not a second database round trip.
-  const [articleCount, questionCount] = await Promise.all([
+  const [articleCount, questionCount, examBodies] = await Promise.all([
     getCachedPublishedArticleCount('ab'),
     getCachedPublishedQuestionCount(),
+    getShownExamBodies(),
   ])
+  const colours = new Map(examBodies.map(b => [b.slug, b.colour]))
+  const qualifications = brandQualifications(false, examBodies)
+  const qualificationNames = <QualificationNames names={qualifications.map(q => q.name)} />
   const articleCountLabel = formatCountLabel(articleCount)
   // Individual questions, not question sets — see getPublishedQuestionCount
   // in lib/db.ts.
@@ -114,7 +138,7 @@ export default async function AboutPage() {
               </span>
             </h1>
             <p className="text-white/65 text-xl leading-relaxed mb-4 max-w-2xl">
-              Accounting Body is a dual-purpose platform — a world-class accounting study resource for students pursuing ACCA, CIMA, ICAEW and AAT, and a managed professional services network for businesses and individuals who need expert accounting support.
+              Accounting Body is a dual-purpose platform — a world-class accounting study resource for students pursuing {qualificationNames}, and a managed professional services network for businesses and individuals who need expert accounting support.
             </p>
             <p className="text-white/70 text-base leading-relaxed max-w-2xl">
               Both pillars are built to the same standard: qualified professionals, rigorous quality control, and a commitment to delivering genuine value to everyone we serve.
@@ -192,20 +216,26 @@ export default async function AboutPage() {
         <div className="container-site">
           <div className="max-w-2xl mb-12">
             <span className="eyebrow mb-3 block">Coverage</span>
-            <h2 className="section-title mb-4">ACCA, CIMA, ICAEW and AAT — fully covered</h2>
+            <h2 className="section-title mb-4">{qualificationNames} — fully covered</h2>
             <p className="text-slate-500 text-lg leading-relaxed">
-              We cover the four leading global professional accounting qualifications with
+              We cover leading global professional accounting qualifications with
               dedicated study notes, question banks, and exam guides for each one.
             </p>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-            {qualifications.map(q => (
-              <div key={q.name}
-                className={`rounded-xl border-2 p-5 ${q.accent} ${q.bg} hover:shadow-md transition-shadow`}>
-                <span className="font-display text-2xl font-bold block mb-1">{q.name}</span>
-                <span className="text-xs">{q.detail}</span>
-              </div>
-            ))}
+          <div className={`grid ${coverageGrid(qualifications.length)} gap-4 mb-8`}>
+            {qualifications.map(q => {
+              const style = studyStyle(q.slug, colours.get(q.slug))
+              return (
+                <Link key={q.slug} href={`/study/${q.slug}`}
+                  className="group flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2">
+                  <span className={`h-1.5 brand-accent-bar ${style.accent}`} aria-hidden="true" />
+                  <span className="p-5">
+                    <span className={`font-display text-2xl block mb-1 ${style.badgeText}`} translate="no">{q.name}</span>
+                    <span className="block text-xs leading-snug text-slate-600">{aboutDetail(q)}</span>
+                  </span>
+                </Link>
+              )
+            })}
           </div>
           <div className="text-center">
             <Link href="/study"

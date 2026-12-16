@@ -10,6 +10,8 @@ import { Footer } from '@/components/layout/Footer'
 import { EthioTaxWhatsAppButton } from '@/components/layout/EthioTaxWhatsAppButton'
 import { getCachedBrowsableJobsCount } from '@/lib/jobs'
 import { getCachedPublishedArticleCount, getCachedPublishedQuestionCount } from '@/lib/db'
+import { getShownExamBodies } from '@/lib/study-subjects'
+import { joinNames, publicQualificationRows } from '@/lib/qualification-links'
 import StructuredData from '@/components/StructuredData'
 import { organizationSchema, websiteSchema } from '@/lib/structured-data'
 import CookieConsent from '@/components/CookieConsent'
@@ -33,6 +35,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   const SITE_URL = isEthioTax ? ET_URL : AB_URL
+  // QF-4a part 2 (D525): Accounting Body's description names the qualifications of the admin list.
+  const abDescription = `Professional accounting services, expert network and study platform for ${joinNames((await getShownExamBodies()).map(b => b.name))} — serving clients and students worldwide.`
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -44,7 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description: isEthioTax
       ? 'Professional accounting, tax and business consulting services built exclusively for the Ethiopian community in the UK and worldwide.'
-      : 'Professional accounting services, expert network and study platform for ACCA, CIMA, ICAEW and AAT — serving clients and students worldwide.',
+      : abDescription,
     keywords: [
       'accounting education', 'ACCA study', 'CIMA study', 'AAT study notes',
       'ICAEW ACA', 'accounting practice questions', 'finance qualifications',
@@ -63,7 +67,7 @@ export async function generateMetadata(): Promise<Metadata> {
         : 'Accounting Body — Everything You Need for Accounting & Finance',
       description: isEthioTax
         ? 'Professional accounting, tax and business consulting services built exclusively for the Ethiopian community in the UK and worldwide.'
-        : 'Professional accounting services, expert network and study platform for ACCA, CIMA, ICAEW and AAT — serving clients and students worldwide.',
+        : abDescription,
       images: [{ url: '/og-default.png', width: 1200, height: 630, alt: isEthioTax ? 'EthioTax' : 'Accounting Body' }],
     },
     twitter: {
@@ -75,7 +79,7 @@ export async function generateMetadata(): Promise<Metadata> {
         : 'Accounting Body — Everything You Need for Accounting & Finance',
       description: isEthioTax
         ? 'Professional accounting, tax and business consulting services built exclusively for the Ethiopian community in the UK and worldwide.'
-        : 'Professional accounting services, expert network and study platform for ACCA, CIMA, ICAEW and AAT — serving clients and students worldwide.',
+        : abDescription,
       images: ['/og-default.png'],
     },
     robots: {
@@ -104,11 +108,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // corrected this after the footer was found showing the set count
   // (181, "100+") under a "Practice Questions" label that actually claims
   // individual questions.
-  const [jobCount, articleCount, questionCount] = await Promise.all([
+  const [jobCount, articleCount, questionCount, examBodies] = await Promise.all([
     getCachedBrowsableJobsCount(platform),
     getCachedPublishedArticleCount(platform),
     getCachedPublishedQuestionCount(),
+    getShownExamBodies(),
   ])
+  // QF-4a part 2: only the public fields go to the (client) footer.
+  const footerQualifications = publicQualificationRows(examBodies)
 
   return (
       <html lang="en-GB" className="scroll-smooth" data-brand={isEthioTax ? 'ethiotax' : undefined}>
@@ -149,6 +156,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             jobCount={jobCount}
             articleCount={articleCount}
             questionCount={questionCount}
+            qualifications={footerQualifications}
           />
           <ScrollToTop />
           <VercelStatistics />

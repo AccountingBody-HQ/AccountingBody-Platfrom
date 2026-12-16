@@ -29,30 +29,37 @@ const palette = (token: string) => {
   if (!hex) throw new Error('no palette value for ' + token)
   return hex[1]
 }
-const colour = (tok: string): { hex: string; alpha: number } => {
-  const m = tok.match(/^\[(#[0-9a-fA-F]{6})\](?:\/(\d+))?$/)
-  if (m) return { hex: m[1], alpha: m[2] ? Number(m[2]) / 100 : 1 }
-  return { hex: palette(tok), alpha: 1 }
-}
 
 describe('G2: the /about exam captions are readable', () => {
+  // QF-4a part 2 (D525): the Coverage cards follow the admin list — white cards
+  // with the qualification's accent bar, the name in its badge text colour and
+  // the caption in slate-600 (lib/study-styles.ts). The 4.5:1 rule still holds.
   const src = read('app/about/page.tsx')
-  const rows = Array.from(src.matchAll(/\{ name: '([A-Z]+)',[^\n]*accent: '([^']*)',\s*bg: '([^']*)' \}/g))
+  // Tailwind's own values for the badge colours the project palette does not define.
+  const DEFAULTS: Record<string, string> = { 'teal-700': '#0f766e', 'red-800': '#991b1b', 'emerald-800': '#065f46', 'violet-800': '#5b21b6', 'amber-800': '#92400e', 'slate-600': '#475569' }
+  const hexOf = (tok: string) => {
+    const m = tok.match(/^\[(#[0-9a-fA-F]{6})\]$/)
+    if (m) return m[1]
+    try { return palette(tok) } catch { return DEFAULTS[tok] }
+  }
   it('the caption has no reduced opacity', () => {
-    expect(src).toContain('<span className="text-xs">{q.detail}</span>')
-    expect(src).not.toMatch(/opacity-\d+">\{q\.detail\}/)
+    expect(src).toContain('<span className="block text-xs leading-snug text-slate-600">{aboutDetail(q)}</span>')
+    expect(src).not.toMatch(/opacity-\d+">\{aboutDetail/)
   })
-  it('the AAT text uses the palette text-safe teal and keeps its exam-colour border', () => {
-    const aat = rows.find((r) => r[1] === 'AAT')
-    expect(aat?.[2]).toBe('border-[#00857A] text-teal-700')
+  it('the name takes the badge text colour (the palette text-safe teal for AAT)', async () => {
+    expect(src).toContain('className={`font-display text-2xl block mb-1 ${style.badgeText}`}')
+    const { BADGE_COLOUR_STYLES } = await import('@/lib/study-styles')
+    expect(BADGE_COLOUR_STYLES.teal.badgeText).toBe('text-teal-700')
   })
-  it('every caption colour reaches 4.5:1 on its card tint', () => {
-    expect(rows.map((r) => r[1])).toEqual(['ACCA', 'CIMA', 'AAT', 'ICAEW'])
-    for (const r of rows) {
-      const text = colour((r[2].match(/(?:^|\s)text-(\S+)/) as RegExpMatchArray)[1])
-      const tint = colour((r[3].match(/(?:^|\s)bg-(\S+)/) as RegExpMatchArray)[1])
-      const bg = rgbOf(tint.hex).map((v) => v * tint.alpha + 255 * (1 - tint.alpha))
-      expect(contrast(rgbOf(text.hex), bg), r[1]).toBeGreaterThanOrEqual(4.5)
+  it('every name and caption colour reaches 4.5:1 on the white card', async () => {
+    const { BADGE_COLOUR_STYLES } = await import('@/lib/study-styles')
+    const white = [255, 255, 255]
+    const tokens = [...Object.values(BADGE_COLOUR_STYLES).map(st => st.badgeText.replace(/^text-/, '')), 'slate-600']
+    expect(tokens).toHaveLength(8)
+    for (const t of tokens) {
+      const hex = hexOf(t)
+      expect(hex, t).toMatch(/^#[0-9a-fA-F]{6}$/)
+      expect(contrast(rgbOf(hex), white), t).toBeGreaterThanOrEqual(4.5)
     }
   })
 })

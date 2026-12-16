@@ -10,6 +10,8 @@ import { formatSalary } from '@/lib/job-format'
 import { formatJobLocation } from '@/app/jobs/listings/jobLocation'
 import { brandName } from '@/lib/brand'
 import { studyCategoryName } from '@/lib/study-category-name'
+import { BUILT_IN_EXAM_BODIES } from '@/lib/qualification-links'
+import { studyStyle } from '@/lib/study-styles'
 
 type ContentType = 'all' | 'article' | 'practicePost' | 'course'
 
@@ -95,16 +97,22 @@ function getTypeBadgeClass(type: ContentType): string {
   return map[type]
 }
 
-function getExamBodyColor(examBody: string | string[] | undefined): string {
-  const b = (Array.isArray(examBody) ? examBody[0] : examBody)?.toUpperCase()
-  if (b === 'ACCA')  return 'bg-[#004B8D]'
-  if (b === 'CIMA')  return 'bg-[#0081C6]'
-  if (b === 'AAT')   return 'bg-[#00857A]'
-  if (b === 'ICAEW') return 'bg-[#8B0000]'
-  return 'bg-navy-400'
+/** A qualification of the admin list as the search page shows it (QF-4a part 2, D525). */
+export interface SearchQualification {
+  slug:   string
+  name:   string
+  /** The accent class of its badge colour (lib/study-styles.ts). */
+  accent: string
 }
 
-function ResultCard({ result }: { result: SearchResult }) {
+/** A result's thin colour bar: the accent of its first exam body, matched by name or address. */
+export function getExamBodyColor(examBody: string | string[] | undefined, qualifications: readonly SearchQualification[]): string {
+  const b = (Array.isArray(examBody) ? examBody[0] : examBody)?.trim().toLowerCase()
+  const q = b ? qualifications.find(x => x.slug === b || x.name.toLowerCase() === b) : undefined
+  return q?.accent ?? 'bg-navy-400'
+}
+
+function ResultCard({ result, qualifications }: { result: SearchResult; qualifications: readonly SearchQualification[] }) {
   const title   = result.title || result.term || 'Untitled'
   const excerpt = result.excerpt || result.definition
   const hasBody = Array.isArray(result.examBody) ? result.examBody[0] : result.examBody
@@ -114,7 +122,7 @@ function ResultCard({ result }: { result: SearchResult }) {
       href={getUrl(result)}
       className="group flex flex-col bg-white rounded-xl border border-slate-200 p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200"
     >
-      {hasBody && <div className={`h-0.5 w-full rounded-full mb-4 ${getExamBodyColor(result.examBody)}`} />}
+      {hasBody && <div className={`h-0.5 w-full rounded-full mb-4 ${getExamBodyColor(result.examBody, qualifications)}`} />}
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${getTypeBadgeClass(result._type)}`}>
           {getTypeLabel(result._type)}
@@ -234,7 +242,11 @@ function SkeletonCard() {
   )
 }
 
-export function SearchInner({ isEthioTax }: { isEthioTax: boolean }) {
+/** The built-in list (the page always passes the admin list's). */
+const BUILT_IN_SEARCH_QUALIFICATIONS: readonly SearchQualification[] =
+  BUILT_IN_EXAM_BODIES.map(b => ({ slug: b.slug, name: b.name, accent: studyStyle(b.slug, b.colour).accent }))
+
+export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALIFICATIONS }: { isEthioTax: boolean; qualifications?: readonly SearchQualification[] }) {
   const router       = useRouter()
   const searchParams = useSearchParams()
 
@@ -464,10 +476,10 @@ export function SearchInner({ isEthioTax }: { isEthioTax: boolean }) {
                           Try a shorter term, check your spelling, or browse by qualification.
                         </p>
                         <div className="flex flex-wrap justify-center gap-2">
-                          {(isEthioTax ? ['ACCA', 'CIMA', 'AAT', 'ETICPA'] : ['ACCA', 'CIMA', 'AAT', 'ICAEW']).map(body => (
-                            <Link key={body} href={`/study/${body.toLowerCase()}`}
+                          {qualifications.map(q => (
+                            <Link key={q.slug} href={`/study/${q.slug}`}
                               className="h-9 px-4 rounded-lg text-sm font-medium bg-white text-navy-950 border border-slate-200 hover:border-navy-300 transition-all">
-                              Browse {body}
+                              Browse <span translate="no">{q.name}</span>
                             </Link>
                           ))}
                         </div>
@@ -482,7 +494,7 @@ export function SearchInner({ isEthioTax }: { isEthioTax: boolean }) {
                           <span className="font-semibold text-navy-950">&ldquo;{query}&rdquo;</span>
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                          {displayed.map(r => <ResultCard key={r._id} result={r} />)}
+                          {displayed.map(r => <ResultCard key={r._id} result={r} qualifications={qualifications} />)}
                         </div>
                       </>
                     )}

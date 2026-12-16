@@ -29,6 +29,13 @@ vi.mock('@/lib/mock-exam-pool', () => ({
   getEticpaMockPoolSize: vi.fn(async () => 300),
 }))
 
+// QF-4a part 2 (D525): the qualifications come from the admin list; the built-in list unless a test says otherwise.
+const Q = vi.hoisted(() => ({ extra: [] as Array<Record<string, unknown>> }))
+vi.mock('@/lib/study-subjects', async () => {
+  const { BUILT_IN_EXAM_BODIES } = await import('@/lib/qualification-links')
+  return { getShownExamBodies: vi.fn(async () => [...BUILT_IN_EXAM_BODIES, ...Q.extra]) }
+})
+
 import { GET } from './route'
 import * as db from '@/lib/db'
 
@@ -103,12 +110,25 @@ describe('Accounting Body /llms.txt', () => {
     expect(text.split('\n').slice(0, 6)).toEqual([
       '# Accounting Body',
       '',
-      '> Free study notes, practice questions, mock exams and courses for accounting students preparing for ACCA, CIMA, AAT and ICAEW exams, plus accounting and finance jobs, a network of firms and freelancers, and professional help for businesses. All learning is free and needs no account.',
+      '> Free study notes, practice questions, mock exams and courses for accounting students preparing for ACCA, CIMA, ICAEW and AAT exams, plus accounting and finance jobs, a network of firms and freelancers, and professional help for businesses. All learning is free and needs no account.',
       '',
       "Accounting Body publishes 2,017 study articles written or reviewed by qualified accountants, 181 practice question sets with 3,963 exam-style questions and worked explanations, timed mock exams, and 7 free courses with 103 lessons. Course progress is kept in the learner's own browser.",
       '',
     ])
     expect(db.getCachedPublishedArticleCount).toHaveBeenCalledWith('ab')
+  })
+
+  it('QF-4a part 2: a qualification switched on in admin joins the summary and the study links, in the list order', async () => {
+    Q.extra = [{ slug: 'us-cpa', kind: 'exam-body', name: 'US CPA', description: 'x', fullName: 'Certified Public Accountant', pathway: [], colour: 'green', shown: true }]
+    try {
+      const { text } = await get('ab')
+      expect(text).toContain('preparing for ACCA, CIMA, ICAEW, AAT and US CPA exams, plus')
+      expect(text).toContain('- [AAT](https://accountingbody.com/study/aat): study notes for AAT students\n- [US CPA](https://accountingbody.com/study/us-cpa): study notes for US CPA students\n- [All articles]')
+      const et = await get('et')
+      expect(et.text).not.toContain('US CPA')
+    } finally {
+      Q.extra = []
+    }
   })
 
   it('exact sections and links, all on accountingbody.com, all real public pages', async () => {

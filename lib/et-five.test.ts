@@ -183,12 +183,13 @@ describe('E9: /search sends the brand in its first HTML', () => {
     const src = read('app/search/page.tsx')
     expect(src).not.toContain("'use client'")
     expect(src).toContain('isEthioTaxHeader(await headers())')
-    expect(src).toContain('<SearchInner isEthioTax={isEthioTax} />')
+    // QF-4a part 2: the qualifications of the admin list go down with the brand.
+    expect(src).toContain('<SearchInner isEthioTax={isEthioTax} qualifications={qualifications} />')
   })
   it('the client part takes the brand as a prop and no longer guesses it after mount', () => {
     const src = read('app/search/SearchClient.tsx')
     expect(src.startsWith("'use client'")).toBe(true)
-    expect(src).toContain('export function SearchInner({ isEthioTax }: { isEthioTax: boolean })')
+    expect(src).toContain('export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALIFICATIONS }: { isEthioTax: boolean; qualifications?: readonly SearchQualification[] })')
     expect(src).not.toContain('setIsEthioTax')
     expect(src).not.toContain("startsWith('x-et-platform=')")
   })

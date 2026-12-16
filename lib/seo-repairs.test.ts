@@ -28,7 +28,8 @@ import * as db from '@/lib/db'
 import { generateMetadata as calculatorsMetadata } from '@/app/calculators/layout'
 ;(globalThis as { React?: unknown }).React = ReactModule
 
-const INTRO = '24 free instant calculators for ACCA, CIMA, ICAEW and AAT students. Results update as you type. No signup required.'
+// QF-4a part 2: the sentence names no qualification (the calculators suit every one).
+const INTRO = '24 free instant calculators for accounting and finance students. Results update as you type. No signup required.'
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 
@@ -38,7 +39,7 @@ describe('/calculators metadata', () => {
   it('Accounting Body: own title (the template adds the brand), the visible intro, unchanged canonical', async () => {
     expect(await calculatorsMetadata()).toEqual({
       title: 'Accounting Calculators',
-      description: '24 free instant calculators for ACCA, CIMA, ICAEW and AAT students. Results update as you type. No signup required.',
+      description: INTRO,
       alternates: { canonical: 'https://accountingbody.com/calculators' },
       openGraph: { url: 'https://accountingbody.com/calculators' },
     })
@@ -48,7 +49,7 @@ describe('/calculators metadata', () => {
     H.map.set('x-et-platform', 'ethiotax')
     expect(await calculatorsMetadata()).toMatchObject({
       title: 'Accounting Calculators',
-      description: '24 free instant calculators for ACCA, CIMA, ETICPA and AAT students. Results update as you type. No signup required.',
+      description: INTRO,
     })
   })
 

@@ -61,7 +61,8 @@ describe('/glossary forwards permanently to /dictionary', () => {
     for (const f of ['app/dictionary/page.tsx', 'app/mock-exams/page.tsx', 'components/layout/Footer.tsx', 'app/sitemaps/pages.xml/route.ts', 'lib/llms-txt.ts']) {
       expect([f, read(f).includes("'/glossary'") || read(f).includes('href="/glossary"') || read(f).includes('/glossary`')]).toStrictEqual([f, false])
     }
-    expect(read('components/layout/Footer.tsx').split("{ label: 'Accounting Dictionary',     href: '/dictionary' },").length - 1).toBe(2)
+    // QF-4a part 2 removed the footer's unused Study, Practice and Resources data: one rendered link left.
+    expect(read('components/layout/Footer.tsx').split("{ label: 'Accounting Dictionary',     href: '/dictionary' },").length - 1).toBe(1)
     expect(read('app/mock-exams/page.tsx')).toContain("{ label: 'Dictionary', href: '/dictionary' },")
   })
 })

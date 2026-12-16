@@ -14,6 +14,7 @@ import { nextOpenSection, shouldCloseOnFocusOut } from '@/lib/nav-disclosure'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { brandName } from '@/lib/brand'
 import { menuPlacement } from '@/lib/menu-placement'
+import { BUILT_IN_EXAM_BODIES, brandQualifications, qualificationFeature, qualificationMenuLinks } from '@/lib/qualification-links'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -87,12 +88,9 @@ const navSections: NavSection[] = [
     groups: [
       {
         title: 'By Qualification',
-        links: [
-          { label: 'ACCA',        href: '/study/acca',     badge: 'Popular', description: 'All 13 ACCA papers covered', noTranslate: true },
-          { label: 'CIMA',        href: '/study/cima',                        description: 'Certificate to Strategic level', noTranslate: true },
-          { label: 'AAT',         href: '/study/aat',                         description: 'Level 2, 3 and 4 coverage', noTranslate: true },
-          { label: 'ICAEW / ACA', href: '/study/icaew',                         description: 'ACA qualification pathway', noTranslate: true },
-        ],
+        // QF-4a part 2 (D525): the admin list's links come from NavigationWrapper;
+        // without them, the built-in list (same rules).
+        links: qualificationMenuLinks(false, brandQualifications(false, BUILT_IN_EXAM_BODIES)),
       },
       {
         title: 'By Subject',
@@ -126,11 +124,7 @@ const navSections: NavSection[] = [
         ],
       },
     ],
-    featured: {
-      label:       'ACCA Study Hub',
-      href:        '/study/acca',
-      description: 'Complete ACCA study notes, question banks, and past papers for all 13 exams.',
-    },
+    featured: qualificationFeature(brandQualifications(false, BUILT_IN_EXAM_BODIES)) ?? undefined,
   },
 
   {
@@ -545,7 +539,7 @@ function MobileMenu({ open, onClose, onSearch, sections, isEthioTax }: { open: b
 
 // ── Main Navigation ───────────────────────────────────────────────────────────
 
-export function Navigation({ studyQualificationLinks, studySubjectLinks, etGetHelpLinks, etCompanyLinks }: { studyQualificationLinks?: NavLink[], studySubjectLinks?: NavLink[], etGetHelpLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } }, etCompanyLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } } }) {
+export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFeature, etGetHelpLinks, etCompanyLinks }: { studyQualificationLinks?: NavLink[], studySubjectLinks?: NavLink[], studyFeature?: NavLink, etGetHelpLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } }, etCompanyLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } } }) {
   const isEthioTax = Boolean(etGetHelpLinks)
   const etCompanySection: NavSection | null = etCompanyLinks ? {
     id: 'company',
@@ -561,6 +555,7 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, etGetHe
         const isET = Boolean(etGetHelpLinks)
         return {
           ...section,
+          featured: studyFeature ?? section.featured,
           groups: section.groups?.map(group => {
             if (group.title === 'By Qualification' && studyQualificationLinks) {
               return { ...group, links: studyQualificationLinks }

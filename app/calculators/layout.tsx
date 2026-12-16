@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { isEthioTax } = await getRequestBrand()
   return {
     title: 'Accounting Calculators',
-    description: brandText(isEthioTax, '24 free instant calculators for ACCA, CIMA, ICAEW and AAT students. Results update as you type. No signup required.'),
+    description: brandText(isEthioTax, '24 free instant calculators for accounting and finance students. Results update as you type. No signup required.'),
     ...ownerCanonical('accountingbody', '/calculators'),
   }
 }

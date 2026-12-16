@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
 import { getRequestBrand } from '@/lib/brand-server'
-import { brandText } from '@/lib/et-wording'
+import { getShownExamBodies } from '@/lib/study-subjects'
+import { brandQualifications } from '@/lib/qualification-links'
 import { PageHeader } from '@/components/page/PageHeader'
 import { EmptyState } from '@/components/page/EmptyState'
+
+const NOT_FOUND_QUALIFICATIONS = 4
 
 export const metadata: Metadata = {
   title: 'Page Not Found',
@@ -11,6 +14,10 @@ export const metadata: Metadata = {
 // PAGE STANDARD (D453/D454): quiet header + the standard empty state.
 export default async function NotFound() {
   const { isEthioTax } = await getRequestBrand()
+  // QF-4a part 2 (D525): the quick links name the first qualifications of the
+  // admin list; at most four, so the seven links (D461) always keep Practice
+  // Questions, Get Help and Study notes (the study hub lists every one).
+  const qualifications = brandQualifications(isEthioTax, await getShownExamBodies()).slice(0, NOT_FOUND_QUALIFICATIONS)
   return (
     <>
       <PageHeader
@@ -33,10 +40,7 @@ export default async function NotFound() {
             action={{ label: 'Go to homepage', href: '/' }}
             linksLabel="Looking for something specific?"
             links={[
-              { label: 'ACCA', href: '/study/acca' },
-              { label: 'CIMA', href: '/study/cima' },
-              { label: brandText(isEthioTax, 'ICAEW'), href: brandText(isEthioTax, '/study/icaew') },
-              { label: 'AAT', href: '/study/aat' },
+              ...qualifications.map(q => ({ label: q.name, href: `/study/${q.slug}` })),
               { label: 'Practice Questions', href: '/practice-questions' },
               { label: 'Get Help', href: '/get-help' },
               { label: 'Study notes', href: '/study' },

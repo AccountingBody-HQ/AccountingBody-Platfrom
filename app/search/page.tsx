@@ -4,10 +4,22 @@
 import { Suspense } from 'react'
 import { headers } from 'next/headers'
 import { isEthioTaxHeader } from '@/lib/brand'
-import { SearchInner } from './SearchClient'
+import { SearchInner, type SearchQualification } from './SearchClient'
+import { getShownExamBodies } from '@/lib/study-subjects'
+import { brandQualifications } from '@/lib/qualification-links'
+import { studyStyle } from '@/lib/study-styles'
 
 export default async function SearchPage() {
   const isEthioTax = isEthioTaxHeader(await headers())
+  // QF-4a part 2 (D525): the "browse by qualification" links and the result
+  // colours follow the admin list (only public fields go to the client part).
+  const examBodies = await getShownExamBodies()
+  const colours = new Map(examBodies.map(b => [b.slug, b.colour]))
+  const qualifications: SearchQualification[] = brandQualifications(isEthioTax, examBodies).map(q => ({
+    slug: q.slug,
+    name: q.name,
+    accent: q.slug === 'eticpa' ? 'bg-[#1A4731]' : studyStyle(q.slug, colours.get(q.slug)).accent,
+  }))
   return (
     <Suspense fallback={
       <div className="bg-navy-950 min-h-screen flex items-center justify-center">
@@ -18,7 +30,7 @@ export default async function SearchPage() {
         </svg>
       </div>
     }>
-      <SearchInner isEthioTax={isEthioTax} />
+      <SearchInner isEthioTax={isEthioTax} qualifications={qualifications} />
     </Suspense>
   )
 }
