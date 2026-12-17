@@ -199,8 +199,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-8"
         style={{ background: 'rgba(201,152,42,0.15)', border: '1px solid rgba(201,152,42,0.3)' }}
       >
-        <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: '#C9982A' }} />
         <span className="text-xs font-semibold uppercase tracking-widest leading-tight" style={{ color: '#C9982A' }}>
+          <span aria-hidden="true">· </span>
           <span className="sm:hidden">Services · Study · Jobs</span>
           <span className="hidden sm:inline">Professional Services · Study · Jobs · አማርኛ · Afaan Oromoo</span>
         </span>
@@ -272,13 +272,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-2xl">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap gap-x-6 gap-y-2 w-full max-w-2xl">
         {[
           jobCountLabel ? `${jobCountLabel} diaspora accounting jobs` : 'Live diaspora accounting jobs',
           qualNames.join(' · '),
           'UK · USA · Canada · UAE · Ethiopia',
         ].map(label => (
-          <span key={label} className="flex items-center gap-1.5 text-xs font-medium text-white/70">
+          <span key={label} className="flex items-center gap-1.5 text-xs font-medium text-white/70 whitespace-nowrap">
             <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="#C9982A" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
             </svg>
@@ -440,7 +440,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <path strokeLinecap="round" d={service.icon} />
             </svg>
           </div>
-          <h3 className="font-display text-navy-950 text-base font-semibold mb-2">{service.title}</h3>
+          <h3 className="font-sans text-navy-950 text-[15px] font-semibold mb-2 leading-snug">{service.title}</h3>
           <p className="text-xs text-slate-500 leading-relaxed flex-1">{service.desc}</p>
           <div className="mt-4 pt-3 border-t border-slate-100">
             <span className="text-xs font-semibold transition-colors" style={{ color: '#1A4731' }}>
@@ -501,11 +501,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           style={{ backgroundColor: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
           <div className="absolute top-0 left-7 right-7 h-[2px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"
             style={{ backgroundColor: '#C9982A' }} />
-          <p className="font-display text-[48px] leading-none font-bold mb-5 opacity-20 text-white" translate="no">{point.number}</p>
-          <h3 className="font-display text-white text-[17px] font-bold mb-3 leading-snug">{point.title}</h3>
+          <h3 className="font-display text-white text-xl mb-3 leading-snug">{point.title}</h3>
           <p className="text-white/70 text-sm leading-relaxed flex-1 mb-6">{point.body}</p>
           <div className="pt-5 border-t border-white/10 flex items-baseline gap-2">
-            <span className="font-display text-2xl font-bold" style={{ color: '#C9982A' }}>{point.stat}</span>
+            <span className="font-display text-2xl" style={{ color: '#C9982A' }}>{point.stat}</span>
             <span className="text-white/70 text-xs font-medium uppercase tracking-wider">{point.statLabel}</span>
           </div>
         </div>
@@ -578,7 +577,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 </svg>
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-navy-950 mb-0.5">{row.title}</h3>
+                <h3 className="font-sans text-sm font-semibold text-navy-950 mb-0.5">{row.title}</h3>
                 <p className="text-sm text-slate-500">{row.body}</p>
               </div>
             </div>
@@ -588,15 +587,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <div className="flex flex-col sm:flex-row gap-3 mt-10">
           <Link
             href="/practice-questions"
-            className="h-12 px-8 inline-flex items-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors"
+            className="h-12 px-8 inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-opacity hover:opacity-90"
             style={{ background: '#1A4731' }}
           >
             Start practising free →
           </Link>
           <Link
             href="/study/eticpa"
-            className="h-12 px-8 inline-flex items-center gap-2 rounded-xl text-sm font-semibold transition-colors"
-            style={{ border: '2px solid #C9982A', color: '#88671c', background: 'transparent' }}
+            className="h-12 px-8 inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors hover:bg-gold-500/10"
+            style={{ border: '2px solid #C9982A', color: '#88671c' }}
           >
             Explore ETICPA →
           </Link>
@@ -636,7 +635,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 {/* ══════════════════════════════════════════════════════
     6. STATS BAR
     ══════════════════════════════════════════════════════ */}
-<section className="bg-slate-50 border-y border-slate-200">
+<section className="bg-white border-b border-slate-200">
   <div className="container-site py-10">
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
       {[
@@ -762,23 +761,31 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <p className="font-display text-xl text-navy-950">Ready to get started?</p>
         <p className="text-sm text-slate-500 mt-1 max-w-sm">Get expert accounting help, practise for your ETICPA or ACCA exams, or find your next accounting role.</p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full sm:w-auto sm:min-w-[520px]">
+      {/* ET-H1: four buttons as on the Accounting Body home; phones criss-cross (Get expert help, Browse jobs / Study, Practice questions) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full sm:w-auto sm:min-w-[640px]">
         <Link
           href="/get-help"
-          className="h-11 flex items-center justify-center text-sm font-semibold rounded-xl text-white transition-colors w-full whitespace-nowrap"
+          className="order-1 h-11 flex items-center justify-center text-sm font-semibold rounded-xl text-white hover:text-white transition-opacity hover:opacity-90 w-full whitespace-nowrap"
           style={{ background: '#1A4731' }}
         >
           Get expert help
         </Link>
         <Link
+          href="/study"
+          className="order-3 sm:order-2 h-11 flex items-center justify-center text-sm font-semibold rounded-xl border border-slate-300 bg-white text-navy-950 hover:border-navy-950 transition-colors w-full whitespace-nowrap"
+        >
+          Study
+        </Link>
+        <Link
           href="/practice-questions"
-          className="h-11 flex items-center justify-center text-sm font-medium rounded-xl border border-slate-300 text-navy-950 hover:border-navy-950 transition-colors w-full whitespace-nowrap"
+          className="order-4 sm:order-3 h-11 flex items-center justify-center text-sm font-semibold rounded-xl text-white hover:text-white transition-opacity hover:opacity-90 w-full whitespace-nowrap"
+          style={{ background: '#1A4731' }}
         >
           Practice questions
         </Link>
         <Link
           href="/jobs/listings"
-          className="h-11 flex items-center justify-center text-sm font-medium rounded-xl border border-slate-300 text-navy-950 hover:border-navy-950 transition-colors w-full whitespace-nowrap"
+          className="order-2 sm:order-4 h-11 flex items-center justify-center text-sm font-semibold rounded-xl border border-slate-300 bg-white text-navy-950 hover:border-navy-950 transition-colors w-full whitespace-nowrap"
         >
           Browse jobs
         </Link>

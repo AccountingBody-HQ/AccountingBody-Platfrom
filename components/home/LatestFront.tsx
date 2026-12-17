@@ -73,7 +73,7 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
   const long = lead.title.length > 70
 
   return (
-    <section className="py-16 md:py-24" style={{ backgroundColor: isEthioTax ? '#F5F0E6' : '#FFF1E5' }} aria-labelledby={headingId}>
+    <section className="py-16 md:py-24" style={{ backgroundColor: '#F5F0E6' }} aria-labelledby={headingId}>
       <div className="container-site">
         <DoubleRule rule={rule} />
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 pt-6 pb-5">

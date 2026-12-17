@@ -47,9 +47,9 @@ describe('heading outline', () => {
       ['components/layout/Footer.tsx', 'h2', 'font-display text-white text-lg mb-1.5', 1],
       ['components/layout/Footer.tsx', 'h3', 'text-xs font-semibold text-white/70 uppercase tracking-widest mb-4', 1],
       ['app/page.tsx', 'h2', 'font-display text-white text-lg mt-1 leading-snug', 4],
-      ['app/page.tsx', 'h3', 'text-sm font-semibold text-navy-950 mb-0.5', 1],
-      // HR-2 (D584): on the Accounting Body home these small headings use the body font, so the display font is not drawn in a faked bold
-      ['app/page.tsx', 'h3', 'font-sans text-sm font-semibold text-navy-950 mb-0.5', 1],
+      // HR-2 (D584) and ET-H1 (D593): on both homes these small headings use the body font, so the display font is not drawn in a faked bold
+      ['app/page.tsx', 'h3', 'text-sm font-semibold text-navy-950 mb-0.5', 0],
+      ['app/page.tsx', 'h3', 'font-sans text-sm font-semibold text-navy-950 mb-0.5', 2],
       ['app/page.tsx', 'h3', 'font-sans font-semibold text-navy-950 mb-1 text-[15px] leading-snug', 1],
       ['app/free-courses/page.tsx', 'h2', 'font-semibold text-navy-950 text-sm mb-1', 1],
       ['app/free-courses/page.tsx', 'h2', 'font-display text-base text-navy-950 leading-snug mb-2 group-hover:text-navy-700 transition-colors flex-1', 1],

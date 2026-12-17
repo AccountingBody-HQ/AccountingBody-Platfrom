@@ -74,9 +74,10 @@ describe('home revamp (Accounting Body)', () => {
     expect(links).toEqual([['/jobs/listings', 'Browse jobs', 'solid'], ['/study', 'Study', 'outline'], ['/practice-questions', 'Practice questions', 'solid'], ['/get-help', 'Get help', 'outline']])
   })
 
-  it('Latest: FT pink on Accounting Body, the old paper on EthioTax; titles keep their ink on hover', async () => {
+  it('Latest: warm paper on both brands (LC-1, D591; was FT pink on Accounting Body); titles keep their ink on hover', async () => {
     const ab = await home('', FIVE)
-    expect(ab).toContain('background-color:#FFF1E5')
+    expect(ab).toContain('background-color:#F5F0E6')
+    expect(ab).not.toContain('#FFF1E5')
     expect(ab).toContain('text-navy-950 transition-colors hover:text-navy-950 hover:underline decoration-gold-500')
     const et = await home('ethiotax', FIVE)
     expect(et).toContain('background-color:#F5F0E6')
