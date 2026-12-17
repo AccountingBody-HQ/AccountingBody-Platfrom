@@ -76,11 +76,9 @@ const outsideEtBlock = () => css.replace(etBlock(), '')
 describe('F1: home role cards (Accounting Body)', () => {
   const home = read('app/page.tsx')
   const ROW = '<div className="flex md:max-[786px]:flex-wrap items-start justify-between gap-3 mb-3">'
-  it('the badge row wraps only from 768 to 786 px, where it widened the page', () => {
-    const i = home.indexOf(ROW)
-    expect(i).toBeGreaterThan(-1)
-    expect(home.split(ROW).length - 1).toBe(1)
-    expect(home.slice(i, i + 400)).toContain('shrink-0 whitespace-nowrap bg-slate-100 text-slate-600')
+  it('the role cards left the home with the live-jobs strip (HR-1, D581), so the badge row is gone', () => {
+    // was: the badge row wraps only from 768 to 786 px, where it widened the page
+    expect(home.split(ROW).length - 1).toBe(0)
   })
   it('no unbounded flex-wrap on that row (it would wrap the badge at desktop widths too)', () => {
     expect(home).not.toContain('<div className="flex flex-wrap items-start justify-between gap-3 mb-3">')

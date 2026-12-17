@@ -66,17 +66,18 @@ export function pillColumns(n: number): string {
   return COLS[Math.min(Math.max(c, 1), 5)]
 }
 
-/** The hero card's qualification pills: equal, clickable, each opening that qualification's practice questions. */
-export function QualificationPills({ quals }: { quals: readonly HomeQualification[] }) {
+/** The hero card's qualification pills: equal, clickable, each opening that qualification's practice questions
+ * (EthioTax home) or, with to="study", that qualification's study home /study/<slug> (Accounting Body home, D579). */
+export function QualificationPills({ quals, to = 'practice' }: { quals: readonly HomeQualification[]; to?: 'practice' | 'study' }) {
   return (
     <ul className={`grid ${pillColumns(quals.length)} gap-2`}>
       {quals.map(q => (
         <li key={q.slug}>
           <Link
-            href={`/practice-questions?qualification=${q.slug}`}
+            href={to === 'study' ? `/study/${q.slug}` : `/practice-questions?qualification=${q.slug}`}
             className={`flex items-center justify-center h-11 rounded-xl text-[11px] sm:text-xs font-bold tracking-wide ${q.style.badgeBg} ${q.style.badgeText} ring-1 ring-white/10 transition-all hover:-translate-y-0.5 hover:ring-2 hover:ring-gold-500 focus-visible:ring-2 focus-visible:ring-gold-500`}
             translate="no"
-            aria-label={`${q.name} practice questions`}
+            aria-label={to === 'study' ? `${q.name}: study notes and practice questions` : `${q.name} practice questions`}
           >
             {q.name}
           </Link>

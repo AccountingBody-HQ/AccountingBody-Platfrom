@@ -249,10 +249,10 @@ describe('small fixes (ET-3)', () => {
   })
   it('C1: the home role-card header row wraps instead of widening the page', () => {
     const home = read('app/page.tsx')
-    // ET-3b (F1): the wrap is bounded to 768-786 px, the widths where the row widened the page.
-    const i = home.indexOf('<div className="flex md:max-[786px]:flex-wrap items-start justify-between gap-3 mb-3">')
-    expect(i).toBeGreaterThan(-1)
-    expect(home.slice(i, i + 400)).toContain('shrink-0 whitespace-nowrap bg-slate-100 text-slate-600')
+    // ET-3b (F1): the wrap was bounded to 768-786 px. HR-1 (D581): the role cards left the home with the
+    // live-jobs strip, so the row is gone; no unbounded wrap came back.
+    expect(home).not.toContain('<div className="flex md:max-[786px]:flex-wrap items-start justify-between gap-3 mb-3">')
+    expect(home).not.toContain('<div className="flex flex-wrap items-start justify-between gap-3 mb-3">')
   })
   it('C6: the two unused files are retired; /icon.svg is still served by app/icon.svg', () => {
     expect(existsSync(join(root, 'public/icon.svg'))).toBe(false)

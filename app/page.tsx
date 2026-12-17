@@ -36,6 +36,45 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
+// Home revamp (D579): the section under the hero leads to the three menu
+// sections that had no home section (Firms & Freelancers, Global Payroll,
+// Get Help). Words from the menu's own descriptions.
+const HOME_SERVICES = [
+  {
+    section: 'Firms & Freelancers',
+    title: 'Join a verified professional network',
+    text: 'For accounting firms and freelance professionals: we match verified experts with the clients who need them. We review every application.',
+    links: [
+      { label: 'Apply to join', href: '/firms-freelancers/join' },
+      { label: 'How it works', href: '/firms-freelancers' },
+      { label: 'Explore freelancing', href: '/freelancing-pathways' },
+    ],
+    cta: { label: 'Apply to join our network →', href: '/firms-freelancers/join' },
+  },
+  {
+    section: 'Global Payroll',
+    title: 'Payroll in any country, one engagement',
+    text: 'Entity set-up, multi-country payroll, compliance and reporting, and support for Employer of Record providers. Any jurisdiction welcome.',
+    links: [
+      { label: 'Global payroll management', href: '/global-payroll/global-payroll-management' },
+      { label: 'Multi-country payroll', href: '/global-payroll/multi-country-payroll' },
+      { label: 'Payroll compliance and reporting', href: '/global-payroll/payroll-compliance' },
+    ],
+    cta: { label: 'Submit a global payroll brief →', href: '/global-payroll' },
+  },
+  {
+    section: 'Get Help',
+    title: 'Get matched to the right accountant',
+    text: 'Tax advice, bookkeeping, payroll and financial planning. Tell us what you need and we find the right professional for you.',
+    links: [
+      { label: 'Tax advice', href: '/get-help/tax-advice' },
+      { label: 'Bookkeeping', href: '/get-help/bookkeeping' },
+      { label: 'Financial planning', href: '/get-help/financial-planning' },
+    ],
+    cta: { label: 'Get matched to an expert →', href: '/get-help' },
+  },
+] as const
+
 function EmailSignupSection({ isEthioTax = false }: { isEthioTax?: boolean }) {
   return (
     <section className="section-navy section relative overflow-hidden">
@@ -899,22 +938,22 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}
               >
                 <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Practice Questions</p>
+                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Practice Questions and Study Notes</p>
                   <h2 className="font-display text-white text-lg mt-1 leading-snug">Exam-standard questions</h2>
                 </div>
 
                 <div className="flex flex-col justify-center gap-3 p-5 flex-1">
-                  <QualificationPills quals={quals} />
+                  <QualificationPills quals={quals} to="study" />
                   <p className="text-white/70 text-xs leading-snug">Choose a qualification — free study notes, practice questions and mock exams. No account needed.</p>
                 </div>
 
                 <div className="px-5 pb-5">
                   <Link
-                    href="/practice-questions"
+                    href="/study"
                     className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
                     style={{ border: '1.5px solid rgba(212,160,23,0.5)', color: '#C9982A', background: 'transparent' }}
                   >
-                    Start practising free →
+                    Start studying and practising free →
                   </Link>
                 </div>
               </div>
@@ -927,73 +966,55 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </section>
 
       {/* ════════════════════════════════════════════════════════════════
-          2. JOBS PILLAR STRIP
+          2. PROFESSIONAL SERVICES (home revamp, D579): the three menu
+          sections that had no home section — Firms & Freelancers,
+          Global Payroll, Get Help
           ════════════════════════════════════════════════════════════════ */}
-      <section className="bg-white border-b border-slate-100">
-        <div className="container-site py-12 md:py-14">
-
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-            <div>
-              <span className="eyebrow mb-2 block">Live Accounting &amp; Finance Jobs</span>
-              <h2 className="section-title">New roles updated daily</h2>
-              <p className="text-slate-500 text-base mt-2 max-w-xl">
-                Permanent, contract and temporary roles across the UK and internationally. Filtered to accounting and finance only.
-              </p>
+      <section className="section bg-white border-b border-slate-100">
+        <div className="container-site">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end mb-10 md:mb-14">
+            <div className="lg:col-span-7">
+              <span className="eyebrow mb-3 block">Professional services</span>
+              <h2 className="section-title">Expert support for firms, finance teams and professionals</h2>
             </div>
-            <Link
-              href="/jobs/listings"
-              className="flex items-center gap-1.5 text-sm font-semibold text-navy-700 hover:text-gold-600 transition-colors whitespace-nowrap"
-            >
-              Browse all jobs →
-            </Link>
+            <p className="lg:col-span-5 text-slate-500 text-lg leading-relaxed">
+              Join our network, run payroll in any country, or get matched to the right accountant — three ways to work with Accounting Body.
+            </p>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {[
-              {
-                title: 'Financial Accountant',
-                descriptor: 'Permanent and contract roles across industry and practice',
-                slug: 'financial+accountant',
-              },
-              {
-                title: 'Management Accountant',
-                descriptor: 'Industry and practice roles from part-qualified to senior level',
-                slug: 'management+accountant',
-              },
-              {
-                title: 'Tax Manager',
-                descriptor: 'In-house and practice tax roles across all sectors and geographies',
-                slug: 'tax+manager',
-              },
-            ].map(job => (
-              <Link
-                key={job.title}
-                href={`/jobs/listings?role=${job.slug}`}
-                className="rounded-xl border border-slate-200 p-5 bg-white hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group cursor-pointer flex flex-col"
-              >
-                <div className="flex md:max-[786px]:flex-wrap items-start justify-between gap-3 mb-3">
-                  <span className="font-display text-navy-950 text-base font-semibold leading-snug">{job.title}</span>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap bg-slate-100 text-slate-600">
-                    Accounting &amp; Finance
-                  </span>
-                </div>
-                <p className="text-sm text-slate-500 leading-relaxed flex-1">{job.descriptor}</p>
-                <div className="flex items-center gap-1.5 mt-4">
-                  <svg className="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                  <span className="text-xs text-slate-500">Global</span>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100">
-                  <span className="text-xs font-semibold text-navy-700 group-hover:text-gold-600 transition-colors">
-                    Search roles →
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-
-
+          <ol className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-6">
+            {HOME_SERVICES.map((s, i) => {
+              const dark = i === 1
+              return (
+                <li key={s.section} className={`group relative flex flex-col rounded-2xl overflow-hidden border transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${dark ? 'bg-navy-950 border-navy-950' : 'bg-white border-slate-200'}`}>
+                  <div className="h-1 bg-gold-500" aria-hidden="true" />
+                  <div className="flex flex-col flex-1 p-7 md:p-8">
+                    <div className="flex items-baseline justify-between mb-6">
+                      <span className={`text-xs font-bold uppercase tracking-widest ${dark ? 'text-gold-400' : 'text-gold-600'}`}>{s.section}</span>
+                      <span className={`font-display text-4xl leading-none ${dark ? 'text-white/15' : 'text-navy-950/10'}`} aria-hidden="true">{`0${i + 1}`}</span>
+                    </div>
+                    <h3 className={`font-display text-2xl leading-snug mb-3 ${dark ? 'text-white' : 'text-navy-950'}`}>{s.title}</h3>
+                    <p className={`text-sm leading-relaxed mb-6 ${dark ? 'text-white/75' : 'text-slate-500'}`}>{s.text}</p>
+                    <ul className={`mb-8 divide-y ${dark ? 'divide-white/10 border-y border-white/10' : 'divide-slate-100 border-y border-slate-100'}`}>
+                      {s.links.map(l => (
+                        <li key={l.href}>
+                          <Link href={l.href} className={`flex items-center justify-between py-3 text-sm font-medium transition-colors ${dark ? 'text-white/90 hover:text-gold-400' : 'text-navy-950 hover:text-gold-600'}`}>
+                            {l.label}
+                            <span aria-hidden="true">→</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                    <Link
+                      href={s.cta.href}
+                      className={`mt-auto inline-flex items-center justify-center h-11 px-6 rounded-xl text-sm font-semibold transition-colors ${dark ? 'bg-gold-500 text-navy-950 hover:bg-gold-400' : 'bg-navy-950 text-white hover:bg-navy-900'}`}
+                    >
+                      {s.cta.label}
+                    </Link>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
         </div>
       </section>
 
@@ -1200,9 +1221,40 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
 
       {/* ════════════════════════════════════════════════════════════════
-          4. PRACTICE QUESTIONS PILLAR
+          5. LATEST FROM … (LF-3, D513)
+          ════════════════════════════════════════════════════════════════ */}
+      <LatestFront items={latestFront.items} news={latestFront.news} isEthioTax={isEthioTax} now={now} />
+
+      {/* ════════════════════════════════════════════════════════════════
+          9. QUALIFICATION PATHWAYS
           ════════════════════════════════════════════════════════════════ */}
       <section className="section bg-white">
+        <div className="container-site">
+
+          <div className="max-w-2xl mb-12">
+            <span className="eyebrow mb-3 block">Qualification Pathways</span>
+            <h2 className="section-title mb-4">Choose your qualification</h2>
+            <p className="text-slate-500 text-lg leading-relaxed">
+              Full coverage from foundation to strategic level. Select your qualification
+              to explore study notes, practice questions, and exam resources.
+            </p>
+          </div>
+
+          <PathwayGroups quals={quals} grouped />
+
+          <p className="text-xs text-slate-500 border-t border-slate-100 pt-5">
+            Accounting Body is an independent study platform and is not affiliated with,
+            endorsed by, or connected to the bodies that award <QualificationNames names={qualNames} />. These names are used
+            solely to identify the qualifications our study materials are designed to support.
+          </p>
+
+        </div>
+      </section>
+
+      {/* ════════════════════════════════════════════════════════════════
+          4. PRACTICE QUESTIONS PILLAR
+          ════════════════════════════════════════════════════════════════ */}
+      <section className="section bg-slate-50">
         <div className="container-site">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
 
@@ -1295,37 +1347,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </section>
 
       {/* ════════════════════════════════════════════════════════════════
-          5. LATEST FROM … (LF-3, D513)
-          ════════════════════════════════════════════════════════════════ */}
-      <LatestFront items={latestFront.items} news={latestFront.news} isEthioTax={isEthioTax} now={now} />
-
-      {/* ════════════════════════════════════════════════════════════════
-          9. QUALIFICATION PATHWAYS
-          ════════════════════════════════════════════════════════════════ */}
-      <section className="section bg-slate-50">
-        <div className="container-site">
-
-          <div className="max-w-2xl mb-12">
-            <span className="eyebrow mb-3 block">Qualification Pathways</span>
-            <h2 className="section-title mb-4">Choose your qualification</h2>
-            <p className="text-slate-500 text-lg leading-relaxed">
-              Full coverage from foundation to strategic level. Select your qualification
-              to explore study notes, practice questions, and exam resources.
-            </p>
-          </div>
-
-          <PathwayGroups quals={quals} grouped />
-
-          <p className="text-xs text-slate-500 border-t border-slate-100 pt-5">
-            Accounting Body is an independent study platform and is not affiliated with,
-            endorsed by, or connected to the bodies that award <QualificationNames names={qualNames} />. These names are used
-            solely to identify the qualifications our study materials are designed to support.
-          </p>
-
-        </div>
-      </section>
-
-      {/* ════════════════════════════════════════════════════════════════
           10. TRUST & AUTHORITY
           ════════════════════════════════════════════════════════════════ */}
         <section className="section bg-white">
@@ -1342,6 +1363,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         {[
           {
             title: 'Live accounting and finance jobs',
+            href: '/jobs',
             body: 'Updated daily. Filtered to accounting and finance only — no irrelevant roles, no noise. Search by role, location and contract type.',
             icon: (
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1351,6 +1373,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           },
           {
             title: 'Managed placement — not just a job board',
+            href: '/jobs/how-it-works',
             body: 'Register and our team personally matches you to permanent and contract roles. You never deal with employers directly. Every placement carries a 90-day guarantee.',
             icon: (
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1360,10 +1383,21 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           },
           {
             title: 'Exam-standard practice questions',
+            href: '/practice-questions',
             body: <>Question banks for <QualificationNames names={qualNames} />. Instant marking with full worked explanations. Free to start — no credit card required.</>,
             icon: (
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
+            ),
+          },
+          {
+            title: 'Free study notes and courses',
+            href: '/study',
+            body: 'Study notes, worked examples and structured courses for every qualification on the site. Always free, no account needed.',
+            icon: (
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeWidth="2" d="M12 6.253v13M12 6.253C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
             ),
           },
@@ -1382,7 +1416,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               {point.icon}
             </div>
             <div>
-              <h3 className="font-semibold text-navy-950 mb-1 text-sm">{point.title}</h3>
+              <h3 className="font-semibold text-navy-950 mb-1 text-sm">
+                {'href' in point && point.href ? (
+                  <Link href={point.href} className="inline-flex items-center gap-1.5 hover:text-gold-600 underline-offset-4 hover:underline transition-colors">
+                    {point.title}<span aria-hidden="true">→</span>
+                  </Link>
+                ) : point.title}
+              </h3>
               <p className="text-sm text-slate-500 leading-relaxed">{point.body}</p>
             </div>
           </div>
@@ -1449,9 +1489,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div>
               <p className="font-display text-xl text-navy-950">Ready to get started?</p>
-              <p className="text-sm text-slate-500 mt-1 max-w-sm">Find your next role, practise your exams, or engage our professional services team.</p>
+              <p className="text-sm text-slate-500 mt-1 max-w-sm">Find your next role, study and practise for your exams, or engage our professional services team.</p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full sm:w-auto sm:min-w-[520px]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full sm:w-auto sm:min-w-[640px]">
               <Link
                 href="/jobs/listings"
                 className="h-11 flex items-center justify-center text-sm font-semibold rounded-xl bg-navy-950 text-white hover:bg-navy-900 transition-colors w-full whitespace-nowrap"
@@ -1459,8 +1499,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 Browse jobs
               </Link>
               <Link
-                href="/practice-questions"
+                href="/study"
                 className="h-11 flex items-center justify-center text-sm font-medium rounded-xl border border-slate-300 text-navy-950 hover:border-navy-950 transition-colors w-full whitespace-nowrap"
+              >
+                Study
+              </Link>
+              <Link
+                href="/practice-questions"
+                className="h-11 flex items-center justify-center text-sm font-semibold rounded-xl bg-navy-950 text-white hover:bg-navy-900 transition-colors w-full whitespace-nowrap"
               >
                 Practice questions
               </Link>
