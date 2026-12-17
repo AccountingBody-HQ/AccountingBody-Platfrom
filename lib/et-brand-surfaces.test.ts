@@ -76,15 +76,16 @@ function etBlock(): string {
 describe('one server-rendered brand mechanism (ET-3)', () => {
   it('the root layout marks only the EthioTax <html>', () => {
     const layout = read('app/layout.tsx')
-    expect(layout).toContain(`<html lang="en-GB" className="scroll-smooth" data-brand={isEthioTax ? 'ethiotax' : undefined}>`)
+    // SR-1 (D588): no smooth-scroll class on <html>, so the Back button returns at once to where the visitor was
+    expect(layout).toContain(`<html lang="en-GB" data-brand={isEthioTax ? 'ethiotax' : undefined}>`)
     expect((layout.match(/<html\b/g) || []).length).toBe(1)
     // React leaves an undefined attribute out, so the Accounting Body tag is byte-identical to before.
     const tag = (b: string | undefined) => {
-      const html = renderToStaticMarkup(createElement('html', { lang: 'en-GB', className: 'scroll-smooth', 'data-brand': b }))
+      const html = renderToStaticMarkup(createElement('html', { lang: 'en-GB', 'data-brand': b }))
       return (html.match(/<html[^>]*>/) || [''])[0]
     }
-    expect(tag(undefined)).toBe('<html lang="en-GB" class="scroll-smooth">')
-    expect(tag('ethiotax')).toBe('<html lang="en-GB" class="scroll-smooth" data-brand="ethiotax">')
+    expect(tag(undefined)).toBe('<html lang="en-GB">')
+    expect(tag('ethiotax')).toBe('<html lang="en-GB" data-brand="ethiotax">')
   })
 
   it('maps every navy surface class to the EthioTax green, backgrounds only', () => {

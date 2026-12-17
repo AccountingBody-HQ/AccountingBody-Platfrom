@@ -118,7 +118,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const footerQualifications = publicQualificationRows(examBodies)
 
   return (
-      <html lang="en-GB" className="scroll-smooth" data-brand={isEthioTax ? 'ethiotax' : undefined}>
+      <html lang="en-GB" data-brand={isEthioTax ? 'ethiotax' : undefined}>
         <head>
           {process.env.NEXT_PUBLIC_ADSENSE_ID && (
             <>
