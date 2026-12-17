@@ -63,6 +63,9 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
   const site = isEthioTax ? 'EthioTax' : 'Accounting Body'
   const headingId = isEthioTax ? 'home-articles-et-heading' : 'home-articles-ab-heading'
   const ink = isEthioTax ? 'text-[#1A4731]' : 'text-navy-950'
+  // Home revamp (D579): a title keeps its ink on hover (the global link hover would turn it gold-brown, which blends
+  // into the paper); the thick gold underline is the hover cue.
+  const inkHover = isEthioTax ? 'hover:text-[#1A4731]' : 'hover:text-navy-950'
   const rule = isEthioTax ? 'border-[#1A4731]' : 'border-navy-950'
   const allLabel = news ? 'All news and updates' : 'All study notes'
   const leadDate = frontDate(lead.published_at)
@@ -70,7 +73,7 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
   const long = lead.title.length > 70
 
   return (
-    <section className="py-16 md:py-24" style={{ backgroundColor: '#F5F0E6' }} aria-labelledby={headingId}>
+    <section className="py-16 md:py-24" style={{ backgroundColor: isEthioTax ? '#F5F0E6' : '#FFF1E5' }} aria-labelledby={headingId}>
       <div className="container-site">
         <DoubleRule rule={rule} />
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 pt-6 pb-5">
@@ -89,7 +92,7 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
           <div className="lg:col-span-8 lg:row-start-1 pt-9 lg:pr-12">
             {lead.category_title ? <p className={FLY}>{lead.category_title}</p> : null}
             <h3 className={`font-display ${ink} mt-3 leading-[1.06] ${long ? 'text-[1.9rem] md:text-[2.6rem] max-w-[24ch]' : 'text-[2.1rem] md:text-[3.25rem] max-w-[19ch]'}`} style={{ letterSpacing: '-0.018em' }}>
-              <Link href={resolveArticlePath(lead)} className={`${ink} transition-colors hover:text-gold-600 hover:underline decoration-gold-500 decoration-[3px] underline-offset-[7px]`}>{lead.title}</Link>
+              <Link href={resolveArticlePath(lead)} className={`${ink} transition-colors ${inkHover} hover:underline decoration-gold-500 decoration-[3px] underline-offset-[7px]`}>{lead.title}</Link>
             </h3>
             {lead.excerpt ? <p className="mt-5 text-[1.15rem] md:text-[1.25rem] leading-relaxed text-slate-700 max-w-[52ch] line-clamp-3">{lead.excerpt}</p> : null}
             {leadMeta ? <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.16em] text-slate-600">{leadMeta}</p> : null}
@@ -108,7 +111,7 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
                       <div>
                         {a.category_title ? <p className={FLY}>{a.category_title}</p> : null}
                         <h4 className={`font-display ${ink} mt-1.5 text-[1.12rem] leading-snug`}>
-                          <Link href={resolveArticlePath(a)} className={`${ink} transition-colors hover:text-gold-600 hover:underline decoration-gold-500 decoration-2 underline-offset-4`}>{a.title}</Link>
+                          <Link href={resolveArticlePath(a)} className={`${ink} transition-colors ${inkHover} hover:underline decoration-gold-500 decoration-2 underline-offset-4`}>{a.title}</Link>
                         </h4>
                         {stamp ? <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-600">{stamp}</p> : null}
                       </div>
@@ -132,7 +135,7 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
                     <div key={a.id} className={i === 0 ? 'sm:pr-6' : i === 1 ? 'sm:px-6' : 'sm:pl-6'}>
                       {a.category_title ? <p className={FLY}>{a.category_title}</p> : null}
                       <h4 className={`font-display ${ink} mt-2 text-[1.3rem] leading-[1.2]`}>
-                        <Link href={resolveArticlePath(a)} className={`${ink} transition-colors hover:text-gold-600 hover:underline decoration-gold-500 decoration-2 underline-offset-4`}>{a.title}</Link>
+                        <Link href={resolveArticlePath(a)} className={`${ink} transition-colors ${inkHover} hover:underline decoration-gold-500 decoration-2 underline-offset-4`}>{a.title}</Link>
                       </h4>
                       {a.excerpt ? <p className="mt-2.5 text-[0.95rem] leading-relaxed text-slate-600 line-clamp-3">{a.excerpt}</p> : null}
                       {date ? <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-slate-600">{date}</p> : null}

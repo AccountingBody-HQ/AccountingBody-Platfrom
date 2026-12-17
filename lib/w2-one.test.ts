@@ -91,6 +91,8 @@ describe('EthioTax phone menu and the WhatsApp button', () => {
 describe('Accounting Body home page (D464)', () => {
   it('the three repeated sections are gone; the rest stays', () => {
     for (const gone of ['The Full Platform', 'Three ways Accounting Body works for you', 'const pillars', 'const howItWorks', 'const stats = [', 'getCachedPublishedArticleCount', 'getCachedPublishedQuestionCount']) expect(home).not.toContain(gone)
-    for (const kept of ['New roles updated daily', 'Choose your qualification', 'Jobs, placement and practice', '<LatestFront ', 'What our clients say']) expect(home).toContain(kept)
+    // home revamp (D581): the live-jobs strip gave way to the Professional services section
+    expect(home).not.toContain('New roles updated daily')
+    for (const kept of ['Expert support for firms, finance teams and professionals', 'Choose your qualification', 'Jobs, placement and practice', '<LatestFront ', 'What our clients say']) expect(home).toContain(kept)
   })
 })

@@ -63,8 +63,9 @@ describe('the home page follows the list', () => {
   it('Accounting Body: every qualification of the list, linked, grouped by market; ® on the Latest heading', async () => {
     const html = await home('', FIVE)
     for (const slug of ['acca', 'cima', 'icaew', 'aat', 'us-cpa']) {
-      expect(count(html, new RegExp(`href="/practice-questions\\?qualification=${slug}"`, 'g'))).toBe(2) // hero pill + question bank row
-      expect(html).toContain(`href="/study/${slug}"`)
+      // home revamp (D581): the hero pill opens the qualification's study home; the question bank row keeps practice
+      expect(count(html, new RegExp(`href="/practice-questions\\?qualification=${slug}"`, 'g'))).toBe(1) // question bank row
+      expect(count(html, new RegExp(`href="/study/${slug}"`, 'g'))).toBe(2) // hero pill + pathway card
     }
     expect(html).toContain('>United States<')
     expect(html).toContain('>UK &amp; International<')
