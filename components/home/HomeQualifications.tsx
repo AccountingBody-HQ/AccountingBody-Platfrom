@@ -140,9 +140,9 @@ function PathwayCard({ q }: { q: HomeQualification }) {
             </li>
           ))}
         </ul>
-        <span className={`flex items-center gap-1.5 text-xs font-semibold ${q.style.badgeText} group-hover:gap-2.5 transition-all`}>
-          Browse <span translate="no">{q.name}</span> notes
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <span className={`flex items-center gap-1.5 text-xs font-semibold ${q.style.badgeText}`}>
+          <span>Browse <span translate="no">{q.name}</span> notes</span>
+          <svg className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
           </svg>
         </span>
@@ -179,7 +179,7 @@ export function PathwayGroups({ quals, grouped }: { quals: readonly HomeQualific
           return (
             <section key={g.market} className={`flex flex-col ${wide ? 'lg:col-span-2' : ''}`} aria-label={g.label}>
               <div className="mb-4 pb-3 border-b-2 border-navy-950 flex items-baseline justify-between gap-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-[0.18em] text-navy-950">{g.label}</h3>
+                <h3 className="font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-navy-950 whitespace-nowrap">{g.label}</h3>
                 {g.market && MARKET_LINE[g.market] ? <p className="text-xs text-slate-600 text-right">{MARKET_LINE[g.market]}</p> : null}
               </div>
               <div className={`grid grid-cols-1 sm:grid-cols-2 ${wide ? 'lg:grid-cols-2' : 'lg:grid-cols-1'} gap-5 flex-1`}>

@@ -194,7 +194,9 @@
     transition: color var(--transition-fast);
   }
 
-  a:hover {
+  /* HR-2: zero-weight selector, so a link's own colour classes (a button's
+     white or navy text) win over this default hover colour. */
+  :where(a):hover {
     color: var(--color-gold-600);
   }
 

@@ -99,7 +99,7 @@ export default function AccountingBookkeepingPage() {
           <nav className="flex items-center gap-2 text-sm mb-6">
             <a href="/" style={{ color: '#e8b030' }}>Home</a>
             <span className="text-green-200 mx-1">›</span>
-            <a href="/get-help" className="text-green-200">Services</a>
+            <a href="/get-help" className="text-green-200 hover:text-white transition-colors">Services</a>
             <span className="text-green-200 mx-1">›</span>
             <span className="text-white/70">Accounting & Bookkeeping</span>
           </nav>
