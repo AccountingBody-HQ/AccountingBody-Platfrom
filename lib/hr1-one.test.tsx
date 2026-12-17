@@ -83,6 +83,6 @@ describe('home revamp (Accounting Body)', () => {
     expect(et).toContain('background-color:#F5F0E6')
     expect(et).not.toContain('#FFF1E5')
     expect(et).not.toContain('Expert support for firms, finance teams and professionals')
-    expect(et).toContain('practice-questions?qualification=') // the EthioTax hero pills keep their practice links (D579)
+    expect(et).toContain('practice-questions?qualification=') // the EthioTax question-bank rows keep their practice links; the hero pills lead to /study/<slug> since ET-H2 (D596)
   })
 })

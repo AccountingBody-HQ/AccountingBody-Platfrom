@@ -118,7 +118,7 @@ describe('migration 0046', () => {
     const rows = lines.filter(l => l.startsWith('| `0046_bookkeeping_lesson_addresses.sql` |'))
     expect(rows).toHaveLength(1)
     expect(lines[lines.indexOf(rows[0]) - 1].startsWith('| `0045_article_regions.sql` |')).toBe(true)
-    expect(rows[0]).toContain('(D570, D575)')
+    expect(rows[0]).toContain('(D570, D575, D576)') // ET-H2: the row now says when Part B really ran (D576)
   })
   it('Part B is the proven text', () => {
     expect(createHash('sha256').update(partB(FILE)).digest('hex').slice(0, 16)).toBe('71d2d68ed21deaed')

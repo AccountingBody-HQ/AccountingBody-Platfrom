@@ -161,7 +161,8 @@ describe('the screens and the import route use the list', () => {
 describe('S-1b review items fixed as we go (S-1c)', () => {
   it('the top letter row is a labelled nav too, so screen readers can tell the two rows apart', () => {
     const page = read('app', 'study', '[category]', 'page.tsx')
-    expect(page).toContain('<nav aria-label="Letters, top" className="sticky top-16 z-20 bg-white border-b border-slate-200 shadow-sm">')
+    // ET-H2 (D597): the top row also carries id="letters" (the subject pages' list anchor) and scroll-mt-16
+    expect(page).toContain('<nav id="letters" aria-label="Letters, top" className="scroll-mt-16 sticky top-16 z-20 bg-white border-b border-slate-200 shadow-sm">')
     expect(page).toContain('<nav aria-label="Letters" className="bg-white border-t border-slate-200">')
     expect(page).not.toContain('<div className="sticky top-16')
   })
