@@ -62,7 +62,7 @@ describe('home revamp (Accounting Body)', () => {
   it('Why Accounting Body: the point titles are links, and a study point', async () => {
     const html = await home('', FIVE)
     for (const [h, t] of [['/jobs', 'Live accounting and finance jobs'], ['/jobs/how-it-works', 'Managed placement — not just a job board'], ['/practice-questions', 'Exam-standard practice questions'], ['/study', 'Free study notes and courses']]) {
-      expect(html, t).toMatch(new RegExp(`href="${h}"[^>]*>${t}<span aria-hidden="true">→</span></a>`))
+      expect(html, t).toMatch(new RegExp(`href="${h}"[^>]*>${t}<span aria-hidden="true"[^>]*>→</span></a>`))
     }
     expect(html).toContain('Trusted since 2018</h3>')
   })

@@ -819,12 +819,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="lg:col-span-1">
 
             <div
-              className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-full mb-8"
+              className="inline-flex items-center px-3 py-1.5 rounded-full mb-8"
               style={{ background: 'rgba(212,160,23,0.12)', border: '1px solid rgba(212,160,23,0.2)' }}
             >
-              <div className="w-1.5 h-1.5 rounded-full bg-gold-400" />
+              {/* HR-2: the leading dot is the same glyph as the dots between the words, so all four are equal */}
               <span className="text-xs font-semibold text-gold-400 uppercase tracking-widest">
-                Jobs · Study · Practice · Services
+                <span aria-hidden="true">· </span>Jobs · Study · Practice · Services
               </span>
             </div>
 
@@ -854,9 +854,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
             <HomepageJobSearch />
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-6 w-full max-w-2xl">
-              {['Live job listings', 'Free notes and practice questions', 'No account needed to learn'].map(label => (
-                <span key={label} className="flex items-center gap-1.5 text-xs font-medium text-white/70">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-x-6 gap-y-2 mt-6 w-full max-w-2xl">
+              {['Live job listings', 'Notes and practice questions', 'No account needed to learn'].map(label => (
+                <span key={label} className="flex items-center gap-1.5 text-xs font-medium text-white/70 whitespace-nowrap">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="#C9982A" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                   </svg>
@@ -987,11 +987,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               return (
                 <li key={s.section} className={`group relative flex flex-col rounded-2xl overflow-hidden border transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${dark ? 'bg-navy-950 border-navy-950' : 'bg-white border-slate-200'}`}>
                   <div className="h-1 bg-gold-500" aria-hidden="true" />
-                  <div className="flex flex-col flex-1 p-7 md:p-8">
-                    <div className="flex items-baseline justify-between mb-6">
-                      <span className={`text-xs font-bold uppercase tracking-widest ${dark ? 'text-gold-400' : 'text-gold-600'}`}>{s.section}</span>
-                      <span className={`font-display text-4xl leading-none ${dark ? 'text-white/15' : 'text-navy-950/10'}`} aria-hidden="true">{`0${i + 1}`}</span>
-                    </div>
+                  <div className="flex flex-col flex-1 p-7 md:p-8 lg:p-6 xl:p-8">
+                    <span className={`block mb-5 text-xs font-bold uppercase tracking-widest ${dark ? 'text-gold-400' : 'text-gold-600'}`}>{s.section}</span>
                     <h3 className={`font-display text-2xl leading-snug mb-3 ${dark ? 'text-white' : 'text-navy-950'}`}>{s.title}</h3>
                     <p className={`text-sm leading-relaxed mb-6 ${dark ? 'text-white/75' : 'text-slate-500'}`}>{s.text}</p>
                     <ul className={`mb-8 divide-y ${dark ? 'divide-white/10 border-y border-white/10' : 'divide-slate-100 border-y border-slate-100'}`}>
@@ -1006,7 +1003,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     </ul>
                     <Link
                       href={s.cta.href}
-                      className={`mt-auto inline-flex items-center justify-center h-11 px-6 rounded-xl text-sm font-semibold transition-colors ${dark ? 'bg-gold-500 text-navy-950 hover:bg-gold-400' : 'bg-navy-950 text-white hover:bg-navy-900'}`}
+                      className={`mt-auto inline-flex items-center justify-center h-11 px-4 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${dark ? 'bg-gold-500 text-navy-950 hover:bg-gold-400 hover:text-navy-950' : 'bg-navy-950 text-white hover:bg-navy-900 hover:text-white'}`}
                     >
                       {s.cta.label}
                     </Link>
@@ -1102,9 +1099,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               </div>
 
               {/* CTAs */}
-              <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3">
                 <Link href="/jobs/find-work"
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-7 rounded-xl min-h-[56px] text-sm font-semibold text-white transition-all hover:opacity-90 shadow-sm"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-7 rounded-xl min-h-[56px] text-sm font-semibold text-white hover:text-white transition-all hover:opacity-90 shadow-sm"
                   style={{ background: isEthioTax ? '#0f2d1e' : '#0C1A3D' }}>
                   {isEthioTax ? 'Register as a candidate' : 'Register as a candidate'}
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1136,7 +1133,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                       <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>
                         Two ways to find your next role
                       </p>
-                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full"
+                      <span className="hidden xl:inline-flex text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"
                         style={{ background: 'rgba(201,152,42,0.15)', color: '#C9982A', border: '1px solid rgba(201,152,42,0.3)' }}>
                         Finance specialists
                       </span>
@@ -1144,10 +1141,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   </div>
 
                   {/* Split path cards */}
-                  <div className="grid grid-cols-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2">
 
                     {/* Left — Job board */}
-                    <div className="p-6 flex flex-col" style={{ borderRight: '1px solid rgba(255,255,255,0.08)' }}>
+                    <div className="p-6 flex flex-col border-b sm:border-b-0 sm:border-r border-white/[0.08]">
                       <p className="text-[10px] font-bold uppercase tracking-widest mb-2" style={{ color: '#C9982A' }}>
                         Job board
                       </p>
@@ -1296,7 +1293,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                       </svg>
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-navy-950 mb-0.5">{row.title}</h3>
+                      <h3 className="font-sans text-sm font-semibold text-navy-950 mb-0.5">{row.title}</h3>
                       <p className="text-sm text-slate-500">{row.body}</p>
                     </div>
                   </div>
@@ -1306,15 +1303,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <div className="flex flex-col sm:flex-row gap-3 mt-10">
                 <Link
                   href="/practice-questions"
-                  className="h-12 px-8 inline-flex items-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors"
-                  style={{ background: '#0C1A3D' }}
+                  className="h-12 px-8 inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 hover:text-white transition-colors"
                 >
                   Start practising free →
                 </Link>
                 <Link
                   href="/mock-exams"
-                  className="h-12 px-8 inline-flex items-center gap-2 rounded-xl text-sm font-semibold transition-colors"
-                  style={{ border: '2px solid #C9982A', color: '#88671c', background: 'transparent' }}
+                  className="h-12 px-8 inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors hover:bg-gold-500/10"
+                  style={{ border: '2px solid #C9982A', color: '#88671c' }}
                 >
                   Try a mock exam →
                 </Link>
@@ -1333,9 +1329,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
                 <QuestionBankRows quals={quals} linkClass="text-navy-700" />
 
-                <div className="px-7 py-5 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                <div className="px-7 py-5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-4">
                   <p className="text-xs text-slate-500">Instant marking · Detailed solutions · Free to start</p>
-                  <Link href="/practice-questions" className="text-xs font-semibold text-navy-700 hover:text-gold-600 transition-colors">
+                  <Link href="/practice-questions" className="text-xs font-semibold text-navy-700 hover:text-gold-600 transition-colors whitespace-nowrap shrink-0">
                     Browse questions →
                   </Link>
                 </div>
@@ -1416,10 +1412,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               {point.icon}
             </div>
             <div>
-              <h3 className="font-semibold text-navy-950 mb-1 text-sm">
+              <h3 className="font-sans font-semibold text-navy-950 mb-1 text-[15px] leading-snug">
                 {'href' in point && point.href ? (
-                  <Link href={point.href} className="inline-flex items-center gap-1.5 hover:text-gold-600 underline-offset-4 hover:underline transition-colors">
-                    {point.title}<span aria-hidden="true">→</span>
+                  <Link href={point.href} className="group/why text-navy-950 hover:text-gold-600 transition-colors">
+                    {point.title}<span aria-hidden="true" className="inline-block ml-1.5 transition-transform group-hover/why:translate-x-1">→</span>
                   </Link>
                 ) : point.title}
               </h3>
@@ -1491,28 +1487,29 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <p className="font-display text-xl text-navy-950">Ready to get started?</p>
               <p className="text-sm text-slate-500 mt-1 max-w-sm">Find your next role, study and practise for your exams, or engage our professional services team.</p>
             </div>
+            {/* HR-2: phones show two rows that criss-cross (navy, white / white, navy): Browse jobs and Get help, then Study and Practice questions; from the tablet width one row in the page order navy, white, navy, white. */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full sm:w-auto sm:min-w-[640px]">
               <Link
                 href="/jobs/listings"
-                className="h-11 flex items-center justify-center text-sm font-semibold rounded-xl bg-navy-950 text-white hover:bg-navy-900 transition-colors w-full whitespace-nowrap"
+                className="order-1 h-11 flex items-center justify-center text-sm font-semibold rounded-xl border border-navy-950 bg-navy-950 text-white hover:bg-navy-900 hover:text-white transition-colors w-full whitespace-nowrap"
               >
                 Browse jobs
               </Link>
               <Link
                 href="/study"
-                className="h-11 flex items-center justify-center text-sm font-medium rounded-xl border border-slate-300 text-navy-950 hover:border-navy-950 transition-colors w-full whitespace-nowrap"
+                className="order-3 sm:order-2 h-11 flex items-center justify-center text-sm font-semibold rounded-xl border border-slate-300 bg-white text-navy-950 hover:border-navy-950 hover:text-navy-950 transition-colors w-full whitespace-nowrap"
               >
                 Study
               </Link>
               <Link
                 href="/practice-questions"
-                className="h-11 flex items-center justify-center text-sm font-semibold rounded-xl bg-navy-950 text-white hover:bg-navy-900 transition-colors w-full whitespace-nowrap"
+                className="order-4 sm:order-3 h-11 flex items-center justify-center text-sm font-semibold rounded-xl border border-navy-950 bg-navy-950 text-white hover:bg-navy-900 hover:text-white transition-colors w-full whitespace-nowrap"
               >
                 Practice questions
               </Link>
               <Link
                 href="/get-help"
-                className="h-11 flex items-center justify-center text-sm font-medium rounded-xl border border-slate-300 text-navy-950 hover:border-navy-950 transition-colors w-full whitespace-nowrap"
+                className="order-2 sm:order-4 h-11 flex items-center justify-center text-sm font-semibold rounded-xl border border-slate-300 bg-white text-navy-950 hover:border-navy-950 hover:text-navy-950 transition-colors w-full whitespace-nowrap"
               >
                 Get help
               </Link>

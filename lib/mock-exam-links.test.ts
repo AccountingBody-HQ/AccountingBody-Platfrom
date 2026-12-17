@@ -68,7 +68,7 @@ describe('home page', () => {
   })
 
   it('"Try a mock exam →" goes straight to the hub', () => {
-    expect(read('app/page.tsx')).toMatch(/href="\/mock-exams"\s+className="[^"]*"\s+style=\{\{ border: '2px solid #C9982A', color: '#88671c', background: 'transparent' \}\}\s*>\s*Try a mock exam →/)
+    expect(read('app/page.tsx')).toMatch(/href="\/mock-exams"\s+className="[^"]*"\s+style=\{\{ border: '2px solid #C9982A', color: '#88671c' \}\}\s*>\s*Try a mock exam →/)
   })
 })
 
