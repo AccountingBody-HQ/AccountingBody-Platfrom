@@ -147,7 +147,8 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
-    scroll-behavior: smooth;
+    /* SR-1: no scroll-behavior: smooth here — it made the Back button start at the top
+       and glide down, instead of returning at once to where the visitor was. */
   }
 
   /* Keep focused and scrolled-to elements below the fixed header. */

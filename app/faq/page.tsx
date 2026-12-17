@@ -31,10 +31,10 @@ export default function FAQPage() {
             Everything you need to know about working with EthioTax. If you have a question that is not answered here, contact us directly &mdash; we respond within 24 hours.
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
-            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
+            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm transition-opacity hover:opacity-90" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
               Enquire about a service
             </a>
-            <a href="/wa" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm border-2 border-white text-white">
+            <a href="/wa" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm border-2 border-white text-white transition-colors hover:bg-white/10">
               Ask us on WhatsApp
             </a>
           </div>
@@ -308,10 +308,10 @@ export default function FAQPage() {
           <h2 className="font-display text-3xl md:text-4xl text-gray-900 mb-4">Still have a question?</h2>
           <p className="text-gray-500 text-lg mb-10 max-w-2xl mx-auto">Contact us directly and we will respond within 24 hours &mdash; in English, Amharic or Afaan Oromoo.</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm text-white" style={{ backgroundColor: '#1A4731' }}>
+            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm text-white transition-opacity hover:opacity-90" style={{ backgroundColor: '#1A4731' }}>
               Enquire about a service
             </a>
-            <a href="/wa" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm border-2" style={{ borderColor: '#1A4731', color: '#1A4731' }}>
+            <a href="/wa" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm border-2 transition-colors hover:bg-[#1A4731]/5" style={{ borderColor: '#1A4731', color: '#1A4731' }}>
               Ask us on WhatsApp
             </a>
           </div>

@@ -28,10 +28,10 @@ export default function HowItWorksPage() {
             EthioTax is a managed professional services firm built exclusively for the Ethiopian community. Our team of specialists handles your accounting, tax, audit, payroll and business consulting needs &mdash; to the highest professional standards.
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
-            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
+            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm transition-opacity hover:opacity-90" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
               Enquire about a service
             </a>
-            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm border-2 border-white text-white">
+            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm border-2 border-white text-white transition-colors hover:bg-white/10">
               View our services
             </a>
           </div>
@@ -189,10 +189,10 @@ export default function HowItWorksPage() {
           <h2 className="font-display text-3xl md:text-4xl text-gray-900 mb-4">Ready to get started?</h2>
           <p className="text-gray-600 text-lg mb-10 max-w-2xl mx-auto">Tell us what you need and EthioTax will respond within 24 hours &mdash; in English, Amharic or Afaan Oromoo.</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm text-white" style={{ backgroundColor: '#1A4731' }}>
+            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm text-white transition-opacity hover:opacity-90" style={{ backgroundColor: '#1A4731' }}>
               Enquire about a service
             </a>
-            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm border-2" style={{ borderColor: '#1A4731', color: '#1A4731' }}>
+            <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm border-2 transition-colors hover:bg-[#1A4731]/5" style={{ borderColor: '#1A4731', color: '#1A4731' }}>
               View our services
             </a>
           </div>
