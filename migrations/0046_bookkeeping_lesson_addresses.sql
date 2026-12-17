@@ -2,10 +2,11 @@
 -- 0046_bookkeeping_lesson_addresses.sql
 -- Date: 16 Dec 2026 (W3-5b; owner decisions D570 (4), D571, D575)
 --
--- NOT APPLIED when this file was committed. It is run ONCE (Part B) by the
+-- NOT APPLIED when this file was committed. It was run ONCE (Part B) by the
 -- owner-approved W3-5b database step, after a fresh backup, after the W3-5b
--- pull request's checks pass and BEFORE the W3-5b release is merged. The
--- outcome is recorded in ab-control. Do not run it again: Part B stops itself
+-- commit and BEFORE that commit was pushed (D576), so that no preview build
+-- could keep the old lesson data under the new cache keys. Applied
+-- 16 Dec 2026, 23:09 UTC. The outcome is recorded in ab-control. Do not run it again: Part B stops itself
 -- when the lessons no longer have their old addresses.
 --
 -- Why: the 18 lessons of the course "Bookkeeping Essentials: Recording
@@ -22,8 +23,8 @@
 -- What changes: ONLY the slug of those 18 rows of public.course_lessons. No
 -- other value, row, table, policy, grant or trigger is changed.
 --
--- Order: fresh backup -> pull request checks green -> Part A (read-only) ->
--- Part B once -> Part A again (read-only) -> then the W3-5b release is merged.
+-- Order (as run, D576): fresh backup -> commit -> Part A (read-only) ->
+-- Part B once -> Part A again (read-only) -> push, pull request, merge.
 -- Undo: Part C, only with the owner's approval and only together with a
 -- rollback of the W3-5b release.
 -- ============================================================================

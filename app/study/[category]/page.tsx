@@ -47,7 +47,10 @@ function isKnownCategory(slug: string): boolean {
 }
 
 // The row of letters, shown above the list and again below it (S-1b).
-function LetterBar({ keys, letters, chosen, category, defaultKey }: { keys: string[]; letters: string[]; chosen: string; category: string; defaultKey: string }) {
+// Each letter is its own address (?letter=X), so the link also names the top of the
+// list (#notes on a qualification, #letters on a subject); the browser opens the
+// chosen letter there instead of at the top of the page (ET-H2).
+function LetterBar({ keys, letters, chosen, category, defaultKey, anchor }: { keys: string[]; letters: string[]; chosen: string; category: string; defaultKey: string; anchor: string }) {
   return (
     <div className="container-site py-3">
       <div className="flex items-center gap-1 flex-wrap">
@@ -63,7 +66,7 @@ function LetterBar({ keys, letters, chosen, category, defaultKey }: { keys: stri
           }
           const isChosen = l === chosen
           return (
-            <Link key={l} href={letterHref(category, l, defaultKey)} aria-current={isChosen ? 'page' : undefined}
+            <Link key={l} href={`${letterHref(category, l, defaultKey)}#${anchor}`} aria-current={isChosen ? 'page' : undefined}
               className={[base, isChosen ? 'bg-navy-950 text-white' : 'bg-navy-50 text-navy-700 hover:bg-navy-950 hover:text-white cursor-pointer'].join(' ')} translate='no'>
               {l}
             </Link>
@@ -118,6 +121,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const defaultKey   = letters[0] ?? ''
   const chosen       = pickLetter(query?.letter, letters)
   const shownGroups  = groups.filter(g => g.letter === chosen)
+  const listAnchor   = row?.kind === 'exam-body' ? 'notes' : 'letters'
   const barKeys      = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat(letters.includes(OTHER_KEY) ? [OTHER_KEY] : [])
 
   return (
@@ -147,8 +151,8 @@ export default async function CategoryPage({ params, searchParams }: { params: P
           list scrolls; it used to pin at the very top, behind that header) and,
           since S-1b, again after the list so the next letter needs no scrolling back. */}
       {letters.length > 0 && (
-        <nav aria-label="Letters, top" className="sticky top-16 z-20 bg-white border-b border-slate-200 shadow-sm">
-          <LetterBar keys={barKeys} letters={letters} chosen={chosen} category={category} defaultKey={defaultKey} />
+        <nav id="letters" aria-label="Letters, top" className="scroll-mt-16 sticky top-16 z-20 bg-white border-b border-slate-200 shadow-sm">
+          <LetterBar keys={barKeys} letters={letters} chosen={chosen} category={category} defaultKey={defaultKey} anchor={listAnchor} />
         </nav>
       )}
 
@@ -214,7 +218,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
       </section>
       {letters.length > 0 && (
         <nav aria-label="Letters" className="bg-white border-t border-slate-200">
-          <LetterBar keys={barKeys} letters={letters} chosen={chosen} category={category} defaultKey={defaultKey} />
+          <LetterBar keys={barKeys} letters={letters} chosen={chosen} category={category} defaultKey={defaultKey} anchor={listAnchor} />
         </nav>
       )}
       <ScrollToTop />

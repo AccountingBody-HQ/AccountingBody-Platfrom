@@ -218,6 +218,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               WebkitTextFillColor: 'transparent',
               backgroundClip: 'text',
               display: 'block',
+              // ET-H2: room below the line so the gradient also paints the tails of j, g, p (it stops at the
+              // block's edge, and the 1.06 line height cut the "j"); the negative margin keeps the layout unchanged.
+              paddingBottom: '0.14em',
+              marginBottom: '-0.14em',
             }}
           >
             Accounting &amp; finance jobs.
@@ -291,7 +295,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <Link
           href="/jobs/post-a-job"
           className="inline-flex items-center justify-center gap-2 h-10 w-full rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
-          style={{ border: '1.5px solid rgba(212,160,23,0.5)', color: '#C9982A', background: 'transparent' }}
+          style={{ border: '1.5px solid rgba(201,152,42,0.5)', color: '#C9982A', background: 'transparent' }}
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
@@ -349,28 +353,28 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
         </div>
 
-        {/* CARD 2 — Study Platform */}
+        {/* CARD 2 — Practice Questions and Study Notes: the same card as the Accounting Body hero (ET-H2, D596) */}
         <div
           className="flex-1 rounded-2xl overflow-hidden border flex flex-col"
           style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}
         >
           <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Exam Practice</p>
-            <h2 className="font-display text-white text-lg mt-1 leading-snug">Exam-standard questions — free to start</h2>
+            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Practice Questions and Study Notes</p>
+            <h2 className="font-display text-white text-lg mt-1 leading-snug">Exam-standard questions</h2>
           </div>
 
           <div className="flex flex-col justify-center gap-3 p-5 flex-1">
-            <QualificationPills quals={quals} />
-            <p className="text-white/70 text-xs leading-snug">Choose a qualification — free study notes, practice questions and mock exams.</p>
+            <QualificationPills quals={quals} to="study" />
+            <p className="text-white/70 text-xs leading-snug">Choose a qualification — free study notes, practice questions and mock exams. No account needed.</p>
           </div>
 
           <div className="px-5 pb-5">
             <Link
-              href="/practice-questions"
+              href="/study"
               className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
               style={{ border: '1.5px solid rgba(201,152,42,0.5)', color: '#C9982A', background: 'transparent' }}
             >
-              Start practising free →
+              Start studying and practising free →
             </Link>
           </div>
         </div>
@@ -827,7 +831,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
             <div
               className="inline-flex items-center px-3 py-1.5 rounded-full mb-8"
-              style={{ background: 'rgba(212,160,23,0.12)', border: '1px solid rgba(212,160,23,0.2)' }}
+              style={{ background: 'rgba(201,152,42,0.12)', border: '1px solid rgba(201,152,42,0.2)' }}
             >
               {/* HR-2: the leading dot is the same glyph as the dots between the words, so all four are equal */}
               <span className="text-xs font-semibold text-gold-400 uppercase tracking-widest">
@@ -876,7 +880,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <Link
                 href="/jobs/post-a-job"
                 className="inline-flex items-center justify-center gap-2 h-10 w-full rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
-                style={{ border: '1.5px solid rgba(212,160,23,0.5)', color: '#C9982A', background: 'transparent' }}
+                style={{ border: '1.5px solid rgba(201,152,42,0.5)', color: '#C9982A', background: 'transparent' }}
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
@@ -916,7 +920,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     <div key={point} className="flex items-start gap-3">
                       <div
                         className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5"
-                        style={{ background: 'rgba(212,160,23,0.2)', border: '1px solid rgba(212,160,23,0.3)' }}
+                        style={{ background: 'rgba(201,152,42,0.2)', border: '1px solid rgba(201,152,42,0.3)' }}
                       >
                         <svg className="w-2.5 h-2.5" fill="none" stroke="#C9982A" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeWidth="3" d="M5 13l4 4L19 7" />
@@ -958,7 +962,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   <Link
                     href="/study"
                     className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
-                    style={{ border: '1.5px solid rgba(212,160,23,0.5)', color: '#C9982A', background: 'transparent' }}
+                    style={{ border: '1.5px solid rgba(201,152,42,0.5)', color: '#C9982A', background: 'transparent' }}
                   >
                     Start studying and practising free →
                   </Link>
