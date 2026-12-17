@@ -37,10 +37,14 @@ describe('form error summary', () => {
 describe('link context and headings', () => {
   it('ETICPA module "Start Course" links carry the module name for screen readers', () => {
     for (const m of ['level-1/cost-accounting', 'level-1/introduction-to-accounting', 'level-2/assurance-controls-ethics', 'level-2/financial-accounting', 'level-2/management-accounting']) {
-      const src = read(`app/study/eticpa/atq/${m}/page.tsx`)
-      expect(count(src, /Start Course/g), m).toBe(2)
-      expect(count(src, /Start Course<span className="sr-only">: \{MODULE\.name\}<\/span>/g), m).toBe(2)
+      // W3-6 (D577): the nine module pages render one template, components/eticpa/ModulePage.tsx
+      expect(read(`app/study/eticpa/atq/${m}/page.tsx`), m).toMatch(/<EticpaModulePage slug="[a-z-]+" \/>/)
     }
+    const tpl = read('components/eticpa/ModulePage.tsx')
+    expect(count(tpl, /Start Course/g)).toBe(2) // the Level 1 and the Level 2 course sections
+    expect(count(tpl, /Start Course<span className="sr-only">: \{m\.name\}<\/span>/g)).toBe(2)
+    expect(tpl).toContain("{ label: 'Start the course', href: `/free-courses/${courseSlug}`, srOnly: m.name }")
+    expect(read('components/eticpa/HeaderButtons.tsx')).toContain('<span className="sr-only">{`: ${b.srOnly}`}</span>')
   })
 
   it('MockExamClient has exactly one h1 in each phase (intro, results, exam)', () => {

@@ -120,10 +120,17 @@ describe('E4: the ETICPA hero glows are the one EthioTax glow', () => {
     'app/study/eticpa/atq/level-2/ethiopian-taxation/page.tsx', 'app/study/eticpa/atq/level-2/financial-accounting/page.tsx',
     'app/study/eticpa/atq/level-2/management-accounting/page.tsx',
   ]
-  it.each(files)('%s uses var(--hero-glow, #C9982A) and no bare gold glow', (f) => {
+  // W3-6 (D577): these pages no longer draw a hero of their own; they use the PAGE STANDARD header
+  // (components/page/PageHeader.tsx), the nine module pages through components/eticpa/ModulePage.tsx.
+  it.each(files)('%s draws no hero glow of its own and uses the standard header', (f) => {
     const src = read(f)
-    expect(src.match(/radial-gradient\(ellipse at center top, var\(--hero-glow, #C9982A\) 0%, transparent 70%\)/g)?.length).toBe(1)
-    expect(src).not.toContain('radial-gradient(ellipse at center top, #C9982A 0%')
+    expect(src).not.toContain('radial-gradient(')
+    expect(src.includes('<PageHeader') || src.includes('<EticpaModulePage slug=')).toBe(true)
+  })
+  it('the module template uses the standard header and draws no hero glow', () => {
+    const src = read('components/eticpa/ModulePage.tsx')
+    expect(src).toContain('<PageHeader')
+    expect(src).not.toContain('radial-gradient(')
   })
 })
 

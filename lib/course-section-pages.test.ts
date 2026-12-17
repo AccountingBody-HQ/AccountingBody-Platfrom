@@ -32,6 +32,8 @@ vi.mock('@/lib/canonical', () => ({
 vi.mock('@/lib/db', () => ({
   getETICPAModuleArticles: vi.fn(async () => []),
 }))
+// W3-6: the module pages also read the mock-exam pool size (stand-in: unknown)
+vi.mock('@/lib/mock-exam-pool', () => ({ getEticpaMockPoolSize: vi.fn(async () => null) }))
 vi.mock('@/lib/coursesNew', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/coursesNew')>()),
   getCourseBySlug: vi.fn(),
@@ -87,6 +89,14 @@ function texts(node: ReactNode, out: string[] = []): string[] {
   return out
 }
 
+// W3-6 (D577): each module page returns the shared async template
+// (components/eticpa/ModulePage.tsx); render that one level so its sections are seen.
+async function open(Page: () => Promise<ReactNode>): Promise<ReactNode> {
+  const el = await Page()
+  if (isValidElement(el) && typeof el.type === 'function') return (el.type as (p: unknown) => Promise<ReactNode>)(el.props)
+  return el
+}
+
 const pages: [string, () => Promise<ReactNode>][] = [
   ['cost accounting', CostAccountingPage],
   ['introduction to accounting', IntroductionToAccountingPage],
@@ -103,19 +113,19 @@ beforeEach(() => {
 describe.each(pages)('ETICPA %s module page', (_name, Page) => {
   it('shows the course section when the course is found', async () => {
     vi.mocked(getCourseBySlug).mockResolvedValue(course('module', ['one']))
-    expect(texts(await Page())).toContain(MARKER)
+    expect(texts(await open(Page))).toContain(MARKER)
   })
 
   it('renders without the course section when the course does not exist', async () => {
     vi.mocked(getCourseBySlug).mockResolvedValue(null)
-    const tree = await Page()
+    const tree = await open(Page)
     expect(tree).toBeTruthy()
     expect(texts(tree)).not.toContain(MARKER)
   })
 
   it('renders without the course section when the course read fails', async () => {
     vi.mocked(getCourseBySlug).mockRejectedValue(new Error('courses query failed (status 0)'))
-    const tree = await Page()
+    const tree = await open(Page)
     expect(tree).toBeTruthy()
     expect(texts(tree)).not.toContain(MARKER)
   })
