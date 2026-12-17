@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import ComingSoonExamCard from '@/components/course/ComingSoonExamCard'
+import { PageHeader } from '@/components/page/PageHeader'
+import { getOpenEticpaModuleCount } from '@/lib/mock-exam-subjects'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 
@@ -41,7 +43,7 @@ const ATQ_LEVELS = [
 // CPA — Certified Public Accountant (structure under development by ETICPA)
 const CPA_STATUS = {
   title: 'CPA — Certified Public Accountant',
-  description: 'The pinnacle of Ethiopian professional accountancy. The CPA qualification covers approximately 13 papers including globally aligned standards and Ethiopian-specific requirements. ETICPA is currently finalising the full syllabus.',
+  description: 'The pinnacle of Ethiopian professional accountancy. ETICPA is finalising the full CPA syllabus; notes will follow when it is published.',
   pathway: [
     { step: '01', title: 'Eligibility & Registration', desc: 'Meet entry requirements and register with ETICPA.' },
     { step: '02', title: 'Examinations', desc: 'Complete structured assessments across all required papers.' },
@@ -180,70 +182,35 @@ const SUBJECT_AREAS = [
 
 const MOCK_EXAMS = [
   // Level 1
-  { name: 'Introduction to Accounting', level: 'ATQ Level 1', live: true,  questions: 718, href: '/study/eticpa/atq/level-1/introduction-to-accounting/mock-exam' },
-  { name: 'Cost Accounting',             level: 'ATQ Level 1', live: true,  questions: 706, href: '/study/eticpa/atq/level-1/cost-accounting/mock-exam' },
-  { name: 'Business Skills',             level: 'ATQ Level 1', live: false, questions: 0,   href: '' },
-  { name: 'Ethiopian Business Law',      level: 'ATQ Level 1', live: false, questions: 0,   href: '' },
+  { name: 'Introduction to Accounting', level: 'ATQ Level 1', live: true, href: '/study/eticpa/atq/level-1/introduction-to-accounting/mock-exam' },
+  { name: 'Cost Accounting',             level: 'ATQ Level 1', live: true, href: '/study/eticpa/atq/level-1/cost-accounting/mock-exam' },
+  { name: 'Business Skills',             level: 'ATQ Level 1', live: false, href: '' },
+  { name: 'Ethiopian Business Law',      level: 'ATQ Level 1', live: false, href: '' },
   // Level 2
-  { name: 'Financial Accounting',                  level: 'ATQ Level 2', live: true,  questions: 784, href: '/study/eticpa/atq/level-2/financial-accounting/mock-exam' },
-  { name: 'Management Accounting',                 level: 'ATQ Level 2', live: true,  questions: 437, href: '/study/eticpa/atq/level-2/management-accounting/mock-exam' },
-  { name: 'Assurance, Controls & Ethics',          level: 'ATQ Level 2', live: true,  questions: 390, href: '/study/eticpa/atq/level-2/assurance-controls-ethics/mock-exam' },
-  { name: 'Ethiopian Taxation',                    level: 'ATQ Level 2', live: false, questions: 0,   href: '' },
-  { name: 'Ethiopian Public Sector Accounting',    level: 'ATQ Level 2', live: false, questions: 0,   href: '' },
+  { name: 'Financial Accounting',                  level: 'ATQ Level 2', live: true, href: '/study/eticpa/atq/level-2/financial-accounting/mock-exam' },
+  { name: 'Management Accounting',                 level: 'ATQ Level 2', live: true, href: '/study/eticpa/atq/level-2/management-accounting/mock-exam' },
+  { name: 'Assurance, Controls & Ethics',          level: 'ATQ Level 2', live: true, href: '/study/eticpa/atq/level-2/assurance-controls-ethics/mock-exam' },
+  { name: 'Ethiopian Taxation',                    level: 'ATQ Level 2', live: false, href: '' },
+  { name: 'Ethiopian Public Sector Accounting',    level: 'ATQ Level 2', live: false, href: '' },
 ]
 
 export default async function ETICPAStudyPage() {
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   if (!isEthioTax) redirect('/study')
+  const openMockExams = await getOpenEticpaModuleCount()
   return (
     <div>
 
-      {/* HERO */}
-      <section className="relative overflow-hidden py-20 md:py-28" style={{ backgroundColor: '#1A4731' }}>
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute inset-0 opacity-[0.04]"
-            style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"
-            style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #C9982A) 0%, transparent 70%)' }} />
-        </div>
-        <div className="container-site relative z-10">
-          <nav className="flex items-center gap-2 text-white/70 text-sm mb-8">
-            <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <Link href="/study" className="text-white/70 hover:text-white transition-colors">Study</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-white/70">ETICPA</span>
-          </nav>
-          <div className="max-w-3xl">
-            <span className="inline-block text-xs font-bold px-3 py-1.5 rounded-md mb-6" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
-              ETICPA — Ethiopian Institute of Certified Public Accountants
-            </span>
-            <h1 className="font-display text-white mb-6 leading-[1.08]" style={{ letterSpacing: '-0.025em' }}>
-              The qualification that opens
-              <br />
-              <span style={{ background: 'linear-gradient(135deg, #C9982A 0%, #e8c050 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
-                every door in Ethiopian finance.
-              </span>
-            </h1>
-            <p className="text-white/70 text-xl leading-relaxed max-w-2xl mb-10">
-              Study notes, worked examples and exam guides for the CPA and ATQ qualifications — written for Ethiopian finance professionals, wherever you are in the world.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4">
-              <Link href="#modules"
-                className="inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors"
-                style={{ backgroundColor: '#C9982A', color: '#0f2d1e', height: '48px', minWidth: '220px', boxSizing: 'border-box' }}>
-                Browse modules
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
-              </Link>
-              <Link href="#pathways"
-                className="inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold border-2 border-white/30 text-white hover:border-white/60 transition-colors" style={{ height: '48px', minWidth: '220px', boxSizing: 'border-box' }}>
-                View qualification pathways
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
+      <PageHeader
+        kind="hub"
+        isEthioTax
+        eyebrow="ETICPA"
+        title="Study for the ETICPA qualifications"
+        accent="ATQ and CPA, free"
+        intro="Study notes, worked examples and mock exams for the ATQ and CPA qualifications of ETICPA, Ethiopia's national professional accountancy body."
+        actions={[{ label: 'Browse modules', href: '#modules' }, { label: 'See the two levels', href: '#pathways' }]}
+      />
 
       {/* WHAT IS ETICPA */}
       <section className="section bg-white">
@@ -251,18 +218,18 @@ export default async function ETICPAStudyPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
             <div>
               <span className="eyebrow mb-3 block" style={{ color: '#1A4731' }}>The Qualification</span>
-              <h2 className="section-title mb-6">Why ETICPA is the qualification Ethiopian professionals must hold</h2>
+              <h2 className="section-title mb-6">What ETICPA is</h2>
               <p className="text-slate-600 text-lg leading-relaxed mb-6">
-                ETICPA — the Ethiopian Institute of Certified Public Accountants — is Ethiopia&apos;s national professional accountancy body. Its qualifications are the benchmark for finance professionals working in or with Ethiopia.
+                ETICPA — the Ethiopian Institute of Certified Public Accountants — is Ethiopia&apos;s national professional accountancy body. It awards the ATQ (Accounting Technician Qualification) and the CPA.
               </p>
               <p className="text-slate-600 text-lg leading-relaxed mb-8">
-                Whether you are building a career inside Ethiopia, managing finances for a diaspora business, or advising clients with Ethiopian operations — the CPA and ATQ qualifications give you the credibility, legal standing and technical expertise that employers and regulators demand.
+                Whether you work inside Ethiopia, manage finances for a diaspora business, or advise clients with Ethiopian operations, these free notes and mock exams help you prepare for the ATQ and CPA exams.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {[
-                  { stat: 'Nationally', label: 'Recognised by all Ethiopian regulators' },
-                  { stat: '2 Routes', label: 'ATQ Foundation → Advanced → CPA Professional' },
-                  { stat: 'Global', label: 'Valued by diaspora employers worldwide' },
+                  { stat: '2 levels', label: 'ATQ Foundation and Advanced Technician, then the CPA' },
+                  { stat: '9 modules', label: '4 at Level 1 and 5 at Level 2' },
+                  { stat: openMockExams === 1 ? '1 mock exam' : `${openMockExams} mock exams`, label: 'Free, 50 questions per attempt' },
                 ].map(item => (
                   <div key={item.stat} className="rounded-xl p-5 border" style={{ borderColor: '#d1e8db', backgroundColor: '#f0f7f4' }}>
                     <p className="font-display text-lg font-bold mb-1" style={{ color: '#1A4731' }}>{item.stat}</p>

@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { PageHeader } from '@/components/page/PageHeader'
+import { EticpaHeaderButtons } from '@/components/eticpa/HeaderButtons'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 
@@ -20,57 +22,16 @@ export default async function CPAPage() {
   return (
     <div>
 
-      {/* HERO */}
-      <section className="relative overflow-hidden py-20 md:py-28" style={{ backgroundColor: '#1A4731' }}>
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute inset-0 opacity-[0.04]"
-            style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[70%] opacity-20"
-            style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #C9982A) 0%, transparent 70%)' }} />
-        </div>
-        <div className="container-site relative z-10">
-          <nav className="flex items-center gap-2 text-white/70 text-sm mb-8 flex-wrap">
-            <Link href="/" className="text-white/70 hover:text-white transition-colors">Home</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <Link href="/study/eticpa" className="text-white/70 hover:text-white transition-colors">ETICPA</Link>
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-white/70">CPA</span>
-          </nav>
-          <div className="max-w-3xl">
-            <div className="flex items-center gap-3 mb-6">
-              <span className="text-xs font-bold px-3 py-1.5 rounded-md" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
-                CPA — Certified Public Accountant
-              </span>
-              <span className="text-xs font-bold px-3 py-1.5 rounded-full border border-white/20 text-white/60">
-                Syllabus under development
-              </span>
-            </div>
-            <h1 className="font-display text-white mb-6 leading-[1.08]" style={{ letterSpacing: '-0.025em' }}>
-              The professional
-              <br />
-              <span style={{ background: 'linear-gradient(135deg, #C9982A 0%, #e8c050 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
-                summit
-              </span>
-            </h1>
-            <p className="text-white/70 text-xl leading-relaxed max-w-2xl mb-10">
-              The ETICPA CPA — Certified Public Accountant — is the pinnacle of Ethiopian professional accountancy. ETICPA is currently finalising the full CPA syllabus. We will publish complete study notes as soon as the official papers are confirmed.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4">
-              <a href="https://www.eticpa.et/our-qualifications/" target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors"
-                style={{ backgroundColor: '#C9982A', color: '#0f2d1e', height: '48px', width: '220px', boxSizing: 'border-box' }}>
-                View on ETICPA website
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
-              </a>
-              <Link href="/study/eticpa"
-                className="inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold border-2 border-white/30 text-white hover:border-white/60 transition-colors"
-                style={{ height: '48px', width: '220px', boxSizing: 'border-box' }}>
-                Back to ETICPA Hub
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
+      <PageHeader
+        kind="detail"
+        isEthioTax
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'ETICPA', href: '/study/eticpa' }, { label: 'CPA' }]}
+        eyebrow="CPA — Certified Public Accountant · Syllabus under development"
+        title="The professional summit"
+        intro="The ETICPA CPA — Certified Public Accountant — is the pinnacle of Ethiopian professional accountancy. ETICPA is currently finalising the full CPA syllabus. We will publish complete study notes as soon as the official papers are confirmed."
+      >
+        <EticpaHeaderButtons buttons={[{ label: 'View on ETICPA website', href: 'https://www.eticpa.et/our-qualifications/', external: true }, { label: 'Back to ETICPA Hub', href: '/study/eticpa' }]} />
+      </PageHeader>
 
       {/* STATUS NOTICE */}
       <section className="section bg-white">

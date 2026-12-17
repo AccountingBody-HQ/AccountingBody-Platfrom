@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
+import { PageHeader } from '@/components/page/PageHeader'
 import MockExamClient from '@/components/course/MockExamClient'
 
 export const dynamic = 'force-dynamic'
@@ -11,20 +12,14 @@ export default async function MockExamPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Header bar */}
-      <div className="bg-white border-b border-slate-200">
-        <div className="container-site py-4">
-          <nav className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
-            <a href="/study/eticpa" className="hover:text-slate-600 transition-colors">ETICPA</a>
-            <span>/</span>
-            <a href="/study/eticpa/atq/level-1" className="hover:text-slate-600 transition-colors">ATQ Level 1</a>
-            <span>/</span>
-            <a href="/study/eticpa/atq/level-1/introduction-to-accounting" className="hover:text-slate-600 transition-colors">Introduction to Accounting</a>
-            <span>/</span>
-            <span className="text-slate-600">Mock Exam</span>
-          </nav>
-        </div>
-      </div>
+      <PageHeader
+        kind="detail"
+        isEthioTax
+        titleTag="p"
+        crumbs={[{ label: 'Home', href: '/' }, { label: 'ETICPA', href: '/study/eticpa' }, { label: 'ATQ Level 1', href: '/study/eticpa/atq/level-1' }, { label: 'Introduction to Accounting', href: '/study/eticpa/atq/level-1/introduction-to-accounting' }, { label: 'Mock Exam' }]}
+        eyebrow="Mock Exam · ATQ Level 1"
+        title="Introduction to Accounting"
+      />
 
       <div className="container-site py-10 md:py-16">
         <MockExamClient

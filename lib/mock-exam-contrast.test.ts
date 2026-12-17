@@ -62,9 +62,11 @@ describe('mock-exam text contrast', () => {
     'app/study/eticpa/atq/level-2/assurance-controls-ethics/mock-exam/page.tsx',
     'app/study/eticpa/atq/level-2/financial-accounting/mock-exam/page.tsx',
     'app/study/eticpa/atq/level-2/management-accounting/mock-exam/page.tsx',
-  ])('%s: the breadcrumb line is text-slate-500 and no text-slate-400 is left', (f) => {
+  ])('%s: the breadcrumb is the standard header (white on the green band) and no text-slate-400 is left', (f) => {
+    // W3-6 (D577): the light breadcrumb bar became the PAGE STANDARD header (PageHeader, white/70 on EthioTax green)
     const src = read(f)
-    expect(src.split('<nav className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">').length - 1).toBe(1)
+    expect(src.split('<PageHeader\n').length - 1).toBe(1)
+    expect(src).toContain('titleTag="p"')
     expect(src).not.toContain('text-slate-400')
   })
 
