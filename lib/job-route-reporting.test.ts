@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   clientFails: null as Error | null,
   failing: new Map<string, unknown>(),
   hanging: new Set<string>(),
+  started: [] as string[],
   due: null as unknown[] | null,
   personOk: true,
 }))
@@ -55,6 +56,7 @@ function failable<T extends Record<string, unknown>>(original: T, names: string[
       if (state.failing.has(name)) return Promise.reject(state.failing.get(name))
       if (state.hanging.has(name)) return new Promise(() => {})
       if (name === 'getProvidersDueForFetch' && state.due) return Promise.resolve(state.due)
+      state.started.push(name)
       return real(...args)
     }
   }
@@ -69,6 +71,7 @@ vi.mock('@/lib/jobs', async (importOriginal) =>
     'getJobByManageToken',
     'createJob',
     'getActiveDirectJobs',
+    'getBrowsableJobsTotal',
   ]),
 )
 vi.mock('@/lib/saved-jobs-store', async (importOriginal) =>
@@ -382,6 +385,10 @@ const ROUTES: Route[] = [
     caught: (problem) => {
       state.failing.set('getCachedListingJobs', problem)
       state.failing.set('getCachedListingJobsCount', problem)
+      // SR-1: the route answers as soon as the rows fail, without waiting for the total. A real total read
+      // left running would end after the test (fetch and env unstubbed, Date real again) and could leave
+      // the shared cache guard in back-off for the later healthy test (seen once on CI). It never answers here.
+      state.hanging.add('getBrowsableJobsTotal')
       return directJobs(request('/api/jobs/direct?platform=ab'))
     },
     caughtAnswer: { status: 503, body: { error: 'Could not load jobs right now.' }, headers: { 'cache-control': 'no-store, no-cache, must-revalidate' } },
@@ -566,6 +573,7 @@ beforeEach(() => {
   state.clientFails = null
   state.failing.clear()
   state.hanging.clear()
+  state.started.length = 0
   state.due = null
   state.personOk = true
   db.tables = {}
@@ -637,6 +645,14 @@ describe.each(ROUTES)('$name', (route) => {
       expect(state.sentry).toStrictEqual([])
     })
   }
+})
+
+describe('jobs/direct: a failed rows read leaves no database read running', () => {
+  it('starts no total read that could outlive the request', async () => {
+    const result = await answerOf(await ROUTES.find((r) => r.name === 'jobs/direct')!.caught(new Error('unexpected problem')))
+    expect(result.status).toBe(503)
+    expect(state.started).not.toContain('getBrowsableJobsTotal')
+  })
 })
 
 describe('orchestrator', () => {
