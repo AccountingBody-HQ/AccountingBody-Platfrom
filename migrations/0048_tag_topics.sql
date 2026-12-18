@@ -16,7 +16,9 @@
 -- What changes:
 --  1. public.study_topics: 6 NEW rows (152 -> 158): five topics that sit on
 --     no exam paper (cryptocurrency-and-digital-assets, trading-and-technical-analysis, insurance-and-annuities, personal-finance, business-statistics) and business-law-insolvency.
---  2. public.qualification_papers: topics set on all 82 papers (each was empty).
+--  2. public.qualification_papers: topics set on all 82 papers (each was empty);
+--     the 6 US CPA papers are hidden (shown = false) until US-specific notes
+--     exist (the notes so far are written under IFRS and UK rules; D618).
 --  3. public.articles: topics set on 2022 published notes (each was empty).
 --  4. public.question_sets: topics set on 184 published practice sets (each was empty).
 --  Only the topics column changes: updated_at and every other column keep their
@@ -35,7 +37,7 @@
 -- Part A — read-only check (run as: BEGIN READ ONLY; … ROLLBACK;)
 -- ----------------------------------------------------------------------------
 -- SELECT 'a|topics|' || count(*) || '|new|' || count(*) FILTER (WHERE slug IN ('cryptocurrency-and-digital-assets', 'trading-and-technical-analysis', 'insurance-and-annuities', 'personal-finance', 'business-statistics', 'business-law-insolvency')) FROM public.study_topics;
--- SELECT 'a|papers|' || count(*) || '|with_topics|' || count(*) FILTER (WHERE topics <> '{}') FROM public.qualification_papers;
+-- SELECT 'a|papers|' || count(*) || '|with_topics|' || count(*) FILTER (WHERE topics <> '{}') || '|shown|' || count(*) FILTER (WHERE shown) || '|us_cpa_shown|' || count(*) FILTER (WHERE shown AND qualification_slug = 'us-cpa') FROM public.qualification_papers;
 -- SELECT 'a|articles_published|' || count(*) || '|tagged|' || count(*) FILTER (WHERE topics <> '{}') FROM public.articles WHERE status = 'published';
 -- SELECT 'a|question_sets_published|' || count(*) || '|tagged|' || count(*) FILTER (WHERE topics <> '{}') FROM public.question_sets WHERE status = 'published';
 -- SELECT 'a|triggers|' || count(*) FROM pg_trigger WHERE tgrelid IN ('public.articles'::regclass, 'public.question_sets'::regclass) AND NOT tgisinternal;
@@ -2368,12 +2370,12 @@ INSERT INTO tp2_papers (slug, topics) VALUES
   ('icaew-tax-compliance-and-planning', '{income-tax,national-insurance,capital-gains-tax,inheritance-tax,corporation-tax,value-added-tax,international-tax,tax-administration-and-compliance,tax-planning,tax-ethics}'),
   ('icaew-tax-fundamentals', '{tax-principles-and-systems,income-tax,national-insurance,withholding-and-payroll-taxes,capital-gains-tax,corporation-tax,value-added-tax,tax-administration-and-compliance,tax-ethics}'),
   ('icaew-technical-case-study', '{group-accounts-and-consolidation,associates-and-joint-arrangements,revenue-from-contracts,leases,financial-instruments,provisions-and-contingencies,impairment-of-assets,income-taxes-and-deferred-tax,employee-benefits,share-based-payment,foreign-currency,events-after-the-reporting-period,earnings-per-share,statement-of-cash-flows,interpretation-of-financial-statements,sustainability-and-integrated-reporting,audit-planning-and-risk-assessment,materiality,audit-evidence-and-procedures,group-audits,going-concern,audit-reports,other-assurance-engagements,professional-ethics-in-audit,data-analytics-in-audit,corporation-tax,international-tax,tax-planning,tax-ethics,business-valuation,investment-appraisal-npv-and-irr,sources-of-finance,cost-of-capital,risk-management-and-hedging,derivatives,business-ethics}'),
-  ('us-cpa-aud', '{audit-framework-and-regulation,professional-ethics-in-audit,corporate-governance,audit-planning-and-risk-assessment,materiality,fraud-and-error,internal-controls,information-systems-audit-and-controls,audit-evidence-and-procedures,sampling,audit-of-specific-balances,data-analytics-in-audit,group-audits,going-concern,written-representations,events-after-the-reporting-period,audit-reports,other-assurance-engagements}'),
-  ('us-cpa-bar', '{interpretation-of-financial-statements,ratio-analysis-for-finance-decisions,economic-indicators,data-analytics-for-management-accounting,cost-classification-and-behaviour,cost-volume-profit-analysis,relevant-costing-and-decisions,budgeting,forecasting-techniques,variance-analysis,performance-measurement,balanced-scorecard-and-non-financial-measures,investment-appraisal-npv-and-irr,cost-of-capital,business-valuation,risk-management-enterprise,group-accounts-and-consolidation,revenue-from-contracts,leases,share-based-payment,employee-benefits,financial-instruments,derivatives,earnings-per-share,us-gaap-for-state-and-local-government}'),
-  ('us-cpa-far', '{conceptual-framework,accounting-principles-and-concepts,journals-and-error-correction,bank-reconciliations,irrecoverable-debts-and-allowances,inventory,property-plant-and-equipment,depreciation,intangible-assets,impairment-of-assets,leases,revenue-from-contracts,provisions-and-contingencies,events-after-the-reporting-period,financial-instruments,income-taxes-and-deferred-tax,foreign-currency,statement-of-financial-position,statement-of-profit-or-loss,statement-of-cash-flows,statement-of-changes-in-equity,us-gaap-for-state-and-local-government,not-for-profit-accounting}'),
+  ('us-cpa-aud', '{audit-planning-and-risk-assessment,materiality,internal-controls,information-systems-audit-and-controls,audit-evidence-and-procedures,sampling,data-analytics-in-audit}'),
+  ('us-cpa-bar', '{cost-classification-and-behaviour,cost-volume-profit-analysis,relevant-costing-and-decisions,budgeting,forecasting-techniques,variance-analysis,performance-measurement,balanced-scorecard-and-non-financial-measures,investment-appraisal-npv-and-irr,cost-of-capital,business-valuation,economic-indicators,data-analytics-for-management-accounting,risk-management-enterprise}'),
+  ('us-cpa-far', '{us-gaap-for-state-and-local-government,not-for-profit-accounting}'),
   ('us-cpa-isc', '{information-technology-and-cybersecurity,information-systems-audit-and-controls,internal-controls,data-analytics-and-ai-in-business,risk-management-enterprise,other-assurance-engagements}'),
-  ('us-cpa-reg', '{us-federal-individual-tax,us-federal-entity-tax,us-property-transactions-and-basis,us-tax-procedures-and-ethics,withholding-and-payroll-taxes,tax-administration-and-compliance,tax-ethics,business-law-contract,business-law-employment,business-law-companies,business-law-insolvency}'),
-  ('us-cpa-tcp', '{us-federal-individual-tax,us-federal-entity-tax,us-property-transactions-and-basis,us-tax-procedures-and-ethics,withholding-and-payroll-taxes,tax-planning}');
+  ('us-cpa-reg', '{us-federal-individual-tax,us-federal-entity-tax,us-property-transactions-and-basis,us-tax-procedures-and-ethics}'),
+  ('us-cpa-tcp', '{us-federal-individual-tax,us-federal-entity-tax,us-property-transactions-and-basis,us-tax-procedures-and-ethics}');
 
 DO $$
 DECLARE
@@ -2396,6 +2398,10 @@ BEGIN
   IF n <> 184 THEN RAISE EXCEPTION 'tp2_stop: % listed sets are published and untagged, expected 184', n; END IF;
   SELECT count(*) INTO n FROM public.qualification_papers p JOIN tp2_papers t ON p.slug = t.slug WHERE p.topics = '{}';
   IF n <> 82 THEN RAISE EXCEPTION 'tp2_stop: % listed papers exist and are empty, expected 82', n; END IF;
+  SELECT count(*) INTO n FROM public.qualification_papers WHERE qualification_slug = 'us-cpa' AND shown;
+  IF n <> 6 THEN RAISE EXCEPTION 'tp2_stop: % US CPA papers shown, expected 6', n; END IF;
+  SELECT count(*) INTO n FROM public.qualification_papers WHERE true;
+  IF n <> 82 THEN RAISE EXCEPTION 'tp2_stop: % papers, expected 82', n; END IF;
   SELECT string_agg(s, ',' ORDER BY s) INTO missing FROM unnest(ARRAY['financial-market', 'financial-market', 'financial-management', 'financial-management', 'economics', 'business-management']) AS s
    WHERE NOT EXISTS (SELECT 1 FROM public.study_subjects WHERE slug = s AND kind = 'subject');
   IF missing IS NOT NULL THEN RAISE EXCEPTION 'tp2_stop: subject rows missing: %', missing; END IF;
@@ -2422,6 +2428,7 @@ BEGIN
 END $$;
 
 UPDATE public.qualification_papers p SET topics = t.topics FROM tp2_papers t WHERE p.slug = t.slug AND p.topics = '{}';
+UPDATE public.qualification_papers SET shown = false WHERE qualification_slug = 'us-cpa' AND shown;
 UPDATE public.articles a SET topics = t.topics FROM tp2_notes t WHERE a.id::text = t.id AND a.status = 'published' AND a.topics = '{}';
 UPDATE public.question_sets q SET topics = t.topics FROM tp2_sets t WHERE q.id::text = t.id AND q.status = 'published' AND q.topics = '{}';
 
@@ -2437,11 +2444,13 @@ BEGIN
   IF n <> 184 THEN RAISE EXCEPTION 'tp2_check_failed: % sets tagged as listed, expected 184', n; END IF;
   SELECT count(*) INTO n FROM public.qualification_papers p JOIN tp2_papers t ON p.slug = t.slug WHERE p.topics = t.topics;
   IF n <> 82 THEN RAISE EXCEPTION 'tp2_check_failed: % papers set as listed, expected 82', n; END IF;
+  SELECT count(*) INTO n FROM public.qualification_papers WHERE shown;
+  IF n <> 59 THEN RAISE EXCEPTION 'tp2_check_failed: % papers shown, expected 59', n; END IF;
   SELECT count(*) INTO n FROM public.articles a WHERE a.topics <> '{}' AND NOT EXISTS (SELECT 1 FROM tp2_notes t WHERE t.id = a.id::text);
   IF n <> 0 THEN RAISE EXCEPTION 'tp2_check_failed: % other notes tagged, expected 0', n; END IF;
 END $$;
 
-SELECT 'b|topics|158|notes|2022|sets|184|papers|82';
+SELECT 'b|topics|158|notes|2022|sets|184|papers|82|shown|59';
 COMMIT;
 
 
@@ -2453,5 +2462,6 @@ COMMIT;
 -- UPDATE public.articles SET topics = '{}' WHERE topics <> '{}';
 -- UPDATE public.question_sets SET topics = '{}' WHERE topics <> '{}';
 -- UPDATE public.qualification_papers SET topics = '{}' WHERE topics <> '{}';
+-- UPDATE public.qualification_papers SET shown = true WHERE qualification_slug = 'us-cpa' AND NOT shown;
 -- DELETE FROM public.study_topics WHERE slug IN ('cryptocurrency-and-digital-assets', 'trading-and-technical-analysis', 'insurance-and-annuities', 'personal-finance', 'business-statistics', 'business-law-insolvency');
 -- COMMIT;

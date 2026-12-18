@@ -21,9 +21,9 @@ const sha16 = (t: string) => createHash('sha256').update(t).digest('hex').slice(
 
 describe('migration 0048 (topic tags)', () => {
   it('is the reviewed file with the reviewed Part B', () => {
-    expect(sha16(FILE)).toBe('50e776a1df601eb1')
-    expect(FILE.split('\n').length - 1).toBe(2457)
-    expect(sha16(partB(FILE))).toBe('4272176b1226f666')
+    expect(sha16(FILE)).toBe('edfa7746d34ed7ab')
+    expect(FILE.split('\n').length - 1).toBe(2467)
+    expect(sha16(partB(FILE))).toBe('4f4fc1bd269c3ca4')
     expect(FILE).toContain('NOT APPLIED when this file was committed')
   })
 
@@ -32,7 +32,9 @@ describe('migration 0048 (topic tags)', () => {
     expect(b).not.toMatch(/ALTER TABLE|DROP |DELETE FROM|TRUNCATE|GRANT |REVOKE |CREATE POLICY|CREATE TRIGGER|updated_at/)
     expect(b.match(/^UPDATE public\.[a-z_]+ [a-z] SET topics = t\.topics FROM tp2_[a-z]+ t WHERE .*$/gm)).toHaveLength(3)
     expect(b.match(/^INSERT INTO public\.study_topics /gm)).toHaveLength(1)
-    expect(b).toContain("SELECT 'b|topics|158|notes|2022|sets|184|papers|82';")
+    expect(b).toContain("SELECT 'b|topics|158|notes|2022|sets|184|papers|82|shown|59';")
+    // D618: the six US CPA papers are hidden until US-specific notes exist; no other paper's shown changes.
+    expect(b.match(/^UPDATE public\.qualification_papers SET shown = false .*$/gm)).toEqual(["UPDATE public.qualification_papers SET shown = false WHERE qualification_slug = 'us-cpa' AND shown;"])
     expect(b).toContain("tp2_stop: % listed notes are published and untagged, expected 2022")
   })
 
