@@ -45,11 +45,12 @@ describe('the admin', () => {
   it('the note editor offers the regions and saves them; the route stores only known regions', () => {
     const page = adminFile('app', '<admin>', 'articles', '[articleId]', 'page.tsx')
     expect(page).toContain("toggleRegion(d.regions, choice)")
-    expect(page).toContain("'labels', 'regions',\n]")
+    // TP-1 (D602): 'topics' follows the regions in both lists.
+    expect(page).toContain("'labels', 'regions', 'topics',\n]")
     expect(page).toContain('>Qualification</p>')
     const route = adminFile('app', 'api', '<admin>', 'articles', '[articleId]', 'route.ts')
     expect(route).toContain("if ('regions' in sanitised) sanitised.regions = cleanRegions(sanitised.regions)")
-    expect(route).toContain("'labels', 'regions',\n]")
+    expect(route).toContain("'labels', 'regions', 'topics',\n]")
   })
   it('says "qualification", never "exam body", to the owner', () => {
     expect(JSON.stringify(W).toLowerCase()).not.toContain('exam bod')

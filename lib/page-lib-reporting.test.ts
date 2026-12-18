@@ -616,8 +616,12 @@ const REPORTING: Record<string, string[]> = {
   'lib/subjects.ts:refreshSubjectsCache': ["reportServerError('admin subjects cache refresh failed', error, { area: 'admin' })"],
   'lib/subjects-http.ts:handleSubjectsList': [
     "reportServerError('admin subjects read failed', new Error('admin subjects read failed'), { area: 'admin' })",
+    "reportServerError('admin topics read failed', error, { area: 'admin' })",
     "reportServerError('admin subjects list failed', error, { area: 'admin' })",
   ],
+  // TP-1 (D602-D607): the topic list for the Content Studio's writer.
+  'lib/topics.ts:readTopicChoices': ["reportServerError('admin topic choices read failed', error, { area: 'admin' })"],
+  'lib/topics.ts:refreshTopicsCache': ["reportServerError('admin topics cache refresh failed', error, { area: 'admin' })"],
   'lib/subjects-http.ts:handleSubjectAdd': [
     "reportServerError('admin subject add write failed', new Error('admin subject add write failed'), { area: 'admin' })",
     "reportServerError('admin subject add failed', error, { area: 'admin' })",
@@ -656,6 +660,13 @@ const LOG_ONLY: Record<string, string> = {
   'lib/personal-data.ts:findPerson': 'the admin is told nothing was shown; table and code only, never the address (a database message can echo it)',
   'lib/personal-data.ts:erasePerson': 'the admin gets the honest partial answer; table and code only, never the address',
   'lib/subjects-http.ts:countNotes': 'the Subjects screen shows no count for that subject (never a false 0); logged with its code only',
+  // TP-1 (D602-D607): the admin topics and papers.
+  'lib/topics-http.ts:readTopicsAndPapers': 'throws; the subjects list reports it (admin topics read failed) and still answers, without topics',
+  'lib/topics-http.ts:topicLists': 'the topic counts show nothing (never a false 0); logged with its code only',
+  'lib/topics-http.ts:untaggedCount': 'the not-yet-tagged line is not shown (never a false 0); logged with its code only',
+  'lib/topics-http.ts:isSubjectOfKind': 'the save stops and the admin is told nothing was changed; logged with its code only',
+  'lib/topics-http.ts:topicsExist': 'the save stops and the admin is told nothing was changed; logged with its code only',
+  'lib/topics-http.ts:failed': 'the admin is told nothing was changed; each failed write also reports where it happens',
   'lib/data-retention.ts:logRule': 'one line per clean-up rule: rule, mode, counts and an error code only; the cron answer carries the same',
   'lib/indexnow.ts:queueIndexNow': 'the notice was not queued; nothing on the site depends on it',
 }

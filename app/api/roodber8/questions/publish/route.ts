@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from 'next/server'
+import { TOPIC_LIMITS, cleanTopicList } from '@/lib/topics-rules'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { SITE_CODE_MAP } from '@/lib/site-codes'
@@ -132,10 +133,11 @@ export async function POST(req: NextRequest) {
     let resolvedArticleSlug: string | null = null
     let articleLink: string | null = null
     let eticpaColumns: ReturnType<typeof eticpaColumnsOf> = {}
+    let noteTopics: string[] = []
     const articleRef = articleSlug ? String(articleSlug).trim() : ''
     if (articleRef) {
       const contentRef = articleRef.toUpperCase()
-      const articles = supabase.from('articles').select('slug, mcq_url, eticpa_level, eticpa_module')
+      const articles = supabase.from('articles').select('slug, mcq_url, eticpa_level, eticpa_module, topics')
       const artRead = checkRead(
         await (contentRef.startsWith('AB-ART-')
           ? articles.eq('content_id', contentRef)
@@ -152,6 +154,8 @@ export async function POST(req: NextRequest) {
       }
       // An ETICPA study note gives its level and module to its set (D369).
       eticpaColumns = eticpaColumnsOf(artRead.data ?? {})
+      // TP-1 (D602, D608): a set made from a study note starts with the note's first topics (a set carries at most 2).
+      noteTopics = (cleanTopicList(artRead.data?.topics ?? [], TOPIC_LIMITS.noteTopics) ?? []).slice(0, TOPIC_LIMITS.setTopics)
 
       const linkedSetRead = checkRead(
         await supabase
@@ -227,6 +231,7 @@ export async function POST(req: NextRequest) {
       status:           'draft',
       platform,
       article_slug:     resolvedArticleSlug,
+      topics:           noteTopics,
       ...eticpaColumns,
       ...(record.columns ?? {}),
     }

@@ -5,7 +5,7 @@
 import { blueprintFor, sectionsFor } from './blueprints/index'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { blocksToText, countWords, describePath, isRecord, validateBlocks } from './blocks'
-import { isIsoDate } from './brief'
+import { NOTE_TOPICS_MAX, isIsoDate } from './brief'
 import { BANNED_OPTIONS, LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS, SUMMARY_COUNT_PATTERN } from './packs/assessment'
 import { findBodyNames } from './packs/body-names'
 import { checkScript } from './script-gate'
@@ -30,6 +30,19 @@ export const NOT_CHECKED_ANSWERS = 'Whether each correct answer is right is not 
 /** Shown (as a warning) when a question set's summary states how many questions it has (D381). */
 export const SUMMARY_COUNT_WARNING = 'The summary says how many questions the set has; leave the number out (the site shows a few questions at a time).'
 export const NOT_CHECKED_EXPLANATION_PARTS = 'The five parts of each explanation (why the correct answer is right, why each other option is wrong, the underlying idea, the standard reference and the takeaway) are not checked one by one; please review them.'
+
+/** TP-1: warnings for the note's topics (shown in the Studio; the note can still be published). */
+export const TOPICS_MISSING = 'The answer chose no topics; add them in the note editor after publishing.'
+export const TOPICS_ODD = `The topics should be 1 to ${NOTE_TOPICS_MAX} addresses from the TOPICS list, each once; only listed ones are saved.`
+
+/** TP-1: the topics a note is saved with: the answer's listed addresses, each once, at most NOTE_TOPICS_MAX. */
+export function topicsOfOutput(output: { topics?: unknown }, brief: { topicChoices?: readonly { slug: string }[] }): string[] {
+  const listed = new Set((brief.topicChoices ?? []).map(t => t.slug))
+  if (!Array.isArray(output.topics)) return []
+  const out: string[] = []
+  for (const t of output.topics) if (typeof t === 'string' && listed.has(t) && !out.includes(t)) out.push(t)
+  return out.slice(0, NOTE_TOPICS_MAX)
+}
 
 const ENVELOPE_FIELDS = ['engine', 'promptId', 'promptVersion', 'blueprint', 'contentType', 'title', 'summary', 'keyTerms', 'validAsAt', 'sourceSectionsCovered']
 const PAYLOADS = ['document', 'questionSet', 'explainer', 'script'] as const
@@ -128,7 +141,23 @@ function checkEnvelope(r: Report, value: Record<string, unknown>, compiled: Comp
   for (const key of ENVELOPE_FIELDS) {
     if (!(key in value)) r.error('envelope.fields', `The answer is missing its "${key}" field.`, key)
   }
+  // TP-1: "topics" is asked for only when the brief gives the topic list (a note). Never a reason to refuse:
+  // a missing or odd list is a warning, and only listed addresses are saved (topicsOfOutput).
+  const topicChoices = compiled.brief.topicChoices
+  if (topicChoices) {
+    if (!('topics' in value)) {
+      r.warn('envelope.fields', TOPICS_MISSING, 'topics')
+    } else {
+      const picked = value.topics
+      const listed = new Set(topicChoices.map(t => t.slug))
+      if (!Array.isArray(picked) || !picked.every(t => typeof t === 'string')) r.warn('envelope.fields', TOPICS_ODD, 'topics')
+      else if (picked.length < 1 || picked.length > NOTE_TOPICS_MAX || picked.some(t => !listed.has(t)) || new Set(picked).size !== picked.length) {
+        r.warn('envelope.fields', TOPICS_ODD, 'topics')
+      }
+    }
+  }
   for (const key of Object.keys(value)) {
+    if (key === 'topics' && topicChoices) continue
     if (ENVELOPE_FIELDS.indexOf(key) < 0 && (PAYLOADS as readonly string[]).indexOf(key) < 0) {
       r.error('envelope.fields', `The answer has an unexpected field "${key.slice(0, 40)}".`, key.slice(0, 40))
     }

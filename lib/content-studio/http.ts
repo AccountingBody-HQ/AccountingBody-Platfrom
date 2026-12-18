@@ -32,6 +32,7 @@ import { refreshExplainerCaches } from '@/lib/question-cache'
 import { parseRegistry } from '@/lib/question-registry'
 import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
+import { readTopicChoices } from '@/lib/topics'
 import type { Subject } from '@/lib/subjects-rules'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { askAi } from './ai'
@@ -569,7 +570,7 @@ async function prepareDocument(body: Body): Promise<PreparedDocument> {
   const parsed = parseDocumentChoices(body, subjects)
   if (!parsed.ok) throw new Refusal(400, parsed.message)
   const source = parsed.choices.sourceNoteId ? await noteFor(parsed.choices.sourceNoteId) : null
-  const made = documentBrief(parsed.choices, source, subjects)
+  const made = documentBrief(parsed.choices, source, subjects, await readTopicChoices())
   if (!made.ok) throw new Refusal(400, made.message)
   const compiled = compilePrompt(made.brief)
   if (!isCompiled(compiled)) throw new Refusal(500, WORDING.somethingWrong)

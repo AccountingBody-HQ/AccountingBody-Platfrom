@@ -199,9 +199,19 @@ export interface Brief {
    * writing rules (empty rules → the general professional calibration).
    */
   qualificationRules?: SubjectRules
+  /**
+   * TP-1 (D602, D607): the admin topic list (shown topics, each under its
+   * subject). Given only to a note (document output): the writer then returns
+   * "topics", 1 to 3 of these addresses, and the note is saved with them.
+   * Absent → no topics are asked for, so every earlier brief (and prompt id) is unchanged.
+   */
+  topicChoices?: TopicChoice[]
 }
 
 export interface SubjectRules { slug: string; name: string; rules: string }
+
+/** One topic the writer may choose: its fixed address and its subject's address. */
+export interface TopicChoice { slug: string; subject: string }
 
 // ── Source note ──────────────────────────────────────────────────────────────
 
@@ -285,6 +295,8 @@ export interface EngineOutputBase {
   title: string
   summary: string
   keyTerms: string[]
+  /** TP-1: only when the brief gave topicChoices: 1 to 3 of their addresses. */
+  topics?: string[]
   validAsAt: string | null
   sourceSectionsCovered: string[]
 }

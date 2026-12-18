@@ -777,7 +777,9 @@ describe('admin route sources', () => {
       .flatMap((file) => readFileSync(join(ROOT, file), 'utf8').match(/reportServerError\([^)]*area: ['"]admin['"][^)]*\)/g) ?? [])
     // E5-1 (D415): 46 → 43 — the removed content-factory generate/publish and questions/generate routes each reported once.
     // S-1a (D443): 43 → 47 — the subjects list, add, edit and cache refresh each report once with their own label.
-    expect(calls).toHaveLength(47)
+    // TP-1 (D602-D607): 47 → 54 — the topics read with the subjects list, the four topic and paper add/edit catches,
+    // the topic choices read and the topics cache refresh each report once with their own label.
+    expect(calls).toHaveLength(54)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

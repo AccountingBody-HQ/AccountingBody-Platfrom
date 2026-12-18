@@ -16,12 +16,17 @@ import {
 
 const BRIEF_FIELDS = [
   'contentType', 'topic', 'level', 'subject', 'jurisdiction', 'difficulty', 'eticpa', 'source',
-  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules',
+  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices',
 ]
 
 // S-1d: the admin Subjects list's limits (lib/subjects-rules.ts SUBJECT_LIMITS; a test keeps them the same).
 export const SUBJECT_RULES_LIMITS = { slug: 60, name: 60, rules: 20000 } as const
 const SUBJECT_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
+
+/** TP-1: the most topics a brief's topic list may hold. */
+export const TOPIC_CHOICES_MAX = 400
+/** TP-1: the most topics a note carries (lib/topics-rules.ts TOPIC_LIMITS.noteTopics; a test keeps them the same). */
+export const NOTE_TOPICS_MAX = 3
 
 export const QUESTION_COUNT_DEFAULT = 20
 export const QUESTION_COUNT_MIN = 10
@@ -115,6 +120,20 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
   }
   if ((value.level === 'qualification') !== ('qualificationRules' in value)) {
     fail('qualificationRules', 'A qualification added in the Subjects list needs its rules, and only that level takes them.')
+  }
+
+  // TP-1: the topic list, only for a note (document output); each address once.
+  if ('topicChoices' in value) {
+    const list = value.topicChoices
+    const ok = Array.isArray(list) && list.length >= 1 && list.length <= TOPIC_CHOICES_MAX &&
+      list.every(t => isRecord(t) && Object.keys(t).sort().join(',') === 'slug,subject' &&
+        typeof t.slug === 'string' && t.slug.length <= SUBJECT_RULES_LIMITS.slug && SUBJECT_SLUG.test(t.slug) &&
+        typeof t.subject === 'string' && t.subject.length <= SUBJECT_RULES_LIMITS.slug && SUBJECT_SLUG.test(t.subject)) &&
+      new Set(list.map(t => (t as { slug: string }).slug)).size === list.length
+    if (!ok) fail('topicChoices', `The topic list needs 1 to ${TOPIC_CHOICES_MAX} topics, each an address and its subject's address, each address once.`)
+    else if (oneOf(CONTENT_TYPES, value.contentType) && blueprintFor(value.contentType).blueprint.output !== 'document') {
+      fail('topicChoices', 'Only a note takes the topic list.')
+    }
   }
 
   if ('validAsAt' in value && !isIsoDate(value.validAsAt)) fail('validAsAt', 'The "valid as at" date must be a real date written YYYY-MM-DD.')
