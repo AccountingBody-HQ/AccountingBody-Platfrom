@@ -8,6 +8,8 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { Subject } from '@/lib/subjects-rules'
 import type { StudyStyle } from '@/lib/study-styles'
+import { paperHref, type PublicPaper } from '@/lib/paper-path'
+import { PAPERS_WORDING as PW } from '@/lib/papers-wording'
 import { JOB_QUALIFICATIONS } from '@/app/jobs/listings/urlState'
 
 type Door = { key: string; title: string; text: string; href: string; cta: string; icon: () => ReactNode }
@@ -47,9 +49,13 @@ export function qualificationDoors(row: Subject, hasNotes: boolean): Door[] {
   return hasNotes ? doors : doors.filter(d => d.key !== 'notes')
 }
 
-export function QualificationHome({ row, style, hasNotes }: { row: Subject; style: StudyStyle; hasNotes: boolean }) {
+export function QualificationHome({ row, style, hasNotes, papers = [] }: { row: Subject; style: StudyStyle; hasNotes: boolean; papers?: readonly PublicPaper[] }) {
   const doors = qualificationDoors(row, hasNotes)
-  const stages = row.pathway.filter(s => s.trim() !== '')
+  // TP-3: the pathway's stages, then any stage that only the shown papers name; each stage lists its shown papers.
+  const pathway = row.pathway.filter(s => s.trim() !== '')
+  const stages = [...pathway, ...Array.from(new Set(papers.map(p => p.stage))).filter(s => s.trim() !== '' && !pathway.includes(s))]
+  const papersOf = (stage: string) => papers.filter(p => p.stage === stage)
+  const withPapers = papers.length > 0
   return (
     <section className="section bg-white" aria-labelledby="qualification-home">
       <div className="container-site">
@@ -84,11 +90,26 @@ export function QualificationHome({ row, style, hasNotes }: { row: Subject; styl
               <h3 className="font-display text-xl md:text-2xl text-navy-950">The <span translate="no">{row.name}</span> pathway</h3>
               {row.fullName && <span className="text-sm text-slate-500">{row.fullName}</span>}
             </div>
-            <ol className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(10rem, 1fr))` }}>
+            <ol className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${withPapers ? '15rem' : '10rem'}, 1fr))` }}>
               {stages.map((s, i) => (
-                <li key={`${s}-${i}`} className="relative flex items-center gap-3 rounded-xl bg-white border border-slate-200 px-4 py-3.5">
-                  <span className={`w-8 h-8 shrink-0 rounded-full ${style.accent} text-white text-sm font-bold flex items-center justify-center`}>{i + 1}</span>
-                  <span className="text-sm font-semibold text-navy-950 leading-snug">{s}</span>
+                <li key={`${s}-${i}`} className="relative rounded-xl bg-white border border-slate-200 px-4 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <span className={`w-8 h-8 shrink-0 rounded-full ${style.accent} text-white text-sm font-bold flex items-center justify-center`}>{i + 1}</span>
+                    <span className="text-sm font-semibold text-navy-950 leading-snug">{s}</span>
+                    {papersOf(s).length > 0 && <span className="ml-auto text-xs text-slate-500 shrink-0">{PW.pathwayPapers(papersOf(s).length)}</span>}
+                  </div>
+                  {papersOf(s).length > 0 && (
+                    <ul className="mt-3 border-t border-slate-100 pt-2">
+                      {papersOf(s).map(p => (
+                        <li key={p.slug}>
+                          <Link href={paperHref(p)} className="flex items-baseline gap-2 rounded py-1.5 text-sm text-navy-950 hover:text-gold-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950">
+                            {p.code && <span className="w-10 shrink-0 font-mono text-xs text-slate-500">{p.code}</span>}
+                            <span>{p.name}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ol>

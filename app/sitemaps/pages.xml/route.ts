@@ -5,6 +5,7 @@ import { buildUrlset, type UrlsetEntry } from '@/lib/sitemap-chunks'
 import { getOpenMockExamSubjects } from '@/lib/mock-exam-subjects'
 import { explainerPath } from '@/lib/explainer'
 import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
+import { getShownPapers, paperHref } from '@/lib/papers'
 
 const AB_BASE_URL = 'https://accountingbody.com'
 
@@ -35,6 +36,11 @@ export async function GET() {
   // subject the study hub lists (a row added in the admin screen once it has a
   // published note); Mock Exams has its own hub entry below.
   const studyLists = await getStudyLists()
+  // TP-3 (D622): each shown exam paper of a listed qualification has its own page.
+  const listedBodies = new Set(studyLists.examBodies.map(b => b.slug))
+  const paperPages = (await getShownPapers().catch(() => []))
+    .filter(p => listedBodies.has(p.qualificationSlug))
+    .map(paperHref)
   const studyPages = [
     ...studyLists.examBodies.map(b => b.slug),
     ...studyLists.subjects.filter(s => s.slug !== MOCK_EXAMS_SLUG).map(s => s.slug),
@@ -63,6 +69,12 @@ export async function GET() {
       lastModified:    new Date(),
       changeFrequency: 'weekly' as const,
       priority:        0.85,
+    })),
+    ...paperPages.map(path => ({
+      url:             `${AB_BASE_URL}${path}`,
+      lastModified:    new Date(),
+      changeFrequency: 'weekly' as const,
+      priority:        0.8,
     })),
     // The mock-exam hub and each open subject it links to (app/mock-exams).
     { url: `${AB_BASE_URL}/mock-exams`,         lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.8 },
