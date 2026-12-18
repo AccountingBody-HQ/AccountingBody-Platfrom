@@ -16,6 +16,7 @@ import { withOneRetry } from '@/lib/read-retry'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { paperHref, type PublicPaper } from '@/lib/paper-path'
 import { PAPER_COLUMNS, TOPIC_COLUMNS, paperFromRow, sortPapers, topicFromRow, type Paper, type Topic } from '@/lib/topics-rules'
+import type { ArticleSummary } from '@/lib/db'
 
 export { paperHref, type PublicPaper }
 
@@ -100,6 +101,34 @@ const guardedItems = guardCachedRead(ITEMS_KEY, (topics: string[]) =>
 
 /** The published notes and sets carrying any of the paper's topics. Throws on a failed read. */
 export const getPaperItems = cache(async (paper: PublicPaper) => guardedItems(paper.topics.map(t => t.slug)))
+
+// D625: the A–Z notes list of a qualification home. The notes are the
+// published Accounting Body notes of the qualification's SHOWN papers — those
+// carrying any topic of any of them, each note once — in the columns and order
+// of the exam_body list it replaces (lib/db.ts getArticlesByCategory).
+const QUALIFICATION_NOTE_COLUMNS = 'id, title, slug, excerpt, category, category_title, exam_body, read_time, published_at, author_name'
+const QUALIFICATION_NOTES_KEY = ['qualification-notes']
+const guardedQualificationNotes = guardCachedRead(QUALIFICATION_NOTES_KEY, (topics: string[]) =>
+  unstable_cache(() => withOneRetry(() => readOverlapping<ArticleSummary>('articles', QUALIFICATION_NOTE_COLUMNS, topics)), [...QUALIFICATION_NOTES_KEY, ...topics], { revalidate: 3600, tags: ['topics', 'articles'] })()
+)
+
+/**
+ * The A–Z notes of a qualification home (D625): the notes of its shown papers,
+ * or null when it has no shown paper with a topic (the home then keeps the
+ * exam_body list, as before). Throws on a failed read of the notes.
+ */
+export async function notesOfShownPapers(papers: readonly PublicPaper[]): Promise<ArticleSummary[] | null> {
+  const topics = Array.from(new Set(papers.flatMap(p => p.topics.map(t => t.slug)))).sort()
+  if (topics.length === 0) return null
+  const seen = new Set<string>()
+  const notes: ArticleSummary[] = []
+  for (const n of await guardedQualificationNotes(topics)) {
+    if (seen.has(n.slug)) continue
+    seen.add(n.slug)
+    notes.push(n)
+  }
+  return notes
+}
 
 /**
  * The paper's topics, each with the notes listed under it. A note that carries

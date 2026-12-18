@@ -13,15 +13,18 @@ import { OTHER_KEY, groupAlphabetically, pickLetter, letterHref } from '@/lib/st
 import { PageHeader } from '@/components/page/PageHeader'
 import { EmptyState } from '@/components/page/EmptyState'
 import { QualificationHome } from '@/components/study/QualificationHome'
-import { papersOfQualification } from '@/lib/papers'
+import { notesOfShownPapers, papersOfQualification } from '@/lib/papers'
 import { REGION_WORDING } from '@/lib/article-regions'
 
 // One read per request, shared by generateMetadata and the page: the
-// address's row in the subjects list, then its notes (an exam body's notes by
-// its exam_body tag, a subject's by its category).
+// address's row in the subjects list, then its notes. A qualification's notes
+// are those of its shown papers (by topic, D625); a qualification with no shown
+// paper, or whose papers cannot be read, keeps its exam_body list; a subject's
+// notes are read by its category.
 const readCategory = cache(async (category: string) => {
   const row = await findSubject(category)
-  const articles = await getArticlesByCategory(category, row ? row.kind === 'exam-body' : undefined)
+  const byPapers = row?.kind === 'exam-body' ? await notesOfShownPapers(await papersOfQualification(row.slug)) : null
+  const articles = byPapers ?? await getArticlesByCategory(category, row ? row.kind === 'exam-body' : undefined)
   return { row, articles }
 })
 
