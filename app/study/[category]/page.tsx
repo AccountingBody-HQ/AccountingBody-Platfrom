@@ -13,6 +13,7 @@ import { OTHER_KEY, groupAlphabetically, pickLetter, letterHref } from '@/lib/st
 import { PageHeader } from '@/components/page/PageHeader'
 import { EmptyState } from '@/components/page/EmptyState'
 import { QualificationHome } from '@/components/study/QualificationHome'
+import { papersOfQualification } from '@/lib/papers'
 import { REGION_WORDING } from '@/lib/article-regions'
 
 // One read per request, shared by generateMetadata and the page: the
@@ -138,7 +139,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
         facts={articles.length > 0 ? [`${articles.length.toLocaleString('en-GB')} ${articles.length === 1 ? 'study note' : 'study notes'}`, 'A–Z by title', 'Free, no sign-up'] : ['Free, no sign-up']}
       />
 
-      {row?.kind === 'exam-body' && <QualificationHome row={row} style={meta} hasNotes={articles.length > 0} />}
+      {row?.kind === 'exam-body' && <QualificationHome row={row} style={meta} hasNotes={articles.length > 0} papers={await papersOfQualification(row.slug)} />}
       {row?.kind === 'exam-body' && articles.length > 0 && (
         <div id="notes" className="scroll-mt-16 bg-slate-50 border-t border-slate-200">
           <div className="container-site pt-10 md:pt-12 pb-4">

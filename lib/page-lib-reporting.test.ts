@@ -661,6 +661,7 @@ const LOG_ONLY: Record<string, string> = {
   'lib/personal-data.ts:erasePerson': 'the admin gets the honest partial answer; table and code only, never the address',
   'lib/subjects-http.ts:countNotes': 'the Subjects screen shows no count for that subject (never a false 0); logged with its code only',
   // TP-1 (D602-D607): the admin topics and papers.
+  'lib/papers.ts:papersOfQualification': 'the qualification home shows its pathway stages without paper links (as before TP-3); logged with no detail',
   'lib/topics-http.ts:readTopicsAndPapers': 'throws; the subjects list reports it (admin topics read failed) and still answers, without topics',
   'lib/topics-http.ts:topicLists': 'the topic counts show nothing (never a false 0); logged with its code only',
   'lib/topics-http.ts:untaggedCount': 'the not-yet-tagged line is not shown (never a false 0); logged with its code only',
