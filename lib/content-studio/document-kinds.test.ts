@@ -70,7 +70,8 @@ describe('the prompt of a note', () => {
     expect(r.status).toBe(200)
     expect(r.json).toMatchObject({ text: compiled.text, promptId: compiled.promptId, promptVersion: compiled.promptVersion })
     expect(String(r.json.estimate)).toMatch(/^\$\d+\.\d\d$/)
-    expect(db.reads).toEqual([])
+    // TP-1 (D607): the only read is the topic list for the writer (none in this fake database, so none is asked for).
+    expect(db.reads).toEqual(['study_topics:slug, subject_slug, name, sort_order, shown'])
   })
 
   it('reads the choices strictly', async () => {

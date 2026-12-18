@@ -13,6 +13,7 @@ import {
   type Subject,
 } from '@/lib/subjects-rules'
 import { SUBJECTS_WORDING as W } from '@/lib/subjects-wording'
+import { readTopicsAndPapers, type TopicsAndPapers } from '@/lib/topics-http'
 
 export interface AdminSubject extends Subject {
   /** Published study notes filed under it (both sites); null when the count could not be read. */
@@ -68,7 +69,15 @@ export async function handleSubjectsList({ counts = true }: { counts?: boolean }
     const subjects = sortSubjects((data as unknown[]).map(subjectFromRow).filter((s): s is Subject => s !== null))
     const notes = counts ? await Promise.all(subjects.map(countNotes)) : subjects.map(() => null)
     const list: AdminSubject[] = subjects.map((s, i) => ({ ...s, notes: notes[i] }))
-    return NextResponse.json({ subjects: list })
+    // TP-1: the topics and papers come with the list. If they cannot be read the subjects still arrive
+    // (topics, papers and untagged are null; the screen says so and the editors offer no topics).
+    let tp: TopicsAndPapers | null = null
+    try {
+      tp = await readTopicsAndPapers({ counts })
+    } catch (error) {
+      reportServerError('admin topics read failed', error, { area: 'admin' })
+    }
+    return NextResponse.json({ subjects: list, topics: tp?.topics ?? null, papers: tp?.papers ?? null, untagged: tp?.untagged ?? null })
   } catch (error) {
     reportServerError('admin subjects list failed', error, { area: 'admin' })
     return refuse(W.loadFailed, 500)

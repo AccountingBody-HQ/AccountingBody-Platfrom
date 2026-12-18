@@ -138,7 +138,8 @@ describe('the screens and the import route use the list', () => {
       expect(src).not.toContain('KNOWN_CATEGORIES')
       expect(src).not.toContain("'Audit & Assurance'")
       expect(src).toContain("import { categoryChoices, examBodyChoices } from '@/lib/subject-choices'")
-      expect(src).toContain(`useSubjectsList('/api/${admin}/subjects')`)
+      // TP-1: the article editor reads the same answer with its topics (useSubjectsAndTopics).
+      expect(src.includes(`useSubjectsList('/api/${admin}/subjects')`) || src.includes(`const { subjects, topics } = useSubjectsAndTopics('/api/${admin}/subjects')`)).toBe(true)
     }
     expect(read('app', admin, 'articles', '[articleId]', 'page.tsx')).toContain("categoryChoices(subjects, article.category ?? '').map(cat => (")
     const imp = read('app', admin, 'articles', 'import', 'page.tsx')

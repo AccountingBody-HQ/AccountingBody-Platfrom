@@ -116,7 +116,8 @@ describe('the exam-body buttons of the admin screens follow the list', () => {
       const src = read('app', admin, ...file)
       expect([file.join('/'), src.includes("'acca', 'cima', 'icaew', 'aat', 'eticpa'")]).toEqual([file.join('/'), false])
       expect([file.join('/'), src.includes('examBodyChoices(subjects, ')]).toEqual([file.join('/'), true])
-      expect([file.join('/'), src.includes(`useSubjectsList('/api/${admin}/subjects')`)]).toEqual([file.join('/'), true])
+      // TP-1: the article editor reads the same answer with its topics (useSubjectsAndTopics).
+      expect([file.join('/'), src.includes(`useSubjectsList('/api/${admin}/subjects')`) || src.includes(`useSubjectsAndTopics('/api/${admin}/subjects')`)]).toEqual([file.join('/'), true])
     }
   })
 })

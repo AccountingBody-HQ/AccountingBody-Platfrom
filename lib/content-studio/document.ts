@@ -14,6 +14,8 @@ import {
   validateBrief,
 } from '@/lib/content-engine'
 import type { Block, Brief, CompiledPrompt, ContentType, DocumentOutput, SubjectKey } from '@/lib/content-engine'
+import { topicsOfOutput } from '@/lib/content-engine/gate'
+import type { TopicChoice } from '@/lib/content-engine/types'
 import { normaliseArticle, validateNormalisedArticle } from '@/lib/article-normaliser'
 import type { RegistryColumns } from '@/lib/question-registry'
 import type { Subject } from '@/lib/subjects-rules'
@@ -122,7 +124,8 @@ export function documentNeedsValidAsAt(choices: Pick<DocumentChoices, 'subject' 
  * Subjects list is the engine's general subject with its own rules; a built-in
  * subject carries rules only when its AI rules box is filled.
  */
-export function documentBrief(choices: DocumentChoices, source: StudyNote | null, subjects: readonly Subject[] = []): Made<{ brief: Brief }> {
+/** `topics` (TP-1, D607): the admin topic list; when given, the writer is asked for the note's topics. */
+export function documentBrief(choices: DocumentChoices, source: StudyNote | null, subjects: readonly Subject[] = [], topics: readonly TopicChoice[] = []): Made<{ brief: Brief }> {
   const category = choices.category ?? choices.subject
   const known = (SUBJECT_KEYS as readonly string[]).includes(choices.subject)
   if (!known && !isAddedSubject(choices.subject, subjects)) return { ok: false, message: WORDING.somethingWrong }
@@ -134,6 +137,7 @@ export function documentBrief(choices: DocumentChoices, source: StudyNote | null
     jurisdiction: jurisdictionOf(choices.level, subjects, choices.level.startsWith('eticpa') ? 'ethiopia' : 'uk-ifrs'),
     ...(choices.eticpa ? { eticpa: choices.eticpa } : {}),
     ...(source ? { source: { contentId: source.contentId, title: topicOf(source.title), slug: source.slug, html: source.html } } : {}),
+    ...(topics.length ? { topicChoices: topics.map(t => ({ slug: t.slug, subject: t.subject })) } : {}),
   }
   if (documentNeedsValidAsAt(choices)) {
     if (!isIsoDate(choices.validAsAt)) return { ok: false, message: WORDING.validAsAtNeeded }
@@ -231,6 +235,8 @@ export function noteRowOf(
       wp_id: null,
       ai_summary: summary,
       ai_key_terms: output.keyTerms,
+      // TP-1 (D607): the topics the writer chose from the list (only listed ones, at most 3); none when not asked.
+      topics: topicsOfOutput(output, brief),
       ai_searchable: true,
       eticpa_level: brief.eticpa?.level ?? null,
       eticpa_module: brief.eticpa?.module ?? null,

@@ -5,7 +5,7 @@
 import { blueprintFor, sectionsFor, type BlueprintChoice } from './blueprints/index'
 import { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, SCRIPT_ROLE, videoLengthOf } from './blueprints/lesson-script'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
-import { QUESTION_COUNT_DEFAULT, validateBrief } from './brief'
+import { NOTE_TOPICS_MAX, QUESTION_COUNT_DEFAULT, validateBrief } from './brief'
 import { canonicalJson, sha16 } from './canonical'
 import { PACKS_FINGERPRINT } from './packs/index'
 import {
@@ -31,7 +31,7 @@ import { LEVEL_PACKS } from './packs/levels'
 import { REVIEWER_RULES } from './packs/reviewer'
 import { subjectContext } from './packs/subjects'
 import { sourceFromHtml } from './source'
-import type { Blueprint, BlueprintSection, Brief, CompileFailure, CompiledPrompt, SourceNote, SubjectKey } from './types'
+import type { Blueprint, BlueprintSection, Brief, CompileFailure, CompiledPrompt, SourceNote, SubjectKey, TopicChoice } from './types'
 import { ENGINE_NAME, ENGINE_VERSION } from './version'
 import { aimFor, ceilingOf } from './word-limits'
 
@@ -204,6 +204,7 @@ function template(compiled: { promptId: string; promptVersion: string }, brief: 
     '  "title": "<title>",',
     '  "summary": "<120 to 200 characters>",',
     '  "keyTerms": ["<3 to 12 key terms>"],',
+    ...(brief.topicChoices ? [`  "topics": ["<1 to ${NOTE_TOPICS_MAX} topic addresses from the TOPICS list>"],`] : []),
     `  "validAsAt": ${brief.validAsAt ? `"${brief.validAsAt}"` : 'null'},`,
     `  "sourceSectionsCovered": ${covered},`,
   ]
@@ -277,6 +278,20 @@ function template(compiled: { promptId: string; promptVersion: string }, brief: 
 
 function assemble(parts: [string, string][]): string {
   return parts.map(([heading, body]) => `${heading}\n${body}`).join('\n\n')
+}
+
+/**
+ * TP-1 (D602, D607): the admin topic list, grouped by subject. The writer picks
+ * the 1 to 3 topics the note teaches; the note is saved with them and shows
+ * under every exam paper that uses them.
+ */
+function topicsBlock(choices: readonly TopicChoice[]): string {
+  const bySubject = new Map<string, string[]>()
+  for (const t of choices) bySubject.set(t.subject, [...(bySubject.get(t.subject) ?? []), t.slug])
+  return [
+    `Return "topics": the 1 to ${NOTE_TOPICS_MAX} topics this note teaches, most central first, each written exactly as an address below. Choose only from this list; never invent, translate or change an address. A topic is an idea, never an exam paper or a body.`,
+    ...Array.from(bySubject.entries()).map(([subject, slugs]) => `${subject}: ${slugs.join(', ')}`),
+  ].join('\n')
 }
 
 /** The prompt for a brief, or the brief's findings when it is not valid. Never throws. */
@@ -363,6 +378,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
       ? 'Questions use plain text fields only (no blocks). The only marks allowed are **bold** and *italic*; never use < or >.'
       : isScript ? 'A lesson script uses plain text fields only (no blocks). Never use asterisks, < or >, or any other marks.' : BLOCK_GUIDE],
     ['RULES', rules],
+    ...(brief.topicChoices ? [['TOPICS', topicsBlock(brief.topicChoices)] as [string, string]] : []),
     ['SELF-CHECK', selfCheck],
     ['OUTPUT', output],
   ])

@@ -14,6 +14,8 @@ import {
   type BadgeColour, type Market, type Subject, type SubjectKind,
 } from '@/lib/subjects-rules'
 import { SUBJECTS_WORDING as W } from '@/lib/subjects-wording'
+import { TOPICS_WORDING as TW } from '@/lib/topics-wording'
+import { PapersPanel, TopicsPanel, type Paper, type Topic } from '@/components/subjects/TopicsPapers'
 
 type Row = Subject & { notes: number | null }
 
@@ -64,6 +66,13 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [done, setDone] = useState('')
+  const [topics, setTopics] = useState<Topic[]>([])
+  const [papers, setPapers] = useState<Paper[]>([])
+  // TP-1: false when the topics and papers could not be read (the subjects still show); the "not yet tagged" totals.
+  const [topicsRead, setTopicsRead] = useState(true)
+  const [untagged, setUntagged] = useState<{ notes: number | null; sets: number | null } | null>(null)
+  // TP-1: which row's topics or papers are open ('' = none).
+  const [panel, setPanel] = useState('')
   const formRef = useRef<HTMLDivElement>(null)
   // Which form is open: 'add:<kind>', 'edit:<address>' or ''.
   const formTarget = form ? (form.mode === 'add' ? `add:${form.kind}` : `edit:${form.slug}`) : ''
@@ -77,6 +86,11 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
     }
     const body = await res.json()
     setRows(Array.isArray(body.subjects) ? (body.subjects as Row[]) : [])
+    const read = Array.isArray(body.topics) && Array.isArray(body.papers)
+    setTopicsRead(read)
+    setTopics(read ? (body.topics as Topic[]) : [])
+    setPapers(read ? (body.papers as Paper[]) : [])
+    setUntagged(read && body.untagged && typeof body.untagged === 'object' ? body.untagged : null)
   }, [apiUrl])
 
   useEffect(() => { void load() }, [load])
@@ -143,9 +157,19 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
         </div>
       </div>
       <span className="text-xs" style={r.shown ? C.successText : C.muted}>{r.shown ? W.shown : W.hidden}</span>
+      {r.kind === 'subject' && topicsRead && (
+        <button type="button" className={BUTTON} style={panel === r.slug ? C.active : C.idle} onClick={() => setPanel(panel === r.slug ? '' : r.slug)}>{TW.topicsButton(topics.filter(t => t.subjectSlug === r.slug).length)}</button>
+      )}
+      {r.kind === 'exam-body' && topicsRead && (
+        <button type="button" className={BUTTON} style={panel === r.slug ? C.active : C.idle} onClick={() => setPanel(panel === r.slug ? '' : r.slug)}>{TW.papersButton(papers.filter(p => p.qualificationSlug === r.slug).length)}</button>
+      )}
       <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => open(editForm(r))}>{W.edit}</button>
     </li>
   )
+  const panelRow = (rows ?? []).find(r => r.slug === panel)
+  const showUntagged = rows !== null && topicsRead && untagged !== null && untagged.notes !== null && untagged.sets !== null
+  const panelSaved = async (message: string) => { setDone(message); await load() }
+  const subjectRefs = subjects.map(r => ({ slug: r.slug, name: r.name }))
 
   return (
     <div className="max-w-5xl mx-auto px-8 py-10">
@@ -153,7 +177,13 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
         <BookOpen size={22} style={C.gold} />
         <h1 className="text-2xl font-bold text-white">{W.title}</h1>
       </div>
-      <p className="text-sm mb-8" style={C.muted}>{W.intro}</p>
+      <p className={`text-sm ${showUntagged || (rows !== null && !topicsRead) ? 'mb-2' : 'mb-8'}`} style={C.muted}>{W.intro}</p>
+      {rows !== null && !topicsRead && <p className="text-sm mb-8" role="status" style={C.muted}>{TW.topicsLoadFailed}</p>}
+      {showUntagged && untagged && untagged.notes !== null && untagged.sets !== null && (
+        <p className="text-sm mb-8" style={untagged.notes + untagged.sets > 0 ? C.gold : C.successText}>
+          {untagged.notes + untagged.sets > 0 ? TW.untagged(untagged.notes, untagged.sets) : TW.allTagged}
+        </p>
+      )}
 
       {done && <p className="text-sm mb-6" role="status" style={C.successText}>{done}</p>}
 
@@ -256,6 +286,11 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
           <p className="text-sm px-3 py-2 rounded-xl" role="alert" style={C.danger}>{W.loadFailed}</p>
           <button type="button" className={BUTTON} style={C.idle} onClick={() => void load()}>{W.tryAgain}</button>
         </div>
+      )}
+
+      {panelRow && panelRow.kind === 'subject' && <TopicsPanel key={panelRow.slug} apiUrl={apiUrl} subject={panelRow} topics={topics} onClose={() => setPanel('')} onSaved={panelSaved} />}
+      {panelRow && panelRow.kind === 'exam-body' && (
+        <PapersPanel key={panelRow.slug} apiUrl={apiUrl} qualification={panelRow} pathway={panelRow.pathway} papers={papers} topics={topics} subjects={subjectRefs} onClose={() => setPanel('')} onSaved={panelSaved} />
       )}
 
       {rows !== null && (

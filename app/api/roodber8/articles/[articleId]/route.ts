@@ -7,6 +7,8 @@ import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotArticle } from 
 import { checkRead } from '@/lib/db-check'
 import { refreshArticleCaches } from '@/lib/article-cache'
 import { refreshCourseCaches } from '@/lib/course-cache'
+import { checkItemTopics } from '@/lib/topics-http'
+import { TOPIC_LIMITS } from '@/lib/topics-rules'
 import {
   NOTE_CHECK_FAILED,
   NOTE_DELETE_CHECK_FAILED,
@@ -31,7 +33,7 @@ const ALLOWED_FIELDS = [
   'seo_description', 'mcq_url', 'read_time', 'author_name',
   'last_reviewed', 'status', 'canonical_owner', 'ai_summary',
   'ai_key_terms', 'ai_searchable', 'eticpa_level', 'eticpa_module',
-  'eticpa_topic', 'content_type', 'difficulty', 'labels', 'regions',
+  'eticpa_topic', 'content_type', 'difficulty', 'labels', 'regions', 'topics',
 ]
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -89,6 +91,13 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   sanitised.updated_at = new Date().toISOString()
 
   const supabase = getClient()
+
+  // TP-1 (D602): at most 3 topics, each once, each in the topic list; otherwise nothing is saved.
+  if ('topics' in sanitised) {
+    const topics = await checkItemTopics(supabase, sanitised.topics, TOPIC_LIMITS.noteTopics)
+    if (!topics.ok) return NextResponse.json({ error: topics.error }, { status: topics.status })
+    sanitised.topics = topics.topics
+  }
 
   // The note as it is now. A change of address needs it, so a failed read
   // stops that. Otherwise it only names the caches to refresh (the broad tag

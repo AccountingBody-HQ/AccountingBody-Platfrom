@@ -3,6 +3,9 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
+import { useSubjectsAndTopics } from '@/components/subjects/use-subjects-list'
+import TopicPicker from '@/components/subjects/TopicPicker'
+import { TOPIC_LIMITS } from '@/lib/topics-rules'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -21,6 +24,7 @@ interface QuestionSet {
   difficulty?: string
   topic?: string
   exam_body?: string[]
+  topics?: string[]
   question_type?: string
   status?: string
   show_on_sites?: string[]
@@ -635,6 +639,9 @@ function SetMetadataEditor({
   const [excerpt, setExcerpt]   = useState(set.excerpt ?? '')
   const [difficulty, setDiff]   = useState(set.difficulty ?? 'intermediate')
   const [status, setStatus]     = useState(set.status ?? 'published')
+  // TP-1 (D602, D607): the set's topics (up to 2) decide which exam papers show it.
+  const [topics, setTopics]     = useState<string[]>(set.topics ?? [])
+  const list                    = useSubjectsAndTopics('/api/roodber8/subjects')
   const [saving, setSaving]     = useState(false)
   const [error, setError]       = useState('')
 
@@ -646,12 +653,12 @@ function SetMetadataEditor({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'update_set',
-          fields: { title, topic, excerpt, difficulty, status },
+          fields: { title, topic, excerpt, difficulty, status, ...(list.topics ? { topics } : {}) },
         }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Save failed')
-      onUpdated({ ...set, title, topic, excerpt, difficulty, status }, data.unlinkWarning ?? data.linkWarning ?? data.linkNote ?? '')
+      onUpdated({ ...set, title, topic, excerpt, difficulty, status, ...(list.topics ? { topics } : {}) }, data.unlinkWarning ?? data.linkWarning ?? data.linkNote ?? '')
       onClose()
     } catch (e: any) {
       setError(e.message)
@@ -672,6 +679,10 @@ function SetMetadataEditor({
         )}
         <FieldInput label="Title" value={title} onChange={setTitle} />
         <FieldInput label="Topic" value={topic} onChange={setTopic} />
+        {list.topics && (
+          <TopicPicker value={topics} onChange={setTopics} topics={list.topics} subjects={list.subjects ?? []}
+            title={title} excerpt={`${topic} ${excerpt}`} max={TOPIC_LIMITS.setTopics} C={C} />
+        )}
         <FieldInput label="Excerpt" value={excerpt} onChange={setExcerpt} multiline rows={3} />
         <div className="grid grid-cols-2 gap-4">
           <div>

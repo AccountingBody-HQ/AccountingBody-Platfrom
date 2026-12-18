@@ -1,13 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { categoryChoices, examBodyChoices } from '@/lib/subject-choices'
 import { ARTICLE_LABELS } from '@/lib/article-labels'
 import { REGION_WORDING, cleanRegions, toggleRegion } from '@/lib/article-regions'
 import { MARKETS } from '@/lib/subjects-rules'
-import { useSubjectsList } from '@/components/subjects/use-subjects-list'
+import { useSubjectsAndTopics } from '@/components/subjects/use-subjects-list'
+import TopicPicker from '@/components/subjects/TopicPicker'
+import { headingsOf } from '@/lib/topic-suggest'
+import { TOPIC_LIMITS } from '@/lib/topics-rules'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -29,6 +32,7 @@ interface Article {
   show_on_sites?:      string[]
   labels?:             string[]
   regions?:            string[]
+  topics?:             string[]
   featured_image_url?: string
   seo_title?:          string
   seo_description?:    string
@@ -62,7 +66,7 @@ const ALLOWED_FIELDS = [
   'seo_description', 'mcq_url', 'read_time', 'author_name',
   'last_reviewed', 'status', 'canonical_owner', 'ai_summary',
   'ai_key_terms', 'ai_searchable', 'eticpa_level', 'eticpa_module',
-  'eticpa_topic', 'content_type', 'difficulty', 'labels', 'regions',
+  'eticpa_topic', 'content_type', 'difficulty', 'labels', 'regions', 'topics',
 ]
 
 // ── Style constants ───────────────────────────────────────────────────────────
@@ -192,7 +196,9 @@ export default function ArticleEditorPage() {
   const [deleteError, setDeleteError] = useState('')
 
   const [showContent, setShowContent] = useState(false)
-  const subjects = useSubjectsList('/api/roodber8/subjects')
+  // TP-1: the note's own headings feed the topic proposals.
+  const draftHeadings = useMemo(() => headingsOf(draft?.content), [draft?.content])
+  const { subjects, topics } = useSubjectsAndTopics('/api/roodber8/subjects')
 
   const fetchArticle = useCallback(async () => {
     setLoading(true); setError('')
@@ -420,6 +426,13 @@ export default function ArticleEditorPage() {
                 ))}
               </div>
             </div>
+
+            {/* TP-1 (D602, D607): the note's topics (up to 3) decide which exam papers show it. */}
+            {topics && (
+              <TopicPicker value={draft.topics ?? []} onChange={next => setDraft(d => d && ({ ...d, topics: next }))}
+                topics={topics} subjects={subjects ?? []} title={draft.title} excerpt={draft.excerpt} headings={draftHeadings}
+                subjectSlug={draft.category} max={TOPIC_LIMITS.noteTopics} C={C} />
+            )}
 
             <div className="grid grid-cols-2 gap-4">
               <div>

@@ -5,6 +5,8 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { checkRead } from '@/lib/db-check'
 import { linkArticleIfEmpty, replaceArticleLink, type LinkNotes } from '@/lib/question-article-link'
 import { refreshQuestionCaches } from '@/lib/question-cache'
+import { checkItemTopics } from '@/lib/topics-http'
+import { TOPIC_LIMITS } from '@/lib/topics-rules'
 import {
   BAD_ADDRESS,
   CHECKED_CASE_COLUMNS,
@@ -92,13 +94,20 @@ export async function PATCH(
     const ALLOWED_SET_FIELDS = [
       'title', 'slug', 'excerpt', 'difficulty', 'topic',
       'exam_body', 'question_type', 'status', 'show_on_sites',
-      'canonical_owner', 'seo_title', 'seo_description',
+      'canonical_owner', 'seo_title', 'seo_description', 'topics',
     ]
     const sanitised: Record<string, any> = {}
     for (const key of ALLOWED_SET_FIELDS) {
       if (key in fields) sanitised[key] = fields[key]
     }
     sanitised.updated_at = new Date().toISOString()
+
+    // TP-1 (D602): at most 2 topics, each once, each in the topic list; otherwise nothing is saved.
+    if ('topics' in sanitised) {
+      const topics = await checkItemTopics(supabase, sanitised.topics, TOPIC_LIMITS.setTopics)
+      if (!topics.ok) return NextResponse.json({ error: topics.error }, { status: topics.status })
+      sanitised.topics = topics.topics
+    }
 
     // The set as it is now. A change of status or address needs it, so a
     // failed read stops those. Otherwise it only names the caches to refresh

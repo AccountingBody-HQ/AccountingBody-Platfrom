@@ -37,6 +37,8 @@ const OLD_COLUMNS = [
   'seo_title', 'seo_description', 'mcq_url', 'read_time', 'author_name', 'last_reviewed', 'status', 'platform',
   'canonical_owner', 'wp_id', 'ai_summary', 'ai_key_terms', 'ai_searchable', 'eticpa_level', 'eticpa_module',
   'eticpa_topic', 'content_type', 'difficulty', 'published_at',
+  // TP-1: topics comes from migration 0047, not 0036.
+  'topics',
 ]
 
 describe('migration 0036 (the note record columns)', () => {
