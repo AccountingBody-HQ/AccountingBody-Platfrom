@@ -521,7 +521,14 @@ describe('G7 scope and identity', () => {
       'Job listings', 'mb-6 md:mb-8', 'flex flex-wrap items-center gap-2 text-sm text-white/70', 'flex items-center gap-2',
       'className=', 'w-3.5 h-3.5', 'd=',
       'text-white/70 hover:text-white transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400',
-      'text-gold-400', 'text-white/75 text-base md:text-lg leading-relaxed'])
+      'text-gold-400', 'text-white/75 text-base md:text-lg leading-relaxed',
+      // W4 extras (D664): the "<country> country guide" line above a list
+      // filtered to a country that has a guide (wording shown to the owner
+      // with the pictures); the rest are class names and the guide's address.
+      '— payroll, tax, professional help and the key facts.',
+      'flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 bg-white border border-slate-200 rounded-xl px-4 py-3 mb-4',
+      'text-sm text-slate-600', 'font-semibold text-navy-950', '/countries/${countryGuide.slug}',
+      'inline-flex items-center gap-1.5 text-sm font-semibold text-navy-800 hover:text-navy-950 whitespace-nowrap shrink-0'])
     for (const file of ['app/jobs/listings/page.tsx', 'app/jobs/listings/JobListingsClient.tsx', 'components/Pagination.tsx']) {
       const before = textCandidates(execFileSync('git', ['show', `${base}:${file}`], { encoding: 'utf8' }))
       const added = Array.from(textCandidates(read(file))).filter((s) => !before.has(s) && !NON_VISIBLE.has(s))
@@ -634,7 +641,8 @@ describe('JF-2b', () => {
     expect(page).not.toContain('<Suspense')
     expect(page).not.toMatch(/import\s*\{[^}]*\bSuspense\b/)
     expect(page).not.toContain('requires that inside a Suspense boundary')
-    expect(page).toContain('      <JobListingsClient isEthioTax={isEthioTax} countryOptions={countryOptions} initial={initial} />\n    </>\n')
+    // W4 extras (D664): the countries with a guide are passed too.
+    expect(page).toContain('      <JobListingsClient isEthioTax={isEthioTax} countryOptions={countryOptions} initial={initial} countryGuides={countryGuides} />\n    </>\n')
   })
 
   it('H5 JF-2b commits touch only their five files (checked where the history is available)', (ctx) => {

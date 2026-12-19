@@ -698,14 +698,26 @@ function EmptyState({ onClear }: { onClear: () => void }) {
   )
 }
 
+// ── Country guide link (W4 extras, D664) ─────────────────────────────────
+
+export type CountryGuideLink = { jobsCountry: string; slug: string; name: string }
+
+/** The guide for the country the list is filtered to, if that country has one. */
+export function countryGuideFor(guides: readonly CountryGuideLink[], locationCountry: string): CountryGuideLink | null {
+  if (!locationCountry || locationCountry === 'all') return null
+  return guides.find(g => g.jobsCountry === locationCountry) ?? null
+}
+
 // ── Main component ────────────────────────────────────────────────────────
 
-export default function JobListingsClient({ isEthioTax, countryOptions: derivedCountryOptions, initial = null }: {
+export default function JobListingsClient({ isEthioTax, countryOptions: derivedCountryOptions, initial = null, countryGuides = [] }: {
   isEthioTax: boolean
   countryOptions: ActiveJobCountry[]
   // The server's first page (page.tsx) for the view named by its key, or
   // null when the server sent none; the list then loads as it always did.
   initial?: InitialListingsPage<ListingCard> | null
+  // W4 extras (D664): the countries with a guide (empty on EthioTax, D652).
+  countryGuides?: CountryGuideLink[]
 }) {
   const platform = isEthioTax ? 'et' : 'ab'
   // Computed once per render from the server-fetched derived list (see
@@ -730,6 +742,7 @@ export default function JobListingsClient({ isEthioTax, countryOptions: derivedC
   // has changed.
   const urlState = useMemo(() => parseListingsUrlState(searchParams), [searchParams])
   const { search: activeSearch, filters, sortBy, page } = urlState
+  const countryGuide = countryGuideFor(countryGuides, filters.locationCountry)
   const viewKey = useMemo(() => listingsViewKey(platform, urlState), [platform, urlState])
 
   // Next's App Router follows window.history.replaceState: usePathname and
@@ -995,6 +1008,19 @@ export default function JobListingsClient({ isEthioTax, countryOptions: derivedC
               <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3 mb-4">
                 {savedJobsError}
               </p>
+            )}
+
+            {countryGuide && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 bg-white border border-slate-200 rounded-xl px-4 py-3 mb-4">
+                <p className="text-sm text-slate-600">
+                  <span className="font-semibold text-navy-950">{countryGuide.name} country guide</span> — payroll, tax, professional help and the key facts.
+                </p>
+                <Link href={`/countries/${countryGuide.slug}`}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-800 hover:text-navy-950 whitespace-nowrap shrink-0">
+                  See the {countryGuide.name} guide
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
+                </Link>
+              </div>
             )}
 
             {error && (

@@ -1,5 +1,9 @@
 'use client'
 
+import { useEffect, useState } from 'react'
+import { isEthioTaxBrowser } from '@/lib/brand'
+import { CountryGuideBand } from '@/components/CountryGuideBand'
+
 const services = [
   {
     name: 'Entity Setup & Registration',
@@ -98,6 +102,14 @@ const stats = [
 ]
 
 export default function GlobalPayrollPage() {
+  // W4 extras (D661, D664, D668): the Country Guide band is Accounting Body's
+  // only (D652, D653). This page is built in the browser, so the band is added
+  // after mount once the browser check (as the join form's) says Accounting
+  // Body; the first HTML never holds it, so EthioTax never gets the link.
+  const [showCountryGuide, setShowCountryGuide] = useState(false)
+  useEffect(() => {
+    setShowCountryGuide(!isEthioTaxBrowser(document.cookie, window.location.hostname))
+  }, [])
   return (
     <div className="min-h-screen bg-surface">
 
@@ -179,6 +191,14 @@ export default function GlobalPayrollPage() {
           </div>
         </div>
       </section>
+
+      {/* COUNTRY GUIDE (W4 extras, D664) */}
+      {showCountryGuide && (
+        <CountryGuideBand
+          title="Hiring, payroll and set-up, country by country"
+          text="Our country guides bring together the key employment, payroll and tax facts for each country, with their official sources, and the local help we offer there."
+        />
+      )}
 
       {/* WHO WE SERVE */}
       <section className="section bg-white">
