@@ -257,7 +257,7 @@ export default async function CountryPage({ params }: Params) {
           style={{ background: 'radial-gradient(ellipse at 20% 0%, rgba(201,152,42,0.45) 0%, transparent 60%)' }} />
         <div className="container-site relative z-10">
           <SectionHead light id="network" eyebrow="Freelancing and local network" title={`Work with us in ${where}`} intro={`We are building a trusted network of professionals in ${where}. Join it to win clients, work on payroll engagements and share your expertise.`} />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {NETWORK_INVITATIONS.map(n => (
               <div key={n.key} className="flex flex-col rounded-2xl bg-white/[0.06] border border-white/15 p-6 md:p-7">
                 <h3 className="font-display text-xl text-white leading-snug mb-2">{n.label}</h3>

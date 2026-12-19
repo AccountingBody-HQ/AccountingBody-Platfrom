@@ -60,8 +60,12 @@ export default function JoinNetworkPage() {
   // named on the form, pre-fills the location and is added to the
   // application text; read after mount, like the brand above.
   const [invite, setInvite] = useState<{ label: string; country: string } | null>(null)
+  // CN-1 (D673, D675): the student pointer is Accounting Body's only; added after
+  // mount once the browser check says so, so the first HTML never holds it.
+  const [showStudentPointer, setShowStudentPointer] = useState(false)
   useEffect(() => {
     setIsEthioTaxBrand(isEthioTaxBrowser(document.cookie, window.location.hostname))
+    setShowStudentPointer(!isEthioTaxBrowser(document.cookie, window.location.hostname))
     const found = readNetworkInvite(window.location.search)
     setInvite(found)
     if (found) setForm(prev => (prev.location ? prev : { ...prev, location: found.country }))
@@ -187,6 +191,10 @@ export default function JoinNetworkPage() {
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8">
                 <h2 className="font-display text-xl text-navy-950 mb-2">I am applying as a</h2>
                 <p className="text-sm text-slate-500 mb-6">Please select the option that best describes your professional status. The application form will adapt accordingly.</p>
+                {/* CN-1 (D673): students have their own short form (Accounting Body only for now). */}
+                {showStudentPointer && (
+                  <p className="text-sm text-slate-600 mb-6">Are you a student? <a href="/contributors/apply" className="font-semibold text-navy-800 hover:text-navy-950 underline">Apply as a student contributor</a>.</p>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <button
                     type="button"

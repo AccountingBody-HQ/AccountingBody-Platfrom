@@ -36,6 +36,7 @@ export const PUBLIC_PAGE_SEGMENTS: readonly string[] = [
   'articles',
   'calculators',
   'contact',
+  'contributors',
   'cookie-policy',
   'countries',
   'dictionary',
