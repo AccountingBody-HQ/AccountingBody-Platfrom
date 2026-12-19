@@ -1,5 +1,6 @@
 // lib/practice-store.ts — practice and mock-exam progress kept on the
-// visitor's device only (D347). Nothing here is sent to the site.
+// visitor's device only (D347). Nothing here is sent to the site. Results are
+// kept only after the visitor chooses "Keep my results on this device" (D633).
 //
 // Every function takes a Storage-like object (window.localStorage in the
 // browser, a fake in tests) and never throws: a read that fails its shape
@@ -20,8 +21,16 @@ export const MOCK_ATTEMPT_PREFIX = 'ab_mock_v1:'
 export const MOCK_HISTORY_KEY = 'ab_mock_hist_v1'
 /** The last score of each practice set. */
 export const PRACTICE_SETS_KEY = 'ab_pq_v1'
-/** The visitor chose "Stop saving" on the cookie page: the value '1' only. */
+/**
+ * The visitor chose "Keep my results on this device": the value '1' only.
+ * Without it no result is kept (D633: last scores, mock history and review
+ * items are opt-in; an unfinished mock exam is kept while it runs).
+ */
+export const PRACTICE_ON_KEY = 'ab_practice_on'
+/** Retired (D633): the old "Stop saving" choice; removed by tidyPracticeStorage. */
 export const PRACTICE_OFF_KEY = 'ab_practice_off'
+/** The questions to bring back for review (lib/practice-review.ts). */
+export const REVIEW_KEY = 'ab_review_v1'
 
 export const MAX_QUESTIONS = 50
 export const MAX_HISTORY = 10
@@ -92,21 +101,40 @@ function safeKeys(storage: StorageLike): string[] | null {
     return keys
   } catch { return null }
 }
-// ── the visitor's lasting "Stop saving" choice ──
-/** True when the visitor chose to stop saving (the key holds exactly '1'). */
-export function isPracticeSavingOff(storage: StorageLike): boolean {
-  return safeGet(storage, PRACTICE_OFF_KEY) === '1'
+// ── the visitor's lasting "Keep my results" choice (opt-in, D633) ──
+/** True when the visitor chose to keep results (the key holds exactly '1'). */
+export function isPracticeKeeping(storage: StorageLike): boolean {
+  return safeGet(storage, PRACTICE_ON_KEY) === '1'
 }
 
 /**
- * off=true keeps the choice and removes the saved practice data; off=false
- * removes the choice. False when storage could not be changed.
+ * on=true keeps the choice (and drops the retired "Stop saving" key); on=false
+ * removes the choice and every saved practice result. False when storage could
+ * not be changed.
  */
-export function setPracticeSavingOff(storage: StorageLike, off: boolean): boolean {
-  if (!off) return safeRemove(storage, PRACTICE_OFF_KEY)
-  const kept = safeSet(storage, PRACTICE_OFF_KEY, '1')
+export function setPracticeKeeping(storage: StorageLike, on: boolean): boolean {
+  if (on) {
+    const kept = safeSet(storage, PRACTICE_ON_KEY, '1')
+    const gone = safeRemove(storage, PRACTICE_OFF_KEY)
+    return kept && gone
+  }
+  const gone = safeRemove(storage, PRACTICE_ON_KEY)
   const cleared = clearPracticeData(storage)
-  return kept && cleared
+  return gone && cleared
+}
+
+/**
+ * Run when a practice part loads: removes the retired "Stop saving" key and,
+ * unless the visitor chose to keep results, any result kept before that choice
+ * existed (the last scores, mock history and review items saved automatically
+ * before D633). An unfinished mock exam stays.
+ */
+export function tidyPracticeStorage(storage: StorageLike): void {
+  safeRemove(storage, PRACTICE_OFF_KEY)
+  if (isPracticeKeeping(storage)) return
+  for (const k of [PRACTICE_SETS_KEY, MOCK_HISTORY_KEY, REVIEW_KEY]) {
+    if (safeGet(storage, k) !== null) safeRemove(storage, k)
+  }
 }
 
 function readJson(storage: StorageLike, key: string): unknown {
@@ -179,9 +207,9 @@ export function readAttempt(storage: StorageLike, key: string, now: number): Moc
   return a
 }
 
-/** Saves the attempt; false when saving is off, it has the wrong shape or storage refuses it. */
+/** Saves the attempt while it runs; false when it has the wrong shape or storage refuses it. */
 export function saveAttempt(storage: StorageLike, key: string, attempt: MockAttempt, now: number): boolean {
-  if (isPracticeSavingOff(storage) || !checkAttempt(attempt, now)) return false
+  if (!checkAttempt(attempt, now)) return false
   return safeSet(storage, key, JSON.stringify(attempt))
 }
 
@@ -214,9 +242,9 @@ export function readHistory(storage: StorageLike): HistoryItem[] | null {
   return null
 }
 
-/** Adds the item first; keeps the newest 10. False (nothing written) when saving is off. */
+/** Adds the item first; keeps the newest 10. False (nothing written) unless the visitor chose to keep results. */
 export function addHistory(storage: StorageLike, item: HistoryItem): boolean {
-  if (isPracticeSavingOff(storage) || !checkHistoryItem(item)) return false
+  if (!isPracticeKeeping(storage) || !checkHistoryItem(item)) return false
   const items = [item, ...(readHistory(storage) ?? [])].slice(0, MAX_HISTORY)
   return safeSet(storage, MOCK_HISTORY_KEY, JSON.stringify({ v: 1, items }))
 }
@@ -245,10 +273,10 @@ export function lastSetScore(storage: StorageLike, setSlug: string): SetScore | 
   return sets && Object.prototype.hasOwnProperty.call(sets, setSlug) ? sets[setSlug] : null
 }
 
-/** Saves this set's score; keeps at most 200 sets, dropping the oldest first. False (nothing written) when saving is off. */
+/** Saves this set's score; keeps at most 200 sets, dropping the oldest first. False (nothing written) unless the visitor chose to keep results. */
 export function saveSetScore(storage: StorageLike, setSlug: string, s: { score: number; total: number; pct: number }, now: number): boolean {
   const item: SetScore = { score: s.score, total: s.total, pct: s.pct, at: now }
-  if (isPracticeSavingOff(storage) || !setSlug || !checkSetScore(item)) return false
+  if (!isPracticeKeeping(storage) || !setSlug || !checkSetScore(item)) return false
   const sets: Record<string, SetScore> = { ...(readSets(storage) ?? {}) }
   delete sets[setSlug]
   const kept = Object.entries(sets).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_SETS - 1)
@@ -283,15 +311,15 @@ export function formatLastResultDate(at: number, timeZone?: string): string {
 
 /**
  * The cookie page's "Forget" button: removes every `ab_mock_v1:*` key,
- * `ab_mock_hist_v1` and `ab_pq_v1`, and nothing else (the visitor's
- * `ab_practice_off` choice stays). False when storage could not be read or changed.
+ * `ab_mock_hist_v1`, `ab_pq_v1` and `ab_review_v1`, and nothing else (the
+ * visitor's `ab_practice_on` choice stays). False when storage could not be read or changed.
  */
 export function clearPracticeData(storage: StorageLike): boolean {
   const keys = safeKeys(storage)
   if (!keys) return false
   let ok = true
   for (const k of keys) {
-    if (k.startsWith(MOCK_ATTEMPT_PREFIX) || k === MOCK_HISTORY_KEY || k === PRACTICE_SETS_KEY) {
+    if (k.startsWith(MOCK_ATTEMPT_PREFIX) || k === MOCK_HISTORY_KEY || k === PRACTICE_SETS_KEY || k === REVIEW_KEY) {
       if (!safeRemove(storage, k)) ok = false
     }
   }

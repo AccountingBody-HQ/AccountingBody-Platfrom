@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback, useId, useRef } from 'react'
 import Link from 'next/link'
 import { TIME_UP_TEXT, announcementAt, examEndAt, momentsPassedAtStart, secondsLeftAt } from '@/lib/mock-exam-timer'
-import { addHistory, clearExpiredAttempts, deviceStorage, lastResult, mockAttemptKey, mockExamId, removeAttempt, saveAttempt, topicScores, type HistoryItem } from '@/lib/practice-store'
+import { addHistory, clearExpiredAttempts, deviceStorage, isPracticeKeeping, lastResult, mockAttemptKey, mockExamId, removeAttempt, saveAttempt, setPracticeKeeping, tidyPracticeStorage, topicScores, type HistoryItem } from '@/lib/practice-store'
+import { KEEP_BUTTON_TEXT, MOCK_KEPT_TEXT, keepOfferText } from '@/lib/practice-keep'
 import {
   CONTINUE_TEXT, FLAGGED_TEXT, FLAG_TEXT, NOT_SAVING_TEXT, START_NEW_TEXT, TOPIC_HEADING,
   attemptRecord, flaggedLine, lastResultLine, resultHistoryItem, resumeAttempt, toggleFlag, unfinishedAttemptLine,
@@ -58,6 +59,9 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
   const [resumable, setResumable] = useState<{ secondsLeft: number } | null>(null)
   const [last, setLast] = useState<HistoryItem | null>(null)
   const [notSaving, setNotSaving] = useState(false)
+  // The visitor chose "Keep my results on this device" (D633); the result is
+  // added to the history only then.
+  const [keeping, setKeeping] = useState(false)
   // The end time of the attempt already added to the history (added once).
   const recordedRef = useRef(0)
 
@@ -66,6 +70,8 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
     const store = deviceStorage()
     if (!store) return
     const now = Date.now()
+    tidyPracticeStorage(store)
+    setKeeping(isPracticeKeeping(store))
     clearExpiredAttempts(store, now)
     const saved = resumeAttempt(store, level, module, now)
     setResumable(saved ? { secondsLeft: saved.secondsLeft } : null)
@@ -150,10 +156,16 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
     const store = deviceStorage()
     if (!store) return
     removeAttempt(store, mockAttemptKey(level, module))
-    if (recordedRef.current === endAtRef.current) return
+    if (!keeping || recordedRef.current === endAtRef.current) return
     recordedRef.current = endAtRef.current
     addHistory(store, resultHistoryItem(level, module, questions, answers, Date.now()))
-  }, [phase, level, module, questions, answers])
+  }, [phase, level, module, questions, answers, keeping])
+
+  const chooseKeep = () => {
+    const store = deviceStorage()
+    if (!store || !setPracticeKeeping(store, true)) return
+    setKeeping(true)
+  }
 
   useEffect(() => {
     if (phase !== 'exam') return
@@ -263,6 +275,16 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
           <p className="text-slate-500 mb-6">You scored {score} out of {questions.length} ({answered} answered)</p>
           {flags.length > 0 && <p className="text-sm text-slate-500 -mt-3 mb-6">{flaggedLine(flags.length)}</p>}
           {error && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3 mb-4">{error}</p>}
+          {keeping ? (
+            <p className="text-sm text-slate-500 -mt-3 mb-6">{MOCK_KEPT_TEXT}{' '}
+              <Link href="/cookie-policy" className="underline underline-offset-2 hover:text-navy-950">Change this</Link>
+            </p>
+          ) : (
+            <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-left sm:flex sm:items-center sm:gap-4">
+              <p className="text-sm text-slate-600 sm:flex-1">{keepOfferText(false)}</p>
+              <button type="button" onClick={chooseKeep} className="mt-3 sm:mt-0 h-10 px-5 rounded-lg text-sm font-semibold border-2 bg-white transition-colors" style={{ borderColor: GREEN, color: GREEN }}>{KEEP_BUTTON_TEXT}</button>
+            </div>
+          )}
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <button onClick={loadExam} disabled={loading} className="h-11 px-6 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50" style={{ backgroundColor: GREEN, color: 'white' }}>{loading ? 'Preparing your exam…' : 'Take a fresh exam'}</button>
             <Link href={backHref} className="h-11 px-6 rounded-lg text-sm font-semibold border-2 inline-flex items-center justify-center transition-colors" style={{ borderColor: GREEN, color: GREEN }}>{backHref.startsWith("/mock-exams") ? "Back to Mock Exams" : "Back to module"}</Link>

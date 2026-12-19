@@ -2,13 +2,18 @@
 import { useState, useEffect, useRef, useCallback, useId } from 'react'
 import QuizProgress from './QuizProgress'
 import ExplanationRenderer from './ExplanationRenderer'
-import { deviceStorage, lastScoreLine, lastSetScore, saveSetScore, type SetScore } from '@/lib/practice-store'
+import Link from 'next/link'
+import { deviceStorage, isPracticeKeeping, lastScoreLine, lastSetScore, saveSetScore, setPracticeKeeping, tidyPracticeStorage, type SetScore } from '@/lib/practice-store'
+import { dueLine, dueRids, keptLine, recordSession } from '@/lib/practice-review'
+import { KEEP_BUTTON_TEXT, keepOfferText } from '@/lib/practice-keep'
 
 interface QuizOption { label: string; value: string }
 
 interface QuizQuestion {
   id?:          string
   key?:         string
+  /** Short code for spaced review (lib/quiz-data.ts reviewCode, D633). */
+  rid?:         string
   type?:        string
   question:     string
   options?:     QuizOption[]
@@ -40,13 +45,15 @@ interface QuizData {
   cases?:         QuizCase[]
 }
 
-// setSlug: the practice set's slug; with it, the last score is kept on the
-// visitor's device only (lib/practice-store.ts, D347).
+// setSlug: the practice set's slug; with it, and only after the visitor chooses
+// "Keep my results on this device" (D633), the last score and the questions to
+// review are kept on the visitor's device only (lib/practice-store.ts,
+// lib/practice-review.ts, D347). setTitle names the set in the review box.
 // heading, intro, moreHref, moreLabel: the questions under a study note
 // (lib/note-practice.ts, PQB-4) name their block and, after submitting, offer
 // only the link to the whole set (no "Try a new set": the same few questions
 // would come back); without them the practice set page is unchanged.
-interface Props { quizJson: string; setSlug?: string; heading?: string; intro?: string; moreHref?: string; moreLabel?: string }
+interface Props { quizJson: string; setSlug?: string; setTitle?: string; heading?: string; intro?: string; moreHref?: string; moreLabel?: string }
 
 const SPECIAL = ['all of the above','all of these','all of the given','none of the above']
 const isSpecial = (t: string) => SPECIAL.includes(t.trim().toLowerCase())
@@ -113,7 +120,19 @@ function gradeSelected(selected: Entry[], answers: Record<string, string>): { co
   return { correct, gradedTotal }
 }
 
-export default function QuizRenderer({ quizJson, setSlug, heading, intro, moreHref, moreLabel }: Props) {
+/** Each graded (non-writing) question with a review code, right or wrong. */
+function sessionAnswers(selected: Entry[], answers: Record<string, string>): { rid: string; right: boolean }[] {
+  const out: { rid: string; right: boolean }[] = []
+  selected.forEach(({ q, orig, opts, correctLabel }) => {
+    if ((q.type ?? 'single').toLowerCase() === 'writing' || !q.rid) return
+    const userVal = answers[qId(q, orig)]
+    const userLabel = opts.find(o => o.value === userVal)?.label ?? userVal ?? ''
+    out.push({ rid: q.rid, right: !!userLabel && !!correctLabel && userLabel.trim().toLowerCase() === correctLabel.trim().toLowerCase() })
+  })
+  return out
+}
+
+export default function QuizRenderer({ quizJson, setSlug, setTitle, heading, intro, moreHref, moreLabel }: Props) {
   const [quiz, setQuiz]           = useState<QuizData | null>(null)
   const [error, setError]         = useState('')
   const [selected, setSelected]   = useState<{ orig: number; q: QuizQuestion; opts: QuizOption[]; correctLabel: string }[]>([])
@@ -148,6 +167,11 @@ export default function QuizRenderer({ quizJson, setSlug, heading, intro, moreHr
       const shuffled = groupKeys.flatMap(cid => shuffle(groups[cid]))
       setSelected(shuffled)
     } else {
+      // Spaced review (D635): the order stays fully random; the set page only
+      // notes how many of this set's questions are due on this device.
+      const store = setSlug ? deviceStorage() : null
+      const codes = new Set(qs.map(q => q.rid ?? '').filter(Boolean))
+      setDueNow(store && isPracticeKeeping(store) ? dueRids(store, setSlug as string, Date.now()).filter(r => codes.has(r)).length : 0)
       const indices = shuffle(qs.map((_, i) => i)).slice(0, Math.min(10, qs.length))
       const entries = shuffle(indices).map(i => {
         const q          = qs[i]
@@ -162,7 +186,7 @@ export default function QuizRenderer({ quizJson, setSlug, heading, intro, moreHr
     setWriting({})
     setSubmitted(false)
     setRevealed({})
-  }, [])
+  }, [setSlug])
 
   useEffect(() => {
     try {
@@ -176,22 +200,43 @@ export default function QuizRenderer({ quizJson, setSlug, heading, intro, moreHr
   }, [quizJson, buildSession, session])
 
   // Last score on this device: read after mount (and after "Try a new set"),
-  // saved once per submit.
+  // kept once per submit — only after the visitor chose to keep results (D633).
   const [lastScore, setLastScore] = useState<SetScore | null>(null)
+  const [keeping, setKeeping] = useState(false)
+  // How many of this set's questions are due; how many wait after a session (null = not kept).
+  const [dueNow, setDueNow] = useState(0)
+  const [waiting, setWaiting] = useState<number | null>(null)
   const savedSessionRef = useRef(-1)
   useEffect(() => {
     if (!setSlug) return
     const store = deviceStorage()
+    if (store) tidyPracticeStorage(store)
+    setKeeping(!!store && isPracticeKeeping(store))
     setLastScore(store ? lastSetScore(store, setSlug) : null)
+    setWaiting(null)
   }, [setSlug, session])
-  useEffect(() => {
-    if (!submitted || !setSlug || savedSessionRef.current === session) return
+  const keepSession = useCallback(() => {
+    if (!setSlug) return
     const { correct, gradedTotal } = gradeSelected(selected, answers)
     if (gradedTotal === 0) return
-    savedSessionRef.current = session
     const store = deviceStorage()
-    if (store) saveSetScore(store, setSlug, { score: correct, total: gradedTotal, pct: Math.round((correct / gradedTotal) * 100) }, Date.now())
-  }, [submitted, setSlug, session, selected, answers])
+    if (!store || !isPracticeKeeping(store)) return
+    savedSessionRef.current = session
+    const now = Date.now()
+    saveSetScore(store, setSlug, { score: correct, total: gradedTotal, pct: Math.round((correct / gradedTotal) * 100) }, now)
+    // Scenario sets keep their score only; their questions are not brought back.
+    const isScenario = (quiz?.question_type ?? 'mcq').toLowerCase() === 'scenario'
+    setWaiting(isScenario ? 0 : recordSession(store, setSlug, setTitle ?? '', sessionAnswers(selected, answers), now))
+  }, [setSlug, setTitle, selected, answers, session, quiz])
+  useEffect(() => {
+    if (!submitted || !setSlug || savedSessionRef.current === session || !keeping) return
+    keepSession()
+  }, [submitted, setSlug, session, keeping, keepSession])
+  const chooseKeep = () => {
+    const store = deviceStorage()
+    if (!store || !setPracticeKeeping(store, true)) return
+    setKeeping(true)
+  }
 
   const handleRetry = () => setSession(s => s + 1)
 
@@ -280,6 +325,8 @@ export default function QuizRenderer({ quizJson, setSlug, heading, intro, moreHr
 
       {!submitted && lastScore && <p className="text-sm text-slate-500 -mt-3 mb-6">{lastScoreLine(lastScore)}</p>}
 
+      {!submitted && dueNow > 0 && <p className="text-sm text-navy-700 -mt-3 mb-6">{dueLine(dueNow)}</p>}
+
       {!submitted && (
         <QuizProgress current={answeredCount} total={selected.length} answered={answeredCount} />
       )}
@@ -303,6 +350,25 @@ export default function QuizRenderer({ quizJson, setSlug, heading, intro, moreHr
             )}
           </div>
         </div>
+      )}
+
+      {/* KEEP RESULTS ON THIS DEVICE (opt-in, D633) */}
+      {submitted && gradedTotal > 0 && setSlug && (
+        keeping ? (
+          waiting !== null && (
+            <p className="-mt-4 mb-8 text-sm text-slate-600">
+              {keptLine(waiting)}{' '}
+              <Link href="/cookie-policy" className="text-navy-700 underline underline-offset-2 hover:text-navy-950">Change this</Link>
+            </p>
+          )
+        ) : (
+          <div className="-mt-4 mb-8 p-5 rounded-xl border border-slate-200 bg-white flex items-center justify-between flex-wrap gap-4">
+            <p className="text-sm text-slate-600 max-w-xl">{keepOfferText(qtype !== 'scenario')}</p>
+            <button type="button" onClick={chooseKeep} className="h-10 px-5 rounded-lg text-sm font-semibold border border-navy-950 text-navy-950 hover:bg-navy-50 transition-colors">
+              {KEEP_BUTTON_TEXT}
+            </button>
+          </div>
+        )
       )}
 
       {/* TOPIC BREAKDOWN */}

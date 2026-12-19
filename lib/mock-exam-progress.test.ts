@@ -106,6 +106,8 @@ describe('result history item', () => {
       topics: [{ topic: 'Tax', correct: 2, total: 2 }, { topic: 'Audit', correct: 0, total: 2 }],
     })
     const s = new FakeStorage()
+    expect(addHistory(s, item)).toBe(false)
+    s.setItem('ab_practice_on', '1')
     expect(addHistory(s, item)).toBe(true)
     expect(lastResult(s, 'level-1:test-module')).toEqual(item)
   })
@@ -157,11 +159,14 @@ describe('MockExamClient source rules', () => {
     expect(mount).toContain('useEffect(() => {')
     expect(mount).toContain('const store = deviceStorage()')
     expect(mount).toContain('clearExpiredAttempts(store, now)')
+    expect(mount).toContain('tidyPracticeStorage(store)')
+    expect(mount).toContain('setKeeping(isPracticeKeeping(store))')
     expect(mount).toContain('resumeAttempt(store, level, module, now)')
     expect(mount).toContain('setLast(lastResult(store, mockExamId(level, module)))')
     // No storage call outside the helpers and effects.
     expect(src).not.toContain('localStorage')
-    expect(count(src, 'deviceStorage()')).toBe(5)
+    // D633: one more, in chooseKeep.
+    expect(count(src, 'deviceStorage()')).toBe(6)
   })
 
   it('intro: the unfinished line and two buttons replace Start, both only when the exam is open', () => {
@@ -228,11 +233,14 @@ describe('MockExamClient source rules', () => {
     expect(src).toContain("const FLAG_GOLD = '#88671c'")
   })
 
-  it('results: the attempt is removed and one history item added, guarded', () => {
+  it('results: the attempt is removed and one history item added, guarded, only when the visitor keeps results (D633)', () => {
     const res = src.slice(src.indexOf('// Results: the saved attempt goes'), src.indexOf('const tick = () =>'))
     expect(res).toContain("if (phase !== 'results') return")
     expect(res).toContain('removeAttempt(store, mockAttemptKey(level, module))')
-    expect(res).toContain('if (recordedRef.current === endAtRef.current) return')
+    expect(res).toContain('if (!keeping || recordedRef.current === endAtRef.current) return')
+    expect(res.indexOf('removeAttempt(')).toBeLessThan(res.indexOf('if (!keeping'))
+    expect(res).toContain('}, [phase, level, module, questions, answers, keeping])')
+    expect(res).toContain('if (!store || !setPracticeKeeping(store, true)) return')
     expect(res.indexOf('recordedRef.current = endAtRef.current')).toBeLessThan(res.indexOf('addHistory('))
     expect(count(src, 'addHistory(')).toBe(1)
   })

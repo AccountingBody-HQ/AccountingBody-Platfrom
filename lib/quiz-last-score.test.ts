@@ -32,8 +32,11 @@ describe('wording', () => {
 })
 
 describe('the flow with a fake device store', () => {
-  it('a submit saves the score; the next visit reads it', () => {
+  it('without the keep choice nothing is saved (D633); with it a submit saves the score and the next visit reads it', () => {
     const s = new FakeStorage()
+    expect(saveSetScore(s, 'set-a', { score: 8, total: 10, pct: 80 }, Date.UTC(2026, 10, 27))).toBe(false)
+    expect(s.map.size).toBe(0)
+    s.setItem('ab_practice_on', '1')
     expect(lastSetScore(s, 'set-a')).toBeNull()
     expect(saveSetScore(s, 'set-a', { score: 8, total: 10, pct: 80 }, Date.UTC(2026, 10, 27))).toBe(true)
     const last = lastSetScore(s, 'set-a')
@@ -51,28 +54,29 @@ describe('first render (no storage read yet) is unchanged', () => {
 })
 
 describe('QuizRenderer source rules', () => {
-  it('optional setSlug prop; only the practice set page passes it, with the set slug', () => {
-    expect(src).toContain('interface Props { quizJson: string; setSlug?: string; heading?: string; intro?: string; moreHref?: string; moreLabel?: string }')
-    expect(src).toContain('export default function QuizRenderer({ quizJson, setSlug, heading, intro, moreHref, moreLabel }: Props) {')
+  it('optional setSlug and setTitle props; only the practice set page passes them', () => {
+    expect(src).toContain('interface Props { quizJson: string; setSlug?: string; setTitle?: string; heading?: string; intro?: string; moreHref?: string; moreLabel?: string }')
+    expect(src).toContain('export default function QuizRenderer({ quizJson, setSlug, setTitle, heading, intro, moreHref, moreLabel }: Props) {')
     // PQB-4: the questions under a study note pass no setSlug (lib/pqb-four.test.ts).
     expect(read('lib/note-practice.ts')).not.toMatch(/setSlug\s*:/)
-    expect(page).toContain('<QuizRenderer quizJson={post.quizJson} setSlug={post.slug} />')
+    expect(page).toContain('<QuizRenderer quizJson={post.quizJson} setSlug={post.slug} setTitle={post.title} />')
     expect(page).toContain('slug: qset.slug,')
   })
 
   it('reads after mount (and after "Try a new set") only when setSlug is given', () => {
     const effect = src.slice(src.indexOf('const savedSessionRef'), src.indexOf('const handleRetry'))
-    expect(effect).toMatch(/useEffect\(\(\) => \{\s+if \(!setSlug\) return\s+const store = deviceStorage\(\)\s+setLastScore\(store \? lastSetScore\(store, setSlug\) : null\)\s+\}, \[setSlug, session\]\)/)
+    expect(effect).toMatch(/useEffect\(\(\) => \{\s+if \(!setSlug\) return\s+const store = deviceStorage\(\)\s+if \(store\) tidyPracticeStorage\(store\)\s+setKeeping\(!!store && isPracticeKeeping\(store\)\)\s+setLastScore\(store \? lastSetScore\(store, setSlug\) : null\)\s+setWaiting\(null\)\s+\}, \[setSlug, session\]\)/)
     expect(src).not.toContain('localStorage')
   })
 
-  it('saves once per submit, only with graded questions, with the banner\'s numbers', () => {
+  it('saves once per submit, only with graded questions, with the banner\'s numbers, and only when the visitor keeps results (D633)', () => {
     const effect = src.slice(src.indexOf('const savedSessionRef'), src.indexOf('const handleRetry'))
-    expect(effect).toContain('if (!submitted || !setSlug || savedSessionRef.current === session) return')
+    expect(effect).toContain('if (!submitted || !setSlug || savedSessionRef.current === session || !keeping) return')
     expect(effect).toContain('const { correct, gradedTotal } = gradeSelected(selected, answers)')
     expect(effect).toContain('if (gradedTotal === 0) return')
+    expect(effect).toContain('if (!store || !isPracticeKeeping(store)) return')
     expect(effect.indexOf('savedSessionRef.current = session')).toBeLessThan(effect.indexOf('saveSetScore('))
-    expect(effect).toContain('saveSetScore(store, setSlug, { score: correct, total: gradedTotal, pct: Math.round((correct / gradedTotal) * 100) }, Date.now())')
+    expect(effect).toContain('saveSetScore(store, setSlug, { score: correct, total: gradedTotal, pct: Math.round((correct / gradedTotal) * 100) }, now)')
     expect(src).toContain('const { correct, gradedTotal } = gradeSelected(selected, answers)\n  const pct = gradedTotal > 0 ? Math.round((correct / gradedTotal) * 100) : 0')
     expect((src.match(/saveSetScore\(/g) || []).length).toBe(1)
   })

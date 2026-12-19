@@ -97,7 +97,7 @@ export default async function PracticePostPage({ params }: { params: Promise<{ s
           <div className='grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-12 items-start'>
             <div>
               {post.quizJson ? (
-                <QuizRenderer quizJson={post.quizJson} setSlug={post.slug} />
+                <QuizRenderer quizJson={post.quizJson} setSlug={post.slug} setTitle={post.title} />
               ) : (
                 <div className='mt-10 pt-10 border-t border-slate-200'>
                   <div className='p-8 rounded-xl bg-slate-50 border border-slate-200 text-center'>

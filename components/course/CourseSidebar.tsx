@@ -1,7 +1,7 @@
 // components/course/CourseSidebar.tsx
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { LessonStatusDot, ResetProgressButton, ResetChapterButton } from '@/components/course/ProgressTracker'
 
@@ -35,15 +35,19 @@ export default function CourseSidebar({
   brandBg = '#081428',
 }: CourseSidebarProps) {
   // Remembering open chapters is a convenience: a browser that blocks storage
-  // simply starts with the default and remembers nothing.
+  // simply starts with the default and remembers nothing. Kept for this tab
+  // only (sessionStorage, D633); the old lasting copy is removed.
   const storageKey = `sidebar_open_${courseSlug}`
   const remember = (value: Record<number, boolean>) => {
-    try { localStorage.setItem(storageKey, JSON.stringify(value)) } catch { /* storage blocked */ }
+    try { sessionStorage.setItem(storageKey, JSON.stringify(value)) } catch { /* storage blocked */ }
   }
+  useEffect(() => {
+    try { localStorage.removeItem(storageKey) } catch { /* storage blocked */ }
+  }, [storageKey])
   const getInitialOpen = () => {
     let stored: string | null = null
     try {
-      stored = typeof window !== 'undefined' ? localStorage.getItem(storageKey) : null
+      stored = typeof window !== 'undefined' ? sessionStorage.getItem(storageKey) : null
     } catch { /* storage blocked */ }
     if (stored) {
       try { return JSON.parse(stored) } catch { /* ignore */ }
