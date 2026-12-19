@@ -179,7 +179,7 @@ describe('the banner (components/CookieConsent.tsx)', () => {
     expect(src).toContain("const brand = isEthioTax ? 'EthioTax' : 'Accounting Body'")
     expect(src).toContain('Cookies on {brand}')
     // PRIV-3 S1 (D358): the first sentence names the security check and the cookie-free visit counting.
-    expect(src).toContain("We use what is needed to run this site, a security check on forms, cookie-free visit counting, and your practice notes on this device.{' '}\n            {adsenseId")
+    expect(src).toContain("We use what is needed to run this site, a security check on forms, cookie-free visit counting and, only if you choose, your practice results on this device.{' '}\n            {adsenseId")
     expect(src).not.toContain('We use only what is needed to run this site and to remember your practice on this device.')
     expect(src).not.toContain('We only use what is needed to run this site unless you accept.')
     expect(src).not.toContain('unless you accept')

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  MAX_ATTEMPT_MS, MOCK_HISTORY_KEY, PRACTICE_OFF_KEY, PRACTICE_SETS_KEY, addHistory, checkAttempt, clearExpiredAttempts,
-  clearPracticeData, formatLastResultDate, isPracticeSavingOff, lastResult, lastSetScore, mockAttemptKey, mockExamId, readAttempt,
-  readHistory, readSets, removeAttempt, saveAttempt, saveSetScore, setPracticeSavingOff, topicScores,
+  MAX_ATTEMPT_MS, MOCK_HISTORY_KEY, PRACTICE_OFF_KEY, PRACTICE_ON_KEY, PRACTICE_SETS_KEY, REVIEW_KEY, addHistory, checkAttempt, clearExpiredAttempts,
+  clearPracticeData, formatLastResultDate, isPracticeKeeping, lastResult, lastSetScore, mockAttemptKey, mockExamId, readAttempt,
+  readHistory, readSets, removeAttempt, saveAttempt, saveSetScore, setPracticeKeeping, tidyPracticeStorage, topicScores,
   type HistoryItem, type MockAttempt, type StorageLike, type StoredQuestion,
 } from './practice-store'
 
@@ -26,6 +26,8 @@ const attempt = (over: Partial<MockAttempt> = {}): MockAttempt => ({
   v: 1, endAt: NOW + 60_000, questions: [q('A'), q('B', 1), q('A', 2)], answers: { 0: 0, 2: 1 }, flags: [1], current: 2, ...over,
 })
 const put = (s: FakeStorage, k: string, v: unknown) => s.map.set(k, typeof v === 'string' ? v : JSON.stringify(v))
+// D633: results are kept only after the visitor chose "Keep my results".
+const keeper = () => { const s = new FakeStorage(); s.map.set('ab_practice_on', '1'); return s }
 const hist = (exam: string, at: number, over: Partial<HistoryItem> = {}): HistoryItem =>
   ({ exam, score: 3, total: 5, pct: 60, at, topics: [{ topic: 'A', correct: 3, total: 5 }], ...over })
 
@@ -179,7 +181,7 @@ describe('clearExpiredAttempts', () => {
 
 describe('(b) history', () => {
   it('newest first, at most 10 in total across exams', () => {
-    const s = new FakeStorage()
+    const s = keeper()
     for (let i = 1; i <= 12; i++) expect(addHistory(s, hist(i % 2 ? 'ab:a' : 'ab:b', NOW + i))).toBe(true)
     const items = readHistory(s) as HistoryItem[]
     expect(items).toHaveLength(10)
@@ -187,7 +189,7 @@ describe('(b) history', () => {
   })
 
   it('lastResult is the newest item of that exam, or null', () => {
-    const s = new FakeStorage()
+    const s = keeper()
     expect(lastResult(s, 'ab:a')).toBeNull()
     addHistory(s, hist('ab:a', NOW + 1, { score: 1, pct: 20 }))
     addHistory(s, hist('ab:b', NOW + 2))
@@ -213,7 +215,7 @@ describe('(b) history', () => {
     ['topic name missing', { v: 1, items: [hist('ab:a', NOW, { topics: [{ correct: 1, total: 1 } as unknown as HistoryItem['topics'][0]] })] }],
   ]
   it.each(badItems)('%s → null and the key is removed', (_n, value) => {
-    const s = new FakeStorage()
+    const s = keeper()
     put(s, MOCK_HISTORY_KEY, value)
     expect(readHistory(s)).toBeNull()
     expect(lastResult(s, 'ab:a')).toBeNull()
@@ -221,7 +223,7 @@ describe('(b) history', () => {
   })
 
   it('a broken history is replaced by the new item; a wrong item is not written', () => {
-    const s = new FakeStorage()
+    const s = keeper()
     put(s, MOCK_HISTORY_KEY, '{')
     expect(addHistory(s, hist('ab:a', NOW))).toBe(true)
     expect(readHistory(s)).toHaveLength(1)
@@ -230,7 +232,7 @@ describe('(b) history', () => {
   })
 
   it('setItem throwing → false; getItem throwing → null', () => {
-    const s = new FakeStorage()
+    const s = keeper()
     s.throwOn.add('set')
     expect(addHistory(s, hist('ab:a', NOW))).toBe(false)
     s.throwOn.clear()
@@ -243,7 +245,7 @@ describe('(b) history', () => {
 
 describe('(c) practice sets', () => {
   it('saves and reads the last score of a set; a later score replaces it', () => {
-    const s = new FakeStorage()
+    const s = keeper()
     expect(lastSetScore(s, 'set-a')).toBeNull()
     expect(saveSetScore(s, 'set-a', { score: 7, total: 10, pct: 70 }, NOW)).toBe(true)
     expect(lastSetScore(s, 'set-a')).toEqual({ score: 7, total: 10, pct: 70, at: NOW })
@@ -251,11 +253,11 @@ describe('(c) practice sets', () => {
     expect(lastSetScore(s, 'set-a')).toEqual({ score: 9, total: 10, pct: 90, at: NOW + 1 })
     expect(Object.keys(readSets(s) as object)).toEqual(['set-a'])
     // One key holds every set.
-    expect(Array.from(s.map.keys())).toEqual([PRACTICE_SETS_KEY])
+    expect(Array.from(s.map.keys())).toEqual([PRACTICE_ON_KEY, PRACTICE_SETS_KEY])
   })
 
   it('keeps at most 200 sets, dropping the oldest first', () => {
-    const s = new FakeStorage()
+    const s = keeper()
     for (let i = 0; i < 200; i++) saveSetScore(s, `set-${i}`, { score: 1, total: 2, pct: 50 }, NOW + i)
     expect(Object.keys(readSets(s) as object)).toHaveLength(200)
     expect(saveSetScore(s, 'set-new', { score: 2, total: 2, pct: 100 }, NOW + 500)).toBe(true)
@@ -280,7 +282,7 @@ describe('(c) practice sets', () => {
     ['201 sets', { v: 1, sets: Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`s${i}`, { score: 1, total: 2, pct: 50, at: NOW }])) }],
   ]
   it.each(badSets)('%s → null and the key is removed', (_n, value) => {
-    const s = new FakeStorage()
+    const s = keeper()
     put(s, PRACTICE_SETS_KEY, value)
     expect(readSets(s)).toBeNull()
     expect(lastSetScore(s, 'a')).toBeNull()
@@ -288,10 +290,10 @@ describe('(c) practice sets', () => {
   })
 
   it('a wrong score or empty slug is not written; storage errors → false / null', () => {
-    const s = new FakeStorage()
+    const s = keeper()
     expect(saveSetScore(s, '', { score: 1, total: 2, pct: 50 }, NOW)).toBe(false)
     expect(saveSetScore(s, 'a', { score: 1, total: 0, pct: 50 }, NOW)).toBe(false)
-    expect(s.map.size).toBe(0)
+    expect(s.map.size).toBe(1)
     s.throwOn.add('set')
     expect(saveSetScore(s, 'a', { score: 1, total: 2, pct: 50 }, NOW)).toBe(false)
     s.throwOn.clear()
@@ -322,9 +324,10 @@ describe('(d) helpers', () => {
 })
 
 describe('clearPracticeData (the cookie page "Forget" button)', () => {
-  it('removes every ab_mock_v1:* key, ab_mock_hist_v1 and ab_pq_v1, and nothing else', () => {
+  it('removes every ab_mock_v1:* key, ab_mock_hist_v1, ab_pq_v1 and ab_review_v1, and nothing else (the keep choice stays)', () => {
     const s = new FakeStorage()
-    const keep = ['ab_cookie_consent', 'course_progress_intro', 'sidebar_open_intro', 'ab_job_alerts', 'ab_saved_jobs', 'ab_mock_v2:x', 'ab_pq_v1x', 'xab_mock_v1:a']
+    const keep = ['ab_cookie_consent', 'course_progress_intro', 'sidebar_open_intro', 'ab_job_alerts', 'ab_saved_jobs', 'ab_mock_v2:x', 'ab_pq_v1x', 'xab_mock_v1:a', 'ab_review_v1x', PRACTICE_ON_KEY]
+    put(s, REVIEW_KEY, { v: 1, items: {}, titles: {} })
     for (const k of keep) put(s, k, 'v')
     put(s, mockAttemptKey('ab', 'a'), attempt())
     put(s, mockAttemptKey('level-2', 'b'), '{broken')
@@ -349,88 +352,101 @@ describe('clearPracticeData (the cookie page "Forget" button)', () => {
   })
 })
 
-// PQB-3b S5 (D352): the visitor's lasting "Stop saving" choice.
-describe('ab_practice_off (the cookie page "Stop saving" choice)', () => {
-  const offStore = () => { const s = new FakeStorage(); put(s, PRACTICE_OFF_KEY, '1'); return s }
-
-  it('the key name and its one value', () => {
+// D633: results are opt-in — the visitor's lasting "Keep my results" choice;
+// the old "Stop saving" key (PQB-3b) is retired and tidied away.
+describe('ab_practice_on (the "Keep my results on this device" choice)', () => {
+  it('the key names and the one value', () => {
+    expect(PRACTICE_ON_KEY).toBe('ab_practice_on')
     expect(PRACTICE_OFF_KEY).toBe('ab_practice_off')
-    expect(isPracticeSavingOff(offStore())).toBe(true)
-    expect(isPracticeSavingOff(new FakeStorage())).toBe(false)
+    expect(REVIEW_KEY).toBe('ab_review_v1')
+    expect(isPracticeKeeping(keeper())).toBe(true)
+    expect(isPracticeKeeping(new FakeStorage())).toBe(false)
     for (const v of ['true', '0', '', ' 1', '1 ', '01', 'yes', '"1"']) {
       const s = new FakeStorage()
-      put(s, PRACTICE_OFF_KEY, v)
-      expect(isPracticeSavingOff(s), v).toBe(false)
+      put(s, PRACTICE_ON_KEY, v)
+      expect(isPracticeKeeping(s), v).toBe(false)
     }
   })
 
-  it('while off, every save writes nothing and returns false', () => {
-    const s = offStore()
-    expect(saveAttempt(s, KEY, attempt(), NOW)).toBe(false)
+  it('without the choice, scores and history write nothing and return false; an unfinished exam is still kept', () => {
+    const s = new FakeStorage()
     expect(addHistory(s, hist('ab:a', NOW))).toBe(false)
     expect(saveSetScore(s, 'set-a', { score: 3, total: 5, pct: 60 }, NOW)).toBe(false)
-    expect(Array.from(s.map.entries())).toEqual([[PRACTICE_OFF_KEY, '1']])
+    expect(s.map.size).toBe(0)
+    expect(saveAttempt(s, KEY, attempt(), NOW)).toBe(true)
+    expect(Array.from(s.map.keys())).toEqual([KEY])
   })
 
-  it('while off, reads keep working and find nothing', () => {
-    const s = offStore()
-    expect(readAttempt(s, KEY, NOW)).toBeNull()
-    expect(readHistory(s)).toBeNull()
-    expect(lastResult(s, 'ab:a')).toBeNull()
-    expect(readSets(s)).toBeNull()
-    expect(lastSetScore(s, 'set-a')).toBeNull()
-    expect(Array.from(s.map.entries())).toEqual([[PRACTICE_OFF_KEY, '1']])
-  })
-
-  it('any other value does not stop saving', () => {
-    const s = new FakeStorage()
-    put(s, PRACTICE_OFF_KEY, 'true')
+  it('the retired "Stop saving" key no longer blocks anything', () => {
+    const s = keeper()
+    put(s, PRACTICE_OFF_KEY, '1')
     expect(saveSetScore(s, 'set-a', { score: 3, total: 5, pct: 60 }, NOW)).toBe(true)
     expect(addHistory(s, hist('ab:a', NOW))).toBe(true)
     expect(saveAttempt(s, KEY, attempt(), NOW)).toBe(true)
   })
 
-  it('turning off keeps the choice (value "1") and removes the practice data only', () => {
+  it('choosing to keep sets the value "1" and removes the retired key; nothing else changes', () => {
     const s = new FakeStorage()
+    put(s, 'ab_cookie_consent', 'accepted')
+    put(s, PRACTICE_OFF_KEY, '1')
+    expect(setPracticeKeeping(s, true)).toBe(true)
+    expect(Array.from(s.map.entries()).sort()).toEqual([['ab_cookie_consent', 'accepted'], [PRACTICE_ON_KEY, '1']])
+    expect(saveSetScore(s, 'set-a', { score: 3, total: 5, pct: 60 }, NOW)).toBe(true)
+  })
+
+  it('stopping removes the choice and every practice result, and nothing else', () => {
+    const s = keeper()
     const keep = ['ab_cookie_consent', 'course_progress_intro', 'ab_saved_jobs']
     for (const k of keep) put(s, k, 'v')
     put(s, mockAttemptKey('ab', 'a'), attempt())
     put(s, MOCK_HISTORY_KEY, { v: 1, items: [] })
     put(s, PRACTICE_SETS_KEY, { v: 1, sets: {} })
-    expect(setPracticeSavingOff(s, true)).toBe(true)
-    expect(s.map.get(PRACTICE_OFF_KEY)).toBe('1')
-    expect(Array.from(s.map.keys()).sort()).toEqual([...keep, PRACTICE_OFF_KEY].sort())
-  })
-
-  it('turning on again removes the choice only; saving works again', () => {
-    const s = offStore()
-    put(s, 'ab_cookie_consent', 'accepted')
-    expect(setPracticeSavingOff(s, false)).toBe(true)
-    expect(Array.from(s.map.keys())).toEqual(['ab_cookie_consent'])
-    expect(isPracticeSavingOff(s)).toBe(false)
-    expect(saveSetScore(s, 'set-a', { score: 3, total: 5, pct: 60 }, NOW)).toBe(true)
-    expect(setPracticeSavingOff(new FakeStorage(), false)).toBe(true)
+    put(s, REVIEW_KEY, { v: 1, items: {}, titles: {} })
+    expect(setPracticeKeeping(s, false)).toBe(true)
+    expect(Array.from(s.map.keys()).sort()).toEqual([...keep].sort())
+    expect(setPracticeKeeping(new FakeStorage(), false)).toBe(true)
   })
 
   it('"Forget" (clearPracticeData) leaves the choice in place', () => {
-    const s = offStore()
+    const s = keeper()
     put(s, PRACTICE_SETS_KEY, { v: 1, sets: {} })
     expect(clearPracticeData(s)).toBe(true)
-    expect(Array.from(s.map.entries())).toEqual([[PRACTICE_OFF_KEY, '1']])
+    expect(Array.from(s.map.entries())).toEqual([[PRACTICE_ON_KEY, '1']])
   })
 
-  it('throwing storage → false, never throws; a failed clear still keeps the choice', () => {
+  it('tidyPracticeStorage: without the choice, removes results saved before it and the retired key; the unfinished exam stays', () => {
+    const s = new FakeStorage()
+    put(s, PRACTICE_OFF_KEY, '1')
+    put(s, PRACTICE_SETS_KEY, { v: 1, sets: {} })
+    put(s, MOCK_HISTORY_KEY, { v: 1, items: [] })
+    put(s, REVIEW_KEY, 'x')
+    put(s, KEY, attempt())
+    put(s, 'ab_cookie_consent', 'accepted')
+    tidyPracticeStorage(s)
+    expect(Array.from(s.map.keys()).sort()).toEqual(['ab_cookie_consent', KEY].sort())
+  })
+
+  it('tidyPracticeStorage: with the choice, results stay; only the retired key goes', () => {
+    const s = keeper()
+    put(s, PRACTICE_OFF_KEY, '1')
+    put(s, PRACTICE_SETS_KEY, { v: 1, sets: {} })
+    put(s, MOCK_HISTORY_KEY, { v: 1, items: [] })
+    tidyPracticeStorage(s)
+    expect(Array.from(s.map.keys()).sort()).toEqual([PRACTICE_ON_KEY, PRACTICE_SETS_KEY, MOCK_HISTORY_KEY].sort())
+  })
+
+  it('throwing storage → false or nothing, never throws', () => {
     const a = new FakeStorage()
     a.throwOn.add('set')
-    expect(setPracticeSavingOff(a, true)).toBe(false)
-    const b = new FakeStorage()
+    expect(setPracticeKeeping(a, true)).toBe(false)
+    const b = keeper()
     put(b, PRACTICE_SETS_KEY, 'x')
     b.throwOn.add('remove')
-    expect(setPracticeSavingOff(b, true)).toBe(false)
-    expect(b.map.get(PRACTICE_OFF_KEY)).toBe('1')
-    expect(setPracticeSavingOff(b, false)).toBe(false)
+    expect(setPracticeKeeping(b, false)).toBe(false)
+    expect(() => tidyPracticeStorage(b)).not.toThrow()
     const c = new FakeStorage()
     c.throwOn.add('get')
-    expect(isPracticeSavingOff(c)).toBe(false)
+    expect(isPracticeKeeping(c)).toBe(false)
+    expect(() => tidyPracticeStorage(c)).not.toThrow()
   })
 })

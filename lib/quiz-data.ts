@@ -24,6 +24,22 @@ export function namesOptionByPlace(explanation: string): boolean {
     || Object.values(LETTER_REFERENCE_WARNING_PATTERNS).some(p => p.test(explanation))
 }
 
+/**
+ * A question's short code for spaced review on the visitor's device (D633):
+ * 12 hex characters of the FNV-1a 64-bit hash of its database id. It stays
+ * the same when questions are added or moved, and shows nothing of the id.
+ */
+export function reviewCode(id: string): string {
+  let h = BigInt('0xcbf29ce484222325')
+  const prime = BigInt('0x100000001b3')
+  const mask = (BigInt(1) << BigInt(64)) - BigInt(1)
+  for (const b of Array.from(new TextEncoder().encode(id))) {
+    h ^= BigInt(b)
+    h = (h * prime) & mask
+  }
+  return h.toString(16).padStart(16, '0').slice(0, 12)
+}
+
 // The quiz data QuizRenderer reads (components/QuizRenderer.tsx), built from a
 // set's stored questions. Shared by the practice set page and the questions
 // under a study note (PQB-4), so both show a question the same way. A
@@ -42,6 +58,7 @@ export function buildQuizJson(questionType: string | undefined, questions: Quest
       const keepOrder = labelled || namesOptionByPlace(q.explanation ?? '')
       return {
         id: `q${i + 1}`,
+        rid: reviewCode(String(q.id)),
         type: q.type ?? 'multiple-choice',
         question: q.question_text,
         options: shown

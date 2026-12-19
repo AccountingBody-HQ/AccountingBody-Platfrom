@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
+import ReviewDueBox from '@/components/ReviewDueBox'
 import { getPublicQuestionSets, getPublicPracticeFilters, QUESTION_SET_DIFFICULTIES, type PracticeFilters } from '@/lib/db'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
@@ -121,6 +122,8 @@ export default async function PracticeQuestionsPage({
       {/* CONTENT */}
       <section id="practice-content" className="section bg-slate-50">
         <div className="container-site">
+          {/* Spaced review on this device (D633): shown only when something is due. */}
+          <ReviewDueBox />
           <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-8 items-start">
 
             {/* FILTER SIDEBAR */}

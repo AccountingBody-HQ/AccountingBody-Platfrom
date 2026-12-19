@@ -66,7 +66,8 @@ const COOKIE_PAGE_REMOVED = [
 ]
 
 // --- S1: banner ------------------------------------------------------------
-const BANNER_FIRST = 'We use what is needed to run this site, a security check on forms, cookie-free visit counting, and your practice notes on this device.'
+// D633: practice results are kept only if the visitor chooses.
+const BANNER_FIRST = 'We use what is needed to run this site, a security check on forms, cookie-free visit counting and, only if you choose, your practice results on this device.'
 const BANNER_OLD = 'We use only what is needed to run this site and to remember your practice on this device.'
 
 // --- S3: forms ---------------------------------------------------------------

@@ -120,8 +120,8 @@ describe('the shared quiz data (lib/quiz-data.ts)', () => {
     const w: Question = { ...question(2), type: 'writing', writing_model_answer: '<p>m</p>', writing_explanation: null, case_id: 'c1' }
     expect(buildQuizJson(undefined, [q, w], [{ id: 'x', set_id: SET.id, case_id: 'c1', title: 'Case', exhibit_html: '<p>e</p>', created_at: '' }])).toBe(
       '{"question_type":"multiple-choice","questions":[' +
-      '{"id":"q1","type":"multiple-choice","question":"Question 1","options":[{"label":"A","value":"A"},{"label":"B","value":"B"},{"label":"C","value":"C"}],"correctIndex":1,"correct":"B","explanation":"Why 1","meta":{"primaryTopic":"Topic"}},' +
-      '{"id":"q2","type":"writing","question":"Question 2","options":[{"label":"A","value":"A"},{"label":"B","value":"B"},{"label":"C","value":"C"}],"correctIndex":2,"correct":"C","explanation":"Why 2","writing":{"model_answer_html":"<p>m</p>","explanation_html":""},"case_id":"c1","meta":{"primaryTopic":"Topic"}}],' +
+      '{"id":"q1","rid":"9f77dcc549df","type":"multiple-choice","question":"Question 1","options":[{"label":"A","value":"A"},{"label":"B","value":"B"},{"label":"C","value":"C"}],"correctIndex":1,"correct":"B","explanation":"Why 1","meta":{"primaryTopic":"Topic"}},' +
+      '{"id":"q2","rid":"9f77dbc549df","type":"writing","question":"Question 2","options":[{"label":"A","value":"A"},{"label":"B","value":"B"},{"label":"C","value":"C"}],"correctIndex":2,"correct":"C","explanation":"Why 2","writing":{"model_answer_html":"<p>m</p>","explanation_html":""},"case_id":"c1","meta":{"primaryTopic":"Topic"}}],' +
       '"cases":[{"case_id":"c1","title":"Case","exhibit_html":"<p>e</p>"}]}',
     )
   })
@@ -132,7 +132,7 @@ describe('the shared quiz data (lib/quiz-data.ts)', () => {
     // E4b-3 (D401): the page also passes its explainer links
     expect(page).toContain('  const quizJson = buildQuizJson(qset.question_type, questions, cases, explainerHrefs(qset.slug, explainerLinks))')
     expect(page).not.toContain('JSON.stringify')
-    expect(page).toContain('<QuizRenderer quizJson={post.quizJson} setSlug={post.slug} />')
+    expect(page).toContain('<QuizRenderer quizJson={post.quizJson} setSlug={post.slug} setTitle={post.title} />')
   })
 })
 
