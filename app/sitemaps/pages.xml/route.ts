@@ -6,6 +6,7 @@ import { getOpenMockExamSubjects } from '@/lib/mock-exam-subjects'
 import { explainerPath } from '@/lib/explainer'
 import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
 import { getShownPapers, paperHref } from '@/lib/papers'
+import { shownCountries } from '@/lib/countries'
 
 const AB_BASE_URL = 'https://accountingbody.com'
 
@@ -57,6 +58,14 @@ export async function GET() {
     { url: `${AB_BASE_URL}/global-payroll`,     lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.8 },
     { url: `${AB_BASE_URL}/dictionary`,         lastModified: new Date(), changeFrequency: 'monthly', priority: 0.8 },
     { url: `${AB_BASE_URL}/free-courses`,       lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.8 },
+    // The country guides (W4-1; Accounting Body only, D652): the hub and each shown country.
+    { url: `${AB_BASE_URL}/countries`,          lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
+    ...shownCountries().map(c => ({
+      url:             `${AB_BASE_URL}/countries/${c.slug}`,
+      lastModified:    new Date(),
+      changeFrequency: 'monthly' as const,
+      priority:        0.7,
+    })),
     { url: `${AB_BASE_URL}/get-help`,           lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.7 },
     { url: `${AB_BASE_URL}/firms-freelancers`,  lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.7 },
     { url: `${AB_BASE_URL}/about`,              lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },

@@ -99,6 +99,7 @@ describe('keyboard focus (A11-F4)', () => {
     // Pinned per file: each of these sits on a navy (6.5:1) or EthioTax green (4.0:1) surface.
     const PINNED: Record<string, number> = {
       'app/contact/ContactForm.tsx': 1, // newsletter field on the navy band
+      'app/countries/[slug]/page.tsx': 1, // the four outlined header links of a country guide, on the navy / EthioTax green header band (W4-1, D643)
       'app/jobs/JobsHubClient.tsx': 1, // "or browse all live jobs" link inside the hub header band (W2-2, D466)
       'app/jobs/listings/page.tsx': 2, // breadcrumb links Home and Jobs on the listings header band (W2-2, D466)
       'app/jobs/listings/JobListingsClient.tsx': 1, // alert field on the navy panel (gold-400, 8.7:1)

@@ -36,9 +36,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
-// Home revamp (D579): the section under the hero leads to the three menu
-// sections that had no home section (Firms & Freelancers, Global Payroll,
-// Get Help). Words from the menu's own descriptions.
+// Home revamp (D579): the section under the hero leads to the menu sections
+// that had no home section (Firms & Freelancers, Global Payroll, Get Help,
+// and since W4-1 the Country Guide, D651). Words from the menu's own descriptions.
 const HOME_SERVICES = [
   {
     section: 'Firms & Freelancers',
@@ -72,6 +72,17 @@ const HOME_SERVICES = [
       { label: 'Financial planning', href: '/get-help/financial-planning' },
     ],
     cta: { label: 'Get matched to an expert →', href: '/get-help' },
+  },
+  {
+    section: 'Country Guide',
+    title: 'Jobs, payroll and help, country by country',
+    text: 'Everything for one country in one place: jobs, local payroll and Employer of Record support, professional services and the key facts.',
+    links: [
+      { label: 'United Kingdom', href: '/countries/united-kingdom' },
+      { label: 'Ethiopia', href: '/countries/ethiopia' },
+      { label: 'All country guides', href: '/countries' },
+    ],
+    cta: { label: 'Explore the country guides →', href: '/countries' },
   },
 ] as const
 
@@ -989,12 +1000,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <h2 className="section-title">Expert support for firms, finance teams and professionals</h2>
             </div>
             <p className="lg:col-span-5 text-slate-500 text-lg leading-relaxed">
-              Join our network, run payroll in any country, or get matched to the right accountant — three ways to work with Accounting Body.
+              Join our network, run payroll in any country, get matched to the right accountant, or explore a country — four ways to work with Accounting Body.
             </p>
           </div>
-          <ol className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-6">
+          <ol className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 lg:gap-6">
             {HOME_SERVICES.map((s, i) => {
-              const dark = i === 1
+              // W4-1 (D655, owner): Global Payroll and the Country Guide are dark (light, dark, light, dark).
+              const dark = i === 1 || i === 3
               return (
                 <li key={s.section} className={`group relative flex flex-col rounded-2xl overflow-hidden border transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${dark ? 'bg-navy-950 border-navy-950' : 'bg-white border-slate-200'}`}>
                   <div className="h-1 bg-gold-500" aria-hidden="true" />

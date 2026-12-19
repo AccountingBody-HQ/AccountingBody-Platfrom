@@ -37,7 +37,7 @@ export const ETICPA_QUALIFICATION: Qualification = {
   slug: 'eticpa',
   name: 'ETICPA',
   description: "Ethiopia's national accountancy body — CPA and ATQ qualifications for finance professionals.",
-  fullName: 'Institute of Certified Public Accountants of Ethiopia',
+  fullName: 'Ethiopian Institute of Certified Public Accountants',
   pathway: [],
 }
 

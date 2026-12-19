@@ -289,7 +289,10 @@ describe('G5 /search is noindex, follow and out of the pages sitemap', () => {
     const locs = Array.from(xml.matchAll(/<loc>([^<]*)<\/loc>/g)).map((m) => m[1])
     const AB = 'https://accountingbody.com'
     const want = ['', '/study', '/practice-questions', '/jobs', '/jobs/listings', '/articles', '/calculators', // W3-4 (D505): − /glossary
-      '/global-payroll', '/dictionary', '/free-courses', '/get-help', '/firms-freelancers', '/about', '/contact',
+      '/global-payroll', '/dictionary', '/free-courses',
+      // W4-1 (D653): the Country Guide hub and its guides (global, Accounting Body's).
+      '/countries', '/countries/united-kingdom', '/countries/ethiopia',
+      '/get-help', '/firms-freelancers', '/about', '/contact',
       '/privacy-policy', '/terms', '/cookie-policy',
       // S-1b (D443): the study pages of the subjects list, in the hub's order (the
       // four exam bodies, then the ten subjects; Mock Exams has its own hub below).
