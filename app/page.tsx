@@ -1010,11 +1010,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               return (
                 <li key={s.section} className={`group relative flex flex-col rounded-2xl overflow-hidden border transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${dark ? 'bg-navy-950 border-navy-950' : 'bg-white border-slate-200'}`}>
                   <div className="h-1 bg-gold-500" aria-hidden="true" />
-                  <div className="flex flex-col flex-1 p-7 md:p-8 lg:p-6 xl:p-8">
-                    <span className={`block mb-5 text-xs font-bold uppercase tracking-widest ${dark ? 'text-gold-400' : 'text-gold-600'}`}>{s.section}</span>
-                    <h3 className={`font-display text-2xl leading-snug mb-3 ${dark ? 'text-white' : 'text-navy-950'}`}>{s.title}</h3>
+                  <div className="flex flex-col flex-1 p-7 md:p-8 lg:p-6 xl:p-7">
+                    <span className={`block mb-4 text-xs font-bold uppercase tracking-widest ${dark ? 'text-gold-400' : 'text-gold-600'}`}>{s.section}</span>
+                    <h3 className={`font-display text-2xl xl:text-xl leading-snug mb-3 ${dark ? 'text-white' : 'text-navy-950'}`}>{s.title}</h3>
                     <p className={`text-sm leading-relaxed mb-6 ${dark ? 'text-white/75' : 'text-slate-500'}`}>{s.text}</p>
-                    <ul className={`mb-8 divide-y ${dark ? 'divide-white/10 border-y border-white/10' : 'divide-slate-100 border-y border-slate-100'}`}>
+                    <ul className={`mb-7 divide-y ${dark ? 'divide-white/10 border-y border-white/10' : 'divide-slate-100 border-y border-slate-100'}`}>
                       {s.links.map(l => (
                         <li key={l.href}>
                           <Link href={l.href} className={`flex items-center justify-between py-3 text-sm font-medium transition-colors ${dark ? 'text-white/90 hover:text-gold-400' : 'text-navy-950 hover:text-gold-600'}`}>

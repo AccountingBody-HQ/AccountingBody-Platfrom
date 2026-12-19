@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { JobsRecruitmentSection } from '@/components/JobsRecruitmentSection'
+import { CountryGuideBand } from '@/components/CountryGuideBand'
 import { canonicalMetadata } from '@/lib/canonical'
 import { brandName } from '@/lib/brand'
 
@@ -284,6 +285,14 @@ export default async function FirmsFreelancersPage() {
 
         </div>
       </section>
+
+      {/* COUNTRY GUIDE (W4 extras, D664): Accounting Body only (D652, D653). */}
+      {!isEthioTax && (
+        <CountryGuideBand
+          title="Jobs, payroll and professional help, country by country"
+          text="Our country guides bring together jobs, payroll and professional services for each country, with the key facts and their official sources."
+        />
+      )}
 
       <JobsRecruitmentSection isEthioTax={isEthioTax} />
 
