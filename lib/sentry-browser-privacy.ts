@@ -37,6 +37,7 @@ export const PUBLIC_PAGE_SEGMENTS: readonly string[] = [
   'calculators',
   'contact',
   'cookie-policy',
+  'countries',
   'dictionary',
   'disclaimer',
   'et-sitemap',

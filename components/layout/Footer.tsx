@@ -399,6 +399,7 @@ export function Footer({
       { label: 'Practice Questions',        href: '/practice-questions' },
     ] : [
       { label: 'All Qualifications',        href: '/study' },
+      { label: 'Country Guide',             href: '/countries' },
       ...qualificationFooterLinks(brandQualifications(false, qualifications)),
     ],
   }

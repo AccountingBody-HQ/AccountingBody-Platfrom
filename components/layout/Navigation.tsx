@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { LanguageSwitcher, MobileLangSwitcher } from './LanguageSwitcher'
 import { JOBS_NAV, ET_JOBS_NAV } from './nav-data'
+import { shownCountries } from '@/lib/countries'
 import { nextOpenSection, shouldCloseOnFocusOut } from '@/lib/nav-disclosure'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { brandName } from '@/lib/brand'
@@ -144,6 +145,8 @@ const navSections: NavSection[] = [
         title: 'Need Accounting Help?',
         links: [
           { label: 'Get Matched to an Expert', href: '/get-help', description: 'Submit a request and we will find the right professional for you' },
+          // W4-1 (D656): the Country Guide here too (Accounting Body only: removed on EthioTax below).
+          { label: 'Country Guide',            href: '/countries', description: 'Jobs, payroll and professional help, country by country' },
         ],
       },
     ],
@@ -164,6 +167,8 @@ const navSections: NavSection[] = [
         links: [
           { label: 'Entity Setup & Registration', href: '/global-payroll/entity-setup',            description: 'Incorporate and register in any jurisdiction' },
           { label: 'Payroll Advisory',            href: '/global-payroll/payroll-advisory',        description: 'Strategic advice for global payroll operations' },
+          // W4-1 (D656): the Country Guide here too (this section is Accounting Body only).
+          { label: 'Country Guide',               href: '/countries',                              description: 'Hiring, payroll and set-up, country by country' },
         ],
       },
       {
@@ -180,6 +185,25 @@ const navSections: NavSection[] = [
       label:       'Submit a Global Payroll Brief →',
       href:        '/global-payroll',
       description: 'We cover 150+ countries — any jurisdiction welcome',
+    },
+  },
+
+  // W4-1 (D650, D651): the country guides + all guides. Accounting Body only:
+  // dropped on EthioTax below, like Global Payroll (D652).
+  {
+    id:    'countries',
+    label: 'Country Guide',
+    href:  '/countries',
+    groups: [
+      {
+        title: 'Country guides',
+        links: shownCountries().map(c => ({ label: c.name, href: `/countries/${c.slug}`, description: 'Jobs, payroll, services and key facts' })),
+      },
+    ],
+    cta: {
+      label:       'All Country Guides →',
+      href:        '/countries',
+      description: 'Jobs, payroll and professional help, country by country',
     },
   },
 
@@ -550,7 +574,7 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
   } : null
 
   const sections = [
-    ...navSections.filter(section => !(etGetHelpLinks && section.id === 'global-payroll')).map(section => {
+    ...navSections.filter(section => !(etGetHelpLinks && (section.id === 'global-payroll' || section.id === 'countries'))).map(section => {
       if (section.id === 'study') {
         const isET = Boolean(etGetHelpLinks)
         return {
@@ -574,6 +598,10 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
             return group
           }),
         }
+      }
+      if (section.id === 'firms' && etGetHelpLinks) {
+        // D652/D656: no Country Guide on EthioTax.
+        return { ...section, groups: section.groups?.map(group => ({ ...group, links: group.links.filter(link => link.href !== '/countries') })) }
       }
       if (section.id === 'get-help' && etGetHelpLinks) {
         return {
@@ -671,7 +699,7 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
         }`}
         style={{ height: 'var(--nav-height, 64px)' }}
       >
-        <div className="container-wide h-full grid grid-cols-[auto_1fr_auto] items-center gap-4 px-6">
+        <div className="container-wide h-full grid grid-cols-[auto_1fr_auto] items-center gap-4 xl:gap-3 2xl:gap-4 px-6">
 
           {/* Logo */}
           <Link
@@ -697,7 +725,8 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
           </Link>
 
           {/* Desktop nav */}
-          <nav className="hidden xl:flex items-center justify-center gap-1.5" aria-label="Main navigation">
+          {/* W4-1 (D650, D653): labels never split; 1280–1439 px (below 2xl) slightly tighter gaps, measured so every label fits unchanged and nothing leaves the screen. */}
+          <nav className="hidden xl:flex items-center justify-center gap-0 2xl:gap-1.5" aria-label="Main navigation">
             {sections.map(section => {
               const isActive      = activeDropdown === section.id
               const hasDropdown   = Boolean(section.groups?.length)
@@ -713,7 +742,7 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
                     target={section.external ? '_blank' : undefined}
                     rel={section.external ? 'noopener noreferrer' : undefined}
                     className={[
-                      'relative flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150',
+                      'relative flex items-center gap-1 px-1.5 2xl:px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors duration-150',
                       isCurrentPage
                         ? 'text-gold-600 font-semibold'
                         : 'text-navy-950 hover:text-navy-700 hover:bg-slate-50',
@@ -750,7 +779,7 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
                     <Link
                       href={section.href ?? '#'}
                       className={[
-                        'relative flex items-center pl-3 pr-0.5 py-2 text-sm font-medium transition-colors duration-150',
+                        'relative flex items-center pl-1.5 2xl:pl-3 pr-0.5 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150',
                         isCurrentPage
                           ? 'text-gold-600 font-semibold'
                           : 'text-navy-950 hover:text-navy-700',
@@ -765,7 +794,7 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
                         )}
                       </span>
                       {isCurrentPage && (
-                        <span className="absolute bottom-0 left-3 right-0.5 h-0.5 bg-gold-500 rounded-full" />
+                        <span className="absolute bottom-0 left-1.5 2xl:left-3 right-0.5 h-0.5 bg-gold-500 rounded-full" />
                       )}
                     </Link>
                     <button
@@ -819,11 +848,11 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
           </nav>
 
           {/* Desktop right actions — search (always visible) */}
-          <div className="hidden xl:flex items-center justify-end gap-3 shrink-0 pl-6 border-l border-slate-200/70">
+          <div className="hidden xl:flex items-center justify-end gap-3 shrink-0 pl-3 2xl:pl-6 border-l border-slate-200/70">
             {!isEthioTax && (
               <Link
                 href="/jobs/post-a-job"
-                className="inline-flex items-center gap-2 bg-[#C9982A] hover:bg-[#b8891f] text-[#0C1A3D] text-sm font-semibold px-5 py-2 rounded-full transition-colors duration-200 whitespace-nowrap"
+                className="inline-flex items-center gap-2 bg-[#C9982A] hover:bg-[#b8891f] text-[#0C1A3D] text-sm font-semibold px-4 2xl:px-5 py-2 rounded-full transition-colors duration-200 whitespace-nowrap"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>

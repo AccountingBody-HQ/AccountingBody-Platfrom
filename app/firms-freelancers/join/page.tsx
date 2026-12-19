@@ -8,6 +8,7 @@ import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { invalidProps, useFocusFirstInvalid, useFocusOnShow, useFormIds } from '@/lib/form-a11y'
 import FormErrorSummary from '@/components/FormErrorSummary'
 import PrivacyNote from '@/components/PrivacyNote'
+import { networkInviteLine, readNetworkInvite } from '@/lib/network-invite'
 
 declare global {
   interface Window {
@@ -55,8 +56,15 @@ export default function JoinNetworkPage() {
   // Brand name for the wording (owner decision D248). Set after mount so the
   // server render and the first client render match (no hydration mismatch).
   const [isEthioTaxBrand, setIsEthioTaxBrand] = useState(false)
+  // W4-1 (D643): an invitation from a country page (?interest=…&country=…) is
+  // named on the form, pre-fills the location and is added to the
+  // application text; read after mount, like the brand above.
+  const [invite, setInvite] = useState<{ label: string; country: string } | null>(null)
   useEffect(() => {
     setIsEthioTaxBrand(isEthioTaxBrowser(document.cookie, window.location.hostname))
+    const found = readNetworkInvite(window.location.search)
+    setInvite(found)
+    if (found) setForm(prev => (prev.location ? prev : { ...prev, location: found.country }))
   }, [])
   const platformName = brandName(isEthioTaxBrand)
 
@@ -95,7 +103,7 @@ export default function JoinNetworkPage() {
     const token = personCheckToken
     const payload = {
       ...form,
-      about: `[${applicantType === 'firm' ? 'FIRM' : 'INDEPENDENT'}] Qualifications: ${qualifications.join(', ')}. ${form.about}${form.open_to_employment ? ` | Open to employment: ${form.open_to_employment}` : ''}${form.currently_hiring ? ` | Currently hiring: ${form.currently_hiring}` : ''}`,
+      about: `[${applicantType === 'firm' ? 'FIRM' : 'INDEPENDENT'}] ${networkInviteLine(invite)}Qualifications: ${qualifications.join(', ')}. ${form.about}${form.open_to_employment ? ` | Open to employment: ${form.open_to_employment}` : ''}${form.currently_hiring ? ` | Currently hiring: ${form.currently_hiring}` : ''}`,
       'cf-turnstile-response': token,
     }
     try {
@@ -168,6 +176,12 @@ export default function JoinNetworkPage() {
             </div>
           ) : (
             <div className="space-y-6">
+
+              {invite && (
+                <p className="bg-white rounded-xl border border-gold-400 shadow-sm px-6 py-4 text-sm text-navy-950" role="status">
+                  You are applying to join: <strong className="font-semibold">{invite.label}</strong>, {invite.country}.
+                </p>
+              )}
 
               {/* TYPE SELECTOR */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8">

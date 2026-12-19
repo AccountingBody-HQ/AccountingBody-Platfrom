@@ -57,8 +57,9 @@ describe('F2 targets are at least 24 by 24 px (WCAG 2.5.8)', () => {
   it('each desktop menu arrow is 14 + 2 + 8 = 24 px wide, with the link padding reduced by the same 2 px', () => {
     const nav = read('components/layout/Navigation.tsx')
     expect(nav).toContain('className="flex items-center pl-0.5 pr-2 py-2 text-navy-950 hover:text-navy-700"')
-    expect(nav).toContain("'relative flex items-center pl-3 pr-0.5 py-2 text-sm font-medium transition-colors duration-150'")
-    expect(nav).toContain('absolute bottom-0 left-3 right-0.5 h-0.5')
+    // W4-1 (D650, D653): labels never split; pl-1.5 between 1280 and 1439 px, pl-3 from 1440 (the underline follows). The arrow keeps its 24 px.
+    expect(nav).toContain("'relative flex items-center pl-1.5 2xl:pl-3 pr-0.5 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150'")
+    expect(nav).toContain('absolute bottom-0 left-1.5 2xl:left-3 right-0.5 h-0.5')
     expect(nav.match(/function ChevronDown[\s\S]{0,300}?w-3\.5 h-3\.5/)).not.toBeNull()
   })
   it('the search clear button is 20 + 4 = 24 px and stays where it was', () => {
