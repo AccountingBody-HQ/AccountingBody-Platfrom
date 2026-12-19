@@ -66,6 +66,9 @@ export async function GET() {
       changeFrequency: 'monthly' as const,
       priority:        0.7,
     })),
+    // CN-1 (D673): the Contributor Network and the student application (Accounting Body only).
+    { url: `${AB_BASE_URL}/contributors`,       lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${AB_BASE_URL}/contributors/apply`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
     { url: `${AB_BASE_URL}/get-help`,           lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.7 },
     { url: `${AB_BASE_URL}/firms-freelancers`,  lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.7 },
     { url: `${AB_BASE_URL}/about`,              lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },

@@ -125,8 +125,11 @@ describe('the country page', () => {
     for (const href of ['/global-payroll/eor-support', '/global-payroll/global-payroll-management', '/global-payroll/entity-setup', '/get-help/payroll', '/get-help/tax-advice', '/firms-freelancers'])
       expect(html).toContain(`href="${href}"`)
     expect(html).toContain('href="/mock-exams"')
-    // The three invitations open the existing application with the choice and the country (D643).
-    for (const n of NETWORK_INVITATIONS) expect(html).toContain(`href="/firms-freelancers/join?interest=${n.key}&amp;country=united-kingdom"`)
+    // The invitations open the existing application with the choice and the country (D643);
+    // CN-1 (D673): students apply on their own short form.
+    for (const n of NETWORK_INVITATIONS) expect(html).toContain(n.key === 'student'
+      ? 'href="/contributors/apply?country=united-kingdom"'
+      : `href="/firms-freelancers/join?interest=${n.key}&amp;country=united-kingdom"`)
     const m = await countryMeta({ params: Promise.resolve({ slug: 'united-kingdom' }) })
     expect(m.alternates?.canonical).toBe('https://accountingbody.com/countries/united-kingdom')
     expect(m.title).toBe('United Kingdom Country Guide')
@@ -267,7 +270,8 @@ describe('sitemaps and footer', () => {
     expect(nav).toContain("{ label: 'Country Guide',            href: '/countries', description: 'Jobs, payroll and professional help, country by country' }")
     expect(nav).toContain("{ label: 'Country Guide',               href: '/countries',                              description: 'Hiring, payroll and set-up, country by country' }")
     expect(nav).toContain("if (section.id === 'firms' && etGetHelpLinks) {")
-    expect(nav).toContain("links: group.links.filter(link => link.href !== '/countries')")
+    // CN-1 (D673): the Contributor Network link is dropped on EthioTax the same way.
+    expect(nav).toContain("links: group.links.filter(link => link.href !== '/countries' && link.href !== '/contributors')")
   })
 
   it('the home page: a fourth Professional services card on Accounting Body; nothing on EthioTax (D651, D652)', () => {

@@ -8,7 +8,7 @@
 // Pure and browser-safe.
 import { findShownCountry } from '@/lib/countries'
 
-export type NetworkInterest = 'services' | 'payroll-team' | 'contributor'
+export type NetworkInterest = 'services' | 'payroll-team' | 'contributor' | 'student'
 
 export interface NetworkInvitation {
   key: NetworkInterest
@@ -39,10 +39,18 @@ export const NETWORK_INVITATIONS: readonly NetworkInvitation[] = [
     text: 'Share your knowledge of local tax, payroll and business rules. Gain visibility with clients and work with us on new engagements.',
     action: 'Become a contributor',
   },
+  // CN-1 (D646, D673): students apply on their own short form (/contributors/apply).
+  {
+    key: 'student',
+    label: 'Student contributors',
+    text: 'University and college students: research local rules and get credit for the work we publish.',
+    action: 'Apply as a student',
+  },
 ]
 
 /** The application address for an invitation from a country page. */
 export function networkJoinHref(interest: NetworkInterest, countrySlug: string): string {
+  if (interest === 'student') return `/contributors/apply?country=${encodeURIComponent(countrySlug)}`
   return `/firms-freelancers/join?interest=${interest}&country=${encodeURIComponent(countrySlug)}`
 }
 

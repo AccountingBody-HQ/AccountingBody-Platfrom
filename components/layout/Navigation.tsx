@@ -139,6 +139,8 @@ const navSections: NavSection[] = [
           { label: 'Apply to Join',      href: '/firms-freelancers/join',  description: 'Register your interest to join our verified professional network' },
           { label: 'How It Works',       href: '/firms-freelancers',       description: 'How we match professionals with clients' },
           { label: 'Explore Freelancing', href: '/freelancing-pathways',    description: 'New to freelancing? Discover how to build your own practice' },
+          // CN-1 (D673): the Contributor Network (Accounting Body only: removed on EthioTax below).
+          { label: 'Contributor Network', href: '/contributors',            description: 'Students and experts: research and write with us' },
         ],
       },
       {
@@ -600,8 +602,8 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
         }
       }
       if (section.id === 'firms' && etGetHelpLinks) {
-        // D652/D656: no Country Guide on EthioTax.
-        return { ...section, groups: section.groups?.map(group => ({ ...group, links: group.links.filter(link => link.href !== '/countries') })) }
+        // D652/D656: no Country Guide on EthioTax; CN-1 (D673): no Contributor Network there yet (CN-4).
+        return { ...section, groups: section.groups?.map(group => ({ ...group, links: group.links.filter(link => link.href !== '/countries' && link.href !== '/contributors') })) }
       }
       if (section.id === 'get-help' && etGetHelpLinks) {
         return {

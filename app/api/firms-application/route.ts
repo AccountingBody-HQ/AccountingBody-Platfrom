@@ -65,7 +65,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Parse applicant type from about field prefix
-    const applicantType = about.startsWith('[FIRM]') ? 'Firm' : 'Independent Professional'
+    // CN-1 (D673): the student form sends the same fields, tagged [STUDENT].
+    const applicantType = about.startsWith('[FIRM]') ? 'Firm' : about.startsWith('[STUDENT]') ? 'Student' : 'Independent Professional'
 
     // Send notification to team — non-blocking: the application is saved, so
     // a failed send is logged and the visitor still sees success.

@@ -445,6 +445,8 @@ export function Footer({
     links: [
       { label: 'Get Help',                  href: '/get-help' },
       { label: 'Firms & Freelancers',       href: '/firms-freelancers' },
+      // CN-1 (D673): Accounting Body's footer only (this column is not shown on EthioTax).
+      { label: 'Contributor Network',       href: '/contributors' },
       { label: 'Global Payroll',            href: '/global-payroll' },
       { label: 'About Us',                  href: '/about' },
       { label: 'Contact',                   href: '/contact' },
