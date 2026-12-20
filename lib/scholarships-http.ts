@@ -1,0 +1,133 @@
+// SC-1 (D691, D692): the admin "Scholarships" route's work: list, add, edit,
+// status moves and "draft from official page". The route file checks the
+// admin session first and then calls these. Nothing is ever deleted: a
+// listing is archived. The list is the one shared directory for both sites
+// (EthioTax shows its own selection later, D686), so it is not filtered by site.
+import type { NextRequest } from 'next/server'
+import { NextResponse } from 'next/server'
+import { errorCode } from '@/lib/recycle-bin'
+import { reportServerError } from '@/lib/report-error'
+import { getServerSupabase } from '@/lib/supabase-server'
+import {
+  SCHOLARSHIP_COLUMNS, STATUS_MOVES, SCHOLARSHIP_STATUSES, inputFrom, publishProblems, rowValues, saveProblems, scholarshipFromRow,
+  type Scholarship, type ScholarshipInput, type ScholarshipStatus,
+} from '@/lib/scholarships-rules'
+import { askDraft, draftHost, draftPrompt, parseDraft } from '@/lib/scholarships-draft'
+import { SCHOLARSHIPS_WORDING as W } from '@/lib/scholarships-wording'
+
+function refuse(error: string, status: number, problems?: string[]): NextResponse {
+  return NextResponse.json(problems ? { error, problems } : { error }, { status })
+}
+
+async function bodyOf(req: NextRequest): Promise<Record<string, unknown> | null> {
+  try {
+    const b = await req.json()
+    return b && typeof b === 'object' ? (b as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}
+
+const today = () => new Date().toISOString().slice(0, 10)
+
+/** GET: every listing (any status), newest change first. */
+export async function handleScholarshipsList(): Promise<NextResponse> {
+  const { data, error } = await getServerSupabase('admin')
+    .from('scholarships')
+    .select(SCHOLARSHIP_COLUMNS)
+    .order('updated_at', { ascending: false })
+    .limit(2000)
+  if (error || !data) {
+    console.error('admin scholarships read failed:', errorCode(error))
+    reportServerError('admin scholarships read failed', new Error('admin scholarships read failed'), { area: 'admin' })
+    return refuse(W.loadFailed, 500)
+  }
+  const list = (data as unknown[]).map(scholarshipFromRow).filter((s): s is Scholarship => s !== null)
+  return NextResponse.json({ scholarships: list })
+}
+
+/** POST: a new listing, always saved as a draft. */
+export async function handleScholarshipAdd(req: NextRequest): Promise<NextResponse> {
+  const body = await bodyOf(req)
+  if (!body) return refuse(W.badRequest, 400)
+  const input = inputFrom(body.input)
+  const problems = saveProblems(input)
+  if (problems.length > 0) return refuse(W.cannotSave, 400, problems)
+  const { data, error } = await getServerSupabase('admin')
+    .from('scholarships')
+    .insert({ ...rowValues(input), status: 'draft' })
+    .select(SCHOLARSHIP_COLUMNS)
+    .single()
+  if (error || !data) {
+    if (errorCode(error) === '23505') return refuse(W.slugTaken, 409)
+    console.error('admin scholarship add failed:', errorCode(error))
+    reportServerError('admin scholarship add failed', new Error('admin scholarship add failed'), { area: 'admin' })
+    return refuse(W.saveFailed, 500)
+  }
+  return NextResponse.json({ scholarship: scholarshipFromRow(data) })
+}
+
+/**
+ * PATCH { id, input?, status? }: save the form and/or move the status. The
+ * address part (slug) of a listing that has been published never changes
+ * (CLAUDE.md §6: published addresses). Publishing needs every publish rule.
+ */
+export async function handleScholarshipEdit(req: NextRequest): Promise<NextResponse> {
+  const body = await bodyOf(req)
+  const id = typeof body?.id === 'string' ? body.id : ''
+  if (!body || !id) return refuse(W.badRequest, 400)
+  const db = getServerSupabase('admin')
+  const { data: row, error: readError } = await db.from('scholarships').select(SCHOLARSHIP_COLUMNS).eq('id', id).maybeSingle()
+  if (readError) {
+    console.error('admin scholarship read failed:', errorCode(readError))
+    reportServerError('admin scholarship read failed', new Error('admin scholarship read failed'), { area: 'admin' })
+    return refuse(W.saveFailed, 500)
+  }
+  const current = scholarshipFromRow(row)
+  if (!current) return refuse(W.notFound, 404)
+
+  const input: ScholarshipInput = body.input === undefined ? inputFrom(current) : inputFrom(body.input)
+  if (current.publishedAt && input.slug !== current.slug) return refuse(W.slugFixed, 400)
+  const next = body.status === undefined ? current.status : body.status
+  if (!(SCHOLARSHIP_STATUSES as readonly string[]).includes(String(next))) return refuse(W.badRequest, 400)
+  const status = next as ScholarshipStatus
+  if (status !== current.status && !STATUS_MOVES[current.status].includes(status)) return refuse(W.badMove, 400)
+
+  const problems = status === 'published' ? publishProblems(input) : saveProblems(input)
+  if (problems.length > 0) return refuse(status === 'published' ? W.cannotPublish : W.cannotSave, 400, problems)
+
+  const now = new Date().toISOString()
+  const values: Record<string, unknown> = { ...rowValues(input), status, updated_at: now }
+  if (status === 'published' && !current.publishedAt) values.published_at = now
+  const { data, error } = await db.from('scholarships').update(values).eq('id', id).select(SCHOLARSHIP_COLUMNS).single()
+  if (error || !data) {
+    if (errorCode(error) === '23505') return refuse(W.slugTaken, 409)
+    console.error('admin scholarship edit failed:', errorCode(error))
+    reportServerError('admin scholarship edit failed', new Error('admin scholarship edit failed'), { area: 'admin' })
+    return refuse(W.saveFailed, 500)
+  }
+  return NextResponse.json({ scholarship: scholarshipFromRow(data) })
+}
+
+/**
+ * POST ?part=draft { url, mode }: mode 'prompt' returns the prompt for the
+ * owner's own AI; mode 'paste' parses a pasted answer ({ answer }); mode 'ai'
+ * asks the AI here (web fetch limited to the official host). Nothing is saved.
+ */
+export async function handleScholarshipDraft(req: NextRequest): Promise<NextResponse> {
+  const body = await bodyOf(req)
+  const url = typeof body?.url === 'string' ? body.url.trim() : ''
+  if (!body || !draftHost(url)) return refuse(W.needOfficialUrl, 400)
+  if (body.mode === 'prompt') return NextResponse.json({ prompt: draftPrompt(url, today()) })
+  let text: string
+  if (body.mode === 'paste') {
+    text = typeof body.answer === 'string' ? body.answer : ''
+  } else {
+    const answer = await askDraft(url, today())
+    if (!answer.ok) return refuse(W.aiFailed, 502)
+    text = answer.text
+  }
+  const result = parseDraft(text, url)
+  if (!result.ok) return refuse(result.reason === 'no-json' ? W.noJson : W.needOfficialUrl, 422)
+  return NextResponse.json({ draft: result.draft, dropped: result.dropped, problems: publishProblems(result.draft) })
+}
