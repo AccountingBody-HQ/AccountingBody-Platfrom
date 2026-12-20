@@ -332,7 +332,8 @@ describe('G6 scope: only the planned lines change', () => {
     expect(lines.indexOf(NEW_LINES[2])).toBe(lines.findIndex((x) => x.includes('...LEGACY_WORDPRESS_REDIRECTS.map(')) + 2)
     const without = lines.filter((x) => !NEW_LINES.includes(x)).join('\n')
     // FI-2b (D486): the rewrites() block for /google<16 hex>.html is part of this fingerprint.
-    expect(sha256(without)).toBe('080314d0c2f5b0b35ef9251d377498ac57c11df35f883b81b67384e49b6199ef')
+    // BM-1 (D699, D700): so are the two build memory settings and their comment (lib/bm-one.test.ts).
+    expect(sha256(without)).toBe('292458268be105126ded2a96e66276bcf9be0bf6cb07c0e9ae07053ffbfcf866')
   })
 
   it.each([
