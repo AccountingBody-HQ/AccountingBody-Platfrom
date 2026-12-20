@@ -17,6 +17,19 @@ import {
 export const DRAFT_MAX_OUTPUT_TOKENS = 4000
 /** At most this many pages of the official site are read for one draft. */
 export const DRAFT_MAX_FETCHES = 4
+/** A fetched page is cut to about this many tokens (a long page costs time and money). */
+export const DRAFT_MAX_CONTENT_TOKENS = 40000
+/** A long turn that pauses ("pause_turn") is continued at most this many times. */
+export const DRAFT_MAX_CONTINUES = 2
+
+/**
+ * True when a source's host belongs to the official site: the same host, a
+ * sub-host of it, or the official host is exactly "www." + that host. A
+ * parent such as "de" (of "www.daad.de") or "github.io" is never enough.
+ */
+export function sameSite(sourceHost: string, officialHost: string): boolean {
+  return sourceHost === officialHost || sourceHost.endsWith('.' + officialHost) || officialHost === 'www.' + sourceHost
+}
 
 /** The host the draft may read: the official page's own host (lower case). */
 export function draftHost(url: string): string | null {
@@ -72,8 +85,7 @@ export function parseDraft(text: string, url: string): DraftResult {
   const raw = jsonIn(text)
   if (!raw || typeof raw !== 'object') return { ok: false, reason: 'no-json' }
   const draft = inputFrom({ ...(raw as Record<string, unknown>), officialUrl: url })
-  const sameSite = (u: string) => { const h = draftHost(u); return h !== null && (h === host || h.endsWith('.' + host) || host.endsWith('.' + h)) }
-  const kept = draft.sources.filter(s => sameSite(s.url))
+  const kept = draft.sources.filter(s => { const h = draftHost(s.url); return h !== null && sameSite(h, host) })
   const dropped = draft.sources.length - kept.length
   if (draft.applyUrl && !isHttpsUrl(draft.applyUrl)) draft.applyUrl = ''
   return { ok: true, draft: { ...draft, sources: kept }, dropped }
@@ -81,20 +93,26 @@ export function parseDraft(text: string, url: string): DraftResult {
 
 export type DraftAnswer = { ok: true; text: string } | { ok: false }
 
-/** One AI request with web fetch limited to the official page's host. */
+/** One AI request with web fetch limited to the official page's host; a paused turn is continued (at most DRAFT_MAX_CONTINUES times). */
 export async function askDraft(url: string, today: string): Promise<DraftAnswer> {
   const key = process.env.ANTHROPIC_API_KEY
   const host = draftHost(url)
   if (!key || !host) return { ok: false }
   try {
     const client = new Anthropic({ apiKey: key, timeout: AI_TIMEOUT_MS, maxRetries: 0 })
-    const message = await client.messages.create({
-      model: STUDIO_MODEL,
-      max_tokens: DRAFT_MAX_OUTPUT_TOKENS,
-      tools: [{ type: 'web_fetch_20250910', name: 'web_fetch', allowed_domains: [host], max_uses: DRAFT_MAX_FETCHES }],
-      messages: [{ role: 'user', content: draftPrompt(url, today) }],
-    })
-    const text = message.content.map(block => (block.type === 'text' ? block.text : '')).join('')
+    const messages: Anthropic.MessageParam[] = [{ role: 'user', content: draftPrompt(url, today) }]
+    let text = ''
+    for (let turn = 0; turn <= DRAFT_MAX_CONTINUES; turn++) {
+      const message = await client.messages.create({
+        model: STUDIO_MODEL,
+        max_tokens: DRAFT_MAX_OUTPUT_TOKENS,
+        tools: [{ type: 'web_fetch_20250910', name: 'web_fetch', allowed_domains: [host], max_uses: DRAFT_MAX_FETCHES, max_content_tokens: DRAFT_MAX_CONTENT_TOKENS }],
+        messages,
+      })
+      text += message.content.map(block => (block.type === 'text' ? block.text : '')).join('')
+      if (message.stop_reason !== 'pause_turn') break
+      messages.push({ role: 'assistant', content: message.content })
+    }
     if (text.trim() === '') return { ok: false }
     return { ok: true, text }
   } catch (error) {
