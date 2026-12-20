@@ -52,7 +52,8 @@ describe('menuPlacement', () => {
 
 describe('the desktop dropdown uses menuPlacement through margin-left', () => {
   it('margin-left (which the slide-down animation does not touch), not a transform', () => {
-    expect(nav).toContain("style={{ minWidth: hasFeatured ? '680px' : colCount >= 2 ? '560px' : '280px', marginLeft: place.margin }}")
+    // QR-1 (D683): the Study panel (featured + four groups) is 760px wide, on purpose.
+    expect(nav).toContain("style={{ minWidth: hasFeatured ? (colCount >= 4 ? '760px' : '680px') : colCount >= 2 ? '560px' : '280px', marginLeft: place.margin }}")
     expect(nav).toContain('className="absolute top-full left-1/2 mt-1 animate-slide-down"')
     expect(nav).not.toContain('-translate-x-1/2 mt-1 animate-slide-down')
     expect(nav).toContain('<div className="w-full flex justify-center -mb-1" style={{ transform: `translateX(${place.arrow}px)` }}>')
