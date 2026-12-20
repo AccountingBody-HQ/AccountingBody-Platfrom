@@ -631,6 +631,17 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError('admin subject edit unexpected row', new Error('admin subject edit unexpected row'), { area: 'admin' })",
     "reportServerError('admin subject edit failed', error, { area: 'admin' })",
   ],
+  // SC-1 (D691, D692): the admin "Scholarships" screen.
+  'lib/scholarships-http.ts:handleScholarshipsList': [
+    "reportServerError('admin scholarships read failed', new Error('admin scholarships read failed'), { area: 'admin' })",
+  ],
+  'lib/scholarships-http.ts:handleScholarshipAdd': [
+    "reportServerError('admin scholarship add failed', new Error('admin scholarship add failed'), { area: 'admin' })",
+  ],
+  'lib/scholarships-http.ts:handleScholarshipEdit': [
+    "reportServerError('admin scholarship read failed', new Error('admin scholarship read failed'), { area: 'admin' })",
+    "reportServerError('admin scholarship edit failed', new Error('admin scholarship edit failed'), { area: 'admin' })",
+  ],
   'lib/indexnow.ts:sendIndexNow': [
     "reportServerError('indexnow notice refused', new Error('indexnow notice refused'), { code: `status-${status}` })",
     "reportServerError('indexnow notice failed', new Error('indexnow notice failed'))",
