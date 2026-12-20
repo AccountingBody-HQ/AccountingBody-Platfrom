@@ -36,7 +36,8 @@ interface NavSection {
   external?: boolean
   badge?:    string
   featured?:  NavLink
-  groups?:    { title: string; links: NavLink[] }[]
+  /** compact (STEP 1, D683): a list of plain labels, set closer together (Study › By Subject). */
+  groups?:    { title: string; links: NavLink[]; compact?: boolean }[]
   etGroups?:  { title: string; links: NavLink[] }[]
   cta?:       { label: string; href: string; description: string }
   etCta?:     { label: string; href: string; description: string }
@@ -95,6 +96,7 @@ const navSections: NavSection[] = [
       },
       {
         title: 'By Subject',
+        compact: true,
         links: [
           { label: 'Financial Accounting',   href: '/study/financial-accounting' },
           { label: 'Financial Management',   href: '/study/financial-management' },
@@ -126,6 +128,12 @@ const navSections: NavSection[] = [
       },
     ],
     featured: qualificationFeature(brandQualifications(false, BUILT_IN_EXAM_BODIES)) ?? undefined,
+    // STEP 1 (D678, D683): the footer line every other dropdown has; no address or label changed.
+    cta: {
+      label:       'Browse All Study Notes →',
+      href:        '/study',
+      description: 'Free study notes for every qualification and subject, with no sign-up',
+    },
   },
 
   {
@@ -298,7 +306,7 @@ function MegaMenu({ section, onClose, open }: { section: NavSection; onClose: ()
     <div
       ref={panelRef}
       className="absolute top-full left-1/2 mt-1 animate-slide-down"
-      style={{ minWidth: hasFeatured ? '680px' : colCount >= 2 ? '560px' : '280px', marginLeft: place.margin }}
+      style={{ minWidth: hasFeatured ? (colCount >= 4 ? '760px' : '680px') : colCount >= 2 ? '560px' : '280px', marginLeft: place.margin }}
     >
       {/* Pointer arrow */}
       <div className="w-full flex justify-center -mb-1" style={{ transform: `translateX(${place.arrow}px)` }}>
@@ -336,7 +344,7 @@ function MegaMenu({ section, onClose, open }: { section: NavSection; onClose: ()
                   <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">
                     {group.title}
                   </p>
-                  <ul className="space-y-0.5">
+                  <ul className={group.compact ? '' : 'space-y-0.5'}>
                     {group.links.map(link => (
                       <li key={link.href}>
                         <Link
@@ -345,7 +353,7 @@ function MegaMenu({ section, onClose, open }: { section: NavSection; onClose: ()
                           target={link.external ? '_blank' : undefined}
                           rel={link.external ? 'noopener noreferrer' : undefined}
                           onClick={onClose}
-                          className="group/link flex items-start gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-50 transition-colors duration-100"
+                          className={`group/link flex items-start gap-2 px-2 ${group.compact ? 'py-1' : 'py-1.5'} rounded-lg hover:bg-slate-50 transition-colors duration-100`}
                         >
                           <span className="flex-1 min-w-0">
                             <span className="flex items-center gap-1.5">

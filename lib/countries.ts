@@ -20,6 +20,25 @@ export interface CountryFact {
   sources: CountrySource[]
 }
 
+/** One local qualification route (STEP 1, D678, D683): a body's qualification or licence, evergreen only (no fees, dates or exam counts). */
+export interface LocalRoute {
+  /** The body's short name, shown as a badge ("ICAEW"). */
+  body: string
+  /** The qualification or licence ("ACA: ICAEW Chartered Accountant"). */
+  title: string
+  /** One plain sentence: what it is and who it is for. */
+  text: string
+  /** Labelled detail lines in a fixed order (Entry, Exams, Experience, Membership, Next step). */
+  details: { label: string; text: string }[]
+  /** The route's official page. */
+  officialUrl: string
+  /** Its study home on this site (/study/<slug>) when it has one. While the admin list shows it, the card links there and the
+   * qualification leaves the International section: one place per page (D685). */
+  studySlug?: string
+  /** Where every line was read (official sources only). */
+  sources: CountrySource[]
+}
+
 export interface Country {
   slug: string
   name: string
@@ -36,6 +55,8 @@ export interface Country {
   /** The qualification market of lib/subjects-rules.ts, or '' (ETICPA is linked directly). */
   market: 'uk-international' | ''
   facts: CountryFact[]
+  /** The local qualification route (D678): an intro line and one card per route. */
+  localRoute: { intro: string; routes: LocalRoute[] }
   /** The date every fact was read (D336: written once). */
   readOn: string
 }
@@ -50,6 +71,108 @@ const UK: Country = {
   jobsCountry: 'United Kingdom',
   market: 'uk-international',
   readOn: '19 December 2026',
+  localRoute: {
+    intro: 'The UK\'s own accountancy bodies. Which one fits depends on the career you want: practice and audit, business, public services or technician roles.',
+    routes: [
+      {
+        body: 'ICAEW',
+        title: 'ACA: ICAEW Chartered Accountant',
+        text: 'The chartered accountancy qualification of the Institute of Chartered Accountants in England and Wales, for careers in practice, audit and business.',
+        details: [
+          { label: 'Entry', text: 'A training agreement with an ICAEW authorised training employer.' },
+          { label: 'Exams', text: 'Three levels: Certificate, Professional and Advanced, ending with case studies. Earlier study can give credit for some exams.' },
+          { label: 'Experience', text: 'At least 450 days of practical work experience, usually over three to five years.' },
+          { label: 'Membership', text: 'ICAEW Chartered Accountant (ACA).' },
+        ],
+        officialUrl: 'https://www.icaew.com/start-your-career/how-to-become-a-chartered-accountant/discover-aca',
+        studySlug: 'icaew',
+        sources: [
+          { label: 'ICAEW: Discover the ACA', url: 'https://www.icaew.com/start-your-career/how-to-become-a-chartered-accountant/discover-aca' },
+          { label: 'ICAEW: practical work experience', url: 'https://careers.icaew.com/how-to-become-a-chartered-accountant/practical-work-experience' },
+        ],
+      },
+      {
+        body: 'ACCA',
+        title: 'ACCA Qualification',
+        text: 'The qualification of the Association of Chartered Certified Accountants, studied in the UK and around the world.',
+        details: [
+          { label: 'Exams', text: 'Applied Knowledge, Applied Skills and Strategic Professional. Relevant degrees and qualifications can give exemptions.' },
+          { label: 'Ethics', text: 'The Ethics and Professional Skills module.' },
+          { label: 'Experience', text: 'Three years of relevant practical experience (the Practical Experience Requirement).' },
+          { label: 'Membership', text: 'Membership of ACCA.' },
+        ],
+        officialUrl: 'https://www.accaglobal.com/gb/en/student/getting-started/acca-qualification-structure.html',
+        studySlug: 'acca',
+        sources: [
+          { label: 'ACCA: qualification structure and requirements', url: 'https://www.accaglobal.com/gb/en/student/getting-started/acca-qualification-structure.html' },
+          { label: 'ACCA: qualifications at a glance', url: 'https://www.accaglobal.com/gb/en/qualifications/glance.html' },
+        ],
+      },
+      {
+        body: 'CIMA',
+        title: 'CGMA Professional Qualification',
+        text: 'The management accounting qualification of the Chartered Institute of Management Accountants, for finance careers in business.',
+        details: [
+          { label: 'Exams', text: 'Three levels: Operational, Management and Strategic, each with objective tests and a case study exam.' },
+          { label: 'Experience', text: 'At least three years of relevant work experience.' },
+          { label: 'Membership', text: 'CIMA membership and the CGMA designation.' },
+        ],
+        officialUrl: 'https://www.aicpa-cima.com/resources/landing/cimas-cgma-professional-qualification',
+        studySlug: 'cima',
+        sources: [
+          { label: 'AICPA & CIMA: the CGMA Professional Qualification', url: 'https://www.aicpa-cima.com/resources/landing/cimas-cgma-professional-qualification' },
+          { label: 'AICPA & CIMA: your journey to the CGMA qualification', url: 'https://www.aicpa-cima.com/resources/landing/cgma-designation' },
+        ],
+      },
+      {
+        body: 'AAT',
+        title: 'AAT accounting qualifications',
+        text: 'Technician qualifications from the Association of Accounting Technicians, for bookkeeping and accounting roles.',
+        details: [
+          { label: 'Levels', text: 'Level 2, Level 3 and Level 4. You can start at the level that fits your skills and experience.' },
+          { label: 'Membership', text: 'Level 3 is a route to AAT bookkeeping membership (AATQB); Level 4 to AAT full membership (MAAT).' },
+        ],
+        officialUrl: 'https://www.aat.org.uk/aat-qualifications-and-courses/aat-qualifications/aat-accounting-qualifications',
+        studySlug: 'aat',
+        sources: [
+          { label: 'AAT: accounting qualifications', url: 'https://www.aat.org.uk/aat-qualifications-and-courses/aat-qualifications/aat-accounting-qualifications' },
+          { label: 'AAT: become a full member (MAAT)', url: 'https://www.aat.org.uk/aat-qualifications-and-courses/achieve-professional-status/full-member-maat' },
+        ],
+      },
+      {
+        body: 'ICAS',
+        title: 'CA: ICAS Chartered Accountant',
+        text: 'The chartered accountancy qualification of the Institute of Chartered Accountants of Scotland.',
+        details: [
+          { label: 'Entry', text: 'A training agreement with an ICAS-authorised employer, from school or university.' },
+          { label: 'Exams', text: 'Three levels: Knowledge, Skills and Integration.' },
+          { label: 'Experience', text: 'A training contract of at least three years, with at least 450 days of relevant practical experience.' },
+          { label: 'Membership', text: 'ICAS Chartered Accountant (CA).' },
+        ],
+        officialUrl: 'https://www.icas.com/become-a-chartered-accountant',
+        sources: [
+          { label: 'ICAS: become a Chartered Accountant', url: 'https://www.icas.com/become-a-chartered-accountant' },
+          { label: 'ICAS: graduate entry route', url: 'https://www.icas.com/become-a-chartered-accountant/how-to-become-a-chartered-accountant-ca/icas-ca-qualification-for-graduates' },
+          { label: 'ICAS: school leaver route', url: 'https://www.icas.com/train-a-chartered-accountant/how-to-train-a-ca-with-icas/ways-to-train-a-ca/school-leaver-route' },
+          { label: 'ICAS: the CA syllabus', url: 'https://www.icas.com/train-a-chartered-accountant/why-train-a-ca/our-future-fit-syllabus' },
+        ],
+      },
+      {
+        body: 'CIPFA',
+        title: 'Professional Accountancy Qualification (PAQ)',
+        text: 'The accountancy qualification of the Chartered Institute of Public Finance and Accountancy, designed for finance careers in public services.',
+        details: [
+          { label: 'Stages', text: 'Four stages: a certificate and three diplomas, assessed by exams and a portfolio.' },
+          { label: 'Membership', text: 'Chartered Public Finance Accountant (CPFA).' },
+        ],
+        officialUrl: 'https://www.cipfa.org/qualifications/professional-accountancy-qualification',
+        sources: [
+          { label: 'CIPFA: Professional Accountancy Qualification', url: 'https://www.cipfa.org/qualifications/professional-accountancy-qualification' },
+          { label: 'CIPFA: qualification structure', url: 'https://www.cipfa.org/qualifications/cipfa-futures/qualification-structure' },
+        ],
+      },
+    ],
+  },
   facts: [
     {
       label: 'Regulator',
@@ -100,6 +223,55 @@ const ETHIOPIA: Country = {
   jobsCountry: 'Ethiopia',
   market: '',
   readOn: '19 December 2026',
+  localRoute: {
+    intro: 'Ethiopia\'s national route. ETICPA sets the qualifications and runs the examinations; the Accounting and Auditing Board of Ethiopia (AABE) licenses those who offer accounting and audit services to the public.',
+    routes: [
+      {
+        body: 'ETICPA',
+        title: 'Accounting Technician Qualification Ethiopia (ATQE)',
+        text: 'ETICPA\'s first qualification, for accounting support roles in the public and private sectors.',
+        details: [
+          { label: 'Levels', text: 'Level 1 Foundation Technician and Level 2 Advanced Technician.' },
+          { label: 'Exams', text: 'Set and run by ETICPA.' },
+          { label: 'Next step', text: 'Holders of the full ATQE go straight to the Professional level of the ETICPA CPA.' },
+        ],
+        officialUrl: 'https://www.eticpa.et/our-qualifications/',
+        sources: [
+          { label: 'ETICPA: our qualifications', url: 'https://www.eticpa.et/our-qualifications/' },
+          { label: 'ETICPA: exams and certification', url: 'https://www.eticpa.et/exams-certification/' },
+        ],
+      },
+      {
+        body: 'ETICPA',
+        title: 'Certified Public Accountant (CPA)',
+        text: 'ETICPA\'s professional accountancy qualification, covering accounting, audit, tax and ethics.',
+        details: [
+          { label: 'Entry', text: 'Any one of: Grade 12 at the national cut-off with passes in English and Mathematics; a TVET Level IV diploma in accounting, finance or a related field; a bachelor\'s degree in any subject; or the full ATQE.' },
+          { label: 'Exams', text: 'Three levels: Foundation, Professional and Advanced, in English, with the Ethics and Professional Skills Module before the Advanced level.' },
+          { label: 'Experience', text: '36 months of supervised practical experience.' },
+          { label: 'Membership', text: 'Registration with ETICPA as a Certified Public Accountant.' },
+        ],
+        officialUrl: 'https://www.eticpa.et/call-for-applications-certified-public-accountant-cpa-qualification/',
+        sources: [
+          { label: 'ETICPA: Certified Public Accountant (CPA) qualification', url: 'https://www.eticpa.et/call-for-applications-certified-public-accountant-cpa-qualification/' },
+          { label: 'ETICPA: about us', url: 'https://www.eticpa.et/about-us/' },
+        ],
+      },
+      {
+        body: 'AABE',
+        title: 'Licence to practise',
+        text: 'To offer accounting or audit services to the public, professionals and firms need a licence from the Accounting and Auditing Board of Ethiopia.',
+        details: [
+          { label: 'Rules', text: 'Set out in the Board\'s directive on licensing accounting and auditing professionals.' },
+        ],
+        officialUrl: 'https://aabe.gov.et/professional-accountancy-registration/',
+        sources: [
+          { label: 'AABE: professional accountancy registration', url: 'https://aabe.gov.et/professional-accountancy-registration/' },
+          { label: 'AABE: directives and resources', url: 'https://aabe.gov.et/general-resource/' },
+        ],
+      },
+    ],
+  },
   facts: [
     {
       label: 'Regulator',
@@ -123,10 +295,11 @@ const ETHIOPIA: Country = {
     },
     {
       label: 'Professional body',
-      text: 'The Ethiopian Institute of Certified Public Accountants (ETICPA), established by Proclamation No. 1372/2025. Its first qualification is the Accounting Technician Qualification Ethiopia (ATQE); a CPA qualification is to follow.',
+      // D683: the CPA is now open (ETICPA, 30 Nov 2026); official sources replace the press articles.
+      text: 'The Ethiopian Institute of Certified Public Accountants (ETICPA), established by Proclamation No. 1372/2025. Its first qualification is the Accounting Technician Qualification Ethiopia (ATQE); it also offers a Certified Public Accountant (CPA) qualification.',
       sources: [
-        { label: 'Capital Ethiopia (14 December 2025)', url: 'https://capitalethiopia.com/2025/12/14/soes-struggle-to-file-audited-accounts-amid-severe-shortage-of-certified-accountants/' },
-        { label: 'Ethiopian Business Review', url: 'https://ethiopianbusinessreview.net/?p=17715' },
+        { label: 'ETICPA: about us', url: 'https://www.eticpa.et/about-us/' },
+        { label: 'ETICPA: Certified Public Accountant (CPA) qualification', url: 'https://www.eticpa.et/call-for-applications-certified-public-accountant-cpa-qualification/' },
       ],
     },
   ],
@@ -151,11 +324,12 @@ export function findCountry(slug: string): Country | null {
   return COUNTRIES.find(c => c.slug === slug) ?? null
 }
 
-/** Every source of a country once, in the order its facts name them. */
+/** Every source of a country once, in the order the page names them: the key facts, then the local routes. */
 export function countrySources(c: Country): CountrySource[] {
   const seen = new Set<string>()
   const out: CountrySource[] = []
-  for (const f of c.facts) for (const s of f.sources) if (!seen.has(s.url)) { seen.add(s.url); out.push(s) }
+  const all = [...c.facts.flatMap(f => f.sources), ...c.localRoute.routes.flatMap(r => r.sources)]
+  for (const s of all) if (!seen.has(s.url)) { seen.add(s.url); out.push(s) }
   return out
 }
 

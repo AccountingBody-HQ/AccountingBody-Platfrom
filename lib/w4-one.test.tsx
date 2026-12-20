@@ -117,7 +117,8 @@ describe('the country page', () => {
       .toEqual(['Jobs #jobs', 'Payroll &amp; services #payroll', 'Join our network #network', 'Study #study'])
     for (const id of ['jobs', 'payroll', 'network', 'services', 'key-facts', 'study', 'sources']) expect(html).toContain(`id="${id}"`)
     expect(html).not.toMatch(/read on|All read/i)
-    expect(html).toContain('Applied Knowledge · Applied Skills · Strategic Professional')
+    // QR-1 (D685, on purpose): ACCA is a UK body, so on the UK page it sits in the local route (no international card with its stages).
+    expect(html).toContain('Applied Knowledge, Applied Skills and Strategic Professional.')
     for (const label of ['Regulator', 'Currency', 'Accounting standards', 'Auditing standards', 'Who may carry out a statutory audit']) expect(html).toContain(label)
     expect(html).toContain('href="https://www.frc.org.uk"')
     for (const q of ['acca', 'cima', 'icaew', 'aat']) expect(html).toContain(`href="/study/${q}"`)
@@ -155,7 +156,8 @@ describe('the country page', () => {
     expect(html).toContain('Ethiopian Institute of Certified Public Accountants (ETICPA)')
     expect(html).not.toContain('/study/eticpa')
     expect(html).toContain('Study for Ethiopia')
-    expect(html).not.toContain('Open the')
+    // STEP 1 (D678, D683): Ethiopia now shows the international qualifications too (on purpose).
+    for (const q of ['acca', 'cima', 'icaew', 'aat']) expect(html).toContain(`href="/study/${q}"`)
     expect(html).toContain('href="/firms-freelancers/join?interest=payroll-team&amp;country=ethiopia"')
     expect(H.queries).toEqual([`ab|Ethiopia|${LISTINGS_PAGE_SIZE}`])
     const m = await countryMeta({ params: Promise.resolve({ slug: 'ethiopia' }) })

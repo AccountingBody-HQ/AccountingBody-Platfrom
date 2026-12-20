@@ -2,7 +2,8 @@
 // One template for every country, the same sections and depth (D336), wider
 // than accounting (D643): jobs, payroll and employment (EOR), professional
 // services, the invitation to join the local network, key facts with their
-// sources, study and qualifications, and the sources list. The facts
+// sources, the local qualification route, the international qualifications
+// (STEP 1, D678, D683), study resources, and the sources list. The facts
 // live in lib/countries.ts (written once, each with its source; D335, D336).
 // Brands (D652, D653): the Country Guide is global and Accounting Body's,
 // Ethiopia included. On EthioTax (already the Ethiopia platform) every
@@ -13,8 +14,9 @@ import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { ownerCanonical } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'
-import { COUNTRY_JOBS_SHOWN, countryInSentence, countryJobsHref, countrySources, findCountry, findShownCountry, type Country } from '@/lib/countries'
+import { COUNTRY_JOBS_SHOWN, countryInSentence, countryJobsHref, countrySources, findCountry, findShownCountry, type LocalRoute } from '@/lib/countries'
 import { getShownExamBodies } from '@/lib/study-subjects'
+import { joinNames } from '@/lib/qualification-links'
 import { studyStyle } from '@/lib/study-styles'
 import { loadFirstListingsPage, parseDirectJobsQuery } from '@/app/api/jobs/direct/load'
 import { LISTINGS_PAGE_SIZE } from '@/app/jobs/listings/urlState'
@@ -44,10 +46,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 type QualificationCard = { slug: string; name: string; fullName: string; line: string; accent: string; badgeBg: string; badgeText: string }
 
-/** The qualification cards: the admin list's qualifications for the country's market (D525); none for a country with no market (Ethiopia: ETICPA is in its key facts, and its pages are EthioTax's, D653). */
-async function qualificationCards(country: Country): Promise<QualificationCard[]> {
-  if (!country.market) return []
-  const rows = (await getShownExamBodies()).filter(b => b.market === country.market)
+/** The international qualifications (D678, D683): every shown qualification of the admin list, whatever its market, on every country page (D525: one switch in admin adds it everywhere). ETICPA is Ethiopia's local route, not in this list (its study pages are EthioTax's, D653). */
+async function qualificationCards(): Promise<QualificationCard[]> {
+  const rows = await getShownExamBodies()
   return rows
     // The line under the full name: the qualification's stages (from the admin list), else its description.
     .map(b => ({ slug: b.slug, name: b.name, fullName: b.fullName, line: b.pathway.length > 0 ? b.pathway.join(' · ') : b.description, ...studyStyle(b.slug, b.colour) }))
@@ -78,6 +79,57 @@ function SectionHead({ id, eyebrow, title, intro, light = false }: { id: string;
 }
 
 type LinkCard = { title: string; text: string; href: string }
+
+function ExternalIcon() {
+  return (
+    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V8a1 1 0 011-1h4" />
+    </svg>
+  )
+}
+
+/** The local qualification route cards (D678, D683): body badge, title, one line, the labelled details, the official site and the sources. */
+function LocalRouteCards({ routes, studyShown }: { routes: LocalRoute[]; studyShown: ReadonlySet<string> }) {
+  return (
+    <div className={`grid grid-cols-1 md:grid-cols-2 gap-5 ${routes.length % 3 === 0 ? 'lg:grid-cols-3' : ''}`}>
+      {routes.map(r => (
+        <article key={`${r.body} ${r.title}`} className="flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+          <span className="self-start text-xs font-bold px-2.5 py-1 rounded-md mb-3 bg-navy-950 text-white" translate="no">{r.body}</span>
+          <h3 className="font-display text-lg text-navy-950 leading-snug mb-2">{r.title}</h3>
+          <p className="text-sm text-slate-600 leading-relaxed mb-4">{r.text}</p>
+          <dl className="space-y-3 border-t border-slate-100 pt-4 mb-5 flex-1">
+            {r.details.map(d => (
+              <div key={d.label}>
+                <dt className="text-[11px] font-semibold uppercase tracking-wider text-gold-700">{d.label}</dt>
+                <dd className="text-sm text-slate-700 leading-relaxed">{d.text}</dd>
+              </div>
+            ))}
+          </dl>
+          {/* D685: a qualification with a study home here links to it from this card (and is not repeated in International). */}
+          {r.studySlug && studyShown.has(r.studySlug) && (
+            <Link href={`/study/${r.studySlug}`}
+              className="group self-start inline-flex items-center gap-1.5 text-sm font-semibold text-navy-950 hover:gap-2.5 transition-all mb-2">
+              <span>Open the <span translate="no">{r.body}</span> home</span> <ArrowIcon />
+            </Link>
+          )}
+          <a href={r.officialUrl} target="_blank" rel="noopener noreferrer"
+            className="self-start inline-flex items-center gap-1.5 text-sm font-semibold text-navy-800 hover:text-navy-950 underline-offset-2 hover:underline">
+            Official site <ExternalIcon />
+          </a>
+          <p className="mt-3 text-[12.5px] text-slate-500 leading-relaxed">
+            Source:{' '}
+            {r.sources.map((s, i) => (
+              <span key={s.url}>
+                {i > 0 && ' · '}
+                <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-navy-700 underline underline-offset-2 hover:text-navy-950">{s.label}</a>
+              </span>
+            ))}
+          </p>
+        </article>
+      ))}
+    </div>
+  )
+}
 
 function LinkCards({ cards, cols }: { cards: LinkCard[]; cols: 3 | 4 }) {
   return (
@@ -112,10 +164,15 @@ export default async function CountryPage({ params }: Params) {
   // The jobs: the same bounded, cached first page as /jobs/listings for this
   // country (shared cache entry); never fails the page (null → no list).
   const jobsQuery = new URLSearchParams({ platform, location_country: country.jobsCountry, limit: String(LISTINGS_PAGE_SIZE), offset: '0' })
-  const [cards, loadedJobs] = await Promise.all([
-    qualificationCards(country),
+  const [allCards, loadedJobs] = await Promise.all([
+    qualificationCards(),
     loadFirstListingsPage(parseDirectJobsQuery(jobsQuery)),
   ])
+  // D685: one place per page — a shown qualification that is one of the country's own bodies sits in the local route only.
+  const studyShown = new Set(allCards.map(c => c.slug))
+  const localSlugs = new Set(country.localRoute.routes.map(r => r.studySlug).filter((x): x is string => Boolean(x) && studyShown.has(x as string)))
+  const cards = allCards.filter(c => !localSlugs.has(c.slug))
+  const localNames = allCards.filter(c => localSlugs.has(c.slug)).map(c => c.name)
   const jobs = (loadedJobs?.jobs ?? []).slice(0, COUNTRY_JOBS_SHOWN)
   const jobsTotal = loadedJobs?.total ?? null
   const jobsHref = countryJobsHref(country)
@@ -300,12 +357,21 @@ export default async function CountryPage({ params }: Params) {
         </div>
       </section>
 
-      {/* STUDY AND QUALIFICATIONS — the admin list (D525), then links into the existing pages */}
+      {/* LOCAL QUALIFICATION ROUTE — the country's own bodies, official sources only (D678, D683); the header's Study link lands here */}
       <section className="section bg-slate-50 border-t border-slate-100">
         <div className="container-site">
-          <SectionHead id="study" eyebrow="Study" title={cards.length > 0 ? `Qualifications and study for ${where}` : `Study for ${where}`} intro="Free, with no sign-up. Practice questions are shuffled every time you start." />
-          {cards.length > 0 && (
-            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8 ${cards.length > 2 ? 'lg:grid-cols-4' : ''}`}>
+          <SectionHead id="study" eyebrow="Qualifications" title="Local qualification route" intro={country.localRoute.intro} />
+          <LocalRouteCards routes={country.localRoute.routes} studyShown={studyShown} />
+          <p className="mt-4 text-[13px] text-slate-500">Requirements can change: check the official site before you apply.</p>
+        </div>
+      </section>
+
+      {/* INTERNATIONAL QUALIFICATIONS — every shown qualification of the admin list (D525, D678) */}
+      {cards.length > 0 && (
+        <section className="section bg-white">
+          <div className="container-site">
+            <SectionHead id="international-qualifications" eyebrow="International" title="International qualifications" intro={`Recognised around the world and open to candidates in many countries. Free study notes, practice questions and mock exams for each, with no sign-up.${localNames.length > 0 ? ` ${joinNames(localNames)} ${localNames.length > 1 ? 'are' : 'is'} in the local route above.` : ''}`} />
+            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-5 ${cards.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
               {cards.map(q => (
                 <Link key={q.slug} href={`/study/${q.slug}`}
                   className="group flex flex-col bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200">
@@ -322,7 +388,14 @@ export default async function CountryPage({ params }: Params) {
                 </Link>
               ))}
             </div>
-          )}
+          </div>
+        </section>
+      )}
+
+      {/* STUDY RESOURCES — links into the existing pages */}
+      <section className="section bg-slate-50 border-t border-slate-100">
+        <div className="container-site">
+          <SectionHead id="study-resources" eyebrow="Study" title={`Study for ${where}`} intro="Free, with no sign-up. Practice questions are shuffled every time you start." />
           <LinkCards cards={studyCards} cols={3} />
         </div>
       </section>
