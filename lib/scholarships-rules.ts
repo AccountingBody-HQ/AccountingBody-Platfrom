@@ -63,8 +63,38 @@ export const SCHOLARSHIP_COLUMNS =
 export const LIMITS = { title: 160, provider: 160, summary: 1200, benefits: 2000, eligibility: 3000, howToApply: 2000, eligibilityNote: 300, deadlineNote: 300, slug: 90 } as const
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
-const ISO2 = /^[A-Z]{2}$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** The real ISO 3166-1 alpha-2 country codes (249). A country page matches on these, so nothing else is kept. */
+export const ISO_COUNTRY_CODES: ReadonlySet<string> = new Set([
+  'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ',
+  'BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR',
+  'CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR',
+  'GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU',
+  'ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ',
+  'LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ',
+  'MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF',
+  'PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI',
+  'SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR',
+  'TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW',
+].join(' ').split(' '))
+/** Codes often written for the real ones: the UK is GB, Greece is GR. */
+const CODE_ALIASES: Record<string, string> = { UK: 'GB', EL: 'GR' }
+
+/** One country code → the real ISO code, or null (never guessed). */
+export function countryCode(v: string): string | null {
+  const c = v.trim().toUpperCase()
+  const real = CODE_ALIASES[c] ?? c
+  return ISO_COUNTRY_CODES.has(real) ? real : null
+}
+
+/** True for a real calendar date written YYYY-MM-DD (2027-02-29 and 2027-13-45 are not). */
+export function isRealDate(v: string): boolean {
+  if (!DATE.test(v)) return false
+  const [y, m, d] = v.split('-').map(Number)
+  const t = new Date(Date.UTC(y, m - 1, d))
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d
+}
 
 const isIn = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === 'string' && (list as readonly string[]).includes(v)
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -121,11 +151,11 @@ export function scholarshipFromRow(row: unknown): Scholarship | null {
   }
 }
 
-/** Any object (form or AI draft) → a tidy input: trimmed texts, known values only, upper-case country codes. */
+/** Any object (form or AI draft) → a tidy input: trimmed texts, known values only, real country codes and dates. */
 export function inputFrom(v: unknown): ScholarshipInput {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
-  const codes = (x: unknown) => Array.from(new Set(strList(x).map(c => c.trim().toUpperCase()).filter(c => ISO2.test(c))))
-  const date = (x: unknown) => (typeof x === 'string' && DATE.test(x.trim()) ? x.trim() : null)
+  const codes = (x: unknown) => Array.from(new Set(strList(x).map(countryCode).filter((c): c is string => c !== null)))
+  const date = (x: unknown) => (typeof x === 'string' && isRealDate(x.trim()) ? x.trim() : null)
   const month = typeof o.usualOpenMonth === 'number' && Number.isInteger(o.usualOpenMonth) ? o.usualOpenMonth : null
   const title = str(o.title).trim()
   return {
@@ -174,7 +204,7 @@ export function publishProblems(i: ScholarshipInput): string[] {
   if (!i.eligibleAll && i.eligibleCountries.length === 0 && !i.eligibilityNote) p.push('Say who can apply: all countries, a list of country codes, or a note.')
   if (!i.deadline && !i.deadlineNote) p.push('Add the deadline, or a note such as "varies by university".')
   if (i.sources.length === 0) p.push('Add at least one official source.')
-  if (i.sources.some(s => !DATE.test(s.readOn))) p.push('Every source needs the date it was read (YYYY-MM-DD).')
+  if (i.sources.some(s => !isRealDate(s.readOn))) p.push('Every source needs the date it was read (YYYY-MM-DD).')
   return p
 }
 

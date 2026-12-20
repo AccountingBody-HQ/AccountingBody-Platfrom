@@ -545,6 +545,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0049_us_gaap_topic.sql',
       // SC-1 (D691, D692): the scholarships table (not applied when committed).
       'migrations/0050_scholarships.sql',
+      // SC-2 (D705, D706): the first 29 scholarship listings (not applied when committed).
+      'migrations/0051_scholarships_first_batch.sql',
     ])
   })
 

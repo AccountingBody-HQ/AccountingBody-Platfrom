@@ -12,6 +12,7 @@ const H = vi.hoisted(() => ({
   updated: [] as Record<string, unknown>[],
   fail: '' as '' | 'read' | 'dup',
   ai: null as null | { text: string },
+  aiSeq: [] as { content: unknown[]; stop_reason: string }[],
   aiArgs: [] as unknown[],
 }))
 
@@ -46,9 +47,11 @@ vi.mock('@anthropic-ai/sdk', () => ({
   default: class {
     messages = {
       create: async (args: unknown) => {
-        H.aiArgs.push(args)
+        H.aiArgs.push(JSON.parse(JSON.stringify(args)))
+        const next = H.aiSeq.shift()
+        if (next) return next
         if (!H.ai) throw new Error('down')
-        return { content: [{ type: 'text', text: H.ai.text }] }
+        return { content: [{ type: 'text', text: H.ai.text }], stop_reason: 'end_turn' }
       },
     }
   },
@@ -56,9 +59,9 @@ vi.mock('@anthropic-ai/sdk', () => ({
 
 import {
   SCHOLARSHIP_FIELDS, SCHOLARSHIP_FUNDING, SCHOLARSHIP_KINDS, SCHOLARSHIP_LEVELS, SCHOLARSHIP_REGIONS, SCHOLARSHIP_STATUSES, STATUS_MOVES,
-  inputFrom, publishProblems, rowValues, saveProblems, scholarshipFromRow, slugify,
+  ISO_COUNTRY_CODES, countryCode, inputFrom, isRealDate, publishProblems, rowValues, saveProblems, scholarshipFromRow, slugify,
 } from '@/lib/scholarships-rules'
-import { draftHost, draftPrompt, parseDraft } from '@/lib/scholarships-draft'
+import { DRAFT_MAX_CONTENT_TOKENS, DRAFT_MAX_CONTINUES, draftHost, draftPrompt, parseDraft, sameSite } from '@/lib/scholarships-draft'
 import { handleScholarshipAdd, handleScholarshipDraft, handleScholarshipEdit, handleScholarshipsList } from '@/lib/scholarships-http'
 
 const SQL = readFileSync('migrations/0050_scholarships.sql', 'utf8')
@@ -83,6 +86,7 @@ beforeEach(() => {
   H.updated = []
   H.fail = ''
   H.ai = null
+  H.aiSeq = []
   H.aiArgs = []
 })
 
@@ -204,5 +208,120 @@ describe('SC-1: the admin route work', () => {
     expect((await handleScholarshipEdit(req({ id: 'r1', input: { ...inputFrom(scholarshipFromRow(ROW)), slug: 'other' } }))).status).toBe(400)
     expect((await handleScholarshipEdit(req({ id: 'r1', status: 'draft' }))).status).toBe(400)
     expect((await handleScholarshipEdit(req({ id: 'nope', status: 'closed' }))).status).toBe(404)
+  })
+})
+
+describe('SC-2: real country codes, real dates, official hosts only, long AI turns', () => {
+  const OFFICIAL = 'https://www.chevening.org/scholarships/'
+  const JSON_TEXT = '{"title":"Chevening Scholarships","provider":"UK Government","levels":["master"],"fields":["any"],"funding":"full","destinationRegion":"europe","destinationCountries":["UK"],"deadline":"2027-11-05","sources":[{"label":"Chevening: scholarships","url":"https://www.chevening.org/scholarships/","readOn":"2026-12-20"}]}'
+  const withKey = async (fn: () => Promise<void>) => {
+    const prev = process.env.ANTHROPIC_API_KEY
+    process.env.ANTHROPIC_API_KEY = 'test'
+    try { await fn() } finally { process.env.ANTHROPIC_API_KEY = prev }
+  }
+  it('keeps only real ISO 3166-1 alpha-2 codes; UK becomes GB and EL becomes GR', () => {
+    expect(ISO_COUNTRY_CODES.size).toBe(249)
+    for (const c of ['GB', 'GR', 'ET', 'US', 'HK', 'CN', 'SE', 'NZ']) expect(ISO_COUNTRY_CODES.has(c)).toBe(true)
+    expect(countryCode(' uk ')).toBe('GB')
+    expect(countryCode('el')).toBe('GR')
+    for (const c of ['ZZ', 'XK', 'EU', 'GBR', '']) expect(countryCode(c)).toBeNull()
+    const i = inputFrom({ destinationCountries: ['UK', 'GB', 'zz', 'el'], eligibleCountries: ['ET', 'XK', 'ng'] })
+    expect(i.destinationCountries).toStrictEqual(['GB', 'GR'])
+    expect(i.eligibleCountries).toStrictEqual(['ET', 'NG'])
+  })
+  it('an impossible date is left empty, never saved; a source read on an impossible date cannot be published', () => {
+    expect(isRealDate('2028-02-29')).toBe(true)
+    for (const d of ['2027-02-29', '2027-13-45', '2027-00-10', '2027-04-31', '27-01-01', '2027-1-1']) expect(isRealDate(d)).toBe(false)
+    const i = inputFrom({ opensOn: '2027-02-29', deadline: '2027-13-45' })
+    expect([i.opensOn, i.deadline]).toStrictEqual([null, null])
+    expect(inputFrom({ deadline: ' 2028-02-29 ' }).deadline).toBe('2028-02-29')
+    const good = inputFrom(scholarshipFromRow(ROW))
+    expect(publishProblems({ ...good, sources: [{ label: 'a', url: 'https://www.chevening.org/', readOn: '2026-02-30' }] })).toContain('Every source needs the date it was read (YYYY-MM-DD).')
+  })
+  it('a source on a parent host is dropped; the same host, a sub-host or the bare host of a www. page is kept', () => {
+    expect(sameSite('www.daad.de', 'www.daad.de')).toBe(true)
+    expect(sameSite('apply.chevening.org', 'chevening.org')).toBe(true)
+    expect(sameSite('chevening.org', 'www.chevening.org')).toBe(true)
+    expect(sameSite('github.io', 'x.github.io')).toBe(false)
+    expect(sameSite('co.uk', 'www.example.co.uk')).toBe(false)
+    expect(sameSite('daad.de', 'www2.daad.de')).toBe(false)
+    expect(sameSite('notchevening.org', 'chevening.org')).toBe(false)
+    const r = parseDraft('{"title":"X Award","sources":[{"label":"a","url":"https://github.io/x","readOn":"2026-12-20"},{"label":"b","url":"https://x.github.io/y","readOn":"2026-12-20"}]}', 'https://x.github.io/award')
+    expect(r.ok && r.draft.sources.map(s => s.label)).toStrictEqual(['b'])
+    expect(r.ok && r.dropped).toBe(1)
+  })
+  it('reads a real answer shape: fetch blocks, then a fenced JSON block (L636); UK is saved as GB', async () => {
+    await withKey(async () => {
+      H.aiSeq = [{
+        stop_reason: 'end_turn',
+        content: [
+          { type: 'text', text: 'I\'ll read the official page first.' },
+          { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_fetch', input: { url: OFFICIAL } },
+          { type: 'web_fetch_tool_result', tool_use_id: 'srvtoolu_1', content: { type: 'web_fetch_result', url: OFFICIAL, content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'Chevening…' } }, retrieved_at: '2026-12-20T21:30:00Z' } },
+          { type: 'text', text: 'Here is the JSON:\n```json\n' + JSON_TEXT + '\n```' },
+        ],
+      }]
+      const res = await handleScholarshipDraft(req({ url: OFFICIAL, mode: 'ai' }))
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(JSON.stringify(body)).toContain('"destinationCountries":["GB"]')
+      const tool = (H.aiArgs[0] as { tools: Record<string, unknown>[] }).tools[0]
+      expect(tool).toStrictEqual(expect.objectContaining({ allowed_domains: ['www.chevening.org'], max_content_tokens: DRAFT_MAX_CONTENT_TOKENS }))
+      expect(DRAFT_MAX_CONTENT_TOKENS).toBe(40000)
+    })
+  })
+  it('a paused turn is continued with the assistant content, then the answer is read', async () => {
+    await withKey(async () => {
+      const paused = [
+        { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_fetch', input: { url: OFFICIAL } },
+        { type: 'web_fetch_tool_result', tool_use_id: 'srvtoolu_1', content: { type: 'web_fetch_result', url: OFFICIAL, content: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: 'x' } } } },
+      ]
+      H.aiSeq = [{ stop_reason: 'pause_turn', content: paused }, { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON_TEXT }] }]
+      const res = await handleScholarshipDraft(req({ url: OFFICIAL, mode: 'ai' }))
+      expect(res.status).toBe(200)
+      expect(H.aiArgs.length).toBe(2)
+      const second = (H.aiArgs[1] as { messages: { role: string; content: unknown }[] }).messages
+      expect(second.map(m => m.role)).toStrictEqual(['user', 'assistant'])
+      expect(second[1].content).toStrictEqual(paused)
+    })
+  })
+  it('a turn that keeps pausing stops after the limit and says so plainly', async () => {
+    await withKey(async () => {
+      H.aiSeq = Array.from({ length: 5 }, () => ({ stop_reason: 'pause_turn', content: [{ type: 'server_tool_use', id: 's', name: 'web_fetch', input: { url: OFFICIAL } }] }))
+      const res = await handleScholarshipDraft(req({ url: OFFICIAL, mode: 'ai' }))
+      expect(H.aiArgs.length).toBe(DRAFT_MAX_CONTINUES + 1)
+      expect(res.status).toBe(502)
+    })
+  })
+})
+
+// Migration 0051 (D705, D706): the first 29 listings. Data only; run once by the SC-2 database step.
+describe('migration 0051 (the first 29 listings)', () => {
+  const M51 = readFileSync('migrations/0051_scholarships_first_batch.sql', 'utf8')
+  const README = readFileSync('migrations/README.md', 'utf8')
+  const lines = M51.split('\n')
+  const s = lines.findIndex(x => /^BEGIN;/.test(x))
+  const e = lines.findIndex((x, i) => i > s && /^COMMIT;/.test(x))
+  const b = lines.slice(s, e + 1).join('\n')
+  const values = lines.slice(s, e + 1).filter(x => x.startsWith('  (\''))
+  it('is NOT APPLIED when committed, has one README row and is plain ASCII', () => {
+    expect(M51).toContain('NOT APPLIED when this file was committed')
+    expect(README.split('\n').filter(l => l.startsWith('| `0051_scholarships_first_batch.sql` |'))).toHaveLength(1)
+    expect(/^[\x20-\x7e\n]*$/.test(M51)).toBe(true)
+  })
+  it('only inserts 29 listings waiting for review; no schema, rights, delete or publishing', () => {
+    expect(b).not.toMatch(/ALTER TABLE|DROP |DELETE FROM|TRUNCATE|GRANT |REVOKE |CREATE |UPDATE public|published_at,|'published'/)
+    expect(b.match(/^INSERT INTO public\.[a-z_]+ /gm)).toEqual(['INSERT INTO public.scholarships '])
+    expect(values).toHaveLength(29)
+    expect(values.every(v => v.includes(", 'pending_review', "))).toBe(true)
+    expect(new Set(values.map(v => v.slice(4, v.indexOf("'", 4)))).size).toBe(29)
+    expect(b).toContain("RAISE EXCEPTION 'sc2_stop: % of the 29 listings already exist, expected 0', n;")
+    expect(b).toContain("SELECT 'b|inserted|29|status|pending_review|on_ethiotax|16|fingerprint|")
+  })
+  it('every country code it writes is a real ISO code', () => {
+    const arrays = b.match(/'\{[A-Z,]*\}'::text\[\]/g) ?? []
+    const codes = arrays.flatMap(a => a.slice(2, -10).split(',').filter(Boolean))
+    expect(codes.length).toBeGreaterThan(29)
+    expect(codes.filter(c => !ISO_COUNTRY_CODES.has(c))).toStrictEqual([])
   })
 })
