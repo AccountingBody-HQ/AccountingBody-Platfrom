@@ -8,6 +8,10 @@ const nextConfig = {
   reactStrictMode: true,
   experimental: {
     scrollRestoration: true,
+    // BM-1 (D699): Next.js's own memory savers for the build (same output): compile in a separate worker
+    // that exits before the lint and type check, and lighter compile caches.
+    webpackMemoryOptimizations: true,
+    webpackBuildWorker: true,
   },
   images: {
     remotePatterns: [],
