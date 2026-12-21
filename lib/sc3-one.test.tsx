@@ -323,7 +323,7 @@ describe('entry points, sitemaps, privacy, migration 0052', () => {
   })
   it('the table is read by the admin route work and the one public reader only', () => {
     const files = execFileSync('git', ['grep', '-l', "from('scholarships')", '--', 'app', 'components', 'lib'], { encoding: 'utf8' }).trim().split('\n')
-    expect(files.filter(f => !/\.test\.tsx?$/.test(f))).toStrictEqual(['lib/scholarships-http.ts', 'lib/scholarships-public.ts'])
+    expect(files.filter(f => !/\.test\.tsx?$/.test(f))).toStrictEqual(['app/api/cron/check-scholarships/route.ts', 'lib/scholarships-http.ts', 'lib/scholarships-public.ts'])
   })
   it('migration 0052: NOT APPLIED when committed, one README row, ASCII, publishes the 29 after re-checking 0051', () => {
     const M = read('migrations/0052_scholarships_publish_first_batch.sql')

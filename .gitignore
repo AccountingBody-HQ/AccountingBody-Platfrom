@@ -38,6 +38,7 @@ next-env.d.ts
 dist/
 .sanity/
 *.xml
+!app/sitemaps/pages.xml/
 scripts/__pycache__/
 .env*
 !.env.example

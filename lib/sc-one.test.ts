@@ -112,7 +112,7 @@ describe('SC-1: the table and the rules agree (0050)', () => {
   })
   it('only the admin route work and the one public reader use the table (SC-3 re-pin: lib/scholarships-public.ts, D709)', () => {
     const files = execFileSync('git', ['grep', '-l', "from('scholarships')", '--', 'app', 'components', 'lib'], { encoding: 'utf8' }).trim().split('\n')
-    expect(files.filter(f => !/\.test\.tsx?$/.test(f))).toStrictEqual(['lib/scholarships-http.ts', 'lib/scholarships-public.ts'])
+    expect(files.filter(f => !/\.test\.tsx?$/.test(f))).toStrictEqual(['app/api/cron/check-scholarships/route.ts', 'lib/scholarships-http.ts', 'lib/scholarships-public.ts'])
     const users = execFileSync('git', ['grep', '-l', 'scholarships-http', '--', 'app', 'components', 'lib'], { encoding: 'utf8' }).trim().split('\n')
     expect(users.filter(f => !/\.test\.tsx?$/.test(f)).every(f => f.startsWith('app/api/') && f.endsWith('/scholarships/route.ts'))).toBe(true)
   })

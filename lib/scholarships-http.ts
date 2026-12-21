@@ -9,7 +9,7 @@ import { errorCode } from '@/lib/recycle-bin'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import {
-  SCHOLARSHIP_COLUMNS, STATUS_MOVES, SCHOLARSHIP_STATUSES, inputFrom, publishProblems, rowValues, saveProblems, scholarshipFromRow,
+  SCHOLARSHIP_ADMIN_COLUMNS, STATUS_MOVES, SCHOLARSHIP_STATUSES, inputFrom, publishProblems, rowValues, saveProblems, scholarshipFromRow,
   type Scholarship, type ScholarshipInput, type ScholarshipStatus,
 } from '@/lib/scholarships-rules'
 import { askDraft, draftHost, draftPrompt, parseDraft } from '@/lib/scholarships-draft'
@@ -36,7 +36,7 @@ const today = () => new Date().toISOString().slice(0, 10)
 export async function handleScholarshipsList(): Promise<NextResponse> {
   const { data, error } = await getServerSupabase('admin')
     .from('scholarships')
-    .select(SCHOLARSHIP_COLUMNS)
+    .select(SCHOLARSHIP_ADMIN_COLUMNS)
     .order('updated_at', { ascending: false })
     .limit(2000)
   if (error || !data) {
@@ -58,7 +58,7 @@ export async function handleScholarshipAdd(req: NextRequest): Promise<NextRespon
   const { data, error } = await getServerSupabase('admin')
     .from('scholarships')
     .insert({ ...rowValues(input), status: 'draft' })
-    .select(SCHOLARSHIP_COLUMNS)
+    .select(SCHOLARSHIP_ADMIN_COLUMNS)
     .single()
   if (error || !data) {
     if (errorCode(error) === '23505') return refuse(W.slugTaken, 409)
@@ -70,7 +70,9 @@ export async function handleScholarshipAdd(req: NextRequest): Promise<NextRespon
 }
 
 /**
- * PATCH { id, input?, status? }: save the form and/or move the status. The
+ * PATCH { id, input?, status?, checked? }: save the form and/or move the status;
+ * `checked: true` (SC-4) records that the admin checked the facts against the
+ * official page today (the public "checked <date>" moves only this way). The
  * address part (slug) of a listing that has been published never changes
  * (CLAUDE.md §6: published addresses). Publishing needs every publish rule.
  */
@@ -79,7 +81,7 @@ export async function handleScholarshipEdit(req: NextRequest): Promise<NextRespo
   const id = typeof body?.id === 'string' ? body.id : ''
   if (!body || !id) return refuse(W.badRequest, 400)
   const db = getServerSupabase('admin')
-  const { data: row, error: readError } = await db.from('scholarships').select(SCHOLARSHIP_COLUMNS).eq('id', id).maybeSingle()
+  const { data: row, error: readError } = await db.from('scholarships').select(SCHOLARSHIP_ADMIN_COLUMNS).eq('id', id).maybeSingle()
   if (readError) {
     console.error('admin scholarship read failed:', errorCode(readError))
     reportServerError('admin scholarship read failed', new Error('admin scholarship read failed'), { area: 'admin' })
@@ -101,7 +103,9 @@ export async function handleScholarshipEdit(req: NextRequest): Promise<NextRespo
   const now = new Date().toISOString()
   const values: Record<string, unknown> = { ...rowValues(input), status, updated_at: now }
   if (status === 'published' && !current.publishedAt) values.published_at = now
-  const { data, error } = await db.from('scholarships').update(values).eq('id', id).select(SCHOLARSHIP_COLUMNS).single()
+  // SC-4 (D714): only a person's own check moves the "facts checked" date; the link check never does.
+  if (body.checked === true) values.last_checked_at = now
+  const { data, error } = await db.from('scholarships').update(values).eq('id', id).select(SCHOLARSHIP_ADMIN_COLUMNS).single()
   if (error || !data) {
     if (errorCode(error) === '23505') return refuse(W.slugTaken, 409)
     console.error('admin scholarship edit failed:', errorCode(error))

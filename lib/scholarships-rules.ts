@@ -49,15 +49,21 @@ export interface Scholarship {
   sources: ScholarshipSource[]
   lastCheckedAt: string | null
   linkOk: boolean | null
+  /** SC-4: when the links were last tried, and how many checks in a row found one broken (admin reads only). */
+  linkCheckedAt: string | null
+  linkFailCount: number
   updatedAt: string | null
   publishedAt: string | null
 }
 
 /** What the admin form sends: everything but the database's own fields. */
-export type ScholarshipInput = Omit<Scholarship, 'id' | 'status' | 'lastCheckedAt' | 'linkOk' | 'updatedAt' | 'publishedAt'>
+export type ScholarshipInput = Omit<Scholarship, 'id' | 'status' | 'lastCheckedAt' | 'linkOk' | 'linkCheckedAt' | 'linkFailCount' | 'updatedAt' | 'publishedAt'>
 
 export const SCHOLARSHIP_COLUMNS =
   'id, slug, title, provider, kind, status, levels, fields, funding, summary, benefits, eligibility, how_to_apply, destination_region, destination_countries, eligible_all, eligible_countries, eligibility_note, opens_on, deadline, deadline_note, recurring, usual_open_month, official_url, apply_url, sources, last_checked_at, link_ok, updated_at, published_at'
+
+/** SC-4 (migration 0053): the admin's columns = the public ones plus the link-check record. The public reader keeps SCHOLARSHIP_COLUMNS. */
+export const SCHOLARSHIP_ADMIN_COLUMNS = `${SCHOLARSHIP_COLUMNS}, link_checked_at, link_fail_count`
 
 /** Text limits, as the table's scholarships_texts rule. */
 export const LIMITS = { title: 160, provider: 160, summary: 1200, benefits: 2000, eligibility: 3000, howToApply: 2000, eligibilityNote: 300, deadlineNote: 300, slug: 90 } as const
@@ -146,6 +152,8 @@ export function scholarshipFromRow(row: unknown): Scholarship | null {
     officialUrl: str(r.official_url), applyUrl: str(r.apply_url), sources: sourcesFrom(r.sources),
     lastCheckedAt: typeof r.last_checked_at === 'string' ? r.last_checked_at : null,
     linkOk: typeof r.link_ok === 'boolean' ? r.link_ok : null,
+    linkCheckedAt: typeof r.link_checked_at === 'string' ? r.link_checked_at : null,
+    linkFailCount: typeof r.link_fail_count === 'number' && Number.isInteger(r.link_fail_count) && r.link_fail_count > 0 ? r.link_fail_count : 0,
     updatedAt: typeof r.updated_at === 'string' ? r.updated_at : null,
     publishedAt: typeof r.published_at === 'string' ? r.published_at : null,
   }

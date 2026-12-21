@@ -672,8 +672,10 @@ describe('G6 vercel.json', () => {
       { path: '/api/cron/prune-import-logs', schedule: '45 7 * * *' },
       { path: '/api/cron/similar-jobs', schedule: '4 3 * * *' },
       { path: '/api/cron/google-indexing', schedule: '17 8 * * *' },
+      // SC-4 (D714): the daily scholarship link check, re-pinned on purpose.
+      { path: '/api/cron/check-scholarships', schedule: '23 4 * * *' },
     ])
-    expect(read('vercel.json')).toContain('    { "path": "/api/cron/similar-jobs", "schedule": "4 3 * * *" },\n    { "path": "/api/cron/google-indexing", "schedule": "17 8 * * *" }\n  ],')
+    expect(read('vercel.json')).toContain('    { "path": "/api/cron/similar-jobs", "schedule": "4 3 * * *" },\n    { "path": "/api/cron/google-indexing", "schedule": "17 8 * * *" },\n    { "path": "/api/cron/check-scholarships", "schedule": "23 4 * * *" }\n  ],')
   })
 
   it('the headers block is exactly as on main (fingerprint pinned at fb4d411)', () => {
