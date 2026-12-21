@@ -1,0 +1,162 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import * as React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getAdminPath } from './middleware-logic'
+import { MATCH_WORDS as W } from './network-match'
+
+// VP-2 (D770): the two admin screens as first rendered - the members line on a
+// client request, and the counts on Jobs & Firms. A real supabase-js client;
+// only the network is fake.
+
+;(globalThis as unknown as { React: typeof React }).React = React
+
+vi.mock('@/lib/admin-auth', () => ({ requireAdmin: async () => {} }))
+vi.mock('@/lib/admin-fetch', () => ({ adminFetch: async () => { throw new Error('no request is made while rendering') } }))
+vi.mock('next/cache', () => ({ unstable_noStore: () => {} }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }))
+vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
+
+vi.stubEnv('ADMIN_PATH', undefined)
+const ADMIN = getAdminPath()
+vi.unstubAllEnvs()
+
+type Page = (props: { searchParams: Promise<Record<string, string>> }) => Promise<React.ReactElement>
+const page = async (file: string): Promise<Page> => (await import(/* @vite-ignore */ join(process.cwd(), `app/${ADMIN}/${file}/page.tsx`))).default
+const html = async (file: string, params: Record<string, string> = {}) => renderToStaticMarkup(await (await page(file))({ searchParams: Promise.resolve(params) }))
+
+const DB_URL = 'https://example.supabase.co'
+const application = (location: string, specialisms: string) => `Location: ${location}\nSpecialisms: ${specialisms}\n[FIRM] Qualifications: ACCA. A stand-in practice.`
+const members = [
+  { id: 'm1', firm_name: 'Zed <Practice>', contact_name: 'Z', contact_email: 'z-private@example.invalid', firm_type: 'Accounting Firm', platform: 'ab', status: 'approved', verified_on: null, message: application('Leeds, United Kingdom', 'Payroll, Bookkeeping'), created_at: '2026-12-01T10:00:00Z' },
+  { id: 'm2', firm_name: 'Alpha Payroll', contact_name: 'A', contact_email: 'a-private@example.invalid', firm_type: 'Payroll Bureau', platform: 'et', status: 'approved', verified_on: '2026-06-01', verified_body: 'ACCA', message: application('Addis Ababa, Ethiopia', 'Payroll'), created_at: '2026-12-02T10:00:00Z' },
+  { id: 'm3', firm_name: 'Old Check Ltd', contact_name: 'O', contact_email: 'o-private@example.invalid', firm_type: 'Accounting Firm', platform: 'ab', status: 'approved', verified_on: '2025-01-10', verified_body: 'ICAEW', message: application('London', 'Tax Advice'), created_at: '2026-12-03T10:00:00Z' },
+  { id: 'm4', firm_name: 'Waiting Co', contact_name: 'W', contact_email: 'w-private@example.invalid', firm_type: 'Accounting Firm', platform: 'ab', status: 'pending', verified_on: null, message: application('Paris', 'Payroll'), created_at: '2026-12-04T10:00:00Z' },
+  { id: 'm5', firm_name: 'No Thanks Co', contact_name: 'N', contact_email: 'n-private@example.invalid', firm_type: 'Accounting Firm', platform: 'ab', status: 'rejected', verified_on: null, message: application('Rome', 'Payroll'), created_at: '2026-12-05T10:00:00Z' },
+]
+const requests = [
+  { id: 'r1', name: 'Client One', email: 'one@example.invalid', service_type: 'Payroll Services', status: 'open', platform: 'et', created_at: '2026-12-20T10:00:00Z', message: 'Country: Ethiopia\nPreferred language: Amharic\nI need payroll for six staff.' },
+  { id: 'r2', name: 'Client Two', email: 'two@example.invalid', service_type: 'Company Formation', status: 'open', platform: 'et', created_at: '2026-12-19T10:00:00Z', message: 'Please set up a company.' },
+  { id: 'r3', name: 'Client Three', email: 'three@example.invalid', service_type: 'Gardening', status: 'open', platform: 'et', created_at: '2026-12-18T10:00:00Z', message: 'An old service name.' },
+]
+const net = { failMembers: false, calls: [] as string[] }
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const fakeFetch: typeof fetch = async (input) => {
+  const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+  if (url.origin !== DB_URL) throw new Error(`unexpected request to ${url.href}`)
+  const table = url.pathname.replace('/rest/v1/', '')
+  const q = url.searchParams
+  net.calls.push(`${table}?${decodeURIComponent(url.search)}`)
+  if (table === 'help_requests') return json(requests)
+  if (table === 'contact_submissions') return json([])
+  if (table === 'firms_applications') {
+    const select = q.get('select') ?? ''
+    if (select.startsWith('id, firm_name') || select.startsWith('id,firm_name')) {
+      if (net.failMembers) return json({ code: 'XX000', message: 'database detail', details: null, hint: null }, 500)
+      return json(members.filter(m => m.status === 'approved').map(({ id, firm_name, contact_name, firm_type, message, status, verified_on }) => ({ id, firm_name, contact_name, firm_type, message, status, verified_on })))
+    }
+    let rows = members
+    const status = q.get('status'); if (status?.startsWith('eq.')) rows = rows.filter(m => m.status === status.slice(3))
+    if (q.get('verified_on') === 'is.null') rows = rows.filter(m => m.verified_on === null)
+    if (select.replace(/\s/g, '') === 'status,verified_on') return json(rows.map(({ status: s, verified_on }) => ({ status: s, verified_on })))
+    return json(rows)
+  }
+  throw new Error(`unexpected table ${table}`)
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-21T12:00:00Z'))
+  vi.stubGlobal('fetch', vi.fn(fakeFetch))
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', DB_URL)
+  vi.stubEnv('SUPABASE_SECRET_KEY', 'test-key')
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  net.failMembers = false; net.calls = []
+})
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+const block = (markup: string, id: string) => { const i = markup.indexOf(`data-match="${id}"`); return markup.slice(i, markup.indexOf('</div>', i)) }
+
+describe('VP-2: the members line on a client request', () => {
+  it('lists approved members who offer the service, verified first, with a link to each', async () => {
+    const out = await html('submissions', { platform: 'et' })
+    const r1 = block(out, 'r1')
+    expect(r1).toContain(W.heading)
+    expect(r1.indexOf('Alpha Payroll')).toBeGreaterThan(-1)
+    expect(r1.indexOf('Alpha Payroll')).toBeLessThan(r1.indexOf('Zed &lt;Practice&gt;'))
+    expect(r1).toContain('>Verified</span>')
+    expect(r1).toContain('>Not verified yet</span>')
+    expect(r1).toContain('Addis Ababa, Ethiopia')
+    expect(r1).toContain(`href="/${ADMIN}/jobs-firms?status=approved&amp;search=Alpha%20Payroll"`)
+    for (const hidden of ['Waiting Co', 'No Thanks Co', 'Old Check Ltd', 'private@example.invalid']) expect(r1).not.toContain(hidden)
+    expect(r1).not.toContain('<Practice>')
+  })
+
+  it('says so when no one offers it, and when the service name is not known', async () => {
+    const out = await html('submissions', { platform: 'et' })
+    expect(block(out, 'r2')).toContain(W.none)
+    expect(block(out, 'r3')).toContain(W.unknownService)
+  })
+
+  it('shows the request\'s country and language, and the client\'s message without those lines', async () => {
+    const out = await html('submissions', { platform: 'et' })
+    expect(out).toContain('<span>Country: Ethiopia</span>')
+    expect(out).toContain('<span>Preferred language: Amharic</span>')
+    expect(out).toContain('>I need payroll for six staff.</p>')
+    expect(out).not.toContain('Country: Ethiopia\n')
+  })
+
+  it('reads the members once, approved only, and no private column', async () => {
+    await html('submissions', { platform: 'et' })
+    const reads = net.calls.filter(c => c.startsWith('firms_applications'))
+    expect(reads).toHaveLength(1)
+    expect(reads[0]).toContain('status=eq.approved')
+    expect(reads[0]).not.toMatch(/contact_email|contact_phone|notes|select=\*/)
+  })
+
+  it('a failed members read is said on the screen, never shown as "no member"', async () => {
+    net.failMembers = true
+    const out = await html('submissions', { platform: 'et' })
+    expect(block(out, 'r1')).toContain(W.failed)
+    expect(out).not.toContain(W.none)
+    expect(out).not.toContain('database detail')
+  })
+})
+
+describe('VP-2: the counts on Jobs & Firms', () => {
+  const tile = (markup: string, label: string) => { const i = markup.indexOf(`>${label}</p>`); return markup.slice(markup.lastIndexOf('<div', i), markup.indexOf('</div>', i)) }
+
+  it('count the whole list, also under "Approved, not verified", and name the re-checks due', async () => {
+    const tries: Record<string, string>[] = [{}, { status: 'approved_unverified' }, { status: 'rejected' }]
+    for (const params of tries) {
+      const out = await html('jobs-firms', params)
+      expect(tile(out, 'Pending Review')).toContain('>1</p>')
+      expect(tile(out, 'Approved')).toContain('>3</p>')
+      expect(tile(out, 'Verified')).toContain('>2</p>')
+      expect(tile(out, 'Verified')).toContain('>1 re-check due</p>')
+      expect(tile(out, 'Rejected')).toContain('>1</p>')
+    }
+  })
+
+  it('the list itself still follows the filter', async () => {
+    const out = await html('jobs-firms', { status: 'approved_unverified' })
+    expect(out).toContain('Zed &lt;Practice&gt;')
+    for (const other of ['Alpha Payroll', 'Old Check Ltd', 'Waiting Co', 'No Thanks Co']) expect(out).not.toContain(other)
+  })
+})
+
+describe('VP-2: the card', () => {
+  const src = readFileSync(join(process.cwd(), `components/${ADMIN}/AdminActions.tsx`), 'utf8')
+
+  it('the two verification boxes have a visible focus style', () => {
+    expect(src).toContain("const input = 'w-full rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'")
+  })
+
+  it('the badge and the block follow the status saved from the card', () => {
+    expect(src).toContain('onChange?.(newStatus)')
+    expect(src).toContain("currentStatus={item.status ?? 'pending'} onChange={setStatus} />")
+    expect(src).toContain("{status === 'approved' && <VerificationBlock")
+    expect(src).not.toContain("{item.status === 'approved' && <VerificationBlock")
+  })
+})

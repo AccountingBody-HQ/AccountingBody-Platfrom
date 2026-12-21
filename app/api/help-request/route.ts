@@ -9,6 +9,7 @@ import { reportServerError } from '@/lib/report-error'
 import { isEthioTaxHeader } from '@/lib/brand'
 import { contactPlatformValue } from '@/lib/contact-brand'
 import { errorCode } from '@/lib/recycle-bin'
+import { MATCH_WORDS, cleanCountry, cleanLanguage, requestText } from '@/lib/network-match'
 
 export async function POST(req: NextRequest) {
   const resend = new Resend(process.env.RESEND_API_KEY)
@@ -25,6 +26,10 @@ export async function POST(req: NextRequest) {
       : { name: 'Accounting Body', domain: 'accountingbody.com', email: 'info@accountingbody.com', color: '#0C1A3D' }
 
     const { name, email, phone, service_type, message, _h } = body
+    // The EthioTax request forms also ask for a country and a preferred language (VP-2).
+    // Only a plain country name and one of the form's own languages are kept.
+    const country = cleanCountry(body.country)
+    const language = cleanLanguage(body.language)
     const turnstileToken = body['cf-turnstile-response'] ?? ''
 
     // Person check (Cloudflare Turnstile), verified on the server first.
@@ -51,7 +56,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Name, email, service and message are required.' }, { status: 400 })
     }
 
-    // Save to Supabase
+    // Save to Supabase. The country and language are the first lines of the saved text.
+    const savedText = requestText(message, country, language)
     const { error: dbError } = await supabase
       .from('help_requests')
       .insert([{
@@ -59,10 +65,10 @@ export async function POST(req: NextRequest) {
         email,
         phone: phone || null,
         service_type,
-        message,
+        message: savedText,
         platform: contactPlatformValue(isEthioTax),
         title: service_type,
-        description: message,
+        description: savedText,
       }])
 
     if (dbError) {
@@ -118,7 +124,15 @@ export async function POST(req: NextRequest) {
                   <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
                     <span style="color:#0C1A3D;font-size:14px;">${escapeHtml(phone || 'Not provided')}</span>
                   </td>
-                </tr>
+                </tr>${[[MATCH_WORDS.country, country], [MATCH_WORDS.language, language]].filter(([, value]) => value).map(([label, value]) => `
+                <tr>
+                  <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
+                    <span style="color:#94a3b8;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">${escapeHtml(label)}</span>
+                  </td>
+                  <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
+                    <span style="color:#0C1A3D;font-size:14px;">${escapeHtml(value)}</span>
+                  </td>
+                </tr>`).join('')}
                 <tr>
                   <td style="padding:10px 0;vertical-align:top;">
                     <span style="color:#94a3b8;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Brief</span>

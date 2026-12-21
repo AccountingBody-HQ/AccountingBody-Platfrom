@@ -70,7 +70,7 @@ const CLIENTS: Record<string, number> = {
   [`app/${ADMIN}/articles/page.tsx`]: 2,
   [`app/${ADMIN}/courses/page.tsx`]: 2,
   [`app/${ADMIN}/questions/page.tsx`]: 2,
-  [`app/${ADMIN}/submissions/page.tsx`]: 2,
+  [`app/${ADMIN}/submissions/page.tsx`]: 3,
   [`app/${ADMIN}/subscribers/page.tsx`]: 2,
 }
 

@@ -6,7 +6,7 @@ import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { FirmApplicationCard } from '@/components/roodber8/AdminActions'
 import { Building2, Search } from 'lucide-react'
-import { VERIFICATION_WORDS } from '@/lib/network-verification'
+import { VERIFICATION_WORDS, londonDay, verificationState } from '@/lib/network-verification'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,9 +56,17 @@ async function getJobsAndFirms(filters: { safeSearch?: string; status?: string; 
   else if (filters.status) firmsQuery = firmsQuery.eq('status', filters.status)
   if (filters.safeSearch) firmsQuery = firmsQuery.or(`firm_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%`)
   if (filters.platform) firmsQuery = firmsQuery.eq('platform', filters.platform)
-  const { data: firmsApplications } = await firmsQuery
+  // VP-2: the tiles count the whole list for this search and site, whatever status is chosen,
+  // so "Verified" still means something under "Approved, not verified".
+  let statsQuery = supabase.from('firms_applications').select('status, verified_on')
+  if (filters.safeSearch) statsQuery = statsQuery.or(`firm_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%`)
+  if (filters.platform) statsQuery = statsQuery.eq('platform', filters.platform)
+  const [{ data: firmsApplications }, { data: statRows, error: statsError }] = await Promise.all([firmsQuery, statsQuery])
+  const list = (firmsApplications ?? []) as any[]
   return {
-    firmsApplications: (firmsApplications ?? []) as any[],
+    firmsApplications: list,
+    // If the counts could not be read, count what the list shows (as before VP-2).
+    statRows: (statsError || !Array.isArray(statRows) ? list : statRows) as any[],
   }
 }
 
@@ -72,12 +80,14 @@ export default async function JobsFirmsPage({
   const safeSearch = (sp.search ?? '').replace(/[,()]/g, '')
   const status     = sp.status ?? ''
   const platform   = sp.platform ?? ''
-  const { firmsApplications } = await getJobsAndFirms({ safeSearch, status, platform })
+  const { firmsApplications, statRows } = await getJobsAndFirms({ safeSearch, status, platform })
 
-  const pendingCount  = firmsApplications.filter((f: any) => f.status === 'pending' || !f.status).length
-  const approvedCount = firmsApplications.filter((f: any) => f.status === 'approved').length
-  const rejectedCount = firmsApplications.filter((f: any) => f.status === 'rejected').length
-  const verifiedCount = firmsApplications.filter((f: any) => f.status === 'approved' && f.verified_on).length
+  const today = londonDay()
+  const pendingCount  = statRows.filter((f: any) => f.status === 'pending' || !f.status).length
+  const approvedCount = statRows.filter((f: any) => f.status === 'approved').length
+  const rejectedCount = statRows.filter((f: any) => f.status === 'rejected').length
+  const verifiedCount = statRows.filter((f: any) => verificationState(f, today) !== 'none').length
+  const dueCount      = statRows.filter((f: any) => verificationState(f, today) === 'due').length
 
   const firmsCsvRows = firmsApplications.map((r: any) => [
     r.firm_name ?? '', r.contact_name ?? '', r.contact_email ?? '',
@@ -113,15 +123,16 @@ export default async function JobsFirmsPage({
       {/* Firm application stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
         {[
-          { label: 'Pending Review', value: pendingCount,  color: '#fbbf24', bg: 'rgba(245,158,11,0.08)',  border: 'rgba(245,158,11,0.2)'  },
-          { label: 'Approved',       value: approvedCount, color: '#34d399', bg: 'rgba(16,185,129,0.08)',  border: 'rgba(16,185,129,0.2)'  },
-          { label: VERIFICATION_WORDS.counter, value: verifiedCount, color: '#60a5fa', bg: 'rgba(37,99,235,0.08)', border: 'rgba(37,99,235,0.2)' },
-          { label: 'Rejected',       value: rejectedCount, color: '#f87171', bg: 'rgba(239,68,68,0.08)',   border: 'rgba(239,68,68,0.2)'   },
+          { label: 'Pending Review', value: pendingCount,  color: '#fbbf24', bg: 'rgba(245,158,11,0.08)',  border: 'rgba(245,158,11,0.2)',  note: '' },
+          { label: 'Approved',       value: approvedCount, color: '#34d399', bg: 'rgba(16,185,129,0.08)',  border: 'rgba(16,185,129,0.2)',  note: '' },
+          { label: VERIFICATION_WORDS.counter, value: verifiedCount, color: '#60a5fa', bg: 'rgba(37,99,235,0.08)', border: 'rgba(37,99,235,0.2)', note: dueCount > 0 ? VERIFICATION_WORDS.dueCount(dueCount) : '' },
+          { label: 'Rejected',       value: rejectedCount, color: '#f87171', bg: 'rgba(239,68,68,0.08)',   border: 'rgba(239,68,68,0.2)',   note: '' },
         ].map(s => (
           <div key={s.label} className="rounded-2xl border p-4"
             style={{ background: s.bg, borderColor: s.border }}>
             <p className="text-2xl font-black mb-1" style={{ color: s.color }}>{s.value}</p>
             <p className="text-xs font-bold uppercase tracking-wider" style={{ color: s.color }}>{s.label}</p>
+            {s.note && <p className="text-xs mt-1" style={{ color: '#fbbf24' }}>{s.note}</p>}
           </div>
         ))}
       </div>
