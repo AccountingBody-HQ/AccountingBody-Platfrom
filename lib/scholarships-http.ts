@@ -104,7 +104,11 @@ export async function handleScholarshipEdit(req: NextRequest): Promise<NextRespo
   const values: Record<string, unknown> = { ...rowValues(input), status, updated_at: now }
   if (status === 'published' && !current.publishedAt) values.published_at = now
   // SC-4 (D714): only a person's own check moves the "facts checked" date; the link check never does.
-  if (body.checked === true) values.last_checked_at = now
+  // SC-5 (D724): the page as it was at that check becomes the reviewed page (clears "Official page changed").
+  if (body.checked === true) {
+    values.last_checked_at = now
+    if (current.pageFingerprint) values.page_fingerprint_reviewed = current.pageFingerprint
+  }
   const { data, error } = await db.from('scholarships').update(values).eq('id', id).select(SCHOLARSHIP_ADMIN_COLUMNS).single()
   if (error || !data) {
     if (errorCode(error) === '23505') return refuse(W.slugTaken, 409)

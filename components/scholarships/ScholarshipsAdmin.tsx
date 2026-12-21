@@ -13,6 +13,7 @@ import {
 } from '@/lib/scholarships-rules'
 import { SCHOLARSHIPS_WORDING as W } from '@/lib/scholarships-wording'
 import { attentionReasons, linkCheckHealth, londonDate, londonDateOf } from '@/lib/scholarships-attention'
+import ScholarshipsReview from '@/components/scholarships/ScholarshipsReview'
 
 type Editing = { id: string | null; status: ScholarshipStatus; published: boolean; input: ScholarshipInput; row: Scholarship | null }
 
@@ -121,6 +122,8 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
               </button>
             ))}
           </div>
+          {/* SC-5 (D722–D724): check and grow the list with Claude chat (no API cost). */}
+          {list !== null && <ScholarshipsReview apiUrl={apiUrl} list={list} onChanged={() => void load()} />}
           <ul className="space-y-2">
             {list !== null && shown.length === 0 && <li className="text-sm" style={C.muted}>{filter === 'attention' ? W.attentionEmpty : W.empty}</li>}
             {shown.map(s => (
