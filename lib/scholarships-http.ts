@@ -1,7 +1,7 @@
 // SC-1 (D691, D692): the admin "Scholarships" route's work: list, add, edit,
 // status moves and "draft from official page". The route file checks the
-// admin session first and then calls these. Nothing is ever deleted: a
-// listing is archived. The list is the one shared directory for both sites
+// admin session first and then calls these. A listing is archived, not
+// deleted; only an ARCHIVED listing can be deleted for good (SC-5c, D746). The list is the one shared directory for both sites
 // (EthioTax shows its own selection later, D686), so it is not filtered by site.
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
@@ -121,6 +121,37 @@ export async function handleScholarshipEdit(req: NextRequest): Promise<NextRespo
   refreshScholarshipsCache()
   if (status === 'published' || current.status === 'published') queueIndexNow(scholarshipIndexNowUrls(input.slug))
   return NextResponse.json({ scholarship: scholarshipFromRow(data) })
+}
+
+/**
+ * DELETE { id }: SC-5c (D746) - removes ONE archived listing for good. Only an
+ * archived listing can go: the public pages show published listings only, so
+ * no public address changes. The status is asked again inside the delete
+ * itself, so a listing moved out of Archived in the meantime is never removed.
+ */
+export async function handleScholarshipDelete(req: NextRequest): Promise<NextResponse> {
+  const body = await bodyOf(req)
+  const id = typeof body?.id === 'string' ? body.id : ''
+  if (!body || !id) return refuse(W.badRequest, 400)
+  const db = getServerSupabase('admin')
+  const { data: row, error: readError } = await db.from('scholarships').select(SCHOLARSHIP_ADMIN_COLUMNS).eq('id', id).maybeSingle()
+  if (readError) {
+    console.error('admin scholarship delete read failed:', errorCode(readError))
+    reportServerError('admin scholarship delete read failed', new Error('admin scholarship delete read failed'), { area: 'admin' })
+    return refuse(W.deleting.failed, 500)
+  }
+  const current = scholarshipFromRow(row)
+  if (!current) return refuse(W.notFound, 404)
+  if (current.status !== 'archived') return refuse(W.deleting.onlyArchived, 400)
+  const { data, error } = await db.from('scholarships').delete().eq('id', id).eq('status', 'archived').select('id')
+  if (error || !Array.isArray(data)) {
+    console.error('admin scholarship delete failed:', errorCode(error))
+    reportServerError('admin scholarship delete failed', new Error('admin scholarship delete failed'), { area: 'admin' })
+    return refuse(W.deleting.failed, 500)
+  }
+  // No row removed: it left Archived between the read and the delete.
+  if (data.length !== 1) return refuse(W.deleting.onlyArchived, 400)
+  return NextResponse.json({ deleted: id })
 }
 
 /**

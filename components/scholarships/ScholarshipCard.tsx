@@ -12,6 +12,14 @@ function ArrowIcon() {
   )
 }
 
+function CalendarIcon() {
+  return (
+    <svg className="w-4 h-4 mt-0.5 shrink-0 text-gold-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z" />
+    </svg>
+  )
+}
+
 export function ScholarshipCard({ s, today, headingLevel = 3 }: { s: Scholarship; today: string; headingLevel?: 2 | 3 | 4 }) {
   const Heading = headingLevel === 2 ? 'h2' : headingLevel === 4 ? 'h4' : 'h3'
   const dates = datesLine(s, today)
@@ -31,7 +39,12 @@ export function ScholarshipCard({ s, today, headingLevel = 3 }: { s: Scholarship
       </ul>
       <div className="flex-1 mb-5">
         {dates
-          ? <p className={`text-sm font-medium ${dates.closed ? 'text-slate-500' : 'text-navy-900'}`}>{dates.text}</p>
+          ? (
+            <p className={`flex items-start gap-2 text-sm font-medium ${dates.closed ? 'text-slate-500' : 'text-navy-900'}`}>
+              <CalendarIcon />
+              <span>{dates.text}</span>
+            </p>
+          )
           : s.deadlineNote && <p className="text-sm text-slate-600 leading-relaxed line-clamp-2">{s.deadlineNote}</p>}
       </div>
       <span className="flex items-center gap-1.5 text-sm font-semibold text-navy-800 group-hover:gap-2.5 transition-all">

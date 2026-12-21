@@ -91,9 +91,11 @@ export const sendReminder: SendMail = async (mail, day) => {
       text: mail.text,
       html: mail.html,
     }
-    const result = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? await resend.emails.send(message, { idempotencyKey: reminderKey(day) }) : await resend.emails.send(message)
+    // SC-5c: one test of `day` decides both the once-only key and reading "already taken" as sent.
+    const keyed = typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)
+    const result = keyed ? await resend.emails.send(message, { idempotencyKey: reminderKey(day) }) : await resend.emails.send(message)
     const name = result?.error?.name
-    if (day && typeof name === 'string' && ALREADY_TAKEN.has(name)) return true
+    if (keyed && typeof name === 'string' && ALREADY_TAKEN.has(name)) return true
     return checkEmailSend(result, 'scholarship reminder')
   } catch {
     return checkEmailSend(null, 'scholarship reminder')

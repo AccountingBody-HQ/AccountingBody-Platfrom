@@ -137,4 +137,17 @@ export const SCHOLARSHIPS_WORDING = {
   needOfficialUrl: 'Give the official page as an https address.',
   aiFailed: 'The AI could not read the page. Try again, or use "Copy prompt".',
   noJson: 'The answer held no listing. Try again.',
+  // SC-5c (D746): an archived listing can be deleted for good, after a confirm step.
+  deleting: {
+    heading: 'Delete this listing',
+    help: 'An archived listing is not shown anywhere on the site. If it was added by mistake you can delete it for good.',
+    button: 'Delete permanently',
+    question: (title: string) => `Delete "${title}" permanently?`,
+    warning: 'This removes the listing from the database for good. It cannot be undone.',
+    confirm: 'Yes, delete permanently',
+    keep: 'Keep it',
+    done: (title: string) => `Deleted: ${title}`,
+    onlyArchived: 'Only an archived listing can be deleted. Move it to Archived first.',
+    failed: 'Deleting failed. Nothing was changed. Try again.',
+  },
 } as const

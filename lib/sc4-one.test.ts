@@ -344,7 +344,7 @@ describe('the admin side', () => {
     expect(pub).toContain('.select(SCHOLARSHIP_COLUMNS)')
     expect(pub).not.toContain('SCHOLARSHIP_ADMIN_COLUMNS')
     const http = read('lib/scholarships-http.ts')
-    expect(http.split('SCHOLARSHIP_ADMIN_COLUMNS')).toHaveLength(6)
+    expect(http.split('SCHOLARSHIP_ADMIN_COLUMNS')).toHaveLength(7)
     expect(http).not.toMatch(/[^_]SCHOLARSHIP_COLUMNS/)
   })
   it('a row without the new columns still reads (never checked, no failures)', () => {

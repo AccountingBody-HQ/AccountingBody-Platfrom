@@ -5,6 +5,7 @@
 // D394). Filters are plain GET values read on the server. No device storage,
 // no sign-up, no personal data.
 import type { Metadata } from 'next'
+import { permanentRedirect } from 'next/navigation'
 import { ownerCanonical, ownerUrl } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'
 import { PageHeader } from '@/components/page/PageHeader'
@@ -13,7 +14,8 @@ import StructuredData from '@/components/StructuredData'
 import { breadcrumbSchema, webPageSchema } from '@/lib/structured-data'
 import { SCHOLARSHIP_REGIONS } from '@/lib/scholarships-rules'
 import {
-  SCHOLARSHIPS_HUB, applyHubFilters, byRegion, forBrand, londonToday, parseHubFilters, readPublishedScholarships, sortForVisitors,
+  SCHOLARSHIPS_HUB, applyHubFilters, byRegion, forBrand, listHref, londonToday, parseHubFilters, parsePage, readPublishedScholarships,
+  regionPath, sortForVisitors,
 } from '@/lib/scholarships-public'
 
 export const dynamic = 'force-dynamic'
@@ -39,10 +41,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ScholarshipsPage({ searchParams }: Props) {
   const { isEthioTax } = await getRequestBrand()
   const sp = await searchParams
+  const filters = parseHubFilters(sp, isEthioTax)
+  // SC-5c: a destination is chosen with the pills, and its list lives at its own
+  // address. An older ?destination= link goes there, keeping the other filters.
+  if (filters.destination) permanentRedirect(listHref(regionPath(filters.destination), filters))
   const { list, ok } = await readPublishedScholarships()
   const today = londonToday()
   const all = sortForVisitors(forBrand(list, isEthioTax), today)
-  const filters = parseHubFilters(sp, isEthioTax)
   const shown = applyHubFilters(all, filters)
   const regions = SCHOLARSHIP_REGIONS.filter(r => byRegion(all, r).length > 0)
   const pageUrl = ownerCanonical(isEthioTax ? 'ethiotax' : 'accountingbody', SCHOLARSHIPS_HUB).openGraph.url
@@ -68,7 +73,7 @@ export default async function ScholarshipsPage({ searchParams }: Props) {
       <section className="section bg-surface">
         <div className="container-site">
           <ScholarshipsDirectory isEthioTax={isEthioTax} ok={ok} all={all} shown={shown} filters={filters} today={today}
-            actionPath={SCHOLARSHIPS_HUB} regions={regions} />
+            actionPath={SCHOLARSHIPS_HUB} regions={regions} page={parsePage(sp)} />
         </div>
       </section>
     </div>

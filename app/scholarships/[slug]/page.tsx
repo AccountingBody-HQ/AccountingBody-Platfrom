@@ -3,11 +3,12 @@
 // On EthioTax a listing that is not open to Ethiopian students forwards to the
 // EthioTax directory (a temporary forward: a listing's eligibility can change).
 // Not published or unknown → 404. A failed read is an error page, never a 404.
+// SC-5c: a corrected address part forwards for good to the listing's address now.
 // No device storage, no personal data; official links open with rel="noopener".
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-import { notFound, redirect } from 'next/navigation'
+import { notFound, permanentRedirect, redirect } from 'next/navigation'
 import { ownerCanonical, ownerUrl } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'
 import { PageHeader } from '@/components/page/PageHeader'
@@ -17,7 +18,7 @@ import { breadcrumbSchema, webPageSchema } from '@/lib/structured-data'
 import type { Scholarship } from '@/lib/scholarships-rules'
 import {
   ETHIOPIA, FIELD_LABEL, FUNDING_LABEL, KIND_LABEL, LEVEL_LABEL, REGION_IN_SENTENCE, REGION_LABEL, SCHOLARSHIPS_HUB,
-  byRegion, countryName, datesLine, factChips, forBrand, isOpenTo, listingPath, londonToday, longDate, readPublishedScholarships,
+  byRegion, countryName, datesLine, factChips, forBrand, isOpenTo, listingPath, londonToday, longDate, movedListing, readPublishedScholarships,
   regionPath, sortForVisitors,
 } from '@/lib/scholarships-public'
 
@@ -89,7 +90,12 @@ export default async function ScholarshipPage({ params }: Params) {
   const { slug } = await params
   const { isEthioTax } = await getRequestBrand()
   const s = await findListing(slug)
-  if (!s) notFound()
+  if (!s) {
+    // SC-5c: an address part that was corrected (the read worked, or findListing would have thrown).
+    const moved = movedListing(slug, (await readPublishedScholarships()).list)
+    if (moved) permanentRedirect(listingPath(moved))
+    notFound()
+  }
   // D686: EthioTax shows only listings open to Ethiopian students.
   if (isEthioTax && !isOpenTo(s, ETHIOPIA)) redirect(SCHOLARSHIPS_HUB)
 

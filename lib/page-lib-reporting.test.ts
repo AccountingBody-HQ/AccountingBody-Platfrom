@@ -642,6 +642,11 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError('admin scholarship read failed', new Error('admin scholarship read failed'), { area: 'admin' })",
     "reportServerError('admin scholarship edit failed', new Error('admin scholarship edit failed'), { area: 'admin' })",
   ],
+  // SC-5c (D746): deleting an archived listing for good.
+  'lib/scholarships-http.ts:handleScholarshipDelete': [
+    "reportServerError('admin scholarship delete read failed', new Error('admin scholarship delete read failed'), { area: 'admin' })",
+    "reportServerError('admin scholarship delete failed', new Error('admin scholarship delete failed'), { area: 'admin' })",
+  ],
   // SC-3 (D709): the public scholarships reader and its cache refresh after an admin save.
   'lib/scholarships-public.ts:readPublishedScholarships': ["reportServerError('scholarships read failed', error, { area: 'public' })"],
   'lib/scholarships-public.ts:refreshScholarshipsCache': ["reportServerError('admin scholarships cache refresh failed', error, { area: 'admin' })"],

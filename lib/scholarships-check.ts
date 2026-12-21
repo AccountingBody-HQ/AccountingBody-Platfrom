@@ -96,9 +96,10 @@ export type LinkDeps = {
    * Location header. With `read` (SC-5, the official page only), a 2xx HTML
    * answer's text (at most PAGE_MAX_BYTES) comes back as `text`. SC-5b:
    * `addresses` are the host's addresses that were just looked up and
-   * checked; the request goes to one of them and nowhere else.
+   * checked; the request goes to one of them and nowhere else. SC-5c: with
+   * `signal`, the request is dropped as soon as the signal is aborted.
    */
-  request: (url: URL, read?: boolean, addresses?: readonly string[]) => Promise<LinkAnswer>
+  request: (url: URL, read?: boolean, addresses?: readonly string[], signal?: AbortSignal) => Promise<LinkAnswer>
 }
 
 /** How a request is opened (node:https in real use; a stand-in in tests). */
@@ -134,15 +135,27 @@ function readCapped(body: Readable, max: number): Promise<string | null> {
  * SC-5b: one GET to ONE already-checked address of the host. The name in the
  * request, in the TLS greeting and in the certificate check stays the host's
  * own; only the look-up is replaced by the given address. Never follows a
- * redirect. Rejects when the address cannot be reached or the time is up.
+ * redirect. Rejects when the address cannot be reached, the time is up or
+ * (SC-5c) the caller's signal is aborted.
  */
-function requestAt(url: URL, read: boolean, address: string, deadline: number, open: OpenRequest): Promise<LinkAnswer> {
+function requestAt(url: URL, read: boolean, address: string, deadline: number, open: OpenRequest, signal?: AbortSignal): Promise<LinkAnswer> {
   return new Promise((resolve, reject) => {
     const family = isIP(address)
     const left = deadline - Date.now()
-    if (family === 0 || left <= 0) { reject(new Error('link request not started')); return }
+    if (family === 0 || left <= 0 || signal?.aborted) { reject(new Error('link request not started')); return }
     let settled = false
-    const done = (run: () => void) => { if (!settled) { settled = true; clearTimeout(timer); run() } }
+    // SC-5c: the timer and the stop listener exist before the request is opened, so an opener that answers in the same tick finds them.
+    const live: { request?: ReturnType<OpenRequest> } = {}
+    const stop = () => { live.request?.destroy(); done(() => reject(new Error('link request stopped'))) }
+    const done = (run: () => void) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', stop)
+      run()
+    }
+    const timer = setTimeout(() => { live.request?.destroy(); done(() => reject(new Error('link request timed out'))) }, left)
+    signal?.addEventListener('abort', stop, { once: true })
     const options: RequestOptions & { servername: string } = {
       method: 'GET', protocol: 'https:', host: url.hostname, servername: url.hostname, port: 443, path: `${url.pathname}${url.search}`, agent: false,
       headers: { 'User-Agent': LINK_USER_AGENT, Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', 'Accept-Language': 'en', 'Accept-Encoding': 'gzip, deflate, br' },
@@ -155,7 +168,7 @@ function requestAt(url: URL, read: boolean, address: string, deadline: number, o
         })
       }) as RequestOptions['lookup'],
     }
-    const req = open(options, res => {
+    const request = open(options, res => {
       const status = res.statusCode ?? 0
       const location = header(res.headers.location) || null
       const html = /text\/html|application\/xhtml\+xml/i.test(header(res.headers['content-type']))
@@ -178,9 +191,9 @@ function requestAt(url: URL, read: boolean, address: string, deadline: number, o
         done(() => resolve({ status, location, text }))
       })
     })
-    const timer = setTimeout(() => { req.destroy(); done(() => reject(new Error('link request timed out'))) }, left)
-    req.on('error', () => done(() => reject(new Error('link request failed'))))
-    req.end()
+    live.request = request
+    request.on('error', () => done(() => reject(new Error('link request failed'))))
+    request.end()
   })
 }
 
@@ -189,14 +202,15 @@ function requestAt(url: URL, read: boolean, address: string, deadline: number, o
  * other (IPv4 first: not every server of ours can reach IPv6) until one
  * answers, inside one 10 second limit for the whole exchange.
  */
-export async function pinnedRequest(url: URL, read: boolean, addresses: readonly string[], open: OpenRequest = httpsRequest as unknown as OpenRequest): Promise<LinkAnswer> {
+export async function pinnedRequest(url: URL, read: boolean, addresses: readonly string[], open: OpenRequest = httpsRequest as unknown as OpenRequest, signal?: AbortSignal): Promise<LinkAnswer> {
   const order = [...addresses.filter(a => isIP(a) === 4), ...addresses.filter(a => isIP(a) === 6)].slice(0, 4)
   if (order.length === 0) throw new Error('link request has no address')
   const deadline = Date.now() + LINK_TIMEOUT_MS
   let last: unknown = new Error('link request failed')
   for (const address of order) {
+    if (signal?.aborted) break
     try {
-      return await requestAt(url, read, address, deadline, open)
+      return await requestAt(url, read, address, deadline, open, signal)
     } catch (e) {
       last = e
     }
@@ -206,7 +220,7 @@ export async function pinnedRequest(url: URL, read: boolean, addresses: readonly
 
 export const realLinkDeps: LinkDeps = {
   lookup: async host => (await dnsLookup(host, { all: true })).map(a => a.address),
-  request: (url, read = false, addresses = []) => pinnedRequest(url, read, addresses),
+  request: (url, read = false, addresses = [], signal) => pinnedRequest(url, read, addresses, undefined, signal),
 }
 
 const errCode = (e: unknown): string => (typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : '')
@@ -217,13 +231,13 @@ const errCode = (e: unknown): string => (typeof e === 'object' && e !== null && 
  * robots, a busy or failing server, a timeout, an address we may not ask).
  * Never throws.
  */
-export async function checkLink(value: string, deps: LinkDeps = realLinkDeps): Promise<LinkOutcome> {
-  return (await followLink(value, deps, false)).outcome
+export async function checkLink(value: string, deps: LinkDeps = realLinkDeps, signal?: AbortSignal): Promise<LinkOutcome> {
+  return (await followLink(value, deps, false, signal)).outcome
 }
 
 /** SC-5: the official page — its outcome and, when it opened as HTML, its fingerprint (null otherwise). */
-export async function checkPage(value: string, deps: LinkDeps = realLinkDeps): Promise<{ outcome: LinkOutcome; fingerprint: string | null }> {
-  const r = await followLink(value, deps, true)
+export async function checkPage(value: string, deps: LinkDeps = realLinkDeps, signal?: AbortSignal): Promise<{ outcome: LinkOutcome; fingerprint: string | null }> {
+  const r = await followLink(value, deps, true, signal)
   return { outcome: r.outcome, fingerprint: r.outcome === 'ok' && r.text ? pageFingerprint(r.text) : null }
 }
 
@@ -329,10 +343,12 @@ export function pageFingerprint(html: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 32)
 }
 
-async function followLink(value: string, deps: LinkDeps, read: boolean): Promise<{ outcome: LinkOutcome; text: string | null }> {
+async function followLink(value: string, deps: LinkDeps, read: boolean, signal?: AbortSignal): Promise<{ outcome: LinkOutcome; text: string | null }> {
   const done = (outcome: LinkOutcome, text: string | null = null) => ({ outcome, text })
   let url = safeLinkUrl(value)
   for (let hop = 0; url !== null && hop <= LINK_MAX_HOPS; hop++) {
+    // SC-5c: stopped by the listing's time limit - no further look-up or request.
+    if (signal?.aborted) return done('unknown')
     let addresses: string[]
     try {
       addresses = await deps.lookup(url.hostname)
@@ -342,7 +358,7 @@ async function followLink(value: string, deps: LinkDeps, read: boolean): Promise
     if (addresses.length === 0 || addresses.some(isPrivateAddress)) return done('unknown')
     let answer: LinkAnswer
     try {
-      answer = await deps.request(url, read, addresses)
+      answer = await deps.request(url, read, addresses, signal)
     } catch {
       return done('unknown')
     }
@@ -416,7 +432,8 @@ export function nextRecord(row: Pick<DueRow, 'link_fail_count' | 'page_fingerpri
  * counted and left for the next run; the run throws only when the control
  * look-up or the first read fails. SC-5b: each listing has its own time
  * limit (`listingMs`); a listing that passes it is recorded as "could not
- * tell" and its late answers are ignored.
+ * tell" and its late answers are ignored; SC-5c: its requests still on the
+ * way are dropped at that moment (a stop signal), not left to run on.
  */
 /** SC-5: the near-key-date rule for a run starting at `now` (London calendar). */
 export function nearDue(now: number): NearDue {
@@ -446,11 +463,12 @@ export async function runLinkCheck(store: CheckStore, deps: LinkDeps = realLinkD
       // SC-5: the official link is read for its fingerprint; any other link is only tried.
       const targets = linkTargets(row)
       const official = row.official_url.trim()
+      const stop = new AbortController()
       const work = (async (): Promise<{ outcomes: LinkOutcome[]; fingerprint: string | null }> => {
         let fingerprint: string | null = null
         const outcomes = await Promise.all(targets.map(async u => {
-          if (u !== official) return checkLink(u, deps)
-          const page = await checkPage(u, deps)
+          if (u !== official) return checkLink(u, deps, stop.signal)
+          const page = await checkPage(u, deps, stop.signal)
           fingerprint = page.fingerprint
           return page.outcome
         }))
@@ -461,6 +479,8 @@ export async function runLinkCheck(store: CheckStore, deps: LinkDeps = realLinkD
       const limit = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), listingMs) })
       const done = await Promise.race([work, limit])
       if (timer !== undefined) clearTimeout(timer)
+      // SC-5c: time is up (or the work failed): drop whatever is still on the way.
+      if (!done) stop.abort()
       const at = new Date(clock()).toISOString()
       results.push({ id: row.id, values: done ? nextRecord(row, done.outcomes, at, done.fingerprint) : nextRecord(row, ['unknown'], at) })
     }))
