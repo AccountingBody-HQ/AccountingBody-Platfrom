@@ -14,6 +14,8 @@ import {
 } from '@/lib/scholarships-rules'
 import { askDraft, draftHost, draftPrompt, parseDraft } from '@/lib/scholarships-draft'
 import { SCHOLARSHIPS_WORDING as W } from '@/lib/scholarships-wording'
+import { refreshScholarshipsCache, scholarshipIndexNowUrls } from '@/lib/scholarships-public'
+import { queueIndexNow } from '@/lib/indexnow'
 
 function refuse(error: string, status: number, problems?: string[]): NextResponse {
   return NextResponse.json(problems ? { error, problems } : { error }, { status })
@@ -106,6 +108,10 @@ export async function handleScholarshipEdit(req: NextRequest): Promise<NextRespo
     reportServerError('admin scholarship edit failed', new Error('admin scholarship edit failed'), { area: 'admin' })
     return refuse(W.saveFailed, 500)
   }
+  // SC-3 (D709 (1), (7)): the public pages read the change at once; a public listing that is
+  // published, edited or taken down is announced to the search engines (live site only).
+  refreshScholarshipsCache()
+  if (status === 'published' || current.status === 'published') queueIndexNow(scholarshipIndexNowUrls(input.slug))
   return NextResponse.json({ scholarship: scholarshipFromRow(data) })
 }
 

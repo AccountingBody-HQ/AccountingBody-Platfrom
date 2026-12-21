@@ -84,6 +84,11 @@ vi.mock('@/lib/study-subjects', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/study-subjects')>()),
   getShownExamBodies: vi.fn(async () => (await import('@/lib/qualification-links')).BUILT_IN_EXAM_BODIES),
 }))
+// SC-3 (D709): the scholarships directory has its own tests (lib/sc3-one.test.tsx); here no listing is published.
+vi.mock('@/lib/scholarships-public', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/scholarships-public')>()),
+  readPublishedScholarships: async () => ({ list: [], ok: true }),
+}))
 vi.mock('@/lib/coursesNew', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/coursesNew')>()),
   getPublicCourseBySlug: vi.fn(),

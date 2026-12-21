@@ -38,6 +38,11 @@ vi.mock('@/app/api/jobs/direct/load', async (orig) => ({
   },
 }))
 
+// SC-3 (D709): the country page's scholarships section has its own tests (lib/sc3-one.test.tsx); here no listing is published.
+vi.mock('@/lib/scholarships-public', async (orig) => ({
+  ...(await orig<typeof import('@/lib/scholarships-public')>()),
+  readPublishedScholarships: async () => ({ list: [], ok: true }),
+}))
 import { BUILT_IN_SUBJECTS, type Subject } from '@/lib/subjects-rules'
 import { COUNTRIES, COUNTRY_JOBS_SHOWN, countryInSentence, countryPreviewFacts, shownCountries } from '@/lib/countries'
 import { NETWORK_INVITATIONS, networkInviteLine, networkJoinHref, readNetworkInvite } from '@/lib/network-invite'

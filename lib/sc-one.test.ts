@@ -110,11 +110,11 @@ describe('SC-1: the table and the rules agree (0050)', () => {
     const cols = Object.keys(rowValues(inputFrom(scholarshipFromRow(ROW))))
     for (const c of cols) expect(SQL).toMatch(new RegExp(`\\n  ${c} +`))
   })
-  it('only admin files and this test use the table (no public page until SC-3)', () => {
+  it('only the admin route work and the one public reader use the table (SC-3 re-pin: lib/scholarships-public.ts, D709)', () => {
     const files = execFileSync('git', ['grep', '-l', "from('scholarships')", '--', 'app', 'components', 'lib'], { encoding: 'utf8' }).trim().split('\n')
-    expect(files.filter(f => !f.endsWith('.test.ts'))).toStrictEqual(['lib/scholarships-http.ts'])
+    expect(files.filter(f => !/\.test\.tsx?$/.test(f))).toStrictEqual(['lib/scholarships-http.ts', 'lib/scholarships-public.ts'])
     const users = execFileSync('git', ['grep', '-l', 'scholarships-http', '--', 'app', 'components', 'lib'], { encoding: 'utf8' }).trim().split('\n')
-    expect(users.filter(f => !f.endsWith('.test.ts')).every(f => f.startsWith('app/api/') && f.endsWith('/scholarships/route.ts'))).toBe(true)
+    expect(users.filter(f => !/\.test\.tsx?$/.test(f)).every(f => f.startsWith('app/api/') && f.endsWith('/scholarships/route.ts'))).toBe(true)
   })
 })
 

@@ -642,6 +642,9 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError('admin scholarship read failed', new Error('admin scholarship read failed'), { area: 'admin' })",
     "reportServerError('admin scholarship edit failed', new Error('admin scholarship edit failed'), { area: 'admin' })",
   ],
+  // SC-3 (D709): the public scholarships reader and its cache refresh after an admin save.
+  'lib/scholarships-public.ts:readPublishedScholarships': ["reportServerError('scholarships read failed', error, { area: 'public' })"],
+  'lib/scholarships-public.ts:refreshScholarshipsCache': ["reportServerError('admin scholarships cache refresh failed', error, { area: 'admin' })"],
   'lib/indexnow.ts:sendIndexNow': [
     "reportServerError('indexnow notice refused', new Error('indexnow notice refused'), { code: `status-${status}` })",
     "reportServerError('indexnow notice failed', new Error('indexnow notice failed'))",

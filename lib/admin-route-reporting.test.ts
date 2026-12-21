@@ -780,7 +780,8 @@ describe('admin route sources', () => {
     // TP-1 (D602-D607): 47 → 54 — the topics read with the subjects list, the four topic and paper add/edit catches,
     // the topic choices read and the topics cache refresh each report once with their own label.
     // SC-1 (D691, D692): 54 → 55 — the scholarship draft's AI call reports once with its own label.
-    expect(calls).toHaveLength(55)
+    // SC-3 (D709): 55 → 56 — the public scholarships cache refresh after an admin save reports once with its own label.
+    expect(calls).toHaveLength(56)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

@@ -7,6 +7,8 @@ import { explainerPath } from '@/lib/explainer'
 import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
 import { getShownPapers, paperHref } from '@/lib/papers'
 import { shownCountries } from '@/lib/countries'
+import { SCHOLARSHIP_REGIONS } from '@/lib/scholarships-rules'
+import { SCHOLARSHIPS_HUB, byRegion, listingPath, readPublishedScholarships, regionPath } from '@/lib/scholarships-public'
 
 const AB_BASE_URL = 'https://accountingbody.com'
 
@@ -42,6 +44,13 @@ export async function GET() {
   const paperPages = (await getShownPapers().catch(() => []))
     .filter(p => listedBodies.has(p.qualificationSlug))
     .map(paperHref)
+  // SC-3 (D709 (7)): the directory, each destination with listings, every published listing (accountingbody.com owns them).
+  const { list: scholarships } = await readPublishedScholarships()
+  const scholarshipPages = scholarships.length === 0 ? [] : [
+    SCHOLARSHIPS_HUB,
+    ...SCHOLARSHIP_REGIONS.filter(r => byRegion(scholarships, r).length > 0).map(regionPath),
+    ...scholarships.map(s => listingPath(s.slug)),
+  ]
   const studyPages = [
     ...studyLists.examBodies.map(b => b.slug),
     ...studyLists.subjects.filter(s => s.slug !== MOCK_EXAMS_SLUG).map(s => s.slug),
@@ -67,6 +76,12 @@ export async function GET() {
       priority:        0.7,
     })),
     // CN-1 (D673): the Contributor Network and the student application (Accounting Body only).
+    ...scholarshipPages.map(path => ({
+      url:             `${AB_BASE_URL}${path}`,
+      lastModified:    new Date(),
+      changeFrequency: 'weekly' as const,
+      priority:        path === SCHOLARSHIPS_HUB ? 0.8 : 0.7,
+    })),
     { url: `${AB_BASE_URL}/contributors`,       lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
     { url: `${AB_BASE_URL}/contributors/apply`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
     { url: `${AB_BASE_URL}/get-help`,           lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.7 },
