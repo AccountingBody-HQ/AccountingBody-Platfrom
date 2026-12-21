@@ -16,19 +16,32 @@ export function sameSite(sourceHost: string, officialHost: string): boolean {
 /** Second-level labels that are generic under a country code (ac.uk, edu.au, go.kr, gov.uk …): the organisation is one label further left. */
 const GENERIC_SECOND_LEVEL = new Set(['ac', 'co', 'com', 'edu', 'gov', 'go', 'govt', 'gc', 'gv', 'or', 'org', 'net', 'ne', 'mil', 'nic', 'gob', 'gouv', 'lg', 'ed', 're', 'nhs', 'sch', 'res'])
 /** Shared hosting where every customer gets a sub-host: the organisation is the customer's own sub-host. */
-const SHARED_HOSTING = ['github.io', 'gitlab.io', 'netlify.app', 'vercel.app', 'pages.dev', 'web.app', 'firebaseapp.com', 'herokuapp.com', 'blogspot.com', 'wordpress.com', 'wixsite.com', 'squarespace.com', 'azurewebsites.net', 'cloudfront.net', 'amazonaws.com', 'sharepoint.com', 'google.com', 'sites.google.com', 'notion.site', 'webflow.io']
+const SHARED_HOSTING = [
+  'github.io', 'gitlab.io', 'netlify.app', 'vercel.app', 'pages.dev', 'workers.dev', 'r2.dev', 'web.app', 'firebaseapp.com', 'appspot.com', 'herokuapp.com', 'onrender.com', 'fly.dev',
+  'blogspot.com', 'wordpress.com', 'substack.com', 'medium.com', 'weebly.com', 'wixsite.com', 'squarespace.com', 'myshopify.com', 'readthedocs.io', 'notion.site', 'webflow.io',
+  'azurewebsites.net', 'azurestaticapps.net', 'azureedge.net', 'blob.core.windows.net', 'web.core.windows.net', 'cloudfront.net', 'digitaloceanspaces.com',
+  'storage.googleapis.com', 'sharepoint.com', 'google.com', 'sites.google.com',
+]
 
 /**
  * The organisation's own domain of a host: www2.daad.de → daad.de,
  * study.unimelb.edu.au → unimelb.edu.au, arts.hku.hk → hku.hk,
  * x.github.io → x.github.io (shared hosting stays per customer). Null for a
- * host that is only a public suffix (de, co.uk, github.io).
+ * host that is only a public suffix (de, co.uk, github.io). SC-5b: the
+ * LONGEST shared-hosting ending decides (sites.google.com before google.com);
+ * every Amazon storage or service host is its own organisation, and so is
+ * every blog under any country's blogspot address.
  */
 export function organisationDomain(host: string): string | null {
   const h = host.toLowerCase().replace(/\.$/, '')
   const labels = h.split('.')
   if (labels.length < 2 || labels.some(l => l === '')) return null
-  const shared = SHARED_HOSTING.find(sfx => h === sfx || h.endsWith('.' + sfx))
+  // Amazon's hosts (bucket.s3.eu-west-2.amazonaws.com …) have no fixed depth: each full host stands alone.
+  if (h.endsWith('.amazonaws.com')) return h
+  // blogspot.com, blogspot.co.uk, blogspot.de …: the blog's own label and everything after it.
+  const blog = labels.indexOf('blogspot')
+  if (blog >= 0 && blog < labels.length - 1) return blog >= 1 ? labels.slice(blog - 1).join('.') : null
+  const shared = SHARED_HOSTING.filter(sfx => h === sfx || h.endsWith('.' + sfx)).sort((a, b) => b.length - a.length)[0]
   if (shared) {
     const n = shared.split('.').length + 1
     return labels.length >= n ? labels.slice(-n).join('.') : null

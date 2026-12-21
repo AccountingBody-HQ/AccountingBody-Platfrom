@@ -55,6 +55,7 @@ export const SCHOLARSHIPS_WORDING = {
     chooseDestination: 'Choose a destination',
     copyFind: 'Copy find-missing prompt',
     copiedFind: 'Copied the find-missing prompt.',
+    copyRefused: 'Your browser did not allow the copy. Click anywhere on this page, then press the button again.',
     paste: 'Paste Claude\'s answer',
     check: 'Check answer',
     clear: 'Clear',

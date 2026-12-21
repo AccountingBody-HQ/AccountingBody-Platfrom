@@ -4,6 +4,10 @@
 // commercial scholarship directory). Checked on 21 Dec 2026 (119 chat):
 // either found in a web search on the agency's own domain that day, or the
 // official site of a listing already researched and published (SC-2).
+// SC-5b (21 Dec 2026, 120 chat): every address was then opened; 23 of the 25
+// answered with the expected official page. The two that the checking tool
+// could not open (EduCanada, Campus China) are confirmed as the official
+// addresses by other official pages and stay.
 import type { ScholarshipRegion } from '@/lib/scholarships-rules'
 import type { OfficialSource } from '@/lib/scholarships-review'
 
