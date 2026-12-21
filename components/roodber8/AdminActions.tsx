@@ -2,6 +2,9 @@
 import { useState, useRef } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Trash2, Loader2, ChevronDown, Globe } from 'lucide-react'
+import {
+  VERIFICATION_WORDS as VW, VERIFIED_BODY_MAX, VERIFIED_EVIDENCE_MAX, dayLabel, londonDay, recheckDay, verificationState,
+} from '@/lib/network-verification'
 
 // ── Status Update Dropdown ────────────────────────────────────────────────────
 const STATUS_OPTIONS: Record<string, string[]> = {
@@ -359,6 +362,9 @@ export function ReplyButton({ email, subject, name, platform }: ReplyButtonProps
 interface FirmApplicationCardProps {
   item: {
     id: string
+    verified_on?: string | null
+    verified_body?: string | null
+    verified_evidence?: string | null
     firm_name?: string
     contact_name?: string
     contact_email?: string
@@ -375,8 +381,100 @@ interface FirmApplicationCardProps {
   }
 }
 
+// ── Verification (VP-1, D761, D762) ──────────────────────────────────────────
+// What the owner checked about an APPROVED network member, and when. Admin only.
+type Verification = { on: string | null; body: string; evidence: string }
+
+const VERIFY_BADGE: Record<'verified' | 'due', { label: string; bg: string; color: string; border: string }> = {
+  verified: { label: VW.badgeVerified, bg: 'rgba(37,99,235,0.12)', color: '#93c5fd', border: 'rgba(37,99,235,0.4)' },
+  due:      { label: VW.badgeDue,      bg: 'rgba(245,158,11,0.1)', color: '#fbbf24', border: 'rgba(245,158,11,0.35)' },
+}
+
+export function VerificationBlock({ id, value, onChange }: { id: string; value: Verification; onChange: (v: Verification) => void }) {
+  const [body, setBody]         = useState(value.body)
+  const [evidence, setEvidence] = useState(value.evidence)
+  const [saving, setSaving]     = useState(false)
+  const [error, setError]       = useState('')
+  const today = londonDay()
+  const state = verificationState({ status: 'approved', verified_on: value.on }, today)
+  const due = value.on ? recheckDay(value.on) : null
+
+  async function save(verified: boolean) {
+    if (saving) return
+    if (verified && !body.trim()) { setError(VW.needBody); return }
+    setSaving(true)
+    setError('')
+    try {
+      const res = await adminFetch('/api/roodber8/actions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update_verification', table: 'firms_applications', id, payload: { verified, body, evidence } }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data?.verification) { setError(typeof data?.error === 'string' ? data.error : VW.failed); return }
+      const v = data.verification
+      const next = { on: v.verified_on ?? null, body: v.verified_body ?? '', evidence: v.verified_evidence ?? '' }
+      setBody(next.body)
+      setEvidence(next.evidence)
+      onChange(next)
+    } catch {
+      setError(VW.failed)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const input = 'w-full rounded-xl px-3 py-2 text-sm focus:outline-none'
+  const inputStyle = { background: '#111827', border: '1px solid #1f2937', color: '#e2e8f0' }
+  const label = 'block text-xs font-semibold mb-1'
+
+  return (
+    <div className="pt-3 border-t" style={{ borderColor: '#1a2238' }}>
+      <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#475569' }}>{VW.heading}</p>
+      {state === 'none'
+        ? <p className="text-sm mb-3" style={{ color: '#94a3b8' }}>{VW.none}</p>
+        : (
+          <div className="mb-3">
+            <p className="text-sm font-semibold" style={{ color: '#e2e8f0' }}>{VW.verifiedOn(dayLabel(value.on ?? ''), value.body)}</p>
+            {value.evidence && <p className="text-sm mt-0.5" style={{ color: '#94a3b8' }}>{value.evidence}</p>}
+            {due && <p className="text-xs mt-1" style={{ color: state === 'due' ? '#fbbf24' : '#64748b' }}>{VW.recheckDue(dayLabel(due))}</p>}
+          </div>
+        )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label htmlFor={`vb-${id}`} className={label} style={{ color: '#94a3b8' }}>{VW.bodyLabel}</label>
+          <input id={`vb-${id}`} type="text" value={body} maxLength={VERIFIED_BODY_MAX} placeholder={VW.bodyHint}
+            onChange={e => setBody(e.target.value)} className={input} style={inputStyle} />
+        </div>
+        <div>
+          <label htmlFor={`ve-${id}`} className={label} style={{ color: '#94a3b8' }}>{VW.evidenceLabel}</label>
+          <input id={`ve-${id}`} type="text" value={evidence} maxLength={VERIFIED_EVIDENCE_MAX} placeholder={VW.evidenceHint}
+            onChange={e => setEvidence(e.target.value)} className={input} style={inputStyle} />
+        </div>
+      </div>
+      <div className="flex items-center gap-2 flex-wrap mt-3">
+        <button type="button" onClick={() => save(true)} disabled={saving}
+          className="px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-60"
+          style={{ background: '#0C1A3D', color: '#C9982A', border: '1px solid #C9982A' }}>
+          {saving ? VW.saving : state === 'none' ? VW.mark : VW.recheck}
+        </button>
+        {state !== 'none' && (
+          <button type="button" onClick={() => save(false)} disabled={saving}
+            className="px-3 py-2 rounded-xl text-xs font-bold disabled:opacity-60"
+            style={{ background: 'rgba(239,68,68,0.08)', color: '#f87171', border: '1px solid rgba(239,68,68,0.25)' }}>
+            {VW.remove}
+          </button>
+        )}
+        {error && <p className="text-xs" role="alert" style={{ color: '#f87171' }}>{error}</p>}
+      </div>
+    </div>
+  )
+}
+
 export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
   const [expanded, setExpanded] = useState(false)
+  const [verification, setVerification] = useState<Verification>({ on: item.verified_on ?? null, body: item.verified_body ?? '', evidence: item.verified_evidence ?? '' })
+  const verifyState = verificationState({ status: item.status, verified_on: verification.on }, londonDay())
 
   const msg = item.message ?? ''
   const locationMatch = msg.match(/Location: ([^\n]+)/)
@@ -417,6 +515,12 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
               : <span className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ background: 'rgba(37,99,235,0.15)', color: '#93c5fd', border: '1px solid rgba(37,99,235,0.5)' }}>AB</span>
             }
             <StatusBadge id={item.id} table="firms_applications" currentStatus={item.status ?? 'pending'} />
+            {verifyState !== 'none' && (
+              <span className="text-xs font-bold px-2 py-0.5 rounded-lg"
+                style={{ background: VERIFY_BADGE[verifyState].bg, color: VERIFY_BADGE[verifyState].color, border: `1px solid ${VERIFY_BADGE[verifyState].border}` }}>
+                {VERIFY_BADGE[verifyState].label}
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-3 mt-0.5 text-xs flex-wrap" style={{ color: '#475569' }}>
             <span style={{ color: '#94a3b8' }}>{item.contact_name ?? '—'}</span>
@@ -514,6 +618,9 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
               <p className="text-sm leading-relaxed" style={{ color: '#64748b' }}>{aboutText}</p>
             </div>
           )}
+
+          {/* Verification: approved applications only */}
+          {item.status === 'approved' && <VerificationBlock id={item.id} value={verification} onChange={setVerification} />}
 
           {/* Internal notes */}
           <div className="pt-3 border-t" style={{ borderColor: '#1a2238' }}>

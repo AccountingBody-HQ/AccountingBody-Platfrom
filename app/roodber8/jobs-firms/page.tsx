@@ -6,6 +6,7 @@ import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { FirmApplicationCard } from '@/components/roodber8/AdminActions'
 import { Building2, Search } from 'lucide-react'
+import { VERIFICATION_WORDS } from '@/lib/network-verification'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,7 +51,9 @@ async function getJobsAndFirms(filters: { safeSearch?: string; status?: string; 
   noStore()
   const supabase = getServerSupabase('admin')
   let firmsQuery = supabase.from('firms_applications').select('*').order('created_at', { ascending: false })
-  if (filters.status) firmsQuery = firmsQuery.eq('status', filters.status)
+  // VP-1: "Approved, not verified" = who still needs a check.
+  if (filters.status === 'approved_unverified') firmsQuery = firmsQuery.eq('status', 'approved').is('verified_on', null)
+  else if (filters.status) firmsQuery = firmsQuery.eq('status', filters.status)
   if (filters.safeSearch) firmsQuery = firmsQuery.or(`firm_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%`)
   if (filters.platform) firmsQuery = firmsQuery.eq('platform', filters.platform)
   const { data: firmsApplications } = await firmsQuery
@@ -74,6 +77,7 @@ export default async function JobsFirmsPage({
   const pendingCount  = firmsApplications.filter((f: any) => f.status === 'pending' || !f.status).length
   const approvedCount = firmsApplications.filter((f: any) => f.status === 'approved').length
   const rejectedCount = firmsApplications.filter((f: any) => f.status === 'rejected').length
+  const verifiedCount = firmsApplications.filter((f: any) => f.status === 'approved' && f.verified_on).length
 
   const firmsCsvRows = firmsApplications.map((r: any) => [
     r.firm_name ?? '', r.contact_name ?? '', r.contact_email ?? '',
@@ -107,10 +111,11 @@ export default async function JobsFirmsPage({
       </div>
 
       {/* Firm application stats */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
         {[
           { label: 'Pending Review', value: pendingCount,  color: '#fbbf24', bg: 'rgba(245,158,11,0.08)',  border: 'rgba(245,158,11,0.2)'  },
           { label: 'Approved',       value: approvedCount, color: '#34d399', bg: 'rgba(16,185,129,0.08)',  border: 'rgba(16,185,129,0.2)'  },
+          { label: VERIFICATION_WORDS.counter, value: verifiedCount, color: '#60a5fa', bg: 'rgba(37,99,235,0.08)', border: 'rgba(37,99,235,0.2)' },
           { label: 'Rejected',       value: rejectedCount, color: '#f87171', bg: 'rgba(239,68,68,0.08)',   border: 'rgba(239,68,68,0.2)'   },
         ].map(s => (
           <div key={s.label} className="rounded-2xl border p-4"
@@ -148,6 +153,7 @@ export default async function JobsFirmsPage({
             <option value="">All statuses</option>
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
+            <option value="approved_unverified">{VERIFICATION_WORDS.filter}</option>
             <option value="rejected">Rejected</option>
           </select>
           <button type="submit"

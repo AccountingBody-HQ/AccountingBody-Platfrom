@@ -552,6 +552,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0054_scholarships_page_fingerprint.sql',
       // SC-5c (D746, D750, D751): the delete right and one corrected address part (not applied when committed).
       'migrations/0055_scholarships_delete_right.sql',
+      // VP-1 (D761, D762): the verification record of a network member (not applied when committed).
+      'migrations/0056_network_verification.sql',
     ])
   })
 

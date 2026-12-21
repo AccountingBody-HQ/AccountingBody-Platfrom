@@ -4,6 +4,7 @@ import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotRows } from '@/lib/recycle-bin'
+import { VERIFICATION_WORDS, londonDay, verificationChange } from '@/lib/network-verification'
 
 export const runtime = 'nodejs'
 
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
     const ALLOWED: Record<string, string[]> = {
       help_requests:            ['update_status', 'update_notes', 'delete'],
       contact_submissions:      ['update_status', 'update_notes', 'delete'],
-      firms_applications:       ['update_status', 'update_notes', 'delete'],
+      firms_applications:       ['update_status', 'update_notes', 'update_verification', 'delete'],
       email_subscribers:        ['update_status', 'delete'],
       job_seeker_registrations: ['update_status', 'update_notes', 'delete'],
       employer_briefs:          ['update_status', 'update_notes', 'delete'],
@@ -97,6 +98,21 @@ export async function POST(req: NextRequest) {
         .eq('id', id)
       if (error) throw error
       return NextResponse.json({ success: true })
+    }
+
+    // VP-1 (D761, D762): what the owner checked about an approved network member, and when.
+    if (action === 'update_verification') {
+      const { data: row, error: readError } = await supabase.from(table).select('status').eq('id', id).maybeSingle()
+      if (readError) throw readError
+      if (!row) return NextResponse.json({ error: VERIFICATION_WORDS.notFound }, { status: 404 })
+      const change = verificationChange(payload, (row as { status?: string | null }).status, londonDay())
+      if (!change.ok) return NextResponse.json({ error: change.error }, { status: 400 })
+      // Marking as verified asks for the status again inside the write itself.
+      const write = supabase.from(table).update(change.update).eq('id', id)
+      const { data, error } = await (change.update.verified_on ? write.eq('status', 'approved') : write).select('id')
+      if (error) throw error
+      if (!Array.isArray(data) || data.length !== 1) return NextResponse.json({ error: VERIFICATION_WORDS.onlyApproved }, { status: 400 })
+      return NextResponse.json({ success: true, verification: change.update })
     }
 
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
