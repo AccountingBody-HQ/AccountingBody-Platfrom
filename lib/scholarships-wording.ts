@@ -1,9 +1,10 @@
 // SC-1 (D691): every word of the admin "Scholarships" screen and its route.
 import type { ScholarshipFunding, ScholarshipStatus } from '@/lib/scholarships-rules'
+import type { AttentionReason } from '@/lib/scholarships-attention'
 
 export const SCHOLARSHIPS_WORDING = {
   title: 'Scholarships',
-  intro: 'Every listing is drafted from the provider\'s official page and checked by you before it is published. Nothing appears on the site until the public pages go live.',
+  intro: 'Every listing is drafted from the provider\'s official page and checked by you before it is published. A published listing appears on the Scholarships pages at once.',
   add: 'Add a scholarship',
   draftHeading: 'Start from the official page',
   draftHelp: 'Paste the official https page of the scholarship. "Draft with AI" reads only that website and fills the form; check every line against the page before you publish.',
@@ -26,6 +27,24 @@ export const SCHOLARSHIPS_WORDING = {
   noDeadline: 'No date',
   lastChecked: 'Checked',
   notChecked: 'Not checked yet',
+  // SC-4 (D714, D715): the "Needs attention" list, the link check and the facts check.
+  attentionFilter: 'Needs attention',
+  attentionEmpty: 'Nothing needs your attention.',
+  attention: {
+    link: 'Link problem — a link did not open on two checks in a row',
+    deadline: 'Deadline passed — add the next round\'s dates',
+    opens: 'Usually opens this month — check for new dates',
+    stale: 'Facts not checked for 6 months',
+  } as Record<AttentionReason, string>,
+  linkCheckLine: (date: string | null) => (date ? `Links are checked automatically about once a month. Last check: ${date}.` : 'Links are checked automatically about once a month. No check has run yet.'),
+  linkCheckLate: 'The automatic link check has not run for 3 days. Tell your adviser.',
+  checkHeading: 'Checks',
+  factsChecked: (date: string | null) => (date ? `Facts last checked: ${date}.` : 'Facts not checked yet.'),
+  factsHelp: 'When you have compared every line with the official page, press the button. The date shown on the public page then becomes today.',
+  markChecked: 'Mark facts as checked today',
+  markedChecked: 'Marked as checked today.',
+  linkResult: { ok: 'Links opened', broken: 'A link did not open', unknown: 'The site did not let us check', never: 'Links not checked yet' },
+  linkOn: (date: string) => `(checked ${date})`,
   groups: { basics: 'Basics', who: 'Who can apply', where: 'Where', when: 'When', money: 'Funding', texts: 'Texts', sources: 'Official sources' },
   labels: {
     title: 'Title', provider: 'Provider (who funds it)', slug: 'Address part', kind: 'Kind', levels: 'Levels', fields: 'Fields',

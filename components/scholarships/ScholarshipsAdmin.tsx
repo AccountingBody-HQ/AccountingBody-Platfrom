@@ -12,8 +12,9 @@ import {
   inputFrom, type Scholarship, type ScholarshipInput, type ScholarshipStatus,
 } from '@/lib/scholarships-rules'
 import { SCHOLARSHIPS_WORDING as W } from '@/lib/scholarships-wording'
+import { attentionReasons, linkCheckHealth, londonDate, londonDateOf } from '@/lib/scholarships-attention'
 
-type Editing = { id: string | null; status: ScholarshipStatus; published: boolean; input: ScholarshipInput }
+type Editing = { id: string | null; status: ScholarshipStatus; published: boolean; input: ScholarshipInput; row: Scholarship | null }
 
 const blank = (): ScholarshipInput => inputFrom({})
 const codes = (v: string[]) => v.join(', ')
@@ -31,7 +32,7 @@ function Label({ text, children }: { text: string; children: React.ReactNode }) 
 export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
   const [list, setList] = useState<Scholarship[] | null>(null)
   const [error, setError] = useState('')
-  const [filter, setFilter] = useState<ScholarshipStatus | 'all'>('all')
+  const [filter, setFilter] = useState<ScholarshipStatus | 'all' | 'attention'>('all')
   const [editing, setEditing] = useState<Editing | null>(null)
   const [problems, setProblems] = useState<string[]>([])
   const [note, setNote] = useState('')
@@ -51,7 +52,7 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
   const open = (s: Scholarship | null) => {
     setProblems([]); setNote(''); setPasted('')
     setUrl(s?.officialUrl ?? '')
-    setEditing(s ? { id: s.id, status: s.status, published: Boolean(s.publishedAt), input: inputFrom(s) } : { id: null, status: 'draft', published: false, input: blank() })
+    setEditing(s ? { id: s.id, status: s.status, published: Boolean(s.publishedAt), input: inputFrom(s), row: s } : { id: null, status: 'draft', published: false, input: blank(), row: null })
   }
 
   async function draft(mode: 'ai' | 'paste' | 'prompt') {
@@ -66,23 +67,28 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
     if (body.dropped > 0) setNote(W.dropped(body.dropped))
   }
 
-  async function save(status?: ScholarshipStatus) {
+  async function save(status?: ScholarshipStatus, checked = false) {
     if (!editing) return
     setBusy(true); setProblems([]); setNote('')
     const input = { ...editing.input, officialUrl: editing.input.officialUrl || url }
     const res = editing.id
-      ? await adminFetch(apiUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, input, status }) })
+      ? await adminFetch(apiUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, input, status, ...(checked ? { checked: true } : {}) }) })
       : await adminFetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input }) })
     const body = await res.json()
     setBusy(false)
     if (!res.ok) { setProblems([body.error, ...(body.problems ?? [])]); return }
     const s = body.scholarship as Scholarship
-    setEditing({ id: s.id, status: s.status, published: Boolean(s.publishedAt), input: inputFrom(s) })
-    setNote(W.saved)
+    setEditing({ id: s.id, status: s.status, published: Boolean(s.publishedAt), input: inputFrom(s), row: s })
+    setNote(checked ? W.markedChecked : W.saved)
     void load()
   }
 
-  const shown = (list ?? []).filter(s => filter === 'all' || s.status === filter)
+  // SC-4: what needs the admin's attention today (London date), and the daily link check's own health.
+  const today = londonDate()
+  const reasonsOf = (s: Scholarship) => attentionReasons(s, today)
+  const attentionCount = (list ?? []).filter(s => reasonsOf(s).length > 0).length
+  const health = linkCheckHealth(list ?? [])
+  const shown = (list ?? []).filter(s => filter === 'all' || (filter === 'attention' ? reasonsOf(s).length > 0 : s.status === filter))
   const count = (st: ScholarshipStatus) => (list ?? []).filter(s => s.status === st).length
   const toggle = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v])
   const e = editing?.input
@@ -95,11 +101,19 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
       </div>
       <p className={HELP} style={C.muted}>{W.intro}</p>
       {error && <p className="text-sm px-4 py-3 rounded-xl mb-4" style={C.danger}>{error}</p>}
+      {!editing && list !== null && health.published > 0 && (
+        health.late
+          ? <p className="text-sm px-4 py-3 rounded-xl mb-4" style={C.warning} role="status">{W.linkCheckLate}</p>
+          : <p className={`${HELP} mb-4`} style={C.muted}>{W.linkCheckLine(health.last)}</p>
+      )}
 
       {!editing && (
         <>
           <div className="flex items-center gap-2 flex-wrap mb-4">
             <button type="button" className={BUTTON} style={C.active} onClick={() => open(null)}><Plus className="w-4 h-4" aria-hidden="true" />{W.add}</button>
+            <button type="button" className={BUTTON} style={filter === 'attention' ? C.active : attentionCount > 0 ? C.warning : C.idle} onClick={() => setFilter('attention')}>
+              {W.attentionFilter} {attentionCount}
+            </button>
             <span className="flex-1" />
             {(['all', ...SCHOLARSHIP_STATUSES] as const).map(st => (
               <button key={st} type="button" className={BUTTON} style={filter === st ? C.active : C.idle} onClick={() => setFilter(st)}>
@@ -108,7 +122,7 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
             ))}
           </div>
           <ul className="space-y-2">
-            {list !== null && shown.length === 0 && <li className="text-sm" style={C.muted}>{W.empty}</li>}
+            {list !== null && shown.length === 0 && <li className="text-sm" style={C.muted}>{filter === 'attention' ? W.attentionEmpty : W.empty}</li>}
             {shown.map(s => (
               <li key={s.id} className="flex items-center gap-3 flex-wrap px-4 py-3" style={C.row}>
                 <div className="w-full min-w-0 sm:w-auto sm:flex-1">
@@ -120,6 +134,11 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
                     <span>· {W.deadline}: {s.deadline ?? (s.deadlineNote || W.noDeadline)}</span>
                     <span>· {s.lastCheckedAt ? `${W.lastChecked} ${s.lastCheckedAt.slice(0, 10)}` : W.notChecked}</span>
                   </div>
+                  {reasonsOf(s).length > 0 && (
+                    <ul className="flex gap-2 flex-wrap mt-2">
+                      {reasonsOf(s).map(r => <li key={r} className="text-xs px-2 py-0.5 rounded-md" style={C.warning}>{W.attention[r]}</li>)}
+                    </ul>
+                  )}
                 </div>
                 <span className="text-xs px-2 py-0.5" style={C.pill}>{W.status[s.status]}</span>
                 <button type="button" className={BUTTON} style={C.idle} onClick={() => open(s)}>{W.edit}</button>
@@ -234,6 +253,24 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
             </div>
             <button type="button" className={`${BUTTON} mt-3`} style={C.idle} onClick={() => set({ sources: [...e.sources, { label: '', url: '', readOn: new Date().toISOString().slice(0, 10) }] })}>{W.labels.addSource}</button>
           </section>
+
+          {editing.row && (
+            <section className={CARD} style={C.card}>
+              <h2 className={`${HEADING} mb-2`}>{W.checkHeading}</h2>
+              {reasonsOf(editing.row).length > 0 && (
+                <ul className="flex gap-2 flex-wrap mb-3">
+                  {reasonsOf(editing.row).map(r => <li key={r} className="text-xs px-2 py-0.5 rounded-md" style={C.warning}>{W.attention[r]}</li>)}
+                </ul>
+              )}
+              <p className="text-sm text-white">{W.factsChecked(londonDateOf(editing.row.lastCheckedAt))}</p>
+              <p className={`${HELP} mt-1`} style={C.muted}>{W.factsHelp}</p>
+              <button type="button" className={`${BUTTON} mt-3`} style={C.idle} disabled={busy} onClick={() => void save(undefined, true)}>{W.markChecked}</button>
+              <p className="text-sm mt-4" style={C.muted}>
+                {editing.row.linkCheckedAt === null ? W.linkResult.never : editing.row.linkOk === true ? W.linkResult.ok : editing.row.linkOk === false ? W.linkResult.broken : W.linkResult.unknown}
+                {editing.row.linkCheckedAt !== null && <> {W.linkOn(londonDateOf(editing.row.linkCheckedAt) ?? '')}</>}
+              </p>
+            </section>
+          )}
 
           {problems.length > 0 && (
             <div className="text-sm px-4 py-3 rounded-xl mb-4" style={C.warning} role="alert">

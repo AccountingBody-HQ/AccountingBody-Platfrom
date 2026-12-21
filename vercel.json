@@ -8,7 +8,8 @@
     { "path": "/api/cron/prune-expired-jobs", "schedule": "30 7 * * *" },
     { "path": "/api/cron/prune-import-logs", "schedule": "45 7 * * *" },
     { "path": "/api/cron/similar-jobs", "schedule": "4 3 * * *" },
-    { "path": "/api/cron/google-indexing", "schedule": "17 8 * * *" }
+    { "path": "/api/cron/google-indexing", "schedule": "17 8 * * *" },
+    { "path": "/api/cron/check-scholarships", "schedule": "23 4 * * *" }
   ],
   "headers": [
     {

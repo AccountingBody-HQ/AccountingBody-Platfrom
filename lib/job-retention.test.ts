@@ -309,6 +309,8 @@ describe('job retention set-up', () => {
       { path: '/api/cron/prune-import-logs', schedule: '45 7 * * *' },
       { path: '/api/cron/similar-jobs', schedule: '4 3 * * *' },
       { path: '/api/cron/google-indexing', schedule: '17 8 * * *' },
+      // SC-4 (D714): the daily scholarship link check, re-pinned on purpose.
+      { path: '/api/cron/check-scholarships', schedule: '23 4 * * *' },
     ])
   })
 
