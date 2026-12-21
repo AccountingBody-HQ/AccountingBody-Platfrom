@@ -11,8 +11,10 @@ import { reportServerError } from '@/lib/report-error'
 import { AI_TIMEOUT_MS, STUDIO_MODEL } from '@/lib/content-studio/config'
 import {
   SCHOLARSHIP_FIELDS, SCHOLARSHIP_FUNDING, SCHOLARSHIP_KINDS, SCHOLARSHIP_LEVELS, SCHOLARSHIP_REGIONS,
-  inputFrom, isHttpsUrl, type ScholarshipInput,
 } from '@/lib/scholarships-rules'
+import { draftHost } from '@/lib/scholarships-parse'
+// SC-5: the pure site and answer helpers live in lib/scholarships-parse.ts (safe in the browser); kept importable from here.
+export { draftHost, organisationDomain, parseDraft, sameOrganisation, sameSite, type DraftResult } from '@/lib/scholarships-parse'
 
 export const DRAFT_MAX_OUTPUT_TOKENS = 4000
 /** At most this many pages of the official site are read for one draft. */
@@ -21,25 +23,6 @@ export const DRAFT_MAX_FETCHES = 4
 export const DRAFT_MAX_CONTENT_TOKENS = 40000
 /** A long turn that pauses ("pause_turn") is continued at most this many times. */
 export const DRAFT_MAX_CONTINUES = 2
-
-/**
- * True when a source's host belongs to the official site: the same host, a
- * sub-host of it, or the official host is exactly "www." + that host. A
- * parent such as "de" (of "www.daad.de") or "github.io" is never enough.
- */
-export function sameSite(sourceHost: string, officialHost: string): boolean {
-  return sourceHost === officialHost || sourceHost.endsWith('.' + officialHost) || officialHost === 'www.' + sourceHost
-}
-
-/** The host the draft may read: the official page's own host (lower case). */
-export function draftHost(url: string): string | null {
-  if (!isHttpsUrl(url)) return null
-  try {
-    return new URL(url).hostname.toLowerCase()
-  } catch {
-    return null
-  }
-}
 
 export function draftPrompt(url: string, today: string): string {
   return [
@@ -58,37 +41,6 @@ export function draftPrompt(url: string, today: string): string {
     ' "usualOpenMonth": 1-12 or null, "officialUrl": "' + url + '", "applyUrl": https address or "",',
     ' "sources": [{"label": short page name, "url": the https page you read, "readOn": "' + today + '"}] — every page you used}',
   ].join('\n')
-}
-
-/** The JSON object inside an answer (the first { … last }), or null. */
-function jsonIn(text: string): unknown {
-  const a = text.indexOf('{')
-  const b = text.lastIndexOf('}')
-  if (a < 0 || b <= a) return null
-  try {
-    return JSON.parse(text.slice(a, b + 1))
-  } catch {
-    return null
-  }
-}
-
-export type DraftResult = { ok: true; draft: ScholarshipInput; dropped: number } | { ok: false; reason: 'no-json' | 'not-official' }
-
-/**
- * An AI answer (or pasted "Copy prompt" answer) → a draft input. The official
- * page is always the one the admin gave; a source on another host is dropped
- * (counted), so a draft never cites a third-party site.
- */
-export function parseDraft(text: string, url: string): DraftResult {
-  const host = draftHost(url)
-  if (!host) return { ok: false, reason: 'not-official' }
-  const raw = jsonIn(text)
-  if (!raw || typeof raw !== 'object') return { ok: false, reason: 'no-json' }
-  const draft = inputFrom({ ...(raw as Record<string, unknown>), officialUrl: url })
-  const kept = draft.sources.filter(s => { const h = draftHost(s.url); return h !== null && sameSite(h, host) })
-  const dropped = draft.sources.length - kept.length
-  if (draft.applyUrl && !isHttpsUrl(draft.applyUrl)) draft.applyUrl = ''
-  return { ok: true, draft: { ...draft, sources: kept }, dropped }
 }
 
 export type DraftAnswer = { ok: true; text: string } | { ok: false }

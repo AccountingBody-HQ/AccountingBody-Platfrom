@@ -549,6 +549,7 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0051_scholarships_first_batch.sql',
       'migrations/0052_scholarships_publish_first_batch.sql',
       'migrations/0053_scholarships_link_check.sql',
+      'migrations/0054_scholarships_page_fingerprint.sql',
     ])
   })
 

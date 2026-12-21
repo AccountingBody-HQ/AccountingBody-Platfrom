@@ -5,7 +5,7 @@
 // run's batch and time budget, the cron route's gate, the attention reasons on
 // London dates, the admin route's `checked` flag, migration 0053, and that the
 // public pages are untouched. No network, no database.
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { NextRequest } from 'next/server'
 
@@ -248,6 +248,9 @@ describe('one run', () => {
 
 describe('the cron route /api/cron/check-scholarships', () => {
   const call = (auth?: string) => GET(new NextRequest('https://x.test/api/cron/check-scholarships', { headers: auth ? { authorization: auth } : {} }))
+  // SC-5: the route's weekly reminder runs on Mondays (London); these tests run on a fixed Tuesday so they never depend on the real day (L693).
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2027-01-05T04:23:00Z')) })
+  afterEach(() => { vi.useRealTimers() })
   it('503 without CRON_SECRET, 401 with a wrong one, and reads nothing either time', async () => {
     vi.stubEnv('CRON_SECRET', '')
     expect((await call('Bearer s')).status).toBe(503)
@@ -260,9 +263,9 @@ describe('the cron route /api/cron/check-scholarships', () => {
     vi.stubEnv('CRON_SECRET', 'right')
     const res = await call('Bearer right')
     expect(res.status).toBe(200)
-    expect(await res.json()).toStrictEqual({ due: 0, checked: 0, ok: 0, broken: 0, unknown: 0, failed: 0, more: false, suspect: false })
+    expect(await res.json()).toStrictEqual({ due: 0, checked: 0, ok: 0, broken: 0, unknown: 0, failed: 0, more: false, suspect: false, reminder: 'not-today' })
     expect(H.calls).toStrictEqual([
-      ['select', 'cron', 'scholarships', 'id, official_url, apply_url, link_fail_count'],
+      ['select', 'cron', 'scholarships', 'id, official_url, apply_url, link_fail_count, page_fingerprint_reviewed'],
       ['eq', 'status', 'published'],
       ['or', 'link_checked_at.is.null,link_checked_at.lt.<time>'],
       ['order', 'link_checked_at', { ascending: true, nullsFirst: true }],
@@ -295,7 +298,7 @@ describe('the cron route /api/cron/check-scholarships', () => {
 })
 
 describe('needs attention', () => {
-  const base = { status: 'published' as const, linkOk: null, linkFailCount: 0, deadline: null, usualOpenMonth: null, lastCheckedAt: '2026-12-20T00:00:00+00:00' }
+  const base = { status: 'published' as const, linkOk: null, linkFailCount: 0, deadline: null, recurring: true, usualOpenMonth: null, lastCheckedAt: '2026-12-20T00:00:00+00:00' }
   it('London dates agree with the public pages\' own date', () => {
     for (const t of ['2026-06-30T23:30:00Z', '2026-12-31T23:59:00Z', '2027-03-28T00:59:59Z', '2027-03-28T01:00:00Z', '2027-10-30T23:30:00Z', '2027-10-31T00:59:00Z']) {
       expect(londonDate(new Date(t)), t).toBe(londonToday(new Date(t)))
@@ -325,20 +328,20 @@ describe('needs attention', () => {
     expect(attentionReasons({ ...base, linkOk: true, linkFailCount: 0 }, '2026-12-21')).toStrictEqual([])
   })
   it('a deadline only once its day has passed', () => {
-    expect(attentionReasons({ ...base, deadline: '2027-01-15' }, '2027-01-15')).toStrictEqual([])
-    expect(attentionReasons({ ...base, deadline: '2027-01-15' }, '2027-01-16')).toStrictEqual(['deadline'])
+    expect(attentionReasons({ ...base, deadline: '2027-01-15', lastCheckedAt: '2027-01-01T00:00:00Z' }, '2027-01-15')).toStrictEqual([])
+    expect(attentionReasons({ ...base, deadline: '2027-01-15', lastCheckedAt: '2027-01-01T00:00:00Z' }, '2027-01-16')).toStrictEqual(['deadline'])
   })
   it('the usual opening month, until the facts are checked in that month', () => {
-    expect(attentionReasons({ ...base, usualOpenMonth: 2 }, '2027-01-31')).toStrictEqual([])
-    expect(attentionReasons({ ...base, usualOpenMonth: 2 }, '2027-02-01')).toStrictEqual(['opens'])
+    expect(attentionReasons({ ...base, usualOpenMonth: 2, lastCheckedAt: '2027-01-10T00:00:00Z' }, '2027-01-31')).toStrictEqual([])
+    expect(attentionReasons({ ...base, usualOpenMonth: 2, lastCheckedAt: '2027-01-10T00:00:00Z' }, '2027-02-01')).toStrictEqual(['opens'])
     expect(attentionReasons({ ...base, usualOpenMonth: 2, lastCheckedAt: '2027-02-03T10:00:00Z' }, '2027-02-20')).toStrictEqual([])
     expect(attentionReasons({ ...base, usualOpenMonth: 2, lastCheckedAt: '2027-02-03T10:00:00Z' }, '2027-03-01')).toStrictEqual([])
     expect(attentionReasons({ ...base, usualOpenMonth: 2, lastCheckedAt: '2027-02-03T10:00:00Z' }, '2028-02-01')).toStrictEqual(['opens', 'stale'])
   })
-  it('facts never checked, or not for six months', () => {
+  it('facts never checked, or not for three months (SC-5, D724: was six)', () => {
     expect(attentionReasons({ ...base, lastCheckedAt: null }, '2026-12-21')).toStrictEqual(['stale'])
-    expect(attentionReasons(base, '2027-06-20')).toStrictEqual([])
-    expect(attentionReasons(base, '2027-06-21')).toStrictEqual(['stale'])
+    expect(attentionReasons(base, '2027-03-20')).toStrictEqual([])
+    expect(attentionReasons(base, '2027-03-21')).toStrictEqual(['stale'])
   })
   it('the link check\'s own health: late when published listings exist and none was checked in 3 days', () => {
     const now = new Date('2027-01-10T12:00:00Z')
@@ -352,7 +355,7 @@ describe('needs attention', () => {
 
 describe('the admin side', () => {
   it('the admin reads the two new columns; the public reader does not', () => {
-    expect(SCHOLARSHIP_ADMIN_COLUMNS).toBe(`${SCHOLARSHIP_COLUMNS}, link_checked_at, link_fail_count`)
+    expect(SCHOLARSHIP_ADMIN_COLUMNS).toBe(`${SCHOLARSHIP_COLUMNS}, link_checked_at, link_fail_count, page_fingerprint, page_fingerprint_reviewed`)
     expect(SCHOLARSHIP_COLUMNS).not.toContain('link_checked_at')
     expect(SCHOLARSHIP_COLUMNS).not.toContain('link_fail_count')
     const pub = read('lib/scholarships-public.ts')
@@ -371,7 +374,7 @@ describe('the admin side', () => {
   })
   it('only the admin\'s own "checked" flag moves the facts date; the link check never does', () => {
     const http = read('lib/scholarships-http.ts')
-    expect(http).toContain('if (body.checked === true) values.last_checked_at = now')
+    expect(http).toContain('if (body.checked === true) {\n    values.last_checked_at = now')
     expect(http.split('last_checked_at')).toHaveLength(2)
     expect(read('lib/scholarships-check.ts')).not.toContain('last_checked_at')
     const screen = read('components/scholarships/ScholarshipsAdmin.tsx')
@@ -383,9 +386,12 @@ describe('the admin side', () => {
     expect(W.attentionFilter).toBe('Needs attention')
     expect(W.attention).toStrictEqual({
       link: 'Link problem — a link did not open on two checks in a row',
+      page: 'Official page changed — review it',
+      soon: 'Deadline within 30 days — check the dates are still right',
       deadline: 'Deadline passed — add the next round\'s dates',
+      ended: 'Deadline passed and it does not run every year — close or archive it',
       opens: 'Usually opens this month — check for new dates',
-      stale: 'Facts not checked for 6 months',
+      stale: 'Facts not checked for 3 months',
     })
     expect(W.linkCheckLine('2027-01-05')).toBe('Links are checked automatically about once a month. Last check: 2027-01-05.')
     expect(W.linkCheckLine(null)).toBe('Links are checked automatically about once a month. No check has run yet.')
