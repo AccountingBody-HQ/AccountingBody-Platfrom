@@ -27,6 +27,8 @@ import { PageHeader } from '@/components/page/PageHeader'
 import { NETWORK_INVITATIONS, networkJoinHref } from '@/lib/network-invite'
 import StructuredData from '@/components/StructuredData'
 import { breadcrumbSchema, webPageSchema } from '@/lib/structured-data'
+import { ScholarshipCard } from '@/components/scholarships/ScholarshipCard'
+import { SCHOLARSHIPS_HUB, londonToday, openTo, readPublishedScholarships, sortForVisitors, studyIn } from '@/lib/scholarships-public'
 
 // The 308s (EthioTax; an unshown country) need a dynamic page.
 export const dynamic = 'force-dynamic'
@@ -146,6 +148,15 @@ function LinkCards({ cards, cols }: { cards: LinkCard[]; cols: 3 | 4 }) {
   )
 }
 
+/** SC-3: the section's one line, saying only what the lists below hold. */
+function scholarshipsIntro(where: string, study: boolean, open: boolean): string {
+  const what = study && open ? `Funded places to study in ${where}, and those open to students from ${where}.` : study ? `Funded places to study in ${where}.` : open ? `Scholarships open to students from ${where}.` : 'Funded places to study abroad.'
+  return `${what} Official sources only, checked by our team; free, with no sign-up.`
+}
+
+/** SC-3: at most this many scholarship cards per list on a country page. */
+const COUNTRY_SCHOLARSHIPS_SHOWN = 6
+
 const SECOND_BUTTON = 'inline-flex items-center justify-center h-11 px-6 rounded-lg text-sm font-semibold border border-slate-300 text-navy-950 hover:border-navy-400 hover:text-navy-950 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2'
 const MAIN_BUTTON = 'inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2'
 
@@ -164,9 +175,10 @@ export default async function CountryPage({ params }: Params) {
   // The jobs: the same bounded, cached first page as /jobs/listings for this
   // country (shared cache entry); never fails the page (null → no list).
   const jobsQuery = new URLSearchParams({ platform, location_country: country.jobsCountry, limit: String(LISTINGS_PAGE_SIZE), offset: '0' })
-  const [allCards, loadedJobs] = await Promise.all([
+  const [allCards, loadedJobs, scholarships] = await Promise.all([
     qualificationCards(),
     loadFirstListingsPage(parseDirectJobsQuery(jobsQuery)),
+    readPublishedScholarships(),
   ])
   // D685: one place per page — a shown qualification that is one of the country's own bodies sits in the local route only.
   const studyShown = new Set(allCards.map(c => c.slug))
@@ -177,6 +189,10 @@ export default async function CountryPage({ params }: Params) {
   const jobsTotal = loadedJobs?.total ?? null
   const jobsHref = countryJobsHref(country)
   const sources = countrySources(country)
+  // SC-3 (D679, D709 (4)): scholarships to study here, and those open to students from here (never this country's own awards).
+  const today = londonToday()
+  const studyHere = sortForVisitors(studyIn(scholarships.list, country.code), today)
+  const openHere = sortForVisitors(openTo(scholarships.list, country.code), today)
 
   // Payroll and employment (D643): the existing /global-payroll service pages; the quote is the payroll help page.
   const payrollCards: LinkCard[] = [
@@ -392,8 +408,48 @@ export default async function CountryPage({ params }: Params) {
         </section>
       )}
 
-      {/* STUDY RESOURCES — links into the existing pages */}
+      {/* SCHOLARSHIPS — every country page (D679); with none, one line to the directory (never an empty block) */}
       <section className="section bg-slate-50 border-t border-slate-100">
+        <div className="container-site">
+          <SectionHead id="scholarships" eyebrow="Study abroad" title="Scholarships" intro={scholarshipsIntro(where, studyHere.length > 0, openHere.length > 0)} />
+          {studyHere.length === 0 && openHere.length === 0 ? (
+            <p className="text-[15px] text-slate-700">
+              No scholarship is listed for {where} yet.{' '}
+              <Link href={SCHOLARSHIPS_HUB} className="font-semibold text-navy-800 underline underline-offset-2 hover:text-navy-950">See every scholarship →</Link>
+            </p>
+          ) : (
+            <div className="space-y-10">
+              {studyHere.length > 0 && (
+                <div>
+                  <h3 className="font-display text-xl text-navy-950 mb-4">Study in {where}</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {studyHere.slice(0, COUNTRY_SCHOLARSHIPS_SHOWN).map(s => <ScholarshipCard key={s.slug} s={s} today={today} headingLevel={4} />)}
+                  </div>
+                </div>
+              )}
+              {openHere.length > 0 && (
+                <div>
+                  <h3 className="font-display text-xl text-navy-950 mb-4">Open to students from {where}</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {openHere.slice(0, COUNTRY_SCHOLARSHIPS_SHOWN).map(s => <ScholarshipCard key={s.slug} s={s} today={today} headingLevel={4} />)}
+                  </div>
+                </div>
+              )}
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Link href={SCHOLARSHIPS_HUB} className={MAIN_BUTTON}>See every scholarship <ArrowIcon /></Link>
+                {openHere.length > COUNTRY_SCHOLARSHIPS_SHOWN && (
+                  <Link href={`${SCHOLARSHIPS_HUB}?from=${country.code}`} className={SECOND_BUTTON}>
+                    All open to students from {where}
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* STUDY RESOURCES — links into the existing pages (SC-3: white now, so the bands still alternate) */}
+      <section className="section bg-white border-t border-slate-100">
         <div className="container-site">
           <SectionHead id="study-resources" eyebrow="Study" title={`Study for ${where}`} intro="Free, with no sign-up. Practice questions are shuffled every time you start." />
           <LinkCards cards={studyCards} cols={3} />

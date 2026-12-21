@@ -16,6 +16,7 @@ import { formatJobCountLabel } from '@/lib/job-format'
 import { getShownExamBodies } from '@/lib/study-subjects'
 import { QualificationNames } from '@/components/study/QualificationNames'
 import { homeQualifications, QualificationPills, QuestionBankRows, PathwayGroups } from '@/components/home/HomeQualifications'
+import { scholarshipsShown } from '@/lib/scholarships-public'
 
 // No static metadata existed here before — title/description/openGraph are
 // still inherited from the root layout. This restores only the canonical/
@@ -158,6 +159,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const qualNames = quals.map(q => q.name)
   const listNames = quals.filter(q => q.slug !== 'eticpa').map(q => q.name)
   const latestFront = await getHomeLatestFront(isEthioTax ? 'et' : 'ab')
+  // SC-3 (D680, D681, D686): hero card 2 names scholarships and gets its button only when the brand has listings.
+  const showScholarships = await scholarshipsShown(isEthioTax)
   const now = new Date()
 
   return (
@@ -370,7 +373,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}
         >
           <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Practice Questions and Study Notes</p>
+            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>{showScholarships ? 'Study, Practice Questions and Scholarships' : 'Practice Questions and Study Notes'}</p>
             <h2 className="font-display text-white text-lg mt-1 leading-snug">Exam-standard questions</h2>
           </div>
 
@@ -379,7 +382,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <p className="text-white/70 text-xs leading-snug">Choose a qualification — free study notes, practice questions and mock exams. No account needed.</p>
           </div>
 
-          <div className="px-5 pb-5">
+          <div className="px-5 pb-5 flex flex-col gap-2.5">
             <Link
               href="/study"
               className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
@@ -387,6 +390,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             >
               Start studying and practising free →
             </Link>
+            {/* SC-3 (D680, D681, D686): the second button, solid gold, only when EthioTax has listings */}
+            {showScholarships && (
+              <Link
+                href="/scholarships"
+                className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
+                style={{ background: '#C9982A', color: '#0f2d1e' }}
+              >
+                Find a scholarship →
+              </Link>
+            )}
           </div>
         </div>
 
@@ -960,7 +973,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}
               >
                 <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Practice Questions and Study Notes</p>
+                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>{showScholarships ? 'Study, Practice Questions and Scholarships' : 'Practice Questions and Study Notes'}</p>
                   <h2 className="font-display text-white text-lg mt-1 leading-snug">Exam-standard questions</h2>
                 </div>
 
@@ -969,7 +982,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   <p className="text-white/70 text-xs leading-snug">Choose a qualification — free study notes, practice questions and mock exams. No account needed.</p>
                 </div>
 
-                <div className="px-5 pb-5">
+                <div className="px-5 pb-5 flex flex-col gap-2.5">
                   <Link
                     href="/study"
                     className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
@@ -977,6 +990,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   >
                     Start studying and practising free →
                   </Link>
+                  {/* SC-3 (D680, D681): the second button, solid gold, only when Accounting Body has listings */}
+                  {showScholarships && (
+                    <Link
+                      href="/scholarships"
+                      className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
+                      style={{ background: '#C9982A', color: '#0C1A3D' }}
+                    >
+                      Find a scholarship →
+                    </Link>
+                  )}
                 </div>
               </div>
 

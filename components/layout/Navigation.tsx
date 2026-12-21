@@ -37,7 +37,8 @@ interface NavSection {
   badge?:    string
   featured?:  NavLink
   /** compact (STEP 1, D683): a list of plain labels, set closer together (Study › By Subject). */
-  groups?:    { title: string; links: NavLink[]; compact?: boolean }[]
+  /** stack (SC-3): shown under the group before it, in the same column (Study › Scholarships under Free Tools). */
+  groups?:    { title: string; links: NavLink[]; compact?: boolean; stack?: boolean }[]
   etGroups?:  { title: string; links: NavLink[] }[]
   cta?:       { label: string; href: string; description: string }
   etCta?:     { label: string; href: string; description: string }
@@ -280,9 +281,19 @@ function ChevronDown({ open }: { open: boolean }) {
 // which the animation does not touch.
 const MENU_EDGE_GAP = 16
 
+/** The desktop panel's cells: a group marked `stack` joins the cell of the group before it. */
+function menuCells<G extends { stack?: boolean }>(groups: G[]): G[][] {
+  const cells: G[][] = []
+  for (const g of groups) {
+    if (g.stack && cells.length > 0) cells[cells.length - 1].push(g)
+    else cells.push([g])
+  }
+  return cells
+}
+
 function MegaMenu({ section, onClose, open }: { section: NavSection; onClose: () => void; open: boolean }) {
   const hasFeatured = Boolean(section.featured)
-  const colCount    = section.groups?.length ?? 0
+  const colCount    = menuCells(section.groups ?? []).length
   const panelRef    = useRef<HTMLDivElement>(null)
   const marginRef   = useRef(0)
   const [place, setPlace] = useState({ margin: 0, arrow: 0 })
@@ -339,7 +350,9 @@ function MegaMenu({ section, onClose, open }: { section: NavSection; onClose: ()
           {/* Link groups */}
           <div className="flex-1 p-5">
             <div className={`grid gap-6 ${colCount >= 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-              {section.groups?.map(group => (
+              {menuCells(section.groups ?? []).map(cell => (
+                <div key={cell[0].title} className="space-y-5">
+                {cell.map(group => (
                 <div key={group.title}>
                   <p className="text-xs font-semibold text-slate-500 uppercase tracking-widest mb-3">
                     {group.title}
@@ -377,6 +390,8 @@ function MegaMenu({ section, onClose, open }: { section: NavSection; onClose: ()
                       </li>
                     ))}
                   </ul>
+                </div>
+                ))}
                 </div>
               ))}
             </div>
@@ -573,7 +588,7 @@ function MobileMenu({ open, onClose, onSearch, sections, isEthioTax }: { open: b
 
 // ── Main Navigation ───────────────────────────────────────────────────────────
 
-export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFeature, etGetHelpLinks, etCompanyLinks }: { studyQualificationLinks?: NavLink[], studySubjectLinks?: NavLink[], studyFeature?: NavLink, etGetHelpLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } }, etCompanyLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } } }) {
+export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFeature, scholarshipLinks, etGetHelpLinks, etCompanyLinks }: { studyQualificationLinks?: NavLink[], studySubjectLinks?: NavLink[], studyFeature?: NavLink, scholarshipLinks?: NavLink[], etGetHelpLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } }, etCompanyLinks?: { groups: { title: string, links: NavLink[] }[], cta: { label: string, href: string, description: string } } }) {
   const isEthioTax = Boolean(etGetHelpLinks)
   const etCompanySection: NavSection | null = etCompanyLinks ? {
     id: 'company',
@@ -590,7 +605,8 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
         return {
           ...section,
           featured: studyFeature ?? section.featured,
-          groups: section.groups?.map(group => {
+          // SC-3 (D680, D686): the Scholarships group only when the brand has listings (the wrapper gives no links otherwise).
+          groups: [...(section.groups ?? []), ...(scholarshipLinks && scholarshipLinks.length > 0 ? [{ title: 'Scholarships', links: scholarshipLinks, stack: true }] : [])].map(group => {
             if (group.title === 'By Qualification' && studyQualificationLinks) {
               return { ...group, links: studyQualificationLinks }
             }

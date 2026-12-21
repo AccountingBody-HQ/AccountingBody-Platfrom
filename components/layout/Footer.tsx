@@ -335,6 +335,7 @@ export function Footer({
   articleCount = 0,
   questionCount = 0,
   qualifications = BUILT_IN_EXAM_BODIES,
+  scholarshipsShown = false,
 }: {
   isEthioTax?: boolean
   jobCount?: number
@@ -342,6 +343,8 @@ export function Footer({
   questionCount?: number
   /** The shown exam bodies of the admin list (app/layout.tsx); the built-in list by default. */
   qualifications?: readonly QualificationRow[]
+  /** SC-3 (D680): the Scholarships link only when the brand has listings (app/layout.tsx). */
+  scholarshipsShown?: boolean
 }) {
 
   // formatJobCountLabel/formatCountLabel return null for a zero or failed
@@ -395,11 +398,13 @@ export function Footer({
     // keeps its short column: ETICPA and the list's first qualification.
     links: isEthioTax ? [
       { label: 'All Qualifications',        href: '/study' },
+      ...(scholarshipsShown ? [{ label: 'Scholarships', href: '/scholarships' }] : []),
       ...qualificationFooterLinks(brandQualifications(true, qualifications).slice(0, 2)).map((link, i) => (i === 0 ? { ...link, badge: 'Popular' } : link)),
       { label: 'Practice Questions',        href: '/practice-questions' },
     ] : [
       { label: 'All Qualifications',        href: '/study' },
       { label: 'Country Guide',             href: '/countries' },
+      ...(scholarshipsShown ? [{ label: 'Scholarships', href: '/scholarships' }] : []),
       ...qualificationFooterLinks(brandQualifications(false, qualifications)),
     ],
   }

@@ -3,6 +3,7 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { getJobSitemapEntries } from '@/lib/jobs'
 import { contentOwner, jobCanonicalOwner, questionSetOwner, resolveArticleCanonicalUrl } from '@/lib/canonical'
 import { explainerPath } from '@/lib/explainer'
+import { ETHIOPIA, SCHOLARSHIPS_HUB, isOpenTo, readPublishedScholarships } from '@/lib/scholarships-public'
 
 const ET_BASE_URL = 'https://ethiotax.com'
 
@@ -159,9 +160,13 @@ export async function GET() {
     .filter(j => jobCanonicalOwner(j) === 'ethiotax')
     .map(j => url(`/jobs/${j.slug}`, 0.7, 'daily', j.lastModified))
 
+  // SC-3 (D709 (7)): the EthioTax directory (its own page, canonical ethiotax.com) when it has listings; the listings are accountingbody.com's.
+  const { list: scholarships } = await readPublishedScholarships()
+  const scholarshipUrls = scholarships.some(s => isOpenTo(s, ETHIOPIA)) ? [url(SCHOLARSHIPS_HUB, 0.8, 'weekly')] : []
+
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${[...staticUrls, ...articleUrls, ...setUrls, ...jobUrls].join('\n')}
+${[...staticUrls, ...scholarshipUrls, ...articleUrls, ...setUrls, ...jobUrls].join('\n')}
 </urlset>`
 
   return new NextResponse(xml, {

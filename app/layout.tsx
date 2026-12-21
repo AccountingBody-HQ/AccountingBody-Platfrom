@@ -20,6 +20,7 @@ import VercelStatistics from '@/components/VercelStatistics'
 import ScrollToTop from '@/components/ScrollToTop'
 import RouteProgressBar from '@/components/RouteProgressBar'
 import Script from 'next/script'
+import { forBrand, readPublishedScholarships } from '@/lib/scholarships-public'
 // The site fonts are served from this site. The two files that render the html tag (this
 // one and app/global-error.tsx) import them, and never by @import in app/globals.css: when an imported
 // stylesheet cannot load, the browser marks the whole importing stylesheet as failed, and React
@@ -108,11 +109,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // corrected this after the footer was found showing the set count
   // (181, "100+") under a "Practice Questions" label that actually claims
   // individual questions.
-  const [jobCount, articleCount, questionCount, examBodies] = await Promise.all([
+  const [jobCount, articleCount, questionCount, examBodies, scholarships] = await Promise.all([
     getCachedBrowsableJobsCount(platform),
     getCachedPublishedArticleCount(platform),
     getCachedPublishedQuestionCount(),
     getShownExamBodies(),
+    readPublishedScholarships(),
   ])
   // QF-4a part 2: only the public fields go to the (client) footer.
   const footerQualifications = publicQualificationRows(examBodies)
@@ -157,6 +159,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             articleCount={articleCount}
             questionCount={questionCount}
             qualifications={footerQualifications}
+            scholarshipsShown={forBrand(scholarships.list, isEthioTax).length > 0}
           />
           <ScrollToTop />
           <VercelStatistics />

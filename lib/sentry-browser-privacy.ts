@@ -56,6 +56,7 @@ export const PUBLIC_PAGE_SEGMENTS: readonly string[] = [
   'mock-exams',
   'practice-questions',
   'privacy-policy',
+  'scholarships',
   'search',
   'sitemap.xml',
   'sitemaps',
