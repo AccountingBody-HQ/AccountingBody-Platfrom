@@ -5,6 +5,10 @@ import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { StatusBadge, DeleteButton, ReplyButton, NotesField } from '@/components/roodber8/AdminActions'
 import { HelpCircle, Mail, Search } from 'lucide-react'
+import Link from 'next/link'
+import { ADMIN_COLORS } from '@/lib/admin-theme'
+import { MATCH_LIMIT, MATCH_WORDS, matchMembers, requestFacts, type MemberRow } from '@/lib/network-match'
+import { londonDay } from '@/lib/network-verification'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,6 +33,26 @@ async function getSubmissions(filters: { safeSearch?: string; serviceType?: stri
   }
 }
 
+// VP-2: the approved network members, read once for the whole screen. All sites on
+// purpose: the network is one, whichever site a member applied through. A failed
+// read is said on the screen itself, never shown as "no member".
+async function getApprovedMembers(): Promise<{ members: MemberRow[]; failed: boolean }> {
+  noStore()
+  const supabase = getServerSupabase('admin')
+  const { data, error } = await supabase.from('firms_applications')
+    .select('id, firm_name, contact_name, firm_type, message, status, verified_on').eq('status', 'approved').limit(1000)
+  if (error || !Array.isArray(data)) return { members: [], failed: true }
+  return { members: data as MemberRow[], failed: false }
+}
+
+const MATCH_BADGE = {
+  verified: { label: MATCH_WORDS.verified,    color: ADMIN_COLORS.info,      bg: ADMIN_COLORS.infoBg },
+  due:      { label: MATCH_WORDS.due,         color: ADMIN_COLORS.warning,   bg: ADMIN_COLORS.warningBg },
+  none:     { label: MATCH_WORDS.notVerified, color: ADMIN_COLORS.textMuted, bg: ADMIN_COLORS.border },
+} as const
+
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
+
 async function getServiceTypes(platform: string = 'ab') {
   noStore()
   const supabase = getServerSupabase('admin')
@@ -49,10 +73,12 @@ export default async function SubmissionsPage({
   const status      = sp.status ?? ''
   const platform    = sp.platform ?? 'ab'
 
-  const [{ helpRequests, contactSubmissions }, serviceTypes] = await Promise.all([
+  const [{ helpRequests, contactSubmissions }, serviceTypes, network] = await Promise.all([
     getSubmissions({ safeSearch, serviceType, status, platform }),
     getServiceTypes(platform),
+    getApprovedMembers(),
   ])
+  const today = londonDay()
 
   const helpCsvRows = helpRequests.map((r: any) => [
     r.name ?? '', r.email ?? '', r.phone ?? '', r.service_type ?? '',
@@ -153,6 +179,8 @@ export default async function SubmissionsPage({
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
             {helpRequests.map((item: any) => {
+              const asked = requestFacts(item.message)
+              const matches = network.failed ? null : matchMembers(item.service_type, network.members, today)
               return (
                 <div key={item.id} className="px-6 py-4 hover:bg-white/[0.01] transition-colors">
                   <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -171,10 +199,40 @@ export default async function SubmissionsPage({
                         <a href={'mailto:' + item.email} style={{ color: '#60a5fa' }}>{item.email ?? '—'}</a>
                         {item.phone && <span>{item.phone}</span>}
                         <span>{item.created_at ? new Date(item.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
+                        {asked.country && <span>{MATCH_WORDS.country}: {asked.country}</span>}
+                        {asked.language && <span>{MATCH_WORDS.language}: {asked.language}</span>}
                       </div>
-                      {item.message && (
-                        <p className="text-sm leading-relaxed" style={{ color: '#64748b' }}>{item.message}</p>
+                      {asked.text && (
+                        <p className="text-sm leading-relaxed" style={{ color: '#64748b' }}>{asked.text}</p>
                       )}
+                      {/* VP-2: who in the network offers this service (admin only) */}
+                      <div className="mt-3" data-match={item.id}>
+                        <p className="text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: ADMIN_COLORS.textDim }}>{MATCH_WORDS.heading}</p>
+                        {network.failed ? (
+                          <p className="text-xs" role="alert" style={{ color: ADMIN_COLORS.warning }}>{MATCH_WORDS.failed}</p>
+                        ) : matches === null ? (
+                          <p className="text-xs" style={{ color: ADMIN_COLORS.textMuted }}>{MATCH_WORDS.unknownService}</p>
+                        ) : matches.length === 0 ? (
+                          <p className="text-xs" style={{ color: ADMIN_COLORS.textMuted }}>{MATCH_WORDS.none}</p>
+                        ) : (
+                          <ul className="flex flex-wrap gap-2">
+                            {matches.slice(0, MATCH_LIMIT).map(m => (
+                              <li key={m.id}>
+                                <Link href={'/roodber8/jobs-firms?status=approved&search=' + encodeURIComponent(m.name.replace(/[,()]/g, ' '))}
+                                  className={'inline-flex items-center gap-2 rounded-lg px-2.5 py-1 text-xs ' + FOCUS}
+                                  style={{ background: ADMIN_COLORS.card, border: '1px solid ' + ADMIN_COLORS.borderLight, color: ADMIN_COLORS.text, outlineColor: ADMIN_COLORS.gold }}>
+                                  <span className="font-semibold">{m.name}</span>
+                                  {m.location && <span style={{ color: ADMIN_COLORS.textMuted }}>{m.location}</span>}
+                                  <span className="font-bold px-1.5 py-0.5 rounded" style={{ background: MATCH_BADGE[m.state].bg, color: MATCH_BADGE[m.state].color }}>{MATCH_BADGE[m.state].label}</span>
+                                </Link>
+                              </li>
+                            ))}
+                            {matches.length > MATCH_LIMIT && (
+                              <li className="text-xs self-center" style={{ color: ADMIN_COLORS.textMuted }}>{MATCH_WORDS.more(matches.length - MATCH_LIMIT)}</li>
+                            )}
+                          </ul>
+                        )}
+                      </div>
                       <NotesField id={item.id} table="help_requests" initialNotes={item.notes} />
                     </div>
                     <div className="flex items-center gap-2 shrink-0">

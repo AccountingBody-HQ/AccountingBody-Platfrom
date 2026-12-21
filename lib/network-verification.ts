@@ -29,6 +29,7 @@ export const VERIFICATION_WORDS = {
   onlyApproved: 'Only an approved application can be marked as verified.',
   notFound: 'Not found. Nothing was changed.',
   counter: 'Verified',
+  dueCount: (n: number) => `${n} re-check due`,
   filter: 'Approved, not verified',
 } as const
 

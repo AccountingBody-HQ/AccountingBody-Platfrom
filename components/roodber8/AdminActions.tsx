@@ -32,9 +32,11 @@ interface StatusBadgeProps {
   id: string
   table: string
   currentStatus: string
+  /** Called with the new status once it is saved. */
+  onChange?: (status: string) => void
 }
 
-export function StatusBadge({ id, table, currentStatus }: StatusBadgeProps) {
+export function StatusBadge({ id, table, currentStatus, onChange }: StatusBadgeProps) {
   const [status, setStatus]   = useState(currentStatus ?? 'open')
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState(false)
@@ -67,6 +69,7 @@ export function StatusBadge({ id, table, currentStatus }: StatusBadgeProps) {
         setTimeout(() => setError(false), 3000)
       } else {
         setStatus(newStatus)
+        onChange?.(newStatus)
         if (table === 'firms_applications' && (newStatus === 'approved' || newStatus === 'rejected')) {
           try {
             const notifyRes = await adminFetch('/api/roodber8/notify-firm', {
@@ -424,7 +427,7 @@ export function VerificationBlock({ id, value, onChange }: { id: string; value: 
     }
   }
 
-  const input = 'w-full rounded-xl px-3 py-2 text-sm focus:outline-none'
+  const input = 'w-full rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
   const inputStyle = { background: '#111827', border: '1px solid #1f2937', color: '#e2e8f0' }
   const label = 'block text-xs font-semibold mb-1'
 
@@ -474,7 +477,9 @@ export function VerificationBlock({ id, value, onChange }: { id: string; value: 
 export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
   const [expanded, setExpanded] = useState(false)
   const [verification, setVerification] = useState<Verification>({ on: item.verified_on ?? null, body: item.verified_body ?? '', evidence: item.verified_evidence ?? '' })
-  const verifyState = verificationState({ status: item.status, verified_on: verification.on }, londonDay())
+  // The status as last saved from this card, so the badge and the block follow a change at once (VP-2).
+  const [status, setStatus] = useState(item.status)
+  const verifyState = verificationState({ status, verified_on: verification.on }, londonDay())
 
   const msg = item.message ?? ''
   const locationMatch = msg.match(/Location: ([^\n]+)/)
@@ -514,7 +519,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
               ? <span className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ background: 'rgba(26,71,49,0.3)', color: '#34d399', border: '1px solid rgba(26,71,49,0.6)' }}>ET</span>
               : <span className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ background: 'rgba(37,99,235,0.15)', color: '#93c5fd', border: '1px solid rgba(37,99,235,0.5)' }}>AB</span>
             }
-            <StatusBadge id={item.id} table="firms_applications" currentStatus={item.status ?? 'pending'} />
+            <StatusBadge id={item.id} table="firms_applications" currentStatus={item.status ?? 'pending'} onChange={setStatus} />
             {verifyState !== 'none' && (
               <span className="text-xs font-bold px-2 py-0.5 rounded-lg"
                 style={{ background: VERIFY_BADGE[verifyState].bg, color: VERIFY_BADGE[verifyState].color, border: `1px solid ${VERIFY_BADGE[verifyState].border}` }}>
@@ -620,7 +625,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
           )}
 
           {/* Verification: approved applications only */}
-          {item.status === 'approved' && <VerificationBlock id={item.id} value={verification} onChange={setVerification} />}
+          {status === 'approved' && <VerificationBlock id={item.id} value={verification} onChange={setVerification} />}
 
           {/* Internal notes */}
           <div className="pt-3 border-t" style={{ borderColor: '#1a2238' }}>
