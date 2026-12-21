@@ -2,10 +2,10 @@
 // fingerprint in the daily check, the near-key-date schedule, what is
 // recorded, the "Official page changed" reason and how an approved check
 // clears it. No network, no database.
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
-  PAGE_MAX_BYTES, checkPage, nearDue, nextRecord, pageFingerprint, realLinkDeps, runLinkCheck, type CheckStore, type DueRow, type LinkDeps, type LinkRecord, type NearDue,
+  checkPage, nearDue, nextRecord, pageFingerprint, runLinkCheck, type CheckStore, type DueRow, type LinkDeps, type LinkRecord, type NearDue,
 } from '@/lib/scholarships-check'
 import { attentionReasons } from '@/lib/scholarships-attention'
 
@@ -46,26 +46,7 @@ describe('the official page is read; other links are only tried', () => {
     expect(await checkPage('https://a.org/gone', d)).toStrictEqual({ outcome: 'broken', fingerprint: null })
     expect(await checkPage('https://a.org/q', net({ 'https://a.org/q': { status: 200 } }))).toStrictEqual({ outcome: 'ok', fingerprint: null })
   })
-  it('the real request reads an HTML answer only when asked, at most the cap; never a non-HTML one', async () => {
-    const big = 'a'.repeat(PAGE_MAX_BYTES + 50_000)
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(`<p>${big}</p>`, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })))
-    try {
-      const r = await realLinkDeps.request(new URL('https://a.org/p'), true)
-      expect(r.status).toBe(200)
-      expect(typeof r.text).toBe('string')
-      expect((r.text ?? '').length).toBeLessThanOrEqual(PAGE_MAX_BYTES)
-      expect((r.text ?? '').startsWith('<p>aaa')).toBe(true)
-      expect(await realLinkDeps.request(new URL('https://a.org/p'))).toStrictEqual({ status: 200, location: null })
-    } finally {
-      vi.unstubAllGlobals()
-    }
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('%PDF', { status: 200, headers: { 'content-type': 'application/pdf' } })))
-    try {
-      expect(await realLinkDeps.request(new URL('https://a.org/f.pdf'), true)).toStrictEqual({ status: 200, location: null })
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
+  // The real request's own tests moved to lib/sc5b-two.test.ts with SC-5b (the request is now pinned to the checked address).
 })
 
 describe('what is recorded', () => {
@@ -89,7 +70,7 @@ describe('what is recorded', () => {
     expect(d.asked).toContainEqual(['https://a.org/p', true])
     expect(d.asked).toContainEqual(['https://a.org/apply', false])
     expect(saved['id-1']).toStrictEqual({ link_ok: true, link_fail_count: 0, link_checked_at: '2027-01-05T04:23:00.000Z', page_fingerprint: pageFingerprint('<p>New dates</p>') })
-    expect(near[0]).toStrictEqual({ before: '2026-12-29T04:23:00.000Z', today: '2027-01-05', deadlineUntil: '2027-02-19', month: 1 })
+    expect(near[0]).toStrictEqual({ before: '2026-12-29T04:23:00.000Z', today: '2027-01-05', deadlineUntil: '2027-02-19', month: 1, noPrintBefore: '2027-01-02T04:23:00.000Z' })
   })
 })
 

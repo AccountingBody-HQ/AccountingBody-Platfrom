@@ -11,11 +11,11 @@ import { Sparkles } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { ADMIN_COLORS } from '@/lib/admin-theme'
-import { SCHOLARSHIP_REGIONS, type Scholarship, type ScholarshipRegion } from '@/lib/scholarships-rules'
+import { SCHOLARSHIP_REGIONS, isHttpsUrl, type Scholarship, type ScholarshipRegion } from '@/lib/scholarships-rules'
 import { SCHOLARSHIPS_WORDING as W } from '@/lib/scholarships-wording'
 import { attentionReasons, londonDate } from '@/lib/scholarships-attention'
 import {
-  REVIEW_BATCH, fieldLabel, findMissingPrompt, jsonObjectIn, notAnswered, parseMissing, parseReview, reviewPrompt,
+  REVIEW_BATCH, fieldLabel, findMissingPrompt, jsonObjectIn, notAnswered, officialCheck, parseMissing, parseReview, reviewPrompt,
   type MissingCard, type ReviewCard,
 } from '@/lib/scholarships-review'
 import { OFFICIAL_SOURCES } from '@/lib/scholarships-sources'
@@ -57,15 +57,26 @@ export default function ScholarshipsReview({ apiUrl, list, onChanged }: Props) {
   const [busy, setBusy] = useState(false)
   const today = londonDate()
 
-  async function copy(text: string, message: string) {
-    await navigator.clipboard.writeText(text)
+  // SC-5b: a browser may refuse the copy (the page is not in front, or copying is not allowed); say so instead of failing silently.
+  async function copy(text: string, message: string): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      setNote(''); setError(W.review.copyRefused)
+      return false
+    }
     setNote(message); setError('')
+    return true
   }
   async function copyReview() {
     const b = reviewBatch(list, region, today)
     if (b.length === 0) { setNote(''); setError(W.review.nothingToReview); return }
-    setBatch(b.map(s => s.slug))
-    await copy(reviewPrompt(b, today), W.review.copiedReview(b.length))
+    if (await copy(reviewPrompt(b, today), W.review.copiedReview(b.length))) setBatch(b.map(s => s.slug))
+  }
+  /** SC-5b: an address Claude gave is shown as a link only when it is an https page of the listing's own official website; otherwise as plain text. */
+  function isOfficialLink(slug: string, url: string): boolean {
+    const listing = list.find(s => s.slug === slug)
+    return listing !== undefined && officialCheck(listing)(url)
   }
   async function copyFind() {
     if (!findRegion) return
@@ -195,7 +206,7 @@ export default function ScholarshipsReview({ apiUrl, list, onChanged }: Props) {
                   <div className="mt-2">
                     <p className="text-xs font-semibold" style={C.muted}>{W.review.evidence}</p>
                     <ul className="text-xs mt-1 space-y-1">
-                      {c.evidence.map(e => <li key={e.url} className="break-words"><a href={e.url} target="_blank" rel="noopener noreferrer" style={C.gold}>{e.url}</a>{e.note && <span style={C.muted}> — {e.note}</span>}</li>)}
+                      {c.evidence.map(e => <li key={e.url} className="break-words">{isOfficialLink(c.slug, e.url) ? <a href={e.url} target="_blank" rel="noopener noreferrer" style={C.gold}>{e.url}</a> : <span className="text-white">{e.url}</span>}{e.note && <span style={C.muted}> — {e.note}</span>}</li>)}
                     </ul>
                   </div>
                 )}
@@ -231,7 +242,7 @@ export default function ScholarshipsReview({ apiUrl, list, onChanged }: Props) {
                 <li key={key} className="px-4 py-3" style={C.row}>
                   <p className="text-sm font-semibold text-white">{m.draft.title || m.draft.slug}</p>
                   <p className="text-xs mt-1" style={C.muted}>{[m.draft.provider, m.draft.destinationRegion ? W.regions[m.draft.destinationRegion] : '', m.draft.funding ? W.funding[m.draft.funding] : ''].filter(Boolean).join(' · ')}</p>
-                  <p className="text-xs mt-1 break-words"><a href={m.draft.officialUrl} target="_blank" rel="noopener noreferrer" style={C.gold}>{m.draft.officialUrl}</a></p>
+                  <p className="text-xs mt-1 break-words">{isHttpsUrl(m.draft.officialUrl) ? <a href={m.draft.officialUrl} target="_blank" rel="noopener noreferrer" style={C.gold}>{m.draft.officialUrl}</a> : <span className="text-white">{m.draft.officialUrl}</span>}</p>
                   {m.duplicateOf && <p className="text-xs px-3 py-2 rounded-lg mt-2" style={C.warning}>{W.review.duplicate(m.duplicateOf)}</p>}
                   {m.dropped > 0 && <p className={`${HELP} mt-1`} style={C.muted}>{W.review.sourcesDropped(m.dropped)}</p>}
                   {m.problems.length > 0 && (

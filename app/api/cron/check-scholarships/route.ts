@@ -25,8 +25,9 @@ function databaseStore(): CheckStore {
   return {
     due: async (before, limit, near) => {
       // SC-5 (D724): near a key date (a deadline within 45 days, or the usual opening month) a listing is due again after 7 days.
+      // SC-5b: a listing whose official page has no fingerprint yet is due again after 3 days.
       const nearRule = near
-        ? `,and(link_checked_at.lt.${near.before},deadline.gte.${near.today},deadline.lte.${near.deadlineUntil}),and(link_checked_at.lt.${near.before},usual_open_month.eq.${near.month})`
+        ? `,and(link_checked_at.lt.${near.before},deadline.gte.${near.today},deadline.lte.${near.deadlineUntil}),and(link_checked_at.lt.${near.before},usual_open_month.eq.${near.month}),and(page_fingerprint.is.null,link_checked_at.lt.${near.noPrintBefore})`
         : ''
       const { data, error } = await supabase
         .from('scholarships')
@@ -42,9 +43,11 @@ function databaseStore(): CheckStore {
           : [])
     },
     // Only the link-check record changes: never the status, the text, the dates or the change time.
+    // SC-5b: false when no listing was changed (unpublished or removed during the run).
     record: async (id, values) => {
-      const { error } = await supabase.from('scholarships').update(values).eq('id', id).eq('status', 'published')
+      const { data, error } = await supabase.from('scholarships').update(values).eq('id', id).eq('status', 'published').select('id')
       if (error) throw error
+      return Array.isArray(data) && data.length > 0
     },
   }
 }
@@ -65,9 +68,21 @@ async function weeklyReminder(now: Date): Promise<ReminderOutcome> {
     return 'failed'
   }
   const list = (data as unknown[]).map(scholarshipFromRow).filter((x): x is Scholarship => x !== null)
-  const mail = reminderEmail(list, londonDate(now))
+  const today = londonDate(now)
+  const mail = reminderEmail(list, today)
   if (!mail) return 'none-due'
-  return (await sendReminder(mail)) ? 'sent' : 'failed'
+  return (await sendReminder(mail, today)) ? 'sent' : 'failed'
+}
+
+/** SC-5b: whatever happens in the reminder, the link check's own answer stands. */
+async function safeReminder(now: Date): Promise<ReminderOutcome> {
+  try {
+    return await weeklyReminder(now)
+  } catch (err: unknown) {
+    console.error(`cron/check-scholarships: reminder failed (${errorCode(err) ?? 'no code'})`)
+    reportServerError('scholarship reminder failed', new Error('scholarship reminder failed'), { area: 'cron' })
+    return 'failed'
+  }
 }
 
 // SC-4: the daily link check of the published scholarships (lib/scholarships-check.ts).
@@ -92,7 +107,7 @@ export async function GET(req: NextRequest) {
       console.error('cron/check-scholarships: most links looked broken at once; nothing recorded')
       reportServerError('scholarship link check suspect run', new Error('scholarship link check suspect run'), { area: 'cron' })
     }
-    return NextResponse.json({ ...result, reminder: await weeklyReminder(new Date()) })
+    return NextResponse.json({ ...result, reminder: await safeReminder(new Date()) })
   } catch (err: unknown) {
     const code = errorCode(err)
     console.error(`cron/check-scholarships: fatal error (${code ?? 'no code'})`)

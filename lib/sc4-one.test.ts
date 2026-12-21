@@ -44,8 +44,8 @@ vi.mock('@/lib/supabase-server', () => ({
 }))
 
 import {
-  LINK_CONTROL_HOST, LINK_SUSPECT_MIN, LINK_BATCH, LINK_BUDGET_MS, LINK_MAX_HOPS, LINK_RECHECK_DAYS, LINK_USER_AGENT, checkLink, isPrivateAddress, linkTargets, listingLinkOk, nextRecord,
-  realLinkDeps, runLinkCheck, safeLinkUrl, type CheckStore, type DueRow, type LinkDeps, type LinkRecord,
+  LINK_CONTROL_HOST, LINK_SUSPECT_MIN, LINK_BATCH, LINK_BUDGET_MS, LINK_MAX_HOPS, LINK_RECHECK_DAYS, checkLink, isPrivateAddress, linkTargets, listingLinkOk, nextRecord,
+  runLinkCheck, safeLinkUrl, type CheckStore, type DueRow, type LinkDeps, type LinkRecord,
 } from '@/lib/scholarships-check'
 import { attentionReasons, linkCheckHealth, londonDate, londonDateOf, monthsBefore } from '@/lib/scholarships-attention'
 import { londonToday } from '@/lib/scholarships-public'
@@ -132,25 +132,7 @@ describe('one link', () => {
     expect(await checkLink('https://a.org/k1', d)).toBe('ok')        // 5 hops
     expect(await checkLink('https://a.org/l0', d)).toBe('unknown')   // 6 hops: stopped
   })
-  it('the real request: one GET, redirects not followed, no cookies, an honest name, the body never read', async () => {
-    const cancel = vi.fn(async () => {})
-    const fetchMock = vi.fn(async () => ({ status: 301, headers: new Headers({ location: '/x' }), body: { cancel } }))
-    vi.stubGlobal('fetch', fetchMock)
-    try {
-      expect(await realLinkDeps.request(new URL('https://a.org/p'))).toStrictEqual({ status: 301, location: '/x' })
-      const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit & { headers: Record<string, string> }
-      expect(init.method).toBe('GET')
-      expect(init.redirect).toBe('manual')
-      expect(init.credentials).toBe('omit')
-      expect(init.cache).toBe('no-store')
-      expect(init.headers['User-Agent']).toBe(LINK_USER_AGENT)
-      expect(Object.keys(init.headers).some(k => /cookie|authorization/i.test(k))).toBe(false)
-      expect(init.signal).toBeInstanceOf(AbortSignal)
-      expect(cancel).toHaveBeenCalledTimes(1)
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
+  // The real request's own test moved to lib/sc5b-two.test.ts with SC-5b (the request is now pinned to the checked address).
 })
 
 describe('what is recorded for a listing', () => {

@@ -65,19 +65,35 @@ export function reminderEmail(list: readonly Scholarship[], today: string): Remi
   return { subject, text, html, count }
 }
 
-export type SendMail = (mail: ReminderMail) => Promise<boolean>
+export type SendMail = (mail: ReminderMail, day?: string) => Promise<boolean>
 
-/** Sends the mail to the admin address through Resend; true only when it was really sent (never throws). */
-export const sendReminder: SendMail = async mail => {
+/** SC-5b: the mail provider's once-only key for a day's reminder (London date, YYYY-MM-DD). */
+export function reminderKey(day: string): string {
+  return `scholarship-reminder/${day}`
+}
+
+/** The provider's answers that mean "this day's reminder was already taken": not a failure. */
+const ALREADY_TAKEN = new Set(['invalid_idempotent_request', 'concurrent_idempotent_requests'])
+
+/**
+ * Sends the mail to the admin address through Resend; true only when it was
+ * really sent (never throws). SC-5b: with `day`, the provider is given a
+ * once-only key for that day (kept by it for 24 hours), so a second call the
+ * same day sends nothing; that second call also answers true.
+ */
+export const sendReminder: SendMail = async (mail, day) => {
   try {
     const resend = new Resend(process.env.RESEND_API_KEY)
-    const result = await resend.emails.send({
+    const message = {
       from: `${AB_BRAND_NAME} <noreply@accountingbody.com>`,
       to: process.env.ADMIN_EMAIL || 'info@accountingbody.com',
       subject: mail.subject,
       text: mail.text,
       html: mail.html,
-    })
+    }
+    const result = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? await resend.emails.send(message, { idempotencyKey: reminderKey(day) }) : await resend.emails.send(message)
+    const name = result?.error?.name
+    if (day && typeof name === 'string' && ALREADY_TAKEN.has(name)) return true
     return checkEmailSend(result, 'scholarship reminder')
   } catch {
     return checkEmailSend(null, 'scholarship reminder')
