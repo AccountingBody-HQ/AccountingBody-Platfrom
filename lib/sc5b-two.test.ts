@@ -125,8 +125,8 @@ describe('SC-5b: the request goes to the checked address', () => {
   })
   it('the check hands the request exactly the addresses it looked up', () => {
     const src = readFileSync('lib/scholarships-check.ts', 'utf8')
-    expect(src).toContain('answer = await deps.request(url, read, addresses)')
-    expect(src).toContain('request: (url, read = false, addresses = []) => pinnedRequest(url, read, addresses)')
+    expect(src).toContain('answer = await deps.request(url, read, addresses, signal)')
+    expect(src).toContain('request: (url, read = false, addresses = [], signal) => pinnedRequest(url, read, addresses, undefined, signal)')
     expect(src).not.toContain('fetch(')
   })
 })

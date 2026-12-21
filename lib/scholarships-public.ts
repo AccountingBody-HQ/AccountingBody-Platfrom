@@ -60,6 +60,25 @@ export const readPublishedScholarships = cache(async (): Promise<PublishedRead> 
   }
 })
 
+/**
+ * SC-5c: address parts that were corrected (old -> the listing's address now).
+ * CLAUDE.md §6: a published address changes only with a permanent forward.
+ */
+export const MOVED_LISTINGS: Readonly<Record<string, string>> = {
+  'marie-sk-odowska-curie-actions-msca-postdoctoral-fellowships': 'marie-sklodowska-curie-actions-msca-postdoctoral-fellowships',
+}
+
+/**
+ * Where a request for a corrected address goes: the new address part, only when
+ * no published listing has the asked one any more and the new one is published
+ * (so the forward never points at a missing page). Null otherwise.
+ */
+export function movedListing(slug: string, list: readonly Scholarship[]): string | null {
+  const to = Object.prototype.hasOwnProperty.call(MOVED_LISTINGS, slug) ? MOVED_LISTINGS[slug] : undefined
+  if (!to || list.some(s => s.slug === slug)) return null
+  return list.some(s => s.slug === to) ? to : null
+}
+
 /** Whether the brand has at least one listing to show: every entry point (menu, home, footer) appears only then (D680). Never throws. */
 export async function scholarshipsShown(isEthioTax: boolean): Promise<boolean> {
   const { list } = await readPublishedScholarships()
@@ -238,6 +257,53 @@ export function applyHubFilters(list: readonly Scholarship[], f: HubFilters): Sc
 }
 
 export const hasFilters = (f: HubFilters) => Boolean(f.destination || f.level || f.funding || f.from)
+
+// ── Pages of results (SC-5c, D745/D746): plain links, nothing is stored ─────
+
+export const SCHOLARSHIPS_PER_PAGE = 12
+
+/** The address's page number: a whole number from 1; anything else is page 1. */
+export function parsePage(sp: Record<string, string | string[] | undefined>): number {
+  const v = one(sp.page)
+  return /^[1-9][0-9]{0,3}$/.test(v) ? Number(v) : 1
+}
+
+export type ResultsPage<T> = { items: T[]; page: number; pages: number; first: number; last: number; total: number }
+
+/** One page of a list. A page past the end is the last page; an empty list is page 1 of 1. */
+export function pageOf<T>(list: readonly T[], page: number, per: number = SCHOLARSHIPS_PER_PAGE): ResultsPage<T> {
+  const total = list.length
+  const pages = Math.max(1, Math.ceil(total / per))
+  const p = Math.min(Math.max(1, Math.floor(page) || 1), pages)
+  const start = (p - 1) * per
+  const items = list.slice(start, start + per)
+  return { items, page: p, pages, first: total === 0 ? 0 : start + 1, last: start + items.length, total }
+}
+
+/** A list address that keeps the level / funding / country filters (the destination lives in the path). */
+export function listHref(path: string, f: Pick<HubFilters, 'level' | 'funding' | 'from'>, page: number = 1): string {
+  const q = new URLSearchParams()
+  if (f.level) q.set('level', f.level)
+  if (f.funding) q.set('funding', f.funding)
+  if (f.from) q.set('from', f.from)
+  if (page > 1) q.set('page', String(page))
+  const s = q.toString()
+  return s ? `${path}?${s}` : path
+}
+
+/** The page numbers a pager shows: first, last, the current one and its neighbours; 'gap' where numbers are left out. */
+export function pagerItems(page: number, pages: number): (number | 'gap')[] {
+  const keep = new Set<number>([1, pages, page - 1, page, page + 1].filter(n => n >= 1 && n <= pages))
+  if (pages <= 7) for (let n = 1; n <= pages; n++) keep.add(n)
+  const out: (number | 'gap')[] = []
+  let prev = 0
+  for (const n of Array.from(keep).sort((a, b) => a - b)) {
+    if (n - prev > 1) out.push('gap')
+    out.push(n)
+    prev = n
+  }
+  return out
+}
 
 // ── Entry points (D680, D681, D686): only with listings for the brand ───────
 

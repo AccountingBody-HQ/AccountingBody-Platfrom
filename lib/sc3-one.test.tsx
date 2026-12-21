@@ -214,7 +214,7 @@ describe('the hub /scholarships', () => {
     expect((await hubMeta()).alternates?.canonical).toBe('https://ethiotax.com/scholarships')
   })
   it('a filter with no match, no listing yet, a failed read: a plain message, kept out of search while empty', async () => {
-    expect(await html(HubPage({ searchParams: Promise.resolve({ destination: 'canada' }) }))).toContain('No scholarships match these filters')
+    expect(await html(HubPage({ searchParams: Promise.resolve({ level: 'diploma' }) }))).toContain('No scholarships match these filters')
     H.rows = []
     expect(await html(HubPage({ searchParams: Promise.resolve({}) }))).toContain('New scholarships are on their way')
     expect((await hubMeta()).robots).toStrictEqual({ index: false, follow: true })

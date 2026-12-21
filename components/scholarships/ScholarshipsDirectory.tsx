@@ -2,18 +2,31 @@
 // (/scholarships) and the destination pages (/scholarships/destination/<region>).
 // The filters are a plain GET form (no script, no device storage, nothing
 // stored); the page reads them from the address and renders on the server.
+// SC-5c (D745, D746): the destinations are one bar of pills at the top of both
+// kinds of page ("All destinations" first, the current one marked), a result
+// line with the ways back, and pages of results as plain links.
 import Link from 'next/link'
 import type { Scholarship, ScholarshipRegion } from '@/lib/scholarships-rules'
 import { SCHOLARSHIP_FUNDING, SCHOLARSHIP_LEVELS } from '@/lib/scholarships-rules'
 import { EmptyState } from '@/components/page/EmptyState'
 import { ScholarshipCard } from '@/components/scholarships/ScholarshipCard'
 import {
-  FUNDING_LABEL, LEVEL_LABEL, REGION_LABEL, countryName, hasFilters, regionPath, type HubFilters,
+  FUNDING_LABEL, LEVEL_LABEL, REGION_IN_SENTENCE, REGION_LABEL, SCHOLARSHIPS_HUB, countryName, hasFilters, listHref, pageOf, pagerItems,
+  regionPath, type HubFilters,
 } from '@/lib/scholarships-public'
 import { ISO_COUNTRY_CODES } from '@/lib/scholarships-rules'
 
 const SELECT = 'w-full h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-navy-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950'
 const LABEL = 'block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5'
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2'
+const PILL = `inline-flex items-center h-9 px-4 rounded-full text-sm font-medium border transition-colors ${FOCUS}`
+const PILL_OFF = 'bg-white text-navy-800 border-slate-200 hover:border-navy-400 hover:text-navy-950'
+const PILL_ON = 'bg-navy-950 text-white border-navy-950'
+const STEP = `inline-flex items-center justify-center h-10 min-w-10 px-3 rounded-lg text-sm font-semibold border transition-colors ${FOCUS}`
+const STEP_OFF = 'bg-white text-navy-950 border-slate-300 hover:border-navy-400'
+const STEP_ON = 'bg-navy-950 text-white border-navy-950'
+const STEP_NONE = 'bg-slate-50 text-slate-400 border-slate-200'
+const BACK = `text-sm font-semibold text-navy-800 underline underline-offset-4 decoration-slate-300 hover:decoration-navy-800 ${FOCUS} rounded`
 
 function CapIcon() {
   return (
@@ -34,7 +47,7 @@ function allCountries(): { code: string; name: string }[] {
 }
 
 export function ScholarshipsDirectory({
-  isEthioTax, ok, all, shown, filters, today, actionPath, fixedRegion, regions,
+  isEthioTax, ok, all, shown, filters, today, actionPath, fixedRegion, regions, page = 1,
 }: {
   isEthioTax: boolean
   /** false: the read failed (a plain message, never a broken page) */
@@ -46,10 +59,12 @@ export function ScholarshipsDirectory({
   filters: HubFilters
   today: string
   actionPath: string
-  /** a destination page: the destination is fixed, so its filter is not shown */
+  /** a destination page: the destination comes from the address */
   fixedRegion?: ScholarshipRegion
-  /** the destinations that have listings for this brand (hub only) */
+  /** the destinations that have listings for this brand (the bar of pills) */
   regions: readonly ScholarshipRegion[]
+  /** the page of results asked for (from the address) */
+  page?: number
 }) {
   if (!ok) {
     return (
@@ -64,20 +79,35 @@ export function ScholarshipsDirectory({
     )
   }
   const filtered = hasFilters(filters)
+  const r = pageOf(shown, page)
+  const noun = r.total === 1 ? 'scholarship' : 'scholarships'
+  const where = fixedRegion ? ` to study in ${REGION_IN_SENTENCE[fixedRegion]}` : ''
+  const count = r.pages > 1 ? `Showing ${r.first}–${r.last} of ${r.total} ${noun}` : `${r.total} ${noun}`
+  const pageHref = (n: number) => `${listHref(actionPath, filters, n)}#results`
   return (
     <div>
+      {/* Destinations: one bar on the hub and on every destination page */}
+      {regions.length > 1 && (
+        <nav aria-label="Scholarships by destination" className="mb-6">
+          <p className={LABEL}>Study in</p>
+          <ul className="flex flex-wrap gap-2">
+            <li>
+              <Link href={listHref(SCHOLARSHIPS_HUB, filters)} aria-current={fixedRegion ? undefined : 'page'} className={`${PILL} ${fixedRegion ? PILL_OFF : PILL_ON}`}>All destinations</Link>
+            </li>
+            {regions.map(reg => (
+              <li key={reg}>
+                <Link href={listHref(regionPath(reg), filters)} aria-current={reg === fixedRegion ? 'page' : undefined} className={`${PILL} ${reg === fixedRegion ? PILL_ON : PILL_OFF}`}>
+                  {REGION_LABEL[reg]}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
       {/* Filters: a plain GET form; nothing is saved */}
       <form method="get" action={actionPath} className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 md:p-6 mb-8" aria-label="Filter scholarships">
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${isEthioTax || fixedRegion ? 'lg:grid-cols-4' : 'lg:grid-cols-5'} gap-4 items-end`}>
-          {!fixedRegion && (
-            <div>
-              <label htmlFor="sch-destination" className={LABEL}>Study in</label>
-              <select id="sch-destination" name="destination" defaultValue={filters.destination} className={SELECT}>
-                <option value="">Any destination</option>
-                {regions.map(r => <option key={r} value={r}>{REGION_LABEL[r]}</option>)}
-              </select>
-            </div>
-          )}
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${isEthioTax ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-4 items-end`}>
           <div>
             <label htmlFor="sch-level" className={LABEL}>Level</label>
             <select id="sch-level" name="level" defaultValue={filters.level} className={SELECT}>
@@ -102,37 +132,58 @@ export function ScholarshipsDirectory({
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
-            <button type="submit" className="h-11 px-4 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2">Show</button>
-            <Link href={actionPath} className="inline-flex items-center justify-center h-11 px-4 rounded-lg text-sm font-semibold border border-slate-300 text-navy-950 hover:border-navy-400 hover:text-navy-950 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2">Clear</Link>
+            <button type="submit" className={`h-11 px-4 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors ${FOCUS}`}>Show</button>
+            <Link href={actionPath} className={`inline-flex items-center justify-center h-11 px-4 rounded-lg text-sm font-semibold border border-slate-300 text-navy-950 hover:border-navy-400 hover:text-navy-950 transition-colors ${FOCUS}`}>Clear</Link>
           </div>
         </div>
       </form>
 
-      <p className="text-sm text-slate-600 mb-5" aria-live="polite">
-        {shown.length === 1 ? '1 scholarship' : `${shown.length} scholarships`}{filtered ? ' match your filters' : ''}
-      </p>
+      {/* Result line: how many, and the ways back */}
+      <div id="results" className="scroll-mt-28 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 mb-5">
+        <p className="text-sm text-slate-600" aria-live="polite">
+          <span className="font-semibold text-navy-950">{count}</span>{where}{filtered ? ' that match your filters' : ''}
+        </p>
+        {(filtered || fixedRegion) && (
+          <p className="flex flex-wrap gap-x-5 gap-y-1">
+            {filtered && <Link href={actionPath} className={BACK}>Clear filters</Link>}
+            {fixedRegion && <Link href={SCHOLARSHIPS_HUB} className={BACK}>See all destinations</Link>}
+          </p>
+        )}
+      </div>
 
-      {shown.length === 0 ? (
+      {r.total === 0 ? (
         <EmptyState icon={<CapIcon />} title="No scholarships match these filters" text="Try fewer filters, or see every scholarship."
-          action={{ label: 'See every scholarship', href: actionPath }} />
+          action={{ label: 'See every scholarship', href: SCHOLARSHIPS_HUB }} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {shown.map(s => <ScholarshipCard key={s.slug} s={s} today={today} headingLevel={2} />)}
+          {r.items.map(s => <ScholarshipCard key={s.slug} s={s} today={today} headingLevel={2} />)}
         </div>
       )}
 
-      {!fixedRegion && regions.length > 1 && (
-        <nav aria-label="Scholarships by destination" className="mt-12">
-          <h2 className="font-display text-xl text-navy-950 mb-4">Browse by destination</h2>
-          <ul className="flex flex-wrap gap-2">
-            {regions.map(r => (
-              <li key={r}>
-                <Link href={regionPath(r)} className="inline-flex items-center h-9 px-4 rounded-full text-sm font-medium bg-white text-navy-800 border border-slate-200 hover:border-navy-400 hover:text-navy-950 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2">
-                  {REGION_LABEL[r]}
-                </Link>
+      {r.pages > 1 && (
+        <nav aria-label="Pages of scholarships" className="mt-10 flex flex-col items-center gap-3">
+          <ul className="flex flex-wrap items-center justify-center gap-2">
+            <li>
+              {r.page > 1
+                ? <Link href={pageHref(r.page - 1)} rel="prev" className={`${STEP} ${STEP_OFF}`}>Previous</Link>
+                : <span aria-disabled="true" className={`${STEP} ${STEP_NONE}`}>Previous</span>}
+            </li>
+            {pagerItems(r.page, r.pages).map((n, i) => (
+              <li key={n === 'gap' ? `gap-${i}` : n}>
+                {n === 'gap'
+                  ? <span aria-hidden="true" className="px-1 text-slate-500">&hellip;</span>
+                  : n === r.page
+                    ? <span aria-current="page" className={`${STEP} ${STEP_ON}`}><span className="sr-only">Page </span>{n}</span>
+                    : <Link href={pageHref(n)} className={`${STEP} ${STEP_OFF}`}><span className="sr-only">Page </span>{n}</Link>}
               </li>
             ))}
+            <li>
+              {r.page < r.pages
+                ? <Link href={pageHref(r.page + 1)} rel="next" className={`${STEP} ${STEP_OFF}`}>Next</Link>
+                : <span aria-disabled="true" className={`${STEP} ${STEP_NONE}`}>Next</span>}
+            </li>
           </ul>
+          <p className="text-sm text-slate-600">Page {r.page} of {r.pages}</p>
         </nav>
       )}
 

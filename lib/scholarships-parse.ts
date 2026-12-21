@@ -39,8 +39,11 @@ export function organisationDomain(host: string): string | null {
   // Amazon's hosts (bucket.s3.eu-west-2.amazonaws.com …) have no fixed depth: each full host stands alone.
   if (h.endsWith('.amazonaws.com')) return h
   // blogspot.com, blogspot.co.uk, blogspot.de …: the blog's own label and everything after it.
-  const blog = labels.indexOf('blogspot')
-  if (blog >= 0 && blog < labels.length - 1) return blog >= 1 ? labels.slice(blog - 1).join('.') : null
+  // SC-5c: only when what follows the label is a plain ending (com, de) or a country's generic pair (co.uk, com.au);
+  // a host that merely has a label "blogspot" somewhere else is judged by the ordinary rules below.
+  const blog = labels.lastIndexOf('blogspot')
+  const after = blog >= 0 ? labels.slice(blog + 1) : []
+  if (after.length === 1 || (after.length === 2 && after[1].length === 2 && GENERIC_SECOND_LEVEL.has(after[0]))) return blog >= 1 ? labels.slice(blog - 1).join('.') : null
   const shared = SHARED_HOSTING.filter(sfx => h === sfx || h.endsWith('.' + sfx)).sort((a, b) => b.length - a.length)[0]
   if (shared) {
     const n = shared.split('.').length + 1

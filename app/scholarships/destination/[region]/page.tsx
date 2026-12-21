@@ -11,9 +11,10 @@ import { PageHeader } from '@/components/page/PageHeader'
 import { ScholarshipsDirectory } from '@/components/scholarships/ScholarshipsDirectory'
 import StructuredData from '@/components/StructuredData'
 import { breadcrumbSchema, webPageSchema } from '@/lib/structured-data'
+import { SCHOLARSHIP_REGIONS } from '@/lib/scholarships-rules'
 import {
   REGION_IN_SENTENCE, REGION_LABEL, SCHOLARSHIPS_HUB, applyHubFilters, byRegion, forBrand, isRegion, londonToday, parseHubFilters,
-  readPublishedScholarships, regionPath, sortForVisitors,
+  parsePage, readPublishedScholarships, regionPath, sortForVisitors,
 } from '@/lib/scholarships-public'
 
 export const dynamic = 'force-dynamic'
@@ -39,7 +40,10 @@ export default async function DestinationPage({ params, searchParams }: Props) {
   const sp = await searchParams
   const { list, ok } = await readPublishedScholarships()
   const today = londonToday()
-  const all = sortForVisitors(byRegion(forBrand(list, isEthioTax), region), today)
+  const brandList = forBrand(list, isEthioTax)
+  const all = sortForVisitors(byRegion(brandList, region), today)
+  // The destination bar (SC-5c): every destination that has a listing for this brand.
+  const regions = SCHOLARSHIP_REGIONS.filter(r => byRegion(brandList, r).length > 0)
   if (ok && all.length === 0) redirect(SCHOLARSHIPS_HUB)
   // The destination is fixed by the address.
   const filters = { ...parseHubFilters(sp, isEthioTax), destination: '' as const }
@@ -68,7 +72,7 @@ export default async function DestinationPage({ params, searchParams }: Props) {
       <section className="section bg-surface">
         <div className="container-site">
           <ScholarshipsDirectory isEthioTax={isEthioTax} ok={ok} all={all} shown={shown} filters={filters} today={today}
-            actionPath={regionPath(region)} fixedRegion={region} regions={[]} />
+            actionPath={regionPath(region)} fixedRegion={region} regions={regions} page={parsePage(sp)} />
         </div>
       </section>
     </div>

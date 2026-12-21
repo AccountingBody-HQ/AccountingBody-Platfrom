@@ -1,8 +1,9 @@
 import type { NextRequest } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
-import { handleScholarshipAdd, handleScholarshipDraft, handleScholarshipEdit, handleScholarshipsList } from '@/lib/scholarships-http'
+import { handleScholarshipAdd, handleScholarshipDelete, handleScholarshipDraft, handleScholarshipEdit, handleScholarshipsList } from '@/lib/scholarships-http'
 
-// The admin "Scholarships" screen (SC-1, D691, D692): list, add, edit and status moves; no delete (archive).
+// The admin "Scholarships" screen (SC-1, D691, D692): list, add, edit and status moves.
+// DELETE (SC-5c, D746): an ARCHIVED listing only, for good.
 // POST ?part=draft: "Draft from official page" (nothing is saved).
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -22,4 +23,9 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   if (!(await isAuthenticated(req))) return signedOutResponse()
   return handleScholarshipEdit(req)
+}
+
+export async function DELETE(req: NextRequest) {
+  if (!(await isAuthenticated(req))) return signedOutResponse()
+  return handleScholarshipDelete(req)
 }

@@ -2,7 +2,8 @@
 
 // The admin "Scholarships" screen (SC-1, D691, D692). Start from the official
 // page (AI draft or "Copy prompt"), check every line, save, then publish.
-// Nothing is deleted: a listing is archived. Words: lib/scholarships-wording.ts.
+// A listing is archived, not deleted; an archived one can be deleted for good
+// after a confirm step (SC-5c, D746). Words: lib/scholarships-wording.ts.
 import { useCallback, useEffect, useState } from 'react'
 import { GraduationCap, Plus } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
@@ -40,6 +41,8 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
   const [busy, setBusy] = useState(false)
   const [url, setUrl] = useState('')
   const [pasted, setPasted] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [listNote, setListNote] = useState('')
 
   const load = useCallback(async () => {
     const res = await adminFetch(apiUrl)
@@ -51,7 +54,7 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
 
   const set = (patch: Partial<ScholarshipInput>) => setEditing(e => (e ? { ...e, input: { ...e.input, ...patch } } : e))
   const open = (s: Scholarship | null) => {
-    setProblems([]); setNote(''); setPasted('')
+    setProblems([]); setNote(''); setPasted(''); setConfirmDelete(false); setListNote('')
     setUrl(s?.officialUrl ?? '')
     setEditing(s ? { id: s.id, status: s.status, published: Boolean(s.publishedAt), input: inputFrom(s), row: s } : { id: null, status: 'draft', published: false, input: blank(), row: null })
   }
@@ -84,6 +87,19 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
     void load()
   }
 
+  // SC-5c (D746): delete an archived listing for good (asked for twice: the button, then the confirm step).
+  async function remove() {
+    if (!editing?.id || editing.status !== 'archived') return
+    setBusy(true); setProblems([]); setNote('')
+    const res = await adminFetch(apiUrl, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id }) })
+    const body = await res.json()
+    setBusy(false)
+    if (!res.ok) { setConfirmDelete(false); setProblems([body.error]); return }
+    setListNote(W.deleting.done(editing.input.title))
+    setConfirmDelete(false); setEditing(null)
+    void load()
+  }
+
   // SC-4: what needs the admin's attention today (London date), and the daily link check's own health.
   const today = londonDate()
   const reasonsOf = (s: Scholarship) => attentionReasons(s, today)
@@ -102,6 +118,7 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
       </div>
       <p className={HELP} style={C.muted}>{W.intro}</p>
       {error && <p className="text-sm px-4 py-3 rounded-xl mb-4" style={C.danger}>{error}</p>}
+      {!editing && listNote && <p className="text-sm mb-4" style={C.successText} role="status">{listNote}</p>}
       {!editing && list !== null && health.published > 0 && (
         health.late
           ? <p className="text-sm px-4 py-3 rounded-xl mb-4" style={C.warning} role="status">{W.linkCheckLate}</p>
@@ -291,6 +308,27 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
             <span className="text-xs px-2 py-0.5" style={C.pill}>{W.status[editing.status]}</span>
             <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => { setEditing(null); void load() }}>{W.cancel}</button>
           </div>
+
+          {editing.id && editing.status === 'archived' && (
+            <section className={`${CARD} mt-8`} style={C.card} aria-labelledby="delete-listing">
+              <h2 id="delete-listing" className={HEADING}>{W.deleting.heading}</h2>
+              {!confirmDelete ? (
+                <>
+                  <p className={`${HELP} mt-1`} style={C.muted}>{W.deleting.help}</p>
+                  <button type="button" className={`${BUTTON} mt-3`} style={C.danger} disabled={busy} onClick={() => setConfirmDelete(true)}>{W.deleting.button}</button>
+                </>
+              ) : (
+                <div className="mt-3 px-4 py-3 rounded-xl" style={C.danger} role="alert">
+                  <p className="text-sm font-semibold text-white">{W.deleting.question(e.title)}</p>
+                  <p className="text-sm mt-1 text-white">{W.deleting.warning}</p>
+                  <div className="flex gap-2 flex-wrap mt-3">
+                    <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => setConfirmDelete(false)}>{W.deleting.keep}</button>
+                    <button type="button" className={BUTTON} style={C.danger} disabled={busy} onClick={() => void remove()}>{W.deleting.confirm}</button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
         </div>
       )}
     </div>

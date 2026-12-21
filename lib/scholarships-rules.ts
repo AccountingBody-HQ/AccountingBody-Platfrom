@@ -109,9 +109,16 @@ const isIn = <T extends string>(list: readonly T[], v: unknown): v is T => typeo
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 
+// Letters that have no accent to strip (NFKD leaves them whole), written the
+// usual way in plain letters, so a name such as "Skłodowska" keeps every letter.
+const PLAIN_LETTERS: Record<string, string> = {
+  'ł': 'l', 'ø': 'o', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ı': 'i',
+}
+
 /** An address part from a title: lower case, letters and digits, single hyphens, at most 90 characters. */
 export function slugify(title: string): string {
   return title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[łøđðþßæœı]/g, ch => PLAIN_LETTERS[ch] ?? ch)
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, LIMITS.slug).replace(/-+$/, '')
 }
 
