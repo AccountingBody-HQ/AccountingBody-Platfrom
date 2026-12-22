@@ -467,6 +467,8 @@ const CANADA: Country = {
 }
 
 const IFAC_AU = { label: 'IFAC member profile: Australia', url: 'https://www.ifac.org/about-ifac/membership/profile/australia' }
+// External Reporting Australia: the Financial Reporting Council, the AASB and the AUASB in one body since 1 December 2026 (D795).
+const ERA_HOME = { label: 'External Reporting Australia', url: 'https://www.era.gov.au/' }
 
 const AUSTRALIA: Country = {
   slug: 'australia',
@@ -526,8 +528,8 @@ const AUSTRALIA: Country = {
     {
       label: 'Regulator',
       summary: 'Australian Securities and Investments Commission (ASIC)',
-      text: 'The Australian Securities and Investments Commission (ASIC) registers and oversees company auditors under the Corporations Act 2001. The Financial Reporting Council (FRC) oversees how accounting and auditing standards are set.',
-      sources: [IFAC_AU],
+      text: 'The Australian Securities and Investments Commission (ASIC) registers and oversees company auditors under the Corporations Act 2001. External Reporting Australia (ERA) sets Australia\'s accounting, auditing and assurance, and sustainability reporting standards.',
+      sources: [IFAC_AU, ERA_HOME],
     },
     {
       label: 'Currency',
@@ -537,16 +539,16 @@ const AUSTRALIA: Country = {
     },
     {
       label: 'Accounting standards',
-      text: 'Australian Accounting Standards, made by the Australian Accounting Standards Board (AASB), a government agency. They incorporate IFRS Accounting Standards; entities without public accountability may report with reduced disclosures.',
+      text: 'Australian Accounting Standards, made by the Australian Accounting Standards Board (AASB), the standard-setting board within External Reporting Australia. They incorporate IFRS Accounting Standards; entities without public accountability may report with reduced disclosures.',
       sources: [
+        { label: 'External Reporting Australia: the AASB', url: 'https://www.era.gov.au/about-era/governance/boards/australian-accounting-standards-board' },
         { label: 'IFRS Foundation: use of IFRS in Australia', url: 'https://www.ifrs.org/use-around-the-world/use-of-ifrs-standards-by-jurisdiction/view-jurisdiction/australia/' },
-        IFAC_AU,
       ],
     },
     {
       label: 'Auditing standards',
-      text: 'Australian Auditing Standards, issued by the Auditing and Assurance Standards Board (AUASB) and based on the International Standards on Auditing.',
-      sources: [IFAC_AU],
+      text: 'Australian auditing and assurance standards, set by the Australian Auditing and Assurance Standards Board (AAASB), part of External Reporting Australia.',
+      sources: [{ label: 'External Reporting Australia: the AAASB', url: 'https://www.era.gov.au/about-era/governance/boards/australian-auditing-and-assurance-standards-board' }],
     },
     {
       label: 'Who may audit',
