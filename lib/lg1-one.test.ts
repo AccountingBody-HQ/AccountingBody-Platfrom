@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-// LG-1 (owner, 22 Dec 2026): the Accounting Body logo and favicon have sharp, square edges;
-// EthioTax is left exactly as it is; the approval e-mail promises only what exists.
+// LG-1 (owner, 22 Dec 2026): the Accounting Body logo has sharp, square edges; the favicon is the logo's own
+// three square navy blocks on a white circle (LG-1b); EthioTax is left exactly as it is; the approval e-mail
+// promises only what exists.
 const root = process.cwd()
 const read = (p: string) => readFileSync(join(root, p), 'utf8')
 
@@ -28,13 +29,41 @@ describe('LG-1: sharp edges for the Accounting Body logo and favicon', () => {
     expect(footer.slice(at, at + 260)).not.toMatch(/\brx=|\bry=/)
   })
 
-  it('L3: the favicon is a navy square with the three white blocks: no circle, no curve', () => {
+  it('L3: the favicon is the logo on a white circle: three square navy blocks, no rounded corner', () => {
     const icon = read('app/icon.svg')
-    expect(icon).toContain('<rect width="32" height="32" fill="#1e3a7a"/>')
-    expect(icon.match(/<rect /g)).toHaveLength(4)
-    expect(icon.match(/fill="#ffffff"/g)).toHaveLength(3)
-    expect(icon).not.toMatch(/<circle|<path|<ellipse|\brx=|\bry=/)
     expect(icon).toContain('viewBox="0 0 32 32"')
+    expect(icon.match(/<circle /g)).toHaveLength(1)
+    expect(icon).toContain('<circle cx="17" cy="17" r="15" fill="#ffffff"/>')
+    expect(icon.match(/<rect /g)).toHaveLength(3)
+    expect(icon.match(/fill="#1e3a7a"/g)).toHaveLength(3)
+    expect(icon).toContain('<g shape-rendering="crispEdges">')
+    expect(icon).not.toMatch(/<path|<ellipse|<script|<style|href|url\(|\brx=|\bry=/)
+  })
+
+  it('L7: the favicon blocks keep the logo shape, sit on whole pixels and are exactly in the middle of the circle', () => {
+    const icon = read('app/icon.svg')
+    const num = (tag: string, name: string) => Number(new RegExp(' ' + name + '="([0-9.]+)"').exec(tag)?.[1])
+    const rects = (icon.match(/<rect [^>]*>/g) ?? []).map((t) => ({ x: num(t, 'x'), y: num(t, 'y'), w: num(t, 'width'), h: num(t, 'height') }))
+    expect(rects).toEqual([
+      { x: 8, y: 8, w: 8, h: 18 },
+      { x: 18, y: 8, w: 8, h: 8 },
+      { x: 18, y: 18, w: 8, h: 8 },
+    ])
+    // a tab draws the icon at 16 pixels: every edge is an even unit of the 32-unit drawing, so none falls between pixels
+    for (const r of rects) for (const v of [r.x, r.y, r.x + r.w, r.y + r.h]) expect(v % 2).toBe(0)
+    const circle = /<circle cx="(\d+)" cy="(\d+)" r="(\d+)"/.exec(icon)
+    const [cx, cy, radius] = [Number(circle?.[1]), Number(circle?.[2]), Number(circle?.[3])]
+    const left = Math.min(...rects.map((r) => r.x)), right = Math.max(...rects.map((r) => r.x + r.w))
+    const top = Math.min(...rects.map((r) => r.y)), bottom = Math.max(...rects.map((r) => r.y + r.h))
+    expect((left + right) / 2).toBe(cx)
+    expect((top + bottom) / 2).toBe(cy)
+    // the circle is whole inside the drawing and every block corner is inside the circle
+    expect(cx - radius).toBeGreaterThanOrEqual(0)
+    expect(cx + radius).toBeLessThanOrEqual(32)
+    expect(Math.hypot(right - cx, bottom - cy)).toBeLessThan(radius)
+    // the same shape as the header logo: two equal columns, the gap between the two small blocks equals the gap between the columns
+    expect(rects[1].x - (rects[0].x + rects[0].w)).toBe(rects[2].y - (rects[1].y + rects[1].h))
+    expect(rects[0].h).toBe(rects[1].h + rects[2].h + 2)
   })
 
   it('L4: EthioTax is untouched: its icon file and its header and footer marks', () => {
@@ -51,9 +80,9 @@ describe('LG-1: sharp edges for the Accounting Body logo and favicon', () => {
   it('L6: a changed favicon has a changed address, so a browser that kept the old one fetches the new one', () => {
     // If this drawing changes, raise the number in AB_ICON_QUERY (app/layout.tsx) and re-pin both values here.
     const icon = readFileSync(join(root, 'app/icon.svg'))
-    expect(createHash('sha256').update(icon).digest('hex').slice(0, 16)).toBe('5724c0b2f6087e16')
+    expect(createHash('sha256').update(icon).digest('hex').slice(0, 16)).toBe('32df5743439d4d17')
     const layout = read('app/layout.tsx')
-    expect(layout.match(/^const AB_ICON_QUERY = '\?v=2'$/gm)).toHaveLength(1)
+    expect(layout.match(/^const AB_ICON_QUERY = '\?v=3'$/gm)).toHaveLength(1)
     expect(layout.match(/AB_ICON_QUERY/g)).toHaveLength(2)
   })
 })
