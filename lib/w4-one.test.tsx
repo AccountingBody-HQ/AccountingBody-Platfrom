@@ -76,10 +76,14 @@ beforeEach(() => {
 
 describe('lib/countries.ts helpers used by the pages', () => {
   it('names the UK as a sentence does, and Ethiopia as itself', () => {
-    expect(COUNTRIES.map(countryInSentence)).toEqual(['the United Kingdom', 'Ethiopia'])
+    expect(COUNTRIES.map(countryInSentence)).toEqual(['the United Kingdom', 'Ethiopia', 'the United States', 'Canada', 'Australia', 'Ireland'])
     expect(COUNTRIES.map(c => countryPreviewFacts(c).map(f => f.summary))).toEqual([
       ['Financial Reporting Council (FRC)', 'Pound sterling (GBP)'],
       ['Accounting and Auditing Board of Ethiopia (AABE)', 'Ethiopian birr (ETB)'],
+      ['SEC, PCAOB and state boards of accountancy', 'US dollar (USD)'],
+      ['Provincial and territorial CPA bodies; CPAB for public company audits', 'Canadian dollar (CAD)'],
+      ['Australian Securities and Investments Commission (ASIC)', 'Australian dollar (AUD)'],
+      ['Irish Auditing and Accounting Supervisory Authority (IAASA)', 'Euro (EUR)'],
     ])
     expect(COUNTRY_JOBS_SHOWN).toBe(6)
   })
@@ -90,7 +94,7 @@ describe('the hub /countries', () => {
     const ab = renderToStaticMarkup(await CountriesPage() as ReactElement)
     expect(ab.indexOf('href="/countries/united-kingdom"')).toBeGreaterThan(-1)
     expect(ab.indexOf('href="/countries/ethiopia"')).toBeGreaterThan(ab.indexOf('href="/countries/united-kingdom"'))
-    expect(shownCountries().map(c => c.slug)).toEqual(['united-kingdom', 'ethiopia'])
+    expect(shownCountries().map(c => c.slug)).toEqual(['united-kingdom', 'ethiopia', 'united-states', 'canada', 'australia', 'ireland'])
     expect(ab).toContain('Financial Reporting Council (FRC)')
     expect(ab).toContain('Accounting and Auditing Board of Ethiopia (AABE)')
     expect(ab).toContain('More countries will follow')

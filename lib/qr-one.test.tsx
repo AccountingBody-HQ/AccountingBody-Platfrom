@@ -60,6 +60,10 @@ const section = (html: string, id: string) => { const i = html.indexOf(`id="${id
 const OFFICIAL: Record<string, string[]> = {
   'united-kingdom': ['www.icaew.com', 'careers.icaew.com', 'www.accaglobal.com', 'www.aicpa-cima.com', 'www.aat.org.uk', 'www.icas.com', 'www.cipfa.org'],
   ethiopia: ['www.eticpa.et', 'aabe.gov.et'],
+  'united-states': ['nasba.org', 'www.aicpa-cima.com', 'www.imaglobal.org', 'www.irs.gov'],
+  canada: ['www.cpacanada.ca', 'www.ifac.org'],
+  australia: ['www.charteredaccountantsanz.com', 'www.cpaaustralia.com.au', 'www.publicaccountants.org.au'],
+  ireland: ['www.charteredaccountants.ie', 'www.accaglobal.com', 'www.accountingtechniciansireland.ie'],
 }
 
 beforeEach(() => {

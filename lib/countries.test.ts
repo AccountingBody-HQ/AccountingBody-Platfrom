@@ -3,8 +3,10 @@ import { COUNTRIES, countryJobsHref, countrySources, findCountry, findShownCount
 
 // Wave 4 (D336, D639–D641): the country pages' evergreen facts.
 describe('country facts (D336: evergreen, each with its source)', () => {
-  it('the first two countries: the UK and Ethiopia, both in Accounting Body\'s global Country Guide (D653)', () => {
-    expect(COUNTRIES.map(c => [c.slug, c.code, c.owner])).toStrictEqual([['united-kingdom', 'GB', 'accountingbody'], ['ethiopia', 'ET', 'accountingbody']])
+  it('the six countries, all in Accounting Body\'s global Country Guide (D653; batch 2, D777)', () => {
+    expect(COUNTRIES.map(c => [c.slug, c.code, c.owner])).toStrictEqual([['united-kingdom', 'GB', 'accountingbody'], ['ethiopia', 'ET', 'accountingbody'],
+      ['united-states', 'US', 'accountingbody'], ['canada', 'CA', 'accountingbody'], ['australia', 'AU', 'accountingbody'], ['ireland', 'IE', 'accountingbody']])
+    expect(COUNTRIES.map(c => c.jobsCountry)).toStrictEqual(['United Kingdom', 'Ethiopia', 'United States', 'Canada', 'Australia', 'Ireland'])
   })
 
   it('every fact has a label, plain text and at least one https source; every country has a read date', () => {
@@ -47,7 +49,7 @@ describe('country facts (D336: evergreen, each with its source)', () => {
   })
 
   it('shown: the global Country Guide is Accounting Body\'s, Ethiopia included (D652, D653)', () => {
-    expect(shownCountries().map(c => c.slug)).toStrictEqual(['united-kingdom', 'ethiopia'])
+    expect(shownCountries().map(c => c.slug)).toStrictEqual(['united-kingdom', 'ethiopia', 'united-states', 'canada', 'australia', 'ireland'])
     expect(COUNTRIES.every(c => c.owner === 'accountingbody')).toBe(true)
     expect(findShownCountry('ethiopia')?.name).toBe('Ethiopia')
     expect(findShownCountry('nowhere')).toBeNull()
@@ -61,5 +63,28 @@ describe('country facts (D336: evergreen, each with its source)', () => {
     expect(urls.length).toBeGreaterThanOrEqual(5)
     expect(countryJobsHref(uk)).toBe('/jobs/listings?location_country=United%20Kingdom')
     expect(countryJobsHref(findCountry('ethiopia')!)).toBe('/jobs/listings?location_country=Ethiopia')
+    expect(countryJobsHref(findCountry('united-states')!)).toBe('/jobs/listings?location_country=United%20States')
+  })
+
+  it('batch 2 (D779, D783, D787): every new country has the five key facts; the calls of the research hold', () => {
+    for (const slug of ['united-states', 'canada', 'australia', 'ireland']) {
+      const c = findCountry(slug)!
+      expect(c.facts.map(f => f.label).slice(0, 4)).toStrictEqual(['Regulator', 'Currency', 'Accounting standards', 'Auditing standards'])
+      expect(c.facts).toHaveLength(5)
+      expect(c.facts[4].label).toBe(slug === 'ireland' ? 'Who may carry out a statutory audit' : 'Who may audit')
+      expect(c.facts.filter(f => f.summary).map(f => f.label)).toStrictEqual(['Regulator', 'Currency'])
+      expect(c.readOn).toBe('22 December 2026')
+    }
+    // D685: US CPA is local on the United States page; ACCA is local on the Ireland page.
+    expect(findCountry('united-states')!.localRoute.routes.map(r => r.studySlug)).toStrictEqual(['us-cpa', undefined, undefined])
+    expect(findCountry('ireland')!.localRoute.routes.map(r => r.studySlug)).toStrictEqual([undefined, 'acca', undefined])
+    // D783: Canada's CPA card names no module, examination name or number of months (the programme changes in 2027).
+    const ca = findCountry('canada')!.localRoute.routes
+    expect(ca).toHaveLength(1)
+    expect(JSON.stringify(ca)).not.toMatch(/PEP|CFE|Common Final|months|Capstone/)
+    // D787: no CPA Ireland card (one institute with Chartered Accountants Ireland).
+    expect(JSON.stringify(findCountry('ireland')!.localRoute)).not.toMatch(/CPA Ireland|Certified Public/)
+    // D781: the page does not claim that only CPAs may sign an audit report.
+    expect(JSON.stringify(findCountry('united-states')!.facts)).not.toMatch(/\bonly\b/i)
   })
 })
