@@ -84,6 +84,11 @@ describe('country facts (D336: evergreen, each with its source)', () => {
     expect(JSON.stringify(ca)).not.toMatch(/PEP|CFE|Common Final|months|Capstone/)
     // D787: no CPA Ireland card (one institute with Chartered Accountants Ireland).
     expect(JSON.stringify(findCountry('ireland')!.localRoute)).not.toMatch(/CPA Ireland|Certified Public/)
+    // D795: Australia's standard setters are one body, External Reporting Australia, since 1 December 2026.
+    const au = JSON.stringify(findCountry('australia')!.facts)
+    expect(au).toContain('External Reporting Australia')
+    expect(au).toContain('https://www.era.gov.au/')
+    expect(au).not.toMatch(/Financial Reporting Council|AUASB|government agency/)
     // D781: the page does not claim that only CPAs may sign an audit report.
     expect(JSON.stringify(findCountry('united-states')!.facts)).not.toMatch(/\bonly\b/i)
   })
