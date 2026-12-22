@@ -31,9 +31,9 @@ import './globals.css'
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID
 const AB_URL = 'https://accountingbody.com'
 const ET_URL = 'https://ethiotax.com'
-// LG-1: browsers may keep /icon.svg for a year (it is served as a long-lived file), so a changed drawing
-// needs a changed address. Raise the number whenever app/icon.svg changes (lib/lg1-one.test.ts L6 holds the pair).
-const AB_ICON_QUERY = '?v=2'
+// LG-1: browsers keep tab icons in a store of their own and can go on showing an old drawing, so a changed
+// drawing gets a changed address. Raise the number whenever app/icon.svg changes (lib/lg1-one.test.ts L6 holds the pair).
+const AB_ICON_QUERY = '?v=3'
 
 export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers()
