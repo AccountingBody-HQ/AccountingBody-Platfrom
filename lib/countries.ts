@@ -5,6 +5,8 @@
 // helpers: no database, safe in the browser. Research notes:
 // ab-control prework/s87/w4/FACTS.md.
 
+import type { Market } from './subjects-rules'
+
 export type CountryOwner = 'accountingbody' | 'ethiotax'
 
 export interface CountrySource { label: string; url: string }
@@ -53,7 +55,7 @@ export interface Country {
   /** The jobs filter's country name (/jobs/listings?location_country=…). */
   jobsCountry: string
   /** The qualification market of lib/subjects-rules.ts, or '' (ETICPA is linked directly). */
-  market: 'uk-international' | ''
+  market: Market | ''
   facts: CountryFact[]
   /** The local qualification route (D678): an intro line and one card per route. */
   localRoute: { intro: string; routes: LocalRoute[] }
@@ -305,8 +307,350 @@ const ETHIOPIA: Country = {
   ],
 }
 
+// Batch 2 (D777, D779): the United States, Canada, Australia and Ireland. Research notes:
+// ab-control prework/s87/w4/FACTS-BATCH2.md.
+const IFAC_US = { label: 'IFAC member profile: United States', url: 'https://www.ifac.org/about-ifac/membership/profile/united-states-america' }
+const PCAOB_ABOUT = { label: 'PCAOB: about', url: 'https://pcaobus.org/about' }
+
+const UNITED_STATES: Country = {
+  slug: 'united-states',
+  name: 'United States',
+  nameInSentence: 'the United States',
+  code: 'US',
+  owner: 'accountingbody',
+  intro: 'Jobs, payroll, tax, accounting and business in the United States: local professional help, the key facts and free study, in one place.',
+  jobsCountry: 'United States',
+  market: 'us',
+  readOn: '22 December 2026',
+  localRoute: {
+    intro: 'The United States\' own routes. The CPA licence is granted state by state; the CMA and the Enrolled Agent credential are national.',
+    routes: [
+      {
+        body: 'US CPA',
+        title: 'CPA: Certified Public Accountant',
+        text: 'The US licence to practise as a public accountant, granted by a state board of accountancy.',
+        details: [
+          { label: 'Entry', text: 'Education requirements set by the state where you want to practise.' },
+          { label: 'Exams', text: 'The Uniform CPA Examination: three Core sections (Auditing and Attestation, Financial Accounting and Reporting, Taxation and Regulation) and one Discipline section of your choice.' },
+          { label: 'Experience', text: 'Accounting experience, as your state board requires.' },
+          { label: 'Licence', text: 'Certified Public Accountant (CPA), from your state board.' },
+        ],
+        officialUrl: 'https://nasba.org/licensure/gettingacpalicense/',
+        studySlug: 'us-cpa',
+        sources: [
+          { label: 'NASBA: getting a CPA licence', url: 'https://nasba.org/licensure/gettingacpalicense/' },
+          { label: 'AICPA & CIMA: the CPA Exam', url: 'https://www.aicpa-cima.com/resources/toolkit/cpa-exam' },
+        ],
+      },
+      {
+        body: 'IMA',
+        title: 'CMA: Certified Management Accountant',
+        text: 'The management accounting certification of the Institute of Management Accountants (IMA), for finance careers in business.',
+        details: [
+          { label: 'Entry', text: 'Active IMA membership, and a bachelor\'s degree or a related professional certification.' },
+          { label: 'Exams', text: 'Two parts, taken in any order.' },
+          { label: 'Experience', text: 'Two continuous years of professional experience in management accounting or financial management.' },
+          { label: 'Certification', text: 'Certified Management Accountant (CMA).' },
+        ],
+        officialUrl: 'https://www.imaglobal.org/certifications/cma/how-to',
+        sources: [{ label: 'IMA: how to earn the CMA', url: 'https://www.imaglobal.org/certifications/cma/how-to' }],
+      },
+      {
+        body: 'IRS',
+        title: 'Enrolled Agent',
+        text: 'A federal tax credential from the Internal Revenue Service (IRS). Enrolled agents may represent any taxpayer before the IRS.',
+        details: [
+          { label: 'Route', text: 'Pass the IRS\'s three-part test on individual and business tax returns, or qualify through experience as a former IRS employee.' },
+          { label: 'Ongoing', text: 'Ethical standards and continuing education.' },
+        ],
+        officialUrl: 'https://www.irs.gov/tax-professionals/enrolled-agents/enrolled-agent-information',
+        sources: [{ label: 'IRS: enrolled agent information', url: 'https://www.irs.gov/tax-professionals/enrolled-agents/enrolled-agent-information' }],
+      },
+    ],
+  },
+  facts: [
+    {
+      label: 'Regulator',
+      summary: 'SEC, PCAOB and state boards of accountancy',
+      text: 'The Securities and Exchange Commission (SEC) oversees the reporting of public companies. The Public Company Accounting Oversight Board (PCAOB) oversees the audits of public companies, under the SEC. State boards of accountancy license and regulate certified public accountants (CPAs).',
+      sources: [IFAC_US, PCAOB_ABOUT],
+    },
+    {
+      label: 'Currency',
+      summary: 'US dollar (USD)',
+      text: 'US dollar (USD).',
+      sources: [{ label: 'Federal Reserve Board: currency', url: 'https://www.federalreserve.gov/aboutthefed/currency.htm' }],
+    },
+    {
+      label: 'Accounting standards',
+      text: 'US public companies must use US GAAP, set by the Financial Accounting Standards Board (FASB) and recognised by the SEC. Foreign companies listed in the US may use IFRS Accounting Standards as issued by the IASB.',
+      sources: [{ label: 'IFRS Foundation: use of IFRS in the United States', url: 'https://www.ifrs.org/use-around-the-world/use-of-ifrs-standards-by-jurisdiction/view-jurisdiction/united-states/' }],
+    },
+    {
+      label: 'Auditing standards',
+      text: 'PCAOB Auditing Standards for audits of public companies; US Generally Accepted Auditing Standards (US GAAS), set by the AICPA\'s Auditing Standards Board, for other entities.',
+      sources: [IFAC_US],
+    },
+    {
+      label: 'Who may audit',
+      text: 'CPAs and firms licensed by a state board of accountancy. A firm that audits public companies must also be registered with the PCAOB.',
+      sources: [IFAC_US, PCAOB_ABOUT, { label: 'NASBA: getting a CPA licence', url: 'https://nasba.org/licensure/gettingacpalicense/' }],
+    },
+  ],
+}
+
+const IFAC_CA = { label: 'IFAC member profile: Canada', url: 'https://www.ifac.org/about-ifac/membership/profile/canada' }
+const CPAB_HOME = { label: 'Canadian Public Accountability Board', url: 'https://www.cpab-ccrc.ca/' }
+
+const CANADA: Country = {
+  slug: 'canada',
+  name: 'Canada',
+  code: 'CA',
+  owner: 'accountingbody',
+  intro: 'Jobs, payroll, tax, accounting and business in Canada: local professional help, the key facts and free study, in one place.',
+  jobsCountry: 'Canada',
+  market: 'canada',
+  readOn: '22 December 2026',
+  localRoute: {
+    intro: 'Canada has one accountancy designation, the CPA, granted by the CPA body of each province and territory.',
+    routes: [
+      {
+        body: 'CPA',
+        title: 'CPA: Chartered Professional Accountant',
+        text: 'Canada\'s accountancy designation, granted by the provincial and territorial CPA bodies.',
+        details: [
+          { label: 'Entry', text: 'An undergraduate degree. The entry route depends on your education.' },
+          { label: 'Education and exams', text: 'The profession\'s education programme and its final examination.' },
+          { label: 'Experience', text: 'Practical experience, reported to your provincial or territorial body.' },
+          { label: 'Membership', text: 'Chartered Professional Accountant (CPA), as a member of your provincial or territorial body.' },
+        ],
+        officialUrl: 'https://www.cpacanada.ca/become-a-cpa',
+        sources: [
+          { label: 'CPA Canada: become a CPA', url: 'https://www.cpacanada.ca/become-a-cpa' },
+          IFAC_CA,
+        ],
+      },
+    ],
+  },
+  facts: [
+    {
+      label: 'Regulator',
+      summary: 'Provincial and territorial CPA bodies; CPAB for public company audits',
+      text: 'The provincial and territorial CPA bodies regulate the profession, each under its own law. The Canadian Public Accountability Board (CPAB) is the independent regulator of public company audits.',
+      sources: [IFAC_CA, CPAB_HOME],
+    },
+    {
+      label: 'Currency',
+      summary: 'Canadian dollar (CAD)',
+      text: 'Canadian dollar (CAD).',
+      sources: [{ label: 'Bank of Canada: bank notes', url: 'https://www.bankofcanada.ca/banknotes/' }],
+    },
+    {
+      label: 'Accounting standards',
+      text: 'Publicly accountable enterprises use IFRS Accounting Standards. Private enterprises may use IFRS or Canada\'s own accounting standards for private enterprises; not-for-profit organisations and pension plans have their own standards. The Accounting Standards Board (AcSB) sets them.',
+      sources: [
+        { label: 'IFRS Foundation: use of IFRS in Canada', url: 'https://www.ifrs.org/use-around-the-world/use-of-ifrs-standards-by-jurisdiction/view-jurisdiction/canada/' },
+        IFAC_CA,
+      ],
+    },
+    {
+      label: 'Auditing standards',
+      text: 'Canadian Auditing Standards (CAS), set by the Auditing and Assurance Standards Board (AASB), which adopts the International Standards on Auditing.',
+      sources: [IFAC_CA],
+    },
+    {
+      label: 'Who may audit',
+      text: 'Public accounting is licensed by the provincial and territorial CPA bodies. Firms that audit public companies must also take part in CPAB\'s oversight.',
+      sources: [IFAC_CA, CPAB_HOME],
+    },
+  ],
+}
+
+const IFAC_AU = { label: 'IFAC member profile: Australia', url: 'https://www.ifac.org/about-ifac/membership/profile/australia' }
+
+const AUSTRALIA: Country = {
+  slug: 'australia',
+  name: 'Australia',
+  code: 'AU',
+  owner: 'accountingbody',
+  intro: 'Jobs, payroll, tax, accounting and business in Australia: local professional help, the key facts and free study, in one place.',
+  jobsCountry: 'Australia',
+  market: 'australia-nz',
+  readOn: '22 December 2026',
+  localRoute: {
+    intro: 'Australia\'s three professional accountancy bodies. Membership is voluntary; each has its own programme and designation.',
+    routes: [
+      {
+        body: 'CA ANZ',
+        title: 'CA: Chartered Accountant',
+        text: 'The chartered accountancy qualification of Chartered Accountants Australia and New Zealand.',
+        details: [
+          { label: 'Study', text: 'The Graduate Diploma of Chartered Accounting: seven core subjects and two electives.' },
+          { label: 'Experience', text: 'Three years of Mentored Practical Experience.' },
+          { label: 'Membership', text: 'Chartered Accountant (CA).' },
+        ],
+        officialUrl: 'https://www.charteredaccountantsanz.com/ca-program-pathways/ca-program',
+        sources: [
+          { label: 'CA ANZ: the CA Program', url: 'https://www.charteredaccountantsanz.com/ca-program-pathways/ca-program' },
+          { label: 'CA ANZ: entry requirements', url: 'https://www.charteredaccountantsanz.com/become-a-member/entry-requirements/chartered-accountant' },
+        ],
+      },
+      {
+        body: 'CPA Australia',
+        title: 'CPA Program',
+        text: 'The professional programme of CPA Australia.',
+        details: [
+          { label: 'Entry', text: 'A recognised degree. Foundation exams give the background where the degree is not in accounting.' },
+          { label: 'Subjects', text: 'Four compulsory subjects, ending with a capstone, and two electives.' },
+          { label: 'Experience', text: '36 months of relevant experience, before, during or after the subjects.' },
+          { label: 'Membership', text: 'CPA.' },
+        ],
+        officialUrl: 'https://www.cpaaustralia.com.au/become-a-cpa/about-the-cpa-program',
+        sources: [{ label: 'CPA Australia: about the CPA Program', url: 'https://www.cpaaustralia.com.au/become-a-cpa/about-the-cpa-program' }],
+      },
+      {
+        body: 'IPA',
+        title: 'IPA membership (MIPA)',
+        text: 'Membership of the Institute of Public Accountants.',
+        details: [
+          { label: 'Education', text: 'An accounting qualification, and the IPA Program or the Global Certificate of Public Accounting.' },
+          { label: 'Experience', text: 'The Mentored Experience Program.' },
+          { label: 'Membership', text: 'Member of the IPA (MIPA).' },
+        ],
+        officialUrl: 'https://www.publicaccountants.org.au/students-members/membership-pathways-types/',
+        sources: [{ label: 'IPA: membership pathways and types', url: 'https://www.publicaccountants.org.au/students-members/membership-pathways-types/' }],
+      },
+    ],
+  },
+  facts: [
+    {
+      label: 'Regulator',
+      summary: 'Australian Securities and Investments Commission (ASIC)',
+      text: 'The Australian Securities and Investments Commission (ASIC) registers and oversees company auditors under the Corporations Act 2001. The Financial Reporting Council (FRC) oversees how accounting and auditing standards are set.',
+      sources: [IFAC_AU],
+    },
+    {
+      label: 'Currency',
+      summary: 'Australian dollar (AUD)',
+      text: 'Australian dollar (AUD).',
+      sources: [{ label: 'Reserve Bank of Australia: banknotes', url: 'https://www.rba.gov.au/banknotes/' }],
+    },
+    {
+      label: 'Accounting standards',
+      text: 'Australian Accounting Standards, made by the Australian Accounting Standards Board (AASB), a government agency. They incorporate IFRS Accounting Standards; entities without public accountability may report with reduced disclosures.',
+      sources: [
+        { label: 'IFRS Foundation: use of IFRS in Australia', url: 'https://www.ifrs.org/use-around-the-world/use-of-ifrs-standards-by-jurisdiction/view-jurisdiction/australia/' },
+        IFAC_AU,
+      ],
+    },
+    {
+      label: 'Auditing standards',
+      text: 'Australian Auditing Standards, issued by the Auditing and Assurance Standards Board (AUASB) and based on the International Standards on Auditing.',
+      sources: [IFAC_AU],
+    },
+    {
+      label: 'Who may audit',
+      text: 'Company audits are carried out by registered company auditors and authorised audit companies, registered with ASIC.',
+      sources: [IFAC_AU],
+    },
+  ],
+}
+
+const IFAC_IE = { label: 'IFAC member profile: Ireland', url: 'https://www.ifac.org/about-ifac/membership/profile/ireland' }
+const IFRS_IE = { label: 'IFRS Foundation: use of IFRS in Ireland', url: 'https://www.ifrs.org/use-around-the-world/use-of-ifrs-standards-by-jurisdiction/view-jurisdiction/ireland/' }
+
+const IRELAND: Country = {
+  slug: 'ireland',
+  name: 'Ireland',
+  code: 'IE',
+  owner: 'accountingbody',
+  intro: 'Jobs, payroll, tax, accounting and business in Ireland: local professional help, the key facts and free study, in one place.',
+  jobsCountry: 'Ireland',
+  market: 'uk-international',
+  readOn: '22 December 2026',
+  localRoute: {
+    intro: 'Ireland\'s accountancy routes. Chartered Accountants Ireland is the Irish-based professional body; ACCA is also a recognised body here; Accounting Technicians Ireland offers the technician route.',
+    routes: [
+      {
+        body: 'Chartered Accountants Ireland',
+        title: 'ACA: Chartered Accountant',
+        text: 'The chartered accountancy qualification of Chartered Accountants Ireland.',
+        details: [
+          { label: 'Entry', text: 'A Training Contract with a recognised training employer, or the Flexible Route.' },
+          { label: 'Exams', text: 'Three levels: CAP1, CAP2 and FAE.' },
+          { label: 'Experience', text: 'A training period of three to four years, depending on your education.' },
+          { label: 'Membership', text: 'Chartered Accountant (ACA).' },
+        ],
+        officialUrl: 'https://www.charteredaccountants.ie/Prospective-Students',
+        sources: [
+          { label: 'Chartered Accountants Ireland: becoming a student', url: 'https://www.charteredaccountants.ie/Prospective-Students' },
+          { label: 'Chartered Accountants Ireland: the Training Contract', url: 'https://www.charteredaccountants.ie/Prospective-Students/Entry-Routes/Training-Contract' },
+          { label: 'Chartered Accountants Ireland: course description', url: 'https://www.charteredaccountants.ie/prospective-students/course-description' },
+        ],
+      },
+      {
+        body: 'ACCA',
+        title: 'ACCA Qualification',
+        text: 'The qualification of the Association of Chartered Certified Accountants, studied in Ireland and around the world.',
+        details: [
+          { label: 'Exams', text: 'Applied Knowledge, Applied Skills and Strategic Professional. Relevant degrees and qualifications can give exemptions.' },
+          { label: 'Ethics', text: 'The Ethics and Professional Skills module.' },
+          { label: 'Experience', text: 'Three years of relevant practical experience (the Practical Experience Requirement).' },
+          { label: 'Membership', text: 'Membership of ACCA.' },
+        ],
+        officialUrl: 'https://www.accaglobal.com/gb/en/student/getting-started/acca-qualification-structure.html',
+        studySlug: 'acca',
+        sources: [
+          { label: 'ACCA: qualification structure and requirements', url: 'https://www.accaglobal.com/gb/en/student/getting-started/acca-qualification-structure.html' },
+          { label: 'ACCA: qualifications at a glance', url: 'https://www.accaglobal.com/gb/en/qualifications/glance.html' },
+        ],
+      },
+      {
+        body: 'ATI',
+        title: 'Diploma for Accounting Technicians',
+        text: 'The technician qualification of Accounting Technicians Ireland, the professional body for accounting technicians.',
+        details: [
+          { label: 'Study', text: 'Part-time with partner colleges, or through an apprenticeship.' },
+          { label: 'Membership', text: 'Members use the designation MIATI.' },
+        ],
+        officialUrl: 'https://www.accountingtechniciansireland.ie/',
+        sources: [{ label: 'Accounting Technicians Ireland', url: 'https://www.accountingtechniciansireland.ie/' }],
+      },
+    ],
+  },
+  facts: [
+    {
+      label: 'Regulator',
+      summary: 'Irish Auditing and Accounting Supervisory Authority (IAASA)',
+      text: 'The Irish Auditing and Accounting Supervisory Authority (IAASA) is the independent authority that oversees statutory auditors and audit firms, supervises the accountancy bodies and examines financial reporting, under the Companies Act 2014.',
+      sources: [IFAC_IE, { label: 'IAASA', url: 'https://www.iaasa.ie/' }],
+    },
+    {
+      label: 'Currency',
+      summary: 'Euro (EUR)',
+      text: 'Euro (EUR).',
+      sources: [{ label: 'Central Bank of Ireland: banknotes and coins', url: 'https://www.centralbank.ie/consumer-hub/notes-and-coins' }],
+    },
+    {
+      label: 'Accounting standards',
+      text: 'Companies listed on a regulated market use IFRS as adopted by the EU for their group accounts. Other companies may use EU-adopted IFRS or FRS 102, with FRS 101 for qualifying subsidiaries; these standards are issued by the UK\'s Financial Reporting Council and prescribed in Ireland under the Companies Act 2014.',
+      sources: [IFRS_IE, IFAC_IE],
+    },
+    {
+      label: 'Auditing standards',
+      text: 'International Standards on Auditing (Ireland), issued by IAASA.',
+      sources: [IFAC_IE],
+    },
+    {
+      label: 'Who may carry out a statutory audit',
+      text: 'Statutory auditors and audit firms approved by a Recognised Accountancy Body, under IAASA\'s oversight. The Recognised Accountancy Bodies are ACCA and Chartered Accountants Ireland.',
+      sources: [IFAC_IE],
+    },
+  ],
+}
+
 /** Every country researched, in hub order. */
-export const COUNTRIES: readonly Country[] = [UK, ETHIOPIA]
+export const COUNTRIES: readonly Country[] = [UK, ETHIOPIA, UNITED_STATES, CANADA, AUSTRALIA, IRELAND]
 
 /** The countries the Country Guide shows: those Accounting Body owns. The Country Guide is global and Accounting Body's
  * (D653); EthioTax, already the Ethiopia platform, has none (D652). */
