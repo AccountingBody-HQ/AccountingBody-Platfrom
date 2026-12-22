@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
       <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">We are pleased to confirm that your application to join the ${brand.name} professional network has been approved.</p>
       <div style="background:#f0fdf4;border-radius:8px;border-left:3px solid #16a34a;padding:16px 20px;margin:0 0 24px;">
         <p style="margin:0;color:#166534;font-size:14px;line-height:1.6;font-weight:600;">Welcome to the network.</p>
-        <p style="margin:8px 0 0;color:#166534;font-size:13px;line-height:1.6;">You will shortly receive a Network Partner Agreement for your review and signature. Please read it carefully and return the signed copy to complete your onboarding.</p>
+        <p style="margin:8px 0 0;color:#166534;font-size:13px;line-height:1.6;">We will contact you by email with the next steps.</p>
       </div>
       <p style="color:#475569;font-size:14px;line-height:1.7;margin:0 0 28px;">If you have any questions in the meantime, simply reply to this email and we will be happy to help.</p>
       <p style="color:#475569;font-size:14px;line-height:1.7;margin:0;">We look forward to working with you.</p>
