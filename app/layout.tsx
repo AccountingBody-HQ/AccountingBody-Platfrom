@@ -31,6 +31,9 @@ import './globals.css'
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID
 const AB_URL = 'https://accountingbody.com'
 const ET_URL = 'https://ethiotax.com'
+// LG-1: browsers may keep /icon.svg for a year (it is served as a long-lived file), so a changed drawing
+// needs a changed address. Raise the number whenever app/icon.svg changes (lib/lg1-one.test.ts L6 holds the pair).
+const AB_ICON_QUERY = '?v=2'
 
 export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers()
@@ -89,7 +92,7 @@ export async function generateMetadata(): Promise<Metadata> {
       googleBot: { index: true, follow: true, 'max-video-preview': -1, 'max-image-preview': 'large', 'max-snippet': -1 },
     },
     icons: {
-      icon: [{ url: isEthioTax ? '/ethiotax-icon.svg' : '/icon.svg', type: 'image/svg+xml' }],
+      icon: [{ url: isEthioTax ? '/ethiotax-icon.svg' : '/icon.svg' + AB_ICON_QUERY, type: 'image/svg+xml' }],
     },
     verification: { google: process.env.NEXT_PUBLIC_ADSENSE_VERIFICATION },
   }

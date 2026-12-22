@@ -740,9 +740,9 @@ export function Navigation({ studyQualificationLinks, studySubjectLinks, studyFe
               </svg>
             ) : (
             <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-              <rect x="0"  y="0" width="9" height="20" rx="2" fill="#1e3a7a"/>
-              <rect x="11" y="0" width="9" height="9"  rx="2" fill="#1e3a7a"/>
-              <rect x="11" y="11" width="9" height="9" rx="2" fill="#1e3a7a"/>
+              <rect x="0"  y="0" width="9" height="20" fill="#1e3a7a"/>
+              <rect x="11" y="0" width="9" height="9"  fill="#1e3a7a"/>
+              <rect x="11" y="11" width="9" height="9" fill="#1e3a7a"/>
             </svg>
             )}
             <span className="font-sans font-semibold block whitespace-nowrap" style={{ color: isEthioTax ? '#1A4731' : '#1e3a7a', fontSize: '21px', lineHeight: '24px' }}>

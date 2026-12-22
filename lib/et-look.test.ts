@@ -158,7 +158,7 @@ describe('tab icon and head links (ET-2)', () => {
     for (const u of urls) expect(existsSync(join(root, 'public', u)) || existsSync(join(root, 'app', u)), u).toBe(true)
   })
   it('gives each brand its own icon; Accounting Body keeps /icon.svg', () => {
-    expect(layout).toContain("icon: [{ url: isEthioTax ? '/ethiotax-icon.svg' : '/icon.svg', type: 'image/svg+xml' }],")
+    expect(layout).toContain("icon: [{ url: isEthioTax ? '/ethiotax-icon.svg' : '/icon.svg' + AB_ICON_QUERY, type: 'image/svg+xml' }],")
     expect(read('app/icon.svg')).toContain('fill="#1e3a7a"')
     const et = read('public/ethiotax-icon.svg')
     expect(et).toMatch(/^<svg [^>]*viewBox="0 0 32 32"/)
