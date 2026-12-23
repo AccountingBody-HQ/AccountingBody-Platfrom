@@ -3,11 +3,11 @@ import { forwardOnAccountingBody } from '@/lib/ab-forward'
 
 export const metadata: Metadata = {
   title: 'Audit & Assurance | EthioTax',
-  description: 'Independent audit and assurance services for Ethiopian businesses. EthioTax delivers thorough, professional audits that give you and your stakeholders confidence.',
+  description: 'Ask EthioTax for an introduction to an independent, registered audit firm for a statutory audit, an ETICPA-standard audit or an assurance report.',
   alternates: { canonical: 'https://ethiotax.com/get-help/audit-assurance' },
   openGraph: {
     title: 'Audit & Assurance | EthioTax',
-    description: 'Independent audit and assurance services for Ethiopian businesses. EthioTax delivers thorough, professional audits that give you and your stakeholders confidence.',
+    description: 'Ask EthioTax for an introduction to an independent, registered audit firm for a statutory audit, an ETICPA-standard audit or an assurance report.',
     url: 'https://ethiotax.com/get-help/audit-assurance',
     siteName: 'EthioTax',
     locale: 'en_GB',

@@ -10,9 +10,12 @@ import { useFormIds, useFocusOnShow } from '@/lib/form-a11y'
 import PrivacyNote from '@/components/PrivacyNote'
 import { services, allServices } from './_services-data'
 
+const INTRODUCTION_NOTE = 'Accounting Body introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. We pass your details on only with your agreement.'
+
 export default function ServicePageClient({ params, isEthioTax = false }: { params: { slug: string }, isEthioTax?: boolean }) {
   const service = services[params.slug]
   if (!service) notFound()
+  const delivered = service.model === 'deliver'
 
   const [form, setForm] = useState({
     name: '', email: '', phone: '', service_type: service.name, message: '', _h: ''
@@ -64,7 +67,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
               <span className="text-white/70">{service.name}</span>
             </nav>
-            <span className="eyebrow text-gold-400 mb-4 block">Professional Services</span>
+            <span className="eyebrow text-gold-400 mb-4 block">{delivered ? 'Professional Services' : 'Introduction to a Professional'}</span>
             <h1 className="font-display text-white text-4xl md:text-5xl mb-5 leading-tight" style={{ letterSpacing: '-0.02em' }}>
               {service.name}
             </h1>
@@ -104,10 +107,12 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
         <div className="container-site">
           <div className="max-w-2xl mx-auto">
             <div className="text-center mb-10">
-              <span className="eyebrow mb-3 block">Submit a Brief</span>
-              <h2 className="section-title mb-4">{service.name} — Submit Your Service Brief</h2>
+              <span className="eyebrow mb-3 block">{delivered ? 'Submit a Brief' : 'Ask for an Introduction'}</span>
+              <h2 className="section-title mb-4">{service.name} — {delivered ? 'Submit Your Service Brief' : 'Tell Us What You Need'}</h2>
               <p className="text-slate-500 text-lg">
-                Outline your requirements below. Our team will review your brief and confirm your engagement within one business day.
+                {delivered
+                  ? 'Outline your requirements below. Our team will review your brief and confirm your engagement within one business day.'
+                  : 'Tell us what you need below. We aim to reply within one working day, and we will look for an independent professional to introduce you to.'}
               </p>
             </div>
 
@@ -118,8 +123,8 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
                     <path strokeLinecap="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <h3 ref={successHeading} tabIndex={-1} className="font-display text-2xl text-navy-950 mb-3">Brief Received</h3>
-                <p className="text-slate-600">Your service brief has been received by our team. We will review your requirements and confirm your engagement within one business day.</p>
+                <h3 ref={successHeading} tabIndex={-1} className="font-display text-2xl text-navy-950 mb-3">{delivered ? 'Brief Received' : 'Request Received'}</h3>
+                <p className="text-slate-600">{delivered ? 'Your service brief has been received by our team. We will review your requirements and confirm your engagement within one business day.' : 'We have received your request. We aim to reply within one working day.'}</p>
                 <button onClick={() => setStatus('idle')}
                   className="mt-6 text-sm font-medium text-navy-700 hover:text-gold-600 transition-colors">
                   Submit another brief
@@ -175,7 +180,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
                 <input type="text" value={form._h} onChange={(e) => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
                 <p className="text-xs text-slate-400 text-center">
-                  All briefs are reviewed by our team. We will confirm your engagement scope and fee before any work commences.
+                  {delivered ? 'All briefs are reviewed by our team. We will confirm your engagement scope and fee before any work commences.' : INTRODUCTION_NOTE}
                 </p>
                 <PrivacyNote />
               </form>
@@ -188,8 +193,8 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
       <section className="section bg-slate-50">
         <div className="container-site">
           <div className="text-center mb-10">
-            <span className="eyebrow mb-3 block">Our Services</span>
-            <h2 className="font-display text-3xl text-navy-950">Other services we deliver</h2>
+            <span className="eyebrow mb-3 block">Get Help</span>
+            <h2 className="font-display text-3xl text-navy-950">Other help you can ask for</h2>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             {allServices.filter(s => s.slug !== params.slug).map(s => (

@@ -25,18 +25,18 @@ const countries = [
 ]
 
 const whyEthioTax = [
-  { title: 'Diaspora Financial Complexity', desc: 'Ethiopian diaspora professionals often have assets, income and obligations across multiple countries. Our advisors understand this complexity and plan across your full financial picture.' },
-  { title: 'UK and Ethiopian Property Expertise', desc: 'Our team manages advisors who specialise in property investment structuring — both in the UK and in Ethiopia — helping you invest correctly and tax-efficiently.' },
-  { title: 'Retirement Planning Across Borders', desc: 'Planning for retirement when you have worked and saved in multiple countries requires specialist knowledge. EthioTax manages specialists who understand cross-border pension and retirement planning.' },
-  { title: 'Holistic, Integrated Advice', desc: 'Financial planning, tax and accounting are interconnected. EthioTax manages across all three — ensuring your financial plan is consistent with your tax position and your business accounts.' },
+  { title: 'Money in More Than One Country', desc: 'Income in one country and commitments in another make planning harder. Ask for an accountant who has told us they work with people in your position.' },
+  { title: 'Figures for a Lender or Investor', desc: 'Preparing the numbers for a bank or an investor is accountancy work: forecasts, a business plan and the figures behind them.' },
+  { title: 'What Is Not Offered', desc: 'We do not introduce investment, pension or insurance advisers. For that advice use a firm authorised by the financial regulator where you live. In the UK you can check a firm on the Financial Conduct Authority Register.' },
+  { title: 'One Picture', desc: 'Your plan, your tax position and your accounts affect each other. Tell us about all three in your request so that we look for the right professional.' },
 ]
 
 const processSteps = [
-  { step: '01', title: 'Submit Your Brief', desc: 'Complete the enquiry form below. Tell us your financial situation and what you are trying to achieve.' },
-  { step: '02', title: 'We Review & Qualify', desc: 'EthioTax reviews your brief within 24 hours and confirms the right advisor for your situation.' },
-  { step: '03', title: 'Fixed-Fee Proposal', desc: 'We send a clear, fixed-fee proposal within 72 hours. No surprises.' },
-  { step: '04', title: 'EthioTax Manages Delivery', desc: 'We manage the financial planning specialist and oversee every stage of the engagement.' },
-  { step: '05', title: 'Plan Delivered & Reviewed', desc: 'You receive your financial plan. We follow up to answer questions and support implementation.' },
+  { step: '01', title: 'Tell Us What You Need', desc: 'Complete the enquiry form below. Tell us your financial situation and what you are trying to achieve.' },
+  { step: '02', title: 'We Look for a Match', desc: 'We aim to reply within one working day, and we look in our network for an accountant who does this work.' },
+  { step: '03', title: 'You Agree to Be Introduced', desc: 'With your agreement we pass your details and request to the accountant, and we tell you who they are.' },
+  { step: '04', title: 'You Agree the Work', desc: 'The accountant agrees the work and their fee with you directly, in their own engagement letter. Your agreement is with them.' },
+  { step: '05', title: 'They Do the Work', desc: 'They alone are responsible for their work and advice. If you are unhappy with it, raise it with them, and tell us as well.' },
 ]
 
 const otherServices = [
@@ -108,10 +108,10 @@ export default function FinancialPlanningPage() {
               Financial Planning & Advisory
             </h1>
             <p className="text-green-100 text-xl leading-relaxed mb-4 max-w-2xl">
-              Personal financial planning, retirement planning, property investment structuring and business finance advisory — managed by EthioTax for the Ethiopian community worldwide.
+              Introductions to independent accountants for budgets, cash flow forecasts, business plans and funding preparation, for the Ethiopian community.
             </p>
             <p className="text-green-200 text-sm leading-relaxed mb-10 max-w-2xl">
-              Whether you are planning for retirement, investing in property in the UK or Ethiopia, or seeking funding for your business, EthioTax manages the right qualified advisor for your situation.
+              Whether you are planning a household budget, forecasting the cash flow of your business or preparing to ask a lender for funding, tell us and we will look for an independent accountant to introduce you to.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <a href="#enquire"
@@ -132,10 +132,10 @@ export default function FinancialPlanningPage() {
         <div className="container-site">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { value: '24hr', label: 'Response Guarantee' },
-              { value: '72hr', label: 'Fixed-Fee Proposal' },
-              { value: '100%', label: 'Quality Checked' },
-              { value: 'Global', label: 'Diaspora Coverage' },
+              { value: 'Free', label: 'Introduction' },
+              { value: 'Direct', label: 'Your Agreement' },
+              { value: 'Checked', label: 'Registrations' },
+              { value: '1 day', label: 'Our Aim to Reply' },
             ].map(s => (
               <div key={s.value} className="text-center py-4">
                 <p className="font-display text-2xl font-extrabold text-[#1A4731] mb-1">{s.value}</p>
@@ -151,27 +151,27 @@ export default function FinancialPlanningPage() {
         <div className="container-site">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-start">
             <div>
-              <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">What We Deliver</p>
+              <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">What You Can Ask For</p>
               <h2 className="font-display text-3xl md:text-4xl font-bold text-gray-900 tracking-tight mb-6">
-                Financial planning and advisory across your full financial picture
+                Financial planning work you can ask about
               </h2>
               <p className="text-gray-500 text-lg leading-relaxed mb-8">
-                The finances of Ethiopian diaspora professionals are often complex — income in one country, savings in another, property in a third, and obligations back in Ethiopia. Making good financial decisions requires an advisor who understands this complexity. EthioTax manages qualified financial planners and advisors who see your full picture and help you plan with confidence.
+                Good financial decisions start with clear figures. EthioTax does not give financial advice. We introduce you to an independent accountant who can prepare budgets, forecasts and plans with you. We do not introduce investment, pension or insurance advisers.
               </p>
               <ul className="space-y-3">
                 {[
-                  'Personal financial planning — savings, investments and financial goal setting',
-                  'Retirement planning for diaspora professionals with multi-country pension entitlements',
-                  'UK property investment — structuring, financing and tax-efficient ownership',
-                  'Ethiopian property investment — structuring, legal navigation and repatriation planning',
-                  'Business finance advisory — funding options, lender preparation and capital structuring',
+                  'Personal and household budgets and savings plans',
+                  'Cash flow forecasts for 3, 6 and 12 months',
+                  'Business budgets and reports of actual against budget',
+                  'Business plans and financial models for lenders or investors',
+                  'Business funding — preparing the figures a lender or investor asks for',
                   'Cash flow planning and personal budget management',
-                  'Insurance and protection planning — life, income and critical illness',
-                  'Education funding planning for diaspora families',
-                  'Inheritance planning and estate structuring across jurisdictions',
-                  'Investment portfolio review and asset allocation advice',
-                  'Remittance planning — optimising regular transfers to Ethiopia',
-                  'Financial health check — comprehensive review of your current position',
+                  'Profitability by product, service or department',
+                  'Budgeting for education costs',
+                  'Scenario planning for growth or a downturn',
+                  'Key figures to watch, set out for you',
+                  'A plan for regular commitments in more than one country',
+                  'A review of your current financial position',
                 ].map(b => (
                   <li key={b} className="flex items-start gap-3">
                     <span className="w-5 h-5 rounded-full bg-[#f0f7f4] flex items-center justify-center shrink-0 mt-0.5">
@@ -188,12 +188,12 @@ export default function FinancialPlanningPage() {
                 <ul className="space-y-3">
                   {[
                     'Ethiopian diaspora professionals who want a clear financial plan and roadmap',
-                    'Individuals approaching retirement with pension entitlements in multiple countries',
-                    'Diaspora Ethiopians investing in property in the UK or Ethiopia',
-                    'Business owners seeking funding or wanting to optimise their business finances',
-                    'Families planning for education costs and long-term financial security',
+                    'Business owners who want forecasts they can rely on when deciding',
+                    'People with income or commitments in more than one country',
+                    'Business owners preparing to ask a lender or investor for funding',
+                    'Families budgeting for education costs',
                     'Anyone who wants to understand their full financial position and plan for the future',
-                    'Individuals who regularly send remittances to Ethiopia and want to optimise how they do it',
+                    'Anyone starting a business who needs a first budget and forecast',
                   ].map(w => (
                     <li key={w} className="flex items-start gap-3">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#C9982A] shrink-0 mt-2" />
@@ -204,7 +204,7 @@ export default function FinancialPlanningPage() {
               </div>
               <div className="bg-[#1A4731] rounded-2xl p-8">
                 <h3 className="font-display text-xl font-bold text-white mb-2">Not sure where to start?</h3>
-                <p className="text-white/65 text-sm leading-relaxed mb-5">Tell us your situation and we will advise on the right financial planning support — no obligation, no cost.</p>
+                <p className="text-white/65 text-sm leading-relaxed mb-5">Tell us your situation and we will look for an accountant who can help. No obligation, and the introduction is free.</p>
                 <a href="#enquire"
                   className="inline-flex items-center justify-center h-[44px] w-full font-semibold text-sm rounded-xl" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
                   Submit a free enquiry
@@ -219,9 +219,9 @@ export default function FinancialPlanningPage() {
       <section className="py-20 bg-[#F7F8F4]">
         <div className="container-site">
           <div className="max-w-2xl mb-12">
-            <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">Why EthioTax</p>
+            <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">Good to Know</p>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-gray-900 tracking-tight">
-              Why the Ethiopian community chooses EthioTax for financial planning
+              What to know before you ask for a financial planning introduction
             </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -241,9 +241,9 @@ export default function FinancialPlanningPage() {
           <div className="text-center mb-14">
             <p className="text-gold-400 text-[11px] font-bold uppercase tracking-[0.12em] mb-4">How It Works</p>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-white tracking-tight mb-4">
-              Five steps from enquiry to financial clarity
+              Five steps from enquiry to introduction
             </h2>
-            <p className="text-white/70 text-lg max-w-md mx-auto">EthioTax manages every stage. You deal with us — we handle the rest.</p>
+            <p className="text-white/70 text-lg max-w-md mx-auto">The introduction is free. The work is between you and the accountant.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 max-w-5xl mx-auto">
             {processSteps.map(item => (
@@ -269,7 +269,7 @@ export default function FinancialPlanningPage() {
                 Enquire about Financial Planning & Advisory
               </h2>
               <p className="text-gray-500 text-lg">
-                Submit your enquiry and EthioTax will respond within 24 hours with confirmation and next steps.
+                Send your enquiry. We aim to reply within one working day.
               </p>
             </div>
 
@@ -282,7 +282,7 @@ export default function FinancialPlanningPage() {
                 </div>
                 <h3 ref={successHeading} tabIndex={-1} className="font-display text-2xl font-bold text-[#1A4731] mb-3">Enquiry Received</h3>
                 <p className="text-gray-600 text-base leading-relaxed mb-6">
-                  Thank you. EthioTax will review your enquiry and respond within 24 hours. For urgent matters, the WhatsApp button is available at the bottom right of this page.
+                  Thank you. We aim to reply within one working day. For urgent matters, the WhatsApp button is available at the bottom right of this page.
                 </p>
                 <button onClick={() => setStatus('idle')}
                   className="text-sm font-semibold text-[#1A4731] hover:text-gold-600 transition-colors">
@@ -341,7 +341,7 @@ export default function FinancialPlanningPage() {
                   <textarea id={ids.id('message')} required rows={5} value={form.message}
                     onChange={e => setForm({ ...form, message: e.target.value })}
                     className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1A4731] focus:border-transparent transition-all resize-none"
-                    placeholder="Please describe your financial situation, what you are trying to achieve, and any specific areas where you need advice..." />
+                    placeholder="Please describe your financial situation, what you are trying to achieve, and where you need help..." />
                 </div>
                 {status === 'error' && (
                   <p role="alert" className="text-red-600 text-sm">Something went wrong. Please try again or use WhatsApp to reach us directly.</p>
@@ -362,7 +362,7 @@ export default function FinancialPlanningPage() {
                 />
                 <input type="text" value={form._h} onChange={e => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-500 text-center">
-                  EthioTax will review your enquiry and respond within 24 hours. No work commences without your approval of scope and fee.
+                  We aim to reply within one working day. We pass your details to a professional only with your agreement.
                 </p>
                 <PrivacyNote />
               </form>
@@ -375,7 +375,7 @@ export default function FinancialPlanningPage() {
       <section className="py-12 bg-white">
         <div className="max-w-5xl mx-auto px-6">
           <p className="text-slate-500 text-xs leading-relaxed max-w-3xl mx-auto text-center">
-            All professional work, filings and regulatory submissions are prepared and carried out by qualified specialists. EthioTax manages your engagement and maintains service standards throughout.
+            EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll is a separate service that we deliver ourselves, under our own payroll terms.
           </p>
         </div>
       </section>
@@ -383,7 +383,7 @@ export default function FinancialPlanningPage() {
       <section className="py-16 bg-white">
         <div className="container-site">
           <div className="text-center mb-10">
-            <h2 className="font-display text-2xl md:text-3xl font-bold text-gray-900">Other services EthioTax delivers</h2>
+            <h2 className="font-display text-2xl md:text-3xl font-bold text-gray-900">Other help you can ask for</h2>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             {otherServices.map(s => (

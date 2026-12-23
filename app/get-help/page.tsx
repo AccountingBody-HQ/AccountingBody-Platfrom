@@ -10,8 +10,8 @@ import { getRequestBrand } from '@/lib/brand-server'
 // alternates.canonical and openGraph.url are corrected.
 // BL-1 (D458/D459): Accounting Body's own title and description; the
 // EthioTax view keeps its wording below unchanged.
-const AB_GET_HELP_TITLE = 'Professional Accounting Services | Accounting Body'
-const AB_GET_HELP_DESCRIPTION = "Tax, bookkeeping, payroll, audit, VAT, company formation and advisory services from Accounting Body's managed network of verified specialists."
+const AB_GET_HELP_TITLE = 'Find an Accountant, Tax Adviser or Auditor | Accounting Body'
+const AB_GET_HELP_DESCRIPTION = "Ask Accounting Body for a free introduction to an independent accountant, tax adviser, auditor or business adviser. Payroll is delivered by us."
 
 export async function generateMetadata(): Promise<Metadata> {
   const { alternates, openGraph } = await canonicalMetadata('/get-help')
@@ -33,11 +33,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
   return {
     title: { absolute: 'Get Help | EthioTax Professional Services' },
-    description: 'Explore EthioTax professional services — tax filing, accounting, payroll, business consulting, company formation, audit and financial planning for the Ethiopian community.',
+    description: 'Ask EthioTax for a free introduction to an independent accountant, tax adviser, auditor or business adviser for the Ethiopian community. Payroll is delivered by us.',
     alternates,
     openGraph: {
       title: { absolute: 'Get Help | EthioTax Professional Services' },
-      description: 'Explore EthioTax professional services — tax filing, accounting, payroll, business consulting, company formation, audit and financial planning for the Ethiopian community.',
+      description: 'Ask EthioTax for a free introduction to an independent accountant, tax adviser, auditor or business adviser for the Ethiopian community. Payroll is delivered by us.',
       siteName: 'EthioTax',
       locale: 'en_GB',
       type: 'website',
@@ -50,53 +50,53 @@ const etServices = [
   {
     category: 'Accounting & Bookkeeping',
     href: '/get-help/accounting-bookkeeping',
-    description: 'Accurate books, annual accounts and management reports — handled end to end.',
+    description: 'An introduction to an accountant or bookkeeper for your books, annual accounts and management reports.',
     bullets: ['Monthly & quarterly bookkeeping', 'Annual accounts preparation', 'Xero, QuickBooks & Sage setup', 'ETICPA-standard Ethiopian accounts'],
   },
   {
     category: 'Tax Filing & Compliance',
     href: '/get-help/tax-filing-compliance',
-    description: 'UK, US, Canadian and Ethiopian tax returns — cross-border expertise for the diaspora.',
+    description: 'An introduction to a tax adviser for UK, US, Canadian or Ethiopian tax returns.',
     bullets: ['UK Self Assessment & corporation tax', 'US Federal returns, FBAR & FATCA', 'Ethiopian income & business tax', 'Cross-border tax planning & relief'],
   },
   {
     category: 'Business Consulting',
     href: '/get-help/business-consulting',
-    description: 'Strategic advice, business plans and diaspora investment structuring.',
+    description: 'An introduction to a business adviser for business plans, strategy and setting up or investing in a business in Ethiopia.',
     bullets: ['Business plan & financial modelling', 'Diaspora investment in Ethiopia', 'Market entry & exit planning', 'Business performance & valuation'],
   },
   {
     category: 'Payroll Services',
     href: '/get-help/payroll-services',
-    description: 'UK PAYE, Ethiopian payroll and pension compliance — fully managed.',
-    bullets: ['UK PAYE setup & monthly processing', 'Ethiopian payroll & tax compliance', 'Pension auto-enrolment (UK)', 'US payroll tax & W-2 preparation'],
+    description: 'Delivered by us, under our payroll terms. UK payroll today; other countries only where one of our in-country partners is in place.',
+    bullets: ['UK PAYE setup & monthly processing', 'Payslips & statutory submissions', 'Pension auto-enrolment (UK)', 'Other countries — ask us first'],
   },
   {
     category: 'Company Formation',
     href: '/get-help/company-formation',
-    description: 'UK, US, Canadian and Ethiopian company registration — fast and fully compliant.',
+    description: 'An introduction to a company formation specialist for UK, US, Canadian or Ethiopian company registration.',
     bullets: ['UK limited company — Companies House', 'USA LLC & corporation registration', 'Ethiopian business & trade licence', 'Registered office & company secretary'],
   },
   {
     category: 'Audit & Assurance',
     href: '/get-help/audit-assurance',
-    description: 'Statutory audit, ETICPA-standard audit and assurance reports for lenders and investors.',
-    bullets: ['Statutory audit via FRC registered firm', 'ETICPA-standard audit for Ethiopian entities', 'Internal audit & controls review', 'Due diligence for acquisitions'],
+    description: 'An introduction to an independent, registered audit firm for a statutory audit, an ETICPA-standard audit or an assurance report.',
+    bullets: ['Statutory audit — registered auditors only', 'ETICPA-standard audit for Ethiopian entities', 'Internal audit & controls review', 'Due diligence for acquisitions'],
   },
   {
     category: 'Financial Planning',
     href: '/get-help/financial-planning-advisory',
-    description: 'Personal financial planning, retirement planning and property investment structuring.',
-    bullets: ['Personal financial planning', 'Retirement planning for diaspora professionals', 'Property investment — UK & Ethiopia', 'Business finance & funding advisory'],
+    description: 'An introduction to an accountant for budgets, cash flow forecasts and business funding plans.',
+    bullets: ['Personal and household budgets', 'Cash flow forecasts', 'Figures for a lender or investor', 'No investment, pension or insurance advice'],
   },
 ]
 
 const etProcess = [
-  { step: '01', title: 'Contact EthioTax', desc: 'Via WhatsApp, email or our website. We respond within 24 hours in English, Amharic or Afaan Oromoo.' },
-  { step: '02', title: 'We Qualify Your Brief', desc: 'EthioTax reviews your requirements and sources the right qualified professional.' },
-  { step: '03', title: 'Fixed-Fee Proposal', desc: 'A clear, fixed-fee proposal within 72 hours. No surprises. No hidden costs.' },
-  { step: '04', title: 'EthioTax Manages Delivery', desc: 'We instruct, monitor and quality-check every deliverable before it reaches you.' },
-  { step: '05', title: 'Delivered to You', desc: 'You receive the completed work. We follow up and track your next deadline.' },
+  { step: '01', title: 'Tell Us What You Need', desc: 'By WhatsApp or the form on this website, in English, Amharic or Afaan Oromoo. We aim to reply within one working day.' },
+  { step: '02', title: 'We Look for a Match', desc: 'We look in our network for an independent professional who has told us they do this work. We cannot promise that one is available.' },
+  { step: '03', title: 'You Agree to Be Introduced', desc: 'With your agreement we pass your name, contact details and request to the professional, and we tell you who they are.' },
+  { step: '04', title: 'You Agree the Work', desc: 'The professional contacts you and agrees the work and their fee with you directly, in their own engagement letter. Your agreement is with them.' },
+  { step: '05', title: 'They Do the Work', desc: 'They alone are responsible for their work and advice. If you are unhappy with it, raise it with them, and tell us as well.' },
 ]
 
 function ServiceIcon({ category }: { category: string }) {
@@ -177,13 +177,13 @@ export default async function GetHelpPage() {
               <nav className="flex items-center gap-2 text-sm mb-6">
                 <a href="/" style={{ color: '#e8b030' }}>Home</a>
                 <span className="text-green-200 mx-1">›</span>
-                <span className="text-green-200">Our Services</span>
+                <span className="text-green-200">Get Help</span>
               </nav>
               <h1 className="font-display text-white text-4xl md:text-5xl mb-6">
-                Professional services,<br />managed by EthioTax
+                Find the right professional,<br />through EthioTax
               </h1>
               <p className="text-green-100 text-xl max-w-3xl mb-10">
-                Our team of specialists delivers accounting, tax, audit, payroll and business consulting — fully managed, to the highest professional standards. UK · USA · Canada · UAE · Ethiopia.
+                Tell us what you need. We introduce you to an independent accountant, tax adviser, auditor or business adviser. The introduction is free, and your agreement is with the professional. Payroll is different: we deliver it ourselves.
               </p>
               <div className="flex flex-col sm:flex-row items-stretch gap-3">
                 <a href="/wa" target="_blank" rel="noopener noreferrer"
@@ -213,10 +213,10 @@ export default async function GetHelpPage() {
           <div className="container-site">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
-                { value: '24hr', label: 'Response Guarantee', sub: 'Every inquiry, every channel' },
-                { value: '72hr', label: 'Fixed-Fee Proposal', sub: 'Clear scope, clear price' },
-                { value: '100%', label: 'Quality Checked', sub: 'Every deliverable reviewed' },
-                { value: 'Global', label: 'Diaspora Coverage', sub: 'UK, USA, Canada, UAE & Ethiopia' },
+                { value: 'Free', label: 'Introduction', sub: 'No charge to you' },
+                { value: 'Direct', label: 'Your Agreement', sub: 'With the professional' },
+                { value: 'Checked', label: 'Registrations', sub: 'We do not check the work' },
+                { value: '1 day', label: 'Our Reply', sub: 'Our aim, on working days' },
               ].map(stat => (
                 <div key={stat.value} className="text-center py-4 px-2">
                   <p className="font-display text-[28px] font-extrabold text-[#1A4731] mb-1"><span translate="no"><span translate="no">{stat.value}</span></span></p>
@@ -232,12 +232,12 @@ export default async function GetHelpPage() {
         <section id="services" className="py-20 md:py-24">
           <div className="container-site">
             <div className="max-w-2xl mb-14">
-              <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">What EthioTax Delivers</p>
+              <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">What You Can Ask For</p>
               <h2 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-gray-900 mb-4">
-                A full suite of professional services for the Ethiopian community
+                Professional help for the Ethiopian community
               </h2>
               <p className="text-gray-500 text-lg leading-relaxed">
-                Every service is managed and quality-checked by EthioTax. Qualified Ethiopian-origin specialists. Amharic and Afaan Oromoo available.
+                For accounting, tax, audit and advisory work we introduce you to an independent professional, and your agreement is with them. Payroll is delivered by us. You can write to us in English, Amharic or Afaan Oromoo.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -292,8 +292,8 @@ export default async function GetHelpPage() {
                     ))}
                   </div>
                   <div className="pl-[72px] flex items-center justify-between pt-4 border-t border-gray-100">
-                    <span className="text-gold-600 text-[13px] font-bold">Get a free quote →</span>
-                    <span className="text-slate-500 text-[12px]">Opens WhatsApp</span>
+                    <span className="text-gold-600 text-[13px] font-bold">Find out more →</span>
+                    <span className="text-slate-500 text-[12px]">Free to ask</span>
                   </div>
                 </a>
               ))}
@@ -307,10 +307,10 @@ export default async function GetHelpPage() {
             <div className="text-center mb-14">
               <p className="text-gold-400 text-[11px] font-bold uppercase tracking-[0.12em] mb-4">How It Works</p>
               <h2 className="font-display text-3xl md:text-4xl font-bold text-white tracking-tight mb-4">
-                Five steps to a managed service
+                Five steps to an introduction
               </h2>
               <p className="text-white/70 text-lg max-w-md mx-auto">
-                EthioTax manages every stage. You deal with us — we handle the rest.
+                The introduction is free. The work is between you and the professional.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 max-w-5xl mx-auto">
@@ -331,7 +331,7 @@ export default async function GetHelpPage() {
         <section className="py-12 bg-white border-t" style={{ borderColor: '#e8f0eb' }}>
           <div className="max-w-5xl mx-auto px-6">
             <p className="text-slate-500 text-xs leading-relaxed max-w-3xl">
-              All professional work, filings and regulatory submissions are prepared and carried out by qualified specialists. EthioTax manages your engagement and maintains service standards throughout.
+              EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll is a separate service that we deliver ourselves, under our own payroll terms.
             </p>
           </div>
         </section>
@@ -344,7 +344,7 @@ export default async function GetHelpPage() {
                 Ready to get started?
               </h2>
               <p className="text-gray-500 text-lg leading-relaxed mb-10">
-                Contact EthioTax today. We respond within 24 hours in English, Amharic or Afaan Oromoo.
+                Contact EthioTax today. We aim to reply within one working day, in English, Amharic or Afaan Oromoo.
               </p>
               <div className="flex flex-col sm:flex-row justify-center gap-3">
                 <a href="/wa" target="_blank" rel="noopener noreferrer"
@@ -369,12 +369,12 @@ export default async function GetHelpPage() {
       <section className="relative overflow-hidden bg-navy-950 py-20 md:py-28">
         <div className="container-site relative z-10">
           <div className="max-w-3xl">
-            <span className="eyebrow text-gold-400 mb-5 block">Accounting Body Professional Services</span>
+            <span className="eyebrow text-gold-400 mb-5 block">Accounting Body — Get Help</span>
             <h1 className="font-display text-white text-4xl md:text-5xl lg:text-6xl mb-6 leading-tight" style={{ letterSpacing: '-0.02em' }}>
-              Expert Accounting Services,<br />Managed by Us
+              Find the right professional,<br />through Accounting Body
             </h1>
             <p className="text-white/60 text-xl leading-relaxed mb-10 max-w-2xl">
-              Accounting Body delivers professional accounting, tax, audit, and advisory services through our managed network of verified specialists.
+              Tell us what you need. We introduce you to an independent accountant, tax adviser, auditor or business adviser in our network. The introduction is free, and your agreement is with the professional. Payroll is different: we deliver it ourselves.
             </p>
             <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
               <a href="#services"
@@ -406,20 +406,20 @@ export default async function GetHelpPage() {
       <section id="services" className="section bg-slate-50">
         <div className="container-site">
           <div className="max-w-2xl mb-12">
-            <span className="eyebrow mb-3 block">Our Services</span>
-            <h2 className="section-title mb-4">A full suite of professional accounting services</h2>
+            <span className="eyebrow mb-3 block">What You Can Ask For</span>
+            <h2 className="section-title mb-4">Introductions to independent professionals</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {[
-              { name: 'Tax Advice', slug: 'tax-advice', desc: 'Personal and corporate tax planning, compliance, and advisory services delivered by our qualified tax specialists.' },
-              { name: 'Bookkeeping', slug: 'bookkeeping', desc: 'Accurate, up-to-date financial records maintained by our bookkeeping professionals.' },
-              { name: 'Payroll', slug: 'payroll', desc: 'End-to-end payroll management — processing, statutory submissions, payslips, and pension compliance.' },
-              { name: 'Financial Planning', slug: 'financial-planning', desc: 'Strategic financial planning, cash flow forecasting, and budgeting to help your business grow.' },
-              { name: 'Audit', slug: 'audit', desc: 'Statutory and voluntary audit services delivered by our qualified audit professionals.' },
-              { name: 'Business Advisory', slug: 'business-advisory', desc: 'Strategic business advice, growth planning, and performance improvement for ambitious businesses.' },
-              { name: 'Company Formation', slug: 'company-formation', desc: 'Register your limited company correctly and compliantly — fast, affordable, and stress-free.' },
-              { name: 'VAT & Sales Tax', slug: 'vat', desc: 'VAT registration, returns, and advisory — MTD compliant and always on time.' },
-              { name: 'Self Assessment', slug: 'self-assessment', desc: 'Personal tax return preparation and submission handled by our specialists — accurate and filed on time.' },
+              { name: 'Tax Advice', slug: 'tax-advice', desc: 'An introduction to a tax adviser for personal and company tax planning and returns.' },
+              { name: 'Bookkeeping', slug: 'bookkeeping', desc: 'An introduction to a bookkeeper to keep your financial records accurate and up to date.' },
+              { name: 'Payroll', slug: 'payroll', desc: 'Delivered by us, under our Payroll Services Terms: payroll processing, statutory submissions, payslips and pension compliance.' },
+              { name: 'Financial Planning', slug: 'financial-planning', desc: 'An introduction to an accountant for cash flow forecasts, budgets and financial plans for your business.' },
+              { name: 'Audit', slug: 'audit', desc: 'An introduction to an independent, registered audit firm for a statutory or voluntary audit.' },
+              { name: 'Business Advisory', slug: 'business-advisory', desc: 'An introduction to a business adviser for growth planning and performance improvement.' },
+              { name: 'Company Formation', slug: 'company-formation', desc: 'An introduction to a company formation specialist to register your company.' },
+              { name: 'VAT & Sales Tax', slug: 'vat', desc: 'An introduction to a VAT specialist for registration and returns.' },
+              { name: 'Self Assessment', slug: 'self-assessment', desc: 'An introduction to an accountant for your Self Assessment tax return.' },
             ].map((s) => (
               <a key={s.name} href={'/get-help/' + s.slug}
                 className="group bg-white rounded-xl border border-slate-200 p-6 hover:border-gold-400 hover:shadow-lg transition-all duration-200 block">
@@ -428,6 +428,9 @@ export default async function GetHelpPage() {
               </a>
             ))}
           </div>
+          <p className="text-xs text-slate-500 leading-relaxed max-w-3xl mt-8">
+            Accounting Body introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll is a separate service that we deliver ourselves, under our own payroll terms.
+          </p>
         </div>
       </section>
       {/* JOBS BANNER */}
