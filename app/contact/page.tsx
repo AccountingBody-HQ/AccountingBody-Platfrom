@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: `Contact ${name} — Get in Touch`,
     description:
-      `Have a question about our study platform or professional services? Get in touch with the ${name} team — we reply within 2 business days.`,
+      `Have a question about studying, jobs or getting help from a professional? Get in touch with the ${name} team — we aim to reply within 2 business days.`,
     ...ownerCanonical('accountingbody', '/contact'),
   }
 }
@@ -17,11 +17,11 @@ export async function generateMetadata(): Promise<Metadata> {
 const faqsFor = (name: string) => [
   {
     q: `Is ${name} really free?`,
-    a: 'The study platform is free to start — study notes, the full glossary, and core practice questions carry no subscription fee. Professional services engagements are priced based on scope and are confirmed with you before any work commences.',
+    a: 'The study platform is free to start — study notes, the full glossary, and core practice questions carry no subscription fee. An introduction to an independent professional is free, and the professional agrees their fees with you. Our own services — payroll, Employer of Record and company set-up — are quoted to you before any work starts.',
   },
   {
     q: 'How quickly do you reply to messages?',
-    a: 'We aim to reply to all messages within 2 business days. Professional services enquiries and technical issues are prioritised.',
+    a: 'We aim to reply to all messages within 2 business days. Requests for help and technical issues are answered first.',
   },
   {
     q: `How do I ask ${name} for help?`,
@@ -63,7 +63,7 @@ export default async function ContactPage() {
             <span className="eyebrow text-gold-400 mb-5 block">Get in Touch</span>
             <h1 className="font-display text-white mb-5 leading-tight">{`Contact ${name}`}</h1>
             <p className="text-white/65 text-xl leading-relaxed">
-              Questions about our study platform, professional services enquiries, content partnerships, or technical issues — we read every message and reply within 2 business days.
+              Questions about our study platform, getting help from a professional, content partnerships, or technical issues — we read every message and reply within 2 business days.
             </p>
           </div>
         </div>

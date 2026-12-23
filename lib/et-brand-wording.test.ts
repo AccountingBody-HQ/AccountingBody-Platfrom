@@ -64,7 +64,7 @@ describe('template text names the brand through lib/brand.ts', () => {
       ['{`${platformName} Professionals`}', 'Acceptance into the ${platformName} professional network is subject to satisfactory completion of our vetting process.`}', 'isEthioTaxBrowser(document.cookie, window.location.hostname)']],
     ['app/contact/page.tsx',
       ["'Contact Accounting Body — Get in Touch'", 'with the Accounting Body team', "'Is Accounting Body really free?'", "'How do I engage Accounting Body for professional services?'", '>Contact Accounting Body</h1>'],
-      ['`Contact ${name} — Get in Touch`', 'Get in touch with the ${name} team — we reply within 2 business days.`', '`Is ${name} really free?`', '`How do I ask ${name} for help?`', '{`Contact ${name}`}</h1>']],
+      ['`Contact ${name} — Get in Touch`', 'Get in touch with the ${name} team — we aim to reply within 2 business days.`', '`Is ${name} really free?`', '`How do I ask ${name} for help?`', '{`Contact ${name}`}</h1>']],
     ['app/free-courses/[slug]/page.tsx',
       ['>Accounting Body Editorial Team</p>'],
       ['{`${name} Editorial Team`}</p>']],

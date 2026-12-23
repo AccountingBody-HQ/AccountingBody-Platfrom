@@ -155,7 +155,7 @@ const navSections: NavSection[] = [
       {
         title: 'Need Accounting Help?',
         links: [
-          { label: 'Get Matched to an Expert', href: '/get-help', description: 'Submit a request and we will find the right professional for you' },
+          { label: 'Ask for an Introduction', href: '/get-help', description: 'Tell us what you need — a free introduction to an independent professional' },
           // W4-1 (D656): the Country Guide here too (Accounting Body only: removed on EthioTax below).
           { label: 'Country Guide',            href: '/countries', description: 'Jobs, payroll and professional help, country by country' },
         ],
@@ -228,18 +228,24 @@ const navSections: NavSection[] = [
         links: [
           { label: 'Tax Advice',         href: '/get-help/tax-advice', description: 'Personal and business tax planning and compliance' },
           { label: 'Bookkeeping',        href: '/get-help/bookkeeping', description: 'Day-to-day financial records and reporting' },
-          { label: 'Payroll',            href: '/get-help/payroll', description: 'Run by us, in-country' },
           { label: 'Financial Planning', href: '/get-help/financial-planning', description: 'Forecasting and cash flow management' },
           { label: 'Audit',              href: '/get-help/audit', description: 'Statutory and voluntary audits' },
+          { label: 'Business Advisory',  href: '/get-help/business-advisory', description: 'Strategic advice to grow your business' },
         ],
       },
       {
-        title: 'More Services',
+        title: 'More Introductions',
         links: [
-          { label: 'Business Advisory',  href: '/get-help/business-advisory', description: 'Strategic advice to grow your business' },
-          { label: 'Company Formation',  href: '/get-help/company-formation', description: 'Register your limited company correctly' },
           { label: 'VAT',                href: '/get-help/vat', description: 'VAT registration, returns and MTD compliance' },
-          { label: 'Self Assessment',    href: '/get-help/self-assessment', description: 'Personal tax returns filed accurately' },
+          { label: 'Self Assessment',    href: '/get-help/self-assessment', description: 'An introduction to a tax adviser for your tax return' },
+        ],
+      },
+      {
+        title: 'Our Own Services',
+        stack: true,
+        links: [
+          { label: 'Payroll',            href: '/get-help/payroll', description: 'Run by us, in-country' },
+          { label: 'Company Formation',  href: '/get-help/company-formation', description: 'Company set-up by us, in-country' },
         ],
       },
     ],

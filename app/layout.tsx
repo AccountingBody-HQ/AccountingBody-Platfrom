@@ -40,13 +40,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   const SITE_URL = isEthioTax ? ET_URL : AB_URL
   // QF-4a part 2 (D525): Accounting Body's description names the qualifications of the admin list.
-  const abDescription = `Professional accounting services, expert network and study platform for ${joinNames((await getShownExamBodies()).map(b => b.name))} — serving clients and students worldwide.`
+  const abDescription = `Study notes and practice questions for ${joinNames((await getShownExamBodies()).map(b => b.name))}, accounting and finance jobs, and introductions to independent accountants and tax advisers.`
 
   return {
     metadataBase: new URL(SITE_URL),
     title: {
       default: isEthioTax
-        ? 'EthioTax — Accounting, Tax & Business Consulting'
+        ? 'EthioTax — Accounting, Tax & Finance for the Ethiopian Community'
         : 'Accounting Body — Everything You Need for Accounting & Finance',
       template: isEthioTax ? '%s | EthioTax' : '%s | Accounting Body',
     },
@@ -67,7 +67,7 @@ export async function generateMetadata(): Promise<Metadata> {
       url: SITE_URL,
       siteName: isEthioTax ? 'EthioTax' : 'Accounting Body',
       title: isEthioTax
-        ? 'EthioTax — Accounting, Tax & Business Consulting'
+        ? 'EthioTax — Accounting, Tax & Finance for the Ethiopian Community'
         : 'Accounting Body — Everything You Need for Accounting & Finance',
       description: isEthioTax
         ? 'Knowledge, free study material, jobs and introductions to independent accountants and tax advisers, built for the Ethiopian community.'
@@ -79,7 +79,7 @@ export async function generateMetadata(): Promise<Metadata> {
       site: isEthioTax ? '@ethiotax' : '@accountingbody',
       creator: isEthioTax ? '@ethiotax' : '@accountingbody',
       title: isEthioTax
-        ? 'EthioTax — Accounting, Tax & Business Consulting'
+        ? 'EthioTax — Accounting, Tax & Finance for the Ethiopian Community'
         : 'Accounting Body — Everything You Need for Accounting & Finance',
       description: isEthioTax
         ? 'Knowledge, free study material, jobs and introductions to independent accountants and tax advisers, built for the Ethiopian community.'

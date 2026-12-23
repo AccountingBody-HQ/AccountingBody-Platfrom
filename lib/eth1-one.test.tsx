@@ -42,7 +42,7 @@ describe('ET-H1 the EthioTax home clean-up', () => {
   it('hero: the pill has one kind of dot and each tick stays on one line', async () => {
     const html = await home('ethiotax')
     const hero = html.slice(0, at(html, 'Get Help · Study · Jobs') + 200)
-    expect(hero).toContain('<span aria-hidden="true">· </span><span class="sm:hidden">Services · Study · Jobs</span>')
+    expect(hero).toContain('<span aria-hidden="true">· </span><span class="sm:hidden">Get Help · Study · Jobs</span>')
     expect(hero).not.toContain('w-1.5 h-1.5 rounded-full')
     expect(count(html, 'text-xs font-medium text-white/70 whitespace-nowrap')).toBe(3)
     expect(html).toContain('class="flex flex-col sm:flex-row sm:flex-wrap gap-x-6 gap-y-2 w-full max-w-2xl"')

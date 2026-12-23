@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
-export const alt = "EthioTax — Accounting, Tax & Business Consulting";
+export const alt = "EthioTax — Accounting, Tax & Finance for the Ethiopian Community";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -33,13 +33,13 @@ export default function EthioTaxOG() {
           </div>
         </div>
         <div style={{ color: "#ffffff", fontSize: "48px", fontWeight: "700", textAlign: "center", lineHeight: 1.2, maxWidth: "900px", marginBottom: "20px" }}>
-          Accounting, Tax &amp; Business Consulting
+          Accounting, Tax &amp; Finance
         </div>
         <div style={{ color: "#C9982A", fontSize: "22px", fontWeight: "500", textAlign: "center", marginBottom: "12px" }}>
           For the Ethiopian Community — Worldwide
         </div>
         <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "18px", textAlign: "center" }}>
-          Professional Services · Study Platform · Expert Network
+          Get Help · Study · Jobs
         </div>
         <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "8px", background: "#C9982A", display: "flex" }} />
       </div>

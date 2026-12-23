@@ -11,11 +11,11 @@ describe('own services suggest no member', () => {
   it.each(['Payroll', 'Payroll Services', 'Company Formation', ' Payroll '])('%s is an own service', (name) => {
     expect(isOwnService(name)).toBe(true)
   })
-  it('the list of own services is exactly the three request names, with the admin line', () => {
-    expect([...OWN_SERVICES]).toEqual(['Payroll', 'Payroll Services', 'Company Formation'])
+  it('the list of own services starts with the three request names, with the admin line (the full list: lib/wb2c-one.test.ts)', () => {
+    expect(OWN_SERVICES.slice(0, 3)).toEqual(['Payroll', 'Payroll Services', 'Company Formation'])
     expect(MATCH_WORDS.own).toBe('Our own service: delivered by the company. No member is suggested.')
   })
-  it.each(['Bookkeeping', 'Tax Advice', 'Tax Filing & Compliance', 'Audit', 'Global Payroll Management', '', null, 7, undefined])('%s is not an own service', (v) => {
+  it.each(['Bookkeeping', 'Tax Advice', 'Tax Filing & Compliance', 'Audit', '', null, 7, undefined])('%s is not an own service', (v) => {
     expect(isOwnService(v)).toBe(false)
   })
   it('the members table itself is unchanged', () => {
