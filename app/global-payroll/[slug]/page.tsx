@@ -22,7 +22,7 @@ const services: Record<string, {
     intro: 'Expanding into a new country takes more than registering a company name. The legal structure, the directors, tax registration and banking all vary by country. Accounting Body sets up and registers your company in-country, through our own entity there, under a signed agreement. You deal with us directly. If you only need to hire in the country, ask us about Employer of Record first: you may not need a company at all.',
     bullets: [
       'Company incorporation and legal entity registration',
-      'Director, shareholder, and governance structure setup',
+      'Director and shareholder records at set-up',
       'Local tax registration — corporate tax, VAT/GST, payroll tax',
       'Registered office and corporate secretarial services',
       'Business bank account guidance and setup support',
@@ -40,7 +40,7 @@ const services: Record<string, {
       'Payslip generation and distribution in local format',
       'Submissions to the tax authority',
       'Social contribution calculations and remittances',
-      'Year-end reporting, P60 equivalents, and benefits documentation',
+      'Year-end reporting and benefits documentation',
     ],
     whoFor: 'Businesses that employ people in one country or several, and Employer of Record companies that need in-country payroll run for them.',
   },
@@ -67,8 +67,8 @@ const services: Record<string, {
       'Social security, pension, and insurance contribution submissions',
       'Statutory reporting — new hire notifications, leavers, changes',
       'Regulatory change monitoring and compliance updates',
-      'Payroll audit support and internal reporting',
-      'Tax authority enquiry and penalty appeal handling',
+      'Payroll records and reports for your auditors',
+      'Answers to the tax authority about the payroll we run',
     ],
     whoFor: 'Any employer whose payroll we run and who wants the filings prepared with it.',
   },
@@ -87,13 +87,13 @@ const services: Record<string, {
     whoFor: 'Businesses that employ people in two or more countries, or plan to.',
   },
   'payroll-advisory': {
-    name: 'Payroll Advisory',
-    tagline: 'Practical advice on setting up and running payroll.',
-    intro: 'Employing people in a new country raises practical payroll questions: what must be registered, what the employment costs are, which pay cycle and system to use, and whether to set up a company or use Employer of Record. Accounting Body advises on payroll operations from its own experience of running payroll in-country. Tax and legal advice is not ours to give: for that we introduce you to an independent professional.',
+    name: 'Payroll Set-up Support',
+    tagline: 'Practical help with setting up and running payroll.',
+    intro: 'Employing people in a new country raises practical payroll questions: what must be registered, what the employment costs are, which pay cycle and system to use, and whether to set up a company or use Employer of Record. Accounting Body helps you set up payroll operations, from our experience of running payroll in-country, through our own entity. Tax and legal advice is not ours to give: for that we introduce you to an independent professional.',
     bullets: [
       'Employment cost estimates for a new country',
       'Payroll registrations and timetable for a new employer',
-      'Payroll system selection and implementation advisory',
+      'Payroll system selection and set-up',
       'How pay and benefits are treated in payroll',
       'Employer of Record or your own company: the cost of each',
       'Payroll process design for scaling international operations',
@@ -108,7 +108,7 @@ const allServices = [
   { name: 'Employer of Record (EOR)', slug: 'eor-support' },
   { name: 'Payroll Compliance & Reporting', slug: 'payroll-compliance' },
   { name: 'Multi-Country Payroll',          slug: 'multi-country-payroll' },
-  { name: 'Payroll Advisory',               slug: 'payroll-advisory' },
+  { name: 'Payroll Set-up Support',               slug: 'payroll-advisory' },
 ]
 
 export default function GlobalPayrollServicePage() {

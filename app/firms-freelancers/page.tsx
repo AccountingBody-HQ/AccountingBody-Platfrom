@@ -110,7 +110,7 @@ export default async function FirmsFreelancersPage() {
           <div className="max-w-4xl">
             <span className="eyebrow text-gold-400 mb-5 block">{platformName} Professionals</span>
             <h1 className="font-display text-white text-4xl md:text-5xl lg:text-6xl mb-6 leading-tight" style={{ letterSpacing: '-0.02em' }}>
-              A Managed Network of<br />Verified Accounting Professionals
+              A Network of<br />Independent Accounting Professionals
             </h1>
             <p className="text-white/60 text-xl leading-relaxed mb-4 max-w-3xl">
               {platformName} operates a carefully managed global network of accounting firms and independent professionals. We oversee every client engagement — from initial brief through to final delivery — ensuring a consistent, high-quality service experience.

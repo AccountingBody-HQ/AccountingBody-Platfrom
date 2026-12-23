@@ -173,7 +173,7 @@ describe('rendered pages follow the list', () => {
     H.rows = [...BUILT_IN_SUBJECTS, US_CPA]
     H.counts = { 'us-cpa': 1 }
     expect((await about.generateMetadata()).description).toBe(
-      'Accounting Body is a professional accounting education and managed services platform. Study for ACCA, CIMA, ICAEW, AAT and US CPA — and access our global network of verified accounting professionals.')
+      'Accounting Body is a platform for accounting education, jobs and business services. Study for ACCA, CIMA, ICAEW, AAT and US CPA — and ask us for an introduction to an independent accounting professional.')
     const h = html(await about.default())
     expect(h).toContain('<span translate="no">AAT</span> and <span translate="no">US CPA</span> — fully covered</h2>')
     expect(h).toContain('We cover leading global professional accounting qualifications with')

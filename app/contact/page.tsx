@@ -24,8 +24,8 @@ const faqsFor = (name: string) => [
     a: 'We aim to reply to all messages within 2 business days. Professional services enquiries and technical issues are prioritised.',
   },
   {
-    q: `How do I engage ${name} for professional services?`,
-    a: 'Use the Get Help section to submit a service brief for tax, audit, bookkeeping, payroll, or advisory services. Our team will review your requirements and confirm scope and fees before any work begins.',
+    q: `How do I ask ${name} for help?`,
+    a: 'Use the Get Help section. For accounting, tax, audit and advisory work we introduce you to an independent professional, and your agreement is with them. Payroll, Employer of Record and company set-up are delivered by us, under a signed agreement.',
   },
   {
     q: 'Can I contribute articles or study notes?',

@@ -129,7 +129,7 @@ export function buildLlmsTxt(isEthioTax: boolean, c: LlmsCounts, mockExams: Mock
     return [
       '# EthioTax',
       '',
-      '> Accounting, tax and business consulting for the Ethiopian community in the UK and worldwide, plus free ETICPA study notes and mock exams. All learning is free and needs no account.',
+      '> Introductions to independent accountants, tax advisers and auditors for the Ethiopian community; payroll, Employer of Record and company formation in Ethiopia delivered by us; and free ETICPA study notes and mock exams. All learning is free and needs no account.',
       ...sectionLines(ET_URL, ET_SECTIONS),
       '',
     ].join('\n')

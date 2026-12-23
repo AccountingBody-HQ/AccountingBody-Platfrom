@@ -94,6 +94,7 @@ describe('Accounting Body home page (D464)', () => {
     for (const gone of ['The Full Platform', 'Three ways Accounting Body works for you', 'const pillars', 'const howItWorks', 'const stats = [', 'getCachedPublishedArticleCount', 'getCachedPublishedQuestionCount']) expect(home).not.toContain(gone)
     // home revamp (D581): the live-jobs strip gave way to the Professional services section
     expect(home).not.toContain('New roles updated daily')
-    for (const kept of ['Expert support for firms, finance teams and professionals', 'Choose your qualification', 'Jobs, placement and practice', '<LatestFront ', 'What our clients say']) expect(home).toContain(kept)
+    for (const kept of ['Support for firms, finance teams and professionals', 'Choose your qualification', 'Jobs, placement and practice', '<LatestFront ']) expect(home).toContain(kept)
+    expect(home).not.toContain('What our clients say') // batch 2b (D894)
   })
 })

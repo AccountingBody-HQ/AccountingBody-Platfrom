@@ -24,7 +24,7 @@ export default async function OGImage() {
             </div>
           </div>
           <div style={{ color: "#ffffff", fontSize: "48px", fontWeight: "700", textAlign: "center", lineHeight: 1.2, maxWidth: "900px", marginBottom: "20px" }}>
-            Accounting, Tax & Business Consulting
+            Accounting, Tax & Finance
           </div>
           <div style={{ color: "#C9982A", fontSize: "22px", fontWeight: "500", textAlign: "center", marginBottom: "12px" }}>
             For the Ethiopian Community — Worldwide

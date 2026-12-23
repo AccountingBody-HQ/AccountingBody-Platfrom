@@ -63,8 +63,8 @@ describe('the qualification home (exam bodies)', () => {
       '#notes', '/practice-questions?qualification=acca', '/mock-exams?qualification=acca',
       '/jobs/listings?qualifications=ACCA', '/freelancing-pathways', '/get-help',
     ])
-    for (const t of ['Study notes', 'Practice questions', 'Mock exams', 'Jobs', 'Freelance with us', 'Expert services']) expect(s).toContain(`leading-snug">${t}</span>`)
-    for (const c of ['Browse the notes', 'Start practising', 'Take a mock exam', 'See jobs', 'Join the network', 'Get expert help']) expect(s).toContain(`>${c}<svg`)
+    for (const t of ['Study notes', 'Practice questions', 'Mock exams', 'Jobs', 'Freelance with us', 'Get help']) expect(s).toContain(`leading-snug">${t}</span>`)
+    for (const c of ['Browse the notes', 'Start practising', 'Take a mock exam', 'See jobs', 'Join the network', 'Get help']) expect(s).toContain(`>${c}<svg`)
     expect(s).toContain('The <span translate="no">ACCA</span> pathway</h3>')
     ;['Applied Knowledge', 'Applied Skills', 'Strategic Professional'].forEach((st, i) => expect(s).toContain(`>${i + 1}</span><span class="text-sm font-semibold text-navy-950 leading-snug">${st}</span>`))
     expect(s).toContain('<div id="notes"')

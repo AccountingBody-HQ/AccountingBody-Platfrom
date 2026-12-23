@@ -31,15 +31,17 @@ const DB_URL = 'https://example.supabase.co'
 const application = (location: string, specialisms: string) => `Location: ${location}\nSpecialisms: ${specialisms}\n[FIRM] Qualifications: ACCA. A stand-in practice.`
 const members = [
   { id: 'm1', firm_name: 'Zed <Practice>', contact_name: 'Z', contact_email: 'z-private@example.invalid', firm_type: 'Accounting Firm', platform: 'ab', status: 'approved', verified_on: null, message: application('Leeds, United Kingdom', 'Payroll, Bookkeeping'), created_at: '2026-12-01T10:00:00Z' },
-  { id: 'm2', firm_name: 'Alpha Payroll', contact_name: 'A', contact_email: 'a-private@example.invalid', firm_type: 'Payroll Bureau', platform: 'et', status: 'approved', verified_on: '2026-06-01', verified_body: 'ACCA', message: application('Addis Ababa, Ethiopia', 'Payroll'), created_at: '2026-12-02T10:00:00Z' },
+  { id: 'm2', firm_name: 'Alpha Payroll', contact_name: 'A', contact_email: 'a-private@example.invalid', firm_type: 'Payroll Bureau', platform: 'et', status: 'approved', verified_on: '2026-06-01', verified_body: 'ACCA', message: application('Addis Ababa, Ethiopia', 'Bookkeeping'), created_at: '2026-12-02T10:00:00Z' },
   { id: 'm3', firm_name: 'Old Check Ltd', contact_name: 'O', contact_email: 'o-private@example.invalid', firm_type: 'Accounting Firm', platform: 'ab', status: 'approved', verified_on: '2025-01-10', verified_body: 'ICAEW', message: application('London', 'Tax Advice'), created_at: '2026-12-03T10:00:00Z' },
   { id: 'm4', firm_name: 'Waiting Co', contact_name: 'W', contact_email: 'w-private@example.invalid', firm_type: 'Accounting Firm', platform: 'ab', status: 'pending', verified_on: null, message: application('Paris', 'Payroll'), created_at: '2026-12-04T10:00:00Z' },
   { id: 'm5', firm_name: 'No Thanks Co', contact_name: 'N', contact_email: 'n-private@example.invalid', firm_type: 'Accounting Firm', platform: 'ab', status: 'rejected', verified_on: null, message: application('Rome', 'Payroll'), created_at: '2026-12-05T10:00:00Z' },
 ]
 const requests = [
-  { id: 'r1', name: 'Client One', email: 'one@example.invalid', service_type: 'Payroll Services', status: 'open', platform: 'et', created_at: '2026-12-20T10:00:00Z', message: 'Country: Ethiopia\nPreferred language: Amharic\nI need payroll for six staff.' },
-  { id: 'r2', name: 'Client Two', email: 'two@example.invalid', service_type: 'Company Formation', status: 'open', platform: 'et', created_at: '2026-12-19T10:00:00Z', message: 'Please set up a company.' },
+  { id: 'r1', name: 'Client One', email: 'one@example.invalid', service_type: 'Accounting & Bookkeeping', status: 'open', platform: 'et', created_at: '2026-12-20T10:00:00Z', message: 'Country: Ethiopia\nPreferred language: Amharic\nI need payroll for six staff.' },
+  { id: 'r2', name: 'Client Two', email: 'two@example.invalid', service_type: 'Audit & Assurance', status: 'open', platform: 'et', created_at: '2026-12-19T10:00:00Z', message: 'Please find an auditor.' },
   { id: 'r3', name: 'Client Three', email: 'three@example.invalid', service_type: 'Gardening', status: 'open', platform: 'et', created_at: '2026-12-18T10:00:00Z', message: 'An old service name.' },
+  { id: 'r4', name: 'Client Four', email: 'four@example.invalid', service_type: 'Payroll Services', status: 'open', platform: 'et', created_at: '2026-12-17T10:00:00Z', message: 'Payroll for six staff.' },
+  { id: 'r5', name: 'Client Five', email: 'five@example.invalid', service_type: 'Company Formation', status: 'open', platform: 'et', created_at: '2026-12-16T10:00:00Z', message: 'Please set up a company.' },
 ]
 const net = { failMembers: false, calls: [] as string[] }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -97,6 +99,12 @@ describe('VP-2: the members line on a client request', () => {
     const out = await html('submissions', { platform: 'et' })
     expect(block(out, 'r2')).toContain(W.none)
     expect(block(out, 'r3')).toContain(W.unknownService)
+    // batch 2b (D882): payroll and company formation are the company's own services — no member is suggested
+    for (const id of ['r4', 'r5']) {
+      expect(block(out, id)).toContain(W.own)
+      expect(block(out, id)).not.toContain('Alpha Payroll')
+      expect(block(out, id)).not.toContain(W.unknownService)
+    }
   })
 
   it('shows the request\'s country and language, and the client\'s message without those lines', async () => {

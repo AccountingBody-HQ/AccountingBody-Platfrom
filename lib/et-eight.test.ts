@@ -62,15 +62,15 @@ describe('ET-8 H2: decorative testimonial quote marks are hidden from screen rea
   const QUOTE_LINE =
     '          <div className="text-4xl font-display leading-none mb-3 opacity-40" style={{ color: \'#1A4731\' }} translate="no" aria-hidden="true">&ldquo;</div>'
 
-  it('the EthioTax testimonial quote mark carries aria-hidden="true" with its look unchanged', () => {
-    expect(count(home, QUOTE_LINE + '\n')).toBe(1)
+  it('the EthioTax testimonial section is gone (batch 2b, D894): its quote mark with it', () => {
+    expect(count(home, QUOTE_LINE + '\n')).toBe(0)
   })
 
   it('no unhidden copy of that quote mark remains', () => {
     expect(home).not.toContain('translate="no">&ldquo;</div>')
   })
 
-  it('the testimonial text itself stays readable', () => {
-    expect(home).toContain('<p className="text-gray-700 text-sm leading-relaxed mb-6 flex-1">{t.quote}</p>')
+  it('no testimonial text is left on the EthioTax home', () => {
+    expect(home).not.toContain('<p className="text-gray-700 text-sm leading-relaxed mb-6 flex-1">{t.quote}</p>')
   })
 })

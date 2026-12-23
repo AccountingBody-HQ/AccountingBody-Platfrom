@@ -21,7 +21,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const { slug } = await params
-  return { ...(await canonicalMetadata(`/global-payroll/${slug}`)) }
+  return { description: 'Payroll, Employer of Record and company set-up by Accounting Body, run in-country through our own entity. You deal with us directly.', ...(await canonicalMetadata(`/global-payroll/${slug}`)) }
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {

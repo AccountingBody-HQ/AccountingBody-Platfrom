@@ -177,7 +177,7 @@ const navSections: NavSection[] = [
         title: 'Entity & Setup',
         links: [
           { label: 'Entity Setup & Registration', href: '/global-payroll/entity-setup',            description: 'Set up and register a company' },
-          { label: 'Payroll Advisory',            href: '/global-payroll/payroll-advisory',        description: 'Practical advice on running payroll' },
+          { label: 'Payroll Set-up Support',            href: '/global-payroll/payroll-advisory',        description: 'Practical help setting up payroll' },
           // W4-1 (D656): the Country Guide here too (this section is Accounting Body only).
           { label: 'Country Guide',               href: '/countries',                              description: 'Hiring, payroll and set-up, country by country' },
         ],
@@ -224,11 +224,11 @@ const navSections: NavSection[] = [
     href:  '/get-help',
     groups: [
       {
-        title: 'Professional Services',
+        title: 'Find a Professional',
         links: [
           { label: 'Tax Advice',         href: '/get-help/tax-advice', description: 'Personal and business tax planning and compliance' },
           { label: 'Bookkeeping',        href: '/get-help/bookkeeping', description: 'Day-to-day financial records and reporting' },
-          { label: 'Payroll',            href: '/get-help/payroll', description: 'Payroll processing and RTI submissions' },
+          { label: 'Payroll',            href: '/get-help/payroll', description: 'Run by us, in-country' },
           { label: 'Financial Planning', href: '/get-help/financial-planning', description: 'Forecasting and cash flow management' },
           { label: 'Audit',              href: '/get-help/audit', description: 'Statutory and voluntary audits' },
         ],
@@ -246,7 +246,7 @@ const navSections: NavSection[] = [
     cta: {
       label:       'Find a Professional →',
       href:        '/get-help',
-      description: 'Matched to a vetted expert within 24 hours',
+      description: 'A free introduction to an independent professional',
     },
   },
 ]

@@ -39,7 +39,7 @@ export const services: Record<string, {
       'Management reports',
       'Setup and training on cloud software such as Xero or QuickBooks',
     ],
-    whoFor: 'Perfect for small business owners, sole traders, and growing companies who want their finances kept in order — without spending hours doing it themselves.',
+    whoFor: 'For small business owners, sole traders and growing companies who want an independent bookkeeper to keep their records.',
   },
   'payroll': {
     model: 'deliver',
@@ -47,14 +47,14 @@ export const services: Record<string, {
     tagline: 'Payroll run by us in-country, through our own entity.',
     intro: 'Running payroll is more than just transferring salaries. Employers must calculate income tax, social contributions, statutory entitlements, and pension obligations — and submit accurate reports to the relevant authorities every single pay period. A single mistake can result in penalties, unhappy employees, or both.',
     bullets: [
-      'Monthly or weekly payroll processing for any team size',
-      'Statutory submissions to tax authorities on time, every pay period',
+      'Monthly or weekly payroll processing',
+      'Statutory submissions to the tax authorities for the payroll we run',
       'Payslip generation and distribution',
       'Pension scheme setup and ongoing management',
       'Statutory pay calculations — sick pay, maternity, paternity',
       'Year-end reporting and benefits documentation',
     ],
-    whoFor: 'Suitable for any employer — from a business with one employee to a company with hundreds of staff — who wants payroll handled professionally and compliantly.',
+    whoFor: 'For any employer, from a business with one employee to a company with hundreds of staff, who wants payroll run by us in-country.',
   },
   'financial-planning': {
     name: 'Financial Planning',
@@ -82,7 +82,7 @@ export const services: Record<string, {
       'Group audit coordination across multiple entities',
       'Post-audit recommendations to strengthen financial controls',
     ],
-    whoFor: 'Essential for organisations required by law to be audited, and invaluable for any business that wants to demonstrate financial transparency to stakeholders, investors, or grant bodies.',
+    whoFor: 'For organisations required by law to be audited, and for any business that wants an independent audit for its lenders, investors or grant bodies.',
   },
   'business-advisory': {
     name: 'Business Advisory',

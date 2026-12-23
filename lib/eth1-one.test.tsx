@@ -34,14 +34,14 @@ const between = (html: string, a: string, b: string) => html.slice(at(html, a), 
 describe('ET-H1 the EthioTax home clean-up', () => {
   it('keeps the section order', async () => {
     const html = await home('ethiotax')
-    const order = ['Professional Services · Study · Jobs', 'Why EthioTax', 'Latest from EthioTax', 'What our clients say', 'Ready to get started?']
+    const order = ['Get Help · Study · Jobs', 'Why EthioTax', 'Latest from EthioTax', 'Ready to get started?']
     const pos = order.map(t => at(html, t))
     expect([...pos].sort((a, b) => a - b)).toEqual(pos)
   })
 
   it('hero: the pill has one kind of dot and each tick stays on one line', async () => {
     const html = await home('ethiotax')
-    const hero = html.slice(0, at(html, 'Professional Services · Study · Jobs') + 200)
+    const hero = html.slice(0, at(html, 'Get Help · Study · Jobs') + 200)
     expect(hero).toContain('<span aria-hidden="true">· </span><span class="sm:hidden">Services · Study · Jobs</span>')
     expect(hero).not.toContain('w-1.5 h-1.5 rounded-full')
     expect(count(html, 'text-xs font-medium text-white/70 whitespace-nowrap')).toBe(3)
@@ -77,7 +77,7 @@ describe('ET-H1 the EthioTax home clean-up', () => {
     const ready = html.slice(at(html, 'Ready to get started?'))
     expect(ready).toContain('class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full sm:w-auto sm:min-w-[640px]"')
     const want: Array<[string, string, string]> = [
-      ['/get-help', 'order-1 ', 'Get expert help'],
+      ['/get-help', 'order-1 ', 'Get help'],
       ['/study', 'order-3 sm:order-2 ', 'Study'],
       ['/practice-questions', 'order-4 sm:order-3 ', 'Practice questions'],
       ['/jobs/listings', 'order-2 sm:order-4 ', 'Browse jobs'],

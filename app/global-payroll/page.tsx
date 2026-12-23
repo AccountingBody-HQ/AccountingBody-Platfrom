@@ -75,9 +75,9 @@ const services = [
     ),
   },
   {
-    name: 'Payroll Advisory',
+    name: 'Payroll Set-up Support',
     slug: 'payroll-advisory',
-    desc: 'Practical advice on setting up and running payroll: registrations, timetable, systems and cost. Tax and legal advice come from independent professionals we can introduce.',
+    desc: 'Practical help with setting up and running payroll: registrations, timetable, systems and cost. Tax and legal advice come from independent professionals we can introduce.',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#FFF7ED"/>
