@@ -261,7 +261,7 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
           <svg className="w-8 h-8" fill="none" stroke="#16a34a" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
         </div>
         <h2 ref={successHeading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: brand }}>Interest Registered</h2>
-        <p className="text-slate-500 leading-relaxed mb-4">Thank you for registering your interest. We have sent a verification link to your email address. Please click it to confirm your email — your profile will not be reviewed until you do.</p>
+        <p className="text-slate-500 leading-relaxed mb-4">Thank you for registering your interest. We have sent a verification link to your email address. Please click it to confirm your email — your registration is not complete until you do.</p>
         <p className="text-xs text-slate-400">Did not receive the email? Check your spam folder.</p>
       </div>
     )
@@ -617,7 +617,7 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
         <div className="container-site relative z-10">
           <div className="max-w-xl mx-auto text-center">
             <h2 className="font-display text-3xl md:text-4xl mb-4" style={{ color: brand }}>Ready to take the first step?</h2>
-            <p className="text-slate-500 text-lg mb-10 leading-relaxed">Register your interest and our team will be in touch. No commitment required.</p>
+            <p className="text-slate-500 text-lg mb-10 leading-relaxed">Register your interest. We read every registration and may contact you. No commitment required.</p>
             <div className="flex flex-col sm:flex-row gap-3">
               <a href="#register" onClick={scrollToRegister}
                 className="flex-1 h-13 flex items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors shadow-sm min-h-[52px]"

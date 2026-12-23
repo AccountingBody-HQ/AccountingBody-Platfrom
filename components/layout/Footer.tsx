@@ -419,20 +419,14 @@ export function Footer({
     ],
   } : abCompanyColumn
 
-    const professionalsColumn: FooterColumn = isEthioTax ? {
+  // Shown on EthioTax only; the Accounting Body footer shows Practice Questions in this place.
+  const professionalsColumn: FooterColumn = {
     title: 'Get Help',
     links: [
       { label: 'Ask for an Introduction',          href: '/get-help' },
       { label: 'Tax & Compliance',          href: '/get-help/tax-filing-compliance' },
       { label: 'Accounting & Bookkeeping',  href: '/get-help/accounting-bookkeeping' },
       { label: 'Business Consulting',       href: '/get-help/business-consulting' },
-    ],
-  } : {
-    title: 'Professionals',
-    links: [
-      { label: 'Find an Accountant',        href: '/get-help' },
-      { label: 'Join Our Network',          href: '/firms-freelancers/join' },
-      { label: 'CPD Resources',             href: '/study', abbr: 'CPD' },
     ],
   }
 
