@@ -22,7 +22,7 @@ const faqs = [
   },
   {
     q: 'How do I find my first freelance clients?',
-    a: 'Most professionals find their first clients through their existing network — former colleagues, employers, friends, or family members who run businesses. Beyond your network, professional platforms, local business communities, and managed networks such as ours can connect you with clients who need your services. The key is to be specific about what you offer and who you serve rather than positioning yourself as a generalist.',
+    a: 'Most professionals find their first clients through their existing network — former colleagues, employers, friends, or family members who run businesses. Beyond your network, professional platforms, local business communities, and networks such as ours, which introduce customers to independent members, are further routes. The key is to be specific about what you offer and who you serve rather than positioning yourself as a generalist.',
   },
   {
     q: 'How should I set my rates as a freelance professional?',
@@ -42,15 +42,15 @@ const faqs = [
   },
   {
     q: 'What is the difference between freelancing and joining a professional network?',
-    a: 'Freelancing independently means you find your own clients, manage your own relationships, and handle all billing and administration yourself. Joining a managed professional network means the network finds clients for you, manages the client relationship and communications, and handles billing on your behalf. You receive matched engagements suited to your specialism without having to prospect for work yourself.',
+    a: 'A member of a network such as ours is still an independent freelancer. We introduce customers who ask us for help; you agree the work and your fee with each customer directly, invoice them yourself and are responsible for your work. Membership is free and brings no promise of introductions, so most members also find clients of their own.',
   },
   {
     q: 'How long does it take to build a sustainable freelance practice?',
-    a: 'Most professionals find their first client within one to three months of actively looking. Building a stable, recurring client base typically takes six to eighteen months. The timeline depends significantly on your network, your specialism, your pricing, and how consistently you communicate your availability. Managed networks can shorten this timeline considerably by connecting you with clients from the outset.',
+    a: 'Most professionals find their first client within one to three months of actively looking. Building a stable, recurring client base typically takes six to eighteen months. The timeline depends significantly on your network, your specialism, your pricing, and how consistently you communicate your availability. Introductions through a network can add to the clients you find yourself, but they are not guaranteed.',
   },
   {
     q: 'What support does this platform provide to aspiring freelancers?',
-    a: 'When you register your interest through this platform, our team reviews your profile and works to match you with client engagements suited to your experience and specialism. We handle client communications, billing, and quality oversight so you can focus on delivering excellent work. This is a managed pathway, not a job board.',
+    a: "This page explains how freelancing works. When you are ready to take on customers, you can apply to join our network: we introduce customers who ask us for help to independent members, and you agree the work and your fee with them directly. We do not supervise or check members' work, and we do not promise work or income.",
   },
 ]
 
@@ -418,7 +418,7 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
               </label>
               <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 mt-2">
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Registering your interest does not guarantee placement. Our team will review your profile and contact you when a suitable opportunity becomes available.
+                  Registering your interest does not guarantee work or income. We read every registration and may contact you.
                 </p>
               </div>
             </div>
@@ -441,7 +441,7 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
                   )}
                 </button>
               </div>
-              <p className="text-xs text-slate-400 text-center mt-4">We review every registration personally. You will hear from us once a suitable opportunity becomes available.</p>
+              <p className="text-xs text-slate-400 text-center mt-4">We read every registration. We do not promise work or income.</p>
             </div>
           </div>
         )}
@@ -461,11 +461,11 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
       title: isEthioTax ? 'Looking for work or recently graduated?' : 'Qualified and looking for opportunities?',
       body: isEthioTax
         ? 'Many Ethiopian finance professionals are qualified but not yet working in their field. Freelancing is a powerful way to build your practice, serve your community, and grow your income on your own terms.'
-        : 'If you are qualified or recently graduated and open to freelancing as an alternative to traditional employment, we can help you find your first clients and build a sustainable independent practice.',
+        : 'If you are qualified or recently graduated and open to freelancing as an alternative to traditional employment, this page explains how to start, and how our network introduces customers to independent members.',
       points: [
         'No need to wait for a permanent role',
         'Build experience while earning income',
-        'We match you to clients suited to your level',
+        'Join our network when you are ready for customers',
         'Grow at your own pace',
       ],
       dark: false,
@@ -479,7 +479,7 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
       points: [
         'Start part-time alongside your current role',
         'Build a client base before going independent',
-        'We handle client matching and administration',
+        'Introductions through our network, if you join',
         'Transition to full independence when ready',
       ],
       dark: true,
@@ -512,14 +512,14 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
           </h1>
           <p className="text-white/60 text-xl leading-relaxed mb-10 max-w-2xl">
             {isEthioTax
-              ? 'Whether you are looking for work, recently graduated, or already employed — if you have accounting or finance skills, there is a freelancing opportunity waiting for you. EthioTax will help you find it.'
-              : 'Whether you are between roles, newly qualified, or employed and ready to build something of your own — we can help you take the first steps into freelancing and grow from there.'}
+              ? 'Whether you are looking for work, recently graduated, or already employed — if you have accounting or finance skills, freelancing could be your next step. This page explains how it works and how to join the EthioTax network.'
+              : 'Whether you are between roles, newly qualified, or employed and ready to build something of your own — this page explains how freelancing works and how to join our network of independent professionals.'}
           </p>
           <div className="flex flex-col sm:flex-row items-stretch gap-3">
             <a href="#register" onClick={scrollToRegister}
               className="sm:flex-1 inline-flex items-center justify-center gap-2 h-13 px-7 rounded-lg text-base font-semibold transition-all shadow-gold"
               style={{ backgroundColor: gold, color: brand }}>
-              Register as Freelancer
+              Register Your Interest
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
             </a>
             <a href="#faq"
@@ -530,7 +530,7 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
             </a>
             <Link href="/jobs/hire-talent"
               className="sm:flex-1 inline-flex items-center justify-center gap-2 h-13 px-7 rounded-lg text-base font-semibold transition-all hover:opacity-80 border-2 border-white/40 text-white">
-              Hire a Freelancer
+              Looking to Hire?
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
             </Link>
           </div>
@@ -583,7 +583,7 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
             <span className="eyebrow mb-3 block">Register Your Interest</span>
             <h2 className="section-title mb-4">Tell us about yourself</h2>
             <p className="text-slate-500 text-lg leading-relaxed">
-              Complete the form below and our team will review your profile. We will be in touch when a suitable freelancing opportunity becomes available.
+              Complete the form below and our team will read your registration. When you are ready to take on customers, apply to join our network.
             </p>
           </div>
           <div className="max-w-2xl mx-auto">
@@ -622,7 +622,7 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
               <a href="#register" onClick={scrollToRegister}
                 className="flex-1 h-13 flex items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors shadow-sm min-h-[52px]"
                 style={{ background: brand }}>
-                Register as Freelancer
+                Register Your Interest
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
               </a>
               <Link href="/jobs/find-work"

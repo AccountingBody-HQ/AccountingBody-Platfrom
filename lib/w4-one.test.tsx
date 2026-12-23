@@ -132,7 +132,7 @@ describe('the country page', () => {
     expect(html).toContain('href="https://www.frc.org.uk"')
     for (const q of ['acca', 'cima', 'icaew', 'aat']) expect(html).toContain(`href="/study/${q}"`)
     expect(html).not.toContain('/study/eticpa')
-    for (const href of ['/global-payroll/eor-support', '/global-payroll/global-payroll-management', '/global-payroll/entity-setup', '/get-help/payroll', '/get-help/tax-advice', '/firms-freelancers'])
+    for (const href of ['/global-payroll/eor-support', '/global-payroll/global-payroll-management', '/global-payroll/entity-setup', '/get-help/payroll', '/get-help/tax-advice', '/get-help'])
       expect(html).toContain(`href="${href}"`)
     expect(html).toContain('href="/mock-exams"')
     // The invitations open the existing application with the choice and the country (D643);
@@ -233,13 +233,13 @@ describe('the jobs block (D641, D644, D645)', () => {
 describe('the network invitation (D643): the existing application, nothing new stored', () => {
   it('reads only known choices and countries', () => {
     expect(networkJoinHref('payroll-team', 'united-kingdom')).toBe('/firms-freelancers/join?interest=payroll-team&country=united-kingdom')
-    expect(readNetworkInvite('?interest=payroll-team&country=united-kingdom')).toEqual({ label: 'Local payroll team', country: 'United Kingdom' })
+    expect(readNetworkInvite('?interest=payroll-team&country=united-kingdom')).toEqual({ label: 'Payroll specialists', country: 'United Kingdom' })
     expect(readNetworkInvite('?interest=contributor&country=united-kingdom')).toEqual({ label: 'Experts and contributors', country: 'United Kingdom' })
     expect(readNetworkInvite('?interest=services&country=ethiopia')).toEqual({ label: 'Local professional services', country: 'Ethiopia' })
     for (const bad of ['', '?interest=payroll-team', '?country=ethiopia', '?interest=admin&country=ethiopia', '?interest=services&country=france', '?interest=services&country=<b>'])
       expect(readNetworkInvite(bad)).toBeNull()
     expect(networkInviteLine(null)).toBe('')
-    expect(networkInviteLine({ label: 'Local payroll team', country: 'Ethiopia' })).toBe('Joining: Local payroll team (Ethiopia). ')
+    expect(networkInviteLine({ label: 'Payroll specialists', country: 'Ethiopia' })).toBe('Joining: Payroll specialists (Ethiopia). ')
   })
 
   it('the join form keeps the [FIRM]/[INDEPENDENT] tag first (the route reads it) and adds the choice after it', () => {

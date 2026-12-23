@@ -43,8 +43,8 @@ export async function generateMetadata(): Promise<Metadata> {
 const HOME_SERVICES = [
   {
     section: 'Firms & Freelancers',
-    title: 'Join a verified professional network',
-    text: 'For accounting firms and freelance professionals: we match verified experts with the clients who need them. We review every application.',
+    title: 'Join our professional network',
+    text: 'For accounting firms and freelance professionals: we introduce customers to independent members. Free to join. We review every application.',
     links: [
       { label: 'Apply to join', href: '/firms-freelancers/join' },
       { label: 'How it works', href: '/firms-freelancers' },
@@ -335,7 +335,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         >
           <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
             <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Get Help</p>
-            <h2 className="font-display text-white text-lg mt-1 leading-snug">A free introduction to an independent professional</h2>
+            <h2 className="font-display text-white text-lg mt-1 leading-snug">Free introductions, and our own services in Ethiopia</h2>
           </div>
 
           <div className="flex flex-col gap-2 p-5 flex-1">
@@ -420,7 +420,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <span className="eyebrow mb-2 block">Get Help</span>
         <h2 className="section-title">Find the right professional, through EthioTax</h2>
         <p className="text-slate-500 text-base mt-2 max-w-xl">
-          We introduce you to an independent accountant, tax adviser, auditor or business adviser. The introduction is free, and your agreement is with the professional.
+          We introduce you to an independent accountant, tax adviser, auditor or business adviser. The introduction is free, and your agreement is with the professional. Payroll, Employer of Record and company formation in Ethiopia are delivered by us.
         </p>
       </div>
       <Link
@@ -451,6 +451,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         },
         {
           title: 'Payroll & Company Formation',
+          own: true,
           desc: 'Delivered by us in Ethiopia, through our own entity there: payroll, Employer of Record and company formation.',
           icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z',
         },
@@ -472,7 +473,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <p className="text-xs text-slate-500 leading-relaxed flex-1">{service.desc}</p>
           <div className="mt-4 pt-3 border-t border-slate-100">
             <span className="text-xs font-semibold transition-colors" style={{ color: '#1A4731' }}>
-              {service.title === 'Payroll & Company Formation' ? 'Ask about this service →' : 'Ask for an introduction →'}
+              {'own' in service && service.own ? 'Ask about this service →' : 'Ask for an introduction →'}
             </span>
           </div>
         </Link>

@@ -6,7 +6,7 @@ import { ownerCanonical } from '@/lib/canonical'
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title:       'Freelancing Pathways | Accounting & Finance',
-    description: 'Explore freelancing as an accounting or finance professional. Whether you are looking for work, recently graduated, or employed and ready to build your own practice — we can help.',
+    description: 'Explore freelancing as an accounting or finance professional. How freelancing works, what you need to start, and how to join our network of independent professionals.',
     ...ownerCanonical('accountingbody', '/freelancing-pathways'),
   }
 }

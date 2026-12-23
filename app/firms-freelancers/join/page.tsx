@@ -157,9 +157,9 @@ export default function JoinNetworkPage() {
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
             <span className="text-white/70">Apply to Join</span>
           </nav>
-          <span className="eyebrow text-gold-400 mb-4 block">{`${platformName} Professionals`}</span>
+          <span className="eyebrow text-gold-400 mb-4 block">{`The ${platformName} Network`}</span>
           <h1 className="font-display text-white text-4xl md:text-5xl mb-4 leading-tight" style={{ letterSpacing: '-0.02em' }}>Apply to Join Our Network</h1>
-          <p className="text-white/60 text-xl leading-relaxed max-w-2xl">{`All applications are reviewed individually by our team. Acceptance into the ${platformName} professional network is subject to satisfactory completion of our vetting process.`}</p>
+          <p className="text-white/60 text-xl leading-relaxed max-w-2xl">{`Every application is read by our team. Joining the ${platformName} network is free, and acceptance is not guaranteed.`}</p>
         </div>
       </section>
 
@@ -172,7 +172,7 @@ export default function JoinNetworkPage() {
                 <svg className="w-8 h-8 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
               </div>
               <h2 ref={successHeading} tabIndex={-1} className="font-display text-2xl text-navy-950 mb-3">Application Received</h2>
-              <p className="text-slate-500 leading-relaxed max-w-md mx-auto">Thank you for your application. Our team will review your credentials and professional standing. We aim to review all applications within 5 working days. You will hear from us once your application has been assessed.</p>
+              <p className="text-slate-500 leading-relaxed max-w-md mx-auto">Thank you for your application. Our team will read it. We aim to review all applications within 5 working days, and you will hear from us once yours has been reviewed.</p>
               <button onClick={() => { setStatus('idle'); setApplicantType(null); setQualifications([]); setForm({ practice_name: '', contact_name: '', email: '', phone: '', website: '', practice_type: '', location: '', years_of_experience: '', languages: '', specialisms: '', about: '', _h: '', open_to_employment: '', currently_hiring: '' }) }}
                 className="mt-6 text-sm font-medium text-navy-700 hover:text-gold-600 transition-colors">
                 Submit another application
@@ -347,7 +347,7 @@ export default function JoinNetworkPage() {
                   {/* SPECIALISMS */}
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-4">
                     <h2 id={ids.id('specialisms')} className="font-display text-xl text-navy-950">Service Specialisms</h2>
-                    <p className="text-sm text-slate-500">Select all service areas {applicantType === 'firm' ? 'your firm' : 'you'} can deliver. We use this to match you with relevant client requests.</p>
+                    <p className="text-sm text-slate-500">Select all service areas {applicantType === 'firm' ? 'your firm' : 'you'} can deliver. We use this to choose which customer requests to offer you as introductions.</p>
                     <div role="group" aria-labelledby={ids.id('specialisms')} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       {specialismOptions.map((s) => (
                         <label key={s} className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
@@ -363,7 +363,7 @@ export default function JoinNetworkPage() {
                   {/* EMPLOYMENT QUESTIONS */}
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-6">
                     <h2 className="font-display text-xl text-navy-950">Employment &amp; Hiring</h2>
-                    <p className="text-sm text-slate-500">These questions help us match you with the right opportunities. Both are required.</p>
+                    <p className="text-sm text-slate-500">These questions are for our recruitment service: they tell us whether to contact you about jobs or hiring. Both are required.</p>
 
                     {/* Q1 — open to employment — independent only */}
                     {applicantType === 'independent' && (
@@ -476,7 +476,7 @@ export default function JoinNetworkPage() {
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8">
                     <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 mb-6">
                       <p className="text-xs text-slate-500 leading-relaxed">
-                        By submitting this application you confirm that all information provided is accurate and complete. Accounting Body reserves the right to verify all credentials independently. Submission of this form does not guarantee acceptance into the network.
+                        By submitting this application you confirm that the information you have given is true and complete. We may check it against public registers; our checks are for our own purposes and are not a guarantee to anyone. Submitting this form does not guarantee acceptance, and membership brings no promise of introductions, work or income.
                       </p>
                     </div>
                     {status === 'error' && <p role="alert" className="text-red-700 text-sm mb-4">Something went wrong. Please try again.</p>}

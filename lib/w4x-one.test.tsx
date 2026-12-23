@@ -16,7 +16,7 @@ import { shownCountries } from '@/lib/countries'
 
 const read = (p: string) => readFileSync(p, 'utf8')
 const GP_TITLE = 'Hiring, payroll and set-up, country by country'
-const GP_TEXT = 'Our country guides bring together the key employment, payroll and tax facts for each country, with their official sources, and the local help we offer there.'
+const GP_TEXT = 'Our country guides bring together the key employment, payroll and tax facts for each country, with their official sources, and how to ask us for help.'
 const FF_TITLE = 'Jobs, payroll and professional help, country by country'
 const FF_TEXT = 'Our country guides bring together jobs, payroll and professional services for each country, with the key facts and their official sources.'
 

@@ -73,7 +73,7 @@ describe('WB-2c the country pages (owner: option B, D903)', () => {
 describe('WB-2c the EthioTax home page', () => {
   const home = read('app/page.tsx')
   it('the own-service card does not ask for an introduction', () => {
-    expect(home).toContain("{service.title === 'Payroll & Company Formation' ? 'Ask about this service →' : 'Ask for an introduction →'}")
+    expect(home).toContain("{'own' in service && service.own ? 'Ask about this service →' : 'Ask for an introduction →'}") // WB-3: a flag on the card, not its title
     expect(home.split('Ask for an introduction →')).toHaveLength(3) // the card ternary and the Accounting Body row's own button
     expect(home).toContain('Get help →')
   })

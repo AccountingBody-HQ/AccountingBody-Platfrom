@@ -9,15 +9,15 @@ import { brandName } from '@/lib/brand'
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title:       'Professional Network | Firms & Freelancers',
-    description: 'Join a carefully managed global network of verified accounting firms and independent professionals. Every client engagement overseen from brief to delivery.',
+    description: 'Join our network of independent accounting firms and professionals. We introduce customers who ask us for help; you agree the work and your fee with them directly. Joining is free.',
     ...(await canonicalMetadata('/firms-freelancers')),
   }
 }
 
-const standardsFor = (platformName: string) => [
+const standardsFor = () => [
   {
-    title: 'Rigorous Vetting',
-    desc:  'Every firm and independent professional undergoes a structured review of credentials, qualifications, experience, and professional standing before joining our network. Acceptance is not guaranteed.',
+    title: 'What You Confirm',
+    desc:  'When you join, and each year, you confirm your qualifications, registrations and professional indemnity insurance to us. We may check them against public registers. Acceptance is not guaranteed.',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#ECFDF5"/>
@@ -27,8 +27,8 @@ const standardsFor = (platformName: string) => [
     ),
   },
   {
-    title: 'Managed Engagements',
-    desc:  `${platformName} manages the full client journey. We receive service requests, assess requirements, select the right professional, oversee delivery, and manage client communication throughout.`,
+    title: 'We Introduce',
+    desc:  "When a customer asks us for help, we look in the network for a member who does that work. With the customer's agreement we send you the request as an introduction offer. You may accept or decline it.",
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#FFF7ED"/>
@@ -40,8 +40,8 @@ const standardsFor = (platformName: string) => [
     ),
   },
   {
-    title: 'Global Coverage',
-    desc:  'Our professional network spans multiple jurisdictions worldwide. When a client requires expertise in a specific territory, we draw on local professionals with the relevant regulatory and market knowledge.',
+    title: 'Any Country',
+    desc:  'Firms and professionals in any country may apply. Tell us where you are registered to practise: that is where we look when a customer needs help.',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#EFF6FF"/>
@@ -51,8 +51,8 @@ const standardsFor = (platformName: string) => [
     ),
   },
   {
-    title: 'Quality Assurance',
-    desc:  `All work delivered through ${platformName} is subject to our quality standards. We monitor engagement outcomes, gather client feedback, and maintain the right to remove professionals who do not meet our standards.`,
+    title: 'Your Work Is Your Own',
+    desc:  'The agreement for the work is between you and the customer alone. You issue your own engagement letter, set your own fee and are responsible for your work and advice. We do not review or approve it.',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#EEF2FF"/>
@@ -65,20 +65,20 @@ const standardsFor = (platformName: string) => [
 
 
 
-const firmBenefitsFor = (platformName: string) => [
-  'Access to a pipeline of pre-qualified client engagements',
-  `${platformName} manages all client-facing communication`,
-  'Operate across multiple jurisdictions within one network',
-  'Your firm is presented as part of a premium managed service',
-  'Structured onboarding and engagement process throughout',
+const firmBenefitsFor = () => [
+  'Introductions to customers who have asked us for help',
+  'You agree the work and your fee with the customer directly',
+  'Accept or decline each introduction: no obligation',
+  'Free to join: no joining fee and no subscription',
+  'Commission only if an introduced customer engages you',
 ]
 
-const independentBenefitsFor = (platformName: string) => [
-  'Join a credentialled network of independent professionals',
-  'Receive matched engagements suited to your specialism',
-  `${platformName} handles billing and client management`,
-  'Work flexibly — accept engagements that suit your capacity',
-  'Professional representation through an established platform',
+const independentBenefitsFor = () => [
+  'Join a network of independent professionals',
+  'Introductions that fit the work you tell us you do',
+  'You invoice the customer yourself, under your own name',
+  'Work flexibly: accept only the introductions you want',
+  'Free to join: no joining fee and no subscription',
 ]
 
 export default async function FirmsFreelancersPage() {
@@ -86,9 +86,9 @@ export default async function FirmsFreelancersPage() {
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   const brand = isEthioTax ? '#1A4731' : '#0C1A3D'
   const platformName = brandName(isEthioTax)
-  const standards = standardsFor(platformName)
-  const firmBenefits = firmBenefitsFor(platformName)
-  const independentBenefits = independentBenefitsFor(platformName)
+  const standards = standardsFor()
+  const firmBenefits = firmBenefitsFor()
+  const independentBenefits = independentBenefitsFor()
 
   return (
     <div className="min-h-screen bg-surface">
@@ -108,15 +108,15 @@ export default async function FirmsFreelancersPage() {
             <span className="text-white/70">Firms &amp; Freelancers</span>
           </nav>
           <div className="max-w-4xl">
-            <span className="eyebrow text-gold-400 mb-5 block">{platformName} Professionals</span>
+            <span className="eyebrow text-gold-400 mb-5 block">The {platformName} Network</span>
             <h1 className="font-display text-white text-4xl md:text-5xl lg:text-6xl mb-6 leading-tight" style={{ letterSpacing: '-0.02em' }}>
               A Network of<br />Independent Accounting Professionals
             </h1>
             <p className="text-white/60 text-xl leading-relaxed mb-4 max-w-3xl">
-              {platformName} operates a carefully managed global network of accounting firms and independent professionals. We oversee every client engagement — from initial brief through to final delivery — ensuring a consistent, high-quality service experience.
+              {platformName} introduces customers who ask us for help to independent accounting firms and professionals in our network. The introduction is free for the customer, and you agree the work and your fee with them directly.
             </p>
             <p className="text-white/70 text-base leading-relaxed mb-10 max-w-2xl">
-              Professionals within our network do not operate independently on this platform. All client relationships, communications, pricing, and quality oversight are managed directly by {platformName}.
+              Members are independent. Your work, your advice and your customers are your own: we do not supervise, check or approve them.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch gap-3">
@@ -129,7 +129,7 @@ export default async function FirmsFreelancersPage() {
               <Link href="/get-help"
                 className="sm:flex-1 inline-flex items-center justify-center gap-2 h-13 px-7 rounded-lg text-base font-semibold transition-all hover:opacity-90"
                 style={{ border: '2px solid #C9982A', color: '#C9982A', background: 'transparent' }}>
-                I Need Accounting Services
+                I Need a Professional
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
               </Link>
               <Link href="/freelancing-pathways"
@@ -145,10 +145,10 @@ export default async function FirmsFreelancersPage() {
       <section className="section bg-white">
         <div className="container-site">
           <div className="max-w-2xl mb-12">
-            <span className="eyebrow mb-3 block">Our Standards</span>
-            <h2 className="section-title mb-4">How we manage our professional network</h2>
+            <span className="eyebrow mb-3 block">How It Works</span>
+            <h2 className="section-title mb-4">How the network works</h2>
             <p className="text-slate-500 text-lg leading-relaxed">
-              Every professional in our network operates under the {platformName} standard — a structured framework covering vetting, engagement management, and quality assurance.
+              Four things to know before you apply.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -171,7 +171,7 @@ export default async function FirmsFreelancersPage() {
           <div className="max-w-2xl mb-12">
             <span className="eyebrow mb-3 block">Who Can Apply</span>
             <h2 className="section-title mb-4">Open to firms and independent professionals</h2>
-            <p className="text-slate-500 text-lg leading-relaxed">We welcome applications from established accounting firms and qualified independent professionals across all jurisdictions.</p>
+            <p className="text-slate-500 text-lg leading-relaxed">We welcome applications from established accounting firms and qualified independent professionals in any country.</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
@@ -184,7 +184,7 @@ export default async function FirmsFreelancersPage() {
               </div>
               <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#C9982A' }}>For Firms</p>
               <h3 className="font-display text-2xl text-white mb-3 leading-snug">Accounting Firms</h3>
-              <p className="text-white/70 text-sm leading-relaxed mb-6 flex-1">Established practices looking to extend their reach through a managed engagement channel. We represent your firm professionally and manage all client interaction on your behalf.</p>
+              <p className="text-white/70 text-sm leading-relaxed mb-6 flex-1">Established practices that would like introductions to new customers. You stay independent and deal with each customer directly, under your own name.</p>
               <ul className="space-y-3 mb-8">
                 {firmBenefits.map((item) => (
                   <li key={item} className="flex items-start gap-3 text-sm text-white/70">
@@ -212,7 +212,7 @@ export default async function FirmsFreelancersPage() {
               </div>
               <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#C9982A' }}>For Independents</p>
               <h3 className="font-display text-2xl text-white mb-3 leading-snug">Independent Professionals</h3>
-              <p className="text-white/70 text-sm leading-relaxed mb-6 flex-1">Qualified independent accountants, bookkeepers, tax advisors, and finance professionals who wish to receive managed client engagements through the {platformName} network.</p>
+              <p className="text-white/70 text-sm leading-relaxed mb-6 flex-1">Qualified independent accountants, bookkeepers, tax advisers and finance professionals who would like introductions to customers through the {platformName} network.</p>
               <ul className="space-y-3 mb-8">
                 {independentBenefits.map((item) => (
                   <li key={item} className="flex items-start gap-3 text-sm text-white/70">
@@ -246,8 +246,8 @@ export default async function FirmsFreelancersPage() {
                   </h3>
                   <p className="text-white/70 text-sm leading-relaxed mb-8 flex-1">
                     {isEthioTax
-                      ? 'Whether you are looking for work, recently graduated, or employed full-time — if you have accounting or finance skills, freelancing could be your next step. EthioTax will guide you through the process and match you to opportunities.'
-                      : 'If you are qualified but not yet freelancing — or employed and curious about building your own practice on the side — our Freelancing Pathways programme is designed for you. Register your interest and we will take it from there.'}
+                      ? 'Whether you are looking for work, recently graduated, or employed full-time — if you have accounting or finance skills, freelancing could be your next step. Our Freelancing Pathways page explains how it works.'
+                      : 'If you are qualified but not yet freelancing — or employed and curious about building your own practice on the side — our Freelancing Pathways page is written for you: how freelancing works, and how to join our network when you are ready.'}
                   </p>
                   <a href="/freelancing-pathways"
                     className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg text-sm font-medium text-white border border-white/25 hover:bg-white/10 transition-colors w-full">
@@ -258,10 +258,10 @@ export default async function FirmsFreelancersPage() {
                 <ul className="space-y-3 flex flex-col justify-end">
                   {[
                     'Open to graduates, job-seekers and employed professionals',
-                    'No need to wait for a permanent role to start earning',
-                    'We match you to clients suited to your specialism',
+                    'No need to wait for a permanent role',
+                    'How freelancing works, in plain answers',
                     'Start part-time and grow into full independence',
-                    'We handle client matching, billing and administration',
+                    'Join our network when you are ready for customers',
                   ].map(item => (
                     <li key={item} className="flex items-center gap-3 text-sm text-white/70">
                       <svg className="w-4 h-4 shrink-0" fill="none" stroke="#C9982A" viewBox="0 0 24 24">
@@ -279,7 +279,7 @@ export default async function FirmsFreelancersPage() {
           {/* DISCLAIMER */}
           <div className="mt-10 pt-8 border-t border-slate-200">
             <p className="text-xs text-slate-400 leading-relaxed max-w-3xl">
-              Professionals within the {platformName} network operate under our managed engagement framework. {platformName} acts as the principal point of contact for all client engagements. Acceptance into the network is subject to satisfactory completion of our vetting process.
+              Members of the {platformName} network are independent businesses. Membership is free and creates no obligation to give or to take work: we do not promise any introduction, work or income. If a customer we introduce engages you, you pay us the commission stated in the introduction offer you accepted, on fees the customer has actually paid you, and you tell the customer about it in writing first. Membership is not a qualification, accreditation or endorsement. Acceptance into the network is not guaranteed.
             </p>
           </div>
 

@@ -58,10 +58,10 @@ describe('template text names the brand through lib/brand.ts', () => {
       ['{`The internet is full of accounting content written by people who have never sat an exam. Every term on ${platformName} is written or reviewed by a qualified accountant. We have been trusted by students since 2018.`}']],
     ['app/firms-freelancers/page.tsx',
       ["'Accounting Body manages the full client journey.", "'All work delivered through Accounting Body is subject", "'Accounting Body manages all client-facing communication'", "'Accounting Body handles billing and client management'"],
-      ['`${platformName} manages the full client journey.', '`All work delivered through ${platformName} is subject', '`${platformName} manages all client-facing communication`', '`${platformName} handles billing and client management`']],
+      ['The {platformName} Network</span>', '{platformName} introduces customers who ask us for help', 'introductions to customers through the {platformName} network.', 'Members of the {platformName} network are independent businesses.']],
     ['app/firms-freelancers/join/page.tsx',
       ['>Accounting Body Professionals</span>', 'Acceptance into the Accounting Body professional network'],
-      ['{`${platformName} Professionals`}', 'Acceptance into the ${platformName} professional network is subject to satisfactory completion of our vetting process.`}', 'isEthioTaxBrowser(document.cookie, window.location.hostname)']],
+      ['{`The ${platformName} Network`}', 'Joining the ${platformName} network is free, and acceptance is not guaranteed.`}', 'isEthioTaxBrowser(document.cookie, window.location.hostname)']],
     ['app/contact/page.tsx',
       ["'Contact Accounting Body — Get in Touch'", 'with the Accounting Body team', "'Is Accounting Body really free?'", "'How do I engage Accounting Body for professional services?'", '>Contact Accounting Body</h1>'],
       ['`Contact ${name} — Get in Touch`', 'Get in touch with the ${name} team — we aim to reply within 2 business days.`', '`Is ${name} really free?`', '`How do I ask ${name} for help?`', '{`Contact ${name}`}</h1>']],
@@ -153,8 +153,8 @@ describe('items left as they are (OUT of ET-1)', () => {
     expect(src).toContain('Registered in England &amp; Wales.')
     expect(src).toContain('{isEthioTax ? `© ${new Date().getFullYear()} EthioTax. All rights reserved.` : (')
   })
-  it('keeps the join-page declaration', () => {
-    expect(read('app/firms-freelancers/join/page.tsx')).toContain('Accounting Body reserves the right to verify all credentials independently.')
+  it('the join-page declaration names no brand (WB-3: our checks are for our own purposes)', () => {
+    expect(read('app/firms-freelancers/join/page.tsx')).toContain('We may check it against public registers; our checks are for our own purposes and are not a guarantee to anyone.')
   })
   it('keeps the jobs-listing JSON-LD address', () => {
     expect(read('app/jobs/listings/structured-data.tsx')).toContain("url: 'https://accountingbody.com/jobs/listings',")
@@ -199,8 +199,8 @@ describe('rendered labels', () => {
   })
   it('the join page first render keeps the Accounting Body wording exactly', () => {
     const html = renderToStaticMarkup(createElement(JoinPage))
-    expect(html).toContain('>Accounting Body Professionals</span>')
-    expect(html).toContain('>All applications are reviewed individually by our team. Acceptance into the Accounting Body professional network is subject to satisfactory completion of our vetting process.</p>')
-    expect(html).not.toContain('EthioTax Professionals')
+    expect(html).toContain('>The Accounting Body Network</span>')
+    expect(html).toContain('>Every application is read by our team. Joining the Accounting Body network is free, and acceptance is not guaranteed.</p>')
+    expect(html).not.toContain('The EthioTax Network')
   })
 })

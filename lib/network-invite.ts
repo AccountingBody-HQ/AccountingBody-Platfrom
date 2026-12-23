@@ -24,19 +24,19 @@ export const NETWORK_INVITATIONS: readonly NetworkInvitation[] = [
   {
     key: 'services',
     label: 'Local professional services',
-    text: 'Accountants, tax advisers, payroll specialists and firms: join our network and we refer clients who need help in your country.',
-    action: 'Join as a service provider',
+    text: 'Accountants, tax advisers, bookkeepers and firms: join our network. We introduce customers who ask us for help in your country to independent members.',
+    action: 'Apply to join the network',
   },
   {
     key: 'payroll-team',
-    label: 'Local payroll team',
-    text: 'Payroll and employment specialists: work with our local payroll team on payroll and Employer of Record (EOR) clients.',
-    action: 'Join the payroll team',
+    label: 'Payroll specialists',
+    text: 'Payroll and employment specialists: tell us you would like to work with us on payroll and Employer of Record (EOR) in your country.',
+    action: 'Register your interest',
   },
   {
     key: 'contributor',
     label: 'Experts and contributors',
-    text: 'Share your knowledge of local tax, payroll and business rules. Gain visibility with clients and work with us on new engagements.',
+    text: 'Share your knowledge of local tax, payroll and business rules and be credited for what we publish. Contributors may also apply to join our network.',
     action: 'Become a contributor',
   },
   // CN-1 (D646, D673): students apply on their own short form (/contributors/apply).
