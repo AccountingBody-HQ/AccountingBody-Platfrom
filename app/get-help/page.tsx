@@ -11,7 +11,7 @@ import { getRequestBrand } from '@/lib/brand-server'
 // BL-1 (D458/D459): Accounting Body's own title and description; the
 // EthioTax view keeps its wording below unchanged.
 const AB_GET_HELP_TITLE = 'Find an Accountant, Tax Adviser or Auditor | Accounting Body'
-const AB_GET_HELP_DESCRIPTION = "Ask Accounting Body for a free introduction to an independent accountant, tax adviser, auditor or business adviser. Payroll is delivered by us."
+const AB_GET_HELP_DESCRIPTION = "Ask Accounting Body for a free introduction to an independent accountant, tax adviser, auditor or business adviser. Payroll, Employer of Record and company set-up are delivered by us."
 
 export async function generateMetadata(): Promise<Metadata> {
   const { alternates, openGraph } = await canonicalMetadata('/get-help')
@@ -33,11 +33,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
   return {
     title: { absolute: 'Get Help | EthioTax Professional Services' },
-    description: 'Ask EthioTax for a free introduction to an independent accountant, tax adviser, auditor or business adviser for the Ethiopian community. Payroll is delivered by us.',
+    description: 'Ask EthioTax for a free introduction to an independent accountant, tax adviser, auditor or business adviser for the Ethiopian community. Payroll, Employer of Record and company formation in Ethiopia are delivered by us.',
     alternates,
     openGraph: {
       title: { absolute: 'Get Help | EthioTax Professional Services' },
-      description: 'Ask EthioTax for a free introduction to an independent accountant, tax adviser, auditor or business adviser for the Ethiopian community. Payroll is delivered by us.',
+      description: 'Ask EthioTax for a free introduction to an independent accountant, tax adviser, auditor or business adviser for the Ethiopian community. Payroll, Employer of Record and company formation in Ethiopia are delivered by us.',
       siteName: 'EthioTax',
       locale: 'en_GB',
       type: 'website',
@@ -68,14 +68,14 @@ const etServices = [
   {
     category: 'Payroll Services',
     href: '/get-help/payroll-services',
-    description: 'Delivered by us, under our payroll terms. UK payroll today; other countries only where one of our in-country partners is in place.',
-    bullets: ['UK PAYE setup & monthly processing', 'Payslips & statutory submissions', 'Pension auto-enrolment (UK)', 'Other countries — ask us first'],
+    description: 'Delivered by us in Ethiopia, through our own entity there: payroll, and Employer of Record if you have no company in Ethiopia.',
+    bullets: ['Monthly payroll for staff in Ethiopia', 'Income tax & pension declarations', 'Payslips & payroll reports', 'Employer of Record in Ethiopia'],
   },
   {
     category: 'Company Formation',
     href: '/get-help/company-formation',
-    description: 'An introduction to a company formation specialist for UK, US, Canadian or Ethiopian company registration.',
-    bullets: ['UK limited company — Companies House', 'USA LLC & corporation registration', 'Ethiopian business & trade licence', 'Registered office & company secretary'],
+    description: 'Company set-up and registration in Ethiopia, done by us through our own entity there.',
+    bullets: ['Business registration in Ethiopia', 'Trade licence & sector permits', 'Tax registration (TIN & VAT)', 'Company secretarial filings'],
   },
   {
     category: 'Audit & Assurance',
@@ -186,7 +186,7 @@ export default async function GetHelpPage() {
                 Tell us what you need. We introduce you to an independent accountant, tax adviser, auditor or business adviser. The introduction is free, and your agreement is with the professional.
               </p>
               <p className="text-green-100 text-xl max-w-3xl mb-10">
-                <strong className="font-semibold text-white">Payroll</strong> is our own service: we run your payroll in Ethiopia, through our own entity there.{' '}
+                <strong className="font-semibold text-white">Payroll, Employer of Record and Company Formation</strong> are our own services: we run them in Ethiopia, through our own entity there.{' '}
                 <a href="/get-help/payroll-services" className="text-white underline underline-offset-4 decoration-[#C9982A] hover:text-[#C9982A] whitespace-nowrap">See Payroll Services →</a>
               </p>
               <div className="flex flex-col sm:flex-row items-stretch gap-3">
@@ -241,7 +241,7 @@ export default async function GetHelpPage() {
                 Professional help for the Ethiopian community
               </h2>
               <p className="text-gray-500 text-lg leading-relaxed">
-                For accounting, tax, audit and advisory work we introduce you to an independent professional, and your agreement is with them. Payroll is delivered by us. You can write to us in English, Amharic or Afaan Oromoo.
+                For accounting, tax, audit and advisory work we introduce you to an independent professional, and your agreement is with them. Payroll, Employer of Record and company formation are delivered by us. You can write to us in English, Amharic or Afaan Oromoo.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -381,7 +381,7 @@ export default async function GetHelpPage() {
               Tell us what you need. We introduce you to an independent accountant, tax adviser, auditor or business adviser in our network. The introduction is free, and your agreement is with the professional.
             </p>
             <p className="text-white/60 text-xl leading-relaxed mb-10 max-w-2xl">
-              <strong className="font-semibold text-white">Global Payroll</strong> is our own service: you deal with us directly, and we run your payroll through our own in-country entity.{' '}
+              <strong className="font-semibold text-white">Global Payroll, Employer of Record and Company Set-up</strong> are our own services, all over the world: you deal with us directly, and we run them in-country, through our own entity.{' '}
               <a href="/global-payroll" className="text-white underline underline-offset-4 decoration-gold-400 hover:text-gold-400 whitespace-nowrap">See Global Payroll →</a>
             </p>
             <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
@@ -421,11 +421,11 @@ export default async function GetHelpPage() {
             {[
               { name: 'Tax Advice', slug: 'tax-advice', desc: 'An introduction to a tax adviser for personal and company tax planning and returns.' },
               { name: 'Bookkeeping', slug: 'bookkeeping', desc: 'An introduction to a bookkeeper to keep your financial records accurate and up to date.' },
-              { name: 'Payroll', slug: 'payroll', desc: 'Delivered by us, under our Payroll Services Terms: payroll processing, statutory submissions, payslips and pension compliance.' },
+              { name: 'Payroll', slug: 'payroll', desc: 'Delivered by us in-country, through our own entity: payroll processing, statutory submissions, payslips and pension compliance, and Employer of Record.' },
               { name: 'Financial Planning', slug: 'financial-planning', desc: 'An introduction to an accountant for cash flow forecasts, budgets and financial plans for your business.' },
               { name: 'Audit', slug: 'audit', desc: 'An introduction to an independent, registered audit firm for a statutory or voluntary audit.' },
               { name: 'Business Advisory', slug: 'business-advisory', desc: 'An introduction to a business adviser for growth planning and performance improvement.' },
-              { name: 'Company Formation', slug: 'company-formation', desc: 'An introduction to a company formation specialist to register your company.' },
+              { name: 'Company Formation', slug: 'company-formation', desc: 'Your company set up and registered in-country, by us.' },
               { name: 'VAT & Sales Tax', slug: 'vat', desc: 'An introduction to a VAT specialist for registration and returns.' },
               { name: 'Self Assessment', slug: 'self-assessment', desc: 'An introduction to an accountant for your Self Assessment tax return.' },
             ].map((s) => (

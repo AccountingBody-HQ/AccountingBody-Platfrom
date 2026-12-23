@@ -26,11 +26,11 @@ export async function generateMetadata(): Promise<Metadata> {
   }
   return {
     title: 'Company Formation | EthioTax',
-    description: 'Ask EthioTax for an introduction to an independent company formation specialist for UK, US, Canadian or Ethiopian company registration.',
+    description: 'Company set-up and registration in Ethiopia, done by EthioTax through our own entity there.',
     alternates,
     openGraph: {
       title: 'Company Formation | EthioTax',
-      description: 'Ask EthioTax for an introduction to an independent company formation specialist for UK, US, Canadian or Ethiopian company registration.',
+      description: 'Company set-up and registration in Ethiopia, done by EthioTax through our own entity there.',
       siteName: 'EthioTax',
       locale: 'en_GB',
       type: 'website',

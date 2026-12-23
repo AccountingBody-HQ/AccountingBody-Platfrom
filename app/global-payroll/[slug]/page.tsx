@@ -18,84 +18,84 @@ const services: Record<string, {
 }> = {
   'entity-setup': {
     name: 'Entity Setup & Registration',
-    tagline: 'Establish your legal presence in any country — structured correctly from day one.',
-    intro: 'Expanding into a new country requires more than just registering a company name. The legal structure, shareholding, director requirements, tax registration, and banking setup all vary significantly by jurisdiction — and getting any of these wrong at formation can be costly to unwind. Accounting Body manages the entire entity setup process through our verified local specialists, so your new entity is compliant, correctly structured, and ready to operate from day one.',
+    tagline: 'Your company set up and registered in the country you are entering, by us.',
+    intro: 'Expanding into a new country takes more than registering a company name. The legal structure, the directors, tax registration and banking all vary by country. Accounting Body sets up and registers your company in-country, through our own entity there, under a signed agreement. You deal with us directly. If you only need to hire in the country, ask us about Employer of Record first: you may not need a company at all.',
     bullets: [
-      'Company incorporation and legal entity registration in any jurisdiction',
+      'Company incorporation and legal entity registration',
       'Director, shareholder, and governance structure setup',
       'Local tax registration — corporate tax, VAT/GST, payroll tax',
       'Registered office and corporate secretarial services',
       'Business bank account guidance and setup support',
-      'Ongoing compliance and annual filing management post-setup',
+      'Company secretarial filings after set-up',
     ],
-    whoFor: 'Businesses entering a new market for the first time, EOR providers establishing local delivery entities, multinationals restructuring their global footprint, and any organisation that needs a legal entity set up correctly in an unfamiliar jurisdiction.',
+    whoFor: 'Businesses entering a new country for the first time, Employer of Record companies setting up their own local company, groups reorganising across countries, and any organisation that needs a company set up correctly in a country it does not know.',
   },
   'global-payroll-management': {
     name: 'Global Payroll Management',
-    tagline: 'Your global payroll, processed accurately and on time — every pay period, every country.',
-    intro: 'Running payroll across borders is one of the most operationally complex tasks a growing business faces. Each country has its own tax rates, social contribution rules, statutory entitlements, and reporting deadlines. A single missed submission or miscalculated deduction can trigger penalties, damage employee trust, or create compliance liabilities. Accounting Body manages your global payroll end-to-end through our verified specialists in each jurisdiction — giving you a single point of contact for payroll across every country you operate in.',
+    tagline: 'Payroll run by us in-country, through our own entity.',
+    intro: 'Each country has its own tax rates, social contribution rules, statutory entitlements and reporting deadlines. Accounting Body runs your payroll in-country, through our own entity in the country where your people work, under a signed agreement. You deal with us directly, all over the world.',
     bullets: [
-      'Monthly and weekly payroll processing across multiple countries',
+      'Monthly and weekly payroll processing',
       'Gross-to-net calculations including all local statutory deductions',
       'Payslip generation and distribution in local format',
-      'Tax authority submissions on time in every jurisdiction',
+      'Submissions to the tax authority',
       'Social contribution calculations and remittances',
       'Year-end reporting, P60 equivalents, and benefits documentation',
     ],
-    whoFor: 'Multinational businesses running payroll in two or more countries, EOR providers that need reliable local payroll delivery, and any organisation that wants global payroll consolidated into a single professionally managed engagement.',
+    whoFor: 'Businesses that employ people in one country or several, and Employer of Record companies that need in-country payroll run for them.',
   },
   'eor-support': {
-    name: 'Employer of Record (EOR) Support',
-    tagline: 'The local payroll and compliance backbone your EOR operation depends on.',
-    intro: 'Employer of Record providers operate in some of the most complex payroll and employment law environments in the world. To deliver reliable EOR services across multiple countries, you need a trusted local partner in each jurisdiction who understands the rules, manages the filings, and keeps your operation compliant. Accounting Body provides exactly that — acting as your local delivery partner for payroll, compliance, and entity management, so you can focus on growing your EOR business.',
+    name: 'Employer of Record (EOR)',
+    tagline: 'Hire in a country without setting up a company there.',
+    intro: 'With Employer of Record, our own entity in the country becomes the legal employer of your staff there. It signs the employment contract, pays the salary, withholds the tax, pays the employer contributions and meets the employer duties under local law. You choose the person and direct the daily work, and you pay us the employment cost and our fee under a signed agreement. We act as Employer of Record in-country, through our own entity, all over the world. Tell us the country.',
     bullets: [
-      'Local payroll processing and statutory submissions on behalf of EOR clients',
-      'In-country employment tax and social contribution management',
-      'Local entity setup and maintenance for EOR operations',
-      'Payroll compliance monitoring as regulations change',
-      'Multi-country coordination under a single Accounting Body engagement',
-      'Confidential, white-label delivery for EOR providers',
+      'A local employment contract, with our entity as the employer',
+      'Monthly salary, tax withholding and employer contributions',
+      'Payslips, leave records and statutory entitlements',
+      'Starters, changes and leavers dealt with under local employment law',
+      'One monthly invoice: the employment cost and our fee',
+      'In-country payroll for Employer of Record companies, under their name if they wish',
     ],
-    whoFor: 'EOR platforms and providers that need a reliable, vetted local partner network for payroll delivery, compliance, and entity management across the countries they serve.',
+    whoFor: 'Businesses that want to employ people in another country without setting up a company there, and Employer of Record companies that need an in-country employer or in-country payroll.',
   },
   'payroll-compliance': {
     name: 'Payroll Compliance & Reporting',
-    tagline: 'Every filing. Every deadline. Every jurisdiction. Managed.',
-    intro: 'Payroll compliance is not a one-time task — it is an ongoing obligation that changes as regulations evolve, headcounts grow, and your business enters new markets. Missed filings, incorrect deductions, or late submissions can result in significant penalties, interest charges, and reputational risk. Accounting Body manages your payroll compliance obligations across every jurisdiction you operate in, ensuring every statutory report is accurate, every authority submission is on time, and every regulatory change is captured and applied.',
+    tagline: 'The filings and deadlines of the payroll we run for you.',
+    intro: 'Payroll compliance is an ongoing obligation that changes as the rules change and your headcount grows. Missed filings, incorrect deductions or late submissions can bring penalties and interest. For the payroll we run, Accounting Body prepares the statutory reports and submissions in-country, through our own entity, and tells you about rule changes that affect your payroll.',
     bullets: [
-      'Monthly and annual payroll tax filings in each jurisdiction',
+      'Monthly and annual payroll tax filings',
       'Social security, pension, and insurance contribution submissions',
       'Statutory reporting — new hire notifications, leavers, changes',
       'Regulatory change monitoring and compliance updates',
       'Payroll audit support and internal reporting',
       'Tax authority enquiry and penalty appeal handling',
     ],
-    whoFor: 'Any business with employees in one or more countries that needs full confidence their payroll obligations are being met correctly, consistently, and on time — without managing it internally.',
+    whoFor: 'Any employer whose payroll we run and who wants the filings prepared with it.',
   },
   'multi-country-payroll': {
     name: 'Multi-Country Payroll',
-    tagline: 'One engagement. Multiple countries. Complete coordination.',
-    intro: 'Managing payroll across two or more countries introduces a level of complexity that quickly overwhelms internal teams. Different currencies, different pay cycles, different statutory rules, and different reporting authorities all need to be coordinated and reconciled. Accounting Body provides a single, consolidated multi-country payroll service — one point of contact, one managed engagement, full local compliance in every jurisdiction. We coordinate everything across our specialist network so you see a unified, accurate picture of your global payroll at all times.',
+    tagline: 'One agreement with us for payroll in more than one country.',
+    intro: 'Different currencies, pay cycles, statutory rules and authorities make payroll in two or more countries hard to keep together. Accounting Body runs it under one agreement, in each country through our own entity there, and gives you one set of reports.',
     bullets: [
-      'Consolidated payroll management across two or more countries',
-      'Single point of contact for your entire global payroll operation',
+      'Payroll in two or more countries under one agreement',
+      'One contact at Accounting Body for all of it',
       'Multi-currency payroll processing and reconciliation',
       'Country-by-country statutory compliance and reporting',
-      'Unified payroll reporting dashboard by country and entity',
-      'Scalable as you enter new markets — add countries without adding complexity',
+      'One payroll report by country and entity',
+      'Another country added when you need it',
     ],
-    whoFor: 'Businesses already operating in multiple countries that want to consolidate their payroll under a single professionally managed engagement, and those expanding internationally who want to build a scalable global payroll operation from the start.',
+    whoFor: 'Businesses that employ people in two or more countries, or plan to.',
   },
   'payroll-advisory': {
     name: 'Payroll Advisory',
-    tagline: 'Strategic payroll advice to build a global operation that scales.',
-    intro: 'International expansion brings payroll decisions that have long-term cost and compliance implications — which entity structure to use, which jurisdictions to enter first, how to structure compensation across borders, and how to build a payroll infrastructure that grows with your business. Accounting Body provides senior payroll advisory support from specialists who have built and managed global payroll operations across multiple industries and jurisdictions. This is not generic advice — it is practical, experienced guidance tailored to your situation.',
+    tagline: 'Practical advice on setting up and running payroll.',
+    intro: 'Employing people in a new country raises practical payroll questions: what must be registered, what the employment costs are, which pay cycle and system to use, and whether to set up a company or use Employer of Record. Accounting Body advises on payroll operations from its own experience of running payroll in-country. Tax and legal advice is not ours to give: for that we introduce you to an independent professional.',
     bullets: [
-      'Jurisdiction selection and payroll cost modelling for new markets',
-      'Entity structure advice to optimise payroll compliance and cost',
+      'Employment cost estimates for a new country',
+      'Payroll registrations and timetable for a new employer',
       'Payroll system selection and implementation advisory',
-      'Compensation benchmarking and benefits structuring across borders',
-      'EOR vs own-entity cost-benefit analysis by country',
+      'How pay and benefits are treated in payroll',
+      'Employer of Record or your own company: the cost of each',
       'Payroll process design for scaling international operations',
     ],
     whoFor: 'CFOs, Finance Directors, and HR leaders building or scaling a global workforce, EOR providers designing their delivery model, and PE-backed businesses expanding their international footprint.',
@@ -105,7 +105,7 @@ const services: Record<string, {
 const allServices = [
   { name: 'Entity Setup & Registration',    slug: 'entity-setup' },
   { name: 'Global Payroll Management',      slug: 'global-payroll-management' },
-  { name: 'Employer of Record (EOR) Support', slug: 'eor-support' },
+  { name: 'Employer of Record (EOR)', slug: 'eor-support' },
   { name: 'Payroll Compliance & Reporting', slug: 'payroll-compliance' },
   { name: 'Multi-Country Payroll',          slug: 'multi-country-payroll' },
   { name: 'Payroll Advisory',               slug: 'payroll-advisory' },
@@ -207,7 +207,7 @@ export default function GlobalPayrollServicePage() {
               <span className="eyebrow mb-3 block">Submit a Brief</span>
               <h2 className="section-title mb-4">{service.name} — Submit Your Service Brief</h2>
               <p className="text-slate-500 text-lg">
-                Outline your requirements below. Our team will review your brief and confirm your engagement within one business day.
+                Tell us what you need below. We aim to reply within one working day. Nothing starts without a signed agreement.
               </p>
             </div>
 
@@ -218,8 +218,8 @@ export default function GlobalPayrollServicePage() {
                     <path strokeLinecap="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <h3 ref={successHeading} tabIndex={-1} className="font-display text-2xl text-navy-950 mb-3">Brief Received</h3>
-                <p className="text-slate-600">Your service brief has been received by our team. We will review your requirements and confirm your engagement within one business day.</p>
+                <h3 ref={successHeading} tabIndex={-1} className="font-display text-2xl text-navy-950 mb-3">Request Received</h3>
+                <p className="text-slate-600">We have received your request. We aim to reply within one working day.</p>
                 <button onClick={() => setStatus('idle')}
                   className="mt-6 text-sm font-medium text-navy-700 hover:text-gold-600 transition-colors">
                   Submit another brief
@@ -276,7 +276,7 @@ export default function GlobalPayrollServicePage() {
                 <PersonCheck ref={personCheck} onToken={setPersonCheckToken} />
                 <input type="text" value={form._h} onChange={(e) => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-400 text-center">
-                  All briefs are reviewed by our team. We will confirm your engagement scope and fee before any work commences.
+                  Delivered by Accounting Body through our own in-country entity, under a signed agreement. No work starts before you have signed it.
                 </p>
                 <PrivacyNote />
               </form>
@@ -289,7 +289,7 @@ export default function GlobalPayrollServicePage() {
       <section className="section bg-white">
         <div className="container-site">
           <div className="text-center mb-10">
-            <h2 className="font-display text-3xl text-navy-950">Other services we deliver</h2>
+            <h2 className="font-display text-3xl text-navy-950">Other Global Payroll services</h2>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             {allServices.filter(s => s.slug !== params.slug).map(s => (

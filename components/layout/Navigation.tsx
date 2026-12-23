@@ -176,8 +176,8 @@ const navSections: NavSection[] = [
       {
         title: 'Entity & Setup',
         links: [
-          { label: 'Entity Setup & Registration', href: '/global-payroll/entity-setup',            description: 'Incorporate and register in any jurisdiction' },
-          { label: 'Payroll Advisory',            href: '/global-payroll/payroll-advisory',        description: 'Strategic advice for global payroll operations' },
+          { label: 'Entity Setup & Registration', href: '/global-payroll/entity-setup',            description: 'Set up and register a company' },
+          { label: 'Payroll Advisory',            href: '/global-payroll/payroll-advisory',        description: 'Practical advice on running payroll' },
           // W4-1 (D656): the Country Guide here too (this section is Accounting Body only).
           { label: 'Country Guide',               href: '/countries',                              description: 'Hiring, payroll and set-up, country by country' },
         ],
@@ -185,17 +185,17 @@ const navSections: NavSection[] = [
       {
         title: 'Payroll Services',
         links: [
-          { label: 'Global Payroll Management',       href: '/global-payroll/global-payroll-management', description: 'End-to-end payroll across multiple countries' },
-          { label: 'Multi-Country Payroll',           href: '/global-payroll/multi-country-payroll',     description: 'One engagement, multiple jurisdictions' },
-          { label: 'Payroll Compliance & Reporting',  href: '/global-payroll/payroll-compliance',        description: 'Every filing, every deadline, every country' },
-          { label: 'Employer of Record (EOR) Support',href: '/global-payroll/eor-support',               description: 'Local delivery partner for EOR providers' },
+          { label: 'Global Payroll Management',       href: '/global-payroll/global-payroll-management', description: 'Payroll run by us, in-country' },
+          { label: 'Multi-Country Payroll',           href: '/global-payroll/multi-country-payroll',     description: 'One agreement, more than one country' },
+          { label: 'Payroll Compliance & Reporting',  href: '/global-payroll/payroll-compliance',        description: 'The filings of the payroll we run' },
+          { label: 'Employer of Record (EOR)',href: '/global-payroll/eor-support',               description: 'Hire without setting up a company' },
         ],
       },
     ],
     cta: {
       label:       'Submit a Global Payroll Brief →',
       href:        '/global-payroll',
-      description: 'We cover 150+ countries — any jurisdiction welcome',
+      description: 'In-country, through our own entity',
     },
   },
 

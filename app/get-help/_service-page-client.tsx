@@ -67,7 +67,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
               <span className="text-white/70">{service.name}</span>
             </nav>
-            <span className="eyebrow text-gold-400 mb-4 block">{delivered ? 'Professional Services' : 'Introduction to a Professional'}</span>
+            <span className="eyebrow text-gold-400 mb-4 block">{delivered ? 'Our Own Service' : 'Introduction to a Professional'}</span>
             <h1 className="font-display text-white text-4xl md:text-5xl mb-5 leading-tight" style={{ letterSpacing: '-0.02em' }}>
               {service.name}
             </h1>
@@ -111,7 +111,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
               <h2 className="section-title mb-4">{service.name} — {delivered ? 'Submit Your Service Brief' : 'Tell Us What You Need'}</h2>
               <p className="text-slate-500 text-lg">
                 {delivered
-                  ? 'Outline your requirements below. Our team will review your brief and confirm your engagement within one business day.'
+                  ? 'Tell us what you need below. We aim to reply within one working day. Nothing starts without a signed agreement.'
                   : 'Tell us what you need below. We aim to reply within one working day, and we will look for an independent professional to introduce you to.'}
               </p>
             </div>
@@ -124,7 +124,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
                   </svg>
                 </div>
                 <h3 ref={successHeading} tabIndex={-1} className="font-display text-2xl text-navy-950 mb-3">{delivered ? 'Brief Received' : 'Request Received'}</h3>
-                <p className="text-slate-600">{delivered ? 'Your service brief has been received by our team. We will review your requirements and confirm your engagement within one business day.' : 'We have received your request. We aim to reply within one working day.'}</p>
+                <p className="text-slate-600">{delivered ? 'We have received your brief. We aim to reply within one working day.' : 'We have received your request. We aim to reply within one working day.'}</p>
                 <button onClick={() => setStatus('idle')}
                   className="mt-6 text-sm font-medium text-navy-700 hover:text-gold-600 transition-colors">
                   {delivered ? 'Submit another brief' : 'Send another request'}
@@ -180,7 +180,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
                 <input type="text" value={form._h} onChange={(e) => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
                 <p className="text-xs text-slate-400 text-center">
-                  {delivered ? 'All briefs are reviewed by our team. We will confirm your engagement scope and fee before any work commences.' : INTRODUCTION_NOTE}
+                  {delivered ? 'Delivered by Accounting Body through our own in-country entity, under a signed agreement. No work starts before you have signed it.' : INTRODUCTION_NOTE}
                 </p>
                 <PrivacyNote />
               </form>

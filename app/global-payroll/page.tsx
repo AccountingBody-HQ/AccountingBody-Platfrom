@@ -8,7 +8,7 @@ const services = [
   {
     name: 'Entity Setup & Registration',
     slug: 'entity-setup',
-    desc: 'We establish your legal entity in any jurisdiction — from incorporation and registration to local compliance and banking, fully managed by our specialists.',
+    desc: 'We set up and register your company in the country you are entering, through our own entity there: incorporation, tax registration and the filings that follow.',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#EEF2FF"/>
@@ -21,7 +21,7 @@ const services = [
   {
     name: 'Global Payroll Management',
     slug: 'global-payroll-management',
-    desc: 'End-to-end payroll processing across multiple countries — salary calculations, statutory deductions, payslips, and authority submissions handled in full.',
+    desc: 'Payroll run by us in-country, through our own entity: salary calculations, statutory deductions, payslips and submissions to the authorities.',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#FFFBEB"/>
@@ -34,9 +34,9 @@ const services = [
     ),
   },
   {
-    name: 'Employer of Record (EOR) Support',
+    name: 'Employer of Record (EOR)',
     slug: 'eor-support',
-    desc: 'Full payroll and compliance support for EOR providers operating across multiple jurisdictions — we act as your local delivery partner on the ground.',
+    desc: 'Hire in a country without setting up a company there: our own entity in that country becomes the legal employer of your staff, and you direct the work.',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#F0FDF4"/>
@@ -49,7 +49,7 @@ const services = [
   {
     name: 'Payroll Compliance & Reporting',
     slug: 'payroll-compliance',
-    desc: 'Stay compliant with every local payroll regulation — tax filings, social contributions, statutory reporting, and authority submissions managed by our specialists.',
+    desc: 'Tax filings, social contributions, statutory reports and submissions to the authorities for the payroll we run for you.',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#F5F3FF"/>
@@ -63,7 +63,7 @@ const services = [
   {
     name: 'Multi-Country Payroll',
     slug: 'multi-country-payroll',
-    desc: 'Consolidated payroll operations across two or more countries — a single managed service coordinating local compliance, currency, and reporting for every entity.',
+    desc: 'Payroll in more than one country under one agreement with us, run in-country through our own entity.',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#EFF6FF"/>
@@ -77,7 +77,7 @@ const services = [
   {
     name: 'Payroll Advisory',
     slug: 'payroll-advisory',
-    desc: 'Strategic payroll advisory for businesses expanding globally — jurisdiction selection, cost modelling, compliance strategy, and payroll system design.',
+    desc: 'Practical advice on setting up and running payroll: registrations, timetable, systems and cost. Tax and legal advice come from independent professionals we can introduce.',
     icon: (
       <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-10 h-10">
         <rect width="40" height="40" rx="10" fill="#FFF7ED"/>
@@ -90,15 +90,15 @@ const services = [
 ]
 
 const process = [
-  { step: '01', title: 'Submit Your Brief', desc: 'Tell us which countries you operate in, your headcount, and what you need. Our team reviews every brief personally.' },
-  { step: '02', title: 'We Scope and Assign', desc: 'Accounting Body reviews your requirements, determines the jurisdictions involved, and assigns the right specialists from our global network.' },
-  { step: '03', title: 'Engagement Confirmed', desc: 'We present a proposed scope and fee. Once confirmed, your engagement is managed end-to-end under the Accounting Body service standard.' },
+  { step: '01', title: 'Tell Us What You Need', desc: 'Tell us the country, your headcount and whether you need payroll, Employer of Record or both.' },
+  { step: '02', title: 'We Confirm What We Can Do', desc: 'We confirm in writing what we will do in that country. We aim to reply within one working day.' },
+  { step: '03', title: 'A Signed Agreement', desc: 'We send our fee and the agreement for the work. Nothing starts until you have signed it.' },
 ]
 
 const stats = [
-  { value: '150+', label: 'Countries covered' },
-  { value: '24hr', label: 'Brief response time' },
-  { value: '100%', label: 'Managed by Accounting Body' },
+  { value: 'Local', label: 'In-country, through our own entity' },
+  { value: 'One', label: 'Contract, with us' },
+  { value: '1 day', label: 'Our aim to reply' },
 ]
 
 export default function GlobalPayrollPage() {
@@ -131,13 +131,13 @@ export default function GlobalPayrollPage() {
             </nav>
             <span className="eyebrow text-gold-400 mb-5 block">Accounting Body Global Payroll</span>
             <h1 className="font-display text-white text-4xl md:text-5xl lg:text-6xl mb-6 leading-tight" style={{ letterSpacing: '-0.02em' }}>
-              Global Payroll & Entity<br />Setup, Managed by Us
+              Global Payroll & Employer<br />of Record, In-Country
             </h1>
             <p className="text-white/60 text-xl leading-relaxed mb-4 max-w-2xl">
-              Accounting Body delivers end-to-end global payroll and entity setup services through our managed network of verified specialists across 150+ countries. You engage us — we handle everything.
+              Accounting Body runs payroll and acts as Employer of Record all over the world: in-country, through our own entity in the country where your people work. You deal with us directly.
             </p>
             <p className="text-white/70 text-base leading-relaxed mb-10 max-w-2xl">
-              Whether you are establishing a new entity abroad or running payroll across multiple countries, every engagement is managed directly by Accounting Body — from brief to delivery.
+              Tell us the country where your people work. We confirm in writing what we will do there before anything starts.
             </p>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <a href="#services"
@@ -170,9 +170,9 @@ export default function GlobalPayrollPage() {
         <div className="container-site">
           <div className="max-w-2xl mb-12">
             <span className="eyebrow mb-3 block">Our Services</span>
-            <h2 className="section-title mb-4">Global payroll and entity services, in one managed engagement</h2>
+            <h2 className="section-title mb-4">Payroll and Employer of Record, in-country</h2>
             <p className="text-slate-500 text-lg leading-relaxed">
-              Each service is delivered by verified specialists within the Accounting Body network, coordinated across jurisdictions under our managed engagement framework.
+              Each service is delivered by Accounting Body through our own entity in the country, under a signed agreement. You deal with us directly.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -207,14 +207,14 @@ export default function GlobalPayrollPage() {
             <span className="eyebrow mb-3 block">Who We Serve</span>
             <h2 className="section-title mb-4">Built for businesses operating across borders</h2>
             <p className="text-slate-500 text-lg leading-relaxed">
-              Our global payroll and entity services are designed for organisations at every stage of international expansion.
+              For organisations that employ people, or want to, in another country.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
-              { title: 'EOR Providers', desc: 'Employer of Record companies that need local payroll delivery across multiple countries.' },
-              { title: 'Multinational Companies', desc: 'Businesses with existing entities in multiple jurisdictions that need consolidated payroll management.' },
-              { title: 'Expanding Businesses', desc: 'Companies entering new markets that need entity setup and payroll infrastructure from day one.' },
+              { title: 'EOR Providers', desc: 'Employer of Record and global employment companies that need in-country payroll run for them.' },
+              { title: 'Multinational Companies', desc: 'Businesses with their own companies abroad that want payroll run in-country.' },
+              { title: 'Expanding Businesses', desc: 'Companies entering a new country that want to hire there before, or instead of, setting up a company.' },
               { title: 'PE & Investment Firms', desc: 'Private equity and investment firms managing portfolio companies across different countries.' },
             ].map((item) => (
               <div key={item.title} className="bg-slate-50 rounded-xl border border-slate-200 p-6">
@@ -241,10 +241,10 @@ export default function GlobalPayrollPage() {
           <div className="text-center mb-14">
             <span className="eyebrow text-gold-400 mb-4 block">How It Works</span>
             <h2 className="font-display text-4xl text-white mb-4 leading-tight">
-              A managed engagement from brief to delivery
+              From your first message to every pay period
             </h2>
             <p className="text-white/60 text-lg max-w-xl mx-auto">
-              Accounting Body manages every stage of your global payroll engagement. You deal with us — we coordinate everything across jurisdictions.
+              You deal with Accounting Body directly. The work is done by our own entity in the country, not passed to another firm.
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
@@ -267,9 +267,9 @@ export default function GlobalPayrollPage() {
           <div className="bg-white rounded-2xl border border-slate-200 p-10 md:p-14 flex flex-col md:flex-row items-center gap-8 md:gap-14">
             <div className="flex-1">
               <span className="eyebrow mb-3 block">For Professionals</span>
-              <h2 className="font-display text-3xl text-navy-950 mb-4 leading-tight">Are you a global payroll specialist?</h2>
+              <h2 className="font-display text-3xl text-navy-950 mb-4 leading-tight">Are you an independent accountant or adviser?</h2>
               <p className="text-slate-500 text-lg leading-relaxed">
-                Accounting Body works with verified payroll professionals and firms across 150+ countries. If you specialise in payroll, entity setup, or EOR support, apply to join our professional network.
+                Accounting Body introduces customers to independent accountants, tax advisers and auditors. If that is your work, apply to join our professional network.
               </p>
             </div>
             <div className="shrink-0 flex flex-col gap-3 w-full md:w-auto">

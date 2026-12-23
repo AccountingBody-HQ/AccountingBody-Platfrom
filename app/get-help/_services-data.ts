@@ -44,7 +44,7 @@ export const services: Record<string, {
   'payroll': {
     model: 'deliver',
     name: 'Payroll',
-    tagline: 'Pay your team correctly, on time, every time — fully compliant.',
+    tagline: 'Payroll run by us in-country, through our own entity.',
     intro: 'Running payroll is more than just transferring salaries. Employers must calculate income tax, social contributions, statutory entitlements, and pension obligations — and submit accurate reports to the relevant authorities every single pay period. A single mistake can result in penalties, unhappy employees, or both.',
     bullets: [
       'Monthly or weekly payroll processing for any team size',
@@ -99,18 +99,19 @@ export const services: Record<string, {
     whoFor: 'For founders and directors who want more than compliance: an experienced adviser to think with.',
   },
   'company-formation': {
+    model: 'deliver',
     name: 'Company Formation',
-    tagline: 'An introduction to a company formation specialist.',
-    intro: 'Forming a company can appear straightforward, but the structure, the shareholding, the governance and the duties of the directors are worth getting right from the start. Mistakes made at formation can be expensive and slow to unwind. Accounting Body does not register companies. We introduce you to an independent formation specialist, and your agreement is with them.',
+    tagline: 'Your company set up and registered in-country, by us.',
+    intro: 'Forming a company can appear simple, but the structure, the shareholding, the governance and the duties of the directors are worth getting right from the start. Accounting Body sets up and registers your company in-country, through our own entity there, under a signed agreement. You deal with us directly. Accounts, tax returns and tax advice are not part of this service: for those we introduce you to an independent professional.',
     bullets: [
       'Company incorporation',
-      'Shareholder and director setup and documentation',
-      'Bespoke articles of association or equivalent governance documents',
-      'Tax registration with the relevant authorities',
-      'Registered address and corporate secretarial services',
-      'Advice on the most tax-efficient ownership structure',
+      'Shareholder and director records',
+      'Articles of association and the first company records',
+      'Tax registration with the authorities',
+      'Registered address and company secretarial filings',
+      'The registers a new company must keep',
     ],
-    whoFor: 'Perfect for anyone starting a new business, transitioning from sole trader to incorporated company, or restructuring an existing business.',
+    whoFor: 'For anyone starting a new business, moving from sole trader to a company, or setting up a company in another country.',
   },
   'vat': {
     name: 'VAT & Sales Tax',
@@ -157,7 +158,7 @@ export const allServices = [
 // BL-1 (D459, wording approved by the owner 9 Dec 2026): each Accounting Body
 // service page's own title and description, built from its live name and
 // tagline. Accounting Body only; the EthioTax view keeps its own metadata.
-export const AB_SERVICE_DESCRIPTION_TAIL = "Managed by Accounting Body's network of verified specialists."
+export const AB_SERVICE_DESCRIPTION_TAIL = 'Our own service, under a signed agreement.'
 export const AB_INTRODUCTION_DESCRIPTION_TAIL = 'Free, through Accounting Body. Your agreement is with the professional.'
 
 export function abServiceMetadata(slug: string, url: string): Metadata | null {

@@ -118,7 +118,7 @@ describe('Accounting Body titles and descriptions (D459)', () => {
     'financial-planning': 'Financial Planning — Find a Professional | Accounting Body',
     audit: 'Audit — Find a Professional | Accounting Body',
     'business-advisory': 'Business Advisory — Find a Professional | Accounting Body',
-    'company-formation': 'Company Formation — Find a Professional | Accounting Body',
+    'company-formation': 'Company Formation Services | Accounting Body',
     vat: 'VAT & Sales Tax — Find a Professional | Accounting Body',
     'self-assessment': 'Self Assessment — Find a Professional | Accounting Body',
   }
@@ -129,7 +129,7 @@ describe('Accounting Body titles and descriptions (D459)', () => {
   })
 
   it('uses the approved description tail', () => {
-    expect(AB_SERVICE_DESCRIPTION_TAIL).toBe("Managed by Accounting Body's network of verified specialists.")
+    expect(AB_SERVICE_DESCRIPTION_TAIL).toBe('Our own service, under a signed agreement.')
     expect(abServiceMetadata('bookkeeping', 'https://accountingbody.com/get-help/bookkeeping')?.description)
       .toBe('An introduction to a bookkeeper for accurate, up-to-date books. Free, through Accounting Body. Your agreement is with the professional.')
     expect(AB_INTRODUCTION_DESCRIPTION_TAIL).toBe('Free, through Accounting Body. Your agreement is with the professional.')
@@ -142,7 +142,7 @@ describe('Accounting Body titles and descriptions (D459)', () => {
     const { generateMetadata } = await import('@/app/get-help/[slug]/page')
     const meta = await generateMetadata({ params: Promise.resolve({ slug }) })
     expect(meta.title).toEqual({ absolute: title })
-    expect(meta.description).toBe(`${services[slug].tagline} ${slug === 'payroll' ? AB_SERVICE_DESCRIPTION_TAIL : AB_INTRODUCTION_DESCRIPTION_TAIL}`)
+    expect(meta.description).toBe(`${services[slug].tagline} ${services[slug].model === 'deliver' ? AB_SERVICE_DESCRIPTION_TAIL : AB_INTRODUCTION_DESCRIPTION_TAIL}`)
     expect(meta.alternates?.canonical).toBe(`https://accountingbody.com/get-help/${slug}`)
     expect(meta.openGraph).toMatchObject({ title, siteName: 'Accounting Body', url: `https://accountingbody.com/get-help/${slug}` })
     brand.ethiotax = true
@@ -161,7 +161,7 @@ describe('Accounting Body titles and descriptions (D459)', () => {
   it('company formation: Accounting Body title on AB, EthioTax wording kept on EthioTax', async () => {
     const { generateMetadata } = await import('@/app/get-help/company-formation/page')
     const ab = await generateMetadata()
-    expect(ab.title).toEqual({ absolute: 'Company Formation — Find a Professional | Accounting Body' })
+    expect(ab.title).toEqual({ absolute: 'Company Formation Services | Accounting Body' })
     expect(JSON.stringify(ab)).not.toContain('EthioTax')
     brand.ethiotax = true
     const et = await generateMetadata()
@@ -173,7 +173,7 @@ describe('Accounting Body titles and descriptions (D459)', () => {
     const { generateMetadata } = await import('@/app/get-help/page')
     const ab = await generateMetadata()
     expect(ab.title).toEqual({ absolute: 'Find an Accountant, Tax Adviser or Auditor | Accounting Body' })
-    expect(ab.description).toBe('Ask Accounting Body for a free introduction to an independent accountant, tax adviser, auditor or business adviser. Payroll is delivered by us.')
+    expect(ab.description).toBe('Ask Accounting Body for a free introduction to an independent accountant, tax adviser, auditor or business adviser. Payroll, Employer of Record and company set-up are delivered by us.')
     expect(ab.openGraph).toMatchObject({ siteName: 'Accounting Body', url: 'https://accountingbody.com/get-help' })
     expect(JSON.stringify(ab)).not.toContain('EthioTax')
     brand.ethiotax = true
