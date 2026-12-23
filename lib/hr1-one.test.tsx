@@ -39,7 +39,7 @@ const at = (html: string, text: string) => { const i = html.indexOf(text); expec
 describe('home revamp (Accounting Body)', () => {
   it('the sections follow the owner\'s order', async () => {
     const html = await home('', FIVE)
-    const order = ['Find jobs.', 'Expert support for firms, finance teams and professionals', 'style="background:#C9982A"', 'Latest from Accounting Body', 'Choose your qualification', 'section-title mb-4">Exam-standard questions</h2>', 'Jobs, placement and practice', 'Stay Ahead', 'Ready to get started?']
+    const order = ['Find jobs.', 'Support for firms, finance teams and professionals', 'style="background:#C9982A"', 'Latest from Accounting Body', 'Choose your qualification', 'section-title mb-4">Exam-standard questions</h2>', 'Jobs, placement and practice', 'Stay Ahead', 'Ready to get started?']
     const pos = order.map(t => at(html, t))
     expect([...pos].sort((a, b) => a - b)).toEqual(pos)
     expect(html).not.toContain('New roles updated daily')
@@ -50,12 +50,12 @@ describe('home revamp (Accounting Body)', () => {
     expect(html).toContain('>Practice Questions and Study Notes</p>')
     expect(html).toContain('href="/study">Start studying and practising free →</a>')
     for (const slug of ['acca', 'cima', 'icaew', 'aat', 'us-cpa']) expect(count(html, new RegExp(`href="/study/${slug}"`, 'g')), slug).toBe(2)
-    expect(html.slice(0, at(html, 'Expert support for firms'))).not.toContain('Start practising free →') // the hero no longer says it
+    expect(html.slice(0, at(html, 'Support for firms'))).not.toContain('Start practising free →') // the hero no longer says it
   })
 
   it('the Professional services section leads to the three menu sections', async () => {
     const html = await home('', FIVE)
-    for (const t of ['>Firms &amp; Freelancers</span>', '>Global Payroll</span>', '>Get Help</span>', 'Join a verified professional network', 'Payroll in any country, one engagement', 'Get matched to the right accountant']) expect(html, t).toContain(t)
+    for (const t of ['>Firms &amp; Freelancers</span>', '>Global Payroll</span>', '>Get Help</span>', 'Join a verified professional network', 'Payroll and Employer of Record, run by us', 'Find an independent accountant']) expect(html, t).toContain(t)
     for (const h of ['/firms-freelancers/join', '/firms-freelancers', '/freelancing-pathways', '/global-payroll/global-payroll-management', '/global-payroll/multi-country-payroll', '/global-payroll/payroll-compliance', '/global-payroll', '/get-help/tax-advice', '/get-help/bookkeeping', '/get-help/financial-planning', '/get-help']) expect(html, h).toContain(`href="${h}"`)
   })
 
@@ -82,7 +82,7 @@ describe('home revamp (Accounting Body)', () => {
     const et = await home('ethiotax', FIVE)
     expect(et).toContain('background-color:#F5F0E6')
     expect(et).not.toContain('#FFF1E5')
-    expect(et).not.toContain('Expert support for firms, finance teams and professionals')
+    expect(et).not.toContain('Support for firms, finance teams and professionals')
     expect(et).toContain('practice-questions?qualification=') // the EthioTax question-bank rows keep their practice links; the hero pills lead to /study/<slug> since ET-H2 (D596)
   })
 })

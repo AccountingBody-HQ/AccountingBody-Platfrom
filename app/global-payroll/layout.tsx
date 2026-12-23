@@ -11,7 +11,7 @@ import { canonicalMetadata } from '@/lib/canonical'
 // page. This layout's canonical only actually applies to /global-payroll
 // itself.
 export async function generateMetadata(): Promise<Metadata> {
-  return { ...(await canonicalMetadata('/global-payroll')) }
+  return { description: 'Payroll, Employer of Record and company set-up by Accounting Body, run in-country through our own entity. You deal with us directly.', ...(await canonicalMetadata('/global-payroll')) }
 }
 
 export default function Layout({ children }: { children: React.ReactNode }) {

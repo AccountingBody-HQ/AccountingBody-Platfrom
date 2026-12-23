@@ -7,7 +7,7 @@ import { StatusBadge, DeleteButton, ReplyButton, NotesField } from '@/components
 import { HelpCircle, Mail, Search } from 'lucide-react'
 import Link from 'next/link'
 import { ADMIN_COLORS } from '@/lib/admin-theme'
-import { MATCH_LIMIT, MATCH_WORDS, matchMembers, requestFacts, type MemberRow } from '@/lib/network-match'
+import { MATCH_LIMIT, MATCH_WORDS, isOwnService, matchMembers, requestFacts, type MemberRow } from '@/lib/network-match'
 import { londonDay } from '@/lib/network-verification'
 
 export const dynamic = 'force-dynamic'
@@ -180,7 +180,7 @@ export default async function SubmissionsPage({
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
             {helpRequests.map((item: any) => {
               const asked = requestFacts(item.message)
-              const matches = network.failed ? null : matchMembers(item.service_type, network.members, today)
+              const matches = network.failed || isOwnService(item.service_type) ? null : matchMembers(item.service_type, network.members, today)
               return (
                 <div key={item.id} className="px-6 py-4 hover:bg-white/[0.01] transition-colors">
                   <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -211,7 +211,7 @@ export default async function SubmissionsPage({
                         {network.failed ? (
                           <p className="text-xs" role="alert" style={{ color: ADMIN_COLORS.warning }}>{MATCH_WORDS.failed}</p>
                         ) : matches === null ? (
-                          <p className="text-xs" style={{ color: ADMIN_COLORS.textMuted }}>{MATCH_WORDS.unknownService}</p>
+                          <p className="text-xs" style={{ color: ADMIN_COLORS.textMuted }}>{isOwnService(item.service_type) ? MATCH_WORDS.own : MATCH_WORDS.unknownService}</p>
                         ) : matches.length === 0 ? (
                           <p className="text-xs" style={{ color: ADMIN_COLORS.textMuted }}>{MATCH_WORDS.none}</p>
                         ) : (

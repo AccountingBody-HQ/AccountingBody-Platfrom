@@ -3,11 +3,11 @@ import { forwardOnAccountingBody } from '@/lib/ab-forward'
 
 export const metadata: Metadata = {
   title: 'How It Works',
-  description: 'See how EthioTax manages your accounting, tax and business needs from start to finish. A fully managed service built exclusively for the Ethiopian community.',
+  description: 'How EthioTax works: a free introduction to an independent accountant, tax adviser or auditor, and payroll, Employer of Record and company formation in Ethiopia delivered by us.',
   alternates: { canonical: 'https://ethiotax.com/how-it-works' },
   openGraph: {
     title: 'How It Works',
-    description: 'See how EthioTax manages your accounting, tax and business needs from start to finish. A fully managed service built exclusively for the Ethiopian community.',
+    description: 'How EthioTax works: a free introduction to an independent accountant, tax adviser or auditor, and payroll, Employer of Record and company formation in Ethiopia delivered by us.',
     url: 'https://ethiotax.com/how-it-works',
     siteName: 'EthioTax',
     locale: 'en_GB',

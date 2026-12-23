@@ -2,11 +2,11 @@ import type { Metadata } from 'next'
 import { forwardOnAccountingBody } from '@/lib/ab-forward'
 
 export const metadata: Metadata = {
-  title: 'Payroll Services | EthioTax',
+  title: 'Payroll and Employer of Record in Ethiopia | EthioTax',
   description: 'Payroll and Employer of Record in Ethiopia, run by EthioTax through our own entity there: income tax withholding, pension contributions, payslips and declarations.',
   alternates: { canonical: 'https://ethiotax.com/get-help/payroll-services' },
   openGraph: {
-    title: 'Payroll Services | EthioTax',
+    title: 'Payroll and Employer of Record in Ethiopia | EthioTax',
     description: 'Payroll and Employer of Record in Ethiopia, run by EthioTax through our own entity there: income tax withholding, pension contributions, payslips and declarations.',
     url: 'https://ethiotax.com/get-help/payroll-services',
     siteName: 'EthioTax',

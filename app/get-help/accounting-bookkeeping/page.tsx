@@ -99,7 +99,7 @@ export default function AccountingBookkeepingPage() {
           <nav className="flex items-center gap-2 text-sm mb-6">
             <a href="/" style={{ color: '#e8b030' }}>Home</a>
             <span className="text-green-200 mx-1">›</span>
-            <a href="/get-help" className="text-green-200 hover:text-white transition-colors">Services</a>
+            <a href="/get-help" className="text-green-200 hover:text-white transition-colors">Get Help</a>
             <span className="text-green-200 mx-1">›</span>
             <span className="text-white/70">Accounting & Bookkeeping</span>
           </nav>
@@ -134,7 +134,7 @@ export default function AccountingBookkeepingPage() {
             {[
               { value: 'Free', label: 'Introduction' },
               { value: 'Direct', label: 'Your Agreement' },
-              { value: 'Confirmed', label: 'Registrations' },
+              { value: 'Confirmed', label: 'By the professional' },
               { value: '1 day', label: 'Our Aim to Reply' },
             ].map(s => (
               <div key={s.value} className="text-center py-4">
@@ -375,7 +375,7 @@ export default function AccountingBookkeepingPage() {
       <section className="py-12 bg-white">
         <div className="max-w-5xl mx-auto px-6">
           <p className="text-slate-500 text-xs leading-relaxed max-w-3xl mx-auto text-center">
-            EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll is a separate service that we deliver ourselves, under our own payroll terms.
+            EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll, Employer of Record and company formation in Ethiopia are separate services that we deliver ourselves, through our own entity there, under a signed agreement.
           </p>
         </div>
       </section>

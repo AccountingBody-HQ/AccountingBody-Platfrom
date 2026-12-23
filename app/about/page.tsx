@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'About Accounting Body — Our Mission, Story & Values',
     description:
-      `Accounting Body is a professional accounting education and managed services platform. Study for ${joinNames(names)} — and access our global network of verified accounting professionals.`,
+      `Accounting Body is a platform for accounting education, jobs and business services. Study for ${joinNames(names)} — and ask us for an introduction to an independent accounting professional.`,
     ...(await canonicalMetadata('/about')),
   }
 }
@@ -57,7 +57,7 @@ const values = [
   {
     title: 'People First',
     description:
-      'Every decision — whether it affects a student preparing for an exam or a client engaging our professional services — starts with one question: does this genuinely serve them? If the answer is no, we do not do it.',
+      'Every decision — whether it affects a student preparing for an exam or a business asking us for help — starts with one question: does this genuinely serve them? If the answer is no, we do not do it.',
     iconBg: 'bg-slate-700',
     icon: (
       <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -127,7 +127,7 @@ export default async function AboutPage() {
           <div className="max-w-3xl">
             <span className="eyebrow text-gold-400 mb-5 block">About Accounting Body</span>
             <h1 className="font-display text-white mb-6 leading-[1.08]" style={{ letterSpacing: '-0.02em' }}>
-              Education and professional services,{' '}
+              Education and business services,{' '}
               <span style={{
                 background: 'linear-gradient(135deg, #C9982A 0%, #e8c050 100%)',
                 WebkitBackgroundClip: 'text',
@@ -138,10 +138,10 @@ export default async function AboutPage() {
               </span>
             </h1>
             <p className="text-white/65 text-xl leading-relaxed mb-4 max-w-2xl">
-              Accounting Body is a dual-purpose platform — a world-class accounting study resource for students pursuing {qualificationNames}, and a managed professional services network for businesses and individuals who need expert accounting support.
+              Accounting Body is a dual-purpose platform — a world-class accounting study resource for students pursuing {qualificationNames}, and a place where businesses find an independent accounting professional, or have their payroll, Employer of Record and company set-up run by us.
             </p>
             <p className="text-white/70 text-base leading-relaxed max-w-2xl">
-              Both pillars are built to the same standard: qualified professionals, rigorous quality control, and a commitment to delivering genuine value to everyone we serve.
+              Both pillars are built to the same standard: plain words, careful work, and genuine value for everyone we serve.
             </p>
           </div>
         </div>
@@ -153,12 +153,12 @@ export default async function AboutPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
             <div>
               <span className="eyebrow mb-3 block">Our Mission</span>
-              <h2 className="section-title mb-6">Raising the standard in accounting education and professional services</h2>
+              <h2 className="section-title mb-6">Raising the standard in accounting education and business services</h2>
               <p className="text-slate-500 text-lg leading-relaxed mb-5">
-                Accounting Body was founded on a simple belief: that the quality of accounting education and professional services available to students and businesses should not depend on geography, budget, or who you happen to know.
+                Accounting Body was founded on a simple belief: that the quality of accounting education and business support available to students and businesses should not depend on geography, budget, or who you happen to know.
               </p>
               <p className="text-slate-500 text-lg leading-relaxed mb-5">
-                On the education side, every study note and practice question is written or reviewed by a qualified accountant. On the professional services side, every engagement is managed directly by our team — with qualified professionals drawn from our verified global network.
+                On the education side, every study note and practice question is written or reviewed by a qualified accountant. On the services side, we introduce businesses to independent professionals for accounting, audit, tax and advisory work, and we deliver payroll, Employer of Record and company set-up ourselves, in-country, through our own entity.
               </p>
               <p className="text-slate-500 text-lg leading-relaxed">
                 One platform. Two pillars. The same uncompromising commitment to quality across both.
@@ -257,9 +257,9 @@ export default async function AboutPage() {
         </div>
         <div className="container-site relative z-10 text-center">
           <span className="eyebrow text-gold-400 mb-4 block">Get Started</span>
-          <h2 className="font-display text-4xl text-white mb-4 leading-tight">Start studying or engage our services</h2>
+          <h2 className="font-display text-4xl text-white mb-4 leading-tight">Start studying or ask us for help</h2>
           <p className="text-white/65 text-lg mb-8 max-w-xl mx-auto leading-relaxed">
-            Whether you are preparing for a professional accounting exam or need expert accounting support for your business — Accounting Body is built for both.
+            Whether you are preparing for a professional accounting exam or need help for your business — Accounting Body is built for both.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center sm:items-stretch">
             <Link href="/study"
@@ -271,7 +271,7 @@ export default async function AboutPage() {
             </Link>
             <Link href="/get-help"
               className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-lg text-base font-medium text-white border border-white/25 hover:bg-white/10 transition-all">
-              Explore our services
+              See how we can help
             </Link>
           </div>
         </div>

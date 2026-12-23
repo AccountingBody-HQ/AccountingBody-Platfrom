@@ -3,11 +3,11 @@ import { forwardOnAccountingBody } from '@/lib/ab-forward'
 
 export const metadata: Metadata = {
   title: 'Frequently Asked Questions',
-  description: 'Got questions about EthioTax? Find answers to the most common questions about our accounting, tax and business consulting services for the Ethiopian community.',
+  description: 'Answers to common questions about EthioTax: free introductions to independent accountants, tax advisers and auditors, and payroll, Employer of Record and company formation in Ethiopia.',
   alternates: { canonical: 'https://ethiotax.com/faq' },
   openGraph: {
     title: 'Frequently Asked Questions',
-    description: 'Got questions about EthioTax? Find answers to the most common questions about our accounting, tax and business consulting services for the Ethiopian community.',
+    description: 'Answers to common questions about EthioTax: free introductions to independent accountants, tax advisers and auditors, and payroll, Employer of Record and company formation in Ethiopia.',
     url: 'https://ethiotax.com/faq',
     siteName: 'EthioTax',
     locale: 'en_GB',

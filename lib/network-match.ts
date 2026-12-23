@@ -29,7 +29,14 @@ export const SERVICE_SPECIALISMS: Readonly<Record<string, readonly string[]>> = 
   'Financial Planning & Advisory': ['Financial Planning'],
 }
 
+/** The company's own services (D881, D882): delivered by the company, never passed to a member. */
+export const OWN_SERVICES: readonly string[] = ['Payroll', 'Payroll Services', 'Company Formation']
+export function isOwnService(service: unknown): boolean {
+  return typeof service === 'string' && OWN_SERVICES.includes(service.trim())
+}
+
 export const MATCH_WORDS = {
+  own: 'Our own service: delivered by the company. No member is suggested.',
   heading: 'Members who offer this',
   none: 'No approved member offers this service yet.',
   unknownService: 'No member list for this service name.',

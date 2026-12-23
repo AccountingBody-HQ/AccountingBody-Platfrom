@@ -196,17 +196,17 @@ export default async function CountryPage({ params }: Params) {
 
   // Payroll and employment (D643): the existing /global-payroll service pages; the quote is the payroll help page.
   const payrollCards: LinkCard[] = [
-    { title: 'Employer of Record (EOR) support', text: `Local payroll and compliance support for Employer of Record arrangements in ${where}.`, href: '/global-payroll/eor-support' },
-    { title: 'Payroll management', text: 'Local payroll run every pay period, with the statutory filings done on time.', href: '/global-payroll/global-payroll-management' },
+    { title: 'Employer of Record (EOR)', text: `Hire in ${where} without setting up a company: we are the legal employer, in-country, through our own entity.`, href: '/global-payroll/eor-support' },
+    { title: 'Payroll management', text: 'Payroll run by us in-country, with the statutory filings of the payroll we run.', href: '/global-payroll/global-payroll-management' },
     { title: 'Entity set-up', text: `Register and set up a company in ${where} when you are ready for your own presence.`, href: '/global-payroll/entity-setup' },
   ]
   const payrollQuoteHref = '/get-help/payroll'
   // Professional services: Accounting Body's service pages, and the network directory.
   const serviceCards: LinkCard[] = [
-    { title: 'Tax advice', text: 'Tax returns, filings and advice from local professionals.', href: '/get-help/tax-advice' },
-    { title: 'Bookkeeping', text: 'Day-to-day books, accounts and reporting, done for you.', href: '/get-help/bookkeeping' },
-    { title: 'Business advisory', text: 'Advice on setting up, growing and running a business.', href: '/get-help/business-advisory' },
-    { title: 'Find an accountant', text: 'Browse vetted firms and freelancers in our network.', href: '/firms-freelancers' },
+    { title: 'Tax advice', text: 'An introduction to an independent tax adviser.', href: '/get-help/tax-advice' },
+    { title: 'Bookkeeping', text: 'An introduction to an independent bookkeeper.', href: '/get-help/bookkeeping' },
+    { title: 'Business advisory', text: 'An introduction to an independent business adviser.', href: '/get-help/business-advisory' },
+    { title: 'Find an accountant', text: 'Independent firms and freelancers in our network.', href: '/firms-freelancers' },
   ]
   const studyCards: LinkCard[] = [
     { title: 'All study notes', text: 'Every qualification and subject, from first principles to exam level.', href: '/study' },
@@ -319,7 +319,7 @@ export default async function CountryPage({ params }: Params) {
       {/* PROFESSIONAL SERVICES */}
       <section className="section bg-white">
         <div className="container-site">
-          <SectionHead id="services" eyebrow="Services" title="Professional services" intro={`Tax, accounting and business help in ${where} from vetted local firms and freelancers.`} />
+          <SectionHead id="services" eyebrow="Services" title="Find a professional" intro={`Ask us for a free introduction to an independent accountant, tax adviser or business adviser in ${where}.`} />
           <LinkCards cards={serviceCards} cols={4} />
         </div>
       </section>

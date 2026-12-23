@@ -22,17 +22,17 @@ export default function HowItWorksPage() {
             <span className="text-green-200 text-sm">How It Works</span>
           </div>
           <h1 className="font-display text-4xl md:text-5xl text-white mb-6">
-            A fully managed service, from start to finish
+            Two ways EthioTax helps you
           </h1>
           <p className="text-green-100 text-xl max-w-3xl mb-10">
-            EthioTax is a managed professional services firm built exclusively for the Ethiopian community. Our team of specialists handles your accounting, tax, audit, payroll and business consulting needs &mdash; to the highest professional standards.
+            For accounting, tax, audit and advisory work, EthioTax introduces you to an independent professional, and your agreement is with them. Payroll, Employer of Record and company formation in Ethiopia are our own services, run through our own entity there.
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
             <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm transition-opacity hover:opacity-90" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
               Enquire about a service
             </a>
             <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm border-2 border-white text-white transition-colors hover:bg-white/10">
-              View our services
+              View all services
             </a>
           </div>
         </div>
@@ -41,30 +41,30 @@ export default function HowItWorksPage() {
       {/* THREE STEPS */}
       <section className="py-20 bg-white">
         <div className="max-w-5xl mx-auto px-6">
-          <p className="text-sm font-semibold tracking-widest uppercase mb-3" style={{ color: '#1A4731' }}>THE EXPERIENCE</p>
-          <h2 className="font-display text-3xl md:text-4xl text-gray-900 mb-4">Simple for you. Rigorous behind the scenes.</h2>
-          <p className="text-gray-600 text-lg mb-12 max-w-3xl">From your first enquiry to your final deliverable, EthioTax manages everything. You stay informed at every stage &mdash; without the complexity.</p>
+          <p className="text-sm font-semibold tracking-widest uppercase mb-3" style={{ color: '#1A4731' }}>PROFESSIONAL WORK</p>
+          <h2 className="font-display text-3xl md:text-4xl text-gray-900 mb-4">Three steps to an introduction</h2>
+          <p className="text-gray-600 text-lg mb-12 max-w-3xl">The introduction is free. The work is between you and the professional.</p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="relative">
               <div className="w-16 h-16 rounded-2xl flex items-center justify-center font-display text-2xl font-bold text-white mb-6" style={{ backgroundColor: '#1A4731' }}>
                 01
               </div>
               <h3 className="font-display text-2xl text-gray-900 mb-3">Tell us what you need</h3>
-              <p className="text-gray-600 text-sm leading-relaxed">Contact EthioTax by WhatsApp, our website form or email. Describe the service you need and we will take it from there. We respond within 24 hours on every channel, every time.</p>
+              <p className="text-gray-600 text-sm leading-relaxed">By WhatsApp or the form on each service page, in English, Amharic or Afaan Oromoo. We aim to reply within one working day.</p>
             </div>
             <div className="relative">
               <div className="w-16 h-16 rounded-2xl flex items-center justify-center font-display text-2xl font-bold text-white mb-6" style={{ backgroundColor: '#1A4731' }}>
                 02
               </div>
-              <h3 className="font-display text-2xl text-gray-900 mb-3">Receive your proposal</h3>
-              <p className="text-gray-600 text-sm leading-relaxed">Within 72 hours you receive a clear, fixed-fee proposal covering the full scope of work and timeline. No ambiguity. No hourly rates. No surprises. You approve before anything begins.</p>
+              <h3 className="font-display text-2xl text-gray-900 mb-3">We look for a match</h3>
+              <p className="text-gray-600 text-sm leading-relaxed">We look in our network for an independent professional who has told us they do this work. We cannot promise that one is available. With your agreement we pass them your details, and we tell you who they are.</p>
             </div>
             <div className="relative">
               <div className="w-16 h-16 rounded-2xl flex items-center justify-center font-display text-2xl font-bold text-white mb-6" style={{ backgroundColor: '#1A4731' }}>
                 03
               </div>
-              <h3 className="font-display text-2xl text-gray-900 mb-3">We deliver, you review</h3>
-              <p className="text-gray-600 text-sm leading-relaxed">Our team of specialists manages your engagement from brief to delivery. Every deliverable is reviewed to the highest professional standard before it reaches you.</p>
+              <h3 className="font-display text-2xl text-gray-900 mb-3">You agree the work with them</h3>
+              <p className="text-gray-600 text-sm leading-relaxed">The professional contacts you and agrees the work and their fee with you directly, in their own engagement letter. They alone are responsible for their work and advice.</p>
             </div>
           </div>
         </div>
@@ -73,17 +73,17 @@ export default function HowItWorksPage() {
       {/* WHAT YOU CAN EXPECT */}
       <section className="py-20" style={{ backgroundColor: '#f0f7f4' }}>
         <div className="max-w-5xl mx-auto px-6">
-          <p className="text-sm font-semibold tracking-widest uppercase mb-3" style={{ color: '#1A4731' }}>OUR STANDARDS</p>
-          <h2 className="font-display text-3xl md:text-4xl text-gray-900 mb-4">What every EthioTax client receives</h2>
-          <p className="text-gray-600 text-lg mb-12 max-w-3xl">Every engagement &mdash; regardless of service type or jurisdiction &mdash; is held to the same standards.</p>
+          <p className="text-sm font-semibold tracking-widest uppercase mb-3" style={{ color: '#1A4731' }}>WHAT TO EXPECT</p>
+          <h2 className="font-display text-3xl md:text-4xl text-gray-900 mb-4">What you can expect from EthioTax</h2>
+          <p className="text-gray-600 text-lg mb-12 max-w-3xl">The same plain rules apply to every request, whatever you ask for.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="flex gap-5 p-7 rounded-2xl bg-white border" style={{ borderColor: '#e8f0eb' }}>
               <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center mt-0.5" style={{ backgroundColor: '#1A4731' }}>
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7l4 4 6-7" stroke="#C9982A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2">A fixed fee, agreed in writing</h3>
-                <p className="text-gray-600 text-sm leading-relaxed">You receive a written proposal before any work begins. The fee is fixed. The scope is defined. Nothing changes without your approval.</p>
+                <h3 className="font-semibold text-gray-900 mb-2">A free introduction</h3>
+                <p className="text-gray-600 text-sm leading-relaxed">Asking us costs you nothing, and you are free to say no to any professional we introduce.</p>
               </div>
             </div>
             <div className="flex gap-5 p-7 rounded-2xl bg-white border" style={{ borderColor: '#e8f0eb' }}>
@@ -91,8 +91,8 @@ export default function HowItWorksPage() {
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7l4 4 6-7" stroke="#C9982A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2">A 24-hour response guarantee</h3>
-                <p className="text-gray-600 text-sm leading-relaxed">Every enquiry, every channel, every time. WhatsApp, email or website form &mdash; you will hear from us within 24 hours.</p>
+                <h3 className="font-semibold text-gray-900 mb-2">A reply in one working day</h3>
+                <p className="text-gray-600 text-sm leading-relaxed">That is our aim, on working days, by WhatsApp or the website form.</p>
               </div>
             </div>
             <div className="flex gap-5 p-7 rounded-2xl bg-white border" style={{ borderColor: '#e8f0eb' }}>
@@ -100,8 +100,8 @@ export default function HowItWorksPage() {
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7l4 4 6-7" stroke="#C9982A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2">A 72-hour proposal guarantee</h3>
-                <p className="text-gray-600 text-sm leading-relaxed">From the moment you submit your enquiry, you receive a complete, fixed-fee proposal within 72 hours.</p>
+                <h3 className="font-semibold text-gray-900 mb-2">Your agreement is with the professional</h3>
+                <p className="text-gray-600 text-sm leading-relaxed">The professional alone is responsible for the work and the fee. We do not supervise or check their work.</p>
               </div>
             </div>
             <div className="flex gap-5 p-7 rounded-2xl bg-white border" style={{ borderColor: '#e8f0eb' }}>
@@ -109,8 +109,8 @@ export default function HowItWorksPage() {
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7l4 4 6-7" stroke="#C9982A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2">Service in your language</h3>
-                <p className="text-gray-600 text-sm leading-relaxed">English, Amharic or Afaan Oromoo &mdash; whichever you are most comfortable with, at every stage of your engagement.</p>
+                <h3 className="font-semibold text-gray-900 mb-2">Write to us in your language</h3>
+                <p className="text-gray-600 text-sm leading-relaxed">English, Amharic or Afaan Oromoo. A professional we introduce tells you which languages they work in.</p>
               </div>
             </div>
             <div className="flex gap-5 p-7 rounded-2xl bg-white border" style={{ borderColor: '#e8f0eb' }}>
@@ -118,8 +118,8 @@ export default function HowItWorksPage() {
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7l4 4 6-7" stroke="#C9982A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2">Quality assurance on every deliverable</h3>
-                <p className="text-gray-600 text-sm leading-relaxed">Every piece of work is reviewed to the highest professional standard before it is released to you. No exceptions.</p>
+                <h3 className="font-semibold text-gray-900 mb-2">Commission, said openly</h3>
+                <p className="text-gray-600 text-sm leading-relaxed">A professional you engage may pay us a commission for the introduction. They must tell you about it in writing before you engage them.</p>
               </div>
             </div>
             <div className="flex gap-5 p-7 rounded-2xl bg-white border" style={{ borderColor: '#e8f0eb' }}>
@@ -127,8 +127,8 @@ export default function HowItWorksPage() {
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7l4 4 6-7" stroke="#C9982A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2">A long-term professional relationship</h3>
-                <p className="text-gray-600 text-sm leading-relaxed">EthioTax tracks your deadlines, sends advance reminders and provides proactive guidance &mdash; year after year.</p>
+                <h3 className="font-semibold text-gray-900 mb-2">Our own services, under a signed agreement</h3>
+                <p className="text-gray-600 text-sm leading-relaxed">Payroll, Employer of Record and company formation in Ethiopia are delivered by us, through our own entity there. Nothing starts without a signed agreement.</p>
               </div>
             </div>
           </div>
@@ -139,36 +139,36 @@ export default function HowItWorksPage() {
       <section className="py-20" style={{ backgroundColor: '#1A4731' }}>
         <div className="max-w-5xl mx-auto px-6">
           <p className="text-sm font-semibold tracking-widest uppercase mb-3" style={{ color: '#e8b030' }}>WHY ETHIOTAX</p>
-          <h2 className="font-display text-3xl md:text-4xl text-white mb-4">Built for the Ethiopian community. Built for the world.</h2>
-          <p className="text-green-100 text-lg mb-12 max-w-3xl">EthioTax combines the quality and expertise associated with world-class professional services firms with a modern, efficient and community-focused approach.</p>
+          <h2 className="font-display text-3xl md:text-4xl text-white mb-4">Built for the Ethiopian community</h2>
+          <p className="text-green-100 text-lg mb-12 max-w-3xl">EthioTax brings knowledge on Ethiopian accounting, tax and finance, free study material, jobs and help finding a professional into one place.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-white bg-opacity-10 rounded-2xl p-7">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: '#C9982A' }}>
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 9l4 4 8-8" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
-              <h3 className="font-display text-xl text-white mb-3">Our team of specialists</h3>
-              <p className="text-green-100 text-sm leading-relaxed">Every engagement is handled by a qualified specialist with the expertise and credentials relevant to your service and jurisdiction.</p>
+              <h3 className="font-display text-xl text-white mb-3">Independent professionals</h3>
+              <p className="text-green-100 text-sm leading-relaxed">The professionals we introduce are independent. They confirm their qualifications and registrations to us when they join and each year.</p>
             </div>
             <div className="bg-white bg-opacity-10 rounded-2xl p-7">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: '#C9982A' }}>
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 9l4 4 8-8" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
-              <h3 className="font-display text-xl text-white mb-3">Cross-border expertise</h3>
-              <p className="text-green-100 text-sm leading-relaxed">We serve clients across the UK, USA, Canada, UAE, Ethiopia and beyond &mdash; with specialists who understand every jurisdiction we operate in.</p>
+              <h3 className="font-display text-xl text-white mb-3">Ethiopia and the diaspora</h3>
+              <p className="text-green-100 text-sm leading-relaxed">You can ask for an introduction for Ethiopian tax and accounts, and for UK, US or Canadian matters if you live abroad. Our own services are in Ethiopia.</p>
             </div>
             <div className="bg-white bg-opacity-10 rounded-2xl p-7">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: '#C9982A' }}>
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 9l4 4 8-8" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
               <h3 className="font-display text-xl text-white mb-3">Community understanding</h3>
-              <p className="text-green-100 text-sm leading-relaxed">Our team understands Ethiopian business culture and tax rules, diaspora tax obligations and the specific challenges our community faces.</p>
+              <p className="text-green-100 text-sm leading-relaxed">EthioTax is built around Ethiopian business culture, Ethiopian tax rules and the questions the diaspora asks.</p>
             </div>
             <div className="bg-white bg-opacity-10 rounded-2xl p-7">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-4" style={{ backgroundColor: '#C9982A' }}>
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 9l4 4 8-8" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </div>
-              <h3 className="font-display text-xl text-white mb-3">Modern and efficient</h3>
-              <p className="text-green-100 text-sm leading-relaxed">No unnecessary bureaucracy. No slow turnarounds. A professional service delivered with the efficiency and responsiveness of a modern platform.</p>
+              <h3 className="font-display text-xl text-white mb-3">Plain and direct</h3>
+              <p className="text-green-100 text-sm leading-relaxed">No sign-up to ask. No charge for the introduction. You always know who you are dealing with and who is responsible for the work.</p>
             </div>
           </div>
         </div>
@@ -178,7 +178,7 @@ export default function HowItWorksPage() {
       <section className="py-12 bg-white border-t" style={{ borderColor: '#e8f0eb' }}>
         <div className="max-w-5xl mx-auto px-6">
           <p className="text-slate-500 text-xs leading-relaxed max-w-3xl">
-            All professional work, filings and regulatory submissions are prepared and carried out by qualified specialists. EthioTax manages your engagement and maintains service standards throughout.
+            EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll, Employer of Record and company formation in Ethiopia are separate services that we deliver ourselves, through our own entity there, under a signed agreement.
           </p>
         </div>
       </section>
@@ -187,13 +187,13 @@ export default function HowItWorksPage() {
       <section className="py-20 border-t bg-white" style={{ borderColor: '#e8f0eb' }}>
         <div className="max-w-5xl mx-auto px-6 text-center">
           <h2 className="font-display text-3xl md:text-4xl text-gray-900 mb-4">Ready to get started?</h2>
-          <p className="text-gray-600 text-lg mb-10 max-w-2xl mx-auto">Tell us what you need and EthioTax will respond within 24 hours &mdash; in English, Amharic or Afaan Oromoo.</p>
+          <p className="text-gray-600 text-lg mb-10 max-w-2xl mx-auto">Tell us what you need. We aim to reply within one working day, in English, Amharic or Afaan Oromoo.</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm text-white transition-opacity hover:opacity-90" style={{ backgroundColor: '#1A4731' }}>
               Enquire about a service
             </a>
             <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm border-2 transition-colors hover:bg-[#1A4731]/5" style={{ borderColor: '#1A4731', color: '#1A4731' }}>
-              View our services
+              View all services
             </a>
           </div>
         </div>

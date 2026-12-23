@@ -420,9 +420,9 @@ export function Footer({
   } : abCompanyColumn
 
     const professionalsColumn: FooterColumn = isEthioTax ? {
-    title: 'Professional Services',
+    title: 'Get Help',
     links: [
-      { label: 'Get a Free Quote',          href: '/get-help' },
+      { label: 'Ask for an Introduction',          href: '/get-help' },
       { label: 'Tax & Compliance',          href: '/get-help/tax-filing-compliance' },
       { label: 'Accounting & Bookkeeping',  href: '/get-help/accounting-bookkeeping' },
       { label: 'Business Consulting',       href: '/get-help/business-consulting' },
@@ -511,8 +511,8 @@ export function Footer({
             <p className="text-sm text-white/70 leading-relaxed max-w-xs">
               {isEthioTax
                 ? (jobCountLabel
-                    ? `Expert accounting and tax services, ETICPA and ACCA exam practice, and ${jobCountLabel} accounting and finance jobs — built for the Ethiopian community worldwide.`
-                    : 'Expert accounting and tax services, ETICPA and ACCA exam practice, and live accounting and finance roles — built for the Ethiopian community worldwide.')
+                    ? `Introductions to independent accountants and tax advisers, ETICPA and ACCA exam practice, and ${jobCountLabel} accounting and finance jobs — built for the Ethiopian community worldwide.`
+                    : 'Introductions to independent accountants and tax advisers, ETICPA and ACCA exam practice, and live accounting and finance roles — built for the Ethiopian community worldwide.')
                 : (jobCountLabel
                     ? `The dedicated platform for accounting and finance professionals. ${jobCountLabel} live jobs, managed placement service, and exam-standard practice questions — all in one place.`
                     : 'The dedicated platform for accounting and finance professionals. Live accounting and finance roles, managed placement service, and exam-standard practice questions — all in one place.')}

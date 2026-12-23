@@ -32,7 +32,7 @@ const whyEthioTax = [
 ]
 
 const processSteps = [
-  { step: '01', title: 'Tell Us What You Need', desc: 'Complete the enquiry form below. Tell us your situation, jurisdiction and what you need.' },
+  { step: '01', title: 'Tell Us What You Need', desc: 'Complete the enquiry form below. Tell us your situation, your country and what you need.' },
   { step: '02', title: 'We Look for a Match', desc: 'We aim to reply within one working day, and we look in our network for a tax adviser who does this work.' },
   { step: '03', title: 'You Agree to Be Introduced', desc: 'With your agreement we pass your details and request to the tax adviser, and we tell you who they are.' },
   { step: '04', title: 'You Agree the Work', desc: 'The tax adviser agrees the work and their fee with you directly, in their own engagement letter. Your agreement is with them.' },
@@ -99,7 +99,7 @@ export default function TaxFilingCompliancePage() {
           <nav className="flex items-center gap-2 text-sm mb-6">
             <a href="/" style={{ color: '#e8b030' }}>Home</a>
             <span className="text-green-200 mx-1">›</span>
-            <a href="/get-help" className="text-green-200 hover:text-white transition-colors">Services</a>
+            <a href="/get-help" className="text-green-200 hover:text-white transition-colors">Get Help</a>
             <span className="text-green-200 mx-1">›</span>
             <span className="text-white/70">Tax Filing & Compliance</span>
           </nav>
@@ -134,7 +134,7 @@ export default function TaxFilingCompliancePage() {
             {[
               { value: 'Free', label: 'Introduction' },
               { value: 'Direct', label: 'Your Agreement' },
-              { value: 'Confirmed', label: 'Registrations' },
+              { value: 'Confirmed', label: 'By the professional' },
               { value: '1 day', label: 'Our Aim to Reply' },
             ].map(s => (
               <div key={s.value} className="text-center py-4">
@@ -188,7 +188,7 @@ export default function TaxFilingCompliancePage() {
                 <ul className="space-y-3">
                   {[
                     'Ethiopian diaspora individuals with UK, US, Canadian, UAE or Australian tax obligations',
-                    'Diaspora business owners with companies in multiple jurisdictions',
+                    'Diaspora business owners with companies in more than one country',
                     'Ethiopians with UK or overseas rental property income',
                     'Professionals with employment income in one country and investments in another',
                     'Ethiopian businesses with international trade or cross-border operations',
@@ -375,7 +375,7 @@ export default function TaxFilingCompliancePage() {
       <section className="py-12 bg-white">
         <div className="max-w-5xl mx-auto px-6">
           <p className="text-slate-500 text-xs leading-relaxed max-w-3xl mx-auto text-center">
-            EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll is a separate service that we deliver ourselves, under our own payroll terms.
+            EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll, Employer of Record and company formation in Ethiopia are separate services that we deliver ourselves, through our own entity there, under a signed agreement.
           </p>
         </div>
       </section>

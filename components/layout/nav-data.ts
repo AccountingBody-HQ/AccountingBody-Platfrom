@@ -23,18 +23,18 @@ export interface NavSection {
 export const ET_GET_HELP_LINKS = {
   groups: [
     {
-      title: 'Professional Services',
+      title: 'Get Help',
       links: [
         { label: 'Tax Filing & Compliance',    href: '/get-help/tax-filing-compliance',       description: 'UK, US, Canadian and Ethiopian tax returns' },
         { label: 'Accounting & Bookkeeping',   href: '/get-help/accounting-bookkeeping',      description: 'Accurate books and annual accounts' },
         { label: 'Business Consulting',        href: '/get-help/business-consulting',         description: 'Strategy, business plans and diaspora investment' },
-        { label: 'Payroll Services',           href: '/get-help/payroll-services',            description: 'UK PAYE, Ethiopian payroll and pension' },
+        { label: 'Payroll Services',           href: '/get-help/payroll-services',            description: 'Payroll and Employer of Record in Ethiopia' },
       ],
     },
     {
       title: 'More Services',
       links: [
-        { label: 'Company Formation',          href: '/get-help/company-formation',           description: 'UK, US, Canadian and Ethiopian registration' },
+        { label: 'Company Formation',          href: '/get-help/company-formation',           description: 'Company set-up and registration in Ethiopia' },
         { label: 'Audit & Assurance',          href: '/get-help/audit-assurance',             description: 'Statutory audit and ETICPA-standard audit' },
         { label: 'Financial Planning',         href: '/get-help/financial-planning-advisory', description: 'Personal and business financial planning' },
       ],
@@ -43,7 +43,7 @@ export const ET_GET_HELP_LINKS = {
   cta: {
     label:       'View all services →',
     href:        '/get-help',
-    description: 'EthioTax responds within 24 hours',
+    description: 'We aim to reply within one working day',
   },
 }
 
@@ -53,15 +53,15 @@ export const ET_COMPANY_LINKS = {
     {
       title: 'About',
       links: [
-        { label: 'About EthioTax', href: '/about-ethiotax', description: 'Our mission, values and team of specialists' },
-        { label: 'How It Works',   href: '/how-it-works',   description: 'A fully managed service, from start to finish' },
-        { label: 'FAQ',            href: '/faq',            description: 'Everything you need to know about working with us' },
+        { label: 'About EthioTax', href: '/about-ethiotax', description: 'Our mission and values' },
+        { label: 'How It Works',   href: '/how-it-works',   description: 'We introduce, and we deliver our own services' },
+        { label: 'FAQ',            href: '/faq',            description: 'How EthioTax works, in plain answers' },
       ],
     },
     {
       title: 'Get Started',
       links: [
-        { label: 'Enquire About a Service', href: '/get-help',     description: 'Tell us what you need — we respond within 24 hours' },
+        { label: 'Enquire About a Service', href: '/get-help',     description: 'Tell us what you need — we aim to reply within one working day' },
         { label: 'Talk to Us on WhatsApp',  href: '/wa',           description: 'Speak to our team directly', noPrefetch: true },
         { label: 'Join as a Provider',      href: '/firms-freelancers', description: 'Apply to join the EthioTax specialist network' },
       ],
@@ -70,7 +70,7 @@ export const ET_COMPANY_LINKS = {
   cta: {
     label: 'About EthioTax →',
     href: '/about-ethiotax',
-    description: 'Managed professional services for the Ethiopian community',
+    description: 'The platform for the Ethiopian community',
   },
 }
 

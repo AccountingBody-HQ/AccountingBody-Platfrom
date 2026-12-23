@@ -32,11 +32,11 @@ export async function generateMetadata(): Promise<Metadata> {
     }
   }
   return {
-    title: { absolute: 'Get Help | EthioTax Professional Services' },
+    title: { absolute: 'Get Help | EthioTax' },
     description: 'Ask EthioTax for a free introduction to an independent accountant, tax adviser, auditor or business adviser for the Ethiopian community. Payroll, Employer of Record and company formation in Ethiopia are delivered by us.',
     alternates,
     openGraph: {
-      title: { absolute: 'Get Help | EthioTax Professional Services' },
+      title: { absolute: 'Get Help | EthioTax' },
       description: 'Ask EthioTax for a free introduction to an independent accountant, tax adviser, auditor or business adviser for the Ethiopian community. Payroll, Employer of Record and company formation in Ethiopia are delivered by us.',
       siteName: 'EthioTax',
       locale: 'en_GB',
@@ -335,7 +335,7 @@ export default async function GetHelpPage() {
         <section className="py-12 bg-white border-t" style={{ borderColor: '#e8f0eb' }}>
           <div className="max-w-5xl mx-auto px-6">
             <p className="text-slate-500 text-xs leading-relaxed max-w-3xl">
-              EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll is a separate service that we deliver ourselves, under our own payroll terms.
+              EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll, Employer of Record and company formation in Ethiopia are separate services that we deliver ourselves, through our own entity there, under a signed agreement.
             </p>
           </div>
         </section>
@@ -437,7 +437,7 @@ export default async function GetHelpPage() {
             ))}
           </div>
           <p className="text-xs text-slate-500 leading-relaxed max-w-3xl mt-8">
-            Accounting Body introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll is a separate service that we deliver ourselves, under our own payroll terms.
+            Accounting Body introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll, Employer of Record and company set-up are separate services that we deliver ourselves, in-country, through our own entity, under a signed agreement.
           </p>
         </div>
       </section>

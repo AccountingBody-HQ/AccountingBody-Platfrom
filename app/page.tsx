@@ -54,8 +54,8 @@ const HOME_SERVICES = [
   },
   {
     section: 'Global Payroll',
-    title: 'Payroll in any country, one engagement',
-    text: 'Entity set-up, multi-country payroll, compliance and reporting, and support for Employer of Record providers. Any jurisdiction welcome.',
+    title: 'Payroll and Employer of Record, run by us',
+    text: 'Payroll, Employer of Record and company set-up, all over the world. You deal with us directly, and we run them in-country, through our own entity.',
     links: [
       { label: 'Global payroll management', href: '/global-payroll/global-payroll-management' },
       { label: 'Multi-country payroll', href: '/global-payroll/multi-country-payroll' },
@@ -65,19 +65,19 @@ const HOME_SERVICES = [
   },
   {
     section: 'Get Help',
-    title: 'Get matched to the right accountant',
-    text: 'Tax advice, bookkeeping, payroll and financial planning. Tell us what you need and we find the right professional for you.',
+    title: 'Find an independent accountant',
+    text: 'Tax, bookkeeping, audit and financial planning. Tell us what you need and we introduce you to an independent professional. The introduction is free.',
     links: [
       { label: 'Tax advice', href: '/get-help/tax-advice' },
       { label: 'Bookkeeping', href: '/get-help/bookkeeping' },
       { label: 'Financial planning', href: '/get-help/financial-planning' },
     ],
-    cta: { label: 'Get matched to an expert →', href: '/get-help' },
+    cta: { label: 'Ask for an introduction →', href: '/get-help' },
   },
   {
     section: 'Country Guide',
     title: 'Jobs, payroll and help, country by country',
-    text: 'Everything for one country in one place: jobs, local payroll and Employer of Record support, professional services and the key facts.',
+    text: 'Everything for one country in one place: jobs, payroll and Employer of Record, help finding a professional, and the key facts.',
     links: [
       { label: 'United Kingdom', href: '/countries/united-kingdom' },
       { label: 'Ethiopia', href: '/countries/ethiopia' },
@@ -130,27 +130,27 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const etTrustPoints = [
     {
       number: '01',
-      title: 'Verified Professionals Only',
-      body: 'Every specialist in the EthioTax network is qualified, referenced and performance-monitored. You never deal with an unverified provider — ever.',
-      stat: '100%', statLabel: 'Verified',
+      title: 'Independent Professionals',
+      body: 'The professionals we introduce are independent. They confirm their qualifications and registrations to us when they join and each year.',
+      stat: 'Free', statLabel: 'Introduction',
     },
     {
       number: '02',
       title: 'Built for the Ethiopian Community',
-      body: 'We understand Amharic, Afaan Oromoo, Ethiopian tax and business law and the cross-border reality of diaspora life. Generalist firms simply do not.',
-      stat: '4+', statLabel: 'Languages',
+      body: 'EthioTax is built around Ethiopian business culture, Ethiopian tax rules and the questions the diaspora asks. Write to us in English, Amharic or Afaan Oromoo.',
+      stat: '3', statLabel: 'Languages',
     },
     {
       number: '03',
-      title: 'Every Deliverable Reviewed',
-      body: 'EthioTax quality-checks every piece of work before it reaches you. No raw output. No surprises. A guaranteed professional standard, every time.',
-      stat: '100%', statLabel: 'Quality Checked',
+      title: 'Your Agreement Is With Them',
+      body: 'The professional agrees the work and their fee with you directly, and alone is responsible for the work. We do not supervise or check it.',
+      stat: 'Direct', statLabel: 'Your Agreement',
     },
     {
       number: '04',
-      title: 'Global Diaspora Coverage',
-      body: 'UK, USA, Canada, UAE, Ethiopia and beyond. Our specialists operate across every jurisdiction the diaspora calls home — one firm, every border.',
-      stat: '6+', statLabel: 'Countries',
+      title: 'Our Own Services in Ethiopia',
+      body: 'Payroll, Employer of Record and company formation in Ethiopia are delivered by us, through our own entity there, under a signed agreement.',
+      stat: '3', statLabel: 'Own Services',
     },
   ]
   // H-batch (D526, D528): the qualifications come from the admin list, in its order
@@ -216,7 +216,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <span className="text-xs font-semibold uppercase tracking-widest leading-tight" style={{ color: '#C9982A' }}>
           <span aria-hidden="true">· </span>
           <span className="sm:hidden">Services · Study · Jobs</span>
-          <span className="hidden sm:inline">Professional Services · Study · Jobs · አማርኛ · Afaan Oromoo</span>
+          <span className="hidden sm:inline">Get Help · Study · Jobs · አማርኛ · Afaan Oromoo</span>
         </span>
       </div>
 
@@ -240,7 +240,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           >
             Accounting &amp; finance jobs.
           </span>
-          Expert services.
+          Professional help.
           <br />
           Exam practice.
           <br />
@@ -249,7 +249,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </h1>
 
       <p className="text-white/60 text-lg leading-relaxed mb-10 max-w-xl">
-        {jobCountLabel ? `${jobCountLabel} accounting` : 'Accounting'} and finance jobs for the Ethiopian diaspora. Expert professional services across tax, accounting and consulting. <QualificationNames names={qualNames} /> exam practice — all in one place.
+        {jobCountLabel ? `${jobCountLabel} accounting` : 'Accounting'} and finance jobs for the Ethiopian diaspora. Introductions to independent accountants and tax advisers. <QualificationNames names={qualNames} /> exam practice — all in one place.
       </p>
 
       <div className="flex flex-col gap-3 mb-8 w-full max-w-2xl">
@@ -269,7 +269,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             className="inline-flex items-center justify-center gap-2 h-13 px-7 rounded-xl text-base font-semibold transition-all hover:opacity-90 text-white border-2"
             style={{ borderColor: 'rgba(201,152,42,0.5)', background: 'rgba(255,255,255,0.08)' }}
           >
-            Get expert help
+            Get help
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
             </svg>
@@ -334,16 +334,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}
         >
           <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Professional Services</p>
-            <h2 className="font-display text-white text-lg mt-1 leading-snug">Fully managed — fixed-fee proposals in 72 hours</h2>
+            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Get Help</p>
+            <h2 className="font-display text-white text-lg mt-1 leading-snug">A free introduction to an independent professional</h2>
           </div>
 
           <div className="flex flex-col gap-2 p-5 flex-1">
             {[
-              { label: 'Tax & Self Assessment', desc: 'UK, US, Ethiopian and cross-border filings' },
-              { label: 'Accounting & Bookkeeping', desc: 'Monthly accounts, management reports, Xero setup' },
-              { label: 'Business Consulting', desc: 'Company formation, diaspora investment, financial modelling' },
-              { label: 'Payroll & Audit', desc: 'UK PAYE, Ethiopian payroll, ETICPA-standard audit' },
+              { label: 'Tax & Self Assessment', desc: 'An introduction to a tax adviser' },
+              { label: 'Accounting & Bookkeeping', desc: 'An introduction to an accountant or bookkeeper' },
+              { label: 'Business Consulting', desc: 'An introduction to a business adviser' },
+              { label: 'Payroll & Company Formation', desc: 'Delivered by us in Ethiopia, through our own entity' },
             ].map(item => (
               <div
                 key={item.label}
@@ -362,7 +362,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
               style={{ background: '#C9982A', color: '#0f2d1e' }}
             >
-              Get a free quote →
+              Ask for an introduction →
             </Link>
           </div>
         </div>
@@ -417,10 +417,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
       <div>
-        <span className="eyebrow mb-2 block">Professional Services</span>
-        <h2 className="section-title">Fully managed accounting and finance services</h2>
+        <span className="eyebrow mb-2 block">Get Help</span>
+        <h2 className="section-title">Find the right professional, through EthioTax</h2>
         <p className="text-slate-500 text-base mt-2 max-w-xl">
-          Fixed-fee proposals within 72 hours. Every engagement reviewed personally. UK, USA, Canada, UAE and Ethiopia covered.
+          We introduce you to an independent accountant, tax adviser, auditor or business adviser. The introduction is free, and your agreement is with the professional.
         </p>
       </div>
       <Link
@@ -436,22 +436,22 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {[
         {
           title: 'Tax & Self Assessment',
-          desc: 'UK Self Assessment, US returns, Ethiopian tax filings and cross-border treaty claims.',
+          desc: 'An introduction to a tax adviser for UK, US, Canadian or Ethiopian tax returns.',
           icon: 'M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 11h.01M12 11h.01M15 11h.01M4 19h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v10a2 2 0 002 2z',
         },
         {
           title: 'Accounting & Bookkeeping',
-          desc: 'Monthly bookkeeping, annual accounts, management reporting and Xero setup.',
+          desc: 'An introduction to an accountant or bookkeeper for your books, annual accounts and management reports.',
           icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
         },
         {
           title: 'Business Consulting',
-          desc: 'Company formation, business plans, diaspora investment structuring and financial modelling.',
+          desc: 'An introduction to a business adviser for business plans, strategy and setting up or investing in a business in Ethiopia.',
           icon: 'M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
         },
         {
-          title: 'Payroll & Audit',
-          desc: 'UK PAYE, Ethiopian payroll withholding, pension auto-enrolment and ETICPA-standard audit.',
+          title: 'Payroll & Company Formation',
+          desc: 'Delivered by us in Ethiopia, through our own entity there: payroll, Employer of Record and company formation.',
           icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z',
         },
       ].map(service => (
@@ -472,7 +472,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <p className="text-xs text-slate-500 leading-relaxed flex-1">{service.desc}</p>
           <div className="mt-4 pt-3 border-t border-slate-100">
             <span className="text-xs font-semibold transition-colors" style={{ color: '#1A4731' }}>
-              Get a free quote →
+              Ask for an introduction →
             </span>
           </div>
         </Link>
@@ -485,7 +485,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         className="h-12 flex items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-colors w-full"
         style={{ background: '#1A4731' }}
       >
-        Get expert help →
+        Get help →
       </Link>
       <Link
         href="/wa"
@@ -515,10 +515,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <div className="max-w-3xl mb-16">
       <p className="text-gold-400 text-[11px] font-bold uppercase tracking-[0.15em] mb-4">Why EthioTax</p>
       <h2 className="font-display text-white text-4xl md:text-5xl leading-tight mb-5" style={{ letterSpacing: '-0.02em' }}>
-        Not a directory.<br />Not a marketplace.<br />A managed service.
+        One place for<br />Ethiopian accounting,<br />tax and finance.
       </h2>
       <p className="text-white/70 text-lg leading-relaxed max-w-2xl">
-        EthioTax is built exclusively for the Ethiopian community — every professional vetted, every deliverable reviewed, every engagement managed end to end.
+        EthioTax is built exclusively for the Ethiopian community: knowledge, free study material, jobs, and help finding a professional.
       </p>
     </div>
 
@@ -543,7 +543,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <Link href="/get-help"
         className="inline-flex items-center justify-center gap-2 rounded-xl text-sm font-bold transition-opacity hover:opacity-90"
         style={{ backgroundColor: '#C9982A', color: '#0f2d1e', width: '280px', minHeight: '56px' }}>
-        Get a free quote
+        Ask for an introduction
         <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
         </svg>
@@ -667,10 +667,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   <div className="container-site py-10">
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
       {[
-        { value: '24hr', label: 'Response Guarantee', sublabel: 'Every inquiry, every channel' },
-        { value: '72hr', label: 'Fixed-Fee Proposal', sublabel: 'Clear scope, clear price' },
-        { value: '100%', label: 'Quality Checked', sublabel: 'Every deliverable reviewed' },
-        { value: 'Global', label: 'Diaspora Coverage', sublabel: 'UK, USA, Canada, UAE, Ethiopia & more' },
+        { value: 'Free', label: 'Introduction', sublabel: 'No charge to you' },
+        { value: 'Direct', label: 'Your Agreement', sublabel: 'With the professional' },
+        { value: 'Yearly', label: 'Registrations', sublabel: 'Confirmed to us by each professional' },
+        { value: '1 day', label: 'Our Reply', sublabel: 'Our aim, on working days' },
       ].map((stat, i) => (
         <div key={stat.label} className={`flex flex-col items-start ${i < 3 ? 'lg:border-r lg:border-slate-200 lg:pr-8' : ''}`}>
           <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3" style={{ backgroundColor: '#f0f7f4' }}>
@@ -679,60 +679,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <span className="stat-number mb-1" style={{ color: '#1A4731' }}><span translate="no">{stat.value}</span></span>
           <span className="text-sm font-semibold text-navy-950">{stat.label}</span>
           <span className="text-xs text-slate-500 mt-0.5">{stat.sublabel}</span>
-        </div>
-      ))}
-    </div>
-  </div>
-</section>
-
-{/* ══════════════════════════════════════════════════════
-    7. TESTIMONIALS
-    ══════════════════════════════════════════════════════ */}
-<section className="section bg-white">
-  <div className="container-site">
-    <div className="max-w-2xl mb-12">
-      <span className="eyebrow mb-3 block">Client Stories</span>
-      <h2 className="section-title mb-4">What our clients say</h2>
-      <p className="text-slate-500 text-lg leading-relaxed">
-        EthioTax clients across the UK, USA and Canada share their experience.
-      </p>
-    </div>
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {[
-        {
-          initials: 'TA',
-          name: 'Tigist A.',
-          role: 'Business owner — London, UK',
-          quote: 'EthioTax handled my UK Self Assessment quickly and professionally. They understood my situation straight away and the whole process was straightforward. I will not be going anywhere else.',
-        },
-        {
-          initials: 'DM',
-          name: 'Dawit M.',
-          role: 'Finance professional — Washington DC, USA',
-          quote: 'I needed advice on structuring a diaspora investment in Ethiopia. EthioTax provided a clear proposal within 72 hours and guided me through the entire process. Excellent service.',
-        },
-        {
-          initials: 'SG',
-          name: 'Selam G.',
-          role: 'Business owner — Toronto, Canada',
-          quote: 'Managing accounts across two countries was always complicated. EthioTax handled everything and I could communicate in Amharic throughout. Professional, reliable and highly recommended.',
-        },
-      ].map((t) => (
-        <div key={t.name} className="bg-white rounded-2xl p-8 shadow-sm flex flex-col h-full border border-slate-100" style={{ borderTop: '4px solid #C9982A' }}>
-          <div className="flex gap-1 mb-4">
-            {[1,2,3,4,5].map(s => (
-              <svg key={s} width="16" height="16" viewBox="0 0 16 16" fill="#C9982A"><path d="M8 1l1.8 3.6L14 5.6l-3 2.9.7 4.1L8 10.5l-3.7 2.1.7-4.1-3-2.9 4.2-.9z"/></svg>
-            ))}
-          </div>
-          <div className="text-4xl font-display leading-none mb-3 opacity-40" style={{ color: '#1A4731' }} translate="no" aria-hidden="true">&ldquo;</div>
-          <p className="text-gray-700 text-sm leading-relaxed mb-6 flex-1">{t.quote}</p>
-          <div className="flex items-center gap-3 pt-4" style={{ borderTop: '1px solid #e8f0eb' }}>
-            <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 text-white" style={{ backgroundColor: '#1A4731' }} translate="no">{t.initials}</div>
-            <div>
-              <p className="font-semibold text-gray-900 text-sm">{t.name}</p>
-              <p className="text-slate-500 text-xs">{t.role}</p>
-            </div>
-          </div>
         </div>
       ))}
     </div>
@@ -787,7 +733,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
       <div>
         <p className="font-display text-xl text-navy-950">Ready to get started?</p>
-        <p className="text-sm text-slate-500 mt-1 max-w-sm">Get expert accounting help, practise for your ETICPA or ACCA exams, or find your next accounting role.</p>
+        <p className="text-sm text-slate-500 mt-1 max-w-sm">Ask for an introduction to an accountant, practise for your ETICPA or ACCA exams, or find your next accounting role.</p>
       </div>
       {/* ET-H1: four buttons as on the Accounting Body home; phones criss-cross (Get expert help, Browse jobs / Study, Practice questions) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full sm:w-auto sm:min-w-[640px]">
@@ -796,7 +742,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           className="order-1 h-11 flex items-center justify-center text-sm font-semibold rounded-xl text-white hover:text-white transition-opacity hover:opacity-90 w-full whitespace-nowrap"
           style={{ background: '#1A4731' }}
         >
-          Get expert help
+          Get help
         </Link>
         <Link
           href="/study"
@@ -880,11 +826,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 Study and practise.
               </span>
               <br />
-              Expert services.
+              Business services.
             </h1>
 
             <p className="text-white/70 text-lg leading-relaxed mb-10 max-w-xl">
-              The complete platform for accounting and finance professionals: live jobs, managed placement, free study notes and exam practice{listNames.length > 0 ? <> for <QualificationNames names={listNames} /></> : null}, and expert accounting services — all in one place.
+              The complete platform for accounting and finance professionals: live jobs, managed placement, free study notes and exam practice{listNames.length > 0 ? <> for <QualificationNames names={listNames} /></> : null}, and business services — all in one place.
             </p>
 
             <HomepageJobSearch />
@@ -1019,11 +965,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <div className="container-site">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end mb-10 md:mb-14">
             <div className="lg:col-span-7">
-              <span className="eyebrow mb-3 block">Professional services</span>
-              <h2 className="section-title">Expert support for firms, finance teams and professionals</h2>
+              <span className="eyebrow mb-3 block">Services</span>
+              <h2 className="section-title">Support for firms, finance teams and professionals</h2>
             </div>
             <p className="lg:col-span-5 text-slate-500 text-lg leading-relaxed">
-              Join our network, run payroll in any country, get matched to the right accountant, or explore a country — four ways to work with Accounting Body.
+              Join our network, have your payroll run in-country, ask for an introduction to an accountant, or explore a country — four ways to work with Accounting Body.
             </p>
           </div>
           <ol className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 lg:gap-6">
@@ -1531,7 +1477,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
             <div>
               <p className="font-display text-xl text-navy-950">Ready to get started?</p>
-              <p className="text-sm text-slate-500 mt-1 max-w-sm">Find your next role, study and practise for your exams, or engage our professional services team.</p>
+              <p className="text-sm text-slate-500 mt-1 max-w-sm">Find your next role, study and practise for your exams, or ask us for help.</p>
             </div>
             {/* HR-2: phones show two rows that criss-cross (navy, white / white, navy): Browse jobs and Get help, then Study and Practice questions; from the tablet width one row in the page order navy, white, navy, white. */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full sm:w-auto sm:min-w-[640px]">

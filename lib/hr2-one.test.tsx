@@ -47,7 +47,7 @@ describe('HR-2 home deep clean (Accounting Body)', () => {
 
   it('Professional services: no 01/02/03; the four buttons (W4-1 added the Country Guide, D651) keep their text colour on hover and stay on one line', async () => {
     const html = await home('')
-    const svc = between(html, 'Expert support for firms', 'style="background:#C9982A"')
+    const svc = between(html, 'Support for firms', 'style="background:#C9982A"')
     for (const n of ['>01<', '>02<', '>03<']) expect(svc, n).not.toContain(n)
     expect(svc.match(/whitespace-nowrap transition-colors bg-navy-950 text-white hover:bg-navy-900 hover:text-white"/g)?.length).toBe(2)
     expect(svc.match(/whitespace-nowrap transition-colors bg-gold-500 text-navy-950 hover:bg-gold-400 hover:text-navy-950"/g)?.length).toBe(2) // D655: Global Payroll and the Country Guide are dark

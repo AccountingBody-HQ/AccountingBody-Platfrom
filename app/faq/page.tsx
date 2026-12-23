@@ -28,7 +28,7 @@ export default function FAQPage() {
             Frequently asked questions
           </h1>
           <p className="text-green-100 text-xl max-w-3xl mb-10">
-            Everything you need to know about working with EthioTax. If you have a question that is not answered here, contact us directly &mdash; we respond within 24 hours.
+            How EthioTax works, in plain answers. If your question is not answered here, contact us. We aim to reply within one working day.
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
             <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm transition-opacity hover:opacity-90" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
@@ -60,7 +60,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 0 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">EthioTax is a managed professional services firm built exclusively for the Ethiopian community. We deliver accounting, tax, audit, payroll and business consulting services to individuals and businesses worldwide &mdash; to the highest professional standards.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">EthioTax is a platform for the Ethiopian community: knowledge on Ethiopian accounting, tax and finance, free study material, jobs, and help finding a professional. For accounting, tax, audit and advisory work we introduce you to an independent professional. Payroll, Employer of Record and company formation in Ethiopia are our own services.</p>
                 </div>
               )}
             </div>
@@ -78,7 +78,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 1 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">EthioTax serves the Ethiopian diaspora worldwide &mdash; in the UK, USA, Canada, UAE, Sweden, Australia and beyond &mdash; as well as individuals and businesses operating inside Ethiopia. If you are Ethiopian or have financial connections to Ethiopia, EthioTax is built for you.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">EthioTax is for people and businesses in Ethiopia, and for Ethiopians abroad whose tax, business or family finances touch Ethiopia.</p>
                 </div>
               )}
             </div>
@@ -96,19 +96,19 @@ export default function FAQPage() {
               </button>
               {openIndex === 2 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">We work in English, Amharic and Afaan Oromoo. Every stage of your engagement &mdash; from first contact to final delivery &mdash; can be conducted in the language you are most comfortable with.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">You can write to us in English, Amharic or Afaan Oromoo. A professional we introduce tells you which languages they work in.</p>
                 </div>
               )}
             </div>
           </div>
-          <p className="text-sm font-semibold tracking-widest uppercase mb-6 mt-12" style={{ color: '#1A4731' }}>Our Services</p>
+          <p className="text-sm font-semibold tracking-widest uppercase mb-6 mt-12" style={{ color: '#1A4731' }}>What You Can Ask For</p>
           <div className="space-y-3 mb-4">
             <div className="border rounded-2xl overflow-hidden" style={{ borderColor: '#e8f0eb' }}>
               <button
                 onClick={() => toggle(3)}
                 className="w-full text-left px-7 py-5 flex items-center justify-between gap-4 font-semibold text-gray-900 hover:bg-gray-50 transition-colors"
               >
-                <span>What services does EthioTax offer?</span>
+                <span>What can I ask EthioTax for?</span>
                 <span className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: openIndex === 3 ? '#1A4731' : '#f0f7f4' }}>
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ transform: openIndex === 3 ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
                     <path d="M2 4l4 4 4-4" stroke={openIndex === 3 ? 'white' : '#1A4731'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -117,7 +117,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 3 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">EthioTax offers accounting and bookkeeping, tax filing and compliance, business consulting, payroll services, company formation, audit and assurance, and financial planning and advisory. We cover multiple jurisdictions including the UK, USA, Canada, UAE and Ethiopia.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">An introduction to an independent professional for accounting and bookkeeping, tax, audit and assurance, business consulting or financial planning. And three services that we deliver ourselves in Ethiopia, through our own entity there: payroll, Employer of Record and company formation.</p>
                 </div>
               )}
             </div>
@@ -126,7 +126,7 @@ export default function FAQPage() {
                 onClick={() => toggle(4)}
                 className="w-full text-left px-7 py-5 flex items-center justify-between gap-4 font-semibold text-gray-900 hover:bg-gray-50 transition-colors"
               >
-                <span>Do you handle cross-border tax situations?</span>
+                <span>Can you help with tax in more than one country?</span>
                 <span className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: openIndex === 4 ? '#1A4731' : '#f0f7f4' }}>
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ transform: openIndex === 4 ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
                     <path d="M2 4l4 4 4-4" stroke={openIndex === 4 ? 'white' : '#1A4731'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -135,7 +135,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 4 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">Yes. Cross-border tax is one of our core specialisms. We regularly handle clients with tax obligations in multiple countries &mdash; for example, an Ethiopian living in the UK with income or assets in Ethiopia, or a diaspora business operating across two jurisdictions.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">We do not give tax advice. We can introduce you to an independent tax adviser who works on cross-border matters, for example for an Ethiopian living in the UK with income or assets in Ethiopia. We cannot promise that one is available.</p>
                 </div>
               )}
             </div>
@@ -153,12 +153,12 @@ export default function FAQPage() {
               </button>
               {openIndex === 5 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">Yes. Our team includes specialists with expertise in Ethiopian tax regulations and Ministry of Revenues compliance. We handle Ethiopian income tax, business tax and other filings with the Ministry of Revenues.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">We can introduce you to an independent tax professional in Ethiopia. EthioTax does not prepare or file tax returns. The declarations that belong to a payroll we run for you are part of our payroll service.</p>
                 </div>
               )}
             </div>
           </div>
-          <p className="text-sm font-semibold tracking-widest uppercase mb-6 mt-12" style={{ color: '#1A4731' }}>Fees and Proposals</p>
+          <p className="text-sm font-semibold tracking-widest uppercase mb-6 mt-12" style={{ color: '#1A4731' }}>Fees and Commission</p>
           <div className="space-y-3 mb-4">
             <div className="border rounded-2xl overflow-hidden" style={{ borderColor: '#e8f0eb' }}>
               <button
@@ -174,7 +174,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 6 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">Every engagement is priced on a fixed-fee basis, agreed in writing before any work begins. The fee depends on the service, complexity and jurisdiction. Submit an enquiry and we will provide a clear, fixed-fee proposal within 72 hours &mdash; with no obligation to proceed.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">The introduction is free. The professional agrees their fee with you directly, in their own engagement letter. For payroll, Employer of Record and company formation, our fee is set out in an agreement you sign before any work starts.</p>
                 </div>
               )}
             </div>
@@ -183,7 +183,7 @@ export default function FAQPage() {
                 onClick={() => toggle(7)}
                 className="w-full text-left px-7 py-5 flex items-center justify-between gap-4 font-semibold text-gray-900 hover:bg-gray-50 transition-colors"
               >
-                <span>Are there any hidden charges?</span>
+                <span>Does EthioTax earn anything from an introduction?</span>
                 <span className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: openIndex === 7 ? '#1A4731' : '#f0f7f4' }}>
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ transform: openIndex === 7 ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
                     <path d="M2 4l4 4 4-4" stroke={openIndex === 7 ? 'white' : '#1A4731'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -192,7 +192,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 7 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">No. The fee stated in your proposal is the fee you pay. Nothing changes without your written approval. There are no hourly rates, no scope creep charges and no surprises.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">A professional you engage may pay us a commission for the introduction. They must tell you about it in writing before you engage them. You pay us nothing for the introduction.</p>
                 </div>
               )}
             </div>
@@ -201,7 +201,7 @@ export default function FAQPage() {
                 onClick={() => toggle(8)}
                 className="w-full text-left px-7 py-5 flex items-center justify-between gap-4 font-semibold text-gray-900 hover:bg-gray-50 transition-colors"
               >
-                <span>How quickly will I receive a proposal?</span>
+                <span>How quickly will I hear from you?</span>
                 <span className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: openIndex === 8 ? '#1A4731' : '#f0f7f4' }}>
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ transform: openIndex === 8 ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
                     <path d="M2 4l4 4 4-4" stroke={openIndex === 8 ? 'white' : '#1A4731'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -210,7 +210,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 8 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">Within 72 hours of submitting your enquiry, you will receive a complete, fixed-fee proposal covering the full scope of work and timeline.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">We aim to reply within one working day. How soon a professional can start is for them to agree with you.</p>
                 </div>
               )}
             </div>
@@ -231,7 +231,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 9 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">Simply contact us via our website enquiry form, WhatsApp or email. Tell us the service you need and we will take it from there. We respond to every enquiry within 24 hours.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">Use the form on the service page, or WhatsApp, and tell us what you need. We aim to reply within one working day.</p>
                 </div>
               )}
             </div>
@@ -249,7 +249,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 10 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">We review your requirements, confirm we can help, and prepare a fixed-fee proposal. Once you approve the proposal, we manage the entire engagement from that point &mdash; keeping you informed throughout.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">For professional work, we look in our network for an independent professional who has told us they do this work. With your agreement we pass them your name, contact details and request, and we tell you who they are. They contact you and agree the work with you. For our own services, we reply and send you our agreement.</p>
                 </div>
               )}
             </div>
@@ -267,7 +267,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 11 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">Absolutely. All information you share with EthioTax is treated with the strictest confidentiality. We do not share your personal or financial information with any third party without your consent.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">We pass your details to a professional only with your agreement. How we use personal information is set out in our Privacy Policy.</p>
                 </div>
               )}
             </div>
@@ -276,7 +276,7 @@ export default function FAQPage() {
                 onClick={() => toggle(12)}
                 className="w-full text-left px-7 py-5 flex items-center justify-between gap-4 font-semibold text-gray-900 hover:bg-gray-50 transition-colors"
               >
-                <span>What if I am not satisfied with the service?</span>
+                <span>What if I am unhappy with the work?</span>
                 <span className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: openIndex === 12 ? '#1A4731' : '#f0f7f4' }}>
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ transform: openIndex === 12 ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
                     <path d="M2 4l4 4 4-4" stroke={openIndex === 12 ? 'white' : '#1A4731'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -285,7 +285,7 @@ export default function FAQPage() {
               </button>
               {openIndex === 12 && (
                 <div className="px-7 pb-5">
-                  <p className="text-gray-500 text-sm leading-relaxed">We are committed to delivering to the standard agreed in your proposal. If you are not satisfied, contact us directly and we will address it. Your satisfaction is our responsibility.</p>
+                  <p className="text-gray-500 text-sm leading-relaxed">For work by a professional we introduced: they alone are responsible for their work and advice. Raise it with them, and tell us as well. For payroll, Employer of Record or company formation: tell us, and we will deal with it under our agreement with you.</p>
                 </div>
               )}
             </div>
@@ -297,7 +297,7 @@ export default function FAQPage() {
       <section className="py-12 bg-white border-t" style={{ borderColor: '#e8f0eb' }}>
         <div className="max-w-4xl mx-auto px-6">
           <p className="text-slate-500 text-xs leading-relaxed max-w-3xl">
-            All professional work, filings and regulatory submissions are prepared and carried out by qualified specialists. EthioTax manages your engagement and maintains service standards throughout.
+            EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll, Employer of Record and company formation in Ethiopia are separate services that we deliver ourselves, through our own entity there, under a signed agreement.
           </p>
         </div>
       </section>
@@ -306,7 +306,7 @@ export default function FAQPage() {
       <section className="py-20 border-t bg-white" style={{ borderColor: '#e8f0eb' }}>
         <div className="max-w-4xl mx-auto px-6 text-center">
           <h2 className="font-display text-3xl md:text-4xl text-gray-900 mb-4">Still have a question?</h2>
-          <p className="text-gray-500 text-lg mb-10 max-w-2xl mx-auto">Contact us directly and we will respond within 24 hours &mdash; in English, Amharic or Afaan Oromoo.</p>
+          <p className="text-gray-500 text-lg mb-10 max-w-2xl mx-auto">Contact us. We aim to reply within one working day, in English, Amharic or Afaan Oromoo.</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a href="/get-help" className="inline-flex items-center justify-center h-[52px] w-full sm:w-[240px] rounded-xl font-semibold text-sm text-white transition-opacity hover:opacity-90" style={{ backgroundColor: '#1A4731' }}>
               Enquire about a service

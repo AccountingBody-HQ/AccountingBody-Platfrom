@@ -167,7 +167,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
                   <textarea id={ids.id('message')} required rows={5} value={form.message}
                     onChange={(e) => setForm({ ...form, message: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-4 py-2.5 text-sm text-navy-950 focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent transition-all resize-none"
-                    placeholder={delivered ? 'Please describe your situation, the scope of work required, and any relevant deadlines or jurisdictions...' : 'Please describe your situation, what you need help with, and any relevant deadlines or countries...'} />
+                    placeholder={delivered ? 'Please describe your situation, the scope of work required, and any relevant deadlines or countries...' : 'Please describe your situation, what you need help with, and any relevant deadlines or countries...'} />
                 </div>
                 {status === 'error' && (
                   <p role="alert" className="text-red-600 text-sm">Something went wrong. Please try again or contact us directly.</p>

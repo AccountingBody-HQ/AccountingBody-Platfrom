@@ -178,7 +178,7 @@ describe('Accounting Body titles and descriptions (D459)', () => {
     expect(JSON.stringify(ab)).not.toContain('EthioTax')
     brand.ethiotax = true
     const et = await generateMetadata()
-    expect(et.title).toEqual({ absolute: 'Get Help | EthioTax Professional Services' })
+    expect(et.title).toEqual({ absolute: 'Get Help | EthioTax' })
     expect(et.openGraph).toMatchObject({ siteName: 'EthioTax', url: 'https://ethiotax.com/get-help' })
   })
 })

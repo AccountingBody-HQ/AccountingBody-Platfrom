@@ -43,8 +43,8 @@ export function qualificationDoors(row: Subject, hasNotes: boolean): Door[] {
     { key: 'practice', title: 'Practice questions', text: `Exam-standard questions with every answer explained, chosen for ${n}.`, href: `/practice-questions?qualification=${q}`, cta: 'Start practising', icon: ICONS.practice },
     { key: 'mock', title: 'Mock exams', text: 'Timed, full-length exams that show how ready you are.', href: `/mock-exams?qualification=${q}`, cta: 'Take a mock exam', icon: ICONS.mock },
     { key: 'jobs', title: 'Jobs', text: `Accounting and finance roles for ${n} students and members.`, href: qualificationJobsHref(n), cta: 'See jobs', icon: ICONS.jobs },
-    { key: 'freelance', title: 'Freelance with us', text: 'Qualified or part-qualified? Join our managed network of professionals.', href: '/freelancing-pathways', cta: 'Join the network', icon: ICONS.freelance },
-    { key: 'help', title: 'Expert services', text: 'Accounting, tax and advisory work by verified professionals.', href: '/get-help', cta: 'Get expert help', icon: ICONS.help },
+    { key: 'freelance', title: 'Freelance with us', text: 'Qualified or part-qualified? Join our network of independent professionals.', href: '/freelancing-pathways', cta: 'Join the network', icon: ICONS.freelance },
+    { key: 'help', title: 'Get help', text: 'Ask for an introduction to an independent accountant or tax adviser.', href: '/get-help', cta: 'Get help', icon: ICONS.help },
   ]
   return hasNotes ? doors : doors.filter(d => d.key !== 'notes')
 }

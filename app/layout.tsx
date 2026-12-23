@@ -51,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: isEthioTax ? '%s | EthioTax' : '%s | Accounting Body',
     },
     description: isEthioTax
-      ? 'Professional accounting, tax and business consulting services built exclusively for the Ethiopian community in the UK and worldwide.'
+      ? 'Knowledge, free study material, jobs and introductions to independent accountants and tax advisers, built for the Ethiopian community.'
       : abDescription,
     keywords: [
       'accounting education', 'ACCA study', 'CIMA study', 'AAT study notes',
@@ -70,7 +70,7 @@ export async function generateMetadata(): Promise<Metadata> {
         ? 'EthioTax — Accounting, Tax & Business Consulting'
         : 'Accounting Body — Everything You Need for Accounting & Finance',
       description: isEthioTax
-        ? 'Professional accounting, tax and business consulting services built exclusively for the Ethiopian community in the UK and worldwide.'
+        ? 'Knowledge, free study material, jobs and introductions to independent accountants and tax advisers, built for the Ethiopian community.'
         : abDescription,
       images: [{ url: '/og-default.png', width: 1200, height: 630, alt: isEthioTax ? 'EthioTax' : 'Accounting Body' }],
     },
@@ -82,7 +82,7 @@ export async function generateMetadata(): Promise<Metadata> {
         ? 'EthioTax — Accounting, Tax & Business Consulting'
         : 'Accounting Body — Everything You Need for Accounting & Finance',
       description: isEthioTax
-        ? 'Professional accounting, tax and business consulting services built exclusively for the Ethiopian community in the UK and worldwide.'
+        ? 'Knowledge, free study material, jobs and introductions to independent accountants and tax advisers, built for the Ethiopian community.'
         : abDescription,
       images: ['/og-default.png'],
     },
