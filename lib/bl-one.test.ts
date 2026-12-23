@@ -27,7 +27,7 @@ vi.mock('@/lib/canonical', () => {
 
 import { permanentRedirect } from 'next/navigation'
 import { AB_FORWARDS, forwardOnAccountingBody, type EthioTaxOnlyPath } from './ab-forward'
-import { services, allServices, abServiceMetadata, AB_SERVICE_DESCRIPTION_TAIL } from '@/app/get-help/_services-data'
+import { services, allServices, abServiceMetadata, AB_SERVICE_DESCRIPTION_TAIL, AB_INTRODUCTION_DESCRIPTION_TAIL } from '@/app/get-help/_services-data'
 
 type LayoutFn = (props: { children: React.ReactNode }) => Promise<unknown>
 const LAYOUTS: Record<string, () => Promise<LayoutFn>> = {
@@ -112,15 +112,15 @@ describe('the EthioTax-only pages', () => {
 
 describe('Accounting Body titles and descriptions (D459)', () => {
   const EXPECTED: Record<string, string> = {
-    'tax-advice': 'Tax Advice Services | Accounting Body',
-    bookkeeping: 'Bookkeeping Services | Accounting Body',
+    'tax-advice': 'Tax Advice — Find a Professional | Accounting Body',
+    bookkeeping: 'Bookkeeping — Find a Professional | Accounting Body',
     payroll: 'Payroll Services | Accounting Body',
-    'financial-planning': 'Financial Planning Services | Accounting Body',
-    audit: 'Audit Services | Accounting Body',
-    'business-advisory': 'Business Advisory Services | Accounting Body',
-    'company-formation': 'Company Formation Services | Accounting Body',
-    vat: 'VAT & Sales Tax Services | Accounting Body',
-    'self-assessment': 'Self Assessment Services | Accounting Body',
+    'financial-planning': 'Financial Planning — Find a Professional | Accounting Body',
+    audit: 'Audit — Find a Professional | Accounting Body',
+    'business-advisory': 'Business Advisory — Find a Professional | Accounting Body',
+    'company-formation': 'Company Formation — Find a Professional | Accounting Body',
+    vat: 'VAT & Sales Tax — Find a Professional | Accounting Body',
+    'self-assessment': 'Self Assessment — Find a Professional | Accounting Body',
   }
 
   it('keeps the nine services and the side list in step', () => {
@@ -131,7 +131,10 @@ describe('Accounting Body titles and descriptions (D459)', () => {
   it('uses the approved description tail', () => {
     expect(AB_SERVICE_DESCRIPTION_TAIL).toBe("Managed by Accounting Body's network of verified specialists.")
     expect(abServiceMetadata('bookkeeping', 'https://accountingbody.com/get-help/bookkeeping')?.description)
-      .toBe("Accurate books, real-time visibility, and no surprises at year end. Managed by Accounting Body's network of verified specialists.")
+      .toBe('Accurate books, real-time visibility, and no surprises at year end. A free introduction through Accounting Body. Your agreement is with the professional.')
+    expect(AB_INTRODUCTION_DESCRIPTION_TAIL).toBe('A free introduction through Accounting Body. Your agreement is with the professional.')
+    expect(abServiceMetadata('payroll', 'https://accountingbody.com/get-help/payroll')?.description)
+      .toBe(`${services.payroll.tagline} ${AB_SERVICE_DESCRIPTION_TAIL}`)
     expect(abServiceMetadata('nope', 'u')).toBeNull()
   })
 
@@ -139,7 +142,7 @@ describe('Accounting Body titles and descriptions (D459)', () => {
     const { generateMetadata } = await import('@/app/get-help/[slug]/page')
     const meta = await generateMetadata({ params: Promise.resolve({ slug }) })
     expect(meta.title).toEqual({ absolute: title })
-    expect(meta.description).toBe(`${services[slug].tagline} ${AB_SERVICE_DESCRIPTION_TAIL}`)
+    expect(meta.description).toBe(`${services[slug].tagline} ${slug === 'payroll' ? AB_SERVICE_DESCRIPTION_TAIL : AB_INTRODUCTION_DESCRIPTION_TAIL}`)
     expect(meta.alternates?.canonical).toBe(`https://accountingbody.com/get-help/${slug}`)
     expect(meta.openGraph).toMatchObject({ title, siteName: 'Accounting Body', url: `https://accountingbody.com/get-help/${slug}` })
     brand.ethiotax = true
@@ -158,7 +161,7 @@ describe('Accounting Body titles and descriptions (D459)', () => {
   it('company formation: Accounting Body title on AB, EthioTax wording kept on EthioTax', async () => {
     const { generateMetadata } = await import('@/app/get-help/company-formation/page')
     const ab = await generateMetadata()
-    expect(ab.title).toEqual({ absolute: 'Company Formation Services | Accounting Body' })
+    expect(ab.title).toEqual({ absolute: 'Company Formation — Find a Professional | Accounting Body' })
     expect(JSON.stringify(ab)).not.toContain('EthioTax')
     brand.ethiotax = true
     const et = await generateMetadata()
@@ -169,8 +172,8 @@ describe('Accounting Body titles and descriptions (D459)', () => {
   it('/get-help hub: Accounting Body wording on AB, EthioTax wording kept on EthioTax', async () => {
     const { generateMetadata } = await import('@/app/get-help/page')
     const ab = await generateMetadata()
-    expect(ab.title).toEqual({ absolute: 'Professional Accounting Services | Accounting Body' })
-    expect(ab.description).toBe("Tax, bookkeeping, payroll, audit, VAT, company formation and advisory services from Accounting Body's managed network of verified specialists.")
+    expect(ab.title).toEqual({ absolute: 'Find an Accountant, Tax Adviser or Auditor | Accounting Body' })
+    expect(ab.description).toBe('Ask Accounting Body for a free introduction to an independent accountant, tax adviser, auditor or business adviser. Payroll is delivered by us.')
     expect(ab.openGraph).toMatchObject({ siteName: 'Accounting Body', url: 'https://accountingbody.com/get-help' })
     expect(JSON.stringify(ab)).not.toContain('EthioTax')
     brand.ethiotax = true

@@ -10,6 +10,8 @@ export const services: Record<string, {
   intro: string
   bullets: string[]
   whoFor: string
+  // 'deliver' = our own service (payroll); every other service is an introduction.
+  model?: 'deliver'
 }> = {
   'tax-advice': {
     name: 'Tax Advice',
@@ -40,6 +42,7 @@ export const services: Record<string, {
     whoFor: 'Perfect for small business owners, sole traders, and growing companies who want their finances kept in order — without spending hours doing it themselves.',
   },
   'payroll': {
+    model: 'deliver',
     name: 'Payroll',
     tagline: 'Pay your team correctly, on time, every time — fully compliant.',
     intro: 'Running payroll is more than just transferring salaries. Employers must calculate income tax, social contributions, statutory entitlements, and pension obligations — and submit accurate reports to the relevant authorities every single pay period. A single mistake can result in penalties, unhappy employees, or both.',
@@ -55,8 +58,8 @@ export const services: Record<string, {
   },
   'financial-planning': {
     name: 'Financial Planning',
-    tagline: 'A clear financial roadmap so your business grows with confidence.',
-    intro: 'Most businesses react to their finances rather than planning ahead. Financial planning changes that. A skilled financial planner helps you understand where your money is going, where it needs to go, and how to get from where you are now to where you want to be — whether that means growing revenue, improving margins, securing funding, or planning an exit.',
+    tagline: 'An introduction to an accountant for clear figures behind your business decisions.',
+    intro: 'Most businesses react to their finances rather than planning ahead. Financial planning changes that. An accountant can help you understand where your money is going, where it needs to go, and what it would take to get from where you are now to where you want to be. Accounting Body introduces you to an independent accountant for this work. We do not give financial advice, and we do not introduce investment, pension or insurance advisers.',
     bullets: [
       'Cash flow forecasting — 3, 6, and 12-month projections',
       'Budget preparation and variance analysis',
@@ -69,8 +72,8 @@ export const services: Record<string, {
   },
   'audit': {
     name: 'Audit',
-    tagline: 'Independent, thorough, and delivered on time — every time.',
-    intro: 'An audit provides independent verification that your financial statements are accurate and your business controls are sound. Whether required by law or undertaken voluntarily, a professionally conducted audit builds credibility with banks, investors, and partners — and gives leadership the confidence to make better decisions.',
+    tagline: 'An introduction to an independent, registered audit firm.',
+    intro: 'An audit gives an independent opinion on whether your financial statements are accurate. Whether required by law or chosen voluntarily, it builds credibility with banks, investors and partners. Accounting Body does not carry out audits. We introduce you to an independent audit firm that has confirmed its registration to us, and your agreement is with that firm.',
     bullets: [
       'Statutory audits for companies that meet the legal audit threshold',
       'Voluntary audits for credibility with lenders or investors',
@@ -155,12 +158,14 @@ export const allServices = [
 // service page's own title and description, built from its live name and
 // tagline. Accounting Body only; the EthioTax view keeps its own metadata.
 export const AB_SERVICE_DESCRIPTION_TAIL = "Managed by Accounting Body's network of verified specialists."
+export const AB_INTRODUCTION_DESCRIPTION_TAIL = 'A free introduction through Accounting Body. Your agreement is with the professional.'
 
 export function abServiceMetadata(slug: string, url: string): Metadata | null {
   const service = services[slug]
   if (!service) return null
-  const title = `${service.name} Services | Accounting Body`
-  const description = `${service.tagline} ${AB_SERVICE_DESCRIPTION_TAIL}`
+  const delivered = service.model === 'deliver'
+  const title = delivered ? `${service.name} Services | Accounting Body` : `${service.name} — Find a Professional | Accounting Body`
+  const description = `${service.tagline} ${delivered ? AB_SERVICE_DESCRIPTION_TAIL : AB_INTRODUCTION_DESCRIPTION_TAIL}`
   return {
     title: { absolute: title },
     description,

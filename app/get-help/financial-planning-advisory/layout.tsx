@@ -3,11 +3,11 @@ import { forwardOnAccountingBody } from '@/lib/ab-forward'
 
 export const metadata: Metadata = {
   title: 'Financial Planning & Advisory | EthioTax',
-  description: 'Personal and business financial planning for the Ethiopian community. EthioTax helps you build a secure financial future with expert advisory services.',
+  description: 'Ask EthioTax for an introduction to an independent accountant for budgets, cash flow forecasts and business funding plans. No investment, pension or insurance advice.',
   alternates: { canonical: 'https://ethiotax.com/get-help/financial-planning-advisory' },
   openGraph: {
     title: 'Financial Planning & Advisory | EthioTax',
-    description: 'Personal and business financial planning for the Ethiopian community. EthioTax helps you build a secure financial future with expert advisory services.',
+    description: 'Ask EthioTax for an introduction to an independent accountant for budgets, cash flow forecasts and business funding plans. No investment, pension or insurance advice.',
     url: 'https://ethiotax.com/get-help/financial-planning-advisory',
     siteName: 'EthioTax',
     locale: 'en_GB',

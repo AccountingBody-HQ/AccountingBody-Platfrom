@@ -25,18 +25,18 @@ const countries = [
 ]
 
 const whyEthioTax = [
-  { title: 'ETICPA-Standard Audit', desc: 'Our team manages ETICPA-qualified auditors for Ethiopian entities — meeting the standard required by Ethiopian regulatory bodies, lenders and investors operating in Ethiopia.' },
-  { title: 'FRC Registered Audit Partners', desc: 'For UK statutory audits requiring FRC registration, EthioTax works with fully authorised audit firms — ensuring full regulatory compliance for companies that meet the audit threshold.' },
-  { title: 'Cross-Border Assurance', desc: 'For businesses operating across Ethiopia and the diaspora, our team manages assurance engagements that meet the requirements of multiple jurisdictions simultaneously.' },
-  { title: 'Independence & Quality', desc: 'Every audit and assurance engagement is managed to the highest professional standard. EthioTax quality-checks all deliverables before they reach you.' },
+  { title: 'Audits of Ethiopian Entities', desc: 'Ask for an auditor who is qualified to audit Ethiopian entities, for regulators, lenders and investors in Ethiopia.' },
+  { title: 'UK Statutory Audits', desc: 'A UK statutory audit can only be signed by a registered auditor. We introduce you only to firms that have confirmed their audit registration to us, and you can check it yourself on the public Register of Statutory Auditors.' },
+  { title: 'Work Across Borders', desc: 'If your organisation works in Ethiopia and abroad, tell us which countries matter. We look for a firm that has told us it does that work. We cannot promise that one is available.' },
+  { title: 'Independent of Us', desc: 'The audit firm is independent of EthioTax and of you. We do not review, check or approve its work. The audit opinion belongs to the auditor alone.' },
 ]
 
 const processSteps = [
-  { step: '01', title: 'Submit Your Brief', desc: 'Complete the enquiry form below. Tell us what type of audit or assurance you need and why.' },
-  { step: '02', title: 'We Review & Scope', desc: 'EthioTax reviews your brief within 24 hours and confirms the right engagement type and professional.' },
-  { step: '03', title: 'Fixed-Fee Proposal', desc: 'We send a clear, fixed-fee proposal within 72 hours. No surprises.' },
-  { step: '04', title: 'EthioTax Manages the Engagement', desc: 'We manage the audit professional, oversee fieldwork and quality-check every stage.' },
-  { step: '05', title: 'Report Delivered', desc: 'You receive the completed, signed audit or assurance report. We follow up to confirm it meets your requirements.' },
+  { step: '01', title: 'Tell Us What You Need', desc: 'Complete the enquiry form below. Tell us what type of audit or assurance you need and why.' },
+  { step: '02', title: 'We Look for a Match', desc: 'We aim to reply within one working day, and we look in our network for a registered audit firm that does this work.' },
+  { step: '03', title: 'You Agree to Be Introduced', desc: 'With your agreement we pass your details and request to the firm, and we tell you who they are.' },
+  { step: '04', title: 'You Agree the Audit', desc: 'The firm agrees the scope and its fee with you directly, in its own engagement letter. Your agreement is with the firm.' },
+  { step: '05', title: 'The Firm Does the Audit', desc: 'The firm alone is responsible for its work and its report. If you are unhappy with it, raise it with the firm, and tell us as well.' },
 ]
 
 const otherServices = [
@@ -108,10 +108,10 @@ export default function AuditAssurancePage() {
               Audit & Assurance
             </h1>
             <p className="text-green-100 text-xl leading-relaxed mb-4 max-w-2xl">
-              Statutory audit, ETICPA-standard audit, internal controls review and assurance reports for lenders, investors and grant bodies — managed by EthioTax.
+              Introductions to independent, registered audit firms for statutory audit, ETICPA-standard audit, internal controls reviews and assurance reports for lenders, investors and grant bodies.
             </p>
             <p className="text-green-200 text-sm leading-relaxed mb-10 max-w-2xl">
-              Whether you need a statutory audit in the UK, an ETICPA-standard audit in Ethiopia, or an assurance report for an international lender, EthioTax manages the right qualified specialist for your engagement.
+              Whether you need a statutory audit in the UK, an ETICPA-standard audit in Ethiopia, or an assurance report for an international lender, tell us and we will look for an independent firm to introduce you to.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <a href="#enquire"
@@ -132,10 +132,10 @@ export default function AuditAssurancePage() {
         <div className="container-site">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { value: '24hr', label: 'Response Guarantee' },
-              { value: '72hr', label: 'Fixed-Fee Proposal' },
-              { value: '100%', label: 'Quality Checked' },
-              { value: 'Global', label: 'Diaspora Coverage' },
+              { value: 'Free', label: 'Introduction' },
+              { value: 'Direct', label: 'Your Agreement' },
+              { value: 'Checked', label: 'Registrations' },
+              { value: '1 day', label: 'Our Aim to Reply' },
             ].map(s => (
               <div key={s.value} className="text-center py-4">
                 <p className="font-display text-2xl font-extrabold text-[#1A4731] mb-1">{s.value}</p>
@@ -151,16 +151,16 @@ export default function AuditAssurancePage() {
         <div className="container-site">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-start">
             <div>
-              <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">What We Deliver</p>
+              <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">What You Can Ask For</p>
               <h2 className="font-display text-3xl md:text-4xl font-bold text-gray-900 tracking-tight mb-6">
-                Audit and assurance services across every standard and jurisdiction
+                Audit and assurance work you can ask about
               </h2>
               <p className="text-gray-500 text-lg leading-relaxed mb-8">
-                Audit and assurance engagements require independence, technical expertise and the right professional authorisation. EthioTax manages qualified auditors and assurance specialists — whether you need a UK statutory audit, an ETICPA-standard audit for an Ethiopian entity, or an assurance report for an international investor or lender.
+                Audit and assurance need independence, technical skill and the right authorisation. EthioTax does not carry out audits. We introduce you to an independent firm, whether you need a UK statutory audit, an ETICPA-standard audit of an Ethiopian entity, or an assurance report for an investor or lender.
               </p>
               <ul className="space-y-3">
                 {[
-                  'Statutory audit for UK companies meeting the audit threshold (via FRC registered partner firm)',
+                  'Statutory audit for UK companies meeting the audit threshold (registered auditors only)',
                   'ETICPA-standard audit for Ethiopian companies and NGOs',
                   'Voluntary audit for companies below the statutory threshold seeking investor confidence',
                   'Internal audit — controls review, risk assessment and process improvement',
@@ -170,7 +170,7 @@ export default function AuditAssurancePage() {
                   'Compliance audit for regulatory submissions',
                   'Agreed-upon procedures engagements',
                   'Financial statement review engagements',
-                  'Group audit management for businesses with Ethiopian and international operations',
+                  'Group audits for businesses with Ethiopian and international operations',
                   'Pre-audit preparation and financial statement review',
                 ].map(b => (
                   <li key={b} className="flex items-start gap-3">
@@ -204,7 +204,7 @@ export default function AuditAssurancePage() {
               </div>
               <div className="bg-[#1A4731] rounded-2xl p-8">
                 <h3 className="font-display text-xl font-bold text-white mb-2">Not sure what you need?</h3>
-                <p className="text-white/65 text-sm leading-relaxed mb-5">Tell us your situation and we will advise on the right type of audit or assurance engagement — no obligation, no cost.</p>
+                <p className="text-white/65 text-sm leading-relaxed mb-5">Tell us your situation and we will look for a firm that can tell you what you need. No obligation, and the introduction is free.</p>
                 <a href="#enquire"
                   className="inline-flex items-center justify-center h-[44px] w-full font-semibold text-sm rounded-xl" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
                   Submit a free enquiry
@@ -219,9 +219,9 @@ export default function AuditAssurancePage() {
       <section className="py-20 bg-[#F7F8F4]">
         <div className="container-site">
           <div className="max-w-2xl mb-12">
-            <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">Why EthioTax</p>
+            <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">Good to Know</p>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-gray-900 tracking-tight">
-              Why the Ethiopian community chooses EthioTax for audit and assurance
+              What to know before you ask for an audit introduction
             </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -241,9 +241,9 @@ export default function AuditAssurancePage() {
           <div className="text-center mb-14">
             <p className="text-gold-400 text-[11px] font-bold uppercase tracking-[0.12em] mb-4">How It Works</p>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-white tracking-tight mb-4">
-              Five steps from enquiry to completed audit
+              Five steps from enquiry to audit
             </h2>
-            <p className="text-white/70 text-lg max-w-md mx-auto">EthioTax manages every stage. You deal with us — we handle the rest.</p>
+            <p className="text-white/70 text-lg max-w-md mx-auto">The introduction is free. The audit is between you and the firm.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 max-w-5xl mx-auto">
             {processSteps.map(item => (
@@ -269,7 +269,7 @@ export default function AuditAssurancePage() {
                 Enquire about Audit & Assurance
               </h2>
               <p className="text-gray-500 text-lg">
-                Submit your enquiry and EthioTax will respond within 24 hours with confirmation and next steps.
+                Send your enquiry. We aim to reply within one working day.
               </p>
             </div>
 
@@ -282,7 +282,7 @@ export default function AuditAssurancePage() {
                 </div>
                 <h3 ref={successHeading} tabIndex={-1} className="font-display text-2xl font-bold text-[#1A4731] mb-3">Enquiry Received</h3>
                 <p className="text-gray-600 text-base leading-relaxed mb-6">
-                  Thank you. EthioTax will review your enquiry and respond within 24 hours. For urgent matters, the WhatsApp button is available at the bottom right of this page.
+                  Thank you. We aim to reply within one working day. For urgent matters, the WhatsApp button is available at the bottom right of this page.
                 </p>
                 <button onClick={() => setStatus('idle')}
                   className="text-sm font-semibold text-[#1A4731] hover:text-gold-600 transition-colors">
@@ -362,7 +362,7 @@ export default function AuditAssurancePage() {
                 />
                 <input type="text" value={form._h} onChange={e => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-500 text-center">
-                  EthioTax will review your enquiry and respond within 24 hours. No work commences without your approval of scope and fee.
+                  We aim to reply within one working day. We pass your details to a professional only with your agreement.
                 </p>
                 <PrivacyNote />
               </form>
@@ -375,7 +375,7 @@ export default function AuditAssurancePage() {
       <section className="py-12 bg-white">
         <div className="max-w-5xl mx-auto px-6">
           <p className="text-slate-500 text-xs leading-relaxed max-w-3xl mx-auto text-center">
-            All professional work, filings and regulatory submissions are prepared and carried out by qualified specialists. EthioTax manages your engagement and maintains service standards throughout.
+            EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll is a separate service that we deliver ourselves, under our own payroll terms.
           </p>
         </div>
       </section>
@@ -383,7 +383,7 @@ export default function AuditAssurancePage() {
       <section className="py-16 bg-white">
         <div className="container-site">
           <div className="text-center mb-10">
-            <h2 className="font-display text-2xl md:text-3xl font-bold text-gray-900">Other services EthioTax delivers</h2>
+            <h2 className="font-display text-2xl md:text-3xl font-bold text-gray-900">Other help you can ask for</h2>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             {otherServices.map(s => (
