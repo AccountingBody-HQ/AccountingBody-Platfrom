@@ -3,11 +3,11 @@ import { forwardOnAccountingBody } from '@/lib/ab-forward'
 
 export const metadata: Metadata = {
   title: 'Business Consulting | EthioTax',
-  description: 'Strategic business consulting for Ethiopian entrepreneurs and businesses. EthioTax helps you plan, grow and succeed with expert guidance at every stage.',
+  description: 'Ask EthioTax for an introduction to an independent business adviser for business plans, financial models and strategy, for Ethiopian entrepreneurs and businesses.',
   alternates: { canonical: 'https://ethiotax.com/get-help/business-consulting' },
   openGraph: {
     title: 'Business Consulting | EthioTax',
-    description: 'Strategic business consulting for Ethiopian entrepreneurs and businesses. EthioTax helps you plan, grow and succeed with expert guidance at every stage.',
+    description: 'Ask EthioTax for an introduction to an independent business adviser for business plans, financial models and strategy, for Ethiopian entrepreneurs and businesses.',
     url: 'https://ethiotax.com/get-help/business-consulting',
     siteName: 'EthioTax',
     locale: 'en_GB',

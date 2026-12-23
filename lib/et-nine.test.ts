@@ -364,7 +364,7 @@ describe('G4 EthioTax-only pages name https://ethiotax.com on every view', () =>
     const P = '/get-help/company-formation'
     const og = {
       title: 'Company Formation | EthioTax',
-      description: 'Set up your UK or Ethiopian company with confidence. EthioTax guides you through every step of company formation with expert support and local knowledge.',
+      description: 'Ask EthioTax for an introduction to an independent company formation specialist for UK, US, Canadian or Ethiopian company registration.',
       siteName: 'EthioTax',
       locale: 'en_GB',
       type: 'website',
@@ -380,7 +380,7 @@ describe('G4 EthioTax-only pages name https://ethiotax.com on every view', () =>
     expect(m.alternates).toEqual({ canonical: `${AB}${P}` })
     expect(m.openGraph).toEqual({
       title: 'Company Formation — Find a Professional | Accounting Body',
-      description: 'Get your business set up correctly from the very first day. A free introduction through Accounting Body. Your agreement is with the professional.',
+      description: 'An introduction to a company formation specialist. Free, through Accounting Body. Your agreement is with the professional.',
       siteName: 'Accounting Body',
       locale: 'en_GB',
       type: 'website',

@@ -3,11 +3,11 @@ import { forwardOnAccountingBody } from '@/lib/ab-forward'
 
 export const metadata: Metadata = {
   title: 'Tax Filing & Compliance | EthioTax',
-  description: 'Expert tax filing and compliance services for the Ethiopian diaspora. EthioTax handles your UK and international tax obligations with precision and care.',
+  description: 'Ask EthioTax for an introduction to an independent tax adviser for UK and international tax returns and cross-border tax questions.',
   alternates: { canonical: 'https://ethiotax.com/get-help/tax-filing-compliance' },
   openGraph: {
     title: 'Tax Filing & Compliance | EthioTax',
-    description: 'Expert tax filing and compliance services for the Ethiopian diaspora. EthioTax handles your UK and international tax obligations with precision and care.',
+    description: 'Ask EthioTax for an introduction to an independent tax adviser for UK and international tax returns and cross-border tax questions.',
     url: 'https://ethiotax.com/get-help/tax-filing-compliance',
     siteName: 'EthioTax',
     locale: 'en_GB',

@@ -92,7 +92,7 @@ const etServices = [
 ]
 
 const etProcess = [
-  { step: '01', title: 'Tell Us What You Need', desc: 'By WhatsApp or the form on this website, in English, Amharic or Afaan Oromoo. We aim to reply within one working day.' },
+  { step: '01', title: 'Tell Us What You Need', desc: 'By WhatsApp or the form on each service page, in English, Amharic or Afaan Oromoo. We aim to reply within one working day.' },
   { step: '02', title: 'We Look for a Match', desc: 'We look in our network for an independent professional who has told us they do this work. We cannot promise that one is available.' },
   { step: '03', title: 'You Agree to Be Introduced', desc: 'With your agreement we pass your name, contact details and request to the professional, and we tell you who they are.' },
   { step: '04', title: 'You Agree the Work', desc: 'The professional contacts you and agrees the work and their fee with you directly, in their own engagement letter. Your agreement is with them.' },
@@ -182,8 +182,12 @@ export default async function GetHelpPage() {
               <h1 className="font-display text-white text-4xl md:text-5xl mb-6">
                 Find the right professional,<br />through EthioTax
               </h1>
+              <p className="text-green-100 text-xl max-w-3xl mb-4">
+                Tell us what you need. We introduce you to an independent accountant, tax adviser, auditor or business adviser. The introduction is free, and your agreement is with the professional.
+              </p>
               <p className="text-green-100 text-xl max-w-3xl mb-10">
-                Tell us what you need. We introduce you to an independent accountant, tax adviser, auditor or business adviser. The introduction is free, and your agreement is with the professional. Payroll is different: we deliver it ourselves.
+                <strong className="font-semibold text-white">Payroll</strong> is our own service: we run your payroll in Ethiopia, through our own entity there.{' '}
+                <a href="/get-help/payroll-services" className="text-white underline underline-offset-4 decoration-[#C9982A] hover:text-[#C9982A] whitespace-nowrap">See Payroll Services →</a>
               </p>
               <div className="flex flex-col sm:flex-row items-stretch gap-3">
                 <a href="/wa" target="_blank" rel="noopener noreferrer"
@@ -215,7 +219,7 @@ export default async function GetHelpPage() {
               {[
                 { value: 'Free', label: 'Introduction', sub: 'No charge to you' },
                 { value: 'Direct', label: 'Your Agreement', sub: 'With the professional' },
-                { value: 'Checked', label: 'Registrations', sub: 'We do not check the work' },
+                { value: 'Confirmed', label: 'Registrations', sub: 'By each professional, to us' },
                 { value: '1 day', label: 'Our Reply', sub: 'Our aim, on working days' },
               ].map(stat => (
                 <div key={stat.value} className="text-center py-4 px-2">
@@ -373,8 +377,12 @@ export default async function GetHelpPage() {
             <h1 className="font-display text-white text-4xl md:text-5xl lg:text-6xl mb-6 leading-tight" style={{ letterSpacing: '-0.02em' }}>
               Find the right professional,<br />through Accounting Body
             </h1>
+            <p className="text-white/60 text-xl leading-relaxed mb-4 max-w-2xl">
+              Tell us what you need. We introduce you to an independent accountant, tax adviser, auditor or business adviser in our network. The introduction is free, and your agreement is with the professional.
+            </p>
             <p className="text-white/60 text-xl leading-relaxed mb-10 max-w-2xl">
-              Tell us what you need. We introduce you to an independent accountant, tax adviser, auditor or business adviser in our network. The introduction is free, and your agreement is with the professional. Payroll is different: we deliver it ourselves.
+              <strong className="font-semibold text-white">Global Payroll</strong> is our own service: you deal with us directly, and we run your payroll through our own in-country entity.{' '}
+              <a href="/global-payroll" className="text-white underline underline-offset-4 decoration-gold-400 hover:text-gold-400 whitespace-nowrap">See Global Payroll →</a>
             </p>
             <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
               <a href="#services"

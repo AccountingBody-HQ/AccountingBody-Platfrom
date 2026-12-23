@@ -134,7 +134,7 @@ export default function AuditAssurancePage() {
             {[
               { value: 'Free', label: 'Introduction' },
               { value: 'Direct', label: 'Your Agreement' },
-              { value: 'Checked', label: 'Registrations' },
+              { value: 'Confirmed', label: 'Registrations' },
               { value: '1 day', label: 'Our Aim to Reply' },
             ].map(s => (
               <div key={s.value} className="text-center py-4">
