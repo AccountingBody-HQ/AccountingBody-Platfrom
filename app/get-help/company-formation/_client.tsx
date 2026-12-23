@@ -25,18 +25,18 @@ const countries = [
 ]
 
 const whyEthioTax = [
-  { title: 'More Than One Country', desc: 'Companies can be registered in the UK, the US, Canada, Ethiopia and elsewhere. Tell us where, and we look for a formation specialist who has told us they do that work. We cannot promise that one is available.' },
-  { title: 'Registering in Ethiopia', desc: 'Registering a business in Ethiopia involves the Ethiopian Investment Commission, trade licences and sector permits. Ask for a specialist who has told us they do this work.' },
-  { title: 'Who Does What', desc: 'The specialist you engage deals with the registration and the authorities. EthioTax introduces you and files nothing for you.' },
-  { title: 'The Fee Is Agreed with You', desc: 'The specialist tells you their fee and any government fees and agrees them with you before any work starts. We do not set or collect them, and the introduction is free.' },
+  { title: 'In Ethiopia, by Our Own Entity', desc: 'Your company in Ethiopia is set up and registered by our own entity there. You deal with EthioTax directly.' },
+  { title: 'Registering in Ethiopia', desc: 'Registering a business in Ethiopia involves the Ethiopian Investment Commission, trade licences and sector permits. We prepare the applications and deal with the offices for you.' },
+  { title: 'Who Does What', desc: 'We prepare and file the registration. You give us the documents and the decisions, and you sign as the owner. We never act as your director or shareholder.' },
+  { title: 'The Fee Is Agreed with You', desc: 'We tell you our fee and the government fees in writing, and you agree them before any work starts.' },
 ]
 
 const processSteps = [
-  { step: '01', title: 'Tell Us What You Need', desc: 'Complete the enquiry form below. Tell us where you want to register and what type of business you are forming.' },
-  { step: '02', title: 'We Look for a Match', desc: 'We aim to reply within one working day, and we look in our network for a company formation specialist who does this work.' },
-  { step: '03', title: 'You Agree to Be Introduced', desc: 'With your agreement we pass your details and request to the specialist, and we tell you who they are.' },
-  { step: '04', title: 'You Agree the Work', desc: 'The specialist agrees the work and their fee with you directly, in their own engagement letter. Your agreement is with them.' },
-  { step: '05', title: 'They Do the Work', desc: 'They alone are responsible for their work and advice. If you are unhappy with it, raise it with them, and tell us as well.' },
+  { step: '01', title: 'Tell Us What You Need', desc: 'Complete the enquiry form below. Tell us what type of business you are forming in Ethiopia.' },
+  { step: '02', title: 'We Reply', desc: 'We aim to reply within one working day and ask for anything else we need to know.' },
+  { step: '03', title: 'A Written Proposal', desc: 'We send you our fee, the government fees and the agreement for the work. Nothing starts until you have signed it.' },
+  { step: '04', title: 'We Register Your Company', desc: 'Our entity in Ethiopia prepares the documents and files the registration with the authorities.' },
+  { step: '05', title: 'You Receive Your Documents', desc: 'We hand over the registration documents and licences, and tell you which filings come next.' },
 ]
 
 const otherServices = [
@@ -105,13 +105,13 @@ export default function CompanyFormationClient() {
           </nav>
           <div className="max-w-3xl">
             <h1 className="font-display text-4xl md:text-5xl text-white mb-6">
-              Company Formation & Registration
+              Company Formation in Ethiopia
             </h1>
             <p className="text-green-100 text-xl leading-relaxed mb-4 max-w-2xl">
-              Introductions to independent company formation specialists for UK limited companies, US LLCs, Canadian corporations and Ethiopian business registration.
+              Company set-up and registration in Ethiopia, done by EthioTax through our own entity there.
             </p>
             <p className="text-green-200 text-sm leading-relaxed mb-10 max-w-2xl">
-              Whether you are starting your first business or expanding into a new country, tell us and we will look for an independent formation specialist to introduce you to.
+              Whether you live in Ethiopia or abroad, you deal with us directly, from the first message to the registered company.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <a href="#enquire"
@@ -132,9 +132,9 @@ export default function CompanyFormationClient() {
         <div className="container-site">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { value: 'Free', label: 'Introduction' },
-              { value: 'Direct', label: 'Your Agreement' },
-              { value: 'Confirmed', label: 'Registrations' },
+              { value: 'Ethiopia', label: 'In-Country Service' },
+              { value: 'Our entity', label: 'Not Passed On' },
+              { value: 'Direct', label: 'You Deal with Us' },
               { value: '1 day', label: 'Our Aim to Reply' },
             ].map(s => (
               <div key={s.value} className="text-center py-4">
@@ -151,27 +151,27 @@ export default function CompanyFormationClient() {
         <div className="container-site">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-start">
             <div>
-              <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">What You Can Ask For</p>
+              <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">What We Deliver</p>
               <h2 className="font-display text-3xl md:text-4xl font-bold text-gray-900 tracking-tight mb-6">
-                Company registration work you can ask about
+                Company set-up and registration in Ethiopia
               </h2>
               <p className="text-gray-500 text-lg leading-relaxed mb-8">
-                Registering a company correctly is the foundation of every business. The wrong structure, the wrong country or an error in the registration can create costly problems later. EthioTax does not register companies. We introduce you to an independent formation specialist who does.
+                Registering a company correctly is the foundation of every business. The wrong structure or an error in the registration can create costly problems later. EthioTax sets up and registers your company in Ethiopia, through our own entity there, under a signed agreement.
               </p>
               <ul className="space-y-3">
                 {[
-                  'UK limited company — Companies House registration and HMRC setup',
-                  'UK sole trader registration and self-assessment enrolment',
-                  'USA LLC formation — state selection, articles of organisation and EIN registration',
-                  'USA corporation — C-Corp and S-Corp formation and IRS registration',
-                  'Canadian provincial company registration — all provinces',
-                  'Ethiopian business registration — Ethiopian Investment Commission (EIC)',
+                  'Business registration in Ethiopia — company name, founding documents and commercial registration',
+                  'Sole proprietorship registration in Ethiopia',
+                  'Private limited company (PLC) set-up',
+                  'Branch or representative office of a foreign company',
+                  'Tax registration — taxpayer number (TIN) and VAT registration',
+                  'Investment permit applications — Ethiopian Investment Commission (EIC)',
                   'Ethiopian trade licence and sector permit applications',
-                  'Registered office address and company secretary services (UK)',
-                  'Post-incorporation setup — bank account guidance, VAT registration, payroll setup',
-                  'Shareholder agreements and articles of association preparation',
-                  'Multi-jurisdiction holding structure setup for diaspora investors',
-                  'Annual confirmation statement and statutory filing maintenance (UK)',
+                  'Registered office address and company secretarial filings',
+                  'After registration — bank account guidance and payroll setup',
+                  'Company records — share register and minutes',
+                  'Set-up for diaspora and foreign owners of an Ethiopian company',
+                  'Licence renewals and company secretarial filings after set-up',
                 ].map(b => (
                   <li key={b} className="flex items-start gap-3">
                     <span className="w-5 h-5 rounded-full bg-[#f0f7f4] flex items-center justify-center shrink-0 mt-0.5">
@@ -187,13 +187,13 @@ export default function CompanyFormationClient() {
                 <h3 className="font-display text-xl font-bold text-[#1A4731] mb-4">Who is this for?</h3>
                 <ul className="space-y-3">
                   {[
-                    'Ethiopian diaspora entrepreneurs starting a business in the UK, US, Canada or elsewhere',
-                    'Ethiopians in Ethiopia wanting to register a business that meets international standards',
-                    'Diaspora investors structuring a holding company for Ethiopian investments',
-                    'Existing businesses expanding into a new country and needing local incorporation',
+                    'Ethiopian diaspora entrepreneurs starting a business in Ethiopia',
+                    'Ethiopians in Ethiopia registering a new business',
+                    'Diaspora investors setting up a company for their investments in Ethiopia',
+                    'Foreign businesses entering Ethiopia and needing a local company or branch',
                     'Anyone who wants their company formed correctly from day one — not fixed later',
-                    'Businesses needing ongoing Companies House compliance and statutory filings',
-                    'Entrepreneurs who want guidance on which jurisdiction and structure is right for their situation',
+                    'Businesses needing licence renewals and company secretarial filings',
+                    'Entrepreneurs who want to know which type of business to register',
                   ].map(w => (
                     <li key={w} className="flex items-start gap-3">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#C9982A] shrink-0 mt-2" />
@@ -204,7 +204,7 @@ export default function CompanyFormationClient() {
               </div>
               <div className="bg-[#1A4731] rounded-2xl p-8">
                 <h3 className="font-display text-xl font-bold text-white mb-2">Not sure what structure you need?</h3>
-                <p className="text-white/65 text-sm leading-relaxed mb-5">Tell us your situation and we will look for a company formation specialist who can tell you what you need. No obligation, and the introduction is free.</p>
+                <p className="text-white/65 text-sm leading-relaxed mb-5">Tell us your situation and we will tell you what we can do and what it costs. No obligation.</p>
                 <a href="#enquire"
                   className="inline-flex items-center justify-center h-[44px] w-full font-semibold text-sm rounded-xl" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
                   Submit a free enquiry
@@ -221,7 +221,7 @@ export default function CompanyFormationClient() {
           <div className="max-w-2xl mb-12">
             <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">Good to Know</p>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-gray-900 tracking-tight">
-              What to know before you ask for a company formation introduction
+              What to know before you set up a company in Ethiopia
             </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -241,9 +241,9 @@ export default function CompanyFormationClient() {
           <div className="text-center mb-14">
             <p className="text-gold-400 text-[11px] font-bold uppercase tracking-[0.12em] mb-4">How It Works</p>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-white tracking-tight mb-4">
-              Five steps from enquiry to introduction
+              Five steps from enquiry to your registered company
             </h2>
-            <p className="text-white/70 text-lg max-w-md mx-auto">The introduction is free. The work is between you and the specialist.</p>
+            <p className="text-white/70 text-lg max-w-md mx-auto">You deal with EthioTax directly, from the first message to the registered company.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 max-w-5xl mx-auto">
             {processSteps.map(item => (
@@ -341,7 +341,7 @@ export default function CompanyFormationClient() {
                   <textarea id={ids.id('message')} required rows={5} value={form.message}
                     onChange={e => setForm({ ...form, message: e.target.value })}
                     className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1A4731] focus:border-transparent transition-all resize-none"
-                    placeholder="Please describe what type of company you want to form, which country, your business activity and any specific requirements..." />
+                    placeholder="Please describe what type of business you want to register in Ethiopia, your business activity and any specific requirements..." />
                 </div>
                 {status === 'error' && (
                   <p role="alert" className="text-red-600 text-sm">Something went wrong. Please try again or use WhatsApp to reach us directly.</p>
@@ -362,7 +362,7 @@ export default function CompanyFormationClient() {
                 />
                 <input type="text" value={form._h} onChange={e => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-500 text-center">
-                  We aim to reply within one working day. We pass your details to a professional only with your agreement.
+                  We aim to reply within one working day. No work starts without a signed agreement.
                 </p>
                 <PrivacyNote />
               </form>
@@ -375,7 +375,7 @@ export default function CompanyFormationClient() {
       <section className="py-12 bg-white">
         <div className="max-w-5xl mx-auto px-6">
           <p className="text-slate-500 text-xs leading-relaxed max-w-3xl mx-auto text-center">
-            EthioTax introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. Payroll is a separate service that we deliver ourselves, under our own payroll terms.
+            Company formation, payroll and Employer of Record are our own services, delivered in Ethiopia through our own entity there under a signed agreement. They are separate from the introductions to independent professionals on our other pages, where the work is done by the professional and not by us. Accounts, tax returns and tax advice are not part of this service.
           </p>
         </div>
       </section>

@@ -1,5 +1,6 @@
 // lib/wb1-one.test.ts — the wording release, batches 1 and 2a (D868, D869, D872 to D877).
-// Professional work is INTRODUCTION ONLY; payroll is delivered by the company.
+// Professional work is INTRODUCTION ONLY; payroll, Employer of Record and company
+// set-up are the company's own services (D881, D882, D884).
 // These tests keep the expressions the operating rules ban off the Get Help
 // hub and every introduction service page of both brands. Lines about recruitment and
 // payroll are separate services with their own wording and are not judged here.
@@ -21,9 +22,15 @@ const PAGES = [
   'app/get-help/tax-filing-compliance/layout.tsx',
   'app/get-help/business-consulting/page.tsx',
   'app/get-help/business-consulting/layout.tsx',
-  'app/get-help/company-formation/_client.tsx',
-  'app/get-help/company-formation/page.tsx',
 ]
+// The company's own services: in-country, through our own entity (D881, D882).
+const OWN = [
+  'app/global-payroll/page.tsx',
+  'app/global-payroll/[slug]/page.tsx',
+  'app/get-help/payroll-services/page.tsx',
+  'app/get-help/company-formation/_client.tsx',
+]
+const OWN_BANNED = /150\+|[Pp]artner|any jurisdiction|every country|verified specialists|white-label|HMRC|Companies House|tax-efficient|[Ss]hareholder agreement|holding structure|Professional Services|Managed by Us|24hr|introduc(e|es|tion) (you )?to an independent (company )?formation/
 const REGULATED = /retirement|pension entitlement|property investment|insurance and protection|portfolio|inheritance|remittance/i
 
 describe('batch 1 wording: we introduce, we do not deliver professional work', () => {
@@ -51,9 +58,11 @@ describe('batch 1 wording: we introduce, we do not deliver professional work', (
       .toContain('We do not introduce investment, pension or insurance advisers.')
   })
 
-  it('payroll is the only delivered service in the Accounting Body list', () => {
+  it('payroll and company formation are the delivered services in the Accounting Body list', () => {
     const delivered = Object.entries(services).filter(([, s]) => s.model === 'deliver').map(([slug]) => slug)
-    expect(delivered).toEqual(['payroll'])
+    expect(delivered).toEqual(['payroll', 'company-formation'])
+    expect(abServiceMetadata('company-formation', 'u')?.title).toEqual({ absolute: 'Company Formation Services | Accounting Body' })
+    expect(services['company-formation'].intro).toContain('Accounts, tax returns and tax advice are not part of this service')
     expect(abServiceMetadata('payroll', 'u')?.title).toEqual({ absolute: 'Payroll Services | Accounting Body' })
     expect(abServiceMetadata('audit', 'u')?.title).toEqual({ absolute: `Audit ${String.fromCharCode(8212)} Find a Professional | Accounting Body` })
   })
@@ -66,7 +75,7 @@ describe('batch 1 wording: we introduce, we do not deliver professional work', (
     expect(s.tagline).toMatch(/^An introduction to /)
   })
 
-  it('the Accounting Body template shows the old service words to payroll only', () => {
+  it('the Accounting Body template shows the service words to our own services only', () => {
     const lines = readFileSync('app/get-help/_service-page-client.tsx', 'utf8').split('\n')
     for (const old of ['Submit another brief', 'the scope of work required', 'Submit Your Service Brief', 'Brief Received']) {
       const hits = lines.filter((line) => line.includes(old))
@@ -75,12 +84,36 @@ describe('batch 1 wording: we introduce, we do not deliver professional work', (
     }
   })
 
-  it('payroll at the top of the Get Help page: Ethiopia on EthioTax, our own entity on both, no partner named', () => {
+  it('our own services at the top of the Get Help page: Ethiopia on EthioTax, our own entity on both, no partner named', () => {
     const hub = readFileSync('app/get-help/page.tsx', 'utf8')
-    expect(hub).toContain('we run your payroll in Ethiopia, through our own entity there.')
-    expect(hub).toContain('we run your payroll through our own in-country entity.')
+    expect(hub).toContain('Payroll, Employer of Record and Company Formation</strong> are our own services: we run them in Ethiopia, through our own entity there.')
+    expect(hub).toContain('Global Payroll, Employer of Record and Company Set-up</strong> are our own services, all over the world: you deal with us directly, and we run them in-country, through our own entity.')
+    expect(hub).not.toMatch(/[Pp]artner/)
     expect(hub).not.toMatch(/in-country partners? where one is in place\./)
     expect(hub.split('\n').filter((line) => /See (Global Payroll|Payroll Services)/.test(line)).length).toBe(2)
+  })
+
+  it.each(OWN)('%s (our own service) names no partner, no number of countries and no professional advice', (file) => {
+    const text = readFileSync(file, 'utf8')
+    const hits = text.split('\n').map((line, i) => ({ line, n: i + 1 }))
+      .filter(({ line }) => OWN_BANNED.test(line)).map(({ line, n }) => `${n}: ${line.trim().slice(0, 80)}`)
+    expect(hits).toEqual([])
+    expect(text).toMatch(/through our own entity/)
+  })
+
+  it('the EthioTax own-service pages are about Ethiopia only (D875)', () => {
+    for (const file of ['app/get-help/payroll-services/page.tsx', 'app/get-help/company-formation/_client.tsx']) {
+      const lines = readFileSync(file, 'utf8').split('\n')
+        .filter((line) => /\bUK\b|\bUSA?\b|Canadian|P60|PAYE/.test(line) && !/Diaspora coverage/.test(line))
+      expect(lines).toEqual([])
+    }
+  })
+
+  it('the shared page for our own services does not call the company a professional firm (D884)', () => {
+    const text = readFileSync('app/get-help/_service-page-client.tsx', 'utf8')
+    expect(text).toContain("delivered ? 'Our Own Service'")
+    expect(text).not.toContain('Professional Services')
+    expect(readFileSync('app/global-payroll/[slug]/page.tsx', 'utf8')).toContain('Company secretarial filings after set-up')
   })
 
   it('registrations are confirmed by professionals, not checked by us', () => {

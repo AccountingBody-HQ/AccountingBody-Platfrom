@@ -25,18 +25,18 @@ const countries = [
 ]
 
 const whyEthioTax = [
-  { title: 'Multi-Jurisdiction Payroll', desc: 'We handle payroll across UK, US, Canada, Ethiopia and beyond — including diaspora businesses that employ staff in multiple countries simultaneously.' },
-  { title: 'Ethiopian Payroll Specialists', desc: 'Our professionals understand Ethiopian income tax withholding, pension contributions and payroll tax compliance — critical for any business employing staff in Ethiopia.' },
-  { title: 'Full Compliance Management', desc: 'Every submission is made on time to the relevant tax authority. Penalties for late or incorrect payroll submissions can be significant — EthioTax ensures you are always compliant.' },
-  { title: 'Fixed-Fee Transparency', desc: 'Monthly payroll at a clear, fixed fee agreed upfront. You know exactly what you pay — no surprises, no hourly billing, no hidden costs.' },
+  { title: 'In Ethiopia, by Our Own Entity', desc: 'Your payroll in Ethiopia is run by our own entity there, not passed to another firm. You deal with EthioTax directly.' },
+  { title: 'Ethiopian Payroll Rules', desc: 'Employment income tax withholding, pension contributions and the monthly declarations to the tax authority and the pension agency are part of every payroll we run.' },
+  { title: 'Employer of Record', desc: 'If you have no company in Ethiopia, our entity can be the legal employer of your staff there: it signs the employment contract, pays the salary and meets the employer duties, while you direct the work.' },
+  { title: 'A Signed Agreement First', desc: 'The work, our fee and what you send us each month are set out in an agreement you sign before the first pay run.' },
 ]
 
 const processSteps = [
-  { step: '01', title: 'Submit Your Brief', desc: 'Complete the enquiry form below. Tell us your business, number of employees and payroll requirements.' },
-  { step: '02', title: 'We Review & Qualify', desc: 'EthioTax reviews your brief within 24 hours and confirms the right approach.' },
-  { step: '03', title: 'Fixed-Fee Proposal', desc: 'We send a clear, fixed-fee monthly proposal within 72 hours. No surprises.' },
-  { step: '04', title: 'EthioTax Manages Delivery', desc: 'We assign a qualified payroll professional and manage every pay period.' },
-  { step: '05', title: 'Ongoing & Proactive', desc: 'Monthly payroll processed on time, every time. We track deadlines and keep you informed.' },
+  { step: '01', title: 'Tell Us What You Need', desc: 'Complete the enquiry form below. Tell us your business, the number of employees in Ethiopia and whether you need payroll, Employer of Record or both.' },
+  { step: '02', title: 'We Reply', desc: 'We aim to reply within one working day and ask for anything else we need to know.' },
+  { step: '03', title: 'A Written Proposal', desc: 'We send you our fee and the agreement for the work. Nothing starts until you have signed it.' },
+  { step: '04', title: 'We Set Up Your Payroll', desc: 'Our entity in Ethiopia sets up your payroll records and agrees the monthly timetable with you.' },
+  { step: '05', title: 'Every Pay Period', desc: 'We calculate pay, tax and pension, send the payslips and prepare the declarations, and tell you what is due and by when.' },
 ]
 
 const otherServices = [
@@ -105,13 +105,13 @@ export default function PayrollServicesPage() {
           </nav>
           <div className="max-w-3xl">
             <h1 className="font-display text-4xl md:text-5xl text-white mb-6">
-              Payroll Services
+              Payroll & Employer of Record in Ethiopia
             </h1>
             <p className="text-green-100 text-xl leading-relaxed mb-4 max-w-2xl">
-              UK PAYE, Ethiopian payroll, pension auto-enrolment and multi-jurisdiction payroll compliance — fully managed by qualified payroll professionals.
+              Payroll and Employer of Record in Ethiopia, run by EthioTax through our own entity there.
             </p>
             <p className="text-green-200 text-sm leading-relaxed mb-10 max-w-2xl">
-              UK · USA · Canada · Ethiopia and beyond. Whether you employ one person or a hundred, EthioTax manages your payroll end to end — accurately, compliantly and on time.
+              Whether you employ one person or a hundred in Ethiopia, or want to hire there without setting up a company, you deal with us directly.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <a href="#enquire"
@@ -132,10 +132,10 @@ export default function PayrollServicesPage() {
         <div className="container-site">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { value: '24hr', label: 'Response Guarantee' },
-              { value: '72hr', label: 'Fixed-Fee Proposal' },
-              { value: '100%', label: 'Quality Checked' },
-              { value: 'Global', label: 'Diaspora Coverage' },
+              { value: 'Ethiopia', label: 'In-Country Service' },
+              { value: 'Our entity', label: 'Not Passed On' },
+              { value: 'Direct', label: 'You Deal with Us' },
+              { value: '1 day', label: 'Our Aim to Reply' },
             ].map(s => (
               <div key={s.value} className="text-center py-4">
                 <p className="font-display text-2xl font-extrabold text-[#1A4731] mb-1">{s.value}</p>
@@ -153,25 +153,25 @@ export default function PayrollServicesPage() {
             <div>
               <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">What We Deliver</p>
               <h2 className="font-display text-3xl md:text-4xl font-bold text-gray-900 tracking-tight mb-6">
-                Complete payroll management — every jurisdiction, every pay period
+                Payroll and Employer of Record in Ethiopia
               </h2>
               <p className="text-gray-500 text-lg leading-relaxed mb-8">
-                Running payroll correctly is a legal obligation — not an option. Late or incorrect submissions attract penalties, and errors in tax calculations or pension contributions create serious problems for employers and employees alike. EthioTax manages qualified payroll specialists who oversee every aspect of your payroll obligations, wherever your business operates.
+                Running payroll correctly is a legal obligation. Late or incorrect declarations attract penalties, and errors in tax or pension create problems for employers and employees alike. EthioTax runs payroll in Ethiopia itself, through our own entity there, under a signed agreement. With Employer of Record, that entity is also the legal employer of your staff.
               </p>
               <ul className="space-y-3">
                 {[
-                  'UK PAYE setup, monthly processing and RTI submissions to HMRC',
-                  'Ethiopian payroll — income tax withholding and Ministry of Revenues compliance',
-                  'US payroll tax filing, W-2 and 1099 preparation',
-                  'Canadian payroll — CPP, EI and T4 compliance',
+                  'Monthly payroll for staff employed in Ethiopia',
+                  'Employment income tax withholding and the monthly declaration to the Ministry of Revenues',
+                  'Pension contributions and the declaration to the pension agency',
+                  'New starters and leavers — payroll records and final pay',
                   'Payslip generation and secure distribution to employees',
-                  'Pension auto-enrolment setup and ongoing management (UK)',
-                  'P11D benefits-in-kind reporting (UK)',
-                  'Statutory pay calculations — sick pay, maternity and paternity leave',
-                  'Year-end payroll reporting and P60 preparation',
+                  'Overtime, allowances and benefits in the pay calculation',
+                  'Leave and absence records for payroll',
+                  'Sick pay, maternity and paternity pay calculations',
+                  'Year-end payroll reports for your accounts and your auditor',
                   'Payroll for diaspora businesses employing staff in Ethiopia',
-                  'New employee onboarding — tax code setup and starter declarations',
-                  'Payroll software setup — Xero Payroll, Sage Payroll and others',
+                  'Employer of Record — our entity employs your staff in Ethiopia for you',
+                  'HR administration with payroll — employment letters, staff files and monthly HR reports',
                 ].map(b => (
                   <li key={b} className="flex items-start gap-3">
                     <span className="w-5 h-5 rounded-full bg-[#f0f7f4] flex items-center justify-center shrink-0 mt-0.5">
@@ -187,13 +187,13 @@ export default function PayrollServicesPage() {
                 <h3 className="font-display text-xl font-bold text-[#1A4731] mb-4">Who is this for?</h3>
                 <ul className="space-y-3">
                   {[
-                    'Ethiopian diaspora business owners employing staff in the UK, US, Canada or Ethiopia',
-                    'Any employer who wants payroll handled professionally and compliantly',
+                    'Diaspora business owners employing staff in Ethiopia',
+                    'Any employer in Ethiopia who wants payroll run for them',
                     'Businesses setting up payroll for the first time',
                     'Companies switching payroll provider and needing a smooth transition',
                     'Diaspora businesses employing staff in Ethiopia who need tax-compliant payroll',
                     'Employers who have fallen behind on submissions and need to regularise',
-                    'Any business that wants to remove payroll administration completely from their workload',
+                    'Foreign and diaspora businesses that want to hire in Ethiopia without setting up a company (Employer of Record)',
                   ].map(w => (
                     <li key={w} className="flex items-start gap-3">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#C9982A] shrink-0 mt-2" />
@@ -204,7 +204,7 @@ export default function PayrollServicesPage() {
               </div>
               <div className="bg-[#1A4731] rounded-2xl p-8">
                 <h3 className="font-display text-xl font-bold text-white mb-2">Not sure what you need?</h3>
-                <p className="text-white/65 text-sm leading-relaxed mb-5">Tell us your situation and we will advise on exactly what is required — no obligation, no cost.</p>
+                <p className="text-white/65 text-sm leading-relaxed mb-5">Tell us your situation and we will tell you what we can do and what it costs. No obligation.</p>
                 <a href="#enquire"
                   className="inline-flex items-center justify-center h-[44px] w-full font-semibold text-sm rounded-xl" style={{ backgroundColor: '#C9982A', color: '#0f2d1e' }}>
                   Submit a free enquiry
@@ -221,7 +221,7 @@ export default function PayrollServicesPage() {
           <div className="max-w-2xl mb-12">
             <p className="text-[#1A4731] text-[11px] font-bold uppercase tracking-[0.12em] mb-3">Why EthioTax</p>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-gray-900 tracking-tight">
-              Why the Ethiopian community chooses EthioTax for payroll
+              How EthioTax runs payroll in Ethiopia
             </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -241,9 +241,9 @@ export default function PayrollServicesPage() {
           <div className="text-center mb-14">
             <p className="text-gold-400 text-[11px] font-bold uppercase tracking-[0.12em] mb-4">How It Works</p>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-white tracking-tight mb-4">
-              Five steps from enquiry to completion
+              Five steps from enquiry to your first pay run
             </h2>
-            <p className="text-white/70 text-lg max-w-md mx-auto">EthioTax manages every stage. You deal with us — we handle the rest.</p>
+            <p className="text-white/70 text-lg max-w-md mx-auto">You deal with EthioTax directly, from the first message to every pay period.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 max-w-5xl mx-auto">
             {processSteps.map(item => (
@@ -269,7 +269,7 @@ export default function PayrollServicesPage() {
                 Enquire about Payroll Services
               </h2>
               <p className="text-gray-500 text-lg">
-                Submit your enquiry and EthioTax will respond within 24 hours with confirmation and next steps.
+                Send your enquiry. We aim to reply within one working day.
               </p>
             </div>
 
@@ -282,7 +282,7 @@ export default function PayrollServicesPage() {
                 </div>
                 <h3 ref={successHeading} tabIndex={-1} className="font-display text-2xl font-bold text-[#1A4731] mb-3">Enquiry Received</h3>
                 <p className="text-gray-600 text-base leading-relaxed mb-6">
-                  Thank you. EthioTax will review your enquiry and respond within 24 hours. For urgent matters, the WhatsApp button is available at the bottom right of this page.
+                  Thank you. We aim to reply within one working day. For urgent matters, the WhatsApp button is available at the bottom right of this page.
                 </p>
                 <button onClick={() => setStatus('idle')}
                   className="text-sm font-semibold text-[#1A4731] hover:text-gold-600 transition-colors">
@@ -341,7 +341,7 @@ export default function PayrollServicesPage() {
                   <textarea id={ids.id('message')} required rows={5} value={form.message}
                     onChange={e => setForm({ ...form, message: e.target.value })}
                     className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1A4731] focus:border-transparent transition-all resize-none"
-                    placeholder="Please describe your business, number of employees, which countries payroll is needed for, and any current issues or deadlines..." />
+                    placeholder="Please describe your business, the number of employees in Ethiopia, whether you need payroll or Employer of Record, and any current issues or deadlines..." />
                 </div>
                 {status === 'error' && (
                   <p role="alert" className="text-red-600 text-sm">Something went wrong. Please try again or use WhatsApp to reach us directly.</p>
@@ -362,7 +362,7 @@ export default function PayrollServicesPage() {
                 />
                 <input type="text" value={form._h} onChange={e => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-500 text-center">
-                  EthioTax will review your enquiry and respond within 24 hours. No work commences without your approval of scope and fee.
+                  We aim to reply within one working day. No work starts without a signed agreement.
                 </p>
                 <PrivacyNote />
               </form>
@@ -375,7 +375,7 @@ export default function PayrollServicesPage() {
       <section className="py-12 bg-white">
         <div className="max-w-5xl mx-auto px-6">
           <p className="text-slate-500 text-xs leading-relaxed max-w-3xl mx-auto text-center">
-            All professional work, filings and regulatory submissions are prepared and carried out by qualified specialists. EthioTax manages your engagement and maintains service standards throughout.
+            Payroll and Employer of Record are our own services, delivered in Ethiopia through our own entity there under a signed agreement. They are separate from the introductions to independent professionals on our other pages, where the work is done by the professional and not by us.
           </p>
         </div>
       </section>
@@ -383,7 +383,7 @@ export default function PayrollServicesPage() {
       <section className="py-16 bg-white">
         <div className="container-site">
           <div className="text-center mb-10">
-            <h2 className="font-display text-2xl md:text-3xl font-bold text-gray-900">Other services EthioTax delivers</h2>
+            <h2 className="font-display text-2xl md:text-3xl font-bold text-gray-900">Other help you can ask for</h2>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             {otherServices.map(s => (
