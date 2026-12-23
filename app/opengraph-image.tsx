@@ -30,7 +30,7 @@ export default async function OGImage() {
             For the Ethiopian Community — Worldwide
           </div>
           <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "18px", textAlign: "center" }}>
-            Professional Services · Study Platform · Expert Network
+            Get Help · Study · Jobs
           </div>
           <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "8px", background: "#C9982A", display: "flex" }} />
         </div>
@@ -60,7 +60,7 @@ export default async function OGImage() {
           The Global Accounting &amp; Finance Platform
         </div>
         <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "18px", textAlign: "center" }}>
-          Professional Services · Study Platform · Expert Network
+          Study · Jobs · Get Help · Global Payroll
         </div>
         <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "8px", background: "#C9982A", display: "flex" }} />
       </div>

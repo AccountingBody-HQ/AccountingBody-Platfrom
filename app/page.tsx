@@ -215,7 +215,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       >
         <span className="text-xs font-semibold uppercase tracking-widest leading-tight" style={{ color: '#C9982A' }}>
           <span aria-hidden="true">· </span>
-          <span className="sm:hidden">Services · Study · Jobs</span>
+          <span className="sm:hidden">Get Help · Study · Jobs</span>
           <span className="hidden sm:inline">Get Help · Study · Jobs · አማርኛ · Afaan Oromoo</span>
         </span>
       </div>
@@ -362,7 +362,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
               style={{ background: '#C9982A', color: '#0f2d1e' }}
             >
-              Ask for an introduction →
+              Get help →
             </Link>
           </div>
         </div>
@@ -472,7 +472,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <p className="text-xs text-slate-500 leading-relaxed flex-1">{service.desc}</p>
           <div className="mt-4 pt-3 border-t border-slate-100">
             <span className="text-xs font-semibold transition-colors" style={{ color: '#1A4731' }}>
-              Ask for an introduction →
+              {service.title === 'Payroll & Company Formation' ? 'Ask about this service →' : 'Ask for an introduction →'}
             </span>
           </div>
         </Link>
@@ -669,7 +669,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {[
         { value: 'Free', label: 'Introduction', sublabel: 'No charge to you' },
         { value: 'Direct', label: 'Your Agreement', sublabel: 'With the professional' },
-        { value: 'Yearly', label: 'Registrations', sublabel: 'Confirmed to us by each professional' },
+        { value: 'Yearly', label: 'Registration Check', sublabel: 'Each professional confirms theirs to us' },
         { value: '1 day', label: 'Our Reply', sublabel: 'Our aim, on working days' },
       ].map((stat, i) => (
         <div key={stat.label} className={`flex flex-col items-start ${i < 3 ? 'lg:border-r lg:border-slate-200 lg:pr-8' : ''}`}>

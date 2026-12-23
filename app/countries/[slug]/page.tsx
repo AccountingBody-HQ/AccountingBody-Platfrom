@@ -196,9 +196,9 @@ export default async function CountryPage({ params }: Params) {
 
   // Payroll and employment (D643): the existing /global-payroll service pages; the quote is the payroll help page.
   const payrollCards: LinkCard[] = [
-    { title: 'Employer of Record (EOR)', text: `Hire in ${where} without setting up a company: we are the legal employer, in-country, through our own entity.`, href: '/global-payroll/eor-support' },
+    { title: 'Employer of Record (EOR)', text: 'Hire without setting up a company: we are the legal employer, in-country, through our own entity.', href: '/global-payroll/eor-support' },
     { title: 'Payroll management', text: 'Payroll run by us in-country, with the statutory filings of the payroll we run.', href: '/global-payroll/global-payroll-management' },
-    { title: 'Entity set-up', text: `Register and set up a company in ${where} when you are ready for your own presence.`, href: '/global-payroll/entity-setup' },
+    { title: 'Entity set-up', text: 'Register and set up a company when you are ready for your own presence.', href: '/global-payroll/entity-setup' },
   ]
   const payrollQuoteHref = '/get-help/payroll'
   // Professional services: Accounting Body's service pages, and the network directory.

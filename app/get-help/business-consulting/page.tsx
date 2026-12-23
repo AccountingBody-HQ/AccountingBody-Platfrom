@@ -193,7 +193,7 @@ export default function BusinessConsultingPage() {
                     'Startups preparing for investor or bank funding rounds',
                     'Business owners planning a sale, merger or exit',
                     'Companies needing a credible business plan for grants or licences',
-                    'Anyone who needs expert financial and strategic guidance to make better business decisions',
+                    'Anyone who wants an independent adviser to help with financial and strategic decisions',
                   ].map(w => (
                     <li key={w} className="flex items-start gap-3">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#C9982A] shrink-0 mt-2" />

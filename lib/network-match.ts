@@ -30,7 +30,7 @@ export const SERVICE_SPECIALISMS: Readonly<Record<string, readonly string[]>> = 
 }
 
 /** The company's own services (D881, D882): delivered by the company, never passed to a member. */
-export const OWN_SERVICES: readonly string[] = ['Payroll', 'Payroll Services', 'Company Formation']
+export const OWN_SERVICES: readonly string[] = ['Payroll', 'Payroll Services', 'Company Formation', 'Entity Setup & Registration', 'Payroll Set-up Support', 'Payroll Advisory', 'Global Payroll Management', 'Multi-Country Payroll', 'Payroll Compliance & Reporting', 'Employer of Record (EOR)']
 export function isOwnService(service: unknown): boolean {
   return typeof service === 'string' && OWN_SERVICES.includes(service.trim())
 }

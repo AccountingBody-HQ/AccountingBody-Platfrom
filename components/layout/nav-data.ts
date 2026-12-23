@@ -25,9 +25,9 @@ export const ET_GET_HELP_LINKS = {
     {
       title: 'Get Help',
       links: [
-        { label: 'Tax Filing & Compliance',    href: '/get-help/tax-filing-compliance',       description: 'UK, US, Canadian and Ethiopian tax returns' },
-        { label: 'Accounting & Bookkeeping',   href: '/get-help/accounting-bookkeeping',      description: 'Accurate books and annual accounts' },
-        { label: 'Business Consulting',        href: '/get-help/business-consulting',         description: 'Strategy, business plans and diaspora investment' },
+        { label: 'Tax Filing & Compliance',    href: '/get-help/tax-filing-compliance',       description: 'Introductions to independent tax advisers' },
+        { label: 'Accounting & Bookkeeping',   href: '/get-help/accounting-bookkeeping',      description: 'Introductions to accountants and bookkeepers' },
+        { label: 'Business Consulting',        href: '/get-help/business-consulting',         description: 'Introductions to independent business advisers' },
         { label: 'Payroll Services',           href: '/get-help/payroll-services',            description: 'Payroll and Employer of Record in Ethiopia' },
       ],
     },
@@ -35,8 +35,8 @@ export const ET_GET_HELP_LINKS = {
       title: 'More Services',
       links: [
         { label: 'Company Formation',          href: '/get-help/company-formation',           description: 'Company set-up and registration in Ethiopia' },
-        { label: 'Audit & Assurance',          href: '/get-help/audit-assurance',             description: 'Statutory audit and ETICPA-standard audit' },
-        { label: 'Financial Planning',         href: '/get-help/financial-planning-advisory', description: 'Personal and business financial planning' },
+        { label: 'Audit & Assurance',          href: '/get-help/audit-assurance',             description: 'Introductions to independent audit firms' },
+        { label: 'Financial Planning',         href: '/get-help/financial-planning-advisory', description: 'Introductions to independent accountants' },
       ],
     },
   ],
