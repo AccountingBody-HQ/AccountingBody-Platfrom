@@ -3,11 +3,11 @@ import { forwardOnAccountingBody } from '@/lib/ab-forward'
 
 export const metadata: Metadata = {
   title: 'Accounting & Bookkeeping | EthioTax',
-  description: 'Professional accounting and bookkeeping services tailored for Ethiopian businesses and individuals. Stay compliant and in control of your finances with EthioTax.',
+  description: 'Ask EthioTax for an introduction to an independent accountant or bookkeeper for your books, annual accounts and management reports.',
   alternates: { canonical: 'https://ethiotax.com/get-help/accounting-bookkeeping' },
   openGraph: {
     title: 'Accounting & Bookkeeping | EthioTax',
-    description: 'Professional accounting and bookkeeping services tailored for Ethiopian businesses and individuals. Stay compliant and in control of your finances with EthioTax.',
+    description: 'Ask EthioTax for an introduction to an independent accountant or bookkeeper for your books, annual accounts and management reports.',
     url: 'https://ethiotax.com/get-help/accounting-bookkeeping',
     siteName: 'EthioTax',
     locale: 'en_GB',

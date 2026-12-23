@@ -15,8 +15,8 @@ export const services: Record<string, {
 }> = {
   'tax-advice': {
     name: 'Tax Advice',
-    tagline: 'Stay compliant, reduce your liability and keep more of what you earn.',
-    intro: 'Tax is one of the most complex areas of managing a business or personal finances. Whether you are a sole trader, a company director, a landlord, or an individual with multiple income sources, getting your tax right is essential — not just to stay compliant, but to make sure you are never paying more than you need to.',
+    tagline: 'An introduction to a tax adviser for your personal or business tax.',
+    intro: 'Tax is one of the most complex areas of managing a business or personal finances. Whether you are a sole trader, a company director, a landlord, or an individual with several sources of income, getting your tax right matters. Accounting Body does not give tax advice. We introduce you to an independent tax adviser, and your agreement is with them.',
     bullets: [
       'Personal and business tax return preparation and submission',
       'Tax authority correspondence and enquiry handling',
@@ -25,18 +25,18 @@ export const services: Record<string, {
       'Corporate tax computation and filing',
       'Contractor and freelancer tax status reviews',
     ],
-    whoFor: 'Ideal for self-employed individuals, company directors, landlords, investors, and anyone who wants their tax affairs handled correctly and efficiently — wherever they are based.',
+    whoFor: 'For self-employed individuals, company directors, landlords, investors, and anyone who wants a professional to deal with their tax affairs.',
   },
   'bookkeeping': {
     name: 'Bookkeeping',
-    tagline: 'Accurate books, real-time visibility, and no surprises at year end.',
-    intro: 'Good bookkeeping is the foundation of every healthy business. Without accurate, up-to-date financial records, you cannot make informed decisions, file your returns, or understand how your business is truly performing. Yet for most business owners, keeping on top of the books is one of the most time-consuming tasks they face.',
+    tagline: 'An introduction to a bookkeeper for accurate, up-to-date books.',
+    intro: 'Good bookkeeping is the foundation of every healthy business. Without accurate, up-to-date financial records, you cannot make informed decisions, file your returns, or understand how your business is performing. Accounting Body does not keep books. We introduce you to an independent bookkeeper, and your agreement is with them.',
     bullets: [
       'Day-to-day transaction recording and categorisation',
       'Bank reconciliation — monthly or weekly',
       'Accounts payable and receivable management',
       'Sales tax-ready bookkeeping aligned with local compliance requirements',
-      'Management reports so you always know where you stand',
+      'Management reports',
       'Setup and training on cloud software such as Xero or QuickBooks',
     ],
     whoFor: 'Perfect for small business owners, sole traders, and growing companies who want their finances kept in order — without spending hours doing it themselves.',
@@ -66,9 +66,9 @@ export const services: Record<string, {
       'Scenario planning for growth, investment, or downturns',
       'Profitability analysis by product, service, or department',
       'Business plan financial modelling for investors or lenders',
-      'KPI dashboards so you track what actually matters',
+      'KPI dashboards',
     ],
-    whoFor: 'Built for founders, directors, and business owners who want to make smarter financial decisions and build a business that is genuinely sustainable and scalable.',
+    whoFor: 'For founders, directors and business owners who want clearer figures behind their decisions.',
   },
   'audit': {
     name: 'Audit',
@@ -86,8 +86,8 @@ export const services: Record<string, {
   },
   'business-advisory': {
     name: 'Business Advisory',
-    tagline: 'Expert guidance to help you grow, protect, and future-proof your business.',
-    intro: 'Running a business means constantly making decisions with incomplete information. A trusted business adviser gives you the experienced perspective you need — someone who has seen the challenges you are facing before, knows what works, and can help you avoid costly mistakes. This is practical, hands-on support tailored to your specific situation.',
+    tagline: 'An introduction to a business adviser for growth, funding and planning.',
+    intro: 'Running a business means constantly making decisions with incomplete information. An experienced business adviser can give you a second view from someone who has seen similar challenges before. Accounting Body does not give business advice. We introduce you to an independent business adviser, and your agreement is with them.',
     bullets: [
       'Strategic business reviews and growth planning',
       'Profitability improvement and cost reduction analysis',
@@ -96,14 +96,14 @@ export const services: Record<string, {
       'Mergers, acquisitions, and exit planning',
       'Board-level financial mentoring for founders and directors',
     ],
-    whoFor: 'For ambitious founders and directors who want more than just compliance — they want a trusted partner helping them build something that lasts.',
+    whoFor: 'For founders and directors who want more than compliance: an experienced adviser to think with.',
   },
   'company-formation': {
     name: 'Company Formation',
-    tagline: 'Get your business set up correctly from the very first day.',
-    intro: 'Forming a company can appear straightforward — but getting the structure, shareholding, governance, and director responsibilities right from the start makes an enormous difference. Mistakes made at formation can be expensive and time-consuming to unwind later. A professional handles it properly so you can focus on building your business.',
+    tagline: 'An introduction to a company formation specialist.',
+    intro: 'Forming a company can appear straightforward, but the structure, the shareholding, the governance and the duties of the directors are worth getting right from the start. Mistakes made at formation can be expensive and slow to unwind. Accounting Body does not register companies. We introduce you to an independent formation specialist, and your agreement is with them.',
     bullets: [
-      'Company incorporation — correctly structured from day one',
+      'Company incorporation',
       'Shareholder and director setup and documentation',
       'Bespoke articles of association or equivalent governance documents',
       'Tax registration with the relevant authorities',
@@ -114,8 +114,8 @@ export const services: Record<string, {
   },
   'vat': {
     name: 'VAT & Sales Tax',
-    tagline: 'Indirect tax done right — compliant, optimised, and stress-free.',
-    intro: 'VAT, GST, and sales tax are among the most error-prone areas of business finance globally. The rules are complex, vary significantly by jurisdiction, and the penalties for mistakes can be severe. Whether you are registering for the first time, managing ongoing returns, or trading across borders, professional support makes all the difference.',
+    tagline: 'An introduction to a VAT and sales tax specialist.',
+    intro: 'VAT, GST and sales tax are among the most error-prone areas of business finance. The rules are complex, vary by country, and the penalties for mistakes can be severe. Accounting Body does not give tax advice or file returns. We introduce you to an independent specialist, and your agreement is with them.',
     bullets: [
       'VAT, GST or sales tax registration when required',
       'Regular return preparation and submission',
@@ -124,12 +124,12 @@ export const services: Record<string, {
       'Cross-border and international indirect tax advice',
       'Tax authority enquiry and investigation support',
     ],
-    whoFor: 'Any business that is registered for indirect tax, approaching a registration threshold, or trading internationally — and wants to make sure they are fully compliant and on the most efficient scheme.',
+    whoFor: 'Any business that is registered for indirect tax, approaching a registration threshold or trading internationally, and wants a specialist to look at it.',
   },
   'self-assessment': {
     name: 'Self Assessment',
-    tagline: 'Your personal tax return filed accurately, on time, and stress-free.',
-    intro: 'Millions of individuals around the world are required to file a personal tax return each year — including the self-employed, landlords, company directors, investors, and those with multiple income sources. Missing deadlines, making errors, or failing to claim allowable deductions can cost you significantly. A qualified professional makes sure your return is complete, correct, and optimised.',
+    tagline: 'An introduction to an accountant for your personal tax return.',
+    intro: 'Many people must file a personal tax return each year, including the self-employed, landlords, company directors, investors, and those with several sources of income. Missing a deadline or making an error can be costly. Accounting Body does not prepare tax returns. We introduce you to an independent accountant, and your agreement is with them.',
     bullets: [
       'Full personal tax return preparation and submission',
       'Identification of all allowable expenses and deductions',
@@ -158,7 +158,7 @@ export const allServices = [
 // service page's own title and description, built from its live name and
 // tagline. Accounting Body only; the EthioTax view keeps its own metadata.
 export const AB_SERVICE_DESCRIPTION_TAIL = "Managed by Accounting Body's network of verified specialists."
-export const AB_INTRODUCTION_DESCRIPTION_TAIL = 'A free introduction through Accounting Body. Your agreement is with the professional.'
+export const AB_INTRODUCTION_DESCRIPTION_TAIL = 'Free, through Accounting Body. Your agreement is with the professional.'
 
 export function abServiceMetadata(slug: string, url: string): Metadata | null {
   const service = services[slug]

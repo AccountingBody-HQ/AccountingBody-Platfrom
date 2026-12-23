@@ -27,7 +27,7 @@ const countries = [
 const whyEthioTax = [
   { title: 'Money in More Than One Country', desc: 'Income in one country and commitments in another make planning harder. Ask for an accountant who has told us they work with people in your position.' },
   { title: 'Figures for a Lender or Investor', desc: 'Preparing the numbers for a bank or an investor is accountancy work: forecasts, a business plan and the figures behind them.' },
-  { title: 'What Is Not Offered', desc: 'We do not introduce investment, pension or insurance advisers. For that advice use a firm authorised by the financial regulator where you live. In the UK you can check a firm on the Financial Conduct Authority Register.' },
+  { title: 'What Is Not Offered', desc: 'We do not introduce investment, pension or insurance advisers. For that advice use a firm authorised by the financial regulator where you live. In the UK you can check a firm on the Financial Services Register, kept by the Financial Conduct Authority.' },
   { title: 'One Picture', desc: 'Your plan, your tax position and your accounts affect each other. Tell us about all three in your request so that we look for the right professional.' },
 ]
 
@@ -134,7 +134,7 @@ export default function FinancialPlanningPage() {
             {[
               { value: 'Free', label: 'Introduction' },
               { value: 'Direct', label: 'Your Agreement' },
-              { value: 'Checked', label: 'Registrations' },
+              { value: 'Confirmed', label: 'Registrations' },
               { value: '1 day', label: 'Our Aim to Reply' },
             ].map(s => (
               <div key={s.value} className="text-center py-4">

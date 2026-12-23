@@ -131,8 +131,8 @@ describe('Accounting Body titles and descriptions (D459)', () => {
   it('uses the approved description tail', () => {
     expect(AB_SERVICE_DESCRIPTION_TAIL).toBe("Managed by Accounting Body's network of verified specialists.")
     expect(abServiceMetadata('bookkeeping', 'https://accountingbody.com/get-help/bookkeeping')?.description)
-      .toBe('Accurate books, real-time visibility, and no surprises at year end. A free introduction through Accounting Body. Your agreement is with the professional.')
-    expect(AB_INTRODUCTION_DESCRIPTION_TAIL).toBe('A free introduction through Accounting Body. Your agreement is with the professional.')
+      .toBe('An introduction to a bookkeeper for accurate, up-to-date books. Free, through Accounting Body. Your agreement is with the professional.')
+    expect(AB_INTRODUCTION_DESCRIPTION_TAIL).toBe('Free, through Accounting Body. Your agreement is with the professional.')
     expect(abServiceMetadata('payroll', 'https://accountingbody.com/get-help/payroll')?.description)
       .toBe(`${services.payroll.tagline} ${AB_SERVICE_DESCRIPTION_TAIL}`)
     expect(abServiceMetadata('nope', 'u')).toBeNull()

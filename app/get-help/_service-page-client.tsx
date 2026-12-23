@@ -83,7 +83,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
         <div className="container-site">
           <div className="max-w-3xl">
             <p className="text-slate-600 text-lg leading-relaxed mb-10">{service.intro}</p>
-            <h2 className="font-display text-2xl text-navy-950 mb-6">What&apos;s included</h2>
+            <h2 className="font-display text-2xl text-navy-950 mb-6">{delivered ? <>What&apos;s included</> : 'What you can ask for'}</h2>
             <ul className="space-y-3 mb-10">
               {service.bullets.map((b) => (
                 <li key={b} className="flex items-start gap-3">
@@ -127,7 +127,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
                 <p className="text-slate-600">{delivered ? 'Your service brief has been received by our team. We will review your requirements and confirm your engagement within one business day.' : 'We have received your request. We aim to reply within one working day.'}</p>
                 <button onClick={() => setStatus('idle')}
                   className="mt-6 text-sm font-medium text-navy-700 hover:text-gold-600 transition-colors">
-                  Submit another brief
+                  {delivered ? 'Submit another brief' : 'Send another request'}
                 </button>
               </div>
             ) : (
@@ -167,7 +167,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
                   <textarea id={ids.id('message')} required rows={5} value={form.message}
                     onChange={(e) => setForm({ ...form, message: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-4 py-2.5 text-sm text-navy-950 focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent transition-all resize-none"
-                    placeholder="Please describe your situation, the scope of work required, and any relevant deadlines or jurisdictions..." />
+                    placeholder={delivered ? 'Please describe your situation, the scope of work required, and any relevant deadlines or jurisdictions...' : 'Please describe your situation, what you need help with, and any relevant deadlines or countries...'} />
                 </div>
                 {status === 'error' && (
                   <p role="alert" className="text-red-600 text-sm">Something went wrong. Please try again or contact us directly.</p>
