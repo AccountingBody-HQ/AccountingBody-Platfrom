@@ -196,7 +196,7 @@ export default function GlobalPayrollPage() {
       {showCountryGuide && (
         <CountryGuideBand
           title="Hiring, payroll and set-up, country by country"
-          text="Our country guides bring together the key employment, payroll and tax facts for each country, with their official sources, and the local help we offer there."
+          text="Our country guides bring together the key employment, payroll and tax facts for each country, with their official sources, and how to ask us for help."
         />
       )}
 

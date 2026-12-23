@@ -23,20 +23,20 @@ export interface NavSection {
 export const ET_GET_HELP_LINKS = {
   groups: [
     {
-      title: 'Get Help',
+      title: 'Find a Professional',
       links: [
         { label: 'Tax Filing & Compliance',    href: '/get-help/tax-filing-compliance',       description: 'Introductions to independent tax advisers' },
         { label: 'Accounting & Bookkeeping',   href: '/get-help/accounting-bookkeeping',      description: 'Introductions to accountants and bookkeepers' },
         { label: 'Business Consulting',        href: '/get-help/business-consulting',         description: 'Introductions to independent business advisers' },
-        { label: 'Payroll Services',           href: '/get-help/payroll-services',            description: 'Payroll and Employer of Record in Ethiopia' },
+        { label: 'Audit & Assurance',          href: '/get-help/audit-assurance',             description: 'Introductions to independent audit firms' },
+        { label: 'Financial Planning',         href: '/get-help/financial-planning-advisory', description: 'Introductions to accountants for budgets and forecasts' },
       ],
     },
     {
-      title: 'More Services',
+      title: 'Our Own Services',
       links: [
+        { label: 'Payroll Services',           href: '/get-help/payroll-services',            description: 'Payroll and Employer of Record in Ethiopia' },
         { label: 'Company Formation',          href: '/get-help/company-formation',           description: 'Company set-up and registration in Ethiopia' },
-        { label: 'Audit & Assurance',          href: '/get-help/audit-assurance',             description: 'Introductions to independent audit firms' },
-        { label: 'Financial Planning',         href: '/get-help/financial-planning-advisory', description: 'Introductions to independent accountants' },
       ],
     },
   ],
@@ -63,7 +63,7 @@ export const ET_COMPANY_LINKS = {
       links: [
         { label: 'Enquire About a Service', href: '/get-help',     description: 'Tell us what you need — we aim to reply within one working day' },
         { label: 'Talk to Us on WhatsApp',  href: '/wa',           description: 'Speak to our team directly', noPrefetch: true },
-        { label: 'Join as a Provider',      href: '/firms-freelancers', description: 'Apply to join the EthioTax specialist network' },
+        { label: 'Join as a Provider',      href: '/firms-freelancers', description: 'Apply to join the EthioTax network' },
       ],
     },
   ],

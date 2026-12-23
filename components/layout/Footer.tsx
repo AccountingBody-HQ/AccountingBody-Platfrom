@@ -430,8 +430,8 @@ export function Footer({
   } : {
     title: 'Professionals',
     links: [
-      { label: 'Find an Accountant',        href: '/firms-freelancers' },
-      { label: 'List Your Firm',            href: '/firms-freelancers/join' },
+      { label: 'Find an Accountant',        href: '/get-help' },
+      { label: 'Join Our Network',          href: '/firms-freelancers/join' },
       { label: 'CPD Resources',             href: '/study', abbr: 'CPD' },
     ],
   }

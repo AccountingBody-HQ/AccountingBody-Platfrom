@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const faqsFor = (name: string) => [
   {
     q: `Is ${name} really free?`,
-    a: 'The study platform is free to start — study notes, the full glossary, and core practice questions carry no subscription fee. An introduction to an independent professional is free, and the professional agrees their fees with you. Our own services — payroll, Employer of Record and company set-up — are quoted to you before any work starts.',
+    a: 'Study is free, with no sign-up: study notes, the dictionary, practice questions and mock exams. An introduction to an independent professional is free, and the professional agrees their fees with you. Our own services — payroll, Employer of Record and company set-up — are quoted to you before any work starts.',
   },
   {
     q: 'How quickly do you reply to messages?',
@@ -37,7 +37,7 @@ const faqsFor = (name: string) => [
   },
   {
     q: 'Do you offer institutional or group licences?',
-    a: 'Yes. We offer discounted group access for training providers, universities, and employers. Select "Enterprise Enquiry" in the form.',
+    a: 'Study on the site is free for everyone, so no licence is needed. Training providers, universities and employers who would like to work with us: select "Enterprise Enquiry" in the form.',
   },
 ]
 
@@ -63,7 +63,7 @@ export default async function ContactPage() {
             <span className="eyebrow text-gold-400 mb-5 block">Get in Touch</span>
             <h1 className="font-display text-white mb-5 leading-tight">{`Contact ${name}`}</h1>
             <p className="text-white/65 text-xl leading-relaxed">
-              Questions about our study platform, getting help from a professional, content partnerships, or technical issues — we read every message and reply within 2 business days.
+              Questions about our study platform, getting help from a professional, content partnerships, or technical issues — we read every message and aim to reply within 2 business days.
             </p>
           </div>
         </div>
@@ -82,7 +82,7 @@ export default async function ContactPage() {
                 <div className="space-y-4">
                   {[
                     
-                    { label: 'Response time',  value: 'Within 2 business days' },
+                    { label: 'Our aim to reply', value: 'Within 2 business days' },
                     { label: 'Coverage',       value: 'Global' },
                   ].map(item => (
                     <div key={item.label}>

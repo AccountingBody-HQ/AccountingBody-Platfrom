@@ -55,7 +55,7 @@ describe('home revamp (Accounting Body)', () => {
 
   it('the Professional services section leads to the three menu sections', async () => {
     const html = await home('', FIVE)
-    for (const t of ['>Firms &amp; Freelancers</span>', '>Global Payroll</span>', '>Get Help</span>', 'Join a verified professional network', 'Payroll and Employer of Record, run by us', 'Find an independent accountant']) expect(html, t).toContain(t)
+    for (const t of ['>Firms &amp; Freelancers</span>', '>Global Payroll</span>', '>Get Help</span>', 'Join our professional network', 'Payroll and Employer of Record, run by us', 'Find an independent accountant']) expect(html, t).toContain(t)
     for (const h of ['/firms-freelancers/join', '/firms-freelancers', '/freelancing-pathways', '/global-payroll/global-payroll-management', '/global-payroll/multi-country-payroll', '/global-payroll/payroll-compliance', '/global-payroll', '/get-help/tax-advice', '/get-help/bookkeeping', '/get-help/financial-planning', '/get-help']) expect(html, h).toContain(`href="${h}"`)
   })
 

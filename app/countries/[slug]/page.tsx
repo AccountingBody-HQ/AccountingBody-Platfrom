@@ -206,7 +206,7 @@ export default async function CountryPage({ params }: Params) {
     { title: 'Tax advice', text: 'An introduction to an independent tax adviser.', href: '/get-help/tax-advice' },
     { title: 'Bookkeeping', text: 'An introduction to an independent bookkeeper.', href: '/get-help/bookkeeping' },
     { title: 'Business advisory', text: 'An introduction to an independent business adviser.', href: '/get-help/business-advisory' },
-    { title: 'Find an accountant', text: 'Independent firms and freelancers in our network.', href: '/firms-freelancers' },
+    { title: 'Find an accountant', text: 'An introduction to an independent accountant.', href: '/get-help' },
   ]
   const studyCards: LinkCard[] = [
     { title: 'All study notes', text: 'Every qualification and subject, from first principles to exam level.', href: '/study' },
@@ -310,7 +310,7 @@ export default async function CountryPage({ params }: Params) {
       {/* PAYROLL AND EMPLOYMENT — EOR and payroll (D643) */}
       <section className="section bg-slate-50 border-t border-slate-100">
         <div className="container-site">
-          <SectionHead id="payroll" eyebrow="Local payroll" title={`Hiring and paying people in ${where}`} intro={`Employ staff in ${where}, run local payroll or set up your own company, with our local payroll team.`} />
+          <SectionHead id="payroll" eyebrow="Our own services" title="Payroll, Employer of Record and company set-up" intro="Employ staff, run payroll or set up your own company. We deliver these services ourselves, in-country, through our own entity." />
           <LinkCards cards={payrollCards} cols={3} />
           <Link href={payrollQuoteHref} className={`${MAIN_BUTTON} mt-6`}>Ask for a payroll quote <ArrowIcon /></Link>
         </div>
@@ -319,7 +319,7 @@ export default async function CountryPage({ params }: Params) {
       {/* PROFESSIONAL SERVICES */}
       <section className="section bg-white">
         <div className="container-site">
-          <SectionHead id="services" eyebrow="Services" title="Find a professional" intro={`Ask us for a free introduction to an independent accountant, tax adviser or business adviser in ${where}.`} />
+          <SectionHead id="services" eyebrow="Services" title="Find a professional" intro={`Need an accountant, tax adviser or business adviser in ${where}? Ask us for a free introduction to an independent professional.`} />
           <LinkCards cards={serviceCards} cols={4} />
         </div>
       </section>
@@ -329,7 +329,7 @@ export default async function CountryPage({ params }: Params) {
         <div className="absolute inset-0 pointer-events-none opacity-20" aria-hidden="true"
           style={{ background: 'radial-gradient(ellipse at 20% 0%, rgba(201,152,42,0.45) 0%, transparent 60%)' }} />
         <div className="container-site relative z-10">
-          <SectionHead light id="network" eyebrow="Freelancing and local network" title={`Work with us in ${where}`} intro={`We are building a trusted network of professionals in ${where}. Join it to win clients, work on payroll engagements and share your expertise.`} />
+          <SectionHead light id="network" eyebrow="Freelancing and local network" title={`Work with us in ${where}`} intro={`We are building a network of independent professionals in ${where}. Join it to be introduced to customers, to work with us on payroll, or to share your expertise.`} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {NETWORK_INVITATIONS.map(n => (
               <div key={n.key} className="flex flex-col rounded-2xl bg-white/[0.06] border border-white/15 p-6 md:p-7">
@@ -342,7 +342,7 @@ export default async function CountryPage({ params }: Params) {
               </div>
             ))}
           </div>
-          <p className="mt-6 text-sm text-white/70">Every application is reviewed by our team. Joining is free.</p>
+          <p className="mt-6 text-sm text-white/70">Every application is reviewed by our team. Joining is free. We do not promise work or income.</p>
         </div>
       </section>
 

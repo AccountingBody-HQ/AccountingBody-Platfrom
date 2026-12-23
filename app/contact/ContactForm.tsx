@@ -275,7 +275,7 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
         <div className="bg-white rounded-xl border border-slate-200 p-8">
           <h2 className="font-display text-2xl text-navy-950 mb-2">Send us a message</h2>
           <p className="text-slate-500 text-sm mb-8 leading-relaxed">
-            Fill in the form below. We read every message and reply within 2 business days.
+            Fill in the form below. We read every message and aim to reply within 2 business days.
           </p>
 
           {formState === 'success' ? (
@@ -287,7 +287,7 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
               </div>
               <h3 ref={successHeading} tabIndex={-1} className="font-display text-xl text-navy-950 mb-2">Message received</h3>
               <p className="text-slate-500 text-sm max-w-sm leading-relaxed">
-                Thank you for getting in touch. We will reply within 2 business days.
+                Thank you for getting in touch. We aim to reply within 2 business days.
               </p>
               {newsletterCheckInbox && (
                 <p className="text-slate-500 text-sm max-w-sm leading-relaxed">

@@ -145,8 +145,8 @@ const navSections: NavSection[] = [
       {
         title: 'Join Our Network',
         links: [
-          { label: 'Apply to Join',      href: '/firms-freelancers/join',  description: 'Register your interest to join our verified professional network' },
-          { label: 'How It Works',       href: '/firms-freelancers',       description: 'How we match professionals with clients' },
+          { label: 'Apply to Join',      href: '/firms-freelancers/join',  description: 'Apply to join our network of independent professionals' },
+          { label: 'How It Works',       href: '/firms-freelancers',       description: 'How we introduce customers to members' },
           { label: 'Explore Freelancing', href: '/freelancing-pathways',    description: 'New to freelancing? Discover how to build your own practice' },
           // CN-1 (D673): the Contributor Network (Accounting Body only: removed on EthioTax below).
           { label: 'Contributor Network', href: '/contributors',            description: 'Students and experts: research and write with us' },
@@ -164,7 +164,7 @@ const navSections: NavSection[] = [
     cta: {
       label:       'Apply to Join Our Network →',
       href:        '/firms-freelancers/join',
-      description: 'Verified professionals only — we review every application',
+      description: 'Free to join — we review every application',
     },
   },
 
@@ -226,17 +226,17 @@ const navSections: NavSection[] = [
       {
         title: 'Find a Professional',
         links: [
-          { label: 'Tax Advice',         href: '/get-help/tax-advice', description: 'Personal and business tax planning and compliance' },
-          { label: 'Bookkeeping',        href: '/get-help/bookkeeping', description: 'Day-to-day financial records and reporting' },
-          { label: 'Financial Planning', href: '/get-help/financial-planning', description: 'Forecasting and cash flow management' },
-          { label: 'Audit',              href: '/get-help/audit', description: 'Statutory and voluntary audits' },
-          { label: 'Business Advisory',  href: '/get-help/business-advisory', description: 'Strategic advice to grow your business' },
+          { label: 'Tax Advice',         href: '/get-help/tax-advice', description: 'An introduction to an independent tax adviser' },
+          { label: 'Bookkeeping',        href: '/get-help/bookkeeping', description: 'An introduction to an independent bookkeeper' },
+          { label: 'Financial Planning', href: '/get-help/financial-planning', description: 'An introduction to an accountant for forecasts and cash flow' },
+          { label: 'Audit',              href: '/get-help/audit', description: 'An introduction to an independent audit firm' },
+          { label: 'Business Advisory',  href: '/get-help/business-advisory', description: 'An introduction to an independent business adviser' },
         ],
       },
       {
         title: 'More Introductions',
         links: [
-          { label: 'VAT',                href: '/get-help/vat', description: 'VAT registration, returns and MTD compliance' },
+          { label: 'VAT',                href: '/get-help/vat', description: 'An introduction to a tax adviser for VAT' },
           { label: 'Self Assessment',    href: '/get-help/self-assessment', description: 'An introduction to a tax adviser for your tax return' },
         ],
       },
