@@ -235,7 +235,7 @@ describe('the network invitation (D643): the existing application, nothing new s
     expect(networkJoinHref('payroll-team', 'united-kingdom')).toBe('/firms-freelancers/join?interest=payroll-team&country=united-kingdom')
     expect(readNetworkInvite('?interest=payroll-team&country=united-kingdom')).toEqual({ label: 'Payroll specialists', country: 'United Kingdom' })
     expect(readNetworkInvite('?interest=contributor&country=united-kingdom')).toEqual({ label: 'Experts and contributors', country: 'United Kingdom' })
-    expect(readNetworkInvite('?interest=services&country=ethiopia')).toEqual({ label: 'Local professional services', country: 'Ethiopia' })
+    expect(readNetworkInvite('?interest=services&country=ethiopia')).toEqual({ label: 'Accountants and advisers', country: 'Ethiopia' })
     for (const bad of ['', '?interest=payroll-team', '?country=ethiopia', '?interest=admin&country=ethiopia', '?interest=services&country=france', '?interest=services&country=<b>'])
       expect(readNetworkInvite(bad)).toBeNull()
     expect(networkInviteLine(null)).toBe('')

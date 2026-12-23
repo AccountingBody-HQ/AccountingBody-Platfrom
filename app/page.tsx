@@ -418,7 +418,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
       <div>
         <span className="eyebrow mb-2 block">Get Help</span>
-        <h2 className="section-title">Find the right professional, through EthioTax</h2>
+        <h2 className="section-title">Find a professional, or use our own services</h2>
         <p className="text-slate-500 text-base mt-2 max-w-xl">
           We introduce you to an independent accountant, tax adviser, auditor or business adviser. The introduction is free, and your agreement is with the professional. Payroll, Employer of Record and company formation in Ethiopia are delivered by us.
         </p>

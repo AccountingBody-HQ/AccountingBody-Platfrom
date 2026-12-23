@@ -23,7 +23,7 @@ export interface NetworkInvitation {
 export const NETWORK_INVITATIONS: readonly NetworkInvitation[] = [
   {
     key: 'services',
-    label: 'Local professional services',
+    label: 'Accountants and advisers',
     text: 'Accountants, tax advisers, bookkeepers and firms: join our network. We introduce customers who ask us for help in your country to independent members.',
     action: 'Apply to join the network',
   },

@@ -38,7 +38,7 @@ describe('WB-3 the members\' pages follow the introduction model', () => {
   })
   it('the country invitations do not promise work or a local team', () => {
     expect(NETWORK_INVITATIONS.map((i) => [i.key, i.label, i.action])).toEqual([
-      ['services', 'Local professional services', 'Apply to join the network'], ['payroll-team', 'Payroll specialists', 'Register your interest'],
+      ['services', 'Accountants and advisers', 'Apply to join the network'], ['payroll-team', 'Payroll specialists', 'Register your interest'],
       ['contributor', 'Experts and contributors', 'Become a contributor'], ['student', 'Student contributors', 'Apply as a student']])
     for (const i of NETWORK_INVITATIONS) expect(i.text, i.key).not.toMatch(/local payroll team|visibility with clients|new engagements/i)
   })
@@ -99,9 +99,9 @@ describe('WB-3 menus, footer and home pages', () => {
   })
   it('a customer link never opens the members\' page', () => {
     const ft = read('components/layout/Footer.tsx')
-    expect(ft).toContain("{ label: 'Find an Accountant',        href: '/get-help' },")
-    expect(ft).toContain("{ label: 'Join Our Network',          href: '/firms-freelancers/join' },")
-    expect(ft).not.toContain('List Your Firm')
+    // WB-3b: the unused Accounting Body half of this column (shown on neither brand) is removed.
+    for (const gone of ['Find an Accountant', 'Join Our Network', 'List Your Firm']) expect(ft, gone).not.toContain(gone)
+    expect(ft).toContain("{ label: 'Get Help',                  href: '/get-help' },")
   })
   it('the home pages: the own-service card is marked by a flag, and the member card promises nothing', () => {
     const home = read('app/page.tsx')

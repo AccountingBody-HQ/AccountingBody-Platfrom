@@ -33,7 +33,7 @@ const faqsFor = (name: string) => [
   },
   {
     q: 'I found an error in your content. How do I report it?',
-    a: 'Please use the contact form and select "Content Error". We take accuracy very seriously and will correct any errors promptly.',
+    a: 'Please use the contact form and select "Content Error". We take accuracy very seriously and aim to correct errors promptly.',
   },
   {
     q: 'Do you offer institutional or group licences?',

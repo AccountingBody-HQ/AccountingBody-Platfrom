@@ -201,7 +201,7 @@ export default async function CountryPage({ params }: Params) {
     { title: 'Entity set-up', text: 'Register and set up a company when you are ready for your own presence.', href: '/global-payroll/entity-setup' },
   ]
   const payrollQuoteHref = '/get-help/payroll'
-  // Professional services: Accounting Body's service pages, and the network directory.
+  // Professional services: Accounting Body's service pages, and Get Help.
   const serviceCards: LinkCard[] = [
     { title: 'Tax advice', text: 'An introduction to an independent tax adviser.', href: '/get-help/tax-advice' },
     { title: 'Bookkeeping', text: 'An introduction to an independent bookkeeper.', href: '/get-help/bookkeeping' },
