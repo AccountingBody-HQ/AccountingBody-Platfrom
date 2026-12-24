@@ -82,7 +82,9 @@ export async function POST(req: NextRequest) {
   // 303: the browser fetches the landing page with GET after this POST.
   const go = (to: URL) => NextResponse.redirect(to, 303)
   try {
-    const form = await req.formData()
+    // A body that is not a form (or no body) was not sent by the page's button: an invalid link, nothing more.
+    const form = await req.formData().catch(() => null)
+    if (!form) return go(new URL(confirmLandingPath(null, 'invalid'), req.url))
     named = namedDoor(form.get('door'))
     const posted = form.get('token')
     const found = await find(req, typeof posted === 'string' ? posted : null, named)

@@ -16,7 +16,7 @@ export const runtime = 'nodejs'
 
 // A1-2: an application from either door (the member form, the contributor form) is checked, saved with a
 // random token and answered with ONE e-mail: the link that confirms the address. The team is told and
-// the acknowledgement is sent by the link's own route, once the link is clicked.
+// the acknowledgement is sent by the link's own route, once the button on the link's page is pressed.
 export async function POST(req: NextRequest) {
   const resend = new Resend(process.env.RESEND_API_KEY)
   const supabase = getServerSupabase('publicWrite')

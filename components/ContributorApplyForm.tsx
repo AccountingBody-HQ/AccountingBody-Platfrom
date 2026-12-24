@@ -3,7 +3,8 @@
 // freelancer who wants to research and write with us. It replaces the student-only form of CN-1 and sends
 // to the SAME route and admin list as the member form (/api/firms-application), with the kind and the
 // details in their own fields. The same protections: the person check (Turnstile) and the hidden honeypot
-// field. The application is complete once the link in the first e-mail is clicked (lib/network-confirm.ts).
+// field. The application is complete once the link in the first e-mail is opened and the button on its page
+// is pressed (lib/network-confirm.ts).
 import { isEmailShape } from '@/lib/email-shape'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'

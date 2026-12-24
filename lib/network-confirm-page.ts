@@ -38,7 +38,7 @@ export function confirmPageHtml(brand: ConfirmPageBrand, opts: { token: string; 
         ${opts.door ? `<input type="hidden" name="door" value="${escapeHtml(opts.door)}">` : ''}
         <button type="submit" style="background:#C9982A;color:#0C1A3D;font-family:Georgia,serif;font-size:15px;font-weight:700;padding:14px 28px;border:0;border-radius:8px;cursor:pointer;">${w.button}</button>
       </form>
-      <p style="color:#94a3b8;font-size:13px;line-height:1.6;margin:0;">${escapeHtml(w.notYou(brand.name))}</p>
+      <p style="color:#64748b;font-size:13px;line-height:1.6;margin:0;">${escapeHtml(w.notYou(brand.name))}</p>
     </div>
   </main>
 </body>
