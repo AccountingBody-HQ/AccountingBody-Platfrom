@@ -6,7 +6,7 @@ import { reportServerError } from '@/lib/report-error'
 import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotRows } from '@/lib/recycle-bin'
 import { VERIFICATION_WORDS, londonDay, verificationChange } from '@/lib/network-verification'
 import { isNotYetConfirmed } from '@/lib/network-confirm'
-import { LEFT_ONLY_APPROVED_TEXT, LEFT_STATUS, UNCONFIRMED_STATUS_TEXT } from '@/lib/network-application'
+import { APPLICATION_STATUSES, LEFT_ONLY_APPROVED_TEXT, LEFT_STATUS, UNCONFIRMED_STATUS_TEXT, UNKNOWN_STATUS_TEXT } from '@/lib/network-application'
 
 export const runtime = 'nodejs'
 
@@ -71,6 +71,9 @@ export async function POST(req: NextRequest) {
 
       // A1-3: the rules of an application's status are kept here, not only on the card.
       if (table === 'firms_applications') {
+        if (!APPLICATION_STATUSES.includes(payload.status)) {
+          return NextResponse.json({ error: UNKNOWN_STATUS_TEXT }, { status: 400 })
+        }
         const { data: current, error: readError } = await supabase
           .from(table).select('status, confirm_token, confirmed_at').eq('id', id).maybeSingle()
         if (readError) throw readError

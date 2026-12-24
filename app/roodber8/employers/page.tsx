@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getServerSupabase } from '@/lib/supabase-server'
+import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
@@ -84,7 +85,7 @@ export default async function EmployersPage({
     r.company_name ?? '', r.contact_name ?? '', r.contact_email ?? '',
     r.role_title ?? '', r.contract_type ?? '', r.location ?? '',
     r.salary_budget ?? '', r.status ?? '', r.platform ?? '', r.created_at ?? ''
-  ].map((v: string) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')
+  ].map(csvCell).join(',')).join('\n')
   const csvContent = 'company,contact_name,contact_email,role_title,contract_type,location,salary_budget,status,platform,created_at\n' + csvRows
 
   return (

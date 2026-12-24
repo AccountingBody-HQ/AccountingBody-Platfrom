@@ -129,7 +129,8 @@ const CONFIRM_THANKS: Record<ApplicationKind, (b: NetworkBrand) => string> = {
 
 /**
  * A1-2: the FIRST e-mail of every application, on both brands. It carries the link that confirms the
- * address; nothing else is sent, and the team is not told, until the link is clicked.
+ * address; nothing else is sent, and the team is not told, until the button on the page the link opens
+ * is pressed (A1-3).
  */
 export function networkConfirmMail(
   kind: ApplicationKind, b: NetworkBrand, to: string, firstName: string, confirmUrl: string,
@@ -142,10 +143,10 @@ export function networkConfirmMail(
     html: [
       top(b, 'Confirm your email address.'),
       `<p style="${P15}">${CONFIRM_THANKS[kind](b)}, ${escapeHtml(firstName)}.</p>`,
-      `<p style="${P15}">Please confirm your email address by clicking the button below. ${done}</p>`,
+      `<p style="${P15}">Please confirm your email address: click the button below, then press the button on the page that opens. ${done}</p>`,
       `<a href="${escapeHtml(confirmUrl)}" style="display:inline-block;background:${b.color};color:#fff;font-weight:700;`,
       'font-size:14px;padding:14px 28px;border-radius:8px;text-decoration:none;">Confirm my email address &rarr;</a>',
-      '<p style="color:#94a3b8;font-size:13px;margin:32px 0 0;">',
+      '<p style="color:#64748b;font-size:13px;margin:32px 0 0;">',
       `If you did not apply to ${b.name}, you can safely ignore this email.</p>`,
       bottom(b, kind === 'student' || kind === 'contributor' ? 'Contributor Network' : kind === 'payroll' ? 'Global Payroll' : 'Professional Services Network', false),
     ].join(''),

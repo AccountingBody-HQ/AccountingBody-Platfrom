@@ -1,7 +1,8 @@
 // lib/network-confirm.ts — confirming the e-mail address of an application (A1-2; owner approval D953).
 // An application made on the member form or the contributor form is saved with a random token and is
-// complete only once the link in its first e-mail is clicked: until then nobody is told and no other
-// e-mail is sent. The link lands on the form the application was made on, with one of four answers.
+// complete only once the link in its first e-mail is opened and the button on the page it opens is pressed
+// (A1-3): until then nobody is told and no other e-mail is sent. The applicant then lands on the form the
+// application was made on, with one of four answers.
 // An application from before A1-2 has no token and is treated as it always was.
 // Pure and browser-safe.
 import type { MemberKind } from '@/lib/network-application'
@@ -51,7 +52,7 @@ export function confirmLinkState(search: string): { state: ConfirmLinkState; pay
   return { state, payroll: state !== 'idle' && params.get('as') === 'payroll' }
 }
 
-/** A stored application that still waits for its link to be clicked. */
+/** A stored application whose address is not confirmed yet. */
 export function isNotYetConfirmed(row: { confirm_token?: unknown; confirmed_at?: unknown }): boolean {
   return typeof row.confirm_token === 'string' && row.confirm_token !== '' && !row.confirmed_at
 }
@@ -60,8 +61,8 @@ export function isNotYetConfirmed(row: { confirm_token?: unknown; confirmed_at?:
 export const CONFIRM_WORDS = {
   sent: {
     heading: 'Check Your Email',
-    application: 'Thank you. We have sent a link to your email address. Please click it to confirm your email. Your application is complete only once you do.',
-    payroll: 'Thank you. We have sent a link to your email address. Please click it to confirm your email. Your registration is complete only once you do.',
+    application: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your application is complete only once you do.',
+    payroll: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your registration is complete only once you do.',
   },
   confirmed: {
     heading: 'Email Confirmed',

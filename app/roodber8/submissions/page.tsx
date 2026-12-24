@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getServerSupabase } from '@/lib/supabase-server'
+import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
@@ -83,13 +84,13 @@ export default async function SubmissionsPage({
   const helpCsvRows = helpRequests.map((r: any) => [
     r.name ?? '', r.email ?? '', r.phone ?? '', r.service_type ?? '',
     r.status ?? '', (r.message ?? '').split('\n').join(' '), r.created_at ?? ''
-  ].map((v: string) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')
+  ].map(csvCell).join(',')).join('\n')
   const helpCsvContent = 'name,email,phone,service_type,status,message,created_at\n' + helpCsvRows
 
   const contactCsvRows = contactSubmissions.map((r: any) => [
     r.name ?? r.full_name ?? '', r.email ?? '', r.subject ?? '', r.status ?? '',
     (r.message ?? '').split('\n').join(' '), r.created_at ?? ''
-  ].map((v: string) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')
+  ].map(csvCell).join(',')).join('\n')
   const contactCsvContent = 'name,email,subject,status,message,created_at\n' + contactCsvRows
 
   return (

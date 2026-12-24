@@ -114,6 +114,18 @@ export const LEFT_STATUS = 'left'
 export const LEFT_STATUS_LABEL = 'Left the network'
 export const LEFT_ONLY_APPROVED_TEXT = 'Only an approved member can be marked as having left the network.'
 
+/** A1-4: every status an application can have (the database's check allows exactly these). */
+export const APPLICATION_STATUSES: readonly string[] = ['pending', 'under_review', 'approved', 'rejected', LEFT_STATUS]
+export const UNKNOWN_STATUS_TEXT = 'That is not a status an application can have.'
+
+/** A1-4: the line the admin card shows under a member who has left (kept 12 months from that day, D959). */
+export function leftLine(leftAt: unknown): string {
+  const day = typeof leftAt === 'string' && leftAt
+    ? new Date(leftAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/London' })
+    : ''
+  return `Left the network ${day ? `on ${day}` : 'today'}. Kept for 12 months from that day.`
+}
+
 /** A typed website is made a link only when it is an ordinary web address. */
 export function isWebAddress(value: string | null | undefined): boolean {
   return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value.trim())

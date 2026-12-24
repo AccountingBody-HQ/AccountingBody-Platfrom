@@ -3,7 +3,7 @@ import { useState, useRef } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Trash2, Loader2, ChevronDown, Globe } from 'lucide-react'
 import {
-  LEFT_STATUS, LEFT_STATUS_LABEL, PAYROLL_NO_EMAIL_NOTE, UNCONFIRMED_NO_EMAIL_NOTE, applicationLabelOf, isWebAddress,
+  LEFT_STATUS, LEFT_STATUS_LABEL, leftLine, PAYROLL_NO_EMAIL_NOTE, UNCONFIRMED_NO_EMAIL_NOTE, applicationLabelOf, isWebAddress,
 } from '@/lib/network-application'
 import { isNotYetConfirmed } from '@/lib/network-confirm'
 import { NOT_CONFIRMED_LABEL, applicationReplySubject } from '@/lib/network-admin'
@@ -389,6 +389,7 @@ export function ReplyButton({ email, subject, name, platform }: ReplyButtonProps
 interface FirmApplicationCardProps {
   item: {
     id: string
+    left_at?: string | null
     verified_on?: string | null
     verified_body?: string | null
     verified_evidence?: string | null
@@ -589,6 +590,9 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
             {locationMatch && <span>{locationMatch[1]}</span>}
             <span>{item.created_at ? new Date(item.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
           </div>
+          {status === LEFT_STATUS && (
+            <p className="text-xs mt-1" data-left-line style={{ color: '#94a3b8' }}>{leftLine(item.status === LEFT_STATUS ? item.left_at : null)}</p>
+          )}
         </div>
 
         {/* Actions */}

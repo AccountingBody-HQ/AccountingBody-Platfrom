@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from 'next/link'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
@@ -8,6 +9,7 @@ import { FirmApplicationCard } from '@/components/roodber8/AdminActions'
 import { Building2, Search } from 'lucide-react'
 import { VERIFICATION_WORDS, londonDay, verificationState } from '@/lib/network-verification'
 import { EARLIER_KIND, countryChoices, kindChoices, notConfirmedCount, waitingLine } from '@/lib/network-admin'
+import { LEFT_STATUS_LABEL } from '@/lib/network-application'
 
 export const dynamic = 'force-dynamic'
 
@@ -118,7 +120,7 @@ export default async function JobsFirmsPage({
     r.member_kind ?? '', r.country ?? '', r.city ?? '', r.whatsapp ?? '', r.linkedin_url ?? '',
     (r.qualifications ?? []).join('; '), (r.expertise ?? []).join('; '), r.current_work ?? '', r.availability ?? '',
     r.confirmed_at ?? (r.confirm_token ? 'not yet confirmed' : ''), r.platform ?? '',
-  ].map((v: string) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')
+  ].map(csvCell).join(',')).join('\n')
   const firmsCsvContent = 'firm_name,contact_name,contact_email,contact_phone,firm_type,status,website,message,created_at,kind,country,city,whatsapp,linkedin,qualifications,expertise,current_work,availability,confirmed,platform\n' + firmsCsvRows
 
   return (
@@ -207,9 +209,11 @@ export default async function JobsFirmsPage({
             style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#475569' }}>
             <option value="">All statuses</option>
             <option value="pending">Pending</option>
+            <option value="under_review">Under review</option>
             <option value="approved">Approved</option>
             <option value="approved_unverified">{VERIFICATION_WORDS.filter}</option>
             <option value="rejected">Rejected</option>
+            <option value="left">{LEFT_STATUS_LABEL}</option>
           </select>
           <button type="submit"
             className="px-4 py-2 rounded-xl text-sm font-semibold"

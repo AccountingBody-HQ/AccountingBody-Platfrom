@@ -52,6 +52,8 @@ vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: (
 import { POST as firmsApplication } from '@/app/api/firms-application/route'
 import { GET as openConfirmLink, POST as confirmApplication } from '@/app/api/network-application/confirm/route'
 import { pressConfirm } from '@/lib/test-helpers/confirm-press'
+import { csvCell } from '@/lib/csv-cell'
+import { APPLICATION_STATUSES, UNKNOWN_STATUS_TEXT, leftLine } from '@/lib/network-application'
 
 // The folder comes from the app's own default, so its name is not repeated here.
 vi.stubEnv('ADMIN_PATH', undefined)
@@ -311,8 +313,8 @@ describe('A1-2 the confirmation link: its rules and words', () => {
     expect(CONFIRM_WORDS).toStrictEqual({
       sent: {
         heading: 'Check Your Email',
-        application: 'Thank you. We have sent a link to your email address. Please click it to confirm your email. Your application is complete only once you do.',
-        payroll: 'Thank you. We have sent a link to your email address. Please click it to confirm your email. Your registration is complete only once you do.',
+        application: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your application is complete only once you do.',
+        payroll: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your registration is complete only once you do.',
       },
       confirmed: {
         heading: 'Email Confirmed',
@@ -340,7 +342,7 @@ describe('A1-2 the confirmation link: its rules and words', () => {
       ])
       expect(text(m.html)).toBe([
         'Accounting Body', 'Confirm your email address.', `${thanks}, ${MARKUP_SHOWN}.`,
-        `Please confirm your email address by clicking the button below. ${done}`, 'Confirm my email address &rarr;',
+        `Please confirm your email address: click the button below, then press the button on the page that opens. ${done}`, 'Confirm my email address &rarr;',
         'If you did not apply to Accounting Body, you can safely ignore this email.', `Accounting Body &middot; ${area}`,
       ].join(' '))
       expect(m.html).toContain(`<a href="${SITE}/api/network-application/confirm?token=t&amp;door=contributor"`)
@@ -767,5 +769,101 @@ describe('A1-3 the fix job', () => {
       id: 'R8', table: 'firms_applications', status: 'left', date: { kind: 'before', column: 'left_at' }, period: { months: 12 }, deletes: true,
     })
     expect(RETENTION_RULES.map(r => r.id)).toStrictEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'])
+  })
+})
+
+describe('A1-4 the follow-up to the fix job', () => {
+  const ratio = (fg: string, bg: string) => {
+    const lum = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x)
+    return (a + 0.05) / (b + 0.05)
+  }
+
+  it('the first e-mail and the after-sending message say that the button on the page confirms', () => {
+    const m = networkConfirmMail('firm', AB, 'a@example.com', 'Ada', `${SITE}/api/network-application/confirm?token=t`)
+    expect(text(m.html)).toContain('Please confirm your email address: click the button below, then press the button on the page that opens. Your application is complete only once you do.')
+    expect(text(networkConfirmMail('payroll', AB, 'a@example.com', 'Ada', `${SITE}/x`).html)).toContain('then press the button on the page that opens. Your registration is complete only once you do.')
+    for (const file of [['lib', 'network-emails.ts'], ['lib', 'network-confirm.ts']]) {
+      const src = read(...file)
+      expect(src).not.toContain('by clicking the button below')
+      expect(src).not.toContain('Please click it to confirm')
+    }
+  })
+
+  it('the small line under the button and in the first e-mail meets the contrast rule (4.5:1 on white)', () => {
+    expect(ratio('#64748b', '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(ratio('#94a3b8', '#ffffff')).toBeLessThan(4.5)
+    const page = confirmPageHtml({ name: 'Accounting Body', color: '#0C1A3D' }, { token: 't', door: null, payroll: false })
+    expect(page).toContain('<p style="color:#64748b;font-size:13px;line-height:1.6;margin:0;">If you did not apply to Accounting Body, you can close this page.</p>')
+    expect(page).not.toContain('#94a3b8')
+    const m = networkConfirmMail('firm', AB, 'a@example.com', 'Ada', `${SITE}/x`)
+    expect(m.html).toContain('<p style="color:#64748b;font-size:13px;margin:32px 0 0;">If you did not apply to Accounting Body, you can safely ignore this email.</p>')
+  })
+
+  it('a body the button did not send is an invalid link: nothing read, written, sent or reported', async () => {
+    await post(modern)
+    const sentBefore = mail.sent.length
+    const address = `${SITE}/api/network-application/confirm?token=${String(db.rows[0].confirm_token)}`
+    const bodies: RequestInit[] = [
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: db.rows[0].confirm_token }) },
+      { method: 'POST' },
+      { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'token=x' },
+    ]
+    for (const init of bodies) {
+      const res: Response = await confirmApplication(new NextRequest(address, init as ConstructorParameters<typeof NextRequest>[1]))
+      expect([res.status, landed(res)]).toStrictEqual([303, `${SITE}/firms-freelancers/join?confirmed=invalid`])
+    }
+    expect([db.rows[0].confirmed_at, mail.sent.length, db.writes]).toStrictEqual([null, sentBefore, ['POST']])
+    expect(logs.filter(l => l.includes('confirm'))).toStrictEqual([])
+  })
+
+  it('the status route refuses a status no application can have, before it reads anything', async () => {
+    expect(APPLICATION_STATUSES).toStrictEqual(['pending', 'under_review', 'approved', 'rejected', 'left'])
+    const { POST } = await load('/actions')
+    db.rows = [{ id: 'a1', status: 'approved', confirm_token: 't', confirmed_at: '2026-12-24T00:00:00Z' }]
+    for (const status of ['done', 'Approved', 'left ', 'closed']) {
+      const res: Response = await POST(adminPost('/actions', { action: 'update_status', table: 'firms_applications', id: 'a1', payload: { status } }))
+      expect([res.status, await res.json()]).toStrictEqual([400, { error: UNKNOWN_STATUS_TEXT }])
+    }
+    expect([db.rows[0].status, db.writes]).toStrictEqual(['approved', []])
+    expect(UNKNOWN_STATUS_TEXT).toBe('That is not a status an application can have.')
+  })
+
+  it('a CSV cell that a spreadsheet would read as a formula is written as text', () => {
+    expect(csvCell('=HYPERLINK("http://x","y")')).toBe('"\'=HYPERLINK(""http://x"",""y"")"')
+    expect([csvCell('+44 20 7946 0000'), csvCell('-1'), csvCell('@ada'), csvCell('\tx')]).toStrictEqual(['"\'+44 20 7946 0000"', '"\'-1"', '"\'@ada"', '"\'\tx"'])
+    expect([csvCell('Ada, "the first"'), csvCell(''), csvCell(null), csvCell(undefined), csvCell(7), csvCell('a=b'), csvCell('ada@example.com')])
+      .toStrictEqual(['"Ada, ""the first"""', '""', '""', '""', '"7"', '"a=b"', '"ada@example.com"'])
+  })
+
+  it('the four admin downloads write every cell through that one rule', () => {
+    for (const [page, writers] of [['jobs-firms', 1], ['employers', 1], ['submissions', 2], ['candidates', 1]] as const) {
+      const src = read('app', folder, page, 'page.tsx')
+      expect(src.split("].map(csvCell).join(',')).join('\\n')").length - 1).toBe(writers)
+      expect(src).toContain("import { csvCell } from '@/lib/csv-cell'")
+      expect(src).not.toContain('.replace(/"/g, \'""\')')
+    }
+  })
+
+  it('the card says when a member left, and the list can be filtered for every status', () => {
+    expect(leftLine('2026-12-24T17:30:00Z')).toBe('Left the network on 24 Dec 2026. Kept for 12 months from that day.')
+    expect(leftLine('2026-06-30T23:30:00Z')).toBe('Left the network on 1 Jul 2026. Kept for 12 months from that day.')
+    for (const not of [null, undefined, '', 7]) expect(leftLine(not)).toBe('Left the network today. Kept for 12 months from that day.')
+    const card = read('components', folder, 'AdminActions.tsx')
+    expect(card).toContain('{status === LEFT_STATUS && (')
+    expect(card).toContain('data-left-line style={{ color: \'#94a3b8\' }}>{leftLine(item.status === LEFT_STATUS ? item.left_at : null)}</p>')
+    const page = read('app', folder, 'jobs-firms', 'page.tsx')
+    for (const option of ['<option value="pending">Pending</option>', '<option value="under_review">Under review</option>', '<option value="approved">Approved</option>',
+      '<option value="rejected">Rejected</option>', '<option value="left">{LEFT_STATUS_LABEL}</option>']) expect(page).toContain(option)
+  })
+
+  it('the comments no longer say that the click confirms', () => {
+    for (const file of [['lib', 'network-confirm.ts'], ['lib', 'network-emails.ts'], ['app', 'api', 'firms-application', 'route.ts'], ['components', 'ContributorApplyForm.tsx']]) {
+      const src = read(...file)
+      expect(src).not.toMatch(/(once|until) the link( in the first e-mail)? is clicked/)
+    }
   })
 })
