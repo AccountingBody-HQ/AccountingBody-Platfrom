@@ -8,6 +8,8 @@ import { escapeHtml } from "@/lib/html-escape"
 import { reportServerError } from "@/lib/report-error"
 import { isEthioTaxHeader } from "@/lib/brand"
 import { contactPlatformValue } from "@/lib/contact-brand"
+import { isFreelancingPathway, storedPathway, verifyLinkFor } from "@/lib/freelancing-pathway"
+import { freelancingVerifyMail } from "@/lib/freelancing-emails"
 
 function generateToken() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -77,7 +79,7 @@ export async function POST(req: NextRequest) {
         languages:          body.languages || null,
         biography:          body.biography.trim(),
         terms_agreed:       true,
-        pathway:            body.pathway ?? 'direct',
+        pathway:            storedPathway(body.pathway),
         data_consent:       true,
         status:             "pending_verification",
         verification_token: token,
@@ -88,9 +90,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: SERVER_PROBLEM_TEXT }, { status: 500 })
     }
 
-    const verifyUrl = `${baseUrl}/api/recruitment/verify-email?token=${token}`
+    // A Freelancing Pathways registration has words of its own (lib/freelancing-emails.ts).
+    const freelancing = isFreelancingPathway(body.pathway)
+    const verifyUrl = verifyLinkFor(baseUrl, token, freelancing)
+    const freelancingMail = freelancing
+      ? freelancingVerifyMail({ platformName, brandColor, baseUrl }, body.email.trim(), firstName, verifyUrl)
+      : null
 
-    const sendResult = await resend.emails.send({
+    const sendResult = await resend.emails.send(freelancingMail ?? {
       from: `${platformName} <noreply@accountingbody.com>`,
       to:   body.email.trim(),
       subject: `Verify your email address \u2014 ${platformName}`,

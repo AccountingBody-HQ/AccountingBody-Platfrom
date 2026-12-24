@@ -24,6 +24,8 @@ const NOTE = 'We use these details only to deal with your request. See our Priva
 const CONTACT_LINE = 'See how we use your details in our Privacy Policy.'
 const TICK = 'I have read the Privacy Policy. I understand you will share my profile with an employer only after telling me.'
 const HINT = 'Please do not include health, religion or other sensitive details.'
+// WB-3c: the Freelancing Pathways form registers an interest, so its tick names that use and no employer.
+const FP_TICK = 'I have read the Privacy Policy. I understand you will use my details to read my registration and to contact me about freelancing and your network.'
 
 // The 13 forms (STEP C list + PRIV-8). Company formation is one form with a component per brand.
 const FORM_FILES: Array<{ file: string; submit: string }> = [
@@ -132,7 +134,9 @@ describe('PRIV-3 S3: job-seeker tick and biography hint', () => {
   it.each(FORMS)('%s: the new tick label, the hint under the biography box, the Terms tick unchanged', (file) => {
     const src = read(file)
     const flat = src.replace(/\{' '\}\s*/g, ' ').replace(/<Link [^>]*>([^<]*)<\/Link>/g, '$1').replace(/\s+/g, ' ')
-    expect(count(flat, TICK)).toBe(1)
+    const freelancing = file.includes('freelancing-pathways')
+    expect(count(flat, freelancing ? FP_TICK : TICK)).toBe(1)
+    expect(count(flat, freelancing ? TICK : FP_TICK)).toBe(0)
     expect(src).toContain('<Link href="/privacy-policy" className="underline text-navy-700 hover:text-gold-600">Privacy Policy</Link>. I understand')
     expect(src).not.toContain('I consent to')
     expect(src).not.toContain('holding and processing my personal data')

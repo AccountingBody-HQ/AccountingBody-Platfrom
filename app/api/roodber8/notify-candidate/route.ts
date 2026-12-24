@@ -5,6 +5,8 @@ import { getServerSupabase } from "@/lib/supabase-server"
 import { generateReferenceNumber, generateProfileToken } from "@/lib/profileUtils"
 import { reportServerError } from "@/lib/report-error"
 import { checkEmailSend } from "@/lib/email-check"
+import { escapeHtml } from "@/lib/html-escape"
+import { isFreelancingPathway } from "@/lib/freelancing-pathway"
 
 // The short code of a caught value, for log lines.
 function shortCode(v: unknown): string {
@@ -18,14 +20,17 @@ export async function POST(req: NextRequest) {
   }
   try {
     const resend = new Resend(process.env.RESEND_API_KEY)
-    const { id, status, email, name, platform } = await req.json()
+    const { id, status, email, name, platform, pathway } = await req.json()
+    // A Freelancing Pathways registration is a registration of interest, not an
+    // application: no approval or decision e-mail exists for it.
+    if (isFreelancingPathway(pathway)) return NextResponse.json({ success: true, emailed: false })
     const supabase = getServerSupabase("admin")
     const isET = platform === "et"
     const platformName = isET ? "EthioTax" : "Accounting Body"
     const brandColor = isET ? "#1A4731" : "#0C1A3D"
     const baseUrl = isET ? "https://ethiotax.com" : "https://accountingbody.com"
     const baseDomain = isET ? "ethiotax.com" : "accountingbody.com"
-    const firstName = (name ?? "").split(" ")[0]
+    const firstName = escapeHtml((name ?? "").split(" ")[0])
 
     const footer = `<div style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;"><p style="color:#94a3b8;font-size:12px;margin:0;">${platformName} &mdash; Expert accounting &amp; finance recruitment. <a href="${baseUrl}" style="color:#94a3b8;">${baseDomain}</a></p></div>`
 

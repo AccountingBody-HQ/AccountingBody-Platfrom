@@ -118,7 +118,7 @@ const ROUTES = [
   'app/api/recruitment/update-employer/route.ts',
   'app/api/recruitment/verify-email/route.ts',
 ]
-const LIBS = ['lib/jobEmails.ts', 'lib/provider-alerts.ts']
+const LIBS = ['lib/jobEmails.ts', 'lib/provider-alerts.ts', 'lib/freelancing-emails.ts']
 
 describe('G2 e-mail sources', () => {
   it('no e-mail file writes the admin name; each builds its admin link from getAdminPath()', () => {

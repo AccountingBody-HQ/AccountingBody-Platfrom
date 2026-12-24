@@ -4,6 +4,8 @@ import { useState, useRef } from 'react'
 import Link from 'next/link'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { invalidProps, useFocusFirstInvalid, useFocusOnShow, useFormIds } from '@/lib/form-a11y'
+import { LINK_RETRY_HEADING, VERIFY_LINK_RETRY_TEXT } from '@/lib/message-rules'
+import { FREELANCING_PATHWAY, freelancingLinkState } from '@/lib/freelancing-pathway'
 import FormErrorSummary from '@/components/FormErrorSummary'
 
 function scrollToRegister(e: React.MouseEvent) {
@@ -143,7 +145,13 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
   })
   const [termsAgreed, setTermsAgreed] = useState(false)
   const [dataConsent, setDataConsent] = useState(false)
-  const [status, setStatus] = useState<'idle'|'loading'|'success'|'error'>('idle')
+  // The e-mail link of a Freelancing Pathways registration comes back to this page with one value in the address.
+  const [status, setStatus] = useState<'idle'|'loading'|'success'|'error'|'confirmed'|'already'|'invalid'|'linkRetry'>(() => {
+    if (typeof window !== 'undefined') {
+      return freelancingLinkState(window.location.search)
+    }
+    return 'idle'
+  })
   const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({})
   const [errorAttempt, setErrorAttempt] = useState(0)
   const ids = useFormIds()
@@ -213,7 +221,7 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
       terms_agreed:      termsAgreed,
       data_consent:      dataConsent,
       platform:          isEthioTax ? 'et' : 'ab',
-      pathway:           'freelancing-pathways',
+      pathway:           FREELANCING_PATHWAY,
       _h:                form._h,
       'cf-turnstile-response': personCheckToken,
     }
@@ -254,15 +262,37 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
     </div>
   )
 
-  if (status === 'success') {
+  if (status === 'success' || status === 'confirmed' || status === 'already' || status === 'invalid' || status === 'linkRetry') {
+    const bad = status === 'invalid' || status === 'linkRetry'
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-12 text-center shadow-sm">
-        <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: '#f0fdf4' }}>
-          <svg className="w-8 h-8" fill="none" stroke="#16a34a" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
+        <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: bad ? '#fee2e2' : '#f0fdf4' }}>
+          {bad
+            ? <svg className="w-8 h-8" fill="none" stroke="#ef4444" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            : <svg className="w-8 h-8" fill="none" stroke="#16a34a" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>}
         </div>
-        <h2 ref={successHeading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: brand }}>Interest Registered</h2>
-        <p className="text-slate-500 leading-relaxed mb-4">Thank you for registering your interest. We have sent a verification link to your email address. Please click it to confirm your email — your registration is not complete until you do.</p>
-        <p className="text-xs text-slate-400">Did not receive the email? Check your spam folder.</p>
+        {status === 'success' && <>
+          <h2 ref={successHeading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: brand }}>Check Your Email</h2>
+          <p className="text-slate-500 leading-relaxed mb-4">Thank you. We have sent a link to your email address. Please click it to confirm your email. Your registration of interest is complete only once you do.</p>
+          <p className="text-xs text-slate-500">Did not receive the email? Check your spam folder.</p>
+        </>}
+        {status === 'confirmed' && <>
+          <h2 className="font-display text-2xl mb-3" style={{ color: brand }}>Email Confirmed</h2>
+          <p className="text-slate-500 leading-relaxed mb-4 max-w-xl mx-auto">Your email address has been confirmed and your registration of interest is complete. We read every registration and may contact you. Registering your interest does not guarantee work or income.</p>
+          <p className="text-xs text-slate-500">You do not need to do anything else.</p>
+        </>}
+        {status === 'already' && <>
+          <h2 className="font-display text-2xl mb-3" style={{ color: brand }}>Already Confirmed</h2>
+          <p className="text-slate-500 leading-relaxed max-w-md mx-auto">Your email address has already been confirmed. Your registration of interest is complete.</p>
+        </>}
+        {status === 'invalid' && <>
+          <h2 className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>Invalid Link</h2>
+          <p className="text-slate-500 leading-relaxed max-w-md mx-auto">This link is invalid or has already been used. If you believe this is an error, please <a href="/freelancing-pathways#register" style={{ color: brand, textDecoration: 'underline' }}>register your interest again</a>.</p>
+        </>}
+        {status === 'linkRetry' && <>
+          <h2 className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>{LINK_RETRY_HEADING}</h2>
+          <p className="text-slate-500 leading-relaxed max-w-md mx-auto">{VERIFY_LINK_RETRY_TEXT}</p>
+        </>}
       </div>
     )
   }
@@ -413,7 +443,7 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
                   className="mt-0.5 accent-gold-500 shrink-0" />
                 <span className="text-sm text-slate-600">
                   I have read the{' '}
-                  <Link href="/privacy-policy" className="underline text-navy-700 hover:text-gold-600">Privacy Policy</Link>. I understand you will share my profile with an employer only after telling me.
+                  <Link href="/privacy-policy" className="underline text-navy-700 hover:text-gold-600">Privacy Policy</Link>. I understand you will use my details to read my registration and to contact me about freelancing and your network.
                 </span>
               </label>
               <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 mt-2">
