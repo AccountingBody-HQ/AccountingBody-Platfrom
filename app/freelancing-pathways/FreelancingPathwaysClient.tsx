@@ -90,7 +90,7 @@ function FaqAccordion() {
   )
 }
 
-const roleOptions = ['Accountant','Tax Advisor','Bookkeeper','Finance Manager','CFO / Finance Director','Payroll Specialist','Auditor','Financial Planner','Management Accountant','Other']
+const roleOptions = ['Accountant','Tax Adviser','Bookkeeper','Finance Manager','CFO / Finance Director','Payroll Specialist','Auditor','Financial Planner','Management Accountant','Other']
 const qualificationOptions = ['ACA / ICAEW','ACCA','CIMA','AAT','ETICPA / CPA','CPA (US)','CA','Degree (Accounting/Finance)','Other']
 const experienceOptions = ['Under 1 year','1-3 years','3-5 years','5-10 years','10+ years']
 const currentStatusOptions = ['Looking for work (unemployed)','Recently graduated','Employed full-time','Employed part-time','Self-employed']

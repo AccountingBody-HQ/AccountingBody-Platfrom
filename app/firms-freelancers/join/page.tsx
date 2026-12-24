@@ -20,7 +20,7 @@ declare global {
 }
 
 const firmTypes = ['Accounting Firm','Audit Firm','Tax Consultancy','Bookkeeping Practice','Payroll Bureau','Financial Planning Practice','Business Advisory Practice','Other']
-const independentTypes = ['Chartered Accountant','Certified Accountant','Bookkeeper','Tax Advisor','Payroll Specialist','Financial Planner','Auditor','Management Accountant','Other']
+const independentTypes = ['Chartered Accountant','Certified Accountant','Bookkeeper','Tax Adviser','Payroll Specialist','Financial Planner','Auditor','Management Accountant','Other']
 const specialismOptions = ['Tax Advice','Bookkeeping','Payroll','Financial Planning','Audit & Assurance','Business Advisory','Company Formation','VAT & Sales Tax','Self Assessment','Management Accounting','Financial Reporting','Forensic Accounting']
 const qualificationOptions = ['ACCA','CIMA','ICAEW / ACA','AAT','CPA','CA','SAICA','ICAP','Other']
 
@@ -37,6 +37,8 @@ export default function JoinNetworkPage() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [fieldErrors, setFieldErrors] = useState<{ practice_name?: boolean; practice_type?: boolean; contact_name?: boolean; email?: boolean; location?: boolean; open_to_employment?: boolean; currently_hiring?: boolean; about?: boolean }>({})
   const [errorAttempt, setErrorAttempt] = useState(0)
+  // What the server said went wrong, shown as it is (the site's shared messages).
+  const [errorText, setErrorText] = useState('')
   const ids = useFormIds()
   // handleSubmit scrolls the first error into view itself, so focus moves without a second scroll.
   const [formRef, focusFirstInvalid] = useFocusFirstInvalid<HTMLFormElement>(true)
@@ -81,8 +83,6 @@ export default function JoinNetworkPage() {
     if (!form.contact_name.trim()) errors.contact_name = true
     if (!form.email.trim()) errors.email = true
     if (!form.location.trim()) errors.location = true
-    if (applicantType === 'independent' && !form.open_to_employment) errors.open_to_employment = true
-    if (!form.currently_hiring) errors.currently_hiring = true
     if (!form.about.trim()) errors.about = true
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
@@ -117,7 +117,11 @@ export default function JoinNetworkPage() {
         body: JSON.stringify(payload),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'Something went wrong')
+      if (!res.ok) {
+        setErrorText(typeof json.error === 'string' ? json.error : '')
+        throw new Error('application not sent')
+      }
+      setErrorText('')
       setStatus('success')
       personCheck.current?.reset()
     } catch (err) {
@@ -189,7 +193,7 @@ export default function JoinNetworkPage() {
 
               {/* TYPE SELECTOR */}
               <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8">
-                <h2 className="font-display text-xl text-navy-950 mb-2">I am applying as a</h2>
+                <h2 className="font-display text-xl text-navy-950 mb-2">I am applying as</h2>
                 <p className="text-sm text-slate-500 mb-6">Please select the option that best describes your professional status. The application form will adapt accordingly.</p>
                 {/* CN-1 (D673): students have their own short form (Accounting Body only for now). */}
                 {showStudentPointer && (
@@ -235,7 +239,7 @@ export default function JoinNetworkPage() {
                     </div>
                     <div>
                       <p className="font-semibold text-navy-950 mb-1">Independent Professional</p>
-                      <p className="text-xs text-slate-500 leading-relaxed">A qualified individual accountant, bookkeeper, tax advisor, or finance professional applying in a personal capacity.</p>
+                      <p className="text-xs text-slate-500 leading-relaxed">A qualified individual accountant, bookkeeper, tax adviser, or finance professional applying in a personal capacity.</p>
                     </div>
                   </button>
                 </div>
@@ -363,7 +367,11 @@ export default function JoinNetworkPage() {
                   {/* EMPLOYMENT QUESTIONS */}
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-6">
                     <h2 className="font-display text-xl text-navy-950">Employment &amp; Hiring</h2>
-                    <p className="text-sm text-slate-500">These questions are for our recruitment service: they tell us whether to contact you about jobs or hiring. Both are required.</p>
+                    <p className="text-sm text-slate-500">
+                      {applicantType === 'firm'
+                        ? 'This question is for our recruitment service: your answer tells us whether to contact you about hiring. It is optional.'
+                        : 'These questions are for our recruitment service: your answers tell us whether to contact you about jobs or hiring. Both are optional.'}
+                    </p>
 
                     {/* Q1 — open to employment — independent only */}
                     {applicantType === 'independent' && (
@@ -371,12 +379,12 @@ export default function JoinNetworkPage() {
                         style={fieldErrors.open_to_employment ? { outline: '2px solid #C9982A', outlineOffset: '2px', borderRadius: '8px' } : {}}>
                         <p id={ids.id('open_to_employment')} className="block text-sm font-semibold mb-3"
                           style={{ color: fieldErrors.open_to_employment ? '#88671c' : '#0C1A3D' }}>
-                          Are you currently open to permanent or contract employment opportunities? <span aria-hidden="true">*</span>
+                          Are you currently open to permanent or contract employment opportunities?
                         </p>
                         {fieldErrors.open_to_employment && (
                           <p id={ids.errId('open_to_employment')} className="text-xs font-semibold mb-2" style={{ color: '#88671c' }}>Please select an option to continue.</p>
                         )}
-                        <div role="radiogroup" aria-labelledby={ids.id('open_to_employment')} aria-required="true" {...fe('open_to_employment')} className="space-y-2">
+                        <div role="radiogroup" aria-labelledby={ids.id('open_to_employment')} {...fe('open_to_employment')} className="space-y-2">
                           {[
                             { value: 'Yes — actively looking', label: 'Yes — actively looking' },
                             { value: 'Yes — open but not actively searching', label: 'Yes — open but not actively searching' },
@@ -413,12 +421,12 @@ export default function JoinNetworkPage() {
                       style={fieldErrors.currently_hiring ? { outline: '2px solid #C9982A', outlineOffset: '2px', borderRadius: '8px' } : {}}>
                       <p id={ids.id('currently_hiring')} className="block text-sm font-semibold mb-3"
                         style={{ color: fieldErrors.currently_hiring ? '#88671c' : '#0C1A3D' }}>
-                        {applicantType === 'firm' ? 'Is your firm currently hiring?' : 'Are you or your contacts currently hiring?'} <span aria-hidden="true">*</span>
+                        {applicantType === 'firm' ? 'Is your firm currently hiring?' : 'Are you or your contacts currently hiring?'}
                       </p>
                       {fieldErrors.currently_hiring && (
                         <p id={ids.errId('currently_hiring')} className="text-xs font-semibold mb-2" style={{ color: '#88671c' }}>Please select an option to continue.</p>
                       )}
-                      <div role="radiogroup" aria-labelledby={ids.id('currently_hiring')} aria-required="true" {...fe('currently_hiring')} className="space-y-2">
+                      <div role="radiogroup" aria-labelledby={ids.id('currently_hiring')} {...fe('currently_hiring')} className="space-y-2">
                         {[
                           { value: 'Yes — actively hiring now', label: 'Yes — actively hiring now' },
                           { value: 'Possibly — within the next 6 months', label: 'Possibly — within the next 6 months' },
@@ -479,7 +487,7 @@ export default function JoinNetworkPage() {
                         By submitting this application you confirm that the information you have given is true and complete. We may check it against public registers; our checks are for our own purposes and are not a guarantee to anyone. Submitting this form does not guarantee acceptance, and membership brings no promise of introductions, work or income.
                       </p>
                     </div>
-                    {status === 'error' && <p role="alert" className="text-red-700 text-sm mb-4">Something went wrong. Please try again.</p>}
+                    {status === 'error' && <p role="alert" className="text-red-700 text-sm mb-4">{errorText || 'Something went wrong. Please try again.'}</p>}
                     {/* Honeypot — hidden from real users, bots fill it */}
                     <input type="text" value={form._h} onChange={(e) => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                     {/* Turnstile invisible widget */}

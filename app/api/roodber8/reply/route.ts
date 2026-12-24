@@ -4,6 +4,8 @@ import { Resend } from 'resend'
 import { getContactBrand, isEthioTaxPlatformValue } from '@/lib/contact-brand'
 import { reportServerError } from '@/lib/report-error'
 import { checkEmailSend } from '@/lib/email-check'
+import { escapeHtml } from '@/lib/html-escape'
+import { errorCode } from '@/lib/recycle-bin'
 
 export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) {
@@ -39,7 +41,7 @@ export async function POST(req: NextRequest) {
     const primaryColour  = brand.color
     const accentColour   = isET ? '#C9982A' : '#C9982A'
     const disclaimer     = isET
-      ? 'EthioTax is an independent accounting, tax and business consulting platform serving the Ethiopian community in Ethiopia and worldwide. We are not affiliated with any government tax authority.'
+      ? 'EthioTax · ethiotax.com. We are not affiliated with any government tax authority.'
       : 'Accounting Body · Professional Services Network'
 
     const sendResult = await resend.emails.send({
@@ -54,11 +56,11 @@ export async function POST(req: NextRequest) {
           <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
             <div style="background:${primaryColour};padding:32px 40px;">
               <p style="color:${accentColour};font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${brandName}</p>
-              <h1 style="color:#fff;font-size:20px;margin:0;line-height:1.3;">${subject}</h1>
+              <h1 style="color:#fff;font-size:20px;margin:0;line-height:1.3;">${escapeHtml(subject)}</h1>
             </div>
             <div style="padding:32px 40px;">
-              <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Dear ${name || 'there'},</p>
-              <div style="color:#475569;font-size:15px;line-height:1.8;margin:0 0 28px;white-space:pre-line;">${message}</div>
+              <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Dear ${escapeHtml(name || 'there')},</p>
+              <div style="color:#475569;font-size:15px;line-height:1.8;margin:0 0 28px;white-space:pre-line;">${escapeHtml(message)}</div>
               <p style="color:#475569;font-size:14px;line-height:1.7;margin:0;">Kind regards,<br/><strong>${brandName} Team</strong></p>
             </div>
             <div style="padding:20px 40px;border-top:1px solid #e2e8f0;">
@@ -74,7 +76,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('Reply error:', error)
+    console.error('Reply error:', errorCode(error))
     reportServerError('admin reply email failed', error, { area: 'admin' })
     return NextResponse.json({ error: 'Failed to send reply.' }, { status: 500 })
   }

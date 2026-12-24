@@ -77,8 +77,10 @@ describe('the student application', () => {
     expect(src).not.toMatch(/localStorage|sessionStorage|document\.cookie/)
   })
 
-  it('the application route names a student "Student" in the notice e-mail', () => {
-    expect(read('app/api/firms-application/route.ts')).toContain("about.startsWith('[STUDENT]') ? 'Student' : 'Independent Professional'")
+  it('the application route names a student in the notice e-mail (A1-1: by the kind read from the text)', () => {
+    const route = read('app/api/firms-application/route.ts')
+    expect(route).toContain('const kind = applicationKind(about)')
+    expect(route).toContain('const applicantType = APPLICATION_KIND_LABEL[kind]')
   })
 })
 

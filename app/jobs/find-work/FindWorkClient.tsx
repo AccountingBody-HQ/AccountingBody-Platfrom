@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-const roleOptions = ['Accountant','Tax Advisor','Bookkeeper','Finance Manager','CFO / Finance Director','Payroll Specialist','Auditor','Financial Planner','Management Accountant','IT Professional','Other']
+const roleOptions = ['Accountant','Tax Adviser','Bookkeeper','Finance Manager','CFO / Finance Director','Payroll Specialist','Auditor','Financial Planner','Management Accountant','IT Professional','Other']
 const qualificationOptions = ['ACA / ICAEW','ACCA','CIMA','AAT','ETICPA / CPA','CPA (US)','CA','Degree (Accounting/Finance)','Other']
 const experienceOptions = ['Under 1 year','1-3 years','3-5 years','5-10 years','10+ years']
 const employmentStatusOptions = ['Employed','Self-employed','Between roles','Student']

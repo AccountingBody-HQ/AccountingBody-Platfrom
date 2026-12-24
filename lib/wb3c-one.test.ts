@@ -48,7 +48,7 @@ describe('WB-3c the e-mails of a Freelancing Pathways registration', () => {
     const t = text(html)
     expect(t).toContain(`${b.platformName} — Freelancing Pathways`)
     expect(t).toContain('Thank you for registering your interest in freelancing, &lt;b&gt;O&#39;Neil&lt;/b&gt;.')
-    expect(t).toContain('Please verify your email address by clicking the button below. Your registration of interest is complete only once you do. We read every registration and may contact you. Registering your interest does not guarantee work or income.')
+    expect(t).toContain('Please confirm your email address by clicking the button below. Your registration of interest is complete only once you do. We read every registration and may contact you. Registering your interest does not guarantee work or income.')
     expect(html).toContain(`<a href="${b.baseUrl}/api/recruitment/verify-email?token=t1&from=freelancing-pathways"`)
     expect(t).toContain(`${b.platformName} &mdash; Freelancing Pathways. ${b.baseUrl.replace('https://', '')}`)
     expect(t).not.toMatch(JOB_SEEKER_WORDS)
@@ -59,7 +59,7 @@ describe('WB-3c the e-mails of a Freelancing Pathways registration', () => {
   it.each([AB, ET])('$platformName: the second e-mail promises nothing and points to the network form', (b) => {
     const html = freelancingConfirmedEmailHtml(b, `<b>O'Neil</b>`)
     const t = text(html)
-    expect(t).toContain('Thank you, &lt;b&gt;O&#39;Neil&lt;/b&gt;. Your email address has been verified successfully.')
+    expect(t).toContain('Thank you, &lt;b&gt;O&#39;Neil&lt;/b&gt;. Your email address has been confirmed.')
     expect(t).toContain('Your registration of interest is complete. We read every registration and may contact you.')
     expect(t).toContain('Registering your interest does not guarantee work or income. We use your details only to read your registration and to contact you about freelancing and our network.')
     expect(t).toContain('When you are ready to take on customers You can apply to join our network. We introduce customers who ask us for help to independent members; you agree the work and your fee with each customer directly. Membership is free and brings no promise of introductions.')
@@ -70,7 +70,7 @@ describe('WB-3c the e-mails of a Freelancing Pathways registration', () => {
   it('the three messages go from the site\'s own sender, the first two to the person and the third to the team', () => {
     const one = freelancingVerifyMail(ET, 'a@example.com', 'Ada', 'https://ethiotax.com/x')
     const two = freelancingConfirmedMail(AB, 'a@example.com', 'Ada')
-    expect([one.from, one.to, one.subject]).toEqual(['EthioTax <noreply@accountingbody.com>', 'a@example.com', 'Verify your email address — EthioTax'])
+    expect([one.from, one.to, one.subject]).toEqual(['EthioTax <noreply@accountingbody.com>', 'a@example.com', 'Confirm your email address — EthioTax'])
     expect([two.from, two.to, two.subject]).toEqual(['Accounting Body <noreply@accountingbody.com>', 'a@example.com', 'Registration confirmed — Accounting Body'])
     expect(one.html).toBe(freelancingVerifyEmailHtml(ET, 'Ada', 'https://ethiotax.com/x'))
     expect(two.html).toBe(freelancingConfirmedEmailHtml(AB, 'Ada'))
