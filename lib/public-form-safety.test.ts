@@ -35,7 +35,8 @@ vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: (
 import { GET as confirmSubscription } from '@/app/api/confirm-subscription/route'
 import { POST as contact } from '@/app/api/contact/route'
 import { POST as firmsApplication } from '@/app/api/firms-application/route'
-import { GET as confirmApplication } from '@/app/api/network-application/confirm/route'
+import { POST as confirmApplication } from '@/app/api/network-application/confirm/route'
+import { pressConfirm } from '@/lib/test-helpers/confirm-press'
 import { POST as helpRequest } from '@/app/api/help-request/route'
 import { GET as confirmBrief } from '@/app/api/recruitment/confirm-brief/route'
 import { POST as employerBrief } from '@/app/api/recruitment/employer-brief/route'
@@ -625,7 +626,7 @@ describe('visitor text appears as plain text in emails', () => {
     const saved = db.tables.firms_applications[0]
     saved.id = 'a1'
     expect(String(saved.confirm_token)).toMatch(/^[0-9a-f]{64}$/)
-    const landed = await confirmApplication(get('/api/network-application/confirm?token=' + saved.confirm_token))
+    const landed = await confirmApplication(pressConfirm(SITE + '/api/network-application/confirm?token=' + saved.confirm_token))
     expect(landed.headers.get('location')).toBe('https://accountingbody.com/firms-freelancers/join?confirmed=true')
     expect(mail.sent).toHaveLength(3)
     const team = htmlOf(1)
@@ -633,7 +634,7 @@ describe('visitor text appears as plain text in emails', () => {
     expectPlainTextShown(htmlOf(2))
     expect(team.split(SPECIAL_SHOWN).length - 1).toBeGreaterThanOrEqual(9)
     expect(team).toContain('<a href="https://example.com/?a=1&amp;b=&quot;2&quot;"')
-    expect(mail.sent[1].subject).toBe(`New Network Application — Firm: ${SPECIAL}Ltd`)
+    expect(mail.sent[1].subject).toBe(`New Network Application — Firm: ${SPECIAL} Ltd`)
     expect(mail.sent[2].subject).toBe('We have received your application — Accounting Body')
   })
 

@@ -20,10 +20,12 @@ const PLATFORM_SEGMENTS = [
 const SEGMENT_ACTIVE   = { background: 'rgba(201,152,42,0.15)', border: '1px solid #C9982A', color: '#C9982A', borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }
 const SEGMENT_INACTIVE = { background: 'transparent', border: '1px solid #1f2937', color: '#64748b', borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', fontWeight: 500, cursor: 'pointer' }
 
-function platformHref(basePath: string, current: { search?: string; status?: string }, platform: string) {
+function platformHref(basePath: string, current: { search?: string; status?: string; kind?: string; country?: string }, platform: string) {
   const params = new URLSearchParams()
   if (current.search) params.set('search', current.search)
   if (current.status) params.set('status', current.status)
+  if (current.kind) params.set('kind', current.kind)
+  if (current.country) params.set('country', current.country)
   if (platform) params.set('platform', platform)
   const qs = params.toString()
   return qs ? `${basePath}?${qs}` : basePath
@@ -111,9 +113,13 @@ export default async function JobsFirmsPage({
   const firmsCsvRows = firmsApplications.map((r: any) => [
     r.firm_name ?? '', r.contact_name ?? '', r.contact_email ?? '',
     r.contact_phone ?? '', r.firm_type ?? '', r.status ?? '',
-    r.website ?? '', (r.message ?? '').split('\n').join(' '), r.created_at ?? ''
+    r.website ?? '', (r.message ?? '').split('\n').join(' '), r.created_at ?? '',
+    // A1-3: the details of the two forms. The link token is never exported.
+    r.member_kind ?? '', r.country ?? '', r.city ?? '', r.whatsapp ?? '', r.linkedin_url ?? '',
+    (r.qualifications ?? []).join('; '), (r.expertise ?? []).join('; '), r.current_work ?? '', r.availability ?? '',
+    r.confirmed_at ?? (r.confirm_token ? 'not yet confirmed' : ''), r.platform ?? '',
   ].map((v: string) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n')
-  const firmsCsvContent = 'firm_name,contact_name,contact_email,contact_phone,firm_type,status,website,message,created_at\n' + firmsCsvRows
+  const firmsCsvContent = 'firm_name,contact_name,contact_email,contact_phone,firm_type,status,website,message,created_at,kind,country,city,whatsapp,linkedin,qualifications,expertise,current_work,availability,confirmed,platform\n' + firmsCsvRows
 
   return (
     <div className="p-8">
@@ -167,7 +173,7 @@ export default async function JobsFirmsPage({
         <div className="flex items-center gap-1">
           {PLATFORM_SEGMENTS.map(seg => (
             <Link key={seg.value || 'all'}
-              href={platformHref('/roodber8/jobs-firms', { search: safeSearch, status }, seg.value)}
+              href={platformHref('/roodber8/jobs-firms', { search: safeSearch, status, kind, country }, seg.value)}
               style={platform === seg.value ? SEGMENT_ACTIVE : SEGMENT_INACTIVE}>
               {seg.label}
             </Link>

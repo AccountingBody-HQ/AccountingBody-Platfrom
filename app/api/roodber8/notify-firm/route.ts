@@ -69,11 +69,12 @@ export async function POST(req: NextRequest) {
     // Accounting Body only: an EthioTax application keeps the messages below.
     const kind = applicationKindOf({ member_kind: app.member_kind, message: applicationText })
     // A1-2: no e-mail goes to an address that was never confirmed.
-    if (isNotYetConfirmed(app)) return NextResponse.json({ success: true, emailed: false })
+    if (isNotYetConfirmed(app)) return NextResponse.json({ success: true, emailed: false, reason: 'unconfirmed' })
     const termsLinks = [MEMBERSHIP_TERMS, INTRODUCTION_TERMS].map(d =>
       `<a href="https://${brand.domain}${termsAddress(d)}" style="color:#166534;">${d.title.split(' — ')[1]}</a>`).join(' &middot; ')
-    if (!isEthioTax && !kindGetsDecisionEmail(kind)) {
-      return NextResponse.json({ success: true, emailed: false })
+    // A1-3: on both brands (a payroll registration on EthioTax got the network's decision e-mail before).
+    if (!kindGetsDecisionEmail(kind)) {
+      return NextResponse.json({ success: true, emailed: false, reason: 'payroll' })
     }
     const plainName = app.contact_name || app.firm_name || 'Applicant'
     const kindMail = isEthioTax ? null : networkDecisionMail(kind, status, brand, contact_email, plainName)

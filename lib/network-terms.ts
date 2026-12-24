@@ -3,7 +3,7 @@
 // and Commission Terms. This file is WRITTEN BY A PROGRAM from those documents (ab-control
 // prework/s87/area1/job2/gen/make-terms.py; store revision 8402080da648): never edit a sentence here — a change is a new
 // version of the document, then this file is made again. Long paragraphs are cut into short pieces that join back to
-// the exact text; lib/a12-terms.test.ts pins the fingerprint of each document. A pair of asterisks marks bold text.
+// the exact text; lib/a12-one.test.tsx pins the fingerprint of each document. A pair of asterisks marks bold text.
 // Pure and browser-safe.
 
 export interface TermsSection {

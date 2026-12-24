@@ -5,6 +5,8 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotRows } from '@/lib/recycle-bin'
 import { VERIFICATION_WORDS, londonDay, verificationChange } from '@/lib/network-verification'
+import { isNotYetConfirmed } from '@/lib/network-confirm'
+import { LEFT_ONLY_APPROVED_TEXT, LEFT_STATUS, UNCONFIRMED_STATUS_TEXT } from '@/lib/network-application'
 
 export const runtime = 'nodejs'
 
@@ -66,6 +68,26 @@ export async function POST(req: NextRequest) {
       }
 
       const update: Record<string, any> = { status: payload.status }
+
+      // A1-3: the rules of an application's status are kept here, not only on the card.
+      if (table === 'firms_applications') {
+        const { data: current, error: readError } = await supabase
+          .from(table).select('status, confirm_token, confirmed_at').eq('id', id).maybeSingle()
+        if (readError) throw readError
+        if (!current) return NextResponse.json({ error: 'Not found.' }, { status: 404 })
+        if (isNotYetConfirmed(current) && (payload.status === 'approved' || payload.status === 'under_review')) {
+          return NextResponse.json({ error: UNCONFIRMED_STATUS_TEXT }, { status: 409 })
+        }
+        if (payload.status === LEFT_STATUS) {
+          if (current.status !== 'approved' && current.status !== LEFT_STATUS) {
+            return NextResponse.json({ error: LEFT_ONLY_APPROVED_TEXT }, { status: 409 })
+          }
+          // The day the member left starts the 12 months (D959); saving it again keeps the first day.
+          if (current.status !== LEFT_STATUS) update.left_at = new Date().toISOString()
+        } else if (current.status === LEFT_STATUS) {
+          update.left_at = null
+        }
+      }
 
       if (table === 'firms_applications' && (payload.status === 'approved' || payload.status === 'rejected')) {
         update.reviewed_at = new Date().toISOString()

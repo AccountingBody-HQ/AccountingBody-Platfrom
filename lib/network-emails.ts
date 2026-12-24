@@ -1,10 +1,10 @@
-// lib/network-emails.ts — the e-mails for the kinds of application that are
-// NOT a firm's or an independent professional's (A1-1): a student contributor,
-// a contributor and a payroll specialist. Each says what its own page says and
-// promises nothing more. A firm's and an independent professional's e-mails
-// stay in their routes. Each function returns the whole message, so a route
-// passes it on as it is. Accounting Body only: EthioTax has neither the
-// Contributor Network nor the country pages that lead here.
+// lib/network-emails.ts — the e-mails of the network's applications, each returned as the whole message
+// so that a route passes it on as it is. Both brands: the first e-mail with the confirmation link
+// (networkConfirmMail) and a firm's or an independent professional's acknowledgement (memberReceivedMail).
+// By kind: a student contributor's, a contributor's and a payroll specialist's acknowledgement and decision
+// e-mails (A1-1); the payroll acknowledgement is sent on EthioTax too (A1-3). Each says what its own page
+// says and promises nothing more. A firm's and an independent professional's DECISION e-mails stay in the
+// admin decision route.
 
 import { escapeHtml } from '@/lib/html-escape'
 import type { ApplicationKind } from '@/lib/network-application'

@@ -81,7 +81,8 @@ export default async function PrivacyPolicyPage() {
         'Newsletter: until you unsubscribe, then deleted within 30 days.',
         'Contact messages and enquiries: 24 months after our last contact.',
         'Job seeker profiles and Freelancing Pathways registrations: 24 months after your last update.',
-        'Network and contributor applications: applications we do not accept, 6 months; applications whose email address is never confirmed, 30 days.',
+        'Network and contributor applications: applications waiting for our decision, until we decide; applications we do not accept, 6 months; applications whose email address is never confirmed, 30 days.',
+        'Network members and contributors: for as long as you are a member of the network or a contributor, and then for 12 months after you leave or ask us to remove you. Records of introductions and commission: 6 years. Your name on work we have published stays as your credit unless you ask us to remove it.',
       ],
     },
     {

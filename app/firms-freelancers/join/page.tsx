@@ -11,6 +11,7 @@ import PrivacyNote from '@/components/PrivacyNote'
 import { networkInviteLine, networkJoinHref, readNetworkInvite } from '@/lib/network-invite'
 import { CONFIRM_WORDS, confirmLinkState, type ConfirmLinkState } from '@/lib/network-confirm'
 import { FORM_VERSION } from '@/lib/network-form'
+import { isEmailShape } from '@/lib/email-shape'
 import { MEMBERSHIP_TERMS, INTRODUCTION_TERMS, termsAddress } from '@/lib/network-terms'
 
 declare global {
@@ -26,6 +27,12 @@ const firmTypes = ['Accounting Firm','Audit Firm','Tax Consultancy','Bookkeeping
 const independentTypes = ['Chartered Accountant','Certified Accountant','Bookkeeper','Tax Adviser','Payroll Specialist','Financial Planner','Auditor','Management Accountant','Other']
 const specialismOptions = ['Tax Advice','Bookkeeping','Payroll','Financial Planning','Audit & Assurance','Business Advisory','Company Formation','VAT & Sales Tax','Self Assessment','Management Accounting','Financial Reporting','Forensic Accounting']
 const qualificationOptions = ['ACCA','CIMA','ICAEW / ACA','AAT','CPA','CA','SAICA','ICAP','Other']
+// A1-3 (owner decision D958): on EthioTax the Ethiopian licence and qualifications come first.
+const ethiopianQualificationOptions = ['AABE licence','ETICPA CPA','ETICPA ATQ']
+// EthioTax names ETICPA where Accounting Body names ICAEW, so its list leaves the ICAEW tick out (the third
+// entry of the list above; a test pins that place): beside `ETICPA CPA` it would read as a second ETICPA tick.
+const ethioTaxQualificationOptions = [...ethiopianQualificationOptions, ...qualificationOptions.filter((_, i) => i !== 2)]
+const ETHIOPIAN_QUALIFICATIONS_NOTE = 'AABE is the Accounting and Auditing Board of Ethiopia. ETICPA is the Ethiopian Institute of Certified Public Accountants.'
 
 // A1-2: what a member is asked to confirm (the Membership Terms, clause 4.1), in the form's own short lines.
 const MEMBER_CONFIRMS = [
@@ -72,6 +79,7 @@ export default function JoinNetworkPage() {
   const contactNameRef = useRef<HTMLDivElement>(null)
   const emailRef = useRef<HTMLDivElement>(null)
   const locationRef = useRef<HTMLDivElement>(null)
+  const cityRef = useRef<HTMLDivElement>(null)
   const personCheck = useRef<PersonCheckHandle>(null)
   const [personCheckToken, setPersonCheckToken] = useState('')
   const isEthioTax = typeof window !== 'undefined' && window.location.hostname.includes('ethiotax.com')
@@ -111,7 +119,7 @@ export default function JoinNetworkPage() {
     if (applicantType === 'firm' && !form.practice_name.trim()) errors.practice_name = true
     if (!form.practice_type) errors.practice_type = true
     if (!form.contact_name.trim()) errors.contact_name = true
-    if (!form.email.trim()) errors.email = true
+    if (!isEmailShape(form.email)) errors.email = true
     if (!form.location.trim()) errors.location = true
     if (!form.about.trim()) errors.about = true
     const noCity = !city.trim()
@@ -126,6 +134,7 @@ export default function JoinNetworkPage() {
         errors.contact_name && contactNameRef,
         errors.email && emailRef,
         errors.location && locationRef,
+        noCity && cityRef,
         errors.about && aboutRef,
       ].find(Boolean) as React.RefObject<HTMLDivElement> | undefined
       if (firstError?.current) firstError.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -307,7 +316,7 @@ export default function JoinNetworkPage() {
               {/* FORM — shown only after type selected */}
               {applicantType && (
                 <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
-                  <FormErrorSummary show={Object.values(fieldErrors).some(Boolean)} attempt={errorAttempt} />
+                  <FormErrorSummary show={cityError || Object.values(fieldErrors).some(Boolean)} attempt={errorAttempt} />
 
                   {/* PRACTICE / PERSONAL DETAILS */}
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-6">
@@ -390,7 +399,7 @@ export default function JoinNetworkPage() {
                           className="w-full border rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                           style={{ borderColor: fieldErrors.location ? '#C9982A' : '' }} />
                       </div>
-                      <div>
+                      <div ref={cityRef}>
                         <label htmlFor={ids.id('city')} className="block text-sm font-semibold mb-2"
                           style={{ color: cityError ? '#88671c' : '#0C1A3D' }}>City <span aria-hidden="true">*</span></label>
                         {cityError && (
@@ -430,8 +439,9 @@ export default function JoinNetworkPage() {
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-4">
                     <h2 id={ids.id('qualifications')} className="font-display text-xl text-navy-950">Professional Qualifications</h2>
                     <p className="text-sm text-slate-500">Select all professional qualifications held by {applicantType === 'firm' ? 'your team' : 'you'}.</p>
+                    {isEthioTaxBrand && <p className="text-xs text-slate-500">{ETHIOPIAN_QUALIFICATIONS_NOTE}</p>}
                     <div role="group" aria-labelledby={ids.id('qualifications')} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {qualificationOptions.map((q) => (
+                      {(isEthioTaxBrand ? ethioTaxQualificationOptions : qualificationOptions).map((q) => (
                         <label key={q} className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                           <input type="checkbox" className="accent-gold-500" checked={qualifications.includes(q)} onChange={() => toggleQualification(q)} />
                           {q}
@@ -550,8 +560,8 @@ export default function JoinNetworkPage() {
                   {/* ABOUT */}
                   <div ref={aboutRef} className="bg-white rounded-xl border shadow-sm p-8 space-y-4 transition-all"
                     style={{ borderColor: fieldErrors.about ? '#C9982A' : '#e2e8f0' }}>
-                    <h2 id={ids.id('about')} className="font-display text-xl"
-                      style={{ color: fieldErrors.about ? '#88671c' : '#0C1A3D' }}>
+                    <h2 id={ids.id('about')} className="font-display text-xl text-navy-950"
+                      style={fieldErrors.about ? { color: '#88671c' } : undefined}>
                       {applicantType === 'firm' ? 'About Your Firm' : 'About You'} <span aria-hidden="true">*</span>
                     </h2>
                     <p className="text-sm text-slate-500">
@@ -565,8 +575,12 @@ export default function JoinNetworkPage() {
                     <textarea aria-labelledby={ids.id('about')} aria-required="true" {...fe('about')} rows={5} value={form.about} onChange={(e) => { setForm({ ...form, about: e.target.value }); if (e.target.value.trim()) setFieldErrors(prev => ({ ...prev, about: false })) }}
                       className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                       placeholder={applicantType === 'firm'
-                        ? 'e.g. We are a mid-sized accounting firm based in Johannesburg with 12 qualified professionals specialising in audit, tax, and advisory services for SMEs...'
-                        : 'e.g. I am an ACCA-qualified accountant with 8 years of experience in financial reporting and tax compliance, having worked with clients across the UK and Nigeria...'} />
+                        ? (isEthioTaxBrand
+                          ? 'e.g. We are an accounting firm based in Addis Ababa with 12 qualified professionals specialising in audit, tax, and advisory services for businesses across Ethiopia...'
+                          : 'e.g. We are a mid-sized accounting firm based in Johannesburg with 12 qualified professionals specialising in audit, tax, and advisory services for SMEs...')
+                        : (isEthioTaxBrand
+                          ? 'e.g. I am a licensed accountant with 8 years of experience in financial reporting and tax compliance, working with businesses in Addis Ababa and across Ethiopia...'
+                          : 'e.g. I am an ACCA-qualified accountant with 8 years of experience in financial reporting and tax compliance, having worked with clients across the UK and Nigeria...')} />
                   </div>
 
                   {/* WHAT MEMBERS CONFIRM (A1-2; the Membership Terms, clause 4.1) */}

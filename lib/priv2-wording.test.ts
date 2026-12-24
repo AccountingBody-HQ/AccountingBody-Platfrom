@@ -77,7 +77,8 @@ const privacy = (brand: string, site: string, et: boolean): Section[] => [
     'Newsletter: until you unsubscribe, then deleted within 30 days.',
     'Contact messages and enquiries: 24 months after our last contact.',
     'Job seeker profiles and Freelancing Pathways registrations: 24 months after your last update.',
-    'Network and contributor applications: applications we do not accept, 6 months; applications whose email address is never confirmed, 30 days.',
+    'Network and contributor applications: applications waiting for our decision, until we decide; applications we do not accept, 6 months; applications whose email address is never confirmed, 30 days.',
+    'Network members and contributors: for as long as you are a member of the network or a contributor, and then for 12 months after you leave or ask us to remove you. Records of introductions and commission: 6 years. Your name on work we have published stays as your credit unless you ask us to remove it.',
   ] },
   { id: 'your-rights', nav: 'Your rights', title: '8. Your rights', body: [
     'You can ask for a copy of your data, or ask us to correct it, delete it, restrict or object to its use, or move it. You can also withdraw consent. To leave the newsletter, use "Unsubscribe" at the bottom of every page. For anything else, use our contact form. We reply within one month.',

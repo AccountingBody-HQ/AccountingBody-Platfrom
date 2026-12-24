@@ -103,6 +103,17 @@ export function kindGetsDecisionEmail(kind: ApplicationKind): boolean {
 /** What the admin is told when a status is saved and no e-mail goes out. */
 export const PAYROLL_NO_EMAIL_NOTE = 'Status saved. No e-mail is sent for a payroll registration.'
 
+/** A1-3: the same, when the reason is an address that was never confirmed. */
+export const UNCONFIRMED_NO_EMAIL_NOTE = 'Status saved. No e-mail is sent: the applicant has not confirmed the email address.'
+
+/** A1-3: what the status route answers when an unconfirmed application is to be approved or put under review. */
+export const UNCONFIRMED_STATUS_TEXT = "This application's email address is not confirmed yet. It can be refused, not approved."
+
+/** A1-3 (owner decision D959): a member who has left. Kept 12 months from that day, then deleted (lib/data-retention.ts R8). */
+export const LEFT_STATUS = 'left'
+export const LEFT_STATUS_LABEL = 'Left the network'
+export const LEFT_ONLY_APPROVED_TEXT = 'Only an approved member can be marked as having left the network.'
+
 /** A typed website is made a link only when it is an ordinary web address. */
 export function isWebAddress(value: string | null | undefined): boolean {
   return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value.trim())
