@@ -8,7 +8,10 @@ import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { invalidProps, useFocusFirstInvalid, useFocusOnShow, useFormIds } from '@/lib/form-a11y'
 import FormErrorSummary from '@/components/FormErrorSummary'
 import PrivacyNote from '@/components/PrivacyNote'
-import { networkInviteLine, readNetworkInvite } from '@/lib/network-invite'
+import { networkInviteLine, networkJoinHref, readNetworkInvite } from '@/lib/network-invite'
+import { CONFIRM_WORDS, confirmLinkState, type ConfirmLinkState } from '@/lib/network-confirm'
+import { FORM_VERSION } from '@/lib/network-form'
+import { MEMBERSHIP_TERMS, INTRODUCTION_TERMS, termsAddress } from '@/lib/network-terms'
 
 declare global {
   interface Window {
@@ -23,6 +26,16 @@ const firmTypes = ['Accounting Firm','Audit Firm','Tax Consultancy','Bookkeeping
 const independentTypes = ['Chartered Accountant','Certified Accountant','Bookkeeper','Tax Adviser','Payroll Specialist','Financial Planner','Auditor','Management Accountant','Other']
 const specialismOptions = ['Tax Advice','Bookkeeping','Payroll','Financial Planning','Audit & Assurance','Business Advisory','Company Formation','VAT & Sales Tax','Self Assessment','Management Accounting','Financial Reporting','Forensic Accounting']
 const qualificationOptions = ['ACCA','CIMA','ICAEW / ACA','AAT','CPA','CA','SAICA','ICAP','Other']
+
+// A1-2: what a member is asked to confirm (the Membership Terms, clause 4.1), in the form's own short lines.
+const MEMBER_CONFIRMS = [
+  'that the information you gave us is true and up to date',
+  'that you hold every qualification, licence and registration your work requires in each country where you offer it',
+  'that you hold professional indemnity insurance appropriate to your services',
+  'that you are supervised for anti-money-laundering purposes where the law requires it',
+  'that no disciplinary order restricts your right to practise',
+  'whether your professional body allows you to pay a fee for introductions',
+]
 
 type ApplicantType = 'firm' | 'independent'
 
@@ -39,10 +52,17 @@ export default function JoinNetworkPage() {
   const [errorAttempt, setErrorAttempt] = useState(0)
   // What the server said went wrong, shown as it is (the site's shared messages).
   const [errorText, setErrorText] = useState('')
+  // A1-2: the city and the LinkedIn profile have boxes of their own; a payroll specialist who came from a
+  // country page registers an interest and has words of their own; the e-mail link comes back with an answer.
+  const [city, setCity] = useState('')
+  const [cityError, setCityError] = useState(false)
+  const [linkedin, setLinkedin] = useState('')
+  const [payroll, setPayroll] = useState(false)
+  const [linkState, setLinkState] = useState<ConfirmLinkState>('idle')
   const ids = useFormIds()
   // handleSubmit scrolls the first error into view itself, so focus moves without a second scroll.
   const [formRef, focusFirstInvalid] = useFocusFirstInvalid<HTMLFormElement>(true)
-  const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success')
+  const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success' || linkState !== 'idle')
   const fe = (field: keyof typeof fieldErrors) => invalidProps(fieldErrors[field], ids.errId(field))
   const empRef = useRef<HTMLDivElement>(null)
   const hiringRef = useRef<HTMLDivElement>(null)
@@ -68,8 +88,18 @@ export default function JoinNetworkPage() {
   useEffect(() => {
     setIsEthioTaxBrand(isEthioTaxBrowser(document.cookie, window.location.hostname))
     setShowStudentPointer(!isEthioTaxBrowser(document.cookie, window.location.hostname))
+    // A1-2: contributors and students apply on the contributor form; an older link is sent on to it.
+    const params = new URLSearchParams(window.location.search)
+    const interest = params.get('interest')
+    if (interest === 'contributor' || interest === 'student') {
+      window.location.replace(networkJoinHref(interest, params.get('country') ?? ''))
+      return
+    }
+    const answer = confirmLinkState(window.location.search)
+    setLinkState(answer.state)
     const found = readNetworkInvite(window.location.search)
     setInvite(found)
+    setPayroll(answer.payroll || (found !== null && interest === 'payroll-team'))
     if (found) setForm(prev => (prev.location ? prev : { ...prev, location: found.country }))
   }, [])
   const platformName = brandName(isEthioTaxBrand)
@@ -84,7 +114,9 @@ export default function JoinNetworkPage() {
     if (!form.email.trim()) errors.email = true
     if (!form.location.trim()) errors.location = true
     if (!form.about.trim()) errors.about = true
-    if (Object.keys(errors).length > 0) {
+    const noCity = !city.trim()
+    setCityError(noCity)
+    if (noCity || Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       setErrorAttempt(n => n + 1)
       // Scroll to first error in strict visual order
@@ -94,8 +126,6 @@ export default function JoinNetworkPage() {
         errors.contact_name && contactNameRef,
         errors.email && emailRef,
         errors.location && locationRef,
-        errors.open_to_employment && empRef,
-        errors.currently_hiring && hiringRef,
         errors.about && aboutRef,
       ].find(Boolean) as React.RefObject<HTMLDivElement> | undefined
       if (firstError?.current) firstError.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -114,7 +144,15 @@ export default function JoinNetworkPage() {
       const res = await fetch('/api/firms-application', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          ...payload,
+          form_version: FORM_VERSION,
+          member_kind: payroll ? 'payroll' : applicantType === 'firm' ? 'firm' : 'independent',
+          country: form.location,
+          city,
+          linkedin_url: linkedin,
+          qualifications,
+        }),
       })
       const json = await res.json()
       if (!res.ok) {
@@ -159,35 +197,53 @@ export default function JoinNetworkPage() {
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
             <a href="/firms-freelancers" className="text-white/70 hover:text-white transition-colors">Firms &amp; Freelancers</a>
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-            <span className="text-white/70">Apply to Join</span>
+            <span className="text-white/70">{payroll ? 'Register Your Interest' : 'Apply to Join'}</span>
           </nav>
           <span className="eyebrow text-gold-400 mb-4 block">{`The ${platformName} Network`}</span>
-          <h1 className="font-display text-white text-4xl md:text-5xl mb-4 leading-tight" style={{ letterSpacing: '-0.02em' }}>Apply to Join Our Network</h1>
-          <p className="text-white/60 text-xl leading-relaxed max-w-2xl">{`Every application is read by our team. Joining the ${platformName} network is free, and acceptance is not guaranteed.`}</p>
+          <h1 className="font-display text-white text-4xl md:text-5xl mb-4 leading-tight" style={{ letterSpacing: '-0.02em' }}>{payroll ? 'Register Your Interest' : 'Apply to Join Our Network'}</h1>
+          <p className="text-white/60 text-xl leading-relaxed max-w-2xl">
+            {payroll
+              ? 'Every registration is read by our team. Registering your interest is free and brings no promise of work or income.'
+              : `Every application is read by our team. Joining the ${platformName} network is free, and acceptance is not guaranteed.`}
+          </p>
         </div>
       </section>
 
       <section className="py-16 px-6">
         <div className="max-w-3xl mx-auto">
 
-          {status === 'success' ? (
+          {status === 'success' || linkState !== 'idle' ? (
             <div className="bg-white border border-slate-200 rounded-xl p-12 text-center shadow-sm">
-              <div className="w-16 h-16 rounded-full bg-teal-100 flex items-center justify-center mx-auto mb-6">
-                <svg className="w-8 h-8 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
-              </div>
-              <h2 ref={successHeading} tabIndex={-1} className="font-display text-2xl text-navy-950 mb-3">Application Received</h2>
-              <p className="text-slate-500 leading-relaxed max-w-md mx-auto">Thank you for your application. Our team will read it. We aim to review all applications within 5 working days, and you will hear from us once yours has been reviewed.</p>
-              <button onClick={() => { setStatus('idle'); setApplicantType(null); setQualifications([]); setForm({ practice_name: '', contact_name: '', email: '', phone: '', website: '', practice_type: '', location: '', years_of_experience: '', languages: '', specialisms: '', about: '', _h: '', open_to_employment: '', currently_hiring: '' }) }}
-                className="mt-6 text-sm font-medium text-navy-700 hover:text-gold-600 transition-colors">
-                Submit another application
-              </button>
+              <h2 ref={successHeading} tabIndex={-1} className="font-display text-2xl text-navy-950 mb-3">
+                {status === 'success' ? CONFIRM_WORDS.sent.heading
+                  : linkState === 'confirmed' ? CONFIRM_WORDS.confirmed.heading
+                  : linkState === 'already' ? CONFIRM_WORDS.already.heading
+                  : linkState === 'invalid' ? CONFIRM_WORDS.invalid.heading
+                  : 'Please Try Again'}
+              </h2>
+              <p className="text-slate-500 leading-relaxed max-w-md mx-auto">
+                {status === 'success' ? (payroll ? CONFIRM_WORDS.sent.payroll : CONFIRM_WORDS.sent.application)
+                  : linkState === 'confirmed' ? (payroll ? CONFIRM_WORDS.confirmed.payroll : CONFIRM_WORDS.confirmed.member)
+                  : linkState === 'already' ? CONFIRM_WORDS.already.text
+                  : linkState === 'invalid' ? CONFIRM_WORDS.invalid.text
+                  : 'Something went wrong on our side. Please click the link in your email again in a few minutes.'}
+              </p>
+              {linkState === 'invalid' && (
+                <a href="/firms-freelancers/join" className="inline-block mt-6 text-sm font-medium text-navy-700 hover:text-gold-600 transition-colors">
+                  Apply to join our network
+                </a>
+              )}
             </div>
           ) : (
             <div className="space-y-6">
 
               {invite && (
                 <p className="bg-white rounded-xl border border-gold-400 shadow-sm px-6 py-4 text-sm text-navy-950" role="status">
-                  You are applying to join: <strong className="font-semibold">{invite.label}</strong>, {invite.country}.
+                  {payroll ? (
+                    <>You are registering your interest: <strong className="font-semibold">payroll and Employer of Record (EOR)</strong> in {invite.country}.</>
+                  ) : (
+                    <>You are applying to join: <strong className="font-semibold">{invite.label}</strong>, {invite.country}.</>
+                  )}
                 </p>
               )}
 
@@ -197,7 +253,10 @@ export default function JoinNetworkPage() {
                 <p className="text-sm text-slate-500 mb-6">Please select the option that best describes your professional status. The application form will adapt accordingly.</p>
                 {/* CN-1 (D673): students have their own short form (Accounting Body only for now). */}
                 {showStudentPointer && (
-                  <p className="text-sm text-slate-600 mb-6">Are you a student? <a href="/contributors/apply" className="font-semibold text-navy-800 hover:text-navy-950 underline">Apply as a student contributor</a>.</p>
+                  <p className="text-sm text-slate-600 mb-6">
+                    Want to research and write with us instead?{' '}
+                    <a href="/contributors/apply" className="font-semibold text-navy-800 hover:text-navy-950 underline">Apply to the Contributor Network</a>.
+                  </p>
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <button
@@ -299,17 +358,50 @@ export default function JoinNetworkPage() {
                           className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent" placeholder="Optional" />
                       </div>
                       <div>
-                        <label htmlFor={ids.id('website')} className="block text-sm font-semibold text-navy-950 mb-2">{applicantType === 'firm' ? 'Firm Website' : 'LinkedIn or Website'}</label>
-                        <input id={ids.id('website')} autoComplete="url" type="url" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })}
-                          className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent" placeholder="https://" />
+                        <label htmlFor={ids.id('website')} className="block text-sm font-semibold text-navy-950 mb-2">
+                          {applicantType === 'firm' ? 'Firm Website' : 'Website'}
+                        </label>
+                        <input id={ids.id('website')} autoComplete="url" type="text" inputMode="url" value={form.website}
+                          onChange={(e) => setForm({ ...form, website: e.target.value })}
+                          className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
+                          placeholder="example.com" />
                       </div>
                     </div>
-                    <div ref={locationRef}>
-                      <label htmlFor={ids.id('location')} className="block text-sm font-semibold mb-2" style={{ color: fieldErrors.location ? '#88671c' : '#0C1A3D' }}>Location / Country <span aria-hidden="true">*</span></label>
-                      {fieldErrors.location && <p id={ids.errId('location')} className="text-xs font-semibold mb-1" style={{ color: '#88671c' }}>Please enter your location.</p>}
-                      <input id={ids.id('location')} aria-required="true" {...fe('location')} type="text" value={form.location} onChange={(e) => { setForm({ ...form, location: e.target.value }); if (e.target.value.trim()) setFieldErrors(prev => ({ ...prev, location: false })) }}
-                        className="w-full border rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent" placeholder="e.g. London, UK / Johannesburg, South Africa / New York, USA"
-                        style={{ borderColor: fieldErrors.location ? '#C9982A' : '' }} />
+                    {applicantType === 'independent' && (
+                      <div>
+                        <label htmlFor={ids.id('linkedin')} className="block text-sm font-semibold text-navy-950 mb-2">LinkedIn profile</label>
+                        <input id={ids.id('linkedin')} type="text" inputMode="url" value={linkedin} onChange={(e) => setLinkedin(e.target.value)}
+                          className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
+                          placeholder="linkedin.com/in/your-name" />
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                      <div ref={locationRef}>
+                        <label htmlFor={ids.id('location')} className="block text-sm font-semibold mb-2"
+                          style={{ color: fieldErrors.location ? '#88671c' : '#0C1A3D' }}>Country <span aria-hidden="true">*</span></label>
+                        {fieldErrors.location && (
+                          <p id={ids.errId('location')} className="text-xs font-semibold mb-1" style={{ color: '#88671c' }}>Please enter your country.</p>
+                        )}
+                        <input id={ids.id('location')} aria-required="true" autoComplete="country-name" {...fe('location')} type="text" value={form.location}
+                          onChange={(e) => {
+                            setForm({ ...form, location: e.target.value })
+                            if (e.target.value.trim()) setFieldErrors(prev => ({ ...prev, location: false }))
+                          }}
+                          className="w-full border rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
+                          style={{ borderColor: fieldErrors.location ? '#C9982A' : '' }} />
+                      </div>
+                      <div>
+                        <label htmlFor={ids.id('city')} className="block text-sm font-semibold mb-2"
+                          style={{ color: cityError ? '#88671c' : '#0C1A3D' }}>City <span aria-hidden="true">*</span></label>
+                        {cityError && (
+                          <p id={ids.errId('city')} className="text-xs font-semibold mb-1" style={{ color: '#88671c' }}>Please enter your city.</p>
+                        )}
+                        <input id={ids.id('city')} aria-required="true" autoComplete="address-level2" {...invalidProps(cityError, ids.errId('city'))}
+                          type="text" value={city}
+                          onChange={(e) => { setCity(e.target.value); if (e.target.value.trim()) setCityError(false) }}
+                          className="w-full border rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
+                          style={{ borderColor: cityError ? '#C9982A' : '' }} />
+                      </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                       <div>
@@ -351,7 +443,10 @@ export default function JoinNetworkPage() {
                   {/* SPECIALISMS */}
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-4">
                     <h2 id={ids.id('specialisms')} className="font-display text-xl text-navy-950">Service Specialisms</h2>
-                    <p className="text-sm text-slate-500">Select all service areas {applicantType === 'firm' ? 'your firm' : 'you'} can deliver. We use this to choose which customer requests to offer you as introductions.</p>
+                    <p className="text-sm text-slate-500">
+                      Select all service areas {applicantType === 'firm' ? 'your firm' : 'you'} can deliver.
+                      {!payroll && ' We use this to choose which customer requests to offer you as introductions.'}
+                    </p>
                     <div role="group" aria-labelledby={ids.id('specialisms')} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       {specialismOptions.map((s) => (
                         <label key={s} className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
@@ -381,9 +476,6 @@ export default function JoinNetworkPage() {
                           style={{ color: fieldErrors.open_to_employment ? '#88671c' : '#0C1A3D' }}>
                           Are you currently open to permanent or contract employment opportunities?
                         </p>
-                        {fieldErrors.open_to_employment && (
-                          <p id={ids.errId('open_to_employment')} className="text-xs font-semibold mb-2" style={{ color: '#88671c' }}>Please select an option to continue.</p>
-                        )}
                         <div role="radiogroup" aria-labelledby={ids.id('open_to_employment')} {...fe('open_to_employment')} className="space-y-2">
                           {[
                             { value: 'Yes — actively looking', label: 'Yes — actively looking' },
@@ -423,9 +515,6 @@ export default function JoinNetworkPage() {
                         style={{ color: fieldErrors.currently_hiring ? '#88671c' : '#0C1A3D' }}>
                         {applicantType === 'firm' ? 'Is your firm currently hiring?' : 'Are you or your contacts currently hiring?'}
                       </p>
-                      {fieldErrors.currently_hiring && (
-                        <p id={ids.errId('currently_hiring')} className="text-xs font-semibold mb-2" style={{ color: '#88671c' }}>Please select an option to continue.</p>
-                      )}
                       <div role="radiogroup" aria-labelledby={ids.id('currently_hiring')} {...fe('currently_hiring')} className="space-y-2">
                         {[
                           { value: 'Yes — actively hiring now', label: 'Yes — actively hiring now' },
@@ -480,12 +569,37 @@ export default function JoinNetworkPage() {
                         : 'e.g. I am an ACCA-qualified accountant with 8 years of experience in financial reporting and tax compliance, having worked with clients across the UK and Nigeria...'} />
                   </div>
 
+                  {/* WHAT MEMBERS CONFIRM (A1-2; the Membership Terms, clause 4.1) */}
+                  {!payroll && (
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-4">
+                      <h2 className="font-display text-xl text-navy-950">What members confirm</h2>
+                      <p className="text-sm text-slate-500">
+                        If we accept your application, we will ask you to confirm, before your membership starts and each year:
+                      </p>
+                      <ul className="list-disc pl-5 space-y-2 text-sm text-slate-700">
+                        {MEMBER_CONFIRMS.map(c => <li key={c}>{c}</li>)}
+                      </ul>
+                      <p className="text-sm text-slate-700">
+                        Membership is free. Read the{' '}
+                        <a href={termsAddress(MEMBERSHIP_TERMS)} target="_blank" rel="noopener" className="font-semibold text-navy-800 hover:text-navy-950 underline">Membership Terms</a>
+                        {' '}and the{' '}
+                        <a href={termsAddress(INTRODUCTION_TERMS)} target="_blank" rel="noopener" className="font-semibold text-navy-800 hover:text-navy-950 underline">Introduction and Commission Terms</a>.
+                      </p>
+                    </div>
+                  )}
+
                   {/* SUBMIT */}
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8">
                     <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 mb-6">
+                      {payroll ? (
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        By registering you confirm that the information you have given is true and complete. Registering your interest brings no promise of work or income.
+                      </p>
+                      ) : (
                       <p className="text-xs text-slate-500 leading-relaxed">
                         By submitting this application you confirm that the information you have given is true and complete. We may check it against public registers; our checks are for our own purposes and are not a guarantee to anyone. Submitting this form does not guarantee acceptance, and membership brings no promise of introductions, work or income.
                       </p>
+                      )}
                     </div>
                     {status === 'error' && <p role="alert" className="text-red-700 text-sm mb-4">{errorText || 'Something went wrong. Please try again.'}</p>}
                     {/* Honeypot — hidden from real users, bots fill it */}
@@ -494,7 +608,7 @@ export default function JoinNetworkPage() {
                     <PersonCheck ref={personCheck} onToken={setPersonCheckToken} />
                     <button type="submit" disabled={status === 'loading'}
                       className="w-full bg-navy-950 hover:bg-navy-900 text-white font-semibold h-12 px-6 rounded-lg flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
-                      {status === 'loading' ? 'Submitting...' : 'Submit Application'}
+                      {status === 'loading' ? 'Submitting...' : payroll ? 'Register my interest' : 'Submit Application'}
                       {status !== 'loading' && (
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
                       )}

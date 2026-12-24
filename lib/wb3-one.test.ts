@@ -33,7 +33,10 @@ describe('WB-3 the members\' pages follow the introduction model', () => {
   })
   it('the join form says what our checks are, and promises nothing', () => {
     const jf = read('app/firms-freelancers/join/page.tsx')
-    for (const t of ['{`The ${platformName} Network`}', 'Joining the ${platformName} network is free, and acceptance is not guaranteed.`}', 'our checks are for our own purposes and are not a guarantee to anyone.', 'membership brings no promise of introductions, work or income.', 'We aim to review all applications within 5 working days', 'These questions are for our recruitment service']) expect(jf, t).toContain(t)
+    for (const t of ['{`The ${platformName} Network`}', 'Joining the ${platformName} network is free, and acceptance is not guaranteed.`}', 'our checks are for our own purposes and are not a guarantee to anyone.', 'membership brings no promise of introductions, work or income.', 'These questions are for our recruitment service']) expect(jf, t).toContain(t)
+    // A1-2: the message after the e-mail link is clicked holds the review time (lib/network-confirm.ts).
+    expect(read('lib/network-confirm.ts')).toContain('We aim to review all applications within 5 working days, and you will hear from us once yours has been reviewed.')
+    expect(jf).toContain('CONFIRM_WORDS.confirmed.member')
     expect(jf).not.toContain('reserves the right to verify')
   })
   it('the country invitations do not promise work or a local team', () => {

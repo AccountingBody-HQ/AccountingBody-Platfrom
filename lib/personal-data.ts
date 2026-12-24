@@ -37,7 +37,7 @@ export const PD_SOURCES: readonly PdSource[] = [
   { table: 'help_requests', emailColumns: ['email'], label: 'Help requests', action: 'erase' },
   { table: 'contact_submissions', emailColumns: ['email'], label: 'Contact form messages', action: 'erase' },
   { table: 'email_subscribers', emailColumns: ['email'], label: 'E-mail list sign-ups (every site)', action: 'erase' },
-  { table: 'firms_applications', emailColumns: ['contact_email'], label: 'Firm and freelancer applications', action: 'erase' },
+  { table: 'firms_applications', emailColumns: ['contact_email'], label: 'Network and contributor applications', action: 'erase' },
   { table: 'job_seeker_registrations', emailColumns: ['email'], label: 'Candidate registrations', action: 'erase' },
   { table: 'employer_briefs', emailColumns: ['contact_email'], label: 'Employer briefs', action: 'erase' },
   { table: 'job_applications', emailColumns: ['applicant_email'], label: 'Job applications', action: 'erase' },

@@ -79,6 +79,7 @@ export const PUBLIC_API_SEGMENTS: readonly string[] = [
   'ingest',
   'jobs',
   'mock-exam',
+  'network-application',
   'ops-status',
   'recruitment',
   'saved-jobs',

@@ -51,6 +51,8 @@ export const NETWORK_INVITATIONS: readonly NetworkInvitation[] = [
 /** The application address for an invitation from a country page. */
 export function networkJoinHref(interest: NetworkInterest, countrySlug: string): string {
   if (interest === 'student') return `/contributors/apply?country=${encodeURIComponent(countrySlug)}`
+  // A1-2: a professional who wants to contribute applies on the contributor form too.
+  if (interest === 'contributor') return `/contributors/apply?kind=professional&country=${encodeURIComponent(countrySlug)}`
   return `/firms-freelancers/join?interest=${interest}&country=${encodeURIComponent(countrySlug)}`
 }
 

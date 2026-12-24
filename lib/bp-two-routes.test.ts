@@ -246,7 +246,7 @@ describe('Personal data route: find', () => {
     const res = await call({ action: 'find', email: EMAIL })
     expect(res.status).toBe(500)
     const data = await res.json()
-    expect(data).toEqual({ error: 'Could not read Firm and freelancer applications. Nothing was shown.' })
+    expect(data).toEqual({ error: 'Could not read Network and contributor applications. Nothing was shown.' })
   })
 
   it('a failed recycle bin read fails the find too', async () => {

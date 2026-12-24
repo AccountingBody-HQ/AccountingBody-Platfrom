@@ -260,7 +260,8 @@ const scenarios: Scenario[] = [
           ...turnstile,
         }),
       ),
-    healthy: { status: 200, body: { success: true }, emails: 2, dbRequests: 1, turnstile: 1 },
+    // A1-2: ONE e-mail, the confirmation link.
+    healthy: { status: 200, body: { success: true }, emails: 1, dbRequests: 1, turnstile: 1 },
     never: { status: 500, body: serverProblem, emails: 0, dbRequests: 1, turnstile: 1 },
   },
   {

@@ -347,7 +347,8 @@ describe('where the unsubscribe address appears', () => {
     const source = readFileSync(join(process.cwd(), 'components/layout/Footer.tsx'), 'utf8')
     const legal = /const legalLinks = \[([\s\S]*?)\]/.exec(source)?.[1] ?? ''
     const labels = Array.from(legal.matchAll(/label: '([^']+)'/g), (m) => m[1])
-    expect(labels).toEqual(['Privacy Policy', 'Terms of Service', 'Cookie Policy', 'Unsubscribe', 'Disclaimer', 'Accessibility'])
+    // A1-2 (D953): + the Membership Terms of the network, after the Terms of Service.
+    expect(labels).toEqual(['Privacy Policy', 'Terms of Service', 'Membership Terms', 'Cookie Policy', 'Unsubscribe', 'Disclaimer', 'Accessibility'])
     expect(legal).toContain("{ label: 'Unsubscribe',       href: '/unsubscribe' }")
     // One list rendered for both sites.
     expect(source.match(/legalLinks\.map/g)).toHaveLength(1)

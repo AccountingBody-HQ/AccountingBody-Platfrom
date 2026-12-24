@@ -47,7 +47,9 @@ const privacy = (brand: string, site: string, et: boolean): Section[] => [
     'Contact form: your name, e-mail, subject and message, so we can reply.',
     'Service enquiries ("Get help"): your name, e-mail, phone if you give it, the service and your message, so we can reply and quote.',
     'Newsletter: your e-mail, after you confirm it by clicking the link we send. We use it to send our weekly e-mail about study, exams and jobs.',
-    'Firms and freelancers network: your details and practice details, so we can review your application and list you.',
+    // A1-2 (D953): true of what runs — nobody is listed; contributors are named on Accounting Body.
+    'Professional network: your details and practice details, so we can review your application, confirm your membership and contact you about introductions. We do not show your contact details on any public page without your agreement.',
+    ...(et ? [] : ['Contributor Network: your contact details, country and city, your studies or work, qualifications and topics, so we can review your application and contact you about contributing.']),
     'Job seekers: your contact details, experience, the roles you want and your biography, so we can match you with roles. Please do not include health, religion or other sensitive details.',
     'Freelancing Pathways: your contact details, experience and your statement, so we can read your registration of interest and contact you about freelancing and our network. Please do not include health, religion or other sensitive details.',
     'Employers: your company, name, e-mail, phone and the role details, so we can run the search or post the job.',
@@ -75,7 +77,7 @@ const privacy = (brand: string, site: string, et: boolean): Section[] => [
     'Newsletter: until you unsubscribe, then deleted within 30 days.',
     'Contact messages and enquiries: 24 months after our last contact.',
     'Job seeker profiles and Freelancing Pathways registrations: 24 months after your last update.',
-    'Firm applications: while you are listed, plus 12 months.',
+    'Network and contributor applications: applications we do not accept, 6 months; applications whose email address is never confirmed, 30 days.',
   ] },
   { id: 'your-rights', nav: 'Your rights', title: '8. Your rights', body: [
     'You can ask for a copy of your data, or ask us to correct it, delete it, restrict or object to its use, or move it. You can also withdraw consent. To leave the newsletter, use "Unsubscribe" at the bottom of every page. For anything else, use our contact form. We reply within one month.',

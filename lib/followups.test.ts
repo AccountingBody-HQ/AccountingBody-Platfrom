@@ -293,7 +293,7 @@ const SCHEDULED: {
       status: 200,
       body: {
         pruned: 0,
-        retention: { mode: 'count', rules: Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6'].map((r) => [r, { due: 0, deleted: 0 }])) },
+        retention: { mode: 'count', rules: Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'].map((r) => [r, { due: 0, deleted: 0 }])) },
       },
     },
   },

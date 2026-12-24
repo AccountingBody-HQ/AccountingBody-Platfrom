@@ -1,0 +1,83 @@
+// components/NetworkTermsPage.tsx — one of the two documents a member of the network accepts, shown word for
+// word (A1-2; owner decision D953). The words come from lib/network-terms.ts, which a program writes from the
+// company's own documents: nothing is added to the text here. Server component; both brands (the company
+// named in clause 1.1 runs both sites). No database read, no device storage.
+import Link from 'next/link'
+import { NETWORK_TERMS, termsAddress, termsParts, type TermsDocument } from '@/lib/network-terms'
+
+function Paragraph({ text }: { text: string }) {
+  return (
+    <p className="text-slate-600 leading-relaxed text-sm">
+      {termsParts(text).map((part, i) => (part.bold ? <strong key={i} className="text-navy-950">{part.text}</strong> : part.text))}
+    </p>
+  )
+}
+
+const sectionId = (heading: string) => 'section-' + heading.split('.')[0]
+
+export default function NetworkTermsPage({ doc }: { doc: TermsDocument }) {
+  const other = NETWORK_TERMS.find(d => d.slug !== doc.slug)
+  return (
+    <>
+      <section className="relative overflow-hidden bg-navy-950 py-16 md:py-20">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[120%] h-[80%] opacity-20"
+            style={{ background: 'radial-gradient(ellipse at center top, var(--hero-glow, #3a4f9a) 0%, transparent 70%)' }} />
+        </div>
+        <div className="container-site relative z-10">
+          <span className="eyebrow text-gold-400 mb-4 block">Legal</span>
+          <h1 className="font-display text-white mb-3 leading-tight">{doc.title}</h1>
+          <p className="text-white/70 text-sm">Version {doc.version} · {doc.date}</p>
+        </div>
+      </section>
+
+      <section className="section bg-white">
+        <div className="container-site">
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-12">
+            <aside className="lg:col-span-1 hidden lg:block">
+              <div className="sticky top-8 bg-slate-50 rounded-xl border border-slate-200 p-5">
+                <p className="text-xs font-bold text-navy-950 uppercase tracking-widest mb-4">Contents</p>
+                <nav className="space-y-2">
+                  {doc.sections.map(s => (
+                    <a key={s.heading} href={`#${sectionId(s.heading)}`}
+                      className="block text-sm text-slate-500 hover:text-navy-950 transition-colors py-0.5">
+                      {s.heading}
+                    </a>
+                  ))}
+                </nav>
+              </div>
+            </aside>
+
+            <div className="lg:col-span-3">
+              {doc.intro.length > 0 && (
+                <div className="border-l-4 border-gold-400 pl-5 mb-10 space-y-3">
+                  {doc.intro.map((p, i) => <Paragraph key={i} text={p} />)}
+                </div>
+              )}
+              <div className="space-y-10">
+                {doc.sections.map(s => (
+                  <div key={s.heading} id={sectionId(s.heading)} className="scroll-mt-8">
+                    <h2 className="font-display text-xl text-navy-950 mb-4">{s.heading}</h2>
+                    <div className="space-y-3">
+                      {s.paragraphs.map((p, i) => <Paragraph key={i} text={p} />)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="bg-slate-50 border-t border-slate-200 py-8">
+        <div className="container-site flex flex-wrap gap-4 text-sm text-slate-500">
+          <span className="font-medium text-navy-950">Related:</span>
+          {other && <Link href={termsAddress(other)} className="hover:text-navy-700 transition-colors">{other.title}</Link>}
+          <Link href="/firms-freelancers/join" className="hover:text-navy-700 transition-colors">Apply to join our network</Link>
+          <Link href="/privacy-policy" className="hover:text-navy-700 transition-colors">Privacy Policy</Link>
+          <Link href="/contact" className="hover:text-navy-700 transition-colors">Contact Us</Link>
+        </div>
+      </section>
+    </>
+  )
+}

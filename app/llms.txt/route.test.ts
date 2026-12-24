@@ -136,7 +136,7 @@ describe('Accounting Body /llms.txt', () => {
     expect(headings(text)).toEqual(['# Accounting Body', '## Study by qualification', '## Practice questions', '## Mock exams', '## Free courses',
       '## Dictionary', '## Calculators', '## Jobs', '## Firms and freelancers', '## Get help', '## About and contact', '## Optional'])
     const paths = links(text).map(([, url]) => url)
-    expect(paths).toHaveLength(35) // W3-4: /glossary left out (it forwards to /dictionary)
+    expect(paths).toHaveLength(37) // W3-4: /glossary left out (it forwards to /dictionary); A1-2: + the Contributor Network and the Membership Terms
     for (const url of paths) {
       expect(url.startsWith('https://accountingbody.com/')).toBe(true)
       const path = url.slice('https://accountingbody.com'.length)

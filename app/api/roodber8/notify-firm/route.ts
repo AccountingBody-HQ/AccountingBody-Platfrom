@@ -5,7 +5,9 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { checkEmailSend } from '@/lib/email-check'
 import { escapeHtml } from '@/lib/html-escape'
-import { applicationKind, kindGetsDecisionEmail } from '@/lib/network-application'
+import { applicationKindOf, kindGetsDecisionEmail } from '@/lib/network-application'
+import { isNotYetConfirmed } from '@/lib/network-confirm'
+import { INTRODUCTION_TERMS, MEMBERSHIP_TERMS, termsAddress } from '@/lib/network-terms'
 import { NETWORK_TEAM_ADDRESS, networkDecisionMail } from '@/lib/network-emails'
 
 export const runtime = 'nodejs'
@@ -36,7 +38,7 @@ export async function POST(req: NextRequest) {
 
     const { data: app, error: fetchError } = await supabase
       .from('firms_applications')
-      .select('contact_name, contact_email, firm_name, platform, message')
+      .select('contact_name, contact_email, firm_name, platform, message, member_kind, confirm_token, confirmed_at')
       .eq('id', id)
       .single()
 
@@ -65,7 +67,11 @@ export async function POST(req: NextRequest) {
     // specialist registered an interest and gets no decision e-mail; a student
     // contributor and a contributor get the Contributor Network's own words.
     // Accounting Body only: an EthioTax application keeps the messages below.
-    const kind = applicationKind(applicationText)
+    const kind = applicationKindOf({ member_kind: app.member_kind, message: applicationText })
+    // A1-2: no e-mail goes to an address that was never confirmed.
+    if (isNotYetConfirmed(app)) return NextResponse.json({ success: true, emailed: false })
+    const termsLinks = [MEMBERSHIP_TERMS, INTRODUCTION_TERMS].map(d =>
+      `<a href="https://${brand.domain}${termsAddress(d)}" style="color:#166534;">${d.title.split(' — ')[1]}</a>`).join(' &middot; ')
     if (!isEthioTax && !kindGetsDecisionEmail(kind)) {
       return NextResponse.json({ success: true, emailed: false })
     }
@@ -91,7 +97,9 @@ export async function POST(req: NextRequest) {
       <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">We are pleased to confirm that your application to join the ${brand.name} professional network has been approved.</p>
       <div style="background:#f0fdf4;border-radius:8px;border-left:3px solid #16a34a;padding:16px 20px;margin:0 0 24px;">
         <p style="margin:0;color:#166534;font-size:14px;line-height:1.6;font-weight:600;">Welcome to the network.</p>
-        <p style="margin:8px 0 0;color:#166534;font-size:13px;line-height:1.6;">We will contact you by email with the next steps.</p>
+        <p style="margin:8px 0 0;color:#166534;font-size:13px;line-height:1.6;">Your membership is free and starts when you confirm the points in our Membership Terms;
+        we will write to you about that. Membership brings no promise of introductions, work or income.</p>
+        <p style="margin:8px 0 0;color:#166534;font-size:13px;line-height:1.6;">${termsLinks}</p>
       </div>
       <p style="color:#475569;font-size:14px;line-height:1.7;margin:0 0 28px;">If you have any questions in the meantime, simply reply to this email and we will be happy to help.</p>
       <p style="color:#475569;font-size:14px;line-height:1.7;margin:0;">We look forward to having you in the network.</p>

@@ -163,7 +163,7 @@ describe('VP-2: the card', () => {
 
   it('the badge and the block follow the status saved from the card', () => {
     expect(src).toContain('onChange?.(newStatus)')
-    expect(src).toContain("currentStatus={item.status ?? 'pending'} onChange={setStatus} />")
+    expect(src).toContain("currentStatus={item.status ?? 'pending'} onChange={setStatus} unconfirmed={unconfirmed} />")
     expect(src).toContain("{status === 'approved' && <VerificationBlock")
     expect(src).not.toContain("{item.status === 'approved' && <VerificationBlock")
   })

@@ -98,7 +98,10 @@ describe('LG-1: the approval e-mail promises only what exists', () => {
   })
 
   it('M2: the approved applicant is told one true thing about what comes next', () => {
-    expect(src.match(/We will contact you by email with the next steps\./g)).toHaveLength(1)
+    // A1-2 (D953): the agreement the sentence waited for exists and is on the site; the e-mail names it.
+    expect(src).not.toContain('We will contact you by email with the next steps.')
+    expect(src.match(/Your membership is free and starts when you confirm the points in our Membership Terms;/g)).toHaveLength(1)
+    expect(src).toContain('Membership brings no promise of introductions, work or income.</p>')
     expect(src).toContain('Welcome to the network.')
     expect(src).toContain('has been approved.')
   })

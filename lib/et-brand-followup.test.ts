@@ -143,7 +143,8 @@ describe('F4: brand-aware hero glow', () => {
     // W3-1 (D492): the study hub and subject list heroes too; 15 since W3-2 (D494): both note pages;
     // 14 since LF-1 (D501): the Articles page hero is the shared PageHeader; 13 since W3-4
     // (D505): the glossary page forwards to /dictionary (its hero is gone).
-    expect(uses).toBe(12) // W3-5 (D570): /free-courses now uses the PageHeader band (no own glow)
+    // 13 since A1-2 (D953): the terms pages of the network share one hero (components/NetworkTermsPage.tsx).
+    expect(uses).toBe(13) // W3-5 (D570): /free-courses now uses the PageHeader band (no own glow)
   })
   it('privacy policy and disclaimer use the same glow on both sites (no separate gold glow)', () => {
     for (const f of ['app/privacy-policy/page.tsx', 'app/disclaimer/page.tsx']) {

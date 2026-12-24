@@ -27,7 +27,7 @@ function labelOf(key: string): string {
 const CONTRIBUTOR_CHOICES = [labelOf('contributor')]
 const PAYROLL_CHOICES = [labelOf('payroll-team'), 'Local payroll team']
 
-const TAGGED = /(?:^|\n)\[(FIRM|INDEPENDENT|STUDENT)\][ \t]*(?:Joining: ([^(.\n]+))?/
+const TAGGED = /(?:^|\n)\[(FIRM|INDEPENDENT|STUDENT|CONTRIBUTOR)\][ \t]*(?:Joining: ([^(.\n]+))?/
 
 /**
  * The kind of an application, from the text the form sent (its "about") or
@@ -38,10 +38,61 @@ export function applicationKind(text: string | null | undefined): ApplicationKin
   const found = TAGGED.exec(typeof text === 'string' ? text : '')
   if (!found) return 'independent'
   if (`[${found[1]}]` === STUDENT_TAG) return 'student'
+  if (found[1] === 'CONTRIBUTOR') return 'contributor'
   const choice = (found[2] ?? '').trim()
   if (choice && CONTRIBUTOR_CHOICES.includes(choice)) return 'contributor'
   if (choice && PAYROLL_CHOICES.includes(choice)) return 'payroll'
   return found[1] === 'FIRM' ? 'firm' : 'independent'
+}
+
+/** What the forms store as the kind of an application (A1-2: its own column). */
+export const MEMBER_KINDS = ['firm', 'independent', 'payroll', 'student', 'professional', 'freelancer'] as const
+export type MemberKind = (typeof MEMBER_KINDS)[number]
+
+export function storedMemberKind(value: unknown): MemberKind | null {
+  return MEMBER_KINDS.find(k => k === value) ?? null
+}
+
+const KIND_OF: Record<MemberKind, ApplicationKind> = {
+  firm: 'firm',
+  independent: 'independent',
+  payroll: 'payroll',
+  student: 'student',
+  professional: 'contributor',
+  freelancer: 'contributor',
+}
+
+/** The name of each stored kind, as the admin list shows it. */
+export const MEMBER_KIND_LABEL: Record<MemberKind, string> = {
+  firm: 'Firm',
+  independent: 'Independent professional',
+  payroll: 'Payroll specialist',
+  student: 'Student contributor',
+  professional: 'Contributor (professional)',
+  freelancer: 'Contributor (freelancer)',
+}
+
+/**
+ * The kind of a stored application: its own column when it has one (A1-2),
+ * otherwise read from its text as before (an application from before A1-2).
+ */
+export function applicationKindOf(row: { member_kind?: unknown; message?: string | null }): ApplicationKind {
+  const stored = storedMemberKind(row.member_kind)
+  return stored ? KIND_OF[stored] : applicationKind(row.message)
+}
+
+/** The admin's label for a stored application. */
+export function applicationLabelOf(row: { member_kind?: unknown; message?: string | null }): string {
+  const stored = storedMemberKind(row.member_kind)
+  return stored ? MEMBER_KIND_LABEL[stored] : APPLICATION_KIND_LABEL[applicationKind(row.message)]
+}
+
+/** A typed web address with its scheme: 'linkedin.com/in/x' is taken as 'https://linkedin.com/in/x'. */
+export function webAddress(value: unknown): string | null {
+  const typed = typeof value === 'string' ? value.trim() : ''
+  if (!typed) return null
+  const full = /^https?:\/\//i.test(typed) ? typed : `https://${typed}`
+  return isWebAddress(full) && /^https?:\/\/[^/\s.]+\.[^/\s]+/i.test(full) ? full : null
 }
 
 /** A decision e-mail goes to every kind except a payroll specialist, who registered an interest and did not apply. */

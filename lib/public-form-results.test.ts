@@ -315,13 +315,12 @@ describe('contact form', () => {
 })
 
 describe('network application form', () => {
-  it('saves the application and sends both emails as before', async () => {
+  it('saves the application and sends ONE e-mail, the confirmation link (A1-2)', async () => {
     const result = await read(await firmsApplication(post('/api/firms-application', firmsForm)))
     expect(result).toEqual({ status: 200, location: null, body: { success: true } })
     expect(writes().map((r) => `${r.method} ${r.table}`)).toEqual(['POST firms_applications'])
     expect(mail.sent.map((m) => [m.to, m.subject])).toEqual([
-      ['info@accountingbody.com', 'New Network Application — Firm: Ada Lovelace'],
-      ['ada@example.com', 'We have received your application — Accounting Body'],
+      ['ada@example.com', 'Confirm your email address — Accounting Body'],
     ])
     expect(logs).toEqual([])
   })
@@ -342,13 +341,14 @@ describe('network application form', () => {
     expect(logs).toEqual(['firms application: save failed XX000'])
   })
 
-  it('still confirms a saved application when either email fails, and logs each', async () => {
+  it('asks the applicant to try again when the confirmation e-mail fails, and removes what it saved (A1-2)', async () => {
     mail.fail = () => true
     const result = await read(await firmsApplication(post('/api/firms-application', firmsForm)))
-    expect(result).toEqual({ status: 200, location: null, body: { success: true } })
+    // Without the link the applicant could never finish, so nothing is kept.
+    expect(result).toEqual({ status: 500, location: null, body: { error: SERVER_PROBLEM_TEXT } })
+    expect(writes().map((r) => `${r.method} ${r.table}`)).toEqual(['POST firms_applications', 'DELETE firms_applications'])
     expect(logs).toEqual([
-      'email: send failed (firms application team notification) application_error',
-      'email: send failed (firms application acknowledgement) application_error',
+      'email: send failed (network application confirmation) application_error',
     ])
     expectQuietLogs()
   })

@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as React from 'react'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
 ;(globalThis as { React?: typeof React }).React = React
 
@@ -20,6 +20,7 @@ vi.mock('@/lib/brand-server', () => ({ getRequestBrand: async () => ({ isEthioTa
 import ContributorsPage, { generateMetadata as contributorsMeta } from '@/app/contributors/page'
 import StudentApplyPage from '@/app/contributors/apply/page'
 import { CONTRIBUTOR_PAGE, STUDENT_TAG, STUDENT_TYPE, studentApplicationText, studentInviteCountry } from '@/lib/student-contributor'
+import { CONTRIBUTOR_KINDS } from '@/lib/contributor-form'
 import { NETWORK_INVITATIONS, networkJoinHref } from '@/lib/network-invite'
 
 const read = (p: string) => readFileSync(p, 'utf8')
@@ -30,8 +31,12 @@ describe('the Contributor Network page', () => {
     const html = renderToStaticMarkup(await ContributorsPage() as ReactElement)
     expect(html).toContain('>Contributor Network</h1>')
     for (const w of CONTRIBUTOR_PAGE.who) expect(html).toContain(`>${w.title}</h3>`)
-    expect(html.match(/href="\/contributors\/apply"/g)?.length).toBe(2)
-    expect(html.match(/href="\/firms-freelancers\/join"/g)?.length).toBe(2)
+    // A1-2 (D953): both cards and both foot buttons open the contributor form, each naming its kind;
+    // ONE line leads a qualified professional to the member form.
+    expect(html.match(/href="\/contributors\/apply\?kind=student"/g)?.length).toBe(2)
+    expect(html.match(/href="\/contributors\/apply\?kind=professional"/g)?.length).toBe(2)
+    expect(html.match(/href="\/firms-freelancers\/join"/g)?.length).toBe(1)
+    expect(html).toContain('Qualified, and want us to introduce customers to you? That is our professional network:')
     for (const s of CONTRIBUTOR_PAGE.steps) expect(html).toContain(`>${s.title}</h3>`)
     expect(html).toContain('All our study notes, practice questions and courses stay free for everyone.')
     const m = await contributorsMeta()
@@ -65,22 +70,26 @@ describe('the student application', () => {
     expect(studentInviteCountry('')).toBeNull()
   })
 
-  it('the form requires the 18-or-over tick and sends to the same route, tagged Student', () => {
-    const src = read('components/StudentApplyForm.tsx')
+  it('the form requires the 18-or-over tick and sends to the same route, tagged Student (A1-2: one form for three kinds)', () => {
+    expect(existsSync('components/StudentApplyForm.tsx')).toBe(false)
+    const src = read('components/ContributorApplyForm.tsx')
     expect(src).toContain("if (!adult) found.adult = true")
     expect(src).toContain('I confirm that I am 18 or over.')
     expect(src).toContain("fetch('/api/firms-application'")
-    expect(src).toContain('practice_type: STUDENT_TYPE')
+    expect(src).toContain("practice_type: CONTRIBUTOR_KINDS.find(k => k.value === kind)?.type ?? '',")
+    expect(CONTRIBUTOR_KINDS.map(k => [k.value, k.type])).toStrictEqual([['student', STUDENT_TYPE], ['professional', 'Professional'], ['freelancer', 'Freelancer']])
     expect(src).toContain('<PersonCheck ref={personCheck}')
-    expect(src).toContain('<PrivacyNote')
+    // The line under the button says what the details are used for, and links to the Privacy Policy.
+    expect(src).toContain('{CONTRIBUTOR_PURPOSE} See our')
+    expect(src).toContain('<Link href="/privacy-policy"')
     // No device storage.
     expect(src).not.toMatch(/localStorage|sessionStorage|document\.cookie/)
   })
 
   it('the application route names a student in the notice e-mail (A1-1: by the kind read from the text)', () => {
-    const route = read('app/api/firms-application/route.ts')
-    expect(route).toContain('const kind = applicationKind(about)')
-    expect(route).toContain('const applicantType = APPLICATION_KIND_LABEL[kind]')
+    // A1-2: the notice is built from the stored application, once its address is confirmed.
+    expect(read('lib/network-notice.ts')).toContain('const kind = applicationLabelOf(a)')
+    expect(read('app/api/network-application/confirm/route.ts')).toContain('networkTeamNotice(brand, row)')
   })
 })
 
@@ -89,7 +98,9 @@ describe('the links to it', () => {
     expect(NETWORK_INVITATIONS.map(n => n.key)).toStrictEqual(['services', 'payroll-team', 'contributor', 'student'])
     expect(NETWORK_INVITATIONS[3]).toMatchObject({ label: 'Student contributors', action: 'Apply as a student' })
     expect(networkJoinHref('student', 'ethiopia')).toBe('/contributors/apply?country=ethiopia')
-    expect(networkJoinHref('contributor', 'ethiopia')).toBe('/firms-freelancers/join?interest=contributor&country=ethiopia')
+    // A1-2: a professional who wants to contribute applies on the contributor form too.
+    expect(networkJoinHref('contributor', 'ethiopia')).toBe('/contributors/apply?kind=professional&country=ethiopia')
+    expect(networkJoinHref('payroll-team', 'ethiopia')).toBe('/firms-freelancers/join?interest=payroll-team&country=ethiopia')
     // Four cards: two by two (the long button labels never wrap).
     expect(read('app/countries/[slug]/page.tsx')).toContain('<div className="grid grid-cols-1 md:grid-cols-2 gap-5">')
   })
@@ -105,6 +116,7 @@ describe('the links to it', () => {
     const join = read('app/firms-freelancers/join/page.tsx')
     expect(join).toContain('const [showStudentPointer, setShowStudentPointer] = useState(false)')
     expect(join).toContain('setShowStudentPointer(!isEthioTaxBrowser(document.cookie, window.location.hostname))')
-    expect(join).toContain('{showStudentPointer && (\n                  <p className="text-sm text-slate-600 mb-6">Are you a student? <a href="/contributors/apply"')
+    expect(join).toContain('{showStudentPointer && (\n                  <p className="text-sm text-slate-600 mb-6">\n                    Want to research and write with us instead?')
+    expect(join).toContain('<a href="/contributors/apply" className="font-semibold text-navy-800 hover:text-navy-950 underline">Apply to the Contributor Network</a>.')
   })
 })
