@@ -554,6 +554,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0055_scholarships_delete_right.sql',
       // VP-1 (D761, D762): the verification record of a network member (not applied when committed).
       'migrations/0056_network_verification.sql',
+      // A1-2 (D951, D953): the details and the e-mail confirmation of an application (not applied when committed).
+      'migrations/0057_network_applications.sql',
     ])
   })
 

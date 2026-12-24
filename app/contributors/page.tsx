@@ -1,7 +1,7 @@
 // /contributors — the Contributor Network (CN-1; D646, D672, D673). Who can
 // join, what contributors do, what they get and how it works, with the two
-// ways to apply: students on their own short form (/contributors/apply),
-// professionals on the existing join form. Accounting Body only for now (the
+// way to apply: ONE form for students, professionals and freelancers
+// (/contributors/apply; A1-2). The member form is for introductions. Accounting Body only for now (the
 // EthioTax version is CN-4, D653): on EthioTax the address forwards (308) to
 // the home. No database read, no device storage.
 import Link from 'next/link'
@@ -66,13 +66,17 @@ export default async function ContributorsPage() {
                 <h3 className="font-display text-2xl text-navy-950 leading-snug mb-2">{w.title}</h3>
                 <p className="text-sm text-slate-600 leading-relaxed mb-6 flex-1">{w.text}</p>
                 {i === 0 ? (
-                  <Link href="/contributors/apply" className={MAIN_BUTTON}>Apply as a student</Link>
+                  <Link href="/contributors/apply?kind=student" className={MAIN_BUTTON}>Apply as a student</Link>
                 ) : (
-                  <Link href="/firms-freelancers/join" className={SECOND_BUTTON}>Apply as a professional</Link>
+                  <Link href="/contributors/apply?kind=professional" className={SECOND_BUTTON}>Apply as a professional</Link>
                 )}
               </div>
             ))}
           </div>
+          <p className="text-sm text-slate-600 leading-relaxed mt-6">
+            Qualified, and want us to introduce customers to you? That is our professional network:{' '}
+            <Link href="/firms-freelancers/join" className="font-semibold text-navy-800 hover:text-navy-950 underline">Apply to join our network</Link>.
+          </p>
         </div>
       </section>
 
@@ -116,8 +120,8 @@ export default async function ContributorsPage() {
             ))}
           </ol>
           <div className="mt-10 flex flex-col sm:flex-row gap-3">
-            <Link href="/contributors/apply" className={MAIN_BUTTON}>Apply as a student</Link>
-            <Link href="/firms-freelancers/join" className={SECOND_BUTTON}>Apply as a professional</Link>
+            <Link href="/contributors/apply?kind=student" className={MAIN_BUTTON}>Apply as a student</Link>
+            <Link href="/contributors/apply?kind=professional" className={SECOND_BUTTON}>Apply as a professional</Link>
           </div>
         </div>
       </section>

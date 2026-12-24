@@ -179,6 +179,9 @@ const HB_FILES = [
   'app/global-payroll/[slug]/layout.tsx',
   'app/firms-freelancers/page.tsx',
   'app/firms-freelancers/join/layout.tsx',
+  // A1-2 (D953): the two terms pages stand beside the join form and take their address the same way.
+  'app/firms-freelancers/membership-terms/page.tsx',
+  'app/firms-freelancers/introduction-terms/page.tsx',
 ]
 
 function nonPublicTopFolders(): string[] {
@@ -590,7 +593,8 @@ const ET_FIXED = ['', '/how-it-works', '/about-ethiotax', '/faq', '/study/eticpa
   '/study/mock-exams']
 const HB_SITEMAP = ['/get-help', '/get-help/tax-filing-compliance', '/get-help/accounting-bookkeeping', '/get-help/business-consulting',
   '/get-help/payroll-services', '/get-help/company-formation', '/get-help/audit-assurance', '/get-help/financial-planning-advisory',
-  '/firms-freelancers', '/firms-freelancers/join', '/terms']
+  '/firms-freelancers', '/firms-freelancers/join', '/terms',
+  '/firms-freelancers/membership-terms', '/firms-freelancers/introduction-terms']
 const AB_FIXED = ['/jobs', '/jobs/listings', '/study', '/study/acca', '/study/cima', '/study/aat', '/free-courses', '/practice-questions',
   '/mock-exams', '/articles', '/glossary', '/dictionary', '/calculators', '/search', '/contact', '/privacy-policy', '/cookie-policy',
   '/accessibility', '/disclaimer']

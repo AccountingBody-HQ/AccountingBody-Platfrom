@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     const accentColour   = isET ? '#C9982A' : '#C9982A'
     const disclaimer     = isET
       ? 'EthioTax · ethiotax.com. We are not affiliated with any government tax authority.'
-      : 'Accounting Body · Professional Services Network'
+      : 'Accounting Body · accountingbody.com'
 
     const sendResult = await resend.emails.send({
       from: fromAddress,

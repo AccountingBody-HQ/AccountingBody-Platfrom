@@ -119,11 +119,70 @@ function payrollReceived(b: NetworkBrand, to: string, name: string): NetworkMail
   }
 }
 
+const CONFIRM_THANKS: Record<ApplicationKind, (b: NetworkBrand) => string> = {
+  student: () => 'Thank you for applying to the Contributor Network',
+  contributor: () => 'Thank you for applying to the Contributor Network',
+  payroll: () => 'Thank you for registering your interest in working with us on payroll',
+  firm: b => `Thank you for applying to join the ${b.name} network`,
+  independent: b => `Thank you for applying to join the ${b.name} network`,
+}
+
+/**
+ * A1-2: the FIRST e-mail of every application, on both brands. It carries the link that confirms the
+ * address; nothing else is sent, and the team is not told, until the link is clicked.
+ */
+export function networkConfirmMail(
+  kind: ApplicationKind, b: NetworkBrand, to: string, firstName: string, confirmUrl: string,
+): NetworkMail {
+  const done = kind === 'payroll' ? 'Your registration is complete only once you do.' : 'Your application is complete only once you do.'
+  return {
+    from: `${b.name} <${DECISION_SENDER}>`,
+    to,
+    subject: `Confirm your email address — ${b.name}`,
+    html: [
+      top(b, 'Confirm your email address.'),
+      `<p style="${P15}">${CONFIRM_THANKS[kind](b)}, ${escapeHtml(firstName)}.</p>`,
+      `<p style="${P15}">Please confirm your email address by clicking the button below. ${done}</p>`,
+      `<a href="${escapeHtml(confirmUrl)}" style="display:inline-block;background:${b.color};color:#fff;font-weight:700;`,
+      'font-size:14px;padding:14px 28px;border-radius:8px;text-decoration:none;">Confirm my email address &rarr;</a>',
+      '<p style="color:#94a3b8;font-size:13px;margin:32px 0 0;">',
+      `If you did not apply to ${b.name}, you can safely ignore this email.</p>`,
+      bottom(b, kind === 'student' || kind === 'contributor' ? 'Contributor Network' : kind === 'payroll' ? 'Global Payroll' : 'Professional Services Network', false),
+    ].join(''),
+  }
+}
+
 /** The e-mail sent when the form is received, or null for a firm or an independent professional. */
 export function networkReceivedMail(kind: ApplicationKind, b: NetworkBrand, to: string, name: string): NetworkMail | null {
   if (kind === 'student' || kind === 'contributor') return contributorReceived(b, to, name, kind)
   if (kind === 'payroll') return payrollReceived(b, to, name)
   return null
+}
+
+// A1-2: the acknowledgement of a firm and of an independent professional, and of every EthioTax application.
+// The words are the ones the public route sent before A1-2 (the owner's decisions D913 and D806), built here
+// because it is now sent when the address is confirmed.
+export function memberReceivedMail(b: NetworkBrand, to: string, name: string): NetworkMail {
+  return {
+    from: `${b.name} <${NETWORK_TEAM_ADDRESS}>`,
+    to,
+    subject: `We have received your application — ${b.name}`,
+    html: [
+      top(b, 'Application received.'),
+      dear(name),
+      `<p style="${P15}">Thank you for applying to join the ${b.name} professional network. `,
+      'We have received your application and our team will review it carefully.</p>',
+      '<div style="background:#f8fafc;border-radius:8px;border-left:3px solid #C9982A;',
+      'padding:16px 20px;margin:0 0 24px;">',
+      '<p style="margin:0;color:#475569;font-size:13px;line-height:1.6;">',
+      'We aim to review all applications within 5 working days. ',
+      'You will hear from us once your application has been assessed.</p></div>',
+      `<p style="${P14}margin:0 0 28px;">`,
+      'If you have any questions in the meantime, simply reply to this email.</p>',
+      button(`https://${b.domain}/firms-freelancers`, 'Learn more'),
+      bottom(b, 'Professional Services Network', false),
+    ].join(''),
+  }
 }
 
 // 3. The admin accepted a student contributor or a contributor.

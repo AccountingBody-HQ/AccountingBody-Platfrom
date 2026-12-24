@@ -136,10 +136,12 @@ describe('the country page', () => {
       expect(html).toContain(`href="${href}"`)
     expect(html).toContain('href="/mock-exams"')
     // The invitations open the existing application with the choice and the country (D643);
-    // CN-1 (D673): students apply on their own short form.
+    // CN-1 (D673): students apply on their own form; A1-2 (D953): so does a professional who contributes.
     for (const n of NETWORK_INVITATIONS) expect(html).toContain(n.key === 'student'
       ? 'href="/contributors/apply?country=united-kingdom"'
-      : `href="/firms-freelancers/join?interest=${n.key}&amp;country=united-kingdom"`)
+      : n.key === 'contributor'
+        ? 'href="/contributors/apply?kind=professional&amp;country=united-kingdom"'
+        : `href="/firms-freelancers/join?interest=${n.key}&amp;country=united-kingdom"`)
     const m = await countryMeta({ params: Promise.resolve({ slug: 'united-kingdom' }) })
     expect(m.alternates?.canonical).toBe('https://accountingbody.com/countries/united-kingdom')
     expect(m.title).toBe('United Kingdom Country Guide')
@@ -247,8 +249,9 @@ describe('the network invitation (D643): the existing application, nothing new s
     expect(join).toContain("about: `[${applicantType === 'firm' ? 'FIRM' : 'INDEPENDENT'}] ${networkInviteLine(invite)}Qualifications:")
     expect(join).toContain('readNetworkInvite(window.location.search)')
     expect(join).toContain('You are applying to join:')
-    // A1-1: the route reads the tag, and the choice after it, in one place.
-    expect(read('app/api/firms-application/route.ts')).toContain('const kind = applicationKind(about)')
+    // A1-2: the form also posts the kind, which is stored in its own column; the text is kept for the admin.
+    expect(join).toContain("member_kind: payroll ? 'payroll' : applicantType === 'firm' ? 'firm' : 'independent',")
+    expect(read('lib/network-form.ts')).toContain('?? FROM_TEXT[applicationKind(about)]')
   })
 })
 

@@ -63,7 +63,9 @@ function abSections(c: LlmsCounts, mockExams: MockExams, qualifications: Qualifi
     ]],
     ['Firms and freelancers', [
       ['Firms and freelancers', '/firms-freelancers', 'a network of accounting firms and freelancers'],
-      ['Apply to join', '/firms-freelancers/join', 'for firms and freelancers'],
+      ['Apply to join', '/firms-freelancers/join', 'for firms and independent professionals'],
+      ['Contributor Network', '/contributors', 'for students, professionals and freelancers who research and write with us'],
+      ['Membership terms', '/firms-freelancers/membership-terms'],
       ['Freelancing pathways', '/freelancing-pathways', 'for accountants starting to freelance'],
     ]],
     ['Get help', [

@@ -2,7 +2,9 @@
 import { useState, useRef } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Trash2, Loader2, ChevronDown, Globe } from 'lucide-react'
-import { APPLICATION_KIND_LABEL, PAYROLL_NO_EMAIL_NOTE, applicationKind, isWebAddress } from '@/lib/network-application'
+import { PAYROLL_NO_EMAIL_NOTE, applicationLabelOf, isWebAddress } from '@/lib/network-application'
+import { isNotYetConfirmed } from '@/lib/network-confirm'
+import { NOT_CONFIRMED_LABEL, applicationReplySubject } from '@/lib/network-admin'
 import {
   VERIFICATION_WORDS as VW, VERIFIED_BODY_MAX, VERIFIED_EVIDENCE_MAX, dayLabel, londonDay, recheckDay, verificationState,
 } from '@/lib/network-verification'
@@ -35,9 +37,11 @@ interface StatusBadgeProps {
   currentStatus: string
   /** Called with the new status once it is saved. */
   onChange?: (status: string) => void
+  /** A1-2: an application whose address is not yet confirmed can be refused, not approved. */
+  unconfirmed?: boolean
 }
 
-export function StatusBadge({ id, table, currentStatus, onChange }: StatusBadgeProps) {
+export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = false }: StatusBadgeProps) {
   const [status, setStatus]   = useState(currentStatus ?? 'open')
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState(false)
@@ -45,7 +49,7 @@ export function StatusBadge({ id, table, currentStatus, onChange }: StatusBadgeP
   const [toast, setToast]     = useState<{ msg: string; ok: boolean } | null>(null)
   const [dropPos, setDropPos] = useState({ top: 0, left: 0 })
   const btnRef = useRef<HTMLButtonElement>(null)
-  const options = STATUS_OPTIONS[table] ?? []
+  const options = (STATUS_OPTIONS[table] ?? []).filter(o => !unconfirmed || o === 'pending' || o === 'rejected')
   const style   = error ? STATUS_STYLE.error : (STATUS_STYLE[status] ?? STATUS_STYLE.open)
 
   function openDropdown() {
@@ -386,6 +390,16 @@ interface FirmApplicationCardProps {
     languages?: string
     notes?: string
     created_at?: string
+    member_kind?: string | null
+    country?: string | null
+    city?: string | null
+    whatsapp?: string | null
+    linkedin_url?: string | null
+    expertise?: string[] | null
+    current_work?: string | null
+    availability?: string | null
+    confirm_token?: string | null
+    confirmed_at?: string | null
   }
 }
 
@@ -492,7 +506,14 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
   // A1-1: an application from a country page has "Joining: ... ." between the tag and the qualifications.
   const qualsMatch = msg.match(/\[(FIRM|INDEPENDENT)\]\s*(?:Joining: [^.]*\.\s*)?Qualifications:\s*([^.]+)/)
   const qualsText = qualsMatch ? qualsMatch[2].trim() : null
-  const kindLabel = APPLICATION_KIND_LABEL[applicationKind(msg)]
+  // A1-2: the kind from its own column, else from the text; the details the forms now store.
+  const kindLabel = applicationLabelOf(item)
+  const unconfirmed = isNotYetConfirmed(item)
+  const details: [string, string][] = ([
+    ['WhatsApp', item.whatsapp ?? ''],
+    ['Studies or work', item.current_work ?? ''],
+    ['Time', item.availability ?? ''],
+  ] as [string, string][]).filter(([, value]) => value)
   const aboutText = msg
     .replace(/Location: [^\n]+\n?/g, '')
     .replace(/Specialisms: [^\n]+\n?/g, '')
@@ -530,7 +551,13 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
               ? <span className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ background: 'rgba(26,71,49,0.3)', color: '#34d399', border: '1px solid rgba(26,71,49,0.6)' }}>ET</span>
               : <span className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ background: 'rgba(37,99,235,0.15)', color: '#93c5fd', border: '1px solid rgba(37,99,235,0.5)' }}>AB</span>
             }
-            <StatusBadge id={item.id} table="firms_applications" currentStatus={item.status ?? 'pending'} onChange={setStatus} />
+            {unconfirmed && (
+              <span className="text-xs font-bold px-2 py-0.5 rounded-lg" data-not-confirmed
+                style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)' }}>
+                {NOT_CONFIRMED_LABEL}
+              </span>
+            )}
+            <StatusBadge id={item.id} table="firms_applications" currentStatus={item.status ?? 'pending'} onChange={setStatus} unconfirmed={unconfirmed} />
             {verifyState !== 'none' && (
               <span className="text-xs font-bold px-2 py-0.5 rounded-lg"
                 style={{ background: VERIFY_BADGE[verifyState].bg, color: VERIFY_BADGE[verifyState].color, border: `1px solid ${VERIFY_BADGE[verifyState].border}` }}>
@@ -548,7 +575,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
 
         {/* Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          <ReplyButton email={item.contact_email ?? ''} name={item.contact_name} subject={'Re: Your application — ' + (item.firm_name ?? '')} platform={item.platform} />
+          <ReplyButton email={item.contact_email ?? ''} name={item.contact_name} subject={applicationReplySubject(item)} platform={item.platform} />
           <DeleteButton id={item.id} table="firms_applications" />
           <button
             onClick={() => setExpanded(e => !e)}
@@ -578,6 +605,20 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
                 <p className="text-sm" style={{ color: '#cbd5e1' }}>
                   {[item.years_of_experience, item.languages].filter(Boolean).join(' · ')}
                 </p>
+              </div>
+            )}
+            {details.map(([label, value]) => (
+              <div key={label}>
+                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#475569' }}>{label}</p>
+                <p className="text-sm" style={{ color: '#cbd5e1' }}>{value}</p>
+              </div>
+            ))}
+            {item.linkedin_url && (
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#475569' }}>LinkedIn</p>
+                {isWebAddress(item.linkedin_url)
+                  ? <a href={item.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-sm hover:opacity-80" style={{ color: '#60a5fa' }}>{item.linkedin_url}</a>
+                  : <p className="text-sm" style={{ color: '#cbd5e1' }}>{item.linkedin_url}</p>}
               </div>
             )}
             {item.contact_phone && (

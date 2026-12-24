@@ -84,6 +84,7 @@ const socialLinks = [
 const legalLinks = [
   { label: 'Privacy Policy',    href: '/privacy-policy' },
   { label: 'Terms of Service',  href: '/terms' },
+  { label: 'Membership Terms',  href: '/firms-freelancers/membership-terms' },
   { label: 'Cookie Policy',     href: '/cookie-policy' },
   { label: 'Unsubscribe',       href: '/unsubscribe' },
   { label: 'Disclaimer',        href: '/disclaimer' },

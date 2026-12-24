@@ -92,6 +92,8 @@ export async function GET() {
     url('/firms-freelancers/join',                 0.65, 'monthly'),
     // Legal
     url('/terms',                                  0.3,  'yearly'),
+    url('/firms-freelancers/membership-terms',     0.3,  'yearly'),
+    url('/firms-freelancers/introduction-terms',   0.3,  'yearly'),
   ]
 
   const supabase = getServerSupabase('publicRead')

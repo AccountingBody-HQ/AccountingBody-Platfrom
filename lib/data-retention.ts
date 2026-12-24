@@ -17,6 +17,10 @@
 //   verified_at and reviewed_at as a stand-in.
 // - R6 admin_recycle_bin: expires_at in the past (the bin's own rule,
 //   lib/recycle-bin.ts purgeExpired, now also run daily)
+// - R7 firms_applications: an application whose e-mail address was never
+//   confirmed (it has a link token and no confirmation time) and that was
+//   made more than 30 days ago (A1-2; the owner's decision D953). An
+//   application from before A1-2 has no token and is never matched.
 //
 // Not here: pending newsletter sign-ups and saved jobs (their own crons),
 // unverified candidates and unconfirmed employer briefs (database jobs), and
@@ -41,6 +45,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BIN_TABLE, errorCode, purgeExpired } from './recycle-bin'
+import { UNCONFIRMED_DAYS } from './network-confirm'
 
 export const BATCH_SIZE = 500
 export const PART_SIZE = 100
@@ -49,7 +54,7 @@ export const TIME_BUDGET_MS = 40_000
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export type RetentionRuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6'
+export type RetentionRuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7'
 export type DataRetentionMode = 'count' | 'on'
 
 type Period = { months: number } | { days: number } | { expired: true }
@@ -68,10 +73,15 @@ export type RetentionRule = {
   id: RetentionRuleId
   table: string
   status?: string
+  /** One more condition, as a PostgREST filter that every matched row must meet. */
+  only?: string
   date: DateTest
   period: Period
   deletes: boolean
 }
+
+// R7: a link token and no confirmation time.
+export const UNCONFIRMED_ONLY = 'and(confirm_token.not.is.null,confirmed_at.is.null)'
 
 // R1 and R2: the dates that count as contact with the person.
 const LAST_CONTACT_COLUMNS = ['created_at', 'updated_at', 'resolved_at'] as const
@@ -115,6 +125,14 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     deletes: false,
   },
   { id: 'R6', table: BIN_TABLE, date: { kind: 'before', column: 'expires_at' }, period: { expired: true }, deletes: true },
+  {
+    id: 'R7',
+    table: 'firms_applications',
+    only: UNCONFIRMED_ONLY,
+    date: { kind: 'before', column: 'created_at' },
+    period: { days: UNCONFIRMED_DAYS },
+    deletes: true,
+  },
 ]
 
 export function dataRetentionMode(value: string | undefined): DataRetentionMode {
@@ -174,6 +192,7 @@ type RuleFilterable = {
 export function applyRuleFilter<Q>(query: Q, rule: RetentionRule, cutoff: string): Q {
   let q = query as unknown as RuleFilterable
   if (rule.status) q = q.eq('status', rule.status)
+  if (rule.only) q = q.or(rule.only)
   const orFilter = dateOrFilter(rule, cutoff)
   if (orFilter) q = q.or(orFilter)
   else if (rule.date.kind === 'before') q = q.lt(rule.date.column, cutoff)

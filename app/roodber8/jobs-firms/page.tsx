@@ -7,6 +7,7 @@ import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { FirmApplicationCard } from '@/components/roodber8/AdminActions'
 import { Building2, Search } from 'lucide-react'
 import { VERIFICATION_WORDS, londonDay, verificationState } from '@/lib/network-verification'
+import { EARLIER_KIND, countryChoices, kindChoices, notConfirmedCount, waitingLine } from '@/lib/network-admin'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,7 +48,15 @@ function PlatformBadges({ platform }: { platform: unknown }) {
   )
 }
 
-async function getJobsAndFirms(filters: { safeSearch?: string; status?: string; platform?: string }) {
+// A1-2: one more choice (a kind or a country) is added to the address, keeping the others.
+function filterHref(current: Record<string, string>, key: string, value: string) {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries({ ...current, [key]: current[key] === value ? '' : value })) if (v) params.set(k, v)
+  const qs = params.toString()
+  return qs ? `/roodber8/jobs-firms?${qs}` : '/roodber8/jobs-firms'
+}
+
+async function getJobsAndFirms(filters: { safeSearch?: string; status?: string; platform?: string; kind?: string; country?: string }) {
   noStore()
   const supabase = getServerSupabase('admin')
   let firmsQuery = supabase.from('firms_applications').select('*').order('created_at', { ascending: false })
@@ -56,9 +65,14 @@ async function getJobsAndFirms(filters: { safeSearch?: string; status?: string; 
   else if (filters.status) firmsQuery = firmsQuery.eq('status', filters.status)
   if (filters.safeSearch) firmsQuery = firmsQuery.or(`firm_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%`)
   if (filters.platform) firmsQuery = firmsQuery.eq('platform', filters.platform)
+  // A1-2: the kind and the country have columns of their own.
+  if (filters.kind === EARLIER_KIND) firmsQuery = firmsQuery.is('member_kind', null)
+  else if (filters.kind) firmsQuery = firmsQuery.eq('member_kind', filters.kind)
+  if (filters.country) firmsQuery = firmsQuery.eq('country', filters.country)
   // VP-2: the tiles count the whole list for this search and site, whatever status is chosen,
   // so "Verified" still means something under "Approved, not verified".
-  let statsQuery = supabase.from('firms_applications').select('status, verified_on')
+  let statsQuery = supabase.from('firms_applications')
+    .select('status, verified_on, member_kind, country, created_at, confirm_token, confirmed_at')
   if (filters.safeSearch) statsQuery = statsQuery.or(`firm_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%`)
   if (filters.platform) statsQuery = statsQuery.eq('platform', filters.platform)
   const [{ data: firmsApplications }, { data: statRows, error: statsError }] = await Promise.all([firmsQuery, statsQuery])
@@ -73,14 +87,19 @@ async function getJobsAndFirms(filters: { safeSearch?: string; status?: string; 
 export default async function JobsFirmsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; status?: string; platform?: string }>
+  searchParams: Promise<{ search?: string; status?: string; platform?: string; kind?: string; country?: string }>
 }) {
   await requireAdmin()
   const sp         = await searchParams
   const safeSearch = (sp.search ?? '').replace(/[,()]/g, '')
   const status     = sp.status ?? ''
   const platform   = sp.platform ?? ''
-  const { firmsApplications, statRows } = await getJobsAndFirms({ safeSearch, status, platform })
+  const kind       = sp.kind ?? ''
+  const country    = (sp.country ?? '').slice(0, 80)
+  const { firmsApplications, statRows } = await getJobsAndFirms({ safeSearch, status, platform, kind, country })
+  const chosen = { search: safeSearch, status, platform, kind, country }
+  const waitingNote = waitingLine(statRows)
+  const unconfirmed = notConfirmedCount(statRows)
 
   const today = londonDay()
   const pendingCount  = statRows.filter((f: any) => f.status === 'pending' || !f.status).length
@@ -137,6 +156,11 @@ export default async function JobsFirmsPage({
         ))}
       </div>
 
+      {/* A1-2: the e-mails promise a reply; a reply happens only when someone sets the status. */}
+      <p className="text-sm font-semibold mb-6" data-waiting-line style={{ color: '#fbbf24' }}>
+        {waitingNote}{unconfirmed > 0 ? ` · ${unconfirmed} not yet confirmed by e-mail` : ''}
+      </p>
+
       {/* Filter bar */}
       <div className="rounded-2xl border p-4 mb-6 flex flex-col gap-3"
         style={{ background: '#0d1424', borderColor: '#1a2238' }}>
@@ -149,8 +173,22 @@ export default async function JobsFirmsPage({
             </Link>
           ))}
         </div>
+        {[{ key: 'kind', choices: kindChoices(statRows), now: kind }, { key: 'country', choices: countryChoices(statRows), now: country }].map(group => (
+          group.choices.length > 0 && (
+            <div key={group.key} className="flex items-center gap-1 flex-wrap">
+              {group.choices.map(c => (
+                <Link key={c.value} href={filterHref(chosen, group.key, c.value)}
+                  style={group.now === c.value ? SEGMENT_ACTIVE : SEGMENT_INACTIVE}>
+                  {c.label} ({c.count})
+                </Link>
+              ))}
+            </div>
+          )
+        ))}
         <form method="GET" className="flex items-center gap-3 flex-wrap flex-1">
           <input type="hidden" name="platform" value={platform} />
+          <input type="hidden" name="kind" value={kind} />
+          <input type="hidden" name="country" value={country} />
           <div className="flex items-center gap-2 flex-1 min-w-48 rounded-xl px-3 py-2"
             style={{ background: '#111827', border: '1px solid #1f2937' }}>
             <Search size={13} style={{ color: '#475569' }} />
@@ -172,7 +210,7 @@ export default async function JobsFirmsPage({
             style={{ background: '#0C1A3D', color: '#ffffff', border: '1px solid #C9982A' }}>
             Filter
           </button>
-          {(safeSearch || status || platform) && (
+          {(safeSearch || status || platform || kind || country) && (
             <a href="/roodber8/jobs-firms" className="text-xs font-semibold" style={{ color: '#475569' }}>Clear</a>
           )}
         </form>

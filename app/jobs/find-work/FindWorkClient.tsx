@@ -307,7 +307,7 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
                     </>}
                     {status === 'already' && <>
                       <h2 className="font-display text-2xl mb-3" style={{ color: brand }}>Already Verified</h2>
-                      <p className="text-slate-500 leading-relaxed max-w-md mx-auto">Your email address has already been verified. Your profile is with our team for review.</p>
+                      <p className="text-slate-500 leading-relaxed max-w-md mx-auto">Your email address has already been verified.</p>
                     </>}
                     {status === 'invalid' && <>
                       <h2 className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>Invalid Link</h2>

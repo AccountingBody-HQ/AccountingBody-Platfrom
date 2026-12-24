@@ -63,8 +63,14 @@ const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<
     db.inserted.push(...(Array.isArray(body) ? body : [body]))
     return new Response(null, { status: 201 })
   }
-  const id = (url.searchParams.get('id') ?? '').replace('eq.', '')
-  const found = db.rows.filter(r => r.id === id)
+  // A1-2: a row is looked up by its id (the admin) or by its link token (the confirmation route).
+  const key = url.searchParams.has('confirm_token') ? 'confirm_token' : 'id'
+  const wanted = (url.searchParams.get(key) ?? '').replace('eq.', '')
+  const found = db.rows.filter(r => r[key] === wanted)
+  if ((init?.method ?? 'GET').toUpperCase() === 'PATCH') {
+    for (const r of found) Object.assign(r, JSON.parse(String(init?.body)))
+    return new Response(null, { status: 204 })
+  }
   if (found.length === 1) return json(found[0])
   return json({ message: 'no single row', code: 'PGRST116', details: null, hint: null }, 406)
 }
@@ -255,23 +261,33 @@ const apply = (about: string, extra: Row = {}, headers: Record<string, string> =
     headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.7', ...headers },
   }))
 
+// A1-2: the application is answered with the confirmation link; the notice and the acknowledgement follow the click.
+async function applyAndConfirm(about: string, extra: Row = {}, headers: Record<string, string> = {}) {
+  const res = await apply(about, extra, headers)
+  if (res.status !== 200) return res
+  db.rows = [{ id: 'n1', ...db.inserted[db.inserted.length - 1] }]
+  const { GET } = await import('@/app/api/network-application/confirm/route')
+  return GET(new NextRequest(`${SITE}/api/network-application/confirm?token=${db.rows[0].confirm_token}`))
+}
+
 describe('A1-1 the application route', () => {
   const CASES: [string, string, string, string, string][] = [
     ['[STUDENT] Joining: Student contributors (Kenya). Course: C.', 'Student contributor',
       'We have received your application — Accounting Body', 'as a student contributor', 'Contributor Network'],
-    ['[FIRM] Joining: Experts and contributors (Kenya). Qualifications: . Hi', 'Contributor',
+    ['[FIRM] Joining: Experts and contributors (Kenya). Qualifications: . Hi', 'Contributor (professional)',
       'We have received your application — Accounting Body', 'as a contributor', 'Contributor Network'],
     ['[INDEPENDENT] Joining: Payroll specialists (Kenya). Qualifications: . Hi', 'Payroll specialist',
       'We have received your registration — Accounting Body', 'registering your interest in working with us on payroll', 'Global Payroll'],
   ]
   it.each(CASES)('%s', async (about, label, subject, words, area) => {
-    expect((await apply(about)).status).toBe(200)
+    expect((await applyAndConfirm(about)).status).toBe(307)
     expect(db.inserted).toHaveLength(1)
-    expect(mail.sent).toHaveLength(2)
-    expect(mail.sent[0].subject).toBe(`New Network Application — ${label}: Ada Lovelace`)
-    expect(mail.sent[0].html).toContain(`font-weight:600;">${label}</span>`)
-    expect([mail.sent[1].to, mail.sent[1].subject]).toStrictEqual(['ada@example.com', subject])
-    const t = text(mail.sent[1].html)
+    expect(mail.sent).toHaveLength(3)
+    expect([mail.sent[0].to, mail.sent[0].subject]).toStrictEqual(['ada@example.com', 'Confirm your email address — Accounting Body'])
+    expect(mail.sent[1].subject).toBe(`New Network Application — ${label}: Ada Lovelace`)
+    expect(mail.sent[1].html).toContain(`font-weight:600;">${label}</span>`)
+    expect([mail.sent[2].to, mail.sent[2].subject]).toStrictEqual(['ada@example.com', subject])
+    const t = text(mail.sent[2].html)
     expect(t).toContain(words)
     expect(t).toContain(`Accounting Body &middot; ${area}`)
     expect(t).not.toMatch(/professional network|5 working days|Professional Services Network/)
@@ -283,32 +299,38 @@ describe('A1-1 the application route', () => {
       ['[INDEPENDENT] Qualifications: AAT. A bookkeeper.', 'Independent professional'],
     ]) {
       mail.sent.length = 0
-      await apply(about)
-      expect(mail.sent[0].subject).toBe(`New Network Application — ${label}: Ada Lovelace`)
-      const t = text(mail.sent[1].html)
+      await applyAndConfirm(about)
+      expect(mail.sent[1].subject).toBe(`New Network Application — ${label}: Ada Lovelace`)
+      const t = text(mail.sent[2].html)
       expect(t).toContain('Thank you for applying to join the Accounting Body professional network.')
       expect(t).toContain('We aim to review all applications within 5 working days.')
-      expect(t).toContain('Accounting Body · Professional Services Network')
+      expect(t).toContain('Accounting Body &middot; Professional Services Network')
     }
   })
 
   it('on EthioTax every kind keeps the acknowledgement it has today', async () => {
-    await apply('[STUDENT] Joining: Student contributors (Kenya).', {}, { 'x-et-platform': 'ethiotax' })
-    expect(mail.sent[0].subject).toBe('New Network Application — Student contributor: Ada Lovelace')
-    expect(text(mail.sent[1].html)).toContain('Thank you for applying to join the EthioTax professional network.')
+    await applyAndConfirm('[STUDENT] Joining: Student contributors (Kenya).', {}, { 'x-et-platform': 'ethiotax' })
+    expect(mail.sent[0].subject).toBe('Confirm your email address — EthioTax')
+    expect(mail.sent[1].subject).toBe('New Network Application — Student contributor: Ada Lovelace')
+    expect(text(mail.sent[2].html)).toContain('Thank you for applying to join the EthioTax professional network.')
   })
 
   it('shows a typed website as a link only when it is a web address, and logs codes only', async () => {
-    await apply('[FIRM] Hi', { website: 'https://example.com/?a=1&b=2' })
-    expect(mail.sent[0].html).toContain('<a href="https://example.com/?a=1&amp;b=2" style="color:#0C1A3D;font-size:14px;">')
+    await applyAndConfirm('[FIRM] Hi', { website: 'https://example.com/?a=1&b=2' })
+    expect(mail.sent[1].html).toContain('<a href="https://example.com/?a=1&amp;b=2" style="color:#0C1A3D;font-size:14px;">')
     mail.sent.length = 0
-    await apply('[FIRM] Hi', { website: 'javascript:alert(1)' })
-    expect(mail.sent[0].html).not.toContain('href="javascript:')
-    expect(mail.sent[0].html).toContain('<span style="color:#0C1A3D;font-size:14px;">javascript:alert(1)</span>')
-    const route = read('app', 'api', 'firms-application', 'route.ts')
+    db.inserted = []
+    // A1-2: an address that is not a web address is refused at the door; nothing is saved or sent.
+    const refused = await apply('[FIRM] Hi', { website: 'javascript:alert(1)' })
+    expect(refused.status).toBe(400)
+    expect(await refused.json()).toStrictEqual({ error: 'Please enter a web address like example.com or https://example.com.' })
+    expect([db.inserted, mail.sent]).toStrictEqual([[], []])
+    const route = read('app', 'api', 'network-application', 'confirm', 'route.ts')
     expect(route).toContain("console.error('Notification email error:', errorCode(emailErr))")
     expect(route).toContain("console.error('Acknowledgment email error:', errorCode(emailErr))")
-    expect(route).not.toMatch(/console\.error\([^)]*, emailErr\)/)
+    for (const file of [route, read('app', 'api', 'firms-application', 'route.ts')]) {
+      expect(file).not.toMatch(/console\.error\([^)]*, (emailErr|error|err)\)/)
+    }
   })
 })
 
@@ -363,7 +385,10 @@ describe('A1-1 the decision e-mail', () => {
       await decide('rejected')
       const [yes, no] = mail.sent
       expect(yes.subject).toBe('Your application has been approved — Accounting Body')
-      expect(text(yes.html)).toContain('We will contact you by email with the next steps.')
+      // A1-2 (D953): the approval names the Membership Terms, which are now on the site.
+      expect(text(yes.html)).toContain('Your membership is free and starts when you confirm the points in our Membership Terms; we will write to you about that.')
+      expect(yes.html).toContain('href="https://accountingbody.com/firms-freelancers/membership-terms"')
+      expect(yes.html).toContain('href="https://accountingbody.com/firms-freelancers/introduction-terms"')
       expect(text(yes.html)).toContain('We look forward to having you in the network. The Accounting Body Team')
       expect(text(yes.html)).not.toContain('working with you')
       expect(text(no.html)).toContain('This decision is not a reflection of your professional standing. You are welcome to reapply')
@@ -414,7 +439,9 @@ describe('A1-1 the reply e-mail', () => {
     expect(m.html).toContain(`white-space:pre-line;">Line one\n${MARKUP_SHOWN}</div>`)
     expect(m.html).not.toContain('<b>O')
     expect(m.replyTo).toBe('info@accountingbody.com')
-    expect(m.html).toContain('Accounting Body · Professional Services Network')
+    // A1-2 (D953): a reply goes to anyone who wrote to us, so its foot names the site, not the network.
+    expect(m.html).toContain('Accounting Body · accountingbody.com')
+    expect(m.html).not.toContain('Professional Services Network')
   })
 
   it('EthioTax: the foot names the site and no longer calls it a consulting platform (D884)', async () => {
@@ -435,8 +462,8 @@ describe('A1-1 the reply e-mail', () => {
 // ---- The pages and the admin screens
 describe('A1-1 the pages', () => {
   const joinPage = read('app', 'firms-freelancers', 'join', 'page.tsx')
-  // The six fields that must be filled; the two recruitment questions are not among them.
-  const JOIN_REQUIRED = 6
+  // The seven fields that must be filled (A1-2: the city has a box of its own); the two recruitment questions are not among them.
+  const JOIN_REQUIRED = 7
 
   it('the join form: its words', () => {
     expect(joinPage).toContain('I am applying as</h2>')
@@ -469,7 +496,8 @@ describe('A1-1 the admin screens', () => {
   const card = read('components', folder, 'AdminActions.tsx')
 
   it('each application shows its kind, and a payroll registration says no e-mail went', () => {
-    expect(card).toContain('const kindLabel = APPLICATION_KIND_LABEL[applicationKind(msg)]')
+    // A1-2: the kind comes from its own column when the application has one, else from the text.
+    expect(card).toContain('const kindLabel = applicationLabelOf(item)')
     expect(card).toContain('data-kind-badge')
     expect(card).toContain('{kindLabel}')
     expect(card).toContain('const sent = notifyRes.ok ? await notifyRes.json().catch(() => null) : null')
