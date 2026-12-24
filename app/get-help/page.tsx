@@ -180,7 +180,7 @@ export default async function GetHelpPage() {
                 <span className="text-green-200">Get Help</span>
               </nav>
               <h1 className="font-display text-white text-4xl md:text-5xl mb-6">
-                Find the right professional,<br />through EthioTax
+                Find a professional,<br />or use our own services
               </h1>
               <p className="text-green-100 text-xl max-w-3xl mb-4">
                 Tell us what you need. We introduce you to an independent accountant, tax adviser, auditor or business adviser. The introduction is free, and your agreement is with the professional.
@@ -375,7 +375,7 @@ export default async function GetHelpPage() {
           <div className="max-w-3xl">
             <span className="eyebrow text-gold-400 mb-5 block">Accounting Body — Get Help</span>
             <h1 className="font-display text-white text-4xl md:text-5xl lg:text-6xl mb-6 leading-tight" style={{ letterSpacing: '-0.02em' }}>
-              Find the right professional,<br />through Accounting Body
+              Find a professional,<br />or use our own services
             </h1>
             <p className="text-white/60 text-xl leading-relaxed mb-4 max-w-2xl">
               Tell us what you need. We introduce you to an independent accountant, tax adviser, auditor or business adviser in our network. The introduction is free, and your agreement is with the professional.

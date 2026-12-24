@@ -741,6 +741,56 @@ describe('visitor text appears as plain text in emails', () => {
     expect(mail.sent[1].subject).toBe(`[AB<I>] New candidate verified — <b>O'Neil</b> Smith — ${SPECIAL}`)
   })
 
+  it('WB-3c: a Freelancing Pathways registration gets its own first e-mail and link', async () => {
+    await jobSeekerApply(
+      post('/api/recruitment/job-seeker-apply', {
+        full_name: `<b>O'Neil</b> Smith`, email: 'ada@example.com', location_city: 'London', professional_role: 'Accountant', qualification: 'ACCA',
+        years_experience: '5', employment_status: 'Employed full-time', biography: 'Experienced accountant.', terms_agreed: true, data_consent: true,
+        pathway: 'freelancing-pathways', ...turnstile,
+      }),
+    )
+    expect(mail.sent).toHaveLength(1)
+    expect(htmlOf(0)).toContain('Thank you for registering your interest in freelancing, &lt;b&gt;O&#39;Neil&lt;/b&gt;.')
+    expect(htmlOf(0)).toContain('Freelancing Pathways</p>')
+    expect(htmlOf(0)).not.toMatch(/Candidate|finance recruitment|working days|suitable role/)
+    expect(htmlOf(0)).toMatch(/verify-email\?token=[0-9a-z]+&from=freelancing-pathways"/)
+    expect(db.tables.job_seeker_registrations.map((r) => r.pathway)).toEqual(['freelancing-pathways'])
+  })
+
+  it('WB-3c: any other pathway value is stored as a job seeker\'s', async () => {
+    await jobSeekerApply(
+      post('/api/recruitment/job-seeker-apply', {
+        full_name: 'Ada Smith', email: 'ada@example.com', location_city: 'London', professional_role: 'Accountant', qualification: 'ACCA',
+        years_experience: '5', employment_status: 'Employed', biography: 'Experienced accountant.', terms_agreed: true, data_consent: true,
+        pathway: SPECIAL, ...turnstile,
+      }),
+    )
+    expect(db.tables.job_seeker_registrations.map((r) => r.pathway)).toEqual(['direct'])
+    expect(htmlOf(0)).toContain('Candidate Registration</p>')
+    expect(htmlOf(0)).toMatch(/verify-email\?token=[0-9a-z]+"/)
+  })
+
+  it('WB-3c: the link of a Freelancing Pathways registration sends its own two e-mails and opens its own page', async () => {
+    db.tables.job_seeker_registrations = [
+      { id: 'r1', verification_token: 'vt1', status: 'pending_verification', platform: 'et', pathway: 'freelancing-pathways', full_name: `<b>O'Neil</b> Smith`, email: 'ada@example.com',
+        phone: null, location_city: SPECIAL, location_country: null, linkedin_url: null, professional_role: 'Accountant', qualification: 'ACCA', years_experience: '5',
+        employment_status: 'Employed full-time', biography: SPECIAL, created_at: '2026-05-01T00:00:00Z' },
+    ]
+    const response = await verifyEmail(get('/api/recruitment/verify-email?token=vt1&from=freelancing-pathways'))
+    expect(response.headers.get('location')).toBe('https://ethiotax.com/freelancing-pathways?verified=true#register')
+    expect(mail.sent).toHaveLength(2)
+    expect(htmlOf(0)).toContain('Your registration of interest is complete. We read every registration and may contact you.')
+    expect(htmlOf(0)).not.toMatch(/Candidate|recruitment|working days|suitable role|for review/)
+    expect(mail.sent[1].subject).toBe(`[ET] New Freelancing Pathways registration — <b>O'Neil</b> Smith — Accountant`)
+    expect(htmlOf(1)).toContain('New Freelancing Pathways registration, email confirmed.')
+    expect(htmlOf(1)).not.toContain('Salary Expectation')
+    expect(htmlOf(1)).not.toContain(RAW_MARKUP)
+    expect(db.tables.job_seeker_registrations[0].status).toBe('pending_review')
+    // a second click, and a link that is not known, open the same page
+    expect((await verifyEmail(get('/api/recruitment/verify-email?token=vt1&from=freelancing-pathways'))).headers.get('location')).toMatch(/\/freelancing-pathways\?verified=invalid#register$/)
+    expect((await verifyEmail(get('/api/recruitment/verify-email?token=nope'))).headers.get('location')).toMatch(/\/jobs\/find-work\?verified=invalid$/)
+  })
+
   it('hiring brief confirmed emails', async () => {
     db.tables.employer_briefs = [
       {

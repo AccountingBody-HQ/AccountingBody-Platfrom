@@ -75,6 +75,8 @@ const NOTE = 'We use these details only to deal with your request. See our Priva
 const CONTACT_AND_FOOTER = 'See how we use your details in our Privacy Policy.'
 const TICK = 'I have read the Privacy Policy. I understand you will share my profile with an employer only after telling me.'
 const HINT = 'Please do not include health, religion or other sensitive details.'
+// WB-3c: the Freelancing Pathways form has a tick of its own.
+const FP_TICK = 'I have read the Privacy Policy. I understand you will use my details to read my registration and to contact me about freelancing and your network.'
 const FORMS_REMOVED = [
   'By submitting this form you agree to our',
   'By subscribing you agree to our',
@@ -145,7 +147,7 @@ describe('PRIV-3 S6: form wording', () => {
   it('both job-seeker forms (one label and hint for both brands)', () => {
     for (const f of ['app/jobs/find-work/FindWorkClient.tsx', 'app/freelancing-pathways/FreelancingPathwaysClient.tsx']) {
       const flat = read(f).replace(/\{' '\}\s*/g, ' ').replace(/<Link [^>]*>([^<]*)<\/Link>/g, '$1').replace(/\s+/g, ' ')
-      expect(count(flat, TICK), f).toBe(1)
+      expect(count(flat, f.includes('freelancing-pathways') ? FP_TICK : TICK), f).toBe(1)
       expect(count(flat, HINT), f).toBe(1)
     }
   })

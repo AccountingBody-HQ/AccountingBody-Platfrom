@@ -7,14 +7,20 @@ import { escapeHtml, withoutLineBreaks } from "@/lib/html-escape"
 import { reportServerError } from "@/lib/report-error"
 import { getAdminPath } from "@/lib/middleware-logic"
 import { errorCode } from "@/lib/recycle-bin"
+import { FREELANCING_PATHWAY, isFreelancingPathway, verifyLandingPath } from "@/lib/freelancing-pathway"
+import { freelancingConfirmedMail, freelancingTeamMail } from "@/lib/freelancing-emails"
 
 export async function GET(req: NextRequest) {
   try {
     const supabase = getServerSupabase("publicWrite")
     const resend = new Resend(process.env.RESEND_API_KEY)
 
+    // The link of a Freelancing Pathways registration names its form; once the
+    // registration is read, the registration itself decides.
+    const named = req.nextUrl.searchParams.get("from") === FREELANCING_PATHWAY
+
     const token = req.nextUrl.searchParams.get("token")
-    if (!token) return NextResponse.redirect(new URL("/jobs/find-work?verified=invalid", req.url))
+    if (!token) return NextResponse.redirect(new URL(verifyLandingPath(named, "invalid"), req.url))
 
     const lookup = checkRead(
       await supabase
@@ -27,11 +33,12 @@ export async function GET(req: NextRequest) {
     )
 
     // Not looked up: the visitor is asked to try the same link again.
-    if (!lookup.ok) return NextResponse.redirect(new URL("/jobs/find-work?verified=error", req.url))
+    if (!lookup.ok) return NextResponse.redirect(new URL(verifyLandingPath(named, "error"), req.url))
     const data = lookup.data
 
-    if (!data) return NextResponse.redirect(new URL("/jobs/find-work?verified=invalid", req.url))
-    if (data.status !== "pending_verification") return NextResponse.redirect(new URL("/jobs/find-work?verified=already", req.url))
+    if (!data) return NextResponse.redirect(new URL(verifyLandingPath(named, "invalid"), req.url))
+    const freelancing = isFreelancingPathway(data.pathway)
+    if (data.status !== "pending_verification") return NextResponse.redirect(new URL(verifyLandingPath(freelancing, "already"), req.url))
 
     const { error: updateError } = await supabase
       .from("job_seeker_registrations")
@@ -42,7 +49,7 @@ export async function GET(req: NextRequest) {
     // same link again, and no "confirmed" email goes out.
     if (updateError) {
       console.error("verify email: update failed", updateError.code || "no-code")
-      return NextResponse.redirect(new URL("/jobs/find-work?verified=error", req.url))
+      return NextResponse.redirect(new URL(verifyLandingPath(freelancing, "error"), req.url))
     }
 
     const isET = data.platform === "et"
@@ -50,6 +57,10 @@ export async function GET(req: NextRequest) {
     const brandColor = isET ? "#1A4731" : "#0C1A3D"
     const baseUrl = isET ? "https://ethiotax.com" : "https://accountingbody.com"
     const firstName = data.full_name.split(" ")[0]
+    // A Freelancing Pathways registration has words of its own, to the person and to the team.
+    const brand = { platformName, brandColor, baseUrl }
+    const freelancingMail = freelancing ? freelancingConfirmedMail(brand, data.email, firstName) : null
+    const freelancingNotice = freelancing ? freelancingTeamMail(brand, data) : null
 
     const roleTypes = Array.isArray(data.role_types) ? data.role_types.join(", ") : (data.role_types ?? "Not specified")
     const jurisdictions = Array.isArray(data.jurisdictions) ? data.jurisdictions.join(", ") : (data.jurisdictions ?? "Not specified")
@@ -58,7 +69,7 @@ export async function GET(req: NextRequest) {
     // The registration is verified, so the two emails below only acknowledge
     // it; a failed send is logged and the visitor still sees success.
     // 1. Branded confirmation email to candidate
-    const candidateResult = await resend.emails.send({
+    const candidateResult = await resend.emails.send(freelancingMail ?? {
       from: `${platformName} <noreply@accountingbody.com>`,
       to:   data.email,
       subject: `Registration confirmed \u2014 ${platformName}`,
@@ -67,7 +78,7 @@ export async function GET(req: NextRequest) {
     checkEmailSend(candidateResult, "job seeker verified acknowledgement")
 
     // 2. Branded admin notification with full candidate details
-    const teamResult = await resend.emails.send({
+    const teamResult = await resend.emails.send(freelancingNotice ?? {
       from: `${platformName} <noreply@accountingbody.com>`,
       to:   "info@accountingbody.com",
       subject: `[${withoutLineBreaks(data.platform.toUpperCase())}] New candidate verified \u2014 ${withoutLineBreaks(data.full_name)} \u2014 ${withoutLineBreaks(data.professional_role)}`,
@@ -75,11 +86,11 @@ export async function GET(req: NextRequest) {
     })
     checkEmailSend(teamResult, "job seeker verified team notification")
 
-    return NextResponse.redirect(new URL("/jobs/find-work?verified=true", baseUrl))
+    return NextResponse.redirect(new URL(verifyLandingPath(freelancing, "true"), baseUrl))
 
   } catch (err) {
     console.error("Verify email error:", errorCode(err))
     reportServerError("email verify failed", err, { area: "public" })
-    return NextResponse.redirect(new URL("/jobs/find-work?verified=error", req.url))
+    return NextResponse.redirect(new URL(verifyLandingPath(req.nextUrl.searchParams.get("from") === FREELANCING_PATHWAY, "error"), req.url))
   }
 }

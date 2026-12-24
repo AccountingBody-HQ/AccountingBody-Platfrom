@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
+import { FREELANCING_NO_EMAIL_NOTE, isFreelancingPathway } from '@/lib/freelancing-pathway'
 
 interface CandidateActionButtonsProps {
   id: string
@@ -9,9 +10,10 @@ interface CandidateActionButtonsProps {
   email: string
   name: string
   platform: string
+  pathway?: string | null
 }
 
-export function CandidateActionButtons({ id, currentStatus, email, name, platform }: CandidateActionButtonsProps) {
+export function CandidateActionButtons({ id, currentStatus, email, name, platform, pathway }: CandidateActionButtonsProps) {
   const [status, setStatus] = useState(currentStatus)
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
@@ -33,6 +35,13 @@ export function CandidateActionButtons({ id, currentStatus, email, name, platfor
       })
       if (!res.ok) throw new Error('Status update failed')
 
+      // A registration of interest gets no approval or decision e-mail.
+      if (isFreelancingPathway(pathway)) {
+        setStatus(newStatus)
+        setToast({ msg: '✓ Status updated. ' + FREELANCING_NO_EMAIL_NOTE, ok: true })
+        return
+      }
+
       const emailRes = await adminFetch('/api/roodber8/notify-candidate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -50,7 +59,7 @@ export function CandidateActionButtons({ id, currentStatus, email, name, platfor
       setToast({ msg: '✗ Update failed', ok: false })
     } finally {
       setLoading(false)
-      setTimeout(() => setToast(null), 3000)
+      setTimeout(() => setToast(null), isFreelancingPathway(pathway) ? 8000 : 3000)
     }
   }
 

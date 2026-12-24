@@ -16,7 +16,7 @@ describe('WB-3b the five sentences', () => {
   it('Freelancing Pathways promises no contact and no review', () => {
     const fp = read('app/freelancing-pathways/FreelancingPathwaysClient.tsx')
     expect(fp).toContain('>Register your interest. We read every registration and may contact you. No commitment required.</p>')
-    expect(fp).toContain('your registration is not complete until you do.</p>')
+    expect(fp).toContain('Your registration of interest is complete only once you do.</p>') // WB-3c
     for (const old of ['our team will be in touch', 'will not be reviewed until you do']) expect(fp, old).not.toContain(old)
   })
   it('the EthioTax home heading names both kinds of help', () => {
