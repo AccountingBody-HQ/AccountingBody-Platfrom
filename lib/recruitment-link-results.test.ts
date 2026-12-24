@@ -419,7 +419,7 @@ describe('job-seeker verify link', () => {
     expect(writes()[0]).toMatchObject({
       method: 'PATCH',
       table: 'job_seeker_registrations',
-      body: { status: 'pending_review', verified_at: '2026-06-01T09:00:00.000Z', verification_token: null },
+      body: { status: 'pending_review', verified_at: '2026-06-01T09:00:00.000Z' },
     })
     expect(registrations()[0].status).toBe('pending_review')
     expect(mail.sent.map((m) => m.to)).toEqual(['ada@example.com', 'info@accountingbody.com'])

@@ -42,7 +42,9 @@ export async function GET(req: NextRequest) {
 
     const { error: updateError } = await supabase
       .from("job_seeker_registrations")
-      .update({ status: "pending_review", verified_at: new Date().toISOString(), verification_token: null })
+      // A1-1: the link token is kept, so a second click finds the registration
+      // and says "already confirmed" instead of "invalid link".
+      .update({ status: "pending_review", verified_at: new Date().toISOString() })
       .eq("id", data.id)
 
     // Not saved: the token still works, so the visitor is asked to try the

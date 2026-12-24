@@ -4,6 +4,9 @@ import { Resend } from 'resend'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { checkEmailSend } from '@/lib/email-check'
+import { escapeHtml } from '@/lib/html-escape'
+import { applicationKind, kindGetsDecisionEmail } from '@/lib/network-application'
+import { NETWORK_TEAM_ADDRESS, networkDecisionMail } from '@/lib/network-emails'
 
 export const runtime = 'nodejs'
 
@@ -33,7 +36,7 @@ export async function POST(req: NextRequest) {
 
     const { data: app, error: fetchError } = await supabase
       .from('firms_applications')
-      .select('contact_name, contact_email, firm_name, platform')
+      .select('contact_name, contact_email, firm_name, platform, message')
       .eq('id', id)
       .single()
 
@@ -41,7 +44,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Application not found' }, { status: 404 })
     }
 
-    const { contact_name, contact_email, firm_name, platform } = app
+    const { contact_email, platform, message: applicationText } = app
+    // Typed by the applicant on the public form: shown as plain text.
+    const contact_name = escapeHtml(app.contact_name ?? '')
+    const firm_name = escapeHtml(app.firm_name ?? '')
 
     if (!contact_email) {
       return NextResponse.json({ error: 'No email address on record' }, { status: 400 })
@@ -55,10 +61,22 @@ export async function POST(req: NextRequest) {
     const displayName = firm_name || contact_name || 'Applicant'
     const resend = new Resend(process.env.RESEND_API_KEY)
 
+    // A1-1: the application's own text says what kind it is. A payroll
+    // specialist registered an interest and gets no decision e-mail; a student
+    // contributor and a contributor get the Contributor Network's own words.
+    // Accounting Body only: an EthioTax application keeps the messages below.
+    const kind = applicationKind(applicationText)
+    if (!isEthioTax && !kindGetsDecisionEmail(kind)) {
+      return NextResponse.json({ success: true, emailed: false })
+    }
+    const plainName = app.contact_name || app.firm_name || 'Applicant'
+    const kindMail = isEthioTax ? null : networkDecisionMail(kind, status, brand, contact_email, plainName)
+
     if (status === 'approved') {
-      const sendResult = await resend.emails.send({
+      const sendResult = await resend.emails.send(kindMail ?? {
         from: `${brand.name} <noreply@accountingbody.com>`,
         to: contact_email,
+        replyTo: NETWORK_TEAM_ADDRESS,
         subject: `Your application has been approved — ${brand.name}`,
         html: `<!DOCTYPE html>
 <html>
@@ -76,7 +94,7 @@ export async function POST(req: NextRequest) {
         <p style="margin:8px 0 0;color:#166534;font-size:13px;line-height:1.6;">We will contact you by email with the next steps.</p>
       </div>
       <p style="color:#475569;font-size:14px;line-height:1.7;margin:0 0 28px;">If you have any questions in the meantime, simply reply to this email and we will be happy to help.</p>
-      <p style="color:#475569;font-size:14px;line-height:1.7;margin:0;">We look forward to working with you.</p>
+      <p style="color:#475569;font-size:14px;line-height:1.7;margin:0;">We look forward to having you in the network.</p>
       <p style="color:#475569;font-size:14px;line-height:1.7;margin:4px 0 0;font-weight:600;">The ${brand.name} Team</p>
     </div>
     <div style="padding:20px 40px;border-top:1px solid #e2e8f0;">
@@ -92,9 +110,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (status === 'rejected') {
-      const sendResult = await resend.emails.send({
+      const sendResult = await resend.emails.send(kindMail ?? {
         from: `${brand.name} <noreply@accountingbody.com>`,
         to: contact_email,
+        replyTo: NETWORK_TEAM_ADDRESS,
         subject: `Update on your application — ${brand.name}`,
         html: `<!DOCTYPE html>
 <html>
@@ -107,7 +126,7 @@ export async function POST(req: NextRequest) {
     <div style="padding:32px 40px;">
       <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Dear ${contact_name || displayName},</p>
       <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">Thank you for taking the time to apply to join the ${brand.name} professional network. We have carefully reviewed your application.</p>
-      <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 24px;">After consideration, we are unable to proceed with your application at this time. This decision is not a reflection of your professional standing — we review all applications against the current needs and capacity of the network.</p>
+      <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 24px;">After consideration, we are unable to proceed with your application at this time. This decision is not a reflection of your professional standing.</p>
       <div style="background:#f8fafc;border-radius:8px;border-left:3px solid #C9982A;padding:16px 20px;margin:0 0 24px;">
         <p style="margin:0;color:#475569;font-size:13px;line-height:1.6;">You are welcome to reapply in the future if circumstances change. If you would like feedback on your application, please reply to this email.</p>
       </div>

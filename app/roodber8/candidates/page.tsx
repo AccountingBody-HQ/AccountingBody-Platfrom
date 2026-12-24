@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { DeleteButton, ReplyButton } from '@/components/roodber8/AdminActions'
+import { candidateReplySubject } from '@/lib/freelancing-pathway'
 import { Users, Search } from 'lucide-react'
 import { CandidateActionButtons } from '@/components/roodber8/CandidateActions'
 
@@ -230,7 +231,7 @@ export default async function CandidatesPage({
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <ReplyButton email={c.email} subject={'Re: Candidate Registration — ' + c.full_name} platform={c.platform} />
+                      <ReplyButton email={c.email} subject={candidateReplySubject(c.pathway, c.full_name)} platform={c.platform} />
                       <CandidateActionButtons id={c.id} currentStatus={c.status} email={c.email} name={c.full_name} platform={c.platform} pathway={c.pathway} />
                       <DeleteButton id={c.id} table="job_seeker_registrations" />
                     </div>

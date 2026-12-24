@@ -786,8 +786,9 @@ describe('visitor text appears as plain text in emails', () => {
     expect(htmlOf(1)).not.toContain('Salary Expectation')
     expect(htmlOf(1)).not.toContain(RAW_MARKUP)
     expect(db.tables.job_seeker_registrations[0].status).toBe('pending_review')
-    // a second click, and a link that is not known, open the same page
-    expect((await verifyEmail(get('/api/recruitment/verify-email?token=vt1&from=freelancing-pathways'))).headers.get('location')).toMatch(/\/freelancing-pathways\?verified=invalid#register$/)
+    // A1-1: a second click finds the registration and says so; a link that is not known is still invalid
+    expect((await verifyEmail(get('/api/recruitment/verify-email?token=vt1&from=freelancing-pathways'))).headers.get('location')).toMatch(/\/freelancing-pathways\?verified=already#register$/)
+    expect(mail.sent).toHaveLength(2)
     expect((await verifyEmail(get('/api/recruitment/verify-email?token=nope'))).headers.get('location')).toMatch(/\/jobs\/find-work\?verified=invalid$/)
   })
 

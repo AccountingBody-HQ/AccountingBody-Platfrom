@@ -47,11 +47,11 @@ export function freelancingVerifyEmailHtml(b: FreelancingBrand, firstName: strin
     head(b, 'Confirm your email address.'),
     '<div style="padding:32px 40px;">',
     `<p style="${P}margin:0 0 16px;">Thank you for registering your interest in freelancing, ${escapeHtml(firstName)}.</p>`,
-    `<p style="${P}margin:0 0 28px;">Please verify your email address by clicking the button below. `,
+    `<p style="${P}margin:0 0 28px;">Please confirm your email address by clicking the button below. `,
     'Your registration of interest is complete only once you do. We read every registration and may contact you. ',
     'Registering your interest does not guarantee work or income.</p>',
     `<a href="${verifyUrl}" style="display:inline-block;background:${b.brandColor};color:#fff;font-weight:700;font-size:14px;`,
-    'padding:14px 28px;border-radius:8px;text-decoration:none;">Verify my email address &rarr;</a>',
+    'padding:14px 28px;border-radius:8px;text-decoration:none;">Confirm my email address &rarr;</a>',
     '<p style="color:#94a3b8;font-size:13px;margin-top:32px;">',
     `If you did not register with ${b.platformName}, you can safely ignore this email.</p></div>`,
     foot(b),
@@ -63,7 +63,7 @@ export function freelancingConfirmedEmailHtml(b: FreelancingBrand, firstName: st
   return [
     head(b, 'Email confirmed.'),
     '<div style="padding:32px 40px;">',
-    `<p style="${P}margin:0 0 16px;">Thank you, ${escapeHtml(firstName)}. Your email address has been verified successfully.</p>`,
+    `<p style="${P}margin:0 0 16px;">Thank you, ${escapeHtml(firstName)}. Your email address has been confirmed.</p>`,
     `<p style="${P}margin:0 0 16px;">Your registration of interest is complete. We read every registration and may contact you.</p>`,
     `<p style="${P}margin:0 0 28px;">Registering your interest does not guarantee work or income. `,
     'We use your details only to read your registration and to contact you about freelancing and our network.</p>',
@@ -140,7 +140,7 @@ export function freelancingVerifyMail(b: FreelancingBrand, to: string, firstName
   return {
     from: `${b.platformName} <${SENDER}>`,
     to,
-    subject: `Verify your email address — ${b.platformName}`,
+    subject: `Confirm your email address — ${b.platformName}`,
     html: freelancingVerifyEmailHtml(b, firstName, verifyUrl),
   }
 }

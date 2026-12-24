@@ -247,7 +247,8 @@ describe('the network invitation (D643): the existing application, nothing new s
     expect(join).toContain("about: `[${applicantType === 'firm' ? 'FIRM' : 'INDEPENDENT'}] ${networkInviteLine(invite)}Qualifications:")
     expect(join).toContain('readNetworkInvite(window.location.search)')
     expect(join).toContain('You are applying to join:')
-    expect(read('app/api/firms-application/route.ts')).toContain("about.startsWith('[FIRM]')")
+    // A1-1: the route reads the tag, and the choice after it, in one place.
+    expect(read('app/api/firms-application/route.ts')).toContain('const kind = applicationKind(about)')
   })
 })
 

@@ -7,6 +7,8 @@ import { verifyHumanCheck } from '@/lib/turnstile-verify'
 import { escapeHtml, withoutLineBreaks } from '@/lib/html-escape'
 import { reportServerError } from '@/lib/report-error'
 import { errorCode } from '@/lib/recycle-bin'
+import { APPLICATION_KIND_LABEL, applicationKind, isWebAddress } from '@/lib/network-application'
+import { networkReceivedMail } from '@/lib/network-emails'
 
 export async function POST(req: NextRequest) {
   const resend = new Resend(process.env.RESEND_API_KEY)
@@ -66,7 +68,17 @@ export async function POST(req: NextRequest) {
 
     // Parse applicant type from about field prefix
     // CN-1 (D673): the student form sends the same fields, tagged [STUDENT].
-    const applicantType = about.startsWith('[FIRM]') ? 'Firm' : about.startsWith('[STUDENT]') ? 'Student' : 'Independent Professional'
+    // A1-1: the same text also says whether a country page's invitation was used.
+    const kind = applicationKind(about)
+    const applicantType = APPLICATION_KIND_LABEL[kind]
+    // A student, a contributor and a payroll specialist have an acknowledgement
+    // of their own (Accounting Body only); null keeps the message below.
+    const kindMail = isEthioTax ? null : networkReceivedMail(kind, brand, email, contact_name)
+    // A typed website is a link only when it is an ordinary web address.
+    const siteText = escapeHtml(website)
+    const siteCell = isWebAddress(website)
+      ? `<a href="${siteText}" style="color:#0C1A3D;font-size:14px;">${siteText}</a>`
+      : `<span style="color:#0C1A3D;font-size:14px;">${siteText}</span>`
 
     // Send notification to team — non-blocking: the application is saved, so
     // a failed send is logged and the visitor still sees success.
@@ -170,7 +182,7 @@ export async function POST(req: NextRequest) {
                     <span style="color:#94a3b8;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Website</span>
                   </td>
                   <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
-                    <a href="${escapeHtml(website)}" style="color:#0C1A3D;font-size:14px;">${escapeHtml(website)}</a>
+                    ${siteCell}
                   </td>
                 </tr>` : ''}
                 <tr>
@@ -191,10 +203,10 @@ export async function POST(req: NextRequest) {
         </html>
       `,
       replyTo: email,
-    }), 'firms application team notification') } catch (emailErr) { console.error('Notification email error:', emailErr) }
+    }), 'firms application team notification') } catch (emailErr) { console.error('Notification email error:', errorCode(emailErr)) }
 
     // Send acknowledgment to applicant — non-blocking (logged on failure)
-    try { checkEmailSend(await resend.emails.send({
+    try { checkEmailSend(await resend.emails.send(kindMail ?? {
       from: `${brand.name} <${brand.email}>`,
       to: email,
       subject: `We have received your application — ${brand.name}`,
@@ -226,7 +238,7 @@ export async function POST(req: NextRequest) {
         </body>
         </html>
       `,
-    }), 'firms application acknowledgement') } catch (emailErr) { console.error('Acknowledgment email error:', emailErr) }
+    }), 'firms application acknowledgement') } catch (emailErr) { console.error('Acknowledgment email error:', errorCode(emailErr)) }
 
     return NextResponse.json({ success: true })
   } catch (error) {

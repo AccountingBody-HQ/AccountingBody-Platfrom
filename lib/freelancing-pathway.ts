@@ -41,4 +41,11 @@ export function freelancingLinkState(search: string): FreelancingLinkState {
   return 'idle'
 }
 
+// The subject of the admin's reply to a registration, by the form it came from.
+export function candidateReplySubject(pathway: unknown, fullName: string): string {
+  return isFreelancingPathway(pathway)
+    ? `Re: Your Freelancing Pathways registration — ${fullName}`
+    : `Re: Candidate Registration — ${fullName}`
+}
+
 export const FREELANCING_NO_EMAIL_NOTE = 'No e-mail is sent for a Freelancing Pathways registration.'

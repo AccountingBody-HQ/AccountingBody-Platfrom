@@ -2,6 +2,7 @@
 import { useState, useRef } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Trash2, Loader2, ChevronDown, Globe } from 'lucide-react'
+import { APPLICATION_KIND_LABEL, PAYROLL_NO_EMAIL_NOTE, applicationKind, isWebAddress } from '@/lib/network-application'
 import {
   VERIFICATION_WORDS as VW, VERIFIED_BODY_MAX, VERIFIED_EVIDENCE_MAX, dayLabel, londonDay, recheckDay, verificationState,
 } from '@/lib/network-verification'
@@ -77,7 +78,11 @@ export function StatusBadge({ id, table, currentStatus, onChange }: StatusBadgeP
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ id, status: newStatus }),
             })
-            if (notifyRes.ok) {
+            // A1-1: a payroll registration gets no decision e-mail; say so.
+            const sent = notifyRes.ok ? await notifyRes.json().catch(() => null) : null
+            if (sent?.emailed === false) {
+              setToast({ msg: PAYROLL_NO_EMAIL_NOTE, ok: true })
+            } else if (notifyRes.ok) {
               setToast({ msg: newStatus === 'approved' ? '✓ Approval email sent to applicant' : '✓ Rejection email sent to applicant', ok: true })
             } else {
               setToast({ msg: '⚠ Status updated but email failed to send', ok: false })
@@ -484,12 +489,14 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
   const msg = item.message ?? ''
   const locationMatch = msg.match(/Location: ([^\n]+)/)
   const specialismsMatch = msg.match(/Specialisms: ([^\n]+)/)
-  const qualsMatch = msg.match(/\[(FIRM|INDEPENDENT)\]\s*Qualifications:\s*([^.]+)/)
+  // A1-1: an application from a country page has "Joining: ... ." between the tag and the qualifications.
+  const qualsMatch = msg.match(/\[(FIRM|INDEPENDENT)\]\s*(?:Joining: [^.]*\.\s*)?Qualifications:\s*([^.]+)/)
   const qualsText = qualsMatch ? qualsMatch[2].trim() : null
+  const kindLabel = APPLICATION_KIND_LABEL[applicationKind(msg)]
   const aboutText = msg
     .replace(/Location: [^\n]+\n?/g, '')
     .replace(/Specialisms: [^\n]+\n?/g, '')
-    .replace(/\[(FIRM|INDEPENDENT)\]\s*Qualifications:[^.]*\.?/g, '')
+    .replace(/\[(FIRM|INDEPENDENT)\]\s*(Joining: [^.]*\.\s*)?Qualifications:[^.]*\.?/g, '$2')
     .replace(/By submitting this application.*?acceptance into the network\.?/gi, '')
     .trim()
   const quals = qualsText ? qualsText.split(',').map((q: string) => q.trim()).filter(Boolean) : []
@@ -515,6 +522,10 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
                 {item.firm_type}
               </span>
             )}
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-lg" data-kind-badge
+              style={{ background: 'rgba(201,152,42,0.1)', color: '#C9982A', border: '1px solid rgba(201,152,42,0.3)' }}>
+              {kindLabel}
+            </span>
             {item.platform === 'et'
               ? <span className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ background: 'rgba(26,71,49,0.3)', color: '#34d399', border: '1px solid rgba(26,71,49,0.6)' }}>ET</span>
               : <span className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ background: 'rgba(37,99,235,0.15)', color: '#93c5fd', border: '1px solid rgba(37,99,235,0.5)' }}>AB</span>
@@ -578,10 +589,14 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
             {item.website && (
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#475569' }}>Website</p>
-                <a href={item.website} target="_blank" rel="noopener noreferrer"
-                  className="text-sm flex items-center gap-1 hover:opacity-80" style={{ color: '#60a5fa' }}>
-                  <Globe size={11} /> {item.website}
-                </a>
+                {isWebAddress(item.website)
+                  ? (
+                    <a href={item.website} target="_blank" rel="noopener noreferrer"
+                      className="text-sm flex items-center gap-1 hover:opacity-80" style={{ color: '#60a5fa' }}>
+                      <Globe size={11} /> {item.website}
+                    </a>
+                  )
+                  : <p className="text-sm" style={{ color: '#cbd5e1' }}>{item.website}</p>}
               </div>
             )}
           </div>

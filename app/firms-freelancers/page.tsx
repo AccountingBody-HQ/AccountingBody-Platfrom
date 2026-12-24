@@ -257,7 +257,7 @@ export default async function FirmsFreelancersPage() {
                 </div>
                 <ul className="space-y-3 flex flex-col justify-end">
                   {[
-                    'Open to graduates, job-seekers and employed professionals',
+                    'Open to graduates, job seekers and employed professionals',
                     'No need to wait for a permanent role',
                     'How freelancing works, in plain answers',
                     'Start part-time and grow into full independence',
