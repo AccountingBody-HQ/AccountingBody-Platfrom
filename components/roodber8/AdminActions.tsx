@@ -2,7 +2,9 @@
 import { useState, useRef } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Trash2, Loader2, ChevronDown, Globe } from 'lucide-react'
-import { PAYROLL_NO_EMAIL_NOTE, applicationLabelOf, isWebAddress } from '@/lib/network-application'
+import {
+  LEFT_STATUS, LEFT_STATUS_LABEL, PAYROLL_NO_EMAIL_NOTE, UNCONFIRMED_NO_EMAIL_NOTE, applicationLabelOf, isWebAddress,
+} from '@/lib/network-application'
 import { isNotYetConfirmed } from '@/lib/network-confirm'
 import { NOT_CONFIRMED_LABEL, applicationReplySubject } from '@/lib/network-admin'
 import {
@@ -13,7 +15,7 @@ import {
 const STATUS_OPTIONS: Record<string, string[]> = {
   help_requests:       ['open', 'in_progress', 'resolved', 'closed'],
   contact_submissions: ['open', 'in_progress', 'resolved', 'closed'],
-  firms_applications:  ['pending', 'under_review', 'approved', 'rejected'],
+  firms_applications:  ['pending', 'under_review', 'approved', 'rejected', LEFT_STATUS],
   email_subscribers:   ['subscribed', 'unsubscribed'],
 }
 
@@ -26,10 +28,14 @@ const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   under_review: { bg: 'rgba(139,92,246,0.12)',  color: '#a78bfa' },
   approved:     { bg: 'rgba(16,185,129,0.12)',  color: '#34d399' },
   rejected:     { bg: 'rgba(239,68,68,0.12)',   color: '#f87171' },
+  left:         { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8' },
   subscribed:   { bg: 'rgba(16,185,129,0.12)',  color: '#34d399' },
   unsubscribed: { bg: 'rgba(239,68,68,0.12)',   color: '#f87171' },
   error:        { bg: 'rgba(239,68,68,0.12)',   color: '#f87171' },
 }
+
+// A1-3: a status is shown by its own name when it has one.
+const statusName = (value: string): string => (value === LEFT_STATUS ? LEFT_STATUS_LABEL : value.replace('_', ' '))
 
 interface StatusBadgeProps {
   id: string
@@ -49,7 +55,10 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
   const [toast, setToast]     = useState<{ msg: string; ok: boolean } | null>(null)
   const [dropPos, setDropPos] = useState({ top: 0, left: 0 })
   const btnRef = useRef<HTMLButtonElement>(null)
-  const options = (STATUS_OPTIONS[table] ?? []).filter(o => !unconfirmed || o === 'pending' || o === 'rejected')
+  const options = (STATUS_OPTIONS[table] ?? [])
+    .filter(o => !unconfirmed || o === 'pending' || o === 'rejected')
+    // A1-3: only an approved member can leave the network.
+    .filter(o => o !== LEFT_STATUS || status === 'approved' || status === LEFT_STATUS)
   const style   = error ? STATUS_STYLE.error : (STATUS_STYLE[status] ?? STATUS_STYLE.open)
 
   function openDropdown() {
@@ -70,6 +79,12 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
         body: JSON.stringify({ action: 'update_status', table, id, payload: { status: newStatus } }),
       })
       if (!res.ok) {
+        // A1-3: a refused status says why (the route's own sentence).
+        const refused = res.status === 409 ? await res.json().catch(() => null) : null
+        if (typeof refused?.error === 'string') {
+          setToast({ msg: refused.error, ok: false })
+          setTimeout(() => setToast(null), 6000)
+        }
         setError(true)
         setTimeout(() => setError(false), 3000)
       } else {
@@ -85,7 +100,7 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
             // A1-1: a payroll registration gets no decision e-mail; say so.
             const sent = notifyRes.ok ? await notifyRes.json().catch(() => null) : null
             if (sent?.emailed === false) {
-              setToast({ msg: PAYROLL_NO_EMAIL_NOTE, ok: true })
+              setToast({ msg: sent.reason === 'unconfirmed' ? UNCONFIRMED_NO_EMAIL_NOTE : PAYROLL_NO_EMAIL_NOTE, ok: true })
             } else if (notifyRes.ok) {
               setToast({ msg: newStatus === 'approved' ? '✓ Approval email sent to applicant' : '✓ Rejection email sent to applicant', ok: true })
             } else {
@@ -124,7 +139,7 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all"
           style={{ background: style.bg, color: style.color, border: '1px solid ' + style.color + '30' }}>
           {saving ? <Loader2 size={10} className="animate-spin" /> : null}
-          {error ? 'failed — retry' : status.replace('_', ' ')}
+          {error ? 'failed — retry' : statusName(status)}
           {!saving && <span style={{ opacity: 0.6 }}>▾</span>}
         </button>
         {open && (
@@ -139,7 +154,7 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
                     className="w-full text-left px-3 py-2 text-xs font-semibold flex items-center gap-2 transition-colors hover:bg-white/5"
                     style={{ color: s.color }}>
                     <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: s.color }} />
-                    {opt.replace('_', ' ')}
+                    {statusName(opt)}
                   </button>
                 )
               })}
@@ -567,7 +582,10 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
           </div>
           <div className="flex items-center gap-3 mt-0.5 text-xs flex-wrap" style={{ color: '#475569' }}>
             <span style={{ color: '#94a3b8' }}>{item.contact_name ?? '—'}</span>
-            <a href={'mailto:' + item.contact_email} style={{ color: '#60a5fa' }}>{item.contact_email ?? '—'}</a>
+            {/* A1-3: nobody is written to at an address its owner has not confirmed. */}
+            {unconfirmed
+              ? <span data-address-not-confirmed>{item.contact_email ?? '—'}</span>
+              : <a href={'mailto:' + item.contact_email} style={{ color: '#60a5fa' }}>{item.contact_email ?? '—'}</a>}
             {locationMatch && <span>{locationMatch[1]}</span>}
             <span>{item.created_at ? new Date(item.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
           </div>
@@ -575,7 +593,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
 
         {/* Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          <ReplyButton email={item.contact_email ?? ''} name={item.contact_name} subject={applicationReplySubject(item)} platform={item.platform} />
+          {!unconfirmed && <ReplyButton email={item.contact_email ?? ''} name={item.contact_name} subject={applicationReplySubject(item)} platform={item.platform} />}
           <DeleteButton id={item.id} table="firms_applications" />
           <button
             onClick={() => setExpanded(e => !e)}

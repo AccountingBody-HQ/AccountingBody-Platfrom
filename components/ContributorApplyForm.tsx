@@ -4,6 +4,7 @@
 // to the SAME route and admin list as the member form (/api/firms-application), with the kind and the
 // details in their own fields. The same protections: the person check (Turnstile) and the hidden honeypot
 // field. The application is complete once the link in the first e-mail is clicked (lib/network-confirm.ts).
+import { isEmailShape } from '@/lib/email-shape'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
@@ -68,7 +69,7 @@ export default function ContributorApplyForm() {
     const found: Partial<Record<Field, boolean>> = {}
     if (!kind) found.kind = true
     if (!form.contact_name.trim()) found.contact_name = true
-    if (!form.email.trim()) found.email = true
+    if (!isEmailShape(form.email)) found.email = true
     if (!form.phone.trim()) found.phone = true
     if (!form.country.trim()) found.country = true
     if (!form.city.trim()) found.city = true

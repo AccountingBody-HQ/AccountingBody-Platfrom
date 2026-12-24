@@ -1,5 +1,6 @@
 'use client'
 
+import { isEmailShape } from '@/lib/email-shape'
 import { useState, useRef } from 'react'
 import Link from 'next/link'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
@@ -169,7 +170,7 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
     const errors: Record<string, boolean> = {}
     if (step === 1) {
       if (!form.full_name.trim()) errors.full_name = true
-      if (!form.email.trim()) errors.email = true
+      if (!isEmailShape(form.email)) errors.email = true
       if (!form.location_city.trim()) errors.location_city = true
     }
     if (step === 2) {

@@ -13,7 +13,11 @@ import {
 import {
   CONFIRM_WORDS, UNCONFIRMED_DAYS, confirmLandingPath, confirmLinkFor, confirmLinkState, doorOf, isNotYetConfirmed,
 } from './network-confirm'
-import { FORM_VERSION, REQUIRED_MISSING_TEXT, TOO_LONG_TEXT, WEB_ADDRESS_TEXT, readApplication } from './network-form'
+import { EMAIL_SHAPE_TEXT, FORM_VERSION, REQUIRED_MISSING_TEXT, TOO_LONG_TEXT, WEB_ADDRESS_TEXT, readApplication } from './network-form'
+import { isEmailShape } from './email-shape'
+import { CONFIRM_PAGE_WORDS, confirmPageHtml } from './network-confirm-page'
+import { LEFT_ONLY_APPROVED_TEXT, LEFT_STATUS, LEFT_STATUS_LABEL, UNCONFIRMED_NO_EMAIL_NOTE, UNCONFIRMED_STATUS_TEXT } from './network-application'
+import { RETENTION_RULES } from './data-retention'
 import { memberReceivedMail, networkConfirmMail } from './network-emails'
 import { noticeRows, networkTeamNotice } from './network-notice'
 import { INTRODUCTION_TERMS, MEMBERSHIP_TERMS, NETWORK_TERMS, termsAddress, termsParts, termsText } from './network-terms'
@@ -46,7 +50,8 @@ vi.mock('resend', () => ({
 vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
 
 import { POST as firmsApplication } from '@/app/api/firms-application/route'
-import { GET as confirmApplication } from '@/app/api/network-application/confirm/route'
+import { GET as openConfirmLink, POST as confirmApplication } from '@/app/api/network-application/confirm/route'
+import { pressConfirm } from '@/lib/test-helpers/confirm-press'
 
 // The folder comes from the app's own default, so its name is not repeated here.
 vi.stubEnv('ADMIN_PATH', undefined)
@@ -85,7 +90,7 @@ const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<
   const found = db.rows.filter(r => r[key] === wanted && (!open || !r.confirmed_at))
   if (method === 'PATCH') {
     for (const r of found) Object.assign(r, JSON.parse(String(init?.body)))
-    return new Response(null, { status: 204 })
+    return json(found.map(r => ({ id: r.id })))
   }
   if (method === 'DELETE') {
     db.rows = db.rows.filter(r => !found.includes(r))
@@ -358,7 +363,9 @@ const post = (body: Row, headers: Record<string, string> = {}) =>
     body: JSON.stringify({ ...body, 'cf-turnstile-response': 'token' }),
     headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.7', ...headers },
   }))
-const click = (query: string) => confirmApplication(new NextRequest(`${SITE}/api/network-application/confirm${query}`))
+// A1-3: the address is confirmed by the button of the confirm page (a POST); opening the link changes nothing.
+const click = (query: string) => confirmApplication(pressConfirm(`${SITE}/api/network-application/confirm${query}`))
+const openLink = (query: string) => openConfirmLink(new NextRequest(`${SITE}/api/network-application/confirm${query}`))
 const landed = (res: Response) => res.headers.get('location')
 
 describe('A1-2 the two routes, run offline', () => {
@@ -409,7 +416,7 @@ describe('A1-2 the two routes, run offline', () => {
       await post({ ...modern, ...extra })
       const token = db.rows[0].confirm_token
       const res = await click(`?token=${token}`)
-      expect([res.status, landed(res)]).toStrictEqual([307, SITE + path])
+      expect([res.status, landed(res)]).toStrictEqual([303, SITE + path])
       expect(typeof db.rows[0].confirmed_at).toBe('string')
       expect(db.rows[0].confirm_token).toBe(token)
       expect(mail.sent.map(m => [m.to, m.subject])).toStrictEqual([
@@ -438,12 +445,20 @@ describe('A1-2 the two routes, run offline', () => {
     expect(text(mail.sent[2].html)).toContain('We aim to review all applications within 5 working days.')
   })
 
-  it('EthioTax: its own name and site, and the professional network\'s acknowledgement for every kind', async () => {
+  it('EthioTax: its own name and site; the payroll words for a payroll registration (A1-3), the professional network\'s for a firm', async () => {
     await post({ ...modern, member_kind: 'payroll' }, { 'x-et-platform': 'ethiotax' })
     expect(mail.sent[0].subject).toBe('Confirm your email address — EthioTax')
     expect(mail.sent[0].html).toContain('<a href="https://ethiotax.com/api/network-application/confirm?token=')
     const res = await click(`?token=${db.rows[0].confirm_token}`)
     expect(landed(res)).toBe('https://ethiotax.com/firms-freelancers/join?confirmed=true&as=payroll')
+    expect(mail.sent[2].subject).toBe('We have received your registration — EthioTax')
+    expect(text(mail.sent[2].html)).toContain('Thank you for registering your interest in working with us on payroll and Employer of Record (EOR) in your country.')
+    expect(text(mail.sent[2].html)).not.toMatch(/professional network|working days/)
+    expect(mail.sent[2].html).toContain('<a href="https://ethiotax.com/global-payroll"')
+    db.rows = []
+    mail.sent.length = 0
+    await post(modern, { 'x-et-platform': 'ethiotax' })
+    await click(`?token=${db.rows[0].confirm_token}`)
     expect(mail.sent[2].subject).toBe('We have received your application — EthioTax')
     expect(text(mail.sent[2].html)).toContain('Thank you for applying to join the EthioTax professional network.')
   })
@@ -492,7 +507,7 @@ describe('A1-2 the admin', () => {
     const { POST } = await load('/notify-firm')
     for (const status of ['approved', 'rejected']) {
       const res: Response = await POST(adminPost('/notify-firm', { id: 'a1', status }))
-      expect([res.status, await res.json()]).toStrictEqual([200, { success: true, emailed: false }])
+      expect([res.status, await res.json()]).toStrictEqual([200, { success: true, emailed: false, reason: 'unconfirmed' }])
     }
     expect(mail.sent).toStrictEqual([])
     db.rows[0].confirmed_at = '2026-12-24T10:00:00Z'
@@ -589,5 +604,168 @@ describe('A1-2 the two forms', () => {
     expect(form).not.toMatch(/localStorage|sessionStorage|document\.cookie/)
     // the words lib/wb3-one.test.ts keeps off the members' pages stay off this form too
     expect(form).not.toMatch(/verified|guarantee/i)
+  })
+})
+
+// ── A1-3: the fix job of the members' area (owner approval D966) ────────────────────────────────────────────
+describe('A1-3 the fix job', () => {
+  it('an address of the wrong shape is refused with its own sentence, before anything is saved or sent', async () => {
+    expect(EMAIL_SHAPE_TEXT).toBe('Please enter a valid email address.')
+    for (const email of ['ada.example.com', 'ada@example', 'ada@@example.com', 'ada @example.com', 'ada@example..com', '@example.com', 'ada@.com']) {
+      expect(readApplication({ ...modern, email })).toStrictEqual({ ok: false, error: EMAIL_SHAPE_TEXT })
+      const res = await post({ ...modern, email })
+      expect([res.status, await res.json()]).toStrictEqual([400, { error: EMAIL_SHAPE_TEXT }])
+    }
+    expect([db.rows, mail.sent, db.writes]).toStrictEqual([[], [], []])
+    for (const email of ['ada@example.com', ' Ada.Lovelace+net@mail.example.co.ke ']) expect(readApplication({ ...modern, email }).ok).toBe(true)
+    for (const not of [null, undefined, 7, '', 'a@b', `${'a'.repeat(320)}@example.com`]) expect(isEmailShape(not)).toBe(false)
+  })
+
+  it('control characters never reach the row; the long text keeps its line breaks and tabs', () => {
+    const NUL = String.fromCharCode(0)
+    const BELL = String.fromCharCode(7)
+    const got = readApplication({ ...modern, contact_name: `Ada${NUL} Love\nlace`, city: `Nai${BELL}robi`, about: `[FIRM] one${NUL}\n\ttwo\r\nthree${BELL}` })
+    if (!got.ok) throw new Error('the application was refused')
+    expect([got.row.contact_name, got.row.city, got.firstName]).toStrictEqual(['Ada  Love lace', 'Nai robi', 'Ada'])
+    expect(got.row.message).toBe('Location: Nai robi, Kenya\n[FIRM] one\n\ttwo\r\nthree')
+    const texts = Object.values(got.row).flat().filter((v): v is string => typeof v === 'string')
+    expect(texts.every(v => Array.from(v).every(ch => ch.charCodeAt(0) >= 32 || ch === '\n' || ch === '\t' || ch === '\r'))).toBe(true)
+  })
+
+  it("today's shape must name the country itself; the older shape stays as it was", () => {
+    expect(readApplication({ ...modern, country: '', location: 'Kenya' })).toStrictEqual({ ok: false, error: REQUIRED_MISSING_TEXT })
+    const older = readApplication({ ...base, location: 'Kenya' })
+    expect(older.ok && [older.row.country, older.row.purpose_version]).toStrictEqual(['Kenya', null])
+  })
+
+  it('opening the link changes nothing and shows the page with ONE button; the button confirms, once', async () => {
+    await post({ ...modern, member_kind: 'payroll' })
+    const token = String(db.rows[0].confirm_token)
+    db.writes = []
+    const page = await openLink(`?token=${token}`)
+    expect([page.status, page.headers.get('content-type'), page.headers.get('cache-control'), page.headers.get('referrer-policy'), page.headers.get('x-robots-tag')])
+      .toStrictEqual([200, 'text/html; charset=utf-8', 'no-store', 'no-referrer', 'noindex, nofollow'])
+    const html = await page.text()
+    expect(text(html)).toBe([
+      'Confirm your email address — Accounting Body', 'Accounting Body', 'Confirm Your Email Address',
+      'Press the button below to confirm your email address. Your registration is complete only once you do.',
+      'Confirm my email address', 'If you did not apply to Accounting Body, you can close this page.',
+    ].join(' '))
+    expect(html).toContain(`<input type="hidden" name="token" value="${token}">`)
+    expect(html).toContain('<form method="post"')
+    expect(html.match(/<button/g)).toHaveLength(1)
+    // the page stands alone: no script, no outside file, no address of any kind
+    expect(html).not.toMatch(/<script|<link|<img|<iframe|src=|href=|https?:/)
+    expect([db.writes, mail.sent.length, db.rows[0].confirmed_at]).toStrictEqual([[], 1, null])
+
+    const res = await click(`?token=${token}`)
+    expect([res.status, landed(res)]).toStrictEqual([303, `${SITE}/firms-freelancers/join?confirmed=true&as=payroll`])
+    expect(mail.sent).toHaveLength(3)
+    const again = `${SITE}/firms-freelancers/join?confirmed=already&as=payroll`
+    const opened = await openLink(`?token=${token}`)
+    expect([opened.status, landed(opened)]).toStrictEqual([307, again])
+    expect(landed(await click(`?token=${token}`))).toBe(again)
+    expect(mail.sent).toHaveLength(3)
+  })
+
+  it('the page: its words, the contributor form named, an application\'s sentence, and nothing typed is trusted', () => {
+    expect(CONFIRM_PAGE_WORDS.heading).toBe('Confirm Your Email Address')
+    expect(CONFIRM_PAGE_WORDS.button).toBe('Confirm my email address')
+    const html = confirmPageHtml({ name: 'EthioTax', color: '#1A4731' }, { token: 't"<', door: 'contributor', payroll: false })
+    expect(html).toContain('value="t&quot;&lt;"')
+    expect(html).toContain('<input type="hidden" name="door" value="contributor">')
+    expect(text(html)).toContain('Your application is complete only once you do.')
+    expect(text(html)).toContain('If you did not apply to EthioTax, you can close this page.')
+    expect(html).toContain('background:#1A4731')
+  })
+
+  it('an unknown or missing token never shows the page', async () => {
+    for (const q of ['', '?token=nope', '?token=nope&door=contributor']) {
+      const res = await openLink(q)
+      expect(res.status).toBe(307)
+      expect(landed(res)).toBe(`${SITE}${q.includes('contributor') ? '/contributors/apply' : '/firms-freelancers/join'}?confirmed=invalid`)
+    }
+    expect(db.writes).toStrictEqual([])
+  })
+
+  it('two presses at the same moment: confirmed once, the team told once', async () => {
+    await post(modern)
+    const token = String(db.rows[0].confirm_token)
+    const both = await Promise.all([click(`?token=${token}`), click(`?token=${token}`)])
+    expect(both.map(landed).sort()).toStrictEqual([
+      `${SITE}/firms-freelancers/join?confirmed=already`, `${SITE}/firms-freelancers/join?confirmed=true`,
+    ])
+    expect(mail.sent).toHaveLength(3)
+  })
+
+  it('the status route keeps the rules itself: no approval before the address is confirmed; only an approved member can leave', async () => {
+    const { POST } = await load('/actions')
+    const set = async (status: string) => {
+      const res: Response = await POST(adminPost('/actions', { action: 'update_status', table: 'firms_applications', id: 'a1', payload: { status } }))
+      return [res.status, await res.json()]
+    }
+    db.rows = [{ id: 'a1', status: 'pending', confirm_token: 't', confirmed_at: null }]
+    for (const status of ['approved', 'under_review']) expect(await set(status)).toStrictEqual([409, { error: UNCONFIRMED_STATUS_TEXT }])
+    expect(await set('left')).toStrictEqual([409, { error: LEFT_ONLY_APPROVED_TEXT }])
+    expect(db.rows[0].status).toBe('pending')
+    expect(await set('rejected')).toStrictEqual([200, { success: true }])
+
+    db.rows = [{ id: 'a1', status: 'approved', confirm_token: 't', confirmed_at: '2026-12-24T00:00:00Z' }]
+    expect(await set('left')).toStrictEqual([200, { success: true }])
+    expect([db.rows[0].status, typeof db.rows[0].left_at]).toStrictEqual(['left', 'string'])
+    const day = db.rows[0].left_at
+    expect(await set('left')).toStrictEqual([200, { success: true }])
+    expect(db.rows[0].left_at).toBe(day)
+    expect(await set('approved')).toStrictEqual([200, { success: true }])
+    expect([db.rows[0].status, db.rows[0].left_at]).toStrictEqual(['approved', null])
+    // an application from before A1-2 (no token) is approved as before
+    db.rows = [{ id: 'a1', status: 'pending' }]
+    expect(await set('approved')).toStrictEqual([200, { success: true }])
+    expect('left_at' in db.rows[0]).toBe(false)
+  })
+
+  it('the admin words, the card and the list', () => {
+    expect([LEFT_STATUS, LEFT_STATUS_LABEL]).toStrictEqual(['left', 'Left the network'])
+    expect(UNCONFIRMED_NO_EMAIL_NOTE).toBe('Status saved. No e-mail is sent: the applicant has not confirmed the email address.')
+    expect(UNCONFIRMED_STATUS_TEXT).toBe("This application's email address is not confirmed yet. It can be refused, not approved.")
+    expect(LEFT_ONLY_APPROVED_TEXT).toBe('Only an approved member can be marked as having left the network.')
+    const card = read('components', folder, 'AdminActions.tsx')
+    expect(card).toContain('{!unconfirmed && <ReplyButton ')
+    expect(card).toContain("? <span data-address-not-confirmed>{item.contact_email ?? '—'}</span>")
+    // the address is a link only on the confirmed branch
+    expect(card).toContain(": <a href={'mailto:' + item.contact_email} style={{ color: '#60a5fa' }}>{item.contact_email ?? '—'}</a>}")
+    expect(card.split("'mailto:'").length - 1).toBe(1)
+    expect(card).toContain(".filter(o => o !== LEFT_STATUS || status === 'approved' || status === LEFT_STATUS)")
+    const page = read('app', folder, 'jobs-firms', 'page.tsx')
+    expect(page).toContain("if (current.kind) params.set('kind', current.kind)")
+    expect(page).toContain("if (current.country) params.set('country', current.country)")
+    expect(page).toContain(",kind,country,city,whatsapp,linkedin,qualifications,expertise,current_work,availability,confirmed,platform\\n'")
+    expect(page).toContain("r.confirmed_at ?? (r.confirm_token ? 'not yet confirmed' : '')")
+    expect(page).not.toContain("r.confirm_token ?? ''")
+  })
+
+  it('the forms: the shape rule, the city in the summary, the Ethiopian qualifications on EthioTax', () => {
+    const join = read('app', 'firms-freelancers', 'join', 'page.tsx')
+    expect(join).toContain("const ethiopianQualificationOptions = ['AABE licence','ETICPA CPA','ETICPA ATQ']")
+    expect(join).toContain("'AABE is the Accounting and Auditing Board of Ethiopia. ETICPA is the Ethiopian Institute of Certified Public Accountants.'")
+    // EthioTax leaves the third entry of the shared list out (it names ETICPA where Accounting Body names ICAEW).
+    expect(join).toContain("const qualificationOptions = ['ACCA','CIMA','ICAEW / ACA','AAT','CPA','CA','SAICA','ICAP','Other']")
+    expect(join).toContain('const ethioTaxQualificationOptions = [...ethiopianQualificationOptions, ...qualificationOptions.filter((_, i) => i !== 2)]')
+    expect(join).toContain('{(isEthioTaxBrand ? ethioTaxQualificationOptions : qualificationOptions).map((q) => (')
+    expect(join).toContain('show={cityError || Object.values(fieldErrors).some(Boolean)}')
+    expect(join).toContain('        noCity && cityRef,')
+    expect(join).toContain('if (!isEmailShape(form.email)) errors.email = true')
+    expect(join).toContain("'e.g. I am a licensed accountant with 8 years of experience in financial reporting and tax compliance, working with businesses in Addis Ababa and across Ethiopia...'")
+    expect(read('components', 'ContributorApplyForm.tsx')).toContain('if (!isEmailShape(form.email)) found.email = true')
+  })
+
+  it('migration 0058 as proven, and rule R8 (D959)', () => {
+    const file = read('migrations', '0058_network_left.sql')
+    const partB = file.slice(file.indexOf('\nBEGIN;\n') + 1, file.indexOf('\nCOMMIT;\n') + '\nCOMMIT;\n'.length)
+    expect([sha16(partB), partB.split('\n').length - 1]).toStrictEqual(['ce71053bb434db55', 69])
+    expect(RETENTION_RULES.find(r => r.id === 'R8')).toStrictEqual({
+      id: 'R8', table: 'firms_applications', status: 'left', date: { kind: 'before', column: 'left_at' }, period: { months: 12 }, deletes: true,
+    })
+    expect(RETENTION_RULES.map(r => r.id)).toStrictEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'])
   })
 })

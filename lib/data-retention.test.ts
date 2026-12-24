@@ -76,6 +76,9 @@ function seed(): Record<string, Row[]> {
       { id: 'u-due', status: 'pending', confirm_token: 't1', confirmed_at: null, created_at: ago(31 * DAY), reviewed_at: null, updated_at: ago(31 * DAY) },
       { id: 'u-keep-recent', status: 'pending', confirm_token: 't2', confirmed_at: null, created_at: ago(29 * DAY), reviewed_at: null, updated_at: ago(29 * DAY) },
       { id: 'u-keep-confirmed', status: 'pending', confirm_token: 't3', confirmed_at: ago(399 * DAY), created_at: ago(400 * DAY), reviewed_at: null, updated_at: ago(399 * DAY) },
+      // A1-3, R8 (D959): a member who left more than 12 calendar months ago (due) and one who left a day inside them (kept).
+      { id: 'l-due', status: 'left', left_at: iso('2025-11-26T00:00:00Z'), reviewed_at: iso('2024-01-01T00:00:00Z'), updated_at: ago(DAY) },
+      { id: 'l-keep-recent', status: 'left', left_at: iso('2025-11-28T00:00:00Z'), reviewed_at: iso('2024-01-01T00:00:00Z'), updated_at: ago(400 * DAY) },
     ],
     job_seeker_registrations: [
       { id: 'j-due', created_at: iso('2024-01-01T00:00:00Z'), verified_at: iso('2024-01-02T00:00:00Z'), reviewed_at: null },
@@ -89,7 +92,7 @@ function seed(): Record<string, Row[]> {
   }
 }
 
-const DUE_NOW: Record<RetentionRuleId, number> = { R1: 1, R2: 1, R3: 2, R4: 2, R5: 1, R6: 1, R7: 1 }
+const DUE_NOW: Record<RetentionRuleId, number> = { R1: 1, R2: 1, R3: 2, R4: 2, R5: 1, R6: 1, R7: 1, R8: 1 }
 
 function setup(tables: Record<string, Row[]> = seed()) {
   db = fakeTables(DB_URL, tables)
@@ -153,6 +156,7 @@ describe('cut-offs (calendar months and days, UTC)', () => {
       ['R5', 'job_seeker_registrations', '2024-11-27T06:30:00.000Z'],
       ['R6', 'admin_recycle_bin', '2026-11-27T06:30:00.000Z'],
       ['R7', 'firms_applications', '2026-10-28T06:30:00.000Z'],
+      ['R8', 'firms_applications', '2025-11-27T06:30:00.000Z'],
     ])
     // A1-2 (D953): R7 matches only an application with a link token and no confirmation time.
     expect(rule('R7').only).toBe('and(confirm_token.not.is.null,confirmed_at.is.null)')
@@ -198,7 +202,7 @@ describe('count mode', () => {
     const result = await run('count')
     expect(result.mode).toBe('count')
     for (const id of Object.keys(DUE_NOW) as RetentionRuleId[]) expect(result.rules[id]).toStrictEqual({ due: DUE_NOW[id], deleted: 0 })
-    expect(db.requests.map((r) => r.method)).toStrictEqual(['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD'])
+    expect(db.requests.map((r) => r.method)).toStrictEqual(['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD'])
     expect(deletes()).toStrictEqual([])
     expect(JSON.stringify(db.tables)).toBe(before)
   })
@@ -218,6 +222,7 @@ describe('count mode', () => {
       'data retention|R5|count|due:1|deleted:0',
       'data retention|R6|count|due:1|deleted:0',
       'data retention|R7|count|due:1|deleted:0',
+      'data retention|R8|count|due:1|deleted:0',
     ])
     expect(errorLogs).toStrictEqual([])
   })
@@ -242,11 +247,12 @@ describe('on mode', () => {
       R5: { due: 1, deleted: 0 },
       R6: { due: 1, deleted: 1 },
       R7: { due: 1, deleted: 1 },
+      R8: { due: 1, deleted: 1 },
     })
     expect(ids(db.tables.contact_submissions)).toStrictEqual(['c-keep'])
     expect(ids(db.tables.help_requests)).toStrictEqual(['h-keep'])
     expect(ids(db.tables.email_subscribers)).toStrictEqual(['s-keep-fallback', 's-keep-recent', 's-keep-subscribed'])
-    expect(ids(db.tables.firms_applications)).toStrictEqual(['f-keep-approved', 'f-keep-pending', 'f-keep-recent', 'u-keep-confirmed', 'u-keep-recent'])
+    expect(ids(db.tables.firms_applications)).toStrictEqual(['f-keep-approved', 'f-keep-pending', 'f-keep-recent', 'l-keep-recent', 'u-keep-confirmed', 'u-keep-recent'])
     // R7's delete repeats its whole filter: the token, no confirmation, the date.
     const r7 = deletes().find((r) => r.table === 'firms_applications' && r.params.some(([k, v]) => k === 'id' && v === 'in.(u-due)'))!
     expect(r7.params).toEqual(expect.arrayContaining([['or', '(and(confirm_token.not.is.null,confirmed_at.is.null))'], ['created_at', `lt.${ruleCutoff(rule('R7'), NOW)}`]]))
@@ -337,7 +343,7 @@ describe('on mode', () => {
     db.problem = (r) => (r.table === 'help_requests' ? 'fail' : undefined)
     await run('on')
     for (const line of [...infoLogs, ...errorLogs]) {
-      expect(line).toMatch(/^data retention\|R[1-7]\|on\|due:(\d+|-)\|deleted:\d+(\|error:[A-Za-z0-9_]+)?$/)
+      expect(line).toMatch(/^data retention\|R[1-8]\|on\|due:(\d+|-)\|deleted:\d+(\|error:[A-Za-z0-9_]+)?$/)
       expect(line).not.toContain('ada')
       expect(line).not.toContain('s-x')
     }
@@ -425,8 +431,8 @@ describe('the /api/ops-status data-retention check', () => {
     })
     expect((await call()).checks['data-retention']).toBe('ok')
     const reads = db.requests.filter((r) => ['contact_submissions', 'help_requests', 'firms_applications', 'admin_recycle_bin', 'job_seeker_registrations'].includes(r.table))
-    // A1-2: firms_applications is read twice, once for R4 and once for R7.
-    expect(reads.map((r) => r.table).sort()).toStrictEqual(['admin_recycle_bin', 'contact_submissions', 'firms_applications', 'firms_applications', 'help_requests'])
+    // A1-2, A1-3: firms_applications is read three times, once each for R4, R7 and R8.
+    expect(reads.map((r) => r.table).sort()).toStrictEqual(['admin_recycle_bin', 'contact_submissions', 'firms_applications', 'firms_applications', 'firms_applications', 'help_requests'])
     for (const r of reads) expect(r.params).toContainEqual(['limit', '1'])
   })
 

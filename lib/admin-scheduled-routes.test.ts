@@ -521,14 +521,14 @@ const scenarios: Scenario[] = [
     name: 'pending subscriber clean-up',
     context: 'cron',
     call: async () => (await load('app/api/cron/prune-pending-subscribers/route.ts')).GET(cron('/api/cron/prune-pending-subscribers'), { params: {} }),
-    // PRIV-2 S4: then count-only reads for the personal-data clean-up (seven since A1-2: rule R7).
+    // PRIV-2 S4: then count-only reads for the personal-data clean-up (seven since A1-2: rule R7; eight since A1-3: rule R8).
     healthy: {
       status: 200,
       body: {
         pruned: 3,
-        retention: { mode: 'count', rules: Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'].map((r) => [r, { due: 3, deleted: 0 }])) },
+        retention: { mode: 'count', rules: Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'].map((r) => [r, { due: 3, deleted: 0 }])) },
       },
-      dbRequests: 8,
+      dbRequests: 9,
     },
     stalled: { waits: 1, status: 500, body: { error: 'Prune failed' }, dbRequests: 1 },
   },

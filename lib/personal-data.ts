@@ -17,6 +17,7 @@
 // - Recycle bin copies (lib/recycle-bin.ts) that hold the address are found
 //   too, and an erase removes them. An erase never makes a new bin copy.
 
+import { EMAIL_SHAPE } from '@/lib/email-shape'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BIN_TABLE, errorCode } from './recycle-bin'
 
@@ -72,7 +73,7 @@ const ID_CHUNK = 100
 
 // A sane single address: no spaces, no * (PostgREST treats it as a wildcard
 // in like patterns and has no escape for it), no backslash.
-const EMAIL_SHAPE = /^[A-Za-z0-9.!#$%&'+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/
+// The rule itself lives in lib/email-shape.ts (A1-3: one rule for the forms, the routes and these tools).
 
 // The address as the tool compares it (trimmed, lower case), or null when
 // the input is not one sane address.

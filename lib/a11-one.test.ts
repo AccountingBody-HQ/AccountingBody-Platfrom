@@ -69,7 +69,7 @@ const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<
   const found = db.rows.filter(r => r[key] === wanted)
   if ((init?.method ?? 'GET').toUpperCase() === 'PATCH') {
     for (const r of found) Object.assign(r, JSON.parse(String(init?.body)))
-    return new Response(null, { status: 204 })
+    return json(found.map(r => ({ id: r.id })))
   }
   if (found.length === 1) return json(found[0])
   return json({ message: 'no single row', code: 'PGRST116', details: null, hint: null }, 406)
@@ -266,8 +266,9 @@ async function applyAndConfirm(about: string, extra: Row = {}, headers: Record<s
   const res = await apply(about, extra, headers)
   if (res.status !== 200) return res
   db.rows = [{ id: 'n1', ...db.inserted[db.inserted.length - 1] }]
-  const { GET } = await import('@/app/api/network-application/confirm/route')
-  return GET(new NextRequest(`${SITE}/api/network-application/confirm?token=${db.rows[0].confirm_token}`))
+  const { POST } = await import('@/app/api/network-application/confirm/route')
+  const { pressConfirm } = await import('@/lib/test-helpers/confirm-press')
+  return POST(pressConfirm(`${SITE}/api/network-application/confirm?token=${db.rows[0].confirm_token}`))
 }
 
 describe('A1-1 the application route', () => {
@@ -280,7 +281,7 @@ describe('A1-1 the application route', () => {
       'We have received your registration — Accounting Body', 'registering your interest in working with us on payroll', 'Global Payroll'],
   ]
   it.each(CASES)('%s', async (about, label, subject, words, area) => {
-    expect((await applyAndConfirm(about)).status).toBe(307)
+    expect((await applyAndConfirm(about)).status).toBe(303)
     expect(db.inserted).toHaveLength(1)
     expect(mail.sent).toHaveLength(3)
     expect([mail.sent[0].to, mail.sent[0].subject]).toStrictEqual(['ada@example.com', 'Confirm your email address — Accounting Body'])
@@ -355,7 +356,7 @@ describe('A1-1 the decision e-mail', () => {
   it('a payroll specialist: the status is saved elsewhere and NO e-mail goes out', async () => {
     db.rows = [row('[INDEPENDENT] Joining: Payroll specialists (Kenya). Qualifications: . Hi')]
     for (const status of ['approved', 'rejected']) {
-      expect(await decide(status)).toStrictEqual({ status: 200, body: { success: true, emailed: false } })
+      expect(await decide(status)).toStrictEqual({ status: 200, body: { success: true, emailed: false, reason: 'payroll' } })
     }
     expect(mail.sent).toStrictEqual([])
   })
@@ -402,8 +403,11 @@ describe('A1-1 the decision e-mail', () => {
     }
   })
 
-  it('on EthioTax every kind keeps the professional network\'s e-mail, now answerable', async () => {
+  it('on EthioTax a firm keeps the professional network\'s e-mail, now answerable; a payroll registration gets none (A1-3)', async () => {
     db.rows = [row('[INDEPENDENT] Joining: Payroll specialists (Kenya). Qualifications: .', { platform: 'et' })]
+    expect(await decide('approved')).toStrictEqual({ status: 200, body: { success: true, emailed: false, reason: 'payroll' } })
+    expect(mail.sent).toStrictEqual([])
+    db.rows = [row('[FIRM] Hi', { platform: 'et' })]
     expect(await decide('approved')).toStrictEqual({ status: 200, body: { success: true } })
     expect(mail.sent).toHaveLength(1)
     expect(mail.sent[0].subject).toBe('Your application has been approved — EthioTax')
@@ -501,7 +505,7 @@ describe('A1-1 the admin screens', () => {
     expect(card).toContain('data-kind-badge')
     expect(card).toContain('{kindLabel}')
     expect(card).toContain('const sent = notifyRes.ok ? await notifyRes.json().catch(() => null) : null')
-    expect(card).toContain('if (sent?.emailed === false) {\n              setToast({ msg: PAYROLL_NO_EMAIL_NOTE, ok: true })')
+    expect(card).toContain("if (sent?.emailed === false) {\n              setToast({ msg: sent.reason === 'unconfirmed' ? UNCONFIRMED_NO_EMAIL_NOTE : PAYROLL_NO_EMAIL_NOTE, ok: true })")
   })
 
   it('the qualifications of an application from a country page are read, and its choice stays in the text', () => {

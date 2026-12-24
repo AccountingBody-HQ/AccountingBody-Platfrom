@@ -21,6 +21,10 @@
 //   confirmed (it has a link token and no confirmation time) and that was
 //   made more than 30 days ago (A1-2; the owner's decision D953). An
 //   application from before A1-2 has no token and is never matched.
+// - R8 firms_applications: status 'left' and left_at older than 12 calendar
+//   months (A1-3; the owner's decision D959): a member or contributor who
+//   has left the network, or asked to be removed, is kept 12 months from
+//   that day and then deleted. Only the admin sets that status and day.
 //
 // Not here: pending newsletter sign-ups and saved jobs (their own crons),
 // unverified candidates and unconfirmed employer briefs (database jobs), and
@@ -54,7 +58,7 @@ export const TIME_BUDGET_MS = 40_000
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export type RetentionRuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7'
+export type RetentionRuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8'
 export type DataRetentionMode = 'count' | 'on'
 
 type Period = { months: number } | { days: number } | { expired: true }
@@ -131,6 +135,14 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     only: UNCONFIRMED_ONLY,
     date: { kind: 'before', column: 'created_at' },
     period: { days: UNCONFIRMED_DAYS },
+    deletes: true,
+  },
+  {
+    id: 'R8',
+    table: 'firms_applications',
+    status: 'left',
+    date: { kind: 'before', column: 'left_at' },
+    period: { months: 12 },
     deletes: true,
   },
 ]
