@@ -175,7 +175,11 @@ describe('the course system words (lib/course-kinds.ts)', () => {
       expect(sentence).toMatch(/Nothing was (changed|deleted)\.$/)
       expect(sentence).not.toMatch(/[_{}<>]|\d{3}|database|table|constraint|kind/i)
     }
-    expect(Object.keys(COURSE_SYSTEM_MESSAGES)).toEqual(['plannedCourse', 'courseHasDesign', 'articleInUse'])
+    expect(Object.keys(COURSE_SYSTEM_MESSAGES)).toEqual([
+      'plannedCourse', 'courseHasDesign', 'articleInUse',
+      // the gate release (lib/mg1-course-gate.test.ts)
+      'lessonItem', 'lessonItemDelete', 'articleInPlannedCourse', 'lessonStatusByHand', 'lessonItemLink', 'courseCheckFailed',
+    ])
   })
 })
 
@@ -222,12 +226,18 @@ describe('the Course Factory save and a planned course', () => {
   })
 
   it('never writes a kind: a course made or saved here stays a course as before', async () => {
+    const courseWrites = () => network.calls.filter((c) => c.table === 'courses' && (c.method === 'POST' || c.method === 'PATCH'))
     network.rows = courseRows(null)
     await update()
-    await save({ mode: 'create', title: 'New', slug: 'new', chapters: [] })()
-    const courseWrites = network.calls.filter((c) => c.table === 'courses' && (c.method === 'POST' || c.method === 'PATCH'))
-    expect(courseWrites.length).toBeGreaterThan(0)
-    for (const call of courseWrites) expect(call.body).not.toHaveProperty('kind')
+    expect(courseWrites().map((c) => c.method)).toEqual(['PATCH'])
+    for (const call of courseWrites()) expect(call.body).not.toHaveProperty('kind')
+    // The create mode on its own: no course has the address yet, so the insert really runs.
+    network.rows = {}
+    network.calls = []
+    const made = await save({ mode: 'create', title: 'New', slug: 'new', chapters: [] })()
+    expect(made.status).toBe(200)
+    expect(courseWrites().map((c) => c.method)).toEqual(['POST'])
+    for (const call of courseWrites()) expect(call.body).not.toHaveProperty('kind')
   })
 })
 
@@ -330,7 +340,8 @@ const DELETES: DeleteCase[] = [
     name: 'article delete',
     call: async () =>
       (await api('articles/[articleId]/route.ts')).DELETE(request('DELETE', `articles/${ARTICLE}`), { params: Promise.resolve({ articleId: ARTICLE }) }),
-    rows: { articles: [{ id: ARTICLE, title: 'Deferred tax', slug: 'deferred-tax', status: 'lesson' }] },
+    // An ordinary article: a lesson of a planned course is refused before any copy (lib/mg1-course-gate.test.ts).
+    rows: { articles: [{ id: ARTICLE, title: 'Deferred tax', slug: 'deferred-tax', status: 'published' }] },
     target: 'articles',
     sentence: COURSE_SYSTEM_MESSAGES.articleInUse,
   },
@@ -385,7 +396,8 @@ describe('a delete that a course system record blocks', () => {
     network.rows = courseRows('planned')
     const res = await DELETES[1].call()
     expect(res.status).toBe(200)
-    expect(lines().at(-1)).toBe('DELETE courses')
+    // The course goes, then the course system's rows that named it (the gate release).
+    expect(lines().slice(-3)).toEqual(['DELETE courses', 'DELETE content_family_links', 'DELETE production_jobs'])
   })
 
   it('the copy of a planned course holds its kind, so a restore brings it back planned', async () => {
