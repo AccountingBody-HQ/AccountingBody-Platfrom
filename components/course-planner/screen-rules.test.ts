@@ -1,0 +1,119 @@
+// Rules for the Course Planner screen's source, the same as the Content
+// Studio's: every visible text comes from the planner's wording, content is
+// never rendered as HTML, nothing is kept on the device, and the server is
+// called only through adminFetch.
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import ts from 'typescript'
+import React, { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
+import CoursePlanner from './CoursePlanner'
+
+// As components/AdminSignedOutNotice.test.ts does: the test build uses the classic JSX form.
+vi.stubGlobal('React', React)
+
+const FOLDER = path.join(process.cwd(), 'components', 'course-planner')
+const FILES = readdirSync(FOLDER).filter(f => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+/** Attributes whose values are class names, styles or a link's rel (never shown). */
+const STYLE_ATTRIBUTES = ['className', 'style', 'rel']
+
+function wordingTexts(value: unknown, into: Set<string>): Set<string> {
+  if (typeof value === 'string') into.add(value)
+  else if (Array.isArray(value)) value.forEach(v => wordingTexts(v, into))
+  else if (typeof value === 'object' && value !== null) Object.values(value).forEach(v => wordingTexts(v, into))
+  return into
+}
+const WORDING_TEXTS = wordingTexts(W, new Set<string>())
+
+function source(file: string): ts.SourceFile {
+  return ts.createSourceFile(file, readFileSync(path.join(FOLDER, file), 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+}
+
+function insideStyle(node: ts.Node): boolean {
+  // The 'use client' directive at the top of the file.
+  if (ts.isExpressionStatement(node.parent) && node.parent.parent === node.getSourceFile()) return true
+  for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
+    if (ts.isImportDeclaration(at)) return true
+    if (ts.isJsxAttribute(at)) return STYLE_ATTRIBUTES.includes(at.name.getText())
+  }
+  return false
+}
+
+/** Every string or template piece longer than 3 characters with a space, and every JSX text with a letter, outside imports and style attributes, must be a wording text. */
+function strayTexts(file: ts.SourceFile): string[] {
+  const found: string[] = []
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxText(node)) {
+      const text = node.text.trim()
+      if (/[A-Za-z]/.test(text)) found.push(text)
+    } else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+      const text = node.text
+      if (text.length > 3 && /\s/.test(text) && !insideStyle(node) && !WORDING_TEXTS.has(text)) found.push(text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return found
+}
+
+describe('the Course Planner screen source', () => {
+  it('finds the screen files', () => {
+    expect(FILES.sort()).toEqual(['CoursePlanner.tsx', 'planner-view.ts'])
+  })
+
+  it('holds no visible text of its own', () => {
+    for (const file of FILES) expect([file, strayTexts(source(file))]).toEqual([file, []])
+  })
+
+  it('the scanner catches a stray text', () => {
+    const bad = ts.createSourceFile('x.tsx', "const a = 'Hello there'; const b = <p>Typed here</p>; const c = <p className=\"text-xs mb-2\">{W.pageTitle}</p>", ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    expect(strayTexts(bad)).toEqual(['Hello there', 'Typed here'])
+  })
+
+  it('never renders HTML and never keeps anything on the device', () => {
+    for (const file of FILES) {
+      const text = readFileSync(path.join(FOLDER, file), 'utf8')
+      expect(text, file).not.toContain('dangerouslySetInnerHTML')
+      expect(text, file).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/)
+    }
+  })
+
+  it('calls the server only through adminFetch, and only from the screen file', () => {
+    const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
+    expect(screen).toContain("from '@/lib/admin-fetch'")
+    expect(screen).not.toMatch(/(^|[^a-zA-Z])fetch\(/)
+    expect(readFileSync(path.join(FOLDER, 'planner-view.ts'), 'utf8')).not.toMatch(/(^|[^a-zA-Z])fetch\(|adminFetch\(/)
+  })
+
+  it('opens an outside address in a new tab without handing the page over, and only an https one', () => {
+    const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
+    const links = screen.match(/<a [^>]*>/g) ?? []
+    expect(links.length).toBe(2)
+    for (const link of links) expect(link).toContain('target="_blank" rel="noopener noreferrer"')
+    expect(readFileSync(path.join(FOLDER, 'planner-view.ts'), 'utf8').match(/\/\^https:\\\/\\\/\//g)?.length).toBe(2)
+  })
+
+  it('brings no server code into the browser', () => {
+    for (const file of FILES) {
+      const text = readFileSync(path.join(FOLDER, file), 'utf8')
+      expect(text, file).not.toMatch(/from '@\/lib\/course-planner\/(http|making|research|plan)'/)
+      expect(text, file).not.toMatch(/from '@\/lib\/content-engine'/)
+      expect(text, file).not.toMatch(/supabase|process\.env/)
+    }
+  })
+
+  it('renders the first view with its texts, and nothing of a course before one is opened', () => {
+    const html = renderToStaticMarkup(createElement(CoursePlanner, { apiBase: '/api/test/course-planner', subjectsUrl: '/api/test/subjects' }))
+    for (const text of [W.pageTitle, W.pageIntro, W.listTitle, W.listLoading, W.newCourse]) expect(html).toContain(text)
+    for (const text of [W.stage1Title, W.stage2Title, W.stage3Title, W.makeDesign, W.deleteCourse, W.approveDesign]) expect(html).not.toContain(text)
+  })
+
+  it('every sentence of the wording ends as a sentence or is a label, and none names a database or a code', () => {
+    for (const text of Array.from(WORDING_TEXTS)) {
+      expect(text, text).not.toMatch(/\b(RPC|SQL|JSON|uuid|CS00[0-9]|production_jobs|Supabase)\b/)
+      expect(text.trim(), text).toBe(text)
+    }
+  })
+})

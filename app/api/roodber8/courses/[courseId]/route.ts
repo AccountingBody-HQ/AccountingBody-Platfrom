@@ -686,7 +686,12 @@ export async function DELETE(
 
   try {
     // A full copy of the course goes to the recycle bin first.
-    const kept = await keepCopyBeforeDelete(supabase, await snapshotCourse(supabase, courseId), {
+    const snapshot = await snapshotCourse(supabase, courseId)
+    // A course planned in the course system is deleted by its own tools only: no copy is kept and nothing is deleted here.
+    if (snapshot.ok && snapshot.found && isPlannedCourse(snapshot.row)) {
+      return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.plannedCourseDelete }, { status: 409 })
+    }
+    const kept = await keepCopyBeforeDelete(supabase, snapshot, {
       kind: 'course',
       sourceTable: 'courses',
       sourceId: courseId,

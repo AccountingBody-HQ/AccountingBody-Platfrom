@@ -1,0 +1,252 @@
+// The making of a course design, kept on the server step by step (the
+// planner release, B2; FINDINGS NZZZZZZO). The browser only says "next step":
+// the frame, each accepted lesson step, the tries spent and what the AI's
+// tokens cost are kept in the making's job record, so a closed tab or a time
+// limit loses one step, never the design. Everything here is pure: it reads
+// and returns values, asks nothing and saves nothing (lib/course-planner/
+// http.ts does both). An answer that failed a check is never kept.
+import {
+  checkLessonStep, designKey, framePromptText, lessonStepPromptText, lessonsOfSteps, mergeDesignSteps, planDesignSteps, runGate,
+} from '@/lib/content-engine'
+import { sha16 } from '@/lib/content-engine/canonical'
+import type { CompiledPrompt, DesignLessonStep, DesignPlan, Finding } from '@/lib/content-engine'
+
+export const MAKING_LIMITS = {
+  /** One step is asked at most this many times in a row (the first ask and two more, each with the problems). */
+  tries: 3,
+  /** The whole making asks the AI at most this many times. */
+  requests: 30,
+  /** At most this many problems are kept and said back, each cut to `problemChars`. */
+  problems: 8,
+  problemChars: 300,
+} as const
+
+/** The nine fields of a lesson of a design, as the design gate wants them. */
+export const DESIGN_LESSON_FIELDS = ['id', 'chapter', 'title', 'aim', 'outcomes', 'introduces', 'buildsOn', 'searchPhrase', 'example'] as const
+
+/** What the job record keeps of one making. */
+export interface Making {
+  /** Which prompt made it: the id, the version and the fingerprint of the prompt TEXT (the id alone does not say which text). */
+  promptId: string
+  promptVersion: string
+  promptSha: string
+  requests: number
+  inputTokens: number
+  outputTokens: number
+  /** The accepted frame as parsed, or null while it is still to be made. */
+  frame: unknown
+  /** The accepted lesson steps' answers as parsed, in order. */
+  lessons: unknown[]
+  /** Tries already spent on the step now due, and what its last answer got wrong. */
+  tries: number
+  problems: string[]
+  /** The saved design's version, once it is saved. */
+  version: number | null
+}
+
+export type Due =
+  | { kind: 'frame' }
+  | { kind: 'lessons'; index: number; plan: DesignPlan }
+  | { kind: 'join'; plan: DesignPlan }
+  | { kind: 'broken' }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+const count = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 1000000000
+
+function said(problems: readonly string[]): string[] {
+  return problems.slice(0, MAKING_LIMITS.problems).map(p => p.replace(/\s+/g, ' ').trim().slice(0, MAKING_LIMITS.problemChars)).filter(Boolean)
+}
+
+export function newMaking(compiled: CompiledPrompt): Making {
+  return {
+    promptId: compiled.promptId, promptVersion: compiled.promptVersion, promptSha: sha16(compiled.text),
+    requests: 0, inputTokens: 0, outputTokens: 0, frame: null, lessons: [], tries: 0, problems: [], version: null,
+  }
+}
+
+/** The making a job record keeps (its "steps" hold exactly one), or null when the record is not one. Never throws. */
+export function readMaking(steps: unknown): Making | null {
+  const m = Array.isArray(steps) && steps.length === 1 ? steps[0] : null
+  if (!isRecord(m)) return null
+  const texts = [m.promptId, m.promptVersion, m.promptSha]
+  if (!texts.every(t => typeof t === 'string' && t !== '')) return null
+  if (!count(m.requests) || !count(m.inputTokens) || !count(m.outputTokens) || !count(m.tries)) return null
+  if (!Array.isArray(m.lessons) || !Array.isArray(m.problems) || !m.problems.every(p => typeof p === 'string')) return null
+  if (m.frame !== null && !isRecord(m.frame)) return null
+  if (m.version !== null && !count(m.version)) return null
+  return m as unknown as Making
+}
+
+/** True while the plan and its sources still compile to the prompt this making was started with. */
+export function isCurrent(m: Making, compiled: CompiledPrompt): boolean {
+  return m.promptId === compiled.promptId && m.promptVersion === compiled.promptVersion && m.promptSha === sha16(compiled.text)
+}
+
+/** What the making needs next. "broken" only when the kept frame can no longer be planned (it was checked when it was accepted). */
+export function dueOf(m: Making, compiled: CompiledPrompt): Due {
+  if (m.frame === null) return { kind: 'frame' }
+  const { plan } = planDesignSteps(m.frame, compiled)
+  if (!plan || m.lessons.length > plan.steps.length) return { kind: 'broken' }
+  return m.lessons.length < plan.steps.length ? { kind: 'lessons', index: m.lessons.length, plan } : { kind: 'join', plan }
+}
+
+/** How far the making is: steps done, and the number of steps once the frame says it. */
+export function progressOf(m: Making, compiled: CompiledPrompt): { done: number; total: number | null } {
+  const due = dueOf(m, compiled)
+  const total = due.kind === 'lessons' || due.kind === 'join' ? due.plan.steps.length + 1 : null
+  return { done: (m.frame === null ? 0 : 1) + m.lessons.length, total }
+}
+
+/** The prompt of the step now due; after a refused answer it ends with the problems to mend. '' when no step asks the AI. */
+export function promptOf(m: Making, compiled: CompiledPrompt, due: Due): string {
+  const text = due.kind === 'frame' ? framePromptText(compiled)
+    : due.kind === 'lessons' ? lessonStepPromptText(compiled, m.frame, due.plan, due.index, m.lessons) : ''
+  if (text === '' || m.problems.length === 0) return text
+  return `${text}\n\nYOUR LAST ANSWER TO THIS STEP WAS NOT ACCEPTED. Return the whole answer for this step again, with exactly these points mended:\n${m.problems.map(p => `- ${p}`).join('\n')}`
+}
+
+/** The three findings a frame raises only because its lessons are still to come. */
+function onlyForNoLessons(f: Finding): boolean {
+  return f.check === 'words.total' ||
+    (f.check === 'design.shape' && f.message.indexOf('There are 0 lessons') === 0) ||
+    (f.check === 'design.size' && f.message.indexOf('The course has 0 lessons') === 0)
+}
+
+/**
+ * What is wrong with a frame, BEFORE any lesson step is paid for: its lesson plan, and every error the ONE design
+ * gate raises on the frame joined with no lessons, but for the three an empty lesson list causes. [] when it stands.
+ */
+export function frameFaults(value: unknown, compiled: CompiledPrompt): string[] {
+  const { plan, problems } = planDesignSteps(value, compiled)
+  if (!plan) return said(problems)
+  const joined = mergeDesignSteps(value, [{ lessons: [] }])
+  if (!joined.value) return said(joined.problems)
+  return said(runGate(JSON.stringify(joined.value), compiled).findings.filter(f => f.severity === 'error' && !onlyForNoLessons(f)).map(f => f.message))
+}
+
+/**
+ * What is wrong with one lesson step's answer, before the next step is asked: the library's own check, then nine
+ * fields in each lesson, each lesson in the chapter the frame plans for it, and no title, search phrase or new
+ * term that an earlier lesson (or an earlier lesson of this step) already has. [] when it stands.
+ */
+export function stepFaults(value: unknown, step: DesignLessonStep, plan: DesignPlan, earlier: readonly unknown[]): string[] {
+  const basic = checkLessonStep(value, step)
+  if (basic.length) return said(basic)
+  const lessons = (value as { lessons: Record<string, unknown>[] }).lessons
+  const problems: string[] = []
+  const done = lessonsOfSteps(earlier)
+  for (const l of lessons) {
+    if (Object.keys(l).length !== DESIGN_LESSON_FIELDS.length || !DESIGN_LESSON_FIELDS.every(f => f in l)) {
+      problems.push(`Lesson ${String(l.id)} needs exactly these fields: ${DESIGN_LESSON_FIELDS.join(', ')}.`)
+    }
+  }
+  const expected: { id: string; lessons: number }[] = []
+  for (const c of plan.chapters) {
+    if (step.chapters.indexOf(c.id) < 0) continue
+    const left = c.lessons - done.filter(l => l.chapter === c.id).length
+    for (let i = 0; i < left && expected.length < lessons.length; i++) expected.push(c)
+  }
+  lessons.forEach((l, i) => {
+    const want = expected[i]
+    if (want && l.chapter !== want.id) problems.push(`Lesson ${String(l.id)} must be in chapter ${want.id}: the frame plans ${want.lessons} ${want.lessons === 1 ? 'lesson' : 'lessons'} for it, and a chapter's lessons stand together.`)
+  })
+  const titles = new Map<string, string>()
+  const phrases = new Map<string, string>()
+  const terms = new Map<string, string>()
+  const keyOf = (text: unknown) => (typeof text === 'string' ? designKey(text) : '')
+  const note = (l: Record<string, unknown>, fresh: boolean) => {
+    const id = String(l.id)
+    const title = keyOf(l.title)
+    if (title !== '') {
+      const first = titles.get(title)
+      if (first && fresh) problems.push(`Lesson ${id} has the same title as lesson ${first}; every lesson has its own title.`)
+      else if (!first) titles.set(title, id)
+    }
+    const phrase = keyOf(l.searchPhrase)
+    if (phrase !== '') {
+      const first = phrases.get(phrase)
+      if (first && fresh) problems.push(`Lesson ${id} has the same search phrase as lesson ${first}; every lesson has its own search phrase.`)
+      else if (!first) phrases.set(phrase, id)
+    }
+    for (const t of Array.isArray(l.introduces) ? l.introduces : []) {
+      const term = keyOf(t)
+      if (term === '') continue
+      const first = terms.get(term)
+      if (first && fresh) problems.push(`Lesson ${id} introduces "${String(t).slice(0, 60)}", which lesson ${first} already introduces; a term is introduced once.`)
+      else if (!first) terms.set(term, id)
+    }
+  }
+  for (const l of done) note(l, false)
+  for (const l of lessons) note(l, true)
+  return said(problems)
+}
+
+/** The frame and every lesson step joined into one design, and what the ONE design gate says of it. */
+export function joinOf(m: Making, compiled: CompiledPrompt): { value: unknown; errors: Finding[]; warnings: Finding[]; words: number } {
+  const merged = mergeDesignSteps(m.frame, m.lessons)
+  if (!merged.value) return { value: null, errors: merged.problems.map(message => ({ check: 'parse.json' as const, severity: 'error' as const, message })), warnings: [], words: 0 }
+  const card = runGate(JSON.stringify(merged.value), compiled)
+  return {
+    value: merged.value,
+    errors: card.findings.filter(f => f.severity === 'error'),
+    warnings: card.findings.filter(f => f.severity === 'warning'),
+    words: card.stats.words,
+  }
+}
+
+/** The faults of a whole design that only the last lessons can mend: an outcome no lesson teaches, a case no example names. */
+function forTheLastStep(f: Finding): boolean {
+  return (f.check === 'design.outcomes' && f.message.indexOf('No lesson teaches outcome') === 0) || (f.check === 'design.case' && f.path === 'courseDesign.lessons')
+}
+
+/**
+ * When the joined design is refused: the lesson step to ask again (it and every later step are made again) with
+ * the problems that are its own, or null when a fault is the frame's — then the making ends and is started again.
+ */
+export function redoOf(errors: readonly Finding[], plan: DesignPlan): { from: number; problems: string[] } | null {
+  const last = plan.steps.length - 1
+  const at: number[] = []
+  for (const f of errors) {
+    const lesson = /^courseDesign\.lessons\[([0-9]+)\]/.exec(f.path ?? '')
+    if (lesson) {
+      const n = Number(lesson[1]) + 1
+      const step = plan.steps.findIndex(s => n >= s.from && n <= s.to)
+      if (step < 0) return null
+      at.push(step)
+    } else if (forTheLastStep(f)) at.push(last)
+    else return null
+  }
+  if (at.length === 0) return null
+  const from = Math.min(...at)
+  return { from, problems: said(errors.filter((_, i) => at[i] === from).map(f => f.message)) }
+}
+
+/** After one request to the AI, whatever it answered. */
+export function asked(m: Making, inputTokens: number | null, outputTokens: number | null): Making {
+  return { ...m, requests: m.requests + 1, inputTokens: m.inputTokens + (inputTokens ?? 0), outputTokens: m.outputTokens + (outputTokens ?? 0) }
+}
+
+/** The step's answer stood its checks: it is kept, and the next step starts with no tries spent. */
+export function accepted(m: Making, due: Due, value: unknown): Making {
+  if (due.kind === 'frame') return { ...m, frame: value, tries: 0, problems: [] }
+  if (due.kind === 'lessons') return { ...m, lessons: [...m.lessons, value], tries: 0, problems: [] }
+  return m
+}
+
+/** The step's answer failed its checks: it is NOT kept; one more try is spent and the problems are said back. */
+export function rejected(m: Making, problems: readonly string[]): Making {
+  return { ...m, tries: m.tries + 1, problems: said(problems) }
+}
+
+/** The joined design was refused for lessons: the steps from `from` on are dropped and that step is asked again. */
+export function redone(m: Making, redo: { from: number; problems: string[] }): Making {
+  return { ...m, lessons: m.lessons.slice(0, redo.from), tries: m.tries + 1, problems: said(redo.problems) }
+}
+
+/** True when the step now due has had all its tries, or the whole making all its requests. */
+export function spent(m: Making): boolean {
+  return m.tries >= MAKING_LIMITS.tries || m.requests >= MAKING_LIMITS.requests
+}

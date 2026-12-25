@@ -4,7 +4,7 @@ import { blueprintFor } from './blueprints/index'
 import { isRecord } from './blocks'
 import { COURSE_SIZE_IDS, DESIGN_LIMITS } from './blueprints/course-design'
 import { LESSON_LIMITS } from './blueprints/course-lesson'
-import { designKey, twinKey } from './design-gate'
+import { designKey } from './design-gate'
 import { VIDEO_LENGTH_IDS } from './blueprints/lesson-script'
 import { ETICPA_LEVELS, ETICPA_MODULES } from './packs/jurisdictions'
 import {
@@ -256,13 +256,8 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
       if (taught.some(t => lessonNo(t.lesson) >= own)) fail('taught', `The terms already taught must come from lessons before ${c.lessonId}.`)
       const again = taught.find(t => typeof t.term === 'string' && fresh.indexOf(designKey(t.term)) >= 0)
       if (again) fail('course', `The new term "${String(again.term).slice(0, 60)}" is also in the terms already taught; a term is new once.`)
-      // The gate's twin fold: a new term that differs from a taught one only by a final "s" is the same term written another way.
-      const freshTwins = fresh.map(twinKey)
-      const twin = again ? undefined : taught.find(t => typeof t.term === 'string' && freshTwins.indexOf(twinKey(designKey(t.term))) >= 0)
-      if (twin) {
-        const mine = (c.introduces as string[])[freshTwins.indexOf(twinKey(designKey(String(twin.term))))]
-        fail('course', `The new term "${mine.slice(0, 60)}" and the taught term "${String(twin.term).slice(0, 60)}" differ only by a final "s"; write a term one way.`)
-      }
+      // A new term that differs from a taught one only by a final "s" is NOT refused here: "premises" and "premise",
+      // "damages" and "damage", "goods" and "good" are each two terms. The design gate flags the pair for a person to settle.
       const earlier = Array.isArray(value.earlier) ? value.earlier.filter(isRecord) : []
       if (earlier.some(e => lessonNo(e.lesson) >= own)) fail('earlier', `The earlier lessons must be lessons before ${c.lessonId}.`)
     }

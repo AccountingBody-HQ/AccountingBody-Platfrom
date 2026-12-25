@@ -8,7 +8,7 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { DELETE_FAILED, dropBinCopy, errorCode, keepCopyBeforeDelete, snapshotCourseBy } from '@/lib/recycle-bin'
-import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED } from '@/lib/course-kinds'
+import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isPlannedCourse } from '@/lib/course-kinds'
 import { clearCourseSystemRows } from '@/lib/course-guards'
 
 function getSupabase() {
@@ -26,7 +26,12 @@ export async function DELETE(req: NextRequest) {
 
     // A full copy of the course (chapters, lessons, links) goes to the
     // recycle bin first; its lesson count is used for the response.
-    const kept = await keepCopyBeforeDelete(supabase, await snapshotCourseBy(supabase, 'slug', String(slug)), {
+    const snapshot = await snapshotCourseBy(supabase, 'slug', String(slug))
+    // A course planned in the course system is deleted by its own tools only: no copy is kept and nothing is deleted here.
+    if (snapshot.ok && snapshot.found && isPlannedCourse(snapshot.row)) {
+      return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.plannedCourseDelete }, { status: 409 })
+    }
+    const kept = await keepCopyBeforeDelete(supabase, snapshot, {
       kind: 'course',
       sourceTable: 'courses',
       label: (row) => row.title,

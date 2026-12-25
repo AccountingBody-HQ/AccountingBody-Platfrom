@@ -13,7 +13,7 @@ import { STUDY_NOTE_BRIEF } from './fixtures/briefs'
 import { COURSE_DESIGN_BRIEF, COURSE_LESSON_BRIEF, DESIGN, LESSON, PASSAGE, designOutput, lessonOutput, section, words } from './fixtures/course'
 import { mustCompile } from './fixtures/invalid'
 import { runGate } from './gate'
-import { changedFigures, copiedPlaces, copiedShare, lookAlikeCitations } from './lesson-gate'
+import { amountsOf, changedFigures, copiedPlaces, copiedShare, lookAlikeCitations } from './lesson-gate'
 import { FORBIDDEN_PHRASES, FORBIDDEN_PHRASE_LIST } from './packs/house-style'
 import type { Block, Brief, CompiledPrompt, CourseDesignOutput, LessonOutput } from './types'
 
@@ -29,9 +29,9 @@ const part = (text: string, heading: string) => { const from = text.indexOf(`\n$
 describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
-    ['course-design', DESIGN, '8f7873a4d851ddc3/561acc9e856d1ab5'],
-    ['course-lesson', LESSON, 'e32d9135eb761b2f/4f6c25f581230184'],
-    ['course-lesson (no sources)', NO_SOURCES, 'a210e2c5b5cb87d6/07602beb660f8126'],
+    ['course-design', DESIGN, '8f7873a4d851ddc3/cb33f946764b8fb2'],
+    ['course-lesson', LESSON, 'e32d9135eb761b2f/703d6647459cef75'],
+    ['course-lesson (no sources)', NO_SOURCES, 'a210e2c5b5cb87d6/2ef233b2664931a2'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
@@ -192,6 +192,12 @@ describe('course design gate: the tightened rules', () => {
     ['Understands the operating cycle', 'understand'],
     ['Understanding the operating cycle', 'understand'],
     ['to KNOW, in outline, the three ratios', 'know'],
+    // FINDINGS NZZZZZZO: four more openings, and the "ing" form of a verb that ends in "e".
+    ['Appreciating why cash matters to a trader', 'appreciate'],
+    ['Learners will be able to understand the cycle', 'understand'],
+    ['The learner understands the cycle', 'understand'],
+    ['You will know the three ratios', 'know'],
+    ['Students should know the cycle', 'know'],
   ])('refuses the weak outcome "%s"', (text, verb) => {
     expect(findings(design(o => { o.courseDesign.outcomes[1].text = text }), DESIGN, 'error')).toEqual([
       `design.outcomes: Outcome o2 starts with "${verb}", which cannot be observed; start with what the learner can do (calculate, prepare, explain, compare, decide).`,
@@ -208,6 +214,11 @@ describe('course design gate: the tightened rules', () => {
     ['Knowledge of the cycle is used to set a reorder level'],
     ['Learner records are kept in a simple ledger'],
     ['Decide whether to understand the delay as a risk'],
+    ['Learners prepare a cash forecast for a small trader'],
+    ['You decide which of the three ratios to act on'],
+    ['Students of a first course explain why cash and profit differ'],
+    ['The learner should calculate the three ratios'],
+    ['Appreciation of an asset is recorded in the revaluation reserve'],
   ])('passes the honest outcome "%s"', text => {
     expect(findings(design(o => { o.courseDesign.outcomes[1].text = text }), DESIGN, 'error')).toEqual([])
   })
@@ -312,6 +323,9 @@ describe('course lesson gate: the tightened rules', () => {
     expect(lookAlikeCitations('The duty is in (s2) and the rate in (s1, s3) or (s1 and s2).', 3)).toEqual(['(s2)', '(s1, s3)', '(s1 and s2)'])
     expect(lookAlikeCitations('As [S 1] says, and [s1]\u2013[s3] agree; so do [s1] - [s2].', 3)).toEqual(['[s1]\u2013[s3]', '[s1] - [s2]', '[S 1]'])
     expect(lookAlikeCitations('A plain pair [s1][s2], a list [s1], [s2] and a sum (s 9) of no source.', 2)).toEqual([])
+    // FINDINGS NZZZZZZO: a standard's own name, or a statute reference, in square brackets is not a citation.
+    expect(lookAlikeCitations('Under [IFRS S1] and [IFRS S2], and [Companies Act 2006, s 1], see [s1] and [note s2].', 2)).toEqual([])
+    expect(lookAlikeCitations('As [S1], [s1, s2], [s 2] and [s1 and s2] say.', 2)).toEqual(['[S1]', '[s1, s2]', '[s 2]', '[s1 and s2]'])
   })
 
   it('does not count a source as cited when only the list of sources names it', () => {
@@ -358,6 +372,28 @@ describe('course lesson gate: the tightened rules', () => {
   })
 })
 
+describe('FINDINGS NZZZZZZO: a design cites nothing, and a course has no "valid as at" date', () => {
+  const PACKED = mustCompile({ ...COURSE_DESIGN_BRIEF, sources: COURSE_LESSON_BRIEF.sources!, courseBrief: { audience: 'Owners of small shops', aim: 'To manage cash' } })
+
+  it('refuses a source id in a design made from a research pack, and says nothing of a standard\'s own name', () => {
+    expect(findings(design(() => {}, PACKED), PACKED, 'error')).toEqual([])
+    expect(findings(design(o => { o.courseDesign.lessons[0].aim += ' [s1]' }, PACKED), PACKED, 'error')).toEqual([
+      'design.shape: The design holds a source id in square brackets, like [s1]; a design cites nothing: take every source id out.',
+    ])
+    expect(findings(design(o => { o.courseDesign.chapters[0].aim += ' [S 1]' }, PACKED), PACKED, 'error').length).toBe(1)
+    expect(findings(design(o => { o.courseDesign.lessons[0].aim += ' [IFRS S1] (s1)' }, PACKED), PACKED, 'error')).toEqual([])
+    expect(findings(design(o => { o.courseDesign.lessons[0].aim += ' [s1]' }), DESIGN, 'error')).toEqual([])
+  })
+
+  it('leaves the "valid as at" line out of the two course prompts only', () => {
+    const line = '"valid as at" date in the brief'
+    expect(DESIGN.text).not.toContain(line)
+    expect(LESSON.text).not.toContain(line)
+    expect(NO_SOURCES.text).not.toContain(line)
+    expect(mustCompile(STUDY_NOTE_BRIEF).text).toContain(line)
+  })
+})
+
 describe('course lesson gate: copying', () => {
   const withPassage = (passage: string) => { const b = clone(COURSE_LESSON_BRIEF); b.sources![0].passage = passage; return mustCompile(b) }
   const adding = (text: string, compiled: CompiledPrompt) => lesson(o => { section(o, 'teaching').push({ type: 'paragraph', text }) }, compiled)
@@ -377,6 +413,22 @@ describe('course lesson gate: copying', () => {
     const pieces = WORDS.map((w, i) => (i % 21 === 20 ? 'zzz' : w)).join(' ')
     expect(copiedShare(pieces, PASSAGE, LESSON_LIMITS.shareRunWords)).toBeGreaterThan(LESSON_LIMITS.shareLimit)
     expect(findings(adding(pieces, LESSON), LESSON, 'error')).toEqual(['lesson.own-words: The lesson repeats more than a quarter of the passage of source s1 in pieces; teach it in your own words.'])
+  })
+
+  // FINDINGS NZZZZZZO: runs of eleven words spread thinly were seen by no rule; more than an eighth of a passage's
+  // eight-word runs is flagged, and one short quotation is not.
+  it('flags a passage repeated in short pieces, and says nothing of one short quotation', () => {
+    const eighty = WORDS.slice(0, 80).join(' ')
+    const c80 = withPassage(eighty)
+    const thin = [0, 20, 40, 60].map(at => WORDS.slice(at, at + 11).join(' ')).join(' zzz ')
+    expect(copiedShare(thin, eighty, LESSON_LIMITS.shareRunWords)).toBeGreaterThan(LESSON_LIMITS.shareFlag)
+    expect(copiedShare(thin, eighty, LESSON_LIMITS.shareRunWords)).toBeLessThanOrEqual(LESSON_LIMITS.shareLimit)
+    expect(findings(adding(thin, c80), c80, 'error')).toEqual([])
+    expect(findings(adding(thin, c80), c80, 'warning')).toEqual(['lesson.own-words: The lesson repeats more than an eighth of the passage of source s1 in short pieces; check that it is taught in your own words.'])
+    const once = WORDS.slice(20, 31).join(' ')
+    expect(copiedShare(once, eighty, LESSON_LIMITS.shareRunWords)).toBeLessThanOrEqual(LESSON_LIMITS.shareFlag)
+    expect(runGate(adding(once, c80), c80).findings).toEqual([])
+    expect(LESSON_LIMITS.shareFlag).toBe(0.125)
   })
 
   // FINDINGS NZZZZZZL and L867: a passage of 40 to 79 words is copied "in pieces" only when the pieces come from two places.
@@ -456,9 +508,29 @@ describe('course lesson brief: its place in the course is consistent', () => {
 describe('course lesson: the corrections of the second reader', () => {
   const withCourse = (change: (b: Brief) => void) => { const b = clone(COURSE_LESSON_BRIEF); change(b); return validateBrief(b).findings.map(f => f.message) }
 
-  it('refuses a new term that differs from a taught one only by a final s', () => {
-    expect(withCourse(b => { b.course!.introduces = ['operating cycles'] })).toEqual(['The new term "operating cycles" and the taught term "operating cycle" differ only by a final "s"; write a term one way.'])
-    expect(withCourse(b => { b.taught = [{ term: 'Inventory day', lesson: 'l1' }] })).toEqual(['The new term "inventory days" and the taught term "Inventory day" differ only by a final "s"; write a term one way.'])
+  // FINDINGS NZZZZZZO and L870: a pair that differs only by a final "s" is as often two terms as one, so the brief
+  // never refuses it; the design gate flags the pair for a person to settle.
+  it.each<[string, string]>([
+    ['operating cycles', 'operating cycle'],
+    ['premises', 'premise'],
+    ['damages', 'damage'],
+    ['customs', 'custom'],
+    ['means', 'mean'],
+    ['goods', 'good'],
+    ['savings', 'saving'],
+    ['earnings', 'earning'],
+    ['proceeds', 'proceed'],
+  ])('compiles the new term "%s" beside the taught term "%s"', (fresh, old) => {
+    expect(withCourse(b => { b.course!.introduces = [fresh]; b.taught = [{ term: old, lesson: 'l1' }] })).toEqual([])
+  })
+
+  it('still refuses a new term that is already taught, whatever its case, and the design gate flags the pair the brief lets through', () => {
+    const again = withCourse(b => { b.course!.introduces = ['premises']; b.taught = [{ term: 'Premises', lesson: 'l1' }] })
+    expect(again.length).toBe(1)
+    expect(again[0]).toContain('is also in the terms already taught; a term is new once.')
+    const o = design(x => { x.courseDesign.lessons[0].introduces = ['premise']; x.courseDesign.lessons[2].introduces = ['premises'] })
+    expect(findings(o, DESIGN, 'error').filter(m => m.indexOf('design.terms') === 0)).toEqual([])
+    expect(findings(o, DESIGN, 'warning').filter(m => m.indexOf('nearly the same') >= 0)).toEqual(['design.terms: The terms "premise" and "premises" are nearly the same; write a term one way.'])
   })
 
   it.each<[string, string]>([
@@ -492,7 +564,8 @@ describe('course lesson: the running case\'s figures stand as given', () => {
   it.each<[string, string[]]>([
     ['Harbour Tiles has inventory of \u00a3150,000 and cost of sales of \u00a3840,000.', ['Inventory']],
     ['Cost of sales: \u00a3900,000. Inventory: \u00a3140,000.', ['Cost of sales']],
-    ['Its cost of sales is 840000 for the year.', ['Cost of sales']],
+    ['Cost of sales of \u00a3900k and inventory of \u00a3140k.', ['Cost of sales']],
+    ['Cost of sales rose 5% to \u00a3882,000, while inventory stayed at \u00a3140,000.', ['Cost of sales']],
   ])('names the changed figure in "%s"', (text, labels) => {
     expect(changedFigures(text, FIGURES).map(f => f.label)).toEqual(labels)
   })
@@ -503,8 +576,21 @@ describe('course lesson: the running case\'s figures stand as given', () => {
     ['Cost of sales for one day is \u00a3840,000 / 365 = \u00a32,301; inventory (\u00a3140,000) divided by it gives 61 days.'],
     ['The owner asks what the figure means. Nothing here has a number near a label, though 61 days is the answer much later in this long sentence.'],
     [''],
+    // FINDINGS NZZZZZZO: the case's own amount written another way, and a percentage beside the label.
+    ['Its cost of sales is 840000 for the year.'],
+    ['Cost of sales of \u00a3840k and inventory of \u00a3140k.'],
+    ['Cost of sales is \u00a30.84 million and inventory is 140,000.'],
+    ['Cost of sales rose 5% on last year, while inventory stayed at \u00a3140,000.'],
+    ['Cost of sales is 12 per cent higher than planned; the figure itself comes later.'],
   ])('says nothing of the honest text "%s"', text => {
     expect(changedFigures(text, FIGURES)).toEqual([])
+  })
+
+  it('reads an amount however it is written', () => {
+    expect(amountsOf('\u00a3840,000, 840000, \u00a3840k, 0.84 million and 0.84m')).toEqual([840000, 840000, 840000, 840000, 840000])
+    expect(amountsOf('61 days, 2.5 times, \u00a31.2bn and 3 thousand')).toEqual([61, 2.5, 1200000000, 3000])
+    expect(amountsOf('no number here')).toEqual([])
+    expect(amountsOf('5 more and 7 kilos')).toEqual([5, 7])
   })
 
   it('says nothing of the fixture lesson, nor of a forecast figure beside the case\'s own (the rule is "never the given value")', () => {

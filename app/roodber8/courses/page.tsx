@@ -25,6 +25,7 @@ interface CourseRow {
   slug:          string
   level:         string | null
   status:        string
+  kind:          string | null
   show_on_sites: string[] | null
   created_at:    string | null
   chapterCount:  number
@@ -38,6 +39,7 @@ interface RawCourseRow {
   slug:          string
   level:         string | null
   status:        string
+  kind:          string | null
   show_on_sites: string[] | null
   created_at:    string | null
 }
@@ -49,7 +51,7 @@ async function getCourses(): Promise<CourseRow[]> {
   // Stage 1 — courses (flat, no embed — Rule 52)
   const { data: coursesData } = await supabase
     .from('courses')
-    .select('id, title, slug, level, status, show_on_sites, created_at')
+    .select('id, title, slug, level, status, kind, show_on_sites, created_at')
     .order('created_at', { ascending: false })
     .limit(3000)
 
@@ -225,6 +227,9 @@ export default async function CourseLibraryPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
+                    {course.kind === 'planned' && (
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-lg" style={C.idle}>Planned</span>
+                    )}
                     <span className="text-xs font-semibold px-2.5 py-1 rounded-lg capitalize" style={statusStyle}>
                       {course.status}
                     </span>
@@ -234,10 +239,11 @@ export default async function CourseLibraryPage() {
                     {sites.includes('et') && (
                       <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: 'rgba(212,160,23,0.1)', color: '#C9982A' }}>ET</span>
                     )}
-                    <Link href={`/roodber8/courses/${course.id}`}
+                    {/* A planned course belongs to the course system: it opens in the Course Planner, never in the course editor. */}
+                    <Link href={course.kind === 'planned' ? `/roodber8/course-planner?course=${course.id}` : `/roodber8/courses/${course.id}`}
                       className="text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1"
                       style={{ background: 'rgba(212,160,23,0.1)', color: '#C9982A', border: '1px solid rgba(212,160,23,0.2)' }}>
-                      Manage
+                      {course.kind === 'planned' ? 'Open in planner' : 'Manage'}
                     </Link>
                     {course.status === 'published' && course.slug && (
                       <a href={`/free-courses/${course.slug}`} target="_blank" rel="noopener noreferrer"

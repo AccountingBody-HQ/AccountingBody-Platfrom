@@ -37,6 +37,8 @@ export async function GET(req: NextRequest) {
     const { data: courses, error } = await supabase
       .from('courses')
       .select('id, title, slug, status, level, course_chapters(id)')
+      // A planned course belongs to the course system: it is planned in the Course Planner, not loaded here.
+      .is('kind', null)
       .order('title', { ascending: true })
 
     if (error) {

@@ -44,7 +44,8 @@ export function framePromptText(compiled: CompiledPrompt): string {
     '  1. "lessons" is an EMPTY list: []. The lessons are planned in the next steps, by you, from this frame.',
     `  2. "courseDesign" has ONE extra field, "lessonPlan": a list with one item for EVERY chapter, in chapter order, each exactly { "chapter": "<the chapter's id>", "lessons": <how many lessons that chapter will have, 1 or more> }. The numbers add up to ${size.lessons.min} to ${size.lessons.max} lessons.`,
     '- Plan the whole journey now, in your head, before you write the frame: the outcomes, the assessment plan and the chapters must be the ones the lessons will need. They cannot be changed in the later steps.',
-    '- The checks on lessons (every outcome taught, the running case used, the terms) are run on the whole design after the last step.',
+    '- The number of chapters is checked now: it must be inside the range in STRUCTURE.',
+    '- The checks on lessons (every outcome taught, the running case used, the terms), the word range, the number of lessons and "no chapter is empty" are run on the whole design after the last step: do not lengthen the frame to reach them.',
   ]
   return compiled.text + '\n\n' + lines.join('\n')
 }
@@ -59,6 +60,7 @@ export function planDesignSteps(frame: unknown, compiled: CompiledPrompt): { pla
   if (!design) return { plan: null, problems: ['The frame has no "courseDesign".'] }
   const chapterIds = Array.isArray(design.chapters) ? design.chapters.map(c => (isRecord(c) && typeof c.id === 'string' ? c.id : '')) : []
   if (chapterIds.length === 0 || chapterIds.some(id => id === '')) problems.push('The frame needs its chapters, each with an id.')
+  else if (chapterIds.some((id, i) => id !== `c${i + 1}`)) problems.push('The frame\'s chapters must have the ids c1, c2, c3 and so on, in order.')
   if (!Array.isArray(design.lessons) || design.lessons.length !== 0) problems.push('The frame\'s "lessons" must be an empty list: the lessons are planned in the next steps.')
   const raw = design.lessonPlan
   const chapters: { id: string; lessons: number }[] = []
@@ -115,10 +117,15 @@ function frameDesign(frame: unknown): Record<string, unknown> {
   return out
 }
 
-/** The prompt of a lesson step (index 0 is the first lesson step): the compiled prompt, the frame, the lessons already planned and what this step plans. */
+/**
+ * The prompt of a lesson step (index 0 is the first lesson step): the compiled prompt, the frame, the lessons
+ * already planned and what this step plans. '' when the index is not a step of the plan. Never throws.
+ */
 export function lessonStepPromptText(compiled: CompiledPrompt, frame: unknown, plan: DesignPlan, index: number, earlier: readonly unknown[]): string {
   const step = plan.steps[index]
+  if (!step) return ''
   const total = plan.steps.length + 1
+  const first = step.from === 1
   const done = lessonsOfSteps(earlier)
   const design = designOf(frame) ?? {}
   const outcomeIds = Array.isArray(design.outcomes) ? design.outcomes.map(o => (isRecord(o) && typeof o.id === 'string' ? o.id : '')).filter(Boolean) : []
@@ -136,7 +143,7 @@ export function lessonStepPromptText(compiled: CompiledPrompt, frame: unknown, p
     '',
     `LESSONS ALREADY PLANNED (${done.length}; never repeat a title, a search phrase or a new term of these, and build on them by id):`,
     ...(done.length
-      ? done.map(l => `- ${oneLine(l.id)} [${oneLine(l.chapter)}] "${oneLine(l.title)}" | new terms: ${Array.isArray(l.introduces) && l.introduces.length ? l.introduces.map(oneLine).join('; ') : 'none'} | search phrase: ${oneLine(l.searchPhrase)}`)
+      ? done.map(l => `- ${oneLine(l.id)} [${oneLine(l.chapter)}] "${oneLine(l.title)}" | aim: ${oneLine(l.aim)} | new terms: ${Array.isArray(l.introduces) && l.introduces.length ? l.introduces.map(oneLine).join('; ') : 'none'} | search phrase: ${oneLine(l.searchPhrase)}`)
       : ['- (none: these are the first lessons of the course)']),
     '',
     `THIS STEP: plan lessons l${step.from} to l${step.to} — ${step.to - step.from + 1} lessons, in teaching order, in ${step.chapters.length === 1 ? 'chapter' : 'chapters'} ${step.chapters.join(', ')} (lessons planned for each chapter in the frame: ${perChapter}; a chapter's lessons stand together).`,
@@ -145,8 +152,9 @@ export function lessonStepPromptText(compiled: CompiledPrompt, frame: unknown, p
         ? `These are the LAST lessons of the course. No lesson serves ${open.length === 1 ? 'outcome' : 'outcomes'} ${open.join(', ')} yet: the lessons of this step must serve ${open.length === 1 ? 'it' : 'each of them'}.`
         : 'These are the LAST lessons of the course. Every outcome is already served by a lesson.')
       : (open.length ? `Outcomes no lesson serves yet: ${open.join(', ')} (a later step may serve them).` : 'Every outcome is already served by a lesson.'),
-    'For this step the OUTPUT template does not apply. Return ONLY this JSON object, with no other field:',
-    `{ "lessons": [ { "id": "l${step.from}", "chapter": "<chapter id>", "title": "…", "aim": "…", "outcomes": ["<outcome id>"], "introduces": ["<new term>"], "buildsOn": ["<earlier lesson id>"], "searchPhrase": "…", "example": "…" } … l${step.to} ] }`,
+    'For this step the OUTPUT template does not apply: return no envelope field (no "promptId", no "promptVersion") and no "courseDesign". Return ONLY this JSON object, with no other field:',
+    `{ "lessons": [ { "id": "l${step.from}", "chapter": "<chapter id>", "title": "…", "aim": "…", "outcomes": ["<outcome id>"], "introduces": ["<new term>"], "buildsOn": ${first ? '[]' : '["<earlier lesson id>"]'}, "searchPhrase": "…", "example": "…" } … l${step.to} ] }`,
+    ...(first ? ['Lesson l1 builds on nothing: its "buildsOn" is []. Every later lesson names the ids of the earlier lessons it builds on.'] : []),
     'Each lesson has exactly the nine fields of a lesson in the OUTPUT template, within the limits in STRUCTURE. No markdown fences, no text before or after the JSON.',
   ]
   return compiled.text + '\n\n' + lines.join('\n')

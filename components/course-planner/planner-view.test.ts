@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest'
+import { COURSE_SIZES, COURSE_SIZE_IDS } from '@/lib/content-engine'
+import { DIFFICULTIES } from '@/lib/content-engine/types'
+import { designOutput } from '@/lib/content-engine/fixtures/course'
+import { parsePlanChoices } from '@/lib/course-planner/plan'
+import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
+import {
+  EMPTY_FORM, bodies, coursesOf, dayOf, detailOf, designView, errorOf, formChanged, formReady, levelOptions, namedOf, proposalsOf, request, stateName, stepOf,
+  subjectOptions, workingLine, type PlanForm,
+} from './planner-view'
+
+const FORM: PlanForm = {
+  title: 'Working capital for a small trader', slug: '', description: '', audience: 'Owners of small trading businesses.', aim: 'Manage the cash tied up in stock.',
+  size: 'short', level: 'acca', subject: 'financial-management', difficulty: 'intermediate',
+}
+const ID = '00000000-0000-4000-8000-000000000001'
+
+describe('the planner form', () => {
+  it('starts with choices the server takes', () => {
+    expect(parsePlanChoices({ ...bodies.make({ ...EMPTY_FORM, title: 'A title', audience: 'a'.repeat(10), aim: 'a'.repeat(10) }) }).ok).toBe(true)
+    expect(subjectOptions(null)[0]).toEqual({ id: 'general', label: W.subjectGeneral })
+    expect(subjectOptions(null).some(o => o.id === 'financial-management')).toBe(true)
+    expect(levelOptions(null).some(o => o.id === 'acca')).toBe(true)
+  })
+
+  it('offers exactly the engine\'s sizes and difficulties, with the engine\'s own lesson ranges', () => {
+    expect(W.sizeOptions.map(o => o.id)).toEqual([...COURSE_SIZE_IDS])
+    for (const o of W.sizeOptions) expect(o.label).toContain(`${COURSE_SIZES[o.id].lessons.min} to ${COURSE_SIZES[o.id].lessons.max} lessons`)
+    expect(W.difficultyOptions.map(o => o.id)).toEqual([...DIFFICULTIES])
+  })
+
+  it('is ready only inside the limits the server checks again', () => {
+    expect(formReady(FORM)).toBe(true)
+    expect(formReady({ ...FORM, title: 'ab' })).toBe(false)
+    expect(formReady({ ...FORM, title: '  a     ' })).toBe(false)
+    expect(formReady({ ...FORM, title: '  a   b ' })).toBe(true)
+    expect(formReady({ ...FORM, audience: 'too short' })).toBe(false)
+    expect(formReady({ ...FORM, aim: 'a'.repeat(601) })).toBe(false)
+    expect(formReady({ ...FORM, description: 'a'.repeat(601) })).toBe(false)
+    expect(formReady(EMPTY_FORM)).toBe(false)
+  })
+
+  it('knows a changed plan, and does not count the address', () => {
+    expect(formChanged(FORM, FORM)).toBe(false)
+    expect(formChanged({ ...FORM, slug: 'x' }, FORM)).toBe(false)
+    expect(formChanged({ ...FORM, aim: 'Another aim for the course.' }, FORM)).toBe(true)
+  })
+
+  it('reads the named sources one on each line, and refuses six or one that is too long', () => {
+    expect(namedOf(' The  Code \n\n A standard ')).toEqual(['The Code', 'A standard'])
+    expect(namedOf('')).toEqual([])
+    expect(namedOf('a\nb\nc\nd\ne\nf')).toBeNull()
+    expect(namedOf('a'.repeat(201))).toBeNull()
+  })
+})
+
+describe('the request bodies are the shapes the server reads', () => {
+  it('sends the address only when one was typed, and never a field the server would refuse', () => {
+    expect(bodies.make(FORM)).toEqual({ title: FORM.title, description: '', audience: FORM.audience, aim: FORM.aim, size: 'short', level: 'acca', subject: 'financial-management', difficulty: 'intermediate' })
+    expect(bodies.make({ ...FORM, slug: ' working-capital ' })).toMatchObject({ slug: 'working-capital' })
+    expect(Object.keys(bodies.change(ID, FORM)).sort()).toEqual(['aim', 'audience', 'courseId', 'description', 'difficulty', 'level', 'size', 'subject', 'title'])
+    expect(bodies.remove(ID)).toEqual({ courseId: ID })
+    expect(bodies.addSource(ID, { title: 'T', publisher: 'P', address: ' ', note: 'N' })).toEqual({ courseId: ID, title: 'T', publisher: 'P', note: 'N' })
+    expect(bodies.addSource(ID, { title: 'T', publisher: 'P', address: ' https://example.org/a ', note: 'N' })).toEqual({ courseId: ID, title: 'T', publisher: 'P', note: 'N', address: 'https://example.org/a' })
+    expect(bodies.removeSource(ID, 's')).toEqual({ courseId: ID, sourceId: 's' })
+    expect(bodies.research(ID, [])).toEqual({ courseId: ID })
+    expect(bodies.research(ID, ['A'])).toEqual({ courseId: ID, named: ['A'] })
+    expect(bodies.start(ID)).toEqual({ courseId: ID, action: 'start' })
+    expect(bodies.step(ID, 'j')).toEqual({ courseId: ID, action: 'step', job: 'j' })
+    expect(bodies.cancel(ID, 'j')).toEqual({ courseId: ID, action: 'cancel', job: 'j' })
+    expect(bodies.approve(ID, 2)).toEqual({ courseId: ID, action: 'approve', version: 2 })
+    expect(request('PATCH', { a: 1 })).toEqual({ method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"a":1}' })
+  })
+})
+
+describe('reading the server\'s answers', () => {
+  it('shows the server\'s own sentence, or the plain one', () => {
+    expect(errorOf({ error: W.addressTaken })).toBe(W.addressTaken)
+    expect(errorOf({ error: 'Request failed (500)' })).toBe(W.somethingWrong)
+    expect(errorOf(null)).toBe(W.somethingWrong)
+    expect(errorOf({ error: 7 })).toBe(W.somethingWrong)
+  })
+
+  it('reads the list, and leaves out a row without an id', () => {
+    expect(coursesOf({ courses: [{ id: ID, title: 'A', slug: 'a', updated_at: '2026-12-25T10:00:00Z' }, { title: 'no id' }, 7] })).toEqual([{ id: ID, title: 'A', slug: 'a', updatedAt: '25 Dec 2026' }])
+    expect(coursesOf(null)).toEqual([])
+    expect(dayOf('not a date')).toBe('')
+    expect(dayOf(7)).toBe('')
+  })
+
+  it('reads one course whole, and nothing from an answer that is not one', () => {
+    const detail = detailOf({
+      course: { id: ID, title: 'A', slug: 'a' },
+      choices: { ...FORM },
+      sources: [{ id: 's1', title: 'T', publisher: 'P', address: 'https://example.org/a', readOn: '2026-12-25', note: 'N' }, { id: 's2', title: 'U', publisher: null, address: 'javascript:alert(1)', readOn: 'x', note: null }],
+      designs: [{ version: 2, state: 'draft', created_at: '2026-12-25T10:00:00Z' }, { version: 1, state: 'replaced', created_at: '2026-12-24T10:00:00Z' }],
+      design: { version: 2, state: 'draft', design: designOutput() },
+      making: { job: 'j', done: 1, total: 3 },
+      estimates: { design: '$1.20', research: '$0.15' },
+    })
+    expect(detail).toMatchObject({ id: ID, slug: 'a', form: { ...FORM, slug: '' }, making: { job: 'j', done: 1, total: 3 }, estimates: { design: '$1.20', research: '$0.15' } })
+    expect(detail?.sources).toEqual([
+      { id: 's1', title: 'T', publisher: 'P', address: 'https://example.org/a', readOn: '25 Dec 2026', note: 'N' },
+      { id: 's2', title: 'U', publisher: null, address: null, readOn: '', note: null },
+    ])
+    expect(detail?.versions).toEqual([{ version: 2, state: 'draft', createdAt: '25 Dec 2026' }, { version: 1, state: 'replaced', createdAt: '24 Dec 2026' }])
+    expect(detail?.design?.view?.lessonCount).toBe(designOutput().courseDesign.lessons.length)
+    expect(detailOf({ course: { id: ID }, choices: {}, making: { job: '', done: 0 } })).toMatchObject({ making: null, design: null, sources: [], versions: [] })
+    expect(detailOf(null)).toBeNull()
+    expect(detailOf({ course: {} })).toBeNull()
+  })
+
+  it('keeps only proposals with a title and an https address', () => {
+    const good = { title: 'T', publisher: 'P', address: 'https://example.org/a', note: 'N' }
+    expect(proposalsOf({ proposals: [good, { ...good, address: 'http://example.org/a' }, { ...good, title: '' }, 'x'] })).toEqual([good])
+    expect(proposalsOf({})).toEqual([])
+  })
+
+  it('reads what a step answered', () => {
+    expect(stepOf(true, { state: 'running', done: 1, total: 3, retry: false })).toEqual({ kind: 'running', done: 1, total: 3, problems: [] })
+    expect(stepOf(true, { state: 'running', done: 0, total: null, retry: true, problems: ['A problem.'] })).toEqual({ kind: 'running', done: 0, total: null, problems: ['A problem.'] })
+    expect(stepOf(true, { state: 'saved', version: 2, warnings: [{ message: 'A note.', path: 'x' }], words: 900 })).toEqual({ kind: 'saved', version: 2, warnings: [{ message: 'A note.' }] })
+    expect(stepOf(false, { state: 'failed', error: W.gaveUp, problems: ['Last problem.'] })).toEqual({ kind: 'stopped', message: W.gaveUp, problems: ['Last problem.'] })
+    expect(stepOf(false, { state: 'failed', error: W.designRefused, errors: [{ message: 'An error.', path: '' }], warnings: [] })).toEqual({ kind: 'stopped', message: W.designRefused, problems: ['An error.'] })
+    expect(stepOf(false, { state: 'running', done: 1, total: 3, error: W.aiFailedStep })).toEqual({ kind: 'stopped', message: W.aiFailedStep, problems: [] })
+    expect(stepOf(false, { error: W.planChanged })).toEqual({ kind: 'stopped', message: W.planChanged, problems: [] })
+    expect(stepOf(true, {})).toEqual({ kind: 'stopped', message: W.somethingWrong, problems: [] })
+  })
+
+  it('says where the making is', () => {
+    expect(workingLine(0, null)).toBe(W.workingFrame)
+    expect(workingLine(1, 5)).toBe(W.workingStep(2, 5))
+    expect(workingLine(5, 5)).toBe(W.workingJoin)
+  })
+})
+
+describe('a saved design as lines to show', () => {
+  const FULL = designOutput()
+  const view = designView(FULL)
+
+  it('shows every chapter with its own lessons, in order, and every outcome', () => {
+    expect(view?.chapters.map(c => c.id)).toEqual(FULL.courseDesign.chapters.map(c => c.id))
+    expect(view?.chapters.flatMap(c => c.lessons.map(l => l.id))).toEqual(FULL.courseDesign.lessons.map(l => l.id))
+    expect(view?.outcomes).toEqual(FULL.courseDesign.outcomes.map(o => ({ id: o.id, text: o.text })))
+    expect(view?.caseName).toBe(FULL.courseDesign.runningCase.name)
+    expect(view?.figures).toEqual(FULL.courseDesign.runningCase.figures)
+    expect(view?.assessment).toHaveLength(FULL.courseDesign.assessment.length)
+  })
+
+  it('writes a lesson\'s lines from the wording, and leaves out an empty one', () => {
+    const first = FULL.courseDesign.lessons[0]
+    const lines = view?.chapters[0].lessons[0].lines ?? []
+    expect(lines).toContain(W.lessonServes(first.outcomes.join(', ')))
+    expect(lines).toContain(W.lessonExample(first.example))
+    expect(lines.some(l => l.indexOf('Builds on') === 0)).toBe(first.buildsOn.length > 0)
+  })
+
+  it('is null for anything that is not a design, and never throws on a broken one', () => {
+    expect(designView(null)).toBeNull()
+    expect(designView({})).toBeNull()
+    expect(designView({ courseDesign: { chapters: 'x', lessons: [7, { id: 'l1', chapter: 'c9' }], outcomes: null } })).toMatchObject({ chapters: [], outcomes: [], lessonCount: 1, caseName: '' })
+  })
+
+  it('names the three states', () => {
+    expect(stateName('draft')).toBe(W.designStates.draft)
+    expect(stateName('approved')).toBe('approved')
+    expect(stateName('other')).toBe('other')
+  })
+})

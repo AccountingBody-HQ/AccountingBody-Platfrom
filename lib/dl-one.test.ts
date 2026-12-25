@@ -563,6 +563,7 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0060_course_system_records.sql',
       // The gate release of the course system (not applied when committed).
       'migrations/0061_course_system_gate.sql',
+      'migrations/0062_course_planner.sql',
     ])
   })
 

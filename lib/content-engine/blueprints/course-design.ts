@@ -31,12 +31,19 @@ export type AssessmentKind = (typeof ASSESSMENT_KINDS)[number]
 export const OUTCOME_WEAK_VERBS = ['understand', 'know', 'learn', 'appreciate'] as const
 
 /** Openings that say nothing about what the learner does: skipped before the first word is read. */
-const OUTCOME_OPENINGS = [['the', 'learner', 'can'], ['the', 'learner', 'will'], ['be', 'able', 'to'], ['to']] as const
+const OUTCOME_SUBJECTS = [['the', 'learner'], ['the', 'learners'], ['learners'], ['the', 'student'], ['the', 'students'], ['students'], ['you']] as const
+const OUTCOME_OPENINGS: readonly (readonly string[])[] = [
+  ...OUTCOME_SUBJECTS.flatMap(sub => ['can', 'will', 'should'].map(aux => [...sub, aux])),
+  ...OUTCOME_SUBJECTS,
+  ['be', 'able', 'to'],
+  ['to'],
+]
 
 /**
  * The weak verb an outcome starts with, or '' when it starts with something else. Takes the outcome's words
  * (lower case, no punctuation). "To understand …", "Be able to know …", "The learner will be able to learn …",
- * "Understands …" and "Understanding …" all start with a weak verb.
+ * "Learners understand …", "You will know …", "Understands …", "Understanding …" and "Appreciating …" all start
+ * with a weak verb.
  */
 export function weakOutcomeVerb(words: readonly string[]): string {
   let at = 0
@@ -47,7 +54,7 @@ export function weakOutcomeVerb(words: readonly string[]): string {
   }
   const first = words[at] ?? ''
   for (const verb of OUTCOME_WEAK_VERBS) {
-    if (first === verb || first === `${verb}s` || first === `${verb}ing`) return verb
+    if (first === verb || first === `${verb}s` || first === `${verb}ing` || (verb.charAt(verb.length - 1) === 'e' && first === `${verb.slice(0, -1)}ing`)) return verb
   }
   return ''
 }

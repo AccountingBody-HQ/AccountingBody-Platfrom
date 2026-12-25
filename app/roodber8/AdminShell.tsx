@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard, Inbox, Users, Briefcase, Building2,
   Settings, LogOut, ExternalLink,
-  ChevronRight, BookOpen, FileText, Server, ArchiveRestore, UserSearch, Layers, Library, GraduationCap
+  ChevronRight, BookOpen, FileText, Server, ArchiveRestore, UserSearch, Layers, Library, GraduationCap, Compass
 } from 'lucide-react'
 
 // Sanity Studio nav entry removed — Sanity CMS is fully decommissioned (replaced by Supabase).
@@ -25,6 +25,7 @@ const NAV = [
   { href: '/roodber8/subjects',        exact: false, icon: Library,         label: 'Subjects',        sub: 'Study subjects and qualifications' },
   { href: '/roodber8/scholarships',    exact: false, icon: GraduationCap,   label: 'Scholarships',    sub: 'Scholarship directory listings' },
   { href: '/roodber8/courses',          exact: false, icon: BookOpen,        label: 'Courses',         sub: 'Assemble, manage and publish courses', alsoActive: '/roodber8/course-factory' },
+  { href: '/roodber8/course-planner',   exact: false, icon: Compass,         label: 'Course Planner',  sub: 'Plan, source and design a course' },
   { href: '/roodber8/ab-press',         exact: false, icon: BookOpen,        label: 'AB Press',        sub: 'Generate KDP-ready books'    },
   { href: '/roodber8/recycle-bin',     exact: false, icon: ArchiveRestore,  label: 'Recycle bin',     sub: 'Restore deleted items'     },
   { href: '/roodber8/personal-data',   exact: false, icon: UserSearch,      label: 'Personal data',   sub: 'Find, export or erase one person' },
@@ -57,6 +58,7 @@ function getBreadcrumb(pathname: string) {
     '/roodber8/scholarships':       'Scholarships',
     '/roodber8/courses':            'Courses',
     '/roodber8/course-factory':     'Course Factory',
+    '/roodber8/course-planner':     'Course Planner',
     '/roodber8/ab-press':           'AB Press',
     '/roodber8/recycle-bin':        'Recycle bin',
     '/roodber8/personal-data':      'Personal data',

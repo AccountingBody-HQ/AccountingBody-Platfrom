@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { NOT_A_LESSON_ITEM } from '@/lib/course-kinds'
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -24,6 +25,8 @@ export async function GET(req: NextRequest) {
   const query = supabase
     .from('articles')
     .select('id, title, slug, excerpt, content_id, wp_id')
+    // A lesson of a planned course is never offered for linking (lib/course-kinds.ts).
+    .or(NOT_A_LESSON_ITEM)
 
   const { data, error } = isContentId
     ? await query.eq('content_id', id).maybeSingle()

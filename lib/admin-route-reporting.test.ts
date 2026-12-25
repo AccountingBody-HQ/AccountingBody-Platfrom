@@ -336,7 +336,8 @@ const ROUTES: Route[] = [
         state.clientFails = problem
         return call('/articles/search', 'GET')(load, request({ method: 'GET', path: '/api/admin-tool?q=audit' }))
       },
-      answer: { status: 500, body: error(PROBLEM) },
+      // The planner release: the admin gets one fixed sentence, never the problem's own words.
+      answer: { status: 500, body: error('Could not search the articles. Please try again.') },
     },
   ], [
     ['healthy search', { method: 'GET', path: '/api/admin-tool?q=audit' }, 200],
@@ -781,7 +782,8 @@ describe('admin route sources', () => {
     // the topic choices read and the topics cache refresh each report once with their own label.
     // SC-1 (D691, D692): 54 → 55 — the scholarship draft's AI call reports once with its own label.
     // SC-3 (D709): 55 → 56 — the public scholarships cache refresh after an admin save reports once with its own label.
-    expect(calls).toHaveLength(56)
+    // MB2B (the course planner): 56 → 58 — its request catch and its research call each report once with their own label.
+    expect(calls).toHaveLength(58)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

@@ -1,0 +1,218 @@
+// Pure helpers of the Course Planner screen (the planner release, B2): the
+// form, the request bodies (the exact shapes the server reads), what a
+// server answer holds, and the saved design as lines to show. Runs in the
+// browser; imports only wording, option lists and types. Nothing here asks
+// the server or keeps anything on the device.
+import { subjectChoices } from '@/components/content-studio/notes-view'
+import { levelChoices } from '@/components/content-studio/view'
+import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
+import type { Subject } from '@/lib/subjects-rules'
+
+export interface PlanForm {
+  title: string
+  slug: string
+  description: string
+  audience: string
+  aim: string
+  size: string
+  level: string
+  subject: string
+  difficulty: string
+}
+
+export const EMPTY_FORM: PlanForm = { title: '', slug: '', description: '', audience: '', aim: '', size: 'standard', level: 'acca', subject: 'general', difficulty: 'intermediate' }
+
+export interface CourseRow { id: string; title: string; slug: string; updatedAt: string }
+export interface SourceRow { id: string; title: string; publisher: string | null; address: string | null; readOn: string; note: string | null }
+export interface Proposal { title: string; publisher: string; address: string; note: string }
+export interface VersionRow { version: number; state: string; createdAt: string }
+export interface MakingView { job: string; done: number; total: number | null }
+export interface Note { message: string }
+
+export interface CourseDetail {
+  id: string
+  title: string
+  slug: string
+  form: PlanForm
+  sources: SourceRow[]
+  versions: VersionRow[]
+  design: { version: number; state: string; view: DesignView | null } | null
+  making: MakingView | null
+  estimates: { design: string; research: string }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+const text = (value: unknown): string => (typeof value === 'string' ? value : '')
+const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [])
+const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isRecord) : [])
+const whole = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null)
+
+/** A date as "25 Dec 2026", or '' when it is not one. */
+export function dayOf(value: unknown): string {
+  const date = typeof value === 'string' ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/London' }) : ''
+}
+
+// ── Choices ──────────────────────────────────────────────────────────────────
+
+export function subjectOptions(subjects: readonly Subject[] | null): { id: string; label: string }[] {
+  return [{ id: 'general', label: W.subjectGeneral }, ...subjectChoices(subjects)]
+}
+
+export function levelOptions(subjects: readonly Subject[] | null): { id: string; label: string }[] {
+  return levelChoices(subjects)
+}
+
+/** True when the form can be sent: the three texts are inside their limits (the server checks again). */
+export function formReady(form: PlanForm): boolean {
+  const length = (value: string) => value.trim().replace(/\s+/g, ' ').length
+  return length(form.title) >= 3 && length(form.title) <= 120 && length(form.audience) >= 10 && length(form.audience) <= 600 &&
+    length(form.aim) >= 10 && length(form.aim) <= 600 && length(form.description) <= 600
+}
+
+/** True when the form differs from the saved plan (the address is not part of a saved plan's form). */
+export function formChanged(form: PlanForm, saved: PlanForm): boolean {
+  return (Object.keys(saved) as (keyof PlanForm)[]).some(key => key !== 'slug' && form[key] !== saved[key])
+}
+
+/** The named sources of the research box: one on each line; null when there are too many or one is too long. */
+export function namedOf(value: string): string[] | null {
+  const lines = value.split('\n').map(line => line.trim().replace(/\s+/g, ' ')).filter(Boolean)
+  return lines.length > 5 || lines.some(line => line.length > 200) ? null : lines
+}
+
+// ── Request bodies ───────────────────────────────────────────────────────────
+
+const choices = (form: PlanForm) => ({ title: form.title, description: form.description, audience: form.audience, aim: form.aim, size: form.size, level: form.level, subject: form.subject, difficulty: form.difficulty })
+
+export const bodies = {
+  make: (form: PlanForm) => (form.slug.trim() === '' ? choices(form) : { ...choices(form), slug: form.slug.trim() }),
+  change: (courseId: string, form: PlanForm) => ({ courseId, ...choices(form) }),
+  remove: (courseId: string) => ({ courseId }),
+  addSource: (courseId: string, source: { title: string; publisher: string; address: string; note: string }) =>
+    (source.address.trim() === '' ? { courseId, title: source.title, publisher: source.publisher, note: source.note } : { courseId, title: source.title, publisher: source.publisher, note: source.note, address: source.address.trim() }),
+  removeSource: (courseId: string, sourceId: string) => ({ courseId, sourceId }),
+  research: (courseId: string, named: string[]) => (named.length ? { courseId, named } : { courseId }),
+  start: (courseId: string) => ({ courseId, action: 'start' }),
+  step: (courseId: string, job: string) => ({ courseId, action: 'step', job }),
+  cancel: (courseId: string, job: string) => ({ courseId, action: 'cancel', job }),
+  approve: (courseId: string, version: number) => ({ courseId, action: 'approve', version }),
+}
+
+export function request(method: 'POST' | 'PATCH' | 'DELETE', body: unknown): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
+
+// ── Reading answers from the server ──────────────────────────────────────────
+
+export function errorOf(body: unknown): string {
+  const message = isRecord(body) ? text(body.error) : ''
+  return message === '' || /^Request failed/.test(message) ? W.somethingWrong : message
+}
+
+export function coursesOf(body: unknown): CourseRow[] {
+  return records(isRecord(body) ? body.courses : null).filter(c => text(c.id) !== '')
+    .map(c => ({ id: text(c.id), title: text(c.title), slug: text(c.slug), updatedAt: dayOf(c.updated_at) }))
+}
+
+const notesOf = (value: unknown): Note[] => records(value).map(n => ({ message: text(n.message) })).filter(n => n.message !== '')
+
+export function proposalsOf(body: unknown): Proposal[] {
+  return records(isRecord(body) ? body.proposals : null)
+    .map(p => ({ title: text(p.title), publisher: text(p.publisher), address: text(p.address), note: text(p.note) }))
+    .filter(p => p.title !== '' && /^https:\/\//.test(p.address))
+}
+
+export function detailOf(body: unknown): CourseDetail | null {
+  if (!isRecord(body) || !isRecord(body.course) || !isRecord(body.choices)) return null
+  const c = body.choices
+  const estimates = isRecord(body.estimates) ? body.estimates : {}
+  const design = isRecord(body.design) && whole(body.design.version) !== null
+    ? { version: body.design.version as number, state: text(body.design.state), view: designView(body.design.design) } : null
+  const making = isRecord(body.making) && text(body.making.job) !== '' && whole(body.making.done) !== null
+    ? { job: text(body.making.job), done: body.making.done as number, total: whole(body.making.total) } : null
+  return {
+    id: text(body.course.id),
+    title: text(body.course.title),
+    slug: text(body.course.slug),
+    form: { title: text(c.title), slug: '', description: text(c.description), audience: text(c.audience), aim: text(c.aim), size: text(c.size), level: text(c.level), subject: text(c.subject), difficulty: text(c.difficulty) },
+    sources: records(body.sources).map(s => ({ id: text(s.id), title: text(s.title), publisher: typeof s.publisher === 'string' ? s.publisher : null, address: typeof s.address === 'string' && /^https:\/\//.test(s.address) ? s.address : null, readOn: dayOf(s.readOn), note: typeof s.note === 'string' ? s.note : null })),
+    versions: records(body.designs).filter(v => whole(v.version) !== null).map(v => ({ version: v.version as number, state: text(v.state), createdAt: dayOf(v.created_at) })),
+    design,
+    making,
+    estimates: { design: text(estimates.design), research: text(estimates.research) },
+  }
+}
+
+/** What one "step" call answered. */
+export type StepAnswer =
+  | { kind: 'running'; done: number; total: number | null; problems: string[] }
+  | { kind: 'saved'; version: number; warnings: Note[] }
+  | { kind: 'stopped'; message: string; problems: string[] }
+
+export function stepOf(ok: boolean, body: unknown): StepAnswer {
+  const b = isRecord(body) ? body : {}
+  if (ok && b.state === 'saved' && whole(b.version) !== null) return { kind: 'saved', version: b.version as number, warnings: notesOf(b.warnings) }
+  if (ok && b.state === 'running' && whole(b.done) !== null) return { kind: 'running', done: b.done as number, total: whole(b.total), problems: texts(b.problems) }
+  return { kind: 'stopped', message: errorOf(b), problems: [...texts(b.problems), ...notesOf(b.errors).map(n => n.message)] }
+}
+
+/** The line shown while a design is being made. */
+export function workingLine(done: number, total: number | null): string {
+  if (total === null) return W.workingFrame
+  return done >= total ? W.workingJoin : W.workingStep(done + 1, total)
+}
+
+// ── The saved design, as lines to show ───────────────────────────────────────
+
+export interface DesignView {
+  audience: string
+  prerequisites: string[]
+  outcomes: { id: string; text: string }[]
+  caseName: string
+  caseAbout: string
+  figures: { label: string; value: string }[]
+  chapters: { id: string; title: string; aim: string; lessons: { id: string; title: string; aim: string; lines: string[] }[] }[]
+  assessment: { id: string; line: string }[]
+  completion: string
+  media: string
+  lessonCount: number
+}
+
+/** A saved design as the screen shows it, or null when it is not a design. Every text is shown as plain text. */
+export function designView(value: unknown): DesignView | null {
+  const d = isRecord(value) && isRecord(value.courseDesign) ? value.courseDesign : null
+  if (!d) return null
+  const runningCase = isRecord(d.runningCase) ? d.runningCase : {}
+  const lessons = records(d.lessons)
+  const lessonOf = (l: Record<string, unknown>) => ({
+    id: text(l.id),
+    title: text(l.title),
+    aim: text(l.aim),
+    lines: [
+      texts(l.outcomes).length ? W.lessonServes(texts(l.outcomes).join(', ')) : '',
+      texts(l.introduces).length ? W.lessonTerms(texts(l.introduces).join('; ')) : '',
+      texts(l.buildsOn).length ? W.lessonBuildsOn(texts(l.buildsOn).join(', ')) : '',
+      text(l.example) !== '' ? W.lessonExample(text(l.example)) : '',
+    ].filter(Boolean),
+  })
+  return {
+    audience: text(d.audience),
+    prerequisites: texts(d.prerequisites),
+    outcomes: records(d.outcomes).map(o => ({ id: text(o.id), text: text(o.text) })),
+    caseName: text(runningCase.name),
+    caseAbout: text(runningCase.about),
+    figures: records(runningCase.figures).map(f => ({ label: text(f.label), value: text(f.value) })),
+    chapters: records(d.chapters).map(c => ({ id: text(c.id), title: text(c.title), aim: text(c.aim), lessons: lessons.filter(l => l.chapter === c.id).map(lessonOf) })),
+    assessment: records(d.assessment).map(a => ({ id: text(a.id), line: [text(a.title), text(a.kind), texts(a.outcomes).length ? W.assessmentProves(texts(a.outcomes).join(', ')) : ''].filter(Boolean).join(' · ') })),
+    completion: text(d.completion),
+    media: text(d.media),
+    lessonCount: lessons.length,
+  }
+}
+
+export function stateName(state: string): string {
+  return W.designStates[state] ?? state
+}

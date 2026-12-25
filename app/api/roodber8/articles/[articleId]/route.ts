@@ -4,7 +4,7 @@ import { cleanRegions } from '@/lib/article-regions'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { DELETE_FAILED, dropBinCopy, errorCode, keepCopyBeforeDelete, snapshotArticle } from '@/lib/recycle-bin'
-import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isLessonStatus } from '@/lib/course-kinds'
+import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isLessonStatus, isOrdinaryArticleStatus } from '@/lib/course-kinds'
 import { articleInPlannedCourse, clearCourseSystemRows } from '@/lib/course-guards'
 import { checkRead } from '@/lib/db-check'
 import { refreshArticleCaches } from '@/lib/article-cache'
@@ -20,6 +20,8 @@ import {
   isNoteAddressLocked,
   noteHasPracticeSet,
 } from '@/lib/note-guards'
+
+const STATUS_UNKNOWN = 'The status must be published, draft or archived. Nothing was saved.'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -120,6 +122,9 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.lessonItem }, { status: 409 })
   if (statusGiven && isLessonStatus(sanitised.status))
     return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.lessonStatusByHand }, { status: 400 })
+  // Only a known status word is written by hand; the word the article already has may be sent back.
+  if (statusGiven && sanitised.status !== null && sanitised.status !== old.status && !isOrdinaryArticleStatus(sanitised.status))
+    return NextResponse.json({ error: STATUS_UNKNOWN }, { status: 400 })
 
   // A published note's address never changes, and nor does the address of a
   // note that a practice set links to (lib/note-guards.ts).
