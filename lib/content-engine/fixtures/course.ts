@@ -97,6 +97,8 @@ export const COURSE_LESSON_BRIEF: Brief = {
   difficulty: 'intermediate',
   course: {
     title: 'Working capital management for a small trader',
+    audience: 'Owners and bookkeepers of small trading businesses who want to manage cash tied up in trading.',
+    prerequisites: ['Reading a simple income statement and balance sheet'],
     lessonId: 'l3',
     lessonTitle: 'Measuring inventory days',
     aim: 'Work out and read inventory days for a trader.',

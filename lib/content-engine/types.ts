@@ -214,8 +214,10 @@ export interface Brief {
   taught?: TaughtTerm[]
   /** course-lesson only: one short summary of every earlier lesson, in order. */
   earlier?: EarlierLesson[]
-  /** course-lesson only: the kept sources the lesson may rely on, ids s1, s2, … */
+  /** course-lesson: the kept sources the lesson may rely on and cite, ids s1, s2, …; course-design: the research pack the course is planned with (never cited). */
   sources?: KeptSource[]
+  /** course-design only: who the course is for and what it is for, in the words of the person who asked for it. */
+  courseBrief?: { audience: string; aim: string }
   /**
    * S-1d (D450): a subject from the admin Subjects list: a subject added there
    * (its address, name and AI writing rules; empty rules → the general rules),
@@ -244,6 +246,9 @@ export interface SubjectRules { slug: string; name: string; rules: string }
 export interface LessonNeighbour { title: string; aim: string }
 export interface LessonCourse {
   title: string
+  /** Who the course is for, and what a learner needs before it: the design's own words. */
+  audience: string
+  prerequisites: string[]
   lessonId: string
   lessonTitle: string
   aim: string

@@ -1,3 +1,5 @@
+// The prompts of the two course kinds are pinned in course-rules.test.ts ("the three course prompts are pinned");
+// a course design made in steps is tested in design-steps.test.ts.
 import { describe, expect, it } from 'vitest'
 import { sha16 } from './canonical'
 import { compilePrompt, isCompiled } from './compiler'

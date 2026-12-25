@@ -4,7 +4,7 @@
 // way, no copied passage). The seven sections, their blocks and word ranges
 // are checked like a note's by the gate itself. Never facts (D335). Called by
 // runGate; never throws.
-import { COURSE_LESSON, LESSON_LIMITS, LESSON_TEACHING_FLOOR } from './blueprints/course-lesson'
+import { COURSE_LESSON, LESSON_BLOCK_HOMES, LESSON_LIMITS, LESSON_TEACHING_FLOOR } from './blueprints/course-lesson'
 import { blocksToText, countWords, isRecord, validateBlocks } from './blocks'
 import { designKey } from './design-gate'
 import type { Block, CheckId, CompiledPrompt, Severity } from './types'
@@ -13,10 +13,16 @@ type Add = (check: CheckId, severity: Severity, message: string, path?: string) 
 
 const LESSON_FIELDS = ['outcomesCovered', 'termsDefined', 'sourcesCited', 'sections']
 const CITATION = /\[(s[0-9]+)\]/g
+/** A number counts as beside a figure's label when it starts within this many characters after it. */
+const FIGURE_REACH = 30
 /** Anything in round or square brackets: where a citation written another way is looked for. */
 const BRACKETED = /[[(]([^[\]()]{1,60})[\])]/g
-/** A source id inside such a bracket, in either case. */
-const SOURCE_ID = /(?:^|[^A-Za-z0-9])[sS]([0-9]{1,2})(?![A-Za-z0-9])/g
+/** A source id inside such a bracket, in either case, with or without a space after the letter ("S1", "s 1"). */
+const SOURCE_ID = /(?:^|[^A-Za-z0-9])[sS] ?([0-9]{1,2})(?![A-Za-z0-9])/g
+/** Round brackets count only when they hold ids and separators and nothing else: "(s1)", "(s1, s2)", "(s1 and s2)". "(s2 of the Act)" is not a citation. */
+const IDS_ONLY = /^\s*[sS] ?[0-9]{1,2}(?:\s*(?:[,;&\u2013\u2014-]|and)\s*[sS] ?[0-9]{1,2})*\s*$/
+/** A range of citations: "[s1]-[s3]", with a hyphen or a dash. Each source is cited by its own id. */
+const CITATION_RANGE = /\[s[0-9]+\]\s*[\u2013\u2014-]\s*\[s[0-9]+\]/g
 
 function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && new Set(a).size === a.length && a.every(x => b.indexOf(x) >= 0)
@@ -48,14 +54,38 @@ export function copiedShare(text: string, passage: string, run: number): number 
   return p.filter(g => t.has(g)).length / p.length
 }
 
-/** Citations written another way than [sN] that point at one of the `kept` sources: "[S1]", "(s1)", "[s1, s2]". */
+/** How many separate places of the passage have a run of `run` words that also stands in `text` (runs that follow one another are one place). */
+export function copiedPlaces(text: string, passage: string, run: number): number {
+  const p = grams(words(passage), run)
+  const t = new Set(grams(words(text), run))
+  let places = 0
+  let inside = false
+  for (const g of p) {
+    const hit = t.has(g)
+    if (hit && !inside) places++
+    inside = hit
+  }
+  return places
+}
+
+/**
+ * Citations written another way than [sN] that point at one of the `kept` sources: "[S1]", "[S 1]", "[s1, s2]",
+ * "(s1)", "(s1, s2)" and a range "[s1]-[s3]". Round brackets that hold anything but ids are not citations.
+ */
 export function lookAlikeCitations(text: string, kept: number): string[] {
   const found: string[] = []
+  if (kept < 1) return found
+  CITATION_RANGE.lastIndex = 0
+  let range: RegExpExecArray | null
+  while ((range = CITATION_RANGE.exec(text)) !== null) {
+    if (found.indexOf(range[0]) < 0) found.push(range[0])
+  }
   BRACKETED.lastIndex = 0
   let match: RegExpExecArray | null
   while ((match = BRACKETED.exec(text)) !== null) {
     const whole = match[0]
     if (/^\[s[0-9]+\]$/.test(whole)) continue
+    if (whole.charAt(0) === '(' && !IDS_ONLY.test(match[1])) continue
     SOURCE_ID.lastIndex = 0
     let id: RegExpExecArray | null
     let points = false
@@ -66,6 +96,33 @@ export function lookAlikeCitations(text: string, kept: number): string[] {
     if (points && found.indexOf(whole) < 0) found.push(whole)
   }
   return found
+}
+
+/**
+ * The figures of the running case that `text` names with a number close after the label, but never with the value
+ * the case gives: "Inventory of £150,000" when the case says £140,000. A label named with no number beside it, and
+ * a figure given as it stands anywhere in the text, are not returned. Compared without case and punctuation.
+ */
+export function changedFigures(text: string, figures: readonly { label: string; value: string }[]): { label: string; value: string }[] {
+  const key = ` ${designKey(text)} `
+  const out: { label: string; value: string }[] = []
+  for (const f of figures) {
+    const label = designKey(f.label)
+    const value = designKey(f.value)
+    if (label === '' || value === '' || !/[0-9]/.test(value)) continue
+    if (key.indexOf(` ${value} `) >= 0) continue
+    let from = 0
+    let named = false
+    while (!named) {
+      const at = key.indexOf(` ${label} `, from)
+      if (at < 0) break
+      const after = key.slice(at + label.length + 2, at + label.length + 2 + FIGURE_REACH)
+      if (/(?:^| )[0-9]/.test(after)) named = true
+      from = at + 1
+    }
+    if (named) out.push({ label: f.label, value: f.value })
+  }
+  return out
 }
 
 /** Checks the "lesson" part of an answer (and the answer's title) against the course its brief gives. */
@@ -108,6 +165,14 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
       sections.set(raw.id, validateBlocks(raw.blocks, 'lesson').blocks)
     }
   }
+  // Where blocks stand (N5): no exam tip; practice questions only in "practice"; a takeaway and a worked example in their own sections (flagged elsewhere).
+  sections.forEach((blocks, id) => {
+    const kinds = new Set(blocks.map(b => b.type as string))
+    if (kinds.has('exam_tip')) error('lesson.shape', `Section "${id.slice(0, 40)}" holds an exam_tip block; a lesson has none: say it in a paragraph or a key_point.`, 'lesson.sections')
+    if (kinds.has('check_understanding') && id !== LESSON_BLOCK_HOMES.check_understanding) error('lesson.shape', `Section "${id.slice(0, 40)}" holds a check_understanding block; the questions stand only in "practice".`, 'lesson.sections')
+    if (kinds.has('takeaway') && id !== LESSON_BLOCK_HOMES.takeaway) warn('lesson.shape', `Section "${id.slice(0, 40)}" holds a takeaway block; the points to carry forward stand in "summary".`, 'lesson.sections')
+    if (kinds.has('worked_example') && id !== LESSON_BLOCK_HOMES.worked_example) warn('lesson.shape', `Section "${id.slice(0, 40)}" holds a worked_example block; the full example stands in "worked-example" (show a small illustration in a paragraph or a calculation).`, 'lesson.sections')
+  })
   const textOf = (id: string) => blocksToText(sections.get(id) ?? [])
   const blocksOf = (skip: string | null) => Array.from(sections.entries()).reduce<Block[]>((list, [id, blocks]) => (id === skip ? list : list.concat(blocks)), [])
   const all = blocksOf(null)
@@ -148,13 +213,18 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
   }
   written.forEach((term, key) => {
     if (wantKeys.indexOf(key) < 0 && taughtKeys.indexOf(key) < 0) {
-      error('lesson.terms', `The lesson defines "${term.slice(0, 60)}", which is not one of its new terms; a definition block is only for a new term.`, 'lesson.sections')
+      error('lesson.terms', `The lesson defines "${term.slice(0, 60)}", which is not one of its new terms; a definition block is only for a new term: explain it in a paragraph, or add it to the design's terms.`, 'lesson.sections')
     }
   })
 
   // The running case in the worked example.
   if (sections.has('worked-example') && designKey(textOf('worked-example')).indexOf(designKey(course.runningCase.name)) < 0) {
     error('lesson.case', `The worked example does not name the running case ("${course.runningCase.name.slice(0, 60)}").`, 'lesson.sections')
+  }
+  if (sections.has('worked-example')) {
+    for (const f of changedFigures(textOf('worked-example'), course.runningCase.figures).slice(0, 3)) {
+      warn('lesson.case', `The worked example gives a number for "${f.label.slice(0, 60)}" but never the running case's figure (${f.value.slice(0, 80)}); the case's figures stand as given.`, 'lesson.sections')
+    }
   }
 
   // The neighbours, in words.
@@ -222,7 +292,8 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
       error('lesson.own-words', run === L.copiedRunWords
         ? `The lesson repeats ${L.copiedRunWords} words or more of source ${source.id} word for word; teach it in your own words.`
         : `The lesson repeats the whole passage of source ${source.id} word for word; teach it in your own words.`, 'lesson.sections')
-    } else if (n >= L.sharePassageWords && copiedShare(allText, source.passage, L.shareRunWords) > L.shareLimit) {
+    } else if (n >= L.sharePassageFloor && copiedShare(allText, source.passage, L.shareRunWords) > L.shareLimit &&
+      (n >= L.sharePassageWords || copiedPlaces(allText, source.passage, L.shareRunWords) >= 2)) {
       error('lesson.own-words', `The lesson repeats more than a quarter of the passage of source ${source.id} in pieces; teach it in your own words.`, 'lesson.sections')
     } else if (copiesRun(allText, source.passage, L.flaggedRunWords)) {
       warn('lesson.own-words', `The lesson repeats ${L.flaggedRunWords} words or more of source ${source.id} word for word; check that it is taught in your own words.`, 'lesson.sections')

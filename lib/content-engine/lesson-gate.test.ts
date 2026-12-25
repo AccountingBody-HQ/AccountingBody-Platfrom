@@ -57,7 +57,7 @@ describe('course lesson brief', () => {
     delete none.course
     expect(messages(none)).toEqual(['A course lesson needs its course: the lesson, its outcomes, the running case and its neighbours.'])
     for (const field of ['course', 'taught', 'earlier', 'sources'] as const) {
-      expect(messages({ ...STUDY_NOTE_BRIEF, [field]: COURSE_LESSON_BRIEF[field] })).toEqual([`Only a course lesson takes "${field}".`])
+      expect(messages({ ...STUDY_NOTE_BRIEF, [field]: COURSE_LESSON_BRIEF[field] })).toEqual([field === 'sources' ? 'Only a course lesson and a course design take "sources".' : `Only a course lesson takes "${field}".`])
     }
   })
 

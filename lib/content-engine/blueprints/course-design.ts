@@ -6,6 +6,7 @@
 // A design has its OWN role, rules and self-check: the note's packs speak of
 // paragraphs, sections and articles, which a design does not have.
 import type { Blueprint, Brief } from '../types'
+import { FAR_OVER, FAR_UNDER } from '../word-limits'
 
 export const COURSE_SIZE_IDS = ['short', 'standard', 'long'] as const
 export type CourseSize = (typeof COURSE_SIZE_IDS)[number]
@@ -19,7 +20,7 @@ export interface CourseSizeSpec {
 export const COURSE_SIZES: Readonly<Record<CourseSize, CourseSizeSpec>> = {
   short: { lessons: { min: 6, max: 12 }, chapters: { min: 2, max: 4 }, caseFigures: { min: 3, max: 12 } },
   standard: { lessons: { min: 12, max: 24 }, chapters: { min: 3, max: 8 }, caseFigures: { min: 3, max: 16 } },
-  long: { lessons: { min: 24, max: 40 }, chapters: { min: 5, max: 12 }, caseFigures: { min: 3, max: 20 } },
+  long: { lessons: { min: 24, max: 48 }, chapters: { min: 5, max: 12 }, caseFigures: { min: 3, max: 20 } },
 }
 
 /** The kinds of assessment item a design may plan. */
@@ -28,6 +29,28 @@ export type AssessmentKind = (typeof ASSESSMENT_KINDS)[number]
 
 /** First words an outcome may not start with: they cannot be observed. */
 export const OUTCOME_WEAK_VERBS = ['understand', 'know', 'learn', 'appreciate'] as const
+
+/** Openings that say nothing about what the learner does: skipped before the first word is read. */
+const OUTCOME_OPENINGS = [['the', 'learner', 'can'], ['the', 'learner', 'will'], ['be', 'able', 'to'], ['to']] as const
+
+/**
+ * The weak verb an outcome starts with, or '' when it starts with something else. Takes the outcome's words
+ * (lower case, no punctuation). "To understand …", "Be able to know …", "The learner will be able to learn …",
+ * "Understands …" and "Understanding …" all start with a weak verb.
+ */
+export function weakOutcomeVerb(words: readonly string[]): string {
+  let at = 0
+  for (let pass = 0; pass < 3; pass++) {
+    const opening = OUTCOME_OPENINGS.find(o => o.every((w, i) => words[at + i] === w))
+    if (!opening) break
+    at += opening.length
+  }
+  const first = words[at] ?? ''
+  for (const verb of OUTCOME_WEAK_VERBS) {
+    if (first === verb || first === `${verb}s` || first === `${verb}ing`) return verb
+  }
+  return ''
+}
 
 /** Hard limits of a course design (the gate refuses more). Every one is stated in the prompt. */
 export const DESIGN_LIMITS = {
@@ -68,6 +91,9 @@ export const DESIGN_LIMITS = {
   mediaChars: 600,
 } as const
 
+/** The advised range of a whole design, in words (the blueprint's totalWords). */
+export const DESIGN_WORDS = { min: 300, max: 6000 } as const
+
 /** The size of a course design's brief (standard when not given). */
 export function courseSizeOf(brief: Pick<Brief, 'courseSize'>): CourseSizeSpec {
   return COURSE_SIZES[brief.courseSize ?? 'standard']
@@ -82,7 +108,7 @@ WHAT THE DESIGN NEVER DOES: names a professional body; promises a qualification,
 export const DESIGN_RULES = `DESIGN RULES:
 1. A design is a plan made of short plain texts. Every text says one specific thing: no filler, no promise, no sales language.
 2. The running case is yours to invent: a small, believable business with a name of its own (never a real company or a real person) and realistic business figures that fit together — for example a cost of sales below its revenue.
-3. Never invent a tax rate, a legal threshold, a statutory deadline or a paragraph reference in a design. Name the idea ("the main rate of corporation tax") and leave the figure to the lesson and its sources.
+3. Never invent a tax rate, a legal threshold, a statutory deadline or a paragraph reference in a design. Name the idea ("the main rate of corporation tax") and leave the figure to the lesson and its sources. The running case may hold an amount of its own ("Tax charge for the year: 12,000"), never the rate or the rule behind it.
 4. Plan your own sequence from what a learner needs. Never mirror the chapter order, the examples or the teaching sequence of a known textbook, syllabus or course.
 5. Where a lesson is about a standard, name the standard by its name and number; never quote its text.`
 
@@ -90,14 +116,14 @@ export const DESIGN_SELF_CHECK = `THE AUTOMATIC CHECKS YOUR ANSWER WILL FACE:
 - The answer is one JSON object with exactly the fields of the OUTPUT template; engine, promptId, promptVersion, blueprint and contentType are copied exactly.
 - The title is the course's title: at most ${DESIGN_LIMITS.titleChars} characters, and not one of the titles to avoid. The summary is 120 to 200 characters; keyTerms has 3 to 12 terms; validAsAt is exactly as the RULES say; sourceSectionsCovered is an empty list.
 - "courseDesign" has exactly the fields of the template, with ids in order: outcomes o1, o2 …; assessment a1, a2 …; chapters c1, c2 …; lessons l1, l2 … in teaching order. No list names an id twice.
-- Every text is inside its limit in STRUCTURE, and the whole design has 300 to 6,000 words.
-- Every outcome starts with a verb that can be observed — never ${OUTCOME_WEAK_VERBS.map(v => `"${v}"`).join(', ')} — and is served by at least one lesson and proven by at least one assessment item; every lesson serves at least one outcome and sits in one chapter; no chapter is empty; a chapter's lessons stand together.
+- Every text is inside its limit in STRUCTURE. The whole design should have ${DESIGN_WORDS.min} to ${DESIGN_WORDS.max.toLocaleString('en-GB')} words: outside that range it is flagged, and under ${Math.ceil(FAR_UNDER * DESIGN_WORDS.min)} or over ${Math.floor(FAR_OVER * DESIGN_WORDS.max).toLocaleString('en-GB')} it is refused.
+- Every outcome starts with a verb that can be observed — never ${OUTCOME_WEAK_VERBS.map(v => `"${v}"`).join(', ')}, in any form ("understands", "understanding") or after an opening such as "to", "be able to" or "the learner will" — and is served by at least one lesson and proven by at least one assessment item; every lesson serves at least one outcome and sits in one chapter; no chapter is empty; a chapter's lessons stand together.
 - The assessment plan uses at least ${DESIGN_LIMITS.assessmentKinds} of the three kinds.
-- "buildsOn" names only EARLIER lessons, and every lesson after l1 names at least one. A course where most lessons build on none of the three lessons before them is flagged.
-- A term is in "introduces" of exactly one lesson, and no earlier lesson's title or aim uses it. Two terms that differ only by a final "s" are flagged.
-- No two lessons share a title or a search phrase; no two chapters share a title.
+- "buildsOn" names only EARLIER lessons. A lesson after l1 that names none is flagged, and so is a course where most lessons build on none of the three lessons before them.
+- A term is in "introduces" of exactly one lesson. An earlier lesson's title or aim that uses it is flagged; so are two terms that differ only by a final "s", and a lesson that introduces more than ${DESIGN_LIMITS.introducesAdvised} new terms.
+- No two lessons share a title, and no two share a search phrase (a lesson's search phrase may be the same as its own title); no two chapters share a title.
 - The numbers of lessons, chapters and case figures are inside the ranges given in STRUCTURE.
-- The running case has a name and its figures, and the lessons' examples name it.
+- The running case has a name and its figures, and the lessons' examples name it: a design where no example names it is refused, and one where fewer than half do is flagged.
 - Plain text only: no asterisks, no < or >, no web link, no internal path, no professional body name. No forbidden phrase appears.`
 
 export const COURSE_DESIGN: Blueprint = {
@@ -107,7 +133,7 @@ export const COURSE_DESIGN: Blueprint = {
   purpose: 'The design of one course as a single learning journey: the audience, the outcomes, the assessment plan, one running case used throughout, the chapters, and the map of every lesson with what it teaches and what it builds on.',
   output: 'courseDesign',
   sections: [],
-  totalWords: { min: 300, max: 6000 },
+  totalWords: { min: DESIGN_WORDS.min, max: DESIGN_WORDS.max },
   rules: [
     'Plan ONE journey, not a list of topics: order the lessons so that each one needs only what earlier lessons taught. In "buildsOn" give the ids of the earlier lessons this one DIRECTLY needs (not everything before it). The first lesson builds on nothing; every later lesson builds on at least one.',
     'Write each outcome as what the learner can DO at the end, starting with a verb that can be observed (calculate, prepare, explain, compare, decide), never "understand", "know", "learn" or "appreciate".',
