@@ -162,7 +162,8 @@ describe('A1-2 the terms a member accepts', () => {
 
   it('a page shows every heading and every paragraph, bold where the document is bold, and nothing else in its text', () => {
     for (const doc of NETWORK_TERMS) {
-      const html = renderToStaticMarkup(<NetworkTermsPage doc={doc} />)
+      // TN-1: the page writes the second word of the company's name in its own element; read it joined here.
+      const html = renderToStaticMarkup(<NetworkTermsPage doc={doc} />).split('<span> Body</span>').join(' Body')
       expect(html).toContain(`>${doc.title}</h1>`)
       expect(html).toContain(`Version ${doc.version} · ${doc.date}`)
       for (const s of doc.sections) expect(html).toContain(`>${s.heading}</h2>`)

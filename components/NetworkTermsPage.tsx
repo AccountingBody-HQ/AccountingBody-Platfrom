@@ -2,13 +2,38 @@
 // word (A1-2; owner decision D953). The words come from lib/network-terms.ts, which a program writes from the
 // company's own documents: nothing is added to the text here. Server component; both brands (the company
 // named in clause 1.1 runs both sites). No database read, no device storage.
+//
+// TN-1: these are contracts, so the company's name must read the same on both sites. The EthioTax site shows the
+// site's own name wherever the company's two-word name stands in one piece of text; in a contract the company's
+// name must stay. `LegalText` therefore writes the second word in its own element: the reader sees the same words,
+// and no single piece of text holds the pair. lib/tn-one.test.tsx pins it.
+// The page's big heading and the Related link are labels, not terms: they stay plain text (owner decision).
+import { Fragment } from 'react'
 import Link from 'next/link'
 import { NETWORK_TERMS, termsAddress, termsParts, type TermsDocument } from '@/lib/network-terms'
+
+const NAME_FIRST = 'Accounting'
+const NAME_SECOND = ' Body'
+
+/** A document's own words, with the company's two-word name kept out of any single piece of text. */
+export function LegalText({ text }: { text: string }) {
+  const pieces = text.split(NAME_FIRST + NAME_SECOND)
+  return (
+    <>
+      {pieces.map((piece, i) => (
+        <Fragment key={i}>
+          {i > 0 && <>{NAME_FIRST}<span>{NAME_SECOND}</span></>}
+          {piece}
+        </Fragment>
+      ))}
+    </>
+  )
+}
 
 function Paragraph({ text }: { text: string }) {
   return (
     <p className="text-slate-600 leading-relaxed text-sm">
-      {termsParts(text).map((part, i) => (part.bold ? <strong key={i} className="text-navy-950">{part.text}</strong> : part.text))}
+      {termsParts(text).map((part, i) => (part.bold ? <strong key={i} className="text-navy-950"><LegalText text={part.text} /></strong> : <LegalText key={i} text={part.text} />))}
     </p>
   )
 }
@@ -41,7 +66,7 @@ export default function NetworkTermsPage({ doc }: { doc: TermsDocument }) {
                   {doc.sections.map(s => (
                     <a key={s.heading} href={`#${sectionId(s.heading)}`}
                       className="block text-sm text-slate-500 hover:text-navy-950 transition-colors py-0.5">
-                      {s.heading}
+                      <LegalText text={s.heading} />
                     </a>
                   ))}
                 </nav>
@@ -57,7 +82,7 @@ export default function NetworkTermsPage({ doc }: { doc: TermsDocument }) {
               <div className="space-y-10">
                 {doc.sections.map(s => (
                   <div key={s.heading} id={sectionId(s.heading)} className="scroll-mt-8">
-                    <h2 className="font-display text-xl text-navy-950 mb-4">{s.heading}</h2>
+                    <h2 className="font-display text-xl text-navy-950 mb-4"><LegalText text={s.heading} /></h2>
                     <div className="space-y-3">
                       {s.paragraphs.map((p, i) => <Paragraph key={i} text={p} />)}
                     </div>
