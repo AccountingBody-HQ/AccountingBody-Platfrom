@@ -41,10 +41,10 @@ describe('course lesson: the lists', () => {
     expect(DOCUMENT_TYPES).toHaveLength(11)
   })
 
-  it('adds its seven checks at the end of the scorecard order, after the design checks', () => {
-    expect(CHECK_ORDER.slice(-7)).toEqual(['lesson.shape', 'lesson.outcomes', 'lesson.terms', 'lesson.case', 'lesson.neighbours', 'lesson.sources', 'lesson.own-words'])
-    expect(CHECK_ORDER).toHaveLength(52)
-    expect(new Set(CHECK_ORDER).size).toBe(52)
+  it('adds its eight checks at the end of the scorecard order, after the design checks', () => {
+    expect(CHECK_ORDER.slice(-8)).toEqual(['lesson.shape', 'lesson.title', 'lesson.outcomes', 'lesson.terms', 'lesson.case', 'lesson.neighbours', 'lesson.sources', 'lesson.own-words'])
+    expect(CHECK_ORDER).toHaveLength(53)
+    expect(new Set(CHECK_ORDER).size).toBe(53)
   })
 })
 
@@ -62,7 +62,7 @@ describe('course lesson brief', () => {
   })
 
   it('takes a first lesson, a last lesson and a lesson with nothing taught, earlier or kept', () => {
-    const bare = { ...COURSE_LESSON_BRIEF, course: { ...COURSE_LESSON_BRIEF.course!, previous: null, next: null, introduces: [] } }
+    const bare = { ...COURSE_LESSON_BRIEF, course: { ...COURSE_LESSON_BRIEF.course!, lessonId: 'l1', previous: null, next: null, introduces: [] } }
     delete (bare as Partial<Brief>).taught
     delete (bare as Partial<Brief>).earlier
     delete (bare as Partial<Brief>).sources
@@ -101,7 +101,7 @@ describe('course lesson prompt', () => {
       'COURSE\nCourse: Working capital management for a small trader',
       'This lesson: l3 — Measuring inventory days',
       '- o2: Calculate inventory, receivable and payable days',
-      'NEW TERMS this lesson introduces (define each once, in a definition block): inventory days',
+      'NEW TERMS this lesson introduces (define each once, in its own definition block, the term written exactly so): inventory days',
       'THE RUNNING CASE: Harbour Tiles — A small business',
       '- Inventory: £140,000',
       'The previous lesson: "The operating cycle" — Follow cash',
@@ -112,11 +112,11 @@ describe('course lesson prompt', () => {
     ]) expect(LESSON.text).toContain(line)
   })
 
-  it('asks for the seven sections in the lesson part, with the outcomes filled in and both self-checks', () => {
+  it('asks for the seven sections in the lesson part, with the outcomes filled in and its own self-check', () => {
     expect(LESSON.text).toContain('Return the sections below in "lesson.sections", in this order')
     expect(LESSON.text).toContain('    "outcomesCovered": ["o2"],')
     for (const id of LESSON_SECTION_IDS) expect(LESSON.text).toContain(`      { "id": "${id}", "blocks": [ <blocks> ] }`)
-    expect(LESSON.text).toContain('THE EXTRA CHECKS A COURSE LESSON WILL FACE:')
+    expect(LESSON.text).toContain('LESSON ACCURACY RULES:')
     expect(LESSON.text).toContain('THE AUTOMATIC CHECKS YOUR ANSWER WILL FACE:')
     expect(LESSON.text).toContain('Every block is one JSON object')
     expect(LESSON.promptVersion).toMatch(/^course-lesson@1\.0\.0\/engine@/)
@@ -124,6 +124,7 @@ describe('course lesson prompt', () => {
 
   it('says so when it is the first lesson, the last lesson, or no source is kept', () => {
     const bare = clone(COURSE_LESSON_BRIEF)
+    bare.course!.lessonId = 'l1'
     bare.course!.previous = null
     bare.course!.next = null
     bare.course!.introduces = []
@@ -134,9 +135,9 @@ describe('course lesson prompt', () => {
     for (const line of [
       'The previous lesson: none. This is the first lesson of the course.',
       'The next lesson: none. This is the last lesson of the course.',
-      'NEW TERMS: none. This lesson introduces no new term.',
+      'NEW TERMS: none. This lesson introduces no new term, so it has no definition block.',
       'TERMS ALREADY TAUGHT (use them freely; never define them again):\n- none',
-      'None given: cite nothing, and leave the "sources-used" section out.',
+      'None given: cite nothing, and write no "sources-used" section.',
     ]) expect(text).toContain(line)
     expect(text).not.toContain('{ "id": "sources-used"')
   })
@@ -162,15 +163,16 @@ describe('course lesson gate: a sound lesson', () => {
     expect(runGate(lessonOutput(compiled), compiled).findings).toEqual([])
     const withList = changed(o => { o.lesson.sections.push({ id: 'sources-used', blocks: [{ type: 'paragraph', text: '[s1] A source nobody kept, with a few more words here.' }] }) }, compiled)
     expect(errors(withList, compiled)).toEqual([
-      'lesson.sources: The lesson cites [s1], which is not one of the sources given.',
       'lesson.sources: The lesson has a "sources-used" section, but no source was given.',
-      'lesson.sources: "sourcesCited" must list exactly the source ids cited in the text, each once.',
     ])
   })
 
   it('passes as the first lesson without naming a previous one', () => {
     const first = clone(COURSE_LESSON_BRIEF)
+    first.course!.lessonId = 'l1'
     first.course!.previous = null
+    delete first.taught
+    delete first.earlier
     const compiled = mustCompile(first)
     const o = changed(l => { section(l, 'where-we-are')[0] = { type: 'paragraph', text: `This course is about the cash tied up in trading. ${words(50)}` } }, compiled)
     expect(runGate(o, compiled).findings).toEqual([])
@@ -188,8 +190,8 @@ describe('course lesson gate: one fault each', () => {
     ['no word of the previous lesson', o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: words(60) } }, 'lesson.neighbours: "Where we are" does not name the previous lesson ("The operating cycle").'],
     ['no word of the next lesson', o => { section(o, 'whats-next')[0] = { type: 'paragraph', text: words(25) } }, 'lesson.neighbours: "What\'s next" does not name the next lesson ("Measuring receivable days").'],
     ['a source nobody kept', o => { (section(o, 'teaching')[2] as Extract<Block, { type: 'paragraph' }>).text += ' [s9]' }, 'lesson.sources: The lesson cites [s9], which is not one of the sources given.'],
-    ['a cited list that does not match the text', o => { o.lesson.sourcesCited = [] }, 'lesson.sources: "sourcesCited" must list exactly the source ids cited in the text, each once.'],
-    ['teaching that cites nothing', o => { const p = section(o, 'teaching')[0] as Extract<Block, { type: 'paragraph' }>; p.text = p.text.replace(' [s1]', '') }, 'lesson.sources: The teaching cites no source; cite each source you rely on as its id in square brackets.'],
+    ['a cited list that does not match the text', o => { o.lesson.sourcesCited = [] }, 'lesson.sources: "sourcesCited" must list exactly the source ids cited in the sections before "sources-used", each once.'],
+    ['teaching that cites nothing', o => { const p = section(o, 'teaching')[0] as Extract<Block, { type: 'paragraph' }>; p.text = p.text.replace(' [s1]', '') }, 'lesson.sources: The teaching cites no source; cite each source you rely on as its id in square brackets, like [s1].'],
     ['no list of sources used', o => { o.lesson.sections.pop() }, 'lesson.sources: The lesson needs its "sources-used" section: sources were given.'],
     ['a sources item with no id', o => { (section(o, 'sources-used')[0] as Extract<Block, { type: 'paragraph' }>).text = 'The guide to ratios, for the meaning of the figure.' }, 'lesson.sources: Every paragraph of "sources-used" must start with a source id in square brackets, like [s1].'],
     ['a copied passage', o => { (section(o, 'teaching')[2] as Extract<Block, { type: 'paragraph' }>).text += ` ${PASSAGE.split(' ').slice(10, 40).join(' ')}` }, 'lesson.own-words: The lesson repeats 25 words or more of source s1 word for word; teach it in your own words.'],

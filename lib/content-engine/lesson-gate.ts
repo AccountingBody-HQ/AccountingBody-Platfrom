@@ -1,10 +1,11 @@
 // The gate's extra checks of a course lesson (the course system, release A2):
-// continuity with the course (outcomes, terms, the running case, the
-// neighbours) and citations (only kept sources, no copied passage). The
-// seven sections, their blocks and word ranges are checked like a note's by
-// the gate itself. Never facts (D335). Called by runGate; never throws.
-import { LESSON_LIMITS } from './blueprints/course-lesson'
-import { blocksToText, isRecord, validateBlocks } from './blocks'
+// continuity with the course (the title, outcomes, terms, the running case,
+// the neighbours), practice, and citations (only kept sources, written one
+// way, no copied passage). The seven sections, their blocks and word ranges
+// are checked like a note's by the gate itself. Never facts (D335). Called by
+// runGate; never throws.
+import { COURSE_LESSON, LESSON_LIMITS, LESSON_TEACHING_FLOOR } from './blueprints/course-lesson'
+import { blocksToText, countWords, isRecord, validateBlocks } from './blocks'
 import { designKey } from './design-gate'
 import type { Block, CheckId, CompiledPrompt, Severity } from './types'
 
@@ -12,6 +13,10 @@ type Add = (check: CheckId, severity: Severity, message: string, path?: string) 
 
 const LESSON_FIELDS = ['outcomesCovered', 'termsDefined', 'sourcesCited', 'sections']
 const CITATION = /\[(s[0-9]+)\]/g
+/** Anything in round or square brackets: where a citation written another way is looked for. */
+const BRACKETED = /[[(]([^[\]()]{1,60})[\])]/g
+/** A source id inside such a bracket, in either case. */
+const SOURCE_ID = /(?:^|[^A-Za-z0-9])[sS]([0-9]{1,2})(?![A-Za-z0-9])/g
 
 function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && new Set(a).size === a.length && a.every(x => b.indexOf(x) >= 0)
@@ -21,20 +26,53 @@ function words(text: string): string[] {
   return designKey(text).split(' ').filter(Boolean)
 }
 
-/** True when `text` holds a run of `run` words that also stands in `passage` (compared without case and punctuation). */
-export function copiesRun(text: string, passage: string, run: number): boolean {
-  const p = words(passage)
-  if (p.length < run) return false
-  const t = ` ${words(text).join(' ')} `
-  for (let i = 0; i + run <= p.length; i++) {
-    if (t.indexOf(` ${p.slice(i, i + run).join(' ')} `) >= 0) return true
-  }
-  return false
+function grams(list: readonly string[], n: number): string[] {
+  const out: string[] = []
+  for (let i = 0; i + n <= list.length; i++) out.push(list.slice(i, i + n).join(' '))
+  return out
 }
 
-/** Checks the "lesson" part of an answer against the course its brief gives. */
-export function checkLesson(add: Add, part: Record<string, unknown>, compiled: CompiledPrompt): void {
+/** True when `text` holds a run of `run` words that also stands in `passage` (compared without case and punctuation). */
+export function copiesRun(text: string, passage: string, run: number): boolean {
+  const p = grams(words(passage), run)
+  if (p.length === 0) return false
+  const t = new Set(grams(words(text), run))
+  return p.some(g => t.has(g))
+}
+
+/** The share (0 to 1) of the passage's runs of `run` words that also stand in `text`: copying in pieces. */
+export function copiedShare(text: string, passage: string, run: number): number {
+  const p = grams(words(passage), run)
+  if (p.length === 0) return 0
+  const t = new Set(grams(words(text), run))
+  return p.filter(g => t.has(g)).length / p.length
+}
+
+/** Citations written another way than [sN] that point at one of the `kept` sources: "[S1]", "(s1)", "[s1, s2]". */
+export function lookAlikeCitations(text: string, kept: number): string[] {
+  const found: string[] = []
+  BRACKETED.lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = BRACKETED.exec(text)) !== null) {
+    const whole = match[0]
+    if (/^\[s[0-9]+\]$/.test(whole)) continue
+    SOURCE_ID.lastIndex = 0
+    let id: RegExpExecArray | null
+    let points = false
+    while ((id = SOURCE_ID.exec(match[1])) !== null) {
+      const n = Number(id[1])
+      if (n >= 1 && n <= kept) points = true
+    }
+    if (points && found.indexOf(whole) < 0) found.push(whole)
+  }
+  return found
+}
+
+/** Checks the "lesson" part of an answer (and the answer's title) against the course its brief gives. */
+export function checkLesson(add: Add, part: Record<string, unknown>, compiled: CompiledPrompt, title?: unknown): void {
   const error = (check: CheckId, message: string, path?: string) => add(check, 'error', message, path)
+  const warn = (check: CheckId, message: string, path?: string) => add(check, 'warning', message, path)
+  const L = LESSON_LIMITS
   const brief = compiled.brief
   const course = brief.course
   if (!course) return
@@ -57,6 +95,11 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
   const termsDefined = idList('termsDefined')
   const sourcesCited = idList('sourcesCited')
 
+  // The title: the design's title of this lesson (the next lesson's "where we are" names it).
+  if (typeof title === 'string' && designKey(title) !== designKey(course.lessonTitle)) {
+    error('lesson.title', `The title must be this lesson's title: "${course.lessonTitle.slice(0, 80)}".`, 'title')
+  }
+
   // The blocks of each section (well-formed ones only; their shape is reported by the gate itself).
   const sections = new Map<string, Block[]>()
   if (Array.isArray(part.sections)) {
@@ -66,8 +109,11 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
     }
   }
   const textOf = (id: string) => blocksToText(sections.get(id) ?? [])
-  const all = Array.from(sections.values()).reduce<Block[]>((list, blocks) => list.concat(blocks), [])
+  const blocksOf = (skip: string | null) => Array.from(sections.entries()).reduce<Block[]>((list, [id, blocks]) => (id === skip ? list : list.concat(blocks)), [])
+  const all = blocksOf(null)
   const allText = blocksToText(all)
+  // The teaching text: every section but the list of sources (a source named only in that list is not cited).
+  const bodyText = blocksToText(blocksOf('sources-used'))
 
   // Outcomes: exactly the ones the design gives this lesson.
   const wantOutcomes = course.outcomes.map(o => o.id)
@@ -75,20 +121,36 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
     error('lesson.outcomes', `"outcomesCovered" must list exactly this lesson's outcomes: ${wantOutcomes.join(', ')}.`, 'lesson.outcomesCovered')
   }
 
-  // Terms: defines exactly its new terms, each in a definition block, and none already taught.
-  const defined = all.filter((b): b is Extract<Block, { type: 'definition' }> => b.type === 'definition').map(b => designKey(b.term))
+  // Terms: defines exactly its new terms, each in ONE definition block, none already taught, and no other.
+  const definitions = all.filter((b): b is Extract<Block, { type: 'definition' }> => b.type === 'definition')
+  const count = new Map<string, number>()
+  const written = new Map<string, string>()
+  for (const d of definitions) {
+    const key = designKey(d.term)
+    count.set(key, (count.get(key) ?? 0) + 1)
+    if (!written.has(key)) written.set(key, d.term)
+  }
   const wantTerms = course.introduces
-  if (termsDefined && !sameSet(termsDefined.map(designKey), wantTerms.map(designKey))) {
+  const wantKeys = wantTerms.map(designKey)
+  if (termsDefined && !sameSet(termsDefined.map(designKey), wantKeys)) {
     error('lesson.terms', wantTerms.length ? `"termsDefined" must list exactly this lesson's new terms: ${wantTerms.join(', ')}.` : '"termsDefined" must be empty: this lesson introduces no new term.', 'lesson.termsDefined')
   }
   for (const term of wantTerms) {
-    if (defined.indexOf(designKey(term)) < 0) error('lesson.terms', `The new term "${term.slice(0, 60)}" has no definition block.`, 'lesson.sections')
+    const n = count.get(designKey(term)) ?? 0
+    if (n === 0) error('lesson.terms', `The new term "${term.slice(0, 60)}" has no definition block.`, 'lesson.sections')
+    else if (n > 1) error('lesson.terms', `The new term "${term.slice(0, 60)}" has ${n} definition blocks; define it once.`, 'lesson.sections')
   }
+  const taughtKeys: string[] = []
   for (const t of brief.taught ?? []) {
-    if (defined.indexOf(designKey(t.term)) >= 0) {
-      error('lesson.terms', `"${t.term.slice(0, 60)}" was taught in ${t.lesson}; use it, do not define it again.`, 'lesson.sections')
-    }
+    const key = designKey(t.term)
+    taughtKeys.push(key)
+    if (count.has(key)) error('lesson.terms', `"${t.term.slice(0, 60)}" was taught in ${t.lesson}; use it, do not define it again.`, 'lesson.sections')
   }
+  written.forEach((term, key) => {
+    if (wantKeys.indexOf(key) < 0 && taughtKeys.indexOf(key) < 0) {
+      error('lesson.terms', `The lesson defines "${term.slice(0, 60)}", which is not one of its new terms; a definition block is only for a new term.`, 'lesson.sections')
+    }
+  })
 
   // The running case in the worked example.
   if (sections.has('worked-example') && designKey(textOf('worked-example')).indexOf(designKey(course.runningCase.name)) < 0) {
@@ -103,24 +165,41 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
     error('lesson.neighbours', `"What's next" does not name the next lesson ("${course.next.title.slice(0, 80)}").`, 'lesson.sections')
   }
 
-  // Sources: only kept ones, cited in the text, listed at the end.
+  // Practice: two to four questions (none at all is reported by the gate itself).
+  const questions = (sections.get('practice') ?? []).filter(b => b.type === 'check_understanding').length
+  if (questions > 0 && (questions < L.practice.min || questions > L.practice.max)) {
+    error('blocks.required', `Section "practice" has ${questions} check_understanding ${questions === 1 ? 'block' : 'blocks'}; it must have ${L.practice.min} to ${L.practice.max}.`, 'lesson.sections')
+  }
+
+  // The teaching: its range is advised by the gate itself; far too little is refused.
+  if (sections.has('teaching')) {
+    const n = countWords(textOf('teaching'))
+    const spec = COURSE_LESSON.sections[1]
+    if (n < LESSON_TEACHING_FLOOR) error('words.section', `Section "teaching" has ${n} words; fewer than ${LESSON_TEACHING_FLOOR} is refused (it should have ${spec.minWords} to ${spec.maxWords}).`, 'lesson.sections')
+  }
+
+  // Sources: only kept ones, cited in the teaching text one way, listed at the end.
   const kept = (brief.sources ?? []).map(s => s.id)
   const inText: string[] = []
   CITATION.lastIndex = 0
   let match: RegExpExecArray | null
-  while ((match = CITATION.exec(allText)) !== null) if (inText.indexOf(match[1]) < 0) inText.push(match[1])
+  while ((match = CITATION.exec(bodyText)) !== null) if (inText.indexOf(match[1]) < 0) inText.push(match[1])
   for (const id of inText) {
     if (kept.indexOf(id) < 0) error('lesson.sources', `The lesson cites [${id}], which is not one of the sources given.`, 'lesson.sections')
+  }
+  for (const odd of lookAlikeCitations(bodyText, kept.length).slice(0, 3)) {
+    error('lesson.sources', `A citation is written "${odd.slice(0, 40)}"; write each source as its own id in square brackets, like [s1][s2].`, 'lesson.sections')
   }
   if (sourcesCited) {
     for (const id of sourcesCited) {
       if (kept.indexOf(id) < 0) error('lesson.sources', `"sourcesCited" names "${id.slice(0, 20)}", which is not one of the sources given.`, 'lesson.sourcesCited')
     }
-    if (!sameSet(sourcesCited, inText)) error('lesson.sources', '"sourcesCited" must list exactly the source ids cited in the text, each once.', 'lesson.sourcesCited')
+    if (!sameSet(sourcesCited, inText)) error('lesson.sources', '"sourcesCited" must list exactly the source ids cited in the sections before "sources-used", each once.', 'lesson.sourcesCited')
+    if (sourcesCited.length > L.cited) error('lesson.sources', `The lesson cites ${sourcesCited.length} sources; one lesson cites at most ${L.cited}.`, 'lesson.sourcesCited')
   }
   if (kept.length > 0) {
     CITATION.lastIndex = 0
-    if (sections.has('teaching') && !CITATION.test(textOf('teaching'))) error('lesson.sources', 'The teaching cites no source; cite each source you rely on as its id in square brackets.', 'lesson.sections')
+    if (sections.has('teaching') && !CITATION.test(textOf('teaching'))) error('lesson.sources', 'The teaching cites no source; cite each source you rely on as its id in square brackets, like [s1].', 'lesson.sections')
     const used = sections.get('sources-used')
     if (!used) error('lesson.sources', 'The lesson needs its "sources-used" section: sources were given.', 'lesson.sections')
     else {
@@ -134,10 +213,19 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
     error('lesson.sources', 'The lesson has a "sources-used" section, but no source was given.', 'lesson.sections')
   }
 
-  // Own words: no long run copied from a source.
+  // Own words: no long run copied from a source, no short passage copied whole, no passage copied in pieces.
   for (const source of brief.sources ?? []) {
-    if (copiesRun(allText, source.passage, LESSON_LIMITS.copiedRunWords)) {
-      error('lesson.own-words', `The lesson repeats ${LESSON_LIMITS.copiedRunWords} words or more of source ${source.id} word for word; teach it in your own words.`, 'lesson.sections')
+    const n = words(source.passage).length
+    if (n < L.copiedRunFloor) continue
+    const run = Math.min(L.copiedRunWords, n)
+    if (copiesRun(allText, source.passage, run)) {
+      error('lesson.own-words', run === L.copiedRunWords
+        ? `The lesson repeats ${L.copiedRunWords} words or more of source ${source.id} word for word; teach it in your own words.`
+        : `The lesson repeats the whole passage of source ${source.id} word for word; teach it in your own words.`, 'lesson.sections')
+    } else if (n >= L.sharePassageWords && copiedShare(allText, source.passage, L.shareRunWords) > L.shareLimit) {
+      error('lesson.own-words', `The lesson repeats more than a quarter of the passage of source ${source.id} in pieces; teach it in your own words.`, 'lesson.sections')
+    } else if (copiesRun(allText, source.passage, L.flaggedRunWords)) {
+      warn('lesson.own-words', `The lesson repeats ${L.flaggedRunWords} words or more of source ${source.id} word for word; check that it is taught in your own words.`, 'lesson.sections')
     }
   }
 }

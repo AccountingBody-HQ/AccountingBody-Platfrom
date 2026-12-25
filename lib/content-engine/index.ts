@@ -24,10 +24,16 @@ export type {
   CompileFailure,
   CompiledPrompt,
   ContentType,
+  CourseDesign,
+  CourseDesignOutput,
   Difficulty,
   DocumentOutput,
+  EarlierLesson,
   EngineOutput,
   ExplainerOutput,
+  KeptSource,
+  LessonCourse,
+  LessonOutput,
   ScriptElement,
   ScriptOutput,
   ScriptScene,
@@ -39,6 +45,7 @@ export type {
   SourceNote,
   SubjectKey,
   SubjectRules,
+  TaughtTerm,
 } from './types'
 export { PACKS, PACKS_FINGERPRINT } from './packs/index'
 export { subjectContext, toSubjectKey } from './packs/subjects'
@@ -51,11 +58,11 @@ export { BLUEPRINTS, blueprintFor, sectionsFor } from './blueprints/index'
 export { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, VIDEO_LENGTHS, VIDEO_LENGTH_IDS, videoLengthOf } from './blueprints/lesson-script'
 export type { VideoLength, VideoLengthSpec } from './blueprints/lesson-script'
 export { VISUAL_PHRASES } from './script-gate'
-export { ASSESSMENT_KINDS, COURSE_SIZES, COURSE_SIZE_IDS, DESIGN_LIMITS, courseSizeOf } from './blueprints/course-design'
+export { ASSESSMENT_KINDS, COURSE_SIZES, COURSE_SIZE_IDS, DESIGN_LIMITS, OUTCOME_WEAK_VERBS, courseSizeOf } from './blueprints/course-design'
 export type { CourseSize, CourseSizeSpec } from './blueprints/course-design'
 export { designKey } from './design-gate'
-export { LESSON_LIMITS, LESSON_SECTION_IDS } from './blueprints/course-lesson'
-export { copiesRun } from './lesson-gate'
+export { LESSON_LIMITS, LESSON_SECTION_IDS, LESSON_TEACHING_FLOOR } from './blueprints/course-lesson'
+export { copiedShare, copiesRun, lookAlikeCitations } from './lesson-gate'
 export { validateBrief } from './brief'
 export { compilePrompt, compileReviewerPrompt, isCompiled } from './compiler'
 export { extractJson } from './parse'

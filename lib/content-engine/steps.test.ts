@@ -178,17 +178,20 @@ describe('compiled prompts are unchanged by this batch', () => {
   // byte for byte against main). A2 (the course system) added the course-design
   // and course-lesson blueprints: the fingerprint moves, so every id and version
   // changes; no other character of any of these nine prompts changes (proven
-  // against main with the id and the version taken out of each text).
+  // against main with the id and the version taken out of each text). A2b gave
+  // the two course blueprints their own rules: their texts changed, so the
+  // fingerprint moves and every id and version changes once more; no other
+  // character of any of these nine prompts changes (proven the same way).
   const EXPECTED: Record<string, string> = {
-    'article': 'dfc1bd7df5bf1fce/a7a53f1c444996bc',
-    'exam-technique-guide': '4a23ba4a17e97e9f/ed95db843e2c316e',
-    'lesson-script': '4669b66d127588a2/d9b895dc21d2ca93',
-    'practice-question-set': 'a4467b079b3c62e6/978d25ef0c3becd4',
-    'question-explainer': 'bc87c807f5cfb530/42b9c069e993f7b7',
-    'study-note': '8ef7e901908c05ea/ef460d871a807a29',
-    'subject-overview': '094124f5050982fa/ac4e524c87dc8497',
-    'topic-guide': 'b32a084f957aa366/e05ffed6c80d8386',
-    'topic-guide (tax-guide)': 'e8990ce65525dc8f/57b5551bccbb1de4',
+    'article': 'f3249eedb8d27a50/79a43131d0081d06',
+    'exam-technique-guide': '15db2b49bae2fd73/a07c71bbb47a3fc8',
+    'lesson-script': '6832873db3d3d3a4/e4075f825f2c76b9',
+    'practice-question-set': '26ad0ff5932904e2/6ac25bf89d36ef19',
+    'question-explainer': 'da3289f277262d5c/05588706568ab080',
+    'study-note': '99202303cc669d04/411b833425024edc',
+    'subject-overview': '2dcf18fdb50ee879/2220daf2d7da3651',
+    'topic-guide': 'fe711a5a84c26ce2/3cbbee9e170ef46d',
+    'topic-guide (tax-guide)': 'dfab234ab4ca6a96/ade2ed065c20e125',
   }
   it('compiles every fixture brief to the same text and id', () => {
     const got: Record<string, string> = {}

@@ -133,7 +133,7 @@ export function section(o: LessonOutput, id: string): Block[] {
   return o.lesson.sections.find(s => s.id === id)!.blocks
 }
 
-/** A valid lesson for LESSON: seven sections inside their ranges, one new term defined, one source cited. */
+/** A valid lesson for LESSON: seven sections inside their ranges, one new term defined, two practice questions, one source cited. */
 export function lessonOutput(compiled: CompiledPrompt = LESSON): LessonOutput {
   const withSources = (compiled.brief.sources ?? []).length > 0
   const sections = [
@@ -145,7 +145,8 @@ export function lessonOutput(compiled: CompiledPrompt = LESSON): LessonOutput {
     ] },
     { id: 'worked-example', blocks: [{ type: 'worked_example', title: 'Inventory days at Harbour Tiles', scenario: `Harbour Tiles holds inventory of £140,000 and its cost of sales is £840,000. ${words(120)}`, steps: ['Divide inventory by cost of sales.', 'Multiply by 365.'], answer: 'About 61 days.' }] },
     { id: 'practice', blocks: [
-      { type: 'check_understanding', question: `A shop holds £30,000 of goods and its cost of sales is £180,000. ${words(30)} How many days?`, answer: `About 61 days. ${words(30)}` },
+      { type: 'check_understanding', question: `A shop holds £30,000 of goods and its cost of sales is £180,000. ${words(20)} How many days?`, answer: `About 61 days. ${words(15)}` },
+      { type: 'check_understanding', question: `A stall holds £4,000 of goods and its cost of sales is £73,000. ${words(20)} How many days?`, answer: `About 20 days. ${words(15)}` },
     ] },
     { id: 'summary', blocks: [{ type: 'takeaway', points: [words(20), words(20)] }] },
     { id: 'whats-next', blocks: [{ type: 'paragraph', text: `Next comes measuring receivable days. ${words(20)}` }] },

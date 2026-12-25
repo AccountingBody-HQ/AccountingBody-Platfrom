@@ -130,6 +130,7 @@ export const INVALID_FIXTURES: InvalidFixture[] = [
   { check: 'design.case', compiled: DESIGN, severity: 'error', raw: design(o => { o.courseDesign.runningCase.figures = o.courseDesign.runningCase.figures.slice(0, 2) }) },
   // … and the course lesson's own checks
   { check: 'lesson.shape', compiled: LESSON, severity: 'error', raw: lesson(o => { (o.lesson as unknown as Record<string, unknown>).video = 'yes' }) },
+  { check: 'lesson.title', compiled: LESSON, severity: 'error', raw: lesson(o => { o.title = 'Counting how long stock waits' }) },
   { check: 'lesson.outcomes', compiled: LESSON, severity: 'error', raw: lesson(o => { o.lesson.outcomesCovered = ['o1'] }) },
   { check: 'lesson.terms', compiled: LESSON, severity: 'error', raw: lesson(o => { section(o, 'teaching').push({ type: 'definition', term: 'working capital', text: 'Cash tied up in trading.' }) }) },
   { check: 'lesson.case', compiled: LESSON, severity: 'error', raw: lesson(o => { const b = section(o, 'worked-example')[0] as Extract<Block, { type: 'worked_example' }>; b.title = 'Inventory days at a shop'; b.scenario = b.scenario.replace('Harbour Tiles', 'A shop') }) },
