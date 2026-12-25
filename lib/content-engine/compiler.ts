@@ -473,7 +473,8 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     isCourse ? 'SUBJECT STANDARDS (for checking that what is taught is accurate; not a list of things to teach, and not a source to cite):' : 'SUBJECT STANDARDS:',
     ...subjectStandards(brief, subject),
     '',
-    JURISDICTION_PACKS[brief.jurisdiction],
+    // A course brief has no "valid as at" date, so the pack's line about it is left out for the two course kinds.
+    isCourse ? JURISDICTION_PACKS[brief.jurisdiction].split('\n').filter(line => line.indexOf('"valid as at" date in the brief') < 0).join('\n') : JURISDICTION_PACKS[brief.jurisdiction],
   ].join('\n')
 
   const related = (brief.relatedNotes ?? []).length

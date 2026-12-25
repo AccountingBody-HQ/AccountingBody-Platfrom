@@ -5,6 +5,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
+import { NOT_A_LESSON_ITEM } from '@/lib/course-kinds'
+
+const SEARCH_FAILED = 'Could not search the articles. Please try again.'
 
 export const runtime = 'nodejs'
 
@@ -25,15 +28,19 @@ export async function GET(req: NextRequest) {
       .from('articles')
       .select('id, title, slug, excerpt, category_title, read_time')
       .ilike('title', `%${safeQ}%`)
+      // A lesson of a planned course is never offered for linking (lib/course-kinds.ts).
+      .or(NOT_A_LESSON_ITEM)
       .order('title', { ascending: true })
       .limit(8)
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) {
+      console.error('articles/search: read failed', typeof error.code === 'string' ? error.code : 'unknown')
+      return NextResponse.json({ error: SEARCH_FAILED }, { status: 500 })
+    }
 
     return NextResponse.json({ articles: data ?? [] })
   } catch (err: unknown) {
     reportServerError('admin article search failed', err, { area: 'admin' })
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: SEARCH_FAILED }, { status: 500 })
   }
 }

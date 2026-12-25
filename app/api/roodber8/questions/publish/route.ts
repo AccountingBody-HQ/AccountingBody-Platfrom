@@ -31,6 +31,7 @@ import { linkedSetSlug, setArticleLink } from '@/lib/question-article-link'
 import { refreshQuestionCaches } from '@/lib/question-cache'
 import { reportServerError } from '@/lib/report-error'
 import { REGISTRY_INVALID, eticpaColumnsOf, parseRegistry } from '@/lib/question-registry'
+import { NOT_A_LESSON_ITEM } from '@/lib/course-kinds'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -140,7 +141,7 @@ export async function POST(req: NextRequest) {
       const articles = supabase.from('articles').select('slug, mcq_url, eticpa_level, eticpa_module, topics')
       const artRead = checkRead(
         await (contentRef.startsWith('AB-ART-')
-          ? articles.eq('content_id', contentRef)
+          ? articles.eq('content_id', contentRef).or(NOT_A_LESSON_ITEM)
           : articles.eq('slug', articleRef).eq('status', 'published')
         ).maybeSingle(),
         'questions/publish: linked article',

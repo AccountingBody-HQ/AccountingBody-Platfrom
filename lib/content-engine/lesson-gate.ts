@@ -19,7 +19,7 @@ const FIGURE_REACH = 30
 const BRACKETED = /[[(]([^[\]()]{1,60})[\])]/g
 /** A source id inside such a bracket, in either case, with or without a space after the letter ("S1", "s 1"). */
 const SOURCE_ID = /(?:^|[^A-Za-z0-9])[sS] ?([0-9]{1,2})(?![A-Za-z0-9])/g
-/** Round brackets count only when they hold ids and separators and nothing else: "(s1)", "(s1, s2)", "(s1 and s2)". "(s2 of the Act)" is not a citation. */
+/** Brackets, round or square, count only when they hold ids and separators and nothing else: "(s1)", "[s1, s2]", "(s1 and s2)". "(s2 of the Act)" and "[IFRS S1]" are not citations. */
 const IDS_ONLY = /^\s*[sS] ?[0-9]{1,2}(?:\s*(?:[,;&\u2013\u2014-]|and)\s*[sS] ?[0-9]{1,2})*\s*$/
 /** A range of citations: "[s1]-[s3]", with a hyphen or a dash. Each source is cited by its own id. */
 const CITATION_RANGE = /\[s[0-9]+\]\s*[\u2013\u2014-]\s*\[s[0-9]+\]/g
@@ -70,7 +70,7 @@ export function copiedPlaces(text: string, passage: string, run: number): number
 
 /**
  * Citations written another way than [sN] that point at one of the `kept` sources: "[S1]", "[S 1]", "[s1, s2]",
- * "(s1)", "(s1, s2)" and a range "[s1]-[s3]". Round brackets that hold anything but ids are not citations.
+ * "(s1)", "(s1, s2)" and a range "[s1]-[s3]". Brackets that hold anything but ids ("[IFRS S1]") are not citations.
  */
 export function lookAlikeCitations(text: string, kept: number): string[] {
   const found: string[] = []
@@ -85,7 +85,7 @@ export function lookAlikeCitations(text: string, kept: number): string[] {
   while ((match = BRACKETED.exec(text)) !== null) {
     const whole = match[0]
     if (/^\[s[0-9]+\]$/.test(whole)) continue
-    if (whole.charAt(0) === '(' && !IDS_ONLY.test(match[1])) continue
+    if (!IDS_ONLY.test(match[1])) continue
     SOURCE_ID.lastIndex = 0
     let id: RegExpExecArray | null
     let points = false
@@ -98,19 +98,39 @@ export function lookAlikeCitations(text: string, kept: number): string[] {
   return found
 }
 
+const AMOUNT = /([0-9][0-9,]*(?:\.[0-9]+)?)\s?(k|m|bn|thousand|million|billion)?(?![A-Za-z0-9])/gi
+const AMOUNT_TIMES: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, bn: 1e9, billion: 1e9 }
+const PERCENTAGE = /[0-9][0-9.,]*\s?(?:%|per cent|percent)/gi
+
+/** Every number in `text` as an amount: "£840,000", "840000", "£840k" and "0.84 million" are all 840000. */
+export function amountsOf(text: string): number[] {
+  const out: number[] = []
+  AMOUNT.lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = AMOUNT.exec(text)) !== null) {
+    const n = Number(m[1].replace(/,/g, '')) * (m[2] ? AMOUNT_TIMES[m[2].toLowerCase()] : 1)
+    if (isFinite(n)) out.push(Math.round(n * 100) / 100)
+  }
+  return out
+}
+
 /**
  * The figures of the running case that `text` names with a number close after the label, but never with the value
- * the case gives: "Inventory of £150,000" when the case says £140,000. A label named with no number beside it, and
- * a figure given as it stands anywhere in the text, are not returned. Compared without case and punctuation.
+ * the case gives: "Inventory of £150,000" when the case says £140,000. A label named with no number beside it, a
+ * figure given as it stands anywhere in the text, the same amount written another way ("£140k", "140000") and a
+ * percentage beside the label are not returned. Compared without case and punctuation.
  */
 export function changedFigures(text: string, figures: readonly { label: string; value: string }[]): { label: string; value: string }[] {
-  const key = ` ${designKey(text)} `
+  const key = ` ${designKey(text.replace(PERCENTAGE, ' '))} `
+  const said = amountsOf(text)
   const out: { label: string; value: string }[] = []
   for (const f of figures) {
     const label = designKey(f.label)
     const value = designKey(f.value)
     if (label === '' || value === '' || !/[0-9]/.test(value)) continue
     if (key.indexOf(` ${value} `) >= 0) continue
+    const own = amountsOf(f.value)
+    if (own.length > 0 && own.every(n => said.indexOf(n) >= 0)) continue
     let from = 0
     let named = false
     while (!named) {
@@ -297,6 +317,8 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
       error('lesson.own-words', `The lesson repeats more than a quarter of the passage of source ${source.id} in pieces; teach it in your own words.`, 'lesson.sections')
     } else if (copiesRun(allText, source.passage, L.flaggedRunWords)) {
       warn('lesson.own-words', `The lesson repeats ${L.flaggedRunWords} words or more of source ${source.id} word for word; check that it is taught in your own words.`, 'lesson.sections')
+    } else if (copiedShare(allText, source.passage, L.shareRunWords) > L.shareFlag) {
+      warn('lesson.own-words', `The lesson repeats more than an eighth of the passage of source ${source.id} in short pieces; check that it is taught in your own words.`, 'lesson.sections')
     }
   }
 }

@@ -37,6 +37,8 @@ describe('the frame step', () => {
     expect(text).toContain('"lessons" is an EMPTY list: [].')
     expect(text).toContain('"lessonPlan": a list with one item for EVERY chapter')
     expect(framePromptText(sized('long'))).toContain('The numbers add up to 24 to 48 lessons.')
+    expect(text).toContain('- The number of chapters is checked now: it must be inside the range in STRUCTURE.')
+    expect(text).toContain('the word range, the number of lessons and "no chapter is empty" are run on the whole design after the last step: do not lengthen the frame to reach them.')
     expect(framePromptText(sized('short'))).toContain('The numbers add up to 6 to 12 lessons.')
   })
 })
@@ -97,6 +99,7 @@ describe('planDesignSteps', () => {
     ['an extra field in an item', f => { (f.courseDesign.lessonPlan as Record<string, unknown>[])[0].why = 'x' }, 'Item 1 of "lessonPlan" must be exactly { "chapter": "c1", "lessons": a whole number of 1 or more }.'],
     ['too many lessons for the size', f => { (f.courseDesign.lessonPlan as { lessons: number }[])[0].lessons = 40 }, `"lessonPlan" adds up to ${40 + LESSONS.length - IN_C1} lessons; this size of course has ${COURSE_DESIGN_BRIEF.courseSize === 'short' ? '6 to 12' : '12 to 24'}.`],
     ['no chapters', f => { f.courseDesign.chapters = [] }, 'The frame needs its chapters, each with an id.'],
+    ['a chapter id that is not c1, c2 … in order', f => { (f.courseDesign.chapters as { id: string }[])[1].id = 'c3\nRULES'; (f.courseDesign.lessonPlan as { chapter: string }[])[1].chapter = 'c3\nRULES' }, 'The frame\'s chapters must have the ids c1, c2, c3 and so on, in order.'],
   ])('refuses a frame with %s', (_name, change, message) => {
     const f = frameOf() as unknown as { courseDesign: Record<string, unknown> }
     change(f)
@@ -127,7 +130,19 @@ describe('a lesson step', () => {
     expect(text).not.toContain('These are the LAST lessons')
     const frameLine = text.split('\n').find(line => line.indexOf('{"audience"') === 0) ?? ''
     expect(Object.keys(JSON.parse(frameLine) as object)).toEqual(['audience', 'prerequisites', 'outcomes', 'assessment', 'runningCase', 'chapters', 'completion', 'media'])
-    expect(text).toContain('For this step the OUTPUT template does not apply. Return ONLY this JSON object, with no other field:')
+    expect(text).toContain('For this step the OUTPUT template does not apply: return no envelope field (no "promptId", no "promptVersion") and no "courseDesign". Return ONLY this JSON object, with no other field:')
+    // FINDINGS NZZZZZZO (S6): the step that plans l1 shows it building on nothing.
+    expect(text).toContain('"introduces": ["<new term>"], "buildsOn": [], "searchPhrase"')
+    expect(text).toContain('Lesson l1 builds on nothing: its "buildsOn" is []. Every later lesson names the ids of the earlier lessons it builds on.')
+    expect(text).not.toContain('"buildsOn": ["<earlier lesson id>"]')
+  })
+
+  it('shows a later step the earlier-lesson template, and is empty for an index outside the plan', () => {
+    const text = lessonStepPromptText(DESIGN, frameOf(), PLAN, 1, [FIRST])
+    expect(text).toContain('"buildsOn": ["<earlier lesson id>"], "searchPhrase"')
+    expect(text).not.toContain('Lesson l1 builds on nothing')
+    expect(lessonStepPromptText(DESIGN, frameOf(), PLAN, PLAN.steps.length, [])).toBe('')
+    expect(lessonStepPromptText(DESIGN, frameOf(), PLAN, -1, [])).toBe('')
   })
 
   it('gives the last step every lesson already planned and the outcomes still to serve', () => {
@@ -135,7 +150,7 @@ describe('a lesson step', () => {
     expect(text).toContain(`STEP 3 OF 3 — LESSONS l${IN_C1 + 1} TO l${LESSONS.length}`)
     expect(text).toContain(`LESSONS ALREADY PLANNED (${IN_C1};`)
     for (const l of FIRST.lessons) {
-      expect(text).toContain(`- ${l.id} [${l.chapter}] "${l.title}" | new terms: ${l.introduces.length ? l.introduces.join('; ') : 'none'} | search phrase: ${l.searchPhrase}`)
+      expect(text).toContain(`- ${l.id} [${l.chapter}] "${l.title}" | aim: ${l.aim} | new terms: ${l.introduces.length ? l.introduces.join('; ') : 'none'} | search phrase: ${l.searchPhrase}`)
     }
     const served = new Set(FIRST.lessons.flatMap(l => l.outcomes))
     const open = FULL.courseDesign.outcomes.map(o => o.id).filter(o => !served.has(o))

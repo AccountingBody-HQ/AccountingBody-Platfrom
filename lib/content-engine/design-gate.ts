@@ -325,6 +325,12 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
     warn('design.case', `Only ${caseUsed} of the ${lessons.length} lessons' examples name the running case ("${caseName.slice(0, 60)}"); the same case is used throughout.`, 'courseDesign.lessons')
   }
 
+  // A design cites nothing: with a research pack in the brief, no text of the design holds a source id.
+  if ((compiled.brief.sources ?? []).length > 0) {
+    const cited = result.texts.find(t => /\[[sS] ?[0-9]{1,2}\]/.test(t.text))
+    if (cited) error('design.shape', 'The design holds a source id in square brackets, like [s1]; a design cites nothing: take every source id out.', cited.path)
+  }
+
   result.words = result.texts.reduce((n, t) => n + countWords(t.text), 0)
   return result
 }

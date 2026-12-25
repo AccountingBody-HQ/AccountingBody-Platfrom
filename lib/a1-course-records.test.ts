@@ -172,13 +172,15 @@ describe('the course system words (lib/course-kinds.ts)', () => {
 
   it('every sentence says that nothing happened, names no table and no code', () => {
     for (const sentence of Object.values(COURSE_SYSTEM_MESSAGES)) {
-      expect(sentence).toMatch(/Nothing was (changed|deleted)\.$/)
+      expect(sentence).toMatch(/Nothing was (changed|deleted|published)\.$/)
       expect(sentence).not.toMatch(/[_{}<>]|\d{3}|database|table|constraint|kind/i)
     }
     expect(Object.keys(COURSE_SYSTEM_MESSAGES)).toEqual([
       'plannedCourse', 'courseHasDesign', 'articleInUse',
       // the gate release (lib/mg1-course-gate.test.ts)
       'lessonItem', 'lessonItemDelete', 'articleInPlannedCourse', 'lessonStatusByHand', 'lessonItemLink', 'courseCheckFailed',
+      // the planner release (migrations/0062)
+      'plannedCourseDelete', 'lessonStatusPublish', 'keptByCourseSystem',
     ])
   })
 })
@@ -325,14 +327,14 @@ const DELETES: DeleteCase[] = [
     name: 'course delete (Course Factory)',
     call: async () =>
       (await api('course-factory/delete-course/route.ts')).DELETE(request('DELETE', 'course-factory/delete-course', { slug: 'tax' }), { params: {} }),
-    rows: courseRows('planned'),
+    rows: courseRows(null),
     target: 'courses',
     sentence: COURSE_SYSTEM_MESSAGES.courseHasDesign,
   },
   {
     name: 'course delete (course editor)',
     call: async () => (await api('courses/[courseId]/route.ts')).DELETE(request('DELETE', `courses/${ID}`), { params: Promise.resolve({ courseId: ID }) }),
-    rows: courseRows('planned'),
+    rows: courseRows(null),
     target: 'courses',
     sentence: COURSE_SYSTEM_MESSAGES.courseHasDesign,
   },
@@ -392,19 +394,29 @@ describe('a delete that a course system record blocks', () => {
     expect(copyRemovals()).toEqual([])
   })
 
-  it('a planned course with no design can still be deleted from the course editor', async () => {
+  // FINDINGS NZZZZZZN point 1 (the planner release): MG1 left this open — a planned course with no design could be deleted here.
+  it.each([DELETES[0], DELETES[1]])('$name: a planned course is refused before any copy, and nothing is written', async ({ call }) => {
     network.rows = courseRows('planned')
-    const res = await DELETES[1].call()
+    const res = await call()
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({ error: COURSE_SYSTEM_MESSAGES.plannedCourseDelete })
+    expect(lines().filter((line) => !line.startsWith('GET'))).toEqual([])
+  })
+
+  it.each([DELETES[0], DELETES[1]])('$name: an ordinary course is still deleted, and the course system rows that named it are cleared', async ({ call }) => {
+    network.rows = courseRows(null)
+    const res = await call()
     expect(res.status).toBe(200)
-    // The course goes, then the course system's rows that named it (the gate release).
     expect(lines().slice(-3)).toEqual(['DELETE courses', 'DELETE content_family_links', 'DELETE production_jobs'])
   })
 
-  it('the copy of a planned course holds its kind, so a restore brings it back planned', async () => {
-    network.rows = courseRows('planned')
+  it('the copy of a course holds its kind (the restore function reads it, and refuses a planned one)', async () => {
+    network.rows = courseRows(null)
     await DELETES[1].call()
     const bin = network.calls.find((c) => c.method === 'POST' && c.table === 'admin_recycle_bin')?.body as Row
-    expect((bin.payload as Record<string, Row[]>).courses[0].kind).toBe('planned')
+    const kept = (bin.payload as Record<string, Row[]>).courses[0]
+    expect('kind' in kept).toBe(true)
+    expect(kept.kind).toBeNull()
   })
 })
 

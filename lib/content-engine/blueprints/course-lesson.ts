@@ -47,6 +47,8 @@ export const LESSON_LIMITS = {
   /** The share rule: more than this share of a passage's runs of `shareRunWords` words found in the lesson is copying in pieces. */
   shareRunWords: 8,
   shareLimit: 0.25,
+  /** More than this share, with no longer run, is flagged: copying in thin pieces. */
+  shareFlag: 0.125,
   /** The share rule is applied to passages of at least this many words whatever the pieces are (the planner keeps passages of 100 words or more). */
   sharePassageWords: 80,
   /** A shorter passage, from this many words, is copied in pieces only when the pieces come from at least two separate places of it. */
@@ -135,7 +137,7 @@ export function lessonSelfCheck(hasSources: boolean, teachingFloor: number): str
 ${hasSources
     ? `- Every source you rely on is cited, in the sections before "sources-used", as its id in square brackets, like [s1]. Two sources at one place are written [s1][s2] — never [s1, s2], (s1), [S1], [S 1] or a range [s1]-[s3]. The teaching cites at least one source.
 - "sourcesCited" lists exactly the ids cited in those sections, at most ${L.cited}; "sources-used" has one paragraph for each of them, each starting with its id in square brackets. No id is cited that is not in SOURCES.
-- Never copy a source: no run of ${L.copiedRunWords} words (or the whole of a shorter passage) may be the same as a source's passage, and no more than a quarter of a passage may be repeated in pieces. A run of ${L.flaggedRunWords} words is flagged.`
+- Never copy a source: no run of ${L.copiedRunWords} words (or the whole of a shorter passage) may be the same as a source's passage, and no more than a quarter of a passage may be repeated in pieces. A run of ${L.flaggedRunWords} words is flagged, and so is more than an eighth of a passage repeated in short pieces.`
     : '- SOURCES gives none: "sourcesCited" is an empty list, nothing is cited, and there is no "sources-used" section.'}
 - No internal path and no web link appears anywhere.
 - No professional body name appears anywhere.

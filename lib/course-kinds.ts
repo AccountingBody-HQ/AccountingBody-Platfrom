@@ -25,9 +25,28 @@ export function isLessonStatus(status: unknown): status is LessonStatus {
   return typeof status === 'string' && (LESSON_STATUSES as readonly string[]).includes(status)
 }
 
+// A filter for a read or a write of `articles` that leaves lesson items out
+// (rows with no status are kept): the older admin tools never list, link or
+// change a lesson item. Used as `.or(NOT_A_LESSON_ITEM)`.
+export const NOT_A_LESSON_ITEM = `status.is.null,status.not.in.(${LESSON_STATUSES.join(',')})`
+
+// The status words an admin tool may give an article by hand.
+export const ORDINARY_ARTICLE_STATUSES = ['published', 'draft', 'archived'] as const
+export function isOrdinaryArticleStatus(status: unknown): boolean {
+  return typeof status === 'string' && (ORDINARY_ARTICLE_STATUSES as readonly string[]).includes(status)
+}
+
 // The database's code when another record still points at the one being
 // deleted (the course system's records never delete with their parent).
 export const TIE_REFUSED = '23503'
+
+// The course system's own codes (migrations/0062_course_planner.sql):
+// - the database stopped a change that only the course system may make;
+// - the recycle bin's restore refused a copy that belongs to a planned course;
+// - one of the course system's functions refused what it was asked.
+export const COURSE_SYSTEM_STOP = 'CS001'
+export const RESTORE_PLANNED = 'CS002'
+export const COURSE_SYSTEM_REFUSED = 'CS003'
 
 export const COURSE_SYSTEM_MESSAGES = {
   plannedCourse: 'This course is planned in the course system and cannot be changed here. Nothing was changed.',
@@ -42,4 +61,8 @@ export const COURSE_SYSTEM_MESSAGES = {
   lessonStatusByHand: 'A lesson status is set by the course system only. Nothing was changed.',
   lessonItemLink: 'A lesson of a planned course cannot be added to another course here. Nothing was changed.',
   courseCheckFailed: 'Could not check the course system. Nothing was changed.',
+  // The planner release (migrations/0062).
+  plannedCourseDelete: 'This course is planned in the course system and cannot be deleted here. Nothing was deleted.',
+  lessonStatusPublish: 'A lesson status is set by the course system only. Nothing was published.',
+  keptByCourseSystem: 'The course system keeps this record, so it cannot be changed here. Nothing was changed.',
 } as const

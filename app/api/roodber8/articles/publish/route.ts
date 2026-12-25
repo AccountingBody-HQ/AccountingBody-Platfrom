@@ -7,7 +7,7 @@ import type { NormalisedArticle } from '@/lib/article-normaliser'
 import { nextArticleContentId } from '@/lib/article-content-id'
 import { reportServerError } from '@/lib/report-error'
 import { cleanLabels } from '@/lib/article-labels'
-import { COURSE_SYSTEM_MESSAGES, isLessonStatus } from '@/lib/course-kinds'
+import { COURSE_SYSTEM_MESSAGES, isLessonStatus, isOrdinaryArticleStatus } from '@/lib/course-kinds'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -64,7 +64,11 @@ export async function POST(req: NextRequest) {
 
     // A lesson of a planned course is written by the course system, never here.
     if (isLessonStatus(articleInput.status)) {
-      return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.lessonStatusByHand }, { status: 400 })
+      return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.lessonStatusPublish }, { status: 400 })
+    }
+    // Only a known status word is written by hand (none given is kept as none).
+    if (articleInput.status !== undefined && articleInput.status !== null && !isOrdinaryArticleStatus(articleInput.status)) {
+      return NextResponse.json({ error: 'The status must be published, draft or archived. Nothing was published.' }, { status: 400 })
     }
 
     // The next AB-ART-XXXXX content_id (lib/article-content-id.ts)

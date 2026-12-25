@@ -5,8 +5,9 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TEST_ADMIN_PATH, TEST_ADMIN_SECRET, TEST_SESSION_SECRET, signTestSession } from './admin-session-fixtures'
 import { articleInPlannedCourse, clearCourseSystemRows, lessonItemsAmong, plannedCourseAmong } from './course-guards'
-import { COURSE_SYSTEM_MESSAGES, LESSON_STATUSES } from './course-kinds'
+import { COURSE_SYSTEM_MESSAGES, COURSE_SYSTEM_REFUSED, COURSE_SYSTEM_STOP, LESSON_STATUSES, NOT_A_LESSON_ITEM, RESTORE_PLANNED, isOrdinaryArticleStatus } from './course-kinds'
 import { ADMIN_SESSION_COOKIE, getAdminPath } from './middleware-logic'
+import { replaceArticleLink } from './question-article-link'
 import { restoreMessage } from './recycle-bin'
 import { getServerSupabase } from './supabase-server'
 
@@ -211,11 +212,26 @@ describe('article save: the editor never changes a lesson item and never writes 
   it.each<[string, Row]>([
     ['a title', { title: 'New title' }],
     ['a status that is an ordinary word', { status: 'published' }],
-    ['a status that only looks like one', { status: 'Lesson' }],
+    ['the status draft', { status: 'draft' }],
+    ['the status archived', { status: 'archived' }],
+    ['no status (null)', { status: null }],
     ['a type', { content_type: 'study-note' }],
   ])('still saves %s of an ordinary article', async (_name, fields) => {
     network.rows = { articles: [article('draft')] }
     expect(await patch(fields)).toEqual({ status: 200, body: { success: true } })
+    expect(writes()).toEqual(['PATCH articles'])
+  })
+
+  // FINDINGS NZZZZZZN point 8: a near-word ("Lesson", " lesson", "LESSON-DRAFT") was stored as typed.
+  it.each(['Lesson', ' lesson', 'lesson ', 'LESSON-DRAFT', 'Published', 'live', ''])('refuses the unknown status "%s" and writes nothing', async (status) => {
+    network.rows = { articles: [article('draft')] }
+    expect(await patch({ status })).toEqual({ status: 400, body: { error: 'The status must be published, draft or archived. Nothing was saved.' } })
+    expect(writes()).toEqual([])
+  })
+
+  it('lets an article keep an odd status it already has, so its other fields can still be saved', async () => {
+    network.rows = { articles: [article('Lesson')] }
+    expect(await patch({ status: 'Lesson', title: 'New title' })).toEqual({ status: 200, body: { success: true } })
     expect(writes()).toEqual(['PATCH articles'])
   })
 
@@ -233,7 +249,8 @@ describe('article publish: a lesson item is never made by hand', () => {
       request('POST', 'articles/publish', { article: { title: 'Title', content: 'Body', slug: 'title', status } }),
       { params: {} },
     )
-    expect(await answer(res)).toEqual({ status: 400, body: { error: COURSE_SYSTEM_MESSAGES.lessonStatusByHand } })
+    expect(await answer(res)).toEqual({ status: 400, body: { error: COURSE_SYSTEM_MESSAGES.lessonStatusPublish } })
+    expect(COURSE_SYSTEM_MESSAGES.lessonStatusPublish).toBe('A lesson status is set by the course system only. Nothing was published.')
     expect(lines()).toEqual([])
   })
 })
@@ -319,7 +336,7 @@ describe('a course delete clears the course system rows that named it', () => {
 
   it.each([['the course editor', editor], ['the Course Factory', factory]])('%s: clears nothing when the delete is refused or fails', async (_name, call) => {
     for (const code of ['23503', 'XX000']) {
-      network.rows = courseRows('planned')
+      network.rows = courseRows(null)
       network.calls = []
       network.failCode = code
       network.fail = failOn('DELETE', 'courses')
@@ -432,5 +449,135 @@ describe('migration 0061 (the course system gate)', () => {
 
   it("the refusal reaches the admin as the bin's own sentence for that code", () => {
     expect(restoreMessage('P0001')).toBe('Cannot restore: this item has already been restored, or it holds something that cannot be restored here.')
+  })
+})
+
+// ── The planner release (migrations/0062): what the second reader of the gate found ──
+
+describe('migration 0062 (the course planner)', () => {
+  const MIGRATION = readFileSync(join(process.cwd(), 'migrations', '0062_course_planner.sql'), 'utf8')
+  const partB = MIGRATION.slice(MIGRATION.indexOf('\nBEGIN;\n') + 1)
+  const bodies = Array.from(partB.matchAll(/CREATE (?:OR REPLACE )?FUNCTION public\.(\w+)\([\s\S]*?AS \$fn\$([\s\S]*?)\$fn\$;/g)).map((m) => ({ name: m[1], body: m[2] }))
+  const statements = partB.replace(/\$fn\$[\s\S]*?\$fn\$/g, '').replace(/\$\$[\s\S]*?\$\$/g, '')
+
+  it('is the file that was proven on PostgreSQL 16 and 17 (a change here needs the proofs again)', () => {
+    expect(createHash('sha256').update(MIGRATION).digest('hex').slice(0, 16)).toBe('ae940406721f3fdf')
+  })
+
+  it('is one transaction with short waits, and says it is not applied by being committed', () => {
+    expect(partB.startsWith("BEGIN;\nSET LOCAL lock_timeout = '3s';\nSET LOCAL statement_timeout = '30s';\n")).toBe(true)
+    expect(partB.trimEnd().endsWith("NOTIFY pgrst, 'reload schema';\n\nCOMMIT;")).toBe(true)
+    expect(MIGRATION.match(/^(BEGIN|COMMIT);$/gm)).toEqual(['BEGIN;', 'COMMIT;'])
+    expect(MIGRATION).toContain('NOT APPLIED when this file was committed')
+  })
+
+  it('changes no row and opens nothing to a browser role: two tables, one rule, nine functions, five triggers', () => {
+    expect(statements.replace(/^CREATE TRIGGER .*$/gm, '').replace(/ ON DELETE RESTRICT/g, '')).not.toMatch(/\b(INSERT|UPDATE|DELETE|TRUNCATE|DROP TABLE|DROP COLUMN|DROP POLICY|CREATE POLICY)\b/)
+    expect(statements.match(/^CREATE TABLE public\.(course_plans|course_sources) \($/gm)).toHaveLength(2)
+    expect(statements).toContain("ADD CONSTRAINT courses_planned_not_published CHECK (kind IS NULL OR status IS DISTINCT FROM 'published');")
+    expect(statements.match(/^CREATE TRIGGER course_system_stop BEFORE INSERT OR UPDATE OR DELETE ON public\.(courses|course_chapters|course_lessons|course_lesson_articles|articles) FOR EACH ROW EXECUTE FUNCTION public\.course_system_stop\(\);$/gm)).toHaveLength(5)
+    expect(bodies.map((b) => b.name)).toEqual(['course_system_stop', 'course_plan_create', 'course_plan_update', 'course_plan_delete', 'course_design_save', 'course_design_approve', 'course_source_add', 'course_source_remove', 'admin_recycle_restore'])
+    expect(partB.match(/SECURITY INVOKER\nSET search_path = public, pg_temp/g)).toHaveLength(9)
+    expect(partB).not.toMatch(/SECURITY DEFINER/)
+    expect(partB).not.toMatch(/TO (anon|authenticated|PUBLIC)\b/)
+    expect(partB).toContain("EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', f);")
+  })
+
+  it('every function of the course system sets its mark for its own transaction only, and the stops read it', () => {
+    for (const { name, body } of bodies.filter((b) => b.name.startsWith('course_') && b.name !== 'course_system_stop')) {
+      expect(body.includes("PERFORM set_config('ab.course_system', 'on', true);"), name).toBe(true)
+    }
+    const stop = bodies[0].body
+    expect(stop).toContain("coalesce(current_setting('ab.course_system', true), '') = 'on'")
+    expect(stop.match(/USING ERRCODE = 'CS001'/g)?.length).toBeGreaterThanOrEqual(10)
+    expect(partB).not.toMatch(/set_config\('ab\.course_system', 'on', false\)/)
+    expect(LESSON_STATUSES).toEqual(['lesson-draft', 'lesson'])
+    expect(stop.match(/IN \('lesson-draft', 'lesson'\)/g)?.length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('keeps the restore function of 0061 but for the three changes: no case in ids, a saved link of a lesson item, a code of its own', () => {
+    const old = (/AS \$fn\$([\s\S]*?)\$fn\$;/.exec(readFileSync(join(process.cwd(), 'migrations', '0061_course_system_gate.sql'), 'utf8'))?.[1] ?? '').split('\n')
+    const body = bodies[8].body.split('\n')
+    expect(old.length).toBeGreaterThan(60)
+    const gone = old.filter((line) => !body.includes(line))
+    const added = body.filter((line) => !old.includes(line))
+    expect(gone).toHaveLength(6)
+    expect(gone.filter((line) => line.includes("s.r ->> '")).length).toBe(4)
+    expect(added.filter((line) => line.includes("lower(s.r ->> '")).length).toBe(5)
+    expect(added).toContain("    RAISE EXCEPTION 'recycle bin item belongs to a planned course' USING ERRCODE = 'CS002';")
+    expect(added.join('\n')).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/)
+  })
+
+  it('the three codes are the ones the site answers, each with its sentence', () => {
+    expect([COURSE_SYSTEM_STOP, RESTORE_PLANNED, COURSE_SYSTEM_REFUSED]).toEqual(['CS001', 'CS002', 'CS003'])
+    expect(restoreMessage('CS002')).toBe('Cannot restore: this item belongs to a course planned in the course system, so it is never restored here. Trying again will not work.')
+    expect(restoreMessage('P0001')).toBe('Cannot restore: this item has already been restored, or it holds something that cannot be restored here.')
+    expect(partB.match(/USING ERRCODE = 'CS003'/g)?.length).toBeGreaterThanOrEqual(4)
+  })
+})
+
+// ── The planner release: the pickers, the publish route and the link writer never reach a lesson item ──
+
+describe('lesson items are left out of what the older tools list, link and publish against', () => {
+  const FILTER = 'or=(status.is.null,status.not.in.(lesson-draft,lesson))'
+
+  it('the filter keeps a row with no status and every ordinary word', () => {
+    expect(NOT_A_LESSON_ITEM).toBe('status.is.null,status.not.in.(lesson-draft,lesson)')
+    expect(['published', 'draft', 'archived'].map(isOrdinaryArticleStatus)).toEqual([true, true, true])
+    expect(['lesson', 'lesson-draft', 'Lesson', 'Published', '', null, undefined, 1].map(isOrdinaryArticleStatus)).toEqual(Array(8).fill(false))
+  })
+
+  it('the admin article search asks for no lesson item, and still lists what it finds', async () => {
+    network.rows = { articles: [article('published')] }
+    const res = await answer(await (await api('articles/search/route.ts')).GET(request('GET', 'articles/search?q=tax'), { params: {} }))
+    expect(res.status).toBe(200)
+    expect((res.body.articles as Row[]).length).toBe(1)
+    expect(network.calls[0].query).toContain(FILTER)
+  })
+
+  it('the admin article search answers one fixed sentence when the read fails, never a database message', async () => {
+    network.fail = failOn('GET', 'articles')
+    const res = await answer(await (await api('articles/search/route.ts')).GET(request('GET', 'articles/search?q=tax'), { params: {} }))
+    expect(res).toEqual({ status: 500, body: { error: 'Could not search the articles. Please try again.' } })
+    expect(JSON.stringify(res.body)).not.toContain('database detail')
+  })
+
+  it.each(['AB-ART-00001', 'deferred-tax', '4521'])("the Course Factory's article lookup asks for no lesson item (%s)", async (id) => {
+    network.rows = { articles: [article('published')] }
+    const res = await (await api('course-factory/fetch-article/route.ts')).GET(request('GET', `course-factory/fetch-article?id=${id}`), { params: {} })
+    expect(res.status).toBe(200)
+    expect(network.calls[0].query).toContain(FILTER)
+  })
+
+  it('the practice link is never replaced on a lesson item', async () => {
+    const supabase = getServerSupabase('admin')
+    expect(await replaceArticleLink(supabase, 'deferred-tax', 'old-set', 'new-set')).toBe(true)
+    const call = network.calls[0]
+    expect(`${call.method} ${call.table}`).toBe('PATCH articles')
+    expect(call.query).toContain(FILTER)
+    expect(call.query).toContain('slug=eq.deferred-tax')
+  })
+
+  it('a practice set is published against an article found by its content ID only when it is no lesson item', () => {
+    const source = readFileSync(join(process.cwd(), `app/api/${ADMIN}/questions/publish/route.ts`), 'utf8')
+    expect(source).toContain("? articles.eq('content_id', contentRef).or(NOT_A_LESSON_ITEM)")
+    expect(source).toContain(": articles.eq('slug', articleRef).eq('status', 'published')")
+  })
+
+  it.each([undefined, null, 'published', 'draft', 'archived'])('article publish still takes the status %s', async (status) => {
+    const res = await (await api('articles/publish/route.ts')).POST(
+      request('POST', 'articles/publish', { article: { title: 'Title', content: 'Body', slug: 'title', ...(status === undefined ? {} : { status }) } }),
+      { params: {} },
+    )
+    expect(res.status).not.toBe(400)
+  })
+
+  it.each(['Lesson', 'LESSON-DRAFT', ' lesson', 'live'])('article publish refuses the unknown status "%s" before anything is read or written', async (status) => {
+    const res = await (await api('articles/publish/route.ts')).POST(
+      request('POST', 'articles/publish', { article: { title: 'Title', content: 'Body', slug: 'title', status } }),
+      { params: {} },
+    )
+    expect(await answer(res)).toEqual({ status: 400, body: { error: 'The status must be published, draft or archived. Nothing was published.' } })
+    expect(lines()).toEqual([])
   })
 })

@@ -19,6 +19,7 @@ import {
   notLinkedOtherSetMessage,
 } from './question-publish-checks'
 import { BIN_TABLE, errorCode } from './recycle-bin'
+import { NOT_A_LESSON_ITEM } from './course-kinds'
 
 const address = (setSlug: string) => `/practice-questions/${setSlug}`
 
@@ -63,6 +64,8 @@ export async function replaceArticleLink(
     .update({ mcq_url: newSlug ? address(newSlug) : null, updated_at: new Date().toISOString() })
     .eq('slug', articleSlug)
     .eq('mcq_url', address(oldSlug))
+    // Never a lesson of a planned course: the course system writes those rows.
+    .or(NOT_A_LESSON_ITEM)
   if (error) console.error('question article link: not replaced', errorCode(error))
   return !error
 }
