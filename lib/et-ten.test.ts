@@ -120,10 +120,12 @@ describe('G2 class-(b) sites render the proxy string on the EthioTax view only',
     expect(et).toContain('This policy explains every cookie EthioTax uses and how to control your preferences.')
     expect(et).toContain('>EthioTax<')
     expect(et).not.toContain('>Accounting Body<')
-    expect(et).toContain(COOKIE_PURPOSE)
+    // The consent release: the platform line names BOTH sites on both sites (the name is kept out of one piece of text).
+    expect(et.replace(/<[^>]*>/g, '')).toContain(COOKIE_PURPOSE)
+    expect(et).toContain('(<span translate="no">Accounting<span> Body</span></span> or EthioTax)')
     expect(ab).toContain(COOKIE_INTRO)
     expect(ab).toContain('>Accounting Body<')
-    expect(ab).toContain(COOKIE_PURPOSE)
+    expect(ab.replace(/<[^>]*>/g, '')).toContain(COOKIE_PURPOSE)
   })
   it('/free-courses: the trust point goes through the wording source', () => {
     const s = read('app/free-courses/page.tsx')

@@ -70,6 +70,7 @@ function abSections(c: LlmsCounts, mockExams: MockExams, qualifications: Qualifi
     ]],
     ['Get help', [
       ['Get help', '/get-help', 'professional services for businesses'],
+      ['Introduction terms', '/get-help/introduction-terms', 'the terms for customers who ask to be introduced to a professional'],
       ['Global payroll', '/global-payroll', 'payroll, Employer of Record and company set-up, in-country through our own entity'],
     ]],
     ['About and contact', [

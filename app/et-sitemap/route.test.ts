@@ -70,7 +70,7 @@ describe('/et-sitemap GET', () => {
     expect(DB.reads.find(r => r.table === 'question_sets')?.in).toEqual(['et-vat'])
     // D401: the explainers of those sets are read (none here)
     expect(DB.reads.find(r => r.table === 'question_explainers')?.in).toEqual(['s-et'])
-    expect(xml.match(/<url>/g)).toHaveLength(31 + 2) // A1-2: + the two terms pages of the network
+    expect(xml.match(/<url>/g)).toHaveLength(32 + 2) // the consent release: + the customer's Introduction Terms; A1-2: + the two terms pages of the network
   })
 
   it('lists the published explainers of its practice sets at their own addresses (D401)', async () => {
@@ -85,7 +85,7 @@ describe('/et-sitemap GET', () => {
 
     expect(xml).toContain('<loc>https://ethiotax.com/practice-questions/et-vat-practice-questions/explained/how-to-charge-vat-on-a-mixed-supply</loc>')
     expect(xml).toContain('<lastmod>2026-12-06T00:00:00.000Z</lastmod>')
-    expect(xml.match(/<url>/g)).toHaveLength(31 + 3)
+    expect(xml.match(/<url>/g)).toHaveLength(32 + 3)
   })
 
   it('reads no explainers when ethiotax.com owns no practice set', async () => {
@@ -164,7 +164,7 @@ describe('/et-sitemap GET', () => {
     expect(xml).toContain('<lastmod>2026-11-02T00:00:00.000Z</lastmod>')
     // 29 fixed pages: 18 EthioTax pages + 11 owner-pending pages (ET-9, D272; VF-2 left out one that redirects;
     // SEO-1 S6 added the EthioTax mock exams, /study/mock-exams).
-    expect(xml.match(/<url>/g)).toHaveLength(31 + 2) // A1-2: + the two terms pages of the network
+    expect(xml.match(/<url>/g)).toHaveLength(32 + 2) // the consent release: + the customer's Introduction Terms; A1-2: + the two terms pages of the network
     expect(xml).toContain('<loc>https://ethiotax.com/study/mock-exams</loc>')
   })
 
@@ -176,6 +176,6 @@ describe('/et-sitemap GET', () => {
     const res = await GET()
 
     expect(res.status).toBe(200)
-    expect((await res.text()).match(/<url>/g)).toHaveLength(31)
+    expect((await res.text()).match(/<url>/g)).toHaveLength(32)
   })
 })

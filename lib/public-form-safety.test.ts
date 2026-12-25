@@ -224,6 +224,8 @@ const helpForm = {
   email: 'ada@example.com',
   service_type: 'Bookkeeping',
   message: 'I need help with my monthly bookkeeping.',
+  // An introduction: the form sends the two confirmations and the wording code (the consent release).
+  consent_read: true, consent_share: true, consent_code: 'INTRO-CONSENT-1.1',
   ...turnstile,
 }
 
@@ -651,8 +653,8 @@ describe('visitor text appears as plain text in emails', () => {
     expectPlainTextShown(htmlOf(0))
     expectPlainTextShown(htmlOf(1))
     expect(htmlOf(1)).toContain(`<strong style="color:#0C1A3D;">${SPECIAL_SHOWN}\r\n</strong>`)
-    expect(mail.sent[0].subject).toBe(`New Service Brief — ${SPECIAL}`)
-    expect(mail.sent[1].subject).toBe(`We have received your enquiry — ${SPECIAL}`)
+    expect(mail.sent[0].subject).toBe(`New Introduction Request — ${SPECIAL}`)
+    expect(mail.sent[1].subject).toBe(`We have received your request — ${SPECIAL}`)
   })
 
   it('newsletter team notification', async () => {

@@ -1,10 +1,10 @@
-// lib/network-terms.ts — the two documents a member of the network accepts (A1-2; owner decision D953), WORD FOR WORD
-// from the company's own document store: document 1, the Network Membership Terms, and document 2, the Introduction
-// and Commission Terms. This file is WRITTEN BY A PROGRAM from those documents (ab-control
-// prework/s87/area1/job2/gen/make-terms.py; store revision 8402080da648): never edit a sentence here — a change is a new
-// version of the document, then this file is made again. Long paragraphs are cut into short pieces that join back to
-// the exact text; lib/a12-one.test.tsx pins the fingerprint of each document. A pair of asterisks marks bold text.
-// Pure and browser-safe.
+// lib/network-terms.ts — the company's documents shown word for word on the websites: document 1, the Network
+// Membership Terms, and document 2, the Introduction and Commission Terms (the two a member of the network accepts;
+// A1-2, owner decision D953), and document 3, the customer's Introduction Terms (the consent release). This file is
+// WRITTEN BY A PROGRAM from the company's own document store (ab-control prework/s87/area2/consent/gen/make-consent.py;
+// store revision 6e434d46ce3f): never edit a sentence here — a change is a new version of the document, then this file
+// is made again. Long paragraphs are cut into short pieces that join back to the exact text; a test pins the
+// fingerprint of each document. A pair of asterisks marks bold text. Pure and browser-safe.
 
 export interface TermsSection {
   heading: string
@@ -12,7 +12,7 @@ export interface TermsSection {
 }
 
 export interface TermsDocument {
-  slug: 'membership-terms' | 'introduction-terms'
+  slug: 'membership-terms' | 'introduction-terms' | 'customer-introduction-terms'
   title: string
   version: string
   date: string
@@ -32,15 +32,16 @@ export function termsParts(paragraph: string): { text: string; bold: boolean }[]
   return paragraph.split('**').map((text, i) => ({ text, bold: i % 2 === 1 })).filter(p => p.text !== '')
 }
 
+/** The members' two documents live under the network's pages; the customer's document under Get Help. */
 export function termsAddress(doc: TermsDocument): string {
-  return `/firms-freelancers/${doc.slug}`
+  return doc.slug === 'customer-introduction-terms' ? '/get-help/introduction-terms' : `/firms-freelancers/${doc.slug}`
 }
 
 export const MEMBERSHIP_TERMS: TermsDocument = {
   slug: 'membership-terms',
   title: 'Accounting Body Network — Membership Terms',
-  version: '1.0',
-  date: '22 December 2026',
+  version: '1.1',
+  date: '25 December 2026',
   intro: [
   ],
   sections: [
@@ -176,6 +177,11 @@ export const MEMBERSHIP_TERMS: TermsDocument = {
           '6.3 Our Privacy Policy explains how we use your own details. We do not show your contact details ',
           'on any public page without your agreement.',
         ].join(''),
+        [
+          "6.4 If you are outside the United Kingdom, you will protect a Customer's details to the standard ",
+          'of United Kingdom data protection law as well as your own, and will sign any data transfer ',
+          'agreement that law requires when we ask.',
+        ].join(''),
       ],
     },
     {
@@ -242,6 +248,15 @@ export const MEMBERSHIP_TERMS: TermsDocument = {
           '10.6 Our agreement is governed by the law of England and Wales, and the courts of England and ',
           'Wales have exclusive jurisdiction.',
         ].join(''),
+        [
+          '10.7 We may transfer our rights and duties under our agreement to another company in our group, ',
+          'or to a business that takes over this service, by telling you in writing. Your rights are not ',
+          'reduced.',
+        ].join(''),
+        [
+          '10.8 These terms are written in English. If they are translated or shown in another language, ',
+          'the English text is the one that applies.',
+        ].join(''),
       ],
     },
   ],
@@ -250,8 +265,8 @@ export const MEMBERSHIP_TERMS: TermsDocument = {
 export const INTRODUCTION_TERMS: TermsDocument = {
   slug: 'introduction-terms',
   title: 'Accounting Body Network — Introduction and Commission Terms',
-  version: '1.1',
-  date: '22 December 2026',
+  version: '1.2',
+  date: '25 December 2026',
   intro: [
     [
       'These terms form part of your Membership Terms and apply each time you accept an Introduction. ',
@@ -345,6 +360,14 @@ export const INTRODUCTION_TERMS: TermsDocument = {
           'supporting your statements, which we will keep confidential.',
         ].join(''),
         "4.5 We never receive, hold or pass on a Customer's money.",
+        [
+          '4.6 If you pay an invoice late, we may charge interest under the Late Payment of Commercial ',
+          'Debts (Interest) Act 1998.',
+        ].join(''),
+        [
+          '4.7 If you refund fees to a Customer, the commission on the refunded amount is credited against ',
+          'your next invoice.',
+        ].join(''),
       ],
     },
     {
@@ -390,4 +413,151 @@ export const INTRODUCTION_TERMS: TermsDocument = {
   ],
 }
 
+export const CUSTOMER_INTRODUCTION_TERMS: TermsDocument = {
+  slug: 'customer-introduction-terms',
+  title: 'Finding a professional through Accounting Body — Introduction Terms',
+  version: '1.2',
+  date: '25 December 2026',
+  intro: [
+  ],
+  sections: [
+    {
+      heading: '1. Who we are and what we do',
+      paragraphs: [
+        [
+          '1.1 We are **Accounting Body Ltd**, a company registered in England and Wales, company number ',
+          '17014642, registered office 71-75 Shelton Street, Covent Garden, London WC2H 9JQ. We operate the ',
+          'Accounting Body and EthioTax websites. You can contact us through the contact form on either ',
+          'website.',
+        ].join(''),
+        [
+          '1.2 When you ask us, we introduce you to one or more independent professionals or firms in our ',
+          'network who have told us they can help with what you need. That introduction is the whole of our ',
+          'service to you, and it is free of charge to you.',
+        ].join(''),
+      ],
+    },
+    {
+      heading: '2. What we do not do',
+      paragraphs: [
+        [
+          '2.1 **We do not provide accountancy, audit, tax, legal, financial or other professional advice ',
+          'or services. Nothing we say or send to you is professional advice.**',
+        ].join(''),
+        [
+          '2.2 The professionals in our network are independent businesses. They are not our employees, ',
+          'agents or partners. We do not supervise, review or approve their work.',
+        ].join(''),
+        '2.3 We do not set, negotiate or collect their fees, and we never hold your money.',
+        [
+          '2.4 We do not promise that a professional will be available, will accept your work, or will ',
+          'achieve any particular result.',
+        ].join(''),
+      ],
+    },
+    {
+      heading: '3. Your agreement is with the professional',
+      paragraphs: [
+        [
+          '3.1 If you decide to use a professional we introduce, your contract is with that professional ',
+          'alone. They will agree the work and their fee with you directly, in their own engagement letter.',
+        ].join(''),
+        [
+          '3.2 **The professional is solely responsible for the work they do for you, for their advice and ',
+          'for the outcome.**',
+        ].join(''),
+        [
+          "3.3 If you are unhappy with a professional's work, raise it with them under their complaints ",
+          'procedure. You may also contact their professional body. You are welcome to tell us as well, and ',
+          'we may stop introducing that professional, but we cannot decide or resolve a dispute about their ',
+          'work.',
+        ].join(''),
+      ],
+    },
+    {
+      heading: '4. How we are paid',
+      paragraphs: [
+        [
+          '**If you engage a professional we introduced, that professional may pay us a commission for the ',
+          'introduction.** The professional must tell you in writing, before you engage them, that a ',
+          'commission is payable and its amount or how it is worked out. Professionals agree with us not to ',
+          'add our commission to your bill as a separate charge.',
+        ].join(''),
+      ],
+    },
+    {
+      heading: '5. What we check',
+      paragraphs: [
+        [
+          '5.1 When professionals join our network, and each year, they confirm to us their qualifications, ',
+          'their professional body, and the certificates and insurance their rules require. We may check ',
+          'this against public registers.',
+        ].join(''),
+        [
+          "5.2 We do not check the quality of any professional's work. Membership of our network is not a ",
+          'guarantee, recommendation or endorsement. Before you engage anyone, please satisfy yourself that ',
+          "they are right for you. You can verify a professional's standing with their professional body.",
+        ].join(''),
+      ],
+    },
+    {
+      heading: '6. Your details',
+      paragraphs: [
+        [
+          'With your agreement, we pass your name, your contact details and your description of what you ',
+          'need to the professional or professionals we select for you, so that they can contact you. A ',
+          'professional we select may be in another country, where data protection law may differ from the ',
+          'law where you live. You can withdraw your request at any time before we pass your details on. ',
+          'Our Privacy Policy explains how we use personal data and your rights.',
+        ].join(''),
+      ],
+    },
+    {
+      heading: '7. Our responsibility to you',
+      paragraphs: [
+        '7.1 We will use reasonable care and skill in making introductions.',
+        [
+          '7.2 Nothing in these terms limits or excludes our liability for death or personal injury caused ',
+          'by our negligence, for fraud or fraudulent misrepresentation, or any liability that cannot ',
+          'lawfully be limited or excluded. If you are a consumer, nothing in these terms affects your ',
+          'legal rights.',
+        ].join(''),
+        [
+          '7.3 Subject to clause 7.2, we are not responsible for the acts, omissions, advice or services of ',
+          'any professional.',
+        ].join(''),
+        [
+          '7.4 Subject to clause 7.2, if you are using our service for the purposes of a business, we are ',
+          'not liable to you for loss of profit, loss of business or any indirect or consequential loss, ',
+          'and our total liability to you is limited to £1,000.',
+        ].join(''),
+      ],
+    },
+    {
+      heading: '8. General',
+      paragraphs: [
+        [
+          '8.1 The version of these terms shown when you ask for an introduction applies to that ',
+          'introduction.',
+        ].join(''),
+        '8.2 If any part of these terms is found to be unenforceable, the rest continues in force.',
+        [
+          '8.3 These terms are governed by the law of England and Wales. If you are a consumer living in ',
+          'Scotland or Northern Ireland, you may also bring proceedings in the courts where you live.',
+        ].join(''),
+        [
+          '8.4 We may transfer our rights and duties under these terms to another company in our group, or ',
+          'to a business that takes over this service, by telling you in writing. Your rights are not ',
+          'reduced.',
+        ].join(''),
+        [
+          '8.5 These terms are written in English. If they are translated or shown in another language, the ',
+          'English text is the one that applies.',
+        ].join(''),
+      ],
+    },
+  ],
+}
+
+/** The two documents a member accepts (the join form, the members' pages). */
 export const NETWORK_TERMS: readonly TermsDocument[] = [MEMBERSHIP_TERMS, INTRODUCTION_TERMS]

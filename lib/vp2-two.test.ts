@@ -66,7 +66,7 @@ describe('VP-2: the request route keeps the country and the language', () => {
   })
 
   it('a request without them is saved exactly as before', async () => {
-    await helpRequest(post({ ...form, service_type: 'Bookkeeping' }, 'ab'))
+    await helpRequest(post({ ...form, service_type: 'Bookkeeping', consent_read: true, consent_share: true, consent_code: 'INTRO-CONSENT-1.1' }, 'ab'))
     expect(saved[0]).toMatchObject({ message: form.message, description: form.message })
     expect(team()?.html).not.toContain('>Country</span>')
     expect(team()?.html).not.toContain('Preferred language')

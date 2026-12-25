@@ -3,11 +3,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { headers } from 'next/headers'
 import { ownerCanonical } from '@/lib/canonical'
+import { LegalText } from '@/components/NetworkTermsPage'
+import { ET_OPERATOR_SENTENCE, ET_OPERATOR_SHOWN } from '@/lib/et-operator'
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'Privacy Policy',
-    description: 'How we collect, use, and protect your personal data. Last updated November 2026.',
+    description: 'How we collect, use, and protect your personal data. Last updated December 2026.',
     ...ownerCanonical('accountingbody', '/privacy-policy'),
   }
 }
@@ -27,7 +29,7 @@ export default async function PrivacyPolicyPage() {
       id: 'who-we-are', nav: 'Who we are', title: '1. Who we are',
       body: [
         `${platformName} (${platformUrl}) decides how your personal data is used (we are the "controller"). For any privacy question, use our contact form at ${platformUrl}/contact.`,
-        ...(isEthioTax ? [] : ['Accounting Body is run by Accounting Body Ltd, a company registered in England and Wales (company number 17014642). Registered office: 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom.']),
+        ...(isEthioTax ? (ET_OPERATOR_SHOWN ? [ET_OPERATOR_SENTENCE] : []) : ['Accounting Body is run by Accounting Body Ltd, a company registered in England and Wales (company number 17014642). Registered office: 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom.']),
       ],
     },
     {
@@ -35,7 +37,7 @@ export default async function PrivacyPolicyPage() {
       body: [
         'You can read and practise without giving us any personal details. You do not need an account. We collect personal data only when you send it to us:',
         'Contact form: your name, e-mail, subject and message, so we can reply.',
-        'Service enquiries ("Get help"): your name, e-mail, phone if you give it, the service and your message, so we can reply and quote.',
+        'Service enquiries ("Get help"): your name, e-mail, phone if you give it, the service and your message, so we can reply. If you ask to be introduced to a professional, we also record that you gave the two confirmations on the form, when, and which version of the notice you saw.',
         'Newsletter: your e-mail, after you confirm it by clicking the link we send. We use it to send our weekly e-mail about study, exams and jobs.',
         'Professional network: your details and practice details, so we can review your application, confirm your membership and contact you about introductions. We do not show your contact details on any public page without your agreement.',
         ...(isEthioTax ? [] : ['Contributor Network: your contact details, country and city, your studies or work, qualifications and topics, so we can review your application and contact you about contributing.']),
@@ -52,12 +54,14 @@ export default async function PrivacyPolicyPage() {
       id: 'lawful-bases', nav: 'Lawful bases', title: '3. Our lawful bases',
       body: [
         'Replying to you and running the service you asked for: steps you asked for, and our legitimate interest in answering. Newsletter, Google Analytics and advertising cookies: your consent, which you can withdraw at any time. Security, error reports and visit counting: our legitimate interest in keeping the site safe and working.',
+        'Passing your details to a professional you asked to be introduced to: your consent, which you can withdraw at any time before we pass them on, through our contact form or by replying to our e-mail.',
       ],
     },
     {
       id: 'third-parties', nav: 'Who we share with', title: '4. Who we share it with',
       body: [
         'We do not sell your data. Our service providers are Supabase (database), Vercel (hosting and statistics), Resend (sending e-mails), Cloudflare (security check on forms) and Sentry (error reports). Google (only if you accept cookies), WhatsApp (only if you message us there) and Lemon Squeezy (job-post payments) make their own decisions about the data they receive. If you register as a job seeker, we may share your profile with an employer, in the UK or abroad, but we will always tell you first.',
+        'If you ask to be introduced to a professional, and only with your agreement on the form, we pass your name, contact details and request to the independent professional or professionals we select for you. They decide for themselves how they use them to answer you.',
         ...(isEthioTax ? ['On EthioTax, Google Translate is used only if you choose Amharic or Oromo.'] : []),
       ],
     },
@@ -65,6 +69,7 @@ export default async function PrivacyPolicyPage() {
       id: 'transfers', nav: 'Transfers', title: '5. Transfers outside the UK',
       body: [
         "Some providers store data in the United States or elsewhere. They use the UK's approved safeguards.",
+        'A professional we introduce you to may be in another country, where data protection law may differ from the law where you live; we pass your details there only with your agreement.',
       ],
     },
     {
@@ -115,7 +120,7 @@ export default async function PrivacyPolicyPage() {
         <div className="container-site relative z-10">
           <span className="eyebrow text-gold-400 mb-4 block">Legal</span>
           <h1 className="font-display text-white mb-3 leading-tight">Privacy Policy</h1>
-          <p className="text-white/70 text-sm">Last updated: November 2026</p>
+          <p className="text-white/70 text-sm">Last updated: December 2026</p>
         </div>
       </section>
 
@@ -147,7 +152,7 @@ export default async function PrivacyPolicyPage() {
                   <h2 className="font-display text-xl text-navy-950 mb-3">{s.title}</h2>
                   <div className="space-y-3">
                     {s.body.map((para, i) => (
-                      <p key={i} className="text-slate-500 leading-relaxed text-sm">{para}</p>
+                      <p key={i} className="text-slate-500 leading-relaxed text-sm">{para === ET_OPERATOR_SENTENCE ? <LegalText text={para} /> : para}</p>
                     ))}
                   </div>
                 </div>

@@ -297,7 +297,9 @@ describe('G5 /search is noindex, follow and out of the pages sitemap', () => {
       '/contributors', '/contributors/apply',
       '/get-help', '/firms-freelancers', '/about', '/contact',
       // A1-2 (D953): the two documents a member of the network accepts.
-      '/privacy-policy', '/terms', '/firms-freelancers/membership-terms', '/firms-freelancers/introduction-terms', '/cookie-policy',
+      '/privacy-policy', '/terms', '/firms-freelancers/membership-terms', '/firms-freelancers/introduction-terms',
+      // The consent release: the customer's Introduction Terms.
+      '/get-help/introduction-terms', '/cookie-policy',
       // S-1b (D443): the study pages of the subjects list, in the hub's order (the
       // four exam bodies, then the ten subjects; Mock Exams has its own hub below).
       '/study/acca', '/study/cima', '/study/icaew', '/study/aat',

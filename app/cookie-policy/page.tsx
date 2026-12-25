@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ownerCanonical } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'
 import { brandText } from '@/lib/et-wording'
+import { LegalText } from '@/components/NetworkTermsPage'
 import ForgetPracticeProgress from '@/components/ForgetPracticeProgress'
 import { adsenseClientId } from '@/lib/consent'
 
@@ -114,7 +115,7 @@ export default async function CookiePolicyPage() {
                           <code className="text-xs text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">{item.name}</code>
                           <span className="text-xs text-slate-400 block mt-1">{brandText(isEthioTax, item.provider)}</span>
                         </div>
-                        <p className="text-xs text-slate-500 leading-relaxed">{item.purpose}</p>
+                        <p className="text-xs text-slate-500 leading-relaxed"><LegalText text={item.purpose} /></p>
                         <p className="text-xs text-slate-500">{item.duration}</p>
                       </div>
                     ))}
@@ -132,7 +133,7 @@ export default async function CookiePolicyPage() {
                     <div>
                       <code className="text-xs text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">{item.name}</code>
                     </div>
-                    <p className="text-xs text-slate-500 leading-relaxed">{item.purpose}</p>
+                    <p className="text-xs text-slate-500 leading-relaxed"><LegalText text={item.purpose} /></p>
                     <p className="text-xs text-slate-500">{item.duration}</p>
                   </div>
                 ))}

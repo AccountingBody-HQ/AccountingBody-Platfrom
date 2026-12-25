@@ -275,6 +275,7 @@ const scenarios: Scenario[] = [
           email: 'ada@example.com',
           service_type: 'Bookkeeping',
           message: 'I need help with my monthly bookkeeping.',
+          consent_read: true, consent_share: true, consent_code: 'INTRO-CONSENT-1.1',
           ...turnstile,
         }),
       ),

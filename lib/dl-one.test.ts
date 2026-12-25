@@ -557,6 +557,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       // A1-2 (D951, D953): the details and the e-mail confirmation of an application (not applied when committed).
       'migrations/0057_network_applications.sql',
       'migrations/0058_network_left.sql',
+      // The consent release: the consent record of a request for an introduction (not applied when committed).
+      'migrations/0059_help_request_consent.sql',
     ])
   })
 

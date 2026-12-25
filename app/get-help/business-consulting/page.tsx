@@ -3,6 +3,8 @@ import { useState, useRef } from 'react'
 import { useFormIds, useFocusOnShow } from '@/lib/form-a11y'
 import Script from 'next/script'
 import PrivacyNote from '@/components/PrivacyNote'
+import IntroductionConsent from '@/components/IntroductionConsent'
+import { consentFields } from '@/lib/consent-rules'
 
 const countries = [
   'Afghanistan','Albania','Algeria','Andorra','Angola','Antigua and Barbuda','Argentina','Armenia','Australia','Austria','Azerbaijan',
@@ -34,7 +36,7 @@ const whyEthioTax = [
 const processSteps = [
   { step: '01', title: 'Tell Us What You Need', desc: 'Complete the enquiry form below. Tell us your business situation and what you are trying to achieve.' },
   { step: '02', title: 'We Look for a Match', desc: 'We aim to reply within one working day, and we look in our network for a business adviser who does this work.' },
-  { step: '03', title: 'You Agree to Be Introduced', desc: 'With your agreement we pass your details and request to the adviser, and we tell you who they are.' },
+  { step: '03', title: 'We Tell You Who They Are', desc: 'You agree on the form that we may pass your details and request to the adviser we select. We tell you who they are. You can withdraw your request at any time before we pass your details on.' },
   { step: '04', title: 'You Agree the Work', desc: 'The adviser agrees the work and their fee with you directly, in their own engagement letter. Your agreement is with them.' },
   { step: '05', title: 'They Do the Work', desc: 'They alone are responsible for their work and advice. If you are unhappy with it, raise it with them, and tell us as well.' },
 ]
@@ -54,21 +56,38 @@ export default function BusinessConsultingPage() {
   const ids = useFormIds()
   const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success')
   const turnstileWidgetId = useRef<string | null>(null)
+  // The two confirmations asked before an introduction.
+  const [consentRead, setConsentRead] = useState(false)
+  const [consentShare, setConsentShare] = useState(false)
+  const [consentMissing, setConsentMissing] = useState(false)
+  const consentMissingLine = useRef<HTMLParagraphElement>(null)
+  const [serverSentence, setServerSentence] = useState('')
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (form._h) return
+    if (!(consentRead && consentShare)) {
+      setConsentMissing(true)
+      requestAnimationFrame(() => consentMissingLine.current?.focus())
+      return
+    }
+    setConsentMissing(false)
+    setServerSentence('')
     setStatus('loading')
     try {
       const res = await fetch('/api/help-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, 'cf-turnstile-response': (document.querySelector('[name="cf-turnstile-response"]') as HTMLInputElement)?.value ?? '', service_type: 'Business Consulting' }),
+        body: JSON.stringify({ ...form, ...consentFields(consentRead, consentShare), 'cf-turnstile-response': (document.querySelector('[name="cf-turnstile-response"]') as HTMLInputElement)?.value ?? '', service_type: 'Business Consulting' }),
       })
       if (res.ok) {
         setStatus('success')
+        setConsentRead(false)
+        setConsentShare(false)
         if (turnstileWidgetId.current) window.turnstile?.reset(turnstileWidgetId.current)
       } else {
+        const answer = await res.json().catch(() => null)
+        if (answer && typeof answer.error === 'string') setServerSentence(answer.error)
         setStatus('error')
         if (turnstileWidgetId.current) window.turnstile?.reset(turnstileWidgetId.current)
       }
@@ -343,8 +362,10 @@ export default function BusinessConsultingPage() {
                     className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1A4731] focus:border-transparent transition-all resize-none"
                     placeholder="Please describe your business, what consulting support you need, your goals and any relevant timelines..." />
                 </div>
+                <IntroductionConsent ref={consentMissingLine} isEthioTax read={consentRead} share={consentShare}
+                  onRead={setConsentRead} onShare={setConsentShare} missing={consentMissing} />
                 {status === 'error' && (
-                  <p role="alert" className="text-red-600 text-sm">Something went wrong. Please try again or use WhatsApp to reach us directly.</p>
+                  <p role="alert" className="text-red-600 text-sm">{serverSentence || 'Something went wrong. Please try again or use WhatsApp to reach us directly.'}</p>
                 )}
                 <button type="submit" disabled={status === 'loading'}
                   className="w-full h-[52px] rounded-xl bg-[#1A4731] text-white font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50">
@@ -362,7 +383,7 @@ export default function BusinessConsultingPage() {
                 />
                 <input type="text" value={form._h} onChange={e => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-500 text-center">
-                  We aim to reply within one working day. We pass your details to a professional only with your agreement.
+                  We aim to reply within one working day.
                 </p>
                 <PrivacyNote />
               </form>

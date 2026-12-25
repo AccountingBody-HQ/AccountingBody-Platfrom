@@ -182,6 +182,8 @@ const HB_FILES = [
   // A1-2 (D953): the two terms pages stand beside the join form and take their address the same way.
   'app/firms-freelancers/membership-terms/page.tsx',
   'app/firms-freelancers/introduction-terms/page.tsx',
+  // The consent release: the customer's Introduction Terms take their address the same way.
+  'app/get-help/introduction-terms/page.tsx',
 ]
 
 function nonPublicTopFolders(): string[] {
@@ -275,7 +277,7 @@ const SHARED: Array<{ path: string; load: () => Promise<Gen>; title?: string; de
   { path: '/practice-questions', load: async () => (await import('@/app/practice-questions/page')).generateMetadata as Gen,
     title: 'Practice Questions', description: 'Exam-standard practice questions for accounting qualifications. Fresh random sets every session.' },
   { path: '/privacy-policy', load: async () => (await import('@/app/privacy-policy/page')).generateMetadata as Gen,
-    title: 'Privacy Policy', description: 'How we collect, use, and protect your personal data. Last updated November 2026.' },
+    title: 'Privacy Policy', description: 'How we collect, use, and protect your personal data. Last updated December 2026.' },
   { path: '/search', load: async () => (await import('@/app/search/layout')).generateMetadata as Gen },
   { path: '/study', load: async () => (await import('@/app/study/page')).generateMetadata as Gen,
     title: 'Study Notes', description: 'Comprehensive study notes for ACCA, CIMA, ICAEW and AAT — leading professional accounting qualifications.' }, // QF-4a part 2: from the admin list (built-in here)
@@ -594,7 +596,7 @@ const ET_FIXED = ['', '/how-it-works', '/about-ethiotax', '/faq', '/study/eticpa
 const HB_SITEMAP = ['/get-help', '/get-help/tax-filing-compliance', '/get-help/accounting-bookkeeping', '/get-help/business-consulting',
   '/get-help/payroll-services', '/get-help/company-formation', '/get-help/audit-assurance', '/get-help/financial-planning-advisory',
   '/firms-freelancers', '/firms-freelancers/join', '/terms',
-  '/firms-freelancers/membership-terms', '/firms-freelancers/introduction-terms']
+  '/firms-freelancers/membership-terms', '/firms-freelancers/introduction-terms', '/get-help/introduction-terms']
 const AB_FIXED = ['/jobs', '/jobs/listings', '/study', '/study/acca', '/study/cima', '/study/aat', '/free-courses', '/practice-questions',
   '/mock-exams', '/articles', '/glossary', '/dictionary', '/calculators', '/search', '/contact', '/privacy-policy', '/cookie-policy',
   '/accessibility', '/disclaimer']

@@ -92,6 +92,7 @@ export async function GET() {
     { url: `${AB_BASE_URL}/terms`,              lastModified: new Date(), changeFrequency: 'yearly',  priority: 0.3 },
     { url: `${AB_BASE_URL}/firms-freelancers/membership-terms`,   lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
     { url: `${AB_BASE_URL}/firms-freelancers/introduction-terms`, lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${AB_BASE_URL}/get-help/introduction-terms`,          lastModified: new Date(), changeFrequency: 'yearly', priority: 0.3 },
     { url: `${AB_BASE_URL}/cookie-policy`,      lastModified: new Date(), changeFrequency: 'yearly',  priority: 0.3 },
     ...studyPages.map(slug => ({
       url:             `${AB_BASE_URL}/study/${slug}`,

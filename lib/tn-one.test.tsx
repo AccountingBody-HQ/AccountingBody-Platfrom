@@ -38,7 +38,7 @@ function body(html: string): string {
 describe('TN-1 - the company name in the legal documents survives the EthioTax swap', () => {
   it('LegalText keeps the pair out of every single piece of text and shows the same words', () => {
     const html = renderToStaticMarkup(<p><LegalText text="We are Accounting Body Ltd. Accounting Body and EthioTax." /></p>)
-    expect(html).toBe('<p>We are Accounting<span> Body</span> Ltd. Accounting<span> Body</span> and EthioTax.</p>')
+    expect(html).toBe('<p>We are <span translate="no">Accounting<span> Body</span></span> Ltd. <span translate="no">Accounting<span> Body</span></span> and EthioTax.</p>')
     expect(swap(html)).toBe(html)
     expect(seenText(html)).toBe('We are Accounting Body Ltd. Accounting Body and EthioTax.')
   })

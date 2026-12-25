@@ -2,6 +2,7 @@ import * as React from 'react'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ET_OPERATOR_SENTENCE, ET_OPERATOR_SHOWN } from './et-operator'
 
 // PRIV-2 S5 (D352–D356): every visible sentence of the new privacy policy
 // and the changed terms, exactly as the owner approved them, on both sites.
@@ -26,6 +27,8 @@ const decode = (html: string) =>
   html.replace(/<!-- -->/g, '').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
 const visible = (html: string) => decode(html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ')
 const count = (text: string, s: string) => text.split(s).length - 1
+// The one sentence that names the company on EthioTax keeps the name out of one piece of text (as the terms pages do).
+const shown = (p: string) => (p === ET_OPERATOR_SENTENCE ? p.replace('Accounting Body', '<span translate="no">Accounting<span> Body</span></span>') : p)
 
 async function render(file: 'privacy-policy' | 'terms', et: boolean): Promise<string> {
   H.map.clear()
@@ -40,12 +43,12 @@ type Section = { id: string; nav: string; title: string; body: string[] }
 const privacy = (brand: string, site: string, et: boolean): Section[] => [
   { id: 'who-we-are', nav: 'Who we are', title: '1. Who we are', body: [
     `${brand} (${site}) decides how your personal data is used (we are the "controller"). For any privacy question, use our contact form at ${site}/contact.`,
-    ...(et ? [] : [AB_COMPANY_PRIVACY]),
+    ...(et ? (ET_OPERATOR_SHOWN ? [ET_OPERATOR_SENTENCE] : []) : [AB_COMPANY_PRIVACY]),
   ] },
   { id: 'what-we-collect', nav: 'What we collect', title: '2. What we collect and why', body: [
     'You can read and practise without giving us any personal details. You do not need an account. We collect personal data only when you send it to us:',
     'Contact form: your name, e-mail, subject and message, so we can reply.',
-    'Service enquiries ("Get help"): your name, e-mail, phone if you give it, the service and your message, so we can reply and quote.',
+    'Service enquiries ("Get help"): your name, e-mail, phone if you give it, the service and your message, so we can reply. If you ask to be introduced to a professional, we also record that you gave the two confirmations on the form, when, and which version of the notice you saw.',
     'Newsletter: your e-mail, after you confirm it by clicking the link we send. We use it to send our weekly e-mail about study, exams and jobs.',
     // A1-2 (D953): true of what runs — nobody is listed; contributors are named on Accounting Body.
     'Professional network: your details and practice details, so we can review your application, confirm your membership and contact you about introductions. We do not show your contact details on any public page without your agreement.',
@@ -60,13 +63,16 @@ const privacy = (brand: string, site: string, et: boolean): Section[] => [
   ] },
   { id: 'lawful-bases', nav: 'Lawful bases', title: '3. Our lawful bases', body: [
     'Replying to you and running the service you asked for: steps you asked for, and our legitimate interest in answering. Newsletter, Google Analytics and advertising cookies: your consent, which you can withdraw at any time. Security, error reports and visit counting: our legitimate interest in keeping the site safe and working.',
+    'Passing your details to a professional you asked to be introduced to: your consent, which you can withdraw at any time before we pass them on, through our contact form or by replying to our e-mail.',
   ] },
   { id: 'third-parties', nav: 'Who we share with', title: '4. Who we share it with', body: [
     'We do not sell your data. Our service providers are Supabase (database), Vercel (hosting and statistics), Resend (sending e-mails), Cloudflare (security check on forms) and Sentry (error reports). Google (only if you accept cookies), WhatsApp (only if you message us there) and Lemon Squeezy (job-post payments) make their own decisions about the data they receive. If you register as a job seeker, we may share your profile with an employer, in the UK or abroad, but we will always tell you first.',
+    'If you ask to be introduced to a professional, and only with your agreement on the form, we pass your name, contact details and request to the independent professional or professionals we select for you. They decide for themselves how they use them to answer you.',
     ...(et ? [ET_ONLY] : []),
   ] },
   { id: 'transfers', nav: 'Transfers', title: '5. Transfers outside the UK', body: [
     "Some providers store data in the United States or elsewhere. They use the UK's approved safeguards.",
+    'A professional we introduce you to may be in another country, where data protection law may differ from the law where you live; we pass your details there only with your agreement.',
   ] },
   { id: 'cookies', nav: 'Cookies', title: '6. Cookies', body: [
     'See our Cookie Policy. You can change your choice at any time with "Cookie settings" at the bottom of every page.',
@@ -101,7 +107,7 @@ const terms = (brand: string, site: string, et: boolean): Omit<Section, 'nav'>[]
   { id: 'acceptance', title: '1. Acceptance of terms', body: [
     `By accessing or using ${site} ("the Site"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, please do not use the Site.`,
     'These Terms apply to everyone who visits or uses the Site, including job seekers, employers and firms who send us their details. We may update these Terms at any time. Continued use of the Site after changes means you accept the updated Terms.',
-    ...(et ? [] : [AB_COMPANY_TERMS]),
+    ...(et ? (ET_OPERATOR_SHOWN ? [ET_OPERATOR_SENTENCE] : []) : [AB_COMPANY_TERMS]),
   ] },
   { id: 'use-of-site', title: '2. Use of the site', body: [
     `You may use ${brand} for lawful, personal, and non-commercial educational purposes. You must not use the Site in any way that is unlawful, harmful, or that could damage our reputation.`,
@@ -133,9 +139,13 @@ const terms = (brand: string, site: string, et: boolean): Omit<Section, 'nav'>[]
   { id: 'governing-law', title: '9. Governing law', body: [
     'These Terms are governed by the laws of England and Wales. Any disputes arising from these Terms or your use of the Site shall be subject to the exclusive jurisdiction of the courts of England and Wales.',
   ] },
-  { id: 'contact', title: '10. Contact', body: [
+  { id: 'introductions', title: '10. Introductions and our own services', body: [
+    'When you ask us to introduce you to a professional through Get Help, the Customer Introduction Terms apply. We introduce only: your agreement is with the professional, and we do not provide accountancy, audit, tax or other professional advice or services.',
+    'Payroll, Employer of Record, company set-up and recruitment are services we deliver ourselves, each under its own agreement. Nothing starts before that agreement is signed.',
+  ] },
+  { id: 'contact', title: '11. Contact', body: [
     `If you have any questions about these Terms, please use our contact form at ${site}/contact.`,
-    'These Terms were last updated in November 2026.',
+    'These Terms were last updated in December 2026.',
   ] },
 ]
 
@@ -158,7 +168,7 @@ describe('privacy policy (both brands)', () => {
         const html = await render('privacy-policy', et)
         const want = privacy(brand, site, et)
         const blocks = want.map((s) =>
-          `<div id="${s.id}" class="scroll-mt-8"><h2 class="font-display text-xl text-navy-950 mb-3">${s.title}</h2><div class="space-y-3">${s.body.map((p) => `${PARA}${p}</p>`).join('')}</div></div>`,
+          `<div id="${s.id}" class="scroll-mt-8"><h2 class="font-display text-xl text-navy-950 mb-3">${s.title}</h2><div class="space-y-3">${s.body.map((p) => `${PARA}${shown(p)}</p>`).join('')}</div></div>`,
         )
         expect(count(html, blocks.join(''))).toBe(1)
         expect(count(html, PARA)).toBe(want.reduce((n, s) => n + s.body.length, 0))
@@ -180,7 +190,7 @@ describe('privacy policy (both brands)', () => {
 
       it('hero, intro and boxes are unchanged; no e-mail address or old wording', async () => {
         const html = await render('privacy-policy', et)
-        expect(count(html, '<p class="text-white/70 text-sm">Last updated: November 2026</p>')).toBe(1)
+        expect(count(html, '<p class="text-white/70 text-sm">Last updated: December 2026</p>')).toBe(1)
         expect(visible(html)).toContain(`${brand} is committed to protecting your privacy. This policy explains what personal data we collect, how we use it, and the rights you have over it.`)
         expect(count(html, '>Questions?</h2>')).toBe(1)
         expect(count(html, 'Related:')).toBe(1)
@@ -190,11 +200,11 @@ describe('privacy policy (both brands)', () => {
     })
   }
 
-  it('the metadata is unchanged', async () => {
+  it('the metadata names December 2026', async () => {
     const { generateMetadata } = await import('@/app/privacy-policy/page')
     const m = await generateMetadata()
     expect(m.title).toBe('Privacy Policy')
-    expect(m.description).toBe('How we collect, use, and protect your personal data. Last updated November 2026.')
+    expect(m.description).toBe('How we collect, use, and protect your personal data. Last updated December 2026.')
   })
 })
 
@@ -205,7 +215,7 @@ describe('terms (both brands)', () => {
         const html = await render('terms', et)
         const want = terms(brand, site, et)
         const blocks = want.map((s) =>
-          `<div id="${s.id}" class="scroll-mt-8"><h2 class="font-display text-xl text-navy-950 mb-4">${s.title}</h2><div class="space-y-3">${s.body.map((p) => `${PARA}${p}</p>`).join('')}</div></div>`,
+          `<div id="${s.id}" class="scroll-mt-8"><h2 class="font-display text-xl text-navy-950 mb-4">${s.title}</h2><div class="space-y-3">${s.body.map((p) => `${PARA}${shown(p)}</p>`).join('')}</div></div>`,
         )
         expect(count(html, blocks.join(''))).toBe(1)
         expect(count(html, PARA)).toBe(want.reduce((n, s) => n + s.body.length, 0))
@@ -220,7 +230,7 @@ describe('terms (both brands)', () => {
       it('hero, intro and boxes; no e-mail address, no old wording, no other brand', async () => {
         const html = await render('terms', et)
         const text = visible(html)
-        expect(count(html, '<p class="text-white/70 text-sm">Last updated: November 2026</p>')).toBe(1)
+        expect(count(html, '<p class="text-white/70 text-sm">Last updated: December 2026</p>')).toBe(1)
         expect(text).toContain(`Please read these Terms of Service carefully before using ${brand}. By using the Site you agree to be bound by these Terms.`)
         expect(count(text, '4. Payments')).toBe(2)
         expect(text).not.toContain('Subscriptions and payments')
@@ -228,7 +238,9 @@ describe('terms (both brands)', () => {
         expect(count(html, '>Questions about these Terms?</h2>')).toBe(1)
         expectNoBanned(html, et)
         if (et) {
-          expect(text).not.toContain('Accounting Body')
+          // The company is named once, in the sentence that says who operates EthioTax (the consent release).
+          expect(count(text, 'Accounting Body')).toBe(ET_OPERATOR_SHOWN ? 1 : 0)
+          if (ET_OPERATOR_SHOWN) expect(text).toContain('EthioTax is operated by Accounting Body Ltd, a company registered in England and Wales.')
           expect(text).not.toContain('accountingbody.com')
         } else {
           expect(text).not.toContain('EthioTax')
@@ -237,13 +249,13 @@ describe('terms (both brands)', () => {
         expect(html).not.toMatch(/<(ul|ol|li|strong|b)[ >]/)
       })
 
-      it('the metadata description names the brand and November 2026', async () => {
+      it('the metadata description names the brand and December 2026', async () => {
         H.map.clear()
         if (et) H.map.set('x-et-platform', 'ethiotax')
         const { generateMetadata } = await import('@/app/terms/page')
         const m = await generateMetadata()
         expect(m.title).toBe('Terms of Service')
-        expect(m.description).toBe(`The terms and conditions governing your use of ${brand}. Last updated November 2026.`)
+        expect(m.description).toBe(`The terms and conditions governing your use of ${brand}. Last updated December 2026.`)
       })
     })
   }
