@@ -233,6 +233,8 @@ describe('course save', () => {
       requests: [
         'GET courses',
         'GET course_lessons',
+        // the gate release: no linked article is a lesson of a planned course
+        'GET articles',
         'POST courses',
         'POST course_chapters',
         'POST course_lessons',
@@ -253,6 +255,7 @@ describe('course save', () => {
         'GET course_chapters',
         'GET course_lessons',
         'GET course_lesson_articles',
+        'GET articles',
         ...BIN,
         'PATCH courses',
         'DELETE course_chapters',
@@ -310,6 +313,7 @@ describe('course save', () => {
       'GET courses',
       'GET course_chapters',
       'GET course_lessons',
+      'GET articles',
       ...BIN,
       'PATCH courses',
       'DELETE course_chapters',
@@ -669,7 +673,8 @@ describe.each<NextPositionCase>([
     network.rows = rows
     const result = await answer(call)
     expect(result.status).toBe(200)
-    expect(result.requests).toEqual([...reads, `GET ${table}`, `POST ${table}`])
+    // the gate release: an article is read before it is linked (no lesson of a planned course)
+    expect(result.requests).toEqual([...reads, `GET ${table}`, ...(table === 'course_lesson_articles' ? ['GET articles'] : []), `POST ${table}`])
     expect((network.calls.at(-1)?.body as Row)[field]).toBe(1)
   })
 
@@ -677,7 +682,8 @@ describe.each<NextPositionCase>([
     network.rows = { ...rows, [table]: [last] }
     const result = await answer(call)
     expect(result.status).toBe(200)
-    expect(result.requests).toEqual([...reads, `GET ${table}`, `POST ${table}`])
+    // the gate release: an article is read before it is linked (no lesson of a planned course)
+    expect(result.requests).toEqual([...reads, `GET ${table}`, ...(table === 'course_lesson_articles' ? ['GET articles'] : []), `POST ${table}`])
     expect((network.calls.at(-1)?.body as Row)[field]).toBe(Number(Object.values(last)[0]) + 1)
   })
 
@@ -761,7 +767,7 @@ describe.each<CourseCheckCase>([
     table: 'course_lessons',
     rows: { course_lessons: [lessonRow] },
     notFound: { error: 'Lesson not found' },
-    writes: ['GET course_lesson_articles', 'POST course_lesson_articles'],
+    writes: ['GET course_lesson_articles', 'GET articles', 'POST course_lesson_articles'],
   },
   {
     name: 'article link remove',

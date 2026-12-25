@@ -356,8 +356,9 @@ const scenarios: Scenario[] = [
         }),
         { params: {} },
       ),
-    // BP-1: create reads the course address and the lesson addresses, then inserts (no delete).
-    healthy: { status: 200, body: { success: true, id: ID }, dbRequests: 6 },
+    // BP-1: create reads the course address and the lesson addresses, then the
+    // linked articles (the gate release), then inserts (no delete).
+    healthy: { status: 200, body: { success: true, id: ID }, dbRequests: 7 },
     // The first read gets no answer, so nothing is written.
     stalled: {
       waits: 1,

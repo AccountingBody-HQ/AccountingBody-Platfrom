@@ -9,6 +9,7 @@ import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { DELETE_FAILED, dropBinCopy, errorCode, keepCopyBeforeDelete, snapshotCourseBy } from '@/lib/recycle-bin'
 import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED } from '@/lib/course-kinds'
+import { clearCourseSystemRows } from '@/lib/course-guards'
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -52,6 +53,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
     }
 
+    await clearCourseSystemRows(supabase, 'course', String(kept.row.id))
     refreshCourseCaches()
 
     return NextResponse.json({

@@ -4,7 +4,8 @@ import { cleanRegions } from '@/lib/article-regions'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { DELETE_FAILED, dropBinCopy, errorCode, keepCopyBeforeDelete, snapshotArticle } from '@/lib/recycle-bin'
-import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED } from '@/lib/course-kinds'
+import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isLessonStatus } from '@/lib/course-kinds'
+import { articleInPlannedCourse, clearCourseSystemRows } from '@/lib/course-guards'
 import { checkRead } from '@/lib/db-check'
 import { refreshArticleCaches } from '@/lib/article-cache'
 import { refreshCourseCaches } from '@/lib/course-cache'
@@ -100,23 +101,29 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     sanitised.topics = topics.topics
   }
 
-  // The note as it is now. A change of address needs it, so a failed read
-  // stops that. Otherwise it only names the caches to refresh (the broad tag
-  // covers every note).
+  // The note as it is now. A lesson of a planned course is never changed here,
+  // so a failed read stops every change. It also names the caches to refresh.
   const before = checkRead(
     await supabase.from('articles').select('slug, status').eq('id', articleId).maybeSingle(),
     'articles/[articleId]: note before update',
   )
   const statusGiven = 'status' in sanitised
-  if (!before.ok && 'slug' in sanitised)
+  if (!before.ok)
     return NextResponse.json({ error: NOTE_CHECK_FAILED }, { status: 500 })
-  if (before.ok && !before.data)
+  if (!before.data)
     return NextResponse.json({ error: 'Article not found' }, { status: 404 })
-  const old = before.ok ? before.data : null
+  const old = before.data
+
+  // The course system writes its lessons and their status words; this editor
+  // never does (lib/course-kinds.ts).
+  if (isLessonStatus(old.status))
+    return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.lessonItem }, { status: 409 })
+  if (statusGiven && isLessonStatus(sanitised.status))
+    return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.lessonStatusByHand }, { status: 400 })
 
   // A published note's address never changes, and nor does the address of a
   // note that a practice set links to (lib/note-guards.ts).
-  if ('slug' in sanitised && old && sanitised.slug !== old.slug) {
+  if ('slug' in sanitised && sanitised.slug !== old.slug) {
     if (isNoteAddressLocked(old.status, sanitised.status, statusGiven))
       return NextResponse.json({ error: NOTE_SLUG_LOCKED }, { status: 400 })
     const hasSet = await noteHasPracticeSet(supabase, old.slug, 'articles/[articleId]: practice set before address change')
@@ -138,7 +145,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   // A change of status or sites can change the practice list and the linked
   // set's page as well.
   refreshArticleCaches({
-    slugs: [old?.slug, typeof sanitised.slug === 'string' ? sanitised.slug : null],
+    slugs: [old.slug, typeof sanitised.slug === 'string' ? sanitised.slug : null],
     practiceSets: statusGiven || 'show_on_sites' in sanitised,
   })
 
@@ -157,17 +164,26 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
   // A note that a practice set links to is never deleted: the set would point
   // at a missing note (lib/note-guards.ts). A failed check deletes nothing.
   const found = checkRead(
-    await supabase.from('articles').select('slug').eq('id', articleId).maybeSingle(),
+    await supabase.from('articles').select('slug, status').eq('id', articleId).maybeSingle(),
     'articles/[articleId]: note before delete',
   )
   if (!found.ok) return NextResponse.json({ error: NOTE_DELETE_CHECK_FAILED }, { status: 500 })
   if (!found.data) return NextResponse.json({ error: 'Article not found' }, { status: 404 })
+  // A lesson of a planned course is never deleted here.
+  if (isLessonStatus(found.data.status))
+    return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.lessonItemDelete }, { status: 409 })
   const slug = found.data.slug as string | null
   if (slug) {
     const hasSet = await noteHasPracticeSet(supabase, slug, 'articles/[articleId]: practice set before delete')
     if (hasSet === null) return NextResponse.json({ error: NOTE_DELETE_CHECK_FAILED }, { status: 500 })
     if (hasSet) return NextResponse.json({ error: NOTE_HAS_SET }, { status: 409 })
   }
+
+  // Nor is an article that a lesson of a planned course uses: the old tie
+  // would take that lesson's link with it. A failed check deletes nothing.
+  const planned = await articleInPlannedCourse(supabase, articleId, 'articles/[articleId]: planned course before delete')
+  if (planned === null) return NextResponse.json({ error: NOTE_DELETE_CHECK_FAILED }, { status: 500 })
+  if (planned) return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.articleInPlannedCourse }, { status: 409 })
 
   // A copy of the article and its course links goes to the recycle bin first.
   const kept = await keepCopyBeforeDelete(supabase, await snapshotArticle(supabase, articleId), {
@@ -195,6 +211,8 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     }
     return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
   }
+
+  await clearCourseSystemRows(supabase, 'article', articleId)
 
   // Its course lesson links went with it, so the course pages are refreshed too.
   refreshArticleCaches({ slugs: [slug] })

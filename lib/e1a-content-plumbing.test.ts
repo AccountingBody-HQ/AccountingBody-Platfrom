@@ -287,11 +287,14 @@ describe('study note PATCH', () => {
     expect(writes()).toEqual([])
   })
 
-  it('still saves other fields when the read fails, and refreshes the broad tag', async () => {
+  // The gate release: a lesson of a planned course is never changed here, and
+  // only the note as it is now says whether it is one. So a failed read saves nothing.
+  it('saves nothing when the read fails, whatever the field', async () => {
     db.tables.articles = [note()]
     db.fail = failOn('GET', 'articles')
-    expect(await patch({ title: 'New title' })).toEqual({ status: 200, body: { success: true } })
-    expect(state.tags).toEqual(['articles'])
+    expect(await patch({ title: 'New title' })).toEqual({ status: 500, body: { error: NOTE_CHECK_FAILED } })
+    expect(writes()).toEqual([])
+    expect(state.tags).toEqual([])
   })
 
   it('answers 404 for a note that does not exist', async () => {

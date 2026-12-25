@@ -21,6 +21,7 @@ import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { errorCode, moveToBin, snapshotCourse } from '@/lib/recycle-bin'
 import { COURSE_SYSTEM_MESSAGES, isPlannedCourse } from '@/lib/course-kinds'
+import { lessonItemsAmong } from '@/lib/course-guards'
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -180,6 +181,16 @@ async function writeStructure(supabase: SupabaseClient, courseId: string, chapte
   }
 }
 
+// A lesson written by the course system belongs to its planned course only:
+// it is never linked into a course here. Asked after every other read and
+// before the first write.
+async function lessonItemRefusal(supabase: SupabaseClient, chapters: ChapterIn[]) {
+  const linked = chapters.flatMap((ch) => ch.lessonRefs.flatMap((ref) => ref.articleIds))
+  const lessonItem = await lessonItemsAmong(supabase, linked, 'course-factory/save: article kinds')
+  if (lessonItem === null) return fail(COURSE_SYSTEM_MESSAGES.courseCheckFailed, 500)
+  return lessonItem ? fail(COURSE_SYSTEM_MESSAGES.lessonItemLink, 409) : null
+}
+
 async function createCourse(supabase: SupabaseClient, slug: string, fields: Row, chapters: ChapterIn[]) {
   const existingRead = checkRead(
     await supabase.from('courses').select('id').eq('slug', slug).maybeSingle(),
@@ -191,6 +202,8 @@ async function createCourse(supabase: SupabaseClient, slug: string, fields: Row,
   const taken = await takenLessonSlugs(supabase, slug)
   if (!taken) return fail(SAVE_MESSAGES.readFailed, 500)
   const plan = planLessons(chapters, slug, new Map(), taken)
+  const refused = await lessonItemRefusal(supabase, chapters)
+  if (refused) return refused
 
   const { data: course, error: courseError } = await supabase
     .from('courses')
@@ -242,6 +255,8 @@ async function updateCourse(supabase: SupabaseClient, courseId: string, slug: st
   const taken = hasNewLessons ? await takenLessonSlugs(supabase, slug) : new Set<string>()
   if (!taken) return fail(SAVE_MESSAGES.readFailed, 500)
   const plan = planLessons(chapters, slug, kept, taken)
+  const refused = await lessonItemRefusal(supabase, chapters)
+  if (refused) return refused
 
   // ── A full copy goes to the recycle bin before anything changes ──
   const minute = new Date().toISOString().slice(0, 16).replace('T', ' ')

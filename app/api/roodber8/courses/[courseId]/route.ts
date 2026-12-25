@@ -10,6 +10,7 @@ import { checkRead } from '@/lib/db-check'
 import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isPlannedCourse } from '@/lib/course-kinds'
+import { clearCourseSystemRows, lessonItemsAmong } from '@/lib/course-guards'
 import {
   DELETE_FAILED,
   dropBinCopy,
@@ -577,6 +578,11 @@ export async function PATCH(
 
     const nextOrder = ((maxRow?.article_order as number) ?? 0) + 1
 
+    // A lesson written by the course system belongs to its planned course only.
+    const lessonItem = await lessonItemsAmong(supabase, [articleId], 'courses/[courseId]: article kind before link')
+    if (lessonItem === null) return courseCheckFailed()
+    if (lessonItem) return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.lessonItemLink }, { status: 409 })
+
     const { error } = await supabase
       .from('course_lesson_articles')
       .insert({ lesson_id: lessonId, article_id: articleId, article_order: nextOrder })
@@ -703,6 +709,7 @@ export async function DELETE(
       return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.courseHasDesign }, { status: 409 })
     }
     if (error) return deleteFailed('delete course', error)
+    await clearCourseSystemRows(supabase, 'course', courseId)
     refreshCourseCaches()
     return NextResponse.json({ success: true, binId: kept.binId })
   } catch (err: unknown) {

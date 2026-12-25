@@ -34,4 +34,12 @@ export const COURSE_SYSTEM_MESSAGES = {
   courseHasDesign: 'This course has a course design in the course system, so it cannot be deleted here. Nothing was deleted.',
   articleInUse:
     'This article has a source or a media item in the course system, so it cannot be deleted here. Nothing was deleted.',
+  // The gate release (lib/course-guards.ts): what the older tools never do.
+  lessonItem: 'This is a lesson of a course planned in the course system and cannot be changed here. Nothing was changed.',
+  lessonItemDelete: 'This is a lesson of a course planned in the course system and cannot be deleted here. Nothing was deleted.',
+  articleInPlannedCourse:
+    'This article is used by a lesson of a course planned in the course system, so it cannot be deleted here. Nothing was deleted.',
+  lessonStatusByHand: 'A lesson status is set by the course system only. Nothing was changed.',
+  lessonItemLink: 'A lesson of a planned course cannot be added to another course here. Nothing was changed.',
+  courseCheckFailed: 'Could not check the course system. Nothing was changed.',
 } as const
