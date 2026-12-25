@@ -2,7 +2,7 @@
 // shape, the limits and the ALIGNMENT TABLE — outcomes, lessons, assessment,
 // order, terms, the running case. Never facts (D335). Called by runGate; it
 // only adds findings and never throws.
-import { ASSESSMENT_KINDS, DESIGN_LIMITS, courseSizeOf } from './blueprints/course-design'
+import { ASSESSMENT_KINDS, DESIGN_LIMITS, OUTCOME_WEAK_VERBS, courseSizeOf } from './blueprints/course-design'
 import { countWords, isRecord } from './blocks'
 import type { CheckId, CompiledPrompt, Severity } from './types'
 
@@ -19,9 +19,20 @@ const CHAPTER_FIELDS = ['id', 'title', 'aim']
 const LESSON_FIELDS = ['id', 'chapter', 'title', 'aim', 'outcomes', 'introduces', 'buildsOn', 'searchPhrase', 'example']
 const MARKS = /[*<>]/
 
-/** A text compared without case, punctuation or extra spaces (titles, search phrases, terms). */
+// Everything that is not a letter or a digit, in any script: spaces, the ASCII
+// and Latin-1 punctuation and symbols, the Ethiopic marks, and the general and
+// CJK punctuation and symbol blocks. Written as ranges: this repository does
+// not use the regular expression "u" flag.
+const SEPARATORS = /[\s\u0021-\u002f\u003a-\u0040\u005b-\u0060\u007b-\u00bf\u00d7\u00f7\u1361-\u1368\u2000-\u2bff\u2e00-\u2e7f\u3000-\u303f\ufe30-\ufe4f\uff01-\uff0f\uff1a-\uff20]+/g
+
+/** A text compared without case, punctuation or extra spaces (titles, search phrases, terms). Letters and digits of every script are kept. */
 export function designKey(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  return text.normalize('NFC').toLowerCase().replace(SEPARATORS, ' ').trim()
+}
+
+/** A key with a final "s" folded on every word: "inventory day" and "inventory days" are near-twins. */
+function twinKey(key: string): string {
+  return key.split(' ').map(w => (w.length > 3 && w.charAt(w.length - 1) === 's' ? w.slice(0, -1) : w)).join(' ')
 }
 
 function exactFields(value: Record<string, unknown>, fields: readonly string[]): boolean {
@@ -35,6 +46,7 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
   const L = DESIGN_LIMITS
   const size = courseSizeOf(compiled.brief)
   const error = (check: CheckId, message: string, path?: string) => add(check, 'error', message, path)
+  const warn = (check: CheckId, message: string, path?: string) => add(check, 'warning', message, path)
 
   // One text: present, not empty, within its limit, no marks. Returns it (or null) and keeps it for the shared text checks.
   const text = (value: unknown, path: string, label: string, max: number): string | null => {
@@ -101,13 +113,26 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
 
   // Outcomes
   const outcomes = 'outcomes' in part ? items(part.outcomes, 'courseDesign.outcomes', 'outcomes', 'o', OUTCOME_FIELDS, L.outcomes) : []
-  outcomes.forEach(o => text(o.text, `courseDesign.outcomes[${Number(String(o.id).slice(1)) - 1}].text`, `Outcome ${o.id}`, L.outcomeChars))
+  outcomes.forEach(o => {
+    const at = `courseDesign.outcomes[${Number(String(o.id).slice(1)) - 1}].text`
+    const said = text(o.text, at, `Outcome ${o.id}`, L.outcomeChars)
+    const first = said ? designKey(said).split(' ')[0] : ''
+    if ((OUTCOME_WEAK_VERBS as readonly string[]).indexOf(first) >= 0) {
+      error('design.outcomes', `Outcome ${o.id} starts with "${first}", which cannot be observed; start with what the learner can do (calculate, prepare, explain, compare, decide).`, at)
+    }
+  })
   const outcomeIds = new Set(outcomes.map(o => String(o.id)))
 
   // Chapters
-  const chapters = 'chapters' in part ? items(part.chapters, 'courseDesign.chapters', 'chapters', 'c', CHAPTER_FIELDS, { min: 1, max: 20 }) : []
+  const chapters = 'chapters' in part ? items(part.chapters, 'courseDesign.chapters', 'chapters', 'c', CHAPTER_FIELDS, L.chapters) : []
+  const chapterTitles = new Map<string, string>()
   chapters.forEach((c, i) => {
-    text(c.title, `courseDesign.chapters[${i}].title`, `The title of chapter ${c.id}`, L.chapterTitleChars)
+    const title = text(c.title, `courseDesign.chapters[${i}].title`, `The title of chapter ${c.id}`, L.chapterTitleChars)
+    if (title) {
+      const first = chapterTitles.get(designKey(title))
+      if (first) error('design.unique', `Chapters ${first} and ${c.id} have the same title.`, `courseDesign.chapters[${i}].title`)
+      else chapterTitles.set(designKey(title), String(c.id))
+    }
     text(c.aim, `courseDesign.chapters[${i}].aim`, `The aim of chapter ${c.id}`, L.chapterAimChars)
   })
   const chapterIds = chapters.map(c => String(c.id))
@@ -123,8 +148,8 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
       caseName = text(rc.name, 'courseDesign.runningCase.name', "The running case's name", L.caseNameChars)
       text(rc.about, 'courseDesign.runningCase.about', "The running case's description", L.caseAboutChars)
       const figures = rc.figures
-      if (!Array.isArray(figures) || figures.length < L.caseFigures.min || figures.length > L.caseFigures.max) {
-        error('design.case', `The running case needs ${L.caseFigures.min} to ${L.caseFigures.max} figures.`, 'courseDesign.runningCase.figures')
+      if (!Array.isArray(figures) || figures.length < size.caseFigures.min || figures.length > size.caseFigures.max) {
+        error('design.case', `The running case needs ${size.caseFigures.min} to ${size.caseFigures.max} figures.`, 'courseDesign.runningCase.figures')
       } else {
         figures.forEach((f, i) => {
           const at = `courseDesign.runningCase.figures[${i}]`
@@ -140,7 +165,7 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
   }
 
   // Lessons
-  const lessons = 'lessons' in part ? items(part.lessons, 'courseDesign.lessons', 'lessons', 'l', LESSON_FIELDS, { min: 1, max: 60 }) : []
+  const lessons = 'lessons' in part ? items(part.lessons, 'courseDesign.lessons', 'lessons', 'l', LESSON_FIELDS, L.lessons) : []
   result.lessons = Array.isArray(part.lessons) ? part.lessons.length : 0
   const lessonIndex = new Map(lessons.map(l => [String(l.id), Number(String(l.id).slice(1))]))
   const lessonIdSet = new Set(lessonIndex.keys())
@@ -149,15 +174,21 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
   const titles = new Map<string, string>()
   const phrases = new Map<string, string>()
   const terms = new Map<string, string>()
-  let caseUsed = false
+  const termText = new Map<string, string>()
+  // What each lesson says in its title and aim, for the term-order check.
+  const said: { id: string; key: string }[] = []
+  // The lessons each one builds on (well-formed ids only), for the journey checks.
+  const needs = new Map<string, string[]>()
+  let caseUsed = 0
   for (const l of lessons) {
     const id = String(l.id)
     const at = `courseDesign.lessons[${lessonIndex.get(id)! - 1}]`
     const title = text(l.title, `${at}.title`, `The title of lesson ${id}`, L.lessonTitleChars)
-    text(l.aim, `${at}.aim`, `The aim of lesson ${id}`, L.lessonAimChars)
+    const aim = text(l.aim, `${at}.aim`, `The aim of lesson ${id}`, L.lessonAimChars)
+    said.push({ id, key: ` ${designKey(`${title ?? ''} ${aim ?? ''}`)} ` })
     const phrase = text(l.searchPhrase, `${at}.searchPhrase`, `The search phrase of lesson ${id}`, L.searchPhraseChars)
     const example = text(l.example, `${at}.example`, `The example of lesson ${id}`, L.exampleChars)
-    if (example && caseName && designKey(example).indexOf(designKey(caseName)) >= 0) caseUsed = true
+    if (example && caseName && designKey(example).indexOf(designKey(caseName)) >= 0) caseUsed++
 
     // Its chapter: a known one, and chapters never go backwards.
     const chapter = typeof l.chapter === 'string' ? l.chapter : ''
@@ -188,6 +219,10 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
     for (const b of builds) {
       if (lessonIndex.get(b)! >= lessonIndex.get(id)!) error('design.order', `Lesson ${id} builds on ${b}, which is not an earlier lesson.`, `${at}.buildsOn`)
     }
+    needs.set(id, builds)
+    if (id !== 'l1' && Array.isArray(l.buildsOn) && l.buildsOn.length === 0) {
+      warn('design.order', `Lesson ${id} builds on no earlier lesson; every lesson after the first names the lessons it needs.`, `${at}.buildsOn`)
+    }
 
     // The terms it introduces: each once in the whole course.
     if (!Array.isArray(l.introduces) || l.introduces.length > L.introduces) {
@@ -199,8 +234,11 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
         const key = designKey(term)
         const first = terms.get(key)
         if (first) error('design.terms', `The term "${term.slice(0, 60)}" is introduced in ${first} and again in ${id}; a term is introduced once.`, `${at}.introduces[${j}]`)
-        else terms.set(key, id)
+        else { terms.set(key, id); termText.set(key, term) }
       })
+      if (l.introduces.length > L.introducesAdvised) {
+        warn('design.terms', `Lesson ${id} introduces ${l.introduces.length} new terms; more than ${L.introducesAdvised} leaves little room to teach them.`, `${at}.introduces`)
+      }
     }
 
     if (title) {
@@ -220,6 +258,30 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
     if (lessons.length > 0 && usedChapters.indexOf(c) < 0) error('design.lessons', `Chapter ${c} has no lesson.`, 'courseDesign.chapters')
   }
 
+  // The order of terms: no earlier lesson's title or aim uses a term before the lesson that introduces it;
+  // and two terms that differ only by a final "s" are shown (flagged: a one-word term can be an ordinary word).
+  const twins = new Map<string, string>()
+  terms.forEach((lesson, key) => {
+    if (key === '') return
+    const at = lessonIndex.get(lesson)!
+    const early = said.find(s => lessonIndex.get(s.id)! < at && s.key.indexOf(` ${key} `) >= 0)
+    if (early) warn('design.terms', `Lesson ${early.id} uses "${(termText.get(key) ?? key).slice(0, 60)}" in its title or aim, but ${lesson} introduces it; a term is not used before it is taught.`, `courseDesign.lessons[${at - 1}].introduces`)
+    const twin = twinKey(key)
+    const other = twins.get(twin)
+    if (other) warn('design.terms', `The terms "${(termText.get(other) ?? other).slice(0, 60)}" and "${(termText.get(key) ?? key).slice(0, 60)}" are nearly the same; write a term one way.`, `courseDesign.lessons[${at - 1}].introduces`)
+    else twins.set(twin, key)
+  })
+
+  // One journey: most lessons build on a lesson close before them.
+  const later = lessons.filter(l => lessonIndex.get(String(l.id))! > 2)
+  const loose = later.filter(l => {
+    const at = lessonIndex.get(String(l.id))!
+    return !(needs.get(String(l.id)) ?? []).some(b => { const n = lessonIndex.get(b)!; return n < at && n >= at - 3 })
+  })
+  if (later.length >= 4 && loose.length * 2 > later.length) {
+    warn('design.order', `${loose.length} of the ${later.length} lessons after l2 build on none of the three lessons before them; a course is one journey, each lesson needing the ones just before it.`, 'courseDesign.lessons')
+  }
+
   // The assessment plan
   const assessment = 'assessment' in part ? items(part.assessment, 'courseDesign.assessment', 'assessment items', 'a', ASSESSMENT_FIELDS, L.assessment) : []
   const proven = new Set<string>()
@@ -235,6 +297,10 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
     }
     its.forEach(o => proven.add(o))
   })
+  const kinds = new Set(assessment.map(a => a.kind).filter(k => typeof k === 'string' && (ASSESSMENT_KINDS as readonly string[]).indexOf(k) >= 0))
+  if (assessment.length >= L.assessment.min && kinds.size < L.assessmentKinds) {
+    error('design.assessment', `The assessment plan uses one kind only; it must use at least ${L.assessmentKinds} of ${ASSESSMENT_KINDS.join(', ')}.`, 'courseDesign.assessment')
+  }
 
   // The alignment table: every outcome is taught and proven.
   outcomes.forEach((o, i) => {
@@ -252,8 +318,10 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
   }
 
   // The running case is used.
-  if (caseName && lessons.length > 0 && !caseUsed) {
+  if (caseName && lessons.length > 0 && caseUsed === 0) {
     error('design.case', `No lesson's example names the running case ("${caseName.slice(0, 60)}").`, 'courseDesign.lessons')
+  } else if (caseName && caseUsed * 2 < lessons.length) {
+    warn('design.case', `Only ${caseUsed} of the ${lessons.length} lessons' examples name the running case ("${caseName.slice(0, 60)}"); the same case is used throughout.`, 'courseDesign.lessons')
   }
 
   result.words = result.texts.reduce((n, t) => n + countWords(t.text), 0)

@@ -162,6 +162,7 @@ export const CHECK_ORDER = [
   'design.size',
   'design.case',
   'lesson.shape',
+  'lesson.title',
   'lesson.outcomes',
   'lesson.terms',
   'lesson.case',

@@ -4,6 +4,7 @@ import { blueprintFor } from './blueprints/index'
 import { isRecord } from './blocks'
 import { COURSE_SIZE_IDS } from './blueprints/course-design'
 import { LESSON_LIMITS } from './blueprints/course-lesson'
+import { designKey } from './design-gate'
 import { VIDEO_LENGTH_IDS } from './blueprints/lesson-script'
 import { ETICPA_LEVELS, ETICPA_MODULES } from './packs/jurisdictions'
 import {
@@ -227,6 +228,21 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
           isText(x.publisher, K.sourcePublisherChars) && isIsoDate(x.readOn) && isText(x.passage, K.sourcePassageChars))
       if (!good) fail('sources', `The sources must be a list of 1 to ${K.sources}, ids s1, s2, … in order, each with a title, a publisher, the date it was read (YYYY-MM-DD) and a passage of up to ${K.sourcePassageChars} characters.`)
     }
+    // The lesson's place in the course is consistent with itself (a brief that can never give a passing lesson is refused here).
+    const lessonNo = (id: unknown): number => (typeof id === 'string' && /^l[1-9][0-9]?$/.test(id) ? Number(id.slice(1)) : 0)
+    if ('course' in value && ok) {
+      const own = lessonNo(c.lessonId)
+      const fresh = (c.introduces as string[]).map(designKey)
+      if (new Set(fresh).size !== fresh.length) fail('course', 'The new terms of the lesson name a term twice.')
+      if ((c.previous === null) !== (own === 1)) fail('course', own === 1 ? 'Lesson l1 is the first lesson: it has no previous lesson.' : 'Only lesson l1 has no previous lesson.')
+      const taught = Array.isArray(value.taught) ? value.taught.filter(isRecord) : []
+      if (taught.some(t => lessonNo(t.lesson) >= own)) fail('taught', `The terms already taught must come from lessons before ${c.lessonId}.`)
+      const again = taught.find(t => typeof t.term === 'string' && fresh.indexOf(designKey(t.term)) >= 0)
+      if (again) fail('course', `The new term "${String(again.term).slice(0, 60)}" is also in the terms already taught; a term is new once.`)
+      const earlier = Array.isArray(value.earlier) ? value.earlier.filter(isRecord) : []
+      if (earlier.some(e => lessonNo(e.lesson) >= own)) fail('earlier', `The earlier lessons must be lessons before ${c.lessonId}.`)
+    }
+    if ('avoidTitles' in value) fail('avoidTitles', 'A course lesson takes no titles to avoid: its title is the design\'s.')
     if ('source' in value) fail('source', 'A course lesson takes no source note: it is written from its course and its kept sources.')
     if ('relatedNotes' in value) fail('relatedNotes', 'A course lesson takes no related notes: the site adds its links.')
   }

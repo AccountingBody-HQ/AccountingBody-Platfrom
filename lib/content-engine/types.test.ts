@@ -45,7 +45,7 @@ describe('engine value lists', () => {
     expect(unique(CHECK_ORDER)).toBe(true)
     expect(CHECK_ORDER.indexOf('parse.json')).toBeLessThan(CHECK_ORDER.indexOf('envelope.engine'))
     expect(CHECK_ORDER.indexOf('style.forbidden')).toBeLessThan(CHECK_ORDER.indexOf('q.count'))
-    expect(CHECK_ORDER).toHaveLength(52)
+    expect(CHECK_ORDER).toHaveLength(53)
     expect(CHECK_ORDER.slice(36).every(c => c.startsWith('design.') || c.startsWith('lesson.'))).toBe(true)
     expect(CHECK_ORDER.slice(30, 36)).toEqual(['script.scenes', 'script.cues', 'script.screen', 'script.narration', 'script.audio', 'script.upload'])
   })

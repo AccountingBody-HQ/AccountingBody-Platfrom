@@ -2,6 +2,7 @@
 // its shape and the house rules, and returns a scorecard. It never changes a
 // word of the answer, never checks facts (owner decision D335) and never
 // throws.
+import { DESIGN_LIMITS } from './blueprints/course-design'
 import { blueprintFor, sectionsFor } from './blueprints/index'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { blocksToText, countWords, describePath, isRecord, validateBlocks } from './blocks'
@@ -204,24 +205,25 @@ function checkEnvelope(r: Report, value: Record<string, unknown>, compiled: Comp
 
 interface DocumentResult { texts: TextItem[]; words: number; sections: number; blocks: number }
 
-function checkDocument(r: Report, doc: Record<string, unknown>, compiled: CompiledPrompt): DocumentResult {
+/** `root` names the part in the findings' paths: "document", or "lesson" for a course lesson's sections. */
+function checkDocument(r: Report, doc: Record<string, unknown>, compiled: CompiledPrompt, root: 'document' | 'lesson' = 'document'): DocumentResult {
   const result: DocumentResult = { texts: [], words: 0, sections: 0, blocks: 0 }
   const choice = blueprintFor(compiled.brief.contentType)
   const expected = sectionsFor(choice)
   const related = compiled.brief.relatedNotes ?? []
   for (const key of Object.keys(doc)) {
-    if (key !== 'sections') r.error('structure.sections', `The document has an unexpected field "${key.slice(0, 40)}".`, 'document')
+    if (key !== 'sections') r.error('structure.sections', `The document has an unexpected field "${key.slice(0, 40)}".`, root)
   }
   const sections = doc.sections
   if (!Array.isArray(sections)) {
-    r.error('structure.sections', 'The document needs a list of sections.', 'document.sections')
+    r.error('structure.sections', 'The document needs a list of sections.', `${root}.sections`)
     return result
   }
   result.sections = sections.length
   const seen: string[] = []
   const order: number[] = []
   sections.forEach((raw, i) => {
-    const path = `document.sections[${i}]`
+    const path = `${root}.sections[${i}]`
     if (!isRecord(raw)) {
       r.error('structure.sections', `${where(path)}: must be an object with an id and blocks.`, path)
       return
@@ -259,15 +261,15 @@ function checkDocument(r: Report, doc: Record<string, unknown>, compiled: Compil
   })
   for (const spec of expected) {
     const required = spec.id === 'related-notes' ? related.length > 0 : !spec.optional
-    if (required && seen.indexOf(spec.id) < 0) r.error('structure.sections', `The required section "${spec.id}" is missing.`, 'document.sections')
+    if (required && seen.indexOf(spec.id) < 0) r.error('structure.sections', `The required section "${spec.id}" is missing.`, `${root}.sections`)
   }
   for (let i = 1; i < order.length; i++) {
     if (order[i] < order[i - 1]) {
-      r.error('structure.sections', 'The sections are not in the required order.', 'document.sections')
+      r.error('structure.sections', 'The sections are not in the required order.', `${root}.sections`)
       break
     }
   }
-  checkTotalWords(r, result.words, choice.blueprint.totalWords, 'document')
+  checkTotalWords(r, result.words, choice.blueprint.totalWords, root)
   return result
 }
 
@@ -438,7 +440,8 @@ function checkQuestions(r: Report, set: Record<string, unknown>, compiled: Compi
   return result
 }
 
-function checkTexts(r: Report, texts: TextItem[], compiled: CompiledPrompt): void {
+/** `strictLinks`: a course design and a course lesson are refused a web link (their texts go on into other prompts and pages); elsewhere it is flagged. */
+function checkTexts(r: Report, texts: TextItem[], compiled: CompiledPrompt, strictLinks: boolean): void {
   const allowed = (compiled.brief.relatedNotes ?? []).map(n => n.path.replace(/\/+$/, ''))
   for (const item of texts) {
     INTERNAL_PATH.lastIndex = 0
@@ -449,7 +452,7 @@ function checkTexts(r: Report, texts: TextItem[], compiled: CompiledPrompt): voi
         r.error('links.internal', `${where(item.path)}: links to ${found.slice(0, 80)}, which is not one of the related notes given.`, item.path)
       }
     }
-    if (WEB_LINK.test(item.text)) r.warn('links.internal', `${where(item.path)}: contains a web link; links are not allowed in the content.`, item.path)
+    if (WEB_LINK.test(item.text)) r.add('links.internal', strictLinks ? 'error' : 'warning', `${where(item.path)}: contains a web link; links are not allowed in the content.`, item.path)
   }
   for (const item of texts) {
     for (const name of findBodyNames(item.text)) {
@@ -524,18 +527,23 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       stats.blocks = sc.elements
     } else if (payload === 'lesson' && isRecord(part)) {
       // The seven sections are checked like a note's (ids, order, blocks, word ranges); the lesson's own checks follow.
-      const d = checkDocument(r, { sections: part.sections }, compiled)
+      const d = checkDocument(r, { sections: part.sections }, compiled, 'lesson')
       texts.push(...d.texts)
       stats.words = d.words
       stats.sections = d.sections
       stats.blocks = d.blocks
-      checkLesson((check, severity, message, path) => r.add(check, severity, message, path), part, compiled)
+      checkLesson((check, severity, message, path) => r.add(check, severity, message, path), part, compiled, value.title)
     } else if (payload === 'courseDesign' && isRecord(part)) {
       const d = checkDesign((check, severity, message, path) => r.add(check, severity, message, path), part, compiled)
       texts.push(...d.texts)
       stats.words = d.words
       stats.sections = d.chapters
       stats.blocks = d.lessons
+      checkTotalWords(r, d.words, choice.blueprint.totalWords, 'courseDesign')
+      // The course's title goes on into every lesson's brief, which takes at most this many characters.
+      if (typeof value.title === 'string' && value.title.trim().length > DESIGN_LIMITS.titleChars) {
+        r.error('envelope.fields', `The course's title is ${value.title.trim().length} characters; it must be at most ${DESIGN_LIMITS.titleChars}.`, 'title')
+      }
     } else if (payload === 'questionSet' && isRecord(part)) {
       const q = checkQuestions(r, part, compiled)
       texts.push(...q.texts)
@@ -544,7 +552,7 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       questionSources = q.sourceSections
     }
 
-    checkTexts(r, texts, compiled)
+    checkTexts(r, texts, compiled, payload === 'courseDesign' || payload === 'lesson')
 
     // validAsAt
     const brief = compiled.brief

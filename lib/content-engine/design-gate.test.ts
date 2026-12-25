@@ -91,7 +91,7 @@ describe('course design prompt', () => {
   it('speaks as a course designer, in plain text, with the design self-check and no block guide', () => {
     expect(DESIGN.text).toContain('A senior instructional designer')
     expect(DESIGN.text).toContain('A course design uses plain text fields only (no blocks).')
-    expect(DESIGN.text).toContain('"buildsOn" names only EARLIER lessons.')
+    expect(DESIGN.text).toContain('"buildsOn" names only EARLIER lessons, and every lesson after l1 names at least one.')
     expect(DESIGN.text).toContain('Every text is plain text with no marks at all. Never write an internal path or a web link.')
     expect(DESIGN.text).not.toContain('Every block is one JSON object')
     expect(DESIGN.text).toContain('SOURCE NOTE\nNo source note: write from the topic.')
