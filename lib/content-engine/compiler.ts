@@ -2,6 +2,8 @@
 // THIS text, and the answer must come back with the same promptId. The id is
 // computed before the text is written, so it is part of the text, and the
 // same brief always gives the same id and the same text.
+import { ASSESSMENT_KINDS, DESIGN_LIMITS, DESIGN_ROLE, DESIGN_SELF_CHECK, courseSizeOf } from './blueprints/course-design'
+import { LESSON_SELF_CHECK } from './blueprints/course-lesson'
 import { blueprintFor, sectionsFor, type BlueprintChoice } from './blueprints/index'
 import { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, SCRIPT_ROLE, videoLengthOf } from './blueprints/lesson-script'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
@@ -163,6 +165,16 @@ function structureBlock(brief: Brief, choice: BlueprintChoice, sections: Bluepri
       ...blueprint.rules.map(r => `- ${r}`),
     ].join('\n')
   }
+  if (blueprint.output === 'courseDesign') {
+    const size = courseSizeOf(brief)
+    const L = DESIGN_LIMITS
+    return [
+      `Write the course design in "courseDesign" of the OUTPUT template: ${size.lessons.min} to ${size.lessons.max} lessons in ${size.chapters.min} to ${size.chapters.max} chapters; ${L.outcomes.min} to ${L.outcomes.max} outcomes; ${L.assessment.min} to ${L.assessment.max} assessment items; a running case with ${L.caseFigures.min} to ${L.caseFigures.max} figures.`,
+      `Allowed values. assessment kind: ${ASSESSMENT_KINDS.join(', ')}.`,
+      `Limits. A lesson serves ${L.lessonOutcomes.min} to ${L.lessonOutcomes.max} outcomes, introduces at most ${L.introduces} terms and builds on at most ${L.buildsOn} earlier lessons; titles up to ${L.lessonTitleChars} characters, aims up to ${L.lessonAimChars}, a search phrase up to ${L.searchPhraseChars}, an example up to ${L.exampleChars}.`,
+      ...blueprint.rules.map(r => `- ${r}`),
+    ].join('\n')
+  }
   if (blueprint.output === 'explainer') {
     const q = brief.question
     const lines = [
@@ -178,7 +190,7 @@ function structureBlock(brief: Brief, choice: BlueprintChoice, sections: Bluepri
     }
     return lines.join('\n')
   }
-  const lines = [`Return the sections below in "document.sections", in this order, each as { "id": "<section id>", "blocks": [ … ] }. Total: ${blueprint.totalWords.min} to ${blueprint.totalWords.max} words; aim for about ${aimFor(blueprint.totalWords)}. More than ${ceilingOf(blueprint.totalWords)} words in total is refused, so count each section before you answer and keep it near its aim.`, 'The page prints each section\'s title above its blocks: do not begin a section with a heading that repeats its title.']
+  const lines = [`Return the sections below in "${blueprint.output === 'lesson' ? 'lesson.sections' : 'document.sections'}", in this order, each as { "id": "<section id>", "blocks": [ … ] }. Total: ${blueprint.totalWords.min} to ${blueprint.totalWords.max} words; aim for about ${aimFor(blueprint.totalWords)}. More than ${ceilingOf(blueprint.totalWords)} words in total is refused, so count each section before you answer and keep it near its aim.`, 'The page prints each section\'s title above its blocks: do not begin a section with a heading that repeats its title.']
   for (const s of sections) {
     const optional = s.id === 'related-notes'
       ? ((brief.relatedNotes ?? []).length > 0 ? ' (required: the brief lists related notes)' : ' (optional: leave it out, as no related notes are given)')
@@ -239,6 +251,27 @@ function template(compiled: { promptId: string; promptVersion: string }, brief: 
   if (blueprint.output === 'explainer') {
     return [...head, '  "explainer": {', '    "blocks": [ <blocks> ]', '  }', '}'].join('\n')
   }
+  if (blueprint.output === 'courseDesign') {
+    const size = courseSizeOf(brief)
+    return [
+      ...head,
+      '  "courseDesign": {',
+      '    "audience": "<who the course is for and what they want from it>",',
+      '    "prerequisites": ["<what a learner needs first; an empty list if nothing>"],',
+      '    "outcomes": [ { "id": "o1", "text": "<what the learner can do, starting with a verb>" } ],',
+      `    "assessment": [ { "id": "a1", "kind": "<${ASSESSMENT_KINDS.join(', ')}>", "title": "<what the item asks>", "outcomes": ["o1"] } ],`,
+      '    "runningCase": { "name": "<an invented business>", "about": "<what it does and why it suits the course>", "figures": [ { "label": "<what the figure is>", "value": "<the figure>" } ] },',
+      '    "chapters": [ { "id": "c1", "title": "<title>", "aim": "<its one aim>" } ],',
+      '    "lessons": [',
+      '      { "id": "l1", "chapter": "c1", "title": "<title>", "aim": "<one sentence>", "outcomes": ["o1"], "introduces": ["<a new term>"], "buildsOn": [], "searchPhrase": "<what a learner would type>", "example": "<the worked example, on the running case>" }',
+      `      … ${size.lessons.min} to ${size.lessons.max} lessons in all, l1, l2, l3 … in teaching order`,
+      '    ],',
+      '    "completion": "<what a learner has done to finish the course>",',
+      '    "media": "<which lessons most need a video or an audio version, and why>"',
+      '  }',
+      '}',
+    ].join('\n')
+  }
   if (blueprint.output === 'script') {
     const length = videoLengthOf(brief)
     return [
@@ -264,6 +297,21 @@ function template(compiled: { promptId: string; promptVersion: string }, brief: 
       '}',
     ].join('\n')
   }
+  if (blueprint.output === 'lesson') {
+    const wantedSections = sections.filter(s => s.id !== 'sources-used' || (brief.sources ?? []).length > 0)
+    return [
+      ...head,
+      '  "lesson": {',
+      `    "outcomesCovered": [${(brief.course?.outcomes ?? []).map(o => `"${o.id}"`).join(', ')}],`,
+      '    "termsDefined": ["<each new term of this lesson, exactly as given>"],',
+      '    "sourcesCited": ["<the id of each source you cited, for example s1>"],',
+      '    "sections": [',
+      ...wantedSections.map((s, i) => `      { "id": "${s.id}", "blocks": [ <blocks> ] }${i < wantedSections.length - 1 ? ',' : ''}`),
+      '    ]',
+      '  }',
+      '}',
+    ].join('\n')
+  }
   const wanted = sections.filter(s => s.id !== 'related-notes' || (brief.relatedNotes ?? []).length > 0)
   return [
     ...head,
@@ -274,6 +322,39 @@ function template(compiled: { promptId: string; promptVersion: string }, brief: 
     '  }',
     '}',
   ].join('\n')
+}
+
+/** The course a lesson belongs to (A2): its place, the running case, what was taught, the kept sources. */
+function courseBlock(brief: Brief): string {
+  const c = brief.course
+  if (!c) return ''
+  const lines = [
+    `Course: ${c.title}`,
+    `This lesson: ${c.lessonId} — ${c.lessonTitle}`,
+    `Its aim: ${c.aim}`,
+    'Its outcomes (the learner can, after this lesson):',
+    ...c.outcomes.map(o => `- ${o.id}: ${o.text}`),
+    c.introduces.length ? `NEW TERMS this lesson introduces (define each once, in a definition block): ${c.introduces.join('; ')}` : 'NEW TERMS: none. This lesson introduces no new term.',
+    `The worked example the design asks for: ${c.example}`,
+    '',
+    `THE RUNNING CASE: ${c.runningCase.name} — ${c.runningCase.about}`,
+    ...c.runningCase.figures.map(f => `- ${f.label}: ${f.value}`),
+    '',
+    c.previous ? `The previous lesson: "${c.previous.title}" — ${c.previous.aim}` : 'The previous lesson: none. This is the first lesson of the course.',
+    c.next ? `The next lesson: "${c.next.title}" — ${c.next.aim}` : 'The next lesson: none. This is the last lesson of the course.',
+    '',
+    'TERMS ALREADY TAUGHT (use them freely; never define them again):',
+    ...((brief.taught ?? []).length ? (brief.taught ?? []).map(t => `- ${t.term} (${t.lesson})`) : ['- none']),
+    '',
+    'WHAT THE EARLIER LESSONS SAID:',
+    ...((brief.earlier ?? []).length ? (brief.earlier ?? []).map(e => `- ${e.lesson} "${e.title}": ${e.summary}`) : ['- none']),
+    '',
+    'SOURCES (the only ones you may rely on and cite):',
+    ...((brief.sources ?? []).length
+      ? (brief.sources ?? []).map(s => `[${s.id}] ${s.title} — ${s.publisher}, read on ${s.readOn}.\n${s.passage}`)
+      : ['None given: cite nothing, and leave the "sources-used" section out.']),
+  ]
+  return lines.join('\n')
 }
 
 function assemble(parts: [string, string][]): string {
@@ -312,6 +393,9 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
   const difficulty = brief.difficulty ?? 'intermediate'
   const isQuestions = blueprint.output === 'questionSet'
   const isScript = blueprint.output === 'script'
+  const isDesign = blueprint.output === 'courseDesign'
+  // Plain-text answers (no blocks, no marks): a lesson script and a course design.
+  const isPlain = isScript || isDesign
 
   const task = [
     `Content type: ${brief.contentType} (blueprint ${blueprint.id} ${blueprint.version})`,
@@ -353,13 +437,16 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     `BODY-NAME RULE: ${BODY_NAME_RULE}`,
     ...(isQuestions ? [STUDIO_QUESTION_STANDARD, DISTRACTOR_LIBRARY, EXPLANATION_STANDARDS, ANSWER_BALANCE, OPTION_REFERENCES, SUMMARY_NO_COUNT] : []),
     ...(blueprint.output === 'explainer' ? [OPTION_REFERENCES] : []),
-    isScript
+    isPlain
       ? 'TEXT AND LINKS: Every text is plain text with no marks at all. Never write an internal path or a web link.'
       : 'TEXT AND LINKS: Text fields are plain text; the only marks are **bold** and *italic*. Never write an internal path other than the related notes paths, and never write a web link.',
     `DATE: ${validAsAt}`,
   ].join('\n\n')
 
-  const selfCheck = [isScript ? SCRIPT_QUALITY_CHECK : QUALITY_SELF_CHECK, isScript ? SCRIPT_SELF_CHECK : GATE_SELF_CHECK, ...(isQuestions ? [QUESTION_SELF_CHECK] : [])].join('\n\n')
+  const isLesson = blueprint.output === 'lesson'
+  const selfCheck = isDesign
+    ? DESIGN_SELF_CHECK
+    : [...(isLesson ? [LESSON_SELF_CHECK] : []), isScript ? SCRIPT_QUALITY_CHECK : QUALITY_SELF_CHECK, isScript ? SCRIPT_SELF_CHECK : GATE_SELF_CHECK, ...(isQuestions ? [QUESTION_SELF_CHECK] : [])].join('\n\n')
 
   const output = [
     template({ promptId, promptVersion }, brief, choice, sections, questionCount, source),
@@ -368,15 +455,17 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
   ].join('\n')
 
   const text = assemble([
-    ['ROLE', isScript ? SCRIPT_ROLE : VOICE],
+    ['ROLE', isScript ? SCRIPT_ROLE : isDesign ? DESIGN_ROLE : VOICE],
     ['TASK', task],
     ['SOURCE NOTE', sourceBlock(source)],
+    ...(brief.course ? [['COURSE', courseBlock(brief)] as [string, string]] : []),
     ['RELATED NOTES', related],
     ['AVOID', avoid],
     ['STRUCTURE', structureBlock(brief, choice, sections, questionCount)],
     ['BLOCKS', blueprint.output === 'questionSet'
       ? 'Questions use plain text fields only (no blocks). The only marks allowed are **bold** and *italic*; never use < or >.'
-      : isScript ? 'A lesson script uses plain text fields only (no blocks). Never use asterisks, < or >, or any other marks.' : BLOCK_GUIDE],
+      : isScript ? 'A lesson script uses plain text fields only (no blocks). Never use asterisks, < or >, or any other marks.'
+        : isDesign ? 'A course design uses plain text fields only (no blocks). Never use asterisks, < or >, or any other marks.' : BLOCK_GUIDE],
     ['RULES', rules],
     ...(brief.topicChoices ? [['TOPICS', topicsBlock(brief.topicChoices)] as [string, string]] : []),
     ['SELF-CHECK', selfCheck],

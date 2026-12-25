@@ -1,8 +1,9 @@
 // One invalid fixture per check: each starts from a valid answer and breaks
 // exactly one rule. Every text is invented.
 import { compilePrompt, isCompiled } from '../compiler'
-import type { CheckId, CompiledPrompt, DocumentOutput, QuestionSetOutput, ScriptOutput } from '../types'
+import type { Block, CheckId, CompiledPrompt, CourseDesignOutput, DocumentOutput, LessonOutput, QuestionSetOutput, ScriptOutput } from '../types'
 import { ARTICLE_BRIEF, EXPLAINER_BRIEF, LESSON_SCRIPT_BRIEF, QUESTION_SET_BRIEF, TAX_GUIDE_BRIEF } from './briefs'
+import { COURSE_DESIGN_BRIEF, DESIGN, LESSON, PASSAGE, designOutput, lessonOutput, section, words } from './course'
 import { documentOutput, explainerOutput, prose, questionSetOutput, scriptOutput } from './outputs'
 
 export function mustCompile(brief: unknown): CompiledPrompt {
@@ -43,6 +44,20 @@ function firstParagraph(o: DocumentOutput, sectionId: string): { text: string } 
   if (!block || block.type !== 'paragraph') throw new Error('fixture has no paragraph')
   return block
 }
+
+// The course system (A2): a design and a lesson, each broken in exactly one way.
+const DESIGN_STANDARD = mustCompile({ ...COURSE_DESIGN_BRIEF, courseSize: 'standard' })
+function design(change: (o: CourseDesignOutput) => void): CourseDesignOutput {
+  const o = JSON.parse(JSON.stringify(designOutput())) as CourseDesignOutput
+  change(o)
+  return o
+}
+function lesson(change: (o: LessonOutput) => void): LessonOutput {
+  const o = JSON.parse(JSON.stringify(lessonOutput())) as LessonOutput
+  change(o)
+  return o
+}
+type Paragraph = Extract<Block, { type: 'paragraph' }>
 
 export interface InvalidFixture {
   check: CheckId
@@ -103,4 +118,22 @@ export const INVALID_FIXTURES: InvalidFixture[] = [
   { check: 'script.narration', compiled: SCRIPT, severity: 'error', raw: script(o => { o.script.scenes[4].narration[1] = 'First, the amount is estimated from the meter reading: 2317 pounds.' }) },
   { check: 'script.audio', compiled: SCRIPT, severity: 'warning', raw: script(o => { o.script.scenes[2].narration[0] = 'As you can see, without the accrual the accounts tell the wrong story.' }) },
   { check: 'script.upload', compiled: SCRIPT, severity: 'error', raw: script(o => { o.script.thumbnailText = 'How to record and reverse accruals' }) },
+  // The course system (A2): the course design's own checks
+  { check: 'design.shape', compiled: DESIGN, severity: 'error', raw: design(o => { o.courseDesign.audience = 'For **everyone** who trades.' }) },
+  { check: 'design.outcomes', compiled: DESIGN, severity: 'error', raw: design(o => { o.courseDesign.lessons[5].outcomes = ['o2'] }) },
+  { check: 'design.assessment', compiled: DESIGN, severity: 'error', raw: design(o => { o.courseDesign.assessment[2].outcomes = ['o1'] }) },
+  { check: 'design.lessons', compiled: DESIGN, severity: 'error', raw: design(o => { o.courseDesign.chapters.push({ id: 'c3', title: 'Paying suppliers', aim: 'Decide when to pay.' }) }) },
+  { check: 'design.order', compiled: DESIGN, severity: 'error', raw: design(o => { o.courseDesign.lessons[2].buildsOn = ['l5'] }) },
+  { check: 'design.terms', compiled: DESIGN, severity: 'error', raw: design(o => { o.courseDesign.lessons[6].introduces = ['operating cycle'] }) },
+  { check: 'design.unique', compiled: DESIGN, severity: 'error', raw: design(o => { o.courseDesign.lessons[4].title = o.courseDesign.lessons[1].title }) },
+  { check: 'design.size', compiled: DESIGN_STANDARD, severity: 'error', raw: designOutput(DESIGN_STANDARD) },
+  { check: 'design.case', compiled: DESIGN, severity: 'error', raw: design(o => { o.courseDesign.runningCase.figures = o.courseDesign.runningCase.figures.slice(0, 2) }) },
+  // … and the course lesson's own checks
+  { check: 'lesson.shape', compiled: LESSON, severity: 'error', raw: lesson(o => { (o.lesson as unknown as Record<string, unknown>).video = 'yes' }) },
+  { check: 'lesson.outcomes', compiled: LESSON, severity: 'error', raw: lesson(o => { o.lesson.outcomesCovered = ['o1'] }) },
+  { check: 'lesson.terms', compiled: LESSON, severity: 'error', raw: lesson(o => { section(o, 'teaching').push({ type: 'definition', term: 'working capital', text: 'Cash tied up in trading.' }) }) },
+  { check: 'lesson.case', compiled: LESSON, severity: 'error', raw: lesson(o => { const b = section(o, 'worked-example')[0] as Extract<Block, { type: 'worked_example' }>; b.title = 'Inventory days at a shop'; b.scenario = b.scenario.replace('Harbour Tiles', 'A shop') }) },
+  { check: 'lesson.neighbours', compiled: LESSON, severity: 'error', raw: lesson(o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: words(60) } }) },
+  { check: 'lesson.sources', compiled: LESSON, severity: 'error', raw: lesson(o => { (section(o, 'sources-used')[0] as Paragraph).text = 'The guide to ratios, for the meaning of the figure.' }) },
+  { check: 'lesson.own-words', compiled: LESSON, severity: 'error', raw: lesson(o => { (section(o, 'teaching')[2] as Paragraph).text += ` ${PASSAGE.split(' ').slice(0, 26).join(' ')}` }) },
 ]

@@ -2,6 +2,8 @@
 // returns the findings instead; nothing here throws.
 import { blueprintFor } from './blueprints/index'
 import { isRecord } from './blocks'
+import { COURSE_SIZE_IDS } from './blueprints/course-design'
+import { LESSON_LIMITS } from './blueprints/course-lesson'
 import { VIDEO_LENGTH_IDS } from './blueprints/lesson-script'
 import { ETICPA_LEVELS, ETICPA_MODULES } from './packs/jurisdictions'
 import {
@@ -16,7 +18,7 @@ import {
 
 const BRIEF_FIELDS = [
   'contentType', 'topic', 'level', 'subject', 'jurisdiction', 'difficulty', 'eticpa', 'source',
-  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices',
+  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources',
 ]
 
 // S-1d: the admin Subjects list's limits (lib/subjects-rules.ts SUBJECT_LIMITS; a test keeps them the same).
@@ -63,7 +65,7 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
     if (BRIEF_FIELDS.indexOf(key) < 0) fail(key, `The brief has an unexpected field "${key.slice(0, 40)}".`)
   }
 
-  if (!oneOf(CONTENT_TYPES, value.contentType)) fail('contentType', 'The brief needs one of the 14 content types.')
+  if (!oneOf(CONTENT_TYPES, value.contentType)) fail('contentType', `The brief needs one of the ${CONTENT_TYPES.length} content types.`)
   if (!isText(value.topic, 300)) fail('topic', 'The brief needs a topic (up to 300 characters).')
   if (!oneOf(LEVEL_IDS, value.level)) fail('level', 'The brief needs a known level.')
   if (!oneOf(SUBJECT_KEYS, value.subject)) fail('subject', 'The brief needs a known subject.')
@@ -173,6 +175,61 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
     fail('videoLength', 'A lesson script needs a video length.')
   }
   if (isScript && !('source' in value)) fail('source', 'A lesson script needs a source note: it retells that note.')
+
+  // The course system (A2): a course design is planned from the topic, at one of three sizes.
+  const isDesign = value.contentType === 'course-design'
+  if ('courseSize' in value) {
+    if (!isDesign) fail('courseSize', 'Only a course design takes a course size.')
+    else if (!oneOf(COURSE_SIZE_IDS, value.courseSize)) fail('courseSize', 'The course size must be short, standard or long.')
+  } else if (isDesign) {
+    fail('courseSize', 'A course design needs a course size.')
+  }
+  if (isDesign && 'source' in value) fail('source', 'A course design takes no source note: it is planned from the topic.')
+  if (isDesign && 'relatedNotes' in value) fail('relatedNotes', 'A course design takes no related notes: it holds no link.')
+
+  // The course system (A2): a course lesson is written for its place in a designed course.
+  const isLesson = value.contentType === 'course-lesson'
+  const K = LESSON_LIMITS
+  const exact = (v: unknown, keys: string): v is Record<string, unknown> => isRecord(v) && Object.keys(v).sort().join(',') === keys
+  const neighbour = (v: unknown) => v === null || (exact(v, 'aim,title') && isText(v.title, K.titleChars) && isText(v.aim, K.aimChars))
+  for (const field of ['course', 'taught', 'earlier', 'sources'] as const) {
+    if (field in value && !isLesson) fail(field, `Only a course lesson takes "${field}".`)
+  }
+  if (isLesson) {
+    const c = value.course
+    const ok = exact(c, 'aim,example,introduces,lessonId,lessonTitle,next,outcomes,previous,runningCase,title') &&
+      isText(c.title, K.courseTitleChars) && typeof c.lessonId === 'string' && /^l[1-9][0-9]?$/.test(c.lessonId) &&
+      isText(c.lessonTitle, K.titleChars) && isText(c.aim, K.aimChars) && isText(c.example, K.exampleChars) &&
+      Array.isArray(c.outcomes) && c.outcomes.length >= K.outcomes.min && c.outcomes.length <= K.outcomes.max &&
+      c.outcomes.every(o => exact(o, 'id,text') && typeof o.id === 'string' && /^o[1-9][0-9]?$/.test(o.id) && isText(o.text, K.outcomeChars)) &&
+      new Set(c.outcomes.map(o => (o as { id: string }).id)).size === c.outcomes.length &&
+      Array.isArray(c.introduces) && c.introduces.length <= K.introduces && c.introduces.every(t => isText(t, K.termChars)) &&
+      exact(c.runningCase, 'about,figures,name') && isText(c.runningCase.name, K.caseNameChars) && isText(c.runningCase.about, K.caseAboutChars) &&
+      Array.isArray(c.runningCase.figures) && c.runningCase.figures.length <= K.caseFigures &&
+      c.runningCase.figures.every(f => exact(f, 'label,value') && isText(f.label, K.figureLabelChars) && isText(f.value, K.figureValueChars)) &&
+      neighbour(c.previous) && neighbour(c.next)
+    if (!('course' in value)) fail('course', 'A course lesson needs its course: the lesson, its outcomes, the running case and its neighbours.')
+    else if (!ok) fail('course', 'The course part needs exactly title, lessonId, lessonTitle, aim, outcomes, introduces, example, runningCase, previous and next, each within its limit.')
+    if ('taught' in value) {
+      const t = value.taught
+      const good = Array.isArray(t) && t.length <= K.taught && t.every(x => exact(x, 'lesson,term') && isText(x.term, K.termChars) && typeof x.lesson === 'string' && /^l[1-9][0-9]?$/.test(x.lesson))
+      if (!good) fail('taught', `The terms already taught must be a list of at most ${K.taught}, each a term and the lesson that taught it.`)
+    }
+    if ('earlier' in value) {
+      const e = value.earlier
+      const good = Array.isArray(e) && e.length <= K.earlier && e.every(x => exact(x, 'lesson,summary,title') && typeof x.lesson === 'string' && /^l[1-9][0-9]?$/.test(x.lesson) && isText(x.title, K.titleChars) && isText(x.summary, K.earlierSummaryChars))
+      if (!good) fail('earlier', `The earlier lessons must be a list of at most ${K.earlier}, each a lesson id, its title and a summary of up to ${K.earlierSummaryChars} characters.`)
+    }
+    if ('sources' in value) {
+      const s = value.sources
+      const good = Array.isArray(s) && s.length >= 1 && s.length <= K.sources &&
+        s.every((x, i) => exact(x, 'id,passage,publisher,readOn,title') && x.id === `s${i + 1}` && isText(x.title, K.sourceTitleChars) &&
+          isText(x.publisher, K.sourcePublisherChars) && isIsoDate(x.readOn) && isText(x.passage, K.sourcePassageChars))
+      if (!good) fail('sources', `The sources must be a list of 1 to ${K.sources}, ids s1, s2, … in order, each with a title, a publisher, the date it was read (YYYY-MM-DD) and a passage of up to ${K.sourcePassageChars} characters.`)
+    }
+    if ('source' in value) fail('source', 'A course lesson takes no source note: it is written from its course and its kept sources.')
+    if ('relatedNotes' in value) fail('relatedNotes', 'A course lesson takes no related notes: the site adds its links.')
+  }
 
   if (oneOf(CONTENT_TYPES, value.contentType) && oneOf(SUBJECT_KEYS, value.subject)) {
     const preset = blueprintFor(value.contentType).preset

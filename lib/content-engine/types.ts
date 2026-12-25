@@ -16,6 +16,8 @@ export const CONTENT_TYPES = [
   'ethics-professional-standards-guide',
   'business-law-regulation-guide',
   'lesson-script',
+  'course-design',
+  'course-lesson',
 ] as const
 export type ContentType = (typeof CONTENT_TYPES)[number]
 
@@ -28,6 +30,8 @@ export const BLUEPRINT_IDS = [
   'subject-overview',
   'topic-guide',
   'lesson-script',
+  'course-design',
+  'course-lesson',
 ] as const
 export type BlueprintId = (typeof BLUEPRINT_IDS)[number]
 
@@ -148,6 +152,22 @@ export const CHECK_ORDER = [
   'script.narration',
   'script.audio',
   'script.upload',
+  'design.shape',
+  'design.outcomes',
+  'design.assessment',
+  'design.lessons',
+  'design.order',
+  'design.terms',
+  'design.unique',
+  'design.size',
+  'design.case',
+  'lesson.shape',
+  'lesson.outcomes',
+  'lesson.terms',
+  'lesson.case',
+  'lesson.neighbours',
+  'lesson.sources',
+  'lesson.own-words',
 ] as const
 export type CheckId = (typeof CHECK_ORDER)[number]
 
@@ -185,6 +205,16 @@ export interface Brief {
   question?: BriefQuestion
   /** lesson-script only (MV-1): the length of the video and episode. */
   videoLength?: 'short' | 'standard' | 'deep'
+  /** course-design only (the course system, A2): how many lessons and chapters the course has. */
+  courseSize?: 'short' | 'standard' | 'long'
+  /** course-lesson only (A2), and always with it: this lesson's place in its course. */
+  course?: LessonCourse
+  /** course-lesson only: the terms earlier lessons taught, each with the lesson that taught it. */
+  taught?: TaughtTerm[]
+  /** course-lesson only: one short summary of every earlier lesson, in order. */
+  earlier?: EarlierLesson[]
+  /** course-lesson only: the kept sources the lesson may rely on, ids s1, s2, … */
+  sources?: KeptSource[]
   /**
    * S-1d (D450): a subject from the admin Subjects list: a subject added there
    * (its address, name and AI writing rules; empty rules → the general rules),
@@ -210,6 +240,23 @@ export interface Brief {
 
 export interface SubjectRules { slug: string; name: string; rules: string }
 
+export interface LessonNeighbour { title: string; aim: string }
+export interface LessonCourse {
+  title: string
+  lessonId: string
+  lessonTitle: string
+  aim: string
+  outcomes: { id: string; text: string }[]
+  introduces: string[]
+  example: string
+  runningCase: { name: string; about: string; figures: { label: string; value: string }[] }
+  previous: LessonNeighbour | null
+  next: LessonNeighbour | null
+}
+export interface TaughtTerm { term: string; lesson: string }
+export interface EarlierLesson { lesson: string; title: string; summary: string }
+export interface KeptSource { id: string; title: string; publisher: string; readOn: string; passage: string }
+
 /** One topic the writer may choose: its fixed address and its subject's address. */
 export interface TopicChoice { slug: string; subject: string }
 
@@ -220,7 +267,7 @@ export interface SourceNote { title: string; sections: SourceSection[]; words: n
 
 // ── Blueprints ───────────────────────────────────────────────────────────────
 
-export type BlueprintOutput = 'document' | 'questionSet' | 'explainer' | 'script'
+export type BlueprintOutput = 'document' | 'questionSet' | 'explainer' | 'script' | 'courseDesign' | 'lesson'
 
 export interface BlueprintSection {
   id: string
@@ -321,7 +368,41 @@ export interface ScriptOutput extends EngineOutputBase {
   script: { thumbnailText: string; description: string; tags: string[]; scenes: ScriptScene[] }
 }
 
-export type EngineOutput = DocumentOutput | QuestionSetOutput | ExplainerOutput | ScriptOutput
+/** The design of a course (the course system, A2): structured data, checked by rule. */
+export interface DesignOutcome { id: string; text: string }
+export interface DesignAssessmentItem { id: string; kind: string; title: string; outcomes: string[] }
+export interface DesignFigure { label: string; value: string }
+export interface DesignChapter { id: string; title: string; aim: string }
+export interface DesignLesson {
+  id: string
+  chapter: string
+  title: string
+  aim: string
+  outcomes: string[]
+  introduces: string[]
+  buildsOn: string[]
+  searchPhrase: string
+  example: string
+}
+export interface CourseDesign {
+  audience: string
+  prerequisites: string[]
+  outcomes: DesignOutcome[]
+  assessment: DesignAssessmentItem[]
+  runningCase: { name: string; about: string; figures: DesignFigure[] }
+  chapters: DesignChapter[]
+  lessons: DesignLesson[]
+  completion: string
+  media: string
+}
+export interface CourseDesignOutput extends EngineOutputBase { courseDesign: CourseDesign }
+
+/** One lesson of a designed course (A2): the seven sections and what the gate ties to the course. */
+export interface LessonOutput extends EngineOutputBase {
+  lesson: { outcomesCovered: string[]; termsDefined: string[]; sourcesCited: string[]; sections: DocumentSection[] }
+}
+
+export type EngineOutput = DocumentOutput | QuestionSetOutput | ExplainerOutput | ScriptOutput | CourseDesignOutput | LessonOutput
 
 // ── Scorecard ────────────────────────────────────────────────────────────────
 

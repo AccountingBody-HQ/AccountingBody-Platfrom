@@ -8,6 +8,8 @@ import { blocksToText, countWords, describePath, isRecord, validateBlocks } from
 import { NOTE_TOPICS_MAX, isIsoDate } from './brief'
 import { BANNED_OPTIONS, LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS, SUMMARY_COUNT_PATTERN } from './packs/assessment'
 import { findBodyNames } from './packs/body-names'
+import { checkDesign } from './design-gate'
+import { checkLesson } from './lesson-gate'
 import { checkScript } from './script-gate'
 import { FORBIDDEN_PHRASE_LIST } from './packs/house-style'
 import { extractJson } from './parse'
@@ -45,13 +47,13 @@ export function topicsOfOutput(output: { topics?: unknown }, brief: { topicChoic
 }
 
 const ENVELOPE_FIELDS = ['engine', 'promptId', 'promptVersion', 'blueprint', 'contentType', 'title', 'summary', 'keyTerms', 'validAsAt', 'sourceSectionsCovered']
-const PAYLOADS = ['document', 'questionSet', 'explainer', 'script'] as const
+const PAYLOADS = ['document', 'questionSet', 'explainer', 'script', 'courseDesign', 'lesson'] as const
 const QUESTION_FIELDS = [
   'id', 'type', 'questionText', 'options', 'correctIndex', 'explanation', 'writingModelAnswer',
   'writingExplanation', 'caseId', 'primaryTopic', 'difficulty', 'timeTargetMinutes', 'points', 'sourceSection',
 ]
 /** Findings that mean the answer does not have the contract's shape. */
-const SHAPE_CHECKS: CheckId[] = ['parse.json', 'envelope.fields', 'structure.sections', 'blocks.shape', 'q.shape', 'q.options', 'q.answer', 'script.scenes']
+const SHAPE_CHECKS: CheckId[] = ['parse.json', 'envelope.fields', 'structure.sections', 'blocks.shape', 'q.shape', 'q.options', 'q.answer', 'script.scenes', 'design.shape', 'lesson.shape']
 const INTERNAL_PATH = /(^|[\s("'[])(\/(?:study|articles|practice-questions|free-courses)(?:\/[^\s)"'\],;<>]*)?)/g
 const WEB_LINK = /https?:\/\/[^\s)"'<>]+/i
 const COVERAGE_MIN_WORDS = 40
@@ -520,6 +522,20 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       stats.words = sc.words
       stats.sections = sc.scenes
       stats.blocks = sc.elements
+    } else if (payload === 'lesson' && isRecord(part)) {
+      // The seven sections are checked like a note's (ids, order, blocks, word ranges); the lesson's own checks follow.
+      const d = checkDocument(r, { sections: part.sections }, compiled)
+      texts.push(...d.texts)
+      stats.words = d.words
+      stats.sections = d.sections
+      stats.blocks = d.blocks
+      checkLesson((check, severity, message, path) => r.add(check, severity, message, path), part, compiled)
+    } else if (payload === 'courseDesign' && isRecord(part)) {
+      const d = checkDesign((check, severity, message, path) => r.add(check, severity, message, path), part, compiled)
+      texts.push(...d.texts)
+      stats.words = d.words
+      stats.sections = d.chapters
+      stats.blocks = d.lessons
     } else if (payload === 'questionSet' && isRecord(part)) {
       const q = checkQuestions(r, part, compiled)
       texts.push(...q.texts)
