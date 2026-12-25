@@ -20,6 +20,7 @@ describe('packs', () => {
   it('the fingerprint is pinned: any change to a pack or blueprint text must change this line on purpose', () => {
     expect(PACKS_FINGERPRINT).toMatch(/^[0-9a-f]{16}$/)
     // QF-4c: the 'qualification' level pack, the us-gaap and local-gaap packs, AICPA and NASBA in the body names.
-    expect(PACKS_FINGERPRINT).toBe('edc62d90e46986b7')
+    // A2 (the course system): the course-design and course-lesson blueprints; no pack text changed.
+    expect(PACKS_FINGERPRINT).toBe('a5501f8a1ed070aa')
   })
 })
