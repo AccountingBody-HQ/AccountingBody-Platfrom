@@ -282,6 +282,18 @@ export async function purgeExpired(supabase: SupabaseClient, now: Date = new Dat
   }
 }
 
+// Removes ONE copy by its id: for a delete the database refused after its
+// copy was kept, so the bin never offers to restore something that is still
+// there. Best effort: never throws.
+export async function dropBinCopy(supabase: SupabaseClient, id: string): Promise<void> {
+  try {
+    const { error } = await supabase.from(BIN_TABLE).delete().eq('id', id)
+    if (error) console.error('recycle bin: unused copy not removed', errorCode(error))
+  } catch (error) {
+    console.error('recycle bin: unused copy not removed', errorCode(error))
+  }
+}
+
 // Snapshot → bin copy, in one step for a delete route. ok: the caller may
 // now run its delete; otherwise answer { status, error } and delete nothing.
 export type KeepResult = { ok: true; binId: string; row: Row; payload: BinPayload } | { ok: false; status: number; error: string }

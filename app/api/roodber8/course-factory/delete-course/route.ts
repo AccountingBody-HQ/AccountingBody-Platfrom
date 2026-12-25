@@ -7,7 +7,8 @@ import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
-import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotCourseBy } from '@/lib/recycle-bin'
+import { DELETE_FAILED, dropBinCopy, errorCode, keepCopyBeforeDelete, snapshotCourseBy } from '@/lib/recycle-bin'
+import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED } from '@/lib/course-kinds'
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -40,7 +41,14 @@ export async function DELETE(req: NextRequest) {
       .eq('slug', slug)
 
     if (deleteError) {
-      console.error('course-factory/delete-course: delete failed', errorCode(deleteError))
+      const code = errorCode(deleteError)
+      console.error('course-factory/delete-course: delete failed', code)
+      if (code === TIE_REFUSED) {
+        // The course has a course design: the database keeps both. The copy
+        // just kept is removed again, because nothing was deleted.
+        await dropBinCopy(supabase, kept.binId)
+        return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.courseHasDesign }, { status: 409 })
+      }
       return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
     }
 

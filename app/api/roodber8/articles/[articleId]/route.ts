@@ -3,7 +3,8 @@ import { cleanLabels } from '@/lib/article-labels'
 import { cleanRegions } from '@/lib/article-regions'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotArticle } from '@/lib/recycle-bin'
+import { DELETE_FAILED, dropBinCopy, errorCode, keepCopyBeforeDelete, snapshotArticle } from '@/lib/recycle-bin'
+import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED } from '@/lib/course-kinds'
 import { checkRead } from '@/lib/db-check'
 import { refreshArticleCaches } from '@/lib/article-cache'
 import { refreshCourseCaches } from '@/lib/course-cache'
@@ -184,7 +185,14 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     .eq('id', articleId)
 
   if (error) {
-    console.error('articles DELETE failed', errorCode(error))
+    const code = errorCode(error)
+    console.error('articles DELETE failed', code)
+    if (code === TIE_REFUSED) {
+      // A source or a media item of the course system points at this article:
+      // the database keeps both. The copy just kept is removed again.
+      await dropBinCopy(supabase, kept.binId)
+      return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.articleInUse }, { status: 409 })
+    }
     return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
   }
 
