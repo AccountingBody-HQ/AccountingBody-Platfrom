@@ -7,10 +7,15 @@
 // article written for peers, which collides with one step of a learner's journey.
 import { FORBIDDEN_PHRASES } from '../packs/house-style'
 import type { Blueprint } from '../types'
+import { FAR_UNDER } from '../word-limits'
 
 /** Hard limits of a course lesson's brief and answer (the brief check and the gate refuse more). */
 export const LESSON_LIMITS = {
   courseTitleChars: 120,
+  /** The design's audience and prerequisites, as the design's own limits allow them. */
+  audienceChars: 600,
+  prerequisites: 8,
+  prerequisiteChars: 200,
   titleChars: 80,
   aimChars: 200,
   outcomes: { min: 1, max: 4 },
@@ -42,8 +47,10 @@ export const LESSON_LIMITS = {
   /** The share rule: more than this share of a passage's runs of `shareRunWords` words found in the lesson is copying in pieces. */
   shareRunWords: 8,
   shareLimit: 0.25,
-  /** The share rule is applied to passages of at least this many words. */
-  sharePassageWords: 40,
+  /** The share rule is applied to passages of at least this many words whatever the pieces are (the planner keeps passages of 100 words or more). */
+  sharePassageWords: 80,
+  /** A shorter passage, from this many words, is copied in pieces only when the pieces come from at least two separate places of it. */
+  sharePassageFloor: 40,
   /** The check_understanding blocks of "practice". */
   practice: { min: 2, max: 4 },
 } as const
@@ -51,7 +58,20 @@ export const LESSON_LIMITS = {
 export const LESSON_SECTION_IDS = ['where-we-are', 'teaching', 'worked-example', 'practice', 'summary', 'whats-next', 'sources-used'] as const
 
 /** The writer of a course lesson: a teacher of one step, not an article writer. */
-export const LESSON_ROLE = `AUDIENCE: One learner who is taking this course in order. They have taken every earlier lesson, and beyond those lessons they know only what the course starts from. Write for the level and the difficulty given in TASK.
+/** The advised range of a whole lesson, in words (the blueprint's totalWords). */
+export const LESSON_WORDS = { min: 700, max: 2200 } as const
+
+/** Where a kind of block stands in a lesson: only in the named section. */
+export const LESSON_BLOCK_HOMES = { check_understanding: 'practice', takeaway: 'summary', worked_example: 'worked-example' } as const
+
+/** The block guide as a lesson sees it: without the exam tip, and with the homes of three kinds of block. */
+export function lessonBlockGuide(guide: string): string {
+  const lines = guide.split('\n').filter(line => line.indexOf('- exam_tip:') !== 0)
+  return `${lines.join('\n')}
+IN A LESSON: there is no exam_tip block (a course is taught, it is not preparation for a paper). A check_understanding block stands only in "practice", a takeaway only in "summary", and a worked_example only in "worked-example"; in the other sections show a small illustration in a paragraph or a calculation.`
+}
+
+export const LESSON_ROLE = `AUDIENCE: One learner who is taking this course in order. They have taken every earlier lesson, and beyond those lessons they know only what the course starts from: COURSE says who the course is for and what they need before it. Write for the level and the difficulty given in TASK.
 VOICE: An expert in the subject who is also a patient, exact teacher. Plain sentences, "you" for the learner, one idea at a time, each step with its reason. Never superficial, never condescending, never padded.
 WHAT A LESSON NEVER DOES:
 - Never names a professional accounting body — see the body-name rule
@@ -75,12 +95,13 @@ export function lessonAccuracy(hasSources: boolean): string {
   return `LESSON ACCURACY RULES:
 1. COURSE comes first. Where the level or difficulty text in TASK differs from COURSE — for example "define every term" or "assume no prior knowledge" — follow COURSE: define only this lesson's NEW TERMS, use the terms already taught freely, and assume exactly what the earlier lessons said.
 2. ${hasSources
-    ? 'Every statement of what a standard, a law, a regulator or a tax authority requires, and every rate, threshold or deadline, must be supported by a passage under SOURCES and cited. Ordinary explanation, arithmetic and the working of an example are your own and need no citation. What the sources do not support, leave out.'
+    ? 'Every statement of what a standard, a law, a regulator or a tax authority requires, and every rate, threshold or deadline, must be supported by a passage under SOURCES and cited: each source by its own id in square brackets, never a range such as [s1]-[s3] and never round brackets. For a section of an Act write "section 2" in words, never "(s2)". Ordinary explanation, arithmetic and the working of an example are your own and need no citation. What the sources do not support, leave out.'
     : 'No sources are given, so teach from established general knowledge of the subject. Never invent a paragraph reference, a rate, a threshold or a deadline: where a figure is not reliably known, teach the idea without it.'}
 3. Name a standard by its name and number only where ${hasSources ? 'a source names it' : 'you are sure of it'}; never quote its text.
 4. Keep apart what is required, what is common practice, and what varies by business, jurisdiction or agreement. Where more than one framework is in play, label each.
 5. The worked example uses the running case exactly as COURSE gives it: its name and its figures, unchanged, whether they are round or not. Where the example needs a figure the case does not give, invent a realistic one for the same business and say that it is assumed. Never bring another business into the worked example. The running case is this course's own invented business, so using it meets the originality rules.
-6. The practice questions use figures different from the worked example's: a small invented business of your own (never a real company or person), so that the learner works the same idea on new numbers.`
+6. The practice questions use figures different from the worked example's: a small invented business of your own (never a real company or person), so that the learner works the same idea on new numbers.
+7. State a formula in your own words or in symbols.`
 }
 
 export function lessonQualityCheck(hasSources: boolean): string {
@@ -103,15 +124,16 @@ export function lessonSelfCheck(hasSources: boolean, teachingFloor: number): str
 - The answer is one JSON object with exactly the fields of the OUTPUT template; engine, promptId, promptVersion, blueprint and contentType are copied exactly.
 - The title is this lesson's title, as the OUTPUT template gives it. The summary is 120 to 200 characters; keyTerms has 3 to 12 terms.
 - "lesson" has exactly outcomesCovered, termsDefined, sourcesCited and sections.
-- Every section listed in STRUCTURE is present once, in the given order, with its required block types and a word count inside its range; the total word count is inside the total range. A "teaching" section of fewer than ${teachingFloor} words is refused.
+- Every section listed in STRUCTURE is present once, in the given order, with its required block types and a word count inside its range; the total word count is inside the total range. A "teaching" section of fewer than ${teachingFloor} words is refused, and so is a lesson of fewer than ${Math.ceil(FAR_UNDER * LESSON_WORDS.min)} words in all.
+- No block is an exam_tip. A check_understanding block stands only in "practice". A takeaway outside "summary", or a worked_example outside "worked-example", is flagged.
 - "practice" has ${L.practice.min} to ${L.practice.max} check_understanding blocks.
 - Every block has exactly its fields, within its limits; no text contains < or >; every journal entry balances.
 - "outcomesCovered" lists exactly the outcome ids given for this lesson in COURSE.
 - "termsDefined" lists exactly the NEW TERMS given for this lesson, and each has exactly one definition block, with the term written as given. There is no other definition block: a term from TERMS ALREADY TAUGHT is used, never defined again.
-- The worked example names the running case.
+- The worked example names the running case. A figure of the running case that the example gives with another number, and never with the case's own, is flagged.
 - "where-we-are" names the previous lesson's title (when there is one) and "whats-next" names the next lesson's title (when there is one), in words only.
 ${hasSources
-    ? `- Every source you rely on is cited, in the sections before "sources-used", as its id in square brackets, like [s1]. Two sources at one place are written [s1][s2] — never [s1, s2], (s1) or [S1]. The teaching cites at least one source.
+    ? `- Every source you rely on is cited, in the sections before "sources-used", as its id in square brackets, like [s1]. Two sources at one place are written [s1][s2] — never [s1, s2], (s1), [S1], [S 1] or a range [s1]-[s3]. The teaching cites at least one source.
 - "sourcesCited" lists exactly the ids cited in those sections, at most ${L.cited}; "sources-used" has one paragraph for each of them, each starting with its id in square brackets. No id is cited that is not in SOURCES.
 - Never copy a source: no run of ${L.copiedRunWords} words (or the whole of a shorter passage) may be the same as a source's passage, and no more than a quarter of a passage may be repeated in pieces. A run of ${L.flaggedRunWords} words is flagged.`
     : '- SOURCES gives none: "sourcesCited" is an empty list, nothing is cited, and there is no "sources-used" section.'}
@@ -137,7 +159,7 @@ export const COURSE_LESSON: Blueprint = {
     { id: 'whats-next', title: 'What\'s next', purpose: 'One or two sentences naming the next lesson and why it follows. The last lesson says what the learner can now do.', minWords: 15, maxWords: 80, requiredBlockTypes: ['paragraph'], optional: false },
     { id: 'sources-used', title: 'Sources used', purpose: 'One short paragraph for each cited source: it starts with the source id in square brackets, then says in a few words what the lesson took from it.', minWords: 5, maxWords: 250, requiredBlockTypes: ['paragraph'], optional: true },
   ],
-  totalWords: { min: 700, max: 2200 },
+  totalWords: { min: LESSON_WORDS.min, max: LESSON_WORDS.max },
   rules: [
     'This is ONE lesson of ONE journey. Use what the earlier lessons taught without teaching it again; never use an idea that no earlier lesson and not this lesson has taught.',
     'Teach only this lesson\'s aim and outcomes. Do not run ahead into what a later lesson will teach.',

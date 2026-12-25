@@ -3,6 +3,7 @@
 // word of the answer, never checks facts (owner decision D335) and never
 // throws.
 import { DESIGN_LIMITS } from './blueprints/course-design'
+import { LESSON_TEACHING_FLOOR } from './blueprints/course-lesson'
 import { blueprintFor, sectionsFor } from './blueprints/index'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { blocksToText, countWords, describePath, isRecord, validateBlocks } from './blocks'
@@ -211,12 +212,13 @@ function checkDocument(r: Report, doc: Record<string, unknown>, compiled: Compil
   const choice = blueprintFor(compiled.brief.contentType)
   const expected = sectionsFor(choice)
   const related = compiled.brief.relatedNotes ?? []
+  const what = root === 'lesson' ? 'The lesson' : 'The document'
   for (const key of Object.keys(doc)) {
-    if (key !== 'sections') r.error('structure.sections', `The document has an unexpected field "${key.slice(0, 40)}".`, root)
+    if (key !== 'sections') r.error('structure.sections', `${what} has an unexpected field "${key.slice(0, 40)}".`, root)
   }
   const sections = doc.sections
   if (!Array.isArray(sections)) {
-    r.error('structure.sections', 'The document needs a list of sections.', `${root}.sections`)
+    r.error('structure.sections', `${what} needs a list of sections.`, `${root}.sections`)
     return result
   }
   result.sections = sections.length
@@ -250,7 +252,9 @@ function checkDocument(r: Report, doc: Record<string, unknown>, compiled: Compil
     for (const type of spec.requiredBlockTypes) {
       if (types.indexOf(type) < 0) r.error('blocks.required', `Section "${spec.id}" needs at least one ${type} block.`, path)
     }
-    if (words < spec.minWords || words > spec.maxWords) {
+    // A lesson's teaching under its floor is refused by the lesson's own check: one finding, not two.
+    const refusedBelow = root === 'lesson' && spec.id === 'teaching' && words < LESSON_TEACHING_FLOOR
+    if (!refusedBelow && (words < spec.minWords || words > spec.maxWords)) {
       r.warn('words.section', `Section "${spec.id}" has ${words} words; it should have ${spec.minWords} to ${spec.maxWords}.`, path)
     }
     if (spec.id === 'related-notes') {
@@ -274,10 +278,11 @@ function checkDocument(r: Report, doc: Record<string, unknown>, compiled: Compil
 }
 
 function checkTotalWords(r: Report, words: number, range: { min: number; max: number }, path: string): void {
+  const what = path === 'lesson' ? 'The lesson' : 'The content'
   if (words < FAR_UNDER * range.min || words > FAR_OVER * range.max) {
-    r.error('words.total', `The content has ${words} words, far outside the ${range.min} to ${range.max} words asked for.`, path)
+    r.error('words.total', `${what} has ${words} words, far outside the ${range.min} to ${range.max} words asked for.`, path)
   } else if (words < range.min || words > range.max) {
-    r.warn('words.total', `The content has ${words} words; it should have ${range.min} to ${range.max}.`, path)
+    r.warn('words.total', `${what} has ${words} words; it should have ${range.min} to ${range.max}.`, path)
   }
 }
 

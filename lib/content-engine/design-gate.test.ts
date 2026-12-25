@@ -91,7 +91,14 @@ describe('course design prompt', () => {
   it('speaks as a course designer, in plain text, with the design self-check and no block guide', () => {
     expect(DESIGN.text).toContain('A senior instructional designer')
     expect(DESIGN.text).toContain('A course design uses plain text fields only (no blocks).')
-    expect(DESIGN.text).toContain('"buildsOn" names only EARLIER lessons, and every lesson after l1 names at least one.')
+    expect(DESIGN.text).toContain('"buildsOn" names only EARLIER lessons. A lesson after l1 that names none is flagged, and so is a course where most lessons build on none of the three lessons before them.')
+    // FINDINGS NZZZZZZL (N9, N10, N11, A11): the self-check says what is flagged and what is refused, with the gate's own numbers.
+    expect(DESIGN.text).toContain('The whole design should have 300 to 6,000 words: outside that range it is flagged, and under 240 or over 7,500 it is refused.')
+    expect(DESIGN.text).toContain('a lesson that introduces more than 4 new terms.')
+    expect(DESIGN.text).toContain("(a lesson's search phrase may be the same as its own title)")
+    expect(DESIGN.text).toContain('a design where no example names it is refused, and one where fewer than half do is flagged.')
+    expect(DESIGN.text).toContain('The running case may hold an amount of its own ("Tax charge for the year: 12,000"), never the rate or the rule behind it.')
+    expect(DESIGN.text).toContain('or after an opening such as "to", "be able to" or "the learner will"')
     expect(DESIGN.text).toContain('Every text is plain text with no marks at all. Never write an internal path or a web link.')
     expect(DESIGN.text).not.toContain('Every block is one JSON object')
     expect(DESIGN.text).toContain('SOURCE NOTE\nNo source note: write from the topic.')
@@ -187,5 +194,18 @@ describe('course design gate: one fault each', () => {
   it('compares titles, phrases and terms without case, punctuation or extra spaces', () => {
     expect(designKey('  The  Operating-Cycle!  ')).toBe('the operating cycle')
     expect(designKey('Cash, conversion; cycle')).toBe(designKey('cash conversion cycle'))
+  })
+})
+
+// FINDINGS NZZZZZZL (V2): the marks of more scripts and the emoji are separators; letters of every script are kept.
+describe('designKey: more separators', () => {
+  it.each<[string, string]>([
+    ['\u0645\u0627\u0644\u060c \u0646\u0642\u062f\u061f', '\u0645\u0627\u0644 \u0646\u0642\u062f'],
+    ['\u0928\u0915\u0926\u0964 \u092a\u0942\u0902\u091c\u0940\u0965', '\u0928\u0915\u0926 \u092a\u0942\u0902\u091c\u0940'],
+    ['Cash \ud83d\udcb0 flow \ud83d\ude80!', 'cash flow'],
+    ['\ud83d\udcb0\ud83d\ude80', ''],
+    ['Inventory days', 'inventory days'],
+  ])('reads "%s" as "%s"', (text, key) => {
+    expect(designKey(text)).toBe(key)
   })
 })

@@ -2,9 +2,9 @@
 // returns the findings instead; nothing here throws.
 import { blueprintFor } from './blueprints/index'
 import { isRecord } from './blocks'
-import { COURSE_SIZE_IDS } from './blueprints/course-design'
+import { COURSE_SIZE_IDS, DESIGN_LIMITS } from './blueprints/course-design'
 import { LESSON_LIMITS } from './blueprints/course-lesson'
-import { designKey } from './design-gate'
+import { designKey, twinKey } from './design-gate'
 import { VIDEO_LENGTH_IDS } from './blueprints/lesson-script'
 import { ETICPA_LEVELS, ETICPA_MODULES } from './packs/jurisdictions'
 import {
@@ -19,7 +19,7 @@ import {
 
 const BRIEF_FIELDS = [
   'contentType', 'topic', 'level', 'subject', 'jurisdiction', 'difficulty', 'eticpa', 'source',
-  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources',
+  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources', 'courseBrief',
 ]
 
 // S-1d: the admin Subjects list's limits (lib/subjects-rules.ts SUBJECT_LIMITS; a test keeps them the same).
@@ -194,12 +194,29 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
   const exact = (v: unknown, keys: string): v is Record<string, unknown> => isRecord(v) && Object.keys(v).sort().join(',') === keys
   const neighbour = (v: unknown) => v === null || (exact(v, 'aim,title') && isText(v.title, K.titleChars) && isText(v.aim, K.aimChars))
   for (const field of ['course', 'taught', 'earlier', 'sources'] as const) {
-    if (field in value && !isLesson) fail(field, `Only a course lesson takes "${field}".`)
+    if (field === 'sources' && isDesign) continue
+    if (field in value && !isLesson) fail(field, field === 'sources' ? 'Only a course lesson and a course design take "sources".' : `Only a course lesson takes "${field}".`)
+  }
+  // The planner (B2): a design may be given its research pack (the lesson's shape and limits) and the words of the person who asked for the course.
+  if (isDesign && 'sources' in value) {
+    const s = value.sources
+    const good = Array.isArray(s) && s.length >= 1 && s.length <= K.sources &&
+      s.every((x, i) => exact(x, 'id,passage,publisher,readOn,title') && x.id === `s${i + 1}` && isText(x.title, K.sourceTitleChars) &&
+        isText(x.publisher, K.sourcePublisherChars) && isIsoDate(x.readOn) && isText(x.passage, K.sourcePassageChars))
+    if (!good) fail('sources', `The sources must be a list of 1 to ${K.sources}, ids s1, s2, … in order, each with a title, a publisher, the date it was read (YYYY-MM-DD) and a passage of up to ${K.sourcePassageChars} characters.`)
+  }
+  if ('courseBrief' in value) {
+    const b = value.courseBrief
+    if (!isDesign) fail('courseBrief', 'Only a course design takes "courseBrief".')
+    else if (!(exact(b, 'aim,audience') && isText(b.audience, DESIGN_LIMITS.audienceChars) && isText(b.aim, DESIGN_LIMITS.audienceChars))) {
+      fail('courseBrief', `The course brief needs exactly an audience and an aim, each of 1 to ${DESIGN_LIMITS.audienceChars} characters.`)
+    }
   }
   if (isLesson) {
     const c = value.course
-    const ok = exact(c, 'aim,example,introduces,lessonId,lessonTitle,next,outcomes,previous,runningCase,title') &&
-      isText(c.title, K.courseTitleChars) && typeof c.lessonId === 'string' && /^l[1-9][0-9]?$/.test(c.lessonId) &&
+    const ok = exact(c, 'aim,audience,example,introduces,lessonId,lessonTitle,next,outcomes,prerequisites,previous,runningCase,title') &&
+      isText(c.title, K.courseTitleChars) && isText(c.audience, K.audienceChars) &&
+      Array.isArray(c.prerequisites) && c.prerequisites.length <= K.prerequisites && c.prerequisites.every(t => isText(t, K.prerequisiteChars)) && typeof c.lessonId === 'string' && /^l[1-9][0-9]?$/.test(c.lessonId) &&
       isText(c.lessonTitle, K.titleChars) && isText(c.aim, K.aimChars) && isText(c.example, K.exampleChars) &&
       Array.isArray(c.outcomes) && c.outcomes.length >= K.outcomes.min && c.outcomes.length <= K.outcomes.max &&
       c.outcomes.every(o => exact(o, 'id,text') && typeof o.id === 'string' && /^o[1-9][0-9]?$/.test(o.id) && isText(o.text, K.outcomeChars)) &&
@@ -210,7 +227,7 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
       c.runningCase.figures.every(f => exact(f, 'label,value') && isText(f.label, K.figureLabelChars) && isText(f.value, K.figureValueChars)) &&
       neighbour(c.previous) && neighbour(c.next)
     if (!('course' in value)) fail('course', 'A course lesson needs its course: the lesson, its outcomes, the running case and its neighbours.')
-    else if (!ok) fail('course', 'The course part needs exactly title, lessonId, lessonTitle, aim, outcomes, introduces, example, runningCase, previous and next, each within its limit.')
+    else if (!ok) fail('course', 'The course part needs exactly title, audience, prerequisites, lessonId, lessonTitle, aim, outcomes, introduces, example, runningCase, previous and next, each within its limit.')
     if ('taught' in value) {
       const t = value.taught
       const good = Array.isArray(t) && t.length <= K.taught && t.every(x => exact(x, 'lesson,term') && isText(x.term, K.termChars) && typeof x.lesson === 'string' && /^l[1-9][0-9]?$/.test(x.lesson))
@@ -239,6 +256,13 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
       if (taught.some(t => lessonNo(t.lesson) >= own)) fail('taught', `The terms already taught must come from lessons before ${c.lessonId}.`)
       const again = taught.find(t => typeof t.term === 'string' && fresh.indexOf(designKey(t.term)) >= 0)
       if (again) fail('course', `The new term "${String(again.term).slice(0, 60)}" is also in the terms already taught; a term is new once.`)
+      // The gate's twin fold: a new term that differs from a taught one only by a final "s" is the same term written another way.
+      const freshTwins = fresh.map(twinKey)
+      const twin = again ? undefined : taught.find(t => typeof t.term === 'string' && freshTwins.indexOf(twinKey(designKey(t.term))) >= 0)
+      if (twin) {
+        const mine = (c.introduces as string[])[freshTwins.indexOf(twinKey(designKey(String(twin.term))))]
+        fail('course', `The new term "${mine.slice(0, 60)}" and the taught term "${String(twin.term).slice(0, 60)}" differ only by a final "s"; write a term one way.`)
+      }
       const earlier = Array.isArray(value.earlier) ? value.earlier.filter(isRecord) : []
       if (earlier.some(e => lessonNo(e.lesson) >= own)) fail('earlier', `The earlier lessons must be lessons before ${c.lessonId}.`)
     }
