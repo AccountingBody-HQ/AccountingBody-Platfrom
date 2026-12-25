@@ -599,6 +599,10 @@ const addQuestion = (body: Row = completeQuestion) => async () =>
 const courseAction = (body: Row) => async () =>
   (await api('courses/[courseId]/route.ts')).PATCH(request('PATCH', `courses/${ID}`, body), { params: Promise.resolve({ courseId: ID }) })
 
+// Release A1: every course editor action first reads the course row, to
+// refuse a planned course before any other request (lib/course-kinds.ts).
+const KIND_READ = 'GET courses'
+
 const chapterRow = { id: CHAPTER, chapter_order: 2 }
 const lessonRow = { id: LESSON }
 
@@ -637,7 +641,7 @@ describe.each<NextPositionCase>([
     name: 'chapter add',
     call: courseAction({ action: 'add_chapter' }),
     rows: {},
-    reads: [],
+    reads: [KIND_READ],
     table: 'course_chapters',
     last: { chapter_order: 3 },
     field: 'chapter_order',
@@ -646,7 +650,7 @@ describe.each<NextPositionCase>([
     name: 'lesson add',
     call: courseAction({ action: 'add_lesson', chapterId: CHAPTER, title: 'Lesson' }),
     rows: { course_chapters: [chapterRow] },
-    reads: ['GET course_chapters'],
+    reads: [KIND_READ, 'GET course_chapters'],
     table: 'course_lessons',
     last: { lesson_order: 5 },
     field: 'lesson_order',
@@ -655,7 +659,7 @@ describe.each<NextPositionCase>([
     name: 'article link add',
     call: courseAction({ action: 'add_article', lessonId: LESSON, articleId: ARTICLE }),
     rows: { course_lessons: [lessonRow] },
-    reads: ['GET course_lessons'],
+    reads: [KIND_READ, 'GET course_lessons'],
     table: 'course_lesson_articles',
     last: { article_order: 2 },
     field: 'article_order',
@@ -781,14 +785,14 @@ describe.each<CourseCheckCase>([
     network.rows = rows
     const result = await answer(courseAction(body))
     expect(result.status).toBe(200)
-    expect(result.requests).toEqual([`GET ${table}`, ...writes])
+    expect(result.requests).toEqual([KIND_READ, `GET ${table}`, ...writes])
   })
 
   it('keeps the not found answer for an item that is not in the course', async () => {
     expect(await answer(courseAction(body))).toEqual({
       status: 404,
       body: notFound,
-      requests: [`GET ${table}`],
+      requests: [KIND_READ, `GET ${table}`],
       elapsed: 0,
     })
   })
@@ -799,7 +803,7 @@ describe.each<CourseCheckCase>([
     expect(await answer(courseAction(body))).toEqual({
       status: 500,
       body: COURSE_CHECK_FAILED,
-      requests: [`GET ${table}`],
+      requests: [KIND_READ, `GET ${table}`],
       elapsed: how === 'never' ? LIMIT_MS : 0,
     })
   })
@@ -809,7 +813,7 @@ describe.each<ListCheckCase>([
   {
     name: 'chapter reorder',
     body: { action: 'reorder_chapters', orderedIds: [CHAPTER, OTHER_CHAPTER] },
-    before: [],
+    before: [KIND_READ],
     rows: {},
     table: 'course_chapters',
     owned: [{ id: CHAPTER }, { id: OTHER_CHAPTER }],
@@ -818,7 +822,7 @@ describe.each<ListCheckCase>([
   {
     name: 'lesson reorder',
     body: { action: 'reorder_lessons', chapterId: CHAPTER, orderedIds: [LESSON, OTHER_LESSON] },
-    before: ['GET course_chapters'],
+    before: [KIND_READ, 'GET course_chapters'],
     rows: { course_chapters: [chapterRow] },
     table: 'course_lessons',
     owned: [{ id: LESSON }, { id: OTHER_LESSON }],

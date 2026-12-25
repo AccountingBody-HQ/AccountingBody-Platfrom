@@ -9,8 +9,10 @@ import { SITE_CODE_MAP } from '@/lib/site-codes'
 import { checkRead } from '@/lib/db-check'
 import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
+import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isPlannedCourse } from '@/lib/course-kinds'
 import {
   DELETE_FAILED,
+  dropBinCopy,
   errorCode,
   keepCopyBeforeDelete,
   snapshotChapter,
@@ -224,6 +226,17 @@ export async function PATCH(
   }
 
   const action = body.action as string | undefined
+
+  // A planned course is built by the course system: no action here changes
+  // it. The whole row is read so the check also works on a database that has
+  // no `kind` column yet. A failed read stops before any write.
+  const kindRead = checkRead(
+    await supabase.from('courses').select('*').eq('id', courseId).maybeSingle(),
+    'course kind check',
+  )
+  if (!kindRead.ok) return courseCheckFailed()
+  if (isPlannedCourse(kindRead.data))
+    return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.plannedCourse }, { status: 409 })
 
   // ── update_metadata ──────────────────────────────────────────────────────
   if (action === 'update_metadata') {
@@ -682,6 +695,13 @@ export async function DELETE(
       .delete()
       .eq('id', courseId)
 
+    if (error && errorCode(error) === TIE_REFUSED) {
+      // The course has a course design: the database keeps both. The copy
+      // just kept is removed again, because nothing was deleted.
+      console.error('courses/[courseId] delete course refused', TIE_REFUSED)
+      await dropBinCopy(supabase, kept.binId)
+      return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.courseHasDesign }, { status: 409 })
+    }
     if (error) return deleteFailed('delete course', error)
     refreshCourseCaches()
     return NextResponse.json({ success: true, binId: kept.binId })

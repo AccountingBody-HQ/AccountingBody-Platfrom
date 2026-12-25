@@ -20,6 +20,7 @@ import { checkRead } from '@/lib/db-check'
 import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { errorCode, moveToBin, snapshotCourse } from '@/lib/recycle-bin'
+import { COURSE_SYSTEM_MESSAGES, isPlannedCourse } from '@/lib/course-kinds'
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -224,6 +225,9 @@ async function updateCourse(supabase: SupabaseClient, courseId: string, slug: st
   if (!snapshot.ok) return fail(SAVE_MESSAGES.readFailed, 500)
   if (!snapshot.found) return fail(SAVE_MESSAGES.notFound, 404)
   const before = snapshot.row
+  // A planned course is built by the course system: this save would write its
+  // chapters and lessons again, so it is refused before the copy and any write.
+  if (isPlannedCourse(before)) return fail(COURSE_SYSTEM_MESSAGES.plannedCourse, 409)
   if (before.slug !== slug) return fail(SAVE_MESSAGES.slugChanged, 409)
 
   const kept = new Map<string, Row>()
