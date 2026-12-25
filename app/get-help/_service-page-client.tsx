@@ -8,13 +8,14 @@ import Link from 'next/link'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { useFormIds, useFocusOnShow } from '@/lib/form-a11y'
 import PrivacyNote from '@/components/PrivacyNote'
-import { services, allServices } from './_services-data'
-
-const INTRODUCTION_NOTE = 'Accounting Body introduces you to independent professionals. We do not provide accountancy, audit, tax or other professional advice or services, and we do not supervise or check the work of the professionals we introduce. Your agreement is with the professional, who alone is responsible for the work and the fee. Professionals confirm their qualifications and registrations to us when they join and each year. A professional you engage may pay us a commission for the introduction; they must tell you about it in writing before you engage them. We pass your details on only with your agreement.'
+import IntroductionConsent from '@/components/IntroductionConsent'
+import { consentFields } from '@/lib/consent-rules'
+import { services, allServices, serviceForSite } from './_services-data'
 
 export default function ServicePageClient({ params, isEthioTax = false }: { params: { slug: string }, isEthioTax?: boolean }) {
-  const service = services[params.slug]
-  if (!service) notFound()
+  const listed = services[params.slug]
+  if (!listed) notFound()
+  const service = serviceForSite(listed, isEthioTax)
   const delivered = service.model === 'deliver'
 
   const [form, setForm] = useState({
@@ -25,21 +26,39 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
   const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success')
   const personCheck = useRef<PersonCheckHandle>(null)
   const [personCheckToken, setPersonCheckToken] = useState('')
+  // The two confirmations asked before an introduction (not asked for our own services).
+  const [consentRead, setConsentRead] = useState(false)
+  const [consentShare, setConsentShare] = useState(false)
+  const [consentMissing, setConsentMissing] = useState(false)
+  const consentMissingLine = useRef<HTMLParagraphElement>(null)
+  const [serverSentence, setServerSentence] = useState('')
 
   const brandColor = isEthioTax ? '#0f2d1e' : '#0C1A3D'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!delivered && !(consentRead && consentShare)) {
+      setConsentMissing(true)
+      requestAnimationFrame(() => consentMissingLine.current?.focus())
+      return
+    }
+    setConsentMissing(false)
+    setServerSentence('')
     setStatus('loading')
     try {
       const res = await fetch('/api/help-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, 'cf-turnstile-response': personCheckToken }),
+        body: JSON.stringify({ ...form, ...(delivered ? {} : consentFields(consentRead, consentShare)), 'cf-turnstile-response': personCheckToken }),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'Something went wrong')
+      if (!res.ok) {
+        if (typeof json.error === 'string') setServerSentence(json.error)
+        throw new Error('help request refused')
+      }
       setStatus('success')
+      setConsentRead(false)
+      setConsentShare(false)
       setForm({ name: '', email: '', phone: '', service_type: service.name, message: '', _h: '' })
       personCheck.current?.reset()
     } catch (err) {
@@ -169,19 +188,25 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
                     className="w-full border border-slate-200 rounded-lg px-4 py-2.5 text-sm text-navy-950 focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent transition-all resize-none"
                     placeholder={delivered ? 'Please describe your situation, the scope of work required, and any relevant deadlines or countries...' : 'Please describe your situation, what you need help with, and any relevant deadlines or countries...'} />
                 </div>
+                {!delivered && (
+                  <IntroductionConsent ref={consentMissingLine} isEthioTax={isEthioTax} read={consentRead} share={consentShare}
+                    onRead={setConsentRead} onShare={setConsentShare} missing={consentMissing} />
+                )}
                 {status === 'error' && (
-                  <p role="alert" className="text-red-600 text-sm">Something went wrong. Please try again or contact us directly.</p>
+                  <p role="alert" className="text-red-600 text-sm">{serverSentence || 'Something went wrong. Please try again or contact us directly.'}</p>
                 )}
                 <button type="submit" disabled={status === 'loading'}
                   className="w-full h-12 rounded-lg bg-navy-950 text-white font-semibold text-sm hover:bg-navy-900 transition-colors disabled:opacity-50 shadow-sm">
-                  {status === 'loading' ? 'Submitting...' : 'Submit Service Brief →'}
+                  {status === 'loading' ? 'Submitting...' : delivered ? 'Submit Service Brief →' : 'Send My Request →'}
                 </button>
                 {/* Honeypot — hidden from real users, bots fill it */}
                 <input type="text" value={form._h} onChange={(e) => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
-                <p className="text-xs text-slate-400 text-center">
-                  {delivered ? 'Delivered by Accounting Body through our own in-country entity, under a signed agreement. No work starts before you have signed it.' : INTRODUCTION_NOTE}
-                </p>
+                {delivered && (
+                  <p className="text-xs text-slate-400 text-center">
+                    Delivered by {isEthioTax ? 'EthioTax' : 'Accounting Body'} through our own in-country entity, under a signed agreement. No work starts before you have signed it.
+                  </p>
+                )}
                 <PrivacyNote />
               </form>
             )}

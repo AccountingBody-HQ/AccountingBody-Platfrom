@@ -143,6 +143,19 @@ export const services: Record<string, {
   },
 }
 
+const SITE_NAME = 'Accounting Body'
+
+/**
+ * A service's texts as the site shows them. On EthioTax the page names the site itself, so the page the server
+ * sends and the page the browser wakes up with hold the same words. The service's name is never changed: the
+ * form sends it.
+ */
+export function serviceForSite<T extends { tagline: string; intro: string; bullets: string[]; whoFor: string }>(service: T, isEthioTax: boolean): T {
+  if (!isEthioTax) return service
+  const named = (text: string) => text.split(SITE_NAME).join('EthioTax')
+  return { ...service, tagline: named(service.tagline), intro: named(service.intro), bullets: service.bullets.map(named), whoFor: named(service.whoFor) }
+}
+
 export const allServices = [
   { name: 'Tax Advice', slug: 'tax-advice' },
   { name: 'Bookkeeping', slug: 'bookkeeping' },

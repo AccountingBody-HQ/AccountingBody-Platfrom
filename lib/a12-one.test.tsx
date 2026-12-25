@@ -138,13 +138,13 @@ const sha16 = (s: string) => createHash('sha256').update(s).digest('hex').slice(
 describe('A1-2 the terms a member accepts', () => {
   it('each document is the company\'s own, to the letter (the fingerprint of its whole text)', () => {
     expect([MEMBERSHIP_TERMS.title, MEMBERSHIP_TERMS.version, MEMBERSHIP_TERMS.date])
-      .toStrictEqual(['Accounting Body Network — Membership Terms', '1.0', '22 December 2026'])
+      .toStrictEqual(['Accounting Body Network — Membership Terms', '1.1', '25 December 2026'])
     expect([INTRODUCTION_TERMS.title, INTRODUCTION_TERMS.version, INTRODUCTION_TERMS.date])
-      .toStrictEqual(['Accounting Body Network — Introduction and Commission Terms', '1.1', '22 December 2026'])
+      .toStrictEqual(['Accounting Body Network — Introduction and Commission Terms', '1.2', '25 December 2026'])
     expect([sha16(termsText(MEMBERSHIP_TERMS)), termsText(MEMBERSHIP_TERMS).length, MEMBERSHIP_TERMS.sections.length])
-      .toStrictEqual(['43118174bd332b57', 7066, 10])
+      .toStrictEqual(['3f37c87c9c8f8d8b', 7630, 10])
     expect([sha16(termsText(INTRODUCTION_TERMS)), termsText(INTRODUCTION_TERMS).length, INTRODUCTION_TERMS.sections.length])
-      .toStrictEqual(['5711ad4b3297fbfc', 4628, 7])
+      .toStrictEqual(['8ef1ee3d9e201328', 4862, 7])
     expect(NETWORK_TERMS.map(termsAddress)).toStrictEqual(['/firms-freelancers/membership-terms', '/firms-freelancers/introduction-terms'])
   })
 

@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { ADMIN_COLORS } from '@/lib/admin-theme'
 import { MATCH_LIMIT, MATCH_WORDS, isOwnService, matchMembers, requestFacts, type MemberRow } from '@/lib/network-match'
 import { londonDay } from '@/lib/network-verification'
+import { consentAdminLine } from '@/lib/consent-rules'
 
 export const dynamic = 'force-dynamic'
 
@@ -83,9 +84,10 @@ export default async function SubmissionsPage({
 
   const helpCsvRows = helpRequests.map((r: any) => [
     r.name ?? '', r.email ?? '', r.phone ?? '', r.service_type ?? '',
-    r.status ?? '', (r.message ?? '').split('\n').join(' '), r.created_at ?? ''
+    r.status ?? '', (r.message ?? '').split('\n').join(' '), r.created_at ?? '',
+    r.consent_read ?? '', r.consent_share ?? '', r.consent_at ?? '', r.consent_code ?? ''
   ].map(csvCell).join(',')).join('\n')
-  const helpCsvContent = 'name,email,phone,service_type,status,message,created_at\n' + helpCsvRows
+  const helpCsvContent = 'name,email,phone,service_type,status,message,created_at,consent_read,consent_share,consent_at,consent_code\n' + helpCsvRows
 
   const contactCsvRows = contactSubmissions.map((r: any) => [
     r.name ?? r.full_name ?? '', r.email ?? '', r.subject ?? '', r.status ?? '',
@@ -182,6 +184,7 @@ export default async function SubmissionsPage({
             {helpRequests.map((item: any) => {
               const asked = requestFacts(item.message)
               const matches = network.failed || isOwnService(item.service_type) ? null : matchMembers(item.service_type, network.members, today)
+              const consent = consentAdminLine(item)
               return (
                 <div key={item.id} className="px-6 py-4 hover:bg-white/[0.01] transition-colors">
                   <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -205,6 +208,11 @@ export default async function SubmissionsPage({
                       </div>
                       {asked.text && (
                         <p className="text-sm leading-relaxed" style={{ color: '#64748b' }}>{asked.text}</p>
+                      )}
+                      {/* The consent release: did the customer give both confirmations? (introductions only) */}
+                      {consent && (
+                        <p className="mt-3 text-xs font-semibold" data-consent={consent.recorded ? 'recorded' : 'none'}
+                          style={{ color: consent.recorded ? ADMIN_COLORS.info : ADMIN_COLORS.warning }}>{consent.text}</p>
                       )}
                       {/* VP-2: who in the network offers this service (admin only) */}
                       <div className="mt-3" data-match={item.id}>

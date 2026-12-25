@@ -94,6 +94,7 @@ export async function GET() {
     url('/terms',                                  0.3,  'yearly'),
     url('/firms-freelancers/membership-terms',     0.3,  'yearly'),
     url('/firms-freelancers/introduction-terms',   0.3,  'yearly'),
+    url('/get-help/introduction-terms',            0.3,  'yearly'),
   ]
 
   const supabase = getServerSupabase('publicRead')

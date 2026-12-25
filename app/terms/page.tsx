@@ -3,6 +3,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { headers } from 'next/headers'
 import { canonicalMetadata } from '@/lib/canonical'
+import { LegalText } from '@/components/NetworkTermsPage'
+import { ET_OPERATOR_SENTENCE, ET_OPERATOR_SHOWN } from '@/lib/et-operator'
 
 // The brand comes from the x-et-platform header, as on the privacy policy.
 async function termsBrand() {
@@ -19,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { platformName } = await termsBrand()
   return {
     title: 'Terms of Service',
-    description: `The terms and conditions governing your use of ${platformName}. Last updated November 2026.`,
+    description: `The terms and conditions governing your use of ${platformName}. Last updated December 2026.`,
     ...(await canonicalMetadata('/terms')),
   }
 }
@@ -34,7 +36,7 @@ function termsSections(platformName: string, platformUrl: string, isEthioTax: bo
       body: [
         `By accessing or using ${platformUrl} ("the Site"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, please do not use the Site.`,
         'These Terms apply to everyone who visits or uses the Site, including job seekers, employers and firms who send us their details. We may update these Terms at any time. Continued use of the Site after changes means you accept the updated Terms.',
-        ...(isEthioTax ? [] : ['The Site is run by Accounting Body Ltd, a company registered in England and Wales (company number 17014642). Registered office: 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom.']),
+        ...(isEthioTax ? (ET_OPERATOR_SHOWN ? [ET_OPERATOR_SENTENCE] : []) : ['The Site is run by Accounting Body Ltd, a company registered in England and Wales (company number 17014642). Registered office: 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom.']),
       ],
     },
     {
@@ -100,11 +102,19 @@ function termsSections(platformName: string, platformUrl: string, isEthioTax: bo
       ],
     },
     {
+      id: 'introductions',
+      title: '10. Introductions and our own services',
+      body: [
+        'When you ask us to introduce you to a professional through Get Help, the Customer Introduction Terms apply. We introduce only: your agreement is with the professional, and we do not provide accountancy, audit, tax or other professional advice or services.',
+        'Payroll, Employer of Record, company set-up and recruitment are services we deliver ourselves, each under its own agreement. Nothing starts before that agreement is signed.',
+      ],
+    },
+    {
       id: 'contact',
-      title: '10. Contact',
+      title: '11. Contact',
       body: [
         `If you have any questions about these Terms, please use our contact form at ${platformUrl}/contact.`,
-        'These Terms were last updated in November 2026.',
+        'These Terms were last updated in December 2026.',
       ],
     },
   ]
@@ -123,7 +133,7 @@ export default async function TermsPage() {
         <div className="container-site relative z-10">
           <span className="eyebrow text-gold-400 mb-4 block">Legal</span>
           <h1 className="font-display text-white mb-3 leading-tight">Terms of Service</h1>
-          <p className="text-white/70 text-sm">Last updated: November 2026</p>
+          <p className="text-white/70 text-sm">Last updated: December 2026</p>
         </div>
       </section>
 
@@ -159,7 +169,7 @@ export default async function TermsPage() {
                     <h2 className="font-display text-xl text-navy-950 mb-4">{s.title}</h2>
                     <div className="space-y-3">
                       {s.body.map((para, i) => (
-                        <p key={i} className="text-slate-500 leading-relaxed text-sm">{para}</p>
+                        <p key={i} className="text-slate-500 leading-relaxed text-sm">{para === ET_OPERATOR_SENTENCE ? <LegalText text={para} /> : para}</p>
                       ))}
                     </div>
                   </div>

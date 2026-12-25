@@ -136,7 +136,7 @@ describe('Accounting Body /llms.txt', () => {
     expect(headings(text)).toEqual(['# Accounting Body', '## Study by qualification', '## Practice questions', '## Mock exams', '## Free courses',
       '## Dictionary', '## Calculators', '## Jobs', '## Firms and freelancers', '## Get help', '## About and contact', '## Optional'])
     const paths = links(text).map(([, url]) => url)
-    expect(paths).toHaveLength(37) // W3-4: /glossary left out (it forwards to /dictionary); A1-2: + the Contributor Network and the Membership Terms
+    expect(paths).toHaveLength(38) // the consent release: + the customer's Introduction Terms; W3-4: /glossary left out (it forwards to /dictionary); A1-2: + the Contributor Network and the Membership Terms
     for (const url of paths) {
       expect(url.startsWith('https://accountingbody.com/')).toBe(true)
       const path = url.slice('https://accountingbody.com'.length)
@@ -147,7 +147,9 @@ describe('Accounting Body /llms.txt', () => {
     expect(text).toContain('- [Practice questions](https://accountingbody.com/practice-questions): 181 free question sets with instant marking and explanations')
     expect(text).toContain('- [Free courses](https://accountingbody.com/free-courses): 7 structured courses, 103 lessons, no registration')
     // EthioTax-owned pages are in EthioTax's file only.
-    expect(text).not.toMatch(/ethiotax\.com|\/faq\)|\/how-it-works\)|\/get-help\/|eticpa/i)
+    // (The customer's Introduction Terms are a document of both sites, not an EthioTax service page.)
+    expect(text).not.toMatch(/ethiotax\.com|\/faq\)|\/how-it-works\)|\/get-help\/(?!introduction-terms\))|eticpa/i)
+    expect(text).toContain('- [Introduction terms](https://accountingbody.com/get-help/introduction-terms): the terms for customers who ask to be introduced to a professional')
     expect(text.split('\n').length).toBeLessThanOrEqual(120)
     expect(text.endsWith('\n')).toBe(true)
   })

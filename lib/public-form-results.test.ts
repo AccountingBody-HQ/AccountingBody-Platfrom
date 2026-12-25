@@ -213,6 +213,8 @@ const helpForm = {
   email: 'ada@example.com',
   service_type: 'Bookkeeping',
   message: 'I need help with my monthly bookkeeping.',
+  // An introduction: the form sends the two confirmations and the wording code (the consent release).
+  consent_read: true, consent_share: true, consent_code: 'INTRO-CONSENT-1.1',
   ...turnstile,
 }
 const jobSeekerForm = {
@@ -360,8 +362,8 @@ describe('help request form', () => {
     expect(result).toEqual({ status: 200, location: null, body: { success: true } })
     expect(writes().map((r) => `${r.method} ${r.table}`)).toEqual(['POST help_requests'])
     expect(mail.sent.map((m) => [m.to, m.subject, m.replyTo])).toEqual([
-      ['info@accountingbody.com', 'New Service Brief — Bookkeeping', 'ada@example.com'],
-      ['ada@example.com', 'We have received your enquiry — Bookkeeping', undefined],
+      ['info@accountingbody.com', 'New Introduction Request — Bookkeeping', 'ada@example.com'],
+      ['ada@example.com', 'We have received your request — Bookkeeping', undefined],
     ])
   })
 

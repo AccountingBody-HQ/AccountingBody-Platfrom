@@ -1,5 +1,5 @@
-// components/NetworkTermsPage.tsx — one of the two documents a member of the network accepts, shown word for
-// word (A1-2; owner decision D953). The words come from lib/network-terms.ts, which a program writes from the
+// components/NetworkTermsPage.tsx — one of the company's documents shown word for word: the two a member of the
+// network accepts (A1-2; owner decision D953) and the customer's Introduction Terms (the consent release). The words come from lib/network-terms.ts, which a program writes from the
 // company's own documents: nothing is added to the text here. Server component; both brands (the company
 // named in clause 1.1 runs both sites). No database read, no device storage.
 //
@@ -8,6 +8,7 @@
 // name must stay. `LegalText` therefore writes the second word in its own element: the reader sees the same words,
 // and no single piece of text holds the pair. lib/tn-one.test.tsx pins it.
 // The page's big heading and the Related link are labels, not terms: they stay plain text (owner decision).
+// The name is also marked translate="no", so a browser's translation cannot alter it.
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { NETWORK_TERMS, termsAddress, termsParts, type TermsDocument } from '@/lib/network-terms'
@@ -22,7 +23,7 @@ export function LegalText({ text }: { text: string }) {
     <>
       {pieces.map((piece, i) => (
         <Fragment key={i}>
-          {i > 0 && <>{NAME_FIRST}<span>{NAME_SECOND}</span></>}
+          {i > 0 && <span translate="no">{NAME_FIRST}<span>{NAME_SECOND}</span></span>}
           {piece}
         </Fragment>
       ))}
@@ -40,8 +41,17 @@ function Paragraph({ text }: { text: string }) {
 
 const sectionId = (heading: string) => 'section-' + heading.split('.')[0]
 
+/** A line under the version of a document that replaces one members have already accepted (Membership Terms 10.1). */
+export const TERMS_REPLACES: Partial<Record<TermsDocument['slug'], string>> = {
+  'membership-terms': 'This version replaces Version 1.0. For members who joined before it was published, it applies from 30 days after we give them written notice.',
+  'introduction-terms': 'This version replaces Version 1.1. For members who joined before it was published, it applies from 30 days after we give them written notice.',
+}
+
 export default function NetworkTermsPage({ doc }: { doc: TermsDocument }) {
-  const other = NETWORK_TERMS.find(d => d.slug !== doc.slug)
+  // The members' two documents point to each other; the customer's document points to Get Help instead.
+  const forMembers = NETWORK_TERMS.some(d => d.slug === doc.slug)
+  const other = forMembers ? NETWORK_TERMS.find(d => d.slug !== doc.slug) : undefined
+  const replaces = TERMS_REPLACES[doc.slug]
   return (
     <>
       <section className="relative overflow-hidden bg-navy-950 py-16 md:py-20">
@@ -53,6 +63,7 @@ export default function NetworkTermsPage({ doc }: { doc: TermsDocument }) {
           <span className="eyebrow text-gold-400 mb-4 block">Legal</span>
           <h1 className="font-display text-white mb-3 leading-tight">{doc.title}</h1>
           <p className="text-white/70 text-sm">Version {doc.version} · {doc.date}</p>
+          {replaces && <p className="text-white/70 text-sm mt-2 max-w-2xl">{replaces}</p>}
         </div>
       </section>
 
@@ -98,7 +109,9 @@ export default function NetworkTermsPage({ doc }: { doc: TermsDocument }) {
         <div className="container-site flex flex-wrap gap-4 text-sm text-slate-500">
           <span className="font-medium text-navy-950">Related:</span>
           {other && <Link href={termsAddress(other)} className="hover:text-navy-700 transition-colors">{other.title}</Link>}
-          <Link href="/firms-freelancers/join" className="hover:text-navy-700 transition-colors">Apply to join our network</Link>
+          {forMembers
+            ? <Link href="/firms-freelancers/join" className="hover:text-navy-700 transition-colors">Apply to join our network</Link>
+            : <Link href="/get-help" className="hover:text-navy-700 transition-colors">Get Help</Link>}
           <Link href="/privacy-policy" className="hover:text-navy-700 transition-colors">Privacy Policy</Link>
           <Link href="/contact" className="hover:text-navy-700 transition-colors">Contact Us</Link>
         </div>
