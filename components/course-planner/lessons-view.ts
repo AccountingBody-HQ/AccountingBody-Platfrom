@@ -1,0 +1,81 @@
+// Pure helpers of the planner's stage 4, the lessons (the lessons release, B3): the request bodies (the exact
+// shapes the server reads) and what a server answer holds. Runs in the browser; nothing here asks the server or
+// keeps anything on the device.
+import type { Block } from '@/lib/content-engine/types'
+import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
+
+export interface LessonRow { key: string; chapter: string; title: string; state: 'written' | 'next' | 'later'; words: number; score: number }
+export interface LessonsView {
+  version: number
+  chapters: { id: string; title: string }[]
+  lessons: LessonRow[]
+  written: number
+  /** A lesson that is being written and can be continued: its record, its key, and whether the platform's AI will be asked again for it. */
+  making: { job: string; key: string; problems: string[]; waits: boolean } | null
+  estimates: { one: string; all: string; most: string }
+}
+export interface LessonText { key: string; title: string; sections: { title: string; blocks: Block[] }[] }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+const text = (value: unknown): string => (typeof value === 'string' ? value : '')
+const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [])
+const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isRecord) : [])
+const whole = (value: unknown): number => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0)
+
+export const lessonBodies = {
+  start: (courseId: string, key: string, again = false) => (again ? { courseId, action: 'start', key, again: true } : { courseId, action: 'start', key }),
+  step: (courseId: string, job: string) => ({ courseId, action: 'step', job }),
+  prompt: (courseId: string, job: string) => ({ courseId, action: 'prompt', job }),
+  answer: (courseId: string, job: string, answer: string) => ({ courseId, action: 'answer', job, text: answer }),
+  cancel: (courseId: string, job: string) => ({ courseId, action: 'cancel', job }),
+  remove: (courseId: string, key: string) => ({ courseId, action: 'remove', key }),
+  clear: (courseId: string, written: number) => ({ courseId, action: 'clear', written }),
+}
+
+export function lessonErrorOf(body: unknown): string {
+  const message = isRecord(body) ? text(body.error) : ''
+  return message === '' || /^Request failed/.test(message) ? W.somethingWrong : message
+}
+
+/** The stage's state as the server gave it; null when the answer is not one (no approved design yet, or an error). */
+export function lessonsOf(body: unknown): LessonsView | null {
+  if (!isRecord(body) || !Array.isArray(body.lessons) || typeof body.version !== 'number') return null
+  const estimates = isRecord(body.estimates) ? body.estimates : {}
+  const making = isRecord(body.making) && text(body.making.job) !== '' ? { job: text(body.making.job), key: text(body.making.key), problems: texts(body.making.problems), waits: body.making.waits === true } : null
+  const lessons = records(body.lessons).map(l => ({ key: text(l.key), chapter: text(l.chapter), title: text(l.title), state: (l.state === 'written' || l.state === 'next' ? l.state : 'later') as LessonRow['state'], words: whole(l.words), score: whole(l.score) }))
+  return { version: body.version, chapters: records(body.chapters).map(c => ({ id: text(c.id), title: text(c.title) })), lessons, written: whole(body.written), making, estimates: { one: text(estimates.one), all: text(estimates.all), most: text(estimates.most) } }
+}
+
+/** The lesson to write next (null when every one is written) and the last written one (null when none is). */
+export function nextLesson(view: LessonsView): LessonRow | null {
+  return view.lessons.find(l => l.state === 'next') ?? null
+}
+export function lastWritten(view: LessonsView): LessonRow | null {
+  return view.written > 0 ? view.lessons[view.written - 1] ?? null : null
+}
+
+export type LessonAnswer =
+  | { kind: 'saved'; number: number; total: number; warnings: string[] }
+  /** Not accepted, and the same call may be made again (the platform's AI is asked again, or another answer pasted). */
+  | { kind: 'again'; problems: string[] }
+  /** Nothing more is asked by this way: a sentence says why and what to press. */
+  | { kind: 'stopped'; message: string; problems: string[] }
+
+/** What a "step" or an "answer" call answered. ONLY a 200 with `retry` goes on; every other answer stops the loop (a 422 never asks again). */
+export function lessonAnswerOf(ok: boolean, body: unknown): LessonAnswer {
+  const b = isRecord(body) ? body : {}
+  if (ok && b.state === 'saved') return { kind: 'saved', number: whole(b.number), total: whole(b.total), warnings: texts(b.warnings) }
+  if (ok && b.state === 'running' && b.retry === true) return { kind: 'again', problems: texts(b.problems) }
+  return { kind: 'stopped', message: lessonErrorOf(b), problems: texts(b.problems) }
+}
+
+export function lessonTextOf(body: unknown): LessonText | null {
+  if (!isRecord(body) || !Array.isArray(body.sections) || text(body.key) === '') return null
+  return { key: text(body.key), title: text(body.title), sections: records(body.sections).map(s => ({ title: text(s.title), blocks: (Array.isArray(s.blocks) ? s.blocks : []) as Block[] })) }
+}
+
+export function promptTextOf(body: unknown): string | null {
+  return isRecord(body) && typeof body.prompt === 'string' && body.prompt !== '' ? body.prompt : null
+}

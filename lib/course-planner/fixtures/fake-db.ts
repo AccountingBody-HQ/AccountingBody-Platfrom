@@ -89,7 +89,7 @@ function sweep(db: PlannerDb): void {
   db.tables.content_sources = rowsOf(db, 'content_sources').filter(s => kept.has(s.id))
 }
 
-/** The seven functions of migrations/0062, as far as the handlers can tell them apart. */
+/** The functions of migrations/0062 and 0063, as far as the handlers can tell them apart: each refuses what the real one refuses. */
 function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbError | null } {
   const courses = rowsOf(db, 'courses')
   const planned = (id: unknown) => courses.find(c => c.id === id && c.kind === 'planned')
@@ -101,11 +101,22 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     rowsOf(db, 'course_plans').push({ course_id: id, brief: a.p_brief })
     return { data: id, error: null }
   }
+  if (fn === 'job_cost_add') {
+    const job = rowsOf(db, 'production_jobs').find(j => j.id === a.p_job)
+    if (typeof a.p_micros !== 'number' || a.p_micros < 0) return refused('CS003')
+    if (job) job.cost_micros = Number(job.cost_micros ?? 0) + a.p_micros
+    return { data: job !== undefined, error: null }
+  }
   const course = planned(a.p_course)
   if (!course) return refused('CS003')
+  const chapters = () => rowsOf(db, 'course_chapters').filter(c => c.course_id === a.p_course)
   if (fn === 'course_plan_update') {
+    if (chapters().length) return refused('CS003')
     Object.assign(course, { title: a.p_title, description: a.p_description, level: a.p_level, updated_at: now })
-    for (const p of rowsOf(db, 'course_plans')) if (p.course_id === a.p_course) p.brief = a.p_brief
+    const plans = rowsOf(db, 'course_plans')
+    const plan = plans.find(p => p.course_id === a.p_course)
+    if (plan) plan.brief = a.p_brief
+    else plans.push({ course_id: a.p_course, brief: a.p_brief })
     return { data: null, error: null }
   }
   if (fn === 'course_plan_delete') {
@@ -128,7 +139,8 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     const mine = designs.filter(d => d.course_id === a.p_course)
     const newest = mine.reduce((n, d) => Math.max(n, d.version as number), 0)
     const d = mine.find(x => x.version === a.p_version)
-    if (!d || d.version !== newest || d.state !== 'draft') return refused('CS003')
+    if (chapters().length || !d || d.version !== newest || d.state !== 'draft') return refused('CS003')
+    for (const x of mine) if (x.state === 'approved') x.state = 'replaced'
     Object.assign(d, { state: 'approved', approved_at: now })
     return { data: null, error: null }
   }
@@ -144,9 +156,87 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     return { data: source.id, error: null }
   }
   if (fn === 'course_source_remove') {
+    const cited = rowsOf(db, 'content_source_uses').some(u => u.source_id === a.p_source && rowsOf(db, 'course_lesson_articles').some(x => x.article_id === u.article_id && rowsOf(db, 'course_lessons').some(l => l.id === x.lesson_id && l.course_id === a.p_course)))
+    if (cited) return refused('CS003')
     db.tables.course_sources = uses.filter(u => !(u.course_id === a.p_course && u.source_id === a.p_source))
     sweep(db)
     return { data: null, error: null }
+  }
+  // ── migrations/0063: the lessons ──
+  const lessonRows = () => rowsOf(db, 'course_lessons').filter(l => l.course_id === a.p_course).sort((x, y) => Number(String(x.lesson_key).slice(1)) - Number(String(y.lesson_key).slice(1)))
+  const linkOf = (l: Row) => rowsOf(db, 'course_lesson_articles').find(x => x.lesson_id === l.id)
+  const written = () => lessonRows().filter(l => linkOf(l)).length
+  const dropItem = (l: Row) => {
+    const link = linkOf(l)
+    if (!link) return
+    db.tables.content_source_uses = rowsOf(db, 'content_source_uses').filter(u => u.article_id !== link.article_id)
+    db.tables.course_lesson_articles = rowsOf(db, 'course_lesson_articles').filter(x => x !== link)
+    db.tables.articles = rowsOf(db, 'articles').filter(x => x.id !== link.article_id)
+  }
+  const dropStructure = () => {
+    db.tables.course_chapters = rowsOf(db, 'course_chapters').filter(c => c.course_id !== a.p_course)
+    db.tables.course_lessons = rowsOf(db, 'course_lessons').filter(l => l.course_id !== a.p_course)
+  }
+  if (fn === 'course_lesson_save') {
+    const approved = designs.find(d => d.course_id === a.p_course && d.state === 'approved' && d.version === a.p_version)
+    const cd = approved && typeof approved.design === 'object' && approved.design !== null ? (approved.design as Row).courseDesign as Row | undefined : undefined
+    const planLessons = cd && Array.isArray(cd.lessons) ? cd.lessons as Row[] : null
+    const planChapters = cd && Array.isArray(cd.chapters) ? cd.chapters as Row[] : null
+    if (!planLessons || !planChapters) return refused('CS003')
+    const n = planLessons.findIndex(l => l.id === a.p_key) + 1
+    const item = a.p_item as Row | null
+    if (n === 0 || a.p_key !== `l${n}` || !item || typeof item.title !== 'string' || item.title.trim() === '' || typeof item.content !== 'string' || item.content === '' || typeof item.content_blocks !== 'object' || item.content_blocks === null || Array.isArray(item.content_blocks)) return refused('CS003')
+    const cited = (a.p_cited ?? []) as Row[]
+    if (!Array.isArray(cited) || cited.some(c => !/^s[1-9][0-9]?$/.test(String(c.mark)) || !uses.some(u => u.course_id === a.p_course && u.source_id === c.source))) return refused('CS003')
+    const job = a.p_job === null ? null : rowsOf(db, 'production_jobs').find(j => j.id === a.p_job && j.kind === 'course-lesson' && j.subject_id === a.p_course && j.state === 'running' && j.error_code === a.p_claim)
+    if (a.p_job !== null && !job) return refused('CS003')
+    const made = chapters().length === 0
+    if (made) {
+      planChapters.forEach((c, i) => {
+        const id = newId(db)
+        rowsOf(db, 'course_chapters').push({ id, course_id: a.p_course, chapter_title: c.title, chapter_order: i + 1 })
+        planLessons.filter(l => l.chapter === c.id).forEach((l, place) => rowsOf(db, 'course_lessons').push({ id: newId(db), chapter_id: id, course_id: a.p_course, title: l.title, slug: String(l.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''), lesson_order: place + 1, lesson_key: l.id }))
+      })
+    }
+    const done = written()
+    if (n !== done + 1 && !(n === done && done > 0)) {
+      if (made) dropStructure()
+      return refused('CS003')
+    }
+    const row = lessonRows()[n - 1]
+    const fixed = { status: 'lesson-draft', content_type: 'course-lesson', content_id: null, ai_searchable: false, published_at: null, updated_at: now }
+    const fields = ['title', 'content', 'excerpt', 'content_blocks', 'read_time', 'ai_summary', 'ai_key_terms', 'blueprint', 'prompt_id', 'prompt_version', 'model', 'quality_score', 'valid_as_at', 'difficulty']
+    const text: Row = {}
+    for (const f of fields) text[f] = item[f] ?? null
+    let id: unknown
+    if (n === done) {
+      id = linkOf(row)?.article_id
+      const old = rowsOf(db, 'articles').find(x => x.id === id)
+      if (!old || old.status !== 'lesson-draft') return refused('CS003')
+      Object.assign(old, text, { updated_at: now })
+      db.tables.content_source_uses = rowsOf(db, 'content_source_uses').filter(u => u.article_id !== id)
+    } else {
+      id = newId(db)
+      rowsOf(db, 'articles').push({ id, slug: `lesson-${String(course.slug)}-${String(a.p_key)}`, ...text, ...fixed })
+      rowsOf(db, 'course_lesson_articles').push({ id: newId(db), lesson_id: row.id, article_id: id, article_order: 1 })
+    }
+    for (const c of cited) rowsOf(db, 'content_source_uses').push({ source_id: c.source, article_id: id, used_for: c.mark })
+    if (job) Object.assign(job, { state: 'done', finished_at: now, error_code: null, steps: a.p_steps, cost_micros: a.p_cost })
+    course.updated_at = now
+    return { data: id, error: null }
+  }
+  if (fn === 'course_lesson_remove') {
+    const done = written()
+    if (done === 0 || a.p_key !== `l${done}`) return refused('CS003')
+    dropItem(lessonRows()[done - 1])
+    if (done === 1) dropStructure()
+    return { data: done - 1, error: null }
+  }
+  if (fn === 'course_lessons_clear') {
+    const done = written()
+    lessonRows().forEach(dropItem)
+    dropStructure()
+    return { data: done, error: null }
   }
   return refused('XX000')
 }

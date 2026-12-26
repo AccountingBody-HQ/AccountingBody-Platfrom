@@ -3,6 +3,7 @@ import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { requireAdmin } from '@/lib/admin-auth'
+import { NOT_A_LESSON_ITEM } from '@/lib/course-kinds'
 import { FileText, Layers, ExternalLink, FileJson, Search } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
@@ -63,12 +64,15 @@ async function getArticles(
   let listQuery = supabase
     .from('articles')
     .select('id, title, slug, content_id, category, category_title, exam_body, status, show_on_sites, platform, published_at, created_at, author_name, read_time, difficulty')
+    // A lesson of a planned course is not a note: it is read and written in the Course Planner only.
+    .or(NOT_A_LESSON_ITEM)
     .order('created_at', { ascending: false })
     .range(from, to)
 
   let countQuery = supabase
     .from('articles')
     .select('*', { count: 'exact', head: true })
+    .or(NOT_A_LESSON_ITEM)
 
   if (safeSearch) {
     listQuery  = listQuery.ilike('title', `%${safeSearch}%`)
@@ -137,15 +141,15 @@ export default async function ArticlesLibraryPage({
     { count: bothSitesCount },
   ] = await Promise.all([
     getArticles(safeSearch, safeLetter, page, pqFilter, linkedSlugsArray),
-    supabase.from('articles').select('*', { count: 'exact', head: true }),
+    supabase.from('articles').select('*', { count: 'exact', head: true }).or(NOT_A_LESSON_ITEM),
     supabase.from('articles').select('*', { count: 'exact', head: true })
       .eq('status', 'published'),
     supabase.from('articles').select('*', { count: 'exact', head: true })
       .eq('status', 'draft'),
     supabase.from('articles').select('*', { count: 'exact', head: true })
-      .contains('show_on_sites', ['ab']),
+      .contains('show_on_sites', ['ab']).or(NOT_A_LESSON_ITEM),
     supabase.from('articles').select('*', { count: 'exact', head: true })
-      .contains('show_on_sites', ['ab', 'et']),
+      .contains('show_on_sites', ['ab', 'et']).or(NOT_A_LESSON_ITEM),
   ])
 
   const abOnlyCount = (abContainsCount ?? 0) - (bothSitesCount ?? 0)

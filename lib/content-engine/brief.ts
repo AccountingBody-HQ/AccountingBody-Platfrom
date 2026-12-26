@@ -141,9 +141,9 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
 
   if ('validAsAt' in value && !isIsoDate(value.validAsAt)) fail('validAsAt', 'The "valid as at" date must be a real date written YYYY-MM-DD.')
   const taxation = value.subject === 'taxation' || value.contentType === 'tax-guide'
-  // A course (its design and its lessons) has no "valid as at" date: its prompts do not ask for one (L871).
-  const isCourseKind = value.contentType === 'course-design' || value.contentType === 'course-lesson'
-  if (taxation && !isCourseKind && !('validAsAt' in value)) fail('validAsAt', 'A tax brief needs a "valid as at" date (YYYY-MM-DD).')
+  // A course DESIGN has no "valid as at" date: its prompt does not ask for one (L871). A tax LESSON states rates and
+  // thresholds, so it has one (C16): the lessons tool fixes the date when the lesson's making starts.
+  if (taxation && value.contentType !== 'course-design' && !('validAsAt' in value)) fail('validAsAt', 'A tax brief needs a "valid as at" date (YYYY-MM-DD).')
 
   const isQuestionSet = value.contentType === 'practice-question-set'
   if ('questionCount' in value) {

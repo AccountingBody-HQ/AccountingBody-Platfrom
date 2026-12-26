@@ -9,12 +9,12 @@ import { describePath } from './blocks'
 import { validateBrief } from './brief'
 import { sha16 } from './canonical'
 import { compilePrompt, isCompiled } from './compiler'
-import { caseKeys, designKey, namesCase } from './design-gate'
+import { caseCore, caseKeys, designKey, namesCase, twinKey } from './design-gate'
 import { STUDY_NOTE_BRIEF } from './fixtures/briefs'
 import { COURSE_DESIGN_BRIEF, COURSE_LESSON_BRIEF, DESIGN, LESSON, PASSAGE, designOutput, lessonOutput, section, words } from './fixtures/course'
 import { mustCompile } from './fixtures/invalid'
 import { runGate } from './gate'
-import { amountsOf, changedFigures, copiedPlaces, copiedShare, lookAlikeCitations } from './lesson-gate'
+import { amountsOf, changedFigures, citedSources, copiedPlaces, copiedShare, lookAlikeCitations } from './lesson-gate'
 import { FORBIDDEN_PHRASES, FORBIDDEN_PHRASE_LIST } from './packs/house-style'
 import type { Block, Brief, CompiledPrompt, CourseDesignOutput, LessonOutput } from './types'
 
@@ -31,8 +31,8 @@ describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
     ['course-design', DESIGN, '3054b2335c6a0649/6231f76271bad496'],
-    ['course-lesson', LESSON, '3beddc898667e971/97924ef30dbb76cd'],
-    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/e7aa790b228aa055'],
+    ['course-lesson', LESSON, '3beddc898667e971/e48b11344a354940'],
+    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/c955b7e93a1262b2'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
@@ -287,7 +287,6 @@ describe('course lesson gate: the tightened rules', () => {
     ['one practice question', o => { section(o, 'practice').pop() }, 'blocks.required: Section "practice" has 1 check_understanding block; it must have 2 to 4.'],
     ['five practice questions', o => { const p = section(o, 'practice'); p.push({ ...p[0] }, { ...p[0] }, { ...p[0] }) }, 'blocks.required: Section "practice" has 5 check_understanding blocks; it must have 2 to 4.'],
     ['a new term defined twice', o => { section(o, 'teaching').push({ type: 'definition', term: 'inventory days', text: 'How long goods wait.' }) }, 'lesson.terms: The new term "inventory days" has 2 definition blocks; define it once.'],
-    ['a term that is not its own, defined', o => { section(o, 'teaching').push({ type: 'definition', term: 'Receivable days', text: 'How long customers take to pay.' }) }, 'lesson.terms: The lesson defines "Receivable days", which is not one of its new terms; a definition block is only for a new term: explain it in a paragraph, or add it to the design\'s terms.'],
     ['a citation in capitals beside a good one', o => { para(o, 'teaching', 2).text += ' [S1]' }, 'lesson.sources: A citation is written "[S1]"; write each source as its own id in square brackets, like [s1][s2].'],
     ['a citation in round brackets beside a good one', o => { para(o, 'teaching', 2).text += ' (s1)' }, 'lesson.sources: A citation is written "(s1)"; write each source as its own id in square brackets, like [s1][s2].'],
     ['a web address', o => { para(o, 'teaching', 2).text += ' See https://example.com/ratios.' }, 'links.internal: Section 2, block 3: contains a web link; links are not allowed in the content.'],
@@ -311,8 +310,37 @@ describe('course lesson gate: the tightened rules', () => {
     for (const odd of ['[S1]', '(s1)', '[s1, s2]']) {
       const errors = findings(lesson(o => { const p = para(o, 'teaching', 0); p.text = p.text.replace('[s1]', odd) }), LESSON, 'error')
       expect(errors).toContain(`lesson.sources: A citation is written "${odd}"; write each source as its own id in square brackets, like [s1][s2].`)
-      expect(errors).toContain('lesson.sources: The teaching cites no source; cite each source you rely on as its id in square brackets, like [s1].')
+      expect(errors).toContain('lesson.sources: The lesson cites no source; cite each source you rely on as its id in square brackets, like [s1].')
     }
+  })
+
+  it('B3 (THE ONE LIST): an extra definition, a cited list that differs and a teaching that leaves the citing to another section are FLAGGED, not refused', () => {
+    const extra = lesson(o => { section(o, 'teaching').push({ type: 'definition', term: 'Receivable days', text: 'How long customers take to pay.' }) })
+    expect([findings(extra, LESSON, 'error'), findings(extra, LESSON, 'warning')]).toEqual([[], ['lesson.terms: The lesson defines "Receivable days", which is not one of its new terms; a definition block is for a new term: decide whether it stays, or is explained in a paragraph.']])
+    const list = lesson(o => { o.lesson.sourcesCited = [] })
+    expect([findings(list, LESSON, 'error'), findings(list, LESSON, 'warning')]).toEqual([[], ['lesson.sources: "sourcesCited" does not list exactly the sources cited in the text (s1); the text\'s citations are the ones kept.']])
+    const moved = lesson(o => { const p = para(o, 'teaching', 0); p.text = p.text.replace(' [s1]', ''); para(o, 'where-we-are', 0).text += ' [s1]' })
+    expect([findings(moved, LESSON, 'error'), findings(moved, LESSON, 'warning')]).toEqual([[], ['lesson.sources: The teaching itself cites no source, though another section does; check that what the teaching says of a rule, a rate or a requirement is supported.']])
+    expect(citedSources(moved.lesson.sections)).toEqual(['s1'])
+    expect(citedSources(lesson(o => { para(o, 'teaching', 0).text += ' [s2][s1] (s3) [S4]' }).lesson.sections)).toEqual(['s1', 's2'])
+    expect([citedSources(null), citedSources([{ id: 'sources-used', blocks: [{ type: 'paragraph', text: '[s9] x' }] }])]).toEqual([[], []])
+  })
+
+  it('B3 (THE ONE LIST): the prompt says the paragraph limit in numbers and that "sources-used" names no title, publisher or organisation', () => {
+    expect(LESSON.text).toContain('No text of a block is longer than 1,200 characters (about 180 words): a longer explanation is written as several paragraph blocks.')
+    expect(LESSON.text).toContain('In "sources-used" write each source\'s id and what the lesson took from it, never its title, its publisher or the name of any organisation: the id is enough.')
+    expect(LESSON.text).toContain('naming no title, publisher or organisation')
+    expect(NO_SOURCES.text).not.toContain('In "sources-used" write')
+    // The design's prompt and every Content Studio prompt are untouched: only the lesson's own lines moved (the pins above).
+    expect(DESIGN.text).not.toContain('1,200 characters (about 180 words)')
+  })
+
+  it('B3 (THE ONE LIST): a plural in "es" or "ies" is the same term; a running case of one everyday word is flagged in the DESIGN', () => {
+    expect(['taxes', 'tax', 'losses', 'loss', 'policies', 'policy', 'premises', 'premise', 'inventory days', 'inventory day', 'uses', 'use', 'business', 'gas'].map(twinKey)).toEqual(['tax', 'tax', 'loss', 'loss', 'policy', 'policy', 'premis', 'premis', 'inventory day', 'inventory day', 'use', 'use', 'business', 'gas'])
+    expect(['Quillbrook Kitchens Ltd', 'Harbour Tiles', 'The Company', 'The UK Company Ltd', 'Trade UK', 'May & Co', 'Marlow & Sons', 'A.B. Traders Ltd', 'The Corner Company'].map(caseCore)).toEqual(['quillbrook kitchens', 'harbour tiles', 'company', 'uk', 'trade', 'may', 'marlow and sons', 'ab traders', 'corner'])
+    const flagged = (name: string) => findings(design(o => { o.courseDesign.runningCase.name = name; o.courseDesign.lessons.forEach(l => { l.example = `${name}: worked from its year-end figures.` }) }), DESIGN, 'warning').filter(m => m.indexOf('one everyday word') >= 0)
+    expect(flagged('Harbour Tiles')).toEqual([])
+    expect(flagged('Trade UK')).toEqual(['design.case: The running case\'s name ("Trade UK") is one everyday word once "The" and its company ending are taken off, so any sentence with that word reads as naming it; give the case a name of two words or more.'])
   })
 
   it('leaves a bracket alone when it does not point at a kept source', () => {
@@ -332,8 +360,8 @@ describe('course lesson gate: the tightened rules', () => {
   it('does not count a source as cited when only the list of sources names it', () => {
     const errors = findings(lesson(o => { const p = para(o, 'teaching', 0); p.text = p.text.replace(' [s1]', '') }), LESSON, 'error')
     expect(errors.sort()).toEqual([
-      'lesson.sources: "sourcesCited" must list exactly the source ids cited in the sections before "sources-used", each once.',
-      'lesson.sources: The teaching cites no source; cite each source you rely on as its id in square brackets, like [s1].',
+      'lesson.sources: "sources-used" must list exactly the sources cited in the text (none), each once.',
+      'lesson.sources: The lesson cites no source; cite each source you rely on as its id in square brackets, like [s1].',
     ])
   })
 
@@ -374,11 +402,15 @@ describe('course lesson gate: the tightened rules', () => {
 })
 
 describe('FINDINGS NZZZZZZP and L871: a tax course needs no "valid as at" date, in the brief as in the prompt', () => {
-  it('compiles a tax course design and a tax course lesson with no date, and still asks a tax note for one', () => {
+  it('compiles a tax course design with no date; a tax course LESSON needs its date (B3, C16), as a tax note does', () => {
     const design = compilePrompt({ ...COURSE_DESIGN_BRIEF, subject: 'taxation' })
     expect(isCompiled(design)).toBe(true)
-    const lesson = compilePrompt({ ...COURSE_LESSON_BRIEF, subject: 'taxation' })
+    const undated = compilePrompt({ ...COURSE_LESSON_BRIEF, subject: 'taxation' })
+    expect(isCompiled(undated)).toBe(false)
+    expect(JSON.stringify(undated)).toContain('A tax brief needs a \\"valid as at\\" date (YYYY-MM-DD).')
+    const lesson = compilePrompt({ ...COURSE_LESSON_BRIEF, subject: 'taxation', validAsAt: '2026-04-06' })
     expect(isCompiled(lesson)).toBe(true)
+    if (isCompiled(lesson)) expect(lesson.text).toContain('"validAsAt" must be "2026-04-06"')
     if (isCompiled(design)) expect(design.text).not.toContain('"valid as at" date in the brief')
     const { validAsAt: _date, ...note } = { validAsAt: '', ...STUDY_NOTE_BRIEF, subject: 'taxation' as const }
     void _date
@@ -387,11 +419,12 @@ describe('FINDINGS NZZZZZZP and L871: a tax course needs no "valid as at" date, 
     expect(JSON.stringify(refused)).toContain('A tax brief needs a \\"valid as at\\" date (YYYY-MM-DD).')
   })
 
-  it('MH3: the gate accepts a good tax design and a good tax lesson with no date, refuses a date nobody asked for, and still wants one of a tax note', () => {
+  it('MH3 and B3: the gate accepts a good tax design with no date and a good tax lesson with its brief\'s date, refuses a date nobody asked for and a lesson without its date, and still wants one of a tax note', () => {
     const design = mustCompile({ ...COURSE_DESIGN_BRIEF, subject: 'taxation' })
-    const lesson = mustCompile({ ...COURSE_LESSON_BRIEF, subject: 'taxation' })
+    const lesson = mustCompile({ ...COURSE_LESSON_BRIEF, subject: 'taxation', validAsAt: '2026-04-06' })
     const errors = (value: unknown, compiled: CompiledPrompt) => runGate(JSON.stringify(value), compiled).findings.filter(f => f.severity === 'error').map(f => f.message)
-    expect([errors(designOutput(design), design), errors(lessonOutput(lesson), lesson)]).toEqual([[], []])
+    expect([errors(designOutput(design), design), errors({ ...lessonOutput(lesson), validAsAt: '2026-04-06' }, lesson)]).toEqual([[], []])
+    expect(errors(lessonOutput(lesson), lesson)).toEqual(['validAsAt must be "2026-04-06", the date in the brief.'])
     expect(errors({ ...designOutput(design), validAsAt: '2026-04-06' }, design)).toEqual(['validAsAt must be null: the brief gives no date.'])
     const note = mustCompile({ ...STUDY_NOTE_BRIEF, subject: 'taxation', validAsAt: '2026-04-06' })
     expect(errors({ validAsAt: null }, note)).toContain('This tax content needs validAsAt "2026-04-06".')

@@ -35,6 +35,8 @@ describe('the planner form', () => {
     expect(withSaved(options, 'gone')).toEqual([{ id: 'gone', label: W.notOffered }, ...options])
     expect(detailOf({ course: { id: ID }, choices: {}, unusable: true })?.unusable).toBe(true)
     expect(detailOf({ course: { id: ID }, choices: {} })?.unusable).toBe(false)
+    // Only a clear "true" says the plan stands still under written lessons.
+    expect([detailOf({ course: { id: ID }, choices: {}, frozen: true })?.frozen, detailOf({ course: { id: ID }, choices: {}, frozen: 'yes' })?.frozen, detailOf({ course: { id: ID }, choices: {} })?.frozen]).toEqual([true, false, false])
     // FINDINGS NZZZZZZR C1: only the server's own `true` says a part-made design of an earlier plan stands.
     expect(detailOf({ course: { id: ID }, choices: {}, stale: true })?.stale).toBe(true)
     expect([detailOf({ course: { id: ID }, choices: {} })?.stale, detailOf({ course: { id: ID }, choices: {}, stale: 'yes' })?.stale]).toEqual([false, false])

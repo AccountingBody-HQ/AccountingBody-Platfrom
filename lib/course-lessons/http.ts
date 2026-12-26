@@ -1,0 +1,315 @@
+// The lessons tool's admin API handler (the lessons release, B3). It checks
+// the session first, reads its body field by field and rebuilds every brief
+// from the database: the approved design, the lessons already written and
+// the course's kept sources. Nothing the browser sends is used as a prompt.
+// EVERY write of a lesson goes through a database function of
+// migrations/0063_course_lessons.sql (each is one transaction). A lesson is
+// ONE answer (the platform's AI's, or one pasted from an outside AI): it is
+// checked by the ONE gate and saved at once, and the same call closes the
+// making's record. Each call asks the AI at most once.
+import type { NextRequest, NextResponse } from 'next/server'
+import { compilePrompt, isCompiled, runGate } from '@/lib/content-engine'
+import type { CompiledPrompt, EarlierLesson, KeptSource, LessonOutput } from '@/lib/content-engine'
+import { citedSources } from '@/lib/content-engine/lesson-gate'
+import { askAi } from '@/lib/content-studio/ai'
+import { MAX_ANSWER_CHARS, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-studio/config'
+import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
+import { checkRead } from '@/lib/db-check'
+import { errorCode } from '@/lib/recycle-bin'
+import { readSubjects } from '@/lib/subjects'
+import {
+  MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changedOne, claim, costMicros, courseIdOf, db, guarded, idleMarker, markerOf, onlyFields, readBody, readPlanned, release, reply, usable,
+  type SourceView,
+} from '@/lib/course-planner/http'
+import { PLAN_LIMITS } from '@/lib/course-planner/plan'
+import { briefSha, earlierSummaryOf, lessonBriefOf, lessonItemOf, lessonNumber, lessonPreview, lessonWords, needsDate, readDesign, type ApprovedDesign } from './brief'
+import { LESSON_MAKING_LIMITS, asked, cutOff, isCurrentLesson, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, type LessonMaking } from './making'
+import { LESSONS_WORDING as W } from './wording'
+
+/** The answer room of one lesson (700 to 2,200 words as blocks in JSON). */
+export const LESSON_MAX_TOKENS = 8000
+const JOB_KIND = 'course-lesson'
+const JOB_COLUMNS = 'id, state, steps, error_code'
+type Row = Record<string, unknown>
+
+interface Written { key: string; rowId: string; item: string; title: string; words: number; score: number; summary: string; blocks: unknown; updatedAt: string }
+interface Job { id: string; state: string; making: LessonMaking; marker: string }
+interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; written: Written[] }
+
+async function rows(read: PromiseLike<{ data: unknown; error: unknown }>, label: string): Promise<Row[]> {
+  const got = checkRead(await read as never, `course lessons: ${label}`)
+  if (!got.ok) throw new Refusal(500, W.somethingWrong)
+  return ((got.data ?? []) as unknown as Row[])
+}
+
+/** The course, its ONE approved design and its written lessons in order. 409 when there is no approved design to write from. */
+async function readCourse(courseId: string): Promise<Course> {
+  const planned = await readPlanned(courseId)
+  const supabase = db()
+  const approved = await rows(supabase.from('course_designs').select('version, state, design').eq('course_id', courseId).eq('state', 'approved').limit(1), 'approved design')
+  if (approved.length === 0) throw new Refusal(409, W.noDesign)
+  const design = readDesign(approved[0].version, approved[0].design)
+  if (!design) throw new Refusal(409, W.designUnread)
+  const lessonRows = (await rows(supabase.from('course_lessons').select('id, lesson_key').eq('course_id', courseId).limit(200), 'lesson rows')).filter(l => typeof l.lesson_key === 'string')
+  const written: Written[] = []
+  if (lessonRows.length) {
+    const links = await rows(supabase.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessonRows.map(l => l.id)), 'links')
+    const items = links.length ? await rows(supabase.from('articles').select('id, title, content_blocks, ai_summary, quality_score, updated_at').in('id', links.map(l => l.article_id)), 'lesson items') : []
+    for (const l of design.lessons) {
+      const row = lessonRows.find(r => r.lesson_key === l.key)
+      const link = row ? links.find(x => x.lesson_id === row.id) : undefined
+      const item = link ? items.find(a => a.id === link.article_id) : undefined
+      if (!row || !item) break
+      const sections = typeof item.content_blocks === 'object' && item.content_blocks !== null ? (item.content_blocks as Row).sections : null
+      written.push({ key: l.key, rowId: String(row.id), item: String(item.id), title: l.title, words: lessonWords(sections), score: typeof item.quality_score === 'number' ? item.quality_score : 0, summary: typeof item.ai_summary === 'string' ? item.ai_summary : '', blocks: item.content_blocks, updatedAt: String(item.updated_at ?? '') })
+    }
+  }
+  return { planned, design, written }
+}
+
+/** The kept sources that carry a note, in the order they were added: the place of each is its mark (s1, s2, …). */
+const marked = (sources: readonly SourceView[]): SourceView[] => sources.filter(s => typeof s.note === 'string' && s.note.trim() !== '').slice(0, PLAN_LIMITS.sources)
+
+const keptOf = (sources: readonly SourceView[]): KeptSource[] =>
+  sources.map((s, i) => ({ id: `s${i + 1}`, title: s.title, publisher: s.publisher && s.publisher.trim() !== '' ? s.publisher : 'Publisher not recorded', readOn: s.readOn, passage: s.note as string }))
+
+/** The prompt of lesson `key` as it would be made now (or as a making fixed it: its date and the order of its sources). null when it cannot be made. */
+async function compiledLesson(c: Course, key: string, fixed: { date: string | null; sources: readonly string[] } | null): Promise<{ compiled: CompiledPrompt; sha: string; date: string | null; sources: string[] } | null> {
+  const subjects = await readSubjects()
+  const choices = usable(c.planned).choices
+  const n = lessonNumber(c.design, key)
+  if (n === 0 || c.written.length < n - 1) return null
+  const now = marked(c.planned.sources)
+  // A making keeps the order its sources had when it started; a source that is no longer kept ends it.
+  const sources = fixed ? fixed.sources.map(id => now.find(s => s.id === id)) : now
+  if (sources.some(s => s === undefined)) return null
+  const date = fixed ? fixed.date : needsDate(choices, subjects) ? new Date().toISOString().slice(0, 10) : null
+  const earlier: EarlierLesson[] = c.written.slice(0, n - 1).map(w => ({ lesson: w.key, title: w.title, summary: earlierSummaryOf(w.blocks, w.summary) }))
+  const made = lessonBriefOf(choices, subjects, c.design, key, earlier, keptOf(sources as SourceView[]), date)
+  if (!made.ok) return null
+  const compiled = compilePrompt(made.brief)
+  if (!isCompiled(compiled)) return null
+  // The date is no part of the making's tie (it is fixed in the record); everything else of the brief is.
+  const { validAsAt: _date, ...tie } = made.brief
+  void _date
+  return { compiled, sha: briefSha(tie as typeof made.brief), date, sources: (sources as SourceView[]).map(s => s.id) }
+}
+
+function jobOf(row: Row | null | undefined): Job | null {
+  const making = row ? readLessonMaking(row.steps) : null
+  return row && making ? { id: String(row.id), state: String(row.state), making, marker: typeof row.error_code === 'string' ? row.error_code : '' } : null
+}
+
+async function jobsOf(courseId: string): Promise<Row[]> {
+  return rows(db().from('production_jobs').select(`${JOB_COLUMNS}, created_at`).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).order('created_at', { ascending: false }).limit(500), 'makings')
+}
+
+/** How often the platform's AI was asked for the lessons of this design version, over every making of the course. */
+const requestsOf = (jobs: readonly Row[], version: number): number =>
+  jobs.reduce((n, j) => { const m = readLessonMaking(j.steps); return m && m.version === version ? n + m.requests : n }, 0)
+
+async function readJob(courseId: string, jobId: string): Promise<Job> {
+  const found = await rows(db().from('production_jobs').select(JOB_COLUMNS).eq('id', jobId).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).limit(1), 'making')
+  const job = jobOf(found[0])
+  if (!job) throw new Refusal(409, W.makingOver)
+  return job
+}
+
+/** Closes a running making as cancelled, whoever holds a claim; what it cost stays in its record. */
+async function cancelMaking(jobId: string): Promise<void> {
+  await changedOne(db().from('production_jobs').update({ state: 'cancelled', finished_at: new Date().toISOString(), error_code: 'cancelled' }).eq('id', jobId).eq('state', 'running').select('id'), 'the lesson making was not cancelled')
+}
+
+/** Keeps the making under the claim this call holds and gives the claim back. A record closed or taken over meanwhile is not written; a paid request is then added to its cost. */
+async function keep(job: Job, mine: string, m: LessonMaking, paid: number): Promise<void> {
+  const turn = (markerOf(mine) as { turn: number }).turn
+  const kept = await changedOne(db().from('production_jobs').update({ steps: [m], cost_micros: costMicros(m.inputTokens, m.outputTokens), error_code: idleMarker(turn + 1) }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the lesson making was not kept')
+  if (kept) return
+  if (paid > 0) {
+    try {
+      await call('job_cost_add', { p_job: job.id, p_micros: paid }, 'add a cost')
+    } catch {
+      console.error('course lessons: a paid request was not added to its record', 'after a lost claim')
+    }
+  }
+  throw new Refusal(409, W.makingLost)
+}
+
+const WAITS = { tries: W.waitsTries, cut: W.waitsCut } as const
+
+/** One answer for a lesson: the platform's AI is asked once (`outside` null) or the pasted answer is taken; checked by the ONE gate; saved at once when it stands. */
+async function advance(courseId: string, c: Course, job: Job, outside: string | null): Promise<NextResponse> {
+  if (job.state !== 'running') throw new Refusal(409, W.makingOver)
+  const made = await compiledLesson(c, job.making.key, job.making)
+  if (!made || !isCurrentLesson(job.making, c.design.version, made.sha)) {
+    await cancelMaking(job.id)
+    throw new Refusal(409, W.lessonChanged)
+  }
+  const mine = await claim(job)
+  try {
+    let m = job.making
+    let paid = 0
+    let text: string
+    if (outside !== null) text = outside
+    else {
+      const most = c.design.lessons.length * LESSON_MAKING_LIMITS.requestsEachLesson
+      const cause = spentCause(m, requestsOf(await jobsOf(courseId), c.design.version), c.design.lessons.length)
+      if (cause) {
+        await keep(job, mine, m, 0)
+        return reply({ state: 'waiting', key: m.key, error: cause === 'course' ? W.waitsCourse(most) : WAITS[cause], problems: m.problems }, 422)
+      }
+      const answer = await askAi(lessonPromptOf(m, made.compiled.text), LESSON_MAX_TOKENS)
+      if (!answer.ok) {
+        m = asked(m, null, null)
+        await keep(job, mine, m, 0)
+        return reply({ state: 'running', key: m.key, error: W.aiFailed }, 502)
+      }
+      paid = costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0)
+      m = asked(m, answer.inputTokens, answer.outputTokens)
+      if (answer.stopReason === 'max_tokens') {
+        m = cutOff(m)
+        await keep(job, mine, m, paid)
+        if (m.cut >= LESSON_MAKING_LIMITS.cuts) return reply({ state: 'waiting', key: m.key, error: W.waitsCut, problems: m.problems }, 422)
+        return reply({ state: 'running', key: m.key, retry: true, problems: m.problems })
+      }
+      text = answer.text
+    }
+    const card = runGate(text, made.compiled)
+    const errors = card.findings.filter(f => f.severity === 'error').map(f => f.message)
+    if (errors.length || !card.output) {
+      m = outside === null ? rejected(m, errors) : refusedPaste(m, errors)
+      await keep(job, mine, m, paid)
+      if (outside === null && m.tries >= LESSON_MAKING_LIMITS.tries) return reply({ state: 'waiting', key: m.key, error: W.waitsTries, problems: m.problems }, 422)
+      return reply({ state: 'running', key: m.key, retry: true, problems: m.problems })
+    }
+    const output = card.output as LessonOutput
+    // The citations are read from the text itself; each mark is the source that stood at that place when the making started.
+    const cited = citedSources(output.lesson.sections).map(mark => ({ source: m.sources[Number(mark.slice(1)) - 1], mark })).filter(x => typeof x.source === 'string')
+    if (outside !== null) m = { ...m, outside: m.outside + 1 }
+    const item = lessonItemOf(output, made.compiled, outside === null ? STUDIO_MODEL : OUTSIDE_AI_MODEL, card.score)
+    let id: unknown
+    try {
+      id = await call('course_lesson_save', { p_course: courseId, p_version: c.design.version, p_key: m.key, p_item: item, p_cited: cited, p_job: job.id, p_claim: mine, p_steps: [{ ...m, tries: 0, problems: [] }], p_cost: costMicros(m.inputTokens, m.outputTokens) }, 'save a lesson', W.saveRefused)
+    } catch (error) {
+      // The answer passed but was not saved: the request stays paid for in the record, and the claim is given back below.
+      await keep(job, mine, m, paid)
+      throw error
+    }
+    return reply({ state: 'saved', key: m.key, item: id, number: lessonNumber(c.design, m.key), total: c.design.lessons.length, warnings: card.findings.filter(f => f.severity === 'warning').map(f => f.message).slice(0, 20), words: lessonWords(output.lesson.sections), score: card.score }, 201)
+  } catch (error) {
+    await release(job, mine)
+    throw error
+  }
+}
+
+export async function handleLessons(req: NextRequest): Promise<NextResponse> {
+  return guarded(req, async () => {
+    if (req.method === 'GET') {
+      const courseId = courseIdOf(req.nextUrl.searchParams.get('course'))
+      const c = await readCourse(courseId)
+      const key = req.nextUrl.searchParams.get('key')
+      if (key !== null) {
+        const w = c.written.find(x => x.key === key)
+        if (!w) throw new Refusal(404, W.lessonNotFound)
+        const sections = typeof w.blocks === 'object' && w.blocks !== null ? (w.blocks as Row).sections : null
+        return reply({ key: w.key, title: w.title, summary: w.summary, sections: lessonPreview(sections) })
+      }
+      const jobs = await jobsOf(courseId)
+      const running = jobOf(jobs.find(j => j.state === 'running'))
+      const nextKey = c.written.length < c.design.lessons.length ? c.design.lessons[c.written.length].key : null
+      const madeNow = running ? await compiledLesson(c, running.making.key, running.making) : null
+      const current = running !== null && madeNow !== null && isCurrentLesson(running.making, c.design.version, madeNow.sha)
+      const next = nextKey ? await compiledLesson(c, nextKey, null) : null
+      const left = c.design.lessons.length - c.written.length
+      // Every later prompt is longer by the earlier lessons' summaries: the estimate allows each its full 400 characters.
+      const chars = (next?.compiled.text.length ?? 0) + 2000
+      const used = requestsOf(jobs, c.design.version)
+      const most = c.design.lessons.length * LESSON_MAKING_LIMITS.requestsEachLesson
+      return reply({
+        version: c.design.version,
+        chapters: c.design.chapters,
+        lessons: c.design.lessons.map((l, i) => {
+          const w = c.written[i]
+          return { key: l.key, chapter: l.chapter, title: l.title, state: w ? 'written' : i === c.written.length ? 'next' : 'later', words: w?.words ?? 0, score: w?.score ?? 0 }
+        }),
+        written: c.written.length,
+        making: running && current ? { job: running.id, key: running.making.key, problems: running.making.problems, waits: spentCause(running.making, used, c.design.lessons.length) !== null } : null,
+        stale: running !== null && !current,
+        estimates: next ? {
+          one: formatUsd(estimateUsd([chars], LESSON_MAX_TOKENS)),
+          all: formatUsd(estimateUsd(Array.from({ length: left }, (_, i) => chars + i * 500), LESSON_MAX_TOKENS)),
+          most: formatUsd(estimateUsd(Array.from({ length: Math.max(0, most - used) }, () => chars + 47 * 500 + 4000), LESSON_MAX_TOKENS)),
+        } : { one: '', all: '', most: '' },
+      })
+    }
+    if (req.method !== 'POST') throw bad()
+    const body = await readBody(req, MAX_ANSWER_BODY_CHARS)
+    const courseId = courseIdOf(body.courseId)
+    const action = body.action
+    const c = await readCourse(courseId)
+
+    if (action === 'start') {
+      onlyFields(body, ['courseId', 'action', 'key'], ['again'])
+      if (body.again !== undefined && typeof body.again !== 'boolean') throw bad()
+      const n = lessonNumber(c.design, body.key)
+      // In order: the next lesson; or, with the clear word, the last written one again.
+      if (n === 0 || !(n === c.written.length + 1 || (n === c.written.length && body.again === true))) throw new Refusal(409, W.notNext)
+      const key = String(body.key)
+      const made = await compiledLesson(c, key, null)
+      if (!made) throw new Refusal(409, W.designUnread)
+      for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) {
+        const job = jobOf(row)
+        const same = job ? await compiledLesson(c, job.making.key, job.making) : null
+        // One lesson at a time. A making that can still be continued is never closed without the user's word.
+        if (job && same && isCurrentLesson(job.making, c.design.version, same.sha)) throw new Refusal(409, W.makingExists, { job: job.id, key: job.making.key })
+        await cancelMaking(String(row.id))
+      }
+      const inserted = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newLessonMaking(key, c.design.version, made.sha, made.date, made.sources)], error_code: idleMarker(0), started_at: new Date().toISOString() }).select('id').single()
+      if (inserted.error || !inserted.data) {
+        console.error('course lessons: the making was not started', inserted.error ? errorCode(inserted.error) : 'no row')
+        throw new Refusal(500, W.somethingWrong)
+      }
+      return reply({ job: (inserted.data as Row).id, key, number: n, total: c.design.lessons.length }, 201)
+    }
+
+    if (action === 'remove') {
+      onlyFields(body, ['courseId', 'action', 'key'])
+      if (c.written.length === 0 || body.key !== c.written[c.written.length - 1].key) throw new Refusal(409, W.notLast)
+      for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await cancelMaking(String(row.id))
+      const left = await call('course_lesson_remove', { p_course: courseId, p_key: body.key }, 'take a lesson away', W.notLast)
+      return reply({ written: left })
+    }
+
+    if (action === 'clear') {
+      onlyFields(body, ['courseId', 'action', 'written'])
+      // The screen asked first, with this number: when it no longer holds, nothing is taken away.
+      if (body.written !== c.written.length || c.written.length === 0) throw new Refusal(409, W.clearCount)
+      for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await cancelMaking(String(row.id))
+      const removed = await call('course_lessons_clear', { p_course: courseId }, 'take the lessons away', W.clearCount)
+      return reply({ removed })
+    }
+
+    if (action === 'answer') {
+      onlyFields(body, ['courseId', 'action', 'job', 'text'])
+      if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
+      return advance(courseId, c, await readJob(courseId, courseIdOf(body.job)), body.text)
+    }
+    onlyFields(body, ['courseId', 'action', 'job'])
+    const job = await readJob(courseId, courseIdOf(body.job))
+    if (job.state !== 'running') throw new Refusal(409, W.makingOver)
+    if (action === 'cancel') {
+      await cancelMaking(job.id)
+      return reply({ success: true })
+    }
+    if (action === 'prompt') {
+      const made = await compiledLesson(c, job.making.key, job.making)
+      if (!made || !isCurrentLesson(job.making, c.design.version, made.sha)) {
+        await cancelMaking(job.id)
+        throw new Refusal(409, W.lessonChanged)
+      }
+      return reply({ key: job.making.key, prompt: lessonPromptOf(job.making, made.compiled.text) })
+    }
+    if (action !== 'step') throw bad()
+    return advance(courseId, c, job, null)
+  })
+}

@@ -41,20 +41,20 @@ const UNIQUE_REFUSED = '23505'
 type Body = Record<string, unknown>
 type Row = Record<string, unknown>
 
-function reply(body: unknown, status = 200): NextResponse {
+export function reply(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
 /** An expected refusal with its own answer; never reported. */
-class Refusal extends Error {
+export class Refusal extends Error {
   constructor(readonly status: number, readonly error: string, readonly extra: Body = {}) {
     super('course planner: refused')
     this.name = 'Refusal'
   }
 }
-const bad = () => new Refusal(400, W.somethingWrong)
+export const bad = () => new Refusal(400, W.somethingWrong)
 
-async function guarded(req: NextRequest, run: () => Promise<NextResponse>): Promise<NextResponse> {
+export async function guarded(req: NextRequest, run: () => Promise<NextResponse>): Promise<NextResponse> {
   if (!(await isAuthenticated(req))) return signedOutResponse()
   try {
     return await run()
@@ -69,7 +69,7 @@ function isRecord(value: unknown): value is Body {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-async function readBody(req: NextRequest, most: number = MAX_BODY_CHARS): Promise<Body> {
+export async function readBody(req: NextRequest, most: number = MAX_BODY_CHARS): Promise<Body> {
   const raw = await req.text()
   if (raw.length > most) throw bad()
   let value: unknown
@@ -82,17 +82,17 @@ async function readBody(req: NextRequest, most: number = MAX_BODY_CHARS): Promis
   return value
 }
 
-function onlyFields(body: Body, fields: readonly string[], optional: readonly string[] = []): void {
+export function onlyFields(body: Body, fields: readonly string[], optional: readonly string[] = []): void {
   for (const key of Object.keys(body)) if (!fields.includes(key) && !optional.includes(key)) throw bad()
   for (const key of fields) if (!(key in body)) throw bad()
 }
 
-function courseIdOf(value: unknown): string {
+export function courseIdOf(value: unknown): string {
   if (typeof value !== 'string' || !UUID.test(value)) throw bad()
   return value
 }
 
-const db = () => getServerSupabase('admin')
+export const db = () => getServerSupabase('admin')
 
 /** The answer to a database code of one of the course system's functions. */
 function refusedBy(code: string, onRefused: string = W.refused, onTaken: string | null = null): Refusal {
@@ -102,7 +102,7 @@ function refusedBy(code: string, onRefused: string = W.refused, onTaken: string 
   return new Refusal(500, W.somethingWrong)
 }
 
-async function call(fn: string, args: Body, label: string, onRefused?: string, onTaken: string | null = null): Promise<unknown> {
+export async function call(fn: string, args: Body, label: string, onRefused?: string, onTaken: string | null = null): Promise<unknown> {
   const { data, error } = await db().rpc(fn, args)
   if (error) {
     const code = errorCode(error)
@@ -114,18 +114,25 @@ async function call(fn: string, args: Body, label: string, onRefused?: string, o
 
 // ── Reading a planned course ───────────────────────────────────────────────
 
-interface SourceView { id: string; title: string; publisher: string | null; address: string | null; readOn: string; note: string | null }
+export interface SourceView { id: string; title: string; publisher: string | null; address: string | null; readOn: string; note: string | null }
 /** `choices` is null when the saved plan can no longer be read (a subject or level that is no longer offered). */
-interface Planned { course: Row; choices: PlanChoices | null; brief: Row; sources: SourceView[] }
+export interface Planned { course: Row; choices: PlanChoices | null; brief: Row; sources: SourceView[] }
 type Usable = Planned & { choices: PlanChoices }
 
+/** True while the course holds written lessons (its chapters stand exactly then: migration 0063): its plan and its approved design stand still. */
+export async function holdsLessons(courseId: string): Promise<boolean> {
+  const rows = checkRead(await db().from('course_chapters').select('id').eq('course_id', courseId).limit(1), 'course planner: chapters')
+  if (!rows.ok) throw new Refusal(500, W.somethingWrong)
+  return ((rows.data ?? []) as Row[]).length > 0
+}
+
 /** The course's plan as choices, or 409 with the planner's sentence: the course can still be opened, changed and deleted. */
-function usable(p: Planned): Usable {
+export function usable(p: Planned): Usable {
   if (!p.choices) throw new Refusal(409, W.planBroken)
   return p as Usable
 }
 
-async function readPlanned(courseId: string): Promise<Planned> {
+export async function readPlanned(courseId: string): Promise<Planned> {
   const supabase = db()
   const course = checkRead(await supabase.from('courses').select('id, title, slug, description, level, status, kind, updated_at').eq('id', courseId).eq('kind', COURSE_KIND_PLANNED).maybeSingle(), 'course planner: course')
   if (!course.ok) throw new Refusal(500, W.somethingWrong)
@@ -228,6 +235,8 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
         making: running && isCurrent(running.making, compiled) ? { job: running.id, started: true, ...progressOf(running.making, compiled) } : null,
         // True when a making of an EARLIER plan or of other sources still stands: it cannot be continued, and a new start closes it.
         stale: running !== null && !isCurrent(running.making, compiled),
+        // True while the course holds written lessons: the plan and the approved design stand still (migration 0063).
+        frozen: await holdsLessons(String(p.course.id)),
         estimates: {
           design: formatUsd(designEstimateUsd(compiled.text.length, courseSizeOf(compiled.brief).lessons.max)),
           designMost: formatUsd(designCeilingUsd(compiled.text.length)),
@@ -256,6 +265,7 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
       if (!parsed.ok) throw new Refusal(400, parsed.message)
       const p = await readPlanned(courseId)
       if (!(await compiledOf(parsed.choices, p.sources))) throw new Refusal(400, W.planUnusable)
+      if (await holdsLessons(courseId)) throw new Refusal(409, W.planFrozen)
       await call('course_plan_update', { p_course: courseId, p_title: parsed.choices.title, p_description: parsed.choices.description || null, p_level: parsed.choices.difficulty, p_brief: planBriefOf(parsed.choices) }, 'change a planned course')
       return reply({ success: true })
     }
@@ -321,7 +331,8 @@ export async function handleSources(req: NextRequest): Promise<NextResponse> {
       onlyFields(body, ['courseId', 'sourceId'])
       const sourceId = courseIdOf(body.sourceId)
       await readPlanned(courseId)
-      await call('course_source_remove', { p_course: courseId, p_source: sourceId }, 'remove a source')
+      // Migration 0063: a source that a written lesson of this course cites stays kept.
+      await call('course_source_remove', { p_course: courseId, p_source: sourceId }, 'remove a source', W.sourceCited)
       return reply({ success: true })
     }
     throw bad()
@@ -389,7 +400,7 @@ export function costMicros(inputTokens: number, outputTokens: number): number {
   return Math.round(inputTokens * PRICE_INPUT_USD_PER_MTOK + outputTokens * PRICE_OUTPUT_USD_PER_MTOK)
 }
 
-const idleMarker = (turn: number) => `turn.${turn}`
+export const idleMarker = (turn: number) => `turn.${turn}`
 
 /** The turn of a marker and, while a step is being made, since when (seconds). null when it is not a marker. */
 export function markerOf(code: unknown): { turn: number; busySince: number | null } | null {
@@ -420,7 +431,7 @@ async function runningJob(courseId: string): Promise<Job | null> {
 }
 
 /** One row changed, or not: the answer of a write that names what it expects to find. */
-async function changedOne(write: PromiseLike<{ data: unknown; error: unknown }>, what: string): Promise<boolean> {
+export async function changedOne(write: PromiseLike<{ data: unknown; error: unknown }>, what: string): Promise<boolean> {
   const { data, error } = await write
   if (error) {
     console.error(`course planner: ${what}`, errorCode(error))
@@ -430,7 +441,7 @@ async function changedOne(write: PromiseLike<{ data: unknown; error: unknown }>,
 }
 
 /** Claims the making for one step. A second caller, while the first is at work, is told to wait and asks nothing. */
-async function claim(job: Job): Promise<string> {
+export async function claim(job: { id: string; marker: string }): Promise<string> {
   const marker = markerOf(job.marker)
   if (!marker) throw new Refusal(409, W.makingOver)
   const now = Math.floor(Date.now() / 1000)
@@ -459,7 +470,7 @@ async function keep(job: Job, mine: string, m: Making, end?: 'done' | 'failed'):
  * that is not being made. Best effort, and never throws: a record that was already kept, closed or taken over
  * no longer carries this claim and is not touched.
  */
-async function release(job: Job, mine: string): Promise<void> {
+export async function release(job: { id: string }, mine: string): Promise<void> {
   const turn = (markerOf(mine) as { turn: number }).turn
   try {
     const { error } = await db().from('production_jobs').update({ error_code: idleMarker(turn + 1) }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id')
@@ -613,6 +624,7 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
       onlyFields(body, ['courseId', 'action', 'version'])
       if (typeof body.version !== 'number' || !Number.isInteger(body.version) || body.version < 1 || body.version > 500) throw bad()
       await readPlanned(courseId)
+      if (await holdsLessons(courseId)) throw new Refusal(409, W.designFrozen)
       await call('course_design_approve', { p_course: courseId, p_version: body.version }, 'approve a design', W.notDraft)
       return reply({ success: true })
     }

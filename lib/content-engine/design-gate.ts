@@ -64,9 +64,22 @@ export function namesCase(text: string, name: string): boolean {
   return caseKeys(name).some(k => words.indexOf(` ${k} `) >= 0)
 }
 
-/** A key with a final "s" folded on every word: "inventory day" and "inventory days" are near-twins. */
+/** A key with the plural folded on every word: "inventory day" and "inventory days", "tax" and "taxes", "policy" and "policies" are near-twins. */
 export function twinKey(key: string): string {
-  return key.split(' ').map(w => (w.length > 3 && w.charAt(w.length - 1) === 's' ? w.slice(0, -1) : w)).join(' ')
+  return key.split(' ').map(w => {
+    // The plural first ("ies" to "y", else a final "s" that is not "ss"), then a final "e" after a hissing sound, so
+    // that "tax" and "taxes", "loss" and "losses", "premise" and "premises" each end as one key.
+    const one = w.length <= 3 ? w : /ies$/.test(w) ? `${w.slice(0, -3)}y` : /[^s]s$/.test(w) ? w.slice(0, -1) : w
+    return one.length > 3 && /(?:s|x|z|ch|sh)e$/.test(one) ? one.slice(0, -1) : one
+  }).join(' ')
+}
+
+/** The everyday name of a running case: without a part in brackets, a leading "The" and its company endings. '' when nothing is left. */
+export function caseCore(name: string): string {
+  let core = nameKey(name.replace(/\([^()]*\)|\[[^[\]]*\]/g, ' '))
+  if (core.indexOf('the ') === 0) core = core.slice(4)
+  while (COMPANY_ENDING.test(core)) core = core.replace(COMPANY_ENDING, '').replace(/ and$/, '').trim()
+  return core
 }
 
 function exactFields(value: Record<string, unknown>, fields: readonly string[]): boolean {
@@ -349,6 +362,11 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
   }
   if (Array.isArray(part.chapters) && (part.chapters.length < size.chapters.min || part.chapters.length > size.chapters.max)) {
     error('design.size', `The course has ${part.chapters.length} chapters; this size of course has ${size.chapters.min} to ${size.chapters.max}.`, 'courseDesign.chapters')
+  }
+
+  // A case whose everyday name is one word (or nothing) is named by any sentence that uses that word: the owner renames it before approving.
+  if (caseName && caseCore(caseName).indexOf(' ') < 0) {
+    warn('design.case', `The running case's name ("${caseName.slice(0, 60)}") is one everyday word once "The" and its company ending are taken off, so any sentence with that word reads as naming it; give the case a name of two words or more.`, 'courseDesign.runningCase.name')
   }
 
   // The running case is used.
