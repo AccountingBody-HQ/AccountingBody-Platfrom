@@ -89,16 +89,18 @@ export const OWNER_OPTIONS = [
 export const WORDING = {
   // Approved (D379, D370)
   menuLabel: 'Content Studio',
-  menuSub: 'Plan, make and check content',
+  menuSub: 'Plan, make and check content and courses',
   pageTitle: 'Content Studio',
   // E4b-2 (D401): the intro names the explainers too (shown to the owner by picture)
   // MV-1: the intro names the video lessons too (shown to the owner by picture)
-  pageIntro: 'Make practice questions, study notes, guides, question explainers and video lessons. Every output is checked before it is used.',
+  pageIntro: 'Make practice questions, study notes, guides, question explainers, video lessons and courses. Every output is checked before it is used.',
   tabPlan: 'Plan',
   // The hub (D1048): the two course tools stand last in the tool row (the owner's order, D1051).
   tabCoursePlanner: 'Course Planner',
   tabCourseFactory: 'Course Factory',
   toolsLabel: 'Content Studio tools',
+  // MH2: asked by the tool row before a link leaves a page that holds work in memory only.
+  leaveUnsaved: 'Leave this page? Work that is not published or saved will be lost.',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
   emptySubjectsTitle: 'Empty mock-exam subjects',

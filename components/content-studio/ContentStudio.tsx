@@ -2,7 +2,8 @@
 
 // The Content Studio screen (D373 E2, E3): the plan of what to make next, the
 // practice-question maker, the notes and guides maker (NotesMaker.tsx), the question explainer (ExplainMaker.tsx) and social posting (SocialPoster.tsx, D414). All text comes from WORDING; every content text is
-// shown as plain React text. State lives in memory only: a reload starts again.
+// shown as plain React text. State lives in memory only: a reload starts again, on the tab the address names
+// (`?tool=`, the hub, D1048). The tool row at the top is StudioTools.tsx; it asks before a link leaves unsaved work.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
@@ -430,7 +431,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
 
   return (
     <div className="p-8 max-w-5xl">
-      <StudioTools base={toolsBase} current={tab} onTab={setTab} />
+      <StudioTools base={toolsBase} current={tab} onTab={setTab} unsaved={checked !== null || (answer.trim() !== '' && published === null) || (tab !== 'plan' && tab !== 'make')} />
 
       {tab === 'plan' && (
         <div className={CARD} style={C.card}>

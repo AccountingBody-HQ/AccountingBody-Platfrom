@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { LEVEL_OPTIONS, WORDING } from '@/lib/content-studio/wording'
 import ContentStudio from './ContentStudio'
+import StudioTools, { asksBeforeLeaving } from './StudioTools'
 import ExplainMaker from './ExplainMaker'
 import NotesMaker from './NotesMaker'
 import SocialPoster from './SocialPoster'
@@ -168,9 +169,43 @@ describe('the Content Studio screen source', () => {
     expect((video.match(/aria-current="page"/g) ?? []).length).toBe(1)
   })
 
+  // MH2 (FINDINGS NZZZZZZU): the entries that leave the page are told apart, and unsaved work is asked about first.
+  it('sets the course tools apart, marks in the Studio the entries that leave, and shows the intro only in the Studio', () => {
+    const props = { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish', socialUrl: '/api/test/post-social', subjectsUrl: '/api/test/subjects', toolsBase: '/test' }
+    const nav = (html: string) => html.slice(html.indexOf('<nav'), html.indexOf('</nav>'))
+    const studio = nav(renderToStaticMarkup(createElement(ContentStudio, props)))
+    // One divider, before the Course Planner; an arrow in each of the two links, in none of the six buttons.
+    expect((studio.match(/<span aria-hidden="true"/g) ?? []).length).toBe(1)
+    expect(studio.indexOf('<span aria-hidden="true"')).toBeGreaterThan(studio.indexOf(`>${WORDING.tabSocial}<`))
+    expect(studio.indexOf('<span aria-hidden="true"')).toBeLessThan(studio.indexOf(WORDING.tabCoursePlanner))
+    expect((studio.match(/<svg/g) ?? []).length).toBe(2)
+    expect((studio.match(/<a [^>]*>[^<]*<svg[^>]*aria-hidden="true"/g) ?? []).length).toBe(2)
+    expect(studio).not.toMatch(/<button [^>]*>[^<]*<svg/)
+    for (const current of ['course-planner', 'course-factory'] as const) {
+      const html = renderToStaticMarkup(createElement(StudioTools, { base: '/test', current }))
+      expect([current, html.includes(WORDING.pageIntro), html.includes(`>${WORDING.pageTitle}</h1>`), (nav(html).match(/<svg/g) ?? []).length, (nav(html).match(/<span aria-hidden="true"/g) ?? []).length]).toEqual([current, false, true, 0, 1])
+    }
+    expect(renderToStaticMarkup(createElement(StudioTools, { base: '/test', current: 'video', onTab: () => {} }))).toContain(WORDING.pageIntro)
+  })
+
+  it('asks before leaving only when there is unsaved work and the press would leave this page', () => {
+    const plain = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }
+    expect(asksBeforeLeaving(true, plain)).toBe(true)
+    expect(asksBeforeLeaving(false, plain)).toBe(false)
+    for (const other of [{ button: 1 }, { metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }]) expect(asksBeforeLeaving(true, { ...plain, ...other })).toBe(false)
+    const row = readFileSync(path.join(FOLDER, 'StudioTools.tsx'), 'utf8')
+    expect(row).toContain('if (asksBeforeLeaving(unsaved, event) && !window.confirm(WORDING.leaveUnsaved)) event.preventDefault()')
+    expect(row).toContain('onClick={active ? undefined : leave}')
+    // Each page says what it holds in memory only.
+    const studio = readFileSync(path.join(FOLDER, 'ContentStudio.tsx'), 'utf8')
+    expect(studio).toContain("unsaved={checked !== null || (answer.trim() !== '' && published === null) || (tab !== 'plan' && tab !== 'make')}")
+    const planner = readFileSync(path.join(process.cwd(), 'components', 'course-planner', 'CoursePlanner.tsx'), 'utf8')
+    for (const part of ['unsaved={unsaved || ', 'formChanged(form, EMPTY_FORM)', "Object.values(source).some(v => v.trim() !== '')", "named.trim() !== ''", 'proposals.length > 0', "outside.answer.trim() !== ''", "findOutside.answer.trim() !== ''"]) expect([part, planner.includes(part)]).toEqual([part, true])
+  })
+
   it('keeps the tool row in ONE place: the screens name no tool list of their own', () => {
     const studio = readFileSync(path.join(FOLDER, 'ContentStudio.tsx'), 'utf8')
-    expect(studio).toContain('<StudioTools base={toolsBase} current={tab} onTab={setTab} />')
+    expect(studio).toContain('<StudioTools base={toolsBase} current={tab} onTab={setTab} unsaved={')
     expect(studio).not.toMatch(/role="tablist"|WORDING\.tab(Plan|Make|Notes|Explain|Video|Social)\b/)
     const row = readFileSync(path.join(FOLDER, 'StudioTools.tsx'), 'utf8')
     expect(row).not.toMatch(/localStorage|sessionStorage|document\.cookie|fetch\(|use client/)

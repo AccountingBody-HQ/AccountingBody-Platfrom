@@ -394,7 +394,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
 
   return (
     <div className="p-8 max-w-5xl">
-      <StudioTools base={toolsBase} current="course-planner" />
+      <StudioTools base={toolsBase} current="course-planner" unsaved={unsaved || (detail === null && formChanged(form, EMPTY_FORM)) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '')} />
       <div className="flex items-center gap-3 mb-2">
         <Compass size={20} style={C.gold} />
         <h2 className="text-xl font-bold text-white">{W.pageTitle}</h2>

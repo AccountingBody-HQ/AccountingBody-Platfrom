@@ -19,7 +19,7 @@ const NAV = [
   { href: '/roodber8/providers',       exact: false, icon: Server,          label: 'Providers',       sub: 'Job data sources & pipeline' },
   { href: '/roodber8/candidates',      exact: false, icon: Users,           label: 'Candidates',      sub: 'Candidate registrations'   },
   { href: '/roodber8/employers',        exact: false, icon: Building2,        label: 'Employers',       sub: 'Employer briefs'           },
-  { href: '/roodber8/content-studio',   exact: false, icon: Layers,          label: 'Content Studio',  sub: 'Plan, make and check content', alsoActive: ['/roodber8/course-planner', '/roodber8/course-factory'] },
+  { href: '/roodber8/content-studio',   exact: false, icon: Layers,          label: 'Content Studio',  sub: 'Plan, make and check content and courses', alsoActive: ['/roodber8/course-planner', '/roodber8/course-factory'] },
   { href: '/roodber8/questions',        exact: false, icon: BookOpen,        label: 'Questions',       sub: 'Manage and publish question sets' },
   { href: '/roodber8/articles',        exact: false, icon: FileText,        label: 'Articles',        sub: 'Manage and import content' },
   { href: '/roodber8/subjects',        exact: false, icon: Library,         label: 'Subjects',        sub: 'Study subjects and qualifications' },

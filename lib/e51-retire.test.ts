@@ -1,7 +1,8 @@
 // D414 + D415 (E5-1): the old content tools are removed — the old Studio page,
 // the Content Factory and Questions → Generate, with the server routes only they
 // used. Social posting is a Content Studio tab on the same route; the routes other
-// screens still use stay; Courses holds the course assembler in the menu.
+// screens still use stay. Since the hub (D1048) the two course tools are reached
+// from the Content Studio, which is lit on their pages; Courses keeps its own page.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -41,10 +42,14 @@ describe('E5-1: the old content tools are removed (D414, D415)', () => {
     expect(nav).toContain(`href: '/${A}/content-studio'`)
   })
 
-  it('Courses holds the course assembler in the menu', () => {
+  it('the Content Studio holds the two course tools in the menu; Courses keeps its own page and links to both', () => {
     // D1048 (the hub, 25 Dec 2026): the two course tools are reached from the Content Studio, which is lit on their pages; Courses keeps its own page only.
     expect(navBlock()).toContain(`label: 'Courses',         sub: 'Assemble, manage and publish courses' }`)
-    expect(navBlock()).toContain(`label: 'Content Studio',  sub: 'Plan, make and check content', alsoActive: ['/${A}/course-planner', '/${A}/course-factory'] }`)
+    expect(navBlock()).toContain(`label: 'Content Studio',  sub: 'Plan, make and check content and courses', alsoActive: ['/${A}/course-planner', '/${A}/course-factory'] }`)
+    const courses = read('app', A, 'courses', 'page.tsx')
+    expect([courses.includes(`href="/${A}/course-planner"`), courses.includes(`href="/${A}/course-factory"`)]).toEqual([true, true])
+    // The same line stands on the Command Centre's card.
+    expect(read('app', A, 'page.tsx')).toContain('sub: "Plan, make and check content and courses"')
     expect(navBlock()).not.toContain(`label: 'Course Planner'`)
   })
 
@@ -55,6 +60,10 @@ describe('E5-1: the old content tools are removed (D414, D415)', () => {
     expect(entries.length).toBe(navBlock().split('href: ').length - 1)
     expect(entries.length).toBeGreaterThan(15)
     for (const [href, label] of entries) expect([href, new RegExp(`'${href}': +'${label}',`).test(names)]).toEqual([href, true])
+  })
+
+  it('the Course Factory page tells the tool row when a course is being assembled', () => {
+    expect(read('app', A, 'course-factory', 'page.tsx')).toContain(`<StudioTools base="/${A}" current="course-factory" unsaved={Boolean(title.trim() || description.trim() || chapters.some(ch => ch.lessons.length > 0))} />`)
   })
 
   it('no admin screen links to a removed tool', () => {

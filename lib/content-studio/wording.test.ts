@@ -5,17 +5,20 @@ import { ETICPA_MODULE_OPTIONS, LAYOUT_NAMES, LEVEL_OPTIONS, NO_MODULE_LABEL, OW
 import { SCRIPT_LAYOUTS, VIDEO_LENGTH_IDS } from '@/lib/content-engine'
 import { VIDEO_VOICE_IDS } from './video'
 
-// The owner's approved texts (D379, D370, D384), copied here character for character.
+// The owner's approved texts (D379, D370, D384), copied here character for character; with them the adviser's own
+// labels of the hub (D1048: toolsLabel, leaveUnsaved), which the owner sees after the release (D1037).
 const APPROVED: Record<string, string> = {
   menuLabel: 'Content Studio',
-  menuSub: 'Plan, make and check content',
+  // MH2 (the owner's yes of 26 Dec 2026, D1070): the menu line and the intro name courses.
+  menuSub: 'Plan, make and check content and courses',
   pageTitle: 'Content Studio',
   tabCoursePlanner: 'Course Planner',
   tabCourseFactory: 'Course Factory',
   toolsLabel: 'Content Studio tools',
+  leaveUnsaved: 'Leave this page? Work that is not published or saved will be lost.',
   // D384 changed the intro when the notes tab came, E4b-2 when the explainer tab came (approved by picture)
   // MV-1 (D427, approved by picture): the intro names the video lessons too
-  pageIntro: 'Make practice questions, study notes, guides, question explainers and video lessons. Every output is checked before it is used.',
+  pageIntro: 'Make practice questions, study notes, guides, question explainers, video lessons and courses. Every output is checked before it is used.',
   tabPlan: 'Plan',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',

@@ -115,6 +115,8 @@ describe('the Course Planner screen source', () => {
     expect((nav.match(/aria-current="page"/g) ?? []).length).toBe(1)
     expect([(html.match(/<h1/g) ?? []).length, html.indexOf('<h1'), html.indexOf('</nav>') < html.indexOf(`>${W.pageTitle}</h2>`)]).toEqual([1, html.indexOf('<h1'), true])
     expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('<nav'))
+    // MH2: the Studio's intro (about questions and notes) is not shown on a course tool's page; the planner's own is.
+    expect(html).not.toContain('Every output is checked before it is used.')
     for (const text of [W.stage1Title, W.stage2Title, W.stage3Title, W.makeDesign, W.deleteCourse, W.approveDesign]) expect(html).not.toContain(text)
   })
 
