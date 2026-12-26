@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { WORDING } from '@/lib/content-studio/wording'
+import { STUDIO_TABS, studioTabOf, studioTools } from './tools'
+
+// The hub (D1048) in the owner's order (D1051): Plan, Make practice questions, Make notes and guides,
+// Explain a question, Video and podcast, Social posting, Course Planner, Course Factory.
+describe('the Content Studio\'s tools', () => {
+  it('stand in the owner\'s order, the course tools last, each with its label and its address', () => {
+    expect(studioTools('/base').map(t => [t.id, t.label, t.href, t.tab])).toEqual([
+      ['plan', 'Plan', '/base/content-studio', 'plan'],
+      ['make', 'Make practice questions', '/base/content-studio?tool=make', 'make'],
+      ['notes', 'Make notes and guides', '/base/content-studio?tool=notes', 'notes'],
+      ['explain', 'Explain a question', '/base/content-studio?tool=explain', 'explain'],
+      ['video', 'Video and podcast', '/base/content-studio?tool=video', 'video'],
+      ['social', 'Social posting', '/base/content-studio?tool=social', 'social'],
+      ['course-planner', 'Course Planner', '/base/course-planner', null],
+      ['course-factory', 'Course Factory', '/base/course-factory', null],
+    ])
+    expect(studioTools('/base').map(t => t.label)).toEqual([WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.tabCoursePlanner, WORDING.tabCourseFactory])
+    expect(STUDIO_TABS).toEqual(['plan', 'make', 'notes', 'explain', 'video', 'social'])
+  })
+
+  it('reads the tab a page address names, and takes anything else as the first tab', () => {
+    for (const tab of STUDIO_TABS) expect(studioTabOf(tab)).toBe(tab)
+    for (const other of [undefined, null, '', 'Plan', 'course-planner', 'course-factory', 'video ', ['video'], 3, { tool: 'video' }, '__proto__', 'constructor']) expect(studioTabOf(other)).toBe('plan')
+  })
+
+  it('every tab\'s address comes back to that tab', () => {
+    for (const tool of studioTools('/base')) {
+      if (!tool.tab) continue
+      const query = new URL(tool.href, 'https://example.org').searchParams.get('tool')
+      expect(studioTabOf(query ?? undefined)).toBe(tool.tab)
+    }
+  })
+})

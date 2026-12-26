@@ -67,7 +67,7 @@ function strayTexts(file: ts.SourceFile): string[] {
 
 describe('the Content Studio screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'explain-view.ts', 'notes-view.ts', 'styles.ts', 'upgrade-view.ts', 'video-view.ts', 'view.ts'])
+    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'StudioTools.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'explain-view.ts', 'notes-view.ts', 'styles.ts', 'tools.ts', 'upgrade-view.ts', 'video-view.ts', 'view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -99,7 +99,7 @@ describe('the Content Studio screen source', () => {
   })
 
   it('renders the first view with the approved texts', () => {
-    const html = renderToStaticMarkup(createElement(ContentStudio, { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish', socialUrl: '/api/test/post-social', subjectsUrl: '/api/test/subjects' }))
+    const html = renderToStaticMarkup(createElement(ContentStudio, { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish', socialUrl: '/api/test/post-social', subjectsUrl: '/api/test/subjects', toolsBase: '/test' }))
     for (const text of [WORDING.pageTitle, WORDING.pageIntro, WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.planTitle,
       WORDING.planSearchLabel, WORDING.planSearchHelp, WORDING.planSearchButton]) {
       expect(html).toContain(text)
@@ -145,5 +145,34 @@ describe('the Content Studio screen source', () => {
     for (const text of [WORDING.videoLengthLabel, WORDING.copyPrompt, WORDING.pasteLabel, WORDING.checkAnswer, WORDING.productionTitle, WORDING.copyProduction]) {
       expect(html).not.toContain(`>${text.replace(/'/g, '&#x27;')}<`)
     }
+  })
+
+  // The hub (D1048, D1051): ONE tool row, in the owner's order, on the Studio and on each course tool's page.
+  it('shows the eight tools in the owner\'s order: six tabs of the page, then the two course tools as links', () => {
+    const props = { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish', socialUrl: '/api/test/post-social', subjectsUrl: '/api/test/subjects', toolsBase: '/test' }
+    const html = renderToStaticMarkup(createElement(ContentStudio, props))
+    const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'))
+    expect(nav).toContain(`aria-label="${WORDING.toolsLabel}"`)
+    const labels = [WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.tabCoursePlanner, WORDING.tabCourseFactory]
+    const at = labels.map(l => nav.indexOf(`>${l}<`))
+    expect(at.every(i => i > 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    expect((nav.match(/<button /g) ?? []).length).toBe(6)
+    expect(nav.match(/<a [^>]*href="[^"]*"/g)?.map(a => /href="([^"]*)"/.exec(a)?.[1])).toEqual(['/test/course-planner', '/test/course-factory'])
+    // The open tab is marked, and only it; the page has ONE top heading.
+    expect((nav.match(/aria-current="page"/g) ?? []).length).toBe(1)
+    expect(nav).toMatch(new RegExp(`<button [^>]*aria-current="page"[^>]*>${WORDING.tabPlan}<`))
+    expect((html.match(/<h1/g) ?? []).length).toBe(1)
+    const video = renderToStaticMarkup(createElement(ContentStudio, { ...props, initialTab: 'video' }))
+    expect(video).toMatch(new RegExp(`<button [^>]*aria-current="page"[^>]*>${WORDING.tabVideo}<`))
+    expect((video.match(/aria-current="page"/g) ?? []).length).toBe(1)
+  })
+
+  it('keeps the tool row in ONE place: the screens name no tool list of their own', () => {
+    const studio = readFileSync(path.join(FOLDER, 'ContentStudio.tsx'), 'utf8')
+    expect(studio).toContain('<StudioTools base={toolsBase} current={tab} onTab={setTab} />')
+    expect(studio).not.toMatch(/role="tablist"|WORDING\.tab(Plan|Make|Notes|Explain|Video|Social)\b/)
+    const row = readFileSync(path.join(FOLDER, 'StudioTools.tsx'), 'utf8')
+    expect(row).not.toMatch(/localStorage|sessionStorage|document\.cookie|fetch\(|use client/)
   })
 })

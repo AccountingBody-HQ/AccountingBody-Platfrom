@@ -95,6 +95,10 @@ export const WORDING = {
   // MV-1: the intro names the video lessons too (shown to the owner by picture)
   pageIntro: 'Make practice questions, study notes, guides, question explainers and video lessons. Every output is checked before it is used.',
   tabPlan: 'Plan',
+  // The hub (D1048): the two course tools stand last in the tool row (the owner's order, D1051).
+  tabCoursePlanner: 'Course Planner',
+  tabCourseFactory: 'Course Factory',
+  toolsLabel: 'Content Studio tools',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
   emptySubjectsTitle: 'Empty mock-exam subjects',
