@@ -29,7 +29,7 @@ export const PLANNER_WORDING = {
   // The making of a design (kept on the server step by step).
   makingOver: 'This design is no longer being made: it was finished, cancelled or replaced. Reload the page to see what is saved before you start again.',
   planChanged: 'The plan or its sources changed after this design was started, so the making was stopped. Nothing was saved. Start the design again.',
-  gaveUp: 'The making was stopped: one step’s answer from the platform’s AI did not pass its checks three times, or the making reached its limit of 30 requests. No design was saved, and the steps already made were not kept. Every request the platform’s AI answered has been paid for; pasted answers cost nothing. The last problems are listed below. Start the design again; if the same problems come back, change the plan or its sources first.',
+  gaveUp: 'The making was stopped: one step’s answer from the platform’s AI did not pass its checks three times, the making reached its limit of 30 requests, or a step already kept could no longer be used. No design was saved, and the steps already made were not kept. Every request the platform’s AI answered has been paid for; pasted answers cost nothing. The last problems are listed below. Start the design again; if the same problems come back, change the plan or its sources first.',
   joinRefused: 'The making was stopped: the whole design did not pass its checks, and asking for its lessons again did not mend it. No design was saved. The problems are listed below. Change the plan or its sources, then start the design again.',
   cutOff: 'The making was stopped: the AI’s answer to one step was too long for its room twice. No design was saved. Choose a smaller size or shorten the plan’s texts, then start the design again.',
   stepBusy: 'This design is busy: a step is being made, or one ended without finishing. Nothing was asked or kept by this press. Wait until the step ends — six minutes at the most — then continue the design.',
@@ -38,7 +38,7 @@ export const PLANNER_WORDING = {
   answerNeeded: 'Paste the whole answer of the outside AI (at most 300,000 characters). Nothing was checked or kept.',
   nothingToAsk: 'Every step is made. Continue the design to check the whole of it.',
   stepLeft: 'A step of this design is still to be made, so the whole design was not checked. Nothing was asked or saved. Show the prompt for this step, or continue the design.',
-  findUnread: 'No source could be read from the pasted answer. Paste the outside AI’s whole answer, with its list of sources. Nothing was kept.',
+  findUnread: 'No source could be read from the pasted answer: it holds no list of sources with https addresses. If the outside AI found none, run the prompt again or name the sources you know; otherwise paste its whole answer. Nothing was kept.',
   aiFailedStep: 'The AI did not answer. The steps already made are kept. Continue the design to try this step again.',
 
   // ── The screen ─────────────────────────────────────────────────────────────
@@ -167,7 +167,8 @@ export const PLANNER_WORDING = {
   checkAnswer: 'Check the answer',
   readAnswer: 'Read the answer',
   answerKept: 'The answer passed its checks and is kept. If a step is left, its prompt is shown; when every step is made, the whole design is checked.',
-  joinRedo: 'The whole design did not pass its checks for some of its lessons, so their step must be made again. Nothing was saved, and the platform’s AI was not asked. The problems are listed below; the prompt of that step is shown and names them.',
+  joinRedo: 'The whole design did not pass its checks because of some of its lessons. Nothing was saved, and the platform’s AI was not asked. The step that holds those lessons and every step after it must be made again; the steps before it are kept. The problems are listed below, and the prompt now shown names them.',
+  stepDue: (step: number, total: number | null) => total === null ? 'Step 1 is due: the frame of the course. Its prompt is shown.' : `Step ${step} of ${total} is due: lessons. Its prompt is shown.`,
   answerRefused: 'The answer did not pass the checks and was not kept. The problems are listed below; the prompt now names them. Run it again and paste the new answer.',
   replaceHelp: 'A design is already part made. Starting again discards the steps already made.',
   replaceConfirm: 'Yes, discard them and start again',

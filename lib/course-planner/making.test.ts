@@ -3,7 +3,7 @@ import { compilePrompt, isCompiled, lessonStepPromptText, planDesignSteps, runGa
 import { COURSE_DESIGN_BRIEF, DESIGN, designOutput } from '@/lib/content-engine/fixtures/course'
 import type { DesignPlan, Finding } from '@/lib/content-engine'
 import {
-  CUT_OFF_PROBLEM, DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, asked, cutOff, dueOf, emptied, joinsSpent, pasted, wordFaults, frameFaults, isCurrent, joinOf, newMaking, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste, rejected,
+  CUT_OFF_PROBLEM, DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, asked, cutOff, dueOf, emptied, joinsSpent, pasted, wordFaults, frameFaults, isCurrent, joinOf, newMaking, otherStepOf, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste, rejected,
   spent, stepFaults, type Making,
 } from './making'
 
@@ -243,5 +243,13 @@ describe('the join, and what is asked again when it is refused', () => {
     expect([after.tries, after.problems.length, after.problems[0].length, after.problems[1]]).toEqual([2, 2, MAKING_LIMITS.problemChars, 'another'])
     expect(refusedPaste(newMaking(DESIGN), ['only']).tries).toBe(0)
     expect(rejected(newMaking(DESIGN), ['only']).tries).toBe(1)
+  })
+
+  // MB2E (C7, the owner met it): a paste of another step's answer is named as such.
+  it('names a paste that is another step\'s answer, and nothing else', () => {
+    const plan = { steps: [{ from: 1, to: 10, chapters: ['c1'] }, { from: 11, to: 14, chapters: ['c2'] }], chapters: [{ id: 'c1', lessons: 10 }, { id: 'c2', lessons: 4 }] }
+    expect(otherStepOf({ engine: 'x', courseDesign: {} }, { kind: 'lessons', plan, index: 1 })).toBe('This is the answer to step 1 (the frame of the course), which is already kept. Step 3 of 3 is due: lessons l11 to l14. Run the prompt that is shown now and paste its answer.')
+    expect(otherStepOf({ lessons: [] }, { kind: 'frame' })).toBe('This is the answer to a lessons step, and step 1 (the frame of the course) is due first. Run the prompt that is shown now and paste its answer.')
+    expect([otherStepOf({ lessons: [] }, { kind: 'lessons', plan, index: 0 }), otherStepOf({ courseDesign: {} }, { kind: 'frame' }), otherStepOf({ courseDesign: {}, lessons: [] }, { kind: 'frame' }), otherStepOf('text', { kind: 'frame' }), otherStepOf(null, { kind: 'lessons', plan, index: 0 })]).toEqual([null, null, null, null, null])
   })
 })

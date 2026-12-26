@@ -9,7 +9,7 @@ import { describePath } from './blocks'
 import { validateBrief } from './brief'
 import { sha16 } from './canonical'
 import { compilePrompt, isCompiled } from './compiler'
-import { designKey } from './design-gate'
+import { caseKeys, designKey } from './design-gate'
 import { STUDY_NOTE_BRIEF } from './fixtures/briefs'
 import { COURSE_DESIGN_BRIEF, COURSE_LESSON_BRIEF, DESIGN, LESSON, PASSAGE, designOutput, lessonOutput, section, words } from './fixtures/course'
 import { mustCompile } from './fixtures/invalid'
@@ -30,7 +30,7 @@ const part = (text: string, heading: string) => { const from = text.indexOf(`\n$
 describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
-    ['course-design', DESIGN, '8f7873a4d851ddc3/cb33f946764b8fb2'],
+    ['course-design', DESIGN, '8f7873a4d851ddc3/3aafaf9094dae935'],
     ['course-lesson', LESSON, 'e32d9135eb761b2f/703d6647459cef75'],
     ['course-lesson (no sources)', NO_SOURCES, 'a210e2c5b5cb87d6/2ef233b2664931a2'],
   ])('%s', (_name, compiled, pin) => {
@@ -777,5 +777,25 @@ describe('course design: the research pack and the course brief', () => {
     ['a design whose source ids are out of order', { ...COURSE_DESIGN_BRIEF, sources: [{ ...SOURCES[0], id: 's2' }] }, 'The sources must be a list of 1 to 12, ids s1, s2, … in order, each with a title, a publisher, the date it was read (YYYY-MM-DD) and a passage of up to 4000 characters.'],
   ])('refuses %s', (_name, brief, message) => {
     expect(messages(brief)).toEqual([message])
+  })
+})
+
+// MB2E (the owner's first real design, 26 Dec 2026): a real model names the case as a person would, and writes an example as a sentence.
+describe('the running case is named as a person would name it, and an example has room for a sentence', () => {
+  it('takes the name without its company ending as naming the case, and nothing shorter', () => {
+    expect(caseKeys('Quillbrook Kitchens Ltd')).toEqual(['quillbrook kitchens ltd', 'quillbrook kitchens'])
+    expect(caseKeys('Harbour Tiles')).toEqual(['harbour tiles'])
+    expect([caseKeys('Co Ltd'), caseKeys('AB Limited'), caseKeys('Marlow & Co')]).toEqual([['co ltd'], ['ab limited'], ['marlow co', 'marlow']])
+    const named = (name: string, example: string) => findings(design(o => { o.courseDesign.runningCase.name = name; o.courseDesign.lessons.forEach(l => { l.example = example }) }), DESIGN, 'error').filter(e => e.startsWith('design.case'))
+    expect(named('Quillbrook Kitchens Ltd', 'Quillbrook Kitchens works its gross margin out from the year-end figures.')).toEqual([])
+    expect(named('Quillbrook Kitchens Ltd', 'Quillbrook Kitchens Ltd works its gross margin out from the year-end figures.')).toEqual([])
+    expect(named('Quillbrook Kitchens Ltd', 'Quillbrook works its gross margin out from the year-end figures.')).toEqual(['design.case: No lesson\'s example names the running case ("Quillbrook Kitchens Ltd").'])
+  })
+
+  it('lets an example have 300 characters and refuses 301', () => {
+    expect(DESIGN_LIMITS.exampleChars).toBe(300)
+    const withExample = (chars: number) => findings(design(o => { o.courseDesign.lessons[0].example = `Harbour Tiles ${'x'.repeat(chars - 14)}` }), DESIGN, 'error')
+    expect(withExample(300)).toEqual([])
+    expect(withExample(301)).toEqual(['design.shape: The example of lesson l1 has 301 characters; at most 300.'])
   })
 })

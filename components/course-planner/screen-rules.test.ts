@@ -141,6 +141,9 @@ describe('the Course Planner screen source', () => {
     // After a refused whole design the join-only call stops: it says so and gives the choice back.
     expect(screen).toMatch(/if \(joinOnly\) \{\s+fail\(W\.joinRedo\)\s+return true\s+\}/)
     expect(screen).toContain('W.designStale')
+    // MB2E: the outside box says which step is due, above its prompt.
+    expect(screen.indexOf('W.stepDue(detail.making.done + 1, detail.making.total)')).toBeGreaterThan(0)
+    expect(screen.indexOf('W.stepDue(')).toBeLessThan(screen.indexOf("field('cp-step-prompt'"))
   })
 
   it('every sentence of the wording ends as a sentence or is a label, and none names a database or a code', () => {

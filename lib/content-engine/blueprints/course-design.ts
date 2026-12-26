@@ -93,7 +93,7 @@ export const DESIGN_LIMITS = {
   termChars: 60,
   buildsOn: 4,
   searchPhraseChars: 80,
-  exampleChars: 200,
+  exampleChars: 300,
   completionChars: 300,
   mediaChars: 600,
 } as const

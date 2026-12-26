@@ -8,7 +8,7 @@
 // design gate checks the joined design as if it had come in one answer.
 // A design small enough for one answer is still made this way: one way only.
 import { isRecord } from './blocks'
-import { courseSizeOf } from './blueprints/course-design'
+import { courseSizeOf, DESIGN_LIMITS } from './blueprints/course-design'
 import type { CompiledPrompt } from './types'
 
 /** About this many lessons are planned in one step. */
@@ -134,6 +134,7 @@ export function lessonStepPromptText(compiled: CompiledPrompt, frame: unknown, p
   const open = outcomeIds.filter(o => !served.has(o))
   const last = index === plan.steps.length - 1
   const planned = (id: string) => done.filter(l => l.chapter === id).length
+  const runningCase = isRecord(design.runningCase) && typeof design.runningCase.name === 'string' ? oneLine(design.runningCase.name) : ''
   const perChapter = plan.chapters.filter(c => step.chapters.indexOf(c.id) >= 0)
     .map(c => `${c.id}: ${c.lessons}${planned(c.id) ? ` (${planned(c.id)} already planned)` : ''}`).join(', ')
   const lines = [
@@ -156,6 +157,8 @@ export function lessonStepPromptText(compiled: CompiledPrompt, frame: unknown, p
     `{ "lessons": [ { "id": "l${step.from}", "chapter": "<chapter id>", "title": "…", "aim": "…", "outcomes": ["<outcome id>"], "introduces": ["<new term>"], "buildsOn": ${first ? '[]' : '["<earlier lesson id>"]'}, "searchPhrase": "…", "example": "…" } … l${step.to} ] }`,
     ...(first ? ['Lesson l1 builds on nothing: its "buildsOn" is []. Every later lesson names the ids of the earlier lessons it builds on.'] : []),
     'Each lesson has exactly the nine fields of a lesson in the OUTPUT template, within the limits in STRUCTURE. No markdown fences, no text before or after the JSON.',
+    `Each lesson's "example" is ONE sentence of at most ${DESIGN_LIMITS.exampleChars} characters: it names the running case by its name${runningCase ? ` ("${runningCase}")` : ''} and says what is worked out on it. The lesson itself, not this plan, carries the worked example in full.`,
+    'This answer is checked before the next step is asked: a text over its limit, or a lesson that breaks a rule of the design, is asked again.',
   ]
   return compiled.text + '\n\n' + lines.join('\n')
 }

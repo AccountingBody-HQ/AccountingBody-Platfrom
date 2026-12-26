@@ -226,6 +226,44 @@ function forTheLastStep(f: Finding): boolean {
 }
 
 /**
+ * What the ONE design gate says of a lesson step's answer BEFORE it is kept: the design is joined as far as it
+ * exists (the frame, the steps already kept and this one) and the gate's errors that are this step's own are
+ * said back — a text over its limit, an outcome that is not in the design, a lesson that builds on a later one —
+ * and, at the LAST step, the faults of the whole design that only lessons can mend. So an answer that would be
+ * refused when the whole design is checked is asked again at once. No rule lives here: every one is the gate's.
+ */
+export function stepGateFaults(frame: unknown, earlier: readonly unknown[], value: unknown, plan: DesignPlan, index: number, compiled: CompiledPrompt): string[] {
+  const step = plan.steps[index]
+  const merged = mergeDesignSteps(frame, [...earlier, value])
+  if (!step || !merged.value) return said(merged.problems)
+  const last = index === plan.steps.length - 1
+  const own = runGate(JSON.stringify(merged.value), compiled).findings.filter(f => {
+    if (f.severity !== 'error') return false
+    const lesson = /^courseDesign\.lessons\[([0-9]+)\]/.exec(f.path ?? '')
+    if (lesson) return Number(lesson[1]) + 1 >= step.from && Number(lesson[1]) + 1 <= step.to
+    return last && forTheLastStep(f)
+  })
+  return said(own.map(f => f.message))
+}
+
+/**
+ * A pasted answer that belongs to ANOTHER step, named as such (the checks of the step that is due would only
+ * say that its shape is wrong): the frame pasted where lessons are due, or lessons where the frame is due.
+ * null when the answer is not recognisably another step's.
+ */
+export function otherStepOf(value: unknown, due: { kind: 'frame' } | { kind: 'lessons'; plan: DesignPlan; index: number }): string | null {
+  if (!isRecord(value)) return null
+  if (due.kind === 'lessons' && 'courseDesign' in value) {
+    const step = due.plan.steps[due.index]
+    return `This is the answer to step 1 (the frame of the course), which is already kept. Step ${due.index + 2} of ${due.plan.steps.length + 1} is due: lessons l${step.from} to l${step.to}. Run the prompt that is shown now and paste its answer.`
+  }
+  if (due.kind === 'frame' && !('courseDesign' in value) && Array.isArray(value.lessons)) {
+    return 'This is the answer to a lessons step, and step 1 (the frame of the course) is due first. Run the prompt that is shown now and paste its answer.'
+  }
+  return null
+}
+
+/**
  * When the joined design is refused: the lesson step to ask again (it and every later step are made again) with
  * the problems that are its own, or null when a fault is the frame's — then the making ends and is started again.
  */

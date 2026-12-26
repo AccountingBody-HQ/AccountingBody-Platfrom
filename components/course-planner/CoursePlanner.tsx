@@ -628,6 +628,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
             <button type="button" className={BUTTON} style={C.idle} disabled={locked || blocked} onClick={() => void onShowStepPrompt()}>{W.showStepPrompt}</button>
             {outside && (
               <div className="mt-3 flex flex-col gap-3">
+                {detail.making && <p className="text-xs" style={C.warning}>{W.stepDue(detail.making.done + 1, detail.making.total)}</p>}
                 {field('cp-step-prompt', W.promptLabel, '',
                   <textarea id="cp-step-prompt" readOnly className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.prompt} />)}
                 <div className="flex items-center gap-2 flex-wrap">
