@@ -8,6 +8,7 @@ import { LESSON_LIMITS, LESSON_STYLE, LESSON_TEACHING_FLOOR } from './blueprints
 import { describePath } from './blocks'
 import { validateBrief } from './brief'
 import { sha16 } from './canonical'
+import { compilePrompt, isCompiled } from './compiler'
 import { designKey } from './design-gate'
 import { STUDY_NOTE_BRIEF } from './fixtures/briefs'
 import { COURSE_DESIGN_BRIEF, COURSE_LESSON_BRIEF, DESIGN, LESSON, PASSAGE, designOutput, lessonOutput, section, words } from './fixtures/course'
@@ -369,6 +370,21 @@ describe('course lesson gate: the tightened rules', () => {
     expect(paths.some(p => p.startsWith('lesson.sections[1].blocks[2]'))).toBe(true)
     expect(describePath('lesson.sections[1].blocks[2]')).toBe('Section 2, block 3')
     expect(describePath('courseDesign.media')).toBe('The "media" field')
+  })
+})
+
+describe('FINDINGS NZZZZZZP and L871: a tax course needs no "valid as at" date, in the brief as in the prompt', () => {
+  it('compiles a tax course design and a tax course lesson with no date, and still asks a tax note for one', () => {
+    const design = compilePrompt({ ...COURSE_DESIGN_BRIEF, subject: 'taxation' })
+    expect(isCompiled(design)).toBe(true)
+    const lesson = compilePrompt({ ...COURSE_LESSON_BRIEF, subject: 'taxation' })
+    expect(isCompiled(lesson)).toBe(true)
+    if (isCompiled(design)) expect(design.text).not.toContain('"valid as at" date in the brief')
+    const { validAsAt: _date, ...note } = { validAsAt: '', ...STUDY_NOTE_BRIEF, subject: 'taxation' as const }
+    void _date
+    const refused = compilePrompt(note)
+    expect(isCompiled(refused)).toBe(false)
+    expect(JSON.stringify(refused)).toContain('A tax brief needs a \\"valid as at\\" date (YYYY-MM-DD).')
   })
 })
 

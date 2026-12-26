@@ -15,7 +15,7 @@ import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { compilePrompt, courseSizeOf, extractJson, isCompiled } from '@/lib/content-engine'
 import type { CompiledPrompt, Finding } from '@/lib/content-engine'
 import { askAi } from '@/lib/content-studio/ai'
-import { PRICE_INPUT_USD_PER_MTOK, PRICE_OUTPUT_USD_PER_MTOK } from '@/lib/content-studio/config'
+import { MAX_ANSWER_CHARS, PRICE_INPUT_USD_PER_MTOK, PRICE_OUTPUT_USD_PER_MTOK } from '@/lib/content-studio/config'
 import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { COURSE_KIND_PLANNED, COURSE_SYSTEM_REFUSED, COURSE_SYSTEM_STOP } from '@/lib/course-kinds'
 import { checkRead } from '@/lib/db-check'
@@ -24,11 +24,11 @@ import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
 import {
-  accepted, asked, dueOf, frameFaults, isCurrent, joinOf, newMaking, progressOf, promptOf, readMaking, redoOf, redone, rejected, spent, stepFaults,
-  type Making,
+  accepted, asked, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, pasted, progressOf, promptOf, readMaking, redoOf, redone, rejected,
+  spent, stepFaults, wordFaults, MAKING_LIMITS, type Making,
 } from './making'
 import { PLAN_LIMITS, choicesOfPlan, designBriefOf, isCourseSlug, parsePlanChoices, planBriefOf, slugOfTitle, type PlanChoices, type PlanSource } from './plan'
-import { RESEARCH_MAX_NAMED, RESEARCH_NAMED_CHARS, askAiWithSearch, proposalsOf, researchEstimateUsd, researchPromptText } from './research'
+import { RESEARCH_MAX_NAMED, RESEARCH_NAMED_CHARS, SEARCH_PRICE_USD_PER_1000, askAiWithSearch, proposalsOf, researchEstimateUsd, researchPromptText } from './research'
 import { PLANNER_WORDING as W } from './wording'
 
 export const MAX_BODY_CHARS = 20000
@@ -69,9 +69,9 @@ function isRecord(value: unknown): value is Body {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-async function readBody(req: NextRequest): Promise<Body> {
+async function readBody(req: NextRequest, most: number = MAX_BODY_CHARS): Promise<Body> {
   const raw = await req.text()
-  if (raw.length > MAX_BODY_CHARS) throw bad()
+  if (raw.length > most) throw bad()
   let value: unknown
   try {
     value = JSON.parse(raw)
@@ -95,18 +95,19 @@ function courseIdOf(value: unknown): string {
 const db = () => getServerSupabase('admin')
 
 /** The answer to a database code of one of the course system's functions. */
-function refusedBy(code: string, onRefused: string = W.refused): Refusal {
-  if (code === UNIQUE_REFUSED) return new Refusal(409, W.addressTaken)
+function refusedBy(code: string, onRefused: string = W.refused, onTaken: string | null = null): Refusal {
+  // A unique-key refusal means "this address is taken" only where a course is made; elsewhere it is not said as that.
+  if (code === UNIQUE_REFUSED) return onTaken ? new Refusal(409, onTaken) : new Refusal(500, W.somethingWrong)
   if (code === COURSE_SYSTEM_REFUSED || code === COURSE_SYSTEM_STOP) return new Refusal(409, onRefused)
   return new Refusal(500, W.somethingWrong)
 }
 
-async function call(fn: string, args: Body, label: string, onRefused?: string): Promise<unknown> {
+async function call(fn: string, args: Body, label: string, onRefused?: string, onTaken: string | null = null): Promise<unknown> {
   const { data, error } = await db().rpc(fn, args)
   if (error) {
     const code = errorCode(error)
     console.error(`course planner: ${label} failed`, code)
-    throw refusedBy(code, onRefused)
+    throw refusedBy(code, onRefused, onTaken)
   }
   return data
 }
@@ -114,7 +115,15 @@ async function call(fn: string, args: Body, label: string, onRefused?: string): 
 // ── Reading a planned course ───────────────────────────────────────────────
 
 interface SourceView { id: string; title: string; publisher: string | null; address: string | null; readOn: string; note: string | null }
-interface Planned { course: Row; choices: PlanChoices; sources: SourceView[] }
+/** `choices` is null when the saved plan can no longer be read (a subject or level that is no longer offered). */
+interface Planned { course: Row; choices: PlanChoices | null; brief: Row; sources: SourceView[] }
+type Usable = Planned & { choices: PlanChoices }
+
+/** The course's plan as choices, or 409 with the planner's sentence: the course can still be opened, changed and deleted. */
+function usable(p: Planned): Usable {
+  if (!p.choices) throw new Refusal(409, W.planBroken)
+  return p as Usable
+}
 
 async function readPlanned(courseId: string): Promise<Planned> {
   const supabase = db()
@@ -123,8 +132,8 @@ async function readPlanned(courseId: string): Promise<Planned> {
   if (!course.data) throw new Refusal(404, W.notFound)
   const plan = checkRead(await supabase.from('course_plans').select('brief').eq('course_id', courseId).maybeSingle(), 'course planner: plan')
   if (!plan.ok) throw new Refusal(500, W.somethingWrong)
-  const choices = plan.data ? choicesOfPlan(course.data as Row, (plan.data as Row).brief, await readSubjects()) : null
-  if (!choices) throw new Refusal(500, W.somethingWrong)
+  const brief = plan.data && typeof (plan.data as Row).brief === 'object' && (plan.data as Row).brief !== null ? (plan.data as Row).brief as Row : {}
+  const choices = plan.data ? choicesOfPlan(course.data as Row, brief, await readSubjects()) : null
   const uses = checkRead(await supabase.from('course_sources').select('source_id, added_at').eq('course_id', courseId).order('added_at', { ascending: true }).limit(50), 'course planner: source uses')
   if (!uses.ok) throw new Refusal(500, W.somethingWrong)
   const ids = ((uses.data ?? []) as Row[]).map(u => String(u.source_id))
@@ -138,17 +147,34 @@ async function readPlanned(courseId: string): Promise<Planned> {
       return r ? [{ id, title: String(r.title), publisher: typeof r.publisher === 'string' ? r.publisher : null, address: typeof r.address === 'string' ? r.address : null, readOn: String(r.read_on), note: typeof r.passage === 'string' ? r.passage : null }] : []
     })
   }
-  return { course: course.data as Row, choices, sources }
+  return { course: course.data as Row, choices, brief, sources }
 }
 
 const planSources = (sources: readonly SourceView[]): PlanSource[] => sources.map(s => ({ title: s.title, publisher: s.publisher, readOn: s.readOn, passage: s.note }))
 
-async function compiledFor(p: Planned): Promise<CompiledPrompt> {
-  const made = designBriefOf(p.choices, planSources(p.sources), await readSubjects())
-  if (!made.ok) throw new Refusal(500, W.somethingWrong)
+/** The design prompt of these choices and sources, or null when the engine cannot make one from them. Never throws. */
+async function compiledOf(choices: PlanChoices, sources: readonly SourceView[]): Promise<CompiledPrompt | null> {
+  const made = designBriefOf(choices, planSources(sources), await readSubjects())
+  if (!made.ok) return null
   const compiled = compilePrompt(made.brief)
-  if (!isCompiled(compiled)) throw new Refusal(500, W.somethingWrong)
+  return isCompiled(compiled) ? compiled : null
+}
+
+async function compiledFor(p: Planned): Promise<CompiledPrompt> {
+  const compiled = await compiledOf(usable(p).choices, p.sources)
+  if (!compiled) throw new Refusal(409, W.planBroken)
   return compiled
+}
+
+/** What the screen's form shows for a plan that can no longer be used: the saved texts as they stand, nothing checked. */
+function savedChoices(p: Planned): Row {
+  const text = (value: unknown) => (typeof value === 'string' ? value : '')
+  return { title: text(p.course.title), description: text(p.course.description), audience: text(p.brief.audience), aim: text(p.brief.aim), size: text(p.brief.size), level: text(p.brief.level), subject: text(p.brief.subject), difficulty: text(p.brief.difficulty) }
+}
+
+/** The very most a making can cost: every one of its requests at the largest prompt and the full answer room. */
+export function designCeilingUsd(promptChars: number): number {
+  return estimateUsd(Array.from({ length: MAKING_LIMITS.requests }, () => promptChars + 30000), DESIGN_STEP_MAX_TOKENS)
 }
 
 /** The most a whole design can cost: the frame and every lesson step the largest plan of this size needs, each with its full answer room. */
@@ -181,38 +207,53 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
         return reply({ courses: rows.data ?? [] })
       }
       const p = await readPlanned(courseIdOf(id))
-      const compiled = await compiledFor(p)
+      const compiled = p.choices ? await compiledOf(p.choices, p.sources) : null
       const designs = await designsOf(String(p.course.id))
+      if (!p.choices || !compiled) {
+        // The plan can no longer be used: the course still opens, so that it can be changed or deleted (L871).
+        return reply({
+          course: { id: p.course.id, title: p.course.title, slug: p.course.slug, updatedAt: p.course.updated_at },
+          choices: savedChoices(p), unusable: true, sources: p.sources, designs: designs.versions, design: designs.newest, making: null, estimates: { design: '', designMost: '', research: '' },
+        })
+      }
       const running = await runningJob(String(p.course.id))
       return reply({
         course: { id: p.course.id, title: p.course.title, slug: p.course.slug, updatedAt: p.course.updated_at },
         choices: p.choices,
+        unusable: false,
         sources: p.sources,
         designs: designs.versions,
         design: designs.newest,
         // A design that is being made and can be continued (null when none is, or when the plan changed since).
-        making: running && isCurrent(running.making, compiled) ? { job: running.id, ...progressOf(running.making, compiled) } : null,
+        making: running && isCurrent(running.making, compiled) ? { job: running.id, started: true, ...progressOf(running.making, compiled) } : null,
         estimates: {
           design: formatUsd(designEstimateUsd(compiled.text.length, courseSizeOf(compiled.brief).lessons.max)),
+          designMost: formatUsd(designCeilingUsd(compiled.text.length)),
           research: formatUsd(researchEstimateUsd(researchPromptText(p.choices, []).length + RESEARCH_MAX_NAMED * RESEARCH_NAMED_CHARS)),
         },
       })
     }
     const body = await readBody(req)
     const subjects = await readSubjects()
+    const PLAN_FIELDS = ['title', 'audience', 'aim', 'size', 'level', 'subject', 'difficulty']
     if (req.method === 'POST') {
+      onlyFields(body, PLAN_FIELDS, ['description', 'slug'])
       const parsed = parsePlanChoices(body, subjects)
       if (!parsed.ok) throw new Refusal(400, parsed.message)
+      // A plan that the engine cannot design from is never saved (L871).
+      if (!(await compiledOf(parsed.choices, []))) throw new Refusal(400, W.planUnusable)
       const slug = body.slug === undefined || body.slug === '' ? slugOfTitle(parsed.choices.title) : body.slug
       if (!isCourseSlug(slug)) throw new Refusal(400, W.addressNeeded)
-      const id = await call('course_plan_create', { p_title: parsed.choices.title, p_slug: slug, p_description: parsed.choices.description || null, p_level: parsed.choices.difficulty, p_brief: planBriefOf(parsed.choices) }, 'make a planned course')
+      const id = await call('course_plan_create', { p_title: parsed.choices.title, p_slug: slug, p_description: parsed.choices.description || null, p_level: parsed.choices.difficulty, p_brief: planBriefOf(parsed.choices) }, 'make a planned course', undefined, W.addressTaken)
       return reply({ id, slug }, 201)
     }
     if (req.method === 'PATCH') {
+      onlyFields(body, ['courseId', ...PLAN_FIELDS], ['description'])
       const courseId = courseIdOf(body.courseId)
       const parsed = parsePlanChoices(body, subjects)
       if (!parsed.ok) throw new Refusal(400, parsed.message)
-      await readPlanned(courseId)
+      const p = await readPlanned(courseId)
+      if (!(await compiledOf(parsed.choices, p.sources))) throw new Refusal(400, W.planUnusable)
       await call('course_plan_update', { p_course: courseId, p_title: parsed.choices.title, p_description: parsed.choices.description || null, p_level: parsed.choices.difficulty, p_brief: planBriefOf(parsed.choices) }, 'change a planned course')
       return reply({ success: true })
     }
@@ -249,7 +290,26 @@ export async function handleSources(req: NextRequest): Promise<NextResponse> {
       if (address !== null && (typeof address !== 'string' || !/^https:\/\/[^\s<>"']{4,1990}$/.test(address))) throw new Refusal(400, W.sourceAddress)
       const p = await readPlanned(courseId)
       if (p.sources.length >= PLAN_LIMITS.sources && !p.sources.some(s => address !== null && s.address === address)) throw new Refusal(409, W.tooManySources)
-      const id = await call('course_source_add', { p_course: courseId, p_title: title, p_publisher: publisher, p_address: address, p_read_on: new Date().toISOString().slice(0, 10), p_passage: note, p_used_for: null }, 'add a source')
+      // One address is one source for every course: when it is already kept, its own title and note stand, and the answer says so.
+      let already: Row | null = null
+      if (address !== null) {
+        const found = checkRead(await db().from('content_sources').select('id, title').eq('address', address).limit(1).maybeSingle(), 'course planner: kept source')
+        if (!found.ok) throw new Refusal(500, W.somethingWrong)
+        already = (found.data as Row | null) ?? null
+      } else {
+        const same = (a: string | null, b: string) => (a ?? '').trim().toLowerCase() === b.toLowerCase()
+        if (p.sources.some(s => s.address === null && same(s.title, title) && same(s.publisher, publisher))) throw new Refusal(409, W.sourceTwice)
+      }
+      const add = () => call('course_source_add', { p_course: courseId, p_title: title, p_publisher: publisher, p_address: address, p_read_on: new Date().toISOString().slice(0, 10), p_passage: note, p_used_for: null }, 'add a source')
+      let id: unknown
+      try {
+        id = await add()
+      } catch (error) {
+        // Two courses keeping the same new address at the same moment: the second call finds the source the first one made.
+        if (!(error instanceof Refusal) || error.status !== 500) throw error
+        id = await add()
+      }
+      if (already) return reply({ id, already: true, message: W.sourceAlready(String(already.title).slice(0, 120)) }, 200)
       return reply({ id }, 201)
     }
     if (req.method === 'DELETE') {
@@ -267,34 +327,76 @@ export async function handleSources(req: NextRequest): Promise<NextResponse> {
 
 export async function handleResearch(req: NextRequest): Promise<NextResponse> {
   return guarded(req, async () => {
-    const body = await readBody(req)
-    onlyFields(body, ['courseId'], ['named'])
+    const body = await readBody(req, MAX_ANSWER_BODY_CHARS)
+    onlyFields(body, ['courseId'], ['named', 'action', 'text'])
     const named = body.named === undefined ? [] : body.named
     if (!Array.isArray(named) || named.length > RESEARCH_MAX_NAMED || !named.every(n => typeof n === 'string' && n.trim() !== '' && n.length <= RESEARCH_NAMED_CHARS)) throw bad()
-    const p = await readPlanned(courseIdOf(body.courseId))
-    const answer = await askAiWithSearch(researchPromptText(p.choices, named as string[]))
-    if (!answer.ok) return reply({ error: W.aiFailed }, 502)
+    const action = body.action
+    if (action !== undefined && action !== 'prompt' && action !== 'answer') throw bad()
+    if ((action === 'answer') !== (body.text !== undefined)) throw bad()
+    const courseId = courseIdOf(body.courseId)
+    const p = await readPlanned(courseId)
+    const prompt = researchPromptText(usable(p).choices, named as string[])
     const kept = new Set(p.sources.map(s => s.address).filter(Boolean))
-    return reply({ proposals: proposalsOf(answer.text).filter(s => !kept.has(s.address)), searches: answer.searches })
+    const proposed = (text: string) => proposalsOf(text).filter(s => !kept.has(s.address))
+    // THE SECOND WAY (the owner's rule, D1047): the prompt to copy into an outside AI that can search the web,
+    // and its answer pasted back through the same reading. Nothing is asked and nothing is saved.
+    if (action === 'prompt') return reply({ prompt })
+    if (action === 'answer') {
+      if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
+      return reply({ proposals: proposed(body.text), searches: null })
+    }
+    const answer = await askAiWithSearch(prompt)
+    if (!answer.ok) return reply({ error: W.aiFailed }, 502)
+    // What the search cost is kept beside the course (best effort: the proposals are the answer either way).
+    const cost = costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0) + (answer.searches ?? 0) * SEARCH_PRICE_USD_PER_1000 * 1000
+    const now = new Date().toISOString()
+    const noted = await db().from('production_jobs').insert({ kind: 'course-research', state: 'done', subject_kind: 'course', subject_id: courseId, steps: [{ requests: 1, searches: answer.searches ?? 0, inputTokens: answer.inputTokens ?? 0, outputTokens: answer.outputTokens ?? 0 }], cost_micros: Math.round(cost), started_at: now, finished_at: now })
+    if (noted.error) console.error('course planner: the search was not noted', errorCode(noted.error))
+    return reply({ proposals: proposed(answer.text), searches: answer.searches })
   })
 }
 
 // ── A design: start, one step a call (kept on the server), cancel; approve ──
+//
+// TWO WAYS for every step (the owner's rule, D1047): `step` asks the platform's AI; `prompt` gives the step's
+// prompt to copy and `answer` takes the answer of an outside AI. Both answers go through the SAME path: the
+// claim, the checks, the keep.
+//
+// ONE step at a time: a step CLAIMS the making before anything is asked. The claim is a compare-and-set on the
+// record's free code column: "turn.N" while nothing is being made, "busy.N.<seconds>" while a step is. A keep
+// names the claim it holds and must change exactly one row.
 
-interface Job { id: string; state: string; making: Making }
+/** A pasted answer may be as long as the Content Studio's. */
+export const MAX_ANSWER_BODY_CHARS = MAX_ANSWER_CHARS + 2000
+/** A claim older than this (the route's time limit and a margin) may be taken over. */
+export const CLAIM_SECONDS = 330
+
+interface Job { id: string; state: string; making: Making; marker: string }
 
 /** The cost in millionths of a dollar, from the tokens the AI reported. */
 export function costMicros(inputTokens: number, outputTokens: number): number {
   return Math.round(inputTokens * PRICE_INPUT_USD_PER_MTOK + outputTokens * PRICE_OUTPUT_USD_PER_MTOK)
 }
 
+const idleMarker = (turn: number) => `turn.${turn}`
+
+/** The turn of a marker and, while a step is being made, since when (seconds). null when it is not a marker. */
+export function markerOf(code: unknown): { turn: number; busySince: number | null } | null {
+  const m = typeof code === 'string' ? /^(turn|busy)\.([0-9]{1,6})(?:\.([0-9]{9,11}))?$/.exec(code) : null
+  if (!m || (m[1] === 'busy') !== (m[3] !== undefined)) return null
+  return { turn: Number(m[2]), busySince: m[3] === undefined ? null : Number(m[3]) }
+}
+
+const JOB_COLUMNS = 'id, state, steps, error_code'
+
 function jobOf(row: Row | null): Job | null {
   const making = row ? readMaking(row.steps) : null
-  return row && making ? { id: String(row.id), state: String(row.state), making } : null
+  return row && making ? { id: String(row.id), state: String(row.state), making, marker: typeof row.error_code === 'string' ? row.error_code : '' } : null
 }
 
 async function readJob(courseId: string, jobId: string): Promise<Job> {
-  const row = checkRead(await db().from('production_jobs').select('id, state, steps').eq('id', jobId).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).maybeSingle(), 'course planner: making')
+  const row = checkRead(await db().from('production_jobs').select(JOB_COLUMNS).eq('id', jobId).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).maybeSingle(), 'course planner: making')
   if (!row.ok) throw new Refusal(500, W.somethingWrong)
   const job = jobOf(row.data as Row | null)
   if (!job) throw new Refusal(409, W.makingOver)
@@ -302,27 +404,146 @@ async function readJob(courseId: string, jobId: string): Promise<Job> {
 }
 
 async function runningJob(courseId: string): Promise<Job | null> {
-  const rows = checkRead(await db().from('production_jobs').select('id, state, steps').eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).eq('state', 'running').order('created_at', { ascending: false }).limit(1), 'course planner: running making')
+  const rows = checkRead(await db().from('production_jobs').select(JOB_COLUMNS).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).eq('state', 'running').order('created_at', { ascending: false }).limit(1), 'course planner: running making')
   if (!rows.ok) throw new Refusal(500, W.somethingWrong)
   return jobOf((((rows.data ?? []) as Row[])[0]) ?? null)
 }
 
-/** Keeps the making in its job record; with `end`, closes the record. The record must still be running. */
-async function keep(job: Job, m: Making, end?: 'done' | 'failed' | 'cancelled'): Promise<void> {
-  const change: Row = { steps: [m], cost_micros: costMicros(m.inputTokens, m.outputTokens) }
-  if (end) { change.state = end; change.finished_at = new Date().toISOString() }
-  const { error } = await db().from('production_jobs').update(change).eq('id', job.id).eq('state', 'running')
+/** One row changed, or not: the answer of a write that names what it expects to find. */
+async function changedOne(write: PromiseLike<{ data: unknown; error: unknown }>, what: string): Promise<boolean> {
+  const { data, error } = await write
   if (error) {
-    console.error('course planner: the making was not kept', errorCode(error))
+    console.error(`course planner: ${what}`, errorCode(error))
     throw new Refusal(500, W.somethingWrong)
   }
+  return Array.isArray(data) && data.length === 1
+}
+
+/** Claims the making for one step. A second caller, while the first is at work, is told to wait and asks nothing. */
+async function claim(job: Job): Promise<string> {
+  const marker = markerOf(job.marker)
+  if (!marker) throw new Refusal(409, W.makingOver)
+  const now = Math.floor(Date.now() / 1000)
+  if (marker.busySince !== null && now - marker.busySince < CLAIM_SECONDS) throw new Refusal(409, W.stepBusy)
+  const mine = `busy.${marker.turn}.${now}`
+  const got = await changedOne(db().from('production_jobs').update({ error_code: mine }).eq('id', job.id).eq('state', 'running').eq('error_code', job.marker).select('id'), 'the making was not claimed')
+  if (!got) throw new Refusal(409, W.stepBusy)
+  return mine
+}
+
+/**
+ * Keeps the making under the claim this call holds and gives the claim back; with `end`, closes the record.
+ * A record that was cancelled or replaced meanwhile is NOT written: the caller is told so (and that it was paid for).
+ */
+async function keep(job: Job, mine: string, m: Making, end?: 'done' | 'failed'): Promise<void> {
+  const turn = (markerOf(mine) as { turn: number }).turn
+  const change: Row = { steps: [end === 'failed' ? emptied(m) : m], cost_micros: costMicros(m.inputTokens, m.outputTokens), error_code: end === 'done' ? null : end === 'failed' ? 'stopped' : idleMarker(turn + 1) }
+  if (end) { change.state = end; change.finished_at = new Date().toISOString() }
+  const kept = await changedOne(db().from('production_jobs').update(change).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the making was not kept')
+  if (!kept) throw new Refusal(409, W.makingLost)
+}
+
+/** Closes a running making as cancelled, whoever holds a claim: a step still at work then finds its record closed. Its texts are not kept; what it cost is. */
+async function cancelMaking(job: Job): Promise<void> {
+  await changedOne(db().from('production_jobs').update({ steps: [emptied(job.making)], state: 'cancelled', finished_at: new Date().toISOString(), error_code: 'cancelled' }).eq('id', job.id).eq('state', 'running').select('id'), 'the making was not cancelled')
 }
 
 const shown = (findings: readonly Finding[]) => findings.map(f => ({ message: f.message, path: f.path ?? '' }))
 
+/**
+ * One step of a making. `outside` is the answer of an outside AI (the second way) or null (the platform's AI is
+ * asked). The join asks nothing and is never stopped by the request limit.
+ */
+async function advance(courseId: string, job: Job, compiled: CompiledPrompt, outside: string | null): Promise<NextResponse> {
+  if (job.state !== 'running') throw new Refusal(409, W.makingOver)
+  if (!isCurrent(job.making, compiled)) {
+    await cancelMaking(job)
+    throw new Refusal(409, W.planChanged)
+  }
+  const mine = await claim(job)
+  let m = job.making
+  const due = dueOf(m, compiled)
+  if (due.kind === 'broken') {
+    await keep(job, mine, m, 'failed')
+    return reply({ state: 'failed', error: W.gaveUp, problems: m.problems }, 422)
+  }
+
+  if (due.kind === 'join') {
+    if (outside !== null) {
+      await keep(job, mine, m)
+      throw new Refusal(409, W.nothingToAsk)
+    }
+    const joined = joinOf(m, compiled)
+    if (joined.errors.length) {
+      const redo = joinsSpent(m) ? null : redoOf(joined.errors, due.plan)
+      if (!redo) {
+        await keep(job, mine, m, 'failed')
+        return reply({ state: 'failed', error: joinsSpent(m) ? W.joinRefused : W.designRefused, problems: joined.errors.map(e => e.message).slice(0, MAKING_LIMITS.problems), warnings: shown(joined.warnings) }, 422)
+      }
+      m = redone(m, redo)
+      await keep(job, mine, m)
+      return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
+    }
+    const version = await call('course_design_save', { p_course: courseId, p_design: joined.value }, 'save a design')
+    // The design is saved. Closing the making's record (what it cost, and which prompt text made which version) is best effort.
+    try {
+      await keep(job, mine, { ...m, version: typeof version === 'number' ? version : null }, 'done')
+    } catch {
+      console.error('course planner: the making was not closed', 'after the save')
+    }
+    return reply({ state: 'saved', version, warnings: shown(joined.warnings), words: joined.words }, 201)
+  }
+
+  // The frame, or one lesson step: ONE answer, the platform's AI's or an outside one's; kept only when it stands its checks.
+  let text: string
+  if (outside !== null) {
+    m = pasted(m)
+    text = outside
+  } else {
+    if (spent(m)) {
+      await keep(job, mine, m, 'failed')
+      return reply({ state: 'failed', error: W.gaveUp, problems: m.problems }, 422)
+    }
+    const answer = await askAi(promptOf(m, compiled, due), DESIGN_STEP_MAX_TOKENS)
+    if (!answer.ok) {
+      m = asked(m, null, null)
+      await keep(job, mine, m)
+      return reply({ state: 'running', ...progressOf(m, compiled), error: W.aiFailedStep }, 502)
+    }
+    m = asked(m, answer.inputTokens, answer.outputTokens)
+    if (answer.stopReason === 'max_tokens') {
+      // Cut off by its room: not a bad answer. Asked again once, more briefly; no try is spent.
+      m = cutOff(m)
+      if (m.cut >= MAKING_LIMITS.cuts) {
+        await keep(job, mine, m, 'failed')
+        return reply({ state: 'failed', error: W.cutOff, problems: [] }, 422)
+      }
+      await keep(job, mine, m)
+      return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
+    }
+    text = answer.text
+  }
+  const value = extractJson(text).value
+  let faults = due.kind === 'frame' ? frameFaults(value, compiled) : stepFaults(value, due.plan.steps[due.index], due.plan, m.lessons)
+  if (!faults.length) faults = wordFaults(m, due, value, compiled)
+  if (faults.length) {
+    m = rejected(m, faults)
+    // A pasted answer costs the platform nothing, so it never ends the making: the same step can be pasted again.
+    if (outside === null && spent(m)) {
+      await keep(job, mine, m, 'failed')
+      return reply({ state: 'failed', error: W.gaveUp, problems: m.problems }, 422)
+    }
+    await keep(job, mine, m)
+    return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
+  }
+  m = accepted(m, due, value)
+  await keep(job, mine, m)
+  return reply({ state: 'running', ...progressOf(m, compiled), retry: false })
+}
+
 export async function handleDesign(req: NextRequest): Promise<NextResponse> {
   return guarded(req, async () => {
-    const body = await readBody(req)
+    const body = await readBody(req, MAX_ANSWER_BODY_CHARS)
     const courseId = courseIdOf(body.courseId)
     const action = body.action
     if (action === 'approve') {
@@ -336,14 +557,14 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
     const compiled = await compiledFor(p)
 
     if (action === 'start') {
-      onlyFields(body, ['courseId', 'action'])
-      // One making at a time: an unfinished one is cleared (its finished ones stay: they hold what each design cost).
-      const cleared = await db().from('production_jobs').delete().eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).neq('state', 'done')
-      if (cleared.error) {
-        console.error('course planner: the earlier making was not cleared', errorCode(cleared.error))
-        throw new Refusal(500, W.somethingWrong)
-      }
-      const made = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newMaking(compiled)], started_at: new Date().toISOString() }).select('id').single()
+      onlyFields(body, ['courseId', 'action'], ['replace'])
+      if (body.replace !== undefined && typeof body.replace !== 'boolean') throw bad()
+      // One making at a time. A part-made one is discarded only when the caller says so (the screen asks first);
+      // its record is closed as cancelled, never deleted: it holds what the making cost.
+      const running = await runningJob(courseId)
+      if (running && body.replace !== true) throw new Refusal(409, W.makingExists)
+      if (running) await cancelMaking(running)
+      const made = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newMaking(compiled)], error_code: idleMarker(0), started_at: new Date().toISOString() }).select('id').single()
       if (made.error || !made.data) {
         console.error('course planner: the making was not started', made.error ? errorCode(made.error) : 'no row')
         throw new Refusal(500, W.somethingWrong)
@@ -351,67 +572,30 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
       return reply({ job: (made.data as Row).id, state: 'running', done: 0, total: null }, 201)
     }
 
+    if (action === 'answer') {
+      onlyFields(body, ['courseId', 'action', 'job', 'text'])
+      if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
+      return advance(courseId, await readJob(courseId, courseIdOf(body.job)), compiled, body.text)
+    }
     onlyFields(body, ['courseId', 'action', 'job'])
     const job = await readJob(courseId, courseIdOf(body.job))
     if (job.state !== 'running') throw new Refusal(409, W.makingOver)
 
     if (action === 'cancel') {
-      await keep(job, job.making, 'cancelled')
+      await cancelMaking(job)
       return reply({ success: true })
     }
+    if (action === 'prompt') {
+      // The second way: the prompt of the step now due, to copy into an outside AI. Nothing is asked, claimed or kept.
+      if (!isCurrent(job.making, compiled)) {
+        await cancelMaking(job)
+        throw new Refusal(409, W.planChanged)
+      }
+      const due = dueOf(job.making, compiled)
+      const text = promptOf(job.making, compiled, due)
+      return reply({ state: 'running', ...progressOf(job.making, compiled), prompt: text === '' ? null : text })
+    }
     if (action !== 'step') throw bad()
-
-    let m = job.making
-    if (!isCurrent(m, compiled)) {
-      await keep(job, m, 'cancelled')
-      throw new Refusal(409, W.planChanged)
-    }
-    const due = dueOf(m, compiled)
-    if (due.kind === 'broken' || spent(m)) {
-      await keep(job, m, 'failed')
-      return reply({ state: 'failed', error: W.gaveUp, problems: m.problems }, 422)
-    }
-
-    if (due.kind === 'join') {
-      const joined = joinOf(m, compiled)
-      if (joined.errors.length) {
-        const redo = redoOf(joined.errors, due.plan)
-        if (!redo) {
-          await keep(job, m, 'failed')
-          return reply({ state: 'failed', error: W.designRefused, errors: shown(joined.errors), warnings: shown(joined.warnings) }, 422)
-        }
-        m = redone(m, redo)
-        await keep(job, m)
-        return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
-      }
-      const version = await call('course_design_save', { p_course: courseId, p_design: joined.value }, 'save a design')
-      // The design is saved. Closing the making's record (what it cost, and which prompt text made which version) is best effort.
-      const closed = await db().from('production_jobs').update({ steps: [{ ...m, version }], state: 'done', finished_at: new Date().toISOString() }).eq('id', job.id).eq('state', 'running')
-      if (closed.error) console.error('course planner: the making was not closed', errorCode(closed.error))
-      return reply({ state: 'saved', version, warnings: shown(joined.warnings), words: joined.words }, 201)
-    }
-
-    // The frame, or one lesson step: ONE request to the AI; its answer is kept only when it stands its checks.
-    const answer = await askAi(promptOf(m, compiled, due), DESIGN_STEP_MAX_TOKENS)
-    if (!answer.ok) {
-      m = asked(m, null, null)
-      await keep(job, m)
-      return reply({ state: 'running', ...progressOf(m, compiled), error: W.aiFailedStep }, 502)
-    }
-    m = asked(m, answer.inputTokens, answer.outputTokens)
-    const value = extractJson(answer.text).value
-    const faults = due.kind === 'frame' ? frameFaults(value, compiled) : stepFaults(value, due.plan.steps[due.index], due.plan, m.lessons)
-    if (faults.length) {
-      m = rejected(m, faults)
-      if (spent(m)) {
-        await keep(job, m, 'failed')
-        return reply({ state: 'failed', error: W.gaveUp, problems: m.problems }, 422)
-      }
-      await keep(job, m)
-      return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
-    }
-    m = accepted(m, due, value)
-    await keep(job, m)
-    return reply({ state: 'running', ...progressOf(m, compiled), retry: false })
+    return advance(courseId, job, compiled, null)
   })
 }

@@ -3,7 +3,7 @@ import { compilePrompt, isCompiled, lessonStepPromptText, planDesignSteps, runGa
 import { COURSE_DESIGN_BRIEF, DESIGN, designOutput } from '@/lib/content-engine/fixtures/course'
 import type { DesignPlan, Finding } from '@/lib/content-engine'
 import {
-  DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, asked, dueOf, frameFaults, isCurrent, joinOf, newMaking, progressOf, promptOf, readMaking, redoOf, redone, rejected,
+  CUT_OFF_PROBLEM, DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, asked, cutOff, dueOf, emptied, joinsSpent, pasted, wordFaults, frameFaults, isCurrent, joinOf, newMaking, progressOf, promptOf, readMaking, redoOf, redone, rejected,
   spent, stepFaults, type Making,
 } from './making'
 
@@ -33,7 +33,7 @@ const WHOLE = made({ frame: FRAME, lessons: PLAN.steps.map((_, i) => stepAnswer(
 describe('a making: what is kept, and what is due', () => {
   it('starts with nothing made and names the prompt by its id, version and text', () => {
     const m = newMaking(DESIGN)
-    expect(m).toEqual({ promptId: DESIGN.promptId, promptVersion: DESIGN.promptVersion, promptSha: m.promptSha, requests: 0, inputTokens: 0, outputTokens: 0, frame: null, lessons: [], tries: 0, problems: [], version: null })
+    expect(m).toEqual({ promptId: DESIGN.promptId, promptVersion: DESIGN.promptVersion, promptSha: m.promptSha, requests: 0, inputTokens: 0, outputTokens: 0, frame: null, lessons: [], tries: 0, problems: [], version: null, joins: 0, cut: 0, outside: 0 })
     expect(m.promptSha).toMatch(/^[0-9a-f]{16}$/)
     expect(isCurrent(m, DESIGN)).toBe(true)
     const other = compilePrompt({ ...COURSE_DESIGN_BRIEF, courseBrief: { audience: 'Owners of small shops.', aim: 'Manage cash.' } })
@@ -94,6 +94,40 @@ describe('a making: what is kept, and what is due', () => {
     expect(spent(made({ tries: MAKING_LIMITS.tries }))).toBe(true)
     expect(spent(made({ requests: MAKING_LIMITS.requests }))).toBe(true)
     expect([MAKING_LIMITS.tries, MAKING_LIMITS.requests]).toEqual([3, 30])
+  })
+})
+
+describe('FINDINGS NZZZZZZP: what a making counts, and what a closed one keeps', () => {
+  it('reads a record made before the three new counts as none of each', () => {
+    const { joins: _j, cut: _c, outside: _o, ...old } = WHOLE
+    void [_j, _c, _o]
+    expect(readMaking([clone(old)])).toEqual(WHOLE)
+  })
+
+  it('counts a cut-off answer without spending a try, and sets the count back when the step is accepted', () => {
+    const cut = cutOff(made({ tries: 1 }))
+    expect([cut.cut, cut.tries, cut.problems]).toEqual([1, 1, [CUT_OFF_PROBLEM]])
+    expect(promptOf(cut, DESIGN, { kind: 'frame' })).toContain(`- ${CUT_OFF_PROBLEM}`)
+    expect(accepted(cut, { kind: 'frame' }, FRAME).cut).toBe(0)
+    expect(MAKING_LIMITS.cuts).toBe(2)
+  })
+
+  it('counts an answer pasted from outside, and keeps the cost but not the texts of a making that did not end in a design', () => {
+    expect(pasted(pasted(made())).outside).toBe(2)
+    const closed = emptied({ ...WHOLE, requests: 7, inputTokens: 900, outputTokens: 400 })
+    expect([closed.frame, closed.lessons, closed.requests, closed.inputTokens, closed.outputTokens, closed.promptSha]).toEqual([null, [], 7, 900, 400, WHOLE.promptSha])
+  })
+
+  it('refuses a step that takes the design over its words NOW, and says nothing while it fits', () => {
+    expect(wordFaults(made(), { kind: 'frame' }, FRAME, DESIGN)).toEqual([])
+    PLAN.steps.forEach((_, i) => expect(wordFaults(made({ frame: FRAME, lessons: PLAN.steps.slice(0, i).map((__, k) => stepAnswer(k)) }), { kind: 'lessons', index: i, plan: PLAN }, stepAnswer(i), DESIGN)).toEqual([]))
+    const long = frameOf(d => { (d.chapters as { aim: string }[])[0].aim = Array.from({ length: 6100 }, (_, i) => `word${i}`).join(' ') })
+    const faults = wordFaults(made(), { kind: 'frame' }, long, DESIGN)
+    expect(faults).toHaveLength(1)
+    expect(faults[0]).toMatch(/^The design so far has [0-9]+ words, and a whole design has at most 6000: write the texts of this step more briefly\.$/)
+    const fat = stepAnswer(0, l => { l[0].example = Array.from({ length: 6100 }, (_, i) => `word${i}`).join(' ') })
+    expect(wordFaults(made({ frame: FRAME }), { kind: 'lessons', index: 0, plan: PLAN }, fat, DESIGN)).toHaveLength(1)
+    expect(wordFaults(made(), { kind: 'frame' }, null, DESIGN)).toEqual([])
   })
 })
 
@@ -180,7 +214,8 @@ describe('the join, and what is asked again when it is refused', () => {
     expect(redoOf([{ check: 'design.outcomes', severity: 'error', message: 'No lesson teaches outcome o4.', path: 'courseDesign.outcomes[3]' }], plan)).toEqual({ from: 2, problems: ['No lesson teaches outcome o4.'] })
     expect(redoOf([{ check: 'design.case', severity: 'error', message: 'No lesson\'s example names the running case ("Harbour Tiles").', path: 'courseDesign.lessons' }, at(3, 'three')], plan)).toEqual({ from: 0, problems: ['three'] })
     const m = redone({ ...WHOLE, lessons: [1, 2, 3] }, { from: 1, problems: ['fifteen'] })
-    expect([m.lessons, m.tries, m.problems]).toEqual([[1], 1, ['fifteen']])
+    expect([m.lessons, m.tries, m.joins, m.problems]).toEqual([[1], 0, 1, ['fifteen']])
+    expect([joinsSpent(m), joinsSpent(redone(m, { from: 0, problems: [] }))]).toEqual([false, true])
   })
 
   it('ends the making when a fault is the frame\'s own', () => {

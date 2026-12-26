@@ -110,6 +110,19 @@ describe('the Course Planner screen source', () => {
     for (const text of [W.stage1Title, W.stage2Title, W.stage3Title, W.makeDesign, W.deleteCourse, W.approveDesign]) expect(html).not.toContain(text)
   })
 
+  // The owner's rule D1047: every AI button of the screen has the second way beside it.
+  it('offers the second way beside each of the two AI tasks: the prompt to copy and the answer to paste', () => {
+    const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
+    for (const name of ['showFindPrompt', 'readAnswer', 'showStepPrompt', 'checkAnswer', 'outsideFindHelp', 'outsideDesignHelp']) expect(screen, name).toContain(`W.${name}`)
+    expect(screen.match(/W\.copyPrompt/g)?.length).toBe(2)
+    expect(screen.match(/W\.outsideTitle/g)?.length).toBe(2)
+    expect(screen).toContain('bodies.prompt(')
+    expect(screen).toContain('bodies.answer(')
+    expect(screen).toContain('bodies.researchPrompt(')
+    expect(screen).toContain('bodies.researchAnswer(')
+    expect(screen).toContain('navigator.clipboard.writeText(')
+  })
+
   it('every sentence of the wording ends as a sentence or is a label, and none names a database or a code', () => {
     for (const text of Array.from(WORDING_TEXTS)) {
       expect(text, text).not.toMatch(/\b(RPC|SQL|JSON|uuid|CS00[0-9]|production_jobs|Supabase)\b/)
