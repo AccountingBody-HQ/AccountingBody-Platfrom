@@ -4,10 +4,10 @@
 // approved design; each by the platform's AI or by a paste from an outside AI. Every text comes from the lessons
 // tool's wording; a lesson's text is shown as React elements from its blocks, never as HTML. State lives in memory
 // only: the server keeps every written lesson and the making of the one in hand.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, BookOpen, CheckCircle2, Sparkles } from 'lucide-react'
 import NotePreview from '@/components/content-studio/NotePreview'
-import { QuestionBox } from '@/components/content-studio/LeaveQuestion'
+import type { AskAct } from '@/components/content-studio/useAsk'
 import { holdsWork } from '@/components/content-studio/leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
@@ -18,7 +18,7 @@ import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf,
 type Busy = null | 'loading' | 'writing' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
 
-export default function LessonsStage({ apiBase, courseId, approved, locked, onHeld, onChanged }: { apiBase: string; courseId: string; approved: boolean; locked: boolean; onHeld: (held: boolean) => void; onChanged: () => void }) {
+export default function LessonsStage({ apiBase, courseId, approved, locked, onHeld, onChanged, askAct, forget, question }: { apiBase: string; courseId: string; approved: boolean; locked: boolean; onHeld: (held: boolean) => void; onChanged: () => void; /** ML1: the page's ONE question asks about this stage's three discarding acts, and is shown here. */ askAct: AskAct; forget: () => void; question: ReactNode }) {
   const [view, setView] = useState<LessonsView | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<Message>(null)
@@ -28,7 +28,6 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
   const [outside, setOutside] = useState<{ job: string; prompt: string; answer: string } | null>(null)
   const [copied, setCopied] = useState<null | 'yes' | 'no'>(null)
   const [reading, setReading] = useState<LessonText | null>(null)
-  const [confirming, setConfirming] = useState<null | 'remove' | 'clear' | 'again'>(null)
   const pause = useRef(false)
 
   const fail = (text: string) => setMessage({ tone: 'danger', text })
@@ -53,14 +52,17 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
   }, [send, courseId])
 
   useEffect(() => {
-    setView(null); setMessage(null); setProblems([]); setWarnings([]); setOutside(null); setReading(null); setConfirming(null)
+    setView(null); setMessage(null); setProblems([]); setWarnings([]); setOutside(null); setReading(null)
     if (!approved) return
     setBusy('loading')
     void load().then(() => setBusy(null))
   }, [approved, courseId, load])
 
-  // MH4: the button that raised the question of the three discarding acts; the focus goes back to it (QuestionBox).
-  const pressed = useRef<HTMLButtonElement | null>(null)
+  // ML1: a call that starts takes a standing question away (it was asked about the page as it stood before).
+  useEffect(() => { if (busy !== null) forget() }, [busy, forget])
+  // ML1: the "Read" button that opened the reading panel; the focus goes back to it when the panel closes.
+  const readFrom = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => { if (reading) document.getElementById('cl-panel')?.focus() }, [reading])
   // MH3's ONE rule: a pasted answer that is not blank, or a lesson that is being written, is work that leaving would lose.
   const held = holdsWork({ answer: outside?.answer, running: busy === 'writing' })
   useEffect(() => { onHeld(held) }, [held, onHeld])
@@ -68,7 +70,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
 
   /** Writes lessons with the platform's AI: the lesson in hand or the next one (or the last written one again), then, with `all`, each one after it until "Pause", the end or a stop. */
   const write = async (all: boolean, again = false) => {
-    setMessage(null); setProblems([]); setWarnings([]); setOutside(null); setConfirming(null)
+    setMessage(null); setProblems([]); setWarnings([]); setOutside(null)
     setBusy('writing')
     pause.current = false
     let redo = again
@@ -178,13 +180,13 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
       setProblems([]); setWarnings([]); setOutside(null); setReading(null)
       setMessage({ tone: 'success', text: done(got.body) })
     } else if (got) fail(lessonErrorOf(got.body))
-    setConfirming(null)
     await load()
     onChanged()
     setBusy(null)
   }
 
-  const onRead = async (key: string) => {
+  const onRead = async (key: string, from: HTMLButtonElement) => {
+    readFrom.current = from
     setMessage(null)
     setBusy('working')
     const got = await send(undefined, `?course=${encodeURIComponent(courseId)}&key=${encodeURIComponent(key)}`)
@@ -199,6 +201,8 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
   const last = view ? lastWritten(view) : null
   const left = view ? view.lessons.length - view.written : 0
   const making = view?.making ?? null
+  // ML1: after a reload the problems of the last answer are the server's (the making keeps them); a press since then shows its own.
+  const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
   const makingTitle = making && view ? view.lessons.find(l => l.key === making.key)?.title ?? '' : ''
 
   return (
@@ -210,9 +214,12 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
       {!approved && <p className="text-xs" style={C.muted}>{W.waitForDesign}</p>}
       {approved && view && (
         <>
-          <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most)}</p>
+          {next && !view.spent && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most, view.limit)}</p>}
+          {next && view.spent && <p className="text-xs mb-3" style={C.warning}>{W.courseSpent(view.limit)}</p>}
           {view.written > 0 && <p className="text-xs mb-3" style={C.warning}>{W.frozenNote}</p>}
-          <div aria-live="polite">
+          {view.undated && <p className="text-xs mb-3" style={C.warning}>{W.noDatedSourceNote}</p>}
+          {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
+          <div aria-live="polite" id="cl-status" tabIndex={-1}>
             {message && (
               <p className="rounded-xl p-3 mb-3 text-xs flex items-start gap-2" style={message.tone === 'success' ? C.success : C.danger}>
                 {message.tone === 'success' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
@@ -222,16 +229,17 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
             {busy === 'writing' && progress && <p className="text-xs mb-3 text-white">{W.working(progress.n, progress.total, progress.title)}</p>}
           </div>
           {making && busy !== 'writing' && <p className="text-xs mb-3" style={C.warning}>{W.lessonWaiting(makingTitle)}</p>}
+          {making && making.waits && making.why !== '' && message?.text !== making.why && busy !== 'writing' && <p className="text-xs mb-3" style={C.warning}>{making.why}</p>}
 
           <div className="flex items-center gap-2 flex-wrap">
             {making && (
               <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={() => void write(false)}><Sparkles size={14} />{W.continueLesson}</button>
             )}
             {!making && next && (
-              <button type="button" className={BUTTON} style={C.active} disabled={off} onClick={() => void write(false)}><Sparkles size={14} />{W.writeNext(next.title)}</button>
+              <button type="button" className={BUTTON} style={C.active} disabled={off || view.spent || view.undated} onClick={() => void write(false)}><Sparkles size={14} />{W.writeNext(next.title)}</button>
             )}
             {!making && next && left > 1 && (
-              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void write(true)}><Sparkles size={14} />{W.writeAll(left)}</button>
+              <button type="button" className={BUTTON} style={C.idle} disabled={off || view.spent || view.undated} onClick={() => void write(true)}><Sparkles size={14} />{W.writeAll(left)}</button>
             )}
             {making && busy !== 'writing' && (
               <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled)}>{W.cancelLesson}</button>
@@ -243,7 +251,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
             <div className="mt-4 px-4 py-3" style={C.row}>
               <h3 className={`${HEADING} mb-1`}>{W.outsideTitle}</h3>
               <p className={HELP} style={C.muted}>{W.outsideHelp}</p>
-              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void onShowPrompt()}>{W.showPrompt}</button>
+              <button type="button" className={BUTTON} style={C.idle} disabled={off || view.undated} onClick={() => void onShowPrompt()}>{W.showPrompt}</button>
               {outside && (
                 <div className="mt-3 flex flex-col gap-3">
                   <div>
@@ -267,10 +275,10 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
           )}
 
           <div aria-live="polite">
-            {problems.length > 0 && (
+            {shown.length > 0 && (
               <div className="rounded-xl p-3 mt-3" style={busy === 'writing' ? C.warning : C.danger}>
                 <p className="text-xs font-bold mb-1">{busy === 'writing' ? W.retryNote : W.problemsTitle}</p>
-                <ul className="list-disc pl-5">{problems.map((p, i) => <li key={i} className="text-xs break-words">{p}</li>)}</ul>
+                <ul className="list-disc pl-5">{shown.map((p, i) => <li key={i} className="text-xs break-words">{p}</li>)}</ul>
               </div>
             )}
           </div>
@@ -289,11 +297,11 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
                 <p className="text-xs font-bold text-white mb-1"><span className="font-mono mr-2" style={C.gold}>{chapter.id}</span>{chapter.title}</p>
                 <ul className="flex flex-col gap-1">
                   {view.lessons.filter(l => l.chapter === chapter.id).map(l => (
-                    <li key={l.key} className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.key === l.key ? C.active : C.row}>
+                    <li key={l.key} aria-current={reading?.key === l.key ? 'true' : undefined} className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.key === l.key ? C.active : C.row}>
                       <span className="text-xs font-mono" style={C.gold}>{l.key}</span>
                       <span className="text-xs text-white break-words w-full min-w-0 sm:w-auto sm:flex-1">{l.title}</span>
                       <span className="text-xs" style={l.state === 'written' ? C.success : C.muted}>{l.state === 'written' ? W.stateWritten(l.words, l.score) : l.state === 'next' ? W.stateNext : W.stateLater}</span>
-                      {l.state === 'written' && <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void onRead(l.key)}>{W.readLesson}</button>}
+                      {l.state === 'written' && <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.readLessonNamed(l.title)} onClick={e => void onRead(l.key, e.currentTarget)}>{W.readLesson}</button>}
                     </li>
                   ))}
                 </ul>
@@ -302,10 +310,10 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
           </div>
 
           {reading && (
-            <div className="mt-4">
+            <div className="mt-4" id="cl-panel" tabIndex={-1} role="region" aria-labelledby="cl-panel-title">
               <div className="flex items-center justify-between gap-3 flex-wrap mb-2">
-                <h3 className={HEADING}>{reading.title}</h3>
-                <button type="button" className={BUTTON} style={C.idle} onClick={() => setReading(null)}>{W.closeLesson}</button>
+                <h3 id="cl-panel-title" className={HEADING}>{reading.title}</h3>
+                <button type="button" className={BUTTON} style={C.idle} onClick={() => { setReading(null); readFrom.current?.focus() }}>{W.closeLesson}</button>
               </div>
               <div id="cl-reading" className="html-content bg-white rounded-xl p-6 mb-2">
                 <NotePreview sections={reading.sections} />
@@ -313,24 +321,15 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
             </div>
           )}
 
+          {last && making && <p className="text-xs mt-6" style={C.muted}>{W.discardWaits}</p>}
           {last && !making && (
             <div className="mt-6 flex flex-col gap-3">
               <div className="flex items-center gap-2 flex-wrap">
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => { pressed.current = e.currentTarget; setConfirming('again') }}>{W.writeAgain}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => { pressed.current = e.currentTarget; setConfirming('remove') }}>{W.removeLast}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => { pressed.current = e.currentTarget; setConfirming('clear') }}>{W.clearAll}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void write(false, true), e.currentTarget, { text: W.againHelp(last.title), go: W.againConfirm, stay: W.keepThem, after: 'cl-status' }, 'lessons')}>{W.writeAgain}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(lessonBodies.remove(courseId, last.key), () => W.lessonRemoved), e.currentTarget, { text: W.removeHelp(last.title), go: W.removeConfirm, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.removeLast}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(lessonBodies.clear(courseId, view.written), body => W.lessonsCleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.written)), e.currentTarget, { text: W.clearHelp(view.written), go: W.clearConfirm(view.written), stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.clearAll}</button>
               </div>
-              {confirming !== null && (
-                <QuestionBox key={confirming} small from={pressed.current} onStay={() => setConfirming(null)}
-                  text={confirming === 'again' ? W.againHelp(last.title) : confirming === 'remove' ? W.removeHelp(last.title) : W.clearHelp(view.written)}>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button type="button" autoFocus className={BUTTON} style={C.active} disabled={off} onClick={() => setConfirming(null)}>{W.keepThem}</button>
-                    {confirming === 'again' && <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void write(false, true)}>{W.againConfirm}</button>}
-                    {confirming === 'remove' && <button type="button" className={BUTTON} style={C.danger} disabled={off} onClick={() => void change(lessonBodies.remove(courseId, last.key), () => W.lessonRemoved)}>{W.removeConfirm}</button>}
-                    {confirming === 'clear' && <button type="button" className={BUTTON} style={C.danger} disabled={off} onClick={() => void change(lessonBodies.clear(courseId, view.written), body => W.lessonsCleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.written))}>{W.clearConfirm(view.written)}</button>}
-                  </div>
-                </QuestionBox>
-              )}
+              {question}
             </div>
           )}
         </>

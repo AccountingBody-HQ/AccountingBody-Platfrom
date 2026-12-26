@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { compilePrompt, isCompiled, lessonStepPromptText, planDesignSteps, runGate } from '@/lib/content-engine'
 import { COURSE_DESIGN_BRIEF, DESIGN, designOutput } from '@/lib/content-engine/fixtures/course'
 import type { DesignPlan, Finding } from '@/lib/content-engine'
 import {
-  CUT_OFF_PROBLEM, DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, asked, cutOff, dueOf, causeOf, emptied, joinsSpent, redoneOutside, pasted, wordFaults, frameFaults, isCurrent, joinOf, newMaking, otherStepOf, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste, rejected,
+  CUT_OFF_PROBLEM, DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, answered, asked, counted, uncounted, cutOff, dueOf, causeOf, emptied, joinsSpent, redoneOutside, pasted, wordFaults, frameFaults, isCurrent, joinOf, newMaking, otherStepOf, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste, rejected,
   spent, stepFaults, stepGateFaults, type Making,
 } from './making'
 
@@ -292,5 +293,26 @@ describe('the join, and what is asked again when it is refused', () => {
     expect(otherStepOf({ engine: 'x', courseDesign: {} }, { kind: 'lessons', plan, index: 1 })).toBe('This is the answer to step 1 (the frame of the course), which is already kept. Step 3 of 3 is due: lessons l11 to l14. Run the prompt that is shown now and paste its answer.')
     expect(otherStepOf({ lessons: [] }, { kind: 'frame' })).toBe('This is the answer to a lessons step, and step 1 (the frame of the course) is due first. Run the prompt that is shown now and paste its answer.')
     expect([otherStepOf({ lessons: [] }, { kind: 'lessons', plan, index: 0 }), otherStepOf({ courseDesign: {} }, { kind: 'frame' }), otherStepOf({ courseDesign: {}, lessons: [] }, { kind: 'frame' }), otherStepOf('text', { kind: 'frame' }), otherStepOf(null, { kind: 'lessons', plan, index: 0 })]).toEqual([null, null, null, null, null])
+  })
+
+  it('ML1: a request is counted BEFORE it is made, its tokens follow the answer, and a request that was never made is taken back', () => {
+    const base = asked(made(), 1200, 300)
+    const before = counted(base)
+    expect([before.requests, before.inputTokens, before.outputTokens]).toEqual([base.requests + 1, base.inputTokens, base.outputTokens])
+    const after = answered(before, 900, 100)
+    expect([after.requests, after.inputTokens, after.outputTokens]).toEqual([base.requests + 1, base.inputTokens + 900, base.outputTokens + 100])
+    // An answer with no usage (a failure) keeps the count and adds nothing.
+    expect(answered(before, null, null)).toEqual(before)
+    // No key: nothing was asked.
+    expect([uncounted(before).requests, uncounted({ ...base, requests: 0 }).requests]).toEqual([base.requests, 0])
+    // The two halves together are the old one step.
+    expect(answered(counted(base), 5, 7)).toEqual(asked(base, 5, 7))
+    const route = readFileSync('lib/course-planner/http.ts', 'utf8')
+    const at = route.indexOf('    m = counted(m)\n    await hold(job, mine, m)\n    const answer = await askAi(prompt, DESIGN_STEP_MAX_TOKENS)\n')
+    expect(at).toBeGreaterThan(0)
+    expect(route).toContain('m = answer.noKey ? uncounted(m) : answered(m, answer.inputTokens ?? null, answer.outputTokens ?? null)')
+    expect(route).not.toMatch(/\basked\(/)
+    // `hold` writes under the claim and keeps it; a record taken over meanwhile stops the call before the AI is asked.
+    expect(route).toContain(".update({ steps: [m] }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the making was not held')\n  if (!held) throw new Refusal(409, W.makingLost)")
   })
 })

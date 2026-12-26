@@ -64,12 +64,24 @@ export function namesCase(text: string, name: string): boolean {
   return caseKeys(name).some(k => words.indexOf(` ${k} `) >= 0)
 }
 
-/** A key with the plural folded on every word: "inventory day" and "inventory days", "tax" and "taxes", "policy" and "policies" are near-twins. */
+/** Words whose final "s" is no plural, or whose form without it is ANOTHER word in accounting: never folded (ML1; the MB3 report's table). */
+const NEVER_FOLDED = new Set(['news', 'goods', 'premises', 'customs', 'securities', 'damages', 'proceeds', 'savings', 'earnings', 'futures', 'drawings', 'equities', 'means', 'series', 'species', 'arrears', 'lens', 'gas', 'bias', 'atlas', 'canvas', 'chaos', 'ethos', 'kudos'])
+/** Plurals that no rule finds. */
+const IRREGULAR: Readonly<Record<string, string>> = { analyses: 'analysis', axes: 'axis', crises: 'crisis', theses: 'thesis', hypotheses: 'hypothesis', emphases: 'emphasis', indices: 'index', appendices: 'appendix', matrices: 'matrix', criteria: 'criterion' }
+
+/**
+ * A key with the plural folded on every word: "inventory day" and "inventory days", "tax" and "taxes", "policy" and
+ * "policies" are near-twins. ML1: only a TRUE plural is folded — a final "s" stays after "s", "u" or "i" (loss,
+ * bonus, basis) and in a word ending "ics" (economics), and the words of NEVER_FOLDED stay whole, so "security" and
+ * "securities", "saving" and "savings", "good" and "goods" are different terms.
+ */
 export function twinKey(key: string): string {
   return key.split(' ').map(w => {
-    // The plural first ("ies" to "y", else a final "s" that is not "ss"), then a final "e" after a hissing sound, so
-    // that "tax" and "taxes", "loss" and "losses", "premise" and "premises" each end as one key.
-    const one = w.length <= 3 ? w : /ies$/.test(w) ? `${w.slice(0, -3)}y` : /[^s]s$/.test(w) ? w.slice(0, -1) : w
+    if (w.length <= 3 || NEVER_FOLDED.has(w)) return w
+    if (IRREGULAR[w]) return IRREGULAR[w]
+    // The plural first ("ies" to "y", else a final "s"), then a final "e" after a hissing sound, so that "tax" and
+    // "taxes", "loss" and "losses", "expense" and "expenses" each end as one key.
+    const one = /ies$/.test(w) ? `${w.slice(0, -3)}y` : /[^sui]s$/.test(w) && !/ics$/.test(w) ? w.slice(0, -1) : w
     return one.length > 3 && /(?:s|x|z|ch|sh)e$/.test(one) ? one.slice(0, -1) : one
   }).join(' ')
 }
@@ -366,7 +378,7 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
 
   // A case whose everyday name is one word (or nothing) is named by any sentence that uses that word: the owner renames it before approving.
   if (caseName && caseCore(caseName).indexOf(' ') < 0) {
-    warn('design.case', `The running case's name ("${caseName.slice(0, 60)}") is one everyday word once "The" and its company ending are taken off, so any sentence with that word reads as naming it; give the case a name of two words or more.`, 'courseDesign.runningCase.name')
+    warn('design.case', `The running case's name ("${caseName.slice(0, 60)}") is a single word once "The" and its company ending are taken off, so any sentence that uses that word reads as naming the case; give the case a name of two words or more.`, 'courseDesign.runningCase.name')
   }
 
   // The running case is used.

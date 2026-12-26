@@ -9,7 +9,7 @@ import { VIDEO_VOICE_IDS } from './video'
 // texts of the hub, which the owner sees after the release and has not approved one by one (D1037): toolsLabel,
 // the two questions (leaveUnsaved, leaveStay, leaveGo, replaceUnsaved, replaceGo) and MH4's tabHolds, tabMessage,
 // checkDropped and checkDroppedKept.
-const APPROVED: Record<string, string> = {
+const PINNED: Record<string, string> = {
   menuLabel: 'Content Studio',
   // MH2 (the owner's yes of 26 Dec 2026, D1070): the menu line and the intro name courses.
   menuSub: 'Plan, make and check content and courses',
@@ -222,21 +222,26 @@ const NEW: Record<string, string> = {
   findNone: 'Nothing published matches that. Try other words, or the ID.',
   findMore: 'Only the first 10 are shown. Add a word to narrow the search.',
   findKindSet: 'Practice set',
+  // ML1 (FINDINGS NZZZZZZZA): the adviser's texts, released under D1037.
+  replaceMade: 'Throw this result away? The AI made it here and it is not published. It cannot be got back, and making a new one costs again.',
+  replaceMadeGo: 'Throw it away and continue',
+  resultStale: 'This result was made for other choices than the ones now chosen, so it cannot be published or copied out. Put the choices back as they were, or press “Generate here” to make a new one.',
+  tabBoth: 'holds unsaved work and has a message',
 }
 
-const APPROVED_FUNCTIONS = [
+const PINNED_FUNCTIONS = [
   'otherTitle', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
 const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
-const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
+const NEW_FUNCTIONS = ['replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
   'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen',
   // QF-4c (D525): under the level, for a qualification added in the Subjects list.
   'noteLevelTagged']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text, and every text of the hub written by the adviser, exactly', () => {
-    for (const [key, text] of Object.entries(APPROVED)) expect([key, WORDING[key as keyof typeof WORDING]]).toEqual([key, text])
+    for (const [key, text] of Object.entries(PINNED)) expect([key, WORDING[key as keyof typeof WORDING]]).toEqual([key, text])
   })
 
   it('builds the approved texts with their values', () => {
@@ -312,7 +317,7 @@ describe('the Content Studio wording', () => {
     expect(WORDING.subjectNotes(1)).toBe('1 study note without a set')
     expect(WORDING.findChosen('AB-ART-00042', 'Accruals')).toBe('Chosen: AB-ART-00042 · Accruals')
     expect(WORDING.noteLevelTagged('US CPA')).toBe('The note is saved tagged US CPA, so it also appears on the US CPA page once that qualification is shown.')
-    const all = [...Object.keys(APPROVED), ...APPROVED_FUNCTIONS, ...OPTION_LISTS, ...Object.keys(NEW), ...NEW_FUNCTIONS].sort()
+    const all = [...Object.keys(PINNED), ...PINNED_FUNCTIONS, ...OPTION_LISTS, ...Object.keys(NEW), ...NEW_FUNCTIONS].sort()
     expect(Object.keys(WORDING).sort()).toEqual(all)
   })
 
@@ -344,5 +349,11 @@ describe("the explainer preview uses the page's own words (E4b-2)", () => {
     const page = readFileSync('app/practice-questions/[slug]/explained/[explainer]/page.tsx', 'utf8')
     expect(page).toContain(`>${WORDING.pageQuestionLabel}</p>`)
     expect(page).toContain(`>${WORDING.pageCorrectMark}</span>`)
+  })
+})
+
+describe('ML1: a question asked by one tool names it', () => {
+  it('says which tool loses its work and that the others keep theirs', () => {
+    expect(WORDING.replacePart('Make a video')).toBe('Open something else in “Make a video”? What you have not saved or published in this tool will be lost. The other tools keep their work.')
   })
 })

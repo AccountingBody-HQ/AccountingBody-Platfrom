@@ -17,21 +17,31 @@ export const LESSONS_WORDING = {
   stepBusy: 'This lesson is busy: an answer is being checked, or a request ended without finishing. Nothing was asked or kept by this press. Wait until it ends — six minutes at the most — then continue.',
   makingLost: 'This answer was not kept: while it was being made, the lesson was cancelled, replaced or taken on by another press. If the platform’s AI was asked for it, that request has been paid for and is in the course’s costs. Reload the page to see where the lesson stands.',
   aiFailed: 'The AI did not answer. Nothing was saved, and every lesson already written is kept. Continue to try this lesson again.',
-  waitsTries: 'The platform’s AI will not be asked again for this lesson: it answered three times and no answer passed the checks.' + WAITS,
+  // ML1: what is true — three failed answers end ONE try of a lesson (an answer cut off in between is not one of them, and a new try starts at nought).
+  waitsTries: 'The platform’s AI will not be asked again for this try of the lesson: three of its answers did not pass the checks.' + WAITS,
   waitsCut: 'The platform’s AI will not be asked again for this lesson: its answer was too long for its room twice.' + WAITS,
-  waitsCourse: (most: number) => `The platform’s AI will not be asked again for the lessons of this course: they have used their ${most} requests (three for each lesson of the design).` + WAITS,
+  waitsCourse: (most: number) => `The platform’s AI will not be asked again for the lessons of this design: together they have used their ${most} requests (three times the number of its lessons).` + WAITS,
   answerNeeded: 'Paste the whole answer of the outside AI (at most 300,000 characters). Nothing was checked or kept.',
   answerRefused: 'The answer did not pass the checks and was not kept. The problems are listed below; the prompt now names them. Run it again and paste the new answer.',
   saveRefused: 'The lesson passed its checks but could not be saved, because the course changed while it was being written. Nothing was saved. Reload the page and write the lesson again.',
   notLast: 'Only the last written lesson can be taken away or written again: the lessons after it were written from it. Nothing was changed.',
   clearCount: 'The number of written lessons changed since this page was loaded. Nothing was taken away. Reload the page and try again.',
   lessonNotFound: 'That lesson is not written yet.',
+  // ML1: the date a tax lesson states is the newest "read on" date of the course's sources, never the day of the press.
+  noDatedSource: 'This is a tax course, and each of its lessons states the date its rates and rules were read on: the newest “read on” date of the course’s sources. The course has no source with a note to take that date from. Nothing was started and nothing was spent. Add a source with a note (stage 2), then write the lesson.',
 
   // ── The screen ─────────────────────────────────────────────────────────────
   stageTitle: '4. The lessons',
-  stageHelp: (one: string, all: string, left: number, most: string) => `Each lesson is written from the approved design, in order, and is told what the lessons before it taught. A lesson is checked before it is saved, and a saved lesson is kept if you close this page. One lesson usually costs no more than about ${one}${left > 1 ? `; the ${left} still to write about ${all}` : ''}. If the AI has to repeat a lesson it costs more: the platform’s AI is never asked more than three times for each lesson of the design, at the very most about ${most} for the whole course.`,
+  stageHelp: (one: string, all: string, left: number, most: string, requests: number) => `Each lesson is written from the approved design, in order, and is told what the lessons before it taught. A lesson is checked before it is saved, and a saved lesson is kept if you close this page. One lesson usually costs no more than about ${one}${left > 1 ? `; the ${left} still to write about ${all}` : ''}. If the AI has to repeat a lesson it costs more. Two limits hold the cost: one try of a lesson stops after three answers that fail the checks, and the lessons of this design together ask the platform’s AI at most ${requests} times — at the very most about ${most} more for the whole course.`,
+  // ML1: shown in the cost line's place when the design's lessons have no request left; the paid buttons are off.
+  courseSpent: (most: number) => `The lessons of this design have used their ${most} requests to the platform’s AI, so it will not be asked for another lesson. Every lesson already written is kept. To write the rest, press “Show the prompt for this lesson”, run it in an outside AI and paste its answer, which costs nothing here.`,
   frozenNote: 'While this course holds written lessons, its plan and its approved design stand still. To change either, take the lessons away first.',
   waitForDesign: 'Approve a design (stage 3) to write the lessons.',
+  noDatedSourceNote: 'This is a tax course, and each of its lessons states the date its rates and rules were read on: the newest “read on” date of the course’s sources. The course has no source with a note to take that date from, so no lesson can be written yet. Add a source with a note (stage 2).',
+  // ML1: said BEFORE the press that closes it.
+  staleMaking: (cost: string) => `A lesson was part made, but it can no longer be continued: the lesson before it, the course’s sources or the approved design changed after it was started. It is closed when you next write a lesson; no written lesson is changed. What it has cost so far (${cost}) stays in the course’s costs.`,
+  discardWaits: 'While a lesson is part made, a written lesson cannot be taken away or written again. Continue that lesson or cancel it first.',
+  readLessonNamed: (title: string) => `Read the lesson “${title}”`,
   listTitle: (written: number, total: number) => `${written} of ${total} lessons are written`,
   stateWritten: (words: number, score: number) => `written: ${words} words, score ${score}`,
   stateNext: 'next to write',

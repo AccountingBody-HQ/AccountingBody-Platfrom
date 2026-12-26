@@ -513,7 +513,7 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
   const files = () => execFileSync('git', ['ls-files', 'migrations'], { encoding: 'utf8' }).split('\n').filter(Boolean)
   const FILE = 'migrations/0022_jobs_drop_raw_source_data.sql'
 
-  it('exactly one 0022 file and, after it, only the three LB-1 records, the two BP-1 records, the BP-2 record, the PQ-1e record, the PRIV-7 record, the PRIV-9 record, the E1a record, the E2 record, the two D381 records, the E3 record, the E4a record, the D391 record and the two E4b-1 records', () => {
+  it('exactly one 0022 file and, after it, only the records listed in this test, each once and in order (the list below is the rule; it runs to the newest migration)', () => {
     expect(files().filter((f) => /^migrations\/0022_/.test(f))).toStrictEqual([FILE])
     expect(files().filter((f) => /^migrations\/(002[3-9]|00[3-9]\d|0[1-9]\d\d)_/.test(f))).toStrictEqual([
       'migrations/0023_ops_database_size.sql',

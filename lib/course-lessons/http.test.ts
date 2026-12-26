@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 // The lessons tool (the lessons release, B3): the brief of a lesson, its making and the handler, on the planner's
 // in-memory database, which plays the functions of migrations/0063 and refuses what they refuse.
 import { NextRequest, NextResponse } from 'next/server'
@@ -8,7 +10,8 @@ import { plannerClient, plannerDb, type PlannerDb, type Row } from '@/lib/course
 import { designBriefOf, parsePlanChoices, type PlanChoices } from '@/lib/course-planner/plan'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { earlierSummaryOf, lessonBriefOf, lessonItemOf, needsDate, readDesign, type ApprovedDesign } from './brief'
-import { CUT_OFF_PROBLEM, LESSON_MAKING_LIMITS, lessonPromptOf, newLessonMaking, readLessonMaking, spentCause, type LessonMaking } from './making'
+import { CUT_OFF_PROBLEM, LESSON_MAKING_LIMITS, countedRequests, cutOff, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, type LessonMaking } from './making'
+import { taxDateOf } from './brief'
 import { LESSONS_WORDING as W } from './wording'
 
 const state = vi.hoisted(() => ({ signedIn: true, db: null as unknown, aiCalls: [] as { messages: { content: string }[]; max_tokens: number }[], aiAnswers: [] as string[], aiFails: false, stops: [] as string[], onAi: null as null | (() => void) }))
@@ -280,9 +283,11 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     expect(typeof (await post({ action: 'prompt', job: kept })).json.prompt).toBe('string')
     expect((await post({ action: 'prompt', job: kept })).json.prompt as string).not.toContain('A third')
     // … but a source it was started with, taken away, ends it: its marks would point at nothing.
-    await send(handleSources, 'DELETE', { courseId, sourceId: third })
+    // ML1: while lessons stand no source is removed through the tool, so a making's marks keep their sources …
+    expect([(await send(handleSources, 'DELETE', { courseId, sourceId: third })).json, (await send(handleSources, 'DELETE', { courseId, sourceId: other })).json]).toEqual([{ error: PW.sourcesFrozen }, { error: PW.sourcesFrozen }])
     expect(typeof (await post({ action: 'prompt', job: kept })).json.prompt).toBe('string')
-    expect((await send(handleSources, 'DELETE', { courseId, sourceId: other })).json).toEqual({ success: true })
+    // … and one that is gone all the same (taken out of the database by another hand) still ends the making, with nothing asked.
+    db.tables.course_sources = table('course_sources').filter(u => !(u.course_id === courseId && u.source_id === other))
     const stale = kept
     expect([(await post({ action: 'step', job: stale })).json, (jobs().find(j => j.id === stale) as Row).state, state.aiCalls]).toEqual([{ error: W.lessonChanged }, 'cancelled', []])
     expect(((await state_()).json as { stale: boolean; making: unknown }).making).toBeNull()
@@ -295,7 +300,7 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     expect((await send(handleCourses, 'PATCH', { ...BODY, title: 'Another title', courseId })).json).toEqual({ error: PW.planFrozen })
     table('course_designs').push({ course_id: courseId, version: 2, state: 'draft', design: clone(SAVED), approved_at: null, created_at: '2026-12-26T11:00:00Z' })
     expect((await send(handleDesign, 'POST', { courseId, action: 'approve', version: 2 })).json).toEqual({ error: PW.designFrozen })
-    expect((await send(handleSources, 'DELETE', { courseId, sourceId })).json).toEqual({ error: PW.sourceCited })
+    expect((await send(handleSources, 'DELETE', { courseId, sourceId })).json).toEqual({ error: PW.sourcesFrozen })
     expect((await send(handleCourses, 'DELETE', { courseId })).json).toEqual({ error: PW.holdsLessons })
     const going = await start('l3')
     expect([(await post({ action: 'remove', key: 'l1' })).json, (await post({ action: 'clear', written: 5 })).json]).toEqual([{ error: W.notLast }, { error: W.clearCount }])
@@ -329,6 +334,132 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     expect([state.aiCalls.length, row.state, row.cost_micros]).toEqual([1, 'cancelled', costMicros(1000, 500)])
   })
 
+  it('ML1: the request is COUNTED in the record before the AI is asked, so a call that dies while it answers still counts', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    let seen: [number, number, string] | null = null
+    state.aiAnswers = ['{}']
+    state.onAi = () => { seen = [makingOf(row).requests, makingOf(row).inputTokens, String(row.error_code).split('.')[0]] }
+    await post({ action: 'step', job })
+    // While the AI answered: the request already stood in the record, no tokens yet, the claim still held.
+    expect(seen).toEqual([1, 0, 'busy'])
+    // After it: ONE request, its tokens and its cost; never counted twice.
+    expect([makingOf(row).requests, makingOf(row).inputTokens, makingOf(row).outputTokens, row.cost_micros]).toEqual([1, 1000, 500, costMicros(1000, 500)])
+    // A call that fails while the AI answers: the record keeps the request (a call the platform ends at its time limit never comes back at all — the count above already stood).
+    await post({ action: 'cancel', job })
+    const other = await start('l1')
+    const dying = jobs().find(j => j.id === other) as Row
+    state.onAi = () => { throw new Error('the call was ended by the platform') }
+    await post({ action: 'step', job: other })
+    expect([state.aiCalls.length, makingOf(dying).requests]).toEqual([2, 1])
+  })
+
+  it('ML1: an EMPTY answer is paid for and its cost is recorded; a missing key makes no request and counts none', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    state.aiAnswers = ['']
+    const empty = await post({ action: 'step', job })
+    expect([empty.status, empty.json.error, makingOf(row).requests, makingOf(row).inputTokens, makingOf(row).outputTokens, row.cost_micros, makingOf(row).tries]).toEqual([502, W.aiFailed, 1, 1000, 500, costMicros(1000, 500), 0])
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    for (let i = 0; i < 4; i++) expect((await post({ action: 'step', job })).status).toBe(502)
+    // Four presses with no key: no request was made and none is counted, so the course's ceiling is untouched.
+    expect([state.aiCalls.length, makingOf(row).requests, row.cost_micros, String(row.error_code).split('.')[0]]).toEqual([1, 1, costMicros(1000, 500), 'turn'])
+  })
+
+  it('ML1: a paid request whose record is gone is said in the log with one fixed sentence', async () => {
+    await approve()
+    const job = await start('l1')
+    state.aiAnswers = ['{}']
+    state.onAi = () => { db.tables.production_jobs = table('production_jobs').filter(j => j.id !== job) }
+    const lost = await post({ action: 'step', job })
+    expect(lost.status).toBe(409)
+    expect((console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls).toContainEqual(['course lessons: a paid request was not added to its record', 'no record'])
+  })
+
+  it('ML1: a take-away that the database refuses leaves the lesson that is being written alone; one that succeeds closes it', async () => {
+    await approve()
+    await write('l1')
+    const job = await start('l2')
+    const row = jobs().find(j => j.id === job) as Row
+    db.rpcErrors.course_lesson_remove = 'CS003'
+    const refused = await post({ action: 'remove', key: 'l1' })
+    expect([refused.status, refused.json.error, row.state]).toEqual([409, W.notLast, 'running'])
+    db.rpcErrors.course_lessons_clear = 'CS003'
+    const kept = await post({ action: 'clear', written: 1 })
+    expect([kept.status, kept.json.error, row.state]).toEqual([409, W.clearCount, 'running'])
+    db.rpcErrors = {}
+    expect([(await post({ action: 'remove', key: 'l1' })).json, row.state]).toEqual([{ written: 0 }, 'cancelled'])
+  })
+
+  it('ML1: a busy LESSON says the lessons\' own sentence, not the design\'s', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    row.error_code = `busy.0.${Math.floor(Date.now() / 1000)}`
+    const busy = await post({ action: 'step', job })
+    expect([busy.status, busy.json.error, busy.json.error === PW.stepBusy, state.aiCalls.length]).toEqual([409, W.stepBusy, false, 0])
+    const paste = await post({ action: 'answer', job, text: '{}' })
+    expect([paste.status, paste.json.error]).toEqual([409, W.stepBusy])
+  })
+
+  it('ML1: requests that were never answered cannot close the platform\'s AI for the whole course; answered ones still do', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    state.aiFails = true
+    for (let i = 0; i < 5; i++) expect((await post({ action: 'step', job })).status).toBe(502)
+    expect([makingOf(row).requests, makingOf(row).failed]).toEqual([5, 5])
+    // The rule: each making forgives its own unanswered requests, up to three; the rest count.
+    expect([spentCause({ ...makingOf(row) }, 0, TOTAL), countedRequests(makingOf(row)), countedRequests({ ...makingOf(row), failed: undefined }), countedRequests({ ...makingOf(row), requests: 2, failed: 2 })]).toEqual([null, 2, 5, 0])
+    // An old making of the course that used the whole ceiling with UNANSWERED requests in three makings' worth of forgiveness does not stop this lesson …
+    const most = TOTAL * LESSON_MAKING_LIMITS.requestsEachLesson
+    db.tables.production_jobs.push({ id: 'out', kind: 'course-lesson', state: 'cancelled', subject_kind: 'course', subject_id: courseId, steps: [{ ...newLessonMaking('l1', 1, 'x', null, []), requests: 3, failed: 3 }], error_code: 'cancelled', created_at: '2026-12-25T00:00:00Z' })
+    state.aiFails = false; state.aiAnswers = ['{}']
+    const asked = await post({ action: 'step', job })
+    expect([asked.status, asked.json.retry, state.aiCalls.length]).toEqual([200, true, 6])
+    // … and one that used it with ANSWERED requests does, as before.
+    db.tables.production_jobs.push({ id: 'old', kind: 'course-lesson', state: 'cancelled', subject_kind: 'course', subject_id: courseId, steps: [{ ...newLessonMaking('l1', 1, 'x', null, []), requests: most }], error_code: 'cancelled', created_at: '2026-12-25T00:00:00Z' })
+    const stopped = await post({ action: 'step', job })
+    expect([stopped.status, stopped.json.error, state.aiCalls.length]).toEqual([422, W.waitsCourse(most), 6])
+    // The state says so too: why the lesson waits, and that the course has no request left.
+    const now = (await state_()).json
+    expect([(now.making as Row).waits, (now.making as Row).why, now.spent, now.limit]).toEqual([true, W.waitsCourse(most), true, most])
+  })
+
+  it('ML1: the state says WHY a lesson waits after three refused answers, with the last problems', async () => {
+    await approve()
+    const job = await start('l1')
+    state.aiAnswers = ['{}', '{}', '{}']
+    for (let i = 0; i < 3; i++) await post({ action: 'step', job })
+    const now = (await state_()).json
+    expect([(now.making as Row).waits, (now.making as Row).why, ((now.making as Row).problems as string[]).length > 0, now.spent]).toEqual([true, W.waitsTries, true, false])
+    await post({ action: 'cancel', job })
+    const fresh = await start('l1')
+    expect([fresh !== job, ((await state_()).json.making as Row).why]).toEqual([true, null])
+  })
+
+  it('ML1: while lessons stand NO source is removed and NO new design is started, with nothing spent; a source can still be added; taking the lessons away lifts both', async () => {
+    await approve()
+    const other = (await send(handleSources, 'POST', { courseId, title: 'A second guide, cited by no lesson', publisher: 'An example publisher', address: 'https://example.org/second', note: PASSAGE })).json.id as string
+    await write('l1')
+    // An UNCITED source: its removal would move the marks [s1], [s2] of the written lesson to other sources.
+    const gone = await send(handleSources, 'DELETE', { courseId, sourceId: other })
+    expect([gone.status, gone.json.error, table('course_sources').filter(x => x.course_id === courseId).length]).toEqual([409, PW.sourcesFrozen, 2])
+    expect((await send(handleSources, 'DELETE', { courseId, sourceId })).json.error).toBe(PW.sourcesFrozen)
+    // A new design could never be approved while the lessons stand: it is not started, and the AI is not asked.
+    const before = state.aiCalls.length
+    const design = await send(handleDesign, 'POST', { courseId, action: 'start' })
+    expect([design.status, design.json.error, state.aiCalls.length - before, table('production_jobs').filter(j => j.kind === 'course-design').length]).toEqual([409, PW.newDesignFrozen, 0, 0])
+    // Adding stays possible.
+    expect((await send(handleSources, 'POST', { courseId, title: 'A third guide', publisher: 'An example publisher', address: 'https://example.org/third', note: PASSAGE })).status).toBe(201)
+    // Lifted when the lessons are taken away.
+    expect((await post({ action: 'clear', written: 1 })).json).toEqual({ removed: 1 })
+    expect((await send(handleSources, 'DELETE', { courseId, sourceId: other })).json).toEqual({ success: true })
+    expect((await send(handleDesign, 'POST', { courseId, action: 'start' })).json.error).not.toBe(PW.newDesignFrozen)
+  })
+
   it('a lesson that passes but cannot be saved says so, keeps what it cost and gives the claim back', async () => {
     await approve()
     const job = await start('l1')
@@ -356,5 +487,36 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     const item = lessonItemOf(o, compiled, 'outside-ai', 93.4)
     expect([item.title, item.blueprint, item.prompt_id, item.model, item.quality_score, item.valid_as_at, (item.content_blocks as { sections: unknown[] }).sections.length, (item.read_time as number) >= 4]).toEqual([o.title, 'course-lesson', compiled.promptId, 'outside-ai', 93, null, 7, true])
     expect(item.content as string).not.toContain('<script')
+  })
+})
+
+describe('ML1: the tax date and a refused paste', () => {
+  it('a tax lesson states the NEWEST "read on" date of its sources, and nothing when there is none', () => {
+    expect(taxDateOf([{ readOn: '2026-04-06' }, { readOn: '2026-11-30' }, { readOn: '2025-12-31' }])).toBe('2026-11-30')
+    expect(taxDateOf([{ readOn: '2026-04-06' }])).toBe('2026-04-06')
+    expect([taxDateOf([]), taxDateOf([{ readOn: '' }, { readOn: 'last spring' }])]).toEqual([null, null])
+    const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
+    // Never the day of the press; no date to take → no lesson is made, and the start says why.
+    expect(route).not.toMatch(/needsDate\([^\n]*new Date\(\)/)
+    expect(route).toContain('const date = fixed ? fixed.date : needsDate(choices, subjects) ? taxDateOf(now) : null\n  if (!fixed && date === null && needsDate(choices, subjects)) return null\n')
+    expect(route).toContain('if (!made) throw new Refusal(409, (await undated(c)) ? W.noDatedSource : W.designUnread)')
+    expect(route).toContain('undated: nextKey !== null && next === null && (await undated(c)),')
+    expect(W.noDatedSource).toContain('Nothing was started and nothing was spent.')
+  })
+
+  it('the problems of a PASTED answer are shown for an outside AI and never told to the platform\'s AI as its own', () => {
+    const m = newLessonMaking('l2', 3, 'sha', null, ['a'])
+    const pasted = refusedPaste(m, ['the paste was short'])
+    expect(pasted.pasted).toBe(true)
+    expect(lessonPromptOf(pasted, 'PROMPT')).toContain('- the paste was short')
+    expect(lessonPromptOf(pasted, 'PROMPT', true)).toBe('PROMPT')
+    // The platform's own refused answer, and a cut-off one, are told to both.
+    const own = rejected(pasted, ['its own fault'])
+    expect([own.pasted, lessonPromptOf(own, 'PROMPT', true).includes('- its own fault'), lessonPromptOf(own, 'PROMPT').includes('- its own fault')]).toEqual([undefined, true, true])
+    expect([cutOff(pasted).pasted, lessonPromptOf(cutOff(pasted), 'PROMPT', true).includes(CUT_OFF_PROBLEM)]).toEqual([undefined, true])
+    // The record reads back with the mark, and refuses a mark that is not a yes or no.
+    expect(readLessonMaking([pasted])).toEqual(pasted)
+    expect(readLessonMaking([{ ...pasted, pasted: 'yes' }])).toBe(null)
+    expect(readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')).toContain('const prompt = lessonPromptOf(m, made.compiled.text, true)\n')
   })
 })

@@ -63,7 +63,7 @@ export function MatchList({ matches, more, disabled, onPick, intro }: {
   matches: FoundItem[]
   more: boolean
   disabled: boolean
-  onPick: (item: FoundItem) => void
+  onPick: (item: FoundItem, from: HTMLElement) => void
   intro?: string
 }) {
   return (
@@ -80,7 +80,7 @@ export function MatchList({ matches, more, disabled, onPick, intro }: {
                 <span className="text-xs font-mono" style={C.muted}>{m.contentId}</span>
               </div>
             </div>
-            <button type="button" className={BUTTON} style={C.idle} disabled={disabled} onClick={() => onPick(m)}>
+            <button type="button" className={BUTTON} style={C.idle} disabled={disabled} onClick={e => onPick(m, e.currentTarget)}>
               {WORDING.findChooseButton}
             </button>
           </li>

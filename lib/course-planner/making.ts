@@ -303,6 +303,21 @@ export function redoOf(errors: readonly Finding[], plan: DesignPlan): { from: nu
   return { from, problems: said(errors.filter((_, i) => at[i] === from).map(f => f.message)) }
 }
 
+/** ML1: BEFORE a request to the AI is made it is counted, and the count is written under the claim — a call that dies while the AI answers has still spent it. */
+export function counted(m: Making): Making {
+  return { ...m, requests: m.requests + 1 }
+}
+
+/** After the AI answered (also with an empty text): the tokens it used. The request itself was counted before. */
+export function answered(m: Making, inputTokens: number | null, outputTokens: number | null): Making {
+  return { ...m, inputTokens: m.inputTokens + (inputTokens ?? 0), outputTokens: m.outputTokens + (outputTokens ?? 0) }
+}
+
+/** The request that was counted was never made (no key is set): the count is taken back. */
+export function uncounted(m: Making): Making {
+  return { ...m, requests: Math.max(0, m.requests - 1) }
+}
+
 /** After one request to the AI, whatever it answered. */
 export function asked(m: Making, inputTokens: number | null, outputTokens: number | null): Making {
   return { ...m, requests: m.requests + 1, inputTokens: m.inputTokens + (inputTokens ?? 0), outputTokens: m.outputTokens + (outputTokens ?? 0) }

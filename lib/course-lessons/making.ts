@@ -14,6 +14,8 @@ export const LESSON_MAKING_LIMITS = {
   cuts: 2,
   /** A course's lessons together ask the platform's AI at most this many times for each lesson of the design. */
   requestsEachLesson: 3,
+  /** ML1: of one making's requests, at most this many that were NEVER ANSWERED (a failure, a timeout) are left out of the course's count: an outage cannot close the whole course. */
+  unanswered: 3,
   problems: 12,
   problemChars: 300,
 } as const
@@ -29,12 +31,16 @@ export interface LessonMaking {
   /** The kept sources' ids in the order of their marks: sources[0] is s1. */
   sources: string[]
   requests: number
+  /** ML1: how many of `requests` were never answered. A record written before ML1 has no such field: none. */
+  failed?: number
   inputTokens: number
   outputTokens: number
   tries: number
   cut: number
   outside: number
   problems: string[]
+  /** ML1: `problems` are those of a PASTED answer (an outside AI's), not of the platform's own. */
+  pasted?: boolean
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -59,6 +65,8 @@ export function readLessonMaking(steps: unknown): LessonMaking | null {
   if (!Array.isArray(m.sources) || !m.sources.every(s => typeof s === 'string')) return null
   if (!count(m.requests) || !count(m.inputTokens) || !count(m.outputTokens) || !count(m.tries) || !count(m.cut) || !count(m.outside)) return null
   if (!Array.isArray(m.problems) || !m.problems.every(p => typeof p === 'string')) return null
+  if (m.failed !== undefined && !count(m.failed)) return null
+  if (m.pasted !== undefined && typeof m.pasted !== 'boolean') return null
   return m as unknown as LessonMaking
 }
 
@@ -67,26 +75,46 @@ export function isCurrentLesson(m: LessonMaking, version: number, brief: string)
   return m.version === version && m.brief === brief
 }
 
-/** After one request to the AI, whatever it answered. */
-export function asked(m: LessonMaking, inputTokens: number | null, outputTokens: number | null): LessonMaking {
-  return { ...m, requests: m.requests + 1, inputTokens: m.inputTokens + (inputTokens ?? 0), outputTokens: m.outputTokens + (outputTokens ?? 0) }
+/** ML1: BEFORE a request to the AI is made it is counted, and the count is written under the claim — a call that dies while the AI answers has still spent it. */
+export function counted(m: LessonMaking): LessonMaking {
+  return { ...m, requests: m.requests + 1 }
+}
+
+/** After the AI answered (also with an empty text): the tokens it used. The request itself was counted before. */
+export function answered(m: LessonMaking, inputTokens: number | null, outputTokens: number | null): LessonMaking {
+  return { ...m, inputTokens: m.inputTokens + (inputTokens ?? 0), outputTokens: m.outputTokens + (outputTokens ?? 0) }
+}
+
+/** The request that was counted got no answer at all (no text and no tokens came back). */
+export function unanswered(m: LessonMaking): LessonMaking {
+  return { ...m, failed: (m.failed ?? 0) + 1 }
+}
+
+/** What this making counts toward the course's ceiling: its requests, less its unanswered ones up to the limit. */
+export function countedRequests(m: LessonMaking): number {
+  return m.requests - Math.min(m.failed ?? 0, LESSON_MAKING_LIMITS.unanswered)
+}
+
+/** The request that was counted was never made (no key is set): the count is taken back. */
+export function uncounted(m: LessonMaking): LessonMaking {
+  return { ...m, requests: Math.max(0, m.requests - 1) }
 }
 
 /** The platform's answer failed its checks: one more try is spent and the problems are said back. */
 export function rejected(m: LessonMaking, problems: readonly string[]): LessonMaking {
-  return { ...m, tries: m.tries + 1, problems: said(problems) }
+  return { ...m, tries: m.tries + 1, problems: said(problems), pasted: undefined }
 }
 
 /** A PASTED answer failed its checks: no try is spent (a paste costs the platform nothing and can be pasted again). */
 export function refusedPaste(m: LessonMaking, problems: readonly string[]): LessonMaking {
-  return { ...m, outside: m.outside + 1, problems: said(problems) }
+  return { ...m, outside: m.outside + 1, problems: said(problems), pasted: true }
 }
 
 export const CUT_OFF_PROBLEM = 'An earlier answer to this lesson was cut off before its end because it was too long. Write the lesson inside its word ranges, and return the whole answer.'
 
 /** The platform's AI ran out of answer room: no try is spent; the lesson is asked again once, more briefly. */
 export function cutOff(m: LessonMaking): LessonMaking {
-  return { ...m, cut: m.cut + 1, problems: [CUT_OFF_PROBLEM] }
+  return { ...m, cut: m.cut + 1, problems: [CUT_OFF_PROBLEM], pasted: undefined }
 }
 
 /** Why the platform's AI is not asked again for this lesson: the ONE cause that is said. */
@@ -97,8 +125,12 @@ export function spentCause(m: LessonMaking, courseRequests: number, lessons: num
   return m.tries >= LESSON_MAKING_LIMITS.tries ? 'tries' : null
 }
 
-/** The prompt of the lesson; after a refused answer it ends with the problems to mend. The same words go to the platform's AI and to an outside one. */
-export function lessonPromptOf(m: LessonMaking, promptText: string): string {
-  if (m.problems.length === 0) return promptText
+/**
+ * The prompt of the lesson; after a refused answer it ends with the problems to mend. ML1: `platform` is true when the
+ * prompt goes to the platform's AI — the problems of a PASTED answer (another AI's text, which it never saw) are then
+ * left out: it is not told another's faults as its own. The prompt SHOWN for an outside AI always names the last problems.
+ */
+export function lessonPromptOf(m: LessonMaking, promptText: string, platform = false): string {
+  if (m.problems.length === 0 || (platform && m.pasted === true)) return promptText
   return `${promptText}\n\nAN EARLIER ANSWER TO THIS LESSON WAS NOT ACCEPTED. Return the whole lesson again, with exactly these points mended:\n${m.problems.map(p => `- ${p}`).join('\n')}`
 }

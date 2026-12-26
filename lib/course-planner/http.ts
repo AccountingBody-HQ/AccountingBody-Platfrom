@@ -24,7 +24,7 @@ import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
 import {
-  accepted, asked, causeOf, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, progressOf, promptOf, readMaking, redoOf, redone, redoneOutside, refusedPaste,
+  accepted, answered, counted, uncounted, causeOf, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, progressOf, promptOf, readMaking, redoOf, redone, redoneOutside, refusedPaste,
   rejected, spent, stepFaults, stepGateFaults, wordFaults, MAKING_LIMITS, type Making,
 } from './making'
 import { PLAN_LIMITS, choicesOfPlan, designBriefOf, isCourseSlug, parsePlanChoices, planBriefOf, slugOfTitle, type PlanChoices, type PlanSource } from './plan'
@@ -331,7 +331,8 @@ export async function handleSources(req: NextRequest): Promise<NextResponse> {
       onlyFields(body, ['courseId', 'sourceId'])
       const sourceId = courseIdOf(body.sourceId)
       await readPlanned(courseId)
-      // Migration 0063: a source that a written lesson of this course cites stays kept.
+      // ML1: while lessons stand NO source is removed — a written lesson's marks are places in this list. (Migration 0063 itself refuses a CITED one.)
+      if (await holdsLessons(courseId)) throw new Refusal(409, W.sourcesFrozen)
       await call('course_source_remove', { p_course: courseId, p_source: sourceId }, 'remove a source', W.sourceCited)
       return reply({ success: true })
     }
@@ -465,6 +466,12 @@ async function keep(job: Job, mine: string, m: Making, end?: 'done' | 'failed'):
   if (!kept) throw new Refusal(409, W.makingLost)
 }
 
+/** ML1: writes the making under the claim this call holds and KEEPS the claim: a request is counted before the AI is asked. A record closed or taken over meanwhile stops the call before anything is spent. */
+async function hold(job: Job, mine: string, m: Making): Promise<void> {
+  const held = await changedOne(db().from('production_jobs').update({ steps: [m] }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the making was not held')
+  if (!held) throw new Refusal(409, W.makingLost)
+}
+
 /**
  * Gives a claim back after its step ended in an error, so that the next press is not told to wait for a step
  * that is not being made. Best effort, and never throws: a record that was already kept, closed or taken over
@@ -575,13 +582,18 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     text = outside
   } else {
     if (spent(m)) return outOfTries(job, mine, m, compiled)
-    const answer = await askAi(promptOf(m, compiled, due), DESIGN_STEP_MAX_TOKENS)
+    // ML1: the request is counted and written BEFORE it is made; the tokens and the cost follow the answer.
+    const prompt = promptOf(m, compiled, due)
+    m = counted(m)
+    await hold(job, mine, m)
+    const answer = await askAi(prompt, DESIGN_STEP_MAX_TOKENS)
     if (!answer.ok) {
-      m = asked(m, null, null)
+      // No key: no request was made, so none is counted. Any other failure may have been paid for: an empty answer brings its tokens.
+      m = answer.noKey ? uncounted(m) : answered(m, answer.inputTokens ?? null, answer.outputTokens ?? null)
       await keep(job, mine, m)
       return reply({ state: 'running', ...progressOf(m, compiled), error: W.aiFailedStep }, 502)
     }
-    m = asked(m, answer.inputTokens, answer.outputTokens)
+    m = answered(m, answer.inputTokens, answer.outputTokens)
     if (answer.stopReason === 'max_tokens') {
       // Cut off by its room: not a bad answer. Asked again once, more briefly; no try is spent.
       m = cutOff(m)
@@ -642,6 +654,8 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
     if (action === 'start') {
       onlyFields(body, ['courseId', 'action'], ['replace'])
       if (body.replace !== undefined && typeof body.replace !== 'boolean') throw bad()
+      // ML1: a design that could never be approved is not started (and not paid for) while the course holds written lessons.
+      if (await holdsLessons(courseId)) throw new Refusal(409, W.newDesignFrozen)
       // One making at a time. A part-made one is discarded only when the caller says so (the screen asks first);
       // its record is closed as cancelled, never deleted: it holds what the making cost.
       // A making of an EARLIER plan or of other sources can never be continued (its next step would stop it), so it

@@ -1,7 +1,8 @@
 // A small in-memory stand-in for the database, for the Course Planner's
 // handler tests only. It honours the filters a query names (eq, neq, in), so
-// a test proves what a handler asked for; and it plays the seven course
-// system functions of migrations/0062 the way the real ones answer.
+// a test proves what a handler asked for; and it plays the course system's
+// functions of migrations/0062 and 0063 the way the real ones answer (all but
+// `course_design_keep`, which no code calls yet).
 export type Row = Record<string, unknown>
 interface DbError { message: string; code: string }
 

@@ -11,7 +11,15 @@ export interface LessonsView {
   lessons: LessonRow[]
   written: number
   /** A lesson that is being written and can be continued: its record, its key, and whether the platform's AI will be asked again for it. */
-  making: { job: string; key: string; problems: string[]; waits: boolean } | null
+  making: { job: string; key: string; problems: string[]; waits: boolean; why: string } | null
+  /** ML1: the design's lessons have no request to the platform's AI left, and how many they have in all. */
+  spent: boolean
+  limit: number
+  /** ML1: a part-made lesson that can no longer be continued stands on the server (closed at the next start), and what it has cost. */
+  stale: boolean
+  staleCost: string
+  /** ML1: a tax course with no source to take its lessons' date from. */
+  undated: boolean
   estimates: { one: string; all: string; most: string }
 }
 export interface LessonText { key: string; title: string; sections: { title: string; blocks: Block[] }[] }
@@ -43,9 +51,9 @@ export function lessonErrorOf(body: unknown): string {
 export function lessonsOf(body: unknown): LessonsView | null {
   if (!isRecord(body) || !Array.isArray(body.lessons) || typeof body.version !== 'number') return null
   const estimates = isRecord(body.estimates) ? body.estimates : {}
-  const making = isRecord(body.making) && text(body.making.job) !== '' ? { job: text(body.making.job), key: text(body.making.key), problems: texts(body.making.problems), waits: body.making.waits === true } : null
+  const making = isRecord(body.making) && text(body.making.job) !== '' ? { job: text(body.making.job), key: text(body.making.key), problems: texts(body.making.problems), waits: body.making.waits === true, why: text(body.making.why) } : null
   const lessons = records(body.lessons).map(l => ({ key: text(l.key), chapter: text(l.chapter), title: text(l.title), state: (l.state === 'written' || l.state === 'next' ? l.state : 'later') as LessonRow['state'], words: whole(l.words), score: whole(l.score) }))
-  return { version: body.version, chapters: records(body.chapters).map(c => ({ id: text(c.id), title: text(c.title) })), lessons, written: whole(body.written), making, estimates: { one: text(estimates.one), all: text(estimates.all), most: text(estimates.most) } }
+  return { version: body.version, chapters: records(body.chapters).map(c => ({ id: text(c.id), title: text(c.title) })), lessons, written: whole(body.written), making, spent: body.spent === true, limit: whole(body.limit), stale: body.stale === true, staleCost: text(body.staleCost), undated: body.undated === true, estimates: { one: text(estimates.one), all: text(estimates.all), most: text(estimates.most) } }
 }
 
 /** The lesson to write next (null when every one is written) and the last written one (null when none is). */
