@@ -35,6 +35,9 @@ describe('the planner form', () => {
     expect(withSaved(options, 'gone')).toEqual([{ id: 'gone', label: W.notOffered }, ...options])
     expect(detailOf({ course: { id: ID }, choices: {}, unusable: true })?.unusable).toBe(true)
     expect(detailOf({ course: { id: ID }, choices: {} })?.unusable).toBe(false)
+    // FINDINGS NZZZZZZR C1: only the server's own `true` says a part-made design of an earlier plan stands.
+    expect(detailOf({ course: { id: ID }, choices: {}, stale: true })?.stale).toBe(true)
+    expect([detailOf({ course: { id: ID }, choices: {} })?.stale, detailOf({ course: { id: ID }, choices: {}, stale: 'yes' })?.stale]).toEqual([false, false])
   })
 
   it('is ready only inside the limits the server checks again', () => {
@@ -81,6 +84,7 @@ describe('the request bodies are the shapes the server reads', () => {
     expect(bodies.researchPrompt(ID, ['A'])).toEqual({ courseId: ID, named: ['A'], action: 'prompt' })
     expect(bodies.researchAnswer(ID, 'the answer')).toEqual({ courseId: ID, action: 'answer', text: 'the answer' })
     expect(bodies.step(ID, 'j')).toEqual({ courseId: ID, action: 'step', job: 'j' })
+    expect(bodies.join(ID, 'j')).toEqual({ courseId: ID, action: 'join', job: 'j' })
     expect(bodies.cancel(ID, 'j')).toEqual({ courseId: ID, action: 'cancel', job: 'j' })
     expect(bodies.approve(ID, 2)).toEqual({ courseId: ID, action: 'approve', version: 2 })
     expect(request('PATCH', { a: 1 })).toEqual({ method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"a":1}' })

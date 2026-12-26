@@ -222,18 +222,23 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
     setBusy(null)
   }
 
-  /** Asks for one step after another until the design is saved, a step stops, or "Pause" was pressed. */
-  const runDesign = async (courseId: string, job: string) => {
+  /**
+   * Asks for one step after another until the design is saved, a step stops, or "Pause" was pressed.
+   * With `joinOnly` (the second way) it makes ONE call that checks and saves the whole design and never asks the
+   * platform's AI; it answers true when the whole design was refused for some lessons, whose step is then to be
+   * made again by the way the user chooses.
+   */
+  const runDesign = async (courseId: string, job: string, joinOnly = false): Promise<boolean> => {
     pause.current = false
     for (;;) {
       let answer
       try {
-        const res = await adminFetch(`${apiBase}/design`, request('POST', bodies.step(courseId, job)))
-        if (res.signedOut) return
+        const res = await adminFetch(`${apiBase}/design`, request('POST', joinOnly ? bodies.join(courseId, job) : bodies.step(courseId, job)))
+        if (res.signedOut) return false
         answer = stepOf(res.ok, await res.json())
       } catch {
         fail(W.somethingWrong)
-        return
+        return false
       }
       if (answer.kind === 'saved') {
         setProgress(null)
@@ -241,20 +246,24 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
         setWarnings(answer.warnings)
         await loadDetail(courseId)
         setMessage({ tone: 'success', text: W.designSaved(answer.version) })
-        return
+        return false
       }
       if (answer.kind === 'stopped') {
         setProblems(answer.problems)
         fail(answer.message)
         await loadDetail(courseId)
-        return
+        return false
       }
       setProgress({ done: answer.done, total: answer.total })
       setProblems(answer.problems)
+      if (joinOnly) {
+        fail(W.joinRedo)
+        return true
+      }
       if (pause.current) {
         await loadDetail(courseId)
         setMessage({ tone: 'success', text: W.designPaused })
-        return
+        return false
       }
     }
   }
@@ -281,16 +290,20 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
 
   /** The second way, one step: shows the prompt of the step now due (starting a making when none is); when every step is made, the whole design is checked and saved. */
   const showStepPrompt = async (courseId: string, job: string) => {
-    const prompt = promptOfBody(await send('design', request('POST', bodies.prompt(courseId, job))))
+    let prompt = promptOfBody(await send('design', request('POST', bodies.prompt(courseId, job))))
+    if (prompt === null) {
+      // Every step is made: the whole design is checked and saved by ONE call that never asks the platform's AI.
+      setOutside(null)
+      setProgress({ done: 1, total: 1 })
+      const again = await runDesign(courseId, job, true)
+      setProgress(null)
+      if (!again) return
+      // The whole design was refused for some lessons: the prompt of the step to make again is shown, and the user chooses the way.
+      prompt = promptOfBody(await send('design', request('POST', bodies.prompt(courseId, job))))
+    }
     if (typeof prompt === 'string') {
       setCopied(null)
       setOutside({ job, prompt, answer: '' })
-    } else if (prompt === null) {
-      setOutside(null)
-      setProgress({ done: 1, total: 1 })
-      await runDesign(courseId, job)
-      setProgress(null)
-      return
     }
     await loadDetail(courseId)
   }
@@ -322,6 +335,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
           else setMessage({ tone: 'success', text: W.answerKept })
           await showStepPrompt(detail.id, outside.job)
         } else if (answer.kind === 'stopped') {
+          // The making this prompt belonged to is over or busy: the prompt box is closed with it.
+          setOutside(null)
           setProblems(answer.problems)
           fail(answer.message)
           await loadDetail(detail.id)
@@ -581,6 +596,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
           {detail.making && busy !== 'designing' && (
             <p className="text-xs mb-3" style={C.warning}>{detail.making.total !== null ? W.designWaiting(detail.making.done, detail.making.total) : W.designWaitingFrame}</p>
           )}
+          {detail.stale && !detail.making && busy !== 'designing' && <p className="text-xs mb-3" style={C.warning}>{W.designStale}</p>}
           <div className="flex items-center gap-2 flex-wrap">
             {detail.making && (
               <button type="button" className={BUTTON} style={C.active} disabled={locked || blocked} onClick={() => void onDesign(true)}>

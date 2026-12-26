@@ -24,8 +24,8 @@ import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
 import {
-  accepted, asked, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, pasted, progressOf, promptOf, readMaking, redoOf, redone, rejected,
-  spent, stepFaults, wordFaults, MAKING_LIMITS, type Making,
+  accepted, asked, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, pasted, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste,
+  rejected, spent, stepFaults, wordFaults, MAKING_LIMITS, type Making,
 } from './making'
 import { PLAN_LIMITS, choicesOfPlan, designBriefOf, isCourseSlug, parsePlanChoices, planBriefOf, slugOfTitle, type PlanChoices, type PlanSource } from './plan'
 import { RESEARCH_MAX_NAMED, RESEARCH_NAMED_CHARS, SEARCH_PRICE_USD_PER_1000, askAiWithSearch, proposalsOf, researchEstimateUsd, researchPromptText } from './research'
@@ -213,7 +213,7 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
         // The plan can no longer be used: the course still opens, so that it can be changed or deleted (L871).
         return reply({
           course: { id: p.course.id, title: p.course.title, slug: p.course.slug, updatedAt: p.course.updated_at },
-          choices: savedChoices(p), unusable: true, sources: p.sources, designs: designs.versions, design: designs.newest, making: null, estimates: { design: '', designMost: '', research: '' },
+          choices: savedChoices(p), unusable: true, sources: p.sources, designs: designs.versions, design: designs.newest, making: null, stale: false, estimates: { design: '', designMost: '', research: '' },
         })
       }
       const running = await runningJob(String(p.course.id))
@@ -226,6 +226,8 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
         design: designs.newest,
         // A design that is being made and can be continued (null when none is, or when the plan changed since).
         making: running && isCurrent(running.making, compiled) ? { job: running.id, started: true, ...progressOf(running.making, compiled) } : null,
+        // True when a making of an EARLIER plan or of other sources still stands: it cannot be continued, and a new start closes it.
+        stale: running !== null && !isCurrent(running.making, compiled),
         estimates: {
           design: formatUsd(designEstimateUsd(compiled.text.length, courseSizeOf(compiled.brief).lessons.max)),
           designMost: formatUsd(designCeilingUsd(compiled.text.length)),
@@ -309,7 +311,10 @@ export async function handleSources(req: NextRequest): Promise<NextResponse> {
         if (!(error instanceof Refusal) || error.status !== 500) throw error
         id = await add()
       }
-      if (already) return reply({ id, already: true, message: W.sourceAlready(String(already.title).slice(0, 120)) }, 200)
+      if (already) {
+        const kept = String(already.title).slice(0, 120)
+        return reply({ id, already: true, message: p.sources.some(x => x.address === address) ? W.sourceHere(kept) : W.sourceAlready(kept) }, 200)
+      }
       return reply({ id }, 201)
     }
     if (req.method === 'DELETE') {
@@ -344,6 +349,7 @@ export async function handleResearch(req: NextRequest): Promise<NextResponse> {
     if (action === 'prompt') return reply({ prompt })
     if (action === 'answer') {
       if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
+      if (proposalsOf(body.text).length === 0) throw new Refusal(400, W.findUnread)
       return reply({ proposals: proposed(body.text), searches: null })
     }
     const answer = await askAiWithSearch(prompt)
@@ -367,8 +373,12 @@ export async function handleResearch(req: NextRequest): Promise<NextResponse> {
 // record's free code column: "turn.N" while nothing is being made, "busy.N.<seconds>" while a step is. A keep
 // names the claim it holds and must change exactly one row.
 
-/** A pasted answer may be as long as the Content Studio's. */
-export const MAX_ANSWER_BODY_CHARS = MAX_ANSWER_CHARS + 2000
+/**
+ * A pasted answer may be as long as the Content Studio's. The body that carries it is JSON, where each quote,
+ * backslash and line break of the text is written as two characters: the body's limit allows for that, and the
+ * text itself is measured against MAX_ANSWER_CHARS after it is read.
+ */
+export const MAX_ANSWER_BODY_CHARS = MAX_ANSWER_CHARS * 2 + 2000
 /** A claim older than this (the route's time limit and a margin) may be taken over. */
 export const CLAIM_SECONDS = 330
 
@@ -424,7 +434,8 @@ async function claim(job: Job): Promise<string> {
   const marker = markerOf(job.marker)
   if (!marker) throw new Refusal(409, W.makingOver)
   const now = Math.floor(Date.now() / 1000)
-  if (marker.busySince !== null && now - marker.busySince < CLAIM_SECONDS) throw new Refusal(409, W.stepBusy)
+  // A claim holds for CLAIM_SECONDS from its own time; one dated further ahead than that (a wrong clock) holds nothing.
+  if (marker.busySince !== null && now - marker.busySince < CLAIM_SECONDS && marker.busySince - now <= CLAIM_SECONDS) throw new Refusal(409, W.stepBusy)
   const mine = `busy.${marker.turn}.${now}`
   const got = await changedOne(db().from('production_jobs').update({ error_code: mine }).eq('id', job.id).eq('state', 'running').eq('error_code', job.marker).select('id'), 'the making was not claimed')
   if (!got) throw new Refusal(409, W.stepBusy)
@@ -443,6 +454,21 @@ async function keep(job: Job, mine: string, m: Making, end?: 'done' | 'failed'):
   if (!kept) throw new Refusal(409, W.makingLost)
 }
 
+/**
+ * Gives a claim back after its step ended in an error, so that the next press is not told to wait for a step
+ * that is not being made. Best effort, and never throws: a record that was already kept, closed or taken over
+ * no longer carries this claim and is not touched.
+ */
+async function release(job: Job, mine: string): Promise<void> {
+  const turn = (markerOf(mine) as { turn: number }).turn
+  try {
+    const { error } = await db().from('production_jobs').update({ error_code: idleMarker(turn + 1) }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id')
+    if (error) console.error('course planner: the claim was not given back', errorCode(error))
+  } catch {
+    console.error('course planner: the claim was not given back', 'no answer')
+  }
+}
+
 /** Closes a running making as cancelled, whoever holds a claim: a step still at work then finds its record closed. Its texts are not kept; what it cost is. */
 async function cancelMaking(job: Job): Promise<void> {
   await changedOne(db().from('production_jobs').update({ steps: [emptied(job.making)], state: 'cancelled', finished_at: new Date().toISOString(), error_code: 'cancelled' }).eq('id', job.id).eq('state', 'running').select('id'), 'the making was not cancelled')
@@ -452,20 +478,36 @@ const shown = (findings: readonly Finding[]) => findings.map(f => ({ message: f.
 
 /**
  * One step of a making. `outside` is the answer of an outside AI (the second way) or null (the platform's AI is
- * asked). The join asks nothing and is never stopped by the request limit.
+ * asked). The join asks nothing and is never stopped by the request limit. With `joinOnly` (the last call of
+ * the second way) the whole design is checked and saved, and a step that is still due is NOT asked of the AI.
  */
-async function advance(courseId: string, job: Job, compiled: CompiledPrompt, outside: string | null): Promise<NextResponse> {
+async function advance(courseId: string, job: Job, compiled: CompiledPrompt, outside: string | null, joinOnly = false): Promise<NextResponse> {
   if (job.state !== 'running') throw new Refusal(409, W.makingOver)
   if (!isCurrent(job.making, compiled)) {
     await cancelMaking(job)
     throw new Refusal(409, W.planChanged)
   }
   const mine = await claim(job)
+  try {
+    return await claimedStep(courseId, job, mine, compiled, outside, joinOnly)
+  } catch (error) {
+    // Whatever went wrong, the claim does not stay behind (a keep that succeeded has already given it back).
+    await release(job, mine)
+    throw error
+  }
+}
+
+/** The step itself, made under the claim `mine`. */
+async function claimedStep(courseId: string, job: Job, mine: string, compiled: CompiledPrompt, outside: string | null, joinOnly: boolean): Promise<NextResponse> {
   let m = job.making
   const due = dueOf(m, compiled)
   if (due.kind === 'broken') {
     await keep(job, mine, m, 'failed')
     return reply({ state: 'failed', error: W.gaveUp, problems: m.problems }, 422)
+  }
+  if (joinOnly && due.kind !== 'join') {
+    await keep(job, mine, m)
+    throw new Refusal(409, W.stepLeft)
   }
 
   if (due.kind === 'join') {
@@ -527,8 +569,8 @@ async function advance(courseId: string, job: Job, compiled: CompiledPrompt, out
   let faults = due.kind === 'frame' ? frameFaults(value, compiled) : stepFaults(value, due.plan.steps[due.index], due.plan, m.lessons)
   if (!faults.length) faults = wordFaults(m, due, value, compiled)
   if (faults.length) {
-    m = rejected(m, faults)
-    // A pasted answer costs the platform nothing, so it never ends the making: the same step can be pasted again.
+    // A pasted answer costs the platform nothing: it spends no try and never ends the making; the same step can be pasted again.
+    m = outside === null ? rejected(m, faults) : refusedPaste(m, faults)
     if (outside === null && spent(m)) {
       await keep(job, mine, m, 'failed')
       return reply({ state: 'failed', error: W.gaveUp, problems: m.problems }, 422)
@@ -554,6 +596,14 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
       return reply({ success: true })
     }
     const p = await readPlanned(courseId)
+    if (action === 'cancel') {
+      // Cancelling needs no usable plan: the making of a plan that can no longer be used can still be closed.
+      onlyFields(body, ['courseId', 'action', 'job'])
+      const job = await readJob(courseId, courseIdOf(body.job))
+      if (job.state !== 'running') throw new Refusal(409, W.makingOver)
+      await cancelMaking(job)
+      return reply({ success: true })
+    }
     const compiled = await compiledFor(p)
 
     if (action === 'start') {
@@ -561,8 +611,10 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
       if (body.replace !== undefined && typeof body.replace !== 'boolean') throw bad()
       // One making at a time. A part-made one is discarded only when the caller says so (the screen asks first);
       // its record is closed as cancelled, never deleted: it holds what the making cost.
+      // A making of an EARLIER plan or of other sources can never be continued (its next step would stop it), so it
+      // is closed here without a word from the caller: there is nothing left to discard by mistake.
       const running = await runningJob(courseId)
-      if (running && body.replace !== true) throw new Refusal(409, W.makingExists)
+      if (running && isCurrent(running.making, compiled) && body.replace !== true) throw new Refusal(409, W.makingExists)
       if (running) await cancelMaking(running)
       const made = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newMaking(compiled)], error_code: idleMarker(0), started_at: new Date().toISOString() }).select('id').single()
       if (made.error || !made.data) {
@@ -581,10 +633,6 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
     const job = await readJob(courseId, courseIdOf(body.job))
     if (job.state !== 'running') throw new Refusal(409, W.makingOver)
 
-    if (action === 'cancel') {
-      await cancelMaking(job)
-      return reply({ success: true })
-    }
     if (action === 'prompt') {
       // The second way: the prompt of the step now due, to copy into an outside AI. Nothing is asked, claimed or kept.
       if (!isCurrent(job.making, compiled)) {
@@ -595,6 +643,8 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
       const text = promptOf(job.making, compiled, due)
       return reply({ state: 'running', ...progressOf(job.making, compiled), prompt: text === '' ? null : text })
     }
+    // The second way's last call: the whole design is checked and saved; the platform's AI is never asked by it.
+    if (action === 'join') return advance(courseId, job, compiled, null, true)
     if (action !== 'step') throw bad()
     return advance(courseId, job, compiled, null)
   })

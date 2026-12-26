@@ -38,6 +38,8 @@ export interface CourseDetail {
   versions: VersionRow[]
   design: { version: number; state: string; view: DesignView | null } | null
   making: MakingView | null
+  /** True when a part-made design of an EARLIER plan or of other sources still stands: it cannot be continued; a new start closes it. */
+  stale: boolean
   /** True when the saved plan can no longer be used: the course can only be changed or deleted. */
   unusable: boolean
   estimates: { design: string; designMost: string; research: string }
@@ -109,6 +111,8 @@ export const bodies = {
   researchPrompt: (courseId: string, named: string[]) => (named.length ? { courseId, named, action: 'prompt' } : { courseId, action: 'prompt' }),
   researchAnswer: (courseId: string, text: string) => ({ courseId, action: 'answer', text }),
   step: (courseId: string, job: string) => ({ courseId, action: 'step', job }),
+  // The second way's last call: check and save the whole design; the platform's AI is never asked by it.
+  join: (courseId: string, job: string) => ({ courseId, action: 'join', job }),
   cancel: (courseId: string, job: string) => ({ courseId, action: 'cancel', job }),
   approve: (courseId: string, version: number) => ({ courseId, action: 'approve', version }),
 }
@@ -154,6 +158,7 @@ export function detailOf(body: unknown): CourseDetail | null {
     versions: records(body.designs).filter(v => whole(v.version) !== null).map(v => ({ version: v.version as number, state: text(v.state), createdAt: dayOf(v.created_at) })),
     design,
     making,
+    stale: body.stale === true,
     unusable: body.unusable === true,
     estimates: { design: text(estimates.design), designMost: text(estimates.designMost), research: text(estimates.research) },
   }
