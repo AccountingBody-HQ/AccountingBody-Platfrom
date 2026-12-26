@@ -60,7 +60,7 @@ function strayTexts(file: ts.SourceFile): string[] {
 
 describe('the Course Planner screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['CoursePlanner.tsx', 'planner-view.ts'])
+    expect(FILES.sort()).toEqual(['CoursePlanner.tsx', 'LessonsStage.tsx', 'lessons-view.ts', 'planner-view.ts'])
   })
 
   it('holds no visible text of its own', () => {

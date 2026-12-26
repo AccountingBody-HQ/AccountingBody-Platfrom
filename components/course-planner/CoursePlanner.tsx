@@ -9,11 +9,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Compass, Sparkles } from 'lucide-react'
 import StudioTools from '@/components/content-studio/StudioTools'
 import LeaveQuestion from '@/components/content-studio/LeaveQuestion'
+import LessonsStage from './LessonsStage'
 import { WORDING } from '@/lib/content-studio/wording'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
+import { LESSONS_WORDING as LW } from '@/lib/course-lessons/wording'
 import {
   EMPTY_FORM, alreadyKeptOf, bodies, coursesOf, detailOf, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, promptOfBody, proposalsOf, request, stateName, stepOf, subjectOptions,
   withSaved, workingLine, type CourseDetail, type CourseRow, type Note, type PlanForm, type Proposal,
@@ -44,6 +46,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const [problems, setProblems] = useState<string[]>([])
   const [warnings, setWarnings] = useState<Note[]>([])
   const pause = useRef(false)
+  // Stage 4 says whether it holds work (a pasted answer, a lesson being written): MH3's one rule.
+  const [lessonsHeld, setLessonsHeld] = useState(false)
 
   const fail = (text: string) => setMessage({ tone: 'danger', text })
 
@@ -391,7 +395,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const blocked = unsaved || detail?.unusable === true
   // MH3: everything on this page that leaving or opening another course would lose (the plan's own `unsaved` is the plan only).
   // A new plan counts only while its form is on the page; a sources search that is running is paid for.
-  const holds = unsaved || (detail === null && selected === 'new' && formChanged(form, EMPTY_FORM)) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '') || busy === 'finding'
+  const holds = unsaved || (detail === null && selected === 'new' && formChanged(form, EMPTY_FORM)) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '') || busy === 'finding' || lessonsHeld
   const orAsk = (run: () => void) => { if (holds) setReplace({ run }); else run() }
   const locked = busy !== null
   const view = detail?.design?.view ?? null
@@ -452,6 +456,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       {(selected === 'new' || detail) && (
         <div className={CARD} style={C.card}>
           <h2 className={`${HEADING} mb-4`}>{W.stage1Title}</h2>
+          {detail?.frozen && <p className="text-xs mb-4" style={C.warning}>{LW.frozenNote}</p>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             {field('cp-title', W.titleLabel, W.titleHelp,
               <input id="cp-title" aria-describedby="cp-title-help" className={FIELD} style={C.input} maxLength={120} value={form.title} onChange={e => set({ title: e.target.value })} />)}
@@ -772,6 +777,10 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
             </div>
           )}
         </div>
+      )}
+
+      {detail && !detail.unusable && (
+        <LessonsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id) }} />
       )}
     </div>
   )

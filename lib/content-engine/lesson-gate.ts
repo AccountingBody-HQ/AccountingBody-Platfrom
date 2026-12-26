@@ -145,6 +145,20 @@ export function changedFigures(text: string, figures: readonly { label: string; 
   return out
 }
 
+/** The source ids a lesson cites, in the order of their first citation, read from the text of every section before "sources-used". Never throws. */
+export function citedSources(sections: unknown): string[] {
+  const found: string[] = []
+  if (!Array.isArray(sections)) return found
+  for (const raw of sections) {
+    if (!isRecord(raw) || raw.id === 'sources-used') continue
+    const text = blocksToText(validateBlocks(raw.blocks, 'lesson').blocks)
+    CITATION.lastIndex = 0
+    let match: RegExpExecArray | null
+    while ((match = CITATION.exec(text)) !== null) if (found.indexOf(match[1]) < 0) found.push(match[1])
+  }
+  return found
+}
+
 /** Checks the "lesson" part of an answer (and the answer's title) against the course its brief gives. */
 export function checkLesson(add: Add, part: Record<string, unknown>, compiled: CompiledPrompt, title?: unknown): void {
   const error = (check: CheckId, message: string, path?: string) => add(check, 'error', message, path)
@@ -239,7 +253,7 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
   }
   written.forEach((term, key) => {
     if (wantKeys.indexOf(key) < 0 && taughtKeys.indexOf(key) < 0) {
-      error('lesson.terms', `The lesson defines "${term.slice(0, 60)}", which is not one of its new terms; a definition block is only for a new term: explain it in a paragraph, or add it to the design's terms.`, 'lesson.sections')
+      warn('lesson.terms', `The lesson defines "${term.slice(0, 60)}", which is not one of its new terms; a definition block is for a new term: decide whether it stays, or is explained in a paragraph.`, 'lesson.sections')
     }
   })
 
@@ -290,12 +304,16 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
     for (const id of sourcesCited) {
       if (kept.indexOf(id) < 0) error('lesson.sources', `"sourcesCited" names "${id.slice(0, 20)}", which is not one of the sources given.`, 'lesson.sourcesCited')
     }
-    if (!sameSet(sourcesCited, inText)) error('lesson.sources', '"sourcesCited" must list exactly the source ids cited in the sections before "sources-used", each once.', 'lesson.sourcesCited')
-    if (sourcesCited.length > L.cited) error('lesson.sources', `The lesson cites ${sourcesCited.length} sources; one lesson cites at most ${L.cited}.`, 'lesson.sourcesCited')
+    // The citations are read from the text itself (citedSources); the list the answer gives is only compared with them.
+    if (!sameSet(sourcesCited, inText)) warn('lesson.sources', `"sourcesCited" does not list exactly the sources cited in the text (${inText.length ? inText.join(', ') : 'none'}); the text's citations are the ones kept.`, 'lesson.sourcesCited')
   }
+  if (inText.length > L.cited) error('lesson.sources', `The lesson cites ${inText.length} sources; one lesson cites at most ${L.cited}.`, 'lesson.sections')
   if (kept.length > 0) {
     CITATION.lastIndex = 0
-    if (sections.has('teaching') && !CITATION.test(textOf('teaching'))) error('lesson.sources', 'The teaching cites no source; cite each source you rely on as its id in square brackets, like [s1].', 'lesson.sections')
+    if (sections.has('teaching') && !CITATION.test(textOf('teaching'))) {
+      if (inText.length > 0) warn('lesson.sources', 'The teaching itself cites no source, though another section does; check that what the teaching says of a rule, a rate or a requirement is supported.', 'lesson.sections')
+      else error('lesson.sources', 'The lesson cites no source; cite each source you rely on as its id in square brackets, like [s1].', 'lesson.sections')
+    }
     const used = sections.get('sources-used')
     if (!used) error('lesson.sources', 'The lesson needs its "sources-used" section: sources were given.', 'lesson.sections')
     else {
@@ -303,7 +321,7 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
       const items = used.filter((b): b is Extract<Block, { type: 'paragraph' }> => b.type === 'paragraph').map(b => b.text)
       const listed = items.map(item => (/^\[(s[0-9]+)\]/.exec(item.trim()) ?? [])[1] ?? '')
       if (listed.length === 0 || listed.some(id => id === '')) error('lesson.sources', 'Every paragraph of "sources-used" must start with a source id in square brackets, like [s1].', 'lesson.sections')
-      else if (sourcesCited && !sameSet(listed, sourcesCited)) error('lesson.sources', '"sources-used" must list exactly the cited sources, each once.', 'lesson.sections')
+      else if (!sameSet(listed, inText)) error('lesson.sources', `"sources-used" must list exactly the sources cited in the text (${inText.length ? inText.join(', ') : 'none'}), each once.`, 'lesson.sections')
     }
   } else if (sections.has('sources-used')) {
     error('lesson.sources', 'The lesson has a "sources-used" section, but no source was given.', 'lesson.sections')

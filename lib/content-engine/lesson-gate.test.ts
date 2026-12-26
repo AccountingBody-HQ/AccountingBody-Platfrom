@@ -188,8 +188,7 @@ describe('course lesson gate: one fault each', () => {
     ['a term taught earlier, defined again', o => { section(o, 'teaching').push({ type: 'definition', term: 'Operating cycle', text: 'The path of cash through trading.' }) }, 'lesson.terms: "operating cycle" was taught in l2; use it, do not define it again.'],
     ['a worked example on another business', o => { const b = section(o, 'worked-example')[0] as Extract<Block, { type: 'worked_example' }>; b.title = 'Inventory days at a shop'; b.scenario = b.scenario.replace('Harbour Tiles', 'A shop') }, 'lesson.case: The worked example does not name the running case ("Harbour Tiles").'],
     ['a source nobody kept', o => { (section(o, 'teaching')[2] as Extract<Block, { type: 'paragraph' }>).text += ' [s9]' }, 'lesson.sources: The lesson cites [s9], which is not one of the sources given.'],
-    ['a cited list that does not match the text', o => { o.lesson.sourcesCited = [] }, 'lesson.sources: "sourcesCited" must list exactly the source ids cited in the sections before "sources-used", each once.'],
-    ['teaching that cites nothing', o => { const p = section(o, 'teaching')[0] as Extract<Block, { type: 'paragraph' }>; p.text = p.text.replace(' [s1]', '') }, 'lesson.sources: The teaching cites no source; cite each source you rely on as its id in square brackets, like [s1].'],
+    ['a lesson that cites nothing', o => { const p = section(o, 'teaching')[0] as Extract<Block, { type: 'paragraph' }>; p.text = p.text.replace(' [s1]', '') }, 'lesson.sources: The lesson cites no source; cite each source you rely on as its id in square brackets, like [s1].'],
     ['no list of sources used', o => { o.lesson.sections.pop() }, 'lesson.sources: The lesson needs its "sources-used" section: sources were given.'],
     ['a sources item with no id', o => { (section(o, 'sources-used')[0] as Extract<Block, { type: 'paragraph' }>).text = 'The guide to ratios, for the meaning of the figure.' }, 'lesson.sources: Every paragraph of "sources-used" must start with a source id in square brackets, like [s1].'],
     ['a copied passage', o => { (section(o, 'teaching')[2] as Extract<Block, { type: 'paragraph' }>).text += ` ${PASSAGE.split(' ').slice(10, 40).join(' ')}` }, 'lesson.own-words: The lesson repeats 25 words or more of source s1 word for word; teach it in your own words.'],
@@ -218,7 +217,9 @@ describe('course lesson gate: one fault each', () => {
     expect(runGate(named, compiled).findings).toEqual([])
     const definition = (term: string) => changed(o => { (section(o, 'teaching')[1] as Extract<Block, { type: 'definition' }>).term = term; o.lesson.termsDefined = [term] })
     expect(errors(definition('Inventory day'))).toEqual([])
-    expect(errors(definition('Stock days'))).toHaveLength(3)
+    // Another term in the new term's place: the list and the missing block are refused; the extra block itself is only flagged (B3).
+    expect(errors(definition('Stock days'))).toHaveLength(2)
+    expect(errors(definition('Inventory dayes'))).not.toEqual([])
     // Both forms at once are one term defined twice; a taught term in its other form is still a taught one.
     expect(errors(changed(o => { section(o, 'teaching').push({ type: 'definition', term: 'inventory day', text: 'One day of holding goods.' }) }))).toEqual(['lesson.terms: The new term "inventory days" has 2 definition blocks; define it once.'])
     expect(errors(changed(o => { section(o, 'teaching').push({ type: 'definition', term: 'Operating cycles', text: 'The path of cash through trading.' }) }))).toEqual(['lesson.terms: "operating cycle" was taught in l2; use it, do not define it again.'])

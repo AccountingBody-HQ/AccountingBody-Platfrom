@@ -1,0 +1,338 @@
+'use client'
+
+// The Course Planner, stage 4: the lessons (the lessons release, B3). One lesson at a time, in the order of the
+// approved design; each by the platform's AI or by a paste from an outside AI. Every text comes from the lessons
+// tool's wording; a lesson's text is shown as React elements from its blocks, never as HTML. State lives in memory
+// only: the server keeps every written lesson and the making of the one in hand.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertTriangle, BookOpen, CheckCircle2, Sparkles } from 'lucide-react'
+import NotePreview from '@/components/content-studio/NotePreview'
+import { holdsWork } from '@/components/content-studio/leave'
+import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
+import { adminFetch } from '@/lib/admin-fetch'
+import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
+import { request } from './planner-view'
+import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf, type LessonText, type LessonsView } from './lessons-view'
+
+type Busy = null | 'loading' | 'writing' | 'working'
+type Message = { tone: 'danger' | 'success'; text: string } | null
+
+export default function LessonsStage({ apiBase, courseId, approved, locked, onHeld, onChanged }: { apiBase: string; courseId: string; approved: boolean; locked: boolean; onHeld: (held: boolean) => void; onChanged: () => void }) {
+  const [view, setView] = useState<LessonsView | null>(null)
+  const [busy, setBusy] = useState<Busy>(null)
+  const [message, setMessage] = useState<Message>(null)
+  const [progress, setProgress] = useState<{ n: number; total: number; title: string } | null>(null)
+  const [problems, setProblems] = useState<string[]>([])
+  const [warnings, setWarnings] = useState<string[]>([])
+  const [outside, setOutside] = useState<{ job: string; prompt: string; answer: string } | null>(null)
+  const [copied, setCopied] = useState<null | 'yes' | 'no'>(null)
+  const [reading, setReading] = useState<LessonText | null>(null)
+  const [confirming, setConfirming] = useState<null | 'remove' | 'clear' | 'again'>(null)
+  const pause = useRef(false)
+
+  const fail = (text: string) => setMessage({ tone: 'danger', text })
+
+  /** One call to the lessons route: whether it succeeded, and its body. null (with the message shown) when nothing came back. */
+  const send = useCallback(async (init?: RequestInit, query = ''): Promise<{ ok: boolean; body: unknown } | null> => {
+    try {
+      const res = await adminFetch(`${apiBase}/lessons${query}`, init)
+      if (res.signedOut) return null
+      return { ok: res.ok, body: await res.json() }
+    } catch {
+      setMessage({ tone: 'danger', text: W.somethingWrong })
+      return null
+    }
+  }, [apiBase])
+
+  const load = useCallback(async (): Promise<LessonsView | null> => {
+    const got = await send(undefined, `?course=${encodeURIComponent(courseId)}`)
+    const found = got && got.ok ? lessonsOf(got.body) : null
+    setView(found)
+    return found
+  }, [send, courseId])
+
+  useEffect(() => {
+    setView(null); setMessage(null); setProblems([]); setWarnings([]); setOutside(null); setReading(null); setConfirming(null)
+    if (!approved) return
+    setBusy('loading')
+    void load().then(() => setBusy(null))
+  }, [approved, courseId, load])
+
+  // MH3's ONE rule: a pasted answer that is not blank, or a lesson that is being written, is work that leaving would lose.
+  const held = holdsWork({ answer: outside?.answer, running: busy === 'writing' })
+  useEffect(() => { onHeld(held) }, [held, onHeld])
+  useEffect(() => () => onHeld(false), [onHeld])
+
+  /** Writes lessons with the platform's AI: the lesson in hand or the next one (or the last written one again), then, with `all`, each one after it until "Pause", the end or a stop. */
+  const write = async (all: boolean, again = false) => {
+    setMessage(null); setProblems([]); setWarnings([]); setOutside(null); setConfirming(null)
+    setBusy('writing')
+    pause.current = false
+    let redo = again
+    for (;;) {
+      const now = await load()
+      if (!now) break
+      let job = redo ? null : now.making?.job ?? null
+      let key = redo ? null : now.making?.key ?? null
+      if (!job) {
+        const target = redo ? lastWritten(now) : nextLesson(now)
+        if (!target) { setMessage({ tone: 'success', text: W.allWritten }); break }
+        const started = await send(request('POST', lessonBodies.start(courseId, target.key, redo)))
+        const id = started && started.ok && typeof (started.body as { job?: unknown }).job === 'string' ? (started.body as { job: string }).job : null
+        if (!id) { if (started) fail(lessonErrorOf(started.body)); break }
+        job = id; key = target.key
+      }
+      redo = false
+      const at = now.lessons.findIndex(l => l.key === key)
+      setProgress({ n: at + 1, total: now.lessons.length, title: now.lessons[at]?.title ?? '' })
+      let saved = false
+      for (;;) {
+        const got = await send(request('POST', lessonBodies.step(courseId, job)))
+        if (!got) break
+        const answer = lessonAnswerOf(got.ok, got.body)
+        if (answer.kind === 'saved') {
+          saved = true
+          setProblems([]); setWarnings(answer.warnings)
+          setMessage({ tone: 'success', text: W.lessonSaved(answer.number, answer.total) })
+          break
+        }
+        setProblems(answer.problems)
+        if (answer.kind === 'stopped') { fail(answer.message); break }
+      }
+      if (!saved || !all) break
+      if (pause.current) { setMessage({ tone: 'success', text: W.paused }); break }
+    }
+    setProgress(null)
+    await load()
+    onChanged()
+    setBusy(null)
+  }
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied('yes')
+    } catch {
+      setCopied('no')
+    }
+  }
+
+  /** The second way: shows the prompt of the lesson in hand, starting the next lesson's making when none is. */
+  const onShowPrompt = async () => {
+    if (!view) return
+    setMessage(null)
+    setBusy('working')
+    let job = view.making?.job ?? null
+    if (!job) {
+      const target = nextLesson(view)
+      const started = target ? await send(request('POST', lessonBodies.start(courseId, target.key))) : null
+      job = started && started.ok && typeof (started.body as { job?: unknown }).job === 'string' ? (started.body as { job: string }).job : null
+      if (!job && started) fail(lessonErrorOf(started.body))
+    }
+    if (job) {
+      const got = await send(request('POST', lessonBodies.prompt(courseId, job)))
+      const prompt = got && got.ok ? promptTextOf(got.body) : null
+      if (prompt) { setCopied(null); setOutside({ job, prompt, answer: '' }) }
+      else if (got) fail(lessonErrorOf(got.body))
+    }
+    await load()
+    setBusy(null)
+  }
+
+  const onCheckAnswer = async () => {
+    if (!outside) return
+    setMessage(null)
+    setBusy('working')
+    const got = await send(request('POST', lessonBodies.answer(courseId, outside.job, outside.answer)))
+    if (got) {
+      const answer = lessonAnswerOf(got.ok, got.body)
+      if (answer.kind === 'saved') {
+        setOutside(null); setProblems([]); setWarnings(answer.warnings)
+        setMessage({ tone: 'success', text: W.lessonSaved(answer.number, answer.total) })
+        onChanged()
+      } else if (answer.kind === 'again') {
+        // The pasted text stays in its box; the prompt now names the problems.
+        setProblems(answer.problems)
+        fail(W.answerRefused)
+        const again = await send(request('POST', lessonBodies.prompt(courseId, outside.job)))
+        const prompt = again && again.ok ? promptTextOf(again.body) : null
+        if (prompt) setOutside({ ...outside, prompt })
+      } else {
+        setProblems(answer.problems)
+        fail(answer.message)
+      }
+    }
+    await load()
+    setBusy(null)
+  }
+
+  /** One small call that changes what is kept: cancel, take the last one away, take all away. */
+  const change = async (body: unknown, done: (answer: unknown) => string) => {
+    setMessage(null)
+    setBusy('working')
+    const got = await send(request('POST', body))
+    if (got && got.ok) {
+      setProblems([]); setWarnings([]); setOutside(null); setReading(null)
+      setMessage({ tone: 'success', text: done(got.body) })
+    } else if (got) fail(lessonErrorOf(got.body))
+    setConfirming(null)
+    await load()
+    onChanged()
+    setBusy(null)
+  }
+
+  const onRead = async (key: string) => {
+    setMessage(null)
+    setBusy('working')
+    const got = await send(undefined, `?course=${encodeURIComponent(courseId)}&key=${encodeURIComponent(key)}`)
+    const found = got && got.ok ? lessonTextOf(got.body) : null
+    if (found) setReading(found)
+    else if (got) fail(lessonErrorOf(got.body))
+    setBusy(null)
+  }
+
+  const off = locked || busy !== null
+  const next = view ? nextLesson(view) : null
+  const last = view ? lastWritten(view) : null
+  const left = view ? view.lessons.length - view.written : 0
+  const making = view?.making ?? null
+  const makingTitle = making && view ? view.lessons.find(l => l.key === making.key)?.title ?? '' : ''
+
+  return (
+    <div className={CARD} style={C.card}>
+      <div className="flex items-center gap-2 mb-1">
+        <BookOpen size={16} style={C.gold} aria-hidden="true" />
+        <h2 className={HEADING}>{W.stageTitle}</h2>
+      </div>
+      {!approved && <p className="text-xs" style={C.muted}>{W.waitForDesign}</p>}
+      {approved && view && (
+        <>
+          <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most)}</p>
+          {view.written > 0 && <p className="text-xs mb-3" style={C.warning}>{W.frozenNote}</p>}
+          <div aria-live="polite">
+            {message && (
+              <p className="rounded-xl p-3 mb-3 text-xs flex items-start gap-2" style={message.tone === 'success' ? C.success : C.danger}>
+                {message.tone === 'success' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
+                <span>{message.text}</span>
+              </p>
+            )}
+            {busy === 'writing' && progress && <p className="text-xs mb-3 text-white">{W.working(progress.n, progress.total, progress.title)}</p>}
+          </div>
+          {making && busy !== 'writing' && <p className="text-xs mb-3" style={C.warning}>{W.lessonWaiting(makingTitle)}</p>}
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {making && (
+              <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={() => void write(false)}><Sparkles size={14} />{W.continueLesson}</button>
+            )}
+            {!making && next && (
+              <button type="button" className={BUTTON} style={C.active} disabled={off} onClick={() => void write(false)}><Sparkles size={14} />{W.writeNext(next.title)}</button>
+            )}
+            {!making && next && left > 1 && (
+              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void write(true)}><Sparkles size={14} />{W.writeAll(left)}</button>
+            )}
+            {making && busy !== 'writing' && (
+              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled)}>{W.cancelLesson}</button>
+            )}
+            {busy === 'writing' && <button type="button" className={BUTTON} style={C.idle} onClick={() => { pause.current = true }}>{W.pauseAll}</button>}
+          </div>
+
+          {(making || next) && (
+            <div className="mt-4 px-4 py-3" style={C.row}>
+              <h3 className={`${HEADING} mb-1`}>{W.outsideTitle}</h3>
+              <p className={HELP} style={C.muted}>{W.outsideHelp}</p>
+              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void onShowPrompt()}>{W.showPrompt}</button>
+              {outside && (
+                <div className="mt-3 flex flex-col gap-3">
+                  <div>
+                    <label htmlFor="cl-prompt" className={`${HEADING} block mb-1`}>{W.promptLabel}</label>
+                    <textarea id="cl-prompt" readOnly className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.prompt} />
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button type="button" className={BUTTON} style={C.idle} onClick={() => void copy(outside.prompt)}>{W.copyPrompt}</button>
+                    <span aria-live="polite" className="text-xs" style={C.muted}>{copied === 'yes' ? W.promptCopied : copied === 'no' ? W.promptNotCopied : ''}</span>
+                  </div>
+                  <div>
+                    <label htmlFor="cl-answer" className={`${HEADING} block mb-1`}>{W.answerLabel}</label>
+                    <textarea id="cl-answer" className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.answer} onChange={e => setOutside({ ...outside, answer: e.target.value })} />
+                  </div>
+                  <div>
+                    <button type="button" className={BUTTON} style={C.active} disabled={off || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.checkAnswer}</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div aria-live="polite">
+            {problems.length > 0 && (
+              <div className="rounded-xl p-3 mt-3" style={busy === 'writing' ? C.warning : C.danger}>
+                <p className="text-xs font-bold mb-1">{busy === 'writing' ? W.retryNote : W.problemsTitle}</p>
+                <ul className="list-disc pl-5">{problems.map((p, i) => <li key={i} className="text-xs break-words">{p}</li>)}</ul>
+              </div>
+            )}
+          </div>
+          {warnings.length > 0 && (
+            <div className="rounded-xl p-3 mt-3" style={C.warning}>
+              <p className="text-xs font-bold mb-1">{W.warningsTitle}</p>
+              <p className="text-xs mb-1">{W.warningsHelp}</p>
+              <ul className="list-disc pl-5">{warnings.map((n, i) => <li key={i} className="text-xs break-words">{n}</li>)}</ul>
+            </div>
+          )}
+
+          <h3 className={`${HEADING} mt-6 mb-2`}>{W.listTitle(view.written, view.lessons.length)}</h3>
+          <div className="flex flex-col gap-4">
+            {view.chapters.map(chapter => (
+              <div key={chapter.id}>
+                <p className="text-xs font-bold text-white mb-1"><span className="font-mono mr-2" style={C.gold}>{chapter.id}</span>{chapter.title}</p>
+                <ul className="flex flex-col gap-1">
+                  {view.lessons.filter(l => l.chapter === chapter.id).map(l => (
+                    <li key={l.key} className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.key === l.key ? C.active : C.row}>
+                      <span className="text-xs font-mono" style={C.gold}>{l.key}</span>
+                      <span className="text-xs text-white break-words w-full min-w-0 sm:w-auto sm:flex-1">{l.title}</span>
+                      <span className="text-xs" style={l.state === 'written' ? C.success : C.muted}>{l.state === 'written' ? W.stateWritten(l.words, l.score) : l.state === 'next' ? W.stateNext : W.stateLater}</span>
+                      {l.state === 'written' && <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void onRead(l.key)}>{W.readLesson}</button>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          {reading && (
+            <div className="mt-4">
+              <div className="flex items-center justify-between gap-3 flex-wrap mb-2">
+                <h3 className={HEADING}>{reading.title}</h3>
+                <button type="button" className={BUTTON} style={C.idle} onClick={() => setReading(null)}>{W.closeLesson}</button>
+              </div>
+              <div id="cl-reading" className="html-content bg-white rounded-xl p-6 mb-2">
+                <NotePreview sections={reading.sections} />
+              </div>
+            </div>
+          )}
+
+          {last && !making && (
+            <div className="mt-6 flex flex-col gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => setConfirming('again')}>{W.writeAgain}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => setConfirming('remove')}>{W.removeLast}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => setConfirming('clear')}>{W.clearAll}</button>
+              </div>
+              {confirming !== null && (
+                <div role="alertdialog" aria-label={confirming === 'again' ? W.againHelp(last.title) : confirming === 'remove' ? W.removeHelp(last.title) : W.clearHelp(view.written)} className="rounded-xl p-3" style={C.warning}>
+                  <p className="text-xs mb-2 text-white">{confirming === 'again' ? W.againHelp(last.title) : confirming === 'remove' ? W.removeHelp(last.title) : W.clearHelp(view.written)}</p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button type="button" autoFocus className={BUTTON} style={C.active} disabled={off} onClick={() => setConfirming(null)}>{W.keepThem}</button>
+                    {confirming === 'again' && <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void write(false, true)}>{W.againConfirm}</button>}
+                    {confirming === 'remove' && <button type="button" className={BUTTON} style={C.danger} disabled={off} onClick={() => void change(lessonBodies.remove(courseId, last.key), () => W.lessonRemoved)}>{W.removeConfirm}</button>}
+                    {confirming === 'clear' && <button type="button" className={BUTTON} style={C.danger} disabled={off} onClick={() => void change(lessonBodies.clear(courseId, view.written), body => W.lessonsCleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.written))}>{W.clearConfirm(view.written)}</button>}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {approved && !view && busy === null && message && <p className="text-xs" style={C.danger}>{message.text}</p>}
+    </div>
+  )
+}

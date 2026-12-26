@@ -4,6 +4,7 @@ import Link from "next/link"
 import AutoRefresh from "@/components/roodber8/AutoRefresh"
 import { getAllProviders } from "@/lib/providers"
 import { requireAdmin } from "@/lib/admin-auth"
+import { NOT_A_LESSON_ITEM } from "@/lib/course-kinds"
 import {
   Mail, Users, HelpCircle, Building2, Briefcase,
   ArrowRight, TrendingUp, Inbox, BookOpen, FileText, Layers, Server
@@ -50,8 +51,8 @@ async function getStats() {
     supabase.from("help_requests").select("*", { count: "exact", head: true }).eq("platform", "et"),
     supabase.from("email_subscribers").select("*", { count: "exact", head: true }).eq("platform", "et").neq("status", "pending"),
     supabase.from("help_requests").select("*", { count: "exact", head: true }).eq("platform", "et").eq("status", "open"),
-    supabase.from("articles").select("*", { count: "exact", head: true }).contains("show_on_sites", ["ab"]),
-    supabase.from("articles").select("*", { count: "exact", head: true }).contains("show_on_sites", ["et"]),
+    supabase.from("articles").select("*", { count: "exact", head: true }).contains("show_on_sites", ["ab"]).or(NOT_A_LESSON_ITEM),
+    supabase.from("articles").select("*", { count: "exact", head: true }).contains("show_on_sites", ["et"]).or(NOT_A_LESSON_ITEM),
     supabase.from("question_sets").select("*", { count: "exact", head: true }),
     supabase.from("questions").select("*", { count: "exact", head: true }),
     supabase.from("courses").select("*", { count: "exact", head: true }).eq("status", "published"),

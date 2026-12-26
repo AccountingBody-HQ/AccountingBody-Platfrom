@@ -42,6 +42,8 @@ export interface CourseDetail {
   stale: boolean
   /** True when the saved plan can no longer be used: the course can only be changed or deleted. */
   unusable: boolean
+  /** True while the course holds written lessons: its plan and its approved design stand still (migration 0063). */
+  frozen: boolean
   estimates: { design: string; designMost: string; research: string }
 }
 
@@ -160,6 +162,7 @@ export function detailOf(body: unknown): CourseDetail | null {
     making,
     stale: body.stale === true,
     unusable: body.unusable === true,
+    frozen: body.frozen === true,
     estimates: { design: text(estimates.design), designMost: text(estimates.designMost), research: text(estimates.research) },
   }
 }
