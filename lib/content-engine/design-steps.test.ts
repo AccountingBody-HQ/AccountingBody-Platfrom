@@ -122,6 +122,9 @@ describe('a lesson step', () => {
 
   it('gives the first lesson step the frame without its plan and without lessons', () => {
     const text = lessonStepPromptText(DESIGN, frameOf(), PLAN, 0, [])
+    // MB2E: the step's own lines say the example's shape, its limit and the case's name, and that the answer is checked now.
+    expect(text).toContain('Each lesson\'s "example" is ONE sentence of at most 300 characters: it names the running case by its name ("Harbour Tiles") and says what is worked out on it.')
+    expect(text).toContain('This answer is checked before the next step is asked')
     expect(text.indexOf(DESIGN.text)).toBe(0)
     expect(text).toContain(`STEP 2 OF 3 — LESSONS l1 TO l${IN_C1}`)
     expect(text).toContain('- (none: these are the first lessons of the course)')

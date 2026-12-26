@@ -94,6 +94,13 @@ let courseId: string
 const table = (name: string): Row[] => db.tables[name] ?? []
 const jobs = () => table('production_jobs')
 const makingOf = (job: Row): Making => (job.steps as Making[])[0]
+/** Spoils the LAST lesson of the kept last step in the record itself: a step kept before the gate read each step (MB2E), which only the whole design's check can find. */
+const spoilKept = (at = 0): string => {
+  const kept = makingOf(jobs()[at]).lessons as { lessons: { id: string; buildsOn: string[] }[] }[]
+  const lesson = kept[kept.length - 1].lessons[kept[kept.length - 1].lessons.length - 1]
+  lesson.buildsOn = ['l99']
+  return lesson.id
+}
 
 beforeEach(async () => {
   state.signedIn = true
@@ -551,12 +558,9 @@ describe('a design: made in steps that the server keeps', () => {
   it('asks a lesson step again when the joined design is refused for one of its lessons, and saves nothing meanwhile', async () => {
     const job = await start()
     const answers = GOOD_ANSWERS()
-    const lastIndex = PLAN.steps.length - 1
-    const broken = stepOf(lastIndex)
-    const lesson = broken.lessons[broken.lessons.length - 1]
-    lesson.buildsOn = ['l99']
-    state.aiAnswers = [...answers.slice(0, -1), JSON.stringify(broken), answers[answers.length - 1]]
+    state.aiAnswers = [...answers, answers[answers.length - 1]]
     for (let i = 1; i <= TOTAL; i++) await step(job)
+    const lesson = { id: spoilKept() }
     const refused = await step(job)
     expect([refused.status, refused.json]).toEqual([200, { state: 'running', done: TOTAL - 1, total: TOTAL, retry: true, problems: [`Lesson ${lesson.id} builds on "l99", which is not a lesson of the design.`] }])
     expect(db.rpcs).toEqual([])
@@ -682,17 +686,15 @@ describe('a design: made in steps that the server keeps', () => {
   // ── mend 5: a refused join is asked again twice, then the making ends with the findings ──
   it('ends a making whose joined design is refused a third time, and shows what was wrong', async () => {
     const job = await start()
-    const lastIndex = PLAN.steps.length - 1
-    const broken = stepOf(lastIndex)
-    const lesson = broken.lessons[broken.lessons.length - 1]
-    lesson.buildsOn = ['l99']
     const good = GOOD_ANSWERS()
-    state.aiAnswers = [...good.slice(0, -1), JSON.stringify(broken), JSON.stringify(broken), JSON.stringify(broken)]
+    state.aiAnswers = [...good, good[good.length - 1], good[good.length - 1]]
     for (let i = 1; i <= TOTAL; i++) await step(job)
+    const lesson = { id: spoilKept() }
     for (let round = 1; round <= MAKING_LIMITS.joins; round++) {
       expect((await step(job)).json).toMatchObject({ state: 'running', retry: true })
       expect(makingOf(jobs()[0]).joins).toBe(round)
       expect((await step(job)).json).toMatchObject({ state: 'running', retry: false })
+      spoilKept()
     }
     const ended = await step(job)
     expect(ended.status).toBe(422)
@@ -822,11 +824,8 @@ describe('a design: made in steps that the server keeps', () => {
   it('C2: a whole design refused at the join call drops the lessons to make again and asks the platform\'s AI nothing', async () => {
     const job = await start()
     const answers = GOOD_ANSWERS()
-    // The last lesson builds on one that does not exist: its step stands its own checks, the whole design does not.
-    const broken = stepOf(PLAN.steps.length - 1)
-    broken.lessons[broken.lessons.length - 1].buildsOn = ['l99']
-    const pastes = [...answers.slice(0, -1), JSON.stringify(broken)]
-    for (const text of pastes) expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job, text })).json).toMatchObject({ retry: false })
+    for (const text of answers) expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job, text })).json).toMatchObject({ retry: false })
+    spoilKept()
     const r = await send(handleDesign, 'POST', { courseId, action: 'join', job })
     expect([r.status, r.json.state, r.json.retry, r.json.done]).toEqual([200, 'running', true, TOTAL - 1])
     expect((r.json.problems as string[]).join(' ')).toContain('l99')
@@ -910,6 +909,80 @@ describe('a design: made in steps that the server keeps', () => {
     const long = await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: 'a'.repeat(300001) })
     expect([long.status, long.json]).toEqual([400, { error: W.answerNeeded }])
     expect(MAX_ANSWER_BODY_CHARS).toBe(602000)
+  })
+
+  // ── MB2E: what the owner's first real design showed (FINDINGS NZZZZZZS) ─────────────────────────────────
+
+  it('MB2E: the gate reads a lesson step before it is kept: a text over its limit is asked again at the step, never at the join', async () => {
+    const job = await start()
+    const answers = GOOD_ANSWERS()
+    const long = stepOf(0)
+    long.lessons[0].example = `${FULL.courseDesign.runningCase.name} ${'x'.repeat(301 - FULL.courseDesign.runningCase.name.length - 1)}`
+    const lost = stepOf(0)
+    lost.lessons[lost.lessons.length - 1].buildsOn = ['l99']
+    state.aiAnswers = [answers[0], JSON.stringify(long), JSON.stringify(lost), answers[1]]
+    await step(job)
+    const first = await step(job)
+    expect([first.status, first.json]).toEqual([200, { state: 'running', done: 1, total: TOTAL, retry: true, problems: [`The example of lesson ${long.lessons[0].id} has 301 characters; at most 300.`] }])
+    const second = await step(job)
+    expect(second.json.problems).toEqual([`Lesson ${lost.lessons[lost.lessons.length - 1].id} builds on "l99", which is not a lesson of the design.`])
+    expect(makingOf(jobs()[0])).toMatchObject({ tries: 2, joins: 0, lessons: [] })
+    expect((await step(job)).json).toEqual({ state: 'running', done: 2, total: TOTAL, retry: false })
+    // The same answer at exactly the limit stands.
+    const edge = stepOf(0)
+    edge.lessons[0].example = `${FULL.courseDesign.runningCase.name} ${'x'.repeat(300 - FULL.courseDesign.runningCase.name.length - 1)}`
+    const other = (await send(handleDesign, 'POST', { courseId, action: 'start', replace: true })).json.job as string
+    await send(handleDesign, 'POST', { courseId, action: 'answer', job: other, text: answers[0] })
+    expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job: other, text: JSON.stringify(edge) })).json).toMatchObject({ retry: false, done: 2 })
+  })
+
+  it('MB2E: at the LAST lesson step the rules of the whole design that only lessons can mend are read at once', async () => {
+    expect(PLAN.steps).toHaveLength(TOTAL - 1)
+    const job = await start()
+    const answers = GOOD_ANSWERS()
+    for (const text of answers.slice(0, -1)) await send(handleDesign, 'POST', { courseId, action: 'answer', job, text })
+    // No example of the whole course names the running case: every earlier step is spoiled in the record, the last is pasted so.
+    const plain = 'A shop works the figure out from its year-end numbers.'
+    for (const kept of makingOf(jobs()[0]).lessons as { lessons: { example: string }[] }[]) for (const l of kept.lessons) l.example = plain
+    const last = stepOf(PLAN.steps.length - 1)
+    for (const l of last.lessons) l.example = plain
+    const r = await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: JSON.stringify(last) })
+    expect(r.json).toMatchObject({ state: 'running', retry: true, done: TOTAL - 1, problems: [`No lesson's example names the running case ("${FULL.courseDesign.runningCase.name}").`] })
+    expect(makingOf(jobs()[0]).joins).toBe(0)
+    // The name without its company ending is enough.
+    for (const l of last.lessons) l.example = `${FULL.courseDesign.runningCase.name} works the figure out from its year-end numbers.`
+    expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: JSON.stringify(last) })).json).toMatchObject({ retry: false, done: TOTAL })
+    expect(state.aiCalls).toEqual([])
+  })
+
+  it('MB2E (C7): a paste of another step\'s answer is named as such; the platform\'s own answers are not', async () => {
+    const job = await start()
+    const answers = GOOD_ANSWERS()
+    const early = await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[1] })
+    expect(early.json.problems).toEqual(['This is the answer to a lessons step, and step 1 (the frame of the course) is due first. Run the prompt that is shown now and paste its answer.'])
+    await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[0] })
+    const again = await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[0] })
+    expect(again.json).toMatchObject({ state: 'running', retry: true, done: 1 })
+    expect(again.json.problems).toEqual([`This is the answer to step 1 (the frame of the course), which is already kept. Step 2 of ${TOTAL} is due: lessons l${PLAN.steps[0].from} to l${PLAN.steps[0].to}. Run the prompt that is shown now and paste its answer.`])
+    expect(makingOf(jobs()[0])).toMatchObject({ tries: 0, lessons: [] })
+    // The platform's AI answering with the frame again is told the shape it must give, as before.
+    state.aiAnswers = [answers[0]]
+    expect((await step(job)).json.problems).toEqual(['The step\'s answer must be exactly { "lessons": [ … ] }.'])
+  })
+
+  it('MB2E (N1): a design made only by pasting is never ended by a refused whole design; one the platform\'s AI was asked for still is', async () => {
+    const job = await start()
+    const answers = GOOD_ANSWERS()
+    for (const text of answers) await send(handleDesign, 'POST', { courseId, action: 'answer', job, text })
+    for (let round = 1; round <= MAKING_LIMITS.joins + 2; round++) {
+      spoilKept()
+      const r = await send(handleDesign, 'POST', { courseId, action: 'join', job })
+      expect([r.status, r.json.state, r.json.retry]).toEqual([200, 'running', true])
+      expect([jobs()[0].state, makingOf(jobs()[0]).joins, makingOf(jobs()[0]).frame !== null]).toEqual(['running', round, true])
+      await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[answers.length - 1] })
+    }
+    expect((await send(handleDesign, 'POST', { courseId, action: 'join', job })).json).toMatchObject({ state: 'saved', version: 1 })
+    expect(state.aiCalls).toEqual([])
   })
 
   it('mixes the two ways in one making', async () => {

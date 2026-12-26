@@ -31,6 +31,16 @@ export function designKey(text: string): string {
   return text.normalize('NFC').toLowerCase().replace(SEPARATORS, ' ').trim()
 }
 
+/**
+ * The keys by which an example may name the running case: its whole name, and the name without a company
+ * ending ("Quillbrook Kitchens Ltd" is named by "Quillbrook Kitchens" too, as a person would write it).
+ */
+export function caseKeys(name: string): string[] {
+  const whole = designKey(name)
+  const short = whole.replace(/ (ltd|limited|plc|llc|llp|inc|incorporated|co|company|corp|corporation)$/, '').trim()
+  return short.length >= 3 && short !== whole ? [whole, short] : [whole]
+}
+
 /** A key with a final "s" folded on every word: "inventory day" and "inventory days" are near-twins. */
 export function twinKey(key: string): string {
   return key.split(' ').map(w => (w.length > 3 && w.charAt(w.length - 1) === 's' ? w.slice(0, -1) : w)).join(' ')
@@ -189,7 +199,7 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
     said.push({ id, key: ` ${designKey(`${title ?? ''} ${aim ?? ''}`)} ` })
     const phrase = text(l.searchPhrase, `${at}.searchPhrase`, `The search phrase of lesson ${id}`, L.searchPhraseChars)
     const example = text(l.example, `${at}.example`, `The example of lesson ${id}`, L.exampleChars)
-    if (example && caseName && designKey(example).indexOf(designKey(caseName)) >= 0) caseUsed++
+    if (example && caseName && caseKeys(caseName).some(k => designKey(example).indexOf(k) >= 0)) caseUsed++
 
     // Its chapter: a known one, and chapters never go backwards.
     const chapter = typeof l.chapter === 'string' ? l.chapter : ''

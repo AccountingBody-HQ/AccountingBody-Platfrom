@@ -24,8 +24,8 @@ import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
 import {
-  accepted, asked, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, pasted, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste,
-  rejected, spent, stepFaults, wordFaults, MAKING_LIMITS, type Making,
+  accepted, asked, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste,
+  rejected, spent, stepFaults, stepGateFaults, wordFaults, MAKING_LIMITS, type Making,
 } from './making'
 import { PLAN_LIMITS, choicesOfPlan, designBriefOf, isCourseSlug, parsePlanChoices, planBriefOf, slugOfTitle, type PlanChoices, type PlanSource } from './plan'
 import { RESEARCH_MAX_NAMED, RESEARCH_NAMED_CHARS, SEARCH_PRICE_USD_PER_1000, askAiWithSearch, proposalsOf, researchEstimateUsd, researchPromptText } from './research'
@@ -517,10 +517,12 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     }
     const joined = joinOf(m, compiled)
     if (joined.errors.length) {
-      const redo = joinsSpent(m) ? null : redoOf(joined.errors, due.plan)
+      // The limit of refused whole designs bounds what is PAID: a making that asked the platform's AI nothing is never ended by it.
+      const limited = joinsSpent(m) && m.requests > 0
+      const redo = limited ? null : redoOf(joined.errors, due.plan)
       if (!redo) {
         await keep(job, mine, m, 'failed')
-        return reply({ state: 'failed', error: joinsSpent(m) ? W.joinRefused : W.designRefused, problems: joined.errors.map(e => e.message).slice(0, MAKING_LIMITS.problems), warnings: shown(joined.warnings) }, 422)
+        return reply({ state: 'failed', error: limited ? W.joinRefused : W.designRefused, problems: joined.errors.map(e => e.message).slice(0, MAKING_LIMITS.problems), warnings: shown(joined.warnings) }, 422)
       }
       m = redone(m, redo)
       await keep(job, mine, m)
@@ -566,7 +568,11 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     text = answer.text
   }
   const value = extractJson(text).value
-  let faults = due.kind === 'frame' ? frameFaults(value, compiled) : stepFaults(value, due.plan.steps[due.index], due.plan, m.lessons)
+  // A paste of another step's answer is named as such; nothing else is said of it.
+  const other = outside === null ? null : otherStepOf(value, due)
+  let faults = other ? [other] : due.kind === 'frame' ? frameFaults(value, compiled) : stepFaults(value, due.plan.steps[due.index], due.plan, m.lessons)
+  // The ONE gate reads the design as far as it exists, so a lesson that the whole design would be refused for is asked again now.
+  if (!faults.length && due.kind === 'lessons') faults = stepGateFaults(m.frame, m.lessons, value, due.plan, due.index, compiled)
   if (!faults.length) faults = wordFaults(m, due, value, compiled)
   if (faults.length) {
     // A pasted answer costs the platform nothing: it spends no try and never ends the making; the same step can be pasted again.
