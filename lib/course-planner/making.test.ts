@@ -3,7 +3,7 @@ import { compilePrompt, isCompiled, lessonStepPromptText, planDesignSteps, runGa
 import { COURSE_DESIGN_BRIEF, DESIGN, designOutput } from '@/lib/content-engine/fixtures/course'
 import type { DesignPlan, Finding } from '@/lib/content-engine'
 import {
-  CUT_OFF_PROBLEM, DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, asked, cutOff, dueOf, emptied, joinsSpent, pasted, wordFaults, frameFaults, isCurrent, joinOf, newMaking, progressOf, promptOf, readMaking, redoOf, redone, rejected,
+  CUT_OFF_PROBLEM, DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, asked, cutOff, dueOf, emptied, joinsSpent, pasted, wordFaults, frameFaults, isCurrent, joinOf, newMaking, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste, rejected,
   spent, stepFaults, type Making,
 } from './making'
 
@@ -234,5 +234,14 @@ describe('the join, and what is asked again when it is refused', () => {
     const joined = joinOf(made({ frame: FRAME, lessons }), DESIGN)
     expect(joined.errors.map(e => e.message)).toEqual([`Lesson ${last.id} builds on "l99", which is not a lesson of the design.`])
     expect(redoOf(joined.errors, PLAN)).toEqual({ from: PLAN.steps.length - 1, problems: [`Lesson ${last.id} builds on "l99", which is not a lesson of the design.`] })
+  })
+
+  // FINDINGS NZZZZZZR C3: the tries bound the platform's AI; a refused paste says its problems and spends none.
+  it('a refused paste keeps the problems and spends no try, whatever the platform\'s AI has already spent', () => {
+    const twice = rejected(rejected(newMaking(DESIGN), ['first']), ['second'])
+    const after = refusedPaste(twice, [`A long one ${'x'.repeat(400)}`, 'another'])
+    expect([after.tries, after.problems.length, after.problems[0].length, after.problems[1]]).toEqual([2, 2, MAKING_LIMITS.problemChars, 'another'])
+    expect(refusedPaste(newMaking(DESIGN), ['only']).tries).toBe(0)
+    expect(rejected(newMaking(DESIGN), ['only']).tries).toBe(1)
   })
 })

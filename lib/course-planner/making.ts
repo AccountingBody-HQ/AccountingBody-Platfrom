@@ -264,6 +264,14 @@ export function rejected(m: Making, problems: readonly string[]): Making {
   return { ...m, tries: m.tries + 1, problems: said(problems) }
 }
 
+/**
+ * A PASTED answer failed its checks: it is NOT kept and the problems are said back. No try is spent: the tries
+ * bound what the platform's AI may be asked, and a paste costs the platform nothing and can be pasted again.
+ */
+export function refusedPaste(m: Making, problems: readonly string[]): Making {
+  return { ...m, problems: said(problems) }
+}
+
 /** The joined design was refused for lessons: the steps from `from` on are dropped and that step is asked again. */
 export function redone(m: Making, redo: { from: number; problems: string[] }): Making {
   return { ...m, lessons: m.lessons.slice(0, redo.from), tries: 0, cut: 0, joins: m.joins + 1, problems: said(redo.problems) }

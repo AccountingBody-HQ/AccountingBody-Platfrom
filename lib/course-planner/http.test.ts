@@ -312,7 +312,9 @@ describe('sources', () => {
     expect([r.status, r.json]).toEqual([409, { error: W.tooManySources }])
     expect(table('course_sources')).toHaveLength(12)
     const again = await send(handleSources, 'POST', { courseId, ...SOURCE, title: 'Another title', address: 'https://example.org/s3' })
-    expect([again.status, again.json.already, again.json.message]).toEqual([200, true, W.sourceAlready(SOURCE.title)])
+    // The course itself already keeps that address: the sentence says so, and does not say "kept for this course too".
+    expect([again.status, again.json.already, again.json.message]).toEqual([200, true, W.sourceHere(SOURCE.title)])
+    expect(W.sourceHere(SOURCE.title)).not.toBe(W.sourceAlready(SOURCE.title))
     expect(table('course_sources')).toHaveLength(12)
   })
 
@@ -414,7 +416,12 @@ describe('THE OWNER\'S RULE D1047: finding sources with an outside AI', () => {
     const r = await send(handleResearch, 'POST', { courseId, action: 'answer', text })
     expect([r.status, r.json]).toEqual([200, { proposals: [proposal(1), proposal(4)], searches: null }])
     expect([state.aiCalls, db.rpcs, db.writes, jobs()]).toEqual([[], [], [], []])
-    expect((await send(handleResearch, 'POST', { courseId, action: 'answer', text: 'no sources in here' })).json).toEqual({ proposals: [], searches: null })
+    // FINDINGS NZZZZZZR C15: a paste that holds no source is said to be unreadable; one whose sources are all kept already answers an empty list.
+    const unread = await send(handleResearch, 'POST', { courseId, action: 'answer', text: 'no sources in here' })
+    expect([unread.status, unread.json]).toEqual([400, { error: W.findUnread }])
+    expect((await send(handleResearch, 'POST', { courseId, action: 'answer', text: JSON.stringify({ sources: [] }) })).json).toEqual({ error: W.findUnread })
+    expect((await send(handleResearch, 'POST', { courseId, action: 'answer', text: JSON.stringify({ sources: [proposal(2)] }) })).json).toEqual({ proposals: [], searches: null })
+    expect([state.aiCalls, db.rpcs, db.writes, jobs()]).toEqual([[], [], [], []])
   })
 
   it('refuses an answer with no text, a text with no answer, and an action it does not know', async () => {
@@ -758,6 +765,151 @@ describe('a design: made in steps that the server keeps', () => {
     expect((await paste('a'.repeat(300001))).status).toBe(400)
     expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: 'x', also: 1 })).status).toBe(400)
     expect((await send(handleDesign, 'POST', `{"courseId":"${courseId}","action":"answer","job":"${job}","text":"${'a'.repeat(MAX_ANSWER_BODY_CHARS)}"}`)).status).toBe(400)
+  })
+
+  // ── FINDINGS NZZZZZZR: the mends of the MB2C report ──────────────────────────────────────────────────────
+
+  // C1: the GET hides a making of an earlier plan, so a new start must not be refused because of it.
+  it('C1: after the plan or a source changes, the part-made design is shown as stale and a plain start closes it and starts anew', async () => {
+    const first = await start()
+    state.aiAnswers = GOOD_ANSWERS()
+    await step(first)
+    expect((await send(handleCourses, 'GET', undefined, `?id=${courseId}`)).json).toMatchObject({ making: { job: first, done: 1 }, stale: false })
+    // While the plan is unchanged a plain start is still refused: nothing is discarded without a word.
+    expect((await send(handleDesign, 'POST', { courseId, action: 'start' })).json).toEqual({ error: W.makingExists })
+    await send(handleSources, 'POST', { courseId, title: 'One more source', publisher: 'A public body', note: 'Gathered after the design was paused.', address: 'https://example.org/later' })
+    const opened = (await send(handleCourses, 'GET', undefined, `?id=${courseId}`)).json
+    expect([opened.making, opened.stale]).toEqual([null, true])
+    expect(jobs()[0].state).toBe('running')
+    const second = await send(handleDesign, 'POST', { courseId, action: 'start' })
+    expect(second.status).toBe(201)
+    expect(jobs().map(j => [j.id, j.state, j.error_code])).toEqual([[first, 'cancelled', 'cancelled'], [second.json.job, 'running', 'turn.0']])
+    // What the old one cost is kept; its texts are not.
+    expect(makingOf(jobs()[0])).toMatchObject({ frame: null, requests: 1, inputTokens: 1000 })
+    expect((await send(handleCourses, 'GET', undefined, `?id=${courseId}`)).json).toMatchObject({ making: { job: second.json.job, done: 0 }, stale: false })
+    expect(state.aiCalls).toHaveLength(1)
+  })
+
+  // C10: a making of a plan that can no longer be used can still be closed.
+  it('C10: cancels a making although the plan can no longer be used, and refuses every other action of it', async () => {
+    const job = await start()
+    for (const plan of table('course_plans')) if (plan.course_id === courseId) (plan.brief as Row).level = 'a-level-that-was-removed'
+    expect((await step(job)).json).toEqual({ error: W.planBroken })
+    expect((await send(handleDesign, 'POST', { courseId, action: 'cancel', job, also: 1 })).status).toBe(400)
+    expect((await send(handleDesign, 'POST', { courseId, action: 'cancel', job })).json).toEqual({ success: true })
+    expect([jobs()[0].state, jobs()[0].error_code]).toEqual(['cancelled', 'cancelled'])
+    expect((await send(handleDesign, 'POST', { courseId, action: 'cancel', job })).json).toEqual({ error: W.makingOver })
+    expect(state.aiCalls).toEqual([])
+  })
+
+  // C2: the second way's last call checks and saves, and never asks the platform's AI for a step.
+  it('C2: the join call saves a whole design, and asks nothing when a step is still to be made', async () => {
+    const job = await start()
+    const join = () => send(handleDesign, 'POST', { courseId, action: 'join', job })
+    const answers = GOOD_ANSWERS()
+    state.aiAnswers = GOOD_ANSWERS()
+    const early = await join()
+    expect([early.status, early.json]).toEqual([409, { error: W.stepLeft }])
+    expect([state.aiCalls.length, jobs()[0].error_code, makingOf(jobs()[0]).frame]).toEqual([0, 'turn.1', null])
+    for (const text of answers) await send(handleDesign, 'POST', { courseId, action: 'answer', job, text })
+    const saved = await join()
+    expect([saved.status, saved.json.state, saved.json.version]).toEqual([201, 'saved', 1])
+    expect(state.aiCalls).toEqual([])
+    expect(jobs()[0]).toMatchObject({ state: 'done', cost_micros: 0 })
+    expect((await send(handleDesign, 'POST', { courseId, action: 'join', job, also: 1 })).status).toBe(400)
+  })
+
+  it('C2: a whole design refused at the join call drops the lessons to make again and asks the platform\'s AI nothing', async () => {
+    const job = await start()
+    const answers = GOOD_ANSWERS()
+    // The last lesson builds on one that does not exist: its step stands its own checks, the whole design does not.
+    const broken = stepOf(PLAN.steps.length - 1)
+    broken.lessons[broken.lessons.length - 1].buildsOn = ['l99']
+    const pastes = [...answers.slice(0, -1), JSON.stringify(broken)]
+    for (const text of pastes) expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job, text })).json).toMatchObject({ retry: false })
+    const r = await send(handleDesign, 'POST', { courseId, action: 'join', job })
+    expect([r.status, r.json.state, r.json.retry, r.json.done]).toEqual([200, 'running', true, TOTAL - 1])
+    expect((r.json.problems as string[]).join(' ')).toContain('l99')
+    expect([state.aiCalls.length, table('course_designs').length, makingOf(jobs()[0]).joins]).toEqual([0, 0, 1])
+    // The step to make again has its prompt, with the problems; the good answer pasted then ends in a saved design.
+    expect((await send(handleDesign, 'POST', { courseId, action: 'prompt', job })).json.prompt as string).toContain('l99')
+    await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[answers.length - 1] })
+    expect((await send(handleDesign, 'POST', { courseId, action: 'join', job })).json).toMatchObject({ state: 'saved', version: 1 })
+    expect(state.aiCalls).toEqual([])
+  })
+
+  // C3: refused pastes never end the making at the next press of the platform's way.
+  it('C3: refused pastes spend no try: the platform\'s AI is still asked afterwards, and its own three tries still end the making', async () => {
+    const job = await start()
+    for (let i = 0; i < MAKING_LIMITS.tries + 1; i++) await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: 'This is not the answer.' })
+    expect(makingOf(jobs()[0])).toMatchObject({ tries: 0, outside: MAKING_LIMITS.tries + 1, problems: ['The frame has no "courseDesign".'] })
+    state.aiAnswers = GOOD_ANSWERS()
+    expect((await step(job)).json).toEqual({ state: 'running', done: 1, total: TOTAL, retry: false })
+    expect(state.aiCalls).toHaveLength(1)
+    // Two refused answers of the platform's AI, a refused paste between them, then the third: only the three count.
+    state.aiAnswers = ['{}', '{}', '{}']
+    await step(job)
+    await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: '{}' })
+    expect(makingOf(jobs()[0]).tries).toBe(1)
+    await step(job)
+    const third = await step(job)
+    expect([third.status, third.json.error, jobs()[0].state]).toEqual([422, W.gaveUp, 'failed'])
+  })
+
+  // C6: an error after the claim gives the claim back.
+  it('C6: a save that fails or is refused gives the claim back, and the next press saves the design', async () => {
+    const job = await start()
+    for (const text of GOOD_ANSWERS()) await send(handleDesign, 'POST', { courseId, action: 'answer', job, text })
+    const before = markerOf(jobs()[0].error_code) as { turn: number }
+    db.rpcErrors.course_design_save = 'XX000'
+    const failed = await step(job)
+    expect([failed.status, failed.json]).toEqual([500, { error: W.somethingWrong }])
+    expect(jobs()[0].error_code).toBe(`turn.${before.turn + 1}`)
+    db.rpcErrors.course_design_save = 'CS003'
+    const refused = await step(job)
+    expect([refused.status, refused.json]).toEqual([409, { error: W.refused }])
+    expect([jobs()[0].state, jobs()[0].error_code]).toEqual(['running', `turn.${before.turn + 2}`])
+    db.rpcErrors = {}
+    expect((await step(job)).json).toMatchObject({ state: 'saved', version: 1 })
+    expect(table('course_designs')).toHaveLength(1)
+  })
+
+  it('C6: giving a claim back never touches a record that was cancelled or taken over meanwhile, and never throws', async () => {
+    const job = await start()
+    state.aiAnswers = GOOD_ANSWERS()
+    state.onAi = () => { Object.assign(jobs()[0], { state: 'cancelled', finished_at: '2026-12-25T10:00:00Z', error_code: 'cancelled' }) }
+    expect((await step(job)).json).toEqual({ error: W.makingLost })
+    expect([jobs()[0].state, jobs()[0].error_code]).toEqual(['cancelled', 'cancelled'])
+    // Another press takes the claim over while the step is at the AI: the step is not kept, and the other's claim is left as it stands.
+    const second = (await send(handleDesign, 'POST', { courseId, action: 'start' })).json.job as string
+    state.onAi = () => { jobs()[1].error_code = 'busy.0.1' }
+    const taken = await step(second)
+    expect([taken.status, taken.json]).toEqual([409, { error: W.makingLost }])
+    expect(jobs()[1].error_code).toBe('busy.0.1')
+  })
+
+  // C12: a claim from a wrong clock.
+  it('C12: a claim dated far in the future holds nothing; one dated a little ahead still does', async () => {
+    const job = await start()
+    state.aiAnswers = GOOD_ANSWERS()
+    const now = Math.floor(Date.now() / 1000)
+    jobs()[0].error_code = `busy.0.${now + 30}`
+    expect((await step(job)).json).toEqual({ error: W.stepBusy })
+    jobs()[0].error_code = `busy.0.${now + CLAIM_SECONDS + 60}`
+    expect((await step(job)).json).toEqual({ state: 'running', done: 1, total: TOTAL, retry: false })
+    expect(jobs()[0].error_code).toBe('turn.1')
+  })
+
+  // C14: the body limit allows for the escaping of a paste's quotes.
+  it('C14: a paste under the limit that is full of quotes is read and judged, not refused for its body', async () => {
+    const job = await start()
+    const text = '"'.repeat(200000)
+    expect(JSON.stringify({ courseId, action: 'answer', job, text }).length).toBeGreaterThan(400000)
+    const r = await send(handleDesign, 'POST', { courseId, action: 'answer', job, text })
+    expect([r.status, r.json.state, r.json.retry]).toEqual([200, 'running', true])
+    const long = await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: 'a'.repeat(300001) })
+    expect([long.status, long.json]).toEqual([400, { error: W.answerNeeded }])
+    expect(MAX_ANSWER_BODY_CHARS).toBe(602000)
   })
 
   it('mixes the two ways in one making', async () => {

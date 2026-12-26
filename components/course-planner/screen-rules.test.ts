@@ -123,6 +123,26 @@ describe('the Course Planner screen source', () => {
     expect(screen).toContain('navigator.clipboard.writeText(')
   })
 
+  // FINDINGS NZZZZZZR C2: the second way never asks the platform's AI by itself.
+  it('the second way ends with the join call, never with the loop that asks the platform\'s AI', () => {
+    const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
+    const from = screen.indexOf('const showStepPrompt = async')
+    const to = screen.indexOf('const onCancelDesign = async')
+    expect(from).toBeGreaterThan(0)
+    expect(to).toBeGreaterThan(from)
+    // Everything the second way runs: showing a step's prompt and checking a pasted answer.
+    const second = screen.slice(from, to)
+    expect(second.match(/runDesign\(/g)).toEqual(['runDesign('])
+    expect(second).toContain('runDesign(courseId, job, true)')
+    expect(second).not.toContain('bodies.step(')
+    // The one place that names the two calls: `step` only when the caller did not ask for the join alone.
+    expect(screen.match(/bodies\.step\(/g)?.length).toBe(1)
+    expect(screen).toContain('joinOnly ? bodies.join(courseId, job) : bodies.step(courseId, job)')
+    // After a refused whole design the join-only call stops: it says so and gives the choice back.
+    expect(screen).toMatch(/if \(joinOnly\) \{\s+fail\(W\.joinRedo\)\s+return true\s+\}/)
+    expect(screen).toContain('W.designStale')
+  })
+
   it('every sentence of the wording ends as a sentence or is a label, and none names a database or a code', () => {
     for (const text of Array.from(WORDING_TEXTS)) {
       expect(text, text).not.toMatch(/\b(RPC|SQL|JSON|uuid|CS00[0-9]|production_jobs|Supabase)\b/)
