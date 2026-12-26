@@ -1,35 +1,57 @@
 // The Content Studio's heading and its ONE tool row (D1048, the owner's order D1051): shown at the top of
 // the Studio and of each course tool's page, so every production tool is reached from one place. On the
 // Studio the six tabs switch in the page (`onTab`); everywhere else, and for the course tools, an entry is
-// a link. All text comes from WORDING.
+// a link that LEAVES the page: in the Studio such an entry carries an arrow, and when the page says it holds
+// work that is not saved (`unsaved`) the row asks before the link is followed. All text comes from WORDING.
+// Pass `onTab` and read `unsaved` only from a client screen: this file holds click handlers.
+import type { MouseEvent } from 'react'
 import Link from 'next/link'
-import { Layers } from 'lucide-react'
+import { ArrowRight, Layers } from 'lucide-react'
 import { WORDING } from '@/lib/content-studio/wording'
+import { ADMIN_COLORS } from '@/lib/admin-theme'
 import { BUTTON, C } from './styles'
 import { studioTools, type StudioTab, type StudioToolId } from './tools'
 
-export default function StudioTools({ base, current, onTab }: { base: string; current: StudioToolId; onTab?: (tab: StudioTab) => void }) {
+/** True when a plain press on a link should first ask: there is unsaved work, and the press would leave this page (not open a new tab or window). */
+export function asksBeforeLeaving(unsaved: boolean, press: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }): boolean {
+  return unsaved && press.button === 0 && !press.metaKey && !press.ctrlKey && !press.shiftKey && !press.altKey
+}
+
+export default function StudioTools({ base, current, onTab, unsaved = false }: { base: string; current: StudioToolId; onTab?: (tab: StudioTab) => void; unsaved?: boolean }) {
+  const tools = studioTools(base)
+  const inStudio = tools.some(tool => tool.id === current && tool.tab !== null)
+  const leave = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (asksBeforeLeaving(unsaved, event) && !window.confirm(WORDING.leaveUnsaved)) event.preventDefault()
+  }
+  const entries = tools.map(tool => {
+          const tab = tool.tab
+          const active = tool.id === current
+          const entry = tab && onTab ? (
+            <button key={tool.id} type="button" aria-current={active ? 'page' : undefined} className={BUTTON} style={active ? C.active : C.idle} onClick={() => onTab(tab)}>
+              {tool.label}
+            </button>
+          ) : (
+            <Link key={tool.id} href={tool.href} aria-current={active ? 'page' : undefined} className={BUTTON} style={active ? C.active : C.idle} onClick={active ? undefined : leave}>
+              {tool.label}
+              {onTab && <ArrowRight size={12} aria-hidden="true" />}
+            </Link>
+          )
+          return { own: tab !== null, entry }
+  })
   return (
     <>
       <div className="flex items-center gap-3 mb-2">
         <Layers size={22} style={C.gold} />
         <h1 className="text-2xl font-bold text-white">{WORDING.pageTitle}</h1>
       </div>
-      <p className="text-sm mb-6" style={C.muted}>{WORDING.pageIntro}</p>
-      <nav aria-label={WORDING.toolsLabel} className="flex items-center gap-2 mb-6 flex-wrap">
-        {studioTools(base).map(tool => {
-          const tab = tool.tab
-          const active = tool.id === current
-          return tab && onTab ? (
-            <button key={tool.id} type="button" aria-current={active ? 'page' : undefined} className={BUTTON} style={active ? C.active : C.idle} onClick={() => onTab(tab)}>
-              {tool.label}
-            </button>
-          ) : (
-            <Link key={tool.id} href={tool.href} aria-current={active ? 'page' : undefined} className={BUTTON} style={active ? C.active : C.idle}>
-              {tool.label}
-            </Link>
-          )
-        })}
+      {inStudio && <p className="text-sm mb-6" style={C.muted}>{WORDING.pageIntro}</p>}
+      <nav aria-label={WORDING.toolsLabel} className={`flex items-center gap-2 mb-6 flex-wrap${inStudio ? '' : ' mt-4'}`}>
+        {entries.filter(e => e.own).map(e => e.entry)}
+        {/* The course tools stand apart from the Studio's own six, and wrap to the next line together. */}
+        <span className="flex items-center gap-2">
+          <span aria-hidden="true" className="self-stretch w-px mx-1" style={{ background: ADMIN_COLORS.borderLight }} />
+          {entries.filter(e => !e.own).map(e => e.entry)}
+        </span>
       </nav>
     </>
   )

@@ -156,6 +156,12 @@ export default async function CourseLibraryPage() {
           </div>
         </div>
         <div className="flex items-center gap-3">
+          {/* The hub (D1048) took the planner out of the menu: its plain way in from here. */}
+          <Link href="/roodber8/course-planner"
+            className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl border"
+            style={{ borderColor: '#C9982A', color: '#C9982A' }}>
+            Course Planner
+          </Link>
           <Link href="/roodber8/course-factory"
             className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
             style={{ background: '#C9982A', color: '#0C1A3D' }}>

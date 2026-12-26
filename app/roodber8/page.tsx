@@ -240,7 +240,7 @@ export default async function AdminCommandCentre() {
 
   const QUICK_ACTIONS = [
     { label: "Provider Pipeline",  sub: "Manage job data sources",  href: "/roodber8/providers",       icon: Server,      color: "#60a5fa" },
-    { label: "Content Studio",     sub: "Plan, make and check content", href: "/roodber8/content-studio", icon: Layers, color: "#C9982A" },
+    { label: "Content Studio",     sub: "Plan, make and check content and courses", href: "/roodber8/content-studio", icon: Layers, color: "#C9982A" },
     { label: "View Submissions",   sub: "Help & contact forms",     href: "/roodber8/submissions",     icon: Inbox,       color: "#3b82f6" },
     { label: "Manage Subscribers", sub: "Email list & CSV export",  href: "/roodber8/subscribers",     icon: Users,       color: "#10b981" },
     { label: "Jobs & Firms",       sub: "Listings & applications",  href: "/roodber8/jobs-firms",      icon: Briefcase,   color: "#8b5cf6" },

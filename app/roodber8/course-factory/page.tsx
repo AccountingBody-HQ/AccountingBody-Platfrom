@@ -469,7 +469,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
       <AutoRefresh />
 
       {/* The hub (D1048): the Content Studio's heading and tool row, then this tool's own heading. */}
-      <StudioTools base="/roodber8" current="course-factory" />
+      <StudioTools base="/roodber8" current="course-factory" unsaved={Boolean(title.trim() || description.trim() || chapters.some(ch => ch.lessons.length > 0))} />
 
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
