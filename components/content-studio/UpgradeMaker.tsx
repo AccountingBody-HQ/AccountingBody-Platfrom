@@ -6,7 +6,7 @@
 // subject, owner and practice set; it saves the old version first. All text
 // comes from WORDING; content is plain React text. State lives in memory only.
 import { useEffect, useState } from 'react'
-import { holdsWork, isRunning } from './leave'
+import { droppedLine, holdsWork, isRunning, type Dropped } from './leave'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
@@ -23,8 +23,9 @@ interface UpgradeCheck { card: CardView; preview: NotePreviewView | null; ready:
 
 const PROMPT_WAIT_MS = 400
 
-export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void }) {
+export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSays, ask }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: (run: () => void, from?: HTMLElement | null) => void }) {
   const [typed, setTyped] = useState('')
+  const [dropped, setDropped] = useState<Dropped>(null)
   const [note, setNote] = useState<NoteInfo | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
   const [level, setLevel] = useState<LevelId>('acca')
@@ -49,6 +50,15 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved }: { 
     setShowPreview(false)
     setMessage(null)
     setCopyState('idle')
+    setDropped(null)
+  }
+  /** MH4: a change of a CHOICE keeps the text in the paste box (it is the owner's own); only what was made from the old choices goes, and one line says so. */
+  const choiceChanged = () => {
+    const kept = answer
+    const line = droppedLine(result !== null || checked !== null, kept, dropped)
+    clearMade()
+    setAnswer(kept)
+    setDropped(line)
   }
 
   const choices = note ? upgradeChoicesOf(note, level, validAsAt) : null
@@ -104,6 +114,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved }: { 
   const findOrSearch = async (what: string) => {
     finder.clear()
     if (isNoteId(what)) return find(what)
+    clearMade()
     setNote(null)
     setNoteError(null)
     const one = await finder.search(what)
@@ -124,6 +135,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved }: { 
     const checkedResult = (await res.json()) as UpgradeCheck
     setResult(checkedResult)
     setChecked(from)
+    setDropped(null)
     setShowPreview(false)
     return checkedResult
   }
@@ -149,6 +161,8 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved }: { 
     if (!prompt || !choices) return
     setMessage(null)
     setResult(null)
+    setChecked(null)
+    setDropped(null)
     setShortened(false)
     setBusy('generating')
     try {
@@ -212,6 +226,11 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved }: { 
   // MH3: tell the Studio whether leaving would lose anything here.
   const held = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })
   useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])
+  // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
+  const says = message !== null || noteError !== null || published !== null
+  useEffect(() => { onSays?.(says) }, [says, onSays])
+  // MH4: a press that would replace work this tool holds asks first, through the Studio's ONE question.
+  const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }
 
   return (
     <>
@@ -221,20 +240,20 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved }: { 
         <div className="flex items-center gap-2 mb-3 flex-wrap sm:flex-nowrap">
           <input id="cs-u-note" aria-describedby="cs-u-note-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={typed} maxLength={300}
             onChange={e => { finder.clear(); setTyped(e.target.value) }}
-            onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching) void findOrSearch(typed) }} />
-          <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching || typed.trim() === ''} onClick={() => void findOrSearch(typed)}>
+            onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching) { e.preventDefault(); orAsk(() => void findOrSearch(typed), e.currentTarget) } }} />
+          <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching || typed.trim() === ''} onClick={e => orAsk(() => void findOrSearch(typed), e.currentTarget)}>
             {busy === 'finding' || finder.searching ? WORDING.finding : WORDING.findNote}
           </button>
           {typed.trim() !== '' && (
             <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={busy !== null}
-              onClick={() => { finder.clear(); setTyped(''); clearMade(); setNote(null); setNoteError(null); setPublished(null) }}>{WORDING.planSearchClear}</button>
+              onClick={e => orAsk(() => { finder.clear(); setTyped(''); clearMade(); setNote(null); setNoteError(null); setPublished(null) }, e.currentTarget)}>{WORDING.planSearchClear}</button>
           )}
         </div>
         {noteError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{noteError}</p>}
         {finder.message && <p className="rounded-xl p-3 text-xs" style={C.danger}>{finder.message}</p>}
         {finder.matches && (
           <MatchList matches={finder.matches} more={finder.more} disabled={busy !== null}
-            onPick={m => { finder.clear(); setTyped(m.contentId); void find(m.contentId) }} />
+            onPick={m => orAsk(() => { finder.clear(); setTyped(m.contentId); void find(m.contentId) })} />
         )}
         {note && (
           <>
@@ -244,7 +263,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved }: { 
               <div>
                 <label htmlFor="cs-u-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
                 <select id="cs-u-level" aria-describedby="cs-u-level-help" className={FIELD} style={C.input} value={level}
-                  onChange={e => { setLevel(e.target.value as LevelId); clearMade() }}>
+                  onChange={e => { setLevel(e.target.value as LevelId); choiceChanged() }}>
                   {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </select>
                 <p id="cs-u-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteLevelHelp}</p>
@@ -253,7 +272,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved }: { 
                 <div>
                   <label htmlFor="cs-u-date" className={`${HEADING} block mb-1`}>{WORDING.validAsAtLabel}</label>
                   <input id="cs-u-date" type="date" aria-describedby="cs-u-date-help" className={FIELD} style={C.input} value={validAsAt}
-                    onChange={e => { setValidAsAt(e.target.value); clearMade() }} />
+                    onChange={e => { setValidAsAt(e.target.value); choiceChanged() }} />
                   <p id="cs-u-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteDateHelp}</p>
                 </div>
               )}
@@ -290,6 +309,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved }: { 
             {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
           </button>
           {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
+          {dropped && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{dropped === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
         </div>
       )}
 

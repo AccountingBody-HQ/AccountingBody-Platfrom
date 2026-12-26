@@ -412,6 +412,11 @@ describe('FINDINGS NZZZZZZP and L871: a tax course needs no "valid as at" date, 
     expect(isCompiled(lesson)).toBe(true)
     if (isCompiled(lesson)) expect(lesson.text).toContain('"validAsAt" must be "2026-04-06"')
     if (isCompiled(design)) expect(design.text).not.toContain('"valid as at" date in the brief')
+    // MH4: a design brief that carries a date is refused, for a tax course and for any other.
+    for (const subject of ['taxation', COURSE_DESIGN_BRIEF.subject] as const) {
+      const dated = compilePrompt({ ...COURSE_DESIGN_BRIEF, subject, validAsAt: '2026-04-06' })
+      expect([subject, isCompiled(dated), JSON.stringify(dated).includes('A course design takes no \\"valid as at\\" date: only its lessons state rates and thresholds.')]).toEqual([subject, false, true])
+    }
     const { validAsAt: _date, ...note } = { validAsAt: '', ...STUDY_NOTE_BRIEF, subject: 'taxation' as const }
     void _date
     const refused = compilePrompt(note)

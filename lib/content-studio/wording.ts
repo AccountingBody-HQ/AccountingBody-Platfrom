@@ -105,6 +105,12 @@ export const WORDING = {
   leaveGo: 'Leave',
   replaceUnsaved: 'Open something else here? Anything on this page that you have not saved will be lost.',
   replaceGo: 'Discard and continue',
+  // MH4: read out after a tab's name when that tab is not open (the eye sees a dot).
+  tabHolds: 'holds unsaved work',
+  tabMessage: 'has a message',
+  // MH4: shown after a change of a choice took away a result made from the old choices.
+  checkDropped: 'The choices changed, so the result made from the old ones was taken away.',
+  checkDroppedKept: 'The choices changed, so the result made from the old ones was taken away. Your text in the paste box is kept: check it again.',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
   emptySubjectsTitle: 'Empty mock-exam subjects',
@@ -334,7 +340,7 @@ export const WORDING = {
   voiceHelp: 'For the pilot, try more than one voice and choose by ear.',
   copyProduction: 'Copy production prompt',
   listenFirst: 'Before you publish, listen to the whole video once: Claude cannot hear it.',
-  videoNothingSaved: 'Nothing is saved on the site. The script stays on this screen until you leave the tab.',
+  videoNothingSaved: 'Nothing is saved on the site. The script stays here until you leave the Content Studio or reload the page.',
 } as const
 
 /** The module label when a note has no ETICPA module. */

@@ -8,9 +8,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Compass, Sparkles } from 'lucide-react'
 import StudioTools from '@/components/content-studio/StudioTools'
-import LeaveQuestion from '@/components/content-studio/LeaveQuestion'
+import { useAsk } from '@/components/content-studio/useAsk'
 import LessonsStage from './LessonsStage'
-import { WORDING } from '@/lib/content-studio/wording'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
@@ -32,7 +31,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const [detail, setDetail] = useState<CourseDetail | null>(null)
   const [form, setForm] = useState<PlanForm>(EMPTY_FORM)
   const [busy, setBusy] = useState<Busy>(null)
-  const [replace, setReplace] = useState<{ run: () => void } | null>(null)
   const [message, setMessage] = useState<Message>(null)
   const [confirming, setConfirming] = useState<null | 'delete' | 'approve' | 'replace'>(null)
   // The second way: the prompt shown to copy, and the outside AI's answer as it is typed or pasted.
@@ -395,8 +393,9 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const blocked = unsaved || detail?.unusable === true
   // MH3: everything on this page that leaving or opening another course would lose (the plan's own `unsaved` is the plan only).
   // A new plan counts only while its form is on the page; a sources search that is running is paid for.
-  const holds = unsaved || (detail === null && selected === 'new' && formChanged(form, EMPTY_FORM)) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '') || busy === 'finding' || lessonsHeld
-  const orAsk = (run: () => void) => { if (holds) setReplace({ run }); else run() }
+  const holds = unsaved || (detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== '')) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '') || busy === 'finding' || lessonsHeld
+  // MH4: ONE question at a time for the whole page (the tool row's and the in-page one); forgotten when nothing is held any more.
+  const { orAsk, askLeave, question } = useAsk(holds)
   const locked = busy !== null
   const view = detail?.design?.view ?? null
 
@@ -410,8 +409,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
 
   return (
     <div className="p-8 max-w-5xl">
-      <StudioTools base={toolsBase} current="course-planner" unsaved={holds} />
-      {replace !== null && holds && <LeaveQuestion text={WORDING.replaceUnsaved} go={WORDING.replaceGo} onStay={() => setReplace(null)} onLeave={() => { const run = replace.run; setReplace(null); run() }} />}
+      <StudioTools base={toolsBase} current="course-planner" unsaved={holds} ask={askLeave} />
+      {question}
       <div className="flex items-center gap-3 mb-2">
         <Compass size={20} style={C.gold} />
         <h2 className="text-xl font-bold text-white">{W.pageTitle}</h2>
@@ -430,7 +429,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       <div className={CARD} style={C.card}>
         <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
           <h2 className={HEADING}>{W.listTitle}</h2>
-          <button type="button" className={BUTTON} style={C.active} disabled={locked} onClick={() => orAsk(startNew)}>{W.newCourse}</button>
+          <button type="button" className={BUTTON} style={C.active} disabled={locked} onClick={e => orAsk(startNew, e.currentTarget)}>{W.newCourse}</button>
         </div>
         {courses === null && <p className="text-xs" style={C.muted}>{W.listLoading}</p>}
         {courses !== null && courses.length === 0 && <p className="text-xs" style={C.muted}>{W.listEmpty}</p>}
@@ -442,7 +441,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
                   <p className="text-sm font-semibold text-white break-words">{course.title}</p>
                   <p className="text-xs mt-1" style={C.muted}>{course.updatedAt !== '' ? W.changedOn(course.updatedAt) : course.slug}</p>
                 </div>
-                <button type="button" className={BUTTON} style={C.idle} disabled={locked || course.id === selected} onClick={() => orAsk(() => void open(course.id))}>{W.openCourse}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={locked || course.id === selected} onClick={e => orAsk(() => void open(course.id), e.currentTarget)}>{W.openCourse}</button>
               </li>
             ))}
           </ul>
@@ -565,7 +564,10 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
           </div>
           {proposals !== null && (
             <div className="mt-4">
-              <h3 className={`${HEADING} mb-1`}>{W.proposalsTitle}</h3>
+              <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
+                <h3 className={HEADING}>{W.proposalsTitle}</h3>
+                <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={() => setProposals(null)}>{W.proposalsDismiss}</button>
+              </div>
               {proposals.length === 0
                 ? <p className="text-xs" style={C.muted}>{W.proposalsEmpty}</p>
                 : (

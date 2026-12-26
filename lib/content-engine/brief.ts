@@ -188,6 +188,9 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
     fail('courseSize', 'A course design needs a course size.')
   }
   if (isDesign && 'source' in value) fail('source', 'A course design takes no source note: it is planned from the topic.')
+  // MH4: a design states no rate and no threshold, its prompt asks for no date and its gate wants none; a brief that
+  // carries one would compile and then be held to it. Refused here, so the three agree.
+  if (isDesign && 'validAsAt' in value) fail('validAsAt', 'A course design takes no "valid as at" date: only its lessons state rates and thresholds.')
   if (isDesign && 'relatedNotes' in value) fail('relatedNotes', 'A course design takes no related notes: it holds no link.')
 
   // The course system (A2): a course lesson is written for its place in a designed course.

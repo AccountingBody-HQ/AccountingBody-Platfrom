@@ -5,7 +5,7 @@
 // WORDING; every content text is plain React text (the preview is built from
 // the blocks as elements, never from HTML). State lives in memory only.
 import { useEffect, useState } from 'react'
-import { holdsWork, isRunning } from './leave'
+import { droppedLine, holdsWork, isRunning, type Dropped } from './leave'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
@@ -42,7 +42,7 @@ type Busy = null | 'checking' | 'generating' | 'shortening' | 'publishing'
 /** How long the form must be still before its prompt is asked for. */
 const PROMPT_WAIT_MS = 400
 
-export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsaved }: { apiBase: string; subjectsUrl: string; presetModule?: string; onUnsaved?: (held: boolean) => void }) {
+export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsaved, onSays }: { apiBase: string; subjectsUrl: string; presetModule?: string; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void }) {
   // S-1d (D450): subjects added in the admin Subjects list follow today's ten.
   const subjects = useSubjectsList(subjectsUrl)
   const [form, setForm] = useState<NoteForm>(() =>
@@ -59,12 +59,13 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
   const [published, setPublished] = useState<{ contentId: string; path: string; owner: OwnerId } | null>(null)
   // D417: true when the answer shown is the AI's shortened second answer.
   const [shortened, setShortened] = useState(false)
+  const [dropped, setDropped] = useState<Dropped>(null)
 
-  /** Any change of the choices clears what was made from the old ones. */
+  /** Any change of the choices clears what was made from the old ones. MH4: never the text in the paste box (it is the owner's own); one line says a result was taken away. */
   const change = (patch: Partial<NoteForm>) => {
     setForm(f => ({ ...f, ...patch }))
     setPrompt(null)
-    setAnswer('')
+    setDropped(droppedLine(result !== null || checked !== null, answer, dropped))
     setResult(null)
     setChecked(null)
     setShowPreview(false)
@@ -130,6 +131,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
     const checkedResult = (await res.json()) as NoteCheckResult
     setResult(checkedResult)
     setChecked(from)
+    setDropped(null)
     setShowPreview(false)
     setPublished(null)
     return checkedResult
@@ -156,6 +158,8 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
     if (!prompt) return
     setMessage(null)
     setResult(null)
+    setChecked(null)
+    setDropped(null)
     setShortened(false)
     setBusy('generating')
     try {
@@ -221,6 +225,9 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
   // MH3: tell the Studio whether leaving would lose anything here.
   const held = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })
   useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])
+  // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
+  const says = message !== null || published !== null
+  useEffect(() => { onSays?.(says) }, [says, onSays])
 
   return (
     <>
@@ -337,6 +344,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
           {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
         </button>
         {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
+        {dropped && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{dropped === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
       </div>
 
       {result && lines && (

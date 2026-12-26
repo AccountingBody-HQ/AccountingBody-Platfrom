@@ -18,7 +18,7 @@ import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
 const FACEBOOK_PAGE = 'https://www.facebook.com/profile.php?id=1221866157684247'
 const LINKEDIN = 'https://www.linkedin.com'
 
-export default function SocialPoster({ socialUrl, apiBase, onUnsaved }: { socialUrl: string; apiBase: string; onUnsaved?: (held: boolean) => void }) {
+export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, ask }: { socialUrl: string; apiBase: string; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: (run: () => void, from?: HTMLElement | null) => void }) {
   const [contentId, setContentId] = useState('')
   const [contentType, setContentType] = useState<'article' | 'pq' | null>(null)
   const [contentTitle, setContentTitle] = useState<string | null>(null)
@@ -112,6 +112,11 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved }: { social
   // MH3: tell the Studio whether leaving would lose anything here.
   const held = holdsWork({ answer: posted ? '' : caption, running: generating || posting })
   useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])
+  // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
+  const says = error !== null || idError !== null || posted
+  useEffect(() => { onSays?.(says) }, [says, onSays])
+  // MH4: a press that would replace work this tool holds asks first, through the Studio's ONE question.
+  const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }
 
   return (
     <div className={CARD} style={C.card}>
@@ -127,17 +132,17 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved }: { social
             value={contentId}
             maxLength={300}
             onKeyDown={e => { if (e.key === 'Enter' && !finder.searching && contentId.trim() !== '') void findContent() }}
-            onChange={e => {
+            onChange={e => { const typedNow = e.target.value; orAsk(() => {
               finder.clear()
               setChosen(null)
-              setContentId(e.target.value)
+              setContentId(typedNow)
               setIdError(null)
               setCaption('')
               setPosted(false)
               setError(null)
               setContentType(null)
               setContentTitle(null)
-            }}
+            }, e.currentTarget) }}
             placeholder={WORDING.socialIdPlaceholder}
             aria-label={WORDING.socialHelp}
             className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`}
@@ -148,7 +153,7 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved }: { social
           </button>
           {contentId.trim() !== '' && (
             <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={generating || posting}
-              onClick={() => { finder.clear(); setChosen(null); setContentId(''); setIdError(null); setCaption(''); setPosted(false); setError(null); setContentType(null); setContentTitle(null) }}>{WORDING.planSearchClear}</button>
+              onClick={e => orAsk(() => { finder.clear(); setChosen(null); setContentId(''); setIdError(null); setCaption(''); setPosted(false); setError(null); setContentType(null); setContentTitle(null) }, e.currentTarget)}>{WORDING.planSearchClear}</button>
           )}
         </div>
         {chosen && <p className="text-xs" style={C.successText}>{chosen}</p>}
@@ -219,7 +224,7 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved }: { social
                   ? <><Loader2 size={15} className="animate-spin" /> {WORDING.socialPosting}</>
                   : <><Share2 size={15} /> {WORDING.socialPost}</>}
               </button>
-              <button type="button" onClick={() => { setCaption(''); setPosted(false); setError(null) }} disabled={generating} className={BUTTON} style={C.idle}>
+              <button type="button" onClick={e => orAsk(() => { setCaption(''); setPosted(false); setError(null) }, e.currentTarget)} disabled={generating} className={BUTTON} style={C.idle}>
                 <RefreshCw size={13} /> {WORDING.socialRegenerate}
               </button>
             </div>

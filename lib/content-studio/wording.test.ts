@@ -6,7 +6,9 @@ import { SCRIPT_LAYOUTS, VIDEO_LENGTH_IDS } from '@/lib/content-engine'
 import { VIDEO_VOICE_IDS } from './video'
 
 // The owner's approved texts (D379, D370, D384), copied here character for character; with them the adviser's own
-// labels of the hub (D1048: toolsLabel, leaveUnsaved), which the owner sees after the release (D1037).
+// texts of the hub, which the owner sees after the release and has not approved one by one (D1037): toolsLabel,
+// the two questions (leaveUnsaved, leaveStay, leaveGo, replaceUnsaved, replaceGo) and MH4's tabHolds, tabMessage,
+// checkDropped and checkDroppedKept.
 const APPROVED: Record<string, string> = {
   menuLabel: 'Content Studio',
   // MH2 (the owner's yes of 26 Dec 2026, D1070): the menu line and the intro name courses.
@@ -19,6 +21,10 @@ const APPROVED: Record<string, string> = {
   leaveStay: 'Stay on this page',
   leaveGo: 'Leave',
   replaceUnsaved: 'Open something else here? Anything on this page that you have not saved will be lost.',
+  tabHolds: 'holds unsaved work',
+  tabMessage: 'has a message',
+  checkDropped: 'The choices changed, so the result made from the old ones was taken away.',
+  checkDroppedKept: 'The choices changed, so the result made from the old ones was taken away. Your text in the paste box is kept: check it again.',
   replaceGo: 'Discard and continue',
   // D384 changed the intro when the notes tab came, E4b-2 when the explainer tab came (approved by picture)
   // MV-1 (D427, approved by picture): the intro names the video lessons too
@@ -201,7 +207,7 @@ const NEW: Record<string, string> = {
   voiceHelp: 'For the pilot, try more than one voice and choose by ear.',
   copyProduction: 'Copy production prompt',
   listenFirst: 'Before you publish, listen to the whole video once: Claude cannot hear it.',
-  videoNothingSaved: 'Nothing is saved on the site. The script stays on this screen until you leave the tab.',
+  videoNothingSaved: 'Nothing is saved on the site. The script stays here until you leave the Content Studio or reload the page.',
   // P-1: the Plan tab's search and layout
   planSearchLabel: 'Search the plan',
   planSearchPlaceholder: 'Study note title or ID (AB-ART-…)',
@@ -229,7 +235,7 @@ const NEW_FUNCTIONS = ['questionLabel', 'setHome', 'setFound', 'explaining', 'ex
   'noteLevelTagged']
 
 describe('the Content Studio wording', () => {
-  it('holds every approved text exactly', () => {
+  it('holds every approved text, and every text of the hub written by the adviser, exactly', () => {
     for (const [key, text] of Object.entries(APPROVED)) expect([key, WORDING[key as keyof typeof WORDING]]).toEqual([key, text])
   })
 

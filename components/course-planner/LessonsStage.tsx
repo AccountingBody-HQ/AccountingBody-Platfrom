@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, BookOpen, CheckCircle2, Sparkles } from 'lucide-react'
 import NotePreview from '@/components/content-studio/NotePreview'
+import { QuestionBox } from '@/components/content-studio/LeaveQuestion'
 import { holdsWork } from '@/components/content-studio/leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
@@ -58,6 +59,8 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
     void load().then(() => setBusy(null))
   }, [approved, courseId, load])
 
+  // MH4: the button that raised the question of the three discarding acts; the focus goes back to it (QuestionBox).
+  const pressed = useRef<HTMLButtonElement | null>(null)
   // MH3's ONE rule: a pasted answer that is not blank, or a lesson that is being written, is work that leaving would lose.
   const held = holdsWork({ answer: outside?.answer, running: busy === 'writing' })
   useEffect(() => { onHeld(held) }, [held, onHeld])
@@ -313,20 +316,20 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
           {last && !making && (
             <div className="mt-6 flex flex-col gap-3">
               <div className="flex items-center gap-2 flex-wrap">
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => setConfirming('again')}>{W.writeAgain}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => setConfirming('remove')}>{W.removeLast}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => setConfirming('clear')}>{W.clearAll}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => { pressed.current = e.currentTarget; setConfirming('again') }}>{W.writeAgain}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => { pressed.current = e.currentTarget; setConfirming('remove') }}>{W.removeLast}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => { pressed.current = e.currentTarget; setConfirming('clear') }}>{W.clearAll}</button>
               </div>
               {confirming !== null && (
-                <div role="alertdialog" aria-label={confirming === 'again' ? W.againHelp(last.title) : confirming === 'remove' ? W.removeHelp(last.title) : W.clearHelp(view.written)} className="rounded-xl p-3" style={C.warning}>
-                  <p className="text-xs mb-2 text-white">{confirming === 'again' ? W.againHelp(last.title) : confirming === 'remove' ? W.removeHelp(last.title) : W.clearHelp(view.written)}</p>
+                <QuestionBox key={confirming} small from={pressed.current} onStay={() => setConfirming(null)}
+                  text={confirming === 'again' ? W.againHelp(last.title) : confirming === 'remove' ? W.removeHelp(last.title) : W.clearHelp(view.written)}>
                   <div className="flex items-center gap-2 flex-wrap">
                     <button type="button" autoFocus className={BUTTON} style={C.active} disabled={off} onClick={() => setConfirming(null)}>{W.keepThem}</button>
                     {confirming === 'again' && <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void write(false, true)}>{W.againConfirm}</button>}
                     {confirming === 'remove' && <button type="button" className={BUTTON} style={C.danger} disabled={off} onClick={() => void change(lessonBodies.remove(courseId, last.key), () => W.lessonRemoved)}>{W.removeConfirm}</button>}
                     {confirming === 'clear' && <button type="button" className={BUTTON} style={C.danger} disabled={off} onClick={() => void change(lessonBodies.clear(courseId, view.written), body => W.lessonsCleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.written))}>{W.clearConfirm(view.written)}</button>}
                   </div>
-                </div>
+                </QuestionBox>
               )}
             </div>
           )}

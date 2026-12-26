@@ -15,6 +15,19 @@ export function studioTabOf(value: unknown): StudioTab {
   return typeof value === 'string' && (STUDIO_TABS as readonly string[]).indexOf(value) >= 0 ? (value as StudioTab) : STUDIO_TABS[0]
 }
 
+export type TabMark = 'work' | 'message'
+
+/** The mark on each tab that is NOT open (MH4): its tool holds unsaved work, or it has said something nobody has seen. Work comes first. */
+export function tabMarks(current: StudioToolId, held: Partial<Record<StudioTab, boolean>>, unseen: Partial<Record<StudioTab, boolean>>): Partial<Record<StudioTab, TabMark>> {
+  const marks: Partial<Record<StudioTab, TabMark>> = {}
+  for (const tab of STUDIO_TABS) {
+    if (tab === current) continue
+    if (held[tab]) marks[tab] = 'work'
+    else if (unseen[tab]) marks[tab] = 'message'
+  }
+  return marks
+}
+
 /** Every tool with its label and its address under `base` (the admin area's own path, given by the page). */
 export function studioTools(base: string): StudioTool[] {
   const labels: Record<StudioTab, string> = {

@@ -1019,13 +1019,17 @@ describe('a design: made in steps that the server keeps', () => {
     expect((await send(handleDesign, 'POST', { courseId, action: 'join', job })).json).toMatchObject({ state: 'saved', version: 1 })
   })
 
-  it('MH3: the sentences name every cause that closes a part-made design, and only what is true of the state', () => {
+  it('MH3 and MH4: the sentences name every cause that closes a part-made design, and the two refusals of a whole design share one frame', () => {
     for (const text of [W.planChanged, W.designStale]) expect(text).toContain('the plan, its sources, the writing rules of its subject or level, or the platform itself changed')
     expect(W.designWaiting(2, 3)).toContain('Subjects tool')
     expect(W.joinRefused).toContain('more than twice')
     expect(W.joinRefused).toContain('The problems shown are the ones found last.')
-    expect(W.joinRedoFree).toContain('free of charge')
-    expect(W.joinRedoFree).toContain('which is paid for')
+    // MH4: one frame — what must be made again, then the free way; only the free refusal names the paid way, only the final one says the AI will not be asked.
+    const frame = 'The step that holds those lessons, and every step after it, must be made again; the steps before it are kept. Free: press “Show the prompt for this step” and paste an outside AI’s answer.'
+    expect([W.joinRefused.includes(frame), W.joinRedoFree.includes(frame)]).toEqual([true, true])
+    expect([W.joinRedoFree.endsWith(' Paid: press “Continue the design”.'), W.joinRefused.includes('Paid:')]).toEqual([true, false])
+    expect([W.joinRefused.includes('the platform’s AI will not be asked for this step'), W.joinRedoFree.includes('the platform’s AI was not asked')]).toEqual([true, true])
+    expect(W.joinRedoFree.split('. ').length).toBeLessThanOrEqual(5)
   })
 
   // MB2F: the platform's AI has had its tries, and what is kept (pasted or paid for) is not thrown away.
