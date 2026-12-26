@@ -84,7 +84,7 @@ describe('the rules of the screen, held to its source', () => {
   })
 
   it('each of the three acts that discard a written lesson asks on the page first, "Keep them" first and focused, with the number', () => {
-    expect(STAGE).toContain('role="alertdialog"')
+    expect(STAGE).toContain('<QuestionBox key={confirming} small from={pressed.current} onStay={() => setConfirming(null)}')
     expect(STAGE.indexOf('<button type="button" autoFocus className={BUTTON} style={C.active} disabled={off} onClick={() => setConfirming(null)}>{W.keepThem}</button>')).toBeGreaterThan(0)
     expect(STAGE.indexOf('{W.keepThem}')).toBeLessThan(STAGE.indexOf('{W.againConfirm}'))
     expect(STAGE).toContain('lessonBodies.clear(courseId, view.written)')

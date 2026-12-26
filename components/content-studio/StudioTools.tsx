@@ -4,14 +4,16 @@
 // a link that LEAVES the page: in the Studio such an entry carries an arrow, and when the page says it holds
 // work that is not saved (`unsaved`) the row asks before the link is followed. The question stands ON THE PAGE
 // under the row (MH3), not in the browser's own dialog: it cannot be blocked, and the first button is "stay".
+// MH4: a page that asks questions of its own gives `ask` (useAsk.tsx), and the row hands its question to it, so
+// ONE question stands at a time; without `ask` the row shows its own.
 // All text comes from WORDING. Use this file only from a client screen: it holds state and click handlers.
-import { useState, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Layers } from 'lucide-react'
 import { WORDING } from '@/lib/content-studio/wording'
 import { ADMIN_COLORS } from '@/lib/admin-theme'
 import { BUTTON, C } from './styles'
-import { studioTools, type StudioTab, type StudioToolId } from './tools'
+import { studioTools, type StudioTab, type StudioToolId, type TabMark } from './tools'
 import LeaveQuestion from './LeaveQuestion'
 
 /** True when a plain press on a link should first ask: there is unsaved work, and the press would leave this page (not open a new tab or window). */
@@ -19,14 +21,18 @@ export function asksBeforeLeaving(unsaved: boolean, press: { button: number; met
   return unsaved && press.button === 0 && !press.metaKey && !press.ctrlKey && !press.shiftKey && !press.altKey
 }
 
-export default function StudioTools({ base, current, onTab, unsaved = false }: { base: string; current: StudioToolId; onTab?: (tab: StudioTab) => void; unsaved?: boolean }) {
+export default function StudioTools({ base, current, onTab, unsaved = false, ask, marks }: { base: string; current: StudioToolId; onTab?: (tab: StudioTab) => void; unsaved?: boolean; ask?: (run: () => void, from: HTMLElement) => void; marks?: Partial<Record<StudioTab, TabMark>> }) {
   const tools = studioTools(base)
   const inStudio = tools.some(tool => tool.id === current && tool.tab !== null)
-  const [leaveTo, setLeaveTo] = useState<string | null>(null)
+  const [leaveTo, setLeaveTo] = useState<{ href: string; from: HTMLElement; n: number } | null>(null)
+  // Work that was saved or emptied is no longer asked about: without this the question came back at the next keystroke of new work.
+  useEffect(() => { if (!unsaved) setLeaveTo(null) }, [unsaved])
   const leave = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (!asksBeforeLeaving(unsaved, event)) return
     event.preventDefault()
-    setLeaveTo(href)
+    const from = event.currentTarget
+    if (ask) ask(() => window.location.assign(href), from)
+    else setLeaveTo(was => ({ href, from, n: (was?.n ?? 0) + 1 }))
   }
   const entries = tools.map(tool => {
           const tab = tool.tab
@@ -34,6 +40,8 @@ export default function StudioTools({ base, current, onTab, unsaved = false }: {
           const entry = tab && onTab ? (
             <button key={tool.id} type="button" aria-current={active ? 'page' : undefined} className={BUTTON} style={active ? C.active : C.idle} onClick={() => onTab(tab)}>
               {tool.label}
+              {marks?.[tab] && <span aria-hidden="true">•</span>}
+              {marks?.[tab] && <span className="sr-only">{marks[tab] === 'work' ? WORDING.tabHolds : WORDING.tabMessage}</span>}
             </button>
           ) : (
             <Link key={tool.id} href={tool.href} aria-current={active ? 'page' : undefined} className={BUTTON} style={active ? C.active : C.idle} onClick={active ? undefined : leave(tool.href)}>
@@ -50,7 +58,7 @@ export default function StudioTools({ base, current, onTab, unsaved = false }: {
         <h1 className="text-2xl font-bold text-white">{WORDING.pageTitle}</h1>
       </div>
       {inStudio && <p className="text-sm mb-6" style={C.muted}>{WORDING.pageIntro}</p>}
-      <nav aria-label={WORDING.toolsLabel} className={`flex items-center gap-2 mb-6 flex-wrap${inStudio ? '' : ' mt-4'}`}>
+      <nav aria-label={WORDING.toolsLabel} data-asks-itself="" className={`flex items-center gap-2 mb-6 flex-wrap${inStudio ? '' : ' mt-4'}`}>
         {entries.filter(e => e.own).map(e => e.entry)}
         {/* The course tools stand apart from the Studio's own six, and wrap to the next line together. */}
         <span className="flex items-center gap-2">
@@ -58,7 +66,7 @@ export default function StudioTools({ base, current, onTab, unsaved = false }: {
           {entries.filter(e => !e.own).map(e => e.entry)}
         </span>
       </nav>
-      {leaveTo !== null && unsaved && <LeaveQuestion onStay={() => setLeaveTo(null)} onLeave={() => window.location.assign(leaveTo)} />}
+      {leaveTo !== null && unsaved && <LeaveQuestion key={leaveTo.n} from={leaveTo.from} onStay={() => setLeaveTo(null)} onLeave={() => window.location.assign(leaveTo.href)} />}
     </>
   )
 }

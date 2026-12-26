@@ -6,7 +6,7 @@
 // server; the screen only sends its ID. All text comes from WORDING; every
 // content text is plain React text (never HTML). State lives in memory only.
 import { useEffect, useState } from 'react'
-import { holdsWork, isRunning } from './leave'
+import { droppedLine, holdsWork, isRunning, type Dropped } from './leave'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
@@ -55,8 +55,9 @@ function QuestionBox({ q }: { q: ExplainQuestion }) {
   )
 }
 
-export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void }) {
+export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSays, ask }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: (run: () => void, from?: HTMLElement | null) => void }) {
   const [typed, setTyped] = useState('')
+  const [dropped, setDropped] = useState<Dropped>(null)
   const [matches, setMatches] = useState<{ contentId: string; title: string }[] | null>(null)
   const [set, setSet] = useState<ExplainSet | null>(null)
   const [setError, setSetError] = useState<string | null>(null)
@@ -82,6 +83,15 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { 
     setShowPreview(false)
     setMessage(null)
     setCopyState('idle')
+    setDropped(null)
+  }
+  /** MH4: a change of a CHOICE keeps the text in the paste box (it is the owner's own); only what was made from the old choices goes, and one line says so. */
+  const choiceChanged = () => {
+    const kept = answer
+    const line = droppedLine(result !== null || checked !== null, kept, dropped)
+    clearMade()
+    setAnswer(kept)
+    setDropped(line)
   }
 
   const question = set && questionId ? set.questions.find(q => q.id === questionId) ?? null : null
@@ -166,6 +176,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { 
     }
     setResult((await res.json()) as ExplainCheckResult)
     setChecked(from)
+    setDropped(null)
     setShowPreview(false)
   }
 
@@ -189,6 +200,8 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { 
     if (!prompt || !choices) return
     setMessage(null)
     setResult(null)
+    setChecked(null)
+    setDropped(null)
     setBusy('generating')
     try {
       const res = await adminFetch(`${apiBase}/generate`, jsonPost(explainBodies.generate(choices)))
@@ -240,6 +253,11 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { 
   // MH3: tell the Studio whether leaving would lose anything here.
   const held = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })
   useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])
+  // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
+  const says = message !== null || setError !== null || published !== null
+  useEffect(() => { onSays?.(says) }, [says, onSays])
+  // MH4: a press that would replace work this tool holds asks first, through the Studio's ONE question.
+  const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }
 
   return (
     <>
@@ -249,19 +267,19 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { 
         <div className="flex items-center gap-2 mb-3 flex-wrap sm:flex-nowrap">
           <input id="cs-x-set" aria-describedby="cs-x-set-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={typed} maxLength={300}
             onChange={e => { setMatches(null); setTyped(e.target.value) }}
-            onKeyDown={e => { if (e.key === 'Enter' && busy === null) void findSet(typed) }} />
-          <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || typed.trim() === ''} onClick={() => void findSet(typed)}>
+            onKeyDown={e => { if (e.key === 'Enter' && busy === null) { e.preventDefault(); orAsk(() => void findSet(typed), e.currentTarget) } }} />
+          <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || typed.trim() === ''} onClick={e => orAsk(() => void findSet(typed), e.currentTarget)}>
             {busy === 'finding' ? WORDING.finding : WORDING.findSet}
           </button>
           {typed.trim() !== '' && (
             <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={busy !== null}
-              onClick={() => { setMatches(null); setSetError(null); setTyped(''); clearMade(); setQuestionId(null); setSet(null); setPublished(null) }}>{WORDING.planSearchClear}</button>
+              onClick={e => orAsk(() => { setMatches(null); setSetError(null); setTyped(''); clearMade(); setQuestionId(null); setSet(null); setPublished(null) }, e.currentTarget)}>{WORDING.planSearchClear}</button>
           )}
         </div>
         {setError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{setError}</p>}
         {matches && (
           <MatchList matches={matches} more={false} disabled={busy !== null}
-            onPick={m => { setTyped(m.contentId); void findSet(m.contentId) }} />
+            onPick={m => orAsk(() => { setTyped(m.contentId); void findSet(m.contentId) })} />
         )}
         {set && <p className="text-xs" style={C.successText}>{WORDING.setFound(set.title, set.home)}</p>}
       </div>
@@ -288,7 +306,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { 
                     <span className="text-xs" style={C.muted}>{WORDING.notSuitable}</span>
                   ) : (
                     <button type="button" className={BUTTON} style={q.id === questionId ? C.active : C.idle}
-                      disabled={busy !== null || !canExplain(set, q)} aria-pressed={q.id === questionId} onClick={() => choose(q)}>
+                      disabled={busy !== null || !canExplain(set, q)} aria-pressed={q.id === questionId} onClick={e => { if (q.id !== questionId) orAsk(() => choose(q), e.currentTarget) }}>
                       {WORDING.explainThis}
                     </button>
                   )}
@@ -306,7 +324,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { 
             <div>
               <label htmlFor="cs-x-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
               <select id="cs-x-level" aria-describedby="cs-x-level-help" className={FIELD} style={C.input} value={level}
-                onChange={e => { setLevel(e.target.value as LevelId); clearMade() }}>
+                onChange={e => { setLevel(e.target.value as LevelId); choiceChanged() }}>
                 {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>
               <p id="cs-x-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.explainerLevelHelp}</p>
@@ -315,7 +333,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { 
               <div>
                 <label htmlFor="cs-x-date" className={`${HEADING} block mb-1`}>{WORDING.validAsAtLabel}</label>
                 <input id="cs-x-date" type="date" aria-describedby="cs-x-date-help" className={FIELD} style={C.input} value={validAsAt}
-                  onChange={e => { setValidAsAt(e.target.value); clearMade() }} />
+                  onChange={e => { setValidAsAt(e.target.value); choiceChanged() }} />
                 <p id="cs-x-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.explainerDateHelp}</p>
               </div>
             )}
@@ -350,6 +368,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { 
             {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
           </button>
           {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
+          {dropped && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{dropped === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
         </div>
       )}
 

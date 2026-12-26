@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { WORDING } from '@/lib/content-studio/wording'
-import { STUDIO_TABS, studioTabOf, studioTools } from './tools'
+import { STUDIO_TABS, studioTabOf, studioTools, tabMarks } from './tools'
 
 // The hub (D1048) in the owner's order (D1051): Plan, Make practice questions, Make notes and guides,
 // Explain a question, Video and podcast, Social posting, Course Planner, Course Factory.
@@ -31,5 +31,11 @@ describe('the Content Studio\'s tools', () => {
       const query = new URL(tool.href, 'https://example.org').searchParams.get('tool')
       expect(studioTabOf(query ?? undefined)).toBe(tool.tab)
     }
+  })
+  it('MH4: a tab that is not open carries a mark for unsaved work, else for a message nobody has seen; the open tab carries none', () => {
+    expect(tabMarks('plan', {}, {})).toEqual({})
+    expect(tabMarks('plan', { notes: true, video: false }, { video: true, social: true })).toEqual({ notes: 'work', video: 'message', social: 'message' })
+    expect(tabMarks('notes', { notes: true, make: true }, { notes: true, make: true })).toEqual({ make: 'work' })
+    expect(tabMarks('course-planner', { social: true }, {})).toEqual({ social: 'work' })
   })
 })

@@ -62,11 +62,12 @@ describe('E5-1: the old content tools are removed (D414, D415)', () => {
     for (const [href, label] of entries) expect([href, new RegExp(`'${href}': +'${label}',`).test(names)]).toEqual([href, true])
   })
 
-  it('the Course Factory page tells the tool row when a course is being assembled', () => {
+  it('the Course Factory page tells the tool row when its form differs from the form as opened, loaded or last saved', () => {
     const page = read('app', A, 'course-factory', 'page.tsx')
-    expect(page).toContain(`<StudioTools base="/${A}" current="course-factory" unsaved={unsaved} />`)
-    // MH3: unsaved = the form differs from the form as opened, loaded or last saved; in-page controls ask on the page.
-    for (const part of ['const formNow = JSON.stringify([title, description, level, status, isFeatured, showOnSites, canonical, chapters])', 'const unsaved = formNow !== formSaved', 'useEffect(() => { setFormSaved(formNowRef.current) }, [snapshot])', 'onClick={() => orAsk(handleStartNewCourse)}', 'onClick={() => orAsk(() => void handleLoadCourse(c.slug))}', '{replace !== null && unsaved && <LeaveQuestion text={WORDING.replaceUnsaved} go={WORDING.replaceGo}']) expect([part, page.includes(part)]).toEqual([part, true])
+    expect(page).toContain(`<StudioTools base="/${A}" current="course-factory" unsaved={unsaved} ask={askLeave} />\n      {question}\n`)
+    // MH3: unsaved = the form differs from the form as opened, loaded or last saved. The two in-page controls that
+    // replace the form (start a new course, load another) ask on the page; the delete still asks in the browser's dialog.
+    for (const part of ['const formNow = JSON.stringify([title, description, level, status, isFeatured, showOnSites, canonical, chapters])', 'const unsaved = formNow !== formSaved', 'useEffect(() => { setFormSaved(formNowRef.current) }, [snapshot])', 'onClick={e => orAsk(handleStartNewCourse, e.currentTarget)}', 'onClick={e => orAsk(() => void handleLoadCourse(c.slug), e.currentTarget)}', 'const { orAsk, askLeave, question } = useAsk(unsaved)\n']) expect([part, page.includes(part)]).toEqual([part, true])
     expect(page.split('setSnapshot(n => n + 1)').length - 1).toBe(2)
     expect(page).not.toContain('Start a new course? The form will be cleared.')
   })

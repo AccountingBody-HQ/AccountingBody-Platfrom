@@ -10,8 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Factory } from 'lucide-react'
 import StudioTools from '@/components/content-studio/StudioTools'
-import LeaveQuestion from '@/components/content-studio/LeaveQuestion'
-import { WORDING } from '@/lib/content-studio/wording'
+import { useAsk } from '@/components/content-studio/useAsk'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 
 // ── Style constants ───────────────────────────────────────────────────────────
@@ -164,8 +163,8 @@ export default function CourseFactoryPage() {
   const [snapshot, setSnapshot] = useState(0)
   useEffect(() => { setFormSaved(formNowRef.current) }, [snapshot])
   const unsaved = formNow !== formSaved
-  const [replace, setReplace] = useState<{ run: () => void } | null>(null)
-  const orAsk = (run: () => void) => { if (unsaved) setReplace({ run }); else run() }
+  // MH4: ONE question at a time for the whole page (the tool row's and the in-page one); forgotten when nothing is unsaved any more.
+  const { orAsk, askLeave, question } = useAsk(unsaved)
 
   async function handleFetch() {
     if (!idInput.trim()) return
@@ -483,8 +482,8 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
       <AutoRefresh />
 
       {/* The hub (D1048): the Content Studio's heading and tool row, then this tool's own heading. */}
-      <StudioTools base="/roodber8" current="course-factory" unsaved={unsaved} />
-      {replace !== null && unsaved && <LeaveQuestion text={WORDING.replaceUnsaved} go={WORDING.replaceGo} onStay={() => setReplace(null)} onLeave={() => { const run = replace.run; setReplace(null); run() }} />}
+      <StudioTools base="/roodber8" current="course-factory" unsaved={unsaved} ask={askLeave} />
+      {question}
 
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
@@ -511,7 +510,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
             </div>
             <div className="flex gap-2 flex-wrap">
               <button
-                onClick={() => orAsk(handleStartNewCourse)}
+                onClick={e => orAsk(handleStartNewCourse, e.currentTarget)}
                 className="h-9 px-4 rounded-lg text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                 style={{ ...C.idle, color: '#cbd5e1' }}
               >
@@ -550,7 +549,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
               {!loadingList && courseList.map(c => (
                 <button
                   key={c._id}
-                  onClick={() => orAsk(() => void handleLoadCourse(c.slug))}
+                  onClick={e => orAsk(() => void handleLoadCourse(c.slug), e.currentTarget)}
                   disabled={loadingCourse}
                   className="w-full flex items-center gap-4 px-4 py-3 border-b last:border-0 hover:bg-white/[0.02] transition-colors text-left disabled:opacity-50"
                   style={{ borderColor: '#1a2238' }}
