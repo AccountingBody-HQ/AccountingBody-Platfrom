@@ -4,7 +4,7 @@
 // practice-question maker, the notes and guides maker (NotesMaker.tsx), the question explainer (ExplainMaker.tsx) and social posting (SocialPoster.tsx, D414). All text comes from WORDING; every content text is
 // shown as plain React text. State lives in memory only: a reload starts again.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Layers, ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
+import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { WORDING } from '@/lib/content-studio/wording'
@@ -41,12 +41,14 @@ import SocialPoster from './SocialPoster'
 import NotesMaker from './NotesMaker'
 import UpgradeMaker from './UpgradeMaker'
 import VideoMaker from './VideoMaker'
+import StudioTools from './StudioTools'
+import type { StudioTab } from './tools'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishing'
 
-export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjectsUrl }: { apiBase: string; publishUrl: string; socialUrl: string; subjectsUrl: string }) {
-  const [tab, setTab] = useState<'plan' | 'make' | 'notes' | 'explain' | 'video' | 'social'>('plan')
+export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjectsUrl, toolsBase, initialTab }: { apiBase: string; publishUrl: string; socialUrl: string; subjectsUrl: string; toolsBase: string; initialTab?: StudioTab }) {
+  const [tab, setTab] = useState<StudioTab>(initialTab ?? 'plan')
   const [notesMode, setNotesMode] = useState<'new' | 'upgrade'>('new')
   // QF-4c (D525): qualifications added in the admin Subjects list are levels too.
   const subjects = useSubjectsList(subjectsUrl)
@@ -428,19 +430,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
 
   return (
     <div className="p-8 max-w-5xl">
-      <div className="flex items-center gap-3 mb-2">
-        <Layers size={22} style={C.gold} />
-        <h1 className="text-2xl font-bold text-white">{WORDING.pageTitle}</h1>
-      </div>
-      <p className="text-sm mb-6" style={C.muted}>{WORDING.pageIntro}</p>
-
-      <div className="flex items-center gap-2 mb-6 flex-wrap" role="tablist">
-        {(['plan', 'make', 'notes', 'explain', 'video', 'social'] as const).map(t => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} className={BUTTON} style={tab === t ? C.active : C.idle} onClick={() => setTab(t)}>
-            {t === 'plan' ? WORDING.tabPlan : t === 'make' ? WORDING.tabMake : t === 'notes' ? WORDING.tabNotes : t === 'explain' ? WORDING.tabExplain : t === 'video' ? WORDING.tabVideo : WORDING.tabSocial}
-          </button>
-        ))}
-      </div>
+      <StudioTools base={toolsBase} current={tab} onTab={setTab} />
 
       {tab === 'plan' && (
         <div className={CARD} style={C.card}>

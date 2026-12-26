@@ -10,6 +10,9 @@ const APPROVED: Record<string, string> = {
   menuLabel: 'Content Studio',
   menuSub: 'Plan, make and check content',
   pageTitle: 'Content Studio',
+  tabCoursePlanner: 'Course Planner',
+  tabCourseFactory: 'Course Factory',
+  toolsLabel: 'Content Studio tools',
   // D384 changed the intro when the notes tab came, E4b-2 when the explainer tab came (approved by picture)
   // MV-1 (D427, approved by picture): the intro names the video lessons too
   pageIntro: 'Make practice questions, study notes, guides, question explainers and video lessons. Every output is checked before it is used.',

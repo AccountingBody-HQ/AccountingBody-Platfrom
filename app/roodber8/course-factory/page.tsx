@@ -9,6 +9,7 @@
 import { useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Factory } from 'lucide-react'
+import StudioTools from '@/components/content-studio/StudioTools'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 
 // ── Style constants ───────────────────────────────────────────────────────────
@@ -467,6 +468,9 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
     <div className="p-8 max-w-4xl" style={C.page}>
       <AutoRefresh />
 
+      {/* The hub (D1048): the Content Studio's heading and tool row, then this tool's own heading. */}
+      <StudioTools base="/roodber8" current="course-factory" />
+
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
         <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
@@ -474,7 +478,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
           <Factory size={20} style={{ color: '#C9982A' }} />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-white">Course Factory</h1>
+          <h2 className="text-xl font-bold text-white">Course Factory</h2>
           <p className="text-sm" style={{ color: '#475569' }}>
             Assemble structured courses from existing articles. Publish directly to Supabase.
           </p>

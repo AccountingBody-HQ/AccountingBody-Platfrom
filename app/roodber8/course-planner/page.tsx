@@ -12,6 +12,7 @@ export default async function CoursePlannerPage({ searchParams }: { searchParams
     <CoursePlanner
       apiBase="/api/roodber8/course-planner"
       subjectsUrl="/api/roodber8/subjects"
+      toolsBase="/roodber8"
       initialCourse={typeof course === 'string' && UUID.test(course) ? course : undefined}
     />
   )

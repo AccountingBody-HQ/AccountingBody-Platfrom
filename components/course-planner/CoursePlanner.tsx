@@ -7,6 +7,7 @@
 // keeps the plan, the sources and every step of a design that is being made.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Compass, Sparkles } from 'lucide-react'
+import StudioTools from '@/components/content-studio/StudioTools'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
@@ -20,7 +21,7 @@ type Busy = null | 'loading' | 'saving' | 'deleting' | 'adding' | 'finding' | 'd
 type Message = { tone: 'danger' | 'success'; text: string } | null
 const EMPTY_SOURCE = { title: '', publisher: '', address: '', note: '' }
 
-export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: { apiBase: string; subjectsUrl: string; initialCourse?: string }) {
+export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initialCourse }: { apiBase: string; subjectsUrl: string; toolsBase: string; initialCourse?: string }) {
   const subjects = useSubjectsList(subjectsUrl)
   const [courses, setCourses] = useState<CourseRow[] | null>(null)
   const [selected, setSelected] = useState<string | null>(initialCourse ?? null)
@@ -393,9 +394,10 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
 
   return (
     <div className="p-8 max-w-5xl">
+      <StudioTools base={toolsBase} current="course-planner" />
       <div className="flex items-center gap-3 mb-2">
-        <Compass size={22} style={C.gold} />
-        <h1 className="text-2xl font-bold text-white">{W.pageTitle}</h1>
+        <Compass size={20} style={C.gold} />
+        <h2 className="text-xl font-bold text-white">{W.pageTitle}</h2>
       </div>
       <p className="text-sm mb-6" style={C.muted}>{W.pageIntro}</p>
 

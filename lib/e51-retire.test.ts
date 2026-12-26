@@ -42,7 +42,19 @@ describe('E5-1: the old content tools are removed (D414, D415)', () => {
   })
 
   it('Courses holds the course assembler in the menu', () => {
-    expect(navBlock()).toContain(`label: 'Courses',         sub: 'Assemble, manage and publish courses', alsoActive: '/${A}/course-factory'`)
+    // D1048 (the hub, 25 Dec 2026): the two course tools are reached from the Content Studio, which is lit on their pages; Courses keeps its own page only.
+    expect(navBlock()).toContain(`label: 'Courses',         sub: 'Assemble, manage and publish courses' }`)
+    expect(navBlock()).toContain(`label: 'Content Studio',  sub: 'Plan, make and check content', alsoActive: ['/${A}/course-planner', '/${A}/course-factory'] }`)
+    expect(navBlock()).not.toContain(`label: 'Course Planner'`)
+  })
+
+  it('the header bar names the page of every menu entry', () => {
+    const shell = read('app', A, 'AdminShell.tsx')
+    const names = shell.slice(shell.indexOf('const map: Record<string, string> = {'), shell.indexOf('if (map[pathname])'))
+    const entries = Array.from(navBlock().matchAll(/href: '([^']+)',.*? label: '([^']+)'/g), m => [m[1], m[2]])
+    expect(entries.length).toBe(navBlock().split('href: ').length - 1)
+    expect(entries.length).toBeGreaterThan(15)
+    for (const [href, label] of entries) expect([href, new RegExp(`'${href}': +'${label}',`).test(names)]).toEqual([href, true])
   })
 
   it('no admin screen links to a removed tool', () => {

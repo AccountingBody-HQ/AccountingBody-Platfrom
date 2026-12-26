@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard, Inbox, Users, Briefcase, Building2,
   Settings, LogOut, ExternalLink,
-  ChevronRight, BookOpen, FileText, Server, ArchiveRestore, UserSearch, Layers, Library, GraduationCap, Compass
+  ChevronRight, BookOpen, FileText, Server, ArchiveRestore, UserSearch, Layers, Library, GraduationCap
 } from 'lucide-react'
 
 // Sanity Studio nav entry removed — Sanity CMS is fully decommissioned (replaced by Supabase).
@@ -19,13 +19,12 @@ const NAV = [
   { href: '/roodber8/providers',       exact: false, icon: Server,          label: 'Providers',       sub: 'Job data sources & pipeline' },
   { href: '/roodber8/candidates',      exact: false, icon: Users,           label: 'Candidates',      sub: 'Candidate registrations'   },
   { href: '/roodber8/employers',        exact: false, icon: Building2,        label: 'Employers',       sub: 'Employer briefs'           },
-  { href: '/roodber8/content-studio',   exact: false, icon: Layers,          label: 'Content Studio',  sub: 'Plan, make and check content' },
+  { href: '/roodber8/content-studio',   exact: false, icon: Layers,          label: 'Content Studio',  sub: 'Plan, make and check content', alsoActive: ['/roodber8/course-planner', '/roodber8/course-factory'] },
   { href: '/roodber8/questions',        exact: false, icon: BookOpen,        label: 'Questions',       sub: 'Manage and publish question sets' },
   { href: '/roodber8/articles',        exact: false, icon: FileText,        label: 'Articles',        sub: 'Manage and import content' },
   { href: '/roodber8/subjects',        exact: false, icon: Library,         label: 'Subjects',        sub: 'Study subjects and qualifications' },
   { href: '/roodber8/scholarships',    exact: false, icon: GraduationCap,   label: 'Scholarships',    sub: 'Scholarship directory listings' },
-  { href: '/roodber8/courses',          exact: false, icon: BookOpen,        label: 'Courses',         sub: 'Assemble, manage and publish courses', alsoActive: '/roodber8/course-factory' },
-  { href: '/roodber8/course-planner',   exact: false, icon: Compass,         label: 'Course Planner',  sub: 'Plan, source and design a course' },
+  { href: '/roodber8/courses',          exact: false, icon: BookOpen,        label: 'Courses',         sub: 'Assemble, manage and publish courses' },
   { href: '/roodber8/ab-press',         exact: false, icon: BookOpen,        label: 'AB Press',        sub: 'Generate KDP-ready books'    },
   { href: '/roodber8/recycle-bin',     exact: false, icon: ArchiveRestore,  label: 'Recycle bin',     sub: 'Restore deleted items'     },
   { href: '/roodber8/personal-data',   exact: false, icon: UserSearch,      label: 'Personal data',   sub: 'Find, export or erase one person' },
@@ -50,6 +49,7 @@ function getBreadcrumb(pathname: string) {
     '/roodber8/providers/new':      'Add Provider',
     '/roodber8/candidates':         'Candidates',
     '/roodber8/employers':          'Employers',
+    '/roodber8/content-studio':     'Content Studio',
     '/roodber8/questions':          'Questions',
     '/roodber8/questions/import':   'Import',
     '/roodber8/articles':           'Articles',
@@ -62,6 +62,7 @@ function getBreadcrumb(pathname: string) {
     '/roodber8/ab-press':           'AB Press',
     '/roodber8/recycle-bin':        'Recycle bin',
     '/roodber8/personal-data':      'Personal data',
+    '/roodber8/settings':           'Settings',
   }
   if (map[pathname]) return map[pathname]
 
@@ -126,8 +127,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Nav */}
         <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
           {NAV.map(item => {
-            // D414: the course assembler (Course Factory) belongs to Courses in the menu.
-            const active = isActive(pathname, item.href, item.exact) || (item.alsoActive ? isActive(pathname, item.alsoActive, false) : false)
+            // D1048 (the hub): the two course tools are reached from the Content Studio, which is lit on their pages too.
+            const active = isActive(pathname, item.href, item.exact) || (item.alsoActive ?? []).some(also => isActive(pathname, also, false))
             return (
               <Link key={item.href} href={item.href} target={item.href.startsWith("https://") ? "_blank" : undefined} rel={item.href.startsWith("https://") ? "noopener noreferrer" : undefined}
                 className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all relative"
