@@ -5,6 +5,7 @@
 // WORDING; every content text is plain React text (the preview is built from
 // the blocks as elements, never from HTML). State lives in memory only.
 import { useEffect, useState } from 'react'
+import { holdsWork, isRunning } from './leave'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
@@ -41,7 +42,7 @@ type Busy = null | 'checking' | 'generating' | 'shortening' | 'publishing'
 /** How long the form must be still before its prompt is asked for. */
 const PROMPT_WAIT_MS = 400
 
-export default function NotesMaker({ apiBase, subjectsUrl, presetModule }: { apiBase: string; subjectsUrl: string; presetModule?: string }) {
+export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsaved }: { apiBase: string; subjectsUrl: string; presetModule?: string; onUnsaved?: (held: boolean) => void }) {
   // S-1d (D450): subjects added in the admin Subjects list follow today's ten.
   const subjects = useSubjectsList(subjectsUrl)
   const [form, setForm] = useState<NoteForm>(() =>
@@ -205,6 +206,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule }: { api
       setPublished(done)
       setResult(null)
       setChecked(null)
+      setAnswer('')
       setShowPreview(false)
     } catch {
       setMessage(WORDING.somethingWrong)
@@ -215,6 +217,10 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule }: { api
 
   const guide = isGuide(form.type)
   const lines = result ? cardLines(result.card) : null
+
+  // MH3: tell the Studio whether leaving would lose anything here.
+  const held = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })
+  useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])
 
   return (
     <>

@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { LEVEL_OPTIONS, WORDING } from '@/lib/content-studio/wording'
 import ContentStudio from './ContentStudio'
+import LeaveQuestion from './LeaveQuestion'
 import StudioTools, { asksBeforeLeaving } from './StudioTools'
 import ExplainMaker from './ExplainMaker'
 import NotesMaker from './NotesMaker'
@@ -66,9 +67,11 @@ function strayTexts(file: ts.SourceFile): string[] {
   return found
 }
 
+const SCREEN_FILES_FOR_LEAVE = ['StudioTools.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx']
+
 describe('the Content Studio screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'StudioTools.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'explain-view.ts', 'notes-view.ts', 'styles.ts', 'tools.ts', 'upgrade-view.ts', 'video-view.ts', 'view.ts'])
+    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'LeaveQuestion.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'StudioTools.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'explain-view.ts', 'leave.ts', 'notes-view.ts', 'styles.ts', 'tools.ts', 'upgrade-view.ts', 'video-view.ts', 'view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -194,18 +197,35 @@ describe('the Content Studio screen source', () => {
     expect(asksBeforeLeaving(false, plain)).toBe(false)
     for (const other of [{ button: 1 }, { metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }]) expect(asksBeforeLeaving(true, { ...plain, ...other })).toBe(false)
     const row = readFileSync(path.join(FOLDER, 'StudioTools.tsx'), 'utf8')
-    expect(row).toContain('if (asksBeforeLeaving(unsaved, event) && !window.confirm(WORDING.leaveUnsaved)) event.preventDefault()')
-    expect(row).toContain('onClick={active ? undefined : leave}')
+    // MH3: the question stands on the page; the browser's own dialog is not used anywhere in the Studio.
+    expect(row).toContain('if (!asksBeforeLeaving(unsaved, event)) return\n    event.preventDefault()\n    setLeaveTo(href)')
+    expect(row).toContain('onClick={active ? undefined : leave(tool.href)}')
+    expect(row).toContain('{leaveTo !== null && unsaved && <LeaveQuestion onStay={() => setLeaveTo(null)} onLeave={() => window.location.assign(leaveTo)} />}')
+    // The question itself: "stay" first and focused, both texts from WORDING, said to a screen reader as a question.
+    const asked = renderToStaticMarkup(createElement(LeaveQuestion, { onStay: () => {}, onLeave: () => {} }))
+    expect(asked).toContain('role="alertdialog"')
+    expect(asked).toContain(WORDING.leaveUnsaved.replace(/'/g, '&#x27;'))
+    expect(asked.indexOf(WORDING.leaveStay)).toBeGreaterThan(0)
+    expect(asked.indexOf(WORDING.leaveStay)).toBeLessThan(asked.indexOf('>' + WORDING.leaveGo + '<'))
+    expect(asked).toMatch(/<button type="button" autofocus=""[^>]*>Stay on this page<\/button>/)
+    const other = renderToStaticMarkup(createElement(LeaveQuestion, { text: WORDING.replaceUnsaved, go: WORDING.replaceGo, onStay: () => {}, onLeave: () => {} }))
+    expect(other).toContain(WORDING.replaceGo)
+    expect(other).not.toContain('>' + WORDING.leaveGo + '<')
+    for (const file of SCREEN_FILES_FOR_LEAVE) expect([file, readFileSync(path.join(FOLDER, file), 'utf8').includes('window.confirm')]).toEqual([file, false])
     // Each page says what it holds in memory only.
     const studio = readFileSync(path.join(FOLDER, 'ContentStudio.tsx'), 'utf8')
-    expect(studio).toContain("unsaved={checked !== null || (answer.trim() !== '' && published === null) || (tab !== 'plan' && tab !== 'make')}")
+    expect(studio).toContain('unsaved={holdsWork({ answer, checked: checked !== null, running: isRunning(busy) }) || Object.values(held).some(Boolean)}')
+    // MH3: the makers stay on the page once opened, and each reports what it holds.
+    for (const part of ["{seen.includes('explain') && <div hidden={tab !== 'explain'}><ExplainMaker", "{seen.includes('video') && <div hidden={tab !== 'video'}><VideoMaker", "{seen.includes('social') && <div hidden={tab !== 'social'}><SocialPoster", "{seen.includes('notes') && (", "<div hidden={notesMode !== 'new'}><NotesMaker", "{seen.includes('notes:upgrade') && <div hidden={notesMode !== 'upgrade'}><UpgradeMaker", 'if (!held.notes) setNotesPreset(']) expect([part, studio.includes(part)]).toEqual([part, true])
+    expect(studio).not.toMatch(/\{tab === '(notes|explain|video|social)' && /)
+    for (const file of ['NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx']) expect([file, readFileSync(path.join(FOLDER, file), 'utf8').includes('useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])')]).toEqual([file, true])
     const planner = readFileSync(path.join(process.cwd(), 'components', 'course-planner', 'CoursePlanner.tsx'), 'utf8')
-    for (const part of ['unsaved={unsaved || ', 'formChanged(form, EMPTY_FORM)', "Object.values(source).some(v => v.trim() !== '')", "named.trim() !== ''", 'proposals.length > 0', "outside.answer.trim() !== ''", "findOutside.answer.trim() !== ''"]) expect([part, planner.includes(part)]).toEqual([part, true])
+    for (const part of ['unsaved={holds} />', 'const holds = unsaved || ', "(detail === null && selected === 'new' && formChanged(form, EMPTY_FORM))", " || busy === 'finding'\n", 'onClick={() => orAsk(startNew)}', 'onClick={() => orAsk(() => void open(course.id))}', 'if (!found) { setSelected(null); setForm(EMPTY_FORM) }', '{replace !== null && holds && <LeaveQuestion text={WORDING.replaceUnsaved} go={WORDING.replaceGo}', "Object.values(source).some(v => v.trim() !== '')", "named.trim() !== ''", 'proposals.length > 0', "outside.answer.trim() !== ''", "findOutside.answer.trim() !== ''"]) expect([part, planner.includes(part)]).toEqual([part, true])
   })
 
   it('keeps the tool row in ONE place: the screens name no tool list of their own', () => {
     const studio = readFileSync(path.join(FOLDER, 'ContentStudio.tsx'), 'utf8')
-    expect(studio).toContain('<StudioTools base={toolsBase} current={tab} onTab={setTab} unsaved={')
+    expect(studio).toContain('<StudioTools base={toolsBase} current={tab} onTab={openTab} unsaved={')
     expect(studio).not.toMatch(/role="tablist"|WORDING\.tab(Plan|Make|Notes|Explain|Video|Social)\b/)
     const row = readFileSync(path.join(FOLDER, 'StudioTools.tsx'), 'utf8')
     expect(row).not.toMatch(/localStorage|sessionStorage|document\.cookie|fetch\(|use client/)

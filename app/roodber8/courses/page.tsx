@@ -194,7 +194,7 @@ export default async function CourseLibraryPage() {
           <div className="px-6 py-20 text-center">
             <BookOpen size={32} style={{ color: '#1a2238' }} className="mx-auto mb-4" />
             <p className="text-white font-semibold mb-2">No courses yet</p>
-            <p className="text-sm mb-6" style={{ color: '#334155' }}>Create your first course using the button above.</p>
+            <p className="text-sm mb-6" style={{ color: '#334155' }}>Plan your first course in the Course Planner, or build one from existing articles with New Course.</p>
             <Link href="/roodber8/course-factory"
               className="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
               style={{ background: '#C9982A', color: '#0C1A3D' }}>

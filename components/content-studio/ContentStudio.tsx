@@ -5,6 +5,7 @@
 // shown as plain React text. State lives in memory only: a reload starts again, on the tab the address names
 // (`?tool=`, the hub, D1048). The tool row at the top is StudioTools.tsx; it asks before a link leaves unsaved work.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { holdsWork, isRunning } from './leave'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
@@ -51,14 +52,24 @@ type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishin
 export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjectsUrl, toolsBase, initialTab }: { apiBase: string; publishUrl: string; socialUrl: string; subjectsUrl: string; toolsBase: string; initialTab?: StudioTab }) {
   const [tab, setTab] = useState<StudioTab>(initialTab ?? 'plan')
   const [notesMode, setNotesMode] = useState<'new' | 'upgrade'>('new')
+  // MH3: a maker is put on the page the first time its tab is opened and then STAYS (hidden), so moving between
+  // the six tabs loses nothing; each maker says whether it holds work, and the tool row asks only then.
+  const [seen, setSeen] = useState<readonly string[]>(() => [initialTab ?? 'plan', 'notes:new'])
+  const see = (what: string) => setSeen(s => (s.includes(what) ? s : [...s, what]))
+  const openTab = (next: StudioTab) => { see(next); setTab(next) }
+  const [held, setHeld] = useState<Readonly<Record<string, boolean>>>({})
+  const holds = useCallback((who: string) => (value: boolean) => setHeld(h => (h[who] === value ? h : { ...h, [who]: value })), [])
+  const heldNotes = useRef(holds('notes')).current, heldUpgrade = useRef(holds('upgrade')).current, heldExplain = useRef(holds('explain')).current
+  const heldVideo = useRef(holds('video')).current, heldSocial = useRef(holds('social')).current
   // QF-4c (D525): qualifications added in the admin Subjects list are levels too.
   const subjects = useSubjectsList(subjectsUrl)
   // The Plan tab's ETICPA shortcut: the module to open the notes tab with, and a key that starts a fresh form.
   const [notesPreset, setNotesPreset] = useState<{ module: string; key: number } | null>(null)
   const openNoteFor = (module: string) => {
-    setNotesPreset(p => ({ module, key: (p?.key ?? 0) + 1 }))
+    // MH3: a fresh form would throw away a note that is being made, so the preset is kept for an empty maker only.
+    if (!held.notes) setNotesPreset(p => ({ module, key: (p?.key ?? 0) + 1 }))
     setNotesMode('new')
-    setTab('notes')
+    openTab('notes')
   }
 
   // ── Plan ──
@@ -381,6 +392,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
         return
       }
       setPublished([WORDING.published(done.contentId, done.questionCount, note?.home ?? ''), ...(done.linkWarning ? [done.linkWarning] : [])])
+      setAnswer('')
       setResult(null)
       setChecked(null)
       void loadPlan()
@@ -431,7 +443,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
 
   return (
     <div className="p-8 max-w-5xl">
-      <StudioTools base={toolsBase} current={tab} onTab={setTab} unsaved={checked !== null || (answer.trim() !== '' && published === null) || (tab !== 'plan' && tab !== 'make')} />
+      <StudioTools base={toolsBase} current={tab} onTab={openTab} unsaved={holdsWork({ answer, checked: checked !== null, running: isRunning(busy) }) || Object.values(held).some(Boolean)} />
 
       {tab === 'plan' && (
         <div className={CARD} style={C.card}>
@@ -721,24 +733,23 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
         </>
       )}
 
-      {tab === 'notes' && (
-        <>
+      {seen.includes('notes') && (
+        <div hidden={tab !== 'notes'}>
           {/* D410: the notes tab makes a new note or upgrades an existing one. */}
           <div className="flex items-center gap-2 mb-4" role="group">
             {(['new', 'upgrade'] as const).map(m => (
-              <button key={m} type="button" aria-pressed={notesMode === m} className={BUTTON} style={notesMode === m ? C.active : C.idle} onClick={() => setNotesMode(m)}>
+              <button key={m} type="button" aria-pressed={notesMode === m} className={BUTTON} style={notesMode === m ? C.active : C.idle} onClick={() => { see(`notes:${m}`); setNotesMode(m) }}>
                 {m === 'new' ? WORDING.notesModeNew : WORDING.notesModeUpgrade}
               </button>
             ))}
           </div>
-          {notesMode === 'new'
-            ? <NotesMaker key={notesPreset?.key ?? 0} apiBase={apiBase} subjectsUrl={subjectsUrl} presetModule={notesPreset?.module} />
-            : <UpgradeMaker apiBase={apiBase} subjects={subjects} />}
-        </>
+          <div hidden={notesMode !== 'new'}><NotesMaker key={notesPreset?.key ?? 0} apiBase={apiBase} subjectsUrl={subjectsUrl} presetModule={notesPreset?.module} onUnsaved={heldNotes} /></div>
+          {seen.includes('notes:upgrade') && <div hidden={notesMode !== 'upgrade'}><UpgradeMaker apiBase={apiBase} subjects={subjects} onUnsaved={heldUpgrade} /></div>}
+        </div>
       )}
-      {tab === 'explain' && <ExplainMaker apiBase={apiBase} subjects={subjects} />}
-      {tab === 'video' && <VideoMaker apiBase={apiBase} subjects={subjects} />}
-      {tab === 'social' && <SocialPoster socialUrl={socialUrl} apiBase={apiBase} />}
+      {seen.includes('explain') && <div hidden={tab !== 'explain'}><ExplainMaker apiBase={apiBase} subjects={subjects} onUnsaved={heldExplain} /></div>}
+      {seen.includes('video') && <div hidden={tab !== 'video'}><VideoMaker apiBase={apiBase} subjects={subjects} onUnsaved={heldVideo} /></div>}
+      {seen.includes('social') && <div hidden={tab !== 'social'}><SocialPoster socialUrl={socialUrl} apiBase={apiBase} onUnsaved={heldSocial} /></div>}
     </div>
   )
 }

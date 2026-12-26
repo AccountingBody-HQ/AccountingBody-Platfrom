@@ -6,6 +6,7 @@
 // server; the screen only sends its ID. All text comes from WORDING; every
 // content text is plain React text (never HTML). State lives in memory only.
 import { useEffect, useState } from 'react'
+import { holdsWork, isRunning } from './leave'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
@@ -54,7 +55,7 @@ function QuestionBox({ q }: { q: ExplainQuestion }) {
   )
 }
 
-export default function ExplainMaker({ apiBase, subjects = null }: { apiBase: string; subjects?: readonly Subject[] | null }) {
+export default function ExplainMaker({ apiBase, subjects = null, onUnsaved }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void }) {
   const [typed, setTyped] = useState('')
   const [matches, setMatches] = useState<{ contentId: string; title: string }[] | null>(null)
   const [set, setSet] = useState<ExplainSet | null>(null)
@@ -223,6 +224,7 @@ export default function ExplainMaker({ apiBase, subjects = null }: { apiBase: st
         return
       }
       setPublished({ title: result.preview.title, ...done })
+      setAnswer('')
       setSet(markExplained(set, choices.questionId, done.path))
       setQuestionId(null)
       clearMade()
@@ -234,6 +236,10 @@ export default function ExplainMaker({ apiBase, subjects = null }: { apiBase: st
   }
 
   const lines = result ? cardLines(result.card) : null
+
+  // MH3: tell the Studio whether leaving would lose anything here.
+  const held = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })
+  useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])
 
   return (
     <>

@@ -6,10 +6,12 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Factory } from 'lucide-react'
 import StudioTools from '@/components/content-studio/StudioTools'
+import LeaveQuestion from '@/components/content-studio/LeaveQuestion'
+import { WORDING } from '@/lib/content-studio/wording'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 
 // ── Style constants ───────────────────────────────────────────────────────────
@@ -153,6 +155,18 @@ export default function CourseFactoryPage() {
   const [saveError,  setSaveError]  = useState('')
 
   // ── Fetch articles by IDs (bulk) ─────────────────────────────────────────
+  // MH3: the form as it was when it was opened empty, loaded or last saved; `unsaved` = it differs from that now.
+  const formNow = JSON.stringify([title, description, level, status, isFeatured, showOnSites, canonical, chapters])
+  const [formSaved, setFormSaved] = useState(formNow)
+  const formNowRef = useRef(formNow)
+  formNowRef.current = formNow
+  // A handler that has just emptied, loaded or saved the form adds one to `snapshot`, in the same step as its last change.
+  const [snapshot, setSnapshot] = useState(0)
+  useEffect(() => { setFormSaved(formNowRef.current) }, [snapshot])
+  const unsaved = formNow !== formSaved
+  const [replace, setReplace] = useState<{ run: () => void } | null>(null)
+  const orAsk = (run: () => void) => { if (unsaved) setReplace({ run }); else run() }
+
   async function handleFetch() {
     if (!idInput.trim()) return
     setFetching(true)
@@ -299,11 +313,10 @@ export default function CourseFactoryPage() {
     setChapters([{ id: uid(), title: 'Chapter 1', lessons: [] }])
     setFetchedArticles([])
     setIdInput('')
+    setSnapshot(n => n + 1)
   }
 
   function handleStartNewCourse() {
-    const filledIn = loadedSlug || title.trim() || description.trim() || chapters.some(ch => ch.lessons.length > 0)
-    if (filledIn && !window.confirm('Start a new course? The form will be cleared. Anything not saved will be lost.')) return
     resetForm()
     setSaveMsg('')
     setSaveError('')
@@ -404,6 +417,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
       setLoadingCourse(false)
       return false
     }
+    setSnapshot(n => n + 1)
     setLoadingCourse(false)
     return true
   }
@@ -469,7 +483,8 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
       <AutoRefresh />
 
       {/* The hub (D1048): the Content Studio's heading and tool row, then this tool's own heading. */}
-      <StudioTools base="/roodber8" current="course-factory" unsaved={Boolean(title.trim() || description.trim() || chapters.some(ch => ch.lessons.length > 0))} />
+      <StudioTools base="/roodber8" current="course-factory" unsaved={unsaved} />
+      {replace !== null && unsaved && <LeaveQuestion text={WORDING.replaceUnsaved} go={WORDING.replaceGo} onStay={() => setReplace(null)} onLeave={() => { const run = replace.run; setReplace(null); run() }} />}
 
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
@@ -496,7 +511,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
             </div>
             <div className="flex gap-2 flex-wrap">
               <button
-                onClick={handleStartNewCourse}
+                onClick={() => orAsk(handleStartNewCourse)}
                 className="h-9 px-4 rounded-lg text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                 style={{ ...C.idle, color: '#cbd5e1' }}
               >
@@ -535,7 +550,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
               {!loadingList && courseList.map(c => (
                 <button
                   key={c._id}
-                  onClick={() => handleLoadCourse(c.slug)}
+                  onClick={() => orAsk(() => void handleLoadCourse(c.slug))}
                   disabled={loadingCourse}
                   className="w-full flex items-center gap-4 px-4 py-3 border-b last:border-0 hover:bg-white/[0.02] transition-colors text-left disabled:opacity-50"
                   style={{ borderColor: '#1a2238' }}

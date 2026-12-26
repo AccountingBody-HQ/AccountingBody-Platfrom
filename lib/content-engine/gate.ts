@@ -561,7 +561,8 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
 
     // validAsAt
     const brief = compiled.brief
-    const required = brief.subject === 'taxation' || brief.contentType === 'tax-guide'
+    // A course (its design and its lessons) has no such date: its brief gives none and its prompts say null (L871).
+    const required = (brief.subject === 'taxation' || brief.contentType === 'tax-guide') && payload !== 'courseDesign' && payload !== 'lesson'
     const expectedDate = brief.validAsAt ?? null
     const date = value.validAsAt === undefined ? null : value.validAsAt
     if (required && date === null) r.error('tax.validAsAt', `This tax content needs validAsAt "${expectedDate}".`, 'validAsAt')
