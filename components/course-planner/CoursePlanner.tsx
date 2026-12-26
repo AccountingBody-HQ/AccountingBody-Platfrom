@@ -12,8 +12,8 @@ import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import {
-  EMPTY_FORM, bodies, coursesOf, detailOf, errorOf, formChanged, formReady, levelOptions, namedOf, proposalsOf, request, stateName, stepOf, subjectOptions,
-  workingLine, type CourseDetail, type CourseRow, type Note, type PlanForm, type Proposal,
+  EMPTY_FORM, alreadyKeptOf, bodies, coursesOf, detailOf, errorOf, formChanged, formReady, levelOptions, namedOf, promptOfBody, proposalsOf, request, stateName, stepOf, subjectOptions,
+  withSaved, workingLine, type CourseDetail, type CourseRow, type Note, type PlanForm, type Proposal,
 } from './planner-view'
 
 type Busy = null | 'loading' | 'saving' | 'deleting' | 'adding' | 'finding' | 'designing' | 'approving'
@@ -28,7 +28,11 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
   const [form, setForm] = useState<PlanForm>(EMPTY_FORM)
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<Message>(null)
-  const [confirming, setConfirming] = useState<null | 'delete' | 'approve'>(null)
+  const [confirming, setConfirming] = useState<null | 'delete' | 'approve' | 'replace'>(null)
+  // The second way: the prompt shown to copy, and the outside AI's answer as it is typed or pasted.
+  const [outside, setOutside] = useState<{ job: string; prompt: string; answer: string } | null>(null)
+  const [findOutside, setFindOutside] = useState<{ prompt: string; answer: string } | null>(null)
+  const [copied, setCopied] = useState<null | 'yes' | 'no'>(null)
   const [source, setSource] = useState(EMPTY_SOURCE)
   const [named, setNamed] = useState('')
   const [proposals, setProposals] = useState<Proposal[] | null>(null)
@@ -71,6 +75,9 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
 
   const clearWork = () => {
     setConfirming(null)
+    setOutside(null)
+    setFindOutside(null)
+    setCopied(null)
     setSource(EMPTY_SOURCE)
     setNamed('')
     setProposals(null)
@@ -140,6 +147,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
     setBusy('adding')
     const done = await send('sources', request('POST', bodies.addSource(detail.id, from)))
     if (done !== null) await loadDetail(detail.id)
+    if (alreadyKeptOf(done) !== '') setMessage({ tone: 'success', text: alreadyKeptOf(done) })
     setBusy(null)
     return done !== null
   }
@@ -173,6 +181,44 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
     setProposals(null)
     const body = await send('research', request('POST', bodies.research(detail.id, names)))
     if (body !== null) setProposals(proposalsOf(body))
+    setBusy(null)
+  }
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied('yes')
+    } catch {
+      setCopied('no')
+    }
+  }
+
+  const onShowFindPrompt = async () => {
+    if (!detail) return
+    setMessage(null)
+    const names = namedOf(named)
+    if (names === null) {
+      fail(W.namedTooMany)
+      return
+    }
+    setBusy('finding')
+    const prompt = promptOfBody(await send('research', request('POST', bodies.researchPrompt(detail.id, names))))
+    if (typeof prompt === 'string') {
+      setCopied(null)
+      setFindOutside({ prompt, answer: '' })
+    }
+    setBusy(null)
+  }
+
+  const onReadFindAnswer = async () => {
+    if (!detail || !findOutside) return
+    setMessage(null)
+    setBusy('finding')
+    const body = await send('research', request('POST', bodies.researchAnswer(detail.id, findOutside.answer)))
+    if (body !== null) {
+      setProposals(proposalsOf(body))
+      setFindOutside(null)
+    }
     setBusy(null)
   }
 
@@ -219,15 +265,71 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
     setProblems([])
     setWarnings([])
     setBusy('designing')
+    setOutside(null)
+    setConfirming(null)
     let job = again ? detail.making?.job ?? null : null
     if (job) setProgress({ done: detail.making?.done ?? 0, total: detail.making?.total ?? null })
     else {
-      const started = await send('design', request('POST', bodies.start(detail.id)))
+      const started = await send('design', request('POST', bodies.start(detail.id, detail.making !== null)))
       job = typeof (started as { job?: unknown } | null)?.job === 'string' ? (started as { job: string }).job : null
       setProgress(job ? { done: 0, total: null } : null)
     }
     if (job) await runDesign(detail.id, job)
     setProgress(null)
+    setBusy(null)
+  }
+
+  /** The second way, one step: shows the prompt of the step now due (starting a making when none is); when every step is made, the whole design is checked and saved. */
+  const showStepPrompt = async (courseId: string, job: string) => {
+    const prompt = promptOfBody(await send('design', request('POST', bodies.prompt(courseId, job))))
+    if (typeof prompt === 'string') {
+      setCopied(null)
+      setOutside({ job, prompt, answer: '' })
+    } else if (prompt === null) {
+      setOutside(null)
+      setProgress({ done: 1, total: 1 })
+      await runDesign(courseId, job)
+      setProgress(null)
+      return
+    }
+    await loadDetail(courseId)
+  }
+
+  const onShowStepPrompt = async () => {
+    if (!detail) return
+    setMessage(null)
+    setBusy('designing')
+    let job = detail.making?.job ?? null
+    if (!job) {
+      const started = await send('design', request('POST', bodies.start(detail.id)))
+      job = typeof (started as { job?: unknown } | null)?.job === 'string' ? (started as { job: string }).job : null
+    }
+    if (job) await showStepPrompt(detail.id, job)
+    setBusy(null)
+  }
+
+  const onCheckAnswer = async () => {
+    if (!detail || !outside) return
+    setMessage(null)
+    setBusy('designing')
+    try {
+      const res = await adminFetch(`${apiBase}/design`, request('POST', bodies.answer(detail.id, outside.job, outside.answer)))
+      if (!res.signedOut) {
+        const answer = stepOf(res.ok, await res.json())
+        if (answer.kind === 'running') {
+          setProblems(answer.problems)
+          if (answer.problems.length) setMessage({ tone: 'danger', text: W.answerRefused })
+          else setMessage({ tone: 'success', text: W.answerKept })
+          await showStepPrompt(detail.id, outside.job)
+        } else if (answer.kind === 'stopped') {
+          setProblems(answer.problems)
+          fail(answer.message)
+          await loadDetail(detail.id)
+        }
+      }
+    } catch {
+      fail(W.somethingWrong)
+    }
     setBusy(null)
   }
 
@@ -238,6 +340,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
     const done = await send('design', request('POST', bodies.cancel(detail.id, detail.making.job)))
     if (done !== null) {
       setProblems([])
+      setOutside(null)
       await loadDetail(detail.id)
       setMessage({ tone: 'success', text: W.designCancelled })
     }
@@ -261,6 +364,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
   // ── Rendering ──
   const set = (patch: Partial<PlanForm>) => setForm(f => ({ ...f, ...patch }))
   const unsaved = detail !== null && formChanged(form, detail.form)
+  const blocked = unsaved || detail?.unusable === true
   const locked = busy !== null
   const view = detail?.design?.view ?? null
 
@@ -311,7 +415,9 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
         )}
       </div>
 
-      {busy === 'loading' && <p className="text-xs mb-6 text-white">{W.loadingCourse}</p>}
+      <div aria-live="polite">
+        {busy === 'loading' && <p className="text-xs mb-6 text-white">{W.loadingCourse}</p>}
+      </div>
 
       {(selected === 'new' || detail) && (
         <div className={CARD} style={C.card}>
@@ -329,19 +435,19 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
               <textarea id="cp-aim" aria-describedby="cp-aim-help" className={FIELD} style={C.input} rows={4} maxLength={600} value={form.aim} onChange={e => set({ aim: e.target.value })} />)}
             {field('cp-size', W.sizeLabel, '',
               <select id="cp-size" className={FIELD} style={C.input} value={form.size} onChange={e => set({ size: e.target.value })}>
-                {W.sizeOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                {withSaved(W.sizeOptions, form.size).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>)}
             {field('cp-difficulty', W.difficultyLabel, '',
               <select id="cp-difficulty" className={FIELD} style={C.input} value={form.difficulty} onChange={e => set({ difficulty: e.target.value })}>
-                {W.difficultyOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                {withSaved(W.difficultyOptions, form.difficulty).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>)}
             {field('cp-subject', W.subjectLabel, '',
               <select id="cp-subject" className={FIELD} style={C.input} value={form.subject} onChange={e => set({ subject: e.target.value })}>
-                {subjectOptions(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                {withSaved(subjectOptions(subjects), form.subject).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>)}
             {field('cp-level', W.levelLabel, W.levelHelp,
               <select id="cp-level" aria-describedby="cp-level-help" className={FIELD} style={C.input} value={form.level} onChange={e => set({ level: e.target.value })}>
-                {levelOptions(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                {withSaved(levelOptions(subjects), form.level).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>)}
             <div className="md:col-span-2">
               {field('cp-description', W.descriptionLabel, W.descriptionHelp,
@@ -357,6 +463,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
             )}
           </div>
           {unsaved && <p className="text-xs mt-2" style={C.warning}>{W.planUnsaved}</p>}
+          {detail?.unusable && <p className="text-xs mt-2" style={C.danger}>{W.planBroken}</p>}
+          {unsaved && detail?.design?.state === 'approved' && <p className="text-xs mt-2" style={C.warning}>{W.planApprovedNote}</p>}
           {detail && confirming === 'delete' && (
             <div className="rounded-xl p-3 mt-3" style={C.danger}>
               <p className="text-xs mb-2">{W.deleteHelp}</p>
@@ -369,7 +477,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
         </div>
       )}
 
-      {detail && (
+      {detail && !detail.unusable && (
         <div className={CARD} style={C.card}>
           <h2 className={`${HEADING} mb-1`}>{W.stage2Title}</h2>
           <p className={HELP} style={C.muted}>{W.sourcesHelp}</p>
@@ -394,10 +502,32 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
           <p className={HELP} style={C.muted}>{W.findHelp(detail.estimates.research)}</p>
           {field('cp-named', W.namedLabel, W.namedHelp,
             <textarea id="cp-named" aria-describedby="cp-named-help" className={FIELD} style={C.input} rows={3} value={named} onChange={e => setNamed(e.target.value)} />)}
-          <button type="button" className={`${BUTTON} mt-3`} style={C.active} disabled={locked || unsaved} onClick={() => void onFind()}>
+          <button type="button" className={`${BUTTON} mt-3`} style={C.active} disabled={locked || blocked} onClick={() => void onFind()}>
             <Sparkles size={14} />{W.findButton}
           </button>
-          {busy === 'finding' && <p className="text-xs mt-2 text-white">{W.finding}</p>}
+          <div aria-live="polite">
+            {busy === 'finding' && <p className="text-xs mt-2 text-white">{W.finding}</p>}
+          </div>
+          <div className="mt-4 px-4 py-3" style={C.row}>
+            <h4 className={`${HEADING} mb-1`}>{W.outsideTitle}</h4>
+            <p className={HELP} style={C.muted}>{W.outsideFindHelp}</p>
+            <button type="button" className={BUTTON} style={C.idle} disabled={locked || blocked} onClick={() => void onShowFindPrompt()}>{W.showFindPrompt}</button>
+            {findOutside && (
+              <div className="mt-3 flex flex-col gap-3">
+                {field('cp-find-prompt', W.promptLabel, '',
+                  <textarea id="cp-find-prompt" readOnly className={`${FIELD} font-mono`} style={C.input} rows={6} value={findOutside.prompt} />)}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button type="button" className={BUTTON} style={C.idle} onClick={() => void copy(findOutside.prompt)}>{W.copyPrompt}</button>
+                  <span aria-live="polite" className="text-xs" style={C.muted}>{copied === 'yes' ? W.promptCopied : copied === 'no' ? W.promptNotCopied : ''}</span>
+                </div>
+                {field('cp-find-answer', W.answerLabel, '',
+                  <textarea id="cp-find-answer" className={`${FIELD} font-mono`} style={C.input} rows={6} value={findOutside.answer} onChange={e => setFindOutside({ ...findOutside, answer: e.target.value })} />)}
+                <div>
+                  <button type="button" className={BUTTON} style={C.active} disabled={locked || findOutside.answer.trim() === ''} onClick={() => void onReadFindAnswer()}>{W.readAnswer}</button>
+                </div>
+              </div>
+            )}
+          </div>
           {proposals !== null && (
             <div className="mt-4">
               <h3 className={`${HEADING} mb-1`}>{W.proposalsTitle}</h3>
@@ -431,8 +561,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
             {field('cp-s-publisher', W.sourcePublisherLabel, '',
               <input id="cp-s-publisher" className={FIELD} style={C.input} maxLength={300} value={source.publisher} onChange={e => setSource(s => ({ ...s, publisher: e.target.value }))} />)}
             <div className="md:col-span-2">
-              {field('cp-s-address', W.sourceAddressLabel, '',
-                <input id="cp-s-address" type="url" className={FIELD} style={C.input} maxLength={2000} value={source.address} onChange={e => setSource(s => ({ ...s, address: e.target.value }))} />)}
+              {field('cp-s-address', W.sourceAddressLabel, W.sourceAddressHelp,
+                <input id="cp-s-address" aria-describedby="cp-s-address-help" type="url" className={FIELD} style={C.input} maxLength={2000} value={source.address} onChange={e => setSource(s => ({ ...s, address: e.target.value }))} />)}
             </div>
             <div className="md:col-span-2">
               {field('cp-s-note', W.sourceNoteLabel, W.sourceNoteHelp,
@@ -444,20 +574,20 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
         </div>
       )}
 
-      {detail && (
+      {detail && !detail.unusable && (
         <div className={CARD} style={C.card}>
           <h2 className={`${HEADING} mb-1`}>{W.stage3Title}</h2>
-          <p className={HELP} style={C.muted}>{W.designHelp(detail.estimates.design)}</p>
-          {detail.making && busy !== 'designing' && detail.making.total !== null && (
-            <p className="text-xs mb-3" style={C.warning}>{W.designWaiting(detail.making.done, detail.making.total)}</p>
+          <p className={HELP} style={C.muted}>{W.designHelp(detail.estimates.design, detail.estimates.designMost)}</p>
+          {detail.making && busy !== 'designing' && (
+            <p className="text-xs mb-3" style={C.warning}>{detail.making.total !== null ? W.designWaiting(detail.making.done, detail.making.total) : W.designWaitingFrame}</p>
           )}
           <div className="flex items-center gap-2 flex-wrap">
             {detail.making && (
-              <button type="button" className={BUTTON} style={C.active} disabled={locked || unsaved} onClick={() => void onDesign(true)}>
+              <button type="button" className={BUTTON} style={C.active} disabled={locked || blocked} onClick={() => void onDesign(true)}>
                 <Sparkles size={14} />{W.continueDesign}
               </button>
             )}
-            <button type="button" className={BUTTON} style={detail.making ? C.idle : C.active} disabled={locked || unsaved} onClick={() => void onDesign(false)}>
+            <button type="button" className={BUTTON} style={detail.making ? C.idle : C.active} disabled={locked || blocked} onClick={() => { if (detail.making) setConfirming('replace'); else void onDesign(false) }}>
               <Sparkles size={14} />{detail.design || detail.making ? W.makeNewDesign : W.makeDesign}
             </button>
             {detail.making && busy !== 'designing' && (
@@ -465,6 +595,35 @@ export default function CoursePlanner({ apiBase, subjectsUrl, initialCourse }: {
             )}
             {busy === 'designing' && progress && (
               <button type="button" className={BUTTON} style={C.idle} onClick={() => { pause.current = true }}>{W.pauseDesign}</button>
+            )}
+          </div>
+          {confirming === 'replace' && (
+            <div className="rounded-xl p-3 mt-3" style={C.warning}>
+              <p className="text-xs mb-2">{W.replaceHelp}</p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button type="button" className={BUTTON} style={C.danger} disabled={locked || blocked} onClick={() => void onDesign(false)}>{W.replaceConfirm}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={() => setConfirming(null)}>{W.keepIt}</button>
+              </div>
+            </div>
+          )}
+          <div className="mt-4 px-4 py-3" style={C.row}>
+            <h4 className={`${HEADING} mb-1`}>{W.outsideTitle}</h4>
+            <p className={HELP} style={C.muted}>{W.outsideDesignHelp}</p>
+            <button type="button" className={BUTTON} style={C.idle} disabled={locked || blocked} onClick={() => void onShowStepPrompt()}>{W.showStepPrompt}</button>
+            {outside && (
+              <div className="mt-3 flex flex-col gap-3">
+                {field('cp-step-prompt', W.promptLabel, '',
+                  <textarea id="cp-step-prompt" readOnly className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.prompt} />)}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button type="button" className={BUTTON} style={C.idle} onClick={() => void copy(outside.prompt)}>{W.copyPrompt}</button>
+                  <span aria-live="polite" className="text-xs" style={C.muted}>{copied === 'yes' ? W.promptCopied : copied === 'no' ? W.promptNotCopied : ''}</span>
+                </div>
+                {field('cp-step-answer', W.answerLabel, '',
+                  <textarea id="cp-step-answer" className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.answer} onChange={e => setOutside({ ...outside, answer: e.target.value })} />)}
+                <div>
+                  <button type="button" className={BUTTON} style={C.active} disabled={locked || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.checkAnswer}</button>
+                </div>
+              </div>
             )}
           </div>
           <div aria-live="polite">

@@ -65,7 +65,7 @@ class Query implements PromiseLike<{ data: Row[] | null; error: DbError | null }
     const hit = all.filter(r => this.tests.every(t => t(r)))
     if (this.mode === 'update') for (const r of hit) Object.assign(r, this.payload as Row)
     else this.db.tables[this.table] = all.filter(r => hit.indexOf(r) < 0)
-    return { data: null, error: null }
+    return { data: this.returning ? hit.map(r => this.pick(r, this.returning as string)) : null, error: null }
   }
   then<A = { data: Row[] | null; error: DbError | null }, B = never>(ok?: ((value: { data: Row[] | null; error: DbError | null }) => A | PromiseLike<A>) | null, no?: ((reason: unknown) => B | PromiseLike<B>) | null): PromiseLike<A | B> {
     return Promise.resolve(this.run()).then(ok, no)
@@ -82,6 +82,12 @@ class Query implements PromiseLike<{ data: Row[] | null; error: DbError | null }
 }
 
 const refused = (code: string) => ({ data: null, error: { message: 'refused', code } })
+
+/** As the migration does after a delete or a removal: a source that no course keeps is removed. */
+function sweep(db: PlannerDb): void {
+  const kept = new Set(rowsOf(db, 'course_sources').map(u => u.source_id))
+  db.tables.content_sources = rowsOf(db, 'content_sources').filter(s => kept.has(s.id))
+}
 
 /** The seven functions of migrations/0062, as far as the handlers can tell them apart. */
 function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbError | null } {
@@ -103,10 +109,11 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     return { data: null, error: null }
   }
   if (fn === 'course_plan_delete') {
-    if (rowsOf(db, 'course_chapters').some(c => c.course_id === a.p_course)) return refused('CS003')
+    if (rowsOf(db, 'course_chapters').some(c => c.course_id === a.p_course) || rowsOf(db, 'course_lessons').some(l => l.course_id === a.p_course)) return refused('CS003')
     for (const [table, column] of [['course_sources', 'course_id'], ['course_designs', 'course_id'], ['course_plans', 'course_id'], ['production_jobs', 'subject_id'], ['courses', 'id']] as const) {
       db.tables[table] = rowsOf(db, table).filter(r => r[column] !== a.p_course)
     }
+    sweep(db)
     return { data: null, error: null }
   }
   const designs = rowsOf(db, 'course_designs')
@@ -138,6 +145,7 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
   }
   if (fn === 'course_source_remove') {
     db.tables.course_sources = uses.filter(u => !(u.course_id === a.p_course && u.source_id === a.p_source))
+    sweep(db)
     return { data: null, error: null }
   }
   return refused('XX000')

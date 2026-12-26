@@ -8,6 +8,7 @@
 import {
   checkLessonStep, designKey, framePromptText, lessonStepPromptText, lessonsOfSteps, mergeDesignSteps, planDesignSteps, runGate,
 } from '@/lib/content-engine'
+import { DESIGN_WORDS } from '@/lib/content-engine/blueprints/course-design'
 import { sha16 } from '@/lib/content-engine/canonical'
 import type { CompiledPrompt, DesignLessonStep, DesignPlan, Finding } from '@/lib/content-engine'
 
@@ -16,6 +17,10 @@ export const MAKING_LIMITS = {
   tries: 3,
   /** The whole making asks the AI at most this many times. */
   requests: 30,
+  /** The joined design may be refused for its lessons this many times; then the making ends with the findings. */
+  joins: 2,
+  /** An answer cut off by its room is asked again once, more briefly; a second one ends the making. */
+  cuts: 2,
   /** At most this many problems are kept and said back, each cut to `problemChars`. */
   problems: 8,
   problemChars: 300,
@@ -42,6 +47,10 @@ export interface Making {
   problems: string[]
   /** The saved design's version, once it is saved. */
   version: number | null
+  /** How often the joined design was refused for its lessons; how often the step now due was cut off; answers pasted from an outside AI. */
+  joins: number
+  cut: number
+  outside: number
 }
 
 export type Due =
@@ -63,7 +72,7 @@ function said(problems: readonly string[]): string[] {
 export function newMaking(compiled: CompiledPrompt): Making {
   return {
     promptId: compiled.promptId, promptVersion: compiled.promptVersion, promptSha: sha16(compiled.text),
-    requests: 0, inputTokens: 0, outputTokens: 0, frame: null, lessons: [], tries: 0, problems: [], version: null,
+    requests: 0, inputTokens: 0, outputTokens: 0, frame: null, lessons: [], tries: 0, problems: [], version: null, joins: 0, cut: 0, outside: 0,
   }
 }
 
@@ -77,7 +86,8 @@ export function readMaking(steps: unknown): Making | null {
   if (!Array.isArray(m.lessons) || !Array.isArray(m.problems) || !m.problems.every(p => typeof p === 'string')) return null
   if (m.frame !== null && !isRecord(m.frame)) return null
   if (m.version !== null && !count(m.version)) return null
-  return m as unknown as Making
+  // A record made before these three were kept reads as none of each.
+  return { ...(m as unknown as Making), joins: count(m.joins) ? m.joins : 0, cut: count(m.cut) ? m.cut : 0, outside: count(m.outside) ? m.outside : 0 }
 }
 
 /** True while the plan and its sources still compile to the prompt this making was started with. */
@@ -184,6 +194,19 @@ export function stepFaults(value: unknown, step: DesignLessonStep, plan: DesignP
   return said(problems)
 }
 
+/**
+ * The words of the design so far, with this step's answer: over the most a whole design may have, the step is
+ * refused NOW and not at the join, after every later step was paid for. [] when it fits.
+ */
+export function wordFaults(m: Making, due: Due, value: unknown, compiled: CompiledPrompt): string[] {
+  const frame = due.kind === 'frame' ? value : m.frame
+  const lessons = due.kind === 'lessons' ? [...m.lessons, value] : m.lessons
+  const merged = mergeDesignSteps(frame, lessons.length ? lessons : [{ lessons: [] }])
+  if (!merged.value) return []
+  const words = runGate(JSON.stringify(merged.value), compiled).stats.words
+  return words > DESIGN_WORDS.max ? [`The design so far has ${words} words, and a whole design has at most ${DESIGN_WORDS.max}: write the texts of this step more briefly.`] : []
+}
+
 /** The frame and every lesson step joined into one design, and what the ONE design gate says of it. */
 export function joinOf(m: Making, compiled: CompiledPrompt): { value: unknown; errors: Finding[]; warnings: Finding[]; words: number } {
   const merged = mergeDesignSteps(m.frame, m.lessons)
@@ -231,8 +254,8 @@ export function asked(m: Making, inputTokens: number | null, outputTokens: numbe
 
 /** The step's answer stood its checks: it is kept, and the next step starts with no tries spent. */
 export function accepted(m: Making, due: Due, value: unknown): Making {
-  if (due.kind === 'frame') return { ...m, frame: value, tries: 0, problems: [] }
-  if (due.kind === 'lessons') return { ...m, lessons: [...m.lessons, value], tries: 0, problems: [] }
+  if (due.kind === 'frame') return { ...m, frame: value, tries: 0, cut: 0, problems: [] }
+  if (due.kind === 'lessons') return { ...m, lessons: [...m.lessons, value], tries: 0, cut: 0, problems: [] }
   return m
 }
 
@@ -243,10 +266,32 @@ export function rejected(m: Making, problems: readonly string[]): Making {
 
 /** The joined design was refused for lessons: the steps from `from` on are dropped and that step is asked again. */
 export function redone(m: Making, redo: { from: number; problems: string[] }): Making {
-  return { ...m, lessons: m.lessons.slice(0, redo.from), tries: m.tries + 1, problems: said(redo.problems) }
+  return { ...m, lessons: m.lessons.slice(0, redo.from), tries: 0, cut: 0, joins: m.joins + 1, problems: said(redo.problems) }
 }
 
-/** True when the step now due has had all its tries, or the whole making all its requests. */
+/** True when the joined design has been refused for its lessons as often as it may be. */
+export function joinsSpent(m: Making): boolean {
+  return m.joins >= MAKING_LIMITS.joins
+}
+
+export const CUT_OFF_PROBLEM = 'Your last answer was cut off before its end because it was too long. Write every text of this step more briefly, and return the whole answer.'
+
+/** The platform's AI ran out of answer room: no try is spent; the step is asked again once, more briefly. */
+export function cutOff(m: Making): Making {
+  return { ...m, cut: m.cut + 1, problems: [CUT_OFF_PROBLEM] }
+}
+
+/** One answer was pasted from an outside AI: it is counted, and costs the platform nothing. */
+export function pasted(m: Making): Making {
+  return { ...m, outside: m.outside + 1 }
+}
+
+/** What a closed record keeps of a making that did not end in a design: what it cost, not its texts. */
+export function emptied(m: Making): Making {
+  return { ...m, frame: null, lessons: [] }
+}
+
+/** True when the step now due has had all its tries, or the whole making all its requests. Looked at only before an AI is asked: the join asks nothing. */
 export function spent(m: Making): boolean {
   return m.tries >= MAKING_LIMITS.tries || m.requests >= MAKING_LIMITS.requests
 }

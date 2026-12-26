@@ -38,7 +38,9 @@ export interface CourseDetail {
   versions: VersionRow[]
   design: { version: number; state: string; view: DesignView | null } | null
   making: MakingView | null
-  estimates: { design: string; research: string }
+  /** True when the saved plan can no longer be used: the course can only be changed or deleted. */
+  unusable: boolean
+  estimates: { design: string; designMost: string; research: string }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -63,6 +65,11 @@ export function subjectOptions(subjects: readonly Subject[] | null): { id: strin
 
 export function levelOptions(subjects: readonly Subject[] | null): { id: string; label: string }[] {
   return levelChoices(subjects)
+}
+
+/** The options of a select, with the saved value first as "no longer offered" when it is not among them. */
+export function withSaved(options: readonly { id: string; label: string }[], value: string): { id: string; label: string }[] {
+  return options.some(o => o.id === value) ? [...options] : [{ id: value, label: W.notOffered }, ...options]
 }
 
 /** True when the form can be sent: the three texts are inside their limits (the server checks again). */
@@ -95,7 +102,12 @@ export const bodies = {
     (source.address.trim() === '' ? { courseId, title: source.title, publisher: source.publisher, note: source.note } : { courseId, title: source.title, publisher: source.publisher, note: source.note, address: source.address.trim() }),
   removeSource: (courseId: string, sourceId: string) => ({ courseId, sourceId }),
   research: (courseId: string, named: string[]) => (named.length ? { courseId, named } : { courseId }),
-  start: (courseId: string) => ({ courseId, action: 'start' }),
+  start: (courseId: string, replace = false) => (replace ? { courseId, action: 'start', replace: true } : { courseId, action: 'start' }),
+  // The second way: the prompt of the step now due, and the answer of an outside AI.
+  prompt: (courseId: string, job: string) => ({ courseId, action: 'prompt', job }),
+  answer: (courseId: string, job: string, text: string) => ({ courseId, action: 'answer', job, text }),
+  researchPrompt: (courseId: string, named: string[]) => (named.length ? { courseId, named, action: 'prompt' } : { courseId, action: 'prompt' }),
+  researchAnswer: (courseId: string, text: string) => ({ courseId, action: 'answer', text }),
   step: (courseId: string, job: string) => ({ courseId, action: 'step', job }),
   cancel: (courseId: string, job: string) => ({ courseId, action: 'cancel', job }),
   approve: (courseId: string, version: number) => ({ courseId, action: 'approve', version }),
@@ -142,8 +154,21 @@ export function detailOf(body: unknown): CourseDetail | null {
     versions: records(body.designs).filter(v => whole(v.version) !== null).map(v => ({ version: v.version as number, state: text(v.state), createdAt: dayOf(v.created_at) })),
     design,
     making,
-    estimates: { design: text(estimates.design), research: text(estimates.research) },
+    unusable: body.unusable === true,
+    estimates: { design: text(estimates.design), designMost: text(estimates.designMost), research: text(estimates.research) },
   }
+}
+
+/** The prompt a "prompt" call answered: a text, or null when every step is made (the whole design is checked next); undefined when the answer is not one. */
+export function promptOfBody(body: unknown): string | null | undefined {
+  if (!isRecord(body)) return undefined
+  if (body.prompt === null) return null
+  return typeof body.prompt === 'string' && body.prompt !== '' ? body.prompt : undefined
+}
+
+/** The sentence a "source added" answer carries when its address was already kept, or ''. */
+export function alreadyKeptOf(body: unknown): string {
+  return isRecord(body) && body.already === true ? text(body.message) : ''
 }
 
 /** What one "step" call answered. */

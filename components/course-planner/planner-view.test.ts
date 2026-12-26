@@ -5,8 +5,8 @@ import { designOutput } from '@/lib/content-engine/fixtures/course'
 import { parsePlanChoices } from '@/lib/course-planner/plan'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import {
-  EMPTY_FORM, bodies, coursesOf, dayOf, detailOf, designView, errorOf, formChanged, formReady, levelOptions, namedOf, proposalsOf, request, stateName, stepOf,
-  subjectOptions, workingLine, type PlanForm,
+  EMPTY_FORM, alreadyKeptOf, bodies, promptOfBody, coursesOf, dayOf, detailOf, designView, errorOf, formChanged, formReady, levelOptions, namedOf, proposalsOf, request, stateName, stepOf,
+  subjectOptions, withSaved, workingLine, type PlanForm,
 } from './planner-view'
 
 const FORM: PlanForm = {
@@ -27,6 +27,14 @@ describe('the planner form', () => {
     expect(W.sizeOptions.map(o => o.id)).toEqual([...COURSE_SIZE_IDS])
     for (const o of W.sizeOptions) expect(o.label).toContain(`${COURSE_SIZES[o.id].lessons.min} to ${COURSE_SIZES[o.id].lessons.max} lessons`)
     expect(W.difficultyOptions.map(o => o.id)).toEqual([...DIFFICULTIES])
+  })
+
+  it('shows a saved value that is no longer offered as such, first, and changes nothing when it is offered', () => {
+    const options = [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]
+    expect(withSaved(options, 'b')).toEqual(options)
+    expect(withSaved(options, 'gone')).toEqual([{ id: 'gone', label: W.notOffered }, ...options])
+    expect(detailOf({ course: { id: ID }, choices: {}, unusable: true })?.unusable).toBe(true)
+    expect(detailOf({ course: { id: ID }, choices: {} })?.unusable).toBe(false)
   })
 
   it('is ready only inside the limits the server checks again', () => {
@@ -66,6 +74,12 @@ describe('the request bodies are the shapes the server reads', () => {
     expect(bodies.research(ID, [])).toEqual({ courseId: ID })
     expect(bodies.research(ID, ['A'])).toEqual({ courseId: ID, named: ['A'] })
     expect(bodies.start(ID)).toEqual({ courseId: ID, action: 'start' })
+    expect(bodies.start(ID, true)).toEqual({ courseId: ID, action: 'start', replace: true })
+    expect(bodies.prompt(ID, 'j')).toEqual({ courseId: ID, action: 'prompt', job: 'j' })
+    expect(bodies.answer(ID, 'j', 'the answer')).toEqual({ courseId: ID, action: 'answer', job: 'j', text: 'the answer' })
+    expect(bodies.researchPrompt(ID, [])).toEqual({ courseId: ID, action: 'prompt' })
+    expect(bodies.researchPrompt(ID, ['A'])).toEqual({ courseId: ID, named: ['A'], action: 'prompt' })
+    expect(bodies.researchAnswer(ID, 'the answer')).toEqual({ courseId: ID, action: 'answer', text: 'the answer' })
     expect(bodies.step(ID, 'j')).toEqual({ courseId: ID, action: 'step', job: 'j' })
     expect(bodies.cancel(ID, 'j')).toEqual({ courseId: ID, action: 'cancel', job: 'j' })
     expect(bodies.approve(ID, 2)).toEqual({ courseId: ID, action: 'approve', version: 2 })
@@ -98,7 +112,7 @@ describe('reading the server\'s answers', () => {
       making: { job: 'j', done: 1, total: 3 },
       estimates: { design: '$1.20', research: '$0.15' },
     })
-    expect(detail).toMatchObject({ id: ID, slug: 'a', form: { ...FORM, slug: '' }, making: { job: 'j', done: 1, total: 3 }, estimates: { design: '$1.20', research: '$0.15' } })
+    expect(detail).toMatchObject({ id: ID, slug: 'a', form: { ...FORM, slug: '' }, making: { job: 'j', done: 1, total: 3 }, estimates: { design: '$1.20', designMost: '', research: '$0.15' } })
     expect(detail?.sources).toEqual([
       { id: 's1', title: 'T', publisher: 'P', address: 'https://example.org/a', readOn: '25 Dec 2026', note: 'N' },
       { id: 's2', title: 'U', publisher: null, address: null, readOn: '', note: null },
@@ -125,6 +139,17 @@ describe('reading the server\'s answers', () => {
     expect(stepOf(false, { state: 'running', done: 1, total: 3, error: W.aiFailedStep })).toEqual({ kind: 'stopped', message: W.aiFailedStep, problems: [] })
     expect(stepOf(false, { error: W.planChanged })).toEqual({ kind: 'stopped', message: W.planChanged, problems: [] })
     expect(stepOf(true, {})).toEqual({ kind: 'stopped', message: W.somethingWrong, problems: [] })
+  })
+
+  it('reads the prompt of a step, the word that every step is made, and the note of a source already kept', () => {
+    expect(promptOfBody({ state: 'running', prompt: 'THE PROMPT' })).toBe('THE PROMPT')
+    expect(promptOfBody({ state: 'running', prompt: null })).toBeNull()
+    expect(promptOfBody({ state: 'running' })).toBeUndefined()
+    expect(promptOfBody({ prompt: '' })).toBeUndefined()
+    expect(promptOfBody(null)).toBeUndefined()
+    expect(alreadyKeptOf({ id: 's', already: true, message: 'Already kept.' })).toBe('Already kept.')
+    expect(alreadyKeptOf({ id: 's' })).toBe('')
+    expect(alreadyKeptOf(null)).toBe('')
   })
 
   it('says where the making is', () => {

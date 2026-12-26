@@ -133,7 +133,10 @@ describe('the planner\'s sentences', () => {
     const keys = Object.keys(W)
     const server = keys.slice(0, keys.indexOf('menuLabel'))
     expect(server.length).toBeGreaterThan(15)
-    for (const key of server) expect((W as Record<string, unknown>)[key]).toMatch(/[.]$/)
+    for (const key of server) {
+      const value = (W as Record<string, unknown>)[key]
+      expect(typeof value === 'function' ? (value as (...a: string[]) => string)('x', 'y') : value).toMatch(/[.]$/)
+    }
     const all: string[] = []
     const gather = (value: unknown): void => {
       if (typeof value === 'string') all.push(value)
