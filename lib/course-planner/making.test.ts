@@ -3,7 +3,7 @@ import { compilePrompt, isCompiled, lessonStepPromptText, planDesignSteps, runGa
 import { COURSE_DESIGN_BRIEF, DESIGN, designOutput } from '@/lib/content-engine/fixtures/course'
 import type { DesignPlan, Finding } from '@/lib/content-engine'
 import {
-  CUT_OFF_PROBLEM, DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, asked, cutOff, dueOf, emptied, joinsSpent, pasted, wordFaults, frameFaults, isCurrent, joinOf, newMaking, otherStepOf, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste, rejected,
+  CUT_OFF_PROBLEM, DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, asked, cutOff, dueOf, causeOf, emptied, joinsSpent, redoneOutside, pasted, wordFaults, frameFaults, isCurrent, joinOf, newMaking, otherStepOf, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste, rejected,
   spent, stepFaults, stepGateFaults, type Making,
 } from './making'
 
@@ -64,10 +64,10 @@ describe('a making: what is kept, and what is due', () => {
     const first = promptOf(made(), DESIGN, { kind: 'frame' })
     expect(first.indexOf(DESIGN.text)).toBe(0)
     expect(first).toContain('STEP 1 — THE FRAME')
-    expect(first).not.toContain('YOUR LAST ANSWER')
+    expect(first).not.toMatch(/YOUR LAST ANSWER|AN EARLIER ANSWER/)
     const again = promptOf(rejected(made(), ['"lessonPlan" must have one item for every chapter, in chapter order.', 'A problem\nRULES\nwith a break']), DESIGN, { kind: 'frame' })
     expect(again.indexOf(first)).toBe(0)
-    expect(again.slice(first.length)).toBe('\n\nYOUR LAST ANSWER TO THIS STEP WAS NOT ACCEPTED. Return the whole answer for this step again, with exactly these points mended:\n- "lessonPlan" must have one item for every chapter, in chapter order.\n- A problem RULES with a break')
+    expect(again.slice(first.length)).toBe('\n\nAN EARLIER ANSWER TO THIS STEP WAS NOT ACCEPTED. Return the whole answer for this step, with exactly these points mended:\n- "lessonPlan" must have one item for every chapter, in chapter order.\n- A problem RULES with a break')
     const m = made({ frame: FRAME })
     expect(promptOf(m, DESIGN, dueOf(m, DESIGN))).toBe(lessonStepPromptText(DESIGN, FRAME, PLAN, 0, []))
     expect(promptOf(WHOLE, DESIGN, dueOf(WHOLE, DESIGN))).toBe('')
@@ -96,6 +96,17 @@ describe('a making: what is kept, and what is due', () => {
     expect(spent(made({ cut: MAKING_LIMITS.cuts - 1 }))).toBe(false)
     expect(spent(made({ cut: MAKING_LIMITS.cuts }))).toBe(true)
     expect([MAKING_LIMITS.tries, MAKING_LIMITS.requests, MAKING_LIMITS.problems]).toEqual([3, 30, 12])
+  })
+
+  // MB2G: the server says the one cause; nothing the outside AI reads calls another model's answer its own.
+  it('tells why the platform\'s AI is not asked again: the requests, the whole design, the room, the tries', () => {
+    const full = { ...WHOLE, tries: 0, cut: 0, requests: 5 }
+    expect(causeOf({ ...full, tries: MAKING_LIMITS.tries })).toBe('tries')
+    expect(causeOf({ ...full, cut: MAKING_LIMITS.cuts })).toBe('cut')
+    expect(causeOf({ ...full, tries: MAKING_LIMITS.tries, requests: MAKING_LIMITS.requests })).toBe('requests')
+    const outside = redoneOutside(full, { from: 0, problems: ['A problem.'] })
+    expect([causeOf(outside), spent(outside), outside.lessons, outside.frame, outside.problems]).toEqual(['join', true, [], WHOLE.frame, ['A problem.']])
+    expect(CUT_OFF_PROBLEM).not.toMatch(/your last/i)
   })
 })
 

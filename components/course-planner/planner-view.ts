@@ -182,6 +182,21 @@ export type StepAnswer =
   | { kind: 'saved'; version: number; warnings: Note[] }
   | { kind: 'stopped'; message: string; problems: string[] }
 
+/**
+ * How many kept steps of a part-made design this change would discard: 0 when there is none, or when only the
+ * description changes (it is no part of what a design is made from).
+ */
+export function discardedBy(detail: CourseDetail | null, form?: PlanForm): number {
+  if (!detail?.making) return 0
+  if (form && !formChanged({ ...form, description: detail.form.description }, detail.form)) return 0
+  return detail.making.done
+}
+
+/** True when a refused paste stays in its box: the press was too early, or something failed; the prompt it answers is still the one to use. */
+export function pasteStays(message: string): boolean {
+  return message === W.stepBusy || message === W.makingLost || message === W.somethingWrong
+}
+
 export function stepOf(ok: boolean, body: unknown): StepAnswer {
   const b = isRecord(body) ? body : {}
   if (ok && b.state === 'saved' && whole(b.version) !== null) return { kind: 'saved', version: b.version as number, warnings: notesOf(b.warnings) }

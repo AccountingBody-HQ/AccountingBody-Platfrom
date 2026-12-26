@@ -3,6 +3,11 @@
 // read against the rules for wording (what happened; what was not done; what
 // to do next; no jargon) and pinned by a test.
 
+/** How a waiting design goes on: the same words after each cause. */
+const WAITS = ' Nothing is lost: the steps already made are kept. Press “Show the prompt for this step”, run it in an outside AI and paste its answer, which costs nothing here; or cancel this design and start again.'
+/** How a making that ended at its first step goes on. */
+const ENDED = ' No design was saved, and no step had been made yet. Every answer of the platform’s AI has been paid for; pasted answers cost nothing. Start the design again, or show the prompt for this step and use an outside AI; if the same problems come back, change the plan or its sources first.'
+
 export const PLANNER_WORDING = {
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
   notFound: 'That planned course was not found.',
@@ -22,18 +27,22 @@ export const PLANNER_WORDING = {
   tooManySources: 'A course keeps at most 12 sources. Remove one first. Nothing was added.',
   aiFailed: 'The AI did not answer. Nothing was saved. Please try again.',
   stepUnreadable: 'The AI answered, but this step could not be read. Nothing was saved. Try this step again.',
-  designRefused: 'The design did not pass its checks, so it was not saved. The problems are listed below.',
+  designRefused: 'The whole design did not pass its checks, so it was not saved. The steps already made are kept, but making its lessons again cannot mend these problems. Make a new design, which discards the steps already made; if the same problems come back, change the plan or its sources first.',
   notDraft: 'Only the newest draft can be approved. Reload the page.',
   planUnusable: 'A course cannot be designed from these choices. Change the subject or the level. Nothing was saved.',
   planBroken: 'This course’s plan can no longer be used: its subject or level is no longer offered, or the plan is incomplete. Choose them again and save the plan; if it still cannot be used, delete the course.',
   // The making of a design (kept on the server step by step).
   makingOver: 'This design is no longer being made: it was finished, cancelled or replaced. Reload the page to see what is saved before you start again.',
   planChanged: 'The plan or its sources changed after this design was started, so the making was stopped. Nothing was saved. Start the design again.',
-  gaveUp: 'The making was stopped at its first step, the frame of the course: the platform’s AI answered it three times and no answer passed its checks, or the making reached its limit of 30 requests. No design was saved, and no step had been made yet. Every request the platform’s AI answered has been paid for; pasted answers cost nothing. The last problems are listed below. Start the design again, or show the prompt and use an outside AI; if the same problems come back, change the plan or its sources first.',
+  // Each sentence says the ONE cause (the server knows it), what is kept and what to press.
+  gaveUp: 'The making was stopped at its first step, the frame of the course: the platform’s AI answered it three times and no answer passed its checks.' + ENDED,
+  gaveUpRequests: 'The making was stopped at its first step, the frame of the course: this design has used its 30 requests to the platform’s AI.' + ENDED,
   stepBroken: 'The making was stopped: its first step, kept earlier, can no longer be read, so the lessons cannot be planned from it. No design was saved, and the steps already made were not kept. Start the design again.',
-  stepWaits: 'The platform’s AI is not asked again for this step: it answered three times and no answer passed the checks, its answer was too long for its room twice, or this design has used its 30 requests. Nothing is lost: the steps already made are kept. Show the prompt for this step, run it in an outside AI and paste its answer, which costs nothing here; or cancel this design and start again. The last problems are listed below.',
-  joinRefused: 'The making was stopped: the whole design did not pass its checks, and asking for its lessons again did not mend it. No design was saved. The problems are listed below. Change the plan or its sources, then start the design again.',
-  cutOff: 'The making was stopped: the AI’s answer to one step was too long for its room twice. No design was saved. Choose a smaller size or shorten the plan’s texts, then start the design again.',
+  stepWaits: 'The platform’s AI will not be asked again for this step: it answered three times and no answer passed the checks.' + WAITS,
+  stepWaitsCut: 'The platform’s AI will not be asked again for this step: its answer was too long for its room twice.' + WAITS,
+  stepWaitsRequests: 'The platform’s AI will not be asked again for this design, for this step or a later one: the design has used its 30 requests.' + WAITS,
+  joinRefused: 'The whole design did not pass its checks again because of some of its lessons, so it was not saved. The step that holds those lessons and every step after it must be made again; the steps before it are kept. The platform’s AI will not be asked for this step again: press “Show the prompt for this step”, run it in an outside AI and paste its answer, which costs nothing here; or cancel this design and start again.',
+  cutOff: 'The making was stopped at its first step, the frame of the course: the AI’s answer was too long for its room twice. No design was saved. Choose a smaller size or shorten the plan’s texts, then start the design again; or show the prompt for this step and use an outside AI.',
   stepBusy: 'This design is busy: a step is being made, or one ended without finishing. Nothing was asked or kept by this press. Wait until the step ends — six minutes at the most — then continue the design.',
   makingLost: 'This step was not kept: while it was being made, the design was cancelled, replaced or taken on by another press. If the platform’s AI was asked for it, that request has been paid for. Reload the page to see where the design stands.',
   makingExists: 'A design is already part made. Continue it, or start again: starting again discards the steps already made.',
@@ -172,6 +181,8 @@ export const PLANNER_WORDING = {
   joinRedo: 'The whole design did not pass its checks because of some of its lessons. Nothing was saved, and the platform’s AI was not asked. The step that holds those lessons and every step after it must be made again; the steps before it are kept. The problems are listed below, and the prompt now shown names them.',
   stepDue: (step: number, total: number | null) => total === null ? 'Step 1 is due: the frame of the course. Its prompt is shown.' : `Step ${step} of ${total} is due: lessons. Its prompt is shown.`,
   answerRefused: 'The answer did not pass the checks and was not kept. The problems are listed below; the prompt now names them. Run it again and paste the new answer.',
+  /** Asked before a change of the plan or of its sources that a part-made design cannot survive. */
+  discardMaking: (done: number) => `A design is part made, with ${done} ${done === 1 ? 'step' : 'steps'} kept. This change discards ${done === 1 ? 'it' : 'them'}, pasted answers too, because a design is made from one plan and one set of sources. Go on with the change?`,
   replaceHelp: 'A design is already part made. Starting again discards the steps already made.',
   replaceConfirm: 'Yes, discard them and start again',
   designWaitingFrame: 'A design was started; its first step is not made yet.',

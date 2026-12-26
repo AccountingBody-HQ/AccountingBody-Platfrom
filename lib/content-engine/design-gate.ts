@@ -31,25 +31,37 @@ export function designKey(text: string): string {
   return text.normalize('NFC').toLowerCase().replace(SEPARATORS, ' ').trim()
 }
 
+const COMPANY_ENDING = / (ltd|limited|plc|llc|llp|inc|incorporated|co|company|corp|corporation|uk)$/
+
 /**
- * The keys by which an example may name the running case: its whole name, and the name without a company
- * ending ("Quillbrook Kitchens Ltd" is named by "Quillbrook Kitchens" too, as a person would write it).
+ * The keys by which an example may name the running case: its whole name, and the name as a person would write it:
+ * without a part in brackets, without its company endings ("Quillbrook Kitchens (UK) Ltd" is named by "Quillbrook
+ * Kitchens" too) and without a leading "The". A name that begins with "The" is never shortened to one word beside
+ * it: "the corner" is an ordinary phrase, not "The Corner Company".
  */
 export function caseKeys(name: string): string[] {
   const whole = nameKey(name)
-  const short = whole.replace(/ (ltd|limited|plc|llc|llp|inc|incorporated|co|company|corp|corporation)$/, '').replace(/ and$/, '').trim()
-  return short.length >= 3 && short !== whole ? [whole, short] : [whole]
+  const bare = nameKey(name.replace(/\([^()]*\)|\[[^[\]]*\]/g, ' '))
+  const keys = [whole, bare]
+  const article = bare.indexOf('the ') === 0
+  let short = article ? bare.slice(4) : bare
+  if (article && short.indexOf(' ') > 0) keys.push(short)
+  while (COMPANY_ENDING.test(short)) {
+    short = short.replace(COMPANY_ENDING, '').replace(/ and$/, '').trim()
+    if (short.length >= 3 && (!article || short.indexOf(' ') > 0)) keys.push(short)
+  }
+  return keys.filter((k, n) => k !== '' && keys.indexOf(k) === n)
 }
 
-/** The key of a name, or of a text that may hold one: "&" is read as "and". */
-function nameKey(text: string): string {
-  return designKey(text.replace(/&/g, ' and '))
+/** The key of a name, a title or a term, or of a text that may hold one: "&" is read as "and", and "A.B." as "AB". */
+export function nameKey(text: string): string {
+  return designKey(text.replace(/&/g, ' and ').replace(/\b(?:[A-Za-z]\.){2,}/g, m => `${m.replace(/\./g, '')} `))
 }
 
 /** True when a text names the running case, as whole words: "Ash Ltd" is not named by "cash". The ONE rule of the design's gate and the lesson's. */
 export function namesCase(text: string, name: string): boolean {
   const words = ` ${nameKey(text)} `
-  return caseKeys(name).some(k => k !== '' && words.indexOf(` ${k} `) >= 0)
+  return caseKeys(name).some(k => words.indexOf(` ${k} `) >= 0)
 }
 
 /** A key with a final "s" folded on every word: "inventory day" and "inventory days" are near-twins. */

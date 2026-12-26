@@ -8,8 +8,9 @@
 // design gate checks the joined design as if it had come in one answer.
 // A design small enough for one answer is still made this way: one way only.
 import { isRecord } from './blocks'
-import { courseSizeOf, DESIGN_LIMITS } from './blueprints/course-design'
+import { courseSizeOf, DESIGN_LIMITS, DESIGN_WORDS } from './blueprints/course-design'
 import type { CompiledPrompt } from './types'
+import { FAR_UNDER } from './word-limits'
 
 /** About this many lessons are planned in one step. */
 export const DESIGN_STEP_LESSONS = 10
@@ -138,8 +139,8 @@ export function lessonStepPromptText(compiled: CompiledPrompt, frame: unknown, p
   const perChapter = plan.chapters.filter(c => step.chapters.indexOf(c.id) >= 0)
     .map(c => `${c.id}: ${c.lessons}${planned(c.id) ? ` (${planned(c.id)} already planned)` : ''}`).join(', ')
   const lines = [
-    `STEP ${index + 2} OF ${total} — LESSONS l${step.from} TO l${step.to} (the site asks for this design in steps; everything above still applies to the whole design).`,
-    'THE FRAME (your own answer to step 1; it is fixed: plan the lessons for exactly these outcomes, this running case and these chapters):',
+    `STEP ${index + 2} OF ${total} — LESSONS l${step.from} TO l${step.to} (the site asks for this design in steps; everything above still applies to the whole design, but for the OUTPUT template).`,
+    'THE FRAME (the accepted answer to step 1; it is fixed: plan the lessons for exactly these outcomes, this running case and these chapters):',
     JSON.stringify(frameDesign(frame)),
     '',
     `LESSONS ALREADY PLANNED (${done.length}; never repeat a title, a search phrase or a new term of these, and build on them by id):`,
@@ -158,6 +159,7 @@ export function lessonStepPromptText(compiled: CompiledPrompt, frame: unknown, p
     ...(first ? ['Lesson l1 builds on nothing: its "buildsOn" is []. Every later lesson names the ids of the earlier lessons it builds on.'] : []),
     'Each lesson has exactly the nine fields of a lesson in the OUTPUT template, within the limits in STRUCTURE. No markdown fences, no text before or after the JSON.',
     `Each lesson's "example" is ONE sentence of at most ${DESIGN_LIMITS.exampleChars} characters: it names the running case by its name${runningCase ? ` ("${runningCase}")` : ''} and says what is worked out on it. The lesson itself, not this plan, carries the worked example in full.`,
+    ...(last ? [`The whole design, frame and lessons together, needs at least ${Math.ceil(FAR_UNDER * DESIGN_WORDS.min)} words.`] : []),
     'This answer is checked as soon as it arrives. If any text is over its limit in STRUCTURE, or any lesson breaks a rule of the design, the whole step is refused and you are asked for all of it again.',
   ]
   return compiled.text + '\n\n' + lines.join('\n')

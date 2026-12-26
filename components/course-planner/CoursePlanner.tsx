@@ -13,7 +13,7 @@ import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import {
-  EMPTY_FORM, alreadyKeptOf, bodies, coursesOf, detailOf, errorOf, formChanged, formReady, levelOptions, namedOf, promptOfBody, proposalsOf, request, stateName, stepOf, subjectOptions,
+  EMPTY_FORM, alreadyKeptOf, bodies, coursesOf, detailOf, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, promptOfBody, proposalsOf, request, stateName, stepOf, subjectOptions,
   withSaved, workingLine, type CourseDetail, type CourseRow, type Note, type PlanForm, type Proposal,
 } from './planner-view'
 
@@ -108,7 +108,11 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
     setForm(EMPTY_FORM)
   }
 
+  /** Asks first when a change would discard the kept steps of a part-made design; true when the change may go on. */
+  const mayDiscard = (done: number): boolean => done === 0 || window.confirm(W.discardMaking(done))
+
   const onSavePlan = async () => {
+    if (!mayDiscard(discardedBy(detail, form))) return
     setMessage(null)
     setBusy('saving')
     if (detail) {
@@ -143,7 +147,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   }
 
   const keepSource = async (from: { title: string; publisher: string; address: string; note: string }): Promise<boolean> => {
-    if (!detail) return false
+    if (!detail || !mayDiscard(discardedBy(detail))) return false
     setMessage(null)
     setBusy('adding')
     const done = await send('sources', request('POST', bodies.addSource(detail.id, from)))
@@ -162,7 +166,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   }
 
   const onRemoveSource = async (sourceId: string) => {
-    if (!detail) return
+    if (!detail || !mayDiscard(discardedBy(detail))) return
     setMessage(null)
     setBusy('adding')
     const done = await send('sources', request('DELETE', bodies.removeSource(detail.id, sourceId)))
@@ -336,8 +340,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
           else setMessage({ tone: 'success', text: W.answerKept })
           await showStepPrompt(detail.id, outside.job)
         } else if (answer.kind === 'stopped') {
-          // The making this prompt belonged to is over or busy: the prompt box is closed with it.
-          setOutside(null)
+          // The making this prompt belonged to is over: the box is closed with it. A paste that only came too early stays in its box.
+          if (!pasteStays(answer.message)) setOutside(null)
           setProblems(answer.problems)
           fail(answer.message)
           await loadDetail(detail.id)

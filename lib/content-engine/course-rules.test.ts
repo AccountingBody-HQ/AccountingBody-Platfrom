@@ -30,9 +30,9 @@ const part = (text: string, heading: string) => { const from = text.indexOf(`\n$
 describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
-    ['course-design', DESIGN, '3054b2335c6a0649/a6e42bfa7830e990'],
-    ['course-lesson', LESSON, '3beddc898667e971/c0689d419006206f'],
-    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/4b79248dc04a5699'],
+    ['course-design', DESIGN, '3054b2335c6a0649/6231f76271bad496'],
+    ['course-lesson', LESSON, '3beddc898667e971/97924ef30dbb76cd'],
+    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/e7aa790b228aa055'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
@@ -786,10 +786,25 @@ describe('the running case is named as a person would name it, and an example ha
     expect(caseKeys('Quillbrook Kitchens Ltd')).toEqual(['quillbrook kitchens ltd', 'quillbrook kitchens'])
     expect(caseKeys('Harbour Tiles')).toEqual(['harbour tiles'])
     expect([caseKeys('Co Ltd'), caseKeys('AB Limited'), caseKeys('Marlow & Co')]).toEqual([['co ltd'], ['ab limited'], ['marlow and co', 'marlow']])
+    // MB2G: two endings, a part in brackets, a leading "The"; a name in "The" is never shortened to one word beside it.
+    expect(caseKeys('Quillbrook Kitchens (UK) Ltd')).toEqual(['quillbrook kitchens uk ltd', 'quillbrook kitchens ltd', 'quillbrook kitchens'])
+    expect(caseKeys('Marlow & Co Ltd')).toEqual(['marlow and co ltd', 'marlow and co', 'marlow'])
+    expect(caseKeys('The Corner Company')).toEqual(['the corner company', 'corner company'])
+    expect(caseKeys('The Quillbrook Bakery Ltd')).toEqual(['the quillbrook bakery ltd', 'quillbrook bakery ltd', 'quillbrook bakery'])
+    expect([caseKeys('!!!'), caseKeys('')]).toEqual([[], []])
     const named = (name: string, example: string) => findings(design(o => { o.courseDesign.runningCase.name = name; o.courseDesign.lessons.forEach(l => { l.example = example }) }), DESIGN, 'error').filter(e => e.startsWith('design.case'))
     expect(named('Quillbrook Kitchens Ltd', 'Quillbrook Kitchens works its gross margin out from the year-end figures.')).toEqual([])
     expect(named('Quillbrook Kitchens Ltd', 'Quillbrook Kitchens Ltd works its gross margin out from the year-end figures.')).toEqual([])
     expect(named('Quillbrook Kitchens Ltd', 'Quillbrook works its gross margin out from the year-end figures.')).toEqual(['design.case: No lesson\'s example names the running case ("Quillbrook Kitchens Ltd").'])
+  })
+
+  // MB2G: the longest course has 48 lessons, so its last lesson has 47 before it.
+  it('a lesson\'s brief has room for every earlier lesson of the longest course', () => {
+    expect(LESSON_LIMITS.earlier).toBe(Math.max(...Object.values(COURSE_SIZES).map(size => size.lessons.max)) - 1)
+    const brief = clone(COURSE_LESSON_BRIEF) as unknown as { course: { lessonId: string }; earlier: unknown[]; taught: unknown[] }
+    brief.course.lessonId = 'l48'
+    brief.earlier = Array.from({ length: 47 }, (_, i) => ({ lesson: `l${i + 1}`, title: `Lesson ${i + 1}`, summary: 'What it taught.' }))
+    expect(validateBrief(brief).findings).toEqual([])
   })
 
   it('lets an example have 300 characters and refuses 301', () => {
@@ -817,8 +832,13 @@ describe('the running case is named as a person would name it, and an example ha
     const cases: [string, string, boolean][] = [
       ['Ash Ltd', 'The owner counts the cash in the till.', false],
       ['Ash Ltd', 'Ash counts the cash in the till.', true],
-      // A known limit: a name that is an ordinary phrase is found where the phrase stands. It only lets a thin example through.
-      ['The Corner Company', 'The shop on the corner of the street.', true],
+      // MB2G: an ordinary phrase is not the business's name; the name without its "The" is.
+      ['The Corner Company', 'The shop on the corner of the street.', false],
+      ['The Corner Company', 'Corner Company works its margin out.', true],
+      ['Quillbrook Kitchens (UK) Ltd', 'Quillbrook Kitchens works its margin out.', true],
+      ['Marlow & Co Ltd', 'Marlow works its margin out.', true],
+      ['A.B. Traders Ltd', 'AB Traders works its margin out.', true],
+      ['AB Traders Ltd', 'A.B. Traders works its margin out.', true],
       ['The Corner Company', 'The shop has a corner in the street.', false],
       ['Quillbrook Kitchens Ltd', 'Quillbrook Kitchensware works its margin out.', false],
       ['Quillbrook Kitchens Ltd', 'Quillbrook Kitchens’ margin is worked out.', true],

@@ -122,8 +122,10 @@ function subjectStandards(brief: Brief, subject: SubjectKey): string[] {
  * the writer only, then calibrated by its own AI writing rules (empty: the
  * general professional calibration). Built-in levels exactly as before.
  */
-/** The sentence of a difficulty line that speaks of worked examples: a course design holds none. */
-const WORKED_EXAMPLES_SENTENCE = / Worked examples should [^.]*\./
+/** The sentences of a difficulty line that speak of worked examples and scenarios: a course design holds none. */
+const WORKED_EXAMPLES_SENTENCES = / (?:Worked examples|Scenarios) should [^.]*\./g
+/** The line of a level pack that describes a full worked example: a design plans each example in one sentence. */
+const EXAMPLE_LINE = /^- Worked example standard:/
 
 /** The lines of a level pack that speak of an examination: a course teaches, it does not prepare for a paper. */
 const EXAM_LINES = /^- (Examination format|Marking expectations|What students struggle with here):/
@@ -135,9 +137,10 @@ export function courseDepth(depth: string): string {
   return depth.split('\n').filter(line => !EXAM_LINES.test(line)).join('\n').split(FIRST_PRINCIPLES).join('')
 }
 
-function levelCalibration(brief: Brief, isQuestions: boolean, isCourse = false): string[] {
+function levelCalibration(brief: Brief, isQuestions: boolean, isCourse = false, isDesign = false): string[] {
   const level = LEVEL_PACKS[brief.level]
-  const depth = isCourse ? courseDepth(level.depth) : level.depth
+  const full = isCourse ? courseDepth(level.depth) : level.depth
+  const depth = isDesign ? full.split('\n').filter(line => !EXAMPLE_LINE.test(line)).join('\n') : full
   const own = brief.qualificationRules
   if (!own) return [depth, ...(isQuestions ? ['', level.questionCalibration] : [])]
   const rules = own.rules.trim()
@@ -463,12 +466,12 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     ] : []),
     isScript
       ? 'Depth: the depth of the source note; never go beyond it.'
-      : `Difficulty: ${difficulty} — ${isDesign ? DIFFICULTY_GUIDE[difficulty].replace(WORKED_EXAMPLES_SENTENCE, '') : DIFFICULTY_GUIDE[difficulty]}`,
+      : `Difficulty: ${difficulty} — ${isDesign ? DIFFICULTY_GUIDE[difficulty].replace(WORKED_EXAMPLES_SENTENCES, '') : DIFFICULTY_GUIDE[difficulty]}`,
     ...(brief.eticpa ? [`ETICPA level: ${brief.eticpa.level}; module: ${brief.eticpa.module}`] : []),
     '',
     'LEVEL CALIBRATION (internal only — use it to set depth; never name the level or any body in the content):',
     ...(isCourse ? [`This course is at the ${difficulty} level. Where the calibration names several tiers, use the tier that fits that level, for depth and for the verbs to use; a course is taught, it is not preparation for a paper.`] : []),
-    ...levelCalibration(brief, isQuestions, isCourse),
+    ...levelCalibration(brief, isQuestions, isCourse, isDesign),
     '',
     isCourse ? 'SUBJECT STANDARDS (for checking that what is taught is accurate; not a list of things to teach, and not a source to cite):' : 'SUBJECT STANDARDS:',
     ...subjectStandards(brief, subject),

@@ -134,7 +134,7 @@ export const INVALID_FIXTURES: InvalidFixture[] = [
   { check: 'lesson.outcomes', compiled: LESSON, severity: 'error', raw: lesson(o => { o.lesson.outcomesCovered = ['o1'] }) },
   { check: 'lesson.terms', compiled: LESSON, severity: 'error', raw: lesson(o => { section(o, 'teaching').push({ type: 'definition', term: 'working capital', text: 'Cash tied up in trading.' }) }) },
   { check: 'lesson.case', compiled: LESSON, severity: 'error', raw: lesson(o => { const b = section(o, 'worked-example')[0] as Extract<Block, { type: 'worked_example' }>; b.title = 'Inventory days at a shop'; b.scenario = b.scenario.replace('Harbour Tiles', 'A shop') }) },
-  { check: 'lesson.neighbours', compiled: LESSON, severity: 'error', raw: lesson(o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: words(60) } }) },
+  { check: 'lesson.neighbours', compiled: LESSON, severity: 'warning', raw: lesson(o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: words(60) } }) },
   { check: 'lesson.sources', compiled: LESSON, severity: 'error', raw: lesson(o => { (section(o, 'sources-used')[0] as Paragraph).text = 'The guide to ratios, for the meaning of the figure.' }) },
   { check: 'lesson.own-words', compiled: LESSON, severity: 'error', raw: lesson(o => { (section(o, 'teaching')[2] as Paragraph).text += ` ${PASSAGE.split(' ').slice(0, 26).join(' ')}` }) },
 ]
