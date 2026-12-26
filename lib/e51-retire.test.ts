@@ -63,7 +63,12 @@ describe('E5-1: the old content tools are removed (D414, D415)', () => {
   })
 
   it('the Course Factory page tells the tool row when a course is being assembled', () => {
-    expect(read('app', A, 'course-factory', 'page.tsx')).toContain(`<StudioTools base="/${A}" current="course-factory" unsaved={Boolean(title.trim() || description.trim() || chapters.some(ch => ch.lessons.length > 0))} />`)
+    const page = read('app', A, 'course-factory', 'page.tsx')
+    expect(page).toContain(`<StudioTools base="/${A}" current="course-factory" unsaved={unsaved} />`)
+    // MH3: unsaved = the form differs from the form as opened, loaded or last saved; in-page controls ask on the page.
+    for (const part of ['const formNow = JSON.stringify([title, description, level, status, isFeatured, showOnSites, canonical, chapters])', 'const unsaved = formNow !== formSaved', 'useEffect(() => { setFormSaved(formNowRef.current) }, [snapshot])', 'onClick={() => orAsk(handleStartNewCourse)}', 'onClick={() => orAsk(() => void handleLoadCourse(c.slug))}', '{replace !== null && unsaved && <LeaveQuestion text={WORDING.replaceUnsaved} go={WORDING.replaceGo}']) expect([part, page.includes(part)]).toEqual([part, true])
+    expect(page.split('setSnapshot(n => n + 1)').length - 1).toBe(2)
+    expect(page).not.toContain('Start a new course? The form will be cleared.')
   })
 
   it('no admin screen links to a removed tool', () => {

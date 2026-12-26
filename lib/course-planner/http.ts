@@ -543,6 +543,8 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
       if (joinsSpent(m) && m.requests > 0) return outOfTries(job, mine, redoneOutside(m, redo), compiled)
       m = redone(m, redo)
       await keep(job, mine, m)
+      // A design made only by pasting: "Continue the design" checked it, and must not go straight on to a paid request.
+      if (!joinOnly && m.requests === 0) return reply({ state: 'running', ...progressOf(m, compiled), error: W.joinRedoFree, problems: m.problems }, 422)
       return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
     }
     const version = await call('course_design_save', { p_course: courseId, p_design: joined.value }, 'save a design')

@@ -6,7 +6,8 @@
 // tick is not carried over: it belonged to the old daily session board. The
 // Post button's blue is Facebook's darker shade, so white text reaches 4.5:1.
 // State lives in memory only: a reload starts again.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { holdsWork } from './leave'
 import { AlertTriangle, Check, Copy, ExternalLink, Loader2, RefreshCw, Share2, Sparkles } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
@@ -17,7 +18,7 @@ import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
 const FACEBOOK_PAGE = 'https://www.facebook.com/profile.php?id=1221866157684247'
 const LINKEDIN = 'https://www.linkedin.com'
 
-export default function SocialPoster({ socialUrl, apiBase }: { socialUrl: string; apiBase: string }) {
+export default function SocialPoster({ socialUrl, apiBase, onUnsaved }: { socialUrl: string; apiBase: string; onUnsaved?: (held: boolean) => void }) {
   const [contentId, setContentId] = useState('')
   const [contentType, setContentType] = useState<'article' | 'pq' | null>(null)
   const [contentTitle, setContentTitle] = useState<string | null>(null)
@@ -107,6 +108,10 @@ export default function SocialPoster({ socialUrl, apiBase }: { socialUrl: string
     setContentTitle(null)
     setIncludeLink(true)
   }
+
+  // MH3: tell the Studio whether leaving would lose anything here.
+  const held = holdsWork({ answer: posted ? '' : caption, running: generating || posting })
+  useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])
 
   return (
     <div className={CARD} style={C.card}>

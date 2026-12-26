@@ -6,6 +6,7 @@
 // and the upload pack. Nothing is saved on the site. All text comes from
 // WORDING; content is plain React text. State lives in memory only.
 import { useEffect, useState } from 'react'
+import { holdsWork, isRunning } from './leave'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Clapperboard } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
@@ -39,7 +40,7 @@ interface VideoCheck { card: CardView; preview: VideoPreview | null; ready: bool
 
 const PROMPT_WAIT_MS = 400
 
-export default function VideoMaker({ apiBase, subjects = null }: { apiBase: string; subjects?: readonly Subject[] | null }) {
+export default function VideoMaker({ apiBase, subjects = null, onUnsaved }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void }) {
   const [typed, setTyped] = useState('')
   const [note, setNote] = useState<NoteInfo | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
@@ -203,6 +204,10 @@ export default function VideoMaker({ apiBase, subjects = null }: { apiBase: stri
 
   const lines = result ? cardLines(result.card) : null
   const usable = canMakeVideo(note)
+
+  // MH3: tell the Studio whether leaving would lose anything here.
+  const held = isRunning(busy) || (production?.state !== 'copied' && holdsWork({ answer, checked: checked !== null }))
+  useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])
 
   return (
     <>

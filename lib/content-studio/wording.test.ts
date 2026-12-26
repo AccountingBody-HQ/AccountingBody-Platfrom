@@ -15,7 +15,11 @@ const APPROVED: Record<string, string> = {
   tabCoursePlanner: 'Course Planner',
   tabCourseFactory: 'Course Factory',
   toolsLabel: 'Content Studio tools',
-  leaveUnsaved: 'Leave this page? Work that is not published or saved will be lost.',
+  leaveUnsaved: 'Leave this page? Anything here that you have not saved or published will be lost.',
+  leaveStay: 'Stay on this page',
+  leaveGo: 'Leave',
+  replaceUnsaved: 'Open something else here? Anything on this page that you have not saved will be lost.',
+  replaceGo: 'Discard and continue',
   // D384 changed the intro when the notes tab came, E4b-2 when the explainer tab came (approved by picture)
   // MV-1 (D427, approved by picture): the intro names the video lessons too
   pageIntro: 'Make practice questions, study notes, guides, question explainers, video lessons and courses. Every output is checked before it is used.',
@@ -246,7 +250,7 @@ describe('the Content Studio wording', () => {
     expect(WORDING.notePublished('AB-ART-02018', 'ethiotax.com')).toBe('Published: AB-ART-02018. It is on both sites. Its home is ethiotax.com.')
   })
 
-  it('has the eleven types, ten subjects and five ETICPA modules of the notes tab', () => {
+  it('has the eleven types, ten subjects and the ETICPA modules of the notes tab', () => {
     expect(TYPE_OPTIONS.map(o => o.label)).toEqual([
       'Study note', 'Article', 'Exam technique guide', 'Subject overview', 'Accounting guide', 'Management accounting guide',
       'Tax guide', 'Audit and assurance guide', 'Financial management guide', 'Ethics and professional standards guide',

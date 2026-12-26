@@ -386,6 +386,16 @@ describe('FINDINGS NZZZZZZP and L871: a tax course needs no "valid as at" date, 
     expect(isCompiled(refused)).toBe(false)
     expect(JSON.stringify(refused)).toContain('A tax brief needs a \\"valid as at\\" date (YYYY-MM-DD).')
   })
+
+  it('MH3: the gate accepts a good tax design and a good tax lesson with no date, refuses a date nobody asked for, and still wants one of a tax note', () => {
+    const design = mustCompile({ ...COURSE_DESIGN_BRIEF, subject: 'taxation' })
+    const lesson = mustCompile({ ...COURSE_LESSON_BRIEF, subject: 'taxation' })
+    const errors = (value: unknown, compiled: CompiledPrompt) => runGate(JSON.stringify(value), compiled).findings.filter(f => f.severity === 'error').map(f => f.message)
+    expect([errors(designOutput(design), design), errors(lessonOutput(lesson), lesson)]).toEqual([[], []])
+    expect(errors({ ...designOutput(design), validAsAt: '2026-04-06' }, design)).toEqual(['validAsAt must be null: the brief gives no date.'])
+    const note = mustCompile({ ...STUDY_NOTE_BRIEF, subject: 'taxation', validAsAt: '2026-04-06' })
+    expect(errors({ validAsAt: null }, note)).toContain('This tax content needs validAsAt "2026-04-06".')
+  })
 })
 
 describe('FINDINGS NZZZZZZO: a design cites nothing, and a course has no "valid as at" date', () => {

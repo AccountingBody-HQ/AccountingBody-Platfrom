@@ -991,6 +991,43 @@ describe('a design: made in steps that the server keeps', () => {
     expect(state.aiCalls).toEqual([])
   })
 
+  it('MH3: "Continue the design" over a design made only by pasting never goes straight on to a paid request', async () => {
+    const job = await start()
+    const answers = GOOD_ANSWERS()
+    for (const text of answers) await send(handleDesign, 'POST', { courseId, action: 'answer', job, text })
+    const lesson = { id: spoilKept() }
+    const r = await step(job)
+    // Not a "running" answer with status 200: the screen's loop would ask for the next step at once.
+    expect([r.status, r.json]).toEqual([422, { state: 'running', done: TOTAL - 1, total: TOTAL, error: W.joinRedoFree, problems: [`Lesson ${lesson.id} builds on "l99", which is not a lesson of the design.`] }])
+    expect([state.aiCalls, jobs()[0].state, makingOf(jobs()[0]).joins]).toEqual([[], 'running', 1])
+    // Pasted again, the same button saves it, still with nothing asked.
+    await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[answers.length - 1] })
+    expect((await step(job)).json).toMatchObject({ state: 'saved', version: 1 })
+    expect(state.aiCalls).toEqual([])
+  })
+
+  it('MH3: a tax course is designed from its first step to the saved design', async () => {
+    expect((await send(handleCourses, 'PATCH', { ...BODY, subject: 'taxation', courseId })).json).toEqual({ success: true })
+    const job = await start()
+    for (const text of GOOD_ANSWERS()) {
+      const prompt = (await send(handleDesign, 'POST', { courseId, action: 'prompt', job })).json.prompt as string
+      const ids = /"promptId": "([^"]+)",\s+"promptVersion": "([^"]+)"/.exec(prompt)
+      const value = JSON.parse(text)
+      if (value.promptId && ids) { value.promptId = ids[1]; value.promptVersion = ids[2] }
+      expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: JSON.stringify(value) })).json).toMatchObject({ state: 'running', retry: false })
+    }
+    expect((await send(handleDesign, 'POST', { courseId, action: 'join', job })).json).toMatchObject({ state: 'saved', version: 1 })
+  })
+
+  it('MH3: the sentences name every cause that closes a part-made design, and only what is true of the state', () => {
+    for (const text of [W.planChanged, W.designStale]) expect(text).toContain('the plan, its sources, the writing rules of its subject or level, or the platform itself changed')
+    expect(W.designWaiting(2, 3)).toContain('Subjects tool')
+    expect(W.joinRefused).toContain('more than twice')
+    expect(W.joinRefused).toContain('The problems shown are the ones found last.')
+    expect(W.joinRedoFree).toContain('free of charge')
+    expect(W.joinRedoFree).toContain('which is paid for')
+  })
+
   // MB2F: the platform's AI has had its tries, and what is kept (pasted or paid for) is not thrown away.
   it('MB2F: after three refused answers the making WAITS with its kept steps; the AI is not asked again until a paste is accepted', async () => {
     const job = await start()

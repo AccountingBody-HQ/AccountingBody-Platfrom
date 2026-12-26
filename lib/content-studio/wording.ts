@@ -100,7 +100,11 @@ export const WORDING = {
   tabCourseFactory: 'Course Factory',
   toolsLabel: 'Content Studio tools',
   // MH2: asked by the tool row before a link leaves a page that holds work in memory only.
-  leaveUnsaved: 'Leave this page? Work that is not published or saved will be lost.',
+  leaveUnsaved: 'Leave this page? Anything here that you have not saved or published will be lost.',
+  leaveStay: 'Stay on this page',
+  leaveGo: 'Leave',
+  replaceUnsaved: 'Open something else here? Anything on this page that you have not saved will be lost.',
+  replaceGo: 'Discard and continue',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
   emptySubjectsTitle: 'Empty mock-exam subjects',
