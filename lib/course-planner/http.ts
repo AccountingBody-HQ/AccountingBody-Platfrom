@@ -497,13 +497,27 @@ async function advance(courseId: string, job: Job, compiled: CompiledPrompt, out
   }
 }
 
+/**
+ * The platform's AI is not asked again for the step now due. With no step kept yet the making ends with `ended`
+ * (there is nothing to lose); otherwise it WAITS with every kept step, paid for or pasted: the step can still be
+ * made by an outside AI, which costs nothing, or the design cancelled.
+ */
+async function outOfTries(job: Job, mine: string, m: Making, compiled: CompiledPrompt, ended: string): Promise<NextResponse> {
+  if (m.frame === null) {
+    await keep(job, mine, m, 'failed')
+    return reply({ state: 'failed', error: ended, problems: ended === W.cutOff ? [] : m.problems }, 422)
+  }
+  await keep(job, mine, m)
+  return reply({ state: 'running', ...progressOf(m, compiled), error: W.stepWaits, problems: m.problems }, 422)
+}
+
 /** The step itself, made under the claim `mine`. */
 async function claimedStep(courseId: string, job: Job, mine: string, compiled: CompiledPrompt, outside: string | null, joinOnly: boolean): Promise<NextResponse> {
   let m = job.making
   const due = dueOf(m, compiled)
   if (due.kind === 'broken') {
     await keep(job, mine, m, 'failed')
-    return reply({ state: 'failed', error: W.gaveUp, problems: m.problems }, 422)
+    return reply({ state: 'failed', error: W.stepBroken, problems: [] }, 422)
   }
   if (joinOnly && due.kind !== 'join') {
     await keep(job, mine, m)
@@ -544,10 +558,7 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     m = pasted(m)
     text = outside
   } else {
-    if (spent(m)) {
-      await keep(job, mine, m, 'failed')
-      return reply({ state: 'failed', error: W.gaveUp, problems: m.problems }, 422)
-    }
+    if (spent(m)) return outOfTries(job, mine, m, compiled, W.gaveUp)
     const answer = await askAi(promptOf(m, compiled, due), DESIGN_STEP_MAX_TOKENS)
     if (!answer.ok) {
       m = asked(m, null, null)
@@ -558,10 +569,7 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     if (answer.stopReason === 'max_tokens') {
       // Cut off by its room: not a bad answer. Asked again once, more briefly; no try is spent.
       m = cutOff(m)
-      if (m.cut >= MAKING_LIMITS.cuts) {
-        await keep(job, mine, m, 'failed')
-        return reply({ state: 'failed', error: W.cutOff, problems: [] }, 422)
-      }
+      if (m.cut >= MAKING_LIMITS.cuts) return outOfTries(job, mine, m, compiled, W.cutOff)
       await keep(job, mine, m)
       return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
     }
@@ -570,17 +578,19 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
   const value = extractJson(text).value
   // A paste of another step's answer is named as such; nothing else is said of it.
   const other = outside === null ? null : otherStepOf(value, due)
-  let faults = other ? [other] : due.kind === 'frame' ? frameFaults(value, compiled) : stepFaults(value, due.plan.steps[due.index], due.plan, m.lessons)
+  if (other) {
+    // It is said to the person and NOT kept as a problem: the next prompt would show the model a mistake it did not make.
+    await keep(job, mine, m)
+    return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: [other] })
+  }
+  let faults = due.kind === 'frame' ? frameFaults(value, compiled) : stepFaults(value, due.plan.steps[due.index], due.plan, m.lessons)
   // The ONE gate reads the design as far as it exists, so a lesson that the whole design would be refused for is asked again now.
   if (!faults.length && due.kind === 'lessons') faults = stepGateFaults(m.frame, m.lessons, value, due.plan, due.index, compiled)
   if (!faults.length) faults = wordFaults(m, due, value, compiled)
   if (faults.length) {
     // A pasted answer costs the platform nothing: it spends no try and never ends the making; the same step can be pasted again.
     m = outside === null ? rejected(m, faults) : refusedPaste(m, faults)
-    if (outside === null && spent(m)) {
-      await keep(job, mine, m, 'failed')
-      return reply({ state: 'failed', error: W.gaveUp, problems: m.problems }, 422)
-    }
+    if (outside === null && spent(m)) return outOfTries(job, mine, m, compiled, W.gaveUp)
     await keep(job, mine, m)
     return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
   }

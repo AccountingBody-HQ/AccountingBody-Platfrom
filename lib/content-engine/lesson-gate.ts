@@ -6,7 +6,7 @@
 // runGate; never throws.
 import { COURSE_LESSON, LESSON_BLOCK_HOMES, LESSON_LIMITS, LESSON_TEACHING_FLOOR } from './blueprints/course-lesson'
 import { blocksToText, countWords, isRecord, validateBlocks } from './blocks'
-import { designKey } from './design-gate'
+import { designKey, namesCase } from './design-gate'
 import type { Block, CheckId, CompiledPrompt, Severity } from './types'
 
 type Add = (check: CheckId, severity: Severity, message: string, path?: string) => void
@@ -238,7 +238,7 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
   })
 
   // The running case in the worked example.
-  if (sections.has('worked-example') && designKey(textOf('worked-example')).indexOf(designKey(course.runningCase.name)) < 0) {
+  if (sections.has('worked-example') && !namesCase(textOf('worked-example'), course.runningCase.name)) {
     error('lesson.case', `The worked example does not name the running case ("${course.runningCase.name.slice(0, 60)}").`, 'lesson.sections')
   }
   if (sections.has('worked-example')) {

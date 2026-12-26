@@ -838,7 +838,7 @@ describe('a design: made in steps that the server keeps', () => {
   })
 
   // C3: refused pastes never end the making at the next press of the platform's way.
-  it('C3: refused pastes spend no try: the platform\'s AI is still asked afterwards, and its own three tries still end the making', async () => {
+  it('C3: refused pastes spend no try: the platform\'s AI is still asked afterwards, and its own three tries still stop it being asked', async () => {
     const job = await start()
     for (let i = 0; i < MAKING_LIMITS.tries + 1; i++) await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: 'This is not the answer.' })
     expect(makingOf(jobs()[0])).toMatchObject({ tries: 0, outside: MAKING_LIMITS.tries + 1, problems: ['The frame has no "courseDesign".'] })
@@ -852,7 +852,7 @@ describe('a design: made in steps that the server keeps', () => {
     expect(makingOf(jobs()[0]).tries).toBe(1)
     await step(job)
     const third = await step(job)
-    expect([third.status, third.json.error, jobs()[0].state]).toEqual([422, W.gaveUp, 'failed'])
+    expect([third.status, third.json.error, jobs()[0].state]).toEqual([422, W.stepWaits, 'running'])
   })
 
   // C6: an error after the claim gives the claim back.
@@ -964,7 +964,9 @@ describe('a design: made in steps that the server keeps', () => {
     const again = await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[0] })
     expect(again.json).toMatchObject({ state: 'running', retry: true, done: 1 })
     expect(again.json.problems).toEqual([`This is the answer to step 1 (the frame of the course), which is already kept. Step 2 of ${TOTAL} is due: lessons l${PLAN.steps[0].from} to l${PLAN.steps[0].to}. Run the prompt that is shown now and paste its answer.`])
-    expect(makingOf(jobs()[0])).toMatchObject({ tries: 0, lessons: [] })
+    // It is said to the person only: the next prompt does not show the model a mistake it did not make (MB2F).
+    expect(makingOf(jobs()[0])).toMatchObject({ tries: 0, lessons: [], problems: [] })
+    expect((await send(handleDesign, 'POST', { courseId, action: 'prompt', job })).json.prompt).not.toContain('NOT ACCEPTED')
     // The platform's AI answering with the frame again is told the shape it must give, as before.
     state.aiAnswers = [answers[0]]
     expect((await step(job)).json.problems).toEqual(['The step\'s answer must be exactly { "lessons": [ … ] }.'])
@@ -982,6 +984,60 @@ describe('a design: made in steps that the server keeps', () => {
       await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[answers.length - 1] })
     }
     expect((await send(handleDesign, 'POST', { courseId, action: 'join', job })).json).toMatchObject({ state: 'saved', version: 1 })
+    expect(state.aiCalls).toEqual([])
+  })
+
+  // MB2F: the platform's AI has had its tries, and what is kept (pasted or paid for) is not thrown away.
+  it('MB2F: after three refused answers the making WAITS with its kept steps; the AI is not asked again until a paste is accepted', async () => {
+    const job = await start()
+    const answers = GOOD_ANSWERS()
+    await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[0] })
+    state.aiAnswers = ['{}', '{}', '{}']
+    await step(job)
+    await step(job)
+    const third = await step(job)
+    expect([third.status, third.json]).toEqual([422, { state: 'running', done: 1, total: TOTAL, error: W.stepWaits, problems: ['The step\'s answer must be exactly { "lessons": [ … ] }.'] }])
+    expect(makingOf(jobs()[0])).toMatchObject({ tries: MAKING_LIMITS.tries, requests: 3 })
+    expect(makingOf(jobs()[0]).frame).not.toBeNull()
+    // Pressing on asks nothing, costs nothing and loses nothing; the record is free for the next press.
+    const more = await step(job)
+    expect([more.status, more.json.error, state.aiCalls.length, jobs()[0].state, markerOf(jobs()[0].error_code)?.busySince]).toEqual([422, W.stepWaits, 3, 'running', null])
+    // The prompt can still be shown; a refused paste changes nothing; an accepted one sets the tries back and the AI may be asked again.
+    expect((await send(handleDesign, 'POST', { courseId, action: 'prompt', job })).json.prompt).toContain('NOT ACCEPTED')
+    await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: '{}' })
+    expect((await step(job)).status).toBe(422)
+    expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[1] })).json).toMatchObject({ state: 'running', done: 2, retry: false })
+    expect(makingOf(jobs()[0]).tries).toBe(0)
+    state.aiAnswers = answers.slice(2)
+    for (let i = 3; i <= TOTAL; i++) await step(job)
+    expect((await step(job)).json).toMatchObject({ state: 'saved', version: 1 })
+  })
+
+  it('MB2F: the same when a lesson step is cut off twice, or the thirty requests are used', async () => {
+    const job = await start()
+    const answers = GOOD_ANSWERS()
+    await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[0] })
+    state.stops = ['max_tokens', 'max_tokens']
+    await step(job)
+    const second = await step(job)
+    expect([second.status, second.json]).toEqual([422, { state: 'running', done: 1, total: TOTAL, error: W.stepWaits, problems: [CUT_OFF_PROBLEM] }])
+    expect([(await step(job)).status, state.aiCalls.length, jobs()[0].state]).toEqual([422, 2, 'running'])
+    expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[1] })).json).toMatchObject({ done: 2, retry: false })
+    const other = (await send(handleDesign, 'POST', { courseId, action: 'start', replace: true })).json.job as string
+    await send(handleDesign, 'POST', { courseId, action: 'answer', job: other, text: answers[0] })
+    makingOf(jobs()[1]).requests = MAKING_LIMITS.requests
+    expect((await step(other)).json).toMatchObject({ state: 'running', error: W.stepWaits, done: 1 })
+    for (const text of answers.slice(1)) await send(handleDesign, 'POST', { courseId, action: 'answer', job: other, text })
+    expect((await send(handleDesign, 'POST', { courseId, action: 'join', job: other })).json).toMatchObject({ state: 'saved' })
+    expect(state.aiCalls).toHaveLength(2)
+  })
+
+  it('MB2F: a kept frame that can no longer be read ends the making with its own sentence', async () => {
+    const job = await start()
+    await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: GOOD_ANSWERS()[0] })
+    ;(makingOf(jobs()[0]) as unknown as { frame: unknown }).frame = { courseDesign: {} }
+    const r = await step(job)
+    expect([r.status, r.json, jobs()[0].state]).toEqual([422, { state: 'failed', error: W.stepBroken, problems: [] }, 'failed'])
     expect(state.aiCalls).toEqual([])
   })
 

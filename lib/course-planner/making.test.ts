@@ -4,7 +4,7 @@ import { COURSE_DESIGN_BRIEF, DESIGN, designOutput } from '@/lib/content-engine/
 import type { DesignPlan, Finding } from '@/lib/content-engine'
 import {
   CUT_OFF_PROBLEM, DESIGN_LESSON_FIELDS, MAKING_LIMITS, accepted, asked, cutOff, dueOf, emptied, joinsSpent, pasted, wordFaults, frameFaults, isCurrent, joinOf, newMaking, otherStepOf, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste, rejected,
-  spent, stepFaults, type Making,
+  spent, stepFaults, stepGateFaults, type Making,
 } from './making'
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
@@ -77,7 +77,7 @@ describe('a making: what is kept, and what is due', () => {
     let m = asked(made(), 1200, 300)
     m = asked(m, null, null)
     expect([m.requests, m.inputTokens, m.outputTokens]).toEqual([2, 1200, 300])
-    const refused = rejected(m, Array.from({ length: 12 }, (_, i) => `Problem ${i} ${'x'.repeat(400)}`))
+    const refused = rejected(m, Array.from({ length: 14 }, (_, i) => `Problem ${i} ${'x'.repeat(400)}`))
     expect(refused.frame).toBeNull()
     expect(refused.tries).toBe(1)
     expect(refused.problems).toHaveLength(MAKING_LIMITS.problems)
@@ -93,7 +93,9 @@ describe('a making: what is kept, and what is due', () => {
     expect(spent(made({ tries: MAKING_LIMITS.tries - 1, requests: MAKING_LIMITS.requests - 1 }))).toBe(false)
     expect(spent(made({ tries: MAKING_LIMITS.tries }))).toBe(true)
     expect(spent(made({ requests: MAKING_LIMITS.requests }))).toBe(true)
-    expect([MAKING_LIMITS.tries, MAKING_LIMITS.requests]).toEqual([3, 30])
+    expect(spent(made({ cut: MAKING_LIMITS.cuts - 1 }))).toBe(false)
+    expect(spent(made({ cut: MAKING_LIMITS.cuts }))).toBe(true)
+    expect([MAKING_LIMITS.tries, MAKING_LIMITS.requests, MAKING_LIMITS.problems]).toEqual([3, 30, 12])
   })
 })
 
@@ -243,6 +245,34 @@ describe('the join, and what is asked again when it is refused', () => {
     expect([after.tries, after.problems.length, after.problems[0].length, after.problems[1]]).toEqual([2, 2, MAKING_LIMITS.problemChars, 'another'])
     expect(refusedPaste(newMaking(DESIGN), ['only']).tries).toBe(0)
     expect(rejected(newMaking(DESIGN), ['only']).tries).toBe(1)
+  })
+
+  // MB2F: what the step says of a lesson planned for a LATER step, and of a design far under its words.
+  it('names a later planned lesson as such, and an unknown one as unknown', () => {
+    const two: DesignPlan = { chapters: PLAN.chapters, steps: [{ from: 1, to: 2, chapters: ['c1'] }, { from: 3, to: LESSONS.length, chapters: PLAN.chapters.map(c => c.id) }] }
+    const first = (id: string) => { const l = clone(LESSONS.slice(0, 2)); l[1].buildsOn = [id]; return stepGateFaults(FRAME, [], { lessons: l }, two, 0, DESIGN) }
+    expect(first('l1')).toEqual([])
+    expect(first(`l${LESSONS.length}`)).toEqual([`Lesson l2 builds on l${LESSONS.length}, which is a later lesson; a lesson builds only on earlier ones.`])
+    expect(first(`l${LESSONS.length + 1}`)).toEqual([`Lesson l2 builds on "l${LESSONS.length + 1}", which is not a lesson of the design.`])
+    expect(first('l2')).toEqual(['Lesson l2 builds on l2, which is not an earlier lesson.'])
+  })
+
+  it('refuses a design far under its words at the LAST lesson step, never earlier and never one that has enough', () => {
+    const short = 'Harbour Tiles.'
+    const thinFrame = frameOf(d => {
+      for (const c of d.chapters as { title: string; aim: string }[]) c.aim = 'Aim.'
+      for (const o of d.outcomes as { text: string }[]) o.text = 'Calculate it.'
+      for (const a of d.assessment as { title: string }[]) a.title = 'Test.'
+      const rc = d.runningCase as { about: string }; rc.about = 'A shop.'
+      d.audience = 'Owners.'; d.prerequisites = []; d.completion = 'Done.'; d.media = 'None.'
+    })
+    const thin = (from: number, to: number) => ({ lessons: clone(LESSONS.slice(from, to)).map(l => ({ ...l, aim: 'Aim.', example: short, introduces: [] })) })
+    const two: DesignPlan = { chapters: PLAN.chapters, steps: [{ from: 1, to: 2, chapters: ['c1'] }, { from: 3, to: LESSONS.length, chapters: PLAN.chapters.map(c => c.id) }] }
+    expect(stepGateFaults(thinFrame, [], thin(0, 2), two, 0, DESIGN)).toEqual([])
+    const words = joinOf(made({ frame: thinFrame, lessons: [thin(0, 2), thin(2, LESSONS.length)] }), DESIGN).words
+    expect(words).toBeLessThan(240)
+    expect(stepGateFaults(thinFrame, [thin(0, 2)], thin(2, LESSONS.length), two, 1, DESIGN)).toEqual([`The whole design has ${words} words and needs at least 240: say more in the aims and examples of this step's lessons, inside their limits.`])
+    PLAN.steps.forEach((_, i) => expect(stepGateFaults(FRAME, PLAN.steps.slice(0, i).map((__, k) => stepAnswer(k)), stepAnswer(i), PLAN, i, DESIGN)).toEqual([]))
   })
 
   // MB2E (C7, the owner met it): a paste of another step's answer is named as such.

@@ -27,7 +27,7 @@ export const LESSON_LIMITS = {
   caseFigures: 20,
   figureLabelChars: 60,
   figureValueChars: 80,
-  exampleChars: 200,
+  exampleChars: 300,
   taught: 400,
   earlier: 40,
   earlierSummaryChars: 400,

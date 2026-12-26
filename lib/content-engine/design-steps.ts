@@ -158,7 +158,7 @@ export function lessonStepPromptText(compiled: CompiledPrompt, frame: unknown, p
     ...(first ? ['Lesson l1 builds on nothing: its "buildsOn" is []. Every later lesson names the ids of the earlier lessons it builds on.'] : []),
     'Each lesson has exactly the nine fields of a lesson in the OUTPUT template, within the limits in STRUCTURE. No markdown fences, no text before or after the JSON.',
     `Each lesson's "example" is ONE sentence of at most ${DESIGN_LIMITS.exampleChars} characters: it names the running case by its name${runningCase ? ` ("${runningCase}")` : ''} and says what is worked out on it. The lesson itself, not this plan, carries the worked example in full.`,
-    'This answer is checked before the next step is asked: a text over its limit, or a lesson that breaks a rule of the design, is asked again.',
+    'This answer is checked as soon as it arrives. If any text is over its limit in STRUCTURE, or any lesson breaks a rule of the design, the whole step is refused and you are asked for all of it again.',
   ]
   return compiled.text + '\n\n' + lines.join('\n')
 }
