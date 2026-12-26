@@ -7,11 +7,13 @@ import { AI_TIMEOUT_MS, STUDIO_MODEL } from './config'
 
 export type AiAnswer =
   | { ok: true; text: string; stopReason: string | null; inputTokens: number | null; outputTokens: number | null }
-  | { ok: false }
+  // ML1: an answer that failed may still have been paid for (an empty text): its tokens come back, so the caller can
+  // record the cost. `noKey` says that NO request was made at all.
+  | { ok: false; noKey?: true; inputTokens?: number | null; outputTokens?: number | null }
 
 export async function askAi(text: string, maxTokens: number): Promise<AiAnswer> {
   const key = process.env.ANTHROPIC_API_KEY
-  if (!key) return { ok: false }
+  if (!key) return { ok: false, noKey: true }
   try {
     const client = new Anthropic({ apiKey: key, timeout: AI_TIMEOUT_MS, maxRetries: 0 })
     const message = await client.messages.create({
@@ -23,7 +25,7 @@ export async function askAi(text: string, maxTokens: number): Promise<AiAnswer> 
     if (answer.trim() === '') {
       const empty = new Error('empty answer')
       reportServerError('admin content studio AI answer empty', empty, { area: 'admin' })
-      return { ok: false }
+      return { ok: false, inputTokens: message.usage?.input_tokens ?? null, outputTokens: message.usage?.output_tokens ?? null }
     }
     return {
       ok: true,

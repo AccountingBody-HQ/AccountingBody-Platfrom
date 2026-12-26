@@ -105,9 +105,17 @@ export const WORDING = {
   leaveGo: 'Leave',
   replaceUnsaved: 'Open something else here? Anything on this page that you have not saved will be lost.',
   replaceGo: 'Discard and continue',
+  // ML1: a question asked by ONE tool of the Studio names that tool; the other tools keep their work.
+  replacePart: (tool: string) => `Open something else in “${tool}”? What you have not saved or published in this tool will be lost. The other tools keep their work.`,
+  // ML1: asked before a press throws away a result the AI made here that is not published.
+  replaceMade: 'Throw this result away? The AI made it here and it is not published. It cannot be got back, and making a new one costs again.',
+  replaceMadeGo: 'Throw it away and continue',
+  // ML1: a result the AI made stays on the page when a choice changes; this line says why it cannot be published.
+  resultStale: 'This result was made for other choices than the ones now chosen, so it cannot be published or copied out. Put the choices back as they were, or press “Generate here” to make a new one.',
   // MH4: read out after a tab's name when that tab is not open (the eye sees a dot).
   tabHolds: 'holds unsaved work',
   tabMessage: 'has a message',
+  tabBoth: 'holds unsaved work and has a message',
   // MH4: shown after a change of a choice took away a result made from the old choices.
   checkDropped: 'The choices changed, so the result made from the old ones was taken away.',
   checkDroppedKept: 'The choices changed, so the result made from the old ones was taken away. Your text in the paste box is kept: check it again.',

@@ -21,6 +21,19 @@ export function asksBeforeLeaving(unsaved: boolean, press: { button: number; met
   return unsaved && press.button === 0 && !press.metaKey && !press.ctrlKey && !press.shiftKey && !press.altKey
 }
 
+/** The mark beside a tab's or a form's name: a sign for the eye and, after a comma, the words for a screen reader (ML1: without the comma the name ran into the words). */
+export function Mark({ mark }: { mark?: TabMark }) {
+  if (!mark) return null
+  const sign = { work: '•', message: '!', both: '•!' }[mark]
+  const words = { work: WORDING.tabHolds, message: WORDING.tabMessage, both: WORDING.tabBoth }[mark]
+  return (
+    <>
+      <span aria-hidden="true">{sign}</span>
+      <span className="sr-only">{`, ${words}`}</span>
+    </>
+  )
+}
+
 export default function StudioTools({ base, current, onTab, unsaved = false, ask, marks }: { base: string; current: StudioToolId; onTab?: (tab: StudioTab) => void; unsaved?: boolean; ask?: (run: () => void, from: HTMLElement) => void; marks?: Partial<Record<StudioTab, TabMark>> }) {
   const tools = studioTools(base)
   const inStudio = tools.some(tool => tool.id === current && tool.tab !== null)
@@ -40,8 +53,7 @@ export default function StudioTools({ base, current, onTab, unsaved = false, ask
           const entry = tab && onTab ? (
             <button key={tool.id} type="button" aria-current={active ? 'page' : undefined} className={BUTTON} style={active ? C.active : C.idle} onClick={() => onTab(tab)}>
               {tool.label}
-              {marks?.[tab] && <span aria-hidden="true">•</span>}
-              {marks?.[tab] && <span className="sr-only">{marks[tab] === 'work' ? WORDING.tabHolds : WORDING.tabMessage}</span>}
+              <Mark mark={marks?.[tab]} />
             </button>
           ) : (
             <Link key={tool.id} href={tool.href} aria-current={active ? 'page' : undefined} className={BUTTON} style={active ? C.active : C.idle} onClick={active ? undefined : leave(tool.href)}>

@@ -1,7 +1,7 @@
 // The ONE rule for work that leaving would lose (MH3), as a table of named moments: what is lost against
 // what the rule says. The rows are the moments the MH2 review found wrong, and their neighbours.
 import { describe, it, expect } from 'vitest'
-import { droppedLine, holdsWork, isRunning, leavesPage } from './leave'
+import { droppedLine, droppedNow, holdsWork, isRunning, isStale, leavesPage, madeHere } from './leave'
 
 const ROWS: [string, Parameters<typeof holdsWork>[0], boolean][] = [
   ['a tab just opened', {}, false],
@@ -35,7 +35,10 @@ describe('work that leaving would lose', () => {
       ['a download', 'https://example.test/file.csv', '', true, false],
       ['a jump inside this page', here + '#top', '', false, false],
       ['this very address', here, '', false, false],
-      ['a mail link', 'mailto:someone@example.test', '', false, false],
+      ['a link that is not on the web', 'mailto:', '', false, false],
+      ['a link that replaces the whole window', 'https://example.test/area/articles', '_top', false, true],
+      ['a link that replaces the frame above', 'https://example.test/area/articles', '_parent', false, true],
+      ['a named other window', 'https://example.test/area/articles', 'other', false, false],
     ]
     for (const [name, href, target, download, asks] of rows) expect([name, leavesPage(href, target, download, here)]).toEqual([name, asks])
     expect(leavesPage('https://example.test/area/articles', '', false, here + '#x')).toBe(true)
@@ -49,5 +52,21 @@ describe('work that leaving would lose', () => {
     expect(droppedLine(true, '  \n ')).toBe('gone')
     // The next keystroke of the same change finds no result any more: the line already shown stays.
     expect([droppedLine(false, 'x', 'kept'), droppedLine(false, '', 'gone'), droppedLine(true, '', 'kept')]).toEqual(['kept', 'gone', 'gone'])
+  })
+
+  it('ML1: the line after a change of choice is worked out when the page is drawn, so it cannot outlive its truth', () => {
+    expect([droppedNow(null, 'x'), droppedNow(null, '')]).toEqual([null, null])
+    // The MH4 report, point 6: 'kept' was shown, then the owner emptied the paste box — the 'kept' sentence must go.
+    expect([droppedNow('kept', 'a text'), droppedNow('kept', ''), droppedNow('kept', '  \n')]).toEqual(['kept', 'gone', 'gone'])
+    expect([droppedNow('gone', ''), droppedNow('gone', 'typed afterwards')]).toEqual(['gone', 'kept'])
+  })
+
+  it('ML1: a result the AI made here is never thrown away silently — a press over it asks, and a change of choice keeps it, unpublishable', () => {
+    const made = { door: 'generate' }, pasted = { door: 'copy' }
+    expect([madeHere(made), madeHere(pasted), madeHere(null)]).toEqual([true, false, false])
+    // Stale: made by the AI for OTHER choices than those now chosen. Putting the choices back makes it publishable again.
+    expect([isStale(made, 'A', 'B'), isStale(made, 'A', 'A'), isStale(made, 'A', '')]).toEqual([true, false, true])
+    // A checked paste is never stale: at a change of choice its result goes and its text stays in the box.
+    expect([isStale(pasted, 'A', 'B'), isStale(null, 'A', 'B')]).toEqual([false, false])
   })
 })

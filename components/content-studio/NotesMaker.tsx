@@ -5,7 +5,7 @@
 // WORDING; every content text is plain React text (the preview is built from
 // the blocks as elements, never from HTML). State lives in memory only.
 import { useEffect, useState } from 'react'
-import { droppedLine, holdsWork, isRunning, type Dropped } from './leave'
+import { droppedLine, droppedNow, holdsWork, isRunning, isStale, madeHere, type Ask, type Dropped } from './leave'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
@@ -42,7 +42,7 @@ type Busy = null | 'checking' | 'generating' | 'shortening' | 'publishing'
 /** How long the form must be still before its prompt is asked for. */
 const PROMPT_WAIT_MS = 400
 
-export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsaved, onSays }: { apiBase: string; subjectsUrl: string; presetModule?: string; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void }) {
+export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsaved, onSays, ask }: { apiBase: string; subjectsUrl: string; presetModule?: string; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: Ask }) {
   // S-1d (D450): subjects added in the admin Subjects list follow today's ten.
   const subjects = useSubjectsList(subjectsUrl)
   const [form, setForm] = useState<NoteForm>(() =>
@@ -60,10 +60,14 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
   // D417: true when the answer shown is the AI's shortened second answer.
   const [shortened, setShortened] = useState(false)
   const [dropped, setDropped] = useState<Dropped>(null)
+  // ML1: the choices the result on the page was made for.
+  const [madeFor, setMadeFor] = useState('')
 
   /** Any change of the choices clears what was made from the old ones. MH4: never the text in the paste box (it is the owner's own); one line says a result was taken away. */
   const change = (patch: Partial<NoteForm>) => {
     setForm(f => ({ ...f, ...patch }))
+    // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
+    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }
     setPrompt(null)
     setDropped(droppedLine(result !== null || checked !== null, answer, dropped))
     setResult(null)
@@ -91,6 +95,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
   const ready = topicReady(form.topic)
   const choices = noteChoicesOf(form)
   const choiceKey = ready ? JSON.stringify(choices) : ''
+  const choiceNow = choiceKey
 
   // The prompt (and its estimate) for the current choices, from the server.
   useEffect(() => {
@@ -132,6 +137,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
     setResult(checkedResult)
     setChecked(from)
     setDropped(null)
+    setMadeFor(choiceNow)
     setShowPreview(false)
     setPublished(null)
     return checkedResult
@@ -191,9 +197,13 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
   }
 
   const state = { busy: busy !== null, answer, result, checked, owner: form.owner }
+  const running = isRunning(busy)
+  const stale = isStale(checked, madeFor, choiceNow)
+  /** ML1: a press that would throw away a result the AI made here asks first. */
+  const orAskMade = (run: () => void, from: HTMLElement) => { if (madeHere(checked) && ask) ask(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
 
   const onPublish = async () => {
-    if (!checked || form.owner === '' || !canPublishNote(state)) return
+    if (stale || !checked || form.owner === '' || !canPublishNote(state)) return
     setMessage(null)
     setBusy('publishing')
     try {
@@ -237,21 +247,21 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
           <div>
             <label htmlFor="cs-n-type" className={`${HEADING} block mb-1`}>{WORDING.typeLabel}</label>
             <select id="cs-n-type" className={FIELD} style={C.input} value={form.type}
-              onChange={e => change({ type: e.target.value as NoteForm['type'] })}>
+              disabled={running} onChange={e => change({ type: e.target.value as NoteForm['type'] })}>
               {WORDING.typeOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
           </div>
           <div>
             <label htmlFor="cs-n-topic" className={`${HEADING} block mb-1`}>{WORDING.topicLabel}</label>
             <input id="cs-n-topic" aria-describedby="cs-n-topic-help" className={FIELD} style={C.input} value={form.topic} maxLength={200}
-              onChange={e => change({ topic: e.target.value })} />
+              disabled={running} onChange={e => change({ topic: e.target.value })} />
             <p id="cs-n-topic-help" className="text-xs mt-1" style={C.muted}>{WORDING.topicHelp}</p>
             {form.topic.trim() !== '' && !ready && <p className="text-xs mt-1" style={C.warning}>{WORDING.topicNeeded}</p>}
           </div>
           <div>
             <label htmlFor="cs-n-subject" className={`${HEADING} block mb-1`}>{WORDING.subjectLabel}</label>
-            <select id="cs-n-subject" aria-describedby="cs-n-subject-help" className={FIELD} style={C.input} value={subjectOf(form)} disabled={guide}
-              onChange={e => change({ subject: e.target.value as NoteForm['subject'] })}>
+            <select id="cs-n-subject" aria-describedby="cs-n-subject-help" className={FIELD} style={C.input} value={subjectOf(form)}
+              disabled={guide || running} onChange={e => change({ subject: e.target.value as NoteForm['subject'] })}>
               {subjectChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
             <p id="cs-n-subject-help" className="text-xs mt-1" style={C.muted}>{guide ? WORDING.guideSubjectHelp : WORDING.subjectHelp}</p>
@@ -259,7 +269,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
           <div>
             <label htmlFor="cs-n-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
             <select id="cs-n-level" aria-describedby="cs-n-level-help" className={FIELD} style={C.input} value={form.level}
-              onChange={e => change({ level: e.target.value as LevelId, module: '' })}>
+              disabled={running} onChange={e => change({ level: e.target.value as LevelId, module: '' })}>
               {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
             <p id="cs-n-level-help" className="text-xs mt-1" style={C.muted}>{addedLevelName(form.level, subjects) ? WORDING.noteLevelTagged(addedLevelName(form.level, subjects)) : WORDING.noteLevelHelp}</p>
@@ -267,7 +277,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
           <div>
             <label htmlFor="cs-n-module" className={`${HEADING} block mb-1`}>{WORDING.moduleLabel}</label>
             <select id="cs-n-module" aria-describedby="cs-n-module-help" className={FIELD} style={C.input} value={moduleOpen(form.level) ? form.module : ''}
-              disabled={!moduleOpen(form.level)} onChange={e => change({ module: e.target.value })}>
+              disabled={!moduleOpen(form.level) || running} onChange={e => change({ module: e.target.value })}>
               <option value="">{WORDING.moduleNone}</option>
               {WORDING.moduleOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
@@ -277,13 +287,13 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
             <label htmlFor="cs-n-source" className={`${HEADING} block mb-1`}>{WORDING.sourceLabel}</label>
             <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
               <input id="cs-n-source" aria-describedby="cs-n-source-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={form.sourceNoteId} maxLength={300}
-                onChange={e => { finder.clear(); setChosen(null); change({ sourceNoteId: e.target.value }) }}
-                onKeyDown={e => { if (e.key === 'Enter' && !finder.searching && form.sourceNoteId.trim() !== '') { e.preventDefault(); void findSource() } }} />
-              <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={finder.searching || form.sourceNoteId.trim() === ''} onClick={() => void findSource()}>
+                disabled={running} onChange={e => { finder.clear(); setChosen(null); change({ sourceNoteId: e.target.value }) }}
+                onKeyDown={e => { if (e.key === 'Enter' && !running && !finder.searching && form.sourceNoteId.trim() !== '') { e.preventDefault(); void findSource() } }} />
+              <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={running || finder.searching || form.sourceNoteId.trim() === ''} onClick={() => void findSource()}>
                 {finder.searching ? WORDING.finding : WORDING.findButton}
               </button>
               {form.sourceNoteId.trim() !== '' && (
-                <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle}
+                <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={running}
                   onClick={() => { finder.clear(); setChosen(null); change({ sourceNoteId: '' }) }}>{WORDING.planSearchClear}</button>
               )}
             </div>
@@ -291,7 +301,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
             {chosen && <p className="text-xs mt-1" style={C.successText}>{chosen}</p>}
             {finder.message && <p className="text-xs mt-1" style={C.danger}>{finder.message}</p>}
             {finder.matches && (
-              <MatchList matches={finder.matches} more={finder.more} disabled={finder.searching}
+              <MatchList matches={finder.matches} more={finder.more} disabled={running || finder.searching}
                 onPick={m => choose(m.contentId, m.title)} />
             )}
           </div>
@@ -309,7 +319,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
             <div>
               <label htmlFor="cs-n-date" className={`${HEADING} block mb-1`}>{WORDING.validAsAtLabel}</label>
               <input id="cs-n-date" type="date" aria-describedby="cs-n-date-help" className={FIELD} style={C.input} value={form.validAsAt}
-                onChange={e => change({ validAsAt: e.target.value })} />
+                disabled={running} onChange={e => change({ validAsAt: e.target.value })} />
               <p id="cs-n-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteDateHelp}</p>
             </div>
           )}
@@ -319,7 +329,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
           <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void onCopyPrompt()}>
             <ClipboardCopy size={14} />{WORDING.copyPrompt}
           </button>
-          <button type="button" className={BUTTON} style={C.idle} disabled={!prompt || busy !== null} onClick={() => void onGenerate()}>
+          <button type="button" className={BUTTON} style={C.idle} disabled={!prompt || busy !== null} onClick={e => orAskMade(() => void onGenerate(), e.currentTarget)}>
             <Sparkles size={14} />{WORDING.generateHere}
           </button>
         </div>
@@ -340,11 +350,12 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
         <label htmlFor="cs-n-answer" className={`${HEADING} block mb-3`}>{WORDING.pasteLabel}</label>
         <textarea id="cs-n-answer" className={`${FIELD} font-mono mb-3`} rows={8} style={C.input} value={answer}
           onChange={e => setAnswer(e.target.value)} />
-        <button type="button" className={BUTTON} style={C.active} disabled={busy !== null || !ready} onClick={() => void onCheckPasted()}>
+        <button type="button" className={BUTTON} style={C.active} disabled={busy !== null || !ready} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
           {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
         </button>
         {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
-        {dropped && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{dropped === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
+        {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
+        {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
       </div>
 
       {result && lines && (
@@ -385,7 +396,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
                   onClick={() => setShowPreview(v => !v)}>
                   {showPreview ? WORDING.hidePreview : WORDING.previewPage}
                 </button>
-                <button type="button" className={BUTTON} style={C.success} disabled={!canPublishNote(state)} onClick={() => void onPublish()}>
+                <button type="button" className={BUTTON} style={C.success} disabled={stale || !canPublishNote(state)} onClick={() => void onPublish()}>
                   {busy === 'publishing' ? WORDING.publishing : WORDING.publish}
                 </button>
               </div>

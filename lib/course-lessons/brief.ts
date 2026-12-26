@@ -87,6 +87,11 @@ export function earlierSummaryOf(blocks: unknown, shortSummary: string): string 
 }
 
 /** True when the plan's subject is taxation: such a lesson states rates and thresholds, so its brief carries a date. */
+/** ML1: the date a tax lesson states — the NEWEST "read on" date of the sources it is written from, never the day of the press (no one can know a rate holds on a later day than the day its source was read). null when there is no source to take it from. */
+export function taxDateOf(sources: readonly { readOn: string }[]): string | null {
+  return sources.reduce<string | null>((newest, s) => (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s.readOn) && (newest === null || s.readOn > newest) ? s.readOn : newest), null)
+}
+
 export function needsDate(choices: PlanChoices, subjects: readonly Subject[]): boolean {
   const known = (SUBJECT_KEYS as readonly string[]).includes(choices.subject)
   return subjectFieldsOf(choices.subject, known ? (choices.subject as SubjectKey) : 'general', subjects).subject === 'taxation'

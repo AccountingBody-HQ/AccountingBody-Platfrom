@@ -1,7 +1,8 @@
 'use client'
 
 // The Course Planner screen (the planner release, B2): the planned courses,
-// the plan of one course, its sources and its design. All text comes from the
+// the plan of one course, its sources, its design and (stage 4, LessonsStage.tsx)
+// its lessons. All text comes from the
 // planner's wording; every text of a course, a source or a design is shown as
 // plain React text, never as HTML. State lives in memory only: the server
 // keeps the plan, the sources and every step of a design that is being made.
@@ -32,7 +33,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const [form, setForm] = useState<PlanForm>(EMPTY_FORM)
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<Message>(null)
-  const [confirming, setConfirming] = useState<null | 'delete' | 'approve' | 'replace'>(null)
   // The second way: the prompt shown to copy, and the outside AI's answer as it is typed or pasted.
   const [outside, setOutside] = useState<{ job: string; prompt: string; answer: string } | null>(null)
   const [findOutside, setFindOutside] = useState<{ prompt: string; answer: string } | null>(null)
@@ -40,6 +40,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const [source, setSource] = useState(EMPTY_SOURCE)
   const [named, setNamed] = useState('')
   const [proposals, setProposals] = useState<Proposal[] | null>(null)
+  // ML1: true when the proposals on the page came from the platform's PAID search (a pasted answer's are still in the other window).
+  const [proposalsPaid, setProposalsPaid] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number | null } | null>(null)
   const [problems, setProblems] = useState<string[]>([])
   const [warnings, setWarnings] = useState<Note[]>([])
@@ -80,7 +82,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   useEffect(() => { void loadCourses() }, [loadCourses])
 
   const clearWork = () => {
-    setConfirming(null)
     setOutside(null)
     setFindOutside(null)
     setCopied(null)
@@ -148,7 +149,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       setMessage({ tone: 'success', text: W.courseDeleted })
       await loadCourses()
     }
-    setConfirming(null)
     setBusy(null)
   }
 
@@ -191,7 +191,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
     setBusy('finding')
     setProposals(null)
     const body = await send('research', request('POST', bodies.research(detail.id, names)))
-    if (body !== null) setProposals(proposalsOf(body))
+    if (body !== null) { setProposals(proposalsOf(body)); setProposalsPaid(true) }
     setBusy(null)
   }
 
@@ -228,6 +228,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
     const body = await send('research', request('POST', bodies.researchAnswer(detail.id, findOutside.answer)))
     if (body !== null) {
       setProposals(proposalsOf(body))
+      setProposalsPaid(false)
       setFindOutside(null)
     }
     setBusy(null)
@@ -286,7 +287,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
     setWarnings([])
     setBusy('designing')
     setOutside(null)
-    setConfirming(null)
     let job = again ? detail.making?.job ?? null : null
     if (job) setProgress({ done: detail.making?.done ?? 0, total: detail.making?.total ?? null })
     else {
@@ -383,7 +383,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       await loadDetail(detail.id)
       setMessage({ tone: 'success', text: W.designApproved })
     }
-    setConfirming(null)
     setBusy(null)
   }
 
@@ -395,7 +394,14 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   // A new plan counts only while its form is on the page; a sources search that is running is paid for.
   const holds = unsaved || (detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== '')) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '') || busy === 'finding' || lessonsHeld
   // MH4: ONE question at a time for the whole page (the tool row's and the in-page one); forgotten when nothing is held any more.
-  const { orAsk, askLeave, question } = useAsk(holds)
+  const { orAsk, askLeave, askAct, forget, question, questionAt } = useAsk(holds)
+  // ML1: a call that starts takes a standing question about an act away (it was asked about the page as it stood before).
+  useEffect(() => { if (busy !== null) forget() }, [busy, forget])
+  // … and so does opening another course or a new plan (the act would otherwise be done to a course that is no longer shown).
+  useEffect(() => { forget() }, [selected, forget])
+  // ML1: proposals the platform's search found were paid for, so taking them off the page asks first.
+  const paidShown = proposalsPaid && proposals !== null && proposals.length > 0
+  const orAskPaid = (run: () => void, from: HTMLElement) => { if (paidShown) askAct(run, from, { text: W.proposalsAsk, go: W.proposalsDrop, stay: W.keepIt }, 'proposals'); else run() }
   const locked = busy !== null
   const view = detail?.design?.view ?? null
 
@@ -417,7 +423,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       </div>
       <p className="text-sm mb-6" style={C.muted}>{W.pageIntro}</p>
 
-      <div aria-live="polite">
+      <div aria-live="polite" id="cp-status" tabIndex={-1}>
         {message && (
           <p className="rounded-xl p-3 mb-6 text-xs flex items-start gap-2" style={message.tone === 'success' ? C.success : C.danger}>
             {message.tone === 'success' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
@@ -492,22 +498,14 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
             <button type="button" className={BUTTON} style={C.active} disabled={locked || !formReady(form) || (detail !== null && !unsaved)} onClick={() => void onSavePlan()}>
               {busy === 'saving' ? W.saving : detail ? W.savePlan : W.makeCourse}
             </button>
-            {detail && confirming !== 'delete' && (
-              <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={() => setConfirming('delete')}>{W.deleteCourse}</button>
+            {detail && (
+              <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={e => askAct(() => void onDelete(), e.currentTarget, { text: W.deleteHelp, go: W.deleteConfirm, stay: W.keepIt, danger: true, after: 'cp-status' }, 'delete')}>{W.deleteCourse}</button>
             )}
           </div>
           {unsaved && <p className="text-xs mt-2" style={C.warning}>{W.planUnsaved}</p>}
           {detail?.unusable && <p className="text-xs mt-2" style={C.danger}>{W.planBroken}</p>}
           {unsaved && detail?.design?.state === 'approved' && <p className="text-xs mt-2" style={C.warning}>{W.planApprovedNote}</p>}
-          {detail && confirming === 'delete' && (
-            <div className="rounded-xl p-3 mt-3" style={C.danger}>
-              <p className="text-xs mb-2">{W.deleteHelp}</p>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button type="button" className={BUTTON} style={C.danger} disabled={locked} onClick={() => void onDelete()}>{W.deleteConfirm}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={() => setConfirming(null)}>{W.keepIt}</button>
-              </div>
-            </div>
-          )}
+          {questionAt('delete') && <div className="mt-3">{questionAt('delete')}</div>}
         </div>
       )}
 
@@ -526,17 +524,18 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
                     {s.address && <a href={s.address} target="_blank" rel="noopener noreferrer" className="text-xs break-all underline" style={C.gold}>{s.address}</a>}
                     {s.note && <p className="text-xs mt-1 text-white break-words">{s.note}</p>}
                   </div>
-                  <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={() => void onRemoveSource(s.id)}>{W.removeSource}</button>
+                  <button type="button" className={BUTTON} style={C.idle} disabled={locked || detail.frozen} onClick={() => void onRemoveSource(s.id)}>{W.removeSource}</button>
                 </li>
               ))}
             </ul>
           )}
+          {detail.frozen && detail.sources.length > 0 && <p className="text-xs mb-4" style={C.warning}>{W.sourcesFrozenNote}</p>}
 
           <h3 className={`${HEADING} mb-1`}>{W.findTitle}</h3>
           <p className={HELP} style={C.muted}>{W.findHelp(detail.estimates.research)}</p>
           {field('cp-named', W.namedLabel, W.namedHelp,
             <textarea id="cp-named" aria-describedby="cp-named-help" className={FIELD} style={C.input} rows={3} value={named} onChange={e => setNamed(e.target.value)} />)}
-          <button type="button" className={`${BUTTON} mt-3`} style={C.active} disabled={locked || blocked} onClick={() => void onFind()}>
+          <button type="button" className={`${BUTTON} mt-3`} style={C.active} disabled={locked || blocked} onClick={e => orAskPaid(() => void onFind(), e.currentTarget)}>
             <Sparkles size={14} />{W.findButton}
           </button>
           <div aria-live="polite">
@@ -557,7 +556,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
                 {field('cp-find-answer', W.answerLabel, '',
                   <textarea id="cp-find-answer" className={`${FIELD} font-mono`} style={C.input} rows={6} value={findOutside.answer} onChange={e => setFindOutside({ ...findOutside, answer: e.target.value })} />)}
                 <div>
-                  <button type="button" className={BUTTON} style={C.active} disabled={locked || findOutside.answer.trim() === ''} onClick={() => void onReadFindAnswer()}>{W.readAnswer}</button>
+                  <button type="button" className={BUTTON} style={C.active} disabled={locked || findOutside.answer.trim() === ''} onClick={e => orAskPaid(() => void onReadFindAnswer(), e.currentTarget)}>{W.readAnswer}</button>
                 </div>
               </div>
             )}
@@ -566,8 +565,9 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
             <div className="mt-4">
               <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
                 <h3 className={HEADING}>{W.proposalsTitle}</h3>
-                <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={() => setProposals(null)}>{W.proposalsDismiss}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={e => orAskPaid(() => setProposals(null), e.currentTarget)}>{W.proposalsDismiss}</button>
               </div>
+              {questionAt('proposals') && <div className="mb-2">{questionAt('proposals')}</div>}
               {proposals.length === 0
                 ? <p className="text-xs" style={C.muted}>{W.proposalsEmpty}</p>
                 : (
@@ -625,7 +625,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
                 <Sparkles size={14} />{W.continueDesign}
               </button>
             )}
-            <button type="button" className={BUTTON} style={detail.making ? C.idle : C.active} disabled={locked || blocked} onClick={() => { if (detail.making) setConfirming('replace'); else void onDesign(false) }}>
+            <button type="button" className={BUTTON} style={detail.making ? C.idle : C.active} disabled={locked || blocked || detail.frozen} onClick={e => { if (detail.making) askAct(() => void onDesign(false), e.currentTarget, { text: W.replaceHelp, go: W.replaceConfirm, stay: W.keepIt, danger: true, after: 'cp-status' }, 'replace'); else void onDesign(false) }}>
               <Sparkles size={14} />{detail.design || detail.making ? W.makeNewDesign : W.makeDesign}
             </button>
             {detail.making && busy !== 'designing' && (
@@ -635,15 +635,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
               <button type="button" className={BUTTON} style={C.idle} onClick={() => { pause.current = true }}>{W.pauseDesign}</button>
             )}
           </div>
-          {confirming === 'replace' && (
-            <div className="rounded-xl p-3 mt-3" style={C.warning}>
-              <p className="text-xs mb-2">{W.replaceHelp}</p>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button type="button" className={BUTTON} style={C.danger} disabled={locked || blocked} onClick={() => void onDesign(false)}>{W.replaceConfirm}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={() => setConfirming(null)}>{W.keepIt}</button>
-              </div>
-            </div>
-          )}
+          {detail.frozen && <p className="text-xs mt-2" style={C.warning}>{W.newDesignFrozenNote}</p>}
+          {questionAt('replace') && <div className="mt-3">{questionAt('replace')}</div>}
           <div className="mt-4 px-4 py-3" style={C.row}>
             <h4 className={`${HEADING} mb-1`}>{W.outsideTitle}</h4>
             <p className={HELP} style={C.muted}>{W.outsideDesignHelp}</p>
@@ -757,14 +750,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
               {detail.design.state === 'draft' && (
                 <div className="mt-6">
                   <p className={HELP} style={C.muted}>{W.approveHelp}</p>
-                  {confirming !== 'approve'
-                    ? <button type="button" className={BUTTON} style={C.active} disabled={locked} onClick={() => setConfirming('approve')}>{W.approveDesign}</button>
-                    : (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <button type="button" className={BUTTON} style={C.success} disabled={locked} onClick={() => void onApprove()}>{W.approveConfirm}</button>
-                        <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={() => setConfirming(null)}>{W.keepIt}</button>
-                      </div>
-                    )}
+                  <button type="button" className={BUTTON} style={C.active} disabled={locked} onClick={e => askAct(() => void onApprove(), e.currentTarget, { text: W.approveAsk, go: W.approveConfirm, stay: W.keepIt, after: 'cp-status' }, 'approve')}>{W.approveDesign}</button>
+                  {questionAt('approve') && <div className="mt-3">{questionAt('approve')}</div>}
                 </div>
               )}
 
@@ -782,7 +769,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       )}
 
       {detail && !detail.unusable && (
-        <LessonsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id) }} />
+        <LessonsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} question={questionAt('lessons')} />
       )}
     </div>
   )

@@ -6,7 +6,7 @@
 // and the upload pack. Nothing is saved on the site. All text comes from
 // WORDING; content is plain React text. State lives in memory only.
 import { useEffect, useState } from 'react'
-import { droppedLine, holdsWork, isRunning, type Dropped } from './leave'
+import { droppedLine, droppedNow, holdsWork, isRunning, isStale, madeHere, type Ask, type Dropped } from './leave'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Clapperboard } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
@@ -40,9 +40,11 @@ interface VideoCheck { card: CardView; preview: VideoPreview | null; ready: bool
 
 const PROMPT_WAIT_MS = 400
 
-export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays, ask }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: (run: () => void, from?: HTMLElement | null) => void }) {
+export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays, ask }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: Ask }) {
   const [typed, setTyped] = useState('')
   const [dropped, setDropped] = useState<Dropped>(null)
+  // ML1: the choices the result on the page was made for.
+  const [madeFor, setMadeFor] = useState('')
   const [note, setNote] = useState<NoteInfo | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
   const [level, setLevel] = useState<LevelId>('acca')
@@ -72,6 +74,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
   }
   /** MH4: a change of a CHOICE keeps the text in the paste box (it is the owner's own); only what was made from the old choices goes, and one line says so. */
   const choiceChanged = () => {
+    // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
+    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }
     const kept = answer
     const line = droppedLine(result !== null || checked !== null, kept, dropped)
     clearMade()
@@ -80,6 +84,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
   }
 
   const choices = note ? videoChoicesOf(note, level, videoLength, validAsAt) : null
+  const choiceNow = choices ? JSON.stringify(choices) : ''
   const choiceKey = choices ? JSON.stringify(choices) : ''
 
   useEffect(() => {
@@ -152,6 +157,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
     setResult((await res.json()) as VideoCheck)
     setChecked(from)
     setDropped(null)
+    setMadeFor(choiceNow)
     setShowScript(false)
     setProduction(null)
   }
@@ -196,9 +202,13 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
   }
 
   const state = { busy: busy !== null, answer, ready: result?.ready === true, checked }
+  const running = isRunning(busy)
+  const stale = isStale(checked, madeFor, choiceNow)
+  /** ML1: a press that would throw away a result the AI made here asks first. */
+  const orAskMade = (run: () => void, from: HTMLElement) => { if (madeHere(checked) && ask) ask(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
 
   const onCopyProduction = async () => {
-    if (!choices || !checked || !canMakeProduction(state)) return
+    if (stale || !choices || !checked || !canMakeProduction(state)) return
     setMessage(null)
     setBusy('production')
     try {
@@ -236,7 +246,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
         <div className="flex items-center gap-2 mb-3 flex-wrap sm:flex-nowrap">
           <input id="cs-v-note" aria-describedby="cs-v-note-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={typed} maxLength={300}
             onChange={e => { finder.clear(); setTyped(e.target.value) }}
-            onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching) { e.preventDefault(); orAsk(() => void findOrSearch(typed), e.currentTarget) } }} />
+            onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching && typed.trim() !== '') { e.preventDefault(); orAsk(() => void findOrSearch(typed), e.currentTarget) } }} />
           <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching || typed.trim() === ''} onClick={e => orAsk(() => void findOrSearch(typed), e.currentTarget)}>
             {busy === 'finding' || finder.searching ? WORDING.finding : WORDING.findNote}
           </button>
@@ -249,7 +259,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
         {finder.message && <p className="rounded-xl p-3 text-xs" style={C.danger}>{finder.message}</p>}
         {finder.matches && (
           <MatchList matches={finder.matches} more={finder.more} disabled={busy !== null}
-            onPick={m => orAsk(() => { finder.clear(); setTyped(m.contentId); void find(m.contentId) })} />
+            onPick={(m, from) => orAsk(() => { finder.clear(); setTyped(m.contentId); void find(m.contentId) }, from)} />
         )}
         {note && (
           <>
@@ -263,7 +273,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
               <div>
                 <label htmlFor="cs-v-length" className={`${HEADING} block mb-1`}>{WORDING.videoLengthLabel}</label>
                 <select id="cs-v-length" aria-describedby="cs-v-length-help" className={FIELD} style={C.input} value={videoLength}
-                  onChange={e => { setVideoLength(e.target.value as VideoLengthId); choiceChanged() }}>
+                  disabled={running} onChange={e => { setVideoLength(e.target.value as VideoLengthId); choiceChanged() }}>
                   {WORDING.videoLengthOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </select>
                 <p id="cs-v-length-help" className="text-xs mt-1" style={C.muted}>{WORDING.videoLengthHelp}</p>
@@ -271,7 +281,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
               <div>
                 <label htmlFor="cs-v-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
                 <select id="cs-v-level" aria-describedby="cs-v-level-help" className={FIELD} style={C.input} value={level}
-                  onChange={e => { setLevel(e.target.value as LevelId); choiceChanged() }}>
+                  disabled={running} onChange={e => { setLevel(e.target.value as LevelId); choiceChanged() }}>
                   {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </select>
                 <p id="cs-v-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.videoLevelHelp}</p>
@@ -280,7 +290,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
                 <div>
                   <label htmlFor="cs-v-date" className={`${HEADING} block mb-1`}>{WORDING.validAsAtLabel}</label>
                   <input id="cs-v-date" type="date" aria-describedby="cs-v-date-help" className={FIELD} style={C.input} value={validAsAt}
-                    onChange={e => { setValidAsAt(e.target.value); choiceChanged() }} />
+                    disabled={running} onChange={e => { setValidAsAt(e.target.value); choiceChanged() }} />
                   <p id="cs-v-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.videoDateHelp}</p>
                 </div>
               )}
@@ -289,7 +299,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
               <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void (async () => { if (prompt) setCopyState((await copyText(prompt.text)) ? 'copied' : 'failed') })()}>
                 <ClipboardCopy size={14} />{WORDING.copyPrompt}
               </button>
-              <button type="button" className={BUTTON} style={C.idle} disabled={!prompt || busy !== null} onClick={() => void onGenerate()}>
+              <button type="button" className={BUTTON} style={C.idle} disabled={!prompt || busy !== null} onClick={e => orAskMade(() => void onGenerate(), e.currentTarget)}>
                 <Sparkles size={14} />{WORDING.generateHere}
               </button>
             </div>
@@ -312,11 +322,12 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
           <label htmlFor="cs-v-answer" className={`${HEADING} block mb-3`}>{WORDING.pasteLabel}</label>
           <textarea id="cs-v-answer" className={`${FIELD} font-mono mb-3`} rows={8} style={C.input} value={answer}
             onChange={e => setAnswer(e.target.value)} />
-          <button type="button" className={BUTTON} style={C.active} disabled={busy !== null} onClick={() => void onCheckPasted()}>
+          <button type="button" className={BUTTON} style={C.active} disabled={busy !== null} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
             {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
           </button>
           {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
-          {dropped && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{dropped === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
+          {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
+          {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
         </div>
       )}
 
@@ -401,7 +412,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
             </select>
             <p id="cs-v-voice-help" className="text-xs mt-1" style={C.muted}>{WORDING.voiceHelp}</p>
           </div>
-          <button type="button" className={BUTTON} style={C.success} disabled={!canMakeProduction(state)} onClick={() => void onCopyProduction()}>
+          <button type="button" className={BUTTON} style={C.success} disabled={stale || !canMakeProduction(state)} onClick={() => void onCopyProduction()}>
             <ClipboardCopy size={14} />{WORDING.copyProduction}
           </button>
           {production?.state === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}

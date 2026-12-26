@@ -6,7 +6,7 @@
 // subject, owner and practice set; it saves the old version first. All text
 // comes from WORDING; content is plain React text. State lives in memory only.
 import { useEffect, useState } from 'react'
-import { droppedLine, holdsWork, isRunning, type Dropped } from './leave'
+import { droppedLine, droppedNow, holdsWork, isRunning, isStale, madeHere, type Ask, type Dropped } from './leave'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
@@ -23,9 +23,11 @@ interface UpgradeCheck { card: CardView; preview: NotePreviewView | null; ready:
 
 const PROMPT_WAIT_MS = 400
 
-export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSays, ask }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: (run: () => void, from?: HTMLElement | null) => void }) {
+export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSays, ask }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: Ask }) {
   const [typed, setTyped] = useState('')
   const [dropped, setDropped] = useState<Dropped>(null)
+  // ML1: the choices the result on the page was made for.
+  const [madeFor, setMadeFor] = useState('')
   const [note, setNote] = useState<NoteInfo | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
   const [level, setLevel] = useState<LevelId>('acca')
@@ -54,6 +56,8 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
   }
   /** MH4: a change of a CHOICE keeps the text in the paste box (it is the owner's own); only what was made from the old choices goes, and one line says so. */
   const choiceChanged = () => {
+    // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
+    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }
     const kept = answer
     const line = droppedLine(result !== null || checked !== null, kept, dropped)
     clearMade()
@@ -62,6 +66,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
   }
 
   const choices = note ? upgradeChoicesOf(note, level, validAsAt) : null
+  const choiceNow = choices ? JSON.stringify(choices) : ''
   const choiceKey = choices ? JSON.stringify(choices) : ''
 
   useEffect(() => {
@@ -136,6 +141,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
     setResult(checkedResult)
     setChecked(from)
     setDropped(null)
+    setMadeFor(choiceNow)
     setShowPreview(false)
     return checkedResult
   }
@@ -194,9 +200,13 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
   }
 
   const state = { busy: busy !== null, answer, ready: result?.ready === true, checked }
+  const running = isRunning(busy)
+  const stale = isStale(checked, madeFor, choiceNow)
+  /** ML1: a press that would throw away a result the AI made here asks first. */
+  const orAskMade = (run: () => void, from: HTMLElement) => { if (madeHere(checked) && ask) ask(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
 
   const onPublish = async () => {
-    if (!choices || !prompt || !checked || !canPublishUpgrade(state)) return
+    if (stale || !choices || !prompt || !checked || !canPublishUpgrade(state)) return
     setMessage(null)
     setBusy('publishing')
     try {
@@ -240,7 +250,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
         <div className="flex items-center gap-2 mb-3 flex-wrap sm:flex-nowrap">
           <input id="cs-u-note" aria-describedby="cs-u-note-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={typed} maxLength={300}
             onChange={e => { finder.clear(); setTyped(e.target.value) }}
-            onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching) { e.preventDefault(); orAsk(() => void findOrSearch(typed), e.currentTarget) } }} />
+            onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching && typed.trim() !== '') { e.preventDefault(); orAsk(() => void findOrSearch(typed), e.currentTarget) } }} />
           <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching || typed.trim() === ''} onClick={e => orAsk(() => void findOrSearch(typed), e.currentTarget)}>
             {busy === 'finding' || finder.searching ? WORDING.finding : WORDING.findNote}
           </button>
@@ -253,7 +263,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
         {finder.message && <p className="rounded-xl p-3 text-xs" style={C.danger}>{finder.message}</p>}
         {finder.matches && (
           <MatchList matches={finder.matches} more={finder.more} disabled={busy !== null}
-            onPick={m => orAsk(() => { finder.clear(); setTyped(m.contentId); void find(m.contentId) })} />
+            onPick={(m, from) => orAsk(() => { finder.clear(); setTyped(m.contentId); void find(m.contentId) }, from)} />
         )}
         {note && (
           <>
@@ -263,7 +273,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
               <div>
                 <label htmlFor="cs-u-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
                 <select id="cs-u-level" aria-describedby="cs-u-level-help" className={FIELD} style={C.input} value={level}
-                  onChange={e => { setLevel(e.target.value as LevelId); choiceChanged() }}>
+                  disabled={running} onChange={e => { setLevel(e.target.value as LevelId); choiceChanged() }}>
                   {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </select>
                 <p id="cs-u-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteLevelHelp}</p>
@@ -272,7 +282,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
                 <div>
                   <label htmlFor="cs-u-date" className={`${HEADING} block mb-1`}>{WORDING.validAsAtLabel}</label>
                   <input id="cs-u-date" type="date" aria-describedby="cs-u-date-help" className={FIELD} style={C.input} value={validAsAt}
-                    onChange={e => { setValidAsAt(e.target.value); choiceChanged() }} />
+                    disabled={running} onChange={e => { setValidAsAt(e.target.value); choiceChanged() }} />
                   <p id="cs-u-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteDateHelp}</p>
                 </div>
               )}
@@ -281,7 +291,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
               <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void (async () => { if (prompt) setCopyState((await copyText(prompt.text)) ? 'copied' : 'failed') })()}>
                 <ClipboardCopy size={14} />{WORDING.copyPrompt}
               </button>
-              <button type="button" className={BUTTON} style={C.idle} disabled={!prompt || busy !== null} onClick={() => void onGenerate()}>
+              <button type="button" className={BUTTON} style={C.idle} disabled={!prompt || busy !== null} onClick={e => orAskMade(() => void onGenerate(), e.currentTarget)}>
                 <Sparkles size={14} />{WORDING.generateHere}
               </button>
             </div>
@@ -305,11 +315,12 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
           <label htmlFor="cs-u-answer" className={`${HEADING} block mb-3`}>{WORDING.pasteLabel}</label>
           <textarea id="cs-u-answer" className={`${FIELD} font-mono mb-3`} rows={8} style={C.input} value={answer}
             onChange={e => setAnswer(e.target.value)} />
-          <button type="button" className={BUTTON} style={C.active} disabled={busy !== null} onClick={() => void onCheckPasted()}>
+          <button type="button" className={BUTTON} style={C.active} disabled={busy !== null} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
             {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
           </button>
           {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
-          {dropped && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{dropped === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
+          {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
+          {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
         </div>
       )}
 
@@ -344,7 +355,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
                 <button type="button" className={BUTTON} style={C.active} aria-expanded={showPreview} aria-controls="cs-u-preview" onClick={() => setShowPreview(v => !v)}>
                   {showPreview ? WORDING.hidePreview : WORDING.previewPage}
                 </button>
-                <button type="button" className={BUTTON} style={C.success} disabled={!canPublishUpgrade(state)} onClick={() => void onPublish()}>
+                <button type="button" className={BUTTON} style={C.success} disabled={stale || !canPublishUpgrade(state)} onClick={() => void onPublish()}>
                   {busy === 'publishing' ? WORDING.publishing : WORDING.publishUpgrade}
                 </button>
               </div>

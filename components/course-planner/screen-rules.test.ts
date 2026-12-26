@@ -9,6 +9,7 @@ import React, { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
+import { LESSONS_WORDING } from '@/lib/course-lessons/wording'
 import CoursePlanner from './CoursePlanner'
 
 // As components/AdminSignedOutNotice.test.ts does: the test build uses the classic JSX form.
@@ -80,11 +81,12 @@ describe('the Course Planner screen source', () => {
     }
   })
 
-  it('calls the server only through adminFetch, and only from the screen file', () => {
-    const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
-    expect(screen).toContain("from '@/lib/admin-fetch'")
-    expect(screen).not.toMatch(/(^|[^a-zA-Z])fetch\(/)
-    expect(readFileSync(path.join(FOLDER, 'planner-view.ts'), 'utf8')).not.toMatch(/(^|[^a-zA-Z])fetch\(|adminFetch\(/)
+  it('calls the server only through adminFetch, and only from the two screen files (the planner and its stage 4)', () => {
+    for (const file of ['CoursePlanner.tsx', 'LessonsStage.tsx']) {
+      const screen = readFileSync(path.join(FOLDER, file), 'utf8')
+      expect([file, screen.includes("from '@/lib/admin-fetch'"), /(^|[^a-zA-Z])fetch\(/.test(screen)]).toEqual([file, true, false])
+    }
+    for (const file of ['planner-view.ts', 'lessons-view.ts']) expect([file, /(^|[^a-zA-Z])fetch\(|adminFetch\(/.test(readFileSync(path.join(FOLDER, file), 'utf8'))]).toEqual([file, false])
   })
 
   it('opens an outside address in a new tab without handing the page over, and only an https one', () => {
@@ -160,6 +162,17 @@ describe('the Course Planner screen source', () => {
     for (const text of Array.from(WORDING_TEXTS)) {
       expect(text, text).not.toMatch(/\b(RPC|SQL|JSON|uuid|CS00[0-9]|production_jobs|Supabase)\b/)
       expect(text.trim(), text).toBe(text)
+    }
+  })
+
+  // ML1 (the MB3 report, list (iii) 11): the lessons tool's sentences stand under the same rule, the ones made by a function too.
+  it('the lessons tool\'s wording: every text is trimmed, names no database or code, and a sentence ends as one', () => {
+    const texts = Object.entries(LESSONS_WORDING).map(([key, value]) => [key, typeof value === 'function' ? (value as (...args: unknown[]) => string)('$0.15', '$0.60', 4, '$2.40', 12) : value] as [string, string])
+    expect(texts.length).toBeGreaterThan(60)
+    for (const [key, text] of texts) {
+      expect([key, /\b(RPC|SQL|JSON|uuid|CS00[0-9]|production_jobs|Supabase|sha|fingerprint|claim)\b/.test(text), text.trim() === text]).toEqual([key, false, true])
+      // A text of more than eight words is a sentence (or a heading that ends with a colon): it ends as one.
+      if (text.split(' ').length > 8) expect([key, /[.?:…]$/.test(text)]).toEqual([key, true])
     }
   })
 

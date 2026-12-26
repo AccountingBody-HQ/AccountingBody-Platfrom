@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 /* eslint-disable @typescript-eslint/no-explicit-any -- the brief tests break a brief's shape on purpose */
 // The course system, release A2b: the design and the lesson have their OWN
 // rules and self-check (the note's collided with them), every limit the gate
@@ -31,8 +32,8 @@ describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
     ['course-design', DESIGN, '3054b2335c6a0649/6231f76271bad496'],
-    ['course-lesson', LESSON, '3beddc898667e971/e48b11344a354940'],
-    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/c955b7e93a1262b2'],
+    ['course-lesson', LESSON, '3beddc898667e971/8b27928f3d722f3f'],
+    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/b9a66a7f23349156'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
@@ -335,12 +336,22 @@ describe('course lesson gate: the tightened rules', () => {
     expect(DESIGN.text).not.toContain('1,200 characters (about 180 words)')
   })
 
-  it('B3 (THE ONE LIST): a plural in "es" or "ies" is the same term; a running case of one everyday word is flagged in the DESIGN', () => {
-    expect(['taxes', 'tax', 'losses', 'loss', 'policies', 'policy', 'premises', 'premise', 'inventory days', 'inventory day', 'uses', 'use', 'business', 'gas'].map(twinKey)).toEqual(['tax', 'tax', 'loss', 'loss', 'policy', 'policy', 'premis', 'premis', 'inventory day', 'inventory day', 'use', 'use', 'business', 'gas'])
+  it('B3 (THE ONE LIST): a plural in "es" or "ies" is the same term; a running case of a single word is flagged in the DESIGN', () => {
+    expect(['taxes', 'tax', 'losses', 'loss', 'policies', 'policy', 'inventory days', 'inventory day', 'uses', 'use', 'business', 'gas'].map(twinKey)).toEqual(['tax', 'tax', 'loss', 'loss', 'policy', 'policy', 'inventory day', 'inventory day', 'use', 'use', 'business', 'gas'])
+    // ML1 (the MB3 report, probe 3): TRUE plurals are one term …
+    const same = [['bus', 'buses'], ['process', 'processes'], ['glass', 'glasses'], ['class', 'classes'], ['tax', 'taxes'], ['loss', 'losses'], ['lens', 'lenses'], ['bonus', 'bonuses'], ['surplus', 'surpluses'], ['status', 'statuses'], ['analysis', 'analyses'], ['axis', 'axes'], ['crisis', 'crises'], ['expense', 'expenses'], ['purchase', 'purchases'], ['lease', 'leases'], ['ratio', 'ratios'], ['fee', 'fees'], ['value', 'values'], ['liability', 'liabilities'], ['branch', 'branches'], ['index', 'indices'], ['base', 'bases'], ['return on capital', 'returns on capital'], ['trade receivable', 'trade receivables']]
+    expect(same.filter(([one, many]) => twinKey(one) !== twinKey(many))).toEqual([])
+    // … and DIFFERENT words are never joined: each of these names another thing in accounting than the word without its ending.
+    const apart = [['news', 'new'], ['goods', 'good'], ['premises', 'premise'], ['customs', 'custom'], ['securities', 'security'], ['damages', 'damage'], ['proceeds', 'proceed'], ['savings', 'saving'], ['earnings', 'earning'], ['futures', 'future'], ['drawings', 'drawing'], ['equities', 'equity'], ['means', 'mean'], ['economics', 'economic'], ['statistics', 'statistic'], ['basis', 'base'], ['gas', 'ga'], ['bias', 'bia'], ['us', 'u']]
+    expect(apart.filter(([word, other]) => twinKey(word) === twinKey(other))).toEqual([])
+    // A word that only LOOKS plural keeps its last letter: the key of a singular is never shorter than the word by a wrong cut.
+    expect(['lens', 'bonus', 'surplus', 'status', 'basis', 'analysis', 'axis', 'crisis', 'business', 'series', 'species', 'news', 'goods'].map(twinKey)).toEqual(['lens', 'bonus', 'surplus', 'status', 'basis', 'analysis', 'axis', 'crisis', 'business', 'series', 'species', 'news', 'goods'])
+    // In a course: "securities" after "security" is a NEW term, and "goods" is not defined by a block for "Good".
+    expect([twinKey('marketable securities') === twinKey('marketable security'), twinKey('cost of goods sold') === twinKey('cost of good sold')]).toEqual([false, false])
     expect(['Quillbrook Kitchens Ltd', 'Harbour Tiles', 'The Company', 'The UK Company Ltd', 'Trade UK', 'May & Co', 'Marlow & Sons', 'A.B. Traders Ltd', 'The Corner Company'].map(caseCore)).toEqual(['quillbrook kitchens', 'harbour tiles', 'company', 'uk', 'trade', 'may', 'marlow and sons', 'ab traders', 'corner'])
-    const flagged = (name: string) => findings(design(o => { o.courseDesign.runningCase.name = name; o.courseDesign.lessons.forEach(l => { l.example = `${name}: worked from its year-end figures.` }) }), DESIGN, 'warning').filter(m => m.indexOf('one everyday word') >= 0)
+    const flagged = (name: string) => findings(design(o => { o.courseDesign.runningCase.name = name; o.courseDesign.lessons.forEach(l => { l.example = `${name}: worked from its year-end figures.` }) }), DESIGN, 'warning').filter(m => m.indexOf('is a single word once') >= 0)
     expect(flagged('Harbour Tiles')).toEqual([])
-    expect(flagged('Trade UK')).toEqual(['design.case: The running case\'s name ("Trade UK") is one everyday word once "The" and its company ending are taken off, so any sentence with that word reads as naming it; give the case a name of two words or more.'])
+    expect(flagged('Trade UK')).toEqual(['design.case: The running case\'s name ("Trade UK") is a single word once "The" and its company ending are taken off, so any sentence that uses that word reads as naming the case; give the case a name of two words or more.'])
   })
 
   it('leaves a bracket alone when it does not point at a kept source', () => {
@@ -401,7 +412,7 @@ describe('course lesson gate: the tightened rules', () => {
   })
 })
 
-describe('FINDINGS NZZZZZZP and L871: a tax course needs no "valid as at" date, in the brief as in the prompt', () => {
+describe('FINDINGS NZZZZZZP and L871: a tax course DESIGN needs no "valid as at" date, in the brief as in the prompt (a tax LESSON states one)', () => {
   it('compiles a tax course design with no date; a tax course LESSON needs its date (B3, C16), as a tax note does', () => {
     const design = compilePrompt({ ...COURSE_DESIGN_BRIEF, subject: 'taxation' })
     expect(isCompiled(design)).toBe(true)
@@ -436,7 +447,7 @@ describe('FINDINGS NZZZZZZP and L871: a tax course needs no "valid as at" date, 
   })
 })
 
-describe('FINDINGS NZZZZZZO: a design cites nothing, and a course has no "valid as at" date', () => {
+describe('FINDINGS NZZZZZZO: a design cites nothing, and a course design has no "valid as at" date', () => {
   const PACKED = mustCompile({ ...COURSE_DESIGN_BRIEF, sources: COURSE_LESSON_BRIEF.sources!, courseBrief: { audience: 'Owners of small shops', aim: 'To manage cash' } })
 
   it('refuses a source id in a design made from a research pack, and says nothing of a standard\'s own name', () => {
@@ -592,9 +603,12 @@ describe('course lesson: the corrections of the second reader', () => {
     const again = withCourse(b => { b.course!.introduces = ['premises']; b.taught = [{ term: 'Premises', lesson: 'l1' }] })
     expect(again.length).toBe(1)
     expect(again[0]).toContain('is also in the terms already taught; a term is new once.')
-    const o = design(x => { x.courseDesign.lessons[0].introduces = ['premise']; x.courseDesign.lessons[2].introduces = ['premises'] })
+    const o = design(x => { x.courseDesign.lessons[0].introduces = ['expense']; x.courseDesign.lessons[2].introduces = ['expenses'] })
     expect(findings(o, DESIGN, 'error').filter(m => m.indexOf('design.terms') === 0)).toEqual([])
-    expect(findings(o, DESIGN, 'warning').filter(m => m.indexOf('nearly the same') >= 0)).toEqual(['design.terms: The terms "premise" and "premises" are nearly the same; write a term one way.'])
+    expect(findings(o, DESIGN, 'warning').filter(m => m.indexOf('nearly the same') >= 0)).toEqual(['design.terms: The terms "expense" and "expenses" are nearly the same; write a term one way.'])
+    // ML1: "premise" and "premises" are two words (a premise of an argument; the premises of a business): no warning.
+    const two = design(x => { x.courseDesign.lessons[0].introduces = ['premise']; x.courseDesign.lessons[2].introduces = ['premises'] })
+    expect(findings(two, DESIGN, 'warning').filter(m => m.indexOf('nearly the same') >= 0)).toEqual([])
   })
 
   it.each<[string, string]>([
@@ -920,5 +934,30 @@ describe('the running case is named as a person would name it, and an example ha
     expect(DESIGN.text).toContain('"example": "<ONE sentence: names the running case and says what is worked out on it>"')
     expect(DESIGN.text).not.toContain('the worked example, on the running case')
     expect(DESIGN.text).not.toContain('the worked example it will use')
+  })
+})
+
+describe('ML1: the lesson prompt says what a model could not know', () => {
+  it('the [summary] line tells the model what its first points are for, with the limit taken from LESSON_LIMITS', () => {
+    for (const compiled of [LESSON, NO_SOURCES]) {
+      expect(compiled.text).toContain(`In "summary", put first, in at most ${LESSON_LIMITS.earlierSummaryChars} characters, what this lesson TAUGHT — the rule, the formula or the method by name: the later lessons are told only those first points.`)
+    }
+    // The number is written once in the source: in LESSON_LIMITS.
+    const source = readFileSync('lib/content-engine/blueprints/course-lesson.ts', 'utf8')
+    expect(source).toContain('in at most ${LESSON_LIMITS.earlierSummaryChars} characters')
+    expect(source).not.toMatch(/in at most 400 characters/)
+    // It stands beside the blueprint, not in a section's text: the packs fingerprint, and with it every other content type's prompt id, is unchanged (lib/content-engine's own pins hold that).
+    expect(source).toContain("purpose: 'The points to carry forward, as a takeaway block.',")
+  })
+
+  it('accuracy rule 1 names the three clashes and says which side wins', () => {
+    for (const compiled of [LESSON, NO_SOURCES]) {
+      const rule = compiled.text.slice(compiled.text.indexOf('1. COURSE comes first.'), compiled.text.indexOf('\n2. '))
+      for (const part of ['(a) the figures of an example are the lesson\'s own', 'every rate, threshold and date of law is a source\'s', '(b) where the difficulty text asks for several worked examples or scenarios, this lesson has ONE worked example', '(c) where a subject rule asks for a caveat such as "the tax year stated in your study materials", do not write that sentence']) expect([part, rule.includes(part)]).toEqual([part, true])
+    }
+  })
+
+  it('the self-check says what the gate does with a plural', () => {
+    expect(LESSON.text).toContain('with the term written as given (its plural or singular form is taken as the same term).')
   })
 })

@@ -5,7 +5,7 @@
 // shown as plain React text. State lives in memory only: a reload starts again, on the tab the address names
 // (`?tool=`, the hub, D1048). The tool row at the top is StudioTools.tsx; it asks before a link leaves unsaved work.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { droppedLine, holdsWork, isRunning, type Dropped } from './leave'
+import { droppedLine, droppedNow, holdsWork, isRunning, isStale, madeHere, type Ask, type AskWords, type Dropped } from './leave'
 import { useAsk } from './useAsk'
 import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Search } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
@@ -44,8 +44,8 @@ import SocialPoster from './SocialPoster'
 import NotesMaker from './NotesMaker'
 import UpgradeMaker from './UpgradeMaker'
 import VideoMaker from './VideoMaker'
-import StudioTools from './StudioTools'
-import { tabMarks, type StudioTab } from './tools'
+import StudioTools, { Mark } from './StudioTools'
+import { markOf, tabMarks, toolLabel, type StudioTab } from './tools'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishing'
@@ -57,20 +57,25 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   // the six tabs loses nothing; each maker says whether it holds work, and the tool row asks only then.
   const [seen, setSeen] = useState<readonly string[]>(() => [initialTab ?? 'plan', 'notes:new'])
   const see = (what: string) => setSeen(s => (s.includes(what) ? s : [...s, what]))
-  const openTab = (next: StudioTab) => { see(next); setTab(next); setUnseen(u => (u[next] ? { ...u, [next]: false } : u)) }
+  const openTab = (next: StudioTab) => { see(next); setTab(next) }
   const [held, setHeld] = useState<Readonly<Record<string, boolean>>>({})
   const holds = useCallback((who: string) => (value: boolean) => setHeld(h => (h[who] === value ? h : { ...h, [who]: value })), [])
   const heldNotes = useRef(holds('notes')).current, heldUpgrade = useRef(holds('upgrade')).current, heldExplain = useRef(holds('explain')).current
   const heldVideo = useRef(holds('video')).current, heldSocial = useRef(holds('social')).current
   // MH4: what a tool said while its tab was not open (an error, a finished call) is kept as "unseen" until the tab is opened.
-  const [unseen, setUnseen] = useState<Readonly<Partial<Record<StudioTab, boolean>>>>({})
-  const tabNow = useRef(tab)
-  tabNow.current = tab
-  const says = useCallback((where: StudioTab) => (value: boolean) => setUnseen(u => {
-    const next = value ? (tabNow.current === where ? u[where] === true : true) : false
-    return (u[where] === true) === next ? u : { ...u, [where]: next }
+  // ML1: kept per PART — the Notes tab's two forms each have their own key, so one form's silence cannot wipe the other's message.
+  const [unseen, setUnseen] = useState<Readonly<Record<string, boolean>>>({})
+  /** The part now on screen. */
+  const shown = tab === 'notes' ? (notesMode === 'upgrade' ? 'upgrade' : 'notes') : tab
+  const shownNow = useRef(shown)
+  shownNow.current = shown
+  const says = useCallback((part: string) => (value: boolean) => setUnseen(u => {
+    const next = value ? (shownNow.current === part ? u[part] === true : true) : false
+    return (u[part] === true) === next ? u : { ...u, [part]: next }
   }), [])
-  const saysMake = useRef(says('make')).current, saysNotes = useRef(says('notes')).current, saysExplain = useRef(says('explain')).current
+  // What the part on screen has said is seen.
+  useEffect(() => { setUnseen(u => (u[shown] ? { ...u, [shown]: false } : u)) }, [shown])
+  const saysMake = useRef(says('make')).current, saysNotes = useRef(says('notes')).current, saysUpgrade = useRef(says('upgrade')).current, saysExplain = useRef(says('explain')).current
   const saysVideo = useRef(says('video')).current, saysSocial = useRef(says('social')).current
   // QF-4c (D525): qualifications added in the admin Subjects list are levels too.
   const subjects = useSubjectsList(subjectsUrl)
@@ -180,6 +185,8 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [published, setPublished] = useState<string[] | null>(null)
   const [dropped, setDropped] = useState<Dropped>(null)
+  // ML1: the choices the result on the page was made for.
+  const [madeFor, setMadeFor] = useState('')
 
   const clear = () => {
     const c = clearOnChange()
@@ -199,16 +206,24 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   }
   /** MH4: a change of a CHOICE (level, count, date) keeps the text in the paste box (it is the owner's own); only what was made from the old choices goes, and one line says so. */
   const choiceChanged = () => {
+    // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
+    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }
+    // ML1: the second-opinion paste is the owner's own text too: it stays.
+    const keptReview = reviewPaste
     const kept = answer
     const line = droppedLine(result !== null || checked !== null, kept, dropped)
     clear()
     setAnswer(kept)
+    setReviewPaste(keptReview)
     setDropped(line)
   }
 
   const choices = note ? choicesOf(note, level, count, validAsAt) : null
+  const choiceNow = choices ? JSON.stringify(choices) : ''
   const makeOpen = canMake(note)
   const state = { note, busy: busy !== null, answer, result, checked }
+  const running = isRunning(busy)
+  const stale = isStale(checked, madeFor, choiceNow)
 
   const find = async (id: string) => {
     clear()
@@ -283,6 +298,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     setResult((await res.json()) as CheckResult)
     setChecked(from)
     setDropped(null)
+    setMadeFor(choiceNow)
     setReviewNotes(null)
     setReviewText(null)
     setPublished(null)
@@ -402,7 +418,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
 
   // ── Publish ──
   const onPublish = async () => {
-    if (!result?.publish || !canPublish(state)) return
+    if (stale || !result?.publish || !canPublish(state)) return
     setMessage(null)
     setBusy('publishing')
     try {
@@ -436,9 +452,13 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   const { askLeave, askPart, question } = useAsk(unsaved, part => (part === 'make' ? makeHeld : held[part] === true))
   const makeSays = message !== null || noteError !== null || published !== null
   useEffect(() => { saysMake(makeSays) }, [makeSays, saysMake])
-  const marks = tabMarks(tab, { make: makeHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, unseen)
-  const askOf = (part: string) => (run: () => void, from?: HTMLElement | null) => askPart(part, run, from)
-  const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (makeHeld) askPart('make', run, from); else run() }
+  const marks = tabMarks(tab, { make: makeHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, { ...unseen, notes: unseen.notes === true || unseen.upgrade === true })
+  /** ML1: a question asked by ONE tool names that tool (the question stands above all six tabs). */
+  const partWords = (part: string): AskWords => ({ text: WORDING.replacePart(toolLabel(part === 'upgrade' ? 'notes' : (part as StudioTab))), go: WORDING.replaceGo })
+  const askOf = (part: string): Ask => (run, from, words) => askPart(part, run, from, words ?? partWords(part))
+  const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (makeHeld) askOf('make')(run, from); else run() }
+  /** ML1: a press that would throw away a result the AI made here asks first. */
+  const orAskMade = (run: () => void, from: HTMLElement) => { if (madeHere(checked)) askOf('make')(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
 
   const startFromPlan = (row: PlanRow, from: HTMLElement) => orAskMake(() => {
     setTab('make')
@@ -582,8 +602,8 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
             <div className="flex items-center gap-2 mb-3 flex-wrap sm:flex-nowrap">
               <input id="cs-note" aria-describedby="cs-note-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={noteInput} maxLength={300}
                 onChange={e => { finder.clear(); setNoteInput(e.target.value) }}
-                onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching) { e.preventDefault(); orAskMake(() => void findOrSearch(noteInput), e.currentTarget) } }} />
-              <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching} onClick={e => orAskMake(() => void findOrSearch(noteInput), e.currentTarget)}>
+                onKeyDown={e => { if (e.key === 'Enter' && busy === null && !finder.searching && noteInput.trim() !== '') { e.preventDefault(); orAskMake(() => void findOrSearch(noteInput), e.currentTarget) } }} />
+              <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.active} disabled={busy !== null || finder.searching || noteInput.trim() === ''} onClick={e => orAskMake(() => void findOrSearch(noteInput), e.currentTarget)}>
                 {busy === 'finding' || finder.searching ? WORDING.finding : WORDING.findNote}
               </button>
               {noteInput.trim() !== '' && (
@@ -595,7 +615,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
             {finder.message && <p className="text-xs" style={C.danger}>{finder.message}</p>}
             {finder.matches && (
               <MatchList matches={finder.matches} more={finder.more} disabled={busy !== null}
-                onPick={m => orAskMake(() => { finder.clear(); setNoteInput(m.contentId); void find(m.contentId) })} />
+                onPick={(m, from) => orAskMake(() => { finder.clear(); setNoteInput(m.contentId); void find(m.contentId) }, from)} />
             )}
             {note && <p className="text-xs text-white mb-2">{foundLine(note)}</p>}
             {note && <p className="text-xs mb-2" style={C.muted}>{WORDING.setHome(note.home)}</p>}
@@ -608,7 +628,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                 <div>
                   <label htmlFor="cs-level" className={`${HEADING} block mb-1`}>{WORDING.levelLabel}</label>
                   <select id="cs-level" aria-describedby="cs-level-help" className={FIELD} style={C.input} value={level}
-                    onChange={e => { choiceChanged(); setLevel(e.target.value as LevelId) }}>
+                    disabled={running} onChange={e => { choiceChanged(); setLevel(e.target.value as LevelId) }}>
                     {levelChoices(subjects).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                   </select>
                   <p id="cs-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.levelHelp}</p>
@@ -616,7 +636,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                 <fieldset className="flex flex-col gap-2">
                   {([10, 20, 25] as const).map(n => (
                     <label key={n} className="flex items-center gap-2 text-xs text-white">
-                      <input type="radio" name="cs-count" className={FOCUS} checked={count === n} onChange={() => { choiceChanged(); setCount(n) }} />
+                      <input type="radio" name="cs-count" className={FOCUS} checked={count === n} disabled={running} onChange={() => { choiceChanged(); setCount(n) }} />
                       {n === 10 ? WORDING.count10 : n === 20 ? WORDING.count20 : WORDING.count25}
                     </label>
                   ))}
@@ -625,7 +645,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                   <div>
                     <label htmlFor="cs-date" className={`${HEADING} block mb-1`}>{WORDING.validAsAtLabel}</label>
                     <input id="cs-date" type="date" aria-describedby="cs-date-help" className={FIELD} style={C.input} value={validAsAt}
-                      onChange={e => { choiceChanged(); setValidAsAt(e.target.value) }} />
+                      disabled={running} onChange={e => { choiceChanged(); setValidAsAt(e.target.value) }} />
                     <p id="cs-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.validAsAtHelp}</p>
                   </div>
                 )}
@@ -646,7 +666,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                   )}
                 </div>
                 <div className="rounded-xl p-4" style={C.idle}>
-                  <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void onGenerate()}>
+                  <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={e => orAskMade(() => void onGenerate(), e.currentTarget)}>
                     <Sparkles size={14} />{WORDING.generateHere}
                   </button>
                   {prompt && <p className="text-xs mt-2" style={C.muted}>{WORDING.generateHelp(prompt.estimate)}</p>}
@@ -657,11 +677,12 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
               <label htmlFor="cs-answer" className={`${HEADING} block mb-1`}>{WORDING.pasteLabel}</label>
               <textarea id="cs-answer" className={`${FIELD} font-mono mb-3`} rows={8} style={C.input} value={answer}
                 onChange={e => setAnswer(e.target.value)} />
-              <button type="button" className={BUTTON} style={C.active} disabled={!canCheck(state)} onClick={() => void onCheckPasted()}>
+              <button type="button" className={BUTTON} style={C.active} disabled={!canCheck(state)} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
                 {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
               </button>
               {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
-              {dropped && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{dropped === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
+              {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
+              {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
             </div>
           )}
 
@@ -754,7 +775,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
               {note && (
                 <div className="flex items-center gap-3 flex-wrap">
                   <p className="text-xs text-white">{WORDING.publishTitle(note.title)}</p>
-                  <button type="button" className={BUTTON} style={C.success} disabled={!canPublish(state)} onClick={() => void onPublish()}>
+                  <button type="button" className={BUTTON} style={C.success} disabled={stale || !canPublish(state)} onClick={() => void onPublish()}>
                     {busy === 'publishing' ? WORDING.publishing : WORDING.publish}
                   </button>
                 </div>
@@ -778,11 +799,12 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
             {(['new', 'upgrade'] as const).map(m => (
               <button key={m} type="button" aria-pressed={notesMode === m} className={BUTTON} style={notesMode === m ? C.active : C.idle} onClick={() => { see(`notes:${m}`); setNotesMode(m) }}>
                 {m === 'new' ? WORDING.notesModeNew : WORDING.notesModeUpgrade}
+                {notesMode !== m && <Mark mark={markOf(held[m === 'new' ? 'notes' : 'upgrade'], unseen[m === 'new' ? 'notes' : 'upgrade'])} />}
               </button>
             ))}
           </div>
-          <div hidden={notesMode !== 'new'}><NotesMaker key={notesPreset?.key ?? 0} apiBase={apiBase} subjectsUrl={subjectsUrl} presetModule={notesPreset?.module} onUnsaved={heldNotes} onSays={saysNotes} /></div>
-          {seen.includes('notes:upgrade') && <div hidden={notesMode !== 'upgrade'}><UpgradeMaker ask={askOf('upgrade')} apiBase={apiBase} subjects={subjects} onUnsaved={heldUpgrade} onSays={saysNotes} /></div>}
+          <div hidden={notesMode !== 'new'}><NotesMaker key={notesPreset?.key ?? 0} apiBase={apiBase} subjectsUrl={subjectsUrl} presetModule={notesPreset?.module} ask={askOf('notes')} onUnsaved={heldNotes} onSays={saysNotes} /></div>
+          {seen.includes('notes:upgrade') && <div hidden={notesMode !== 'upgrade'}><UpgradeMaker ask={askOf('upgrade')} apiBase={apiBase} subjects={subjects} onUnsaved={heldUpgrade} onSays={saysUpgrade} /></div>}
         </div>
       )}
       {seen.includes('explain') && <div hidden={tab !== 'explain'}><ExplainMaker ask={askOf('explain')} apiBase={apiBase} subjects={subjects} onUnsaved={heldExplain} onSays={saysExplain} /></div>}

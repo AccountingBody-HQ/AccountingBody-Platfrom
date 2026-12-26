@@ -10,7 +10,7 @@ import { LEVEL_OPTIONS, WORDING } from '@/lib/content-studio/wording'
 import ContentStudio from './ContentStudio'
 import LeaveQuestion, { QuestionBox } from './LeaveQuestion'
 import { focusGoesBack } from './leave'
-import { stillAsks } from './useAsk'
+import { stillAsks, LEAVE_WAIT_MS } from './useAsk'
 import StudioTools, { asksBeforeLeaving } from './StudioTools'
 import ExplainMaker from './ExplainMaker'
 import NotesMaker from './NotesMaker'
@@ -206,7 +206,8 @@ describe('the Content Studio screen source', () => {
     expect(row).toContain('{leaveTo !== null && unsaved && <LeaveQuestion key={leaveTo.n} from={leaveTo.from} onStay={() => setLeaveTo(null)} onLeave={() => window.location.assign(leaveTo.href)} />}')
     // The question itself: "stay" first and focused, both texts from WORDING, said to a screen reader as a question.
     const asked = renderToStaticMarkup(createElement(LeaveQuestion, { onStay: () => {}, onLeave: () => {} }))
-    expect(asked).toContain('role="alertdialog"')
+    expect(asked).toContain('role="group"')
+    expect(asked).not.toMatch(/alertdialog|aria-modal/)
     expect(asked).toContain(WORDING.leaveUnsaved.replace(/'/g, '&#x27;'))
     expect(asked.indexOf(WORDING.leaveStay)).toBeGreaterThan(0)
     expect(asked.indexOf(WORDING.leaveStay)).toBeLessThan(asked.indexOf('>' + WORDING.leaveGo + '<'))
@@ -224,7 +225,7 @@ describe('the Content Studio screen source', () => {
     expect(studio).not.toMatch(/\{tab === '(notes|explain|video|social)' && /)
     for (const file of ['NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx']) expect([file, readFileSync(path.join(FOLDER, file), 'utf8').includes('useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])')]).toEqual([file, true])
     const planner = readFileSync(path.join(process.cwd(), 'components', 'course-planner', 'CoursePlanner.tsx'), 'utf8')
-    for (const part of ['unsaved={holds} ask={askLeave} />\n      {question}\n', 'const holds = unsaved || ', "(detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== ''))", 'disabled={locked} onClick={() => setProposals(null)}>{W.proposalsDismiss}</button>', " || busy === 'finding' || lessonsHeld\n", 'onClick={e => orAsk(startNew, e.currentTarget)}', 'onClick={e => orAsk(() => void open(course.id), e.currentTarget)}', 'if (!found) { setSelected(null); setForm(EMPTY_FORM) }', 'const { orAsk, askLeave, question } = useAsk(holds)\n', "Object.values(source).some(v => v.trim() !== '')", "named.trim() !== ''", 'proposals.length > 0', "outside.answer.trim() !== ''", "findOutside.answer.trim() !== ''"]) expect([part, planner.includes(part)]).toEqual([part, true])
+    for (const part of ['unsaved={holds} ask={askLeave} />\n      {question}\n', 'const holds = unsaved || ', "(detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== ''))", 'disabled={locked} onClick={e => orAskPaid(() => setProposals(null), e.currentTarget)}>{W.proposalsDismiss}</button>', " || busy === 'finding' || lessonsHeld\n", 'onClick={e => orAsk(startNew, e.currentTarget)}', 'onClick={e => orAsk(() => void open(course.id), e.currentTarget)}', 'if (!found) { setSelected(null); setForm(EMPTY_FORM) }', 'const { orAsk, askLeave, askAct, forget, question, questionAt } = useAsk(holds)\n', "Object.values(source).some(v => v.trim() !== '')", "named.trim() !== ''", 'proposals.length > 0', "outside.answer.trim() !== ''", "findOutside.answer.trim() !== ''"]) expect([part, planner.includes(part)]).toEqual([part, true])
   })
 
   it('keeps the tool row in ONE place: the screens name no tool list of their own', () => {
@@ -239,7 +240,7 @@ describe('the Content Studio screen source', () => {
     expect(read('components/content-studio/StudioTools.tsx')).toContain('useEffect(() => { if (!unsaved) setLeaveTo(null) }, [unsaved])')
     const ask = read('components/content-studio/useAsk.tsx')
     expect(ask).toContain('useEffect(() => { if (asked !== null && !live) setAsked(null) }, [asked, live])')
-    expect(ask).toContain('const question = asked !== null && live ? (\n    <LeaveQuestion key={asked.n} from={asked.from} text={asked.leave ? WORDING.leaveUnsaved : WORDING.replaceUnsaved} go={asked.leave ? WORDING.leaveGo : WORDING.replaceGo}')
+    expect(ask).toContain('const box = asked !== null && live ? (\n    <LeaveQuestion key={asked.n} from={asked.from} text={asked.words?.text ?? (asked.leave ? WORDING.leaveUnsaved : WORDING.replaceUnsaved)} go={asked.words?.go ?? (asked.leave ? WORDING.leaveGo : WORDING.replaceGo)}')
     expect(read('components/course-planner/CoursePlanner.tsx')).not.toMatch(/setReplace|<LeaveQuestion/)
     const q = read('components/content-studio/LeaveQuestion.tsx')
     expect(q).toContain("if (e.key === 'Escape') { e.stopPropagation(); onStay() }")
@@ -260,27 +261,42 @@ describe('the Content Studio screen source', () => {
     const q = read('components/content-studio/LeaveQuestion.tsx')
     expect(q).toContain('const [back] = useState<Element | null>(() => from ?? (typeof document === \'undefined\' ? null : document.activeElement))')
     expect(q).toContain('if (back instanceof HTMLElement && focusGoesBack(back as HTMLElement & { disabled?: boolean }, document.activeElement, document.body)) back.focus()')
-    // The frame on the server: one alertdialog named by its paragraph, the children inside it.
+    // The frame on the server: one group named by its paragraph, the children inside it.
     const box = renderToStaticMarkup(createElement(QuestionBox, { text: WORDING.leaveStay, small: true, onStay: () => {} }, createElement('b', null, 'x')))
-    expect(box).toMatch(/^<div role="alertdialog" aria-labelledby="([^"]+)" class="rounded-xl p-3"[^>]*><p id="\1" class="text-xs mb-2 text-white">Stay on this page<\/p><b>x<\/b><\/div>$/)
-    // The pages: the row hands its question to the page's own; stage 4 uses the same frame, with the pressed button.
+    expect(box).toMatch(/^<div role="group" aria-labelledby="([^"]+)" class="rounded-xl p-3"[^>]*><p id="\1" class="text-xs mb-2 text-white">Stay on this page<\/p><b>x<\/b><\/div>$/)
+    // ML1 (the MH4 report, point 9): stage 4 and the planner's inline confirms ask through the page's ONE question — no box and no state of their own.
     const stage = read('components/course-planner/LessonsStage.tsx')
-    expect(stage).toContain('<QuestionBox key={confirming} small from={pressed.current} onStay={() => setConfirming(null)}')
-    expect(stage).not.toContain('role="alertdialog"')
-    for (const act of ['again', 'remove', 'clear']) expect([act, stage.includes(`onClick={e => { pressed.current = e.currentTarget; setConfirming('${act}') }}`)]).toEqual([act, true])
+    const planner = read('components/course-planner/CoursePlanner.tsx')
+    for (const [name, text] of [['stage', stage], ['planner', planner]] as const) expect([name, /QuestionBox|LeaveQuestion|role="(alertdialog|group)"|[cC]onfirming|window\.confirm\(W\.(delete|replace|approve)/.test(text)]).toEqual([name, false])
+    expect((stage.match(/askAct\(/g) ?? []).length).toBe(3)
+    expect((planner.match(/askAct\(/g) ?? []).length).toBe(4)
+    // A question about an act stands whatever the page holds; one about work follows the work.
+    expect([stillAsks({ part: null, act: true }, false), stillAsks({ part: null, act: false }, false), stillAsks({ part: null }, false)]).toEqual([true, false, false])
+    // The same one question, drawn where the page puts it: under the tool row (no place) or at the act (its place).
+    const ask = read('components/content-studio/useAsk.tsx')
+    expect(ask).toContain('const question = asked !== null && asked.place === null ? box : null')
+    expect(ask).toContain('const questionAt = (place: string): ReactNode => (asked !== null && asked.place === place ? box : null)')
+    expect(ask).toContain('const forget = useCallback(() => setAsked(a => (a !== null && a.act ? null : a)), [])')
+    // Its own words: the keeping button first and focused with ITS label; a deleting "go" is shown as one; never off (no `disabled` in the frame).
+    const own = renderToStaticMarkup(createElement(LeaveQuestion, { text: 'T?', go: 'Yes, delete', stay: 'Keep it', danger: true, small: true, onStay: () => {}, onLeave: () => {} }))
+    expect(own).toMatch(/^<div role="group" aria-labelledby="[^"]+" class="rounded-xl p-3"[^>]*><p [^>]*>T\?<\/p><div class="flex items-center gap-2 flex-wrap"><button type="button" autofocus=""[^>]*>Keep it<\/button><button type="button"[^>]*>Yes, delete<\/button><\/div><\/div>$/)
+    expect(read('components/content-studio/LeaveQuestion.tsx')).not.toMatch(/disabled=/)
+    // After a CONFIRMED act the focus goes to a named place when the pressed control is off or gone.
+    expect(read('components/content-studio/LeaveQuestion.tsx')).toContain("else if (after && (document.activeElement === null || document.activeElement === document.body)) document.getElementById(after)?.focus()")
   })
-  it('MH4: inside a tool no work goes with no question — a choice keeps the paste, a press that replaces work asks, a new generation drops the old check', () => {
+  it('MH4 and ML1: inside a tool — a change of choice keeps the paste and a result the AI made; a press that opens something else asks; the line and the stale note are worked out when the page is drawn', () => {
     const read = (f: string) => readFileSync(path.join(FOLDER, f), 'utf8')
     const makers = ['ContentStudio.tsx', 'NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx']
     for (const file of makers) {
       const text = read(file)
       // (a) No change of a choice calls the whole clear; the line that says a result went is on the page.
       expect([file, /onChange=\{[^\n]*(?<![.\w])(clear|clearMade)\(\)/.test(text)]).toEqual([file, false])
-      expect([file, text.includes("{dropped && <p className=\"rounded-xl p-3 mt-4 text-xs\" style={C.warning}>{dropped === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}")]).toEqual([file, true])
-      // (c) "Generate here" takes the old check away with its result, so nothing is "held" with an empty page.
+      expect([file, text.includes("{droppedNow(dropped, answer) && <p className=\"rounded-xl p-3 mt-4 text-xs\" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}")]).toEqual([file, true])
+      expect([file, text.includes('{stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}')]).toEqual([file, true])
+      // (c) Once "Generate here" RUNS it takes the old check away with its result, so nothing is "held" with an empty page. ML1: over a result the AI made, the press asks before it runs (the test below).
       expect([file, text.includes('    setMessage(null)\n    setResult(null)\n    setChecked(null)\n    setDropped(null)\n')]).toEqual([file, true])
       // A finished check takes the line away.
-      expect([file, /setChecked\(from\)\n    setDropped\(null\)\n/.test(text)]).toEqual([file, true])
+      expect([file, /setChecked\(from\)\n    setDropped\(null\)\n    setMadeFor\(choiceNow\)\n/.test(text)]).toEqual([file, true])
     }
     // (a) The makers with a note or a set: the choice handlers, by name.
     for (const [file, n] of [['UpgradeMaker.tsx', 2], ['ExplainMaker.tsx', 2], ['VideoMaker.tsx', 3], ['ContentStudio.tsx', 3]] as const) {
@@ -291,7 +307,7 @@ describe('the Content Studio screen source', () => {
     const notes = read('NotesMaker.tsx')
     const change = notes.slice(notes.indexOf('  const change = '), notes.indexOf('  // P-2 (D434)'))
     expect([change.includes('setAnswer('), change.includes('setDropped(droppedLine(result !== null || checked !== null, answer, dropped))')]).toEqual([false, true])
-    // (b) No handler starts a search, opens another note or set, or empties a tool without asking first.
+    // (b) No handler that starts a search for ANOTHER note or set, opens one, or empties a tool does so without asking first. (Notes' own Find only changes a choice: it is asked about nowhere and loses nothing.)
     for (const file of [...makers, 'SocialPoster.tsx']) {
       const lines = read(file).split('\n').filter(l => /on(Click|Pick|KeyDown)=/.test(l) && /\b(find|findSet|findOrSearch|clear|clearMade|choose|setCaption)\(/.test(l))
       const unasked = lines.filter(l => !/orAsk(Make)?\(/.test(l) && !l.includes('onPick={m => choose(m.contentId, m.title)}') && !l.includes('finder.clear(); setChosen(null); change('))
@@ -299,7 +315,7 @@ describe('the Content Studio screen source', () => {
     }
     const studio = read('ContentStudio.tsx')
     expect(studio).toContain('const startFromPlan = (row: PlanRow, from: HTMLElement) => orAskMake(() => {')
-    expect(studio).toContain("const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (makeHeld) askPart('make', run, from); else run() }")
+    expect(studio).toContain("const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (makeHeld) askOf('make')(run, from); else run() }")
     expect(studio).toContain("useAsk(unsaved, part => (part === 'make' ? makeHeld : held[part] === true))")
     for (const [tag, part] of [['ExplainMaker', 'explain'], ['VideoMaker', 'video'], ['SocialPoster', 'social'], ['UpgradeMaker', 'upgrade']]) expect([tag, studio.includes(`<${tag} ask={askOf('${part}')} `)]).toEqual([tag, true])
     for (const file of ['UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx']) expect([file, read(file).includes('const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }')]).toEqual([file, true])
@@ -310,9 +326,62 @@ describe('the Content Studio screen source', () => {
     // (d) A search by title words empties what it takes off the page (a paste nobody can see is not counted).
     for (const [file, call] of [['ContentStudio.tsx', 'clear()'], ['UpgradeMaker.tsx', 'clearMade()'], ['VideoMaker.tsx', 'clearMade()']]) expect([file, read(file).includes(`    if (isNoteId(what)) return find(what)\n    ${call}\n    setNote(null)\n`)]).toEqual([file, true])
     // Enter in a note or set box: its own default is stopped first — else the same key press lands on "Stay", which has just taken the focus, and the question is gone before it is read (found by the browser walk).
-    for (const file of ['ContentStudio.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'ExplainMaker.tsx']) expect([file, /onKeyDown=\{e => \{ if \(e\.key === 'Enter' && [^)]*\) \{ e\.preventDefault\(\); orAsk(Make)?\(/.test(read(file))]).toEqual([file, true])
+    for (const file of ['ContentStudio.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'ExplainMaker.tsx']) expect([file, /onKeyDown=\{e => \{ if \(e\.key === 'Enter' && [^{]*\) \{ e\.preventDefault\(\); orAsk(Make)?\(/.test(read(file))]).toEqual([file, true])
     // Explain: pressing the question already chosen does nothing (it used to empty the work).
     expect(read('ExplainMaker.tsx')).toContain('onClick={e => { if (q.id !== questionId) orAsk(() => choose(q), e.currentTarget) }}')
+  })
+  it('ML1: a result the AI made here is asked about before it goes, stays (unpublishable) at a change of choice, and nothing can change under a running call', () => {
+    const read = (f: string) => readFileSync(path.join(FOLDER, f), 'utf8')
+    const makers = ['ContentStudio.tsx', 'NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx']
+    for (const file of makers) {
+      const text = read(file)
+      // The MH4 report's first line: "Generate here" (and a check of a paste) over a result the AI made asks first.
+      expect([file, text.includes('onClick={e => orAskMade(() => void onGenerate(), e.currentTarget)}>')]).toEqual([file, true])
+      expect([file, text.includes("onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>")]).toEqual([file, true])
+      expect([file, /onClick=\{\(\) => void on(Generate|CheckPasted)\(\)\}/.test(text)]).toEqual([file, false])
+      expect([file, text.includes('{ text: WORDING.replaceMade, go: WORDING.replaceMadeGo }')]).toEqual([file, true])
+      // A change of choice keeps it; the page then says it is stale and Publish (or the production copy) is off.
+      expect([file, text.includes("    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }\n")]).toEqual([file, true])
+      expect([file, text.includes('  const stale = isStale(checked, madeFor, choiceNow)\n')]).toEqual([file, true])
+      expect([file, /disabled=\{stale \|\| !can(Publish\w*|MakeProduction)\(state\)\}/.test(text), /    if \(stale \|\| /.test(text)]).toEqual([file, true, true])
+      // No choice can change under a call that makes something: every control that changes one is off while it runs.
+      const choiceLines = text.split('\n').filter(l => /onChange=/.test(l) && /choiceChanged\(\)|(?<![.\w])change\(\{/.test(l))
+      expect([file, choiceLines.length > 0, choiceLines.filter(l => !/disabled=\{[^}]*running[^}]*\}/.test(l))]).toEqual([file, true, []])
+    }
+    // Enter or "Find" with an EMPTY box asks nothing and starts nothing.
+    for (const [file, box] of [['ContentStudio.tsx', 'noteInput'], ['UpgradeMaker.tsx', 'typed'], ['VideoMaker.tsx', 'typed'], ['ExplainMaker.tsx', 'typed']]) {
+      const text = read(file)
+      expect([file, text.includes(`${box}.trim() !== '') { e.preventDefault(); orAsk`)]).toEqual([file, true])
+      expect([file, new RegExp(`disabled=\\{busy !== null \\|\\| (finder\\.searching \\|\\| )?${box}\\.trim\\(\\) === ''\\}`).test(text)]).toEqual([file, true])
+    }
+    // A pick from the matches hands its pressed button to the question, so the focus can go back to it.
+    expect(read('ContentSearch.tsx')).toContain('onClick={e => onPick(m, e.currentTarget)}>')
+    for (const file of ['ContentStudio.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'ExplainMaker.tsx']) expect([file, /onPick=\{\(m, from\) => orAsk(Make)?\(\(\) => \{[^\n]*\}, from\)\} \/>/.test(read(file))]).toEqual([file, true])
+    // Make: the second-opinion paste is the owner's own text and stays at a change of choice.
+    const studio = read('ContentStudio.tsx')
+    expect(studio).toContain('    const keptReview = reviewPaste\n')
+    expect(studio).toContain('    setAnswer(kept)\n    setReviewPaste(keptReview)\n')
+    // A question asked by ONE tool names it; Notes asks through the page's one question too.
+    expect(studio).toContain("const partWords = (part: string): AskWords => ({ text: WORDING.replacePart(toolLabel(part === 'upgrade' ? 'notes' : (part as StudioTab))), go: WORDING.replaceGo })")
+    expect(studio).toContain('const askOf = (part: string): Ask => (run, from, words) => askPart(part, run, from, words ?? partWords(part))')
+    expect(studio).toContain("ask={askOf('notes')} onUnsaved={heldNotes} onSays={saysNotes} />")
+    // The frame of the question is the only thing called QuestionBox.
+    expect(read('ExplainMaker.tsx')).not.toMatch(/\bQuestionBox\b/)
+    // After "Leave" the browser's question is armed again if the page is still there.
+    expect(LEAVE_WAIT_MS).toBeGreaterThanOrEqual(2000)
+    expect(LEAVE_WAIT_MS).toBeLessThanOrEqual(10000)
+  })
+  it('ML1: a control that leaves the page by code (the admin shell\'s "Log out") asks too while work is held', () => {
+    const ask = readFileSync(path.join(FOLDER, 'useAsk.tsx'), 'utf8')
+    // The press is stopped before the page's own handler sees it, and made again when "Leave" is pressed.
+    expect(ask).toContain("const act = event.target instanceof Element ? event.target.closest('[data-leaves-page]') : null")
+    expect(ask).toContain('if (act instanceof HTMLElement) {\n        if (passing.current || !asksBeforeLeaving(true, event)) return\n        event.preventDefault()\n        event.stopPropagation()\n        ask(() => { passing.current = true; try { act.click() } finally { passing.current = false } }, act, true, null)\n        return\n      }')
+    const admin = readdirSync(path.join(process.cwd(), 'app'), { withFileTypes: true }).filter(d => d.isDirectory() && readdirSync(path.join(process.cwd(), 'app', d.name)).includes('AdminShell.tsx')).map(d => d.name)
+    expect(admin.length).toBe(1)
+    const shell = readFileSync(path.join(process.cwd(), 'app', admin[0], 'AdminShell.tsx'), 'utf8')
+    expect(shell).toContain('<button data-leaves-page="" onClick={handleLogout}')
+    // It is the shell's only step made by code.
+    expect((shell.match(/router\.(push|replace|back)\(|location\.(assign|replace|href)/g) ?? []).length).toBe(1)
   })
   it('MH4: while work is held, reload and closing the tab ask in the browser, every link that leaves asks on the page, and a hidden tab is marked', () => {
     const read = (f: string) => readFileSync(path.join(FOLDER, f), 'utf8')
@@ -324,24 +393,28 @@ describe('the Content Studio screen source', () => {
     expect(ask).toContain("if (!(link instanceof HTMLAnchorElement) || link.closest('[data-asks-itself]')) return")
     expect(ask).toContain("if (event.defaultPrevented || !asksBeforeLeaving(true, event) || !leavesPage(link.href, link.target, link.hasAttribute('download'), window.location.href)) return\n      event.preventDefault()\n      ask(() => window.location.assign(link.href), link, true, null)")
     // "Leave" on our own question is not asked a second time by the browser.
-    expect(ask).toContain('if (asked.leave) leaving.current = true; setAsked(null); run()')
+    expect(ask).toContain('if (asked.leave) { leaving.current = true; window.setTimeout(() => { leaving.current = false }, LEAVE_WAIT_MS) } setAsked(null); run()')
     expect(ask).not.toMatch(/localStorage|sessionStorage|document\.cookie|fetch\(/)
     const row = read('StudioTools.tsx')
     expect(row).toContain('<nav aria-label={WORDING.toolsLabel} data-asks-itself="" className=')
-    // The mark: a dot for the eye, words for a screen reader, on a tab button only.
-    const marked = renderToStaticMarkup(createElement(StudioTools, { base: '/test', current: 'plan', onTab: () => {}, marks: { notes: 'work', video: 'message' } }))
-    expect(marked).toContain(`${WORDING.tabNotes}<span aria-hidden="true">•</span><span class="sr-only">${WORDING.tabHolds}</span></button>`)
-    expect(marked).toContain(`${WORDING.tabVideo}<span aria-hidden="true">•</span><span class="sr-only">${WORDING.tabMessage}</span></button>`)
-    expect((marked.match(/class="sr-only"/g) ?? []).length).toBe(2)
+    // The mark: a sign for the eye and, AFTER A COMMA, words for a screen reader (ML1: the name used to run into the words), on a tab button only.
+    const marked = renderToStaticMarkup(createElement(StudioTools, { base: '/test', current: 'plan', onTab: () => {}, marks: { notes: 'work', video: 'message', social: 'both' } }))
+    expect(marked).toContain(`${WORDING.tabNotes}<span aria-hidden="true">•</span><span class="sr-only">, ${WORDING.tabHolds}</span></button>`)
+    expect(marked).toContain(`${WORDING.tabVideo}<span aria-hidden="true">!</span><span class="sr-only">, ${WORDING.tabMessage}</span></button>`)
+    expect(marked).toContain(`${WORDING.tabSocial}<span aria-hidden="true">•!</span><span class="sr-only">, ${WORDING.tabBoth}</span></button>`)
+    expect((marked.match(/class="sr-only"/g) ?? []).length).toBe(3)
     expect(renderToStaticMarkup(createElement(StudioTools, { base: '/test', current: 'plan', onTab: () => {} }))).not.toContain('sr-only')
     // The Studio: what a tool said while its tab was not open stays "unseen" until the tab is opened.
     const studio = read('ContentStudio.tsx')
-    expect(studio).toContain('const openTab = (next: StudioTab) => { see(next); setTab(next); setUnseen(u => (u[next] ? { ...u, [next]: false } : u)) }')
-    expect(studio).toContain('const next = value ? (tabNow.current === where ? u[where] === true : true) : false')
-    expect(studio).toContain('const marks = tabMarks(tab, { make: makeHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, unseen)')
+    // ML1: kept per PART (the Notes tab's two forms have their own keys); what the part on screen has said is seen.
+    expect(studio).toContain("const shown = tab === 'notes' ? (notesMode === 'upgrade' ? 'upgrade' : 'notes') : tab")
+    expect(studio).toContain('const next = value ? (shownNow.current === part ? u[part] === true : true) : false')
+    expect(studio).toContain('useEffect(() => { setUnseen(u => (u[shown] ? { ...u, [shown]: false } : u)) }, [shown])')
+    expect(studio).toContain("{notesMode !== m && <Mark mark={markOf(held[m === 'new' ? 'notes' : 'upgrade'], unseen[m === 'new' ? 'notes' : 'upgrade'])} />}")
+    expect(studio).toContain('const marks = tabMarks(tab, { make: makeHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, { ...unseen, notes: unseen.notes === true || unseen.upgrade === true })')
     for (const [file, says] of [['NotesMaker.tsx', 'message !== null || published !== null'], ['UpgradeMaker.tsx', 'message !== null || noteError !== null || published !== null'], ['ExplainMaker.tsx', 'message !== null || setError !== null || published !== null'], ['VideoMaker.tsx', 'message !== null || noteError !== null || production !== null'], ['SocialPoster.tsx', 'error !== null || idError !== null || posted']]) {
       expect([file, read(file).includes(`  const says = ${says}\n  useEffect(() => { onSays?.(says) }, [says, onSays])\n`)]).toEqual([file, true])
     }
-    for (const part of ['onUnsaved={heldNotes} onSays={saysNotes}', 'onUnsaved={heldUpgrade} onSays={saysNotes}', 'onUnsaved={heldExplain} onSays={saysExplain}', 'onUnsaved={heldVideo} onSays={saysVideo}', 'onUnsaved={heldSocial} onSays={saysSocial}']) expect([part, studio.includes(part)]).toEqual([part, true])
+    for (const part of ['onUnsaved={heldNotes} onSays={saysNotes}', 'onUnsaved={heldUpgrade} onSays={saysUpgrade}', 'onUnsaved={heldExplain} onSays={saysExplain}', 'onUnsaved={heldVideo} onSays={saysVideo}', 'onUnsaved={heldSocial} onSays={saysSocial}']) expect([part, studio.includes(part)]).toEqual([part, true])
   })
 })

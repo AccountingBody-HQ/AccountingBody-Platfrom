@@ -169,7 +169,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
             <ExternalLink size={11} style={{ color: '#1e293b' }} />
           </a>
-          <button onClick={handleLogout}
+          <button data-leaves-page="" onClick={handleLogout}
             className="flex items-center gap-2 px-3 py-2.5 rounded-xl transition-all w-full text-left"
             style={{ background: 'transparent' }}>
             <LogOut size={14} style={{ color: '#ef4444' }} />

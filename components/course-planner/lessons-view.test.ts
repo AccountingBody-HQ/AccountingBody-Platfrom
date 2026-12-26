@@ -19,9 +19,41 @@ const STATE = {
 
 describe('the cost sentence of stage 4', () => {
   it('names the lessons still to write only when there is more than one', () => {
-    expect(W.stageHelp('$0.15', '$0.60', 4, '$2.40')).toContain('about $0.15; the 4 still to write about $0.60. If the AI')
-    for (const left of [1, 0]) expect(W.stageHelp('$0.15', '$0.15', left, '$2.40')).toContain('about $0.15. If the AI')
+    expect(W.stageHelp('$0.15', '$0.60', 4, '$2.40', 12)).toContain('about $0.15; the 4 still to write about $0.60. If the AI')
+    for (const left of [1, 0]) expect(W.stageHelp('$0.15', '$0.15', left, '$2.40', 12)).toContain('about $0.15. If the AI')
     expect(W.writeAgain).toBe('Write the last written lesson again')
+  })
+})
+
+describe('ML1: the sentences about cost and limits say what is true', () => {
+  it('names the two limits as they are: three failed answers end ONE try of a lesson; the design\'s lessons together have a number of requests', () => {
+    const help = W.stageHelp('$0.15', '$0.60', 4, '$2.40', 12)
+    expect(help).toContain('one try of a lesson stops after three answers that fail the checks')
+    expect(help).toContain('the lessons of this design together ask the platform’s AI at most 12 times')
+    expect(help).toContain('at the very most about $2.40 more')
+    // Untrue before: "never asked more than three times for each lesson" (one making can get four paid answers, and a new try starts at nought).
+    for (const text of [help, W.waitsTries, W.waitsCourse(12)]) expect(text).not.toMatch(/never asked more than three times for each lesson|it answered three times/)
+    expect(W.waitsTries).toContain('for this try of the lesson: three of its answers did not pass the checks')
+    expect(W.waitsCourse(12)).toContain('for the lessons of this design: together they have used their 12 requests')
+    expect(W.courseSpent(12)).toContain('have used their 12 requests')
+    expect(W.courseSpent(12)).not.toContain('cancel this lesson')
+  })
+
+  it('reads why a lesson waits, whether the course has a request left, and the limit; an older answer without them reads as none', () => {
+    const v = lessonsOf({ ...STATE, spent: true, limit: 12, making: { ...STATE.making, why: 'THE REASON' } })
+    expect([v?.making?.why, v?.spent, v?.limit]).toEqual(['THE REASON', true, 12])
+    const old = lessonsOf(STATE)
+    expect([old?.making?.why, old?.spent, old?.limit]).toEqual(['', false, 0])
+  })
+
+  it('the screen: the reason beside "Continue", the last problems after a reload, the paid buttons off at the ceiling, no cost line when all is written', () => {
+    // Found by the walk: right after the press that made it wait, the message already holds that sentence — it is not said twice.
+    expect(STAGE).toContain('{making && making.waits && making.why !== \'\' && message?.text !== making.why && busy !== \'writing\' && <p className="text-xs mb-3" style={C.warning}>{making.why}</p>}')
+    expect(STAGE).toContain("const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []")
+    expect(STAGE).toContain('{next && !view.spent && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most, view.limit)}</p>}')
+    expect(STAGE).toContain('{next && view.spent && <p className="text-xs mb-3" style={C.warning}>{W.courseSpent(view.limit)}</p>}')
+    expect(STAGE).toContain('disabled={off || view.spent || view.undated} onClick={() => void write(false)}><Sparkles size={14} />{W.writeNext(next.title)}</button>')
+    expect(STAGE).toContain('disabled={off || view.spent || view.undated} onClick={() => void write(true)}><Sparkles size={14} />{W.writeAll(left)}</button>')
   })
 })
 
@@ -73,6 +105,11 @@ describe('the rules of the screen, held to its source', () => {
     expect(PLANNER).toContain(" || busy === 'finding' || lessonsHeld\n")
     expect(PLANNER).toContain("<LessonsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} onHeld={setLessonsHeld}")
     expect(PLANNER).toContain('{detail?.frozen && <p className="text-xs mb-4" style={C.warning}>{LW.frozenNote}</p>}')
+    // ML1: while lessons stand the screen turns off what the server would refuse, and says why at the spot.
+    expect(PLANNER).toContain('disabled={locked || detail.frozen} onClick={() => void onRemoveSource(s.id)}>{W.removeSource}</button>')
+    expect(PLANNER).toContain('{detail.frozen && detail.sources.length > 0 && <p className="text-xs mb-4" style={C.warning}>{W.sourcesFrozenNote}</p>}')
+    expect(PLANNER).toContain("disabled={locked || blocked || detail.frozen} onClick={e => { if (detail.making) askAct(() => void onDesign(false), e.currentTarget, { text: W.replaceHelp, go: W.replaceConfirm, stay: W.keepIt, danger: true, after: 'cp-status' }, 'replace'); else void onDesign(false) }}>")
+    expect(PLANNER).toContain('{detail.frozen && <p className="text-xs mt-2" style={C.warning}>{W.newDesignFrozenNote}</p>}')
   })
 
   it('the loop asks again only on "again", stops on anything else, and "Continue" is off while the lesson waits for a paste', () => {
@@ -83,10 +120,11 @@ describe('the rules of the screen, held to its source', () => {
     expect(STAGE).toContain('if (prompt) setOutside({ ...outside, prompt })')
   })
 
-  it('each of the three acts that discard a written lesson asks on the page first, "Keep them" first and focused, with the number', () => {
-    expect(STAGE).toContain('<QuestionBox key={confirming} small from={pressed.current} onStay={() => setConfirming(null)}')
-    expect(STAGE.indexOf('<button type="button" autoFocus className={BUTTON} style={C.active} disabled={off} onClick={() => setConfirming(null)}>{W.keepThem}</button>')).toBeGreaterThan(0)
-    expect(STAGE.indexOf('{W.keepThem}')).toBeLessThan(STAGE.indexOf('{W.againConfirm}'))
+  it('each of the three acts that discard a written lesson asks through the page\'s ONE question first, "Keep them" as the keeping button, with the number', () => {
+    for (const [go, more] of [['W.againConfirm', ''], ['W.removeConfirm', ' danger: true,'], ['W.clearConfirm(view.written)', ' danger: true,']]) expect([go, STAGE.includes(`go: ${go}, stay: W.keepThem,${more} after: 'cl-status' }, 'lessons')}>`)]).toEqual([go, true])
+    expect(STAGE).toContain('              {question}\n')
+    expect(STAGE).toContain("useEffect(() => { if (busy !== null) forget() }, [busy, forget])")
+    expect(PLANNER).toContain("askAct={askAct} forget={forget} question={questionAt('lessons')} />")
     expect(STAGE).toContain('lessonBodies.clear(courseId, view.written)')
     expect([W.clearHelp(1), W.clearConfirm(3)]).toEqual(['This deletes all 1 written lesson of this course for good. The plan, the design, the sources and the record of what the lessons cost are kept; afterwards the plan and the design can be changed again.', 'Yes, take all 3 away'])
   })
@@ -101,5 +139,45 @@ describe('R2: the admin screens that list and count notes leave a lesson item ou
       expect(reads.length, path.replace(getAdminPath(), 'admin')).toBeGreaterThan(1)
       for (const read of reads) expect([read.slice(0, 80), /\.eq\(['"]status['"]/.test(read) || read.indexOf('.or(NOT_A_LESSON_ITEM)') >= 0]).toEqual([read.slice(0, 80), true])
     }
+  })
+
+  it('ML1: stage 4 says what stands in its way before a press, names what it reads, and the reading panel takes and gives back the focus', () => {
+    const view = lessonsOf({ version: 1, lessons: [], chapters: [], written: 0, stale: true, staleCost: '$0.21', undated: true, limit: 3 })
+    expect([view?.stale, view?.staleCost, view?.undated]).toEqual([true, '$0.21', true])
+    const plain = lessonsOf({ version: 1, lessons: [], chapters: [], written: 0 })
+    expect([plain?.stale, plain?.staleCost, plain?.undated]).toEqual([false, '', false])
+    // A making that can no longer be continued is SAID, with what it cost, before the press that closes it.
+    expect(STAGE).toContain('{view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}')
+    expect(W.staleMaking('$0.21')).toContain('It is closed when you next write a lesson; no written lesson is changed. What it has cost so far ($0.21) stays in the course’s costs.')
+    // A tax course with no source to date its lessons by: said, and every way to start a lesson is off.
+    expect(STAGE).toContain('{view.undated && <p className="text-xs mb-3" style={C.warning}>{W.noDatedSourceNote}</p>}')
+    expect((STAGE.match(/disabled=\{off \|\| view\.spent \|\| view\.undated\}/g) ?? []).length).toBe(2)
+    expect(STAGE).toContain('disabled={off || view.undated} onClick={() => void onShowPrompt()}>')
+    // Why the three discarding buttons are not there while a lesson is part made.
+    expect(STAGE).toContain('{last && making && <p className="text-xs mt-6" style={C.muted}>{W.discardWaits}</p>}')
+    // Each "Read" names its lesson; the row being read is marked; the panel takes the focus and gives it back.
+    expect(STAGE).toContain('aria-label={W.readLessonNamed(l.title)} onClick={e => void onRead(l.key, e.currentTarget)}>{W.readLesson}</button>')
+    expect(W.readLessonNamed('Alpha')).toBe('Read the lesson “Alpha”')
+    expect(STAGE).toContain("<li key={l.key} aria-current={reading?.key === l.key ? 'true' : undefined} ")
+    expect(STAGE).toContain("useEffect(() => { if (reading) document.getElementById('cl-panel')?.focus() }, [reading])")
+    expect(STAGE).toContain('<div className="mt-4" id="cl-panel" tabIndex={-1} role="region" aria-labelledby="cl-panel-title">')
+    expect(STAGE).toContain('onClick={() => { setReading(null); readFrom.current?.focus() }}>{W.closeLesson}</button>')
+    expect(STAGE).toContain('<div aria-live="polite" id="cl-status" tabIndex={-1}>')
+  })
+
+  it('ML1: the planner asks before paid proposals go, and its delete, replace and approve are the page\'s one question', () => {
+    expect(PLANNER).toContain("const orAskPaid = (run: () => void, from: HTMLElement) => { if (paidShown) askAct(run, from, { text: W.proposalsAsk, go: W.proposalsDrop, stay: W.keepIt }, 'proposals'); else run() }")
+    expect(PLANNER).toContain('const paidShown = proposalsPaid && proposals !== null && proposals.length > 0')
+    // Paid: the platform's search. Not paid: a pasted answer.
+    expect(PLANNER).toContain('if (body !== null) { setProposals(proposalsOf(body)); setProposalsPaid(true) }')
+    expect(PLANNER).toContain('      setProposals(proposalsOf(body))\n      setProposalsPaid(false)\n')
+    for (const press of ['orAskPaid(() => void onFind(), e.currentTarget)', 'orAskPaid(() => void onReadFindAnswer(), e.currentTarget)', 'orAskPaid(() => setProposals(null), e.currentTarget)']) expect([press, PLANNER.includes(press)]).toEqual([press, true])
+    for (const place of ['delete', 'replace', 'approve', 'proposals']) expect([place, PLANNER.includes(`{questionAt('${place}')}`)]).toEqual([place, true])
+    expect(PLANNER).toContain("askAct(() => void onDelete(), e.currentTarget, { text: W.deleteHelp, go: W.deleteConfirm, stay: W.keepIt, danger: true, after: 'cp-status' }, 'delete')")
+    expect(PLANNER).toContain("askAct(() => void onApprove(), e.currentTarget, { text: W.approveAsk, go: W.approveConfirm, stay: W.keepIt, after: 'cp-status' }, 'approve')")
+    // A question asked about the page as it stood is taken away when the page changes under it.
+    expect(PLANNER).toContain('useEffect(() => { if (busy !== null) forget() }, [busy, forget])')
+    expect(PLANNER).toContain('useEffect(() => { forget() }, [selected, forget])')
+    expect(PLANNER).toContain('<div aria-live="polite" id="cp-status" tabIndex={-1}>')
   })
 })

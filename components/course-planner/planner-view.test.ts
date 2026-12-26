@@ -212,4 +212,17 @@ describe('a saved design as lines to show', () => {
     expect(stateName('approved')).toBe('approved')
     expect(stateName('other')).toBe('other')
   })
+
+  it('ML1: the sentences for a design refused as a whole share one frame, and each way out names what to press', () => {
+    const frame = 'The step that holds those lessons, and every step after it, must be made again; the steps before it are kept. Free: '
+    for (const key of ['joinRefused', 'joinRedoFree', 'joinRedo'] as const) expect([key, W[key].includes(frame)]).toEqual([key, true])
+    expect(W.joinRedo).toContain('Paid: press “Continue the design”.')
+    expect(W.joinRefused).toContain('Or press “Cancel this design” and start again.')
+    expect(W.joinRefused).toContain(`“${W.cancelDesign}”`)
+  })
+
+  it('ML1: the page says it has four stages, and a delete says that the lessons\' cost record goes too', () => {
+    expect(W.pageIntro).toBe('Plan a course in four stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, then have its lessons written from the approved design. Nothing here is shown to visitors.')
+    expect(W.deleteHelp).toBe('This deletes the plan, its designs, its sources (a source another course also keeps stays) and the record of what its designs and its lessons cost. It cannot be undone.')
+  })
 })
