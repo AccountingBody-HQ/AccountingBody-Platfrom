@@ -9,20 +9,21 @@ import {
   checkLessonStep, designKey, framePromptText, lessonStepPromptText, lessonsOfSteps, mergeDesignSteps, planDesignSteps, runGate,
 } from '@/lib/content-engine'
 import { DESIGN_WORDS } from '@/lib/content-engine/blueprints/course-design'
+import { FAR_UNDER } from '@/lib/content-engine/word-limits'
 import { sha16 } from '@/lib/content-engine/canonical'
 import type { CompiledPrompt, DesignLessonStep, DesignPlan, Finding } from '@/lib/content-engine'
 
 export const MAKING_LIMITS = {
-  /** One step is asked at most this many times in a row (the first ask and two more, each with the problems). */
+  /** The platform's AI is asked for one step at most this many times in a row (the first ask and two more, each with the problems). */
   tries: 3,
   /** The whole making asks the AI at most this many times. */
   requests: 30,
   /** The joined design may be refused for its lessons this many times; then the making ends with the findings. */
   joins: 2,
-  /** An answer cut off by its room is asked again once, more briefly; a second one ends the making. */
+  /** An answer cut off by its room is asked again once, more briefly; after a second one the platform's AI is not asked for that step. */
   cuts: 2,
-  /** At most this many problems are kept and said back, each cut to `problemChars`. */
-  problems: 8,
+  /** At most this many problems are kept and said back, each cut to `problemChars`: one for each lesson of the longest step. */
+  problems: 12,
   problemChars: 300,
 } as const
 
@@ -237,13 +238,27 @@ export function stepGateFaults(frame: unknown, earlier: readonly unknown[], valu
   const merged = mergeDesignSteps(frame, [...earlier, value])
   if (!step || !merged.value) return said(merged.problems)
   const last = index === plan.steps.length - 1
-  const own = runGate(JSON.stringify(merged.value), compiled).findings.filter(f => {
+  const card = runGate(JSON.stringify(merged.value), compiled)
+  const own = card.findings.filter(f => {
     if (f.severity !== 'error') return false
     const lesson = /^courseDesign\.lessons\[([0-9]+)\]/.exec(f.path ?? '')
     if (lesson) return Number(lesson[1]) + 1 >= step.from && Number(lesson[1]) + 1 <= step.to
     return last && forTheLastStep(f)
   })
-  return said(own.map(f => f.message))
+  const problems = own.map(f => laterLesson(f.message, step.to, plan))
+  // A whole design far under its words is refused at the join, and only lessons can still add any: said at the last step.
+  const least = Math.ceil(FAR_UNDER * DESIGN_WORDS.min)
+  if (last && card.stats.words < least) {
+    problems.push(`The whole design has ${card.stats.words} words and needs at least ${least}: say more in the aims and examples of this step's lessons, inside their limits.`)
+  }
+  return said(problems)
+}
+
+/** The gate reads the design as far as it exists, so a lesson planned for a LATER step is unknown to it: said here as what it is. */
+function laterLesson(message: string, to: number, plan: DesignPlan): string {
+  const m = /^Lesson (l[0-9]+) builds on "(l([1-9][0-9]*))", which is not a lesson of the design\.$/.exec(message)
+  const total = plan.chapters.reduce((n, c) => n + c.lessons, 0)
+  return m && Number(m[3]) > to && Number(m[3]) <= total ? `Lesson ${m[1]} builds on ${m[2]}, which is a later lesson; a lesson builds only on earlier ones.` : message
 }
 
 /**
@@ -337,7 +352,11 @@ export function emptied(m: Making): Making {
   return { ...m, frame: null, lessons: [] }
 }
 
-/** True when the step now due has had all its tries, or the whole making all its requests. Looked at only before an AI is asked: the join asks nothing. */
+/**
+ * True when the platform's AI is not asked again for the step now due: it has had all its tries, its answer was
+ * cut off as often as it may be, or the whole making has had all its requests. The making itself goes on (an
+ * accepted paste sets the tries back) unless nothing is kept yet. The join asks nothing and never looks at it.
+ */
 export function spent(m: Making): boolean {
-  return m.tries >= MAKING_LIMITS.tries || m.requests >= MAKING_LIMITS.requests
+  return m.tries >= MAKING_LIMITS.tries || m.cut >= MAKING_LIMITS.cuts || m.requests >= MAKING_LIMITS.requests
 }

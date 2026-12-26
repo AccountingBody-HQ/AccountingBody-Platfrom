@@ -9,7 +9,7 @@ import { describePath } from './blocks'
 import { validateBrief } from './brief'
 import { sha16 } from './canonical'
 import { compilePrompt, isCompiled } from './compiler'
-import { caseKeys, designKey } from './design-gate'
+import { caseKeys, designKey, namesCase } from './design-gate'
 import { STUDY_NOTE_BRIEF } from './fixtures/briefs'
 import { COURSE_DESIGN_BRIEF, COURSE_LESSON_BRIEF, DESIGN, LESSON, PASSAGE, designOutput, lessonOutput, section, words } from './fixtures/course'
 import { mustCompile } from './fixtures/invalid'
@@ -30,9 +30,9 @@ const part = (text: string, heading: string) => { const from = text.indexOf(`\n$
 describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
-    ['course-design', DESIGN, '8f7873a4d851ddc3/3aafaf9094dae935'],
-    ['course-lesson', LESSON, 'e32d9135eb761b2f/703d6647459cef75'],
-    ['course-lesson (no sources)', NO_SOURCES, 'a210e2c5b5cb87d6/2ef233b2664931a2'],
+    ['course-design', DESIGN, '3054b2335c6a0649/a6e42bfa7830e990'],
+    ['course-lesson', LESSON, '3beddc898667e971/c0689d419006206f'],
+    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/4b79248dc04a5699'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
@@ -785,7 +785,7 @@ describe('the running case is named as a person would name it, and an example ha
   it('takes the name without its company ending as naming the case, and nothing shorter', () => {
     expect(caseKeys('Quillbrook Kitchens Ltd')).toEqual(['quillbrook kitchens ltd', 'quillbrook kitchens'])
     expect(caseKeys('Harbour Tiles')).toEqual(['harbour tiles'])
-    expect([caseKeys('Co Ltd'), caseKeys('AB Limited'), caseKeys('Marlow & Co')]).toEqual([['co ltd'], ['ab limited'], ['marlow co', 'marlow']])
+    expect([caseKeys('Co Ltd'), caseKeys('AB Limited'), caseKeys('Marlow & Co')]).toEqual([['co ltd'], ['ab limited'], ['marlow and co', 'marlow']])
     const named = (name: string, example: string) => findings(design(o => { o.courseDesign.runningCase.name = name; o.courseDesign.lessons.forEach(l => { l.example = example }) }), DESIGN, 'error').filter(e => e.startsWith('design.case'))
     expect(named('Quillbrook Kitchens Ltd', 'Quillbrook Kitchens works its gross margin out from the year-end figures.')).toEqual([])
     expect(named('Quillbrook Kitchens Ltd', 'Quillbrook Kitchens Ltd works its gross margin out from the year-end figures.')).toEqual([])
@@ -797,5 +797,60 @@ describe('the running case is named as a person would name it, and an example ha
     const withExample = (chars: number) => findings(design(o => { o.courseDesign.lessons[0].example = `Harbour Tiles ${'x'.repeat(chars - 14)}` }), DESIGN, 'error')
     expect(withExample(300)).toEqual([])
     expect(withExample(301)).toEqual(['design.shape: The example of lesson l1 has 301 characters; at most 300.'])
+  })
+
+  // MB2F: a limit has twins. Every text of a design that a lesson's brief takes has room there, to the character.
+  it('a lesson\'s brief takes every text a design may hold', () => {
+    const D = DESIGN_LIMITS
+    const K = LESSON_LIMITS
+    expect([K.courseTitleChars, K.titleChars, K.aimChars, K.exampleChars, K.outcomeChars, K.termChars, K.introduces, K.audienceChars, K.prerequisites, K.prerequisiteChars, K.caseNameChars, K.caseAboutChars, K.caseFigures, K.figureLabelChars, K.figureValueChars])
+      .toEqual([D.titleChars, D.lessonTitleChars, D.lessonAimChars, D.exampleChars, D.outcomeChars, D.termChars, D.introduces, D.audienceChars, D.prerequisites, D.prerequisiteChars, D.caseNameChars, D.caseAboutChars, D.caseFigures.max, D.figureLabelChars, D.figureValueChars])
+    expect(K.outcomes).toEqual(D.lessonOutcomes)
+    const brief = clone(COURSE_LESSON_BRIEF) as unknown as { course: { example: string } }
+    brief.course.example = 'x'.repeat(300)
+    expect(validateBrief(brief).findings).toEqual([])
+    brief.course.example = 'x'.repeat(301)
+    expect(validateBrief(brief).findings).toHaveLength(1)
+  })
+
+  it('finds the case\'s name as whole words, with "&" and "and" as one', () => {
+    const cases: [string, string, boolean][] = [
+      ['Ash Ltd', 'The owner counts the cash in the till.', false],
+      ['Ash Ltd', 'Ash counts the cash in the till.', true],
+      // A known limit: a name that is an ordinary phrase is found where the phrase stands. It only lets a thin example through.
+      ['The Corner Company', 'The shop on the corner of the street.', true],
+      ['The Corner Company', 'The shop has a corner in the street.', false],
+      ['Quillbrook Kitchens Ltd', 'Quillbrook Kitchensware works its margin out.', false],
+      ['Quillbrook Kitchens Ltd', 'Quillbrook Kitchens’ margin is worked out.', true],
+      ['Quillbrook Kitchens Ltd', 'We work out the margin of (Quillbrook Kitchens).', true],
+      ['Smith & Jones Ltd', 'Smith and Jones works its margin out.', true],
+      ['Smith and Jones Ltd', 'Smith & Jones works its margin out.', true],
+      ['Marlow & Co', 'Marlow works its margin out.', true],
+      ['Co Ltd', 'The company works its margin out.', false],
+      ['!!!', 'Anything at all.', false],
+      ['!!!', '???', false],
+    ]
+    for (const [name, text, named] of cases) expect([name, text, namesCase(text, name)]).toEqual([name, text, named])
+  })
+
+  // The owner's first course is "Quillbrook Kitchens Ltd": the lesson's gate must take the name as the design's gate does.
+  it('the gate of a LESSON takes the case\'s name without its company ending too', () => {
+    const brief = clone(COURSE_LESSON_BRIEF) as unknown as { course: { runningCase: { name: string } } }
+    const name = brief.course.runningCase.name
+    const errors = (caseName: string) => {
+      brief.course.runningCase.name = caseName
+      const c = mustCompile(brief)
+      return runGate(lessonOutput(c), c).findings.filter(f => f.check === 'lesson.case' && f.severity === 'error').map(f => f.message)
+    }
+    expect(errors(name)).toEqual([])
+    expect(errors(`${name} Ltd`)).toEqual([])
+    expect(errors(`${name}ware Ltd`)).toEqual([`The worked example does not name the running case ("${name}ware Ltd").`])
+  })
+
+  it('says ONE sentence in every place the design\'s prompt speaks of a lesson\'s example', () => {
+    expect(DESIGN.text).toContain('its "example": ONE sentence that names the running case')
+    expect(DESIGN.text).toContain('"example": "<ONE sentence: names the running case and says what is worked out on it>"')
+    expect(DESIGN.text).not.toContain('the worked example, on the running case')
+    expect(DESIGN.text).not.toContain('the worked example it will use')
   })
 })

@@ -36,9 +36,20 @@ export function designKey(text: string): string {
  * ending ("Quillbrook Kitchens Ltd" is named by "Quillbrook Kitchens" too, as a person would write it).
  */
 export function caseKeys(name: string): string[] {
-  const whole = designKey(name)
-  const short = whole.replace(/ (ltd|limited|plc|llc|llp|inc|incorporated|co|company|corp|corporation)$/, '').trim()
+  const whole = nameKey(name)
+  const short = whole.replace(/ (ltd|limited|plc|llc|llp|inc|incorporated|co|company|corp|corporation)$/, '').replace(/ and$/, '').trim()
   return short.length >= 3 && short !== whole ? [whole, short] : [whole]
+}
+
+/** The key of a name, or of a text that may hold one: "&" is read as "and". */
+function nameKey(text: string): string {
+  return designKey(text.replace(/&/g, ' and '))
+}
+
+/** True when a text names the running case, as whole words: "Ash Ltd" is not named by "cash". The ONE rule of the design's gate and the lesson's. */
+export function namesCase(text: string, name: string): boolean {
+  const words = ` ${nameKey(text)} `
+  return caseKeys(name).some(k => k !== '' && words.indexOf(` ${k} `) >= 0)
 }
 
 /** A key with a final "s" folded on every word: "inventory day" and "inventory days" are near-twins. */
@@ -199,7 +210,7 @@ export function checkDesign(add: Add, part: Record<string, unknown>, compiled: C
     said.push({ id, key: ` ${designKey(`${title ?? ''} ${aim ?? ''}`)} ` })
     const phrase = text(l.searchPhrase, `${at}.searchPhrase`, `The search phrase of lesson ${id}`, L.searchPhraseChars)
     const example = text(l.example, `${at}.example`, `The example of lesson ${id}`, L.exampleChars)
-    if (example && caseName && caseKeys(caseName).some(k => designKey(example).indexOf(k) >= 0)) caseUsed++
+    if (example && caseName && namesCase(example, caseName)) caseUsed++
 
     // Its chapter: a known one, and chapters never go backwards.
     const chapter = typeof l.chapter === 'string' ? l.chapter : ''

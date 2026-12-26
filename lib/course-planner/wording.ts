@@ -29,7 +29,9 @@ export const PLANNER_WORDING = {
   // The making of a design (kept on the server step by step).
   makingOver: 'This design is no longer being made: it was finished, cancelled or replaced. Reload the page to see what is saved before you start again.',
   planChanged: 'The plan or its sources changed after this design was started, so the making was stopped. Nothing was saved. Start the design again.',
-  gaveUp: 'The making was stopped: one step’s answer from the platform’s AI did not pass its checks three times, the making reached its limit of 30 requests, or a step already kept could no longer be used. No design was saved, and the steps already made were not kept. Every request the platform’s AI answered has been paid for; pasted answers cost nothing. The last problems are listed below. Start the design again; if the same problems come back, change the plan or its sources first.',
+  gaveUp: 'The making was stopped at its first step, the frame of the course: the platform’s AI answered it three times and no answer passed its checks, or the making reached its limit of 30 requests. No design was saved, and no step had been made yet. Every request the platform’s AI answered has been paid for; pasted answers cost nothing. The last problems are listed below. Start the design again, or show the prompt and use an outside AI; if the same problems come back, change the plan or its sources first.',
+  stepBroken: 'The making was stopped: its first step, kept earlier, can no longer be read, so the lessons cannot be planned from it. No design was saved, and the steps already made were not kept. Start the design again.',
+  stepWaits: 'The platform’s AI is not asked again for this step: it answered three times and no answer passed the checks, its answer was too long for its room twice, or this design has used its 30 requests. Nothing is lost: the steps already made are kept. Show the prompt for this step, run it in an outside AI and paste its answer, which costs nothing here; or cancel this design and start again. The last problems are listed below.',
   joinRefused: 'The making was stopped: the whole design did not pass its checks, and asking for its lessons again did not mend it. No design was saved. The problems are listed below. Change the plan or its sources, then start the design again.',
   cutOff: 'The making was stopped: the AI’s answer to one step was too long for its room twice. No design was saved. Choose a smaller size or shorten the plan’s texts, then start the design again.',
   stepBusy: 'This design is busy: a step is being made, or one ended without finishing. Nothing was asked or kept by this press. Wait until the step ends — six minutes at the most — then continue the design.',
@@ -118,7 +120,7 @@ export const PLANNER_WORDING = {
   addSource: 'Add the source',
 
   stage3Title: '3. The design',
-  designHelp: (cost: string, most: string) => `The AI drafts the whole course outline in steps: a frame first, then the lessons about ten at a time. Every step is checked before the next one starts, and the steps already made are kept if you close this page. A whole design usually costs no more than about ${cost}. If the AI has to repeat steps it costs more: the making always stops after 30 requests, at the very most about ${most}.`,
+  designHelp: (cost: string, most: string) => `The AI drafts the whole course outline in steps: a frame first, then the lessons about ten at a time. Every step is checked before the next one starts, and the steps already made are kept if you close this page. A whole design usually costs no more than about ${cost}. If the AI has to repeat steps it costs more: the platform’s AI is never asked more than 30 times for one design, at the very most about ${most}.`,
   makeDesign: 'Make the design',
   makeNewDesign: 'Make a new design',
   continueDesign: 'Continue the design',

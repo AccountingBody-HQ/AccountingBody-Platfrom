@@ -285,7 +285,7 @@ function template(compiled: { promptId: string; promptVersion: string }, brief: 
       `    "runningCase": { "name": "<an invented business>", "about": "<what it does and why it suits the course>", "figures": [ { "label": "<what the figure is>", "value": "<the figure>" } … ${size.caseFigures.min} to ${size.caseFigures.max} in all ] },`,
       `    "chapters": [ { "id": "c1", "title": "<title>", "aim": "<its one aim>" } … ${size.chapters.min} to ${size.chapters.max} in all, c1, c2 … ],`,
       '    "lessons": [',
-      '      { "id": "l1", "chapter": "c1", "title": "<title>", "aim": "<one sentence>", "outcomes": ["o1"], "introduces": ["<a new term>"], "buildsOn": [], "searchPhrase": "<what a learner would type>", "example": "<the worked example, on the running case>" }',
+      '      { "id": "l1", "chapter": "c1", "title": "<title>", "aim": "<one sentence>", "outcomes": ["o1"], "introduces": ["<a new term>"], "buildsOn": [], "searchPhrase": "<what a learner would type>", "example": "<ONE sentence: names the running case and says what is worked out on it>" }',
       `      … ${size.lessons.min} to ${size.lessons.max} lessons in all, l1, l2, l3 … in teaching order`,
       '    ],',
       '    "completion": "<what a learner has done to finish the course>",',
