@@ -18,7 +18,7 @@ export const MAKING_LIMITS = {
   tries: 3,
   /** The whole making asks the AI at most this many times. */
   requests: 30,
-  /** The joined design may be refused for its lessons this many times; then the making ends with the findings. */
+  /** After the joined design was refused for its lessons this many times, the platform's AI is not asked for them again: the design waits for a paste. */
   joins: 2,
   /** An answer cut off by its room is asked again once, more briefly; after a second one the platform's AI is not asked for that step. */
   cuts: 2,
@@ -111,12 +111,15 @@ export function progressOf(m: Making, compiled: CompiledPrompt): { done: number;
   return { done: (m.frame === null ? 0 : 1) + m.lessons.length, total }
 }
 
-/** The prompt of the step now due; after a refused answer it ends with the problems to mend. '' when no step asks the AI. */
+/**
+ * The prompt of the step now due; after a refused answer it ends with the problems to mend. '' when no step asks
+ * the AI. The same words go to the platform's AI and to an outside one, which may not have given that answer.
+ */
 export function promptOf(m: Making, compiled: CompiledPrompt, due: Due): string {
   const text = due.kind === 'frame' ? framePromptText(compiled)
     : due.kind === 'lessons' ? lessonStepPromptText(compiled, m.frame, due.plan, due.index, m.lessons) : ''
   if (text === '' || m.problems.length === 0) return text
-  return `${text}\n\nYOUR LAST ANSWER TO THIS STEP WAS NOT ACCEPTED. Return the whole answer for this step again, with exactly these points mended:\n${m.problems.map(p => `- ${p}`).join('\n')}`
+  return `${text}\n\nAN EARLIER ANSWER TO THIS STEP WAS NOT ACCEPTED. Return the whole answer for this step, with exactly these points mended:\n${m.problems.map(p => `- ${p}`).join('\n')}`
 }
 
 /** The three findings a frame raises only because its lessons are still to come. */
@@ -330,12 +333,28 @@ export function redone(m: Making, redo: { from: number; problems: string[] }): M
   return { ...m, lessons: m.lessons.slice(0, redo.from), tries: 0, cut: 0, joins: m.joins + 1, problems: said(redo.problems) }
 }
 
+/**
+ * The joined design was refused for its lessons once too often: that step waits for an outside AI. One more than
+ * all the tries is spent (no refused answer can reach that number), so that the cause can be told from three refusals.
+ */
+export function redoneOutside(m: Making, redo: { from: number; problems: string[] }): Making {
+  return { ...redone(m, redo), tries: MAKING_LIMITS.tries + 1 }
+}
+
+/** Why the platform's AI is not asked again for the step now due: the ONE cause that is said. */
+export type SpentCause = 'requests' | 'join' | 'cut' | 'tries'
+export function causeOf(m: Making): SpentCause {
+  if (m.requests >= MAKING_LIMITS.requests) return 'requests'
+  if (m.tries > MAKING_LIMITS.tries) return 'join'
+  return m.cut >= MAKING_LIMITS.cuts ? 'cut' : 'tries'
+}
+
 /** True when the joined design has been refused for its lessons as often as it may be. */
 export function joinsSpent(m: Making): boolean {
   return m.joins >= MAKING_LIMITS.joins
 }
 
-export const CUT_OFF_PROBLEM = 'Your last answer was cut off before its end because it was too long. Write every text of this step more briefly, and return the whole answer.'
+export const CUT_OFF_PROBLEM = 'An earlier answer to this step was cut off before its end because it was too long. Write every text of this step briefly, and return the whole answer.'
 
 /** The platform's AI ran out of answer room: no try is spent; the step is asked again once, more briefly. */
 export function cutOff(m: Making): Making {

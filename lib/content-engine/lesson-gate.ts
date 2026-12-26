@@ -6,7 +6,7 @@
 // runGate; never throws.
 import { COURSE_LESSON, LESSON_BLOCK_HOMES, LESSON_LIMITS, LESSON_TEACHING_FLOOR } from './blueprints/course-lesson'
 import { blocksToText, countWords, isRecord, validateBlocks } from './blocks'
-import { designKey, namesCase } from './design-gate'
+import { designKey, nameKey, namesCase, twinKey } from './design-gate'
 import type { Block, CheckId, CompiledPrompt, Severity } from './types'
 
 type Add = (check: CheckId, severity: Severity, message: string, path?: string) => void
@@ -173,7 +173,7 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
   const sourcesCited = idList('sourcesCited')
 
   // The title: the design's title of this lesson (the next lesson's "where we are" names it).
-  if (typeof title === 'string' && designKey(title) !== designKey(course.lessonTitle)) {
+  if (typeof title === 'string' && nameKey(title) !== nameKey(course.lessonTitle)) {
     error('lesson.title', `The title must be this lesson's title: "${course.lessonTitle.slice(0, 80)}".`, 'title')
   }
 
@@ -208,28 +208,34 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
 
   // Terms: defines exactly its new terms, each in ONE definition block, none already taught, and no other.
   const definitions = all.filter((b): b is Extract<Block, { type: 'definition' }> => b.type === 'definition')
+  const wantTerms = course.introduces
+  const wantKeys = wantTerms.map(nameKey)
+  const taughtKeys = (brief.taught ?? []).map(t => nameKey(t.term))
+  // A term is read as a person writes it: the words of a new or a taught term first, then the same term with or
+  // without its plural "s" ("inventory day" for "inventory days") — a new term before a taught one.
+  const termKey = (term: string): string => {
+    const key = nameKey(term)
+    if (wantKeys.indexOf(key) >= 0 || taughtKeys.indexOf(key) >= 0) return key
+    const near = (list: readonly string[]) => list.find(k => twinKey(k) === twinKey(key))
+    return near(wantKeys) ?? near(taughtKeys) ?? key
+  }
   const count = new Map<string, number>()
   const written = new Map<string, string>()
   for (const d of definitions) {
-    const key = designKey(d.term)
+    const key = termKey(d.term)
     count.set(key, (count.get(key) ?? 0) + 1)
     if (!written.has(key)) written.set(key, d.term)
   }
-  const wantTerms = course.introduces
-  const wantKeys = wantTerms.map(designKey)
-  if (termsDefined && !sameSet(termsDefined.map(designKey), wantKeys)) {
+  if (termsDefined && !sameSet(termsDefined.map(termKey), wantKeys)) {
     error('lesson.terms', wantTerms.length ? `"termsDefined" must list exactly this lesson's new terms: ${wantTerms.join(', ')}.` : '"termsDefined" must be empty: this lesson introduces no new term.', 'lesson.termsDefined')
   }
   for (const term of wantTerms) {
-    const n = count.get(designKey(term)) ?? 0
+    const n = count.get(nameKey(term)) ?? 0
     if (n === 0) error('lesson.terms', `The new term "${term.slice(0, 60)}" has no definition block.`, 'lesson.sections')
     else if (n > 1) error('lesson.terms', `The new term "${term.slice(0, 60)}" has ${n} definition blocks; define it once.`, 'lesson.sections')
   }
-  const taughtKeys: string[] = []
   for (const t of brief.taught ?? []) {
-    const key = designKey(t.term)
-    taughtKeys.push(key)
-    if (count.has(key)) error('lesson.terms', `"${t.term.slice(0, 60)}" was taught in ${t.lesson}; use it, do not define it again.`, 'lesson.sections')
+    if (count.has(nameKey(t.term))) error('lesson.terms', `"${t.term.slice(0, 60)}" was taught in ${t.lesson}; use it, do not define it again.`, 'lesson.sections')
   }
   written.forEach((term, key) => {
     if (wantKeys.indexOf(key) < 0 && taughtKeys.indexOf(key) < 0) {
@@ -247,12 +253,12 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
     }
   }
 
-  // The neighbours, in words.
-  if (course.previous && sections.has('where-we-are') && designKey(textOf('where-we-are')).indexOf(designKey(course.previous.title)) < 0) {
-    error('lesson.neighbours', `"Where we are" does not name the previous lesson ("${course.previous.title.slice(0, 80)}").`, 'lesson.sections')
+  // The neighbours, in words: a warning, not a refusal. A teacher names the lesson before in his own words, and a right lesson is not refused for it.
+  if (course.previous && sections.has('where-we-are') && nameKey(textOf('where-we-are')).indexOf(nameKey(course.previous.title)) < 0) {
+    warn('lesson.neighbours', `"Where we are" does not name the previous lesson ("${course.previous.title.slice(0, 80)}").`, 'lesson.sections')
   }
-  if (course.next && sections.has('whats-next') && designKey(textOf('whats-next')).indexOf(designKey(course.next.title)) < 0) {
-    error('lesson.neighbours', `"What's next" does not name the next lesson ("${course.next.title.slice(0, 80)}").`, 'lesson.sections')
+  if (course.next && sections.has('whats-next') && nameKey(textOf('whats-next')).indexOf(nameKey(course.next.title)) < 0) {
+    warn('lesson.neighbours', `"What's next" does not name the next lesson ("${course.next.title.slice(0, 80)}").`, 'lesson.sections')
   }
 
   // Practice: two to four questions (none at all is reported by the gate itself).

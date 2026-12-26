@@ -187,8 +187,6 @@ describe('course lesson gate: one fault each', () => {
     ['a new term with no definition block', o => { section(o, 'teaching').splice(1, 1) }, 'lesson.terms: The new term "inventory days" has no definition block.'],
     ['a term taught earlier, defined again', o => { section(o, 'teaching').push({ type: 'definition', term: 'Operating cycle', text: 'The path of cash through trading.' }) }, 'lesson.terms: "operating cycle" was taught in l2; use it, do not define it again.'],
     ['a worked example on another business', o => { const b = section(o, 'worked-example')[0] as Extract<Block, { type: 'worked_example' }>; b.title = 'Inventory days at a shop'; b.scenario = b.scenario.replace('Harbour Tiles', 'A shop') }, 'lesson.case: The worked example does not name the running case ("Harbour Tiles").'],
-    ['no word of the previous lesson', o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: words(60) } }, 'lesson.neighbours: "Where we are" does not name the previous lesson ("The operating cycle").'],
-    ['no word of the next lesson', o => { section(o, 'whats-next')[0] = { type: 'paragraph', text: words(25) } }, 'lesson.neighbours: "What\'s next" does not name the next lesson ("Measuring receivable days").'],
     ['a source nobody kept', o => { (section(o, 'teaching')[2] as Extract<Block, { type: 'paragraph' }>).text += ' [s9]' }, 'lesson.sources: The lesson cites [s9], which is not one of the sources given.'],
     ['a cited list that does not match the text', o => { o.lesson.sourcesCited = [] }, 'lesson.sources: "sourcesCited" must list exactly the source ids cited in the sections before "sources-used", each once.'],
     ['teaching that cites nothing', o => { const p = section(o, 'teaching')[0] as Extract<Block, { type: 'paragraph' }>; p.text = p.text.replace(' [s1]', '') }, 'lesson.sources: The teaching cites no source; cite each source you rely on as its id in square brackets, like [s1].'],
@@ -203,6 +201,27 @@ describe('course lesson gate: one fault each', () => {
     ['a section without its required block', o => { section(o, 'summary')[0] = { type: 'paragraph', text: words(40) } }, 'blocks.required: Section "summary" needs at least one takeaway block.'],
   ])('refuses %s', (_name, change, message) => {
     expect(errors(changed(change))).toContain(message)
+  })
+
+  // MB2G: a right lesson is not refused because its teacher names the neighbours in his own words.
+  it('flags a neighbour that is not named by its title, and refuses nothing for it', () => {
+    const flagged = (o: LessonOutput, compiled = LESSON) => { const card = runGate(o, compiled); return [card.ok, card.findings.map(f => `${f.severity} ${f.message}`)] }
+    expect(flagged(changed(o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: words(60) } }))).toEqual([true, ['warning "Where we are" does not name the previous lesson ("The operating cycle").']])
+    expect(flagged(changed(o => { section(o, 'whats-next')[0] = { type: 'paragraph', text: words(25) } }))).toEqual([true, ['warning "What\'s next" does not name the next lesson ("Measuring receivable days").']])
+  })
+
+  it('reads "&" as "and" in a title, and a term with or without its plural "s"', () => {
+    const brief = JSON.parse(JSON.stringify(COURSE_LESSON_BRIEF)) as typeof COURSE_LESSON_BRIEF
+    brief.course!.previous!.title = 'Profit & loss for a trader'
+    const compiled = mustCompile(brief)
+    const named = changed(o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: `In Profit and loss for a trader we met the figures. ${words(50)}` } }, compiled)
+    expect(runGate(named, compiled).findings).toEqual([])
+    const definition = (term: string) => changed(o => { (section(o, 'teaching')[1] as Extract<Block, { type: 'definition' }>).term = term; o.lesson.termsDefined = [term] })
+    expect(errors(definition('Inventory day'))).toEqual([])
+    expect(errors(definition('Stock days'))).toHaveLength(3)
+    // Both forms at once are one term defined twice; a taught term in its other form is still a taught one.
+    expect(errors(changed(o => { section(o, 'teaching').push({ type: 'definition', term: 'inventory day', text: 'One day of holding goods.' }) }))).toEqual(['lesson.terms: The new term "inventory days" has 2 definition blocks; define it once.'])
+    expect(errors(changed(o => { section(o, 'teaching').push({ type: 'definition', term: 'Operating cycles', text: 'The path of cash through trading.' }) }))).toEqual(['lesson.terms: "operating cycle" was taught in l2; use it, do not define it again.'])
   })
 
   it('names one fault and nothing else for a wrong outcome, a re-defined term and a copied passage', () => {

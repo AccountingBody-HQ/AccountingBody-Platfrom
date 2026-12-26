@@ -5,7 +5,7 @@ import { designOutput } from '@/lib/content-engine/fixtures/course'
 import { parsePlanChoices } from '@/lib/course-planner/plan'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import {
-  EMPTY_FORM, alreadyKeptOf, bodies, promptOfBody, coursesOf, dayOf, detailOf, designView, errorOf, formChanged, formReady, levelOptions, namedOf, proposalsOf, request, stateName, stepOf,
+  EMPTY_FORM, alreadyKeptOf, bodies, promptOfBody, coursesOf, dayOf, detailOf, designView, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, proposalsOf, request, stateName, stepOf,
   subjectOptions, withSaved, workingLine, type PlanForm,
 } from './planner-view'
 
@@ -132,6 +132,21 @@ describe('reading the server\'s answers', () => {
     const good = { title: 'T', publisher: 'P', address: 'https://example.org/a', note: 'N' }
     expect(proposalsOf({ proposals: [good, { ...good, address: 'http://example.org/a' }, { ...good, title: '' }, 'x'] })).toEqual([good])
     expect(proposalsOf({})).toEqual([])
+  })
+
+  // MB2G: a change of the plan or of its sources is asked about only when it would discard kept steps.
+  it('counts the kept steps a change would discard', () => {
+    const detail = (making: unknown) => detailOf({ course: { id: ID, title: 'A', slug: 'a' }, choices: { ...FORM }, sources: [], designs: [], making, estimates: {} })
+    const made = detail({ job: 'j', done: 2, total: 3 })
+    expect([discardedBy(null), discardedBy(detail(null)), discardedBy(detail({ job: 'j', done: 0, total: null })), discardedBy(made)]).toEqual([0, 0, 0, 2])
+    expect(discardedBy(made, { ...made!.form, aim: 'Another aim.' })).toBe(2)
+    expect(discardedBy(made, { ...made!.form, description: 'Another description.' })).toBe(0)
+    expect([W.discardMaking(1), W.discardMaking(2)].map(t => /1 step kept.*discards it,|2 steps kept.*discards them,/.test(t))).toEqual([true, true])
+  })
+
+  it('keeps a paste that only came too early, and closes the box of a design that is over', () => {
+    expect([W.stepBusy, W.makingLost, W.somethingWrong].map(pasteStays)).toEqual([true, true, true])
+    expect([W.planChanged, W.makingOver, W.nothingToAsk, W.stepBroken].map(pasteStays)).toEqual([false, false, false, false])
   })
 
   it('reads what a step answered', () => {

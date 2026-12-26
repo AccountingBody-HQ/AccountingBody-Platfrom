@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { compilePrompt, isCompiled } from './compiler'
-import { COURSE_DESIGN_BRIEF, DESIGN, designOutput } from './fixtures/course'
+import { COURSE_DESIGN_BRIEF, DESIGN, LESSON, designOutput } from './fixtures/course'
 import { runGate } from './gate'
+import { LEVEL_PACKS } from './packs/levels'
 import {
   DESIGN_STEP_LESSONS, checkLessonStep, framePromptText, lessonStepPromptText, lessonsOfSteps, mergeDesignSteps, planDesignSteps,
   type DesignPlan,
@@ -225,5 +226,35 @@ describe('mergeDesignSteps', () => {
     ['a step with no list', frameOf(), [FIRST, { lessons: 'x' }], 'Step 3: the answer has no lesson list.'],
   ])('refuses %s', (_name, frame, steps, message) => {
     expect(mergeDesignSteps(frame, steps)).toEqual({ value: null, problems: [message] })
+  })
+})
+
+// MB2G: what was written for articles does not pull a plan towards full examples, and the last step says the floor of words.
+describe('the design\'s prompts say one thing', () => {
+  it('leaves the worked-example and scenario lines out of a design at every level and difficulty, and keeps them in a lesson', () => {
+    let compiled = 0
+    for (const level of Object.keys(LEVEL_PACKS)) {
+      for (const difficulty of ['beginner', 'intermediate', 'advanced']) {
+        const c = compilePrompt({ ...COURSE_DESIGN_BRIEF, level, difficulty })
+        if (!isCompiled(c)) continue
+        compiled++
+        expect([level, difficulty, /Worked example standard:|Worked examples should|Scenarios should/.test(c.text)]).toEqual([level, difficulty, false])
+      }
+    }
+    expect(compiled).toBeGreaterThan(8)
+    expect(LESSON.text).toContain('Worked example standard:')
+  })
+
+  it('says the least words of a whole design at the last step only, and does not send a step back to the OUTPUT template', () => {
+    const frame = { ...designOutput(), courseDesign: { ...designOutput().courseDesign, lessons: [], lessonPlan: [{ chapter: 'c1', lessons: 6 }, { chapter: 'c2', lessons: 2 }] } }
+    const { plan } = planDesignSteps(frame, DESIGN)
+    if (!plan) throw new Error('the frame was not planned')
+    const two = { ...plan, steps: [{ from: 1, to: 6, chapters: ['c1'] }, { from: 7, to: 8, chapters: ['c2'] }] }
+    const text = [0, 1].map(i => lessonStepPromptText(DESIGN, frame, two, i, []))
+    expect(text.map(t => t.includes('The whole design, frame and lessons together, needs at least 240 words.'))).toEqual([false, true])
+    for (const t of text) {
+      expect(t).toContain('everything above still applies to the whole design, but for the OUTPUT template).')
+      expect(t).not.toContain('your own answer')
+    }
   })
 })

@@ -509,7 +509,7 @@ describe('a design: made in steps that the server keeps', () => {
     expect(makingOf(jobs()[0])).toMatchObject({ frame: null, tries: 1, requests: 1 })
     const second = await step(job)
     expect(second.json).toEqual({ state: 'running', done: 1, total: TOTAL, retry: false })
-    expect(state.aiCalls[1].messages[0].content).toContain('YOUR LAST ANSWER TO THIS STEP WAS NOT ACCEPTED.')
+    expect(state.aiCalls[1].messages[0].content).toContain('AN EARLIER ANSWER TO THIS STEP WAS NOT ACCEPTED.')
     expect(state.aiCalls[1].messages[0].content).toContain('- The frame\'s "lessons" must be an empty list: the lessons are planned in the next steps.')
     expect(state.aiCalls[2]).toBeUndefined()
     expect(makingOf(jobs()[0])).toMatchObject({ tries: 0, problems: [] })
@@ -678,13 +678,13 @@ describe('a design: made in steps that the server keeps', () => {
     const second = await start()
     makingOf(jobs()[1]).requests = MAKING_LIMITS.requests
     const stopped = await step(second)
-    expect([stopped.status, stopped.json]).toEqual([422, { state: 'failed', error: W.gaveUp, problems: [] }])
+    expect([stopped.status, stopped.json]).toEqual([422, { state: 'failed', error: W.gaveUpRequests, problems: [] }])
     expect(jobs()[1]).toMatchObject({ state: 'failed', error_code: 'stopped' })
     expect(state.aiCalls).toHaveLength(TOTAL)
   })
 
-  // ── mend 5: a refused join is asked again twice, then the making ends with the findings ──
-  it('ends a making whose joined design is refused a third time, and shows what was wrong', async () => {
+  // ── mend 5, and MB2G: a refused join is asked again twice; then the step waits for an outside AI and nothing kept is emptied ──
+  it('waits when a paid-for design is refused a third time: the platform\'s AI is not asked again, and a paste goes on', async () => {
     const job = await start()
     const good = GOOD_ANSWERS()
     state.aiAnswers = [...good, good[good.length - 1], good[good.length - 1]]
@@ -696,11 +696,15 @@ describe('a design: made in steps that the server keeps', () => {
       expect((await step(job)).json).toMatchObject({ state: 'running', retry: false })
       spoilKept()
     }
-    const ended = await step(job)
-    expect(ended.status).toBe(422)
-    expect(ended.json).toMatchObject({ state: 'failed', error: W.joinRefused, problems: [`Lesson ${lesson.id} builds on "l99", which is not a lesson of the design.`] })
-    expect([state.aiCalls.length, db.rpcs, jobs()[0].state]).toEqual([TOTAL + MAKING_LIMITS.joins, [], 'failed'])
-    expect(makingOf(jobs()[0])).toMatchObject({ frame: null, lessons: [], requests: TOTAL + MAKING_LIMITS.joins })
+    const waits = await step(job)
+    expect([waits.status, waits.json]).toEqual([422, { state: 'running', done: TOTAL - 1, total: TOTAL, error: W.joinRefused, problems: [`Lesson ${lesson.id} builds on "l99", which is not a lesson of the design.`] }])
+    expect([state.aiCalls.length, db.rpcs, jobs()[0].state]).toEqual([TOTAL + MAKING_LIMITS.joins, [], 'running'])
+    expect(makingOf(jobs()[0]).frame).not.toBeNull()
+    expect(makingOf(jobs()[0]).lessons).toHaveLength(TOTAL - 2)
+    // Pressed again, the same sentence and no request; a good paste and the check of the whole design save it.
+    expect([(await step(job)).json.error, state.aiCalls.length]).toEqual([W.joinRefused, TOTAL + MAKING_LIMITS.joins])
+    expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: good[good.length - 1] })).json).toMatchObject({ state: 'running', done: TOTAL, retry: false })
+    expect((await send(handleDesign, 'POST', { courseId, action: 'join', job })).json).toMatchObject({ state: 'saved', version: 1 })
   })
 
   // ── mend 7: an answer cut off by its room ──
@@ -761,7 +765,7 @@ describe('a design: made in steps that the server keeps', () => {
       expect([r.status, r.json]).toEqual([200, { state: 'running', done: 0, total: null, retry: true, problems: ['The frame has no "courseDesign".'] }])
     }
     expect([jobs()[0].state, makingOf(jobs()[0]).frame, state.aiCalls]).toEqual(['running', null, []])
-    expect((await send(handleDesign, 'POST', { courseId, action: 'prompt', job })).json.prompt as string).toContain('YOUR LAST ANSWER TO THIS STEP WAS NOT ACCEPTED.')
+    expect((await send(handleDesign, 'POST', { courseId, action: 'prompt', job })).json.prompt as string).toContain('AN EARLIER ANSWER TO THIS STEP WAS NOT ACCEPTED.')
     expect((await paste(GOOD_ANSWERS()[0])).json).toEqual({ state: 'running', done: 1, total: TOTAL, retry: false })
     expect((await paste('   ')).json).toEqual({ error: W.answerNeeded })
     expect((await paste('a'.repeat(300001))).status).toBe(400)
@@ -1020,13 +1024,13 @@ describe('a design: made in steps that the server keeps', () => {
     state.stops = ['max_tokens', 'max_tokens']
     await step(job)
     const second = await step(job)
-    expect([second.status, second.json]).toEqual([422, { state: 'running', done: 1, total: TOTAL, error: W.stepWaits, problems: [CUT_OFF_PROBLEM] }])
+    expect([second.status, second.json]).toEqual([422, { state: 'running', done: 1, total: TOTAL, error: W.stepWaitsCut, problems: [CUT_OFF_PROBLEM] }])
     expect([(await step(job)).status, state.aiCalls.length, jobs()[0].state]).toEqual([422, 2, 'running'])
     expect((await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: answers[1] })).json).toMatchObject({ done: 2, retry: false })
     const other = (await send(handleDesign, 'POST', { courseId, action: 'start', replace: true })).json.job as string
     await send(handleDesign, 'POST', { courseId, action: 'answer', job: other, text: answers[0] })
     makingOf(jobs()[1]).requests = MAKING_LIMITS.requests
-    expect((await step(other)).json).toMatchObject({ state: 'running', error: W.stepWaits, done: 1 })
+    expect((await step(other)).json).toMatchObject({ state: 'running', error: W.stepWaitsRequests, done: 1 })
     for (const text of answers.slice(1)) await send(handleDesign, 'POST', { courseId, action: 'answer', job: other, text })
     expect((await send(handleDesign, 'POST', { courseId, action: 'join', job: other })).json).toMatchObject({ state: 'saved' })
     expect(state.aiCalls).toHaveLength(2)
@@ -1039,6 +1043,19 @@ describe('a design: made in steps that the server keeps', () => {
     const r = await step(job)
     expect([r.status, r.json, jobs()[0].state]).toEqual([422, { state: 'failed', error: W.stepBroken, problems: [] }, 'failed'])
     expect(state.aiCalls).toEqual([])
+  })
+
+  it('MB2G: a whole design with a fault no lesson can mend keeps every step, and checking again asks nothing', async () => {
+    const job = await start()
+    for (const text of GOOD_ANSWERS()) await send(handleDesign, 'POST', { courseId, action: 'answer', job, text })
+    const frame = makingOf(jobs()[0]).frame as { courseDesign: { completion: string } }
+    frame.courseDesign.completion = 'x'.repeat(301)
+    for (const action of ['step', 'join']) {
+      const r = await send(handleDesign, 'POST', { courseId, action, job })
+      expect([r.status, r.json]).toEqual([422, { state: 'running', done: TOTAL, total: TOTAL, error: W.designRefused, problems: ['The completion rule has 301 characters; at most 300.'] }])
+    }
+    expect([state.aiCalls, jobs()[0].state, makingOf(jobs()[0]).lessons.length, makingOf(jobs()[0]).joins]).toEqual([[], 'running', TOTAL - 1, 0])
+    expect(table('course_designs')).toEqual([])
   })
 
   it('mixes the two ways in one making', async () => {

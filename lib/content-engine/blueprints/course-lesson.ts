@@ -29,7 +29,8 @@ export const LESSON_LIMITS = {
   figureValueChars: 80,
   exampleChars: 300,
   taught: 400,
-  earlier: 40,
+  /** Every lesson before the last one of the longest course (course sizes: 48). */
+  earlier: 47,
   earlierSummaryChars: 400,
   /** The sources chosen for THIS lesson (not every source of the course). */
   sources: 12,
@@ -133,7 +134,7 @@ export function lessonSelfCheck(hasSources: boolean, teachingFloor: number): str
 - "outcomesCovered" lists exactly the outcome ids given for this lesson in COURSE.
 - "termsDefined" lists exactly the NEW TERMS given for this lesson, and each has exactly one definition block, with the term written as given. There is no other definition block: a term from TERMS ALREADY TAUGHT is used, never defined again.
 - The worked example names the running case. A figure of the running case that the example gives with another number, and never with the case's own, is flagged.
-- "where-we-are" names the previous lesson's title (when there is one) and "whats-next" names the next lesson's title (when there is one), in words only.
+- "where-we-are" names the previous lesson's title (when there is one) and "whats-next" names the next lesson's title (when there is one), in words only; a section that does not is flagged.
 ${hasSources
     ? `- Every source you rely on is cited, in the sections before "sources-used", as its id in square brackets, like [s1]. Two sources at one place are written [s1][s2] — never [s1, s2], (s1), [S1], [S 1] or a range [s1]-[s3]. The teaching cites at least one source.
 - "sourcesCited" lists exactly the ids cited in those sections, at most ${L.cited}; "sources-used" has one paragraph for each of them, each starting with its id in square brackets. No id is cited that is not in SOURCES.

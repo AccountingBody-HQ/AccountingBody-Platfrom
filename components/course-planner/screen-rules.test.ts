@@ -162,4 +162,15 @@ describe('the Course Planner screen source', () => {
       expect(text.trim(), text).toBe(text)
     }
   })
+
+  // MB2G (FINDINGS NZZZZZZV): a waiting design holds paid and pasted work; no change discards it without a word.
+  it('asks before each change that would discard a part-made design, and keeps a paste that came too early', () => {
+    const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
+    const body = (name: string) => { const at = screen.indexOf(`const ${name} = async`); return screen.slice(at, screen.indexOf("setBusy('", at)) }
+    expect(body('onSavePlan')).toContain('if (!mayDiscard(discardedBy(detail, form))) return')
+    expect(body('keepSource')).toContain('!mayDiscard(discardedBy(detail))) return false')
+    expect(body('onRemoveSource')).toContain('!mayDiscard(discardedBy(detail))) return')
+    expect(screen).toContain('done === 0 || window.confirm(W.discardMaking(done))')
+    expect(screen).toContain('if (!pasteStays(answer.message)) setOutside(null)')
+  })
 })

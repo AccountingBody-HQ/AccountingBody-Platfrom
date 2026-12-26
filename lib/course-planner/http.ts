@@ -24,7 +24,7 @@ import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
 import {
-  accepted, asked, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, progressOf, promptOf, readMaking, redoOf, redone, refusedPaste,
+  accepted, asked, causeOf, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, progressOf, promptOf, readMaking, redoOf, redone, redoneOutside, refusedPaste,
   rejected, spent, stepFaults, stepGateFaults, wordFaults, MAKING_LIMITS, type Making,
 } from './making'
 import { PLAN_LIMITS, choicesOfPlan, designBriefOf, isCourseSlug, parsePlanChoices, planBriefOf, slugOfTitle, type PlanChoices, type PlanSource } from './plan'
@@ -498,17 +498,18 @@ async function advance(courseId: string, job: Job, compiled: CompiledPrompt, out
 }
 
 /**
- * The platform's AI is not asked again for the step now due. With no step kept yet the making ends with `ended`
+ * The platform's AI is not asked again for the step now due. With no step kept yet the making ends
  * (there is nothing to lose); otherwise it WAITS with every kept step, paid for or pasted: the step can still be
  * made by an outside AI, which costs nothing, or the design cancelled.
  */
-async function outOfTries(job: Job, mine: string, m: Making, compiled: CompiledPrompt, ended: string): Promise<NextResponse> {
+async function outOfTries(job: Job, mine: string, m: Making, compiled: CompiledPrompt): Promise<NextResponse> {
+  const cause = causeOf(m)
   if (m.frame === null) {
     await keep(job, mine, m, 'failed')
-    return reply({ state: 'failed', error: ended, problems: ended === W.cutOff ? [] : m.problems }, 422)
+    return reply({ state: 'failed', error: { tries: W.gaveUp, join: W.gaveUp, cut: W.cutOff, requests: W.gaveUpRequests }[cause], problems: cause === 'cut' ? [] : m.problems }, 422)
   }
   await keep(job, mine, m)
-  return reply({ state: 'running', ...progressOf(m, compiled), error: W.stepWaits, problems: m.problems }, 422)
+  return reply({ state: 'running', ...progressOf(m, compiled), error: { tries: W.stepWaits, join: W.joinRefused, cut: W.stepWaitsCut, requests: W.stepWaitsRequests }[cause], problems: m.problems }, 422)
 }
 
 /** The step itself, made under the claim `mine`. */
@@ -531,13 +532,15 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     }
     const joined = joinOf(m, compiled)
     if (joined.errors.length) {
-      // The limit of refused whole designs bounds what is PAID: a making that asked the platform's AI nothing is never ended by it.
-      const limited = joinsSpent(m) && m.requests > 0
-      const redo = limited ? null : redoOf(joined.errors, due.plan)
+      // A whole design that is refused never empties what is kept: only the owner's own word discards it.
+      const redo = redoOf(joined.errors, due.plan)
       if (!redo) {
-        await keep(job, mine, m, 'failed')
-        return reply({ state: 'failed', error: limited ? W.joinRefused : W.designRefused, problems: joined.errors.map(e => e.message).slice(0, MAKING_LIMITS.problems), warnings: shown(joined.warnings) }, 422)
+        // A fault no lesson can mend: every step stays kept and the problems are said; checking again asks nothing.
+        await keep(job, mine, m)
+        return reply({ state: 'running', ...progressOf(m, compiled), error: W.designRefused, problems: joined.errors.map(e => e.message).slice(0, MAKING_LIMITS.problems) }, 422)
       }
+      // The limit of refused whole designs bounds what is PAID: after it the step waits for an outside AI.
+      if (joinsSpent(m) && m.requests > 0) return outOfTries(job, mine, redoneOutside(m, redo), compiled)
       m = redone(m, redo)
       await keep(job, mine, m)
       return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
@@ -558,7 +561,7 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     m = pasted(m)
     text = outside
   } else {
-    if (spent(m)) return outOfTries(job, mine, m, compiled, W.gaveUp)
+    if (spent(m)) return outOfTries(job, mine, m, compiled)
     const answer = await askAi(promptOf(m, compiled, due), DESIGN_STEP_MAX_TOKENS)
     if (!answer.ok) {
       m = asked(m, null, null)
@@ -569,7 +572,7 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     if (answer.stopReason === 'max_tokens') {
       // Cut off by its room: not a bad answer. Asked again once, more briefly; no try is spent.
       m = cutOff(m)
-      if (m.cut >= MAKING_LIMITS.cuts) return outOfTries(job, mine, m, compiled, W.cutOff)
+      if (m.cut >= MAKING_LIMITS.cuts) return outOfTries(job, mine, m, compiled)
       await keep(job, mine, m)
       return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
     }
@@ -590,7 +593,7 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
   if (faults.length) {
     // A pasted answer costs the platform nothing: it spends no try and never ends the making; the same step can be pasted again.
     m = outside === null ? rejected(m, faults) : refusedPaste(m, faults)
-    if (outside === null && spent(m)) return outOfTries(job, mine, m, compiled, W.gaveUp)
+    if (outside === null && spent(m)) return outOfTries(job, mine, m, compiled)
     await keep(job, mine, m)
     return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
   }
