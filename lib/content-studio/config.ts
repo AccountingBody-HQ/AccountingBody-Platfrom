@@ -4,13 +4,18 @@
 export const STUDIO_MODEL = 'claude-sonnet-4-6'
 /**
  * The model of the course system's quality checks (release B4; the owner's decision D1150): another model of the
- * same provider than the writer's, so a lesson is never judged by the model that wrote it. Its prices are its own.
+ * same provider than the writer's, so a lesson is never judged by the platform's own writer (a lesson made from a
+ * pasted answer may come from any model: the owner chose it). Its prices are its own.
  */
 export const CHECK_MODEL = 'claude-opus-5-6'
 export const CHECK_PRICE_INPUT_USD_PER_MTOK = 4
 export const CHECK_PRICE_OUTPUT_USD_PER_MTOK = 20
-/** One check in one answer: up to 200 statements of a lesson, or the ten areas of a course (the model's own thinking is counted as output). */
-export const MAX_OUTPUT_TOKENS_CHECK = 16000
+/**
+ * One check in one answer: a lesson's statements, or the ten areas of a course. On the provider's current models
+ * thinking is always on and counts toward this limit, so it holds room for the thinking and for the answer; a cut-off
+ * answer is handled by the caller.
+ */
+export const MAX_OUTPUT_TOKENS_CHECK = 32000
 /** The model recorded for "Copy prompt", where the owner chose the AI. */
 export const OUTSIDE_AI_MODEL = 'outside-ai'
 /** Per step of at most ten questions. */
