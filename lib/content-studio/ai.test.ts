@@ -46,7 +46,7 @@ describe('askAi', () => {
   it('makes one call with the fixed model and one user message holding the text', async () => {
     const answer = await askAi(PROMPT, 12000)
     expect(answer).toEqual({ ok: true, text: '{"a":1}', stopReason: 'end_turn', inputTokens: 10, outputTokens: 5 })
-    expect(state.calls).toEqual([{ model: 'claude-sonnet-4-6', max_tokens: 12000, messages: [{ role: 'user', content: PROMPT }] }])
+    expect(state.calls).toEqual([{ model: 'claude-sonnet-5-6', max_tokens: 12000, messages: [{ role: 'user', content: PROMPT }] }])
     expect(state.clients).toEqual([{ apiKey: 'test-key-not-real', timeout: 270000, maxRetries: 0 }])
   })
 
@@ -54,7 +54,7 @@ describe('askAi', () => {
     await askAi(PROMPT, 16000, 'claude-opus-5-6')
     await askAi(PROMPT, 4000)
     const calls = state.calls as { model: string; max_tokens: number; messages: unknown }[]
-    expect(calls.map(c => [c.model, c.max_tokens])).toEqual([['claude-opus-5-6', 16000], ['claude-sonnet-4-6', 4000]])
+    expect(calls.map(c => [c.model, c.max_tokens])).toEqual([['claude-opus-5-6', 16000], ['claude-sonnet-5-6', 4000]])
     expect(calls[0].messages).toEqual([{ role: 'user', content: PROMPT }])
   })
 

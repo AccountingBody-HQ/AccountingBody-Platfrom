@@ -16,7 +16,7 @@ import { draftHost } from '@/lib/scholarships-parse'
 // SC-5: the pure site and answer helpers live in lib/scholarships-parse.ts (safe in the browser); kept importable from here.
 export { draftHost, organisationDomain, parseDraft, sameOrganisation, sameSite, type DraftResult } from '@/lib/scholarships-parse'
 
-export const DRAFT_MAX_OUTPUT_TOKENS = 4000
+export const DRAFT_MAX_OUTPUT_TOKENS = 8000
 /** At most this many pages of the official site are read for one draft. */
 export const DRAFT_MAX_FETCHES = 4
 /** A fetched page is cut to about this many tokens (a long page costs time and money). */

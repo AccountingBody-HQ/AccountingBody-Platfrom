@@ -28,7 +28,7 @@ import { LESSON_MAKING_LIMITS, answered, counted, requestsCounted, cutOff, isCur
 import { LESSONS_WORDING as W } from './wording'
 
 /** The answer room of one lesson (700 to 2,200 words as blocks in JSON). */
-export const LESSON_MAX_TOKENS = 8000
+export const LESSON_MAX_TOKENS = 16000
 const JOB_KIND = 'course-lesson'
 const JOB_COLUMNS = 'id, state, steps, error_code'
 type Row = Record<string, unknown>

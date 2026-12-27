@@ -45,6 +45,7 @@ import {
   MAX_OUTPUT_TOKENS_REVIEW,
   MAX_OUTPUT_TOKENS_SCRIPT,
   MAX_STEPS,
+  CHARS_PER_TOKEN_ESTIMATE,
   OUTSIDE_AI_MODEL,
   PLAN_PAGE_SIZE,
   STUDIO_MODEL,
@@ -558,7 +559,7 @@ async function shorten(compiled: CompiledPrompt, previous: unknown): Promise<Nex
 
 /** The most the shortening step can cost: the instructions plus a full-length answer in, a full answer out. */
 function shortenEstimateUsd(promptChars: number): number {
-  return estimateUsd([promptChars + MAX_OUTPUT_TOKENS_DOCUMENT * 4], MAX_OUTPUT_TOKENS_DOCUMENT)
+  return estimateUsd([promptChars + MAX_OUTPUT_TOKENS_DOCUMENT * CHARS_PER_TOKEN_ESTIMATE], MAX_OUTPUT_TOKENS_DOCUMENT)
 }
 
 // ── Notes and guides (E3) ────────────────────────────────────────────────────

@@ -103,7 +103,7 @@ describe('upgrading an existing study note (D410)', () => {
 
   it('Generate here asks once with the note limit', async () => {
     const r = await call(handleGenerate, { kind: 'upgrade', ...STEP })
-    expect([r.status, r.json, state.ai]).toEqual([200, { raw: 'RAW' }, [12000]])
+    expect([r.status, r.json, state.ai]).toEqual([200, { raw: 'RAW' }, [24000]])
   })
 
   it('D417: the prompt gives the shortening cost; a "Generate here" upgrade that is only too long can be shortened once', async () => {
@@ -114,10 +114,10 @@ describe('upgrading an existing study note (D410)', () => {
     expect((await call(handleCheck, { mode: 'upgrade', ...STEP, door: 'copy', answer: tooLong })).json).toMatchObject({ canShorten: false })
     expect(state.ai).toEqual([])
     expect(await call(handleGenerate, { kind: 'upgrade-shorten', ...STEP, previous: tooLong })).toEqual({ status: 200, json: { raw: 'RAW' } })
-    expect(state.ai).toEqual([12000])
+    expect(state.ai).toEqual([24000])
     expect(await call(handleGenerate, { kind: 'upgrade-shorten', ...STEP, previous: answer() })).toEqual({ status: 400, json: { error: WORDING.nothingToShorten } })
     expect(await call(handleGenerate, { kind: 'upgrade-shorten', ...BASE, version: '0000000000000000', previous: tooLong })).toEqual({ status: 409, json: { error: WORDING.upgradeChanged } })
-    expect(state.ai).toEqual([12000])
+    expect(state.ai).toEqual([24000])
     expect(db.inserts).toEqual([])
     expect(db.updates).toEqual([])
   })

@@ -34,7 +34,7 @@ import { PLANNER_WORDING as W } from './wording'
 
 export const MAX_BODY_CHARS = 20000
 /** The answer room of one step of a design: a frame, or about ten lessons. */
-export const DESIGN_STEP_MAX_TOKENS = 8000
+export const DESIGN_STEP_MAX_TOKENS = 16000
 const JOB_KIND = 'course-design'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const UNIQUE_REFUSED = '23505'

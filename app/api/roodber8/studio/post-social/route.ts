@@ -5,6 +5,8 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { readSubjects } from '@/lib/subjects'
 import type { Subject } from '@/lib/subjects-rules'
 import { buildHashtags, socialQualificationName } from '@/lib/content-studio/social-tags'
+import { MAX_OUTPUT_TOKENS_SOCIAL, STUDIO_MODEL } from '@/lib/content-studio/config'
+import { captionOf } from '@/lib/content-studio/social-caption'
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -114,14 +116,12 @@ Summary: ${article.excerpt ?? article.title}
 Return ONLY the post text. No preamble, no explanation, no quotes around the output.`
 
   const message = await client.messages.create({
-    model: 'claude-sonnet-4-6',
-    max_tokens: 400,
+    model: STUDIO_MODEL,
+    max_tokens: MAX_OUTPUT_TOKENS_SOCIAL,
     messages: [{ role: 'user', content: prompt }],
   })
 
-  const content = message.content[0]
-  if (content.type !== 'text') throw new Error('Unexpected response type')
-  return content.text.trim()
+  return captionOf(message.content)
 }
 
 async function generatePqCaption(qs: {
@@ -186,14 +186,12 @@ Summary: ${qs.excerpt ?? qs.title}
 Return ONLY the post text. No preamble, no explanation, no quotes around the output.`
 
   const message = await client.messages.create({
-    model: 'claude-sonnet-4-6',
-    max_tokens: 350,
+    model: STUDIO_MODEL,
+    max_tokens: MAX_OUTPUT_TOKENS_SOCIAL,
     messages: [{ role: 'user', content: prompt }],
   })
 
-  const content = message.content[0]
-  if (content.type !== 'text') throw new Error('Unexpected response type')
-  return content.text.trim()
+  return captionOf(message.content)
 }
 
 // ── Facebook poster ───────────────────────────────────────

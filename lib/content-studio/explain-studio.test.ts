@@ -242,7 +242,7 @@ describe('the explainer prompt, check and Generate here (E4b-2)', () => {
     state.aiAnswer = { ok: true, text: 'RAW' }
     const r = await call(handleGenerate, { kind: 'explainer', ...BASE })
     expect([r.status, r.json]).toEqual([200, { raw: 'RAW' }])
-    expect(state.ai).toEqual([{ text: compiledFor().text, maxTokens: 4000 }])
+    expect(state.ai).toEqual([{ text: compiledFor().text, maxTokens: 8000 }])
     state.aiAnswer = { ok: false }
     const failed = await call(handleGenerate, { kind: 'explainer', ...BASE })
     expect([failed.status, failed.json]).toEqual([502, { error: WORDING.aiFailed }])

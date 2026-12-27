@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parsePlanChoices, type PlanChoices } from './plan'
-import { RESEARCH_MAX_PROPOSALS, RESEARCH_MAX_SEARCHES, proposalsOf, researchEstimateUsd, researchPromptText } from './research'
+import { RESEARCH_MAX_OUTPUT_TOKENS, RESEARCH_MAX_PROPOSALS, RESEARCH_MAX_SEARCHES, proposalsOf, researchEstimateUsd, researchPromptText } from './research'
 
 const CHOICES = (parsePlanChoices({
   title: 'Financial modelling', audience: 'Finance analysts who must build a forecast.', aim: 'Build and test a three-statement model of one business.',
@@ -67,7 +67,11 @@ describe('what comes back is data, checked field by field', () => {
   })
 
   it('states a cost before the button is pressed: the prompt, six searches and their results, the answer', () => {
-    expect(researchEstimateUsd(4000)).toBe(0.24)
+    // (1,334 + 36,000 tokens in) x $2 + 8,000 out x $10 + six searches at $10 a thousand = $0.214668, rounded up.
+    expect(researchEstimateUsd(4000)).toBe(0.22)
+    expect(RESEARCH_MAX_OUTPUT_TOKENS).toBe(8000)
+    // A long prompt: (100,000 + 36,000) x $2 + $0.08 + $0.06 = $0.412 (three characters a token).
+    expect(researchEstimateUsd(300000)).toBe(0.42)
     expect(researchEstimateUsd(0)).toBeLessThan(researchEstimateUsd(40000))
   })
 })
