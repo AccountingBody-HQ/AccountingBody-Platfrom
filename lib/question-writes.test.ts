@@ -32,7 +32,7 @@ import {
   slugTakenMessage,
 } from './question-publish-checks'
 import { DELETE_FAILED, RESTORE_FAILED, restoreMessage } from './recycle-bin'
-import { COURSE_SET_REFUSED, isCourseQuestion, isCourseSet } from './course-sets'
+import { COURSE_SET_READ_REFUSED, COURSE_SET_REFUSED, isCourseQuestion, isCourseSet } from './course-sets'
 
 // PQ-1 (D337): question publishing checks before it writes, says honestly
 // what happened, and refreshes the public question caches after a write that
@@ -1843,7 +1843,11 @@ describe('set editor: a set that belongs to a planned course', () => {
   it('reading it in the editor is refused too, and an ordinary set is still read', async () => {
     courseSet()
     const get = async () => { const res = await (await api('questions/[setId]/route.ts')).GET(request('GET', `questions/${SET_ID}`), { params: Promise.resolve({ setId: SET_ID }) }); return { status: res.status as number, body: (await res.json()) as Row } }
-    expect(await get()).toEqual({ status: 409, body: { error: COURSE_SET_REFUSED } })
+    expect(await get()).toEqual({ status: 409, body: { error: COURSE_SET_READ_REFUSED } })
+    expect(COURSE_SET_READ_REFUSED).toBe('This set belongs to a course. It is read and changed in the Course Planner, not here. Nothing is shown here.')
+    // The editor's page shows the server's own sentence when the set cannot be loaded (never a bare "Failed to load" for this).
+    const page = readFileSync(join(process.cwd(), 'app', ADMIN, 'questions/[setId]/page.tsx'), 'utf8')
+    expect(page).toContain("if (!res.ok) throw new Error(data.error || 'Failed to load')")
     withSet({ status: 'draft' }, null)
     const read = await get()
     expect([read.status, Object.keys(read.body).sort()]).toEqual([200, ['questions', 'set']])

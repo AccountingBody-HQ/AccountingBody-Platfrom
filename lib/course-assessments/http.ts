@@ -73,7 +73,7 @@ async function readCourse(courseId: string): Promise<Course> {
     }
   }
   const setRows = await rows(supabase.from('question_sets').select('id, design_version, item_key, title, status, quality_score, updated_at').eq('course_id', courseId).limit(500), 'sets')
-  // Only the sets the screen shows (this design's, one an item, at most 20 questions each): within what one request returns.
+  // Only the sets the screen shows (this design's, one an item): a design holds at most 12 items of at most 20 questions: 240 rows, within what one request returns.
   const shown = setRows.filter(s => s.design_version === design.version)
   const questions = shown.length ? await rows(supabase.from('questions').select('set_id').in('set_id', shown.map(s => s.id)).limit(1000), 'questions') : []
   const sets: Kept[] = setRows.map(s => ({
@@ -96,16 +96,17 @@ function oldSet(c: Course, item: DesignItem, set: Kept): boolean {
   return servingKeys(c.design, item).some(k => { const at = Date.parse(c.written.find(w => w.key === k)?.updatedAt ?? ''); return !Number.isNaN(at) && !Number.isNaN(made) && at > made })
 }
 
+type Subjects = Awaited<ReturnType<typeof readSubjects>>
 type Compiled = { ok: true; compiled: CompiledPrompt; sha: string; date: string | null } | { ok: false; why: 'item' | 'lessons' | 'date' | 'unread'; missing: string[] }
 
 /** The prompt of item `key` as it would be made now (or with the date a making fixed). Not made while a lesson it is set on is not written. */
-async function compiledItem(c: Course, key: unknown, fixed: { date: string | null } | null): Promise<Compiled> {
+async function compiledItem(c: Course, key: unknown, fixed: { date: string | null } | null, known?: Subjects): Promise<Compiled> {
   const item = c.items.find(i => i.key === key)
   if (!item) return { ok: false, why: 'item', missing: [] }
   const missing = missingOf(c, item)
   if (missing.length) return { ok: false, why: 'lessons', missing }
   const kept = servingKeys(c.design, item).map(k => c.written.find(w => w.key === k) as Written)
-  const subjects = await readSubjects()
+  const subjects = known ?? await readSubjects()
   const choices = usable(c.planned).choices
   const tax = needsDate(choices, subjects)
   // A tax item states the newest date its own lessons state; a making keeps the date it started with.
@@ -280,12 +281,14 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
       const most = mostOf(c)
       const compiledNow = new Map<string, Compiled>()
       const items: { key: string; kind: string; title: string; outcomes: number; state: string; missing: string[]; questions: number; score: number; old: boolean; blocked: string }[] = []
+      // Read once for the whole list (a prompt is built for every ready or kept item).
+      const subjects = await readSubjects()
       for (const item of c.items) {
         const set = setOf(c, item.key)
         const missing = missingOf(c, item)
         const state = set ? (set.status === 'published' ? 'published' : 'made') : missing.length ? 'waiting' : 'ready'
         // Whether a press would start it, known BEFORE the press: a tax item none of whose lessons states a date, a kept item whose lesson was taken away.
-        const now = state === 'ready' || state === 'made' ? await compiledItem(c, item.key, null) : null
+        const now = state === 'ready' || state === 'made' ? await compiledItem(c, item.key, null, subjects) : null
         if (now) compiledNow.set(item.key, now)
         items.push({
           key: item.key, kind: item.kind, title: item.title, outcomes: item.outcomes.length,

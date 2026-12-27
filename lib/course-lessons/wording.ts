@@ -43,7 +43,7 @@ export const LESSONS_WORDING = {
   waitForDesign: 'Approve a design (stage 3) to write the lessons.',
   // MM1: a paid answer whose cost could not be added to the record (reported to the error service too).
   costMissing: 'What at least one AI request for these lessons cost could not be added to the course’s costs, so the cost shown for this course is too low. It was reported; the request’s tokens are kept in its record.',
-  unreadRecords: (n: number) => `${n} record${n === 1 ? '' : 's'} of a lesson’s making could not be read, so ${n === 1 ? 'its' : 'their'} requests are not in the count below.`,
+  unreadRecords: (n: number) => `${n} record${n === 1 ? '' : 's'} of a lesson’s making for this course could not be read, so ${n === 1 ? 'its' : 'their'} requests are not in the count of requests used.`,
   requestsUsed: (used: number, most: number) => `Requests to the platform’s AI used for the lessons of this design: ${used} of ${most}.`,
   // MM1: a PASTED answer came back to a record that was closed meanwhile.
   pasteLost: 'This pasted answer was not kept: while it was being checked, the lesson was cancelled, replaced or taken on by another press. The platform’s AI was not asked and nothing was spent. Reload the page to see where the lesson stands.',

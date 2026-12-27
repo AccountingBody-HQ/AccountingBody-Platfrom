@@ -182,7 +182,7 @@ describe('the Course Planner screen source', () => {
   // B3b: the assessments tool's sentences stand under the same rule, the ones made by a function too.
   it('the assessments tool\'s wording: every text is trimmed, names no database or code, and a sentence ends as one', () => {
     const made: Record<string, unknown[]> = {
-      lessonsMissing: [['Lesson 3: Inventory days', 'Lesson 4: Receivable days']], blockedLessons: [['Lesson 3: Inventory days']], stateOld: [true], showPromptOf: ['Terms'], waitsDesign: [9], stageHelp: ['$0.15', '$0.75', 5], designSpent: [9], unreadRecords: [2], requestsUsed: [4, 9], taxDate: ['30 November 2026'],
+      lessonsMissing: [['Lesson 3: Inventory days', 'Lesson 4: Receivable days']], blockedLessons: [['Lesson 3: Inventory days']], spentAll: [21], stateOld: [true], showPromptOf: ['Terms'], waitsDesign: [9], stageHelp: ['$0.15', '$0.75', 5], designSpent: [9], unreadRecords: [2], requestsUsed: [4, 9], taxDate: ['30 November 2026'],
       staleMaking: ['$0.12'], otherVersions: [2], listTitle: [1, 3], stateMade: [9, 92], stateWaiting: [['Lesson 3: Inventory days']], makeItem: ['Terms'], makeAgain: ['Terms'], makeAgainAsk: ['Terms'], readItem: ['Terms'],
       takeAway: ['Terms'], takeAwayAsk: ['Terms'], clearAsk: [3], saved: ['Terms', 9, 92], tests: ['l1', 'o1'], working: ['Terms'], itemWaiting: ['Terms'], itemRemoved: ['Terms'], cleared: [3], question: [2], marks: [3],
     }

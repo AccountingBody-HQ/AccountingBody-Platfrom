@@ -1,7 +1,8 @@
-// The assessments tool's sentences (release B3b): every text its server
-// answers and its screen shows stands here, so each can be read against the
+// The assessments tool's sentences (release B3b): the texts its server
+// answers and its screen shows stand here, so each can be read against the
 // rules for wording (what happened; what was not done; what to do next; no
-// jargon) and pinned by a test.
+// jargon) and pinned by a test. (The one line for an answer that was cut off
+// stands with the making's limits, in making.ts.)
 
 /** How a waiting item goes on: the same words after each cause. */
 const WAITS = ' Nothing is lost: every item already made is kept. Press “Show the prompt for this item”, run it in an outside AI and paste its answer, which costs nothing here; or cancel this item.'
@@ -24,12 +25,12 @@ export const ASSESSMENTS_WORDING = {
   makingGone: 'This item is no longer being made by this press: it was cancelled, replaced or taken on by another press before the platform’s AI was asked. Nothing was asked and nothing was spent. Reload the page to see where the item stands.',
   pasteLost: 'This pasted answer was not kept: while it was being checked, the item was cancelled, replaced or taken on by another press. The platform’s AI was not asked and nothing was spent. Reload the page to see where the item stands.',
   aiNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help. Press “Show the prompt for this item” and paste an outside AI’s answer, or have the key set.',
-  aiFailed: 'The AI gave no answer that could be used. Nothing was saved, and every item already made is kept. Continue to try this item again.',
+  aiFailed: 'The AI gave no answer that could be used. Nothing was saved, and every item already made is kept. Try this item again if the button to continue is on; if it is off, the line beside it says why.',
   waitsTries: 'The platform’s AI will not be asked again for this try of the item: three of its answers did not pass the checks.' + WAITS,
   waitsCut: 'The platform’s AI will not be asked again for this item: its answer was too long for its room twice.' + WAITS,
   waitsDesign: (most: number) => `The platform’s AI will not be asked again for the assessments of this design: together they have used their ${most} requests (three times the number of its items).` + WAITS,
   answerNeeded: 'Paste the whole answer of the outside AI (at most 300,000 characters). Nothing was checked or kept.',
-  saveRefused: 'The item passed its checks but could not be saved as it was made: the course, its design or its lessons may have changed meanwhile, or the answer is set out in a way that cannot be kept. Nothing was saved. Reload the page; if the item is still listed, make it again.',
+  saveRefused: 'The item passed its checks but could not be saved as it was made: the course, its design or its lessons may have changed meanwhile, or the answer is set out in a way that cannot be kept. Reload the page: if the item is not shown as made, nothing was saved — make it again.',
   notMade: 'That item is not made, or it is published. Nothing was taken away.',
   clearCount: 'The number of items made changed since this page was loaded. Nothing was taken away. Reload the page and try again.',
   itemNotFound: 'That item is not made yet.',
@@ -40,8 +41,8 @@ export const ASSESSMENTS_WORDING = {
   designSpent: (most: number) => `The assessments of this design have used their ${most} requests to the platform’s AI, so it will not be asked for another item. Every item already made is kept. To make the rest, press “Show the prompt for this item”, run it in an outside AI and paste its answer.`,
   waitForDesign: 'Approve a design (stage 3) and write its lessons (stage 4) to make the assessments.',
   costMissing: 'What at least one AI request for these assessments cost could not be added to the course’s costs, so the cost shown for this course is too low. It was reported; the request’s tokens are kept in its record.',
-  unreadRecords: (n: number) => `${n} record${n === 1 ? '' : 's'} of an assessment’s making could not be read, so ${n === 1 ? 'its' : 'their'} requests are not in the count below.`,
-  requestsUsed: (used: number, most: number) => `Requests to the platform’s AI used for the assessments of this design: ${used} of ${most}.`,
+  unreadRecords: (n: number) => `${n} record${n === 1 ? '' : 's'} of an assessment’s making for this course could not be read, so ${n === 1 ? 'its' : 'their'} requests are not in the count of requests used.`,
+  requestsUsed: (used: number, most: number) => `Requests to the platform’s AI used for the assessments of this design: ${used} of ${most}. This limit is the platform’s AI’s only: “Show the prompt for this item” (an outside AI, its answer pasted here) costs nothing and has no limit.`,
   taxDate: (day: string) => `Tax course: this item will say that its rates and rules are as at ${day} — the newest date its lessons state.`,
   staleMaking: (cost: string) => `An item was part made, but it can no longer be continued: one of its lessons or the approved design changed after it was started. It is closed when you next make an item; no item already made is changed. What it has cost so far (${cost}) stays in the course’s costs.`,
   otherVersions: (n: number) => `${n} draft item${n === 1 ? '' : 's'} made from an earlier design of this course ${n === 1 ? 'is' : 'are'} still kept. ${n === 1 ? 'It is' : 'They are'} taken away with “Take all the assessments away”.`,
@@ -55,10 +56,11 @@ export const ASSESSMENTS_WORDING = {
   // What stops an item, said in the list BEFORE a press (the press says its own sentence).
   blockedLessons: (titles: readonly string[]) => `It cannot be made again until these lessons are written (stage 4): ${titles.join('; ')}.`,
   blockedDate: 'It cannot be made yet: this is a tax course, and none of this item’s lessons states the date its rates and rules are as at. Write those lessons again (stage 4).',
-  blockedUnread: 'It cannot be made: its prompt cannot be built from the approved design as it stands.',
+  blockedUnread: 'It cannot be made: its prompt cannot be built from the approved design as it stands. Make and approve a new design (stage 3).',
   stateBlocked: 'cannot be made yet',
-  spentRow: 'The platform’s AI is not asked again for this design: its requests are used. “Show the prompt for this item” still works.',
-  showPromptOf: (title: string) => `Show the prompt for “${title}”`,
+  stateBlockedFor: 'cannot be made',
+  spentAll: (most: number) => `The assessments of this design have used their ${most} requests to the platform’s AI, so it is not asked to make an item again. “Show the prompt for this item” still works for every item.`,
+  showPromptOf: (title: string) => `Show the prompt for this item: ${title}`,
   makeItem: (title: string) => `Make “${title}”`,
   makeAgain: (title: string) => `Make “${title}” again`,
   makeAgainAsk: (title: string) => `Make “${title}” again? The questions kept now are replaced by the new ones once a new answer passes its checks. Until then they stay.`,
