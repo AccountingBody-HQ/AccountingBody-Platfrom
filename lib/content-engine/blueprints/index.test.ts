@@ -6,7 +6,7 @@ import { BLUEPRINTS, blueprintFor, sectionsFor } from './index'
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
 describe('blueprints', () => {
-  it('has the ten blueprints, each at version 1.0.0 and keyed by its own id', () => {
+  it('has the eleven blueprints, each at version 1.0.0 and keyed by its own id', () => {
     expect(Object.keys(BLUEPRINTS)).toEqual([...BLUEPRINT_IDS])
     for (const id of BLUEPRINT_IDS) {
       expect(BLUEPRINTS[id].id).toBe(id)
@@ -16,7 +16,7 @@ describe('blueprints', () => {
     }
   })
 
-  it('maps every one of the 16 content types to exactly one blueprint', () => {
+  it('maps every one of the 17 content types to exactly one blueprint', () => {
     for (const type of CONTENT_TYPES) {
       const owners = BLUEPRINT_IDS.filter(id => BLUEPRINTS[id].contentTypes.indexOf(type) >= 0)
       expect(owners, type).toHaveLength(1)

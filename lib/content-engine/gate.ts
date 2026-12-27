@@ -2,19 +2,21 @@
 // its shape and the house rules, and returns a scorecard. It never changes a
 // word of the answer, never checks facts (owner decision D335) and never
 // throws.
+import { assessmentContextOf, checkAssessment } from './assessment-gate'
 import { DESIGN_LIMITS } from './blueprints/course-design'
 import { LESSON_TEACHING_FLOOR } from './blueprints/course-lesson'
 import { blueprintFor, sectionsFor } from './blueprints/index'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { blocksToText, countWords, describePath, isRecord, validateBlocks } from './blocks'
 import { NOTE_TOPICS_MAX, isIsoDate } from './brief'
-import { BANNED_OPTIONS, LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS, SUMMARY_COUNT_PATTERN } from './packs/assessment'
+import { SUMMARY_COUNT_PATTERN } from './packs/assessment'
 import { findBodyNames } from './packs/body-names'
-import { checkDesign } from './design-gate'
+import { checkDesign, designKey, namesCase } from './design-gate'
 import { checkLesson } from './lesson-gate'
 import { checkScript } from './script-gate'
 import { FORBIDDEN_PHRASE_LIST } from './packs/house-style'
 import { extractJson } from './parse'
+import { checkDuplicateStems, checkExplanation, checkOptionList, checkQuestionTexts } from './question-checks'
 import {
   CHECK_ORDER,
   DIFFICULTIES,
@@ -33,6 +35,9 @@ export const NOT_CHECKED_FACTS = 'Facts and figures are not checked (owner decis
 export const NOT_CHECKED_ANSWERS = 'Whether each correct answer is right is not checked; please review it.'
 /** Shown (as a warning) when a question set's summary states how many questions it has (D381). */
 export const SUMMARY_COUNT_WARNING = 'The summary says how many questions the set has; leave the number out (the site shows a few questions at a time).'
+/** B3b: what the gate does not check of a course's assessment item. */
+export const NOT_CHECKED_TAUGHT = 'Whether each question asks only what its lesson taught is not checked; please review it.'
+export const NOT_CHECKED_MODEL_ANSWERS = 'Whether each model answer is right, and whether its marking points fit it, is not checked; please review them.'
 export const NOT_CHECKED_EXPLANATION_PARTS = 'The five parts of each explanation (why the correct answer is right, why each other option is wrong, the underlying idea, the standard reference and the takeaway) are not checked one by one; please review them.'
 
 /** TP-1: warnings for the note's topics (shown in the Studio; the note can still be published). */
@@ -49,7 +54,7 @@ export function topicsOfOutput(output: { topics?: unknown }, brief: { topicChoic
 }
 
 const ENVELOPE_FIELDS = ['engine', 'promptId', 'promptVersion', 'blueprint', 'contentType', 'title', 'summary', 'keyTerms', 'validAsAt', 'sourceSectionsCovered']
-const PAYLOADS = ['document', 'questionSet', 'explainer', 'script', 'courseDesign', 'lesson'] as const
+const PAYLOADS = ['document', 'questionSet', 'explainer', 'script', 'courseDesign', 'lesson', 'assessment'] as const
 const QUESTION_FIELDS = [
   'id', 'type', 'questionText', 'options', 'correctIndex', 'explanation', 'writingModelAnswer',
   'writingExplanation', 'caseId', 'primaryTopic', 'difficulty', 'timeTargetMinutes', 'points', 'sourceSection',
@@ -104,26 +109,6 @@ function sortFindings(findings: Finding[]): Finding[] {
     .map(p => p.f)
 }
 
-function lastSentenceStartsWithRemember(text: string): boolean {
-  const trimmed = text.trim()
-  const at = trimmed.lastIndexOf('Remember:')
-  if (at < 0) return false
-  if (at > 0 && !/[.!?]["')\]]?\s+$/.test(trimmed.slice(0, at))) return false
-  return !/[.!?]["')\]]?\s+\S/.test(trimmed.slice(at))
-}
-
-function wordSet(text: string): string[] {
-  const words = text.toLowerCase().replace(/[^a-z0-9£%.\s]/g, ' ').split(/\s+/).filter(Boolean)
-  return words.filter((w, i) => words.indexOf(w) === i)
-}
-
-function jaccard(a: string[], b: string[]): number {
-  if (a.length === 0 && b.length === 0) return 1
-  let shared = 0
-  for (const w of a) if (b.indexOf(w) >= 0) shared++
-  return shared / (a.length + b.length - shared)
-}
-
 function emptyScorecard(findings: Finding[], notChecked: string[]): Scorecard {
   return { ...score(findings), findings: sortFindings(findings), output: null, stats: { words: 0, sections: 0, questions: 0, blocks: 0 }, notChecked }
 }
@@ -174,7 +159,7 @@ function checkEnvelope(r: Report, value: Record<string, unknown>, compiled: Comp
     else if (value.summary.trim().length < 120 || value.summary.trim().length > 200) {
       r.warn('envelope.fields', `The summary is ${value.summary.trim().length} characters; it should be 120 to 200.`, 'summary')
     }
-    if (payload === 'questionSet' && typeof value.summary === 'string' && SUMMARY_COUNT_PATTERN.test(value.summary)) {
+    if ((payload === 'questionSet' || payload === 'assessment') && typeof value.summary === 'string' && SUMMARY_COUNT_PATTERN.test(value.summary)) {
       r.warn('envelope.fields', SUMMARY_COUNT_WARNING, 'summary')
     }
   }
@@ -344,27 +329,7 @@ function checkQuestions(r: Report, set: Record<string, unknown>, compiled: Compi
     if ('sourceSection' in raw && typeof raw.sourceSection !== 'string') r.error('q.shape', `${label}: sourceSection must be a section id.`, `${path}.sourceSection`)
 
     // Options
-    const options = raw.options
-    if (!Array.isArray(options) || options.length !== 4) {
-      r.error('q.options', `${label}: must have exactly 4 options.`, `${path}.options`)
-    }
-    if (Array.isArray(options)) {
-      const seenOptions: string[] = []
-      options.forEach((option, k) => {
-        const optionPath = `${path}.options[${k}]`
-        if (typeof option !== 'string' || option.trim() === '') {
-          r.error('q.options', `${label}: option ${k + 1} is empty.`, optionPath)
-          return
-        }
-        const norm = option.toLowerCase().trim().replace(/\s+/g, ' ')
-        if (seenOptions.indexOf(norm) >= 0) r.error('q.options', `${label}: two options are the same.`, optionPath)
-        seenOptions.push(norm)
-        const bare = norm.replace(/[.!?;:,]+$/, '').trim()
-        if (BANNED_OPTIONS.indexOf(bare) >= 0) r.error('q.banned', `${label}: "${option.trim().slice(0, 40)}" is not allowed as an option.`, optionPath)
-        result.texts.push({ path: optionPath, text: option })
-        result.words += countWords(option)
-      })
-    }
+    checkOptionList(r, label, path, raw.options, result)
 
     // Answer
     const answer = raw.correctIndex
@@ -373,31 +338,9 @@ function checkQuestions(r: Report, set: Record<string, unknown>, compiled: Compi
     positions.push(validAnswer ? (answer as number) : null)
 
     // Texts, letter references, explanation
-    for (const key of ['questionText', 'explanation'] as const) {
-      const text = raw[key]
-      if (typeof text !== 'string') continue
-      result.texts.push({ path: `${path}.${key}`, text })
-      result.words += countWords(text)
-      const part = key === 'questionText' ? 'the question text' : 'the explanation'
-      LETTER_REFERENCE_PATTERNS.forEach((pattern, p) => {
-        if (pattern.test(text)) {
-          r.error('q.letterRefs', `${label}: ${part} refers to an option by its letter or position (pattern P${p + 1}).`, `${path}.${key}`)
-        }
-      })
-      for (const n of [1, 4] as const) {
-        if (LETTER_REFERENCE_WARNING_PATTERNS[n].test(text) && !LETTER_REFERENCE_PATTERNS[n - 1].test(text)) {
-          r.warn('q.letterRefs', `${label}: ${part} may refer to an option by its letter or position (pattern P${n}). If it does, name the option by its content.`, `${path}.${key}`)
-        }
-      }
-    }
+    checkQuestionTexts(r, label, path, raw, ['questionText', 'explanation'], result)
     if (typeof raw.primaryTopic === 'string') result.texts.push({ path: `${path}.primaryTopic`, text: raw.primaryTopic })
-    if (typeof raw.explanation === 'string') {
-      const words = countWords(raw.explanation)
-      if (words < 120 || words > 300) r.error('q.explanation', `${label}: the explanation has ${words} words; it should have 120 to 300.`, `${path}.explanation`)
-      if (!lastSentenceStartsWithRemember(raw.explanation)) {
-        r.error('q.explanation', `${label}: the explanation's last sentence must start with "Remember:".`, `${path}.explanation`)
-      }
-    }
+    checkExplanation(r, label, path, raw.explanation)
     if (typeof raw.questionText === 'string' && raw.questionText.trim() !== '') stems.push({ index: i, text: raw.questionText })
 
     // Source section
@@ -431,17 +374,7 @@ function checkQuestions(r: Report, set: Record<string, unknown>, compiled: Compi
   }
 
   // Duplicate stems
-  for (let a = 0; a < stems.length; a++) {
-    for (let b = a + 1; b < stems.length; b++) {
-      const x = stems[a]
-      const y = stems[b]
-      if (normaliseTitle(x.text) === normaliseTitle(y.text)) {
-        r.error('q.dupStem', `Questions ${x.index + 1} and ${y.index + 1} have the same question text.`, `questionSet.questions[${y.index}].questionText`)
-      } else if (jaccard(wordSet(x.text), wordSet(y.text)) >= 0.9) {
-        r.warn('q.dupStem', `Questions ${x.index + 1} and ${y.index + 1} have nearly the same question text.`, `questionSet.questions[${y.index}].questionText`)
-      }
-    }
-  }
+  checkDuplicateStems(r, stems, 'questionSet.questions')
   return result
 }
 
@@ -479,7 +412,10 @@ function checkPhrases(r: Report, texts: TextItem[]): void {
 export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
   const choice = (() => { try { return blueprintFor(compiled.brief.contentType) } catch { return null } })()
   const isQuestions = choice?.blueprint.output === 'questionSet'
-  const notChecked = isQuestions ? [NOT_CHECKED_FACTS, NOT_CHECKED_ANSWERS, NOT_CHECKED_EXPLANATION_PARTS] : [NOT_CHECKED_FACTS]
+  const isAssessment = choice?.blueprint.output === 'assessment'
+  const notChecked = isQuestions ? [NOT_CHECKED_FACTS, NOT_CHECKED_ANSWERS, NOT_CHECKED_EXPLANATION_PARTS]
+    : isAssessment ? [NOT_CHECKED_FACTS, compiled.brief.assessment?.item.kind === 'exercise' ? NOT_CHECKED_MODEL_ANSWERS : NOT_CHECKED_ANSWERS, NOT_CHECKED_TAUGHT]
+      : [NOT_CHECKED_FACTS]
   try {
     if (!choice) return emptyScorecard([{ check: 'parse.json', severity: 'error', message: 'The prompt for this answer could not be read.' }], notChecked)
     const r = new Report()
@@ -549,6 +485,29 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       if (typeof value.title === 'string' && value.title.trim().length > DESIGN_LIMITS.titleChars) {
         r.error('envelope.fields', `The course's title is ${value.title.trim().length} characters; it must be at most ${DESIGN_LIMITS.titleChars}.`, 'title')
       }
+    } else if (payload === 'assessment' && isRecord(part)) {
+      // The item and the kept lessons are read from the prompt's own brief, never passed beside it.
+      const context = assessmentContextOf(compiled.brief)
+      if (!context) {
+        r.error('q.shape', 'The prompt for this answer names no assessment item.', 'assessment')
+      } else {
+        const a = checkAssessment((check, severity, message, path) => r.add(check, severity, message, path), part, context)
+        texts.push(...a.texts)
+        stats.words = a.words
+        stats.questions = a.questions
+        for (const t of a.texts) {
+          if (/[<>]/.test(t.text)) r.error('q.shape', `${where(t.path)}: contains < or >; an assessment is plain text.`, t.path)
+        }
+        // A case is set on the course's own business: its exhibit names it (the lesson's worked example is held to the same).
+        const business = compiled.brief.assessment?.runningCase.name ?? ''
+        if (context.item.kind === 'case' && isRecord(part.case) && typeof part.case.exhibit === 'string' && !namesCase(part.case.exhibit, business)) {
+          r.error('q.source', `The exhibit does not name the running case ("${business.slice(0, 60)}").`, 'assessment.case.exhibit')
+        }
+        const wanted = compiled.brief.assessment?.item.title ?? ''
+        if (typeof value.title === 'string' && designKey(value.title) !== designKey(wanted)) {
+          r.error('envelope.fields', `The title must be this item's title: "${wanted.slice(0, 120)}".`, 'title')
+        }
+      }
     } else if (payload === 'questionSet' && isRecord(part)) {
       const q = checkQuestions(r, part, compiled)
       texts.push(...q.texts)
@@ -557,12 +516,13 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       questionSources = q.sourceSections
     }
 
-    checkTexts(r, texts, compiled, payload === 'courseDesign' || payload === 'lesson')
+    checkTexts(r, texts, compiled, payload === 'courseDesign' || payload === 'lesson' || payload === 'assessment')
 
     // validAsAt
     const brief = compiled.brief
     // A course (its design and its lessons) has no such date: its brief gives none and its prompts say null (L871).
-    const required = (brief.subject === 'taxation' || brief.contentType === 'tax-guide') && payload !== 'courseDesign' && payload !== 'lesson'
+    // A tax lesson and a tax assessment carry the date their brief gives (the brief check wants one), so the last branch holds them to it.
+    const required = (brief.subject === 'taxation' || brief.contentType === 'tax-guide') && payload !== 'courseDesign' && payload !== 'lesson' && payload !== 'assessment'
     const expectedDate = brief.validAsAt ?? null
     const date = value.validAsAt === undefined ? null : value.validAsAt
     if (required && date === null) r.error('tax.validAsAt', `This tax content needs validAsAt "${expectedDate}".`, 'validAsAt')

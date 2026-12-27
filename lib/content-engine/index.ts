@@ -13,6 +13,11 @@ export {
   SUBJECT_KEYS,
 } from './types'
 export type {
+  AssessmentBrief,
+  AssessmentCase,
+  AssessmentLesson,
+  AssessmentOutput,
+  AssessmentQuestion,
   Block,
   BlockType,
   Blueprint,

@@ -45,7 +45,7 @@ const PATH_WORDS: Readonly<Record<string, string>> = {
   sourceSectionsCovered: 'covered section',
 }
 
-const ROOTS = ['document', 'explainer', 'questionSet', 'output', 'lesson', 'courseDesign']
+const ROOTS = ['document', 'explainer', 'questionSet', 'output', 'lesson', 'courseDesign', 'assessment']
 
 /** A plain-English place for a path: "document.sections[2].blocks[4].steps[1]" → "Section 3, block 5, step 2". */
 export function describePath(path: string): string {

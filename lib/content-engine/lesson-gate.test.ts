@@ -27,9 +27,9 @@ function errors(o: unknown, compiled = LESSON): string[] {
 
 describe('course lesson: the lists', () => {
   it('is the 16th content type and the 10th blueprint, with a kind of answer of its own and seven sections', () => {
-    expect(CONTENT_TYPES).toHaveLength(16)
-    expect(BLUEPRINT_IDS).toHaveLength(10)
-    expect(CONTENT_TYPES.slice(-2)).toEqual(['course-design', 'course-lesson'])
+    expect(CONTENT_TYPES).toHaveLength(17)
+    expect(BLUEPRINT_IDS).toHaveLength(11)
+    expect(CONTENT_TYPES.slice(14, 16)).toEqual(['course-design', 'course-lesson'])
     const choice = blueprintFor('course-lesson')
     expect(choice.blueprint.output).toBe('lesson')
     expect(choice.blueprint.sections.map(s => s.id)).toEqual([...LESSON_SECTION_IDS])

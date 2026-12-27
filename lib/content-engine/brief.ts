@@ -2,7 +2,8 @@
 // returns the findings instead; nothing here throws.
 import { blueprintFor } from './blueprints/index'
 import { isRecord } from './blocks'
-import { COURSE_SIZE_IDS, DESIGN_LIMITS } from './blueprints/course-design'
+import { ASSESSMENT_BRIEF_LIMITS } from './blueprints/course-assessment'
+import { ASSESSMENT_KINDS, COURSE_SIZE_IDS, DESIGN_LIMITS } from './blueprints/course-design'
 import { LESSON_LIMITS } from './blueprints/course-lesson'
 import { designKey } from './design-gate'
 import { VIDEO_LENGTH_IDS } from './blueprints/lesson-script'
@@ -19,7 +20,7 @@ import {
 
 const BRIEF_FIELDS = [
   'contentType', 'topic', 'level', 'subject', 'jurisdiction', 'difficulty', 'eticpa', 'source',
-  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources', 'courseBrief',
+  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources', 'courseBrief', 'assessment',
 ]
 
 // S-1d: the admin Subjects list's limits (lib/subjects-rules.ts SUBJECT_LIMITS; a test keeps them the same).
@@ -269,6 +270,48 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
     if ('avoidTitles' in value) fail('avoidTitles', 'A course lesson takes no titles to avoid: its title is the design\'s.')
     if ('source' in value) fail('source', 'A course lesson takes no source note: it is written from its course and its kept sources.')
     if ('relatedNotes' in value) fail('relatedNotes', 'A course lesson takes no related notes: the site adds its links.')
+  }
+
+  // The course system (B3b): an assessment item is set on the kept lessons that serve its outcomes.
+  const isAssessment = value.contentType === 'course-assessment'
+  if ('assessment' in value && !isAssessment) fail('assessment', 'Only a course assessment takes "assessment".')
+  if (isAssessment) {
+    const a = value.assessment
+    const B = ASSESSMENT_BRIEF_LIMITS
+    const D = DESIGN_LIMITS
+    const outcomeId = (v: unknown): v is string => typeof v === 'string' && /^o[1-9][0-9]?$/.test(v)
+    const item = exact(a, 'audience,courseTitle,item,lessons,runningCase') ? a.item : null
+    const ok = exact(a, 'audience,courseTitle,item,lessons,runningCase') &&
+      exact(item, 'id,kind,outcomes,title') && typeof item.id === 'string' && /^a[1-9][0-9]?$/.test(item.id) &&
+      oneOf(ASSESSMENT_KINDS, item.kind) && isText(item.title, D.assessmentTitleChars) &&
+      Array.isArray(item.outcomes) && item.outcomes.length >= D.assessmentOutcomes.min && item.outcomes.length <= D.assessmentOutcomes.max &&
+      item.outcomes.every(o => exact(o, 'id,text') && outcomeId(o.id) && isText(o.text, K.outcomeChars)) &&
+      new Set(item.outcomes.map(o => (o as { id: string }).id)).size === item.outcomes.length &&
+      isText(a.courseTitle, K.courseTitleChars) && isText(a.audience, K.audienceChars) &&
+      exact(a.runningCase, 'about,figures,name') && isText(a.runningCase.name, K.caseNameChars) && isText(a.runningCase.about, K.caseAboutChars) &&
+      Array.isArray(a.runningCase.figures) && a.runningCase.figures.length <= K.caseFigures &&
+      a.runningCase.figures.every(f => exact(f, 'label,value') && isText(f.label, K.figureLabelChars) && isText(f.value, K.figureValueChars)) &&
+      Array.isArray(a.lessons) && a.lessons.length >= 1 && a.lessons.length <= B.lessons &&
+      a.lessons.every(l => exact(l, 'id,outcomes,text,title') && typeof l.id === 'string' && /^l[1-9][0-9]?$/.test(l.id) && isText(l.title, K.titleChars) &&
+        Array.isArray(l.outcomes) && l.outcomes.length >= D.lessonOutcomes.min && l.outcomes.length <= D.lessonOutcomes.max && l.outcomes.every(outcomeId) &&
+        new Set(l.outcomes).size === l.outcomes.length && isText(l.text, B.lessonTextChars))
+    if (!('assessment' in value)) fail('assessment', 'A course assessment needs its item: the item of the design, the running case and the kept lessons it is set on.')
+    else if (!ok) fail('assessment', 'The assessment part needs exactly courseTitle, audience, item (id, kind, title, outcomes), runningCase and lessons (each an id, a title, the outcomes it serves and its text), each within its limit.')
+    else {
+      // The item is consistent with itself (a brief that can never give a passing item is refused here).
+      const lessons = a.lessons as { id: string; outcomes: string[]; text: string }[]
+      const proven = (item.outcomes as { id: string }[]).map(o => o.id)
+      const numbers = lessons.map(l => Number(l.id.slice(1)))
+      if (numbers.some((n, i) => i > 0 && n <= numbers[i - 1])) fail('assessment', 'The lessons must stand in the course\'s order, each once.')
+      if (lessons.reduce((n, l) => n + l.text.length, 0) > B.lessonsTextChars) fail('assessment', `The lessons' texts together must be at most ${B.lessonsTextChars} characters.`)
+      const idle = lessons.find(l => !l.outcomes.some(o => proven.indexOf(o) >= 0))
+      if (idle) fail('assessment', `Lesson ${idle.id} serves no outcome this item proves.`)
+      const bare = proven.find(o => !lessons.some(l => l.outcomes.indexOf(o) >= 0))
+      if (bare) fail('assessment', `No lesson given serves outcome ${bare}, which the item proves.`)
+    }
+    if ('avoidTitles' in value) fail('avoidTitles', 'A course assessment takes no titles to avoid: its title is the design\'s.')
+    if ('source' in value) fail('source', 'A course assessment takes no source note: it is set on its kept lessons.')
+    if ('relatedNotes' in value) fail('relatedNotes', 'A course assessment takes no related notes: it holds no link.')
   }
 
   if (oneOf(CONTENT_TYPES, value.contentType) && oneOf(SUBJECT_KEYS, value.subject)) {

@@ -30,10 +30,11 @@ const part = (text: string, heading: string) => { const from = text.indexOf(`\n$
 
 describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
+  // B3b: the course-assessment blueprint moves the fingerprint, so the three ids and versions change; no other character does.
   it.each<[string, CompiledPrompt, string]>([
-    ['course-design', DESIGN, '3054b2335c6a0649/5db650e6d6835cfa'],
-    ['course-lesson', LESSON, '3beddc898667e971/8190355ea7b879b5'],
-    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/37082b6b9282712c'],
+    ['course-design', DESIGN, '645606eb4d3837af/a359e6455163504e'],
+    ['course-lesson', LESSON, 'd418e6047b08d9f6/974321efff151fb9'],
+    ['course-lesson (no sources)', NO_SOURCES, '70965746185c3a6f/f3fdd4981a02fd89'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
