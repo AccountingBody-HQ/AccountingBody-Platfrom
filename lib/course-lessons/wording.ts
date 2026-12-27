@@ -32,7 +32,7 @@ export const LESSONS_WORDING = {
   clearCount: 'The number of written lessons changed since this page was loaded. Nothing was taken away. Reload the page and try again.',
   lessonNotFound: 'That lesson is not written yet.',
   // ML1: the date a tax lesson states is the newest "read on" date of the course's sources, never the day of the press.
-  noDatedSource: 'This is a tax course, and each of its lessons states the date its rates and rules were read on: the newest “read on” date of the course’s sources. The course has no source with a note to take that date from. Nothing was started and nothing was spent. Add a source with a note (stage 2), then write the lesson.',
+  noDatedSource: 'This is a tax course, and each of its lessons states the date its rates and rules were read on: the newest “read on” date of the course’s sources. The course has no source with a note whose “read on” date is today or earlier to take that date from. Nothing was started and nothing was spent. Add a source with a note (stage 2), then write the lesson.',
 
   // ── The screen ─────────────────────────────────────────────────────────────
   stageTitle: '4. The lessons',
@@ -41,9 +41,14 @@ export const LESSONS_WORDING = {
   courseSpent: (most: number) => `The lessons of this design have used their ${most} requests to the platform’s AI, so it will not be asked for another lesson. Every lesson already written is kept. To write the rest, press “Show the prompt for this lesson”, run it in an outside AI and paste its answer, which costs nothing here.`,
   frozenNote: 'While this course holds written lessons, its plan and its approved design stand still. To change either, take the lessons away first.',
   waitForDesign: 'Approve a design (stage 3) to write the lessons.',
+  // MM1: a paid answer whose cost could not be added to the record (reported to the error service too).
+  costMissing: 'What at least one AI request for these lessons cost could not be added to the course’s costs, so the cost shown for this course is too low. It was reported; the request’s tokens are kept in its record.',
+  requestsUsed: (used: number, most: number) => `Requests to the platform’s AI used for the lessons of this design: ${used} of ${most}.`,
+  // MM1: a PASTED answer came back to a record that was closed meanwhile.
+  pasteLost: 'This pasted answer was not kept: while it was being checked, the lesson was cancelled, replaced or taken on by another press. The platform’s AI was not asked and nothing was spent. Reload the page to see where the lesson stands.',
   // M64: said before the press, on a tax course.
-  taxDate: (day: string) => `Tax course: the next lesson will say that its rates and rules are as at ${day} — the newest “read on” date of the course’s sources (stage 2).`,
-  noDatedSourceNote: 'This is a tax course, and each of its lessons states the date its rates and rules were read on: the newest “read on” date of the course’s sources. The course has no source with a note to take that date from, so no lesson can be written yet. Add a source with a note (stage 2).',
+  taxDate: (day: string, partMade: boolean) => (partMade ? `Tax course: the lesson being written says that its rates and rules are as at ${day} — the date fixed when it was started.` : `Tax course: the next lesson will say that its rates and rules are as at ${day} — the newest “read on” date of the course’s sources (stage 2).`),
+  noDatedSourceNote: 'This is a tax course, and each of its lessons states the date its rates and rules were read on: the newest “read on” date of the course’s sources. The course has no source with a note whose “read on” date is today or earlier to take that date from, so no lesson can be written yet. Add a source with a note (stage 2).',
   // ML1: said BEFORE the press that closes it.
   staleMaking: (cost: string) => `A lesson was part made, but it can no longer be continued: the lesson before it, the course’s sources or the approved design changed after it was started. It is closed when you next write a lesson; no written lesson is changed. What it has cost so far (${cost}) stays in the course’s costs.`,
   discardWaits: 'While a lesson is part made, a written lesson cannot be taken away or written again. Continue that lesson or cancel it first.',

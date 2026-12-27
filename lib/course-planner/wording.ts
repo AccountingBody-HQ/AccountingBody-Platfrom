@@ -55,6 +55,12 @@ export const PLANNER_WORDING = {
   cutOff: 'The making was stopped at its first step, the frame of the course: the AI’s answer was too long for its room twice. No design was saved. Choose a smaller size or shorten the plan’s texts, then start the design again; or show the prompt for this step and use an outside AI.',
   stepBusy: 'This design is busy: a step is being made, or one ended without finishing. Nothing was asked or kept by this press. Wait until the step ends — six minutes at the most — then continue the design.',
   makingLost: 'This step was not kept: while it was being made, the design was cancelled, replaced or taken on by another press. If the platform’s AI answered, what that answer cost is in the design’s record. Reload the page to see where the design stands.',
+  // MM1: a paid answer whose cost could not be added to the record (reported to the error service too).
+  costMissing: 'What at least one AI request for this design cost could not be added to its record, so the cost kept for this course is too low. It was reported; the request’s tokens are kept in the record.',
+  // MM1: every making of one plan together.
+  planSpent: (most: number) => `The platform’s AI will not be asked again for a design of this plan: the designs made of it have together used their ${most} requests (three designs’ worth). The steps already made are kept. To go on, press “Show the prompt for this step”, run it in an outside AI and paste its answer, which costs nothing here — or change the plan, which starts a new count.`,
+  // MM1: a PASTED answer came back to a record that was closed meanwhile.
+  pasteLost: 'This pasted answer was not kept: while it was being checked, the design was cancelled, replaced or taken on by another press. The platform’s AI was not asked and nothing was spent. Reload the page to see where the design stands.',
   // M64: the record was closed or taken over BEFORE the AI was asked.
   makingGone: 'This design is no longer being made by this press: it was cancelled, replaced or taken on by another press before the platform’s AI was asked. Nothing was asked and nothing was spent. Reload the page to see where the design stands.',
   // M64: no key is set, so trying again cannot help.

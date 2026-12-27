@@ -18,6 +18,8 @@ export const MAKING_LIMITS = {
   tries: 3,
   /** The whole making asks the AI at most this many times. */
   requests: 30,
+  /** MM1: ALL the makings of one plan (the same prompt text: the same plan and sources) ask the AI at most this many times together — three designs' worth. A changed plan is another text and starts its own count. */
+  requestsEachPlan: 90,
   /** After the joined design was refused for its lessons this many times, the platform's AI is not asked for them again: the design waits for a paste. */
   joins: 2,
   /** An answer cut off by its room is asked again once, more briefly; after a second one the platform's AI is not asked for that step. */
@@ -52,6 +54,8 @@ export interface Making {
   joins: number
   cut: number
   outside: number
+  /** MM1: how many answers' costs could NOT be added to the record (each was reported): the record's cost is too low by them. */
+  unpaid?: number
 }
 
 export type Due =
@@ -87,8 +91,19 @@ export function readMaking(steps: unknown): Making | null {
   if (!Array.isArray(m.lessons) || !Array.isArray(m.problems) || !m.problems.every(p => typeof p === 'string')) return null
   if (m.frame !== null && !isRecord(m.frame)) return null
   if (m.version !== null && !count(m.version)) return null
+  if (m.unpaid !== undefined && !count(m.unpaid)) return null
   // A record made before these three were kept reads as none of each.
   return { ...(m as unknown as Making), joins: count(m.joins) ? m.joins : 0, cut: count(m.cut) ? m.cut : 0, outside: count(m.outside) ? m.outside : 0 }
+}
+
+/** MM1: the cost of the answer just counted could not be added to the record. */
+export function unpaid(m: Making): Making {
+  return { ...m, unpaid: (m.unpaid ?? 0) + 1 }
+}
+
+/** MM1: how often the platform's AI was asked by the makings of ONE prompt text (a plan and its sources), over every making of the course. */
+export function planRequests(makings: readonly Making[], promptSha: string): number {
+  return makings.reduce((n, m) => n + (m.promptSha === promptSha ? m.requests : 0), 0)
 }
 
 /** True while the plan and its sources still compile to the prompt this making was started with. */

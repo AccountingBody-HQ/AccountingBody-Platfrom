@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 // The lessons tool (the lessons release, B3): the brief of a lesson, its making and the handler, on the planner's
-// in-memory database, which plays the functions of migrations/0063 and refuses what they refuse.
+// in-memory database, which plays the functions of migrations/0063 and 0064 and refuses what they refuse.
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { compilePrompt, isCompiled, type CompiledPrompt, type LessonOutput } from '@/lib/content-engine'
@@ -15,14 +15,14 @@ import { designBriefOf, parsePlanChoices, type PlanChoices } from '@/lib/course-
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { earlierSummaryOf, lessonBriefOf, lessonItemOf, needsDate, readDesign, type ApprovedDesign } from './brief'
 import { CUT_OFF_PROBLEM, LESSON_MAKING_LIMITS, requestsCounted, cutOff, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, type LessonMaking } from './making'
-import { isDay, londonDay, taxDateOf } from './brief'
+import { isDay, londonDay, notAfter, taxDateOf } from './brief'
 import { LESSONS_WORDING as W } from './wording'
 
-const state = vi.hoisted(() => ({ signedIn: true, db: null as unknown, aiCalls: [] as { messages: { content: string }[]; max_tokens: number }[], aiAnswers: [] as string[], aiFails: false, stops: [] as string[], onAi: null as null | (() => void) }))
+const state = vi.hoisted(() => ({ signedIn: true, db: null as unknown, aiCalls: [] as { messages: { content: string }[]; max_tokens: number }[], aiAnswers: [] as string[], aiFails: false, reports: [] as unknown[][], stops: [] as string[], onAi: null as null | (() => void) }))
 vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown) => fn, revalidateTag: () => {} }))
 vi.mock('@/lib/admin-auth', () => ({ isAuthenticated: async () => state.signedIn, signedOutResponse: () => NextResponse.json({ error: 'Signed out' }, { status: 401 }) }))
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => plannerClient(state.db as PlannerDb) }))
-vi.mock('@/lib/report-error', () => ({ reportServerError: () => {} }))
+vi.mock('@/lib/report-error', () => ({ reportServerError: (...a: unknown[]) => { state.reports.push(a) } }))
 vi.mock('@/lib/subjects', async () => {
   const rules = await import('@/lib/subjects-rules')
   return { readSubjects: async () => rules.sortSubjects(rules.BUILT_IN_SUBJECTS) }
@@ -586,7 +586,8 @@ describe('M64: the cost of a making is a sum kept by the database, and one lesso
     expect([other.error, closed.error]).toEqual([null, null])
     const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
     // Two presses in the same moment: the one the database refuses is told what the first would be told.
-    expect(route).toContain("if (inserted.error && errorCode(inserted.error) === '23505') throw new Refusal(409, W.makingExists)")
+    expect(route).toContain("if (inserted.error && errorCode(inserted.error) === '23505') {")
+    expect(route).toContain("throw new Refusal(409, W.makingExists, other ? { job: other.id, key: other.making.key } : undefined)")
   })
 
   it('migration 0064 is the file that was proven: its fingerprint, its guards, and no write of a row', () => {
@@ -614,7 +615,8 @@ describe('M64 part 3: the forgiveness is the course\'s, sentences say what happe
     const stopped = await post({ action: 'step', job })
     expect([stopped.status, stopped.json.error, state.aiCalls.length]).toEqual([422, W.waitsCourse(most), 0])
     const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
-    expect(route).toContain('requestsCounted(jobs.map(j => readLessonMaking(j.steps)).filter((m): m is LessonMaking => m !== null && m.version === version))')
+    expect(route).toContain('const makingsOf = (jobs: readonly Row[], version: number): LessonMaking[] => jobs.map(j => readLessonMaking(j.steps)).filter((m): m is LessonMaking => m !== null && m.version === version)')
+    expect(route).toContain('const requestsOf = (jobs: readonly Row[], version: number): number => requestsCounted(makingsOf(jobs, version))')
   })
 
   it('a start at the ceiling is still taken (a pasted answer needs a making), and its reply says the platform\'s AI has no request left', async () => {
@@ -671,5 +673,111 @@ describe('M64 part 3: the forgiveness is the course\'s, sentences say what happe
       expect(AI_TIMEOUT_MS / 1000).toBeLessThan(seconds)
       expect(seconds).toBeLessThan(CLAIM_SECONDS)
     }
+  })
+})
+
+describe('MM1 part 1: a cost that could not be added is seen, the count is the database\'s, and each refusal says what happened', () => {
+  it('a cost that could not be added is REPORTED, kept in the making and said in the state — never only a log line', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    state.reports = []
+    const calm = (await state_()).json
+    expect([calm.costMissing, calm.used, calm.limit]).toEqual([false, 0, TOTAL * LESSON_MAKING_LIMITS.requestsEachLesson])
+    db.rpcErrors.job_cost_add = 'XX000'
+    state.aiAnswers = ['{}']
+    const r = await post({ action: 'step', job })
+    db.rpcErrors = {}
+    expect([r.status, r.json.retry, row.cost_micros ?? 0, makingOf(row).requests, makingOf(row).unpaid]).toEqual([200, true, 0, 1, 1])
+    expect(state.reports).toEqual([['course lessons cost not added', expect.any(Error), { area: 'admin', code: 'add-failed' }]])
+    const after = (await state_()).json
+    expect([after.costMissing, after.used]).toEqual([true, 1])
+    // The next answer's cost IS added: the making still says one was missed.
+    state.aiAnswers = ['{}']
+    await post({ action: 'step', job })
+    expect([row.cost_micros, makingOf(row).unpaid, state.reports.length]).toEqual([costMicros(1000, 500), 1, 1])
+    expect(W.costMissing).toBe('What at least one AI request for these lessons cost could not be added to the course’s costs, so the cost shown for this course is too low. It was reported; the request’s tokens are kept in its record.')
+    expect(readLessonMaking([{ ...makingOf(row), unpaid: -1 }])).toBe(null)
+  })
+
+  it('a record that is gone when the cost is added is reported with its own word', async () => {
+    await approve()
+    const job = await start('l1')
+    state.reports = []
+    state.aiAnswers = ['{}']
+    // The record is deleted while the AI answers (the course was deleted meanwhile).
+    state.onAi = () => { db.tables.production_jobs = db.tables.production_jobs.filter(j => j.id !== job) }
+    await post({ action: 'step', job })
+    state.onAi = null
+    expect(state.reports).toEqual([['course lessons cost not added', expect.any(Error), { area: 'admin', code: 'no-record' }]])
+  })
+
+  it('the requests of a course are counted over EVERY making, however many there are', async () => {
+    await approve()
+    const most = TOTAL * LESSON_MAKING_LIMITS.requestsEachLesson
+    // 1,200 cancelled makings, the OLDEST of them holding the whole ceiling: a count over the newest 500 rows would miss it.
+    for (let i = 0; i < 1200; i++) (db.tables.production_jobs ??= []).push({ id: `old-${i}`, kind: 'course-lesson', state: 'cancelled', subject_kind: 'course', subject_id: courseId, steps: [{ ...newLessonMaking('l1', 1, 'x', null, []), requests: i === 0 ? most : 0 }], error_code: 'cancelled', created_at: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString() })
+    const s = (await state_()).json
+    expect([s.spent, s.used]).toEqual([true, most])
+    const job = await start('l1')
+    const stopped = await post({ action: 'step', job })
+    expect([stopped.status, stopped.json.error, state.aiCalls.length]).toEqual([422, W.waitsCourse(most), 0])
+  })
+
+  it('a start the database refuses names the making that runs, as the first press\'s refusal does', async () => {
+    await approve()
+    const first = await start('l1')
+    // The other press's making appears between this press's reading and its insert: the index refuses the insert.
+    const hidden = jobs().find(j => j.id === first) as Row
+    hidden.state = 'paused-for-the-test'
+    db.onWrite = (mode, table) => { if (mode === 'insert' && table === 'production_jobs') hidden.state = 'running' }
+    const second = await post({ action: 'start', key: 'l1' })
+    db.onWrite = undefined
+    expect([second.status, second.json.error, second.json.job, second.json.key]).toEqual([409, W.makingExists, first, 'l1'])
+    expect(jobs().filter(j => j.state === 'running').length).toBe(1)
+  })
+
+  it('a record closed between the reading and the claim is said as OVER, not as busy; a claim another press holds is still busy', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    const jobsUpdate = (then: () => void) => { db.onWrite = (mode, table) => { if (mode === 'update' && table === 'production_jobs') { db.onWrite = undefined; then() } } }
+    // Closed just before the claim's write.
+    jobsUpdate(() => { row.state = 'cancelled'; row.error_code = 'cancelled' })
+    const over = await post({ action: 'step', job })
+    expect([over.status, over.json.error, state.aiCalls.length]).toEqual([409, W.makingOver, 0])
+    // Taken by another press just before the claim's write: busy.
+    row.state = 'running'; row.error_code = 'turn.0'
+    jobsUpdate(() => { row.error_code = `busy.0.${Math.floor(Date.now() / 1000)}` })
+    const busy = await post({ action: 'step', job })
+    expect([busy.status, busy.json.error, state.aiCalls.length]).toEqual([409, W.stepBusy, 0])
+  })
+
+  it('a PASTED answer that comes back to a closed record is told so in its own words: nothing was asked of the platform\'s AI', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    let n = 0
+    // The claim's write goes through; the record is closed before the keep.
+    db.onWrite = (mode, table) => { if (mode === 'update' && table === 'production_jobs') { n += 1; if (n === 2) { db.onWrite = undefined; row.state = 'cancelled'; row.error_code = 'cancelled' } } }
+    const r = await post({ action: 'answer', job, text: '{}' })
+    db.onWrite = undefined
+    expect([r.status, r.json.error, state.aiCalls.length, row.cost_micros ?? 0]).toEqual([409, W.pasteLost, 0, 0])
+    expect(W.pasteLost).toBe('This pasted answer was not kept: while it was being checked, the lesson was cancelled, replaced or taken on by another press. The platform’s AI was not asked and nothing was spent. Reload the page to see where the lesson stands.')
+  })
+})
+
+describe('MM1 part 3: a source dated after today is no source of a lesson', () => {
+  it('such a source is left out before the marks are given, so it is neither dated by nor handed to the model', () => {
+    const src = (readOn: string, title: string) => ({ readOn, title })
+    expect(notAfter([src('2026-04-06', 'a'), src('2031-01-01', 'b'), src('2026-12-27', 'c'), src('not a date', 'd')], '2026-12-27').map(s => s.title)).toEqual(['a', 'c', 'd'])
+    const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
+    expect(route).toContain("const marked = (sources: readonly SourceView[]): SourceView[] => notAfter(sources, londonDay()).filter(s => typeof s.note === 'string' && s.note.trim() !== '').slice(0, PLAN_LIMITS.sources)")
+  })
+  it('the sentences for a tax course with no date say the true case, and the date line says whose date it is', () => {
+    expect(W.noDatedSource).toContain('The course has no source with a note whose “read on” date is today or earlier to take that date from.')
+    expect(W.noDatedSourceNote).toContain('The course has no source with a note whose “read on” date is today or earlier to take that date from, so no lesson can be written yet.')
+    expect(W.taxDate('30 November 2026', false)).toBe('Tax course: the next lesson will say that its rates and rules are as at 30 November 2026 — the newest “read on” date of the course’s sources (stage 2).')
+    expect(W.taxDate('30 November 2026', true)).toBe('Tax course: the lesson being written says that its rates and rules are as at 30 November 2026 — the date fixed when it was started.')
   })
 })

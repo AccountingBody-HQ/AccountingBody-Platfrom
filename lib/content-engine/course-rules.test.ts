@@ -32,8 +32,8 @@ describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
     ['course-design', DESIGN, '3054b2335c6a0649/5db650e6d6835cfa'],
-    ['course-lesson', LESSON, '3beddc898667e971/da0539451afe5980'],
-    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/9737d5aa2d5ba29b'],
+    ['course-lesson', LESSON, '3beddc898667e971/8190355ea7b879b5'],
+    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/37082b6b9282712c'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
@@ -332,7 +332,7 @@ describe('course lesson gate: the tightened rules', () => {
     expect(LESSON.text).toContain('In "sources-used" write each source\'s id and what the lesson took from it, never its title, its publisher or the name of any organisation: the id is enough.')
     expect(LESSON.text).toContain('naming no title, publisher or organisation')
     expect(NO_SOURCES.text).not.toContain('In "sources-used" write')
-    // The design's prompt and every Content Studio prompt are untouched: only the lesson's own lines moved (the pins above).
+    // The design's prompt and every Content Studio prompt are untouched: in B3 only the lesson's own lines moved; M64's tier line moved the design's text too (the pins above).
     expect(DESIGN.text).not.toContain('1,200 characters (about 180 words)')
   })
 
@@ -953,7 +953,7 @@ describe('ML1: the lesson prompt says what a model could not know', () => {
   it('accuracy rule 1 names the three clashes and says which side wins', () => {
     for (const compiled of [LESSON, NO_SOURCES]) {
       const rule = compiled.text.slice(compiled.text.indexOf('1. COURSE comes first.'), compiled.text.indexOf('\n2. '))
-      for (const part of ['(a) the figures of an example are the lesson\'s own', 'every rate, threshold and date of law is a source\'s', '(b) where the difficulty text asks for several worked examples or scenarios, this lesson has ONE worked example', '(c) where the subject rules ask that every rate carry a caveat — "the tax year stated in your study materials", or that a figure is "illustrative" and must be verified — do NOT write either caveat in a lesson']) expect([part, rule.includes(part)]).toEqual([part, true])
+      for (const part of ['(a) the figures of an example are the lesson\'s own', 'every rate, threshold and date of law is a source\'s', '(b) where the difficulty text asks for several worked examples or scenarios, this lesson has ONE worked example', '(c) where the subject rules ask for a caveat about a rate, a threshold or the tax year, in ANY wording']) expect([part, rule.includes(part)]).toEqual([part, true])
     }
   })
 
@@ -963,8 +963,8 @@ describe('ML1: the lesson prompt says what a model could not know', () => {
 })
 
 describe('M64 part 3: the lesson prompt says one thing about tax caveats, the summary and the level', () => {
-  it('rule 1 (c) names BOTH caveats the subject rules ask for and says which rule wins in a lesson', () => {
-    expect(LESSON.text).toContain('(c) where the subject rules ask that every rate carry a caveat — "the tax year stated in your study materials", or that a figure is "illustrative" and must be verified — do NOT write either caveat in a lesson, even where the subject rules call it non-negotiable:')
+  it('rule 1 (c) covers EVERY caveat about rates or the tax year the subject rules ask for, in any wording, and says which rule wins in a lesson', () => {
+    expect(LESSON.text).toContain('(c) where the subject rules ask for a caveat about a rate, a threshold or the tax year, in ANY wording — "the tax year stated in your study materials", "state the assumed tax year", "subject to annual change", "rates change", or that a figure is "illustrative" and must be verified — write NO such caveat in a lesson and name no assumed tax year, even where the subject rules call it non-negotiable:')
   })
   it('the takeaway is asked for in the summary SECTION, apart from the answer\'s short summary field', () => {
     expect(LESSON.text).toContain('In the "summary" SECTION\'s takeaway (not the answer\'s short "summary" field), put first,')

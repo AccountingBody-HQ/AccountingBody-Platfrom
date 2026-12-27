@@ -16,6 +16,7 @@ import { MAX_ANSWER_CHARS, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-
 import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
+import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import {
   MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changedOne, claim, costMicros, courseIdOf, db, guarded, idleMarker, markerOf, onlyFields, readBody, readPlanned, release, reply, usable,
@@ -23,8 +24,8 @@ import {
 } from '@/lib/course-planner/http'
 import { PLAN_LIMITS } from '@/lib/course-planner/plan'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
-import { briefSha, earlierSummaryOf, lessonBriefOf, lessonItemOf, lessonNumber, lessonPreview, lessonWords, londonDay, needsDate, readDesign, taxDateOf, type ApprovedDesign } from './brief'
-import { LESSON_MAKING_LIMITS, answered, counted, requestsCounted, cutOff, isCurrentLesson, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, unanswered, uncounted, type LessonMaking, type LessonSpent } from './making'
+import { briefSha, earlierSummaryOf, lessonBriefOf, lessonItemOf, lessonNumber, lessonPreview, lessonWords, londonDay, needsDate, notAfter, readDesign, taxDateOf, type ApprovedDesign } from './brief'
+import { LESSON_MAKING_LIMITS, answered, counted, requestsCounted, cutOff, isCurrentLesson, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, unanswered, unpaid, uncounted, type LessonMaking, type LessonSpent } from './making'
 import { LESSONS_WORDING as W } from './wording'
 
 /** The answer room of one lesson (700 to 2,200 words as blocks in JSON). */
@@ -68,8 +69,8 @@ async function readCourse(courseId: string): Promise<Course> {
   return { planned, design, written }
 }
 
-/** The kept sources that carry a note, in the order they were added: the place of each is its mark (s1, s2, …). */
-const marked = (sources: readonly SourceView[]): SourceView[] => sources.filter(s => typeof s.note === 'string' && s.note.trim() !== '').slice(0, PLAN_LIMITS.sources)
+/** The kept sources that carry a note, in the order they were added: the place of each is its mark (s1, s2, …). MM1: a source dated after today is none of them. */
+const marked = (sources: readonly SourceView[]): SourceView[] => notAfter(sources, londonDay()).filter(s => typeof s.note === 'string' && s.note.trim() !== '').slice(0, PLAN_LIMITS.sources)
 
 const keptOf = (sources: readonly SourceView[]): KeptSource[] =>
   sources.map((s, i) => ({ id: `s${i + 1}`, title: s.title, publisher: s.publisher && s.publisher.trim() !== '' ? s.publisher : 'Publisher not recorded', readOn: s.readOn, passage: s.note as string }))
@@ -108,13 +109,20 @@ function jobOf(row: Row | null | undefined): Job | null {
   return row && making ? { id: String(row.id), state: String(row.state), making, marker: typeof row.error_code === 'string' ? row.error_code : '' } : null
 }
 
+/** EVERY making of the course's lessons, newest first, read in pages (MM1: the count over them is not cut at a number of rows). */
 async function jobsOf(courseId: string): Promise<Row[]> {
-  return rows(db().from('production_jobs').select(`${JOB_COLUMNS}, created_at`).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).order('created_at', { ascending: false }).limit(500), 'makings')
+  const all: Row[] = []
+  for (let from = 0; ; from += JOBS_PAGE) {
+    const page = await rows(db().from('production_jobs').select(`${JOB_COLUMNS}, created_at`).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, from + JOBS_PAGE - 1), 'makings')
+    all.push(...page)
+    if (page.length < JOBS_PAGE) return all
+  }
 }
+const JOBS_PAGE = 500
 
 /** How often the platform's AI was asked for the lessons of this design version, over every making of the course. */
-const requestsOf = (jobs: readonly Row[], version: number): number =>
-  requestsCounted(jobs.map(j => readLessonMaking(j.steps)).filter((m): m is LessonMaking => m !== null && m.version === version))
+const makingsOf = (jobs: readonly Row[], version: number): LessonMaking[] => jobs.map(j => readLessonMaking(j.steps)).filter((m): m is LessonMaking => m !== null && m.version === version)
+const requestsOf = (jobs: readonly Row[], version: number): number => requestsCounted(makingsOf(jobs, version))
 
 async function readJob(courseId: string, jobId: string): Promise<Job> {
   const found = await rows(db().from('production_jobs').select(JOB_COLUMNS).eq('id', jobId).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).limit(1), 'making')
@@ -128,22 +136,27 @@ async function cancelMaking(jobId: string): Promise<void> {
   await changedOne(db().from('production_jobs').update({ state: 'cancelled', finished_at: new Date().toISOString(), error_code: 'cancelled' }).eq('id', jobId).eq('state', 'running').select('id'), 'the lesson making was not cancelled')
 }
 
-/** M64: what a request cost is ADDED to its record in the database the moment the answer is back — never a total written later. A lost claim, a refused save or a call that dies after this line cannot lose it, and no later write can overwrite it. */
-async function paidFor(job: Job, micros: number): Promise<void> {
-  if (micros <= 0) return
+/** M64: what a request cost is ADDED to its record in the database the moment the answer is back — never a total written later. MM1: false when it could NOT be added — reported, and the making then says so (`unpaid`). A lost claim, a refused save or a call that dies after this line cannot lose it, and no later write can overwrite it. */
+async function paidFor(job: Job, micros: number): Promise<boolean> {
+  if (micros <= 0) return true
   try {
-    // The function answers false when the record itself is gone (the course was deleted meanwhile): said in the log.
-    if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) === false) console.error('course lessons: a paid request was not added to its record', 'no record')
+    // The function answers false when the record itself is gone (the course was deleted meanwhile).
+    if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) !== false) return true
+    console.error('course lessons: a paid request was not added to its record', 'no record')
+    reportServerError('course lessons cost not added', new Error('course lessons cost not added'), { area: 'admin', code: 'no-record' })
   } catch {
     console.error('course lessons: a paid request was not added to its record', 'the add failed')
+    reportServerError('course lessons cost not added', new Error('course lessons cost not added'), { area: 'admin', code: 'add-failed' })
   }
+  return false
 }
 
 /** Keeps the making under the claim this call holds and gives the claim back. A record closed or taken over meanwhile is not written. M64: the cost is no part of this write (see `paidFor`). */
-async function keep(job: Job, mine: string, m: LessonMaking): Promise<void> {
+async function keep(job: Job, mine: string, m: LessonMaking, pasted = false): Promise<void> {
   const turn = (markerOf(mine) as { turn: number }).turn
   const kept = await changedOne(db().from('production_jobs').update({ steps: [m], error_code: idleMarker(turn + 1) }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the lesson making was not kept')
-  if (!kept) throw new Refusal(409, W.makingLost)
+  // MM1: a pasted answer asked nothing of the platform's AI, and its sentence says so.
+  if (!kept) throw new Refusal(409, pasted ? W.pasteLost : W.makingLost)
 }
 
 /** ML1: writes the making under the claim this call holds and KEEPS the claim: the request is counted before the AI is asked. A record closed or taken over meanwhile stops the call before anything is spent. */
@@ -162,6 +175,7 @@ async function claimLesson(job: Job): Promise<string> {
     return await claim(job)
   } catch (error) {
     if (error instanceof Refusal && error.error === PW.stepBusy) throw new Refusal(409, W.stepBusy)
+    if (error instanceof Refusal && error.error === PW.makingOver) throw new Refusal(409, W.makingOver)
     throw error
   }
 }
@@ -197,16 +211,18 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
           await keep(job, mine, uncounted(m))
           return reply({ state: 'running', key: m.key, error: W.aiNoKey }, 502)
         } else {
-          await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
+          const added = await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
           m = answered(m, answer.inputTokens ?? null, answer.outputTokens ?? null)
+          if (!added) m = unpaid(m)
           // Nothing came back at all: the request stays counted in the making, and is forgiven in the course's count (up to the limit).
           if (answer.inputTokens == null && answer.outputTokens == null) m = unanswered(m)
         }
         await keep(job, mine, m)
         return reply({ state: 'running', key: m.key, error: W.aiFailed }, 502)
       }
-      await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
+      const added = await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
       m = answered(m, answer.inputTokens, answer.outputTokens)
+      if (!added) m = unpaid(m)
       if (answer.stopReason === 'max_tokens') {
         m = cutOff(m)
         await keep(job, mine, m)
@@ -219,7 +235,7 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
     const errors = card.findings.filter(f => f.severity === 'error').map(f => f.message)
     if (errors.length || !card.output) {
       m = outside === null ? rejected(m, errors) : refusedPaste(m, errors)
-      await keep(job, mine, m)
+      await keep(job, mine, m, outside !== null)
       if (outside === null && m.tries >= LESSON_MAKING_LIMITS.tries) return reply({ state: 'waiting', key: m.key, error: W.waitsTries, problems: m.problems }, 422)
       return reply({ state: 'running', key: m.key, retry: true, problems: m.problems })
     }
@@ -233,7 +249,7 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
       id = await call('course_lesson_store', { p_course: courseId, p_version: c.design.version, p_key: m.key, p_item: item, p_cited: cited, p_job: job.id, p_claim: mine, p_steps: [{ ...m, tries: 0, problems: [] }], p_paid: 0 }, 'save a lesson', W.saveRefused)
     } catch (error) {
       // The answer passed but was not saved: what it cost already stands in the record, and the claim is given back below.
-      await keep(job, mine, m)
+      await keep(job, mine, m, outside !== null)
       throw error
     }
     return reply({ state: 'saved', key: m.key, item: id, number: lessonNumber(c.design, m.key), total: c.design.lessons.length, warnings: card.findings.filter(f => f.severity === 'warning').map(f => f.message).slice(0, 20), words: lessonWords(output.lesson.sections), score: card.score }, 201)
@@ -278,6 +294,9 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
         making: running && current ? { job: running.id, key: running.making.key, problems: running.making.problems, waits: spentCause(running.making, used, c.design.lessons.length) !== null, why: whyOf(spentCause(running.making, used, c.design.lessons.length), most) } : null,
         spent: used >= most,
         limit: most,
+        // MM1: the count the ceiling is held against, and whether a cost of these lessons could not be added.
+        used,
+        costMissing: makingsOf(jobs, c.design.version).some(m => (m.unpaid ?? 0) > 0),
         stale: running !== null && !current,
         // ML1: said on the page before the press that closes it, with what it has cost.
         staleCost: running !== null && !current ? formatUsd(costMicros(running.making.inputTokens, running.making.outputTokens) / 1000000) : '',
@@ -315,7 +334,11 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       }
       const inserted = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newLessonMaking(key, c.design.version, made.sha, made.date, made.sources)], error_code: idleMarker(0), started_at: new Date().toISOString() }).select('id').single()
       // M64: two presses in the same moment — the database takes one running making a course (the index of migration 0064).
-      if (inserted.error && errorCode(inserted.error) === '23505') throw new Refusal(409, W.makingExists)
+      if (inserted.error && errorCode(inserted.error) === '23505') {
+        // MM1: the other press's making is named, as in the refusal above, so the page can offer "Continue" at once.
+        const other = (await jobsOf(courseId)).map(jobOf).find(j => j !== null && j.state === 'running')
+        throw new Refusal(409, W.makingExists, other ? { job: other.id, key: other.making.key } : undefined)
+      }
       if (inserted.error || !inserted.data) {
         console.error('course lessons: the making was not started', inserted.error ? errorCode(inserted.error) : 'no row')
         throw new Refusal(500, W.somethingWrong)

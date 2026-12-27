@@ -20,6 +20,9 @@ export interface LessonsView {
   staleCost: string
   /** ML1: a tax course with no source to take its lessons' date from. */
   undated: boolean
+  /** MM1: requests used of `limit`; whether a cost of these lessons could not be added to the record. */
+  used: number
+  costMissing: boolean
   /** M64: the date the next lesson of a tax course will state, as words ("30 November 2026"); '' for any other course. */
   date: string
   estimates: { one: string; all: string; most: string }
@@ -63,7 +66,7 @@ export function lessonsOf(body: unknown): LessonsView | null {
   const estimates = isRecord(body.estimates) ? body.estimates : {}
   const making = isRecord(body.making) && text(body.making.job) !== '' ? { job: text(body.making.job), key: text(body.making.key), problems: texts(body.making.problems), waits: body.making.waits === true, why: text(body.making.why) } : null
   const lessons = records(body.lessons).map(l => ({ key: text(l.key), chapter: text(l.chapter), title: text(l.title), state: (l.state === 'written' || l.state === 'next' ? l.state : 'later') as LessonRow['state'], words: whole(l.words), score: whole(l.score) }))
-  return { version: body.version, chapters: records(body.chapters).map(c => ({ id: text(c.id), title: text(c.title) })), lessons, written: whole(body.written), making, spent: body.spent === true, limit: whole(body.limit), stale: body.stale === true, staleCost: text(body.staleCost), undated: body.undated === true, date: dayWords(text(body.date)), estimates: { one: text(estimates.one), all: text(estimates.all), most: text(estimates.most) } }
+  return { version: body.version, chapters: records(body.chapters).map(c => ({ id: text(c.id), title: text(c.title) })), lessons, written: whole(body.written), making, spent: body.spent === true, limit: whole(body.limit), stale: body.stale === true, staleCost: text(body.staleCost), undated: body.undated === true, used: whole(body.used), costMissing: body.costMissing === true, date: dayWords(text(body.date)), estimates: { one: text(estimates.one), all: text(estimates.all), most: text(estimates.most) } }
 }
 
 /** The lesson to write next (null when every one is written) and the last written one (null when none is). */
