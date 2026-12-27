@@ -24,7 +24,7 @@ import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
 import {
-  accepted, answered, counted, uncounted, causeOf, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, progressOf, promptOf, readMaking, redoOf, redone, redoneOutside, refusedPaste,
+  accepted, answered, counted, uncounted, causeOf, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, planRequests, progressOf, promptOf, readMaking, redoOf, redone, redoneOutside, refusedPaste, unpaid,
   rejected, spent, stepFaults, stepGateFaults, wordFaults, MAKING_LIMITS, type Making,
 } from './making'
 import { PLAN_LIMITS, choicesOfPlan, designBriefOf, isCourseSlug, parsePlanChoices, planBriefOf, slugOfTitle, type PlanChoices, type PlanSource } from './plan'
@@ -232,7 +232,7 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
         designs: designs.versions,
         design: designs.newest,
         // A design that is being made and can be continued (null when none is, or when the plan changed since).
-        making: running && isCurrent(running.making, compiled) ? { job: running.id, started: true, ...progressOf(running.making, compiled) } : null,
+        making: running && isCurrent(running.making, compiled) ? { job: running.id, started: true, ...progressOf(running.making, compiled), costMissing: (running.making.unpaid ?? 0) > 0 } : null,
         // True when a making of an EARLIER plan or of other sources still stands: it cannot be continued, and a new start closes it.
         stale: running !== null && !isCurrent(running.making, compiled),
         // True while the course holds written lessons: the plan and the approved design stand still (migration 0063).
@@ -431,6 +431,31 @@ async function runningJob(courseId: string): Promise<Job | null> {
   return jobOf((((rows.data ?? []) as Row[])[0]) ?? null)
 }
 
+/** MM1: EVERY design making of the course that can be read, in pages (the plan's ceiling is counted over them). */
+async function makingsOf(courseId: string): Promise<Making[]> {
+  const all: Making[] = []
+  for (let from = 0; ; from += 500) {
+    const page = checkRead(await db().from('production_jobs').select('id, steps').eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, from + 499), 'course planner: makings')
+    if (!page.ok) throw new Refusal(500, W.somethingWrong)
+    const rows = (page.data ?? []) as Row[]
+    for (const r of rows) { const m = readMaking(r.steps); if (m) all.push(m) }
+    if (rows.length < 500) return all
+  }
+}
+
+/** MM1: every RUNNING design record of the course, as rows — one the code cannot read is among them. */
+async function runningRows(courseId: string): Promise<Row[]> {
+  const rows = checkRead(await db().from('production_jobs').select(JOB_COLUMNS).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).eq('state', 'running').order('created_at', { ascending: false }), 'course planner: running makings')
+  if (!rows.ok) throw new Refusal(500, W.somethingWrong)
+  return (rows.data ?? []) as Row[]
+}
+
+/** MM1: closes a running record by its id, whatever it holds (a making is emptied; a record that cannot be read is closed as it is — it holds what it cost). */
+async function closeRow(row: Row): Promise<void> {
+  const m = readMaking(row.steps)
+  await changedOne(db().from('production_jobs').update({ ...(m ? { steps: [emptied(m)] } : {}), state: 'cancelled', finished_at: new Date().toISOString(), error_code: 'cancelled' }).eq('id', row.id).eq('state', 'running').select('id'), 'the making was not cancelled')
+}
+
 /** One row changed, or not: the answer of a write that names what it expects to find. */
 export async function changedOne(write: PromiseLike<{ data: unknown; error: unknown }>, what: string): Promise<boolean> {
   const { data, error } = await write
@@ -450,31 +475,39 @@ export async function claim(job: { id: string; marker: string }): Promise<string
   if (marker.busySince !== null && now - marker.busySince < CLAIM_SECONDS && marker.busySince - now <= CLAIM_SECONDS) throw new Refusal(409, W.stepBusy)
   const mine = `busy.${marker.turn}.${now}`
   const got = await changedOne(db().from('production_jobs').update({ error_code: mine }).eq('id', job.id).eq('state', 'running').eq('error_code', job.marker).select('id'), 'the making was not claimed')
-  if (!got) throw new Refusal(409, W.stepBusy)
+  if (!got) {
+    // MM1: not claimed — taken by another press (busy), or closed meanwhile (over): the record says which (a read that fails says busy, as before).
+    const now_ = await db().from('production_jobs').select('state').eq('id', job.id).maybeSingle()
+    throw new Refusal(409, !now_.error && (now_.data as Row | null)?.state !== 'running' ? W.makingOver : W.stepBusy)
+  }
   return mine
 }
 
 /**
  * Keeps the making under the claim this call holds and gives the claim back; with `end`, closes the record.
- * A record that was cancelled or replaced meanwhile is NOT written: the caller is told so (and that it was paid for).
+ * A record that was cancelled or replaced meanwhile is NOT written: the caller is told so (MM1: a pasted answer in its own words — nothing was asked).
  * M64: the cost is no part of this write (see `paidFor`).
  */
-async function keep(job: Job, mine: string, m: Making, end?: 'done' | 'failed'): Promise<void> {
+async function keep(job: Job, mine: string, m: Making, end?: 'done' | 'failed', paste = false): Promise<void> {
   const turn = (markerOf(mine) as { turn: number }).turn
   const change: Row = { steps: [end === 'failed' ? emptied(m) : m], error_code: end === 'done' ? null : end === 'failed' ? 'stopped' : idleMarker(turn + 1) }
   if (end) { change.state = end; change.finished_at = new Date().toISOString() }
   const kept = await changedOne(db().from('production_jobs').update(change).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the making was not kept')
-  if (!kept) throw new Refusal(409, W.makingLost)
+  if (!kept) throw new Refusal(409, paste ? W.pasteLost : W.makingLost)
 }
 
-/** M64: what a request cost is ADDED to its record in the database the moment the answer is back — never a total written later, so no later write can overwrite it and a lost claim cannot lose it. */
-async function paidFor(job: Job, micros: number): Promise<void> {
-  if (micros <= 0) return
+/** M64: what a request cost is ADDED to its record in the database the moment the answer is back — never a total written later, so no later write can overwrite it and a lost claim cannot lose it. MM1: false when it could NOT be added — reported, and the making then says so (`unpaid`). */
+async function paidFor(job: Job, micros: number): Promise<boolean> {
+  if (micros <= 0) return true
   try {
-    if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) === false) console.error('course planner: a paid request was not added to its record', 'no record')
+    if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) !== false) return true
+    console.error('course planner: a paid request was not added to its record', 'no record')
+    reportServerError('course planner cost not added', new Error('course planner cost not added'), { area: 'admin', code: 'no-record' })
   } catch {
     console.error('course planner: a paid request was not added to its record', 'the add failed')
+    reportServerError('course planner cost not added', new Error('course planner cost not added'), { area: 'admin', code: 'add-failed' })
   }
+  return false
 }
 
 /** ML1: writes the making under the claim this call holds and KEEPS the claim: a request is counted before the AI is asked. A record closed or taken over meanwhile stops the call before anything is spent. */
@@ -577,7 +610,7 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
       return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
     }
     const version = await call('course_design_save', { p_course: courseId, p_design: joined.value }, 'save a design')
-    // The design is saved. Closing the making's record (what it cost, and which prompt text made which version) is best effort.
+    // The design is saved. Closing the making's record (which prompt text made which version; its cost was added answer by answer) is best effort.
     try {
       await keep(job, mine, { ...m, version: typeof version === 'number' ? version : null }, 'done')
     } catch {
@@ -593,20 +626,27 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     text = outside
   } else {
     if (spent(m)) return outOfTries(job, mine, m, compiled)
+    // MM1: every making of this plan together (cancel-and-start-again is counted).
+    if (planRequests(await makingsOf(courseId), m.promptSha) >= MAKING_LIMITS.requestsEachPlan) {
+      await keep(job, mine, m)
+      return reply({ state: 'running', ...progressOf(m, compiled), error: W.planSpent(MAKING_LIMITS.requestsEachPlan), problems: m.problems }, 422)
+    }
     // ML1: the request is counted and written BEFORE it is made; the tokens and the cost follow the answer.
     const prompt = promptOf(m, compiled, due)
     m = counted(m)
     await hold(job, mine, m)
     const answer = await askAi(prompt, DESIGN_STEP_MAX_TOKENS)
     // M64: with or without a usable text, what the request cost is added now (an answer with no usage adds nothing).
-    if (!answer.ok ? !answer.noKey : true) await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
+    const added = !answer.ok && answer.noKey ? true : await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
     if (!answer.ok) {
       // No key: no request was made, so none is counted. Any other failure may have been paid for: an empty answer brings its tokens.
       m = answer.noKey ? uncounted(m) : answered(m, answer.inputTokens ?? null, answer.outputTokens ?? null)
+      if (!added) m = unpaid(m)
       await keep(job, mine, m)
       return reply({ state: 'running', ...progressOf(m, compiled), error: answer.noKey ? W.aiNoKey : W.aiFailedStep }, 502)
     }
     m = answered(m, answer.inputTokens, answer.outputTokens)
+    if (!added) m = unpaid(m)
     if (answer.stopReason === 'max_tokens') {
       // Cut off by its room: not a bad answer. Asked again once, more briefly; no try is spent.
       m = cutOff(m)
@@ -621,7 +661,7 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
   const other = outside === null ? null : otherStepOf(value, due)
   if (other) {
     // It is said to the person and NOT kept as a problem: the next prompt would show the model a mistake it did not make.
-    await keep(job, mine, m)
+    await keep(job, mine, m, undefined, true)
     return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: [other] })
   }
   let faults = due.kind === 'frame' ? frameFaults(value, compiled) : stepFaults(value, due.plan.steps[due.index], due.plan, m.lessons)
@@ -632,11 +672,11 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     // A pasted answer costs the platform nothing: it spends no try and never ends the making; the same step can be pasted again.
     m = outside === null ? rejected(m, faults) : refusedPaste(m, faults)
     if (outside === null && spent(m)) return outOfTries(job, mine, m, compiled)
-    await keep(job, mine, m)
+    await keep(job, mine, m, undefined, outside !== null)
     return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
   }
   m = accepted(m, due, value)
-  await keep(job, mine, m)
+  await keep(job, mine, m, undefined, outside !== null)
   return reply({ state: 'running', ...progressOf(m, compiled), retry: false })
 }
 
@@ -657,28 +697,40 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
     if (action === 'cancel') {
       // Cancelling needs no usable plan: the making of a plan that can no longer be used can still be closed.
       onlyFields(body, ['courseId', 'action', 'job'])
-      const job = await readJob(courseId, courseIdOf(body.job))
-      if (job.state !== 'running') throw new Refusal(409, W.makingOver)
-      await cancelMaking(job)
+      const id = courseIdOf(body.job)
+      // MM1: by its row — a running record the code cannot read is closed too (it said "over" and stayed running).
+      const row = (await runningRows(courseId)).find(r => r.id === id)
+      if (!row) throw new Refusal(409, W.makingOver)
+      await closeRow(row)
       return reply({ success: true })
     }
     const compiled = await compiledFor(p)
 
     if (action === 'start') {
-      onlyFields(body, ['courseId', 'action'], ['replace'])
+      onlyFields(body, ['courseId', 'action'], ['replace', 'job'])
       if (body.replace !== undefined && typeof body.replace !== 'boolean') throw bad()
+      // MM1: "Make a new design" over a part-made one names the making the question was asked about.
+      if (body.job !== undefined && body.replace !== true) throw bad()
+      const asked = body.job === undefined ? null : courseIdOf(body.job)
       // ML1: a design that could never be approved is not started (and not paid for) while the course holds written lessons.
       if (await holdsLessons(courseId)) throw new Refusal(409, W.newDesignFrozen)
-      // One making at a time. A part-made one is discarded only when the caller says so (the screen asks first);
-      // its record is closed as cancelled, never deleted: it holds what the making cost.
-      // A making of an EARLIER plan or of other sources can never be continued (its next step would stop it), so it
-      // is closed here without a word from the caller: there is nothing left to discard by mistake.
-      const running = await runningJob(courseId)
-      if (running && isCurrent(running.making, compiled) && body.replace !== true) throw new Refusal(409, W.makingExists)
-      if (running) await cancelMaking(running)
+      // One making at a time. A part-made one is discarded only when the caller says so (the screen asks first), and
+      // MM1: only the one the caller was asked about; its record is closed as cancelled, never deleted: it holds what the making cost.
+      // A making of an EARLIER plan or of other sources can never be continued (its next step would stop it), and
+      // MM1: a running record the code cannot read can never be continued either: each is closed here without a word
+      // from the caller — there is nothing left to discard by mistake, and the database keeps ONE running making.
+      for (const row of await runningRows(courseId)) {
+        const job = jobOf(row)
+        if (job && isCurrent(job.making, compiled) && (body.replace !== true || (asked !== null && asked !== job.id))) throw new Refusal(409, W.makingExists, { job: job.id })
+        await closeRow(row)
+      }
       const made = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newMaking(compiled)], error_code: idleMarker(0), started_at: new Date().toISOString() }).select('id').single()
       // M64: two presses in the same moment — the database takes one running making of a design a course (the index of migration 0064).
-      if (made.error && errorCode(made.error) === '23505') throw new Refusal(409, W.makingExists)
+      if (made.error && errorCode(made.error) === '23505') {
+        // MM1: the other press's making is named, so the page can offer to continue it at once.
+        const other = (await runningRows(courseId)).map(jobOf).find(j => j !== null)
+        throw new Refusal(409, W.makingExists, other ? { job: other.id } : {})
+      }
       if (made.error || !made.data) {
         console.error('course planner: the making was not started', made.error ? errorCode(made.error) : 'no row')
         throw new Refusal(500, W.somethingWrong)

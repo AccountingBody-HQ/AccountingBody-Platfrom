@@ -6,7 +6,7 @@ import { compilePrompt, isCompiled, planDesignSteps, type CompiledPrompt, type D
 import { sha16 } from '@/lib/content-engine/canonical'
 import { designOutput } from '@/lib/content-engine/fixtures/course'
 import { plannerClient, plannerDb, type PlannerDb, type Row } from './fixtures/fake-db'
-import { CUT_OFF_PROBLEM, MAKING_LIMITS, type Making } from './making'
+import { CUT_OFF_PROBLEM, MAKING_LIMITS, newMaking, readMaking, type Making } from './making'
 import { BUILT_IN_SUBJECTS, sortSubjects } from '@/lib/subjects-rules'
 import { levelOptions, subjectOptions } from '@/components/course-planner/planner-view'
 import { COURSE_SIZE_IDS } from '@/lib/content-engine'
@@ -498,7 +498,7 @@ describe('a design: made in steps that the server keeps', () => {
     state.aiAnswers = GOOD_ANSWERS()
     await step(job)
     const one = await send(handleCourses, 'GET', undefined, `?id=${courseId}`)
-    expect(one.json.making).toEqual({ job, started: true, done: 1, total: TOTAL })
+    expect(one.json.making).toEqual({ job, started: true, done: 1, total: TOTAL, costMissing: false })
     for (let i = 2; i <= TOTAL; i++) await step(job)
     expect((await step(job)).json).toMatchObject({ state: 'saved', version: 1 })
   })
@@ -593,7 +593,7 @@ describe('a design: made in steps that the server keeps', () => {
     const second = await start()
     await step(second)
     const refused = await send(handleDesign, 'POST', { courseId, action: 'start' })
-    expect([refused.status, refused.json]).toEqual([409, { error: W.makingExists }])
+    expect([refused.status, refused.json]).toEqual([409, { error: W.makingExists, job: second }])
     expect(jobs().map(j => j.state)).toEqual(['done', 'running'])
     expect((await send(handleDesign, 'POST', { courseId, action: 'start', replace: 'yes' })).status).toBe(400)
     const third = (await send(handleDesign, 'POST', { courseId, action: 'start', replace: true })).json.job as string
@@ -786,7 +786,7 @@ describe('a design: made in steps that the server keeps', () => {
     await step(first)
     expect((await send(handleCourses, 'GET', undefined, `?id=${courseId}`)).json).toMatchObject({ making: { job: first, done: 1 }, stale: false })
     // While the plan is unchanged a plain start is still refused: nothing is discarded without a word.
-    expect((await send(handleDesign, 'POST', { courseId, action: 'start' })).json).toEqual({ error: W.makingExists })
+    expect((await send(handleDesign, 'POST', { courseId, action: 'start' })).json).toEqual({ error: W.makingExists, job: first })
     await send(handleSources, 'POST', { courseId, title: 'One more source', publisher: 'A public body', note: 'Gathered after the design was paused.', address: 'https://example.org/later' })
     const opened = (await send(handleCourses, 'GET', undefined, `?id=${courseId}`)).json
     expect([opened.making, opened.stale]).toEqual([null, true])
@@ -1141,8 +1141,9 @@ describe('M64: the design step adds what each request cost and never writes a to
     expect(at).toBeGreaterThan(0)
     // Straight after the answer, before any check of it: the cost is added in the database.
     expect(route.slice(at, at + 600)).toContain('await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))')
+    expect(route.slice(at, at + 600)).toContain('const added = !answer.ok && answer.noKey ? true : await paidFor(job, ')
     expect((route.match(/await paidFor\(job, /g) ?? []).length).toBe(1)
-    expect(route).toContain("if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) === false) console.error('course planner: a paid request was not added to its record', 'no record')")
+    expect(route).toContain("    if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) !== false) return true\n    console.error('course planner: a paid request was not added to its record', 'no record')")
   })
 })
 
@@ -1152,7 +1153,7 @@ describe('M64 part 3: one design is made at a time, and a missing key is said as
     const [first, lesson, second, closed] = [await row('course-design'), await row('course-lesson'), await row('course-design'), await row('course-design', 'cancelled')]
     expect([first.error, lesson.error, second.data, second.error?.code, closed.error]).toEqual([null, null, null, '23505', null])
     const route = readFileSync(join(process.cwd(), 'lib/course-planner/http.ts'), 'utf8')
-    expect(route).toContain("      if (made.error && errorCode(made.error) === '23505') throw new Refusal(409, W.makingExists)\n      if (made.error || !made.data) {")
+    expect(route).toContain("      if (made.error && errorCode(made.error) === '23505') {")
   })
 
   it('a design step with no key says so and counts nothing', () => {
@@ -1162,5 +1163,85 @@ describe('M64 part 3: one design is made at a time, and a missing key is said as
     expect(W.makingGone).toContain('Nothing was asked and nothing was spent')
     expect(W.makingLost).not.toMatch(/has been paid for/)
     expect(W.cancelDesignAsk).toBe('Cancel this design? The steps already made are discarded, pasted answers too. What they cost stays in the record.')
+  })
+})
+
+describe('MM1 part 2: the design\'s money and its one making', () => {
+  const start = async (extra: Record<string, unknown> = {}) => send(handleDesign, 'POST', { courseId, action: 'start', ...extra })
+  const step = async (job: string) => send(handleDesign, 'POST', { courseId, action: 'step', job })
+  const rowOf = (job: string) => jobs().find(j => j.id === job) as Row
+  const old = (id: string, requests: number, state_ = 'cancelled', sha = sha16(COMPILED.text)) => ({ id, kind: 'course-design', state: state_, subject_kind: 'course', subject_id: courseId, steps: [{ ...newMaking(COMPILED), promptSha: sha, requests }], error_code: state_ === 'running' ? 'turn.0' : 'cancelled', cost_micros: 0, created_at: '2026-12-20T00:00:00Z' })
+
+  it('a cost that could not be added is REPORTED, kept in the making and carried by the course\'s state', async () => {
+    const job = (await start()).json.job as string
+    state.reports = []
+    db.rpcErrors.job_cost_add = 'XX000'
+    state.aiAnswers = ['{}']
+    const r = await step(job)
+    db.rpcErrors = {}
+    expect([r.status, rowOf(job).cost_micros ?? 0, makingOf(rowOf(job)).requests, makingOf(rowOf(job)).unpaid]).toEqual([200, 0, 1, 1])
+    expect(state.reports).toEqual([['course planner cost not added', expect.any(Error), { area: 'admin', code: 'add-failed' }]])
+    const detail = (await send(handleCourses, 'GET', undefined, `?id=${courseId}`)).json
+    expect((detail.making as Row).costMissing).toBe(true)
+    expect(readMaking([{ ...makingOf(rowOf(job)), unpaid: -1 }])).toBe(null)
+    expect(W.costMissing).toBe('What at least one AI request for this design cost could not be added to its record, so the cost kept for this course is too low. It was reported; the request’s tokens are kept in the record.')
+  })
+
+  it('the designs of ONE plan share a ceiling over all their makings: cancel-and-start-again cannot ask without end', async () => {
+    const most = MAKING_LIMITS.requestsEachPlan
+    expect(most).toBe(3 * MAKING_LIMITS.requests)
+    // Earlier makings of the SAME prompt text used the whole ceiling but one; a making of ANOTHER plan's text does not count.
+    ;(db.tables.production_jobs ??= []).push(old('gone-1', MAKING_LIMITS.requests), old('gone-2', MAKING_LIMITS.requests), old('gone-3', MAKING_LIMITS.requests - 1), old('other-plan', 500, 'cancelled', 'ffffffffffffffff'))
+    const job = (await start()).json.job as string
+    state.aiAnswers = ['{}']
+    const asked = await step(job)
+    expect([asked.status, state.aiCalls.length]).toEqual([200, 1])
+    const stopped = await step(job)
+    expect([stopped.status, stopped.json.error, state.aiCalls.length, rowOf(job).state]).toEqual([422, W.planSpent(most), 1, 'running'])
+    // The free road stays open: the prompt is shown for it.
+    expect((await send(handleDesign, 'POST', { courseId, action: 'prompt', job })).status).toBe(200)
+    expect(W.planSpent(90)).toBe('The platform’s AI will not be asked again for a design of this plan: the designs made of it have together used their 90 requests (three designs’ worth). The steps already made are kept. To go on, press “Show the prompt for this step”, run it in an outside AI and paste its answer, which costs nothing here — or change the plan, which starts a new count.')
+  })
+
+  it('a start closes EVERY running design record of the course that it does not continue — one it cannot read too', async () => {
+    // A running record of another release's shape: the code cannot read it.
+    (db.tables.production_jobs ??= []).push({ id: 'unreadable', kind: 'course-design', state: 'running', subject_kind: 'course', subject_id: courseId, steps: [{ shape: 'of another release' }], error_code: 'turn.0', cost_micros: 5, created_at: '2026-12-20T00:00:00Z' })
+    const r = await start()
+    expect([r.status, rowOf('unreadable').state, rowOf('unreadable').cost_micros, jobs().filter(j => j.state === 'running').length]).toEqual([201, 'cancelled', 5, 1])
+    // … and "Cancel" of such a record closes it instead of saying it is over while it stays running.
+    jobs().push({ id: '22222222-2222-4222-8222-222222222222', kind: 'course-design', state: 'running', subject_kind: 'course', subject_id: courseId, steps: [{ shape: 'of another release' }], error_code: 'turn.0', cost_micros: 0, created_at: '2026-12-21T00:00:00Z' })
+    const c = await send(handleDesign, 'POST', { courseId, action: 'cancel', job: '22222222-2222-4222-8222-222222222222' })
+    expect([c.status, rowOf('22222222-2222-4222-8222-222222222222').state]).toEqual([200, 'cancelled'])
+  })
+
+  it('a start the database refuses names the making that runs', async () => {
+    const first = (await start()).json.job as string
+    const hidden = rowOf(first)
+    hidden.state = 'paused-for-the-test'
+    db.onWrite = (mode, table) => { if (mode === 'insert' && table === 'production_jobs') hidden.state = 'running' }
+    const second = await start()
+    db.onWrite = undefined
+    expect([second.status, second.json.error, second.json.job]).toEqual([409, W.makingExists, first])
+  })
+
+  it('"Make a new design" confirmed late closes only the making the question was asked about', async () => {
+    const first = (await start()).json.job as string
+    // The press was about `first`; meanwhile another making runs in its place.
+    const wrong = await start({ replace: true, job: '33333333-3333-4333-8333-333333333333' })
+    expect([wrong.status, wrong.json.error, wrong.json.job, rowOf(first).state]).toEqual([409, W.makingExists, first, 'running'])
+    const right = await start({ replace: true, job: first })
+    expect([right.status, rowOf(first).state, jobs().filter(j => j.state === 'running').length]).toEqual([201, 'cancelled', 1])
+    expect((await start({ job: first })).status).toBe(400)
+    expect((await start({ replace: true, job: 'not-an-id' })).status).toBe(400)
+  })
+
+  it('a PASTED step that comes back to a closed record is told so in its own words', async () => {
+    const job = (await start()).json.job as string
+    let n = 0
+    db.onWrite = (mode, table) => { if (mode === 'update' && table === 'production_jobs') { n += 1; if (n === 2) { db.onWrite = undefined; rowOf(job).state = 'cancelled'; rowOf(job).error_code = 'cancelled' } } }
+    const r = await send(handleDesign, 'POST', { courseId, action: 'answer', job, text: '{}' })
+    db.onWrite = undefined
+    expect([r.status, r.json.error, state.aiCalls.length]).toEqual([409, W.pasteLost, 0])
+    expect(W.pasteLost).toBe('This pasted answer was not kept: while it was being checked, the design was cancelled, replaced or taken on by another press. The platform’s AI was not asked and nothing was spent. Reload the page to see where the design stands.')
   })
 })

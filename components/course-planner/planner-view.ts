@@ -26,7 +26,7 @@ export interface CourseRow { id: string; title: string; slug: string; updatedAt:
 export interface SourceRow { id: string; title: string; publisher: string | null; address: string | null; readOn: string; note: string | null }
 export interface Proposal { title: string; publisher: string; address: string; note: string }
 export interface VersionRow { version: number; state: string; createdAt: string }
-export interface MakingView { job: string; done: number; total: number | null }
+export interface MakingView { job: string; done: number; total: number | null; /** MM1: a cost of this design could not be added to its record. */ costMissing: boolean }
 export interface Note { message: string }
 
 export interface CourseDetail {
@@ -106,7 +106,8 @@ export const bodies = {
     (source.address.trim() === '' ? { courseId, title: source.title, publisher: source.publisher, note: source.note } : { courseId, title: source.title, publisher: source.publisher, note: source.note, address: source.address.trim() }),
   removeSource: (courseId: string, sourceId: string) => ({ courseId, sourceId }),
   research: (courseId: string, named: string[]) => (named.length ? { courseId, named } : { courseId }),
-  start: (courseId: string, replace = false) => (replace ? { courseId, action: 'start', replace: true } : { courseId, action: 'start' }),
+  // MM1: over a part-made design the start names that making (`job`): a question confirmed late closes only the making it was asked about.
+  start: (courseId: string, replace = false, job?: string) => (replace ? (job ? { courseId, action: 'start', replace: true, job } : { courseId, action: 'start', replace: true }) : { courseId, action: 'start' }),
   // The second way: the prompt of the step now due, and the answer of an outside AI.
   prompt: (courseId: string, job: string) => ({ courseId, action: 'prompt', job }),
   answer: (courseId: string, job: string, text: string) => ({ courseId, action: 'answer', job, text }),
@@ -150,7 +151,7 @@ export function detailOf(body: unknown): CourseDetail | null {
   const design = isRecord(body.design) && whole(body.design.version) !== null
     ? { version: body.design.version as number, state: text(body.design.state), view: designView(body.design.design) } : null
   const making = isRecord(body.making) && text(body.making.job) !== '' && whole(body.making.done) !== null
-    ? { job: text(body.making.job), done: body.making.done as number, total: whole(body.making.total) } : null
+    ? { job: text(body.making.job), done: body.making.done as number, total: whole(body.making.total), costMissing: body.making.costMissing === true } : null
   return {
     id: text(body.course.id),
     title: text(body.course.title),

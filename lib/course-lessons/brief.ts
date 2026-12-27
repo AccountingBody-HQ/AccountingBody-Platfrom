@@ -91,6 +91,11 @@ export function taxDateOf(sources: readonly { readOn: string }[], today: string)
   return sources.reduce<string | null>((newest, s) => (isDay(s.readOn) && s.readOn <= today && (newest === null || s.readOn > newest) ? s.readOn : newest), null)
 }
 
+/** MM1: the sources a lesson may use — one whose "read on" date is a day AFTER today is left out (it could not have been read yet; it would be handed to the model beside an earlier date). A date that is no day stays: it dates nothing. */
+export function notAfter<T extends { readOn: string }>(sources: readonly T[], today: string): T[] {
+  return sources.filter(s => !(isDay(s.readOn) && s.readOn > today))
+}
+
 /** A day of the calendar written YYYY-MM-DD (2026-13-45 is none). */
 export function isDay(text: string): boolean {
   if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(text)) return false
@@ -175,7 +180,7 @@ export function lessonWords(sections: unknown): number {
 }
 
 /**
- * The lesson item of a checked answer, as `course_lesson_save` takes it. The function itself writes the fixed
+ * The lesson item of a checked answer, as `course_lesson_store` takes it. The function itself writes the fixed
  * fields (the status, the address, no number, not searchable), whatever stands here.
  */
 export function lessonItemOf(output: LessonOutput, compiled: CompiledPrompt, model: string, score: number): Record<string, unknown> {

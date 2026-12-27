@@ -17,6 +17,8 @@ export interface PlannerDb {
   rpcs: { fn: string; args: Row }[]
   writes: string[]
   ids: number
+  /** MM1: called before each write is applied (a test changes a row between a handler's read and its write). */
+  onWrite?: (mode: 'update' | 'delete' | 'insert', table: string) => void
 }
 
 export function plannerDb(tables: Record<string, Row[]> = {}): PlannerDb {
@@ -34,14 +36,16 @@ const rowsOf = (db: PlannerDb, table: string): Row[] => (db.tables[table] ??= []
 class Query implements PromiseLike<{ data: Row[] | null; error: DbError | null }> {
   private tests: ((r: Row) => boolean)[] = []
   private cap: number | null = null
-  private sort: { column: string; ascending: boolean } | null = null
+  private from = 0
+  private sort: { column: string; ascending: boolean }[] = []
   private returning: string | null = null
   constructor(private db: PlannerDb, private table: string, private mode: 'select' | 'update' | 'delete' | 'insert', private columns: string, private payload: Row | Row[] | null = null) {}
   eq(column: string, value: unknown): this { this.tests.push(r => r[column] === value); return this }
   neq(column: string, value: unknown): this { this.tests.push(r => r[column] !== value); return this }
   in(column: string, values: readonly unknown[]): this { this.tests.push(r => values.indexOf(r[column]) >= 0); return this }
-  order(column: string, options?: { ascending?: boolean }): this { this.sort = { column, ascending: options?.ascending !== false }; return this }
+  order(column: string, options?: { ascending?: boolean }): this { this.sort.push({ column, ascending: options?.ascending !== false }); return this }
   limit(n: number): this { this.cap = n; return this }
+  range(from: number, to: number): this { this.from = from; this.cap = to - from + 1; return this }
   select(columns: string): this { this.returning = columns; return this }
   private pick(row: Row, columns: string): Row {
     const out: Row = {}
@@ -54,11 +58,12 @@ class Query implements PromiseLike<{ data: Row[] | null; error: DbError | null }
       if (this.db.failing.has(this.table)) return { data: null, error: FAILED }
       let rows = all.filter(r => this.tests.every(t => t(r)))
       const sort = this.sort
-      if (sort) rows = [...rows].sort((a, b) => (String(a[sort.column]) < String(b[sort.column]) ? -1 : String(a[sort.column]) > String(b[sort.column]) ? 1 : 0) * (sort.ascending ? 1 : -1))
-      if (this.cap !== null) rows = rows.slice(0, this.cap)
+      if (sort.length) rows = [...rows].sort((a, b) => { for (const k of sort) { const d = (String(a[k.column]) < String(b[k.column]) ? -1 : String(a[k.column]) > String(b[k.column]) ? 1 : 0) * (k.ascending ? 1 : -1); if (d !== 0) return d } return 0 })
+      if (this.cap !== null) rows = rows.slice(this.from, this.from + this.cap)
       return { data: rows.map(r => this.pick(r, this.columns)), error: null }
     }
     if (this.db.failing.has(`${this.table}:write`)) return { data: null, error: FAILED }
+    this.db.onWrite?.(this.mode, this.table)
     this.db.writes.push(`${this.mode}:${this.table}`)
     if (this.mode === 'insert') {
       // Migration 0064's partial unique index.
@@ -96,7 +101,7 @@ function sweep(db: PlannerDb): void {
   db.tables.content_sources = rowsOf(db, 'content_sources').filter(s => kept.has(s.id))
 }
 
-/** The functions of migrations/0062 and 0063, as far as the handlers can tell them apart: each refuses what the real one refuses. */
+/** The functions of migrations/0062, 0063 and 0064, as far as the handlers can tell them apart: each refuses what the real one refuses. */
 function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbError | null } {
   const courses = rowsOf(db, 'courses')
   const planned = (id: unknown) => courses.find(c => c.id === id && c.kind === 'planned')

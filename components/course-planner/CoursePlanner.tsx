@@ -290,7 +290,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
     let job = again ? detail.making?.job ?? null : null
     if (job) setProgress({ done: detail.making?.done ?? 0, total: detail.making?.total ?? null })
     else {
-      const started = await send('design', request('POST', bodies.start(detail.id, detail.making !== null)))
+      const started = await send('design', request('POST', bodies.start(detail.id, detail.making !== null, detail.making?.job)))
       job = typeof (started as { job?: unknown } | null)?.job === 'string' ? (started as { job: string }).job : null
       setProgress(job ? { done: 0, total: null } : null)
     }
@@ -618,6 +618,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
           {detail.making && busy !== 'designing' && (
             <p className="text-xs mb-3" style={C.warning}>{detail.making.total !== null ? W.designWaiting(detail.making.done, detail.making.total) : W.designWaitingFrame}</p>
           )}
+          {detail.making?.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
           {detail.stale && !detail.making && busy !== 'designing' && <p className="text-xs mb-3" style={C.warning}>{W.designStale}</p>}
           <div className="flex items-center gap-2 flex-wrap">
             {detail.making && (

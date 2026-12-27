@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { COURSE_SIZES, COURSE_SIZE_IDS } from '@/lib/content-engine'
 import { DIFFICULTIES } from '@/lib/content-engine/types'
@@ -14,6 +16,8 @@ const FORM: PlanForm = {
   size: 'short', level: 'acca', subject: 'financial-management', difficulty: 'intermediate',
 }
 const ID = '00000000-0000-4000-8000-000000000001'
+
+const PLANNER_SOURCE = readFileSync(join(process.cwd(), 'components/course-planner/CoursePlanner.tsx'), 'utf8')
 
 describe('the planner form', () => {
   it('starts with choices the server takes', () => {
@@ -224,5 +228,17 @@ describe('a saved design as lines to show', () => {
   it('ML1: the page says it has four stages, and a delete says that the lessons\' cost record goes too', () => {
     expect(W.pageIntro).toBe('Plan a course in four stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, then have its lessons written from the approved design. Nothing here is shown to visitors.')
     expect(W.deleteHelp).toBe('This deletes the plan, its designs, its sources (a source another course also keeps stays) and the record of what its designs and its lessons cost. It cannot be undone.')
+  })
+})
+
+describe('MM1 part 2: the planner says a missing cost and sends the job of the press', () => {
+  it('the start of a new design over a part-made one carries that making\'s job', () => {
+    expect(bodies.start('c', true, 'j1')).toEqual({ courseId: 'c', action: 'start', replace: true, job: 'j1' })
+    expect(bodies.start('c', true)).toEqual({ courseId: 'c', action: 'start', replace: true })
+    expect(bodies.start('c')).toEqual({ courseId: 'c', action: 'start' })
+    expect(PLANNER_SOURCE).toContain("bodies.start(detail.id, detail.making !== null, detail.making?.job)")
+  })
+  it('a making whose cost could not be added says so on the page', () => {
+    expect(PLANNER_SOURCE).toContain('{detail.making?.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}')
   })
 })

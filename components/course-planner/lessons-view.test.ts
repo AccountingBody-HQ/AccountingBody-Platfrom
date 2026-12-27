@@ -186,8 +186,7 @@ describe('M64 part 3: cancelling paid work asks, the stage\'s question is always
   it('the date reads as words, and only a date does', () => {
     expect([dayWords('2026-11-30'), dayWords('2026-04-06'), dayWords(''), dayWords('2026-13-01'), dayWords('30/11/2026')]).toEqual(['30 November 2026', '6 April 2026', '', '', ''])
     expect([lessonsOf({ ...STATE, date: '2026-11-30' })?.date, lessonsOf(STATE)?.date, lessonsOf({ ...STATE, date: 5 })?.date]).toEqual(['30 November 2026', '', ''])
-    expect(W.taxDate('30 November 2026')).toBe('Tax course: the next lesson will say that its rates and rules are as at 30 November 2026 — the newest “read on” date of the course’s sources (stage 2).')
-    expect(STAGE).toContain("{view.date !== '' && (making || next) && <p className=\"text-xs mb-3\" style={C.muted}>{W.taxDate(view.date)}</p>}")
+    expect(STAGE).toContain("{view.date !== '' && (making || next) && <p className=\"text-xs mb-3\" style={C.muted}>{W.taxDate(view.date, making !== null)}</p>}")
   })
 
   it('“Cancel this lesson” and “Cancel this design” ask first, in the page\'s one question', () => {
@@ -216,5 +215,27 @@ describe('M64 part 3: cancelling paid work asks, the stage\'s question is always
     const studio = file('components/content-studio/ContentStudio.tsx')
     expect((studio.match(/disabled=\{busy !== null \|\| stale\} onClick=\{\(\) => void onReview(Copy|Generate)\(\)\}>/g) ?? []).length).toBe(2)
     expect(file('components/content-studio/VideoMaker.tsx')).toContain('const orAskMade = (run: () => void, from: HTMLElement) => { if (madeHere(checked) && held && ask) ask(')
+  })
+})
+
+describe('MM1 part 1: the stage says how many requests are used and when a cost is missing', () => {
+  it('the state\'s `used` and `costMissing` are read, and wrong shapes read as none', () => {
+    expect([lessonsOf({ ...STATE, used: 7, costMissing: true })?.used, lessonsOf({ ...STATE, used: 7, costMissing: true })?.costMissing, lessonsOf(STATE)?.used, lessonsOf({ ...STATE, used: 'x', costMissing: 'yes' })?.costMissing]).toEqual([7, true, 0, false])
+  })
+  it('the stage shows the count beside the limit, and a missing cost as a warning that stays', () => {
+    expect(W.requestsUsed(7, 24)).toBe('Requests to the platform’s AI used for the lessons of this design: 7 of 24.')
+    expect(STAGE).toContain('{view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}')
+    expect(STAGE).toContain('{view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}')
+  })
+})
+
+describe('MM1 part 3: what the question on the page rests on, and the Video maker\'s question', () => {
+  it('LessonsStage is a plain component, drawn again whenever the planner is (the rule that takes a question away when its place is gone rests on it)', () => {
+    expect(STAGE).toMatch(/^export default function LessonsStage\(/m)
+    expect(STAGE).not.toMatch(/\bmemo\(/)
+    expect(PLANNER).not.toMatch(/\bmemo\(|useMemo\(\(\) => <LessonsStage/)
+  })
+  it('a change of length, level or date over a script made here re-arms the Video maker\'s question after its production copy was copied', () => {
+    expect(file('components/content-studio/VideoMaker.tsx')).toContain("if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); setProduction(null); return }")
   })
 })

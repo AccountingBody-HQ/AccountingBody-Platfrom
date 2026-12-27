@@ -41,6 +41,8 @@ export interface LessonMaking {
   problems: string[]
   /** ML1: `problems` are those of a PASTED answer (an outside AI's), not of the platform's own. */
   pasted?: boolean
+  /** MM1: how many answers' costs could NOT be added to the record (each was reported): the record's cost is too low by them; their tokens are in `inputTokens` and `outputTokens`. */
+  unpaid?: number
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -67,6 +69,7 @@ export function readLessonMaking(steps: unknown): LessonMaking | null {
   if (!Array.isArray(m.problems) || !m.problems.every(p => typeof p === 'string')) return null
   if (m.failed !== undefined && !count(m.failed)) return null
   if (m.pasted !== undefined && typeof m.pasted !== 'boolean') return null
+  if (m.unpaid !== undefined && !count(m.unpaid)) return null
   return m as unknown as LessonMaking
 }
 
@@ -95,6 +98,11 @@ export function requestsCounted(makings: readonly LessonMaking[]): number {
   const asked = makings.reduce((n, m) => n + m.requests, 0)
   const failed = makings.reduce((n, m) => n + (m.failed ?? 0), 0)
   return asked - Math.min(failed, LESSON_MAKING_LIMITS.unanswered)
+}
+
+/** MM1: the cost of the answer just counted could not be added to the record. */
+export function unpaid(m: LessonMaking): LessonMaking {
+  return { ...m, unpaid: (m.unpaid ?? 0) + 1 }
 }
 
 /** The request that was counted was never made (no key is set): the count is taken back. */

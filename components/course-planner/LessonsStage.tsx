@@ -216,9 +216,11 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
         <>
           {next && !view.spent && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most, view.limit)}</p>}
           {next && view.spent && <p className="text-xs mb-3" style={C.warning}>{W.courseSpent(view.limit)}</p>}
+          {view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}
+          {view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
           {view.written > 0 && <p className="text-xs mb-3" style={C.warning}>{W.frozenNote}</p>}
           {view.undated && <p className="text-xs mb-3" style={C.warning}>{W.noDatedSourceNote}</p>}
-          {view.date !== '' && (making || next) && <p className="text-xs mb-3" style={C.muted}>{W.taxDate(view.date)}</p>}
+          {view.date !== '' && (making || next) && <p className="text-xs mb-3" style={C.muted}>{W.taxDate(view.date, making !== null)}</p>}
           {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
           <div aria-live="polite" id="cl-status" tabIndex={-1}>
             {message && (

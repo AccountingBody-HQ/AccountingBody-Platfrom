@@ -75,7 +75,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
   /** MH4: a change of a CHOICE keeps the text in the paste box (it is the owner's own); only what was made from the old choices goes, and one line says so. */
   const choiceChanged = () => {
     // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
-    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }
+    // MM1: the production copy was made of the OLD choices: it goes, so the maker holds the script again and the next "Generate here" asks.
+    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); setProduction(null); return }
     const kept = answer
     const line = droppedLine(result !== null || checked !== null, kept, dropped)
     clearMade()
