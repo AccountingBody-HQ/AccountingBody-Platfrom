@@ -1,7 +1,8 @@
-// The ten blueprints and the map from each of the 16 content types to its
+// The eleven blueprints and the map from each of the 17 content types to its
 // blueprint (and, for the guides, its preset).
 import type { Blueprint, BlueprintId, BlueprintPreset, BlueprintSection, ContentType } from '../types'
 import { ARTICLE } from './article'
+import { COURSE_ASSESSMENT } from './course-assessment'
 import { COURSE_DESIGN } from './course-design'
 import { COURSE_LESSON } from './course-lesson'
 import { EXAM_TECHNIQUE_GUIDE } from './exam-technique-guide'
@@ -23,6 +24,7 @@ export const BLUEPRINTS: Readonly<Record<BlueprintId, Blueprint>> = {
   'lesson-script': LESSON_SCRIPT,
   'course-design': COURSE_DESIGN,
   'course-lesson': COURSE_LESSON,
+  'course-assessment': COURSE_ASSESSMENT,
 }
 
 export interface BlueprintChoice {

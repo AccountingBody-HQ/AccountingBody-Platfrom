@@ -13,17 +13,17 @@ import {
 const unique = (list: readonly string[]) => new Set(list).size === list.length
 
 describe('engine value lists', () => {
-  it('has the 16 content types (the lesson script is the 14th, MV-1; the course design and the course lesson are the 15th and 16th, A2)', () => {
-    expect(CONTENT_TYPES).toHaveLength(16)
-    expect(CONTENT_TYPES.slice(14)).toEqual(['course-design', 'course-lesson'])
+  it('has the 17 content types (the lesson script is the 14th, MV-1; the course design and the course lesson are the 15th and 16th, A2; the course assessment is the 17th, B3b)', () => {
+    expect(CONTENT_TYPES).toHaveLength(17)
+    expect(CONTENT_TYPES.slice(14)).toEqual(['course-design', 'course-lesson', 'course-assessment'])
     expect(CONTENT_TYPES[13]).toBe('lesson-script')
     expect(unique(CONTENT_TYPES)).toBe(true)
   })
 
-  it('has the 10 blueprints', () => {
+  it('has the 11 blueprints', () => {
     expect(BLUEPRINT_IDS).toEqual([
       'article', 'study-note', 'exam-technique-guide', 'practice-question-set',
-      'question-explainer', 'subject-overview', 'topic-guide', 'lesson-script', 'course-design', 'course-lesson',
+      'question-explainer', 'subject-overview', 'topic-guide', 'lesson-script', 'course-design', 'course-lesson', 'course-assessment',
     ])
   })
 

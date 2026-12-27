@@ -650,14 +650,10 @@ const REPORTING: Record<string, string[]> = {
   // SC-3 (D709): the public scholarships reader and its cache refresh after an admin save.
   'lib/scholarships-public.ts:readPublishedScholarships': ["reportServerError('scholarships read failed', error, { area: 'public' })"],
   'lib/scholarships-public.ts:refreshScholarshipsCache': ["reportServerError('admin scholarships cache refresh failed', error, { area: 'admin' })"],
-  // MM1: a cost that could not be added to its record is reported (it was a log line only in M64).
-  'lib/course-lessons/http.ts:paidFor': [
-    "reportServerError('course lessons cost not added', new Error('course lessons cost not added'), { area: 'admin', code: 'no-record' })",
-    "reportServerError('course lessons cost not added', new Error('course lessons cost not added'), { area: 'admin', code: 'add-failed' })",
-  ],
-  'lib/course-planner/http.ts:paidFor': [
-    "reportServerError('course planner cost not added', new Error('course planner cost not added'), { area: 'admin', code: 'no-record' })",
-    "reportServerError('course planner cost not added', new Error('course planner cost not added'), { area: 'admin', code: 'add-failed' })",
+  // MM1: a cost that could not be added to its record is reported (it was a log line only in M64). B3b: ONE piece for the design, the lessons and the assessments.
+  'lib/course-money.ts:costAdded': [
+    "reportServerError(`${tool} cost not added`, new Error(`${tool} cost not added`), { area: 'admin', code: 'no-record' })",
+    "reportServerError(`${tool} cost not added`, new Error(`${tool} cost not added`), { area: 'admin', code: 'add-failed' })",
   ],
   'lib/indexnow.ts:sendIndexNow': [
     "reportServerError('indexnow notice refused', new Error('indexnow notice refused'), { code: `status-${status}` })",

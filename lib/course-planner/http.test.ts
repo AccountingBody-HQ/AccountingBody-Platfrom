@@ -1143,7 +1143,9 @@ describe('M64: the design step adds what each request cost and never writes a to
     expect(route.slice(at, at + 600)).toContain('await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))')
     expect(route.slice(at, at + 600)).toContain('const added = !answer.ok && answer.noKey ? true : await paidFor(job, ')
     expect((route.match(/await paidFor\(job, /g) ?? []).length).toBe(1)
-    expect(route).toContain("    if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) !== false) return true\n    console.error('course planner: a paid request was not added to its record', 'no record')")
+    // B3b: the adding itself is the ONE piece of lib/course-money.ts, called with the planner's name.
+    expect(route).toContain("const paidFor = (job: Job, micros: number): Promise<boolean> => costAdded('course planner', micros, () => call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost'))")
+    expect(readFileSync('lib/course-money.ts', 'utf8')).toContain("    if ((await add()) !== false) return true\n    console.error(`${tool}: a paid request was not added to its record`, 'no record')")
   })
 })
 

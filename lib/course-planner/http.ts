@@ -20,6 +20,7 @@ import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { COURSE_KIND_PLANNED, COURSE_SYSTEM_REFUSED, COURSE_SYSTEM_STOP } from '@/lib/course-kinds'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
+import { costAdded } from '@/lib/course-money'
 import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
@@ -496,19 +497,8 @@ async function keep(job: Job, mine: string, m: Making, end?: 'done' | 'failed', 
   if (!kept) throw new Refusal(409, paste ? W.pasteLost : W.makingLost)
 }
 
-/** M64: what a request cost is ADDED to its record in the database the moment the answer is back — never a total written later, so no later write can overwrite it and a lost claim cannot lose it. MM1: false when it could NOT be added — reported, and the making then says so (`unpaid`). */
-async function paidFor(job: Job, micros: number): Promise<boolean> {
-  if (micros <= 0) return true
-  try {
-    if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) !== false) return true
-    console.error('course planner: a paid request was not added to its record', 'no record')
-    reportServerError('course planner cost not added', new Error('course planner cost not added'), { area: 'admin', code: 'no-record' })
-  } catch {
-    console.error('course planner: a paid request was not added to its record', 'the add failed')
-    reportServerError('course planner cost not added', new Error('course planner cost not added'), { area: 'admin', code: 'add-failed' })
-  }
-  return false
-}
+/** What a paid request cost, ADDED to its record the moment the answer is back; false when it could not be added (the ONE piece: lib/course-money.ts). */
+const paidFor = (job: Job, micros: number): Promise<boolean> => costAdded('course planner', micros, () => call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost'))
 
 /** ML1: writes the making under the claim this call holds and KEEPS the claim: a request is counted before the AI is asked. A record closed or taken over meanwhile stops the call before anything is spent. */
 async function hold(job: Job, mine: string, m: Making): Promise<void> {

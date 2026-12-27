@@ -12,11 +12,11 @@ import { compilePrompt, isCompiled, runGate } from '@/lib/content-engine'
 import type { CompiledPrompt, EarlierLesson, KeptSource, LessonOutput } from '@/lib/content-engine'
 import { citedSources } from '@/lib/content-engine/lesson-gate'
 import { askAi } from '@/lib/content-studio/ai'
+import { costAdded } from '@/lib/course-money'
 import { MAX_ANSWER_CHARS, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-studio/config'
 import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
-import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import {
   MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changedOne, claim, costMicros, courseIdOf, db, guarded, idleMarker, markerOf, onlyFields, readBody, readPlanned, release, reply, usable,
@@ -136,20 +136,8 @@ async function cancelMaking(jobId: string): Promise<void> {
   await changedOne(db().from('production_jobs').update({ state: 'cancelled', finished_at: new Date().toISOString(), error_code: 'cancelled' }).eq('id', jobId).eq('state', 'running').select('id'), 'the lesson making was not cancelled')
 }
 
-/** M64: what a request cost is ADDED to its record in the database the moment the answer is back — never a total written later. MM1: false when it could NOT be added — reported, and the making then says so (`unpaid`). A lost claim, a refused save or a call that dies after this line cannot lose it, and no later write can overwrite it. */
-async function paidFor(job: Job, micros: number): Promise<boolean> {
-  if (micros <= 0) return true
-  try {
-    // The function answers false when the record itself is gone (the course was deleted meanwhile).
-    if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) !== false) return true
-    console.error('course lessons: a paid request was not added to its record', 'no record')
-    reportServerError('course lessons cost not added', new Error('course lessons cost not added'), { area: 'admin', code: 'no-record' })
-  } catch {
-    console.error('course lessons: a paid request was not added to its record', 'the add failed')
-    reportServerError('course lessons cost not added', new Error('course lessons cost not added'), { area: 'admin', code: 'add-failed' })
-  }
-  return false
-}
+/** What a paid request cost, ADDED to its record the moment the answer is back; false when it could not be added (the ONE piece: lib/course-money.ts). */
+const paidFor = (job: Job, micros: number): Promise<boolean> => costAdded('course lessons', micros, () => call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost'))
 
 /** Keeps the making under the claim this call holds and gives the claim back. A record closed or taken over meanwhile is not written. M64: the cost is no part of this write (see `paidFor`). */
 async function keep(job: Job, mine: string, m: LessonMaking, pasted = false): Promise<void> {

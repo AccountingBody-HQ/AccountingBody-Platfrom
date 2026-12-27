@@ -18,6 +18,7 @@ export const CONTENT_TYPES = [
   'lesson-script',
   'course-design',
   'course-lesson',
+  'course-assessment',
 ] as const
 export type ContentType = (typeof CONTENT_TYPES)[number]
 
@@ -32,6 +33,7 @@ export const BLUEPRINT_IDS = [
   'lesson-script',
   'course-design',
   'course-lesson',
+  'course-assessment',
 ] as const
 export type BlueprintId = (typeof BLUEPRINT_IDS)[number]
 
@@ -218,6 +220,8 @@ export interface Brief {
   sources?: KeptSource[]
   /** course-design only: who the course is for and what it is for, in the words of the person who asked for it. */
   courseBrief?: { audience: string; aim: string }
+  /** course-assessment only (B3b), and always with it: the item of the approved design, and the kept lessons it is set on. */
+  assessment?: AssessmentBrief
   /**
    * S-1d (D450): a subject from the admin Subjects list: a subject added there
    * (its address, name and AI writing rules; empty rules → the general rules),
@@ -262,6 +266,18 @@ export interface LessonCourse {
 export interface TaughtTerm { term: string; lesson: string }
 export interface EarlierLesson { lesson: string; title: string; summary: string }
 export interface KeptSource { id: string; title: string; publisher: string; readOn: string; passage: string }
+/** A kept lesson an assessment item may test: the outcomes it serves and its own text, as written. */
+export interface AssessmentLesson { id: string; title: string; outcomes: string[]; text: string }
+export interface AssessmentBrief {
+  courseTitle: string
+  /** Who the course is for: the design's own words. */
+  audience: string
+  /** The item as the approved design planned it, with the text of every outcome it proves. */
+  item: { id: string; kind: 'quiz' | 'exercise' | 'case'; title: string; outcomes: { id: string; text: string }[] }
+  runningCase: { name: string; about: string; figures: { label: string; value: string }[] }
+  /** Every kept lesson that serves an outcome of the item, in the course's order. */
+  lessons: AssessmentLesson[]
+}
 
 /** One topic the writer may choose: its fixed address and its subject's address. */
 export interface TopicChoice { slug: string; subject: string }
@@ -273,7 +289,7 @@ export interface SourceNote { title: string; sections: SourceSection[]; words: n
 
 // ── Blueprints ───────────────────────────────────────────────────────────────
 
-export type BlueprintOutput = 'document' | 'questionSet' | 'explainer' | 'script' | 'courseDesign' | 'lesson'
+export type BlueprintOutput = 'document' | 'questionSet' | 'explainer' | 'script' | 'courseDesign' | 'lesson' | 'assessment'
 
 export interface BlueprintSection {
   id: string
@@ -408,7 +424,30 @@ export interface LessonOutput extends EngineOutputBase {
   lesson: { outcomesCovered: string[]; termsDefined: string[]; sourcesCited: string[]; sections: DocumentSection[] }
 }
 
-export type EngineOutput = DocumentOutput | QuestionSetOutput | ExplainerOutput | ScriptOutput | CourseDesignOutput | LessonOutput
+/** One assessment item of a designed course (B3b): a question set of one kind, each question tied to a kept lesson and an outcome. */
+export interface AssessmentQuestion {
+  id: string
+  type: 'multiple-choice' | 'scenario' | 'writing'
+  lesson: string
+  outcome: string
+  questionText: string
+  options: string[]
+  correctIndex: number | null
+  explanation: string | null
+  writingModelAnswer: string | null
+  writingExplanation: string | null
+  caseId: string | null
+  primaryTopic: string
+  difficulty: Difficulty
+  timeTargetMinutes: number
+  points: number
+}
+export interface AssessmentCase { caseId: string; title: string; exhibit: string }
+export interface AssessmentOutput extends EngineOutputBase {
+  assessment: { item: string; kind: 'quiz' | 'exercise' | 'case'; case: AssessmentCase | null; questions: AssessmentQuestion[] }
+}
+
+export type EngineOutput = DocumentOutput | QuestionSetOutput | ExplainerOutput | ScriptOutput | CourseDesignOutput | LessonOutput | AssessmentOutput
 
 // ── Scorecard ────────────────────────────────────────────────────────────────
 

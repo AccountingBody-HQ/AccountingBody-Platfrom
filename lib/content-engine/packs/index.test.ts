@@ -22,6 +22,7 @@ describe('packs', () => {
     // QF-4c: the 'qualification' level pack, the us-gaap and local-gaap packs, AICPA and NASBA in the body names.
     // A2 (the course system): the course-design and course-lesson blueprints; no pack text changed.
     // MB2F: the course-design blueprint says a lesson's example is ONE sentence; no pack text changed.
-    expect(PACKS_FINGERPRINT).toBe('b87c02d6c8779027')
+    // B3b: the course-assessment blueprint; no pack text changed.
+    expect(PACKS_FINGERPRINT).toBe('c83e79f912981db1')
   })
 })
