@@ -16,7 +16,7 @@ import { checkLesson } from './lesson-gate'
 import { checkScript } from './script-gate'
 import { FORBIDDEN_PHRASE_LIST } from './packs/house-style'
 import { extractJson } from './parse'
-import { checkDuplicateStems, checkExplanation, checkOptionList, checkQuestionTexts } from './question-checks'
+import { checkAnswerBalance, checkDuplicateStems, checkExplanation, checkOptionList, checkQuestionTexts, normaliseTitle } from './question-checks'
 import {
   CHECK_ORDER,
   DIFFICULTIES,
@@ -78,10 +78,6 @@ class Report {
 
 function where(path: string): string {
   return describePath(path)
-}
-
-function normaliseTitle(text: string): string {
-  return text.toLowerCase().trim().replace(/\s+/g, ' ')
 }
 
 function normaliseForPhrases(text: string): string {
@@ -353,32 +349,14 @@ function checkQuestions(r: Report, set: Record<string, unknown>, compiled: Compi
   })
 
   // Answer balance
-  if (questions.length >= 10) {
-    for (let p = 0; p < 4; p++) {
-      const share = positions.filter(x => x === p).length / questions.length
-      if (share < 0.2 || share > 0.3) {
-        r.warn('q.balance', `The correct answer is in position ${p + 1} for ${Math.round(share * 100)}% of the questions; aim for 20-30%.`, 'questionSet.questions')
-      }
-    }
-  }
-  let run = 1
-  for (let i = 1; i <= positions.length; i++) {
-    if (i < positions.length && positions[i] !== null && positions[i] === positions[i - 1]) {
-      run++
-      continue
-    }
-    if (run >= 4) {
-      r.warn('q.balance', `Questions ${i - run + 1} to ${i} all have the correct answer in the same position.`, `questionSet.questions[${i - run}]`)
-    }
-    run = 1
-  }
+  checkAnswerBalance(r, positions, 'questionSet.questions')
 
   // Duplicate stems
   checkDuplicateStems(r, stems, 'questionSet.questions')
   return result
 }
 
-/** `strictLinks`: a course design and a course lesson are refused a web link (their texts go on into other prompts and pages); elsewhere it is flagged. */
+/** `strictLinks`: a course design, a course lesson and a course assessment are refused a web link (their texts go on into other prompts and pages); elsewhere it is flagged. */
 function checkTexts(r: Report, texts: TextItem[], compiled: CompiledPrompt, strictLinks: boolean): void {
   const allowed = (compiled.brief.relatedNotes ?? []).map(n => n.path.replace(/\/+$/, ''))
   for (const item of texts) {
@@ -495,7 +473,8 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
         texts.push(...a.texts)
         stats.words = a.words
         stats.questions = a.questions
-        for (const t of a.texts) {
+        // Every text of the answer: the title, the summary and the key terms too.
+        for (const t of texts) {
           if (/[<>]/.test(t.text)) r.error('q.shape', `${where(t.path)}: contains < or >; an assessment is plain text.`, t.path)
         }
         // A case is set on the course's own business: its exhibit names it (the lesson's worked example is held to the same).

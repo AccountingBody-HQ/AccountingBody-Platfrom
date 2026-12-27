@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { checkRead } from '@/lib/db-check'
+import { COURSE_SET_REFUSED, isCourseQuestion, isCourseSet } from '@/lib/course-sets'
 import { linkArticleIfEmpty, replaceArticleLink, type LinkNotes } from '@/lib/question-article-link'
 import { refreshQuestionCaches } from '@/lib/question-cache'
 import { checkItemTopics } from '@/lib/topics-http'
@@ -115,7 +116,7 @@ export async function PATCH(
     const before = checkRead(
       await supabase
         .from('question_sets')
-        .select('slug, article_slug, status, published_at, created_at')
+        .select('slug, article_slug, status, published_at, created_at, course_id')
         .eq('id', setId)
         .maybeSingle(),
       'questions/[setId]: set before update',
@@ -126,6 +127,9 @@ export async function PATCH(
     if (before.ok && !before.data)
       return NextResponse.json({ error: 'Question set not found' }, { status: 404 })
     const old = before.ok ? before.data : null
+    // A course's set is changed by the course tools only (migration 0065).
+    if (isCourseSet(old))
+      return NextResponse.json({ error: COURSE_SET_REFUSED }, { status: 409 })
 
     const wasPublished = old?.status === 'published'
     const isPublished = statusGiven ? sanitised.status === 'published' : wasPublished
@@ -182,15 +186,20 @@ export async function PATCH(
     if (wasPublished && !isPublished && !old?.published_at)
       sanitised.published_at = old?.created_at ?? sanitised.updated_at
 
-    const { error } = await supabase
+    // The write itself leaves a course's set alone (a second lock, for a set that could not be read first).
+    const { data: changed, error } = await supabase
       .from('question_sets')
       .update(sanitised)
       .eq('id', setId)
+      .is('course_id', null)
+      .select('id')
 
     if (violatedRule(error) === SLUG_RULE)
       return NextResponse.json({ error: slugTakenEditMessage(sanitised.slug) }, { status: 409 })
     if (error)
       return NextResponse.json({ error: error.message }, { status: 500 })
+    if (changed.length !== 1)
+      return NextResponse.json({ error: 'Question set not found' }, { status: 404 })
 
     // The article's link follows the set.
     let linkNotes: LinkNotes = {}
@@ -238,7 +247,7 @@ export async function PATCH(
     const stored = checkRead(
       await supabase
         .from('questions')
-        .select(CHECKED_QUESTION_COLUMNS)
+        .select(`${CHECKED_QUESTION_COLUMNS}, lesson_key`)
         .eq('id', questionId)
         .eq('set_id', setId) // ensure question belongs to this set
         .maybeSingle(),
@@ -248,6 +257,8 @@ export async function PATCH(
       return NextResponse.json({ error: SET_CHECK_FAILED }, { status: 500 })
     if (!stored.data)
       return NextResponse.json({ error: QUESTION_NOT_FOUND }, { status: 404 })
+    if (isCourseQuestion(stored.data))
+      return NextResponse.json({ error: COURSE_SET_REFUSED }, { status: 409 })
     const reasons = storedQuestionReasons({ ...stored.data, ...sanitised })
     if (reasons.length > 0)
       return NextResponse.json({ error: fixThisQuestionMessage(reasons) }, { status: 400 })
@@ -290,7 +301,11 @@ export async function DELETE(
 
   if (action === 'delete_set') {
     // A copy of the set, its questions and case exhibits goes to the recycle bin first.
-    const kept = await keepCopyBeforeDelete(supabase, await snapshotQuestionSet(supabase, setId), {
+    const snapshot = await snapshotQuestionSet(supabase, setId)
+    // A course's set is not deleted here, and no copy of it goes to the recycle bin.
+    if (snapshot.ok && snapshot.found && isCourseSet(snapshot.row))
+      return NextResponse.json({ error: COURSE_SET_REFUSED }, { status: 409 })
+    const kept = await keepCopyBeforeDelete(supabase, snapshot, {
       kind: 'question_set',
       sourceTable: 'question_sets',
       sourceId: setId,
@@ -305,6 +320,7 @@ export async function DELETE(
       .from('question_sets')
       .delete()
       .eq('id', setId)
+      .is('course_id', null)
 
     if (error) {
       console.error('questions/[setId] delete_set failed', errorCode(error))
@@ -330,11 +346,13 @@ export async function DELETE(
 
     // A live set is never empty.
     const set = checkRead(
-      await supabase.from('question_sets').select('status').eq('id', setId).maybeSingle(),
+      await supabase.from('question_sets').select('status, course_id').eq('id', setId).maybeSingle(),
       'questions/[setId]: set before question delete',
     )
     if (!set.ok)
       return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
+    if (isCourseSet(set.data))
+      return NextResponse.json({ error: COURSE_SET_REFUSED }, { status: 409 })
     if (set.data?.status === 'published') {
       const others = checkRead(
         await supabase.from('questions').select('id').eq('set_id', setId).limit(2),
@@ -395,12 +413,14 @@ export async function POST(
   // Verify set exists
   const { data: set, error: setError } = await supabase
     .from('question_sets')
-    .select('id')
+    .select('id, course_id')
     .eq('id', setId)
     .single()
 
   if (setError || !set)
     return NextResponse.json({ error: 'Question set not found' }, { status: 404 })
+  if (isCourseSet(set))
+    return NextResponse.json({ error: COURSE_SET_REFUSED }, { status: 409 })
 
   // Get current max question_order for this set
   const maxRow = checkRead(

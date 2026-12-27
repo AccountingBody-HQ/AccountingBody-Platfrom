@@ -1,6 +1,6 @@
 // The money of the course tools, in ONE place: the design (the Course
-// Planner), the lessons and the assessments all record what a paid AI request
-// cost through this piece, so the three cannot drift apart.
+// Planner) and the lessons record what a paid AI request cost through this
+// piece, and the assessments' tool will, so the three cannot drift apart.
 import { reportServerError } from '@/lib/report-error'
 
 export const COURSE_TOOLS = ['course planner', 'course lessons', 'course assessments'] as const

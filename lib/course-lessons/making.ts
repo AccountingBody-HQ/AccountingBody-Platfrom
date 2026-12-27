@@ -20,6 +20,20 @@ export const LESSON_MAKING_LIMITS = {
   problemChars: 300,
 } as const
 
+/** The numbers EVERY making of the course system keeps (a lesson's, an assessment item's): the counting functions below take any record that holds them. */
+export interface MakingCounts {
+  requests: number
+  failed?: number
+  inputTokens: number
+  outputTokens: number
+  tries: number
+  cut: number
+  outside: number
+  problems: string[]
+  pasted?: boolean
+  unpaid?: number
+}
+
 export interface LessonMaking {
   kind: 'lesson'
   key: string
@@ -79,52 +93,52 @@ export function isCurrentLesson(m: LessonMaking, version: number, brief: string)
 }
 
 /** ML1: BEFORE a request to the AI is made it is counted, and the count is written under the claim — a call that dies while the AI answers has still spent it. */
-export function counted(m: LessonMaking): LessonMaking {
+export function counted<M extends MakingCounts>(m: M): M {
   return { ...m, requests: m.requests + 1 }
 }
 
 /** After the AI answered (also with an empty text): the tokens it used. The request itself was counted before. */
-export function answered(m: LessonMaking, inputTokens: number | null, outputTokens: number | null): LessonMaking {
+export function answered<M extends MakingCounts>(m: M, inputTokens: number | null, outputTokens: number | null): M {
   return { ...m, inputTokens: m.inputTokens + (inputTokens ?? 0), outputTokens: m.outputTokens + (outputTokens ?? 0) }
 }
 
 /** The request that was counted got no answer at all (no text and no tokens came back). */
-export function unanswered(m: LessonMaking): LessonMaking {
+export function unanswered<M extends MakingCounts>(m: M): M {
   return { ...m, failed: (m.failed ?? 0) + 1 }
 }
 
 /** What the makings of ONE design version count toward the course's ceiling: every request, less the unanswered ones up to the limit — once for the course, however many makings they are spread over. */
-export function requestsCounted(makings: readonly LessonMaking[]): number {
+export function requestsCounted(makings: readonly Pick<MakingCounts, 'requests' | 'failed'>[]): number {
   const asked = makings.reduce((n, m) => n + m.requests, 0)
   const failed = makings.reduce((n, m) => n + (m.failed ?? 0), 0)
   return asked - Math.min(failed, LESSON_MAKING_LIMITS.unanswered)
 }
 
 /** MM1: the cost of the answer just counted could not be added to the record. */
-export function unpaid(m: LessonMaking): LessonMaking {
+export function unpaid<M extends MakingCounts>(m: M): M {
   return { ...m, unpaid: (m.unpaid ?? 0) + 1 }
 }
 
 /** The request that was counted was never made (no key is set): the count is taken back. */
-export function uncounted(m: LessonMaking): LessonMaking {
+export function uncounted<M extends MakingCounts>(m: M): M {
   return { ...m, requests: Math.max(0, m.requests - 1) }
 }
 
 /** The platform's answer failed its checks: one more try is spent and the problems are said back. */
-export function rejected(m: LessonMaking, problems: readonly string[]): LessonMaking {
+export function rejected<M extends MakingCounts>(m: M, problems: readonly string[]): M {
   return { ...m, tries: m.tries + 1, problems: said(problems), pasted: undefined }
 }
 
 /** A PASTED answer failed its checks: no try is spent (a paste costs the platform nothing and can be pasted again). */
-export function refusedPaste(m: LessonMaking, problems: readonly string[]): LessonMaking {
+export function refusedPaste<M extends MakingCounts>(m: M, problems: readonly string[]): M {
   return { ...m, outside: m.outside + 1, problems: said(problems), pasted: true }
 }
 
 export const CUT_OFF_PROBLEM = 'An earlier answer to this lesson was cut off before its end because it was too long. Write the lesson inside its word ranges, and return the whole answer.'
 
 /** The platform's AI ran out of answer room: no try is spent; the lesson is asked again once, more briefly. */
-export function cutOff(m: LessonMaking): LessonMaking {
-  return { ...m, cut: m.cut + 1, problems: [CUT_OFF_PROBLEM], pasted: undefined }
+export function cutOff<M extends MakingCounts>(m: M, problem: string = CUT_OFF_PROBLEM): M {
+  return { ...m, cut: m.cut + 1, problems: [problem], pasted: undefined }
 }
 
 /** Why the platform's AI is not asked again for this lesson: the ONE cause that is said. */

@@ -53,7 +53,7 @@ async function getStats() {
     supabase.from("help_requests").select("*", { count: "exact", head: true }).eq("platform", "et").eq("status", "open"),
     supabase.from("articles").select("*", { count: "exact", head: true }).contains("show_on_sites", ["ab"]).or(NOT_A_LESSON_ITEM),
     supabase.from("articles").select("*", { count: "exact", head: true }).contains("show_on_sites", ["et"]).or(NOT_A_LESSON_ITEM),
-    supabase.from("question_sets").select("*", { count: "exact", head: true }),
+    supabase.from("question_sets").select("*", { count: "exact", head: true }).is("course_id", null),
     supabase.from("questions").select("*", { count: "exact", head: true }),
     supabase.from("courses").select("*", { count: "exact", head: true }).eq("status", "published"),
     supabase.from("courses").select("*", { count: "exact", head: true }),

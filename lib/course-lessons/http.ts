@@ -3,7 +3,7 @@
 // from the database: the approved design, the lessons already written and
 // the course's kept sources. Nothing the browser sends is used as a prompt.
 // EVERY write of a lesson goes through a database function of
-// migrations/0063_course_lessons.sql and 0064_course_money.sql (each is one transaction). A lesson is
+// migrations/0063_course_lessons.sql, 0064_course_money.sql and 0065_course_assessments.sql (each is one transaction). A lesson is
 // ONE answer (the platform's AI's, or one pasted from an outside AI): it is
 // checked by the ONE gate and saved at once, and the same call closes the
 // making's record. Each call asks the AI at most once.
@@ -12,18 +12,17 @@ import { compilePrompt, isCompiled, runGate } from '@/lib/content-engine'
 import type { CompiledPrompt, EarlierLesson, KeptSource, LessonOutput } from '@/lib/content-engine'
 import { citedSources } from '@/lib/content-engine/lesson-gate'
 import { askAi } from '@/lib/content-studio/ai'
-import { costAdded } from '@/lib/course-money'
+import { makingStore } from '@/lib/course-making'
 import { MAX_ANSWER_CHARS, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-studio/config'
 import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { readSubjects } from '@/lib/subjects'
 import {
-  MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changedOne, claim, costMicros, courseIdOf, db, guarded, idleMarker, markerOf, onlyFields, readBody, readPlanned, release, reply, usable,
+  MAX_ANSWER_BODY_CHARS, Refusal, bad, call, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable,
   type SourceView,
 } from '@/lib/course-planner/http'
 import { PLAN_LIMITS } from '@/lib/course-planner/plan'
-import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { briefSha, earlierSummaryOf, lessonBriefOf, lessonItemOf, lessonNumber, lessonPreview, lessonWords, londonDay, needsDate, notAfter, readDesign, taxDateOf, type ApprovedDesign } from './brief'
 import { LESSON_MAKING_LIMITS, answered, counted, requestsCounted, cutOff, isCurrentLesson, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, unanswered, unpaid, uncounted, type LessonMaking, type LessonSpent } from './making'
 import { LESSONS_WORDING as W } from './wording'
@@ -37,6 +36,9 @@ type Row = Record<string, unknown>
 interface Written { key: string; rowId: string; item: string; title: string; words: number; score: number; summary: string; blocks: unknown; updatedAt: string }
 interface Job { id: string; state: string; making: LessonMaking; marker: string }
 interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; written: Written[] }
+
+/** B3b: a making's record is cancelled, paid for, kept, held and claimed by the ONE shared store, with the lessons' own sentences. */
+const store = makingStore('course lessons', { lost: W.makingLost, pasteLost: W.pasteLost, gone: W.makingGone, busy: W.stepBusy, over: W.makingOver })
 
 async function rows(read: PromiseLike<{ data: unknown; error: unknown }>, label: string): Promise<Row[]> {
   const got = checkRead(await read as never, `course lessons: ${label}`)
@@ -109,20 +111,18 @@ function jobOf(row: Row | null | undefined): Job | null {
   return row && making ? { id: String(row.id), state: String(row.state), making, marker: typeof row.error_code === 'string' ? row.error_code : '' } : null
 }
 
-/** EVERY making of the course's lessons, newest first, read in pages (MM1: the count over them is not cut at a number of rows). */
+/** The course's newest makings of lessons (the running one is among them: one a course, migration 0064). B3b: the COUNT of requests is not read from these — the database makes it. */
 async function jobsOf(courseId: string): Promise<Row[]> {
-  const all: Row[] = []
-  for (let from = 0; ; from += JOBS_PAGE) {
-    const page = await rows(db().from('production_jobs').select(`${JOB_COLUMNS}, created_at`).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, from + JOBS_PAGE - 1), 'makings')
-    all.push(...page)
-    if (page.length < JOBS_PAGE) return all
-  }
+  return rows(db().from('production_jobs').select(`${JOB_COLUMNS}, created_at`).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).order('created_at', { ascending: false }).order('id', { ascending: true }).limit(JOBS_SHOWN), 'makings')
 }
-const JOBS_PAGE = 500
+const JOBS_SHOWN = 200
 
-/** How often the platform's AI was asked for the lessons of this design version, over every making of the course. */
+/** The makings among those of this design version (the page says when a cost of one could not be added). */
 const makingsOf = (jobs: readonly Row[], version: number): LessonMaking[] => jobs.map(j => readLessonMaking(j.steps)).filter((m): m is LessonMaking => m !== null && m.version === version)
-const requestsOf = (jobs: readonly Row[], version: number): number => requestsCounted(makingsOf(jobs, version))
+/** How often the platform's AI was asked for the lessons of this design version, over every making of the course: the database's own count (course_requests, migration 0065), in one call, with the unanswered forgiven up to the limit. */
+async function requestsOf(courseId: string, version: number): Promise<number> {
+  return requestsCounted([countedFor(await courseRequests(courseId, W.somethingWrong), JOB_KIND, version)])
+}
 
 async function readJob(courseId: string, jobId: string): Promise<Job> {
   const found = await rows(db().from('production_jobs').select(JOB_COLUMNS).eq('id', jobId).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).limit(1), 'making')
@@ -131,89 +131,56 @@ async function readJob(courseId: string, jobId: string): Promise<Job> {
   return job
 }
 
-/** Closes a running making as cancelled, whoever holds a claim; what it cost stays in its record. */
-async function cancelMaking(jobId: string): Promise<void> {
-  await changedOne(db().from('production_jobs').update({ state: 'cancelled', finished_at: new Date().toISOString(), error_code: 'cancelled' }).eq('id', jobId).eq('state', 'running').select('id'), 'the lesson making was not cancelled')
-}
-
-/** What a paid request cost, ADDED to its record the moment the answer is back; false when it could not be added (the ONE piece: lib/course-money.ts). */
-const paidFor = (job: Job, micros: number): Promise<boolean> => costAdded('course lessons', micros, () => call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost'))
-
-/** Keeps the making under the claim this call holds and gives the claim back. A record closed or taken over meanwhile is not written. M64: the cost is no part of this write (see `paidFor`). */
-async function keep(job: Job, mine: string, m: LessonMaking, pasted = false): Promise<void> {
-  const turn = (markerOf(mine) as { turn: number }).turn
-  const kept = await changedOne(db().from('production_jobs').update({ steps: [m], error_code: idleMarker(turn + 1) }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the lesson making was not kept')
-  // MM1: a pasted answer asked nothing of the platform's AI, and its sentence says so.
-  if (!kept) throw new Refusal(409, pasted ? W.pasteLost : W.makingLost)
-}
-
-/** ML1: writes the making under the claim this call holds and KEEPS the claim: the request is counted before the AI is asked. A record closed or taken over meanwhile stops the call before anything is spent. */
-async function hold(job: Job, mine: string, m: LessonMaking): Promise<void> {
-  const held = await changedOne(db().from('production_jobs').update({ steps: [m] }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the lesson making was not held')
-  if (!held) throw new Refusal(409, W.makingGone)
-}
-
 const WAITS = { tries: W.waitsTries, cut: W.waitsCut } as const
 /** The sentence for the ONE cause the platform's AI is not asked again (ML1: the same on a press and in the state after a reload). */
 const whyOf = (cause: LessonSpent, most: number): string | null => (cause === null ? null : cause === 'course' ? W.waitsCourse(most) : WAITS[cause])
-
-/** The claim is the planner's shared one; a busy LESSON says the lessons' own sentence (ML1). */
-async function claimLesson(job: Job): Promise<string> {
-  try {
-    return await claim(job)
-  } catch (error) {
-    if (error instanceof Refusal && error.error === PW.stepBusy) throw new Refusal(409, W.stepBusy)
-    if (error instanceof Refusal && error.error === PW.makingOver) throw new Refusal(409, W.makingOver)
-    throw error
-  }
-}
 
 /** One answer for a lesson: the platform's AI is asked once (`outside` null) or the pasted answer is taken; checked by the ONE gate; saved at once when it stands. */
 async function advance(courseId: string, c: Course, job: Job, outside: string | null): Promise<NextResponse> {
   if (job.state !== 'running') throw new Refusal(409, W.makingOver)
   const made = await compiledLesson(c, job.making.key, job.making)
   if (!made || !isCurrentLesson(job.making, c.design.version, made.sha)) {
-    await cancelMaking(job.id)
+    await store.cancel(job.id)
     throw new Refusal(409, W.lessonChanged)
   }
-  const mine = await claimLesson(job)
+  const mine = await store.claim(job)
   try {
     let m = job.making
     let text: string
     if (outside !== null) text = outside
     else {
       const most = c.design.lessons.length * LESSON_MAKING_LIMITS.requestsEachLesson
-      const cause = spentCause(m, requestsOf(await jobsOf(courseId), c.design.version), c.design.lessons.length)
+      const cause = spentCause(m, await requestsOf(courseId, c.design.version), c.design.lessons.length)
       if (cause) {
-        await keep(job, mine, m)
+        await store.keep(job, mine, m)
         return reply({ state: 'waiting', key: m.key, error: whyOf(cause, most), problems: m.problems }, 422)
       }
       const prompt = lessonPromptOf(m, made.compiled.text, true)
       // ML1: the request is counted and written BEFORE it is made; the tokens and the cost follow the answer.
       m = counted(m)
-      await hold(job, mine, m)
+      await store.hold(job, mine, m)
       const answer = await askAi(prompt, LESSON_MAX_TOKENS)
       if (!answer.ok) {
         // No key: no request was made, so none is counted. Any other failure may have been paid for: an empty answer brings its tokens.
         if (answer.noKey) {
-          await keep(job, mine, uncounted(m))
+          await store.keep(job, mine, uncounted(m))
           return reply({ state: 'running', key: m.key, error: W.aiNoKey }, 502)
         } else {
-          const added = await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
+          const added = await store.paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
           m = answered(m, answer.inputTokens ?? null, answer.outputTokens ?? null)
           if (!added) m = unpaid(m)
           // Nothing came back at all: the request stays counted in the making, and is forgiven in the course's count (up to the limit).
           if (answer.inputTokens == null && answer.outputTokens == null) m = unanswered(m)
         }
-        await keep(job, mine, m)
+        await store.keep(job, mine, m)
         return reply({ state: 'running', key: m.key, error: W.aiFailed }, 502)
       }
-      const added = await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
+      const added = await store.paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
       m = answered(m, answer.inputTokens, answer.outputTokens)
       if (!added) m = unpaid(m)
       if (answer.stopReason === 'max_tokens') {
         m = cutOff(m)
-        await keep(job, mine, m)
+        await store.keep(job, mine, m)
         if (m.cut >= LESSON_MAKING_LIMITS.cuts) return reply({ state: 'waiting', key: m.key, error: W.waitsCut, problems: m.problems }, 422)
         return reply({ state: 'running', key: m.key, retry: true, problems: m.problems })
       }
@@ -223,7 +190,7 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
     const errors = card.findings.filter(f => f.severity === 'error').map(f => f.message)
     if (errors.length || !card.output) {
       m = outside === null ? rejected(m, errors) : refusedPaste(m, errors)
-      await keep(job, mine, m, outside !== null)
+      await store.keep(job, mine, m, outside !== null)
       if (outside === null && m.tries >= LESSON_MAKING_LIMITS.tries) return reply({ state: 'waiting', key: m.key, error: W.waitsTries, problems: m.problems }, 422)
       return reply({ state: 'running', key: m.key, retry: true, problems: m.problems })
     }
@@ -234,10 +201,10 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
     const item = lessonItemOf(output, made.compiled, outside === null ? STUDIO_MODEL : OUTSIDE_AI_MODEL, card.score)
     let id: unknown
     try {
-      id = await call('course_lesson_store', { p_course: courseId, p_version: c.design.version, p_key: m.key, p_item: item, p_cited: cited, p_job: job.id, p_claim: mine, p_steps: [{ ...m, tries: 0, problems: [] }], p_paid: 0 }, 'save a lesson', W.saveRefused)
+      id = await call('course_lesson_store', { p_course: courseId, p_version: c.design.version, p_key: m.key, p_item: item, p_cited: cited, p_job: job.id, p_claim: mine, p_steps: [{ ...m, tries: 0, problems: [] }] }, 'save a lesson', W.saveRefused)
     } catch (error) {
       // The answer passed but was not saved: what it cost already stands in the record, and the claim is given back below.
-      await keep(job, mine, m, outside !== null)
+      await store.keep(job, mine, m, outside !== null)
       throw error
     }
     return reply({ state: 'saved', key: m.key, item: id, number: lessonNumber(c.design, m.key), total: c.design.lessons.length, warnings: card.findings.filter(f => f.severity === 'warning').map(f => f.message).slice(0, 20), words: lessonWords(output.lesson.sections), score: card.score }, 201)
@@ -268,7 +235,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       const left = c.design.lessons.length - c.written.length
       // Every later prompt is longer by the earlier lessons' summaries: the estimate allows each its full 400 characters.
       const chars = (next?.compiled.text.length ?? 0) + 2000
-      const used = requestsOf(jobs, c.design.version)
+      const used = await requestsOf(courseId, c.design.version)
       const most = c.design.lessons.length * LESSON_MAKING_LIMITS.requestsEachLesson
       return reply({
         version: c.design.version,
@@ -318,7 +285,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
         const same = job ? await compiledLesson(c, job.making.key, job.making) : null
         // One lesson at a time. A making that can still be continued is never closed without the user's word.
         if (job && same && isCurrentLesson(job.making, c.design.version, same.sha)) throw new Refusal(409, W.makingExists, { job: job.id, key: job.making.key })
-        await cancelMaking(String(row.id))
+        await store.cancel(String(row.id))
       }
       const inserted = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newLessonMaking(key, c.design.version, made.sha, made.date, made.sources)], error_code: idleMarker(0), started_at: new Date().toISOString() }).select('id').single()
       // M64: two presses in the same moment — the database takes one running making a course (the index of migration 0064).
@@ -332,7 +299,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
         throw new Refusal(500, W.somethingWrong)
       }
       // M64: at the course's ceiling the making is still opened — an outside AI's answer can be pasted into it — and the reply says so.
-      return reply({ job: (inserted.data as Row).id, key, number: n, total: c.design.lessons.length, spent: requestsOf(await jobsOf(courseId), c.design.version) >= c.design.lessons.length * LESSON_MAKING_LIMITS.requestsEachLesson }, 201)
+      return reply({ job: (inserted.data as Row).id, key, number: n, total: c.design.lessons.length, spent: (await requestsOf(courseId, c.design.version)) >= c.design.lessons.length * LESSON_MAKING_LIMITS.requestsEachLesson }, 201)
     }
 
     if (action === 'remove') {
@@ -340,7 +307,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       if (c.written.length === 0 || body.key !== c.written[c.written.length - 1].key) throw new Refusal(409, W.notLast)
       // ML1: the lesson that is being written is closed only AFTER the database has taken the lesson away; a refused take-away leaves it alone.
       const left = await call('course_lesson_remove', { p_course: courseId, p_key: body.key }, 'take a lesson away', W.notLast)
-      for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await cancelMaking(String(row.id))
+      for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await store.cancel(String(row.id))
       return reply({ written: left })
     }
 
@@ -349,7 +316,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       // The screen asked first, with this number: when it no longer holds, nothing is taken away.
       if (body.written !== c.written.length || c.written.length === 0) throw new Refusal(409, W.clearCount)
       const removed = await call('course_lessons_clear', { p_course: courseId }, 'take the lessons away', W.clearCount)
-      for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await cancelMaking(String(row.id))
+      for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await store.cancel(String(row.id))
       return reply({ removed })
     }
 
@@ -362,13 +329,13 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
     const job = await readJob(courseId, courseIdOf(body.job))
     if (job.state !== 'running') throw new Refusal(409, W.makingOver)
     if (action === 'cancel') {
-      await cancelMaking(job.id)
+      await store.cancel(job.id)
       return reply({ success: true })
     }
     if (action === 'prompt') {
       const made = await compiledLesson(c, job.making.key, job.making)
       if (!made || !isCurrentLesson(job.making, c.design.version, made.sha)) {
-        await cancelMaking(job.id)
+        await store.cancel(job.id)
         throw new Refusal(409, W.lessonChanged)
       }
       return reply({ key: job.making.key, prompt: lessonPromptOf(job.making, made.compiled.text) })

@@ -19,6 +19,8 @@ export const PLANNER_WORDING = {
   addressNeeded: 'The address can hold small letters, digits and single hyphens only, 3 to 80 characters.',
   refused: 'This could not be done, because the course has changed since this page was loaded. Nothing was changed. Reload the page and try again.',
   holdsLessons: 'This planned course holds written lessons, so it cannot be deleted yet. Take its lessons away first (stage 4, “Take all the lessons away”). Nothing was deleted.',
+  // B3b: a question set tied to the course stops its delete in the database (migration 0065); said before it is tried.
+  holdsAssessments: 'This planned course holds assessments, so it cannot be deleted yet. Take them away first (stage 5, “Take all the assessments away”). Nothing was deleted.',
   planFrozen: 'This course holds written lessons, and they were written from this plan, so the plan cannot be changed now. Nothing was saved. To change it, take the lessons away first (stage 4).',
   designFrozen: 'This course holds written lessons, and they were written from the approved design, so another design cannot be approved now. Nothing was changed. To approve it, take the lessons away first (stage 4).',
   sourceCited: 'A written lesson of this course cites this source, so it stays kept. Nothing was removed.',

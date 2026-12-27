@@ -10,6 +10,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import { LESSONS_WORDING } from '@/lib/course-lessons/wording'
+import { ASSESSMENTS_WORDING } from '@/lib/course-assessments/wording'
+import AssessmentsStage from './AssessmentsStage'
 import CoursePlanner from './CoursePlanner'
 
 // As components/AdminSignedOutNotice.test.ts does: the test build uses the classic JSX form.
@@ -61,7 +63,7 @@ function strayTexts(file: ts.SourceFile): string[] {
 
 describe('the Course Planner screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['CoursePlanner.tsx', 'LessonsStage.tsx', 'lessons-view.ts', 'planner-view.ts'])
+    expect(FILES.sort()).toEqual(['AssessmentsStage.tsx', 'CoursePlanner.tsx', 'LessonsStage.tsx', 'assessments-view.ts', 'lessons-view.ts', 'planner-view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -81,12 +83,12 @@ describe('the Course Planner screen source', () => {
     }
   })
 
-  it('calls the server only through adminFetch, and only from the two screen files (the planner and its stage 4)', () => {
-    for (const file of ['CoursePlanner.tsx', 'LessonsStage.tsx']) {
+  it('calls the server only through adminFetch, and only from the three screen files (the planner, its stage 4 and its stage 5)', () => {
+    for (const file of ['CoursePlanner.tsx', 'LessonsStage.tsx', 'AssessmentsStage.tsx']) {
       const screen = readFileSync(path.join(FOLDER, file), 'utf8')
       expect([file, screen.includes("from '@/lib/admin-fetch'"), /(^|[^a-zA-Z])fetch\(/.test(screen)]).toEqual([file, true, false])
     }
-    for (const file of ['planner-view.ts', 'lessons-view.ts']) expect([file, /(^|[^a-zA-Z])fetch\(|adminFetch\(/.test(readFileSync(path.join(FOLDER, file), 'utf8'))]).toEqual([file, false])
+    for (const file of ['planner-view.ts', 'lessons-view.ts', 'assessments-view.ts']) expect([file, /(^|[^a-zA-Z])fetch\(|adminFetch\(/.test(readFileSync(path.join(FOLDER, file), 'utf8'))]).toEqual([file, false])
   })
 
   it('opens an outside address in a new tab without handing the page over, and only an https one', () => {
@@ -177,6 +179,48 @@ describe('the Course Planner screen source', () => {
   })
 
   // MB2G (FINDINGS NZZZZZZV): a waiting design holds paid and pasted work; no change discards it without a word.
+  // B3b: the assessments tool's sentences stand under the same rule, the ones made by a function too.
+  it('the assessments tool\'s wording: every text is trimmed, names no database or code, and a sentence ends as one', () => {
+    const made: Record<string, unknown[]> = {
+      lessonsMissing: [['Lesson 3: Inventory days', 'Lesson 4: Receivable days']], waitsDesign: [9], stageHelp: ['$0.15', '$0.75', 5], designSpent: [9], unreadRecords: [2], requestsUsed: [4, 9], taxDate: ['30 November 2026'],
+      staleMaking: ['$0.12'], otherVersions: [2], listTitle: [1, 3], stateMade: [9, 92], stateWaiting: [['Lesson 3: Inventory days']], makeItem: ['Terms'], makeAgain: ['Terms'], makeAgainAsk: ['Terms'], readItem: ['Terms'],
+      takeAway: ['Terms'], takeAwayAsk: ['Terms'], clearAsk: [3], saved: ['Terms', 9, 92], tests: ['l1', 'o1'], working: ['Terms'], itemWaiting: ['Terms'], itemRemoved: ['Terms'], cleared: [3], question: [2], marks: [3],
+    }
+    const texts: [string, string][] = []
+    for (const [key, value] of Object.entries(ASSESSMENTS_WORDING)) {
+      if (typeof value === 'function') { expect(Object.keys(made), key).toContain(key); texts.push([key, (value as (...args: unknown[]) => string)(...made[key])]) }
+      else if (typeof value === 'string') texts.push([key, value])
+      else for (const [k, v] of Object.entries(value as Record<string, string>)) texts.push([`${key}.${k}`, v])
+    }
+    expect(texts.length).toBeGreaterThan(80)
+    for (const [key, text] of texts) {
+      expect([key, /\b(RPC|SQL|JSON|uuid|CS00[0-9]|production_jobs|question_sets|Supabase|sha|fingerprint|claim|undefined|null|NaN)\b/.test(text), text.trim() === text]).toEqual([key, false, true])
+      if (text.split(' ').length > 8) expect([key, /[.?:…]$/.test(text)]).toEqual([key, true])
+    }
+  })
+
+  it('stage 5 stands under stage 4, is told when a lesson changed, and its unsaved work holds the page', () => {
+    const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
+    expect(screen).toContain("import AssessmentsStage from './AssessmentsStage'")
+    expect(screen.indexOf('<AssessmentsStage ')).toBeGreaterThan(screen.indexOf('<LessonsStage '))
+    expect(screen).toContain("<AssessmentsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} tick={lessonsTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />")
+    expect(screen).toContain('onChanged={() => { void loadDetail(detail.id); setLessonsTick(t => t + 1) }}')
+    expect(screen).toContain("|| busy === 'finding' || lessonsHeld || assessmentsHeld")
+    const stage = readFileSync(path.join(FOLDER, 'AssessmentsStage.tsx'), 'utf8')
+    expect(stage).toContain('const res = await adminFetch(`${apiBase}/assessments${query}`, init)')
+    expect(stage).toContain("const held = holdsWork({ answer: outside?.answer, running: busy === 'making' })")
+    // Every act that discards asks first, through the page's one question; none acts on a bare click.
+    for (const act of ['assessmentBodies.cancel(', 'assessmentBodies.remove(', 'assessmentBodies.clear(', 'make(item, true)']) expect([act, stage.split(act).length - 1, stage.split(`askAct(() => void ${act.startsWith('make') ? act : `change(${act}`}`).length - 1]).toEqual([act, 1, 1])
+  })
+
+  it('stage 5 renders its title and what it waits for before a design is approved, and nothing else', () => {
+    const none = () => undefined
+    const html = renderToStaticMarkup(createElement(AssessmentsStage, { apiBase: '/api/x/course-planner', courseId: 'c', approved: false, locked: false, tick: 0, onHeld: none, onChanged: none, askAct: none, forget: none, questionAt: () => null }))
+    expect(html).toContain(ASSESSMENTS_WORDING.stageTitle)
+    expect(html).toContain('Approve a design (stage 3) and write its lessons (stage 4) to make the assessments.')
+    expect(html).not.toContain('<button')
+  })
+
   it('asks before each change that would discard a part-made design, and keeps a paste that came too early', () => {
     const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
     const body = (name: string) => { const at = screen.indexOf(`const ${name} = async`); return screen.slice(at, screen.indexOf("setBusy('", at)) }

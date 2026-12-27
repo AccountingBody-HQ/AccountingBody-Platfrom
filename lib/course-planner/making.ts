@@ -101,11 +101,6 @@ export function unpaid(m: Making): Making {
   return { ...m, unpaid: (m.unpaid ?? 0) + 1 }
 }
 
-/** MM1: how often the platform's AI was asked by the makings of ONE prompt text (a plan and its sources), over every making of the course. */
-export function planRequests(makings: readonly Making[], promptSha: string): number {
-  return makings.reduce((n, m) => n + (m.promptSha === promptSha ? m.requests : 0), 0)
-}
-
 /** True while the plan and its sources still compile to the prompt this making was started with. */
 export function isCurrent(m: Making, compiled: CompiledPrompt): boolean {
   return m.promptId === compiled.promptId && m.promptVersion === compiled.promptVersion && m.promptSha === sha16(compiled.text)

@@ -566,6 +566,7 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0062_course_planner.sql',
       'migrations/0063_course_lessons.sql',
       'migrations/0064_course_money.sql',
+      'migrations/0065_course_assessments.sql',
     ])
   })
 

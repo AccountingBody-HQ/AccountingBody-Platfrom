@@ -102,7 +102,7 @@ describe('the rules of the screen, held to its source', () => {
     expect(STAGE).toContain("const held = holdsWork({ answer: outside?.answer, running: busy === 'writing' })")
     expect(STAGE).toContain('useEffect(() => { onHeld(held) }, [held, onHeld])')
     expect(STAGE).toContain('useEffect(() => () => onHeld(false), [onHeld])')
-    expect(PLANNER).toContain(" || busy === 'finding' || lessonsHeld\n")
+    expect(PLANNER).toContain(" || busy === 'finding' || lessonsHeld || assessmentsHeld\n")
     expect(PLANNER).toContain("<LessonsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} onHeld={setLessonsHeld}")
     expect(PLANNER).toContain('{detail?.frozen && <p className="text-xs mb-4" style={C.warning}>{LW.frozenNote}</p>}')
     // ML1: while lessons stand the screen turns off what the server would refuse, and says why at the spot.

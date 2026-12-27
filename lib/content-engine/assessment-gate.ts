@@ -1,13 +1,14 @@
 // The gate part of a course's assessment item (release B3b): the shape, the
 // limits, the kind's own rules and the TIE TO THE COURSE — every question
 // names a kept lesson and an outcome the item proves, and every outcome of
-// the item is tested. A question with options passes the very checks of the
-// note maker's question set (question-checks.ts). It never changes a word,
+// the item is tested. A question with options passes the shared checks of the
+// note maker's question set (question-checks.ts); the source-section tie of a
+// note's question is the lesson-and-outcome tie here. It never changes a word,
 // never checks facts or whether an answer is right (D335) and never throws.
 import { countWords, isRecord } from './blocks'
-import { ASSESSMENT_LIMITS as L, CASE_ID, questionTypeOf } from './blueprints/course-assessment'
+import { ASSESSMENT_LIMITS as L, CASE_ID, questionRange, questionTypeOf, rangeWords } from './blueprints/course-assessment'
 import { ASSESSMENT_KINDS, type AssessmentKind } from './blueprints/course-design'
-import { checkDuplicateStems, checkExplanation, checkOptionList, checkQuestionTexts, type QuestionReport, type QuestionTexts } from './question-checks'
+import { checkAnswerBalance, checkDuplicateStems, checkExplanation, checkOptionList, checkQuestionTexts, type QuestionReport, type QuestionTexts } from './question-checks'
 import { DIFFICULTIES, type Brief, type CheckId, type Severity } from './types'
 
 export interface AssessmentContext {
@@ -90,21 +91,23 @@ export function checkAssessment(add: Add, part: Record<string, unknown>, context
     return result
   }
   result.questions = questions.length
-  const limit = L.questions[kind]
+  const limit = questionRange(kind, item.outcomes.length)
   if (questions.length < limit.min || questions.length > limit.max) {
-    r.error('q.count', `There are ${questions.length} questions; ${kind === 'exercise' ? 'an' : 'a'} ${kind} has ${limit.min} to ${limit.max}.`, `${A}.questions`)
+    r.error('q.count', `There are ${questions.length} questions; ${kind === 'exercise' ? 'an' : 'a'} ${kind} that proves ${item.outcomes.length === 1 ? 'one outcome' : `${item.outcomes.length} outcomes`} has ${rangeWords(limit)}.`, `${A}.questions`)
   }
   const type = questionTypeOf(kind)
   const written = type === 'writing'
   const lessons = new Map(context.lessons.map(l => [l.id, l.outcomes] as const))
   const tested = new Set<string>()
   const stems: { index: number; text: string }[] = []
+  const positions: (number | null)[] = []
 
   questions.forEach((raw, i) => {
     const path = `${A}.questions[${i}]`
     const label = `Question ${i + 1}`
     if (!isRecord(raw)) {
       r.error('q.shape', `${label}: must be a question object.`, path)
+      positions.push(null)
       return
     }
     for (const key of QUESTION_FIELDS) {
@@ -156,7 +159,8 @@ export function checkAssessment(add: Add, part: Record<string, unknown>, context
       }
       if ('correctIndex' in raw && raw.correctIndex !== null) r.error('q.answer', `${label}: a written question has no correctIndex: it must be null.`, `${path}.correctIndex`)
       if ('explanation' in raw && raw.explanation !== null) r.error('q.shape', `${label}: explanation must be null.`, `${path}.explanation`)
-      checkQuestionTexts(r, label, path, raw, ['questionText', 'writingModelAnswer'], result)
+      // A written question has no options: its task and its model answer may be set out in parts "(a) … (b) …".
+      checkQuestionTexts(r, label, path, raw, ['questionText', 'writingModelAnswer'], result, false)
       const model = raw.writingModelAnswer
       if (typeof model !== 'string' || model.trim() === '') {
         r.error('q.explanation', `${label}: a written question needs its model answer.`, `${path}.writingModelAnswer`)
@@ -189,9 +193,9 @@ export function checkAssessment(add: Add, part: Record<string, unknown>, context
       if ('explanation' in raw && typeof raw.explanation !== 'string') r.error('q.shape', `${label}: the explanation must be text.`, `${path}.explanation`)
       checkOptionList(r, label, path, raw.options, result)
       const answer = raw.correctIndex
-      if (!(typeof answer === 'number' && Number.isInteger(answer) && answer >= 0 && answer <= 3)) {
-        r.error('q.answer', `${label}: correctIndex must be a whole number from 0 to 3.`, `${path}.correctIndex`)
-      }
+      const valid = typeof answer === 'number' && Number.isInteger(answer) && answer >= 0 && answer <= 3
+      if (!valid) r.error('q.answer', `${label}: correctIndex must be a whole number from 0 to 3.`, `${path}.correctIndex`)
+      positions.push(valid ? (answer as number) : null)
       checkQuestionTexts(r, label, path, raw, ['questionText', 'explanation'], result)
       checkExplanation(r, label, path, raw.explanation)
     }
@@ -199,6 +203,8 @@ export function checkAssessment(add: Add, part: Record<string, unknown>, context
     if (typeof raw.questionText === 'string' && raw.questionText.trim() !== '') stems.push({ index: i, text: raw.questionText })
   })
 
+  // Where the correct answers stand, as for the note maker's set (a written question has none).
+  if (!written) checkAnswerBalance(r, positions, `${A}.questions`)
   checkDuplicateStems(r, stems, `${A}.questions`)
 
   // Every outcome the item proves is tested
