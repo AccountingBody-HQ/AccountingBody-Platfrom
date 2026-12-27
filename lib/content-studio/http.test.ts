@@ -252,7 +252,7 @@ describe('POST check', () => {
     const r = await post(handleCheck, { mode: 'questions', ...TWENTY, door: 'generate', parts: halvesOf(c) })
     expect(r.json.card).toMatchObject({ ok: true, score: 100 })
     expect((r.json.preview as unknown[]).length).toBe(20)
-    expect(r.json.publish).toMatchObject({ registry: { model: 'claude-sonnet-4-6' } })
+    expect(r.json.publish).toMatchObject({ registry: { model: 'claude-sonnet-5-6' } })
   })
 
   it('names the step whose answer has no JSON or no questions', async () => {

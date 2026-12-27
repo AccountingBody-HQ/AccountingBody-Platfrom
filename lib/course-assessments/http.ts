@@ -29,7 +29,7 @@ import {
 import { ASSESSMENTS_WORDING as W } from './wording'
 
 /** The answer room of one item (a quiz of twelve questions, or an exercise's model answers, as JSON). */
-export const ASSESSMENT_MAX_TOKENS = 8000
+export const ASSESSMENT_MAX_TOKENS = 16000
 const JOB_KIND = 'course-assessment'
 const JOB_COLUMNS = 'id, state, steps, error_code'
 type Row = Record<string, unknown>

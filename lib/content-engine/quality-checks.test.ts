@@ -22,7 +22,7 @@ describe('the checking model is not the writer\'s (the owner\'s decision D1150)'
     expect(CHECK_MODEL).not.toBe(STUDIO_MODEL)
     expect([CHECK_PRICE_INPUT_USD_PER_MTOK, CHECK_PRICE_OUTPUT_USD_PER_MTOK]).toEqual([4, 20])
     // The writer's prices are untouched: a check is never costed at the writer's rate, nor a lesson at the checker's.
-    expect([PRICE_INPUT_USD_PER_MTOK, PRICE_OUTPUT_USD_PER_MTOK]).toEqual([3, 15])
+    expect([PRICE_INPUT_USD_PER_MTOK, PRICE_OUTPUT_USD_PER_MTOK]).toEqual([2, 10])
     // The checking model's own thinking counts toward this limit (the provider's rule for its current models): room for it and for the answer.
     expect(MAX_OUTPUT_TOKENS_CHECK).toBe(32000)
   })

@@ -5,13 +5,18 @@ import { estimateUsd, formatUsd, stepInputSizes } from './cost'
 describe('the settings', () => {
   it('are the agreed values', () => {
     expect(config).toMatchObject({
-      STUDIO_MODEL: 'claude-sonnet-4-6',
+      STUDIO_MODEL: 'claude-sonnet-5-6',
       OUTSIDE_AI_MODEL: 'outside-ai',
-      MAX_OUTPUT_TOKENS_QUESTIONS: 12000,
-      MAX_OUTPUT_TOKENS_REVIEW: 4000,
+      MAX_OUTPUT_TOKENS_QUESTIONS: 24000,
+      MAX_OUTPUT_TOKENS_REVIEW: 8000,
+      MAX_OUTPUT_TOKENS_DOCUMENT: 24000,
+      MAX_OUTPUT_TOKENS_EXPLAINER: 8000,
+      MAX_OUTPUT_TOKENS_SCRIPT: 20000,
+      MAX_OUTPUT_TOKENS_SOCIAL: 4000,
+      CHARS_PER_TOKEN_ESTIMATE: 3,
       AI_TIMEOUT_MS: 270000,
-      PRICE_INPUT_USD_PER_MTOK: 3,
-      PRICE_OUTPUT_USD_PER_MTOK: 15,
+      PRICE_INPUT_USD_PER_MTOK: 2,
+      PRICE_OUTPUT_USD_PER_MTOK: 10,
       PLAN_PAGE_SIZE: 10,
       MAX_ANSWER_CHARS: 300000,
       MAX_STEPS: 3,
@@ -21,23 +26,26 @@ describe('the settings', () => {
 
 describe('estimateUsd', () => {
   it('adds every step input and the full output allowance', () => {
-    // 40,000 chars = 10,000 tokens x $3 = $0.03; 12,000 x $15 = $0.18.
-    expect(estimateUsd([40000], 12000)).toBe(0.21)
-    // Second step: 11,000 tokens x $3 + $0.18 = $0.213; together $0.423, rounded up.
-    expect(estimateUsd([40000, 44000], 12000)).toBe(0.43)
+    // Three characters a token (the newer model counts more tokens for the same words; never under-stated).
+    // 40,000 chars = 13,334 tokens x $2 = $0.026668; 24,000 x $10 = $0.24: $0.266668, rounded up.
+    expect(estimateUsd([40000], 24000)).toBe(0.27)
+    // Second step: 14,667 tokens x $2 + $0.24 = $0.269334; together $0.536002, rounded up.
+    expect(estimateUsd([40000, 44000], 24000)).toBe(0.54)
   })
 
   it('rounds up to the cent', () => {
-    // 4 chars = 1 token = $0.000003; 1 output token = $0.000015.
-    expect(estimateUsd([4], 1)).toBe(0.01)
+    // 3 chars = 1 token = $0.000002; 1 output token = $0.00001.
+    expect(estimateUsd([3], 1)).toBe(0.01)
     expect(estimateUsd([], 0)).toBe(0)
-    // 0.42 exactly stays 0.42: 20,000 x $15 + 40,000 x $3 = 0.3 + 0.12.
-    expect(estimateUsd([160000], 20000)).toBe(0.42)
+    // 0.30 exactly stays 0.30: 20,000 x $10 + 50,000 x $2 = 0.2 + 0.1.
+    expect(estimateUsd([150000], 20000)).toBe(0.3)
   })
 
   it('counts part tokens as whole tokens', () => {
-    expect(estimateUsd([5], 0)).toBe(0.01)
-    expect(estimateUsd([13333336], 0)).toBe(10.01)
+    expect(estimateUsd([4], 0)).toBe(0.01)
+    // 15,000,000 chars = 5,000,000 tokens = $10.00 exactly; one character more is one token more.
+    expect(estimateUsd([15000000], 0)).toBe(10)
+    expect(estimateUsd([15000001], 0)).toBe(10.01)
   })
 })
 

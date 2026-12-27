@@ -229,7 +229,7 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     const prompt = (await post({ action: 'prompt', job })).json.prompt as string
     state.aiAnswers = [goodAnswer(prompt, 'l1')]
     const saved = await post({ action: 'step', job })
-    expect([saved.status, saved.json.state, table('articles')[0].model, jobs()[0].cost_micros, makingOf(jobs()[0]).requests]).toEqual([201, 'saved', 'claude-sonnet-4-6', costMicros(1000, 500), 1])
+    expect([saved.status, saved.json.state, table('articles')[0].model, jobs()[0].cost_micros, makingOf(jobs()[0]).requests]).toEqual([201, 'saved', 'claude-sonnet-5-6', costMicros(1000, 500), 1])
     expect((await post({ action: 'step', job })).json).toEqual({ error: W.makingOver })
   })
 

@@ -8,12 +8,12 @@
 // copied — each note is the model's own short description.
 import Anthropic from '@anthropic-ai/sdk'
 import { extractJson } from '@/lib/content-engine'
-import { AI_TIMEOUT_MS, STUDIO_MODEL } from '@/lib/content-studio/config'
+import { AI_TIMEOUT_MS, CHARS_PER_TOKEN_ESTIMATE, PRICE_INPUT_USD_PER_MTOK, PRICE_OUTPUT_USD_PER_MTOK, STUDIO_MODEL } from '@/lib/content-studio/config'
 import { reportServerError } from '@/lib/report-error'
 import type { PlanChoices } from './plan'
 
 export const RESEARCH_MAX_SEARCHES = 6
-export const RESEARCH_MAX_OUTPUT_TOKENS = 4000
+export const RESEARCH_MAX_OUTPUT_TOKENS = 8000
 export const RESEARCH_MAX_PROPOSALS = 8
 export const RESEARCH_MAX_NAMED = 5
 export const RESEARCH_NAMED_CHARS = 200
@@ -93,7 +93,7 @@ export function proposalsOf(raw: string): SourceProposal[] {
 /** The most a research request can cost, to the cent: the prompt in, the searches, their results read, the answer out. */
 export function researchEstimateUsd(promptChars: number): number {
   // Each search's results are read as input: allow 6,000 tokens a search.
-  const micro = (Math.ceil(promptChars / 4) + RESEARCH_MAX_SEARCHES * 6000) * 3 + RESEARCH_MAX_OUTPUT_TOKENS * 15 + RESEARCH_MAX_SEARCHES * SEARCH_PRICE_USD_PER_1000 * 1000
+  const micro = (Math.ceil(promptChars / CHARS_PER_TOKEN_ESTIMATE) + RESEARCH_MAX_SEARCHES * 6000) * PRICE_INPUT_USD_PER_MTOK + RESEARCH_MAX_OUTPUT_TOKENS * PRICE_OUTPUT_USD_PER_MTOK + RESEARCH_MAX_SEARCHES * SEARCH_PRICE_USD_PER_1000 * 1000
   return Math.ceil(micro / 10000) / 100
 }
 

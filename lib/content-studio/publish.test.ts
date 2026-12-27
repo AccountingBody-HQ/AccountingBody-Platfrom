@@ -52,7 +52,7 @@ describe('publishPayloadOf', () => {
     const c = compiled()
     const card = runGate(questionSetOutput(c), c)
     const made = publishPayloadOf(NOTE, c, card, 'generate')
-    expect(made.ok && made.payload.registry.model).toBe('claude-sonnet-4-6')
+    expect(made.ok && made.payload.registry.model).toBe('claude-sonnet-5-6')
   })
 
   it('refuses an answer that is not ready', () => {

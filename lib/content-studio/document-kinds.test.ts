@@ -5,6 +5,7 @@ import { documentOutput, longDocumentOutput } from '@/lib/content-engine/fixture
 import { documentBrief, parseDocumentChoices } from './document'
 import { fakeWriteClient, fakeWriteDb, type FakeWriteDb } from './fixtures/fake-write-db'
 import { WORDING } from './wording'
+import { estimateUsd, formatUsd } from './cost'
 
 const state = vi.hoisted(() => ({
   signedIn: true,
@@ -134,7 +135,7 @@ describe('"Generate here" for a note', () => {
     const compiled = compiledFor(CHOICES)
     const r = await call(handleGenerate, { kind: 'document', ...CHOICES })
     expect(r).toEqual({ status: 200, json: { raw: 'raw answer' } })
-    expect(state.ai).toEqual([{ text: compiled.text, max: 12000 }])
+    expect(state.ai).toEqual([{ text: compiled.text, max: 24000 }])
   })
 
   it('says the AI did not answer, and saves nothing', async () => {
@@ -159,6 +160,8 @@ describe('the one shortening step for a note (D417)', () => {
     const r = await call(handlePrompt, { mode: 'document', ...CHOICES })
     expect(String(r.json.shortenEstimate)).toMatch(/^\$\d+\.\d\d$/)
     expect(Number(String(r.json.shortenEstimate).slice(1))).toBeGreaterThan(Number(String(r.json.estimate).slice(1)))
+    // The instructions and a full-length answer in (three characters a token), a full answer out.
+    expect(r.json.shortenEstimate).toBe(formatUsd(estimateUsd([compiledFor(CHOICES).text.length + 24000 * 3], 24000)))
   })
 
   it('a "Generate here" answer that is only too long can be shortened; a pasted one or a good one cannot', async () => {
@@ -176,7 +179,7 @@ describe('the one shortening step for a note (D417)', () => {
     const r = await call(handleGenerate, { kind: 'document-shorten', ...CHOICES, previous })
     expect(r).toEqual({ status: 200, json: { raw: 'shorter answer' } })
     expect(state.ai).toHaveLength(1)
-    expect(state.ai[0].max).toBe(12000)
+    expect(state.ai[0].max).toBe(24000)
     const words = Number(/Your answer below has (\d+) words/.exec(state.ai[0].text)?.[1])
     expect(words).toBeGreaterThan(2000)
     expect(state.ai[0].text).toBe(shortenPromptText(compiled, previous, words))

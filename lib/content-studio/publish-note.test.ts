@@ -142,7 +142,7 @@ describe('publishing a note (E3)', () => {
   it('records the site\'s model for "Generate here"', async () => {
     const r = await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'generate', answer: answerFor(CHOICES) })
     expect(r.status).toBe(200)
-    expect(db.inserts[0].row.model).toBe('claude-sonnet-4-6')
+    expect(db.inserts[0].row.model).toBe('claude-sonnet-5-6')
   })
 
   it('refuses an answer that does not pass the check, and writes nothing', async () => {
