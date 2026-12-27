@@ -629,7 +629,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
               <Sparkles size={14} />{detail.design || detail.making ? W.makeNewDesign : W.makeDesign}
             </button>
             {detail.making && busy !== 'designing' && (
-              <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={() => void onCancelDesign()}>{W.cancelDesign}</button>
+              <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={e => askAct(() => void onCancelDesign(), e.currentTarget, { text: W.cancelDesignAsk, go: W.cancelDesign, stay: W.keepIt, danger: true, after: 'cp-status' }, 'replace')}>{W.cancelDesign}</button>
             )}
             {busy === 'designing' && progress && (
               <button type="button" className={BUTTON} style={C.idle} onClick={() => { pause.current = true }}>{W.pauseDesign}</button>
@@ -769,7 +769,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       )}
 
       {detail && !detail.unusable && (
-        <LessonsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} question={questionAt('lessons')} />
+        <LessonsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />
       )}
     </div>
   )

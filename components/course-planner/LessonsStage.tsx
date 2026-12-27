@@ -18,7 +18,7 @@ import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf,
 type Busy = null | 'loading' | 'writing' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
 
-export default function LessonsStage({ apiBase, courseId, approved, locked, onHeld, onChanged, askAct, forget, question }: { apiBase: string; courseId: string; approved: boolean; locked: boolean; onHeld: (held: boolean) => void; onChanged: () => void; /** ML1: the page's ONE question asks about this stage's three discarding acts, and is shown here. */ askAct: AskAct; forget: () => void; question: ReactNode }) {
+export default function LessonsStage({ apiBase, courseId, approved, locked, onHeld, onChanged, askAct, forget, questionAt }: { apiBase: string; courseId: string; approved: boolean; locked: boolean; onHeld: (held: boolean) => void; onChanged: () => void; /** ML1: the page's ONE question asks about this stage's three discarding acts, and is shown here. */ askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode }) {
   const [view, setView] = useState<LessonsView | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<Message>(null)
@@ -58,8 +58,8 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
     void load().then(() => setBusy(null))
   }, [approved, courseId, load])
 
-  // ML1: a call that starts takes a standing question away (it was asked about the page as it stood before).
-  useEffect(() => { if (busy !== null) forget() }, [busy, forget])
+  // ML1: a call that starts takes a standing question away (it was asked about the page as it stood before). M64: this stage's own question only — a question of the planner above it stands.
+  useEffect(() => { if (busy !== null) forget(['lessons']) }, [busy, forget])
   // ML1: the "Read" button that opened the reading panel; the focus goes back to it when the panel closes.
   const readFrom = useRef<HTMLButtonElement | null>(null)
   useEffect(() => { if (reading) document.getElementById('cl-panel')?.focus() }, [reading])
@@ -218,6 +218,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
           {next && view.spent && <p className="text-xs mb-3" style={C.warning}>{W.courseSpent(view.limit)}</p>}
           {view.written > 0 && <p className="text-xs mb-3" style={C.warning}>{W.frozenNote}</p>}
           {view.undated && <p className="text-xs mb-3" style={C.warning}>{W.noDatedSourceNote}</p>}
+          {view.date !== '' && (making || next) && <p className="text-xs mb-3" style={C.muted}>{W.taxDate(view.date)}</p>}
           {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
           <div aria-live="polite" id="cl-status" tabIndex={-1}>
             {message && (
@@ -242,10 +243,13 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
               <button type="button" className={BUTTON} style={C.idle} disabled={off || view.spent || view.undated} onClick={() => void write(true)}><Sparkles size={14} />{W.writeAll(left)}</button>
             )}
             {making && busy !== 'writing' && (
-              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled)}>{W.cancelLesson}</button>
+              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled), e.currentTarget, { text: W.cancelLessonAsk, go: W.cancelLesson, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.cancelLesson}</button>
             )}
             {busy === 'writing' && <button type="button" className={BUTTON} style={C.idle} onClick={() => { pause.current = true }}>{W.pauseAll}</button>}
           </div>
+
+          {/* M64: the stage's one question is drawn here whenever its own spot (beside the last written lesson) is not on the page. */}
+          {!(last && !making) && questionAt('lessons') && <div className="mb-3">{questionAt('lessons')}</div>}
 
           {(making || next) && (
             <div className="mt-4 px-4 py-3" style={C.row}>
@@ -329,7 +333,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
                 <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(lessonBodies.remove(courseId, last.key), () => W.lessonRemoved), e.currentTarget, { text: W.removeHelp(last.title), go: W.removeConfirm, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.removeLast}</button>
                 <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(lessonBodies.clear(courseId, view.written), body => W.lessonsCleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.written)), e.currentTarget, { text: W.clearHelp(view.written), go: W.clearConfirm(view.written), stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.clearAll}</button>
               </div>
-              {question}
+              {questionAt('lessons')}
             </div>
           )}
         </>

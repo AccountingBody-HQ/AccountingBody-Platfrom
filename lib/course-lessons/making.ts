@@ -14,7 +14,7 @@ export const LESSON_MAKING_LIMITS = {
   cuts: 2,
   /** A course's lessons together ask the platform's AI at most this many times for each lesson of the design. */
   requestsEachLesson: 3,
-  /** ML1: of one making's requests, at most this many that were NEVER ANSWERED (a failure, a timeout) are left out of the course's count: an outage cannot close the whole course. */
+  /** Of the requests of ONE design version's lessons — over ALL their makings (M64; it was each making's own, so cancelling and starting again asked without end) — at most this many that were NEVER ANSWERED are left out of the course's count. */
   unanswered: 3,
   problems: 12,
   problemChars: 300,
@@ -90,9 +90,11 @@ export function unanswered(m: LessonMaking): LessonMaking {
   return { ...m, failed: (m.failed ?? 0) + 1 }
 }
 
-/** What this making counts toward the course's ceiling: its requests, less its unanswered ones up to the limit. */
-export function countedRequests(m: LessonMaking): number {
-  return m.requests - Math.min(m.failed ?? 0, LESSON_MAKING_LIMITS.unanswered)
+/** What the makings of ONE design version count toward the course's ceiling: every request, less the unanswered ones up to the limit — once for the course, however many makings they are spread over. */
+export function requestsCounted(makings: readonly LessonMaking[]): number {
+  const asked = makings.reduce((n, m) => n + m.requests, 0)
+  const failed = makings.reduce((n, m) => n + (m.failed ?? 0), 0)
+  return asked - Math.min(failed, LESSON_MAKING_LIMITS.unanswered)
 }
 
 /** The request that was counted was never made (no key is set): the count is taken back. */

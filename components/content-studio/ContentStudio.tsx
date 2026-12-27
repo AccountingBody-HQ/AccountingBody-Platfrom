@@ -727,10 +727,10 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                 <div className="rounded-xl p-4 mb-6" style={C.idle}>
                   <h3 className={`${HEADING} mb-3`}>{WORDING.secondOpinion}</h3>
                   <div className="flex items-center gap-2 flex-wrap mb-3">
-                    <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => void onReviewCopy()}>
+                    <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null || stale} onClick={() => void onReviewCopy()}>
                       <ClipboardCopy size={14} />{WORDING.copyPrompt}
                     </button>
-                    <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => void onReviewGenerate()}>
+                    <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null || stale} onClick={() => void onReviewGenerate()}>
                       <Sparkles size={14} />{WORDING.generateHere}
                     </button>
                   </div>

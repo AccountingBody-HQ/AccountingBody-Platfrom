@@ -17,7 +17,7 @@ export function QuestionBox({ text, from = null, small = false, after, onStay, c
   const [back] = useState<Element | null>(() => from ?? (typeof document === 'undefined' ? null : document.activeElement))
   useEffect(() => () => {
     if (back instanceof HTMLElement && focusGoesBack(back as HTMLElement & { disabled?: boolean }, document.activeElement, document.body)) back.focus()
-    // ML1: after a CONFIRMED act the pressed control is often off or gone; the focus then goes to a named place, never to the top of the page.
+    // ML1: when the pressed control is off or gone as the question leaves (after a confirmed act, mostly), the focus goes to a named place, never to the top of the page.
     else if (after && (document.activeElement === null || document.activeElement === document.body)) document.getElementById(after)?.focus()
   }, [back, after])
   return (

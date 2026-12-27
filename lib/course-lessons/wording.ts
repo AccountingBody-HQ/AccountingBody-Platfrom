@@ -15,7 +15,11 @@ export const LESSONS_WORDING = {
   makingOver: 'This lesson is no longer being written: it was saved, cancelled or replaced. Reload the page to see what is saved.',
   lessonChanged: 'This lesson can no longer be continued: the lesson before it, the course’s sources or the approved design changed after it was started. The making was stopped, and no written lesson was changed. Start the lesson again.',
   stepBusy: 'This lesson is busy: an answer is being checked, or a request ended without finishing. Nothing was asked or kept by this press. Wait until it ends — six minutes at the most — then continue.',
-  makingLost: 'This answer was not kept: while it was being made, the lesson was cancelled, replaced or taken on by another press. If the platform’s AI was asked for it, that request has been paid for and is in the course’s costs. Reload the page to see where the lesson stands.',
+  makingLost: 'This answer was not kept: while it was being made, the lesson was cancelled, replaced or taken on by another press. If the platform’s AI answered, what that answer cost is in the course’s costs. Reload the page to see where the lesson stands.',
+  // M64: the record was closed or taken over BEFORE the AI was asked.
+  makingGone: 'This lesson is no longer being written by this press: it was cancelled, replaced or taken on by another press before the platform’s AI was asked. Nothing was asked and nothing was spent. Reload the page to see where the lesson stands.',
+  // M64: no key is set, so trying again cannot help.
+  aiNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help. Press “Show the prompt for this lesson” and paste an outside AI’s answer, or have the key set.',
   aiFailed: 'The AI did not answer. Nothing was saved, and every lesson already written is kept. Continue to try this lesson again.',
   // ML1: what is true — three failed answers end ONE try of a lesson (an answer cut off in between is not one of them, and a new try starts at nought).
   waitsTries: 'The platform’s AI will not be asked again for this try of the lesson: three of its answers did not pass the checks.' + WAITS,
@@ -37,6 +41,8 @@ export const LESSONS_WORDING = {
   courseSpent: (most: number) => `The lessons of this design have used their ${most} requests to the platform’s AI, so it will not be asked for another lesson. Every lesson already written is kept. To write the rest, press “Show the prompt for this lesson”, run it in an outside AI and paste its answer, which costs nothing here.`,
   frozenNote: 'While this course holds written lessons, its plan and its approved design stand still. To change either, take the lessons away first.',
   waitForDesign: 'Approve a design (stage 3) to write the lessons.',
+  // M64: said before the press, on a tax course.
+  taxDate: (day: string) => `Tax course: the next lesson will say that its rates and rules are as at ${day} — the newest “read on” date of the course’s sources (stage 2).`,
   noDatedSourceNote: 'This is a tax course, and each of its lessons states the date its rates and rules were read on: the newest “read on” date of the course’s sources. The course has no source with a note to take that date from, so no lesson can be written yet. Add a source with a note (stage 2).',
   // ML1: said BEFORE the press that closes it.
   staleMaking: (cost: string) => `A lesson was part made, but it can no longer be continued: the lesson before it, the course’s sources or the approved design changed after it was started. It is closed when you next write a lesson; no written lesson is changed. What it has cost so far (${cost}) stays in the course’s costs.`,
@@ -52,6 +58,8 @@ export const LESSONS_WORDING = {
   continueLesson: 'Continue this lesson',
   pauseAll: 'Pause after this lesson',
   cancelLesson: 'Cancel this lesson',
+  // M64: asked before a part-made lesson is cancelled.
+  cancelLessonAsk: 'Cancel this lesson? What was made of it so far is discarded; what it cost stays in the course’s costs. Every written lesson is kept.',
   lessonCancelled: 'The lesson was cancelled. No written lesson was changed.',
   lessonWaiting: (title: string) => `A lesson is part made: “${title}”.`,
   working: (n: number, total: number, title: string) => `Writing lesson ${n} of ${total}: ${title}… a lesson can take a minute or two.`,

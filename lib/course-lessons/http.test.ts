@@ -1,3 +1,7 @@
+import { CLAIM_SECONDS } from '@/lib/course-planner/http'
+import { AI_TIMEOUT_MS } from '@/lib/content-studio/config'
+import { existsSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 // The lessons tool (the lessons release, B3): the brief of a lesson, its making and the handler, on the planner's
@@ -10,8 +14,8 @@ import { plannerClient, plannerDb, type PlannerDb, type Row } from '@/lib/course
 import { designBriefOf, parsePlanChoices, type PlanChoices } from '@/lib/course-planner/plan'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { earlierSummaryOf, lessonBriefOf, lessonItemOf, needsDate, readDesign, type ApprovedDesign } from './brief'
-import { CUT_OFF_PROBLEM, LESSON_MAKING_LIMITS, countedRequests, cutOff, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, type LessonMaking } from './making'
-import { taxDateOf } from './brief'
+import { CUT_OFF_PROBLEM, LESSON_MAKING_LIMITS, requestsCounted, cutOff, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, type LessonMaking } from './making'
+import { isDay, londonDay, taxDateOf } from './brief'
 import { LESSONS_WORDING as W } from './wording'
 
 const state = vi.hoisted(() => ({ signedIn: true, db: null as unknown, aiCalls: [] as { messages: { content: string }[]; max_tokens: number }[], aiAnswers: [] as string[], aiFails: false, stops: [] as string[], onAi: null as null | (() => void) }))
@@ -130,7 +134,7 @@ describe('the pure parts: the design as read, the brief of a lesson, what a late
     expect([lessonBriefOf(CHOICES, [], DESIGN, 'l1', [], [], null).ok, lessonBriefOf(CHOICES, [], DESIGN, 'l3', earlier.slice(0, 1), [], null).ok, lessonBriefOf(CHOICES, [], DESIGN, 'l99', [], [], null).ok]).toEqual([true, false, false])
   })
 
-  it('a tax course\'s lesson carries the date it was started on; another course\'s carries none', () => {
+  it('a tax course\'s lesson carries the date its figures are stated as at; another course\'s carries none', () => {
     const tax = { ...CHOICES, subject: 'taxation' }
     expect([needsDate(CHOICES, []), needsDate(tax, [])]).toEqual([false, true])
     expect(lessonBriefOf(tax, [], DESIGN, 'l1', [], [], null).ok).toBe(false)
@@ -411,9 +415,10 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     state.aiFails = true
     for (let i = 0; i < 5; i++) expect((await post({ action: 'step', job })).status).toBe(502)
     expect([makingOf(row).requests, makingOf(row).failed]).toEqual([5, 5])
-    // The rule: each making forgives its own unanswered requests, up to three; the rest count.
-    expect([spentCause({ ...makingOf(row) }, 0, TOTAL), countedRequests(makingOf(row)), countedRequests({ ...makingOf(row), failed: undefined }), countedRequests({ ...makingOf(row), requests: 2, failed: 2 })]).toEqual([null, 2, 5, 0])
-    // An old making of the course that used the whole ceiling with UNANSWERED requests in three makings' worth of forgiveness does not stop this lesson …
+    // The rule (M64): of ALL the makings of this design's lessons, up to three unanswered requests are forgiven — once, not for each making.
+    expect([spentCause({ ...makingOf(row) }, 0, TOTAL), requestsCounted([makingOf(row)]), requestsCounted([{ ...makingOf(row), failed: undefined }]), requestsCounted([{ ...makingOf(row), requests: 2, failed: 2 }])]).toEqual([null, 2, 5, 0])
+    expect(requestsCounted([makingOf(row), { ...makingOf(row), requests: 3, failed: 3 }, { ...makingOf(row), requests: 3, failed: 3 }])).toBe(8)
+    // An old, cancelled making with three unanswered requests of its own adds all three (the forgiveness is used up): this lesson is still asked, well under the ceiling …
     const most = TOTAL * LESSON_MAKING_LIMITS.requestsEachLesson
     db.tables.production_jobs.push({ id: 'out', kind: 'course-lesson', state: 'cancelled', subject_kind: 'course', subject_id: courseId, steps: [{ ...newLessonMaking('l1', 1, 'x', null, []), requests: 3, failed: 3 }], error_code: 'cancelled', created_at: '2026-12-25T00:00:00Z' })
     state.aiFails = false; state.aiAnswers = ['{}']
@@ -465,7 +470,7 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     const job = await start('l1')
     const prompt = (await post({ action: 'prompt', job })).json.prompt as string
     state.aiAnswers = [goodAnswer(prompt, 'l1')]
-    db.rpcErrors.course_lesson_save = 'CS003'
+    db.rpcErrors.course_lesson_store = 'CS003'
     const r = await post({ action: 'step', job })
     expect([r.status, r.json, jobs()[0].state, jobs()[0].cost_micros, jobs()[0].error_code, table('articles')]).toEqual([409, { error: W.saveRefused }, 'running', costMicros(1000, 500), 'turn.1', []])
   })
@@ -492,13 +497,16 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
 
 describe('ML1: the tax date and a refused paste', () => {
   it('a tax lesson states the NEWEST "read on" date of its sources, and nothing when there is none', () => {
-    expect(taxDateOf([{ readOn: '2026-04-06' }, { readOn: '2026-11-30' }, { readOn: '2025-12-31' }])).toBe('2026-11-30')
-    expect(taxDateOf([{ readOn: '2026-04-06' }])).toBe('2026-04-06')
-    expect([taxDateOf([]), taxDateOf([{ readOn: '' }, { readOn: 'last spring' }])]).toEqual([null, null])
+    expect(taxDateOf([{ readOn: '2026-04-06' }, { readOn: '2026-11-30' }, { readOn: '2025-12-31' }], '2026-12-26')).toBe('2026-11-30')
+    expect(taxDateOf([{ readOn: '2026-04-06' }], '2026-12-26')).toBe('2026-04-06')
+    expect([taxDateOf([], '2026-12-26'), taxDateOf([{ readOn: '' }, { readOn: 'last spring' }], '2026-12-26')]).toEqual([null, null])
+    // M64: a day after today, and a date that is no day of the calendar, are not taken; today itself is.
+    expect([taxDateOf([{ readOn: '2026-12-27' }, { readOn: '2026-11-30' }], '2026-12-26'), taxDateOf([{ readOn: '2026-13-45' }, { readOn: '2026-02-30' }], '2026-12-26'), taxDateOf([{ readOn: '2026-12-26' }], '2026-12-26')]).toEqual(['2026-11-30', null, '2026-12-26'])
+    expect([isDay('2024-02-29'), isDay('2026-02-29'), isDay('2026-1-05'), londonDay(new Date('2026-06-30T23:30:00Z')), londonDay(new Date('2026-12-26T23:30:00Z'))]).toEqual([true, false, false, '2026-07-01', '2026-12-26'])
     const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
     // Never the day of the press; no date to take → no lesson is made, and the start says why.
     expect(route).not.toMatch(/needsDate\([^\n]*new Date\(\)/)
-    expect(route).toContain('const date = fixed ? fixed.date : needsDate(choices, subjects) ? taxDateOf(now) : null\n  if (!fixed && date === null && needsDate(choices, subjects)) return null\n')
+    expect(route).toContain('const date = fixed ? fixed.date : needsDate(choices, subjects) ? taxDateOf(now, londonDay()) : null\n  if (!fixed && date === null && needsDate(choices, subjects)) return null\n')
     expect(route).toContain('if (!made) throw new Refusal(409, (await undated(c)) ? W.noDatedSource : W.designUnread)')
     expect(route).toContain('undated: nextKey !== null && next === null && (await undated(c)),')
     expect(W.noDatedSource).toContain('Nothing was started and nothing was spent.')
@@ -518,5 +526,150 @@ describe('ML1: the tax date and a refused paste', () => {
     expect(readLessonMaking([pasted])).toEqual(pasted)
     expect(readLessonMaking([{ ...pasted, pasted: 'yes' }])).toBe(null)
     expect(readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')).toContain('const prompt = lessonPromptOf(m, made.compiled.text, true)\n')
+  })
+})
+
+describe('M64: the cost of a making is a sum kept by the database, and one lesson of a course is written at a time', () => {
+  it('a cost that was added to the record by another call is NEVER overwritten by a later keep or by the save', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    // A refused answer: one request paid.
+    state.aiAnswers = ['{}']
+    await post({ action: 'step', job })
+    expect(row.cost_micros).toBe(costMicros(1000, 500))
+    // Something else adds to the record (a call that lost its claim adds its cost this way): 777 more.
+    row.cost_micros = Number(row.cost_micros) + 777
+    // The next refused answer, then a good one that is saved: each ADDS its own cost; the 777 stands to the end.
+    state.aiAnswers = ['{}']
+    await post({ action: 'step', job })
+    expect(row.cost_micros).toBe(2 * costMicros(1000, 500) + 777)
+    const prompt = (await post({ action: 'prompt', job })).json.prompt as string
+    const saved = await post({ action: 'answer', job, text: goodAnswer(prompt, 'l1') })
+    expect([saved.status, row.state, row.cost_micros]).toEqual([201, 'done', 2 * costMicros(1000, 500) + 777])
+  })
+
+  it('the cost is added the moment the answer is back: a keep that then fails still leaves it in the record', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    state.aiAnswers = ['{}']
+    // The record is taken over while the AI answers: the keep is refused, the cost stands, once.
+    state.onAi = () => { row.error_code = 'busy.9.1' }
+    const r = await post({ action: 'step', job })
+    expect([r.status, r.json.error, row.cost_micros, db.rpcs.filter(x => x.fn === 'job_cost_add').length]).toEqual([409, W.makingLost, costMicros(1000, 500), 1])
+  })
+
+  it('the lesson is stored by course_lesson_store with nothing more to add, never by course_lesson_save', async () => {
+    await approve()
+    const saved = await write('l1')
+    expect(saved.status).toBe(201)
+    expect([db.rpcs.some(x => x.fn === 'course_lesson_store'), db.rpcs.some(x => x.fn === 'course_lesson_save')]).toEqual([true, false])
+    const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
+    expect(route).toContain("p_steps: [{ ...m, tries: 0, problems: [] }], p_paid: 0 }")
+    // No write of a making's record names its cost: the database keeps the sum.
+    for (const file of ['lib/course-lessons/http.ts', 'lib/course-planner/http.ts']) {
+      const text = readFileSync(join(process.cwd(), file), 'utf8')
+      expect([file, /update\(\{[^}]*cost_micros/.test(text), /const change: Row = \{[^}]*cost_micros/.test(text)]).toEqual([file, false, false])
+    }
+  })
+
+  it('a second running making for the same course is refused by the database, and the press is told a lesson is already being written', async () => {
+    await approve()
+    await start('l1')
+    // The database's rule (the partial unique index of 0064), played by the stand-in: a second running record for the course is 23505.
+    const second = await plannerClient(db).from('production_jobs').insert({ kind: 'course-lesson', state: 'running', subject_kind: 'course', subject_id: courseId, steps: [], error_code: 'turn.0' }).select('id').single()
+    expect([second.data, second.error?.code]).toEqual([null, '23505'])
+    // Another course, and a closed record of this one, are not touched by it.
+    const other = await plannerClient(db).from('production_jobs').insert({ kind: 'course-lesson', state: 'running', subject_kind: 'course', subject_id: 'another-course', steps: [], error_code: 'turn.0' }).select('id').single()
+    const closed = await plannerClient(db).from('production_jobs').insert({ kind: 'course-lesson', state: 'cancelled', subject_kind: 'course', subject_id: courseId, steps: [], error_code: 'cancelled' }).select('id').single()
+    expect([other.error, closed.error]).toEqual([null, null])
+    const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
+    // Two presses in the same moment: the one the database refuses is told what the first would be told.
+    expect(route).toContain("if (inserted.error && errorCode(inserted.error) === '23505') throw new Refusal(409, W.makingExists)")
+  })
+
+  it('migration 0064 is the file that was proven: its fingerprint, its guards, and no write of a row', () => {
+    const sql = readFileSync(join(process.cwd(), 'migrations/0064_course_money.sql'), 'utf8')
+    expect(createHash('sha256').update(sql).digest('hex')).toBe('5e26bd20494d73ec66035e67a633ed52d8524d7c13b0088816c75f5e49abc33d')
+    expect(sql).toContain("CREATE UNIQUE INDEX production_jobs_one_course_making ON public.production_jobs (subject_id, kind) WHERE kind IN ('course-lesson', 'course-design') AND subject_kind = 'course' AND state = 'running';")
+    expect(sql).toContain("PERFORM pg_advisory_xact_lock(hashtext('public.course_lessons.slug'));")
+    expect((sql.match(/cost_micros = cost_micros \+ p_(paid|cost)/g) ?? []).length).toBe(2)
+    expect((sql.match(/c64_stop:/g) ?? []).length).toBeGreaterThanOrEqual(8)
+    // Part B itself changes no row: its own statements hold no INSERT, UPDATE or DELETE outside the function bodies.
+    const outside = sql.replace(/\$fn\$[\s\S]*?\$fn\$;/g, '').replace(/^--.*$/gm, '')
+    expect(/\b(INSERT INTO|UPDATE|DELETE FROM)\b/.test(outside)).toBe(false)
+    expect(readFileSync(join(process.cwd(), 'migrations/README.md'), 'utf8')).toContain('| `0064_course_money.sql` |')
+  })
+})
+
+describe('M64 part 3: the forgiveness is the course\'s, sentences say what happened, and the page knows the tax date', () => {
+  it('cancelling and starting again cannot ask without end: unanswered requests are forgiven three times for the design\'s lessons, over all makings', async () => {
+    await approve()
+    const most = TOTAL * LESSON_MAKING_LIMITS.requestsEachLesson
+    // Many cancelled makings, each with three requests that were never answered (an outage, cancel, start again …).
+    const each = 3; const many = Math.ceil(most / each) + 1
+    for (let i = 0; i < many; i++) (db.tables.production_jobs ??= []).push({ id: `gone-${i}`, kind: 'course-lesson', state: 'cancelled', subject_kind: 'course', subject_id: courseId, steps: [{ ...newLessonMaking('l1', 1, 'x', null, []), requests: each, failed: each }], error_code: 'cancelled', created_at: '2026-12-25T00:00:00Z' })
+    const job = await start('l1')
+    const stopped = await post({ action: 'step', job })
+    expect([stopped.status, stopped.json.error, state.aiCalls.length]).toEqual([422, W.waitsCourse(most), 0])
+    const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
+    expect(route).toContain('requestsCounted(jobs.map(j => readLessonMaking(j.steps)).filter((m): m is LessonMaking => m !== null && m.version === version))')
+  })
+
+  it('a start at the ceiling is still taken (a pasted answer needs a making), and its reply says the platform\'s AI has no request left', async () => {
+    await approve()
+    const first = await post({ action: 'start', key: 'l1' })
+    expect([first.status, first.json.spent]).toEqual([201, false])
+    await post({ action: 'cancel', job: first.json.job })
+    const most = TOTAL * LESSON_MAKING_LIMITS.requestsEachLesson
+    db.tables.production_jobs.push({ id: 'old', kind: 'course-lesson', state: 'cancelled', subject_kind: 'course', subject_id: courseId, steps: [{ ...newLessonMaking('l1', 1, 'x', null, []), requests: most }], error_code: 'cancelled', created_at: '2026-12-25T00:00:00Z' })
+    const second = await post({ action: 'start', key: 'l1' })
+    expect([second.status, second.json.spent]).toEqual([201, true])
+    // The outside road stays open: the prompt is shown for the making.
+    expect((await post({ action: 'prompt', job: second.json.job })).status).toBe(200)
+  })
+
+  it('with no key the press is told so — nothing asked, nothing spent, and that trying again will not help', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    const r = await post({ action: 'step', job })
+    expect([r.status, r.json.error, makingOf(row).requests, row.cost_micros ?? 0, state.aiCalls.length]).toEqual([502, W.aiNoKey, 0, 0, 0])
+    expect(W.aiNoKey).toContain('Nothing was asked and nothing was spent')
+    expect(W.aiNoKey).not.toMatch(/try this lesson again/)
+  })
+
+  it('a record that was closed or taken over BEFORE the AI was asked is said as that, never as a paid answer that was lost', () => {
+    const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
+    const planner = readFileSync(join(process.cwd(), 'lib/course-planner/http.ts'), 'utf8')
+    for (const text of [route, planner]) {
+      expect(text).toContain('  if (!held) throw new Refusal(409, W.makingGone)')
+      expect((text.match(/W\.makingGone/g) ?? []).length).toBe(1)
+    }
+    expect(W.makingGone).toContain('Nothing was asked and nothing was spent')
+    // The sentence for an answer that came back to a closed record promises a cost only IF the AI answered.
+    expect(W.makingLost).toContain('If the platform’s AI answered, what that answer cost is in the course’s costs')
+    expect(W.makingLost).not.toMatch(/has been paid for/)
+  })
+
+  it('the state of a tax course carries the date the next lesson will state; any other course carries none', async () => {
+    await approve()
+    expect((await state_()).json.date).toBe(null)
+    const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
+    expect(route).toContain('        date: running && current ? running.making.date : next?.date ?? null,\n')
+    expect((route.match(/taxDateOf\([a-zA-Z.()]+, londonDay\(\)\)/g) ?? []).length).toBe(2)
+  })
+
+  it('the AI client gives up before the route\'s time is over, and the route\'s time is over before a claim on a making can be taken by another press', () => {
+    const api = join(process.cwd(), 'app/api')
+    const routes = readdirSync(api, { withFileTypes: true }).filter(d => d.isDirectory()).flatMap(d => ['lessons', 'design', 'research'].map(n => join(api, d.name, 'course-planner', n, 'route.ts'))).filter(f => existsSync(f))
+    expect(routes.length).toBe(3)
+    for (const f of routes) {
+      const seconds = Number(/^export const maxDuration = ([0-9]+)$/m.exec(readFileSync(f, 'utf8'))?.[1])
+      expect(AI_TIMEOUT_MS / 1000).toBeLessThan(seconds)
+      expect(seconds).toBeLessThan(CLAIM_SECONDS)
+    }
   })
 })

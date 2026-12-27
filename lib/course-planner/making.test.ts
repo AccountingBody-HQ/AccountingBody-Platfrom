@@ -313,6 +313,6 @@ describe('the join, and what is asked again when it is refused', () => {
     expect(route).toContain('m = answer.noKey ? uncounted(m) : answered(m, answer.inputTokens ?? null, answer.outputTokens ?? null)')
     expect(route).not.toMatch(/\basked\(/)
     // `hold` writes under the claim and keeps it; a record taken over meanwhile stops the call before the AI is asked.
-    expect(route).toContain(".update({ steps: [m] }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the making was not held')\n  if (!held) throw new Refusal(409, W.makingLost)")
+    expect(route).toContain(".update({ steps: [m] }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the making was not held')\n  if (!held) throw new Refusal(409, W.makingGone)")
   })
 })
