@@ -676,6 +676,8 @@ const LOG_ONLY: Record<string, string> = {
   'lib/jobs.ts:getPrecountedFilterTotal': 'a missing, stale or unreadable pre-counted row falls back to a live count',
   'lib/providers.ts:logProviderError': 'a failed error log write is logged with its code and the import goes on; it runs once per job, so no report per row',
   'lib/course-lessons/http.ts:handleLessons': 'a lesson\'s making record could not be started: the admin gets the lessons tool\'s sentence; code only',
+  'lib/course-assessments/http.ts:handleAssessments': 'an assessment item\'s making record could not be started: the admin gets the assessments tool\'s sentence; code only',
+  'lib/course-assessments/http.ts:deleteDrafts': 'a course\'s draft assessment sets could not be deleted: the admin gets the assessments tool\'s sentence and nothing is taken away; the rows hold no visitor data; code only',
   'lib/course-planner/http.ts:call': 'a refusal of one of the course system\'s database functions: the admin gets the planner\'s sentence for the code; logged with its code only',
   'lib/course-planner/http.ts:claimedStep': 'best-effort closing of the making\'s job record AFTER the design is saved: the design stands either way; a fixed label only',
   'lib/course-planner/http.ts:release': 'best-effort giving back of a step\'s claim after the step ended in an error: the error itself is answered and reported by its own path; a fixed label and a code only',

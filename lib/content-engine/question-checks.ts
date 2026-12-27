@@ -1,6 +1,8 @@
 // The checks every multiple-choice question passes, in ONE place: the note
 // maker's question set (gate.ts) and a course's assessment item
-// (assessment-gate.ts) run the same code, so the two cannot drift apart.
+// (assessment-gate.ts) run the same code, so the two cannot drift apart: the
+// options, the texts, the explanation, the balance of the answers' positions,
+// the doubled question texts.
 // Moved out of gate.ts as it stood (release B3b); nothing was reworded.
 import { countWords } from './blocks'
 import { BANNED_OPTIONS, LETTER_REFERENCE_PATTERNS, LETTER_REFERENCE_WARNING_PATTERNS } from './packs/assessment'
@@ -14,7 +16,7 @@ export interface QuestionTexts { texts: { path: string; text: string }[]; words:
 export type QuestionTextKey = 'questionText' | 'explanation' | 'writingModelAnswer'
 const TEXT_PARTS: Record<QuestionTextKey, string> = { questionText: 'the question text', explanation: 'the explanation', writingModelAnswer: 'the model answer' }
 
-function normaliseTitle(text: string): string {
+export function normaliseTitle(text: string): string {
   return text.toLowerCase().trim().replace(/\s+/g, ' ')
 }
 
@@ -63,12 +65,14 @@ export function checkOptionList(r: QuestionReport, label: string, path: string, 
 }
 
 /** Each named text of a question: counted, kept for the house-style checks, and never pointing at an option by its letter or position. */
-export function checkQuestionTexts(r: QuestionReport, label: string, path: string, raw: Record<string, unknown>, keys: readonly QuestionTextKey[], result: QuestionTexts): void {
+export function checkQuestionTexts(r: QuestionReport, label: string, path: string, raw: Record<string, unknown>, keys: readonly QuestionTextKey[], result: QuestionTexts, options = true): void {
   for (const key of keys) {
     const text = raw[key]
     if (typeof text !== 'string') continue
     result.texts.push({ path: `${path}.${key}`, text })
     result.words += countWords(text)
+    // `options` false: a question without options (a written one) has nothing a letter could point at.
+    if (!options) continue
     const part = TEXT_PARTS[key]
     LETTER_REFERENCE_PATTERNS.forEach((pattern, p) => {
       if (pattern.test(text)) {
@@ -91,6 +95,34 @@ export function checkExplanation(r: QuestionReport, label: string, path: string,
     if (!lastSentenceStartsWithRemember(explanation)) {
       r.error('q.explanation', `${label}: the explanation's last sentence must start with "Remember:".`, `${path}.explanation`)
     }
+  }
+}
+
+/**
+ * Where the correct answers stand (warnings only): in a list of ten or more questions each position should hold 20
+ * to 30% of them, and four or more in a row in one position are flagged. `positions` holds each question's
+ * correctIndex, or null where it has none that can be read; `base` is the path of the list.
+ */
+export function checkAnswerBalance(r: QuestionReport, positions: readonly (number | null)[], base: string): void {
+  const total = positions.length
+  if (total >= 10) {
+    for (let p = 0; p < 4; p++) {
+      const share = positions.filter(x => x === p).length / total
+      if (share < 0.2 || share > 0.3) {
+        r.warn('q.balance', `The correct answer is in position ${p + 1} for ${Math.round(share * 100)}% of the questions; aim for 20-30%.`, base)
+      }
+    }
+  }
+  let run = 1
+  for (let i = 1; i <= positions.length; i++) {
+    if (i < positions.length && positions[i] !== null && positions[i] === positions[i - 1]) {
+      run++
+      continue
+    }
+    if (run >= 4) {
+      r.warn('q.balance', `Questions ${i - run + 1} to ${i} all have the correct answer in the same position.`, `${base}[${i - run}]`)
+    }
+    run = 1
   }
 }
 

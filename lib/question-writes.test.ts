@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { NextRequest } from 'next/server'
@@ -31,6 +32,7 @@ import {
   slugTakenMessage,
 } from './question-publish-checks'
 import { DELETE_FAILED, RESTORE_FAILED, restoreMessage } from './recycle-bin'
+import { COURSE_SET_REFUSED, isCourseQuestion, isCourseSet } from './course-sets'
 
 // PQ-1 (D337): question publishing checks before it writes, says honestly
 // what happened, and refreshes the public question caches after a write that
@@ -1805,5 +1807,111 @@ describe('article link: the warnings are shown', () => {
     const page = source('recycle-bin/page.tsx')
     expect(page).toContain("setRestoreError([data.restoreNote, data.unlinkWarning, data.linkWarning, data.linkNote].filter(Boolean).join(' '))")
     expect(page).toContain('style={C.danger}>{restoreError}</p>')
+  })
+})
+
+// ── A set that belongs to a planned course (migration 0065) ─────────────────
+
+// Such a set is made, made again and (later) published by the course tools
+// only: the set editor changes nothing of it, whichever action is sent.
+describe('set editor: a set that belongs to a planned course', () => {
+  const COURSE = '3d6f0a51-7c1e-4b8e-9a53-0c2b7f4e1d90'
+  const courseSet = () => {
+    withSet({ course_id: COURSE, design_version: 1, item_key: 'a1', article_slug: null, status: 'draft', slug: 'assessment-working-capital-v1-a1' }, null)
+    db.tables.questions = [storedQuestion({ lesson_key: 'l1', outcome_key: 'o1' }), storedQuestion({ id: OTHER_QUESTION, question_order: 2, lesson_key: 'l2', outcome_key: 'o2' })]
+  }
+  const stored = () => JSON.stringify([db.tables.question_sets, db.tables.questions])
+
+  it.each<[string, () => Promise<{ status: number; body: Row }>]>([
+    ['a change of its title', () => patch({ title: 'Another title' })],
+    ['a change of its status', () => patch({ status: 'published' })],
+    ['a change of its address', () => patch({ slug: 'another-address' })],
+    ['a change of a question', () => send('PATCH', { action: 'update_question', questionId: QUESTION, fields: { question_text: 'Changed?' } })],
+    ['a new question', () => send('POST', newQuestion())],
+    ['the delete of a question', () => send('DELETE', { action: 'delete_question', questionId: QUESTION })],
+    ['the delete of the set', () => send('DELETE', { action: 'delete_set' })],
+  ])('%s is refused, nothing is written and no copy goes to the recycle bin', async (_name, call) => {
+    courseSet()
+    const before = stored()
+    expect(await call()).toEqual({ status: 409, body: { error: COURSE_SET_REFUSED } })
+    expect(writes()).toEqual([])
+    expect(stored()).toBe(before)
+    expect(revalidated).toEqual([])
+  })
+
+  it('the same actions still change an ordinary set', async () => {
+    withSet({ status: 'draft' }, null)
+    expect((await patch({ title: 'Another title' })).status).toBe(200)
+    expect(db.tables.question_sets[0].title).toBe('Another title')
+    expect((await send('POST', newQuestion())).status).toBe(200)
+    expect((await send('DELETE', { action: 'delete_set' })).status).toBe(200)
+    expect(db.tables.question_sets).toEqual([])
+  })
+
+  it('a second lock: when the set cannot be read first, the write itself leaves a course\'s set alone and says so', async () => {
+    courseSet()
+    db.fail = failOn('GET', 'question_sets')
+    const before = stored()
+    expect(await patch({ title: 'Another title' })).toEqual({ status: 404, body: { error: 'Question set not found' } })
+    expect(stored()).toBe(before)
+  })
+
+  it('an ordinary set whose first read fails is still saved, as before', async () => {
+    withSet({}, HERE)
+    db.fail = failOn('GET', 'question_sets')
+    expect((await patch({ title: 'Another title' })).status).toBe(200)
+    expect(db.tables.question_sets[0].title).toBe('Another title')
+  })
+
+  it('the sentence is plain and names where the set is changed', () => {
+    expect(COURSE_SET_REFUSED).toBe('This set belongs to a course. It is made and changed in the Course Planner, not here. Nothing was changed.')
+  })
+
+  it('a set or a question belongs to a course by its own columns, and only then', () => {
+    expect([isCourseSet({ course_id: COURSE }), isCourseSet({ course_id: null }), isCourseSet({}), isCourseSet(null), isCourseSet(undefined)]).toEqual([true, false, false, false, false])
+    expect([isCourseQuestion({ lesson_key: 'l1' }), isCourseQuestion({ lesson_key: null }), isCourseQuestion({}), isCourseQuestion(null)]).toEqual([true, false, false, false])
+  })
+})
+
+describe('admin lists and counts: a course\'s sets are left out', () => {
+  const admin = (path: string) => readFileSync(join(process.cwd(), `app/${ADMIN}/${path}`), 'utf8')
+  const count = (text: string, part: string) => text.split(part).length - 1
+
+  it('the Questions page: its list, its search count and its four set counts ask for sets with no course; its question count for questions with no lesson', () => {
+    const page = admin('questions/page.tsx')
+    expect(count(page, ".from('question_sets')")).toBe(6)
+    expect(count(page, ".is('course_id', null)")).toBe(6)
+    expect(page).toContain("supabaseForCount.from('questions').select('*', { count: 'exact', head: true }).is('lesson_key', null)")
+  })
+
+  it('the admin home: its count of sets', () => {
+    const page = admin('page.tsx')
+    expect(page).toContain('supabase.from("question_sets").select("*", { count: "exact", head: true }).is("course_id", null)')
+  })
+
+  it('readers that only ask which NOTE a set belongs to need no change: a course\'s set never names a note (the database holds that)', () => {
+    const sql = readFileSync(join(process.cwd(), 'migrations/0065_course_assessments.sql'), 'utf8')
+    expect(sql).toContain('ADD CONSTRAINT question_sets_course_set_no_note CHECK (course_id IS NULL OR article_slug IS NULL),')
+    expect(readFileSync(join(process.cwd(), 'lib/content-studio/plan.ts'), 'utf8')).toContain("supabase.from('question_sets').select('article_slug', { count: 'exact' }).order('id', { ascending: true })")
+    expect(admin('articles/page.tsx')).toContain(".not('article_slug', 'is', null)")
+  })
+})
+
+describe('migration 0065', () => {
+  it('is the file that was proven: its fingerprint, its guards, and no write of a row', () => {
+    const sql = readFileSync(join(process.cwd(), 'migrations/0065_course_assessments.sql'), 'utf8')
+    expect(createHash('sha256').update(sql).digest('hex')).toBe('ac84606e79a7151c51304e68d586c6286a56463c8fcafc8fc76bba2312bd3f83')
+    expect(sql).toContain("CREATE UNIQUE INDEX production_jobs_one_course_making ON public.production_jobs (subject_id, kind) WHERE kind IN ('course-lesson', 'course-design', 'course-assessment') AND subject_kind = 'course' AND state = 'running';")
+    expect(sql).toContain('CREATE UNIQUE INDEX question_sets_one_course_item ON public.question_sets (course_id, design_version, item_key) WHERE course_id IS NOT NULL;')
+    expect(sql).toContain("ADD CONSTRAINT question_sets_status_value CHECK (status IN ('draft', 'published')),")
+    expect((sql.match(/ON DELETE RESTRICT/g) ?? []).length).toBe(2)
+    expect((sql.match(/c65_stop:/g) ?? []).length).toBe(15)
+    expect((sql.match(/c65_check_failed:/g) ?? []).length).toBe(13)
+    expect((sql.match(/^SECURITY INVOKER$/gm) ?? []).length).toBe(4)
+    // Part B itself changes no row: its own statements hold no INSERT, UPDATE or DELETE outside the function bodies
+    // (a quoted word, such as the name of a right, is no statement).
+    const outside = sql.replace(/\$fn\$[\s\S]*?\$fn\$;/g, '').replace(/^--.*$/gm, '').replace(/'[^']*'/g, "''")
+    expect(/\b(INSERT INTO|UPDATE|DELETE FROM)\b/.test(outside)).toBe(false)
+    expect(readFileSync(join(process.cwd(), 'migrations/README.md'), 'utf8')).toContain('| `0065_course_assessments.sql` |')
   })
 })

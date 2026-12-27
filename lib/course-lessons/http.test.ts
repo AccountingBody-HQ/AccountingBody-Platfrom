@@ -566,7 +566,10 @@ describe('M64: the cost of a making is a sum kept by the database, and one lesso
     expect(saved.status).toBe(201)
     expect([db.rpcs.some(x => x.fn === 'course_lesson_store'), db.rpcs.some(x => x.fn === 'course_lesson_save')]).toEqual([true, false])
     const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
-    expect(route).toContain("p_steps: [{ ...m, tries: 0, problems: [] }], p_paid: 0 }")
+    // B3b: the EIGHT-parameter function of migration 0065 — no cost is passed at all.
+    expect(route).toContain("p_steps: [{ ...m, tries: 0, problems: [] }] }, 'save a lesson', W.saveRefused)")
+    expect(route).not.toMatch(/p_paid|p_cost/)
+    expect(Object.keys((db.rpcs.find(x => x.fn === 'course_lesson_store') as { args: Row }).args).sort()).toEqual(['p_cited', 'p_claim', 'p_course', 'p_item', 'p_job', 'p_key', 'p_steps', 'p_version'])
     // No write of a making's record names its cost: the database keeps the sum.
     for (const file of ['lib/course-lessons/http.ts', 'lib/course-planner/http.ts']) {
       const text = readFileSync(join(process.cwd(), file), 'utf8')
@@ -616,7 +619,13 @@ describe('M64 part 3: the forgiveness is the course\'s, sentences say what happe
     expect([stopped.status, stopped.json.error, state.aiCalls.length]).toEqual([422, W.waitsCourse(most), 0])
     const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
     expect(route).toContain('const makingsOf = (jobs: readonly Row[], version: number): LessonMaking[] => jobs.map(j => readLessonMaking(j.steps)).filter((m): m is LessonMaking => m !== null && m.version === version)')
-    expect(route).toContain('const requestsOf = (jobs: readonly Row[], version: number): number => requestsCounted(makingsOf(jobs, version))')
+    // B3b: the count is the database's own (course_requests, migration 0065), in ONE call; the makings are no longer read in pages.
+    expect(route).toContain('  return requestsCounted([countedFor(await courseRequests(courseId, W.somethingWrong), JOB_KIND, version)])\n')
+    expect(route).toContain(".order('created_at', { ascending: false }).order('id', { ascending: true }).limit(JOBS_SHOWN), 'makings')")
+    expect(route).not.toMatch(/\.range\(/)
+    db.rpcs = []
+    await state_()
+    expect(db.rpcs.filter(x => x.fn === 'course_requests')).toEqual([{ fn: 'course_requests', args: { p_course: courseId } }])
   })
 
   it('a start at the ceiling is still taken (a pasted answer needs a making), and its reply says the platform\'s AI has no request left', async () => {
@@ -646,10 +655,12 @@ describe('M64 part 3: the forgiveness is the course\'s, sentences say what happe
   it('a record that was closed or taken over BEFORE the AI was asked is said as that, never as a paid answer that was lost', () => {
     const route = readFileSync(join(process.cwd(), 'lib/course-lessons/http.ts'), 'utf8')
     const planner = readFileSync(join(process.cwd(), 'lib/course-planner/http.ts'), 'utf8')
-    for (const text of [route, planner]) {
-      expect(text).toContain('  if (!held) throw new Refusal(409, W.makingGone)')
-      expect((text.match(/W\.makingGone/g) ?? []).length).toBe(1)
-    }
+    expect(planner).toContain('  if (!held) throw new Refusal(409, W.makingGone)')
+    // B3b: the lessons tool keeps its records through the ONE shared store, with its own sentences.
+    expect(readFileSync(join(process.cwd(), 'lib/course-making.ts'), 'utf8')).toContain('      if (!held) throw new Refusal(409, words.gone)')
+    expect(route).toContain("const store = makingStore('course lessons', { lost: W.makingLost, pasteLost: W.pasteLost, gone: W.makingGone, busy: W.stepBusy, over: W.makingOver })")
+    expect((route.match(/\.from\('production_jobs'\)\.update/g) ?? []).length).toBe(0)
+    for (const text of [route, planner]) expect((text.match(/W\.makingGone/g) ?? []).length).toBe(1)
     expect(W.makingGone).toContain('Nothing was asked and nothing was spent')
     // The sentence for an answer that came back to a closed record promises a cost only IF the AI answered.
     expect(W.makingLost).toContain('If the platform’s AI answered, what that answer cost is in the course’s costs')

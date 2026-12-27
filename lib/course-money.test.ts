@@ -52,12 +52,21 @@ describe('costAdded', () => {
 })
 
 describe('the one money piece is the only one', () => {
-  it('is used by the design and the lessons, and neither keeps a copy', async () => {
+  it('is used by the design, the lessons and the assessments, and none keeps a copy', async () => {
     const { readFileSync } = await import('node:fs')
-    for (const [file, tool] of [['lib/course-planner/http.ts', 'course planner'], ['lib/course-lessons/http.ts', 'course lessons']] as const) {
+    const planner = readFileSync('lib/course-planner/http.ts', 'utf8')
+    expect(planner).toContain("import { costAdded } from '@/lib/course-money'")
+    expect(planner).toContain("const paidFor = (job: Job, micros: number): Promise<boolean> => costAdded('course planner', micros, () => call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost'))")
+    // B3b: a lesson's and an assessment item's making are paid for through the ONE shared store, each under its own name.
+    const store = readFileSync('lib/course-making.ts', 'utf8')
+    expect(store).toContain("return costAdded(tool, micros, () => call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost'))")
+    for (const [file, tool] of [['lib/course-lessons/http.ts', 'course lessons'], ['lib/course-assessments/http.ts', 'course assessments']] as const) {
       const text = readFileSync(file, 'utf8')
-      expect(text).toContain("import { costAdded } from '@/lib/course-money'")
-      expect(text).toContain(`const paidFor = (job: Job, micros: number): Promise<boolean> => costAdded('${tool}', micros, () => call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost'))`)
+      expect(text).toContain(`const store = makingStore('${tool}', {`)
+      expect((text.match(/await store\.paidFor\(job, costMicros\(/g) ?? []).length).toBe(2)
+      expect(text).not.toMatch(/costAdded|job_cost_add/)
+    }
+    for (const text of [planner, store, readFileSync('lib/course-lessons/http.ts', 'utf8'), readFileSync('lib/course-assessments/http.ts', 'utf8')]) {
       expect(text).not.toContain('cost not added')
       expect(text).not.toContain('was not added to its record')
     }

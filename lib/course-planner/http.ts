@@ -25,7 +25,7 @@ import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
 import {
-  accepted, answered, counted, uncounted, causeOf, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, planRequests, progressOf, promptOf, readMaking, redoOf, redone, redoneOutside, refusedPaste, unpaid,
+  accepted, answered, counted, uncounted, causeOf, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, progressOf, promptOf, readMaking, redoOf, redone, redoneOutside, refusedPaste, unpaid,
   rejected, spent, stepFaults, stepGateFaults, wordFaults, MAKING_LIMITS, type Making,
 } from './making'
 import { PLAN_LIMITS, choicesOfPlan, designBriefOf, isCourseSlug, parsePlanChoices, planBriefOf, slugOfTitle, type PlanChoices, type PlanSource } from './plan'
@@ -111,6 +111,41 @@ export async function call(fn: string, args: Body, label: string, onRefused?: st
     throw refusedBy(code, onRefused, onTaken)
   }
   return data
+}
+
+// ── The ONE count of a course's AI requests (release B3b): the database makes it (course_requests, migrations/0065_course_assessments.sql) ──
+
+const whole = (n: unknown): number => (typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : typeof n === 'string' && /^[0-9]{1,15}$/.test(n) ? Number(n) : 0)
+
+/** One line of the database's count: a kind of making and its design version (a lesson's, an assessment's) or prompt (a design's). */
+export interface RequestCount { kind: string; version: number | null; prompt: string | null; makings: number; requests: number; failed: number; unread: number }
+
+/** The course's AI requests as the database counts them, in ONE call. A line that cannot be read is left out. */
+export async function courseRequests(courseId: string, somethingWrong: string = W.somethingWrong): Promise<RequestCount[]> {
+  let data: unknown
+  try {
+    data = await call('course_requests', { p_course: courseId }, 'count the requests')
+  } catch {
+    throw new Refusal(500, somethingWrong)
+  }
+  return (Array.isArray(data) ? data : []).filter(isRecord).filter(r => typeof r.kind === 'string').map(r => ({
+    kind: String(r.kind),
+    version: typeof r.version === 'number' ? r.version : null,
+    prompt: typeof r.prompt === 'string' ? r.prompt : null,
+    makings: whole(r.makings), requests: whole(r.requests), failed: whole(r.failed), unread: whole(r.unread),
+  }))
+}
+
+/** Of those lines: every request of the course's DESIGN makings that were started with one prompt text (the plan's ceiling is held against them). */
+export function requestsByPrompt(lines: readonly RequestCount[], promptSha: string): number {
+  return lines.filter(l => l.kind === JOB_KIND && l.prompt === promptSha).reduce((n, l) => n + l.requests, 0)
+}
+
+/** Of those lines: the requests and the unanswered ones of ONE kind and design version, and how many records of the kind could not be read (they count nothing). */
+export function countedFor(lines: readonly RequestCount[], kind: string, version: number): { requests: number; failed: number; unread: number } {
+  const mine = lines.filter(l => l.kind === kind)
+  const of = mine.filter(l => l.version === version)
+  return { requests: of.reduce((n, l) => n + l.requests, 0), failed: of.reduce((n, l) => n + l.failed, 0), unread: mine.reduce((n, l) => n + l.unread, 0) }
 }
 
 // ── Reading a planned course ───────────────────────────────────────────────
@@ -274,6 +309,10 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
       onlyFields(body, ['courseId'])
       const courseId = courseIdOf(body.courseId)
       await readPlanned(courseId)
+      // B3b: a question set tied to the course stops its delete in the database (migration 0065): said here, before it is tried.
+      const sets = checkRead(await db().from('question_sets').select('id').eq('course_id', courseId).limit(1), 'course planner: assessment sets')
+      if (!sets.ok) throw new Refusal(500, W.somethingWrong)
+      if (((sets.data ?? []) as Row[]).length > 0) throw new Refusal(409, W.holdsAssessments)
       await call('course_plan_delete', { p_course: courseId }, 'delete a planned course', W.holdsLessons)
       return reply({ success: true })
     }
@@ -430,18 +469,6 @@ async function runningJob(courseId: string): Promise<Job | null> {
   const rows = checkRead(await db().from('production_jobs').select(JOB_COLUMNS).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).eq('state', 'running').order('created_at', { ascending: false }).limit(1), 'course planner: running making')
   if (!rows.ok) throw new Refusal(500, W.somethingWrong)
   return jobOf((((rows.data ?? []) as Row[])[0]) ?? null)
-}
-
-/** MM1: EVERY design making of the course that can be read, in pages (the plan's ceiling is counted over them). */
-async function makingsOf(courseId: string): Promise<Making[]> {
-  const all: Making[] = []
-  for (let from = 0; ; from += 500) {
-    const page = checkRead(await db().from('production_jobs').select('id, steps').eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, from + 499), 'course planner: makings')
-    if (!page.ok) throw new Refusal(500, W.somethingWrong)
-    const rows = (page.data ?? []) as Row[]
-    for (const r of rows) { const m = readMaking(r.steps); if (m) all.push(m) }
-    if (rows.length < 500) return all
-  }
 }
 
 /** MM1: every RUNNING design record of the course, as rows — one the code cannot read is among them. */
@@ -617,7 +644,8 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
   } else {
     if (spent(m)) return outOfTries(job, mine, m, compiled)
     // MM1: every making of this plan together (cancel-and-start-again is counted).
-    if (planRequests(await makingsOf(courseId), m.promptSha) >= MAKING_LIMITS.requestsEachPlan) {
+    // B3b: the plan's requests are the database's own count of the design makings with this prompt text, in one call.
+    if (requestsByPrompt(await courseRequests(courseId), m.promptSha) >= MAKING_LIMITS.requestsEachPlan) {
       await keep(job, mine, m)
       return reply({ state: 'running', ...progressOf(m, compiled), error: W.planSpent(MAKING_LIMITS.requestsEachPlan), problems: m.problems }, 422)
     }

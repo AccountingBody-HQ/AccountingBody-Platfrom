@@ -49,7 +49,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
   },
 }))
 
-import { CLAIM_SECONDS, DESIGN_STEP_MAX_TOKENS, MAX_ANSWER_BODY_CHARS, MAX_BODY_CHARS, costMicros, markerOf, designEstimateUsd, handleCourses, handleDesign, handleResearch, handleSources } from './http'
+import { CLAIM_SECONDS, DESIGN_STEP_MAX_TOKENS, MAX_ANSWER_BODY_CHARS, MAX_BODY_CHARS, costMicros, markerOf, designEstimateUsd, handleCourses, handleDesign, handleResearch, handleSources, requestsByPrompt } from './http'
 
 const BODY = {
   title: 'Working capital for a small trader',
@@ -479,9 +479,16 @@ describe('a design: made in steps that the server keeps', () => {
     expect(saved.status).toBe(201)
     expect(saved.json).toMatchObject({ state: 'saved', version: 1 })
     expect(state.aiCalls).toHaveLength(TOTAL)
-    expect(db.rpcs.filter(r => r.fn !== 'job_cost_add')).toEqual([{ fn: 'course_design_save', args: { p_course: courseId, p_design: clone(FULL) } }])
+    expect(db.rpcs.filter(r => r.fn !== 'job_cost_add' && r.fn !== 'course_requests')).toEqual([{ fn: 'course_design_save', args: { p_course: courseId, p_design: clone(FULL) } }])
     // M64: one add for each paid answer, each of that answer's own cost.
     expect(db.rpcs.filter(r => r.fn === 'job_cost_add').map(r => r.args.p_micros)).toEqual(Array.from({ length: TOTAL }, () => costMicros(1000, 500)))
+    // B3b: the plan's ceiling is held against the database's own count — one read a step that asks the AI, never the makings in pages.
+    expect(db.rpcs.filter(r => r.fn === 'course_requests')).toEqual(Array.from({ length: TOTAL }, () => ({ fn: 'course_requests', args: { p_course: courseId } })))
+    const planner = readFileSync(join(process.cwd(), 'lib/course-planner/http.ts'), 'utf8')
+    expect(planner).toContain('    if (requestsByPrompt(await courseRequests(courseId), m.promptSha) >= MAKING_LIMITS.requestsEachPlan) {')
+    expect(planner).not.toMatch(/\.range\(|planRequests/)
+    const line = (kind: string, prompt: string | null, requests: number) => ({ kind, version: null, prompt, makings: 1, requests, failed: 0, unread: 0 })
+    expect(requestsByPrompt([line('course-design', 'aaaa', 4), line('course-design', 'bbbb', 2), line('course-design', 'aaaa', 3), line('course-lesson', 'aaaa', 50), line('course-design', null, 9)], 'aaaa')).toBe(7)
     expect(table('course_designs')).toMatchObject([{ course_id: courseId, version: 1, state: 'draft' }])
     expect(jobs()[0]).toMatchObject({ state: 'done', cost_micros: costMicros(1000 * TOTAL, 500 * TOTAL) })
     expect(jobs()[0].finished_at).toEqual(expect.any(String))
@@ -530,7 +537,7 @@ describe('a design: made in steps that the server keeps', () => {
     expect((third.json.problems as string[]).length).toBeGreaterThan(0)
     expect(jobs()[0]).toMatchObject({ state: 'failed' })
     expect(makingOf(jobs()[0]).tries).toBe(MAKING_LIMITS.tries)
-    expect([(await step(job)).status, state.aiCalls.length, db.rpcs.filter(r => r.fn !== 'job_cost_add')]).toEqual([409, 3, []])
+    expect([(await step(job)).status, state.aiCalls.length, db.rpcs.filter(r => r.fn !== 'job_cost_add' && r.fn !== 'course_requests')]).toEqual([409, 3, []])
   })
 
   it('keeps the steps already made when the AI does not answer, and tries the same step again', async () => {
@@ -567,7 +574,7 @@ describe('a design: made in steps that the server keeps', () => {
     const lesson = { id: spoilKept() }
     const refused = await step(job)
     expect([refused.status, refused.json]).toEqual([200, { state: 'running', done: TOTAL - 1, total: TOTAL, retry: true, problems: [`Lesson ${lesson.id} builds on "l99", which is not a lesson of the design.`] }])
-    expect(db.rpcs.filter(r => r.fn !== 'job_cost_add')).toEqual([])
+    expect(db.rpcs.filter(r => r.fn !== 'job_cost_add' && r.fn !== 'course_requests')).toEqual([])
     expect((await step(job)).json).toEqual({ state: 'running', done: TOTAL, total: TOTAL, retry: false })
     expect(state.aiCalls[TOTAL].messages[0].content).toContain(`- Lesson ${lesson.id} builds on "l99", which is not a lesson of the design.`)
     expect((await step(job)).json).toMatchObject({ state: 'saved', version: 1 })
@@ -702,7 +709,7 @@ describe('a design: made in steps that the server keeps', () => {
     }
     const waits = await step(job)
     expect([waits.status, waits.json]).toEqual([422, { state: 'running', done: TOTAL - 1, total: TOTAL, error: W.joinRefused, problems: [`Lesson ${lesson.id} builds on "l99", which is not a lesson of the design.`] }])
-    expect([state.aiCalls.length, db.rpcs.filter(r => r.fn !== 'job_cost_add'), jobs()[0].state]).toEqual([TOTAL + MAKING_LIMITS.joins, [], 'running'])
+    expect([state.aiCalls.length, db.rpcs.filter(r => r.fn !== 'job_cost_add' && r.fn !== 'course_requests'), jobs()[0].state]).toEqual([TOTAL + MAKING_LIMITS.joins, [], 'running'])
     expect(makingOf(jobs()[0]).frame).not.toBeNull()
     expect(makingOf(jobs()[0]).lessons).toHaveLength(TOTAL - 2)
     // Pressed again, the same sentence and no request; a good paste and the check of the whole design save it.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ASSESSMENT_LIMITS, questionTypeOf } from './blueprints/course-assessment'
+import { ASSESSMENT_LIMITS, questionRange, questionTypeOf, rangeWords } from './blueprints/course-assessment'
 import { checkAssessment, type AssessmentContext } from './assessment-gate'
 import type { CheckId, Finding, Severity } from './types'
 
@@ -90,10 +90,12 @@ describe('the shape of the item', () => {
     expect(said({ ...quiz(), kind: 'case' })).toContain('q.shape: Item a2 is a quiz in the design; the answer says "case".')
   })
   it.each([['quiz', 7, 13, quiz], ['case', 3, 7, caseSet], ['exercise', 0, 4, exercise]] as const)('counts the questions of a %s', (kind, few, many, make) => {
-    const L = ASSESSMENT_LIMITS.questions[kind]
+    // The item of these tests proves two outcomes: an exercise then has 2 to 3 questions, the others their kind's range.
+    const L = questionRange(kind, 2)
     const a = kind === 'exercise' ? 'an' : 'a'
-    expect(said(make(few), withKind(kind))).toContain(`q.count: There are ${few} questions; ${a} ${kind} has ${L.min} to ${L.max}.`)
-    expect(said(make(many), withKind(kind)).filter(m => m.startsWith('q.count'))).toEqual([`q.count: There are ${many} questions; ${a} ${kind} has ${L.min} to ${L.max}.`])
+    expect(L).toEqual({ min: Math.max(ASSESSMENT_LIMITS.questions[kind].min, 2), max: ASSESSMENT_LIMITS.questions[kind].max })
+    expect(said(make(few), withKind(kind))).toContain(`q.count: There are ${few} questions; ${a} ${kind} that proves 2 outcomes has ${L.min} to ${L.max}.`)
+    expect(said(make(many), withKind(kind)).filter(m => m.startsWith('q.count'))).toEqual([`q.count: There are ${many} questions; ${a} ${kind} that proves 2 outcomes has ${L.min} to ${L.max}.`])
   })
   it('wants ids in order and every field, and no other', () => {
     const set = quiz(); set.questions[2] = choice(2, { id: 'q9' })
@@ -215,9 +217,42 @@ describe('an exercise', () => {
     const none = exercise(); none.questions[0] = written(0, { writingExplanation: null })
     expect(said(none, E)).toContain('q.explanation: Question 1: a written question needs its marking points.')
   })
-  it('refuses a model answer that points at an option by letter', () => {
-    const set = exercise(); set.questions[0] = written(0, { questionText: 'Explain why option C is the best treatment of the receipt.' })
-    expect(said(set, E).some(m => m.startsWith('q.letterRefs: Question 1: the question text'))).toBe(true)
+  it('takes a task and a model answer set out in parts, and two options the business weighs: a written question has no options to point at', () => {
+    const set = exercise()
+    set.questions[0] = written(0, { questionText: 'For the shop: (a) prepare the cash book for the week; (b) state the closing balance; (c) say whether Option A or Option B costs less.', writingModelAnswer: `(a) ${words(120)} (b) ${words(40)} (c) Option B costs less. ${words(20)}` })
+    expect(said(set, E)).toEqual([])
+    // A question WITH options is still held to the rule.
+    const q = quiz(); q.questions[0] = choice(0, { questionText: 'Which is right: (a) the debit or the credit?' })
+    expect(said(q).some(m => m.startsWith('q.letterRefs: Question 1: the question text'))).toBe(true)
+  })
+})
+
+describe('the number of questions follows the outcomes the item proves (FINDINGS NZZZZZZZF: an exercise of four outcomes could never pass)', () => {
+  it('is the kind\'s range, and never fewer than the outcomes', () => {
+    expect([1, 2, 3, 4, 5, 6].map(n => rangeWords(questionRange('exercise', n)))).toEqual(['1 to 3', '2 to 3', '3', '4', '5', '6'])
+    expect([1, 4, 5, 6].map(n => rangeWords(questionRange('case', n)))).toEqual(['4 to 6', '4 to 6', '5 to 6', '6'])
+    expect([1, 6].map(n => rangeWords(questionRange('quiz', n)))).toEqual(['8 to 12', '8 to 12'])
+    expect(questionRange('exercise', 0)).toEqual({ min: 1, max: 3 })
+  })
+  it.each([1, 2, 3, 4, 5, 6])('an item of EVERY kind that proves %i outcomes has an answer that passes', n => {
+    const outcomes = Array.from({ length: n }, (_, i) => `o${i + 1}`)
+    for (const kind of ['quiz', 'case', 'exercise'] as const) {
+      const context: AssessmentContext = { item: { id: 'a2', kind, outcomes }, lessons: [{ id: 'l1', outcomes }] }
+      const count = questionRange(kind, n).min
+      const over = (i: number) => ({ lesson: 'l1', outcome: outcomes[i % n] })
+      const part = kind === 'exercise'
+        ? { item: 'a2', kind, case: null, questions: Array.from({ length: count }, (_, i) => written(i, over(i))) }
+        : kind === 'case'
+          ? { ...caseSet(count), questions: Array.from({ length: count }, (_, i) => choice(i, { type: 'scenario', caseId: 'c1', ...over(i) })) }
+          : { ...quiz(count), questions: Array.from({ length: count }, (_, i) => choice(i, over(i))) }
+      expect(said(part, context), `${kind} ${n}`).toEqual([])
+    }
+  })
+  it('an exercise of five outcomes with three questions is told how many it needs', () => {
+    const outcomes = ['o1', 'o2', 'o3', 'o4', 'o5']
+    const context: AssessmentContext = { item: { id: 'a2', kind: 'exercise', outcomes }, lessons: [{ id: 'l1', outcomes }] }
+    const part = { item: 'a2', kind: 'exercise', case: null, questions: [0, 1, 2].map(i => written(i, { lesson: 'l1', outcome: outcomes[i] })) }
+    expect(said(part, context)).toContain('q.count: There are 3 questions; an exercise that proves 5 outcomes has 5.')
   })
 })
 

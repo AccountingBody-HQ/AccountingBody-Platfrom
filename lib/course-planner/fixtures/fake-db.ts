@@ -1,7 +1,7 @@
 // A small in-memory stand-in for the database, for the Course Planner's
 // handler tests only. It honours the filters a query names (eq, neq, in), so
 // a test proves what a handler asked for; and it plays the course system's
-// functions of migrations/0062, 0063 and 0064 the way the real ones answer (all
+// functions of migrations/0062, 0063, 0064 and 0065 the way the real ones answer (all
 // but `course_design_keep`, which no code calls yet), and the one rule of 0064
 // that a table holds: ONE running record of a lesson's making, and ONE of a
 // design's, for each course.
@@ -66,9 +66,9 @@ class Query implements PromiseLike<{ data: Row[] | null; error: DbError | null }
     this.db.onWrite?.(this.mode, this.table)
     this.db.writes.push(`${this.mode}:${this.table}`)
     if (this.mode === 'insert') {
-      // Migration 0064's partial unique index.
+      // Migration 0064's partial unique index, with the assessments' kind of migration 0065.
       const rows = Array.isArray(this.payload) ? this.payload : [this.payload as Row]
-      const running = (r: Row) => (r.kind === 'course-lesson' || r.kind === 'course-design') && r.subject_kind === 'course' && r.state === 'running'
+      const running = (r: Row) => (r.kind === 'course-lesson' || r.kind === 'course-design' || r.kind === 'course-assessment') && r.subject_kind === 'course' && r.state === 'running'
       if (this.table === 'production_jobs' && rows.some(r => running(r) && all.some(o => running(o) && o.subject_id === r.subject_id && o.kind === r.kind))) return { data: null, error: { message: 'duplicate key value violates unique constraint', code: '23505' } }
       const made = (Array.isArray(this.payload) ? this.payload : [this.payload as Row]).map(r => ({ id: newId(this.db), ...(this.table === 'production_jobs' ? { cost_micros: 0 } : {}), created_at: `2026-12-25T10:00:${String(this.db.ids).padStart(2, '0')}Z`, ...r }))
       all.push(...made)
@@ -119,6 +119,24 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     if (job) job.cost_micros = Number(job.cost_micros ?? 0) + a.p_micros
     return { data: job !== undefined, error: null }
   }
+  // ── migrations/0065: the count of a course's AI requests (it answers no row for a course it does not know) ──
+  if (fn === 'course_requests') {
+    const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
+    const lines = new Map<string, Row>()
+    for (const j of rowsOf(db, 'production_jobs').filter(x => x.subject_kind === 'course' && x.subject_id === a.p_course && ['course-lesson', 'course-design', 'course-assessment'].indexOf(String(x.kind)) >= 0)) {
+      const m = Array.isArray(j.steps) && typeof j.steps[0] === 'object' && j.steps[0] !== null ? j.steps[0] as Row : {}
+      const version = j.kind !== 'course-design' && whole(m.version) ? m.version : null
+      const prompt = j.kind === 'course-design' && typeof m.promptSha === 'string' ? m.promptSha : null
+      const key = `${String(j.kind)}|${String(version)}|${String(prompt)}`
+      const line = lines.get(key) ?? { kind: j.kind, version, prompt, makings: 0, requests: 0, failed: 0, unread: 0 }
+      line.makings = Number(line.makings) + 1
+      line.requests = Number(line.requests) + (whole(m.requests) ? m.requests : 0)
+      line.failed = Number(line.failed) + (whole(m.failed) ? m.failed : 0)
+      if (!whole(m.requests)) line.unread = Number(line.unread) + 1
+      lines.set(key, line)
+    }
+    return { data: Array.from(lines.values()), error: null }
+  }
   const course = planned(a.p_course)
   if (!course) return refused('CS003')
   const chapters = () => rowsOf(db, 'course_chapters').filter(c => c.course_id === a.p_course)
@@ -133,6 +151,8 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
   }
   if (fn === 'course_plan_delete') {
     if (rowsOf(db, 'course_chapters').some(c => c.course_id === a.p_course) || rowsOf(db, 'course_lessons').some(l => l.course_id === a.p_course)) return refused('CS003')
+    // 0065: a question set tied to the course RESTRICTS its delete.
+    if (rowsOf(db, 'question_sets').some(q => q.course_id === a.p_course)) return refused('23503')
     for (const [table, column] of [['course_sources', 'course_id'], ['course_designs', 'course_id'], ['course_plans', 'course_id'], ['production_jobs', 'subject_id'], ['courses', 'id']] as const) {
       db.tables[table] = rowsOf(db, table).filter(r => r[column] !== a.p_course)
     }
@@ -250,6 +270,58 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     lessonRows().forEach(dropItem)
     dropStructure()
     return { data: done, error: null }
+  }
+  // ── migrations/0065: an assessment item saved as ONE draft set, its making closed in the same step ──
+  if (fn === 'course_assessment_store') {
+    const approved = designs.find(d => d.course_id === a.p_course && d.state === 'approved' && d.version === a.p_version)
+    const cd = approved && typeof approved.design === 'object' && approved.design !== null ? (approved.design as Row).courseDesign as Row | undefined : undefined
+    const plan = cd && Array.isArray(cd.assessment) ? cd.assessment as Row[] : null
+    const planLessons = cd && Array.isArray(cd.lessons) ? cd.lessons as Row[] : null
+    const item = plan ? plan.find(x => x.id === a.p_key) : undefined
+    if (!plan || !planLessons || !item || !Array.isArray(item.outcomes)) return refused('CS003')
+    const proven = item.outcomes as string[]
+    const qtype = ({ quiz: 'multiple-choice', case: 'scenario', exercise: 'writing' } as Record<string, string>)[String(item.kind)]
+    const serves = (l: Row, o: unknown) => Array.isArray(l.outcomes) && (l.outcomes as unknown[]).indexOf(o) >= 0
+    const isWritten = (key: unknown) => lessonRows().some(l => l.lesson_key === key && linkOf(l))
+    if (!qtype || planLessons.some(l => proven.some(o => serves(l, o)) && !isWritten(l.id))) return refused('CS003')
+    const set = a.p_set as Row | null
+    const qs = a.p_questions as Row[] | null
+    const kase = a.p_case as Row | null
+    if (!set || typeof set.title !== 'string' || set.title.trim() === '' || !Array.isArray(qs) || qs.length < 1 || qs.length > 20) return refused('CS003')
+    if ((item.kind === 'case') !== (typeof kase === 'object' && kase !== null)) return refused('CS003')
+    if (kase && (kase.caseId !== 'c1' || typeof kase.title !== 'string' || kase.title.trim() === '' || typeof kase.exhibit_html !== 'string' || kase.exhibit_html === '')) return refused('CS003')
+    for (const q of qs) {
+      const lesson = planLessons.find(l => l.id === q.lesson)
+      if (!q || q.type !== qtype || typeof q.questionText !== 'string' || q.questionText.trim() === '' || proven.indexOf(String(q.outcome)) < 0 || !lesson || !serves(lesson, q.outcome) || (q.caseId ?? null) !== (item.kind === 'case' ? 'c1' : null)) return refused('CS003')
+      const options = Array.isArray(q.options) ? q.options : null
+      if (item.kind === 'exercise' ? !(options && options.length === 0 && q.correctIndex === null && q.writingModelAnswer && q.writingExplanation) : !(options && options.length === 4 && typeof q.correctIndex === 'number' && [0, 1, 2, 3].indexOf(q.correctIndex) >= 0 && q.explanation)) return refused('CS003')
+    }
+    if (proven.some(o => !qs.some(q => q.outcome === o))) return refused('CS003')
+    const sets = rowsOf(db, 'question_sets')
+    let kept = sets.find(x => x.course_id === a.p_course && x.design_version === a.p_version && x.item_key === a.p_key)
+    if (kept && (kept.status !== 'draft' || rowsOf(db, 'question_explainers').some(e => e.set_id === kept?.id))) return refused('CS003')
+    const job = rowsOf(db, 'production_jobs').find(j => j.id === a.p_job && j.kind === 'course-assessment' && j.subject_id === a.p_course && j.state === 'running' && j.error_code === a.p_claim)
+    if (!job) return refused('CS003')
+    const fields = { title: set.title.trim(), excerpt: set.excerpt ?? null, difficulty: set.difficulty ?? null, topic: set.topic ?? null, question_type: qtype, prompt_id: set.prompt_id ?? null, prompt_version: set.prompt_version ?? null, model: set.model ?? null, quality_score: set.quality_score ?? null, updated_at: now }
+    if (kept) {
+      const id = kept.id
+      db.tables.questions = rowsOf(db, 'questions').filter(q => q.set_id !== id)
+      db.tables.question_cases = rowsOf(db, 'question_cases').filter(c => c.set_id !== id)
+      Object.assign(kept, fields)
+    } else {
+      kept = { id: newId(db), slug: `assessment-${String(course.slug)}-v${String(a.p_version)}-${String(a.p_key)}`, status: 'draft', published_at: null, article_slug: null, content_id: null, course_id: a.p_course, design_version: a.p_version, item_key: a.p_key, ...fields }
+      sets.push(kept)
+    }
+    if (kase) rowsOf(db, 'question_cases').push({ id: newId(db), set_id: kept.id, case_id: 'c1', title: String(kase.title).trim(), exhibit_html: kase.exhibit_html })
+    qs.forEach((q, i) => {
+      const options = q.options as string[]
+      rowsOf(db, 'questions').push({ id: newId(db), set_id: kept?.id, question_order: i + 1, type: qtype, question_text: q.questionText, option_a: options[0] ?? null, option_b: options[1] ?? null, option_c: options[2] ?? null, option_d: options[3] ?? null,
+        correct_index: q.correctIndex ?? null, explanation: q.explanation ?? null, writing_model_answer: q.writingModelAnswer ?? null, writing_explanation: q.writingExplanation ?? null, case_id: q.caseId ?? null, primary_topic: q.primaryTopic ?? null,
+        difficulty: q.difficulty ?? null, time_target_minutes: q.timeTargetMinutes ?? null, points: q.points ?? null, lesson_key: q.lesson, outcome_key: q.outcome })
+    })
+    Object.assign(job, { state: 'done', finished_at: now, error_code: null, steps: a.p_steps })
+    course.updated_at = now
+    return { data: kept.id, error: null }
   }
   return refused('XX000')
 }

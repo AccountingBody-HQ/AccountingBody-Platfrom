@@ -49,12 +49,14 @@ async function getQuestionSets(safeSearch: string, letter: string, page: number)
   let query = supabase
     .from('question_sets')
     .select('id, title, slug, content_id, difficulty, topic, exam_body, question_type, created_at')
+    .is('course_id', null) // a planned course's sets are listed in the Course Planner (migration 0065)
     .order('created_at', { ascending: false })
     .range(from, to)
 
   let countQuery = supabase
     .from('question_sets')
     .select('*', { count: 'exact', head: true })
+    .is('course_id', null)
 
   if (safeSearch) {
     query      = query.ilike('title', `%${safeSearch}%`)
@@ -115,14 +117,14 @@ export default async function QuestionsLibraryPage({
     { count: totalQsCount },
   ] = await Promise.all([
     getQuestionSets(safeSearch, safeLetter, page),
-    supabaseForCount.from('question_sets').select('*', { count: 'exact', head: true }),
-    supabaseForCount.from('question_sets').select('*', { count: 'exact', head: true })
+    supabaseForCount.from('question_sets').select('*', { count: 'exact', head: true }).is('course_id', null),
+    supabaseForCount.from('question_sets').select('*', { count: 'exact', head: true }).is('course_id', null)
       .eq('question_type', 'multiple-choice'),
-    supabaseForCount.from('question_sets').select('*', { count: 'exact', head: true })
+    supabaseForCount.from('question_sets').select('*', { count: 'exact', head: true }).is('course_id', null)
       .eq('question_type', 'scenario'),
-    supabaseForCount.from('question_sets').select('*', { count: 'exact', head: true })
+    supabaseForCount.from('question_sets').select('*', { count: 'exact', head: true }).is('course_id', null)
       .eq('question_type', 'writing'),
-    supabaseForCount.from('questions').select('*', { count: 'exact', head: true }),
+    supabaseForCount.from('questions').select('*', { count: 'exact', head: true }).is('lesson_key', null),
   ])
 
   const totalPages = Math.ceil(filteredCount / PAGE_SIZE)
