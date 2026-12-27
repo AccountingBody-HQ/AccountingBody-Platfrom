@@ -6,6 +6,7 @@ import { ARTICLE_BRIEF } from './fixtures/briefs'
 import { documentOutput } from './fixtures/outputs'
 
 const PUBLIC_NAMES = [
+  'ACADEMIC_AREAS', 'ACADEMIC_REVIEW_VERSION', 'CHECK_LIMITS', 'CLAIMS_CHECK_VERSION', 'CLAIMS_VERDICTS', 'checkAcademicAnswer', 'checkClaimsAnswer', 'claimsCheckable', 'compileAcademicPrompt', 'compileClaimsPrompt', 'isCheckPrompt', 'marksOf',
   'ASSESSMENT_KINDS', 'DESIGN_STEP_LESSONS', 'checkLessonStep', 'framePromptText', 'lessonStepPromptText', 'lessonsOfSteps', 'mergeDesignSteps', 'planDesignSteps', 'COURSE_SIZES', 'COURSE_SIZE_IDS', 'DESIGN_LIMITS', 'LESSON_LIMITS', 'LESSON_SECTION_IDS', 'LESSON_TEACHING_FLOOR', 'OUTCOME_WEAK_VERBS', 'changedFigures', 'copiedPlaces', 'copiedShare', 'copiesRun', 'courseSizeOf', 'designKey', 'lookAlikeCitations',
   'BLOCK_TYPES', 'BLUEPRINTS', 'BLUEPRINT_IDS', 'BODY_NAMES', 'BODY_NAME_RULE', 'CHECK_ORDER', 'CONTENT_TYPES',
   'DIFFICULTIES', 'ENGINE_NAME', 'ENGINE_VERSION', 'ETICPA_LEVELS', 'ETICPA_MODULES', 'FAR_OVER', 'FAR_UNDER', 'JURISDICTIONS', 'LEVEL_IDS',

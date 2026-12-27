@@ -11,13 +11,14 @@ export type AiAnswer =
   // record the cost. `noKey` says that NO request was made at all.
   | { ok: false; noKey?: true; inputTokens?: number | null; outputTokens?: number | null }
 
-export async function askAi(text: string, maxTokens: number): Promise<AiAnswer> {
+/** `model` is the writer's unless another is named (the quality checks name theirs: lib/content-studio/config.ts, CHECK_MODEL). */
+export async function askAi(text: string, maxTokens: number, model: string = STUDIO_MODEL): Promise<AiAnswer> {
   const key = process.env.ANTHROPIC_API_KEY
   if (!key) return { ok: false, noKey: true }
   try {
     const client = new Anthropic({ apiKey: key, timeout: AI_TIMEOUT_MS, maxRetries: 0 })
     const message = await client.messages.create({
-      model: STUDIO_MODEL,
+      model,
       max_tokens: maxTokens,
       messages: [{ role: 'user', content: text }],
     })
