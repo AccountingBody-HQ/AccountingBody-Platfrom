@@ -80,9 +80,6 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
   // The "Read" button that opened the reading panel; the focus goes back to it when the panel closes.
   const readFrom = useRef<HTMLButtonElement | null>(null)
   useEffect(() => { if (reading) document.getElementById('ca-panel')?.focus() }, [reading])
-  // A prompt shown from a row of the list stands further up the page: the focus goes to it.
-  const outsideJob = outside?.job ?? null
-  useEffect(() => { if (outsideJob) document.getElementById('ca-prompt')?.focus() }, [outsideJob])
   // The planner's ONE rule: a pasted answer that is not blank, or an item that is being made, is work that leaving would lose.
   const held = holdsWork({ answer: outside?.answer, running: busy === 'making' })
   useEffect(() => { onHeld(held) }, [held, onHeld])
@@ -209,6 +206,11 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
   const off = locked || busy !== null
   const next = view ? nextItem(view) : null
   const making = view?.making ?? null
+  // A prompt shown from a row of the list stands further up the page, in the outside box: the box is drawn whenever a prompt is held,
+  // and the focus goes to the prompt once BOTH are on the page (a kept item's prompt can arrive before the list is read again).
+  const outsideJob = outside?.job ?? null
+  const boxShown = Boolean(making || next || outside)
+  useEffect(() => { if (outsideJob && boxShown) document.getElementById('ca-prompt')?.focus() }, [outsideJob, boxShown])
   // After a reload the problems of the last answer are the server's (the making keeps them); a press since then shows its own.
   const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
   const makingTitle = making && view ? view.items.find(i => i.key === making.key)?.title ?? '' : ''
@@ -223,7 +225,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
       {approved && view && (
         <>
           {!view.spent && view.estimates.one !== '' && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.most, Math.max(0, view.limit - view.used))}</p>}
-          {view.spent && view.made < view.items.length && <p className="text-xs mb-3" style={C.warning}>{W.designSpent(view.limit)}</p>}
+          {view.spent && <p className="text-xs mb-3" style={C.warning}>{view.made < view.items.length ? W.designSpent(view.limit) : W.spentAll(view.limit)}</p>}
           {view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}
           {view.unread > 0 && <p className="text-xs mb-3" style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
           {view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
@@ -253,7 +255,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
           )}
           {questionAt(PLACE) && <div className="mt-3 mb-3">{questionAt(PLACE)}</div>}
 
-          {(making || next) && (
+          {(making || next || outside) && (
             <div className="mt-4 px-4 py-3" style={C.row}>
               <h3 className={`${HEADING} mb-1`}>{W.outsideTitle}</h3>
               <p className={HELP} style={C.muted}>{W.outsideHelp}</p>
@@ -302,7 +304,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
               <li key={item.key} aria-current={reading?.key === item.key ? 'true' : undefined} className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.key === item.key ? C.active : C.row}>
                 <span className="text-xs font-mono" style={C.gold}>{item.key}</span>
                 <span className="text-xs" style={C.muted}>{W.kind[item.kind] ?? item.kind}</span>
-                <span className="text-xs text-white break-words w-full min-w-0 sm:w-auto sm:flex-1">{item.title}</span>
+                <span className="text-xs text-white break-words w-full sm:w-auto sm:flex-1 sm:min-w-[20rem]">{item.title}</span>
                 <span className="text-xs" style={item.state === 'made' || item.state === 'published' ? C.success : C.muted}>{rowWords(item)}</span>
                 {item.old && <span className="text-xs w-full" style={C.warning}>{W.stateOld(item.state === 'made' && item.blocked === '')}</span>}
                 {!making && offWhy(view, item) !== '' && <span className="text-xs w-full" style={C.warning}>{offWhy(view, item)}</span>}

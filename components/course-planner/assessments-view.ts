@@ -75,17 +75,18 @@ export function nextItem(view: AssessmentsView): ItemRow | null {
   return view.items.find(i => i.state === 'ready' && i.blocked === '') ?? null
 }
 
-/** Why a button of this row is off ('' when none is): what stops the item, or that the design's requests to the platform's AI are used. */
+/** Why a button of this row is off ('' when nothing stops the item). That the design's requests are used is said once, above the list. */
 export function offWhy(view: AssessmentsView, item: ItemRow): string {
   if (item.state !== 'ready' && item.state !== 'made') return ''
-  return item.blocked !== '' ? item.blocked : view.spent ? W.spentRow : ''
+  void view
+  return item.blocked
 }
 
 /** What a row says of its item, in the tool's words. */
 export function rowWords(item: ItemRow): string {
   if (item.state === 'published') return W.statePublished
   if (item.state === 'made') return W.stateMade(item.questions, item.score)
-  return item.state === 'ready' ? (item.blocked !== '' ? W.stateBlocked : W.stateReady) : W.stateWaiting(item.missing)
+  return item.state === 'ready' ? (item.blocked === '' ? W.stateReady : item.blocked === W.blockedUnread ? W.stateBlockedFor : W.stateBlocked) : W.stateWaiting(item.missing)
 }
 
 export type AssessmentAnswer =

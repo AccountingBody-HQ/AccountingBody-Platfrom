@@ -56,14 +56,20 @@ describe('the stage\'s state as the server gave it', () => {
     expect(nextItem(view)?.key).toBe('a2')
     expect(rowWords(view.items[0])).toBe(W.stateBlocked)
     expect(W.stateBlocked).toBe('cannot be made yet')
+    // NZZZZZZZH (3): 'yet' is said only where waiting or writing a lesson helps; a prompt that cannot be built needs a new design.
+    expect(rowWords(row({ blocked: W.blockedUnread }))).toBe(W.stateBlockedFor)
+    expect(W.stateBlockedFor).toBe('cannot be made')
+    expect(W.blockedUnread).toBe('It cannot be made: its prompt cannot be built from the approved design as it stands. Make and approve a new design (stage 3).')
     expect(offWhy(view, view.items[0])).toBe('It cannot be made yet: no date.')
     expect(offWhy(view, view.items[1])).toBe('')
     // The design's requests are used: the platform's AI is not asked, and the row says which button still works.
     const spent = { ...view, spent: true }
-    expect(offWhy(spent, spent.items[1])).toBe(W.spentRow)
-    expect(offWhy(spent, spent.items[2])).toBe(W.spentRow)
+    // NZZZZZZZH (3): that the requests are used is said ONCE, above the list, not on every row.
+    expect(offWhy(spent, spent.items[1])).toBe('')
+    expect(offWhy(spent, spent.items[2])).toBe('')
     expect(offWhy(spent, spent.items[0])).toBe('It cannot be made yet: no date.')
-    expect(W.spentRow).toBe('The platform’s AI is not asked again for this design: its requests are used. “Show the prompt for this item” still works.')
+    expect('spentRow' in W).toBe(false)
+    expect(W.spentAll(21)).toBe('The assessments of this design have used their 21 requests to the platform’s AI, so it is not asked to make an item again. “Show the prompt for this item” still works for every item.')
     // An item that waits for its lessons, or is published, has no button to explain.
     expect(offWhy(spent, row({ state: 'waiting', missing: ['Lesson 3: A'] }))).toBe('')
     expect(offWhy(spent, row({ state: 'published' }))).toBe('')
@@ -81,7 +87,24 @@ describe('the stage\'s state as the server gave it', () => {
     expect(STAGE).toContain("{W.stateOld(item.state === 'made' && item.blocked === '')}")
     expect(STAGE).toContain("      const item = target ?? nextItem(view)\n      const started = item ? await send(request('POST', assessmentBodies.start(courseId, item.key, again))) : null\n")
     expect(STAGE).not.toContain('item.missing.length > 0')
-    expect(W.showPromptOf('Terms')).toBe('Show the prompt for “Terms”')
+    // NZZZZZZZH (1): the name a voice user says holds the words the button shows.
+    expect(W.showPromptOf('Terms')).toBe('Show the prompt for this item: Terms')
+    expect(W.showPromptOf('Terms').startsWith(W.showPrompt)).toBe(true)
+    // NZZZZZZZH (1), the true fault: the outside box is on the page whenever a prompt is held, and the focus goes to the prompt when BOTH are there.
+    expect(STAGE).toContain('          {(making || next || outside) && (\n')
+    expect(STAGE).toContain('  const boxShown = Boolean(making || next || outside)\n')
+    expect(STAGE).toContain("  useEffect(() => { if (outsideJob && boxShown) document.getElementById('ca-prompt')?.focus() }, [outsideJob, boxShown])\n")
+    expect(STAGE).not.toContain('{(making || next) && (')
+    // The requests-used sentence stands once above the list, whether items are left to make or not.
+    expect(STAGE).toContain('{view.spent && <p className="text-xs mb-3" style={C.warning}>{view.made < view.items.length ? W.designSpent(view.limit) : W.spentAll(view.limit)}</p>}')
+    // The owner's picture (19:14, 27 Dec 2026): a long 'waits for' line squeezed an item's title into a narrow column. The title keeps a width of its own; the line goes below it.
+    expect(STAGE).toContain('<span className="text-xs text-white break-words w-full sm:w-auto sm:flex-1 sm:min-w-[20rem]">{item.title}</span>')
+    expect(STAGE).not.toContain('min-w-0 sm:w-auto sm:flex-1">{item.title}')
+    // The owner (19:17, 27 Dec 2026) read the count as if the platform's AI were the only way: the line says whose limit it is and that the other way has none.
+    expect(W.requestsUsed(0, 21)).toBe('Requests to the platform’s AI used for the assessments of this design: 0 of 21. This limit is the platform’s AI’s only: “Show the prompt for this item” (an outside AI, its answer pasted here) costs nothing and has no limit.')
+    // The count stands ABOVE this line on this screen: the sentence names no place.
+    expect(W.unreadRecords(2)).toBe('2 records of an assessment’s making for this course could not be read, so their requests are not in the count of requests used.')
+    expect(W.unreadRecords(1)).toBe('1 record of an assessment’s making for this course could not be read, so its requests are not in the count of requests used.')
   })
 
   it('a row says its item\'s state in the tool\'s words', () => {

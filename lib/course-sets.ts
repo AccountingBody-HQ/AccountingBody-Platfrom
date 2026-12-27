@@ -4,6 +4,9 @@
 // course tools only; the set editor, the lists and the counts of ordinary sets
 // leave it alone.
 
+/** The same, said of a read: nothing was changed by it, and nothing is shown. */
+export const COURSE_SET_READ_REFUSED = 'This set belongs to a course. It is read and changed in the Course Planner, not here. Nothing is shown here.'
+
 export const COURSE_SET_REFUSED = 'This set belongs to a course. It is made and changed in the Course Planner, not here. Nothing was changed.'
 
 /** True for a row of question_sets that is tied to a course. */

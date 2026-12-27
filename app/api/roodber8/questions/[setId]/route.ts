@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { checkRead } from '@/lib/db-check'
-import { COURSE_SET_REFUSED, isCourseQuestion, isCourseSet } from '@/lib/course-sets'
+import { COURSE_SET_READ_REFUSED, COURSE_SET_REFUSED, isCourseQuestion, isCourseSet } from '@/lib/course-sets'
 import { linkArticleIfEmpty, replaceArticleLink, type LinkNotes } from '@/lib/question-article-link'
 import { refreshQuestionCaches } from '@/lib/question-cache'
 import { checkItemTopics } from '@/lib/topics-http'
@@ -59,7 +59,7 @@ export async function GET(
     return NextResponse.json({ error: 'Question set not found' }, { status: 404 })
   // A course's set is read in the Course Planner, never here.
   if (isCourseSet(set))
-    return NextResponse.json({ error: COURSE_SET_REFUSED }, { status: 409 })
+    return NextResponse.json({ error: COURSE_SET_READ_REFUSED }, { status: 409 })
 
   const { data: questions, error: qError } = await supabase
     .from('questions')
