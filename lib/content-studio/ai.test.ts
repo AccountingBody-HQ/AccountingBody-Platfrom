@@ -50,6 +50,14 @@ describe('askAi', () => {
     expect(state.clients).toEqual([{ apiKey: 'test-key-not-real', timeout: 270000, maxRetries: 0 }])
   })
 
+  it('asks the model it is given, and the writer\'s when none is named', async () => {
+    await askAi(PROMPT, 16000, 'claude-opus-5-6')
+    await askAi(PROMPT, 4000)
+    const calls = state.calls as { model: string; max_tokens: number; messages: unknown }[]
+    expect(calls.map(c => [c.model, c.max_tokens])).toEqual([['claude-opus-5-6', 16000], ['claude-sonnet-4-6', 4000]])
+    expect(calls[0].messages).toEqual([{ role: 'user', content: PROMPT }])
+  })
+
   it('makes a new client for every call', async () => {
     await askAi(PROMPT, 4000)
     await askAi(PROMPT, 4000)
