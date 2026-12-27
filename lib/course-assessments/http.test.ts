@@ -73,7 +73,7 @@ const jobs = () => table('production_jobs').filter(j => j.kind === 'course-asses
 const makingOf = (job: Row): AssessmentMaking => (job.steps as AssessmentMaking[])[0]
 const post = (body: Record<string, unknown>) => send(handleAssessments, 'POST', { courseId, ...body })
 const read = (query = '') => send(handleAssessments, 'GET', undefined, `?course=${courseId}${query}`)
-type ItemView = { key: string; kind: string; title: string; state: string; missing: string[]; questions: number; score: number; old: boolean; outcomes: number }
+type ItemView = { key: string; kind: string; title: string; state: string; missing: string[]; questions: number; score: number; old: boolean; outcomes: number; blocked: string }
 const itemsOf = async () => (await read()).json.items as ItemView[]
 const setsOf = () => table('question_sets').filter(s => s.course_id === courseId)
 
@@ -154,9 +154,9 @@ describe('the handler: what stands before an item can be made', () => {
     await approve()
     const s = (await read()).json
     expect(s.items).toEqual([
-      { key: 'a1', kind: 'quiz', title: ITEMS[0].title, outcomes: 1, state: 'waiting', missing: [`Lesson 1: ${DESIGN.lessons[0].title}`, `Lesson 2: ${DESIGN.lessons[1].title}`], questions: 0, score: 0, old: false },
-      { key: 'a2', kind: 'exercise', title: ITEMS[1].title, outcomes: 2, state: 'waiting', missing: [3, 4, 5, 6].map(n => `Lesson ${n}: ${DESIGN.lessons[n - 1].title}`), questions: 0, score: 0, old: false },
-      { key: 'a3', kind: 'case', title: ITEMS[2].title, outcomes: 1, state: 'waiting', missing: [7, 8].map(n => `Lesson ${n}: ${DESIGN.lessons[n - 1].title}`), questions: 0, score: 0, old: false },
+      { key: 'a1', kind: 'quiz', title: ITEMS[0].title, outcomes: 1, state: 'waiting', missing: [`Lesson 1: ${DESIGN.lessons[0].title}`, `Lesson 2: ${DESIGN.lessons[1].title}`], questions: 0, score: 0, old: false, blocked: '' },
+      { key: 'a2', kind: 'exercise', title: ITEMS[1].title, outcomes: 2, state: 'waiting', missing: [3, 4, 5, 6].map(n => `Lesson ${n}: ${DESIGN.lessons[n - 1].title}`), questions: 0, score: 0, old: false, blocked: '' },
+      { key: 'a3', kind: 'case', title: ITEMS[2].title, outcomes: 1, state: 'waiting', missing: [7, 8].map(n => `Lesson ${n}: ${DESIGN.lessons[n - 1].title}`), questions: 0, score: 0, old: false, blocked: '' },
     ])
     expect([s.version, s.made, s.drafts, s.earlier, s.making, s.spent, s.limit, s.used, s.unread, s.costMissing, s.stale, s.date, s.estimates]).toEqual([1, 0, 0, 0, null, false, MOST, 0, 0, false, false, null, { one: '', most: '' }])
   })
@@ -430,6 +430,39 @@ describe('the handler: one item at a time, and what is kept stays kept', () => {
     expect((await itemsOf())[2]).toMatchObject({ state: 'made', old: true, missing: [`Lesson 8: ${DESIGN.lessons[7].title}`] })
   })
 
+  // FINDINGS NZZZZZZZG (5): a button is never on when its press must fail — the list says what stops an item BEFORE the press.
+  it('the list says before a press whether an item can be made, and names what stops it', async () => {
+    expect((await itemsOf()).map(i => [i.state, i.blocked])).toEqual([['ready', ''], ['ready', ''], ['ready', '']])
+    await make('a3')
+    expect((await itemsOf())[2]).toMatchObject({ state: 'made', blocked: '' })
+    expect((await plannerClient(db).rpc('course_lesson_remove', { p_course: courseId, p_key: 'l8' })).error).toBeNull()
+    const stopped = W.blockedLessons([`Lesson 8: ${DESIGN.lessons[7].title}`])
+    expect((await itemsOf())[2]).toMatchObject({ state: 'made', old: true, blocked: stopped })
+    expect(stopped).toBe(`It cannot be made again until these lessons are written (stage 4): Lesson 8: ${DESIGN.lessons[7].title}.`)
+    // The press says the same thing, in its own sentence.
+    expect((await post({ action: 'start', key: 'a3', again: true })).status).toBe(409)
+    // A published item is never made again: it has no button to explain.
+    setsOf()[0].status = 'published'
+    expect((await itemsOf())[2]).toMatchObject({ state: 'published', blocked: '' })
+    const handler = readFileSync(join(process.cwd(), 'lib/course-assessments/http.ts'), 'utf8')
+    expect(handler).toContain("const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)")
+    // The item the outside way starts by itself is the first one that CAN be made.
+    expect(handler).toContain("const nextItem = items.find(i => i.state === 'ready' && i.blocked === '')")
+  })
+
+  it('the number of questions of an item is read for this design\'s sets only, within what one request returns', async () => {
+    await make('a1')
+    const kept = table('questions').filter(q => q.set_id === setsOf()[0].id).length
+    expect((await itemsOf())[0].questions).toBe(kept)
+    // A draft of an earlier design holds questions of its own: they are not read (the screen never shows them).
+    table('question_sets').push({ ...setsOf()[0], id: '0b0b0b0b-0000-4000-8000-000000000001', design_version: 0, slug: 'earlier' })
+    for (let i = 0; i < 5; i++) table('questions').push({ id: `0c0c0c0c-0000-4000-8000-00000000000${i}`, set_id: '0b0b0b0b-0000-4000-8000-000000000001' })
+    expect((await itemsOf())[0].questions).toBe(kept)
+    const handler = readFileSync(join(process.cwd(), 'lib/course-assessments/http.ts'), 'utf8')
+    expect(handler).toContain(".in('set_id', shown.map(s => s.id)).limit(1000), 'questions')")
+    expect(handler).not.toContain('limit(10000)')
+  })
+
   it('one item is taken away with its part-made answer closed first; a draft only, and only of this design', async () => {
     await make('a3')
     await make('a1')
@@ -517,6 +550,12 @@ describe('the tool is wired as the lessons tool is', () => {
   })
 
   it('every sentence says what happened and what was not done, in plain words', () => {
+    // FINDINGS NZZZZZZZG (7c, 7d, 7e): a sentence never names a cause that may not be the cause.
+    expect(W.saveRefused).toBe('The item passed its checks but could not be saved as it was made: the course, its design or its lessons may have changed meanwhile, or the answer is set out in a way that cannot be kept. Nothing was saved. Reload the page; if the item is still listed, make it again.')
+    expect(W.aiFailed).toBe('The AI gave no answer that could be used. Nothing was saved, and every item already made is kept. Continue to try this item again.')
+    expect(W.stateOld(true)).toBe('One of its lessons was written again or taken away after this item was made. Make it again.')
+    expect(W.stateOld(false)).toBe('One of its lessons was written again or taken away after this item was made.')
+    expect(W.blockedDate).toBe('It cannot be made yet: this is a tax course, and none of this item’s lessons states the date its rates and rules are as at. Write those lessons again (stage 4).')
     for (const s of [W.makingGone, W.aiNoKey, W.lessonsMissing(['Lesson 1: T']), W.noDate]) expect(s).toMatch(/[Nn]othing was (asked|started)/)
     expect(W.makingLost).toContain('If the platform’s AI answered, what that answer cost is in the course’s costs')
     expect(W.pasteLost).toContain('The platform’s AI was not asked and nothing was spent')

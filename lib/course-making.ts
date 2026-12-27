@@ -1,7 +1,8 @@
 // What the makings of the course system share on the server (release B3b):
 // the ONE way a making's record is kept, held, claimed, paid for and
-// cancelled. A tool gives its own sentences; the writes are the same for all
-// of them. (The ONE count of a course's AI requests stands beside `call` in
+// cancelled, for the lessons and the assessments. A tool gives its own
+// sentences; the writes are the same for both. (The design tool keeps its
+// own writes: they also empty texts and close records. The ONE count of a course's AI requests stands beside `call` in
 // lib/course-planner/http.ts: `courseRequests`, `countedFor`.)
 import { costAdded, type CourseTool } from '@/lib/course-money'
 import { Refusal, call, changedOne, claim, db, idleMarker, markerOf } from '@/lib/course-planner/http'

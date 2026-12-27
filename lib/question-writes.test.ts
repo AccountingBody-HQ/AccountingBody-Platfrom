@@ -1839,6 +1839,16 @@ describe('set editor: a set that belongs to a planned course', () => {
     expect(revalidated).toEqual([])
   })
 
+  // FINDINGS NZZZZZZZG (4): "every action" was every WRITE; the editor does not show a course's set either.
+  it('reading it in the editor is refused too, and an ordinary set is still read', async () => {
+    courseSet()
+    const get = async () => { const res = await (await api('questions/[setId]/route.ts')).GET(request('GET', `questions/${SET_ID}`), { params: Promise.resolve({ setId: SET_ID }) }); return { status: res.status as number, body: (await res.json()) as Row } }
+    expect(await get()).toEqual({ status: 409, body: { error: COURSE_SET_REFUSED } })
+    withSet({ status: 'draft' }, null)
+    const read = await get()
+    expect([read.status, Object.keys(read.body).sort()]).toEqual([200, ['questions', 'set']])
+  })
+
   it('the same actions still change an ordinary set', async () => {
     withSet({ status: 'draft' }, null)
     expect((await patch({ title: 'Another title' })).status).toBe(200)

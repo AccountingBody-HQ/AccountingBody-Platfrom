@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ASSESSMENTS_WORDING as W } from '@/lib/course-assessments/wording'
-import { assessmentAnswerOf, assessmentBodies, assessmentErrorOf, assessmentsOf, itemTextOf, markingPointsOf, nextItem, optionLetter, rowWords, type AssessmentsView, type ItemRow } from './assessments-view'
+import { assessmentAnswerOf, assessmentBodies, assessmentErrorOf, assessmentsOf, itemTextOf, markingPointsOf, nextItem, offWhy, optionLetter, rowWords, type AssessmentsView, type ItemRow } from './assessments-view'
 
-const row = (over: Partial<ItemRow> = {}): ItemRow => ({ key: 'a1', kind: 'quiz', title: 'Terms', outcomes: 1, state: 'ready', missing: [], questions: 0, score: 0, old: false, ...over })
+const row = (over: Partial<ItemRow> = {}): ItemRow => ({ key: 'a1', kind: 'quiz', title: 'Terms', outcomes: 1, state: 'ready', missing: [], questions: 0, score: 0, old: false, blocked: '', ...over })
 const STATE = {
   version: 3,
   items: [row({ state: 'made', questions: 9, score: 92, old: true }), row({ key: 'a2', kind: 'exercise', title: 'Ratios', outcomes: 2, state: 'waiting', missing: ['Lesson 3: Inventory days'] }), row({ key: 'a3', kind: 'case', title: 'Advise' })],
@@ -36,7 +38,7 @@ describe('the stage\'s state as the server gave it', () => {
   it('takes nothing on trust: odd fields fall to nought, and an item in a state it does not know waits', () => {
     const odd = assessmentsOf({ version: 1, items: [{ key: 'a1', state: 'finished', missing: ['x', 7], questions: -2, score: 'high', old: 'yes' }, 'a2'], made: 1.5, making: { job: '' }, spent: 'yes', limit: null, estimates: 'none', date: '2026-13-45' }) as AssessmentsView
     expect(odd).toEqual({
-      version: 1, items: [{ key: 'a1', kind: '', title: '', outcomes: 0, state: 'waiting', missing: ['x'], questions: 0, score: 0, old: false }], made: 0, drafts: 0, earlier: 0, making: null, spent: false, limit: 0, used: 0, unread: 0,
+      version: 1, items: [{ key: 'a1', kind: '', title: '', outcomes: 0, state: 'waiting', missing: ['x'], questions: 0, score: 0, old: false, blocked: '' }], made: 0, drafts: 0, earlier: 0, making: null, spent: false, limit: 0, used: 0, unread: 0,
       costMissing: false, stale: false, staleCost: '', date: '', estimates: { one: '', most: '' },
     })
   })
@@ -45,6 +47,41 @@ describe('the stage\'s state as the server gave it', () => {
     const view = assessmentsOf(STATE) as AssessmentsView
     expect(nextItem(view)?.key).toBe('a3')
     expect(nextItem({ ...view, items: view.items.filter(i => i.state !== 'ready') })).toBeNull()
+  })
+
+  // FINDINGS NZZZZZZZG (5): what stops an item is read from the server and said beside its buttons.
+  it('an item that cannot be made says so: it is not the one the outside way starts, and its row gives the cause', () => {
+    const view = assessmentsOf({ ...STATE, making: null, items: [row({ blocked: 'It cannot be made yet: no date.' }), row({ key: 'a2' }), row({ key: 'a3', state: 'made', questions: 3, score: 90, blocked: 7 as unknown as string })] }) as AssessmentsView
+    expect(view.items.map(i => i.blocked)).toEqual(['It cannot be made yet: no date.', '', ''])
+    expect(nextItem(view)?.key).toBe('a2')
+    expect(rowWords(view.items[0])).toBe(W.stateBlocked)
+    expect(W.stateBlocked).toBe('cannot be made yet')
+    expect(offWhy(view, view.items[0])).toBe('It cannot be made yet: no date.')
+    expect(offWhy(view, view.items[1])).toBe('')
+    // The design's requests are used: the platform's AI is not asked, and the row says which button still works.
+    const spent = { ...view, spent: true }
+    expect(offWhy(spent, spent.items[1])).toBe(W.spentRow)
+    expect(offWhy(spent, spent.items[2])).toBe(W.spentRow)
+    expect(offWhy(spent, spent.items[0])).toBe('It cannot be made yet: no date.')
+    expect(W.spentRow).toBe('The platform’s AI is not asked again for this design: its requests are used. “Show the prompt for this item” still works.')
+    // An item that waits for its lessons, or is published, has no button to explain.
+    expect(offWhy(spent, row({ state: 'waiting', missing: ['Lesson 3: A'] }))).toBe('')
+    expect(offWhy(spent, row({ state: 'published' }))).toBe('')
+  })
+
+  // The screen itself: no button is on when its press must fail, each off button has its reason beside it, and the outside way can choose its item.
+  it('the stage: a blocked item\'s buttons are off with the cause beside them, and each row can show its own prompt', () => {
+    const STAGE = readFileSync(join(process.cwd(), 'components/course-planner/AssessmentsStage.tsx'), 'utf8')
+    expect(STAGE).toContain("disabled={off || view.spent || item.blocked !== ''} onClick={() => void make(item)}>")
+    expect(STAGE).toContain("disabled={off || item.blocked !== ''} aria-label={W.showPromptOf(item.title)} onClick={() => void onShowPrompt(item)}>{W.showPrompt}</button>")
+    expect(STAGE).toContain("disabled={off || view.spent || item.blocked !== ''} onClick={e => askAct(() => void make(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title)")
+    // A kept item is made again by a paste only after the same question as by the platform's AI.
+    expect(STAGE).toContain("disabled={off || item.blocked !== ''} aria-label={W.showPromptOf(item.title)} onClick={e => askAct(() => void onShowPrompt(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title), go: W.showPrompt, stay: W.keepIt, after: 'ca-status' }, PLACE)}>{W.showPrompt}</button>")
+    expect(STAGE).toContain('{!making && offWhy(view, item) !== \'\' && <span className="text-xs w-full" style={C.warning}>{offWhy(view, item)}</span>}')
+    expect(STAGE).toContain("{W.stateOld(item.state === 'made' && item.blocked === '')}")
+    expect(STAGE).toContain("      const item = target ?? nextItem(view)\n      const started = item ? await send(request('POST', assessmentBodies.start(courseId, item.key, again))) : null\n")
+    expect(STAGE).not.toContain('item.missing.length > 0')
+    expect(W.showPromptOf('Terms')).toBe('Show the prompt for “Terms”')
   })
 
   it('a row says its item\'s state in the tool\'s words', () => {

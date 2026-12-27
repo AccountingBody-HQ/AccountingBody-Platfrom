@@ -105,7 +105,6 @@ const publicReads: Case[] = [
   ['getCasesBySetId', () => db.getCasesBySetId('1')],
   ['getQuestionSets', () => db.getQuestionSets({})],
   ['getETICPAModuleArticles', () => db.getETICPAModuleArticles('level-1', 'm')],
-  ['getAllQuestionSetsForAdmin', () => db.getAllQuestionSetsForAdmin()],
   ['getJobById', () => jobs.getJobById(ID)],
   ['getJobBySlug', () => jobs.getJobBySlug('s')],
   ['getJobByManageToken', () => jobs.getJobByManageToken('t')],

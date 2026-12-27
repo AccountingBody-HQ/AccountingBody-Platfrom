@@ -235,7 +235,8 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       const left = c.design.lessons.length - c.written.length
       // Every later prompt is longer by the earlier lessons' summaries: the estimate allows each its full 400 characters.
       const chars = (next?.compiled.text.length ?? 0) + 2000
-      const used = await requestsOf(courseId, c.design.version)
+      const counts = countedFor(await courseRequests(courseId, W.somethingWrong), JOB_KIND, c.design.version)
+      const used = requestsCounted([counts])
       const most = c.design.lessons.length * LESSON_MAKING_LIMITS.requestsEachLesson
       return reply({
         version: c.design.version,
@@ -251,6 +252,8 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
         limit: most,
         // MM1: the count the ceiling is held against, and whether a cost of these lessons could not be added.
         used,
+        // Records of a making the database could not read: their requests are not in `used`.
+        unread: counts.unread,
         costMissing: makingsOf(jobs, c.design.version).some(m => (m.unpaid ?? 0) > 0),
         stale: running !== null && !current,
         // ML1: said on the page before the press that closes it, with what it has cost.

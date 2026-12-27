@@ -73,7 +73,9 @@ async function readCourse(courseId: string): Promise<Course> {
     }
   }
   const setRows = await rows(supabase.from('question_sets').select('id, design_version, item_key, title, status, quality_score, updated_at').eq('course_id', courseId).limit(500), 'sets')
-  const questions = setRows.length ? await rows(supabase.from('questions').select('set_id').in('set_id', setRows.map(s => s.id)).limit(10000), 'questions') : []
+  // Only the sets the screen shows (this design's, one an item, at most 20 questions each): within what one request returns.
+  const shown = setRows.filter(s => s.design_version === design.version)
+  const questions = shown.length ? await rows(supabase.from('questions').select('set_id').in('set_id', shown.map(s => s.id)).limit(1000), 'questions') : []
   const sets: Kept[] = setRows.map(s => ({
     id: String(s.id), key: str(s.item_key), version: typeof s.design_version === 'number' ? s.design_version : 0, title: str(s.title), status: str(s.status),
     score: typeof s.quality_score === 'number' ? s.quality_score : 0, updatedAt: str(s.updated_at), questions: questions.filter(q => q.set_id === s.id).length,
@@ -118,6 +120,8 @@ async function compiledItem(c: Course, key: unknown, fixed: { date: string | nul
   void _date
   return { ok: true, compiled, sha: assessmentSha(tie as typeof made.brief), date }
 }
+/** What stops an item, as the list says it before a press. */
+const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)
 const whyNot = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'item' ? W.noItem : made.why === 'lessons' ? W.lessonsMissing(made.missing) : made.why === 'date' ? W.noDate : W.designUnread)
 
 function jobOf(row: Row | null | undefined): Job | null {
@@ -274,17 +278,23 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
       const current = running !== null && madeNow !== null && madeNow.ok && isCurrentAssessment(running.making, c.design.version, madeNow.sha)
       const { used, unread } = await usedOf(courseId, c.design.version)
       const most = mostOf(c)
-      const items = c.items.map(item => {
+      const compiledNow = new Map<string, Compiled>()
+      const items: { key: string; kind: string; title: string; outcomes: number; state: string; missing: string[]; questions: number; score: number; old: boolean; blocked: string }[] = []
+      for (const item of c.items) {
         const set = setOf(c, item.key)
         const missing = missingOf(c, item)
-        return {
+        const state = set ? (set.status === 'published' ? 'published' : 'made') : missing.length ? 'waiting' : 'ready'
+        // Whether a press would start it, known BEFORE the press: a tax item none of whose lessons states a date, a kept item whose lesson was taken away.
+        const now = state === 'ready' || state === 'made' ? await compiledItem(c, item.key, null) : null
+        if (now) compiledNow.set(item.key, now)
+        items.push({
           key: item.key, kind: item.kind, title: item.title, outcomes: item.outcomes.length,
-          state: set ? (set.status === 'published' ? 'published' : 'made') : missing.length ? 'waiting' : 'ready',
-          missing, questions: set?.questions ?? 0, score: set?.score ?? 0, old: set !== undefined && oldSet(c, item, set),
-        }
-      })
-      const nextItem = items.find(i => i.state === 'ready')
-      const next = nextItem ? await compiledItem(c, nextItem.key, null) : null
+          state,
+          missing, questions: set?.questions ?? 0, score: set?.score ?? 0, old: set !== undefined && oldSet(c, item, set), blocked: now && !now.ok ? blockedOf(now) : '',
+        })
+      }
+      const nextItem = items.find(i => i.state === 'ready' && i.blocked === '')
+      const next = nextItem ? compiledNow.get(nextItem.key) ?? null : null
       const chars = next && next.ok ? next.compiled.text.length : 0
       const cause = running && current ? assessmentSpent(running.making, used, c.items.length) : null
       const drafts = c.sets.filter(s => s.status === 'draft')

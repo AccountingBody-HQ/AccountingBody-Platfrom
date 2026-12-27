@@ -688,6 +688,16 @@ describe('M64 part 3: the forgiveness is the course\'s, sentences say what happe
 })
 
 describe('MM1 part 1: a cost that could not be added is seen, the count is the database\'s, and each refusal says what happened', () => {
+  // FINDINGS NZZZZZZZG (2): the lessons screen is told of a record that could not be read, in the ONE call that counts.
+  it('a record of a making that cannot be read is said in the state, from the one count', async () => {
+    await approve()
+    expect((await state_()).json.unread).toBe(0)
+    table('production_jobs').push({ id: 'odd', kind: 'course-lesson', state: 'failed', subject_kind: 'course', subject_id: courseId, steps: [], error_code: 'stopped', created_at: '2026-12-01T00:00:00Z' })
+    db.rpcs = []
+    expect((await state_()).json.unread).toBe(1)
+    expect(db.rpcs.filter(x => x.fn === 'course_requests').length).toBe(1)
+  })
+
   it('a cost that could not be added is REPORTED, kept in the making and said in the state — never only a log line', async () => {
     await approve()
     const job = await start('l1')
