@@ -224,6 +224,13 @@ describe('MM1 part 1: the stage says how many requests are used and when a cost 
   })
   it('the stage shows the count beside the limit, and a missing cost as a warning that stays', () => {
     expect(W.requestsUsed(7, 24)).toBe('Requests to the platform’s AI used for the lessons of this design: 7 of 24.')
+    // FINDINGS NZZZZZZZG (2): the count is the database's; a record it could not read is said here as on the assessments.
+    expect(W.unreadRecords(1)).toBe('1 record of a lesson’s making could not be read, so its requests are not in the count below.')
+    expect(W.unreadRecords(2)).toBe('2 records of a lesson’s making could not be read, so their requests are not in the count below.')
+    expect(STAGE).toContain('{view.unread > 0 && <p className="text-xs mb-3" style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}')
+    expect(lessonsOf({ ...STATE, unread: 2 })?.unread).toBe(2)
+    expect(lessonsOf({ ...STATE, unread: -1 })?.unread).toBe(0)
+    expect(lessonsOf(STATE)?.unread).toBe(0)
     expect(STAGE).toContain('{view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}')
     expect(STAGE).toContain('{view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}')
   })

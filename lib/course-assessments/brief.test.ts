@@ -150,6 +150,23 @@ describe('what is stored of a checked answer', () => {
     expect(Object.keys(s.questions[0]).sort()).toEqual(['caseId', 'correctIndex', 'difficulty', 'explanation', 'id', 'lesson', 'options', 'outcome', 'points', 'primaryTopic', 'questionText', 'timeTargetMinutes', 'type', 'writingExplanation', 'writingModelAnswer'].sort())
   })
 
+  // FINDINGS NZZZZZZZG (1a): the database's function (migration 0065) asks for "correctIndex" as a JSON null on a written
+  // question, for an empty list of options, and for the case's id on every question of a case (none on any other). The reader
+  // asked whether a good answer could leave one of them out and be refused AFTER it passed. It cannot: the gate refuses an
+  // answer that leaves a field out, and what passes carries each of them written out — through JSON too.
+  it('what passes the gate carries every field the database asks for, written out; an answer that leaves one out never reaches it', () => {
+    for (const [make, compiled, field] of [[exerciseOutput, EXERCISE, 'correctIndex'], [exerciseOutput, EXERCISE, 'options'], [exerciseOutput, EXERCISE, 'caseId'], [caseOutput, CASE, 'caseId'], [quizOutput, QUIZ, 'caseId'], [quizOutput, QUIZ, 'correctIndex']] as const) {
+      const output = make(compiled)
+      delete (output.assessment.questions[0] as unknown as Record<string, unknown>)[field]
+      const card = runGate(JSON.stringify(output), compiled)
+      expect([field, card.ok, card.findings.some(f => f.severity === 'error' && f.message.includes(`is missing its "${field}" field`))]).toEqual([field, false, true])
+    }
+    const sent = (make: (c?: CompiledPrompt) => AssessmentOutput, compiled: CompiledPrompt) => JSON.parse(JSON.stringify(stored(make, compiled).s.questions)) as Record<string, unknown>[]
+    for (const q of sent(exerciseOutput, EXERCISE)) expect(['correctIndex' in q && q.correctIndex === null, q.options, 'caseId' in q && q.caseId === null]).toEqual([true, [], true])
+    for (const q of sent(caseOutput, CASE)) expect([q.caseId, typeof q.correctIndex, (q.options as unknown[]).length]).toEqual(['c1', 'number', 4])
+    for (const q of sent(quizOutput, QUIZ)) expect(['caseId' in q && q.caseId === null, typeof q.correctIndex, (q.options as unknown[]).length]).toEqual([true, 'number', 4])
+  })
+
   it('a case: its one exhibit as safe HTML; an exercise: no case', () => {
     const c = stored(caseOutput, CASE)
     expect(c.s.case).toMatchObject({ caseId: 'c1', title: c.output.assessment.case?.title })

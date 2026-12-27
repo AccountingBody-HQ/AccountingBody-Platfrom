@@ -57,6 +57,9 @@ export async function GET(
 
   if (setError || !set)
     return NextResponse.json({ error: 'Question set not found' }, { status: 404 })
+  // A course's set is read in the Course Planner, never here.
+  if (isCourseSet(set))
+    return NextResponse.json({ error: COURSE_SET_REFUSED }, { status: 409 })
 
   const { data: questions, error: qError } = await supabase
     .from('questions')
@@ -73,7 +76,6 @@ export async function GET(
 // ── PATCH /api/roodber8/questions/[setId]
 // body: { action: 'update_set', fields: {...} }
 //     | { action: 'update_question', questionId: string, fields: {...} }
-//     | { action: 'reorder_questions', order: string[] }
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ setId: string }> }

@@ -13,7 +13,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { ASSESSMENTS_WORDING as W } from '@/lib/course-assessments/wording'
 import { request } from './planner-view'
 import { promptTextOf } from './lessons-view'
-import { assessmentAnswerOf, assessmentBodies, assessmentErrorOf, assessmentsOf, itemTextOf, nextItem, optionLetter, rowWords, type AssessmentsView, type ItemRow, type ItemText } from './assessments-view'
+import { assessmentAnswerOf, assessmentBodies, assessmentErrorOf, assessmentsOf, itemTextOf, nextItem, offWhy, optionLetter, rowWords, type AssessmentsView, type ItemRow, type ItemText } from './assessments-view'
 
 type Busy = null | 'loading' | 'making' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
@@ -80,6 +80,9 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
   // The "Read" button that opened the reading panel; the focus goes back to it when the panel closes.
   const readFrom = useRef<HTMLButtonElement | null>(null)
   useEffect(() => { if (reading) document.getElementById('ca-panel')?.focus() }, [reading])
+  // A prompt shown from a row of the list stands further up the page: the focus goes to it.
+  const outsideJob = outside?.job ?? null
+  useEffect(() => { if (outsideJob) document.getElementById('ca-prompt')?.focus() }, [outsideJob])
   // The planner's ONE rule: a pasted answer that is not blank, or an item that is being made, is work that leaving would lose.
   const held = holdsWork({ answer: outside?.answer, running: busy === 'making' })
   useEffect(() => { onHeld(held) }, [held, onHeld])
@@ -128,15 +131,15 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
     }
   }
 
-  /** The second way: shows the prompt of the item in hand, starting the first item that can be made when none is. */
-  const onShowPrompt = async () => {
+  /** The second way: shows the prompt of the item in hand; when none is, starts `target` (a kept one `again`) or the first item that can be made. */
+  const onShowPrompt = async (target: ItemRow | null = null, again = false) => {
     if (!view) return
     setMessage(null)
     setBusy('working')
     let job = view.making?.job ?? null
     if (!job) {
-      const target = nextItem(view)
-      const started = target ? await send(request('POST', assessmentBodies.start(courseId, target.key))) : null
+      const item = target ?? nextItem(view)
+      const started = item ? await send(request('POST', assessmentBodies.start(courseId, item.key, again))) : null
       job = started && started.ok && typeof (started.body as { job?: unknown }).job === 'string' ? (started.body as { job: string }).job : null
       if (!job && started) fail(assessmentErrorOf(started.body))
     }
@@ -301,16 +304,21 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
                 <span className="text-xs" style={C.muted}>{W.kind[item.kind] ?? item.kind}</span>
                 <span className="text-xs text-white break-words w-full min-w-0 sm:w-auto sm:flex-1">{item.title}</span>
                 <span className="text-xs" style={item.state === 'made' || item.state === 'published' ? C.success : C.muted}>{rowWords(item)}</span>
-                {item.old && <span className="text-xs w-full" style={C.warning}>{W.stateOld}</span>}
+                {item.old && <span className="text-xs w-full" style={C.warning}>{W.stateOld(item.state === 'made' && item.blocked === '')}</span>}
+                {!making && offWhy(view, item) !== '' && <span className="text-xs w-full" style={C.warning}>{offWhy(view, item)}</span>}
                 {item.state === 'ready' && !making && (
-                  <button type="button" className={BUTTON} style={C.active} disabled={off || view.spent} onClick={() => void make(item)}><Sparkles size={14} />{W.makeItem(item.title)}</button>
+                  <>
+                    <button type="button" className={BUTTON} style={C.active} disabled={off || view.spent || item.blocked !== ''} onClick={() => void make(item)}><Sparkles size={14} />{W.makeItem(item.title)}</button>
+                    <button type="button" className={BUTTON} style={C.idle} disabled={off || item.blocked !== ''} aria-label={W.showPromptOf(item.title)} onClick={() => void onShowPrompt(item)}>{W.showPrompt}</button>
+                  </>
                 )}
                 {(item.state === 'made' || item.state === 'published') && (
                   <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.readItem(item.title)} onClick={e => void onRead(item.key, e.currentTarget)}>{W.read}</button>
                 )}
                 {item.state === 'made' && !making && (
                   <>
-                    <button type="button" className={BUTTON} style={C.idle} disabled={off || view.spent || item.missing.length > 0} onClick={e => askAct(() => void make(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title), go: W.makeAgain(item.title), stay: W.keepIt, after: 'ca-status' }, PLACE)}>{W.makeAgain(item.title)}</button>
+                    <button type="button" className={BUTTON} style={C.idle} disabled={off || view.spent || item.blocked !== ''} onClick={e => askAct(() => void make(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title), go: W.makeAgain(item.title), stay: W.keepIt, after: 'ca-status' }, PLACE)}>{W.makeAgain(item.title)}</button>
+                    <button type="button" className={BUTTON} style={C.idle} disabled={off || item.blocked !== ''} aria-label={W.showPromptOf(item.title)} onClick={e => askAct(() => void onShowPrompt(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title), go: W.showPrompt, stay: W.keepIt, after: 'ca-status' }, PLACE)}>{W.showPrompt}</button>
                     <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(assessmentBodies.remove(courseId, item.key), () => W.itemRemoved(item.title)), e.currentTarget, { text: W.takeAwayAsk(item.title), go: W.takeAway(item.title), stay: W.keepIt, danger: true, after: 'ca-status' }, PLACE)}>{W.takeAway(item.title)}</button>
                   </>
                 )}

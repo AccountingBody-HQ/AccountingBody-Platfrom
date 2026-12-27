@@ -5,7 +5,7 @@ import { ASSESSMENTS_WORDING as W } from '@/lib/course-assessments/wording'
 import { dayWords } from './lessons-view'
 
 export type ItemState = 'waiting' | 'ready' | 'made' | 'published'
-export interface ItemRow { key: string; kind: string; title: string; outcomes: number; state: ItemState; missing: string[]; questions: number; score: number; old: boolean }
+export interface ItemRow { key: string; kind: string; title: string; outcomes: number; state: ItemState; missing: string[]; questions: number; score: number; old: boolean; /** Why a press would not start it ('' when it would): the server's sentence. */ blocked: string }
 export interface AssessmentsView {
   version: number
   items: ItemRow[]
@@ -61,7 +61,7 @@ export function assessmentsOf(body: unknown): AssessmentsView | null {
   const making = isRecord(body.making) && text(body.making.job) !== '' ? { job: text(body.making.job), key: text(body.making.key), problems: texts(body.making.problems), waits: body.making.waits === true, why: text(body.making.why) } : null
   const items = records(body.items).map(i => ({
     key: text(i.key), kind: text(i.kind), title: text(i.title), outcomes: whole(i.outcomes), state: (STATES.includes(i.state as ItemState) ? i.state : 'waiting') as ItemState,
-    missing: texts(i.missing), questions: whole(i.questions), score: whole(i.score), old: i.old === true,
+    missing: texts(i.missing), questions: whole(i.questions), score: whole(i.score), old: i.old === true, blocked: text(i.blocked),
   }))
   return {
     version: body.version, items, made: whole(body.made), drafts: whole(body.drafts), earlier: whole(body.earlier), making, spent: body.spent === true, limit: whole(body.limit), used: whole(body.used),
@@ -72,14 +72,20 @@ export function assessmentsOf(body: unknown): AssessmentsView | null {
 
 /** The first item that can be made now (null when none can): the one the outside way starts when no item is in hand. */
 export function nextItem(view: AssessmentsView): ItemRow | null {
-  return view.items.find(i => i.state === 'ready') ?? null
+  return view.items.find(i => i.state === 'ready' && i.blocked === '') ?? null
+}
+
+/** Why a button of this row is off ('' when none is): what stops the item, or that the design's requests to the platform's AI are used. */
+export function offWhy(view: AssessmentsView, item: ItemRow): string {
+  if (item.state !== 'ready' && item.state !== 'made') return ''
+  return item.blocked !== '' ? item.blocked : view.spent ? W.spentRow : ''
 }
 
 /** What a row says of its item, in the tool's words. */
 export function rowWords(item: ItemRow): string {
   if (item.state === 'published') return W.statePublished
   if (item.state === 'made') return W.stateMade(item.questions, item.score)
-  return item.state === 'ready' ? W.stateReady : W.stateWaiting(item.missing)
+  return item.state === 'ready' ? (item.blocked !== '' ? W.stateBlocked : W.stateReady) : W.stateWaiting(item.missing)
 }
 
 export type AssessmentAnswer =
