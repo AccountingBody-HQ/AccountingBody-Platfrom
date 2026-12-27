@@ -54,7 +54,11 @@ export const PLANNER_WORDING = {
   joinRedoFree: 'The whole design did not pass its checks because of some of its lessons. Nothing was saved, and the platform’s AI was not asked. The step that holds those lessons, and every step after it, must be made again; the steps before it are kept. Free: press “Show the prompt for this step” and paste an outside AI’s answer. Paid: press “Continue the design”.',
   cutOff: 'The making was stopped at its first step, the frame of the course: the AI’s answer was too long for its room twice. No design was saved. Choose a smaller size or shorten the plan’s texts, then start the design again; or show the prompt for this step and use an outside AI.',
   stepBusy: 'This design is busy: a step is being made, or one ended without finishing. Nothing was asked or kept by this press. Wait until the step ends — six minutes at the most — then continue the design.',
-  makingLost: 'This step was not kept: while it was being made, the design was cancelled, replaced or taken on by another press. If the platform’s AI was asked for it, that request has been paid for. Reload the page to see where the design stands.',
+  makingLost: 'This step was not kept: while it was being made, the design was cancelled, replaced or taken on by another press. If the platform’s AI answered, what that answer cost is in the design’s record. Reload the page to see where the design stands.',
+  // M64: the record was closed or taken over BEFORE the AI was asked.
+  makingGone: 'This design is no longer being made by this press: it was cancelled, replaced or taken on by another press before the platform’s AI was asked. Nothing was asked and nothing was spent. Reload the page to see where the design stands.',
+  // M64: no key is set, so trying again cannot help.
+  aiNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help. Press “Show the prompt for this step” and paste an outside AI’s answer, or have the key set.',
   makingExists: 'A design is already part made. Continue it, or start again: starting again discards the steps already made.',
   answerNeeded: 'Paste the whole answer of the outside AI (at most 300,000 characters). Nothing was checked or kept.',
   nothingToAsk: 'Every step is made. Continue the design to check the whole of it.',
@@ -149,6 +153,8 @@ export const PLANNER_WORDING = {
   continueDesign: 'Continue the design',
   pauseDesign: 'Pause after this step',
   cancelDesign: 'Cancel this design',
+  // M64: asked before a part-made design is cancelled.
+  cancelDesignAsk: 'Cancel this design? The steps already made are discarded, pasted answers too. What they cost stays in the record.',
   designWaiting: (done: number, total: number) => `A design is part made: ${done} of ${total} steps are done and kept. Finish it before you change the writing rules of its subject or level in the Subjects tool: such a change stops it.`,
   workingFrame: 'Working on the frame of the course…',
   workingStep: (step: number, total: number) => `Working on step ${step} of ${total}… each step can take a minute or two.`,

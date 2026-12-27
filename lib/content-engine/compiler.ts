@@ -470,7 +470,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     ...(brief.eticpa ? [`ETICPA level: ${brief.eticpa.level}; module: ${brief.eticpa.module}`] : []),
     '',
     'LEVEL CALIBRATION (internal only — use it to set depth; never name the level or any body in the content):',
-    ...(isCourse ? [`This course is at the ${difficulty} level. Where the calibration names several tiers, use the tier that fits that level, for depth and for the verbs to use; a course is taught, it is not preparation for a paper.`] : []),
+    ...(isCourse ? [`This course is at the ${difficulty} level. Where the calibration names several tiers, they stand from the lowest to the highest: use ${difficulty === 'beginner' ? 'the FIRST one named' : difficulty === 'advanced' ? 'the LAST one named' : 'the MIDDLE one (of two, the higher)'}, for depth and for the verbs to use; a course is taught, it is not preparation for a paper.`] : []),
     ...levelCalibration(brief, isQuestions, isCourse, isDesign),
     '',
     isCourse ? 'SUBJECT STANDARDS (for checking that what is taught is accurate; not a list of things to teach, and not a source to cite):' : 'SUBJECT STANDARDS:',

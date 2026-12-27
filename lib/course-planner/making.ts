@@ -318,7 +318,7 @@ export function uncounted(m: Making): Making {
   return { ...m, requests: Math.max(0, m.requests - 1) }
 }
 
-/** After one request to the AI, whatever it answered. */
+/** One request and its tokens in one step. No route calls it since ML1 (a request is `counted` before it is made and `answered` after): it stands for the test that holds those two equal to it. */
 export function asked(m: Making, inputTokens: number | null, outputTokens: number | null): Making {
   return { ...m, requests: m.requests + 1, inputTokens: m.inputTokens + (inputTokens ?? 0), outputTokens: m.outputTokens + (outputTokens ?? 0) }
 }

@@ -200,7 +200,7 @@ describe('the Content Studio screen source', () => {
     for (const other of [{ button: 1 }, { metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }]) expect(asksBeforeLeaving(true, { ...plain, ...other })).toBe(false)
     const row = readFileSync(path.join(FOLDER, 'StudioTools.tsx'), 'utf8')
     // MH3: the question stands on the page; the browser's own dialog is not used in the Studio's own folder (the seven
-    // files below). The planner and the factory still use it once each, for a delete, on purpose.
+    // files below). The planner still uses it once (`mayDiscard`: leaving a course with unsaved work), on purpose.
     expect(row).toContain('if (!asksBeforeLeaving(unsaved, event)) return\n    event.preventDefault()\n    const from = event.currentTarget\n    if (ask) ask(() => window.location.assign(href), from)\n    else setLeaveTo(was => ({ href, from, n: (was?.n ?? 0) + 1 }))')
     expect(row).toContain('onClick={active ? undefined : leave(tool.href)}')
     expect(row).toContain('{leaveTo !== null && unsaved && <LeaveQuestion key={leaveTo.n} from={leaveTo.from} onStay={() => setLeaveTo(null)} onLeave={() => window.location.assign(leaveTo.href)} />}')
@@ -268,15 +268,15 @@ describe('the Content Studio screen source', () => {
     const stage = read('components/course-planner/LessonsStage.tsx')
     const planner = read('components/course-planner/CoursePlanner.tsx')
     for (const [name, text] of [['stage', stage], ['planner', planner]] as const) expect([name, /QuestionBox|LeaveQuestion|role="(alertdialog|group)"|[cC]onfirming|window\.confirm\(W\.(delete|replace|approve)/.test(text)]).toEqual([name, false])
-    expect((stage.match(/askAct\(/g) ?? []).length).toBe(3)
-    expect((planner.match(/askAct\(/g) ?? []).length).toBe(4)
+    expect((stage.match(/askAct\(/g) ?? []).length).toBe(4)
+    expect((planner.match(/askAct\(/g) ?? []).length).toBe(5)
     // A question about an act stands whatever the page holds; one about work follows the work.
     expect([stillAsks({ part: null, act: true }, false), stillAsks({ part: null, act: false }, false), stillAsks({ part: null }, false)]).toEqual([true, false, false])
     // The same one question, drawn where the page puts it: under the tool row (no place) or at the act (its place).
     const ask = read('components/content-studio/useAsk.tsx')
     expect(ask).toContain('const question = asked !== null && asked.place === null ? box : null')
-    expect(ask).toContain('const questionAt = (place: string): ReactNode => (asked !== null && asked.place === place ? box : null)')
-    expect(ask).toContain('const forget = useCallback(() => setAsked(a => (a !== null && a.act ? null : a)), [])')
+    expect(ask).toContain('const questionAt = (place: string): ReactNode => { if (asked === null || asked.place !== place) return null; shown.current = true; return box }')
+    expect(ask).toContain('const forget = useCallback((places?: readonly string[]) => setAsked(a => (a !== null && a.act && (places === undefined || (a.place !== null && places.includes(a.place))) ? null : a)), [])')
     // Its own words: the keeping button first and focused with ITS label; a deleting "go" is shown as one; never off (no `disabled` in the frame).
     const own = renderToStaticMarkup(createElement(LeaveQuestion, { text: 'T?', go: 'Yes, delete', stay: 'Keep it', danger: true, small: true, onStay: () => {}, onLeave: () => {} }))
     expect(own).toMatch(/^<div role="group" aria-labelledby="[^"]+" class="rounded-xl p-3"[^>]*><p [^>]*>T\?<\/p><div class="flex items-center gap-2 flex-wrap"><button type="button" autofocus=""[^>]*>Keep it<\/button><button type="button"[^>]*>Yes, delete<\/button><\/div><\/div>$/)
@@ -375,7 +375,7 @@ describe('the Content Studio screen source', () => {
     const ask = readFileSync(path.join(FOLDER, 'useAsk.tsx'), 'utf8')
     // The press is stopped before the page's own handler sees it, and made again when "Leave" is pressed.
     expect(ask).toContain("const act = event.target instanceof Element ? event.target.closest('[data-leaves-page]') : null")
-    expect(ask).toContain('if (act instanceof HTMLElement) {\n        if (passing.current || !asksBeforeLeaving(true, event)) return\n        event.preventDefault()\n        event.stopPropagation()\n        ask(() => { passing.current = true; try { act.click() } finally { passing.current = false } }, act, true, null)\n        return\n      }')
+    expect(ask).toContain('if (act instanceof HTMLElement) {\n        if (passing.current || event.button !== 0) return\n        event.preventDefault()\n        event.stopPropagation()\n        ask(() => { passing.current = true; try { act.click() } finally { passing.current = false } }, act, true, null)\n        return\n      }')
     const admin = readdirSync(path.join(process.cwd(), 'app'), { withFileTypes: true }).filter(d => d.isDirectory() && readdirSync(path.join(process.cwd(), 'app', d.name)).includes('AdminShell.tsx')).map(d => d.name)
     expect(admin.length).toBe(1)
     const shell = readFileSync(path.join(process.cwd(), 'app', admin[0], 'AdminShell.tsx'), 'utf8')

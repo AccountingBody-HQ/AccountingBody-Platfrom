@@ -86,12 +86,24 @@ export function earlierSummaryOf(blocks: unknown, shortSummary: string): string 
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).trim()
 }
 
-/** True when the plan's subject is taxation: such a lesson states rates and thresholds, so its brief carries a date. */
-/** ML1: the date a tax lesson states — the NEWEST "read on" date of the sources it is written from, never the day of the press (no one can know a rate holds on a later day than the day its source was read). null when there is no source to take it from. */
-export function taxDateOf(sources: readonly { readOn: string }[]): string | null {
-  return sources.reduce<string | null>((newest, s) => (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s.readOn) && (newest === null || s.readOn > newest) ? s.readOn : newest), null)
+/** ML1: the date a tax lesson states — the NEWEST "read on" date of the sources it is written from, never the day of the press (no one can know a rate holds on a later day than the day its source was read). M64: a date that is no day of the calendar, or a day after `today`, is not taken. null when there is no source to take it from. */
+export function taxDateOf(sources: readonly { readOn: string }[], today: string): string | null {
+  return sources.reduce<string | null>((newest, s) => (isDay(s.readOn) && s.readOn <= today && (newest === null || s.readOn > newest) ? s.readOn : newest), null)
 }
 
+/** A day of the calendar written YYYY-MM-DD (2026-13-45 is none). */
+export function isDay(text: string): boolean {
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(text)) return false
+  const day = new Date(`${text}T00:00:00Z`)
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === text
+}
+
+/** The day it is in London, YYYY-MM-DD: never earlier than the day a source's "read on" date was written on (those are written in UTC). */
+export function londonDay(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+}
+
+/** True when the plan's subject is taxation: such a lesson states rates and thresholds, so its brief carries a date. */
 export function needsDate(choices: PlanChoices, subjects: readonly Subject[]): boolean {
   const known = (SUBJECT_KEYS as readonly string[]).includes(choices.subject)
   return subjectFieldsOf(choices.subject, known ? (choices.subject as SubjectKey) : 'general', subjects).subject === 'taxation'
@@ -100,7 +112,7 @@ export function needsDate(choices: PlanChoices, subjects: readonly Subject[]): b
 /**
  * The engine brief of lesson `key`: its place, its outcomes, its new terms, the running case and its neighbours from
  * the approved design; the terms the earlier lessons introduce; what the earlier lessons said, as written; the kept
- * sources with their marks; and, for a tax course, the date the making was started on.
+ * sources with their marks; and, for a tax course, the date its figures are stated as at (the newest "read on" date of the sources: `taxDateOf`).
  */
 export function lessonBriefOf(choices: PlanChoices, subjects: readonly Subject[], design: ApprovedDesign, key: string, earlier: readonly EarlierLesson[], sources: readonly KeptSource[], validAsAt: string | null): Made<{ brief: Brief }> {
   const n = lessonNumber(design, key)

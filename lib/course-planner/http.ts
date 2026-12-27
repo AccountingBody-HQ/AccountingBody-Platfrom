@@ -457,19 +457,30 @@ export async function claim(job: { id: string; marker: string }): Promise<string
 /**
  * Keeps the making under the claim this call holds and gives the claim back; with `end`, closes the record.
  * A record that was cancelled or replaced meanwhile is NOT written: the caller is told so (and that it was paid for).
+ * M64: the cost is no part of this write (see `paidFor`).
  */
 async function keep(job: Job, mine: string, m: Making, end?: 'done' | 'failed'): Promise<void> {
   const turn = (markerOf(mine) as { turn: number }).turn
-  const change: Row = { steps: [end === 'failed' ? emptied(m) : m], cost_micros: costMicros(m.inputTokens, m.outputTokens), error_code: end === 'done' ? null : end === 'failed' ? 'stopped' : idleMarker(turn + 1) }
+  const change: Row = { steps: [end === 'failed' ? emptied(m) : m], error_code: end === 'done' ? null : end === 'failed' ? 'stopped' : idleMarker(turn + 1) }
   if (end) { change.state = end; change.finished_at = new Date().toISOString() }
   const kept = await changedOne(db().from('production_jobs').update(change).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the making was not kept')
   if (!kept) throw new Refusal(409, W.makingLost)
 }
 
+/** M64: what a request cost is ADDED to its record in the database the moment the answer is back — never a total written later, so no later write can overwrite it and a lost claim cannot lose it. */
+async function paidFor(job: Job, micros: number): Promise<void> {
+  if (micros <= 0) return
+  try {
+    if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) === false) console.error('course planner: a paid request was not added to its record', 'no record')
+  } catch {
+    console.error('course planner: a paid request was not added to its record', 'the add failed')
+  }
+}
+
 /** ML1: writes the making under the claim this call holds and KEEPS the claim: a request is counted before the AI is asked. A record closed or taken over meanwhile stops the call before anything is spent. */
 async function hold(job: Job, mine: string, m: Making): Promise<void> {
   const held = await changedOne(db().from('production_jobs').update({ steps: [m] }).eq('id', job.id).eq('state', 'running').eq('error_code', mine).select('id'), 'the making was not held')
-  if (!held) throw new Refusal(409, W.makingLost)
+  if (!held) throw new Refusal(409, W.makingGone)
 }
 
 /**
@@ -587,11 +598,13 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     m = counted(m)
     await hold(job, mine, m)
     const answer = await askAi(prompt, DESIGN_STEP_MAX_TOKENS)
+    // M64: with or without a usable text, what the request cost is added now (an answer with no usage adds nothing).
+    if (!answer.ok ? !answer.noKey : true) await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
     if (!answer.ok) {
       // No key: no request was made, so none is counted. Any other failure may have been paid for: an empty answer brings its tokens.
       m = answer.noKey ? uncounted(m) : answered(m, answer.inputTokens ?? null, answer.outputTokens ?? null)
       await keep(job, mine, m)
-      return reply({ state: 'running', ...progressOf(m, compiled), error: W.aiFailedStep }, 502)
+      return reply({ state: 'running', ...progressOf(m, compiled), error: answer.noKey ? W.aiNoKey : W.aiFailedStep }, 502)
     }
     m = answered(m, answer.inputTokens, answer.outputTokens)
     if (answer.stopReason === 'max_tokens') {
@@ -664,6 +677,8 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
       if (running && isCurrent(running.making, compiled) && body.replace !== true) throw new Refusal(409, W.makingExists)
       if (running) await cancelMaking(running)
       const made = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newMaking(compiled)], error_code: idleMarker(0), started_at: new Date().toISOString() }).select('id').single()
+      // M64: two presses in the same moment — the database takes one running making of a design a course (the index of migration 0064).
+      if (made.error && errorCode(made.error) === '23505') throw new Refusal(409, W.makingExists)
       if (made.error || !made.data) {
         console.error('course planner: the making was not started', made.error ? errorCode(made.error) : 'no row')
         throw new Refusal(500, W.somethingWrong)

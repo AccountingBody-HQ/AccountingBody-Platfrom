@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getAdminPath } from '@/lib/middleware-logic'
 import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
-import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf } from './lessons-view'
+import { dayWords, lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf } from './lessons-view'
 
 const file = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 const STAGE = file('components/course-planner/LessonsStage.tsx')
@@ -122,9 +122,9 @@ describe('the rules of the screen, held to its source', () => {
 
   it('each of the three acts that discard a written lesson asks through the page\'s ONE question first, "Keep them" as the keeping button, with the number', () => {
     for (const [go, more] of [['W.againConfirm', ''], ['W.removeConfirm', ' danger: true,'], ['W.clearConfirm(view.written)', ' danger: true,']]) expect([go, STAGE.includes(`go: ${go}, stay: W.keepThem,${more} after: 'cl-status' }, 'lessons')}>`)]).toEqual([go, true])
-    expect(STAGE).toContain('              {question}\n')
-    expect(STAGE).toContain("useEffect(() => { if (busy !== null) forget() }, [busy, forget])")
-    expect(PLANNER).toContain("askAct={askAct} forget={forget} question={questionAt('lessons')} />")
+    expect(STAGE).toContain("              {questionAt('lessons')}\n")
+    expect(STAGE).toContain("useEffect(() => { if (busy !== null) forget(['lessons']) }, [busy, forget])")
+    expect(PLANNER).toContain('askAct={askAct} forget={forget} questionAt={questionAt} />')
     expect(STAGE).toContain('lessonBodies.clear(courseId, view.written)')
     expect([W.clearHelp(1), W.clearConfirm(3)]).toEqual(['This deletes all 1 written lesson of this course for good. The plan, the design, the sources and the record of what the lessons cost are kept; afterwards the plan and the design can be changed again.', 'Yes, take all 3 away'])
   })
@@ -179,5 +179,42 @@ describe('R2: the admin screens that list and count notes leave a lesson item ou
     expect(PLANNER).toContain('useEffect(() => { if (busy !== null) forget() }, [busy, forget])')
     expect(PLANNER).toContain('useEffect(() => { forget() }, [selected, forget])')
     expect(PLANNER).toContain('<div aria-live="polite" id="cp-status" tabIndex={-1}>')
+  })
+})
+
+describe('M64 part 3: cancelling paid work asks, the stage\'s question is always on the page, and a tax course says its date', () => {
+  it('the date reads as words, and only a date does', () => {
+    expect([dayWords('2026-11-30'), dayWords('2026-04-06'), dayWords(''), dayWords('2026-13-01'), dayWords('30/11/2026')]).toEqual(['30 November 2026', '6 April 2026', '', '', ''])
+    expect([lessonsOf({ ...STATE, date: '2026-11-30' })?.date, lessonsOf(STATE)?.date, lessonsOf({ ...STATE, date: 5 })?.date]).toEqual(['30 November 2026', '', ''])
+    expect(W.taxDate('30 November 2026')).toBe('Tax course: the next lesson will say that its rates and rules are as at 30 November 2026 — the newest “read on” date of the course’s sources (stage 2).')
+    expect(STAGE).toContain("{view.date !== '' && (making || next) && <p className=\"text-xs mb-3\" style={C.muted}>{W.taxDate(view.date)}</p>}")
+  })
+
+  it('“Cancel this lesson” and “Cancel this design” ask first, in the page\'s one question', () => {
+    expect(STAGE).toContain("onClick={e => askAct(() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled), e.currentTarget, { text: W.cancelLessonAsk, go: W.cancelLesson, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.cancelLesson}</button>")
+    expect(PLANNER).toContain("onClick={e => askAct(() => void onCancelDesign(), e.currentTarget, { text: W.cancelDesignAsk, go: W.cancelDesign, stay: W.keepIt, danger: true, after: 'cp-status' }, 'replace')}>{W.cancelDesign}</button>")
+    expect(W.cancelLessonAsk).toBe('Cancel this lesson? What was made of it so far is discarded; what it cost stays in the course’s costs. Every written lesson is kept.')
+    // No cancel of a making runs straight from a press.
+    expect([/onClick=\{\(\) => void change\(lessonBodies\.cancel/.test(STAGE), /onClick=\{\(\) => void onCancelDesign\(\)\}/.test(PLANNER)]).toEqual([false, false])
+  })
+
+  it('the stage\'s question has a spot whatever the stage shows, and the stage clears only its own question', () => {
+    expect((STAGE.match(/questionAt\('lessons'\)/g) ?? []).length).toBe(3)
+    expect(STAGE).toContain("{!(last && !making) && questionAt('lessons') && <div className=\"mb-3\">{questionAt('lessons')}</div>}")
+    expect(STAGE).toContain("useEffect(() => { if (busy !== null) forget(['lessons']) }, [busy, forget])")
+    expect(PLANNER).toContain('questionAt={questionAt} />')
+    const ask = file('components/content-studio/useAsk.tsx')
+    expect(ask).toContain("const forget = useCallback((places?: readonly string[]) => setAsked(a => (a !== null && a.act && (places === undefined || (a.place !== null && places.includes(a.place))) ? null : a)), [])")
+    // A question whose place is not on the page is taken away: nobody could see or answer it.
+    expect(ask).toContain('  useEffect(() => { if (asked !== null && asked.place !== null && !shown.current) setAsked(null) }, [asked, turn])\n')
+    expect(ask).toContain('const questionAt = (place: string): ReactNode => { if (asked === null || asked.place !== place) return null; shown.current = true; return box }')
+    // “Log out” is a button: a held key opens no new tab for it, so it is asked about whatever keys are held.
+    expect(ask).toContain('        if (passing.current || event.button !== 0) return\n')
+  })
+
+  it('the Studio: a second opinion is not asked for on a stale result, and the Video maker asks only while it holds work', () => {
+    const studio = file('components/content-studio/ContentStudio.tsx')
+    expect((studio.match(/disabled=\{busy !== null \|\| stale\} onClick=\{\(\) => void onReview(Copy|Generate)\(\)\}>/g) ?? []).length).toBe(2)
+    expect(file('components/content-studio/VideoMaker.tsx')).toContain('const orAskMade = (run: () => void, from: HTMLElement) => { if (madeHere(checked) && held && ask) ask(')
   })
 })

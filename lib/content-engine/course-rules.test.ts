@@ -31,9 +31,9 @@ const part = (text: string, heading: string) => { const from = text.indexOf(`\n$
 describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
-    ['course-design', DESIGN, '3054b2335c6a0649/6231f76271bad496'],
-    ['course-lesson', LESSON, '3beddc898667e971/8b27928f3d722f3f'],
-    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/b9a66a7f23349156'],
+    ['course-design', DESIGN, '3054b2335c6a0649/5db650e6d6835cfa'],
+    ['course-lesson', LESSON, '3beddc898667e971/da0539451afe5980'],
+    ['course-lesson (no sources)', NO_SOURCES, '1a18b4a18df064e9/9737d5aa2d5ba29b'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
@@ -336,7 +336,7 @@ describe('course lesson gate: the tightened rules', () => {
     expect(DESIGN.text).not.toContain('1,200 characters (about 180 words)')
   })
 
-  it('B3 (THE ONE LIST): a plural in "es" or "ies" is the same term; a running case of a single word is flagged in the DESIGN', () => {
+  it('B3 (THE ONE LIST): a true plural in "es" or "ies" is the same term; a running case of a single word is flagged in the DESIGN', () => {
     expect(['taxes', 'tax', 'losses', 'loss', 'policies', 'policy', 'inventory days', 'inventory day', 'uses', 'use', 'business', 'gas'].map(twinKey)).toEqual(['tax', 'tax', 'loss', 'loss', 'policy', 'policy', 'inventory day', 'inventory day', 'use', 'use', 'business', 'gas'])
     // ML1 (the MB3 report, probe 3): TRUE plurals are one term …
     const same = [['bus', 'buses'], ['process', 'processes'], ['glass', 'glasses'], ['class', 'classes'], ['tax', 'taxes'], ['loss', 'losses'], ['lens', 'lenses'], ['bonus', 'bonuses'], ['surplus', 'surpluses'], ['status', 'statuses'], ['analysis', 'analyses'], ['axis', 'axes'], ['crisis', 'crises'], ['expense', 'expenses'], ['purchase', 'purchases'], ['lease', 'leases'], ['ratio', 'ratios'], ['fee', 'fees'], ['value', 'values'], ['liability', 'liabilities'], ['branch', 'branches'], ['index', 'indices'], ['base', 'bases'], ['return on capital', 'returns on capital'], ['trade receivable', 'trade receivables']]
@@ -940,7 +940,7 @@ describe('the running case is named as a person would name it, and an example ha
 describe('ML1: the lesson prompt says what a model could not know', () => {
   it('the [summary] line tells the model what its first points are for, with the limit taken from LESSON_LIMITS', () => {
     for (const compiled of [LESSON, NO_SOURCES]) {
-      expect(compiled.text).toContain(`In "summary", put first, in at most ${LESSON_LIMITS.earlierSummaryChars} characters, what this lesson TAUGHT — the rule, the formula or the method by name: the later lessons are told only those first points.`)
+      expect(compiled.text).toContain(`In the "summary" SECTION's takeaway (not the answer's short "summary" field), put first, in at most ${LESSON_LIMITS.earlierSummaryChars} characters in all, what this lesson TAUGHT — the rule, the formula or the method by name: the later lessons are told only those first points.`)
     }
     // The number is written once in the source: in LESSON_LIMITS.
     const source = readFileSync('lib/content-engine/blueprints/course-lesson.ts', 'utf8')
@@ -953,11 +953,32 @@ describe('ML1: the lesson prompt says what a model could not know', () => {
   it('accuracy rule 1 names the three clashes and says which side wins', () => {
     for (const compiled of [LESSON, NO_SOURCES]) {
       const rule = compiled.text.slice(compiled.text.indexOf('1. COURSE comes first.'), compiled.text.indexOf('\n2. '))
-      for (const part of ['(a) the figures of an example are the lesson\'s own', 'every rate, threshold and date of law is a source\'s', '(b) where the difficulty text asks for several worked examples or scenarios, this lesson has ONE worked example', '(c) where a subject rule asks for a caveat such as "the tax year stated in your study materials", do not write that sentence']) expect([part, rule.includes(part)]).toEqual([part, true])
+      for (const part of ['(a) the figures of an example are the lesson\'s own', 'every rate, threshold and date of law is a source\'s', '(b) where the difficulty text asks for several worked examples or scenarios, this lesson has ONE worked example', '(c) where the subject rules ask that every rate carry a caveat — "the tax year stated in your study materials", or that a figure is "illustrative" and must be verified — do NOT write either caveat in a lesson']) expect([part, rule.includes(part)]).toEqual([part, true])
     }
   })
 
   it('the self-check says what the gate does with a plural', () => {
-    expect(LESSON.text).toContain('with the term written as given (its plural or singular form is taken as the same term).')
+    expect(LESSON.text).toContain('with the term written as given. A term from')
+  })
+})
+
+describe('M64 part 3: the lesson prompt says one thing about tax caveats, the summary and the level', () => {
+  it('rule 1 (c) names BOTH caveats the subject rules ask for and says which rule wins in a lesson', () => {
+    expect(LESSON.text).toContain('(c) where the subject rules ask that every rate carry a caveat — "the tax year stated in your study materials", or that a figure is "illustrative" and must be verified — do NOT write either caveat in a lesson, even where the subject rules call it non-negotiable:')
+  })
+  it('the takeaway is asked for in the summary SECTION, apart from the answer\'s short summary field', () => {
+    expect(LESSON.text).toContain('In the "summary" SECTION\'s takeaway (not the answer\'s short "summary" field), put first,')
+    expect(LESSON.text).not.toContain('In "summary", put first')
+  })
+  it('the self-check no longer says that any plural or singular form is the same term', () => {
+    expect(LESSON.text).not.toContain('its plural or singular form is taken as the same term')
+  })
+  it('the level block names the tier to use, for a design and for a lesson', () => {
+    for (const text of [LESSON.text, DESIGN.text]) {
+      expect(text).toMatch(/Where the calibration names several tiers, they stand from the lowest to the highest: use (the FIRST one named|the LAST one named|the MIDDLE one \(of two, the higher\)), for depth and for the verbs to use;/)
+      expect(text).not.toContain('use the tier that fits that level')
+    }
+    const at = (difficulty: 'beginner' | 'intermediate' | 'advanced') => /highest: use (.+?), for depth/.exec(mustCompile({ ...clone(COURSE_LESSON_BRIEF), difficulty }).text)?.[1]
+    expect([at('beginner'), at('intermediate'), at('advanced')]).toEqual(['the FIRST one named', 'the MIDDLE one (of two, the higher)', 'the LAST one named'])
   })
 })

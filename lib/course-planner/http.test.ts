@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { compilePrompt, isCompiled, planDesignSteps, type CompiledPrompt, type DesignPlan } from '@/lib/content-engine'
@@ -477,7 +479,9 @@ describe('a design: made in steps that the server keeps', () => {
     expect(saved.status).toBe(201)
     expect(saved.json).toMatchObject({ state: 'saved', version: 1 })
     expect(state.aiCalls).toHaveLength(TOTAL)
-    expect(db.rpcs).toEqual([{ fn: 'course_design_save', args: { p_course: courseId, p_design: clone(FULL) } }])
+    expect(db.rpcs.filter(r => r.fn !== 'job_cost_add')).toEqual([{ fn: 'course_design_save', args: { p_course: courseId, p_design: clone(FULL) } }])
+    // M64: one add for each paid answer, each of that answer's own cost.
+    expect(db.rpcs.filter(r => r.fn === 'job_cost_add').map(r => r.args.p_micros)).toEqual(Array.from({ length: TOTAL }, () => costMicros(1000, 500)))
     expect(table('course_designs')).toMatchObject([{ course_id: courseId, version: 1, state: 'draft' }])
     expect(jobs()[0]).toMatchObject({ state: 'done', cost_micros: costMicros(1000 * TOTAL, 500 * TOTAL) })
     expect(jobs()[0].finished_at).toEqual(expect.any(String))
@@ -526,7 +530,7 @@ describe('a design: made in steps that the server keeps', () => {
     expect((third.json.problems as string[]).length).toBeGreaterThan(0)
     expect(jobs()[0]).toMatchObject({ state: 'failed' })
     expect(makingOf(jobs()[0]).tries).toBe(MAKING_LIMITS.tries)
-    expect([(await step(job)).status, state.aiCalls.length, db.rpcs]).toEqual([409, 3, []])
+    expect([(await step(job)).status, state.aiCalls.length, db.rpcs.filter(r => r.fn !== 'job_cost_add')]).toEqual([409, 3, []])
   })
 
   it('keeps the steps already made when the AI does not answer, and tries the same step again', async () => {
@@ -563,7 +567,7 @@ describe('a design: made in steps that the server keeps', () => {
     const lesson = { id: spoilKept() }
     const refused = await step(job)
     expect([refused.status, refused.json]).toEqual([200, { state: 'running', done: TOTAL - 1, total: TOTAL, retry: true, problems: [`Lesson ${lesson.id} builds on "l99", which is not a lesson of the design.`] }])
-    expect(db.rpcs).toEqual([])
+    expect(db.rpcs.filter(r => r.fn !== 'job_cost_add')).toEqual([])
     expect((await step(job)).json).toEqual({ state: 'running', done: TOTAL, total: TOTAL, retry: false })
     expect(state.aiCalls[TOTAL].messages[0].content).toContain(`- Lesson ${lesson.id} builds on "l99", which is not a lesson of the design.`)
     expect((await step(job)).json).toMatchObject({ state: 'saved', version: 1 })
@@ -698,7 +702,7 @@ describe('a design: made in steps that the server keeps', () => {
     }
     const waits = await step(job)
     expect([waits.status, waits.json]).toEqual([422, { state: 'running', done: TOTAL - 1, total: TOTAL, error: W.joinRefused, problems: [`Lesson ${lesson.id} builds on "l99", which is not a lesson of the design.`] }])
-    expect([state.aiCalls.length, db.rpcs, jobs()[0].state]).toEqual([TOTAL + MAKING_LIMITS.joins, [], 'running'])
+    expect([state.aiCalls.length, db.rpcs.filter(r => r.fn !== 'job_cost_add'), jobs()[0].state]).toEqual([TOTAL + MAKING_LIMITS.joins, [], 'running'])
     expect(makingOf(jobs()[0]).frame).not.toBeNull()
     expect(makingOf(jobs()[0]).lessons).toHaveLength(TOTAL - 2)
     // Pressed again, the same sentence and no request; a good paste and the check of the whole design save it.
@@ -1127,5 +1131,36 @@ describe('a design: made in steps that the server keeps', () => {
     expect(costMicros(0, 0)).toBe(0)
     expect(costMicros(1000000, 0)).toBeGreaterThan(0)
     expect(costMicros(0, 1000000)).toBeGreaterThan(costMicros(1000000, 0))
+  })
+})
+
+describe('M64: the design step adds what each request cost and never writes a total', () => {
+  it('a cost added to the record by another call stands after the next step', async () => {
+    const route = readFileSync(join(process.cwd(), 'lib/course-planner/http.ts'), 'utf8')
+    const at = route.indexOf('    const answer = await askAi(prompt, DESIGN_STEP_MAX_TOKENS)\n')
+    expect(at).toBeGreaterThan(0)
+    // Straight after the answer, before any check of it: the cost is added in the database.
+    expect(route.slice(at, at + 600)).toContain('await paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))')
+    expect((route.match(/await paidFor\(job, /g) ?? []).length).toBe(1)
+    expect(route).toContain("if ((await call('job_cost_add', { p_job: job.id, p_micros: micros }, 'add a cost')) === false) console.error('course planner: a paid request was not added to its record', 'no record')")
+  })
+})
+
+describe('M64 part 3: one design is made at a time, and a missing key is said as that', () => {
+  it('a second running making of a design for the same course is refused by the database (the index of 0064), beside a lesson\'s making', async () => {
+    const row = (kind: string, state = 'running') => plannerClient(db).from('production_jobs').insert({ kind, state, subject_kind: 'course', subject_id: courseId, steps: [], error_code: 'turn.0' }).select('id').single()
+    const [first, lesson, second, closed] = [await row('course-design'), await row('course-lesson'), await row('course-design'), await row('course-design', 'cancelled')]
+    expect([first.error, lesson.error, second.data, second.error?.code, closed.error]).toEqual([null, null, null, '23505', null])
+    const route = readFileSync(join(process.cwd(), 'lib/course-planner/http.ts'), 'utf8')
+    expect(route).toContain("      if (made.error && errorCode(made.error) === '23505') throw new Refusal(409, W.makingExists)\n      if (made.error || !made.data) {")
+  })
+
+  it('a design step with no key says so and counts nothing', () => {
+    const route = readFileSync(join(process.cwd(), 'lib/course-planner/http.ts'), 'utf8')
+    expect(route).toContain('error: answer.noKey ? W.aiNoKey : W.aiFailedStep }, 502)')
+    expect(W.aiNoKey).toContain('Nothing was asked and nothing was spent')
+    expect(W.makingGone).toContain('Nothing was asked and nothing was spent')
+    expect(W.makingLost).not.toMatch(/has been paid for/)
+    expect(W.cancelDesignAsk).toBe('Cancel this design? The steps already made are discarded, pasted answers too. What they cost stays in the record.')
   })
 })

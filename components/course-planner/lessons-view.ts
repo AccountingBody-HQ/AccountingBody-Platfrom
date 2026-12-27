@@ -20,6 +20,8 @@ export interface LessonsView {
   staleCost: string
   /** ML1: a tax course with no source to take its lessons' date from. */
   undated: boolean
+  /** M64: the date the next lesson of a tax course will state, as words ("30 November 2026"); '' for any other course. */
+  date: string
   estimates: { one: string; all: string; most: string }
 }
 export interface LessonText { key: string; title: string; sections: { title: string; blocks: Block[] }[] }
@@ -42,6 +44,14 @@ export const lessonBodies = {
   clear: (courseId: string, written: number) => ({ courseId, action: 'clear', written }),
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+/** "2026-11-30" as "30 November 2026"; '' for anything that is not such a date. */
+export function dayWords(day: string): string {
+  const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(day)
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined
+  return m && month && Number(m[3]) >= 1 && Number(m[3]) <= 31 ? `${Number(m[3])} ${month} ${m[1]}` : ''
+}
+
 export function lessonErrorOf(body: unknown): string {
   const message = isRecord(body) ? text(body.error) : ''
   return message === '' || /^Request failed/.test(message) ? W.somethingWrong : message
@@ -53,7 +63,7 @@ export function lessonsOf(body: unknown): LessonsView | null {
   const estimates = isRecord(body.estimates) ? body.estimates : {}
   const making = isRecord(body.making) && text(body.making.job) !== '' ? { job: text(body.making.job), key: text(body.making.key), problems: texts(body.making.problems), waits: body.making.waits === true, why: text(body.making.why) } : null
   const lessons = records(body.lessons).map(l => ({ key: text(l.key), chapter: text(l.chapter), title: text(l.title), state: (l.state === 'written' || l.state === 'next' ? l.state : 'later') as LessonRow['state'], words: whole(l.words), score: whole(l.score) }))
-  return { version: body.version, chapters: records(body.chapters).map(c => ({ id: text(c.id), title: text(c.title) })), lessons, written: whole(body.written), making, spent: body.spent === true, limit: whole(body.limit), stale: body.stale === true, staleCost: text(body.staleCost), undated: body.undated === true, estimates: { one: text(estimates.one), all: text(estimates.all), most: text(estimates.most) } }
+  return { version: body.version, chapters: records(body.chapters).map(c => ({ id: text(c.id), title: text(c.title) })), lessons, written: whole(body.written), making, spent: body.spent === true, limit: whole(body.limit), stale: body.stale === true, staleCost: text(body.staleCost), undated: body.undated === true, date: dayWords(text(body.date)), estimates: { one: text(estimates.one), all: text(estimates.all), most: text(estimates.most) } }
 }
 
 /** The lesson to write next (null when every one is written) and the last written one (null when none is). */

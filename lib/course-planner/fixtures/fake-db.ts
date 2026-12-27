@@ -1,8 +1,10 @@
 // A small in-memory stand-in for the database, for the Course Planner's
 // handler tests only. It honours the filters a query names (eq, neq, in), so
 // a test proves what a handler asked for; and it plays the course system's
-// functions of migrations/0062 and 0063 the way the real ones answer (all but
-// `course_design_keep`, which no code calls yet).
+// functions of migrations/0062, 0063 and 0064 the way the real ones answer (all
+// but `course_design_keep`, which no code calls yet), and the one rule of 0064
+// that a table holds: ONE running record of a lesson's making, and ONE of a
+// design's, for each course.
 export type Row = Record<string, unknown>
 interface DbError { message: string; code: string }
 
@@ -59,7 +61,11 @@ class Query implements PromiseLike<{ data: Row[] | null; error: DbError | null }
     if (this.db.failing.has(`${this.table}:write`)) return { data: null, error: FAILED }
     this.db.writes.push(`${this.mode}:${this.table}`)
     if (this.mode === 'insert') {
-      const made = (Array.isArray(this.payload) ? this.payload : [this.payload as Row]).map(r => ({ id: newId(this.db), created_at: `2026-12-25T10:00:${String(this.db.ids).padStart(2, '0')}Z`, ...r }))
+      // Migration 0064's partial unique index.
+      const rows = Array.isArray(this.payload) ? this.payload : [this.payload as Row]
+      const running = (r: Row) => (r.kind === 'course-lesson' || r.kind === 'course-design') && r.subject_kind === 'course' && r.state === 'running'
+      if (this.table === 'production_jobs' && rows.some(r => running(r) && all.some(o => running(o) && o.subject_id === r.subject_id && o.kind === r.kind))) return { data: null, error: { message: 'duplicate key value violates unique constraint', code: '23505' } }
+      const made = (Array.isArray(this.payload) ? this.payload : [this.payload as Row]).map(r => ({ id: newId(this.db), ...(this.table === 'production_jobs' ? { cost_micros: 0 } : {}), created_at: `2026-12-25T10:00:${String(this.db.ids).padStart(2, '0')}Z`, ...r }))
       all.push(...made)
       return { data: this.returning ? made.map(r => this.pick(r, this.returning as string)) : null, error: null }
     }
@@ -178,7 +184,8 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     db.tables.course_chapters = rowsOf(db, 'course_chapters').filter(c => c.course_id !== a.p_course)
     db.tables.course_lessons = rowsOf(db, 'course_lessons').filter(l => l.course_id !== a.p_course)
   }
-  if (fn === 'course_lesson_save') {
+  // 0064: course_lesson_store is course_lesson_save with the cost ADDED (p_paid) in place of set (p_cost).
+  if (fn === 'course_lesson_save' || fn === 'course_lesson_store') {
     const approved = designs.find(d => d.course_id === a.p_course && d.state === 'approved' && d.version === a.p_version)
     const cd = approved && typeof approved.design === 'object' && approved.design !== null ? (approved.design as Row).courseDesign as Row | undefined : undefined
     const planLessons = cd && Array.isArray(cd.lessons) ? cd.lessons as Row[] : null
@@ -222,7 +229,7 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
       rowsOf(db, 'course_lesson_articles').push({ id: newId(db), lesson_id: row.id, article_id: id, article_order: 1 })
     }
     for (const c of cited) rowsOf(db, 'content_source_uses').push({ source_id: c.source, article_id: id, used_for: c.mark })
-    if (job) Object.assign(job, { state: 'done', finished_at: now, error_code: null, steps: a.p_steps, cost_micros: a.p_cost })
+    if (job) Object.assign(job, { state: 'done', finished_at: now, error_code: null, steps: a.p_steps, cost_micros: fn === 'course_lesson_store' ? Number(job.cost_micros ?? 0) + Number(a.p_paid ?? 0) : a.p_cost })
     course.updated_at = now
     return { data: id, error: null }
   }

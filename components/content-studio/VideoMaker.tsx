@@ -204,8 +204,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
   const state = { busy: busy !== null, answer, ready: result?.ready === true, checked }
   const running = isRunning(busy)
   const stale = isStale(checked, madeFor, choiceNow)
-  /** ML1: a press that would throw away a result the AI made here asks first. */
-  const orAskMade = (run: () => void, from: HTMLElement) => { if (madeHere(checked) && ask) ask(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
+  /** ML1: a press that would throw away a result the AI made here asks first. M64: only while this maker holds work — once the production copy is copied it holds none, and a question about a part that holds nothing is taken away at once (the press did nothing). */
+  const orAskMade = (run: () => void, from: HTMLElement) => { if (madeHere(checked) && held && ask) ask(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
 
   const onCopyProduction = async () => {
     if (stale || !choices || !checked || !canMakeProduction(state)) return
