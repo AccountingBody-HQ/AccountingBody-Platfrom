@@ -37,7 +37,7 @@ export default async function PrivacyPolicyPage() {
       body: [
         'You can read and practise without giving us any personal details. You do not need an account. We collect personal data only when you send it to us:',
         'Contact form: your name, e-mail, subject and message, so we can reply.',
-        'Service enquiries ("Get help"): your name, e-mail, phone if you give it, the service and your message, so we can reply. If you ask to be introduced to a professional, we also record that you gave the two confirmations on the form, when, and which version of the notice you saw.',
+        `Service enquiries ("Get help"): your name, e-mail, phone if you give it, ${isEthioTax ? 'your country and preferred language, ' : ''}the service and your message, so we can reply. If you ask to be introduced to a professional, we also record that you gave the two confirmations, when, and, on the form, which version of the notice you saw. If we introduce you, we keep a record of it: to whom, when, and the commission agreed with the professional.`,
         'Newsletter: your e-mail, after you confirm it by clicking the link we send. We use it to send our weekly e-mail about study, exams and jobs.',
         'Professional network: your details and practice details, so we can review your application, confirm your membership and contact you about introductions. We do not show your contact details on any public page without your agreement.',
         ...(isEthioTax ? [] : ['Contributor Network: your contact details, country and city, your studies or work, qualifications and topics, so we can review your application and contact you about contributing.']),
@@ -55,6 +55,7 @@ export default async function PrivacyPolicyPage() {
       body: [
         'Replying to you and running the service you asked for: steps you asked for, and our legitimate interest in answering. Newsletter, Google Analytics and advertising cookies: your consent, which you can withdraw at any time. Security, error reports and visit counting: our legitimate interest in keeping the site safe and working.',
         'Passing your details to a professional you asked to be introduced to: your consent, which you can withdraw at any time before we pass them on, through our contact form or by replying to our e-mail.',
+        'Keeping a record of the introductions we make: our legitimate interest in being able to show what you agreed to and what commission is due.',
       ],
     },
     {

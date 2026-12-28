@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TEST_ADMIN_PATH, TEST_ADMIN_SECRET, TEST_SESSION_SECRET, signTestSession } from './admin-session-fixtures'
 import { ADMIN_SESSION_COOKIE, getAdminPath } from './middleware-logic'
+import { KEEP_NOTE } from './personal-data'
 
 // BP-2 (A7-11): the admin Personal data tool. The route runs with a real
 // supabase-js client from the factory; only the network is fake. The fake
@@ -207,11 +208,11 @@ describe('Personal data route: find', () => {
     const counts = Object.fromEntries(data.sources.map((s: { table: string; count: number }) => [s.table, s.count]))
     expect(counts).toEqual({
       help_requests: 1, contact_submissions: 1, email_subscribers: 2, firms_applications: 1,
-      job_seeker_registrations: 1, employer_briefs: 0, job_applications: 0, jobs: 2,
+      job_seeker_registrations: 1, employer_briefs: 0, job_applications: 0, introductions: 0, jobs: 2,
     })
     const jobs = data.sources.find((s: { table: string }) => s.table === 'jobs')
     expect(jobs.rows.map((r: Row) => r.id).sort()).toEqual([id(10), id(11)])
-    expect(jobs.action).toBe('keep')
+    expect([jobs.action, jobs.note]).toEqual(['keep', KEEP_NOTE])
     // Bin copies: the one whose saved row has the address; never the payload.
     expect(data.recycle_bin).toEqual([{ id: id(20), kind: 'form_entry', label: 'help_requests entry 1', deleted_at: '2026-11-20T00:00:00Z' }])
     // Working keys never leave the server.

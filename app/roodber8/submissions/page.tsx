@@ -11,6 +11,8 @@ import { ADMIN_COLORS } from '@/lib/admin-theme'
 import { MATCH_LIMIT, MATCH_WORDS, isOwnService, matchMembers, requestFacts, type MemberRow } from '@/lib/network-match'
 import { londonDay } from '@/lib/network-verification'
 import { consentAdminLine } from '@/lib/consent-rules'
+import { INTRO_WORDS, consentLineOf, hasFormConsent, memberName, memberStop, type IntroMember, type IntroRequest, type IntroductionRow } from '@/lib/introductions'
+import { IntroductionItem, RequestIntroductions, type IntroChoice } from '@/components/roodber8/Introductions'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,9 +44,22 @@ async function getApprovedMembers(): Promise<{ members: MemberRow[]; failed: boo
   noStore()
   const supabase = getServerSupabase('admin')
   const { data, error } = await supabase.from('firms_applications')
-    .select('id, firm_name, contact_name, firm_type, message, status, verified_on').eq('status', 'approved').limit(1000)
+    .select('id, firm_name, contact_name, firm_type, message, status, verified_on, confirmed_at, yearly_confirmed_on').eq('status', 'approved').limit(1000)
   if (error || !Array.isArray(data)) return { members: [], failed: true }
   return { members: data as MemberRow[], failed: false }
+}
+
+const INTRO_LIMIT = 1000
+// IR-1: every record of an introduction, the newest first; both sites on purpose. A failed read is said, never shown as "none".
+async function getIntroductions(): Promise<{ rows: IntroductionRow[]; failed: boolean }> {
+  noStore()
+  const { data, error } = await getServerSupabase('admin').from('introductions').select('*').order('introduced_at', { ascending: false }).limit(INTRO_LIMIT)
+  return error || !Array.isArray(data) ? { rows: [], failed: true } : { rows: data as IntroductionRow[], failed: false }
+}
+/** The members who offer the service (all approved ones when the service name is unknown), each with what stands in the way. */
+function choicesFor(service: unknown, members: MemberRow[], today: string): IntroChoice[] {
+  const matched = matchMembers(service, members, today), ids = matched && new Set(matched.map(m => m.id))
+  return (members as IntroMember[]).filter(m => typeof m.id === 'string' && (!ids || ids.has(m.id))).map(m => ({ id: String(m.id), name: memberName(m), stop: memberStop(m, today) })).sort((a, b) => a.name.localeCompare(b.name, 'en'))
 }
 
 const MATCH_BADGE = {
@@ -75,25 +90,31 @@ export default async function SubmissionsPage({
   const status      = sp.status ?? ''
   const platform    = sp.platform ?? 'ab'
 
-  const [{ helpRequests, contactSubmissions }, serviceTypes, network] = await Promise.all([
+  const [{ helpRequests, contactSubmissions }, serviceTypes, network, introductions] = await Promise.all([
     getSubmissions({ safeSearch, serviceType, status, platform }),
     getServiceTypes(platform),
     getApprovedMembers(),
+    getIntroductions(),
   ])
   const today = londonDay()
 
   const helpCsvRows = helpRequests.map((r: any) => [
     r.name ?? '', r.email ?? '', r.phone ?? '', r.service_type ?? '',
     r.status ?? '', (r.message ?? '').split('\n').join(' '), r.created_at ?? '',
-    r.consent_read ?? '', r.consent_share ?? '', r.consent_at ?? '', r.consent_code ?? ''
+    r.consent_read ?? '', r.consent_share ?? '', r.consent_at ?? '', r.consent_code ?? '', r.withdrawn_at ?? ''
   ].map(csvCell).join(',')).join('\n')
-  const helpCsvContent = 'name,email,phone,service_type,status,message,created_at,consent_read,consent_share,consent_at,consent_code\n' + helpCsvRows
+  const helpCsvContent = 'name,email,phone,service_type,status,message,created_at,consent_read,consent_share,consent_at,consent_code,withdrawn_at\n' + helpCsvRows
 
   const contactCsvRows = contactSubmissions.map((r: any) => [
     r.name ?? r.full_name ?? '', r.email ?? '', r.subject ?? '', r.status ?? '',
     (r.message ?? '').split('\n').join(' '), r.created_at ?? ''
   ].map(csvCell).join(',')).join('\n')
   const contactCsvContent = 'name,email,subject,status,message,created_at\n' + contactCsvRows
+
+  const introCsvContent = 'introduced_at,platform,service,customer_name,customer_email,member_name,member_email,passed,commission,offer_accepted_on,consent,customer_told_on,struck_at,struck_reason\n' + introductions.rows.map(r => [
+    r.introduced_at, r.platform, r.service_type, r.customer_name, r.customer_email, r.member_name, r.member_email, r.passed, r.commission, r.offer_accepted_on, consentLineOf(r), r.customer_told_on ?? '', r.struck_at ?? '', r.struck_reason ?? '',
+  ].map(csvCell).join(',')).join('\n')
+  const lineOf = (r: any): IntroRequest & { id: string } => ({ id: r.id, platform: r.platform, name: r.name, email: r.email, phone: r.phone, service_type: r.service_type, message: r.message, withdrawn_at: r.withdrawn_at, consent_read: r.consent_read, consent_share: r.consent_share, consent_at: r.consent_at, consent_code: r.consent_code })
 
   return (
     <div className="p-4 sm:p-8">
@@ -242,6 +263,11 @@ export default async function SubmissionsPage({
                           </ul>
                         )}
                       </div>
+                      {/* IR-1: withdrawn or not, the introductions made, and the next one */}
+                      {!isOwnService(item.service_type) && (
+                        <RequestIntroductions request={lineOf(item)} choices={network.failed ? [] : choicesFor(item.service_type, network.members, today)}
+                          made={introductions.rows.filter(r => r.request_id === item.id)} formConsent={hasFormConsent(item)} failed={network.failed || introductions.failed} />
+                      )}
                       <NotesField id={item.id} table="help_requests" initialNotes={item.notes} />
                     </div>
                     <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
@@ -254,6 +280,19 @@ export default async function SubmissionsPage({
             })}
           </div>
         )}
+      </div>
+
+      {/* IR-1: every introduction made */}
+      <div className="rounded-2xl border overflow-hidden mb-6" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
+        <div className="px-6 py-4 border-b flex items-center gap-3 flex-wrap" style={{ borderColor: '#1a2238' }}>
+          <h2 className="text-white font-bold text-sm">{INTRO_WORDS.listHeading}</h2>
+          <span className="text-xs" style={{ color: ADMIN_COLORS.textMuted }}>{INTRO_WORDS.kept}</span>
+          {introductions.rows.length > 0 && <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(introCsvContent)} download="introductions.csv" className={'text-xs font-semibold ml-auto underline ' + FOCUS} style={{ color: ADMIN_COLORS.gold }}>{INTRO_WORDS.export}</a>}
+        </div>
+        {introductions.rows.length === INTRO_LIMIT && <p className="px-6 pt-4 text-xs" style={{ color: ADMIN_COLORS.warning }}>{INTRO_WORDS.newest(INTRO_LIMIT)}</p>}
+        {introductions.failed ? <p role="alert" className="px-6 py-6 text-sm" style={{ color: ADMIN_COLORS.warning }}>{INTRO_WORDS.readFailed}</p>
+          : introductions.rows.length === 0 ? <p className="px-6 py-6 text-sm" style={{ color: ADMIN_COLORS.textMuted }}>{INTRO_WORDS.listNone}</p>
+          : <ul className="flex flex-col gap-2 p-4">{introductions.rows.map(r => <IntroductionItem key={r.id} first={r} />)}</ul>}
       </div>
 
       {/* Contact Submissions */}

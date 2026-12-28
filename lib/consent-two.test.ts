@@ -168,7 +168,7 @@ describe('what the admin sees on a request\'s card', () => {
 
   it('that there is no record, for an introduction request without a whole one (every request received before the release)', async () => {
     const { consentAdminLine } = await import('./consent-rules')
-    const none = { recorded: false, text: 'No consent record. Get both confirmations in writing before passing any details (operating rule A).' }
+    const none = { recorded: false, text: 'No consent record. Get both confirmations in writing first; they are entered with the introduction below.' }
     const rows: Record<string, unknown>[] = [
       { service_type: 'Tax Advice' }, { service_type: 'Bookkeeping', consent_read: null, consent_share: null, consent_at: null, consent_code: null },
       { service_type: 'Audit', consent_read: true, consent_share: true, consent_at: 'not a time', consent_code: CONSENT_CODE },

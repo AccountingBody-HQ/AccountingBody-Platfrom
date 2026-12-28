@@ -769,7 +769,7 @@ describe('A1-3 the fix job', () => {
     expect(RETENTION_RULES.find(r => r.id === 'R8')).toStrictEqual({
       id: 'R8', table: 'firms_applications', status: 'left', date: { kind: 'before', column: 'left_at' }, period: { months: 12 }, deletes: true,
     })
-    expect(RETENTION_RULES.map(r => r.id)).toStrictEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'])
+    expect(RETENTION_RULES.map(r => r.id)).toStrictEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'])
   })
 })
 
@@ -841,7 +841,7 @@ describe('A1-4 the follow-up to the fix job', () => {
   })
 
   it('the four admin downloads write every cell through that one rule', () => {
-    for (const [page, writers] of [['jobs-firms', 1], ['employers', 1], ['submissions', 2], ['candidates', 1]] as const) {
+    for (const [page, writers] of [['jobs-firms', 1], ['employers', 1], ['submissions', 3], ['candidates', 1]] as const) {
       const src = read('app', folder, page, 'page.tsx')
       expect(src.split("].map(csvCell).join(',')).join('\\n')").length - 1).toBe(writers)
       expect(src).toContain("import { csvCell } from '@/lib/csv-cell'")

@@ -25,6 +25,8 @@
 //   months (A1-3; the owner's decision D959): a member or contributor who
 //   has left the network, or asked to be removed, is kept 12 months from
 //   that day and then deleted. Only the admin sets that status and day.
+// - R9 introductions: made more than 6 years (72 calendar months) ago (IR-1): the
+//   Privacy Policy keeps records of introductions and commission for 6 years.
 //
 // Not here: pending newsletter sign-ups and saved jobs (their own crons),
 // unverified candidates and unconfirmed employer briefs (database jobs), and
@@ -58,7 +60,7 @@ export const TIME_BUDGET_MS = 40_000
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export type RetentionRuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8'
+export type RetentionRuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9'
 export type DataRetentionMode = 'count' | 'on'
 
 type Period = { months: number } | { days: number } | { expired: true }
@@ -145,6 +147,7 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     period: { months: 12 },
     deletes: true,
   },
+  { id: 'R9', table: 'introductions', date: { kind: 'before', column: 'introduced_at' }, period: { months: 72 }, deletes: true },
 ]
 
 export function dataRetentionMode(value: string | undefined): DataRetentionMode {

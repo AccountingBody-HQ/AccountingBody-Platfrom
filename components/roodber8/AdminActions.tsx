@@ -6,6 +6,7 @@ import {
   LEFT_STATUS, LEFT_STATUS_LABEL, leftLine, PAYROLL_NO_EMAIL_NOTE, UNCONFIRMED_NO_EMAIL_NOTE, applicationLabelOf, isWebAddress,
 } from '@/lib/network-application'
 import { isNotYetConfirmed } from '@/lib/network-confirm'
+import { YearlyConfirmation } from './Introductions'
 import { NOT_CONFIRMED_LABEL, applicationReplySubject } from '@/lib/network-admin'
 import {
   VERIFICATION_WORDS as VW, VERIFIED_BODY_MAX, VERIFIED_EVIDENCE_MAX, dayLabel, londonDay, recheckDay, verificationState,
@@ -416,6 +417,7 @@ interface FirmApplicationCardProps {
     availability?: string | null
     confirm_token?: string | null
     confirmed_at?: string | null
+    yearly_confirmed_on?: string | null
   }
 }
 
@@ -704,6 +706,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
 
           {/* Verification: approved applications only */}
           {status === 'approved' && <VerificationBlock id={item.id} value={verification} onChange={setVerification} />}
+          {status === 'approved' && <YearlyConfirmation id={item.id} confirmedAt={item.confirmed_at} first={item.yearly_confirmed_on} />}
 
           {/* Internal notes */}
           <div className="pt-3 border-t" style={{ borderColor: '#1a2238' }}>
