@@ -739,6 +739,7 @@ export async function handleDesign(req: NextRequest): Promise<NextResponse> {
       await closeRow(row)
       return reply({ success: true })
     }
+    changeable(p)
     const compiled = await compiledFor(p)
 
     if (action === 'start') {

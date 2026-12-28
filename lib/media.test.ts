@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
@@ -29,7 +30,19 @@ vi.mock('@/lib/supabase-server', () => {
     }
     return q
   }
-  return { getServerSupabase: () => ({ from }) }
+  // The function of migration 0069 as it was proven on the real table's rules (ab-control, mc3/db/prove69.py): the earlier one off, the new one on, in one step.
+  const rpc = async (fn: string, a: Row) => {
+    if (fn !== 'media_video_record') throw new Error(`no such function: ${fn}`)
+    if (D.fail === 'media_items.insert') return { data: null, error: { code: '23514' } }
+    const note = (D.tables.articles ?? []).find(r => r.id === a.p_note && (r.status === 'published' || r.status === 'lesson'))
+    if (!note || D.fail === 'note.gone') return { data: null, error: { code: 'MV001' } }
+    const all = (D.tables.media_items ??= [])
+    for (const m of all) if (m.made_from === a.p_note && m.kind === 'lesson-video' && m.state === 'published') m.state = 'withdrawn'
+    D.n += 1
+    all.push({ id: `00000000-0000-4000-8000-00000000000${D.n}`, created_at: `2026-12-28T0${D.n}:00:00Z`, kind: 'lesson-video', made_from: a.p_note, made_from_stamp: note.updated_at, state: 'published', public_address: a.p_address, seconds: a.p_seconds, transcript: a.p_transcript })
+    return { data: all[all.length - 1].id, error: null }
+  }
+  return { getServerSupabase: () => ({ from, rpc }) }
 })
 
 import * as ReactModule from 'react'
@@ -75,10 +88,14 @@ describe('the record', () => {
     await record(); await record({ address: 'https://youtu.be/NEWNEWNEW00' })
     expect(media().map(m => m.state)).toEqual(['withdrawn', 'published'])
     expect((await readVideoOf('A1'))?.id).toBe('NEWNEWNEW00')
-    // The step that takes the old one off fails: the page shows the newest all the same.
-    D.fail = 'media_items.update'
-    expect((await record({ address: 'https://youtu.be/THIRDTHIRD0' })).status).toBe(500)
-    D.fail = ''; expect((await readVideoOf('A1'))?.id).toBe('THIRDTHIRD0')
+    // One step of the database: a new one that is refused leaves the one before it on the page, and "Nothing was saved" is true.
+    D.fail = 'media_items.insert'
+    expect((await record({ address: 'https://youtu.be/THIRDTHIRD0' })).json).toEqual({ error: W.somethingWrong })
+    D.fail = ''; expect((await readVideoOf('A1'))?.id).toBe('NEWNEWNEW00')
+    expect(D.reports.map(r => (r as unknown[])[0])).toEqual(['admin media write failed'])
+    // The note was taken back between the two looks at it.
+    D.fail = 'note.gone'
+    expect(await record({ address: 'https://youtu.be/THIRDTHIRD0' })).toEqual({ status: 404, json: { error: W.notFound } })
   })
   it('is asked about again when the note changed, until a person says it is still right', async () => {
     await record(); D.tables.articles[0].updated_at = '2026-12-20T00:00:00Z'
@@ -99,7 +116,7 @@ describe('the record', () => {
     for (const [more, status, error] of [[{ address: 'https://vimeo.com/1' }, 400, W.badAddress], [{ length: '6:99' }, 400, W.badSeconds], [{ transcript: 'short' }, 400, W.badTranscript], [{ note: 'AB-ART-00043' }, 404, W.notFound], [{ note: 'x' }, 404, W.notFound], [{ state: 'published' }, 400, W.somethingWrong]] as [Row, number, string][]) expect(await record(more)).toEqual({ status, json: { error } })
     expect((await send({ action: 'delete', note: 'AB-ART-00042', video: 'x' })).status).toBe(400)
     expect([media(), D.tags]).toEqual([[], []])
-    for (const f of ['articles.read', 'media_items.read', 'media_items.insert']) { D.fail = f; expect((await record()).status).toBe(500) }
+    for (const f of ['articles.read', 'media_items.insert']) { D.fail = f; expect((await record()).status).toBe(500) }
   })
 })
 
@@ -135,5 +152,27 @@ describe('the public page', () => {
     expect(csp).toContain("frame-src 'self' https://www.youtube-nocookie.com "); expect(csp).not.toMatch(/https:\/\/www\.youtube\.com|ytimg/)
     expect(read('components/course/VideoPlayer.tsx')).not.toMatch(/vimeo|youtube\.com/)
     for (const f of ['app/articles/[slug]/page.tsx', 'app/study/[category]/[slug]/page.tsx', 'app/free-courses/[slug]/learn/[lessonSlug]/page.tsx']) expect([f, read(f).includes('<VideoPlayer video=')]).toEqual([f, true])
+  })
+})
+
+describe('the MC2 report, mended (MC3)', () => {
+  it('migration 0069 is the file that was proven on the table\'s real rules', () => {
+    const sql = read('migrations/0069_media_video_record.sql')
+    expect(createHash('sha256').update(sql).digest('hex')).toBe('5d19eb44d94ed5067c5ff3983d5411987f55b6e6239fe3e6c63f155e24683290')
+    expect(sql).toContain("OR (state = 'published' AND public_address IS NOT NULL)")
+    expect(read('migrations/README.md')).toContain('| `0069_media_video_record.sql` |')
+    // The route writes a new record by that function only.
+    expect(read('lib/media-admin.ts')).toContain(".rpc('media_video_record', { p_note: note.id, p_address: youtubeAddress(id), p_seconds: seconds, p_transcript: transcript })")
+    expect(read('lib/media-admin.ts')).not.toContain('.insert(')
+  })
+  it('"Take it off the site" asks as an act, whether anything is typed or not, and the focus stays on the card', () => {
+    const card = read('components/content-studio/VideoRecord.tsx')
+    expect(card).toContain("onClick={e => askAct(() => void send({ action: 'withdraw', video: video.id }, W.withdrawn), e.currentTarget, { text: W.withdrawAsk, go: W.withdraw, stay: W.keep, after: 'cs-m-says' })}")
+    expect(card).toContain('id="cs-m-says" tabIndex={-1}')
+    expect(read('components/content-studio/ContentStudio.tsx')).toContain("<VideoMaker ask={askOf('video')} askAct={askAct} ")
+  })
+  it('the notice and the cookie page say all that a press sends, and what "Cookie settings" does not reach', () => {
+    expect(V.notice).toBe('The video is on YouTube. Nothing is loaded from there until you press play; then YouTube, a Google service, receives your IP address, details of your browser and the address of this site, and may keep data on this device.')
+    expect(read('app/cookie-policy/page.tsx')).toContain('“Cookie settings” does not reach what YouTube keeps: remove that in your browser’s own settings.')
   })
 })

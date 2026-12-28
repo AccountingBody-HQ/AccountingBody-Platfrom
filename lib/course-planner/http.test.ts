@@ -1327,4 +1327,11 @@ describe('a change of a live course', () => {
     db.tables.courses.find(c => c.id === courseId)!.status = 'draft'
     expect((await send(handleSources, 'POST', { courseId, title: 'T', publisher: 'P', note: 'N' })).status).toBe(201)
   })
+  it('a design left waiting from before is not continued and paid for on a published course; "Cancel" still closes it', async () => {
+    const job = (await send(handleDesign, 'POST', { courseId, action: 'start' })).json.job as string
+    db.tables.courses.find(c => c.id === courseId)!.status = 'published'
+    for (const body of [{ action: 'step', job }, { action: 'answer', job, text: 'x' }, { action: 'prompt', job }, { action: 'start' }]) expect([body.action, (await send(handleDesign, 'POST', { courseId, ...body })).json.error]).toEqual([body.action, W.standsStill])
+    expect(state.aiCalls.length).toBe(0)
+    expect((await send(handleDesign, 'POST', { courseId, action: 'cancel', job })).status).toBe(200)
+  })
 })

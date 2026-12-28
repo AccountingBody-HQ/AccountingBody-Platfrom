@@ -52,7 +52,7 @@ const cookies: { category: string; bar: string; always: boolean; adsOnly?: boole
   },
   { category: 'Video player',  bar: OPTIONAL_BAR,  always: false,
     items: [
-      { name: 'Set by YouTube', provider: 'YouTube (Google)', purpose: 'Only if you press play on a video. The player then loads from YouTube, which may keep data on this device to play the video and to protect its service. Until you press play, nothing is loaded from YouTube.', duration: 'Set by YouTube' },
+      { name: 'Set by YouTube', provider: 'YouTube (Google)', purpose: 'Only if you press play on a video. The player then loads from YouTube, which may keep data on this device to play the video and to protect its service. Until you press play, nothing is loaded from YouTube. “Cookie settings” does not reach what YouTube keeps: remove that in your browser’s own settings.', duration: 'Set by YouTube' },
     ],
   },
   { category: 'Advertising cookies',  bar: OPTIONAL_BAR,  always: false,  adsOnly: true,

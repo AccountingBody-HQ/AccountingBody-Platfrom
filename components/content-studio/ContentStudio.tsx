@@ -845,7 +845,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
         </div>
       )}
       {seen.includes('explain') && <div hidden={tab !== 'explain'}><ExplainMaker ask={askOf('explain')} apiBase={apiBase} subjects={subjects} onUnsaved={heldExplain} onSays={saysExplain} /></div>}
-      {seen.includes('video') && <div hidden={tab !== 'video'}><VideoMaker ask={askOf('video')} apiBase={apiBase} subjects={subjects} onUnsaved={heldVideo} onSays={saysVideo} /></div>}
+      {seen.includes('video') && <div hidden={tab !== 'video'}><VideoMaker ask={askOf('video')} askAct={askAct} apiBase={apiBase} subjects={subjects} onUnsaved={heldVideo} onSays={saysVideo} /></div>}
       {seen.includes('social') && <div hidden={tab !== 'social'}><SocialPoster ask={askOf('social')} socialUrl={socialUrl} apiBase={apiBase} onUnsaved={heldSocial} onSays={saysSocial} /></div>}
     </div>
   )

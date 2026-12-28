@@ -609,3 +609,7 @@ describe('a published course', () => {
     expect((await post({ action: 'cancel', job: courseId })).json.error).not.toBe(PW.standsStill)
   })
 })
+
+it('a delete of drafts that the database refuses because the course was published in that moment says so', () => {
+  expect(readFileSync(join(process.cwd(), 'lib/course-assessments/http.ts'), 'utf8')).toContain('    if (errorCode(error) === COURSE_STANDS_STILL) throw new Refusal(409, PW.standsStill)\n    throw new Refusal(500, W.somethingWrong)')
+})

@@ -21,6 +21,8 @@ import { makingStore } from '@/lib/course-making'
 import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
+import { COURSE_STANDS_STILL } from '@/lib/course-kinds'
+import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { readSubjects } from '@/lib/subjects'
 import { assessmentBriefOf, assessmentSha, itemDateOf, lessonTextOf, readItems, servingKeys, storedOf, type DesignItem } from './brief'
 import {
@@ -264,6 +266,7 @@ async function deleteDrafts(courseId: string, only: { version: number; key: stri
   const { data, error } = await q.select('id')
   if (error) {
     console.error('course assessments: the sets were not deleted', errorCode(error))
+    if (errorCode(error) === COURSE_STANDS_STILL) throw new Refusal(409, PW.standsStill)
     throw new Refusal(500, W.somethingWrong)
   }
   return Array.isArray(data) ? data.length : 0

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Clapperboard } from 'lucide-react'
 import type { Ask } from '@/components/content-studio/leave'
+import type { AskAct } from '@/components/content-studio/useAsk'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { jsonPost } from '@/components/content-studio/view'
 import { adminFetch } from '@/lib/admin-fetch'
@@ -14,7 +15,7 @@ interface Standing { id: string; address: string; clock: string; transcript: str
 const errorOf = (body: unknown): string => { const e = (body as { error?: unknown } | null)?.error; return typeof e === 'string' && e !== '' ? e : W.somethingWrong }
 const dayOf = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' }) }
 
-export default function VideoRecord({ apiBase, noteId, script, onHeld, ask }: { apiBase: string; noteId: string; /** The narration of the script checked above, when there is one. */ script: string; onHeld: (held: boolean) => void; ask?: Ask }) {
+export default function VideoRecord({ apiBase, noteId, script, onHeld, ask, askAct }: { apiBase: string; noteId: string; /** The narration of the script checked above, when there is one. */ script: string; onHeld: (held: boolean) => void; ask?: Ask; /** Asks about an act whatever is typed. */ askAct: AskAct }) {
   const [video, setVideo] = useState<Standing | null | undefined>(undefined)
   const [address, setAddress] = useState('')
   const [length, setLength] = useState('')
@@ -61,7 +62,7 @@ export default function VideoRecord({ apiBase, noteId, script, onHeld, ask }: { 
     <div className={CARD} style={C.card}>
       <div className="flex items-center gap-2 mb-1"><Clapperboard size={16} style={C.gold} aria-hidden="true" /><h2 className={HEADING}>{W.cardTitle}</h2></div>
       <p className={HELP} style={C.muted}>{W.help}</p>
-      <div aria-live="polite">{message && <p className="rounded-xl p-3 mb-3 text-xs" style={message.good ? C.success : C.danger}>{message.text}</p>}</div>
+      <div aria-live="polite" id="cs-m-says" tabIndex={-1}>{message && <p className="rounded-xl p-3 mb-3 text-xs" style={message.good ? C.success : C.danger}>{message.text}</p>}</div>
       {video === null && <p className="text-xs mb-3" style={C.muted}>{W.none}</p>}
       {video && (
         <div className="mb-4">
@@ -69,7 +70,7 @@ export default function VideoRecord({ apiBase, noteId, script, onHeld, ask }: { 
           {video.outOfDate && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{W.outOfDate}</p>}
           <div className="flex items-center gap-2 flex-wrap">
             {video.outOfDate && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => void send({ action: 'confirm', video: video.id }, W.confirmed)}>{W.confirm}</button>}
-            <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={e => asked(() => void send({ action: 'withdraw', video: video.id }, W.withdrawn), e.currentTarget, W.withdrawAsk, W.withdraw)}>{W.withdraw}</button>
+            <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={e => askAct(() => void send({ action: 'withdraw', video: video.id }, W.withdrawn), e.currentTarget, { text: W.withdrawAsk, go: W.withdraw, stay: W.keep, after: 'cs-m-says' })}>{W.withdraw}</button>
           </div>
         </div>
       )}
