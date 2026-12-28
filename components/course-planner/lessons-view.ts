@@ -11,7 +11,7 @@ export interface LessonsView {
   lessons: LessonRow[]
   written: number
   /** A lesson that is being written and can be continued: its record, its key, and whether the platform's AI will be asked again for it. */
-  making: { job: string; key: string; problems: string[]; waits: boolean; why: string } | null
+  making: { job: string; key: string; problems: string[]; waits: boolean; why: string; note: string } | null
   /** ML1: the design's lessons have no request to the platform's AI left, and how many they have in all. */
   spent: boolean
   limit: number
@@ -27,7 +27,7 @@ export interface LessonsView {
   costMissing: boolean
   /** M64: the date the next lesson of a tax course will state, as words ("30 November 2026"); '' for any other course. */
   date: string
-  estimates: { one: string; all: string; most: string }
+  estimates: { one: string; all: string; most: string; note: string }
 }
 export interface LessonText { key: string; title: string; sections: { title: string; blocks: Block[] }[] }
 
@@ -40,7 +40,7 @@ const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(va
 const whole = (value: unknown): number => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0)
 
 export const lessonBodies = {
-  start: (courseId: string, key: string, again = false) => (again ? { courseId, action: 'start', key, again: true } : { courseId, action: 'start', key }),
+  start: (courseId: string, key: string, again = false, note = '') => ({ courseId, action: 'start', key, ...(again ? { again: true } : {}), ...(note.trim() !== '' ? { note: note.trim() } : {}) }),
   step: (courseId: string, job: string) => ({ courseId, action: 'step', job }),
   prompt: (courseId: string, job: string) => ({ courseId, action: 'prompt', job }),
   answer: (courseId: string, job: string, answer: string) => ({ courseId, action: 'answer', job, text: answer }),
@@ -66,9 +66,9 @@ export function lessonErrorOf(body: unknown): string {
 export function lessonsOf(body: unknown): LessonsView | null {
   if (!isRecord(body) || !Array.isArray(body.lessons) || typeof body.version !== 'number') return null
   const estimates = isRecord(body.estimates) ? body.estimates : {}
-  const making = isRecord(body.making) && text(body.making.job) !== '' ? { job: text(body.making.job), key: text(body.making.key), problems: texts(body.making.problems), waits: body.making.waits === true, why: text(body.making.why) } : null
+  const making = isRecord(body.making) && text(body.making.job) !== '' ? { job: text(body.making.job), key: text(body.making.key), problems: texts(body.making.problems), waits: body.making.waits === true, why: text(body.making.why), note: text(body.making.note) } : null
   const lessons = records(body.lessons).map(l => ({ key: text(l.key), chapter: text(l.chapter), title: text(l.title), state: (l.state === 'written' || l.state === 'next' ? l.state : 'later') as LessonRow['state'], words: whole(l.words), score: whole(l.score) }))
-  return { version: body.version, chapters: records(body.chapters).map(c => ({ id: text(c.id), title: text(c.title) })), lessons, written: whole(body.written), making, spent: body.spent === true, limit: whole(body.limit), stale: body.stale === true, staleCost: text(body.staleCost), undated: body.undated === true, used: whole(body.used), unread: whole(body.unread), costMissing: body.costMissing === true, date: dayWords(text(body.date)), estimates: { one: text(estimates.one), all: text(estimates.all), most: text(estimates.most) } }
+  return { version: body.version, chapters: records(body.chapters).map(c => ({ id: text(c.id), title: text(c.title) })), lessons, written: whole(body.written), making, spent: body.spent === true, limit: whole(body.limit), stale: body.stale === true, staleCost: text(body.staleCost), undated: body.undated === true, used: whole(body.used), unread: whole(body.unread), costMissing: body.costMissing === true, date: dayWords(text(body.date)), estimates: { one: text(estimates.one), all: text(estimates.all), most: text(estimates.most), note: text(estimates.note) } }
 }
 
 /** The lesson to write next (null when every one is written) and the last written one (null when none is). */

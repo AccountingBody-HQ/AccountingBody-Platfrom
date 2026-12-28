@@ -1,6 +1,6 @@
 // A planned course as visitors read it (release B5): what its approved design promises, the sources of a lesson and
-// the questions of its tests. Every read starts from a PUBLISHED planned course: a draft is never read here, whatever
-// address is asked for. A failed read throws, so a page shows its error page and nothing half-read is cached.
+// the questions of its tests. A course and its tests are read from a PUBLISHED planned course, a lesson from an item of
+// the status `lesson`, which only a published course's lessons have: a draft is never read here, whatever address is asked for. A failed read throws, so a page shows its error page and nothing half-read is cached.
 import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { guardCachedRead } from '@/lib/cache-guard'

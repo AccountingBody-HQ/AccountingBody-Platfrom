@@ -20,7 +20,7 @@ import {
 
 const BRIEF_FIELDS = [
   'contentType', 'topic', 'level', 'subject', 'jurisdiction', 'difficulty', 'eticpa', 'source',
-  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources', 'courseBrief', 'assessment',
+  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources', 'ownNote', 'courseBrief', 'assessment',
 ]
 
 // S-1d: the admin Subjects list's limits (lib/subjects-rules.ts SUBJECT_LIMITS; a test keeps them the same).
@@ -199,6 +199,10 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
   const K = LESSON_LIMITS
   const exact = (v: unknown, keys: string): v is Record<string, unknown> => isRecord(v) && Object.keys(v).sort().join(',') === keys
   const neighbour = (v: unknown) => v === null || (exact(v, 'aim,title') && isText(v.title, K.titleChars) && isText(v.aim, K.aimChars))
+  if ('ownNote' in value) {
+    if (!isLesson) fail('ownNote', 'Only a course lesson takes "ownNote".')
+    else if (!exact(value.ownNote, 'text,title') || !isText(value.ownNote.title, K.sourceTitleChars) || !isText(value.ownNote.text, K.ownNoteChars)) fail('ownNote', `The note a lesson is adapted from must have its title and a text of up to ${K.ownNoteChars} characters.`)
+  }
   for (const field of ['course', 'taught', 'earlier', 'sources'] as const) {
     if (field === 'sources' && isDesign) continue
     if (field in value && !isLesson) fail(field, field === 'sources' ? 'Only a course lesson and a course design take "sources".' : `Only a course lesson takes "${field}".`)

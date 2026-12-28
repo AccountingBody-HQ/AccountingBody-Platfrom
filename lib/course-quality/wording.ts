@@ -145,7 +145,7 @@ export const QUALITY_WORDING = {
 
   // ── Stage 7 ──────────────────────────────────────────────────────────────
   publishTitle: '7. Publish the course',
-  publishHelp: 'Publishing puts the course, its lessons and its tests on the public site, exactly as they were signed off. While it is published nothing of it can be changed; to change it, take it back first. Each lesson says that it was written with AI, checked against its sources and signed off by a person; the name of that person is not shown.',
+  publishHelp: 'Publishing puts the course, its lessons and its tests on the public site, exactly as they were signed off. While it is published nothing of it can be changed; to change it, take it back first. The course says that it was written with AI, that what its lessons say with a source was checked against that source, and that a person signed it off; the name of that person is not shown.',
   publishWaits: 'It opens when the course is signed off as it stands (above).',
   publishReady: 'The course is signed off and ready to be published.',
   publish: 'Publish the course',

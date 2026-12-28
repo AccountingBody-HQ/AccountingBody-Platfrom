@@ -196,7 +196,8 @@ describe('why "Generate here" gave nothing', () => {
     const text = readFileSync(join(process.cwd(), 'components/content-studio/ContentStudio.tsx'), 'utf8')
     const act = text.slice(text.indexOf('const onReviewGenerate = async'), text.indexOf('const onReviewPasted = async'))
     expect(act).toContain('let raw = opinion\n'); expect(act).toContain('if (raw === null) {'); expect(act.indexOf('setOpinion(raw)')).toBeLessThan(act.indexOf('await readNotes(raw, true)'))
-    expect(text).toContain("if (made && (res.ok || afterFailedCheck(res, 'generate') === 'drop')) setOpinion(null)")
+    expect(text).toContain("const body = res.ok ? (await res.json())")
+    expect(text).toContain("if (made && (body !== null || afterFailedCheck(res, 'generate') === 'drop')) setOpinion(null)")
     expect(text).toContain('const partHeld = paid.any || opinion !== null')
     expect(text).toContain('    setMadeFor(choiceNow)\n    setOpinion(null)\n')
     expect(text).toContain('{WORDING.opinionKept}</p>')
@@ -205,7 +206,10 @@ describe('why "Generate here" gave nothing', () => {
   it('a step that fails keeps the steps before it, for the same choices only, and the next press asks only for the rest', () => {
     const text = readFileSync(join(folder(), 'ContentStudio.tsx'), 'utf8')
     expect(text).toContain('const got: string[] = [...(paid.of(keptKey) ?? [])]')
-    expect(text).toContain("const keptKey = `${choiceNow}|${prompt?.basis ?? ''}`")
+    expect(text).toContain("const nowKey = `${choiceNow}|${prompt?.basis ?? ''}`")
+    // MW7: a whole set made from an earlier text of the note is found again, and checked with ITS mark.
+    expect(text).toContain("const keptKey = prompt && paid.of(nowKey) === undefined ? paid.keyOf((key, steps) => key.startsWith(`${choiceNow}|`) && steps.length === prompt.steps) ?? nowKey : nowKey")
+    expect(text).toContain('await runCheck(bodies.checkGenerate(choices, got, keptKey.slice(choiceNow.length + 1)), ')
     expect(text).toContain('for (let step = got.length; step < prompt.steps; step++) {')
     // Kept the moment it is there: a sign-out, a failure or another choice after it takes nothing away.
     expect(text).toMatch(/got\.push\([^\n]*\n[^\n]*\n        paid\.put\(keptKey, \[\.\.\.got\]\)\n/)
@@ -218,3 +222,15 @@ describe('why "Generate here" gave nothing', () => {
   })
 })
 function folder(): string { return join(process.cwd(), 'components/content-studio') }
+
+describe('MW7: a second opinion that was paid for is never dropped unasked', () => {
+  const text = readFileSync(join(process.cwd(), 'components/content-studio/ContentStudio.tsx'), 'utf8')
+  it('a new check or a new set asks first while an opinion is unread, and the set takes its opinion with it only then', () => {
+    expect(text).toContain("if (opinion !== null) askOf('make')(run, from, { text: WORDING.replaceOpinion, go: WORDING.replaceMadeGo });")
+    expect(text).toContain("    setChecked(null)\n    setDropped(null)\n    setOpinion(null)\n    setBusy('generating')")
+  })
+  it('publishing asks first too, and then nothing unseen is held', () => {
+    expect(text).toContain('onClick={e => orAskOpinion(() => void onPublish(), e.currentTarget)}')
+    expect(text).toMatch(/setResult\(null\)\n      setChecked\(null\)\n      setOpinion\(null\)\n/)
+  })
+})

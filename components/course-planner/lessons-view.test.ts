@@ -247,3 +247,22 @@ describe('MM1 part 3: what the question on the page rests on, and the Video make
     expect(file('components/content-studio/VideoMaker.tsx')).toContain("if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); setProduction(null); return }")
   })
 })
+
+describe('a note to adapt', () => {
+  it('goes with the start of the next lesson only when one is typed', () => {
+    expect(lessonBodies.start('c', 'l1')).toEqual({ courseId: 'c', action: 'start', key: 'l1' })
+    expect(lessonBodies.start('c', 'l1', false, '  ')).toEqual({ courseId: 'c', action: 'start', key: 'l1' })
+    expect(lessonBodies.start('c', 'l1', false, ' AB-ART-00042 ')).toEqual({ courseId: 'c', action: 'start', key: 'l1', note: 'AB-ART-00042' })
+    expect(lessonBodies.start('c', 'l1', true)).toEqual({ courseId: 'c', action: 'start', key: 'l1', again: true })
+  })
+})
+
+describe('MW7: a press whose first read failed', () => {
+  it('says in stages 4 and 5 that nothing was started; "Load this part again" keeps the focus and then hands it on', () => {
+    for (const [file, id] of [['LessonsStage', 'cl-status'], ['AssessmentsStage', 'ca-status'], ['QualityStage', 'cq-status']]) {
+      const text = readFileSync(join(process.cwd(), `components/course-planner/${file}.tsx`), 'utf8')
+      if (file !== 'QualityStage') expect([file, /if \(!now\) (?:\{ )?fail\(PW\.nothingStarted\)/.test(text)]).toEqual([file, true])
+      expect([file, text.includes("disabled={busy !== null && busy !== 'loading'} onClick={() => { if (busy !== null) return;"), text.includes(`document.getElementById('${id}')?.focus()`), text.includes("{unread && (busy === null || busy === 'loading') && ")]).toEqual([file, true, true, true])
+    }
+  })
+})

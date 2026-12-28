@@ -327,6 +327,14 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
     error('lesson.sources', 'The lesson has a "sources-used" section, but no source was given.', 'lesson.sections')
   }
 
+  // Adapted, not copied: the note stands on the site already.
+  if (brief.ownNote) {
+    const note = brief.ownNote.text
+    if (copiesRun(allText, note, L.copiedRunWords)) error('lesson.own-words', `The lesson repeats ${L.copiedRunWords} words or more of our own note word for word; write it anew for this course.`, 'lesson.sections')
+    else if (words(note).length >= L.sharePassageWords && copiedShare(allText, note, L.shareRunWords) > L.shareLimit) error('lesson.own-words', 'The lesson repeats more than a quarter of our own note in pieces; write it anew for this course.', 'lesson.sections')
+    else if (copiesRun(allText, note, L.flaggedRunWords)) warn('lesson.own-words', `The lesson repeats ${L.flaggedRunWords} words or more of our own note word for word; check that it is written anew.`, 'lesson.sections')
+  }
+
   // Own words: no long run copied from a source, no short passage copied whole, no passage copied in pieces.
   for (const source of brief.sources ?? []) {
     const n = words(source.passage).length

@@ -838,3 +838,43 @@ describe('a published course', () => {
     expect((await post({ action: 'cancel', job: courseId })).json.error).not.toBe(PW.standsStill)
   })
 })
+
+describe('a lesson adapted from a note of our own', () => {
+  const NOTE = '<p>Cash is tied up in stock &amp; debtors.</p><h2>Why it matters</h2><p>A trader pays before he is paid.</p>'
+  const note = (over: Row = {}) => { (db.tables.articles ??= []).push({ id: 'n1', content_id: 'AB-ART-00042', title: 'Working capital basics', slug: 'working-capital-basics', category: 'accounting', status: 'published', content: NOTE, ...over }) }
+  it('its text goes into the prompt as material, the making remembers its ID, and the lesson is saved as any other', async () => {
+    await approve(); note()
+    const r = await post({ action: 'start', key: 'l1', note: ' ab-art-00042 ' })
+    expect(r.status).toBe(201)
+    expect(makingOf(jobs()[0]).note).toBe('AB-ART-00042')
+    expect(((await state_()).json.making as { note: string }).note).toBe('AB-ART-00042')
+    const prompt = (await post({ action: 'prompt', job: r.json.job })).json.prompt as string
+    expect(prompt).toContain('published on the subject: "Working capital basics")')
+    expect(prompt).toContain('| Cash is tied up in stock & debtors.\n| Why it matters\n| A trader pays before he is paid.')
+    expect((await post({ action: 'answer', job: r.json.job, text: goodAnswer(prompt, 'l1') })).json.state).toBe('saved')
+    // The next lesson is written without it.
+    expect((await post({ action: 'prompt', job: await start('l2') })).json.prompt).not.toContain('OUR OWN NOTE')
+  })
+  it('an ID that is none, a note that is not published, has no text or is too long: said, and nothing is started', async () => {
+    await approve(); note({ status: 'draft' }); note({ content_id: 'AB-ART-00043', content: '<p> </p>' }); note({ content_id: 'AB-ART-00044', content: `<p>${'word '.repeat(5000)}</p>` })
+    const rows = []
+    for (const id of ['42', 7, 'AB-ART-00042', 'AB-ART-00043', 'AB-ART-00044']) { const r = await post({ action: 'start', key: 'l1', note: id }); rows.push([r.status, r.json.error]) }
+    expect(rows).toEqual([[400, W.noteId], [400, W.noteId], [409, W.noteNotFound], [409, W.noteNotFound], [409, W.noteTooLong]])
+    expect(jobs()).toEqual([])
+  })
+  it('a note that changes or goes while the lesson is made ends the making before anything is asked', async () => {
+    await approve(); note()
+    for (const change of [{ content: NOTE + '<p>More.</p>' }, { status: 'draft' }]) {
+      db.tables.articles = []; note()
+      const job = (await post({ action: 'start', key: 'l1', note: 'AB-ART-00042' })).json.job
+      Object.assign(table('articles')[0], change)
+      expect((await state_()).json.stale).toBe(true)
+      expect(await post({ action: 'step', job })).toMatchObject({ status: 409, json: { error: W.lessonChanged } })
+      expect(state.aiCalls.length).toBe(0)
+    }
+  })
+  it('what a note can add to a request is said before the press', async () => {
+    await approve()
+    expect((await state_()).json.estimates).toMatchObject({ note: expect.stringMatching(/^\$0\.0[0-9]$/) })
+  })
+})

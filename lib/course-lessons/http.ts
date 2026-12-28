@@ -10,12 +10,15 @@
 import type { NextRequest, NextResponse } from 'next/server'
 import { compilePrompt, isCompiled, runGate } from '@/lib/content-engine'
 import type { CompiledPrompt, EarlierLesson, KeptSource, LessonOutput } from '@/lib/content-engine'
+import { LESSON_LIMITS } from '@/lib/content-engine/blueprints/course-lesson'
 import { citedSources } from '@/lib/content-engine/lesson-gate'
+import { sourceFromHtml } from '@/lib/content-engine/source'
 import { CUT_BEFORE_A_WORD, because, cutProblem } from '@/lib/ai-why'
 import { askAi } from '@/lib/content-studio/ai'
 import { makingStore } from '@/lib/course-making'
 import { MAX_ANSWER_CHARS, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-studio/config'
 import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
+import { normaliseNoteId, readStudyNote } from '@/lib/content-studio/note'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { readSubjects } from '@/lib/subjects'
@@ -78,8 +81,28 @@ const marked = (sources: readonly SourceView[]): SourceView[] => notAfter(source
 const keptOf = (sources: readonly SourceView[]): KeptSource[] =>
   sources.map((s, i) => ({ id: `s${i + 1}`, title: s.title, publisher: s.publisher && s.publisher.trim() !== '' ? s.publisher : 'Publisher not recorded', readOn: s.readOn, passage: s.note as string }))
 
+/** The note of a making in hand; one that was taken off the site or grew too long ends the making (its lesson's brief is another then). */
+async function keptNoteOf(id: string): Promise<{ title: string; text: string } | null> {
+  try {
+    return await ownNoteOf(id)
+  } catch (error) {
+    if (error instanceof Refusal && error.status === 409) return null
+    throw error
+  }
+}
+
+/** The words of a published note of our own, as a lesson is adapted from them. */
+async function ownNoteOf(id: string): Promise<{ title: string; text: string }> {
+  const read = await readStudyNote(id)
+  if (read.kind === 'error') throw new Refusal(500, W.somethingWrong)
+  if (read.kind === 'not-found') throw new Refusal(409, W.noteNotFound)
+  const text = sourceFromHtml(read.note.html, read.note.title).sections.map(s => [s.heading, s.text].filter(Boolean).join('\n')).join('\n').trim()
+  if (text === '' || text.length > LESSON_LIMITS.ownNoteChars) throw new Refusal(409, text === '' ? W.noteNotFound : W.noteTooLong)
+  return { title: read.note.title, text }
+}
+
 /** The prompt of lesson `key` as it would be made now (or as a making fixed it: its date and the order of its sources). null when it cannot be made. */
-async function compiledLesson(c: Course, key: string, fixed: { date: string | null; sources: readonly string[] } | null): Promise<{ compiled: CompiledPrompt; sha: string; date: string | null; sources: string[] } | null> {
+async function compiledLesson(c: Course, key: string, fixed: { date: string | null; sources: readonly string[]; note?: string } | null, ownNote: { title: string; text: string } | null = null): Promise<{ compiled: CompiledPrompt; sha: string; date: string | null; sources: string[] } | null> {
   const subjects = await readSubjects()
   const choices = usable(c.planned).choices
   const n = lessonNumber(c.design, key)
@@ -92,7 +115,7 @@ async function compiledLesson(c: Course, key: string, fixed: { date: string | nu
   const date = fixed ? fixed.date : needsDate(choices, subjects) ? taxDateOf(now, londonDay()) : null
   if (!fixed && date === null && needsDate(choices, subjects)) return null
   const earlier: EarlierLesson[] = c.written.slice(0, n - 1).map(w => ({ lesson: w.key, title: w.title, summary: earlierSummaryOf(w.blocks, w.summary) }))
-  const made = lessonBriefOf(choices, subjects, c.design, key, earlier, keptOf(sources as SourceView[]), date)
+  const made = lessonBriefOf(choices, subjects, c.design, key, earlier, keptOf(sources as SourceView[]), date, ownNote ?? (fixed?.note ? await keptNoteOf(fixed.note) : null))
   if (!made.ok) return null
   const compiled = compilePrompt(made.brief)
   if (!isCompiled(compiled)) return null
@@ -249,7 +272,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
         }),
         written: c.written.length,
         // ML1: after a reload the page can say WHY "Continue" is off (`why`), and that the course has no request left (`spent`).
-        making: running && current ? { job: running.id, key: running.making.key, problems: running.making.problems, waits: spentCause(running.making, used, c.design.lessons.length) !== null, why: whyOf(spentCause(running.making, used, c.design.lessons.length), most) } : null,
+        making: running && current ? { job: running.id, key: running.making.key, note: running.making.note ?? '', problems: running.making.problems, waits: spentCause(running.making, used, c.design.lessons.length) !== null, why: whyOf(spentCause(running.making, used, c.design.lessons.length), most) } : null,
         spent: used >= most,
         limit: most,
         // MM1: the count the ceiling is held against, and whether a cost of these lessons could not be added.
@@ -267,7 +290,9 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
           one: formatUsd(estimateUsd([chars], LESSON_MAX_TOKENS)),
           all: formatUsd(estimateUsd(Array.from({ length: left }, (_, i) => chars + i * 500), LESSON_MAX_TOKENS)),
           most: formatUsd(estimateUsd(Array.from({ length: Math.max(0, most - used) }, () => chars + 47 * 500 + 4000), LESSON_MAX_TOKENS)),
-        } : { one: '', all: '', most: '' },
+          // What a note of the longest length adds to one request (its text, the bars and the words about it).
+          note: formatUsd(estimateUsd([LESSON_LIMITS.ownNoteChars + 4000], 0)),
+        } : { one: '', all: '', most: '', note: '' },
       })
     }
     if (req.method !== 'POST') throw bad()
@@ -279,13 +304,15 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
     if (action !== 'cancel') changeable(c.planned)
 
     if (action === 'start') {
-      onlyFields(body, ['courseId', 'action', 'key'], ['again'])
+      onlyFields(body, ['courseId', 'action', 'key'], ['again', 'note'])
       if (body.again !== undefined && typeof body.again !== 'boolean') throw bad()
       const n = lessonNumber(c.design, body.key)
       // In order: the next lesson; or, with the clear word, the last written one again.
       if (n === 0 || !(n === c.written.length + 1 || (n === c.written.length && body.again === true))) throw new Refusal(409, W.notNext)
       const key = String(body.key)
-      const made = await compiledLesson(c, key, null)
+      const note = body.note === undefined ? null : normaliseNoteId(body.note)
+      if (body.note !== undefined && !note) throw new Refusal(400, W.noteId)
+      const made = await compiledLesson(c, key, null, note ? await ownNoteOf(note) : null)
       if (!made) throw new Refusal(409, (await undated(c)) ? W.noDatedSource : W.designUnread)
       for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) {
         const job = jobOf(row)
@@ -294,7 +321,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
         if (job && same && isCurrentLesson(job.making, c.design.version, same.sha)) throw new Refusal(409, W.makingExists, { job: job.id, key: job.making.key })
         await store.cancel(String(row.id))
       }
-      const inserted = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newLessonMaking(key, c.design.version, made.sha, made.date, made.sources)], error_code: idleMarker(0), started_at: new Date().toISOString() }).select('id').single()
+      const inserted = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newLessonMaking(key, c.design.version, made.sha, made.date, made.sources, note)], error_code: idleMarker(0), started_at: new Date().toISOString() }).select('id').single()
       // M64: two presses in the same moment — the database takes one running making a course (the index of migration 0064).
       if (inserted.error && errorCode(inserted.error) === '23505') {
         // MM1: the other press's making is named, as in the refusal above, so the page can offer "Continue" at once.

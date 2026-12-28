@@ -1,5 +1,5 @@
 // What stands under "Generate here" while an answer that was paid for waits for its check: what the next press does,
-// and the one way to let the answer go (it asks first: the answer cannot be got back).
+// and the one way to let the answer go (a page that hands in `ask` asks first: the answer cannot be got back).
 import type { Ask } from './leave'
 import type { AskAct } from './useAsk'
 import { BUTTON, C } from './styles'

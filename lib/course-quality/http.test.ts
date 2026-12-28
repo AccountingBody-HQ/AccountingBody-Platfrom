@@ -40,7 +40,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
 }))
 
 import { costMicros, handleCourses, handleDesign, handleSources } from '@/lib/course-planner/http'
-import { handleQuality } from './http'
+import { handleQuality, factsOf } from './http'
 
 const BODY = { title: 'Working capital for a small trader', description: 'Manage the cash tied up in trading.', audience: 'Owners of small trading businesses who keep their own books.', aim: 'Manage the cash tied up in inventory, customers and suppliers.', size: 'short', level: 'acca', subject: 'financial-management', difficulty: 'intermediate' }
 const CHOICES = (parsePlanChoices(BODY) as { ok: true; choices: PlanChoices }).choices
@@ -579,5 +579,18 @@ describe('the request is read field by field', () => {
     expect(route).toContain("export const runtime = 'nodejs'\nexport const maxDuration = 300\nexport const dynamic = 'force-dynamic'")
     for (const method of ['GET', 'POST']) expect(route).toContain(`export async function ${method}(req: NextRequest) {\n  if (!(await isAuthenticated(req))) return signedOutResponse()\n  return handleQuality(req)\n}`)
     expect(route.match(/export async function/g)?.length).toBe(2)
+  })
+})
+
+describe('MW7: what is to be looked at in a claims check', () => {
+  it('weighs what was set aside against the cited sentences only, and counts a sentence once', () => {
+    const s = (at: string, verdict: string, cites: string[]) => ({ at, verdict, cites })
+    const look = (statements: unknown[], aside: string[], missed: string[] = []) => (factsOf('claims', { statements, counts: { supported: statements.length }, aside: aside.map(at => ({ at })), missed: missed.map(at => ({ at })) }).counts as { look: number }).look
+    // Three cited sentences judged, seven set aside, five without a mark called supported: the seven are to be looked at.
+    expect(look([...['t1', 't2', 't3'].map(t => s(t, 'supported', ['s1'])), ...['t11', 't12', 't13', 't14', 't15'].map(t => s(t, 'supported', []))], ['t4', 't5', 't6', 't7', 't8', 't9', 't10'])).toBe(7)
+    expect(look(['t1', 't2', 't3'].map(t => s(t, 'supported', ['s1'])), ['t4', 't5'])).toBe(0)
+    // A cited sentence whose only entry is a wrong calculation is set aside as well: one sentence, one look.
+    expect(look([s('t1', 'calculation-wrong', ['s1'])], ['t1'])).toBe(1)
+    expect(look([s('t1', 'supported', ['s1'])], [], ['t2'])).toBe(1)
   })
 })

@@ -44,13 +44,13 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
   const fail = (text: string) => setMessage({ tone: 'danger', text })
 
   /** One call to the quality route: whether it succeeded, and its body. null (with the message shown) when nothing came back. */
-  const send = useCallback(async (init?: RequestInit, query = '', quiet = false): Promise<{ ok: boolean; body: unknown } | null> => {
+  const send = useCallback(async (init?: RequestInit, query = '', quiet = false, at?: 'publish'): Promise<{ ok: boolean; body: unknown } | null> => {
     try {
       const res = await adminFetch(`${apiBase}/quality${query}`, init)
       if (res.signedOut) return null
       return { ok: res.ok, body: await res.json() }
     } catch {
-      if (!quiet) setMessage({ tone: 'danger', text: W.somethingWrong })
+      if (!quiet) setMessage({ tone: 'danger', text: W.somethingWrong, at })
       return null
     }
   }, [apiBase])
@@ -179,7 +179,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
   const change = async (body: unknown, done: string, ends = false, at?: 'publish') => {
     setMessage(null)
     setBusy('working')
-    const got = await send(request('POST', body))
+    const got = await send(request('POST', body), '', false, at)
     if (got && got.ok) {
       setProblems([]); if (ends) setOutside(null)
       setMessage({ tone: 'success', text: done, at })
@@ -252,7 +252,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
     </p>
   )
 
-  const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => { setBusy('loading'); void load().then(() => setBusy(null)) }}>{PW.loadAgain}</button>
+  const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null && busy !== 'loading'} onClick={() => { if (busy !== null) return; setBusy('loading'); void load().then(found => { setBusy(null); if (found) document.getElementById('cq-status')?.focus() }) }}>{PW.loadAgain}</button>
 
   return (
     <>
@@ -271,7 +271,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
           {view.unread > 0 && <p className="text-xs mb-3" style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
           {view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
           {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
-          {unread && busy === null && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
+          {unread && (busy === null || busy === 'loading') && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
           <div aria-live="polite" id="cq-status" tabIndex={-1}>
             {message && message.at !== PUBLISH && said(message)}
             {busy === 'checking' && progress !== null && <p className="text-xs mb-3 text-white">{W.working(progress)}</p>}
@@ -434,7 +434,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
       )}
       {approved && !view && busy === null && (
         <>
-          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread}</p>}
+          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread === PW.notReadAgain ? PW.notReadFirst : unread}</p>}
           {again}
         </>
       )}

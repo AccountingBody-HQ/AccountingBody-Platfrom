@@ -94,6 +94,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
     setMessage(null); setProblems([]); setWarnings([]); setOutside(null)
     setBusy('making')
     const now = await load()
+    if (!now) fail(PW.nothingStarted)
     let job = target ? null : now?.making?.job ?? null
     const key = target ? target.key : now?.making?.key ?? null
     if (now && !job && target) {
@@ -222,7 +223,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
   const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
   const makingTitle = making && view ? view.items.find(i => i.key === making.key)?.title ?? '' : ''
 
-  const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => { setBusy('loading'); void load().then(() => setBusy(null)) }}>{PW.loadAgain}</button>
+  const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null && busy !== 'loading'} onClick={() => { if (busy !== null) return; setBusy('loading'); void load().then(found => { setBusy(null); if (found) document.getElementById('ca-status')?.focus() }) }}>{PW.loadAgain}</button>
 
   return (
     <div className={CARD} style={C.card}>
@@ -242,7 +243,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
           {view.date !== '' && (making || next) && <p className="text-xs mb-3" style={C.muted}>{W.taxDate(view.date)}</p>}
           {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
           {view.made === view.items.length && !making && <p className="text-xs mb-3" style={C.muted}>{W.allMade}</p>}
-          {unread && busy === null && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
+          {unread && (busy === null || busy === 'loading') && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
           <div aria-live="polite" id="ca-status" tabIndex={-1}>
             {message && (
               <p className="rounded-xl p-3 mb-3 text-xs flex items-start gap-2" style={message.tone === 'success' ? C.success : C.danger}>
@@ -388,7 +389,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
       )}
       {approved && !view && busy === null && (
         <>
-          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread}</p>}
+          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread === PW.notReadAgain ? PW.notReadFirst : unread}</p>}
           {again}
         </>
       )}

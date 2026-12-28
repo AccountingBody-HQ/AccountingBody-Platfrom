@@ -39,6 +39,8 @@ export const LESSON_LIMITS = {
   sourceTitleChars: 500,
   sourcePublisherChars: 300,
   sourcePassageChars: 4000,
+  /** The text of a note of our own that a lesson is adapted from; a longer note is refused, never cut. */
+  ownNoteChars: 24000,
   /** A run of this many words equal to a source's passage is copying, not teaching. */
   copiedRunWords: 25,
   /** A passage shorter than the run is copied when the whole of it is repeated; passages under this many words are not checked. */
