@@ -14,6 +14,8 @@ function compiled(change: (b: Brief) => void = () => {}): CompiledPrompt {
   const b = clone(NEWS_BRIEF_FIXTURE); change(b)
   const c = compilePrompt(b); if (!isCompiled(c)) throw new Error(JSON.stringify(c.findings)); return c
 }
+/** The official source says it too: a word for wrongdoing beside a source that uses none is refused (D1c). */
+const FOUND = compiled(b => { b.sources![0].passage += ' The regulator said that the figures misled the market.' })
 const refused = (change: (b: Record<string, unknown>) => void): string => { const b = clone(NEWS_BRIEF_FIXTURE) as unknown as Record<string, unknown>; change(b); return validateBrief(b).findings.map(f => f.message).join(' ') }
 const C = compiled()
 const para = (o: NewsOutput, section: number, block = 0) => o.news.sections[section].blocks[block] as ParagraphBlock
@@ -87,10 +89,10 @@ describe('the gate of a news item', () => {
   it('a word for wrongdoing needs the official source in its sentence, and never stands in the title or the summary', () => {
     expect(says(after(o => { para(o, 1).text += ' The figures misled the market.' }), 'error news.fairness: "misled"')).toBe(true)
     expect(says(after(o => { para(o, 1).text += ' The figures misled the market [s2].' }), 'error news.fairness: "misled"')).toBe(true)
-    const shown = after(o => { para(o, 1).text += ' The regulator found that the figures misled the market [s1].' }); expect([says(shown, 'error news.fairness'), says(shown, 'warning news.fairness')]).toEqual([false, true])
+    const shown = after(o => { para(o, 1).text += ' The regulator found that the figures misled the market [s1].' }, FOUND); expect([says(shown, 'error news.fairness'), says(shown, 'warning news.fairness')]).toEqual([false, true])
     // A citation after the full stop belongs to its sentence.
-    expect(says(after(o => { para(o, 1).text += ' The regulator found that the figures misled the market. [s1]' }), 'error news.fairness')).toBe(false)
-    expect(says(after(o => { para(o, 1).text += ' The count was wrong. [s1] The figures misled the market.' }), 'error news.fairness')).toBe(true)
+    expect(says(after(o => { para(o, 1).text += ' The regulator found that the figures misled the market. [s1]' }, FOUND), 'error news.fairness')).toBe(false)
+    expect(says(after(o => { para(o, 1).text += ' The count was wrong. [s1] The figures misled the market.' }, FOUND), 'error news.fairness')).toBe(true)
     expect(says(after(o => { o.title = 'Harrow Lane Stores misled the market' }), 'error news.fairness: The title or the summary')).toBe(true)
   })
   it('a person stands with the public role, and nobody is named unlisted', () => {

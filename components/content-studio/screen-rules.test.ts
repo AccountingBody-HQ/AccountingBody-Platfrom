@@ -154,17 +154,17 @@ describe('the Content Studio screen source', () => {
   })
 
   // The hub (D1048, D1051): ONE tool row, in the owner's order, on the Studio and on each course tool's page.
-  it('shows the eight tools in the owner\'s order: six tabs of the page, then the two course tools as links', () => {
+  it('shows the nine tools in the owner\'s order: six tabs of the page, then the two course tools and the News desk as links', () => {
     const props = { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish', socialUrl: '/api/test/post-social', subjectsUrl: '/api/test/subjects', toolsBase: '/test' }
     const html = renderToStaticMarkup(createElement(ContentStudio, props))
     const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'))
     expect(nav).toContain(`aria-label="${WORDING.toolsLabel}"`)
-    const labels = [WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.tabCoursePlanner, WORDING.tabCourseFactory]
+    const labels = [WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.tabCoursePlanner, WORDING.tabCourseFactory, WORDING.tabNewsDesk]
     const at = labels.map(l => nav.indexOf(`>${l}<`))
     expect(at.every(i => i > 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect((nav.match(/<button /g) ?? []).length).toBe(6)
-    expect(nav.match(/<a [^>]*href="[^"]*"/g)?.map(a => /href="([^"]*)"/.exec(a)?.[1])).toEqual(['/test/course-planner', '/test/course-factory'])
+    expect(nav.match(/<a [^>]*href="[^"]*"/g)?.map(a => /href="([^"]*)"/.exec(a)?.[1])).toEqual(['/test/course-planner', '/test/course-factory', '/test/news-desk'])
     // The open tab is marked, and only it; the page has ONE top heading.
     expect((nav.match(/aria-current="page"/g) ?? []).length).toBe(1)
     expect(nav).toMatch(new RegExp(`<button [^>]*aria-current="page"[^>]*>${WORDING.tabPlan}<`))
@@ -179,14 +179,14 @@ describe('the Content Studio screen source', () => {
     const props = { apiBase: '/api/test/content-studio', publishUrl: '/api/test/publish', socialUrl: '/api/test/post-social', subjectsUrl: '/api/test/subjects', toolsBase: '/test' }
     const nav = (html: string) => html.slice(html.indexOf('<nav'), html.indexOf('</nav>'))
     const studio = nav(renderToStaticMarkup(createElement(ContentStudio, props)))
-    // One divider, before the Course Planner; an arrow in each of the two links, in none of the six buttons.
+    // One divider, before the Course Planner; an arrow in each of the three links, in none of the six buttons.
     expect((studio.match(/<span aria-hidden="true"/g) ?? []).length).toBe(1)
     expect(studio.indexOf('<span aria-hidden="true"')).toBeGreaterThan(studio.indexOf(`>${WORDING.tabSocial}<`))
     expect(studio.indexOf('<span aria-hidden="true"')).toBeLessThan(studio.indexOf(WORDING.tabCoursePlanner))
-    expect((studio.match(/<svg/g) ?? []).length).toBe(2)
-    expect((studio.match(/<a [^>]*>[^<]*<svg[^>]*aria-hidden="true"/g) ?? []).length).toBe(2)
+    expect((studio.match(/<svg/g) ?? []).length).toBe(3)
+    expect((studio.match(/<a [^>]*>[^<]*<svg[^>]*aria-hidden="true"/g) ?? []).length).toBe(3)
     expect(studio).not.toMatch(/<button [^>]*>[^<]*<svg/)
-    for (const current of ['course-planner', 'course-factory'] as const) {
+    for (const current of ['course-planner', 'course-factory', 'news-desk'] as const) {
       const html = renderToStaticMarkup(createElement(StudioTools, { base: '/test', current }))
       expect([current, html.includes(WORDING.pageIntro), html.includes(`>${WORDING.pageTitle}</h1>`), (nav(html).match(/<svg/g) ?? []).length, (nav(html).match(/<span aria-hidden="true"/g) ?? []).length]).toEqual([current, false, true, 0, 1])
     }

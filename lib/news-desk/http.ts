@@ -1,0 +1,260 @@
+// The News desk's server (release D1c), signed in only. The browser never sends a prompt: every request rebuilds the brief,
+// compiles it anew and holds the answer to the engine's gate. Every write names the text it was made for (`text_mark`), and
+// the rules of migrations 0070 and 0071 stand behind it. A published item is corrected only with a check of the PROPOSED text, kept
+// in the same write. The AI is asked only by `generate`, `facts-generate` and `proposed-generate`, once a press, and its whole
+// answer goes back to the page: nothing that was paid for is lost by a save that fails.
+import { revalidateTag } from 'next/cache'
+import { NextResponse, type NextRequest } from 'next/server'
+import { because } from '@/lib/ai-why'
+import { checkClaimsAnswer, compileClaimsPrompt, compilePrompt, isCheckPrompt, isCompiled, runGate, validateBlocks, blocksToText, sectionsFor, blueprintFor, type Brief, type ClaimsInput, type ClaimsResult, type CompiledPrompt, type NewsOutput } from '@/lib/content-engine'
+import { citedSources } from '@/lib/content-engine/lesson-gate'
+import { askAi } from '@/lib/content-studio/ai'
+import { CHECK_MODEL, MAX_ANSWER_CHARS, MAX_OUTPUT_TOKENS_CHECK, MAX_OUTPUT_TOKENS_DOCUMENT, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-studio/config'
+import { CHECK_PRICES, estimateUsd, formatUsd } from '@/lib/content-studio/cost'
+import { slugOfTitle } from '@/lib/course-planner/plan'
+import { NEWS_CACHE_TAG, londonDay, newsFromRow } from '@/lib/news-public'
+import { errorCode } from '@/lib/recycle-bin'
+import { reportServerError } from '@/lib/report-error'
+import { getServerSupabase } from '@/lib/supabase-server'
+import { DESK_WORDING as W } from './wording'
+
+type Row = Record<string, unknown>
+const MAX_BODY = 1500000, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+const LIST = 'id, slug, kind, status, title, happened_on, text_mark, checked_mark, published_at, updated_at'
+const WHOLE = 'id, slug, kind, status, title, summary, key_terms, sections, sources, happened_on, subject, show_on_sites, text_mark, corrections, interest, brief, facts_check, checked_mark, checked_at, published_at'
+/** The fields of each request, `action` included; nothing else is taken. */
+const FIELDS: Record<string, readonly string[]> = {
+  prompt: ['item'], check: ['item', 'answer'], generate: ['item'], save: ['item', 'answer', 'door'],
+  'facts-prompt': ['id', 'mark'], 'facts-generate': ['id', 'mark'], 'facts-save': ['id', 'mark', 'answer', 'door'],
+  'proposed-prompt': ['id', 'mark', 'title', 'summary', 'texts'], 'proposed-generate': ['id', 'mark', 'title', 'summary', 'texts'], 'proposed-check': ['id', 'mark', 'title', 'summary', 'texts', 'answer'],
+  edit: ['id', 'mark', 'title', 'summary', 'texts'], correct: ['id', 'mark', 'title', 'summary', 'texts', 'answer', 'door', 'reason', 'name'], publish: ['id', 'mark', 'name', 'interest'], withdraw: ['id', 'mark', 'reason'], remove: ['id', 'mark'],
+}
+class Refusal extends Error { constructor(readonly status: number, readonly error: string, readonly more: Row = {}) { super('news desk: refused'); this.name = 'Refusal' } }
+const bad = () => new Refusal(400, W.somethingWrong)
+const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+const isRecord = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v)
+const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+const rowsOf = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRecord) : [])
+const db = () => getServerSupabase('admin').from('news_items')
+
+// ── The brief ──
+/** The form's item → the engine's brief and the sources as the pages show them; or what is missing, in words. */
+export function briefOf(raw: unknown): { brief: Brief; compiled: CompiledPrompt; sources: Row[] } {
+  if (!isRecord(raw) || Object.keys(raw).sort().join() !== 'audience,day,event,kind,sources,subject') throw bad()
+  const list = rowsOf(raw.sources)
+  if (!Array.isArray(raw.sources) || list.length !== raw.sources.length || list.some(s => Object.keys(s).sort().join() !== 'address,kind,passage,publisher,title')) throw bad()
+  const today = londonDay(new Date().toISOString()), clean = (v: unknown) => str(v).replace(/\u0000/g, '').trim()
+  const wrong = list.flatMap((s, i) => { try { return new URL(clean(s.address)).protocol === 'https:' && clean(s.address).length <= 2000 ? [] : [W.badAddress(i + 1)] } catch { return [W.badAddress(i + 1)] } })
+  const made = compilePrompt({
+    contentType: raw.kind, topic: clean(raw.event).slice(0, 300), level: 'acca', subject: raw.subject, jurisdiction: 'uk-ifrs',
+    ...(raw.subject === 'taxation' ? { validAsAt: clean(raw.day) } : {}),
+    news: { event: clean(raw.event), happenedOn: clean(raw.day), audience: clean(raw.audience), kinds: list.map(s => s.kind) },
+    sources: list.map((s, i) => ({ id: `s${i + 1}`, title: clean(s.title), publisher: clean(s.publisher), readOn: today, passage: clean(s.passage) })),
+  })
+  if (!isCompiled(made) || wrong.length > 0) throw new Refusal(400, W.briefWrong, { problems: [...wrong, ...(isCompiled(made) ? [] : made.findings.map(f => f.message))] })
+  if (made.blueprintId !== 'news-brief' && made.blueprintId !== 'news-analysis') throw bad()
+  return { brief: made.brief, compiled: made, sources: list.map((s, i) => ({ mark: `s${i + 1}`, title: clean(s.title), publisher: clean(s.publisher), address: clean(s.address), readOn: today, kind: s.kind })) }
+}
+function answerOf(v: unknown): string {
+  if (typeof v !== 'string' || v.length > MAX_ANSWER_CHARS) throw bad()
+  if (v.trim() === '') throw new Refusal(400, W.pasteFirst)
+  return v
+}
+/** The gate's word on an answer: what must change, what to look at, and the item when nothing must. */
+function judged(answer: unknown, compiled: CompiledPrompt) {
+  const card = runGate(answer, compiled), said = (severity: string) => card.findings.filter(f => f.severity === severity).map(f => f.message)
+  return { problems: said('error'), warnings: said('warning'), score: card.score, output: card.ok && card.output && 'news' in card.output ? (card.output as NewsOutput) : null }
+}
+const previewOf = (kind: string, o: NewsOutput, sources: Row[]): string => newsFromRow({ slug: 'x', kind: kind === 'news-analysis' ? 'analysis' : 'brief', status: 'published', title: o.title, summary: o.summary, sections: o.news.sections, sources, published_at: new Date().toISOString() })?.html ?? ''
+
+// ── An item that is kept ──
+interface Kept { row: Row; brief: Brief; compiled: CompiledPrompt; persons: { name: string; role: string }[] }
+async function keptOf(id: unknown, mark?: unknown): Promise<Kept> {
+  if (typeof id !== 'string' || !UUID.test(id)) throw bad()
+  const { data, error } = await db().select(WHOLE).eq('id', id).limit(1).maybeSingle()
+  if (error) throw Object.assign(new Error('news item read failed'), { code: errorCode(error) })
+  if (!data) throw new Refusal(404, W.notFound)
+  const row = data as unknown as Row, kept = isRecord(row.brief) ? row.brief : {}
+  if (mark !== undefined && row.text_mark !== mark) throw new Refusal(409, W.changed)
+  const compiled = compilePrompt(kept.brief)
+  if (!isCompiled(compiled)) throw new Error('the kept brief of a news item cannot be read')
+  return { row, brief: compiled.brief, compiled, persons: rowsOf(kept.persons).map(p => ({ name: str(p.name), role: str(p.role) })) }
+}
+/** What the fact check reads: every section but the list of sources, in the pages' own words, and the passages. */
+function claimsOf(k: Kept, title = str(k.row.title), sections = rowsOf(k.row.sections)): ClaimsInput {
+  return { lessonKey: 'l1', title, sources: k.brief.sources ?? [], sections: sectionsFor(blueprintFor(k.brief.contentType)).filter(s => s.id !== 'sources-used').flatMap(s => { const text = blocksToText(validateBlocks(sections.find(x => x.id === s.id)?.blocks, 'news').blocks); return text.trim() === '' ? [] : [{ id: s.id, title: s.title, text }] }) }
+}
+/** The check as the screen shows it: what must be mended, and what a person looks at. */
+export function factsOf(result: unknown): { yes: number; bad: Row[]; look: Row[] } | null {
+  if (!isRecord(result) || !Array.isArray(result.statements)) return null
+  const r = result as unknown as ClaimsResult, line = (s: { text: string }, why: string, note = '') => ({ text: s.text, why, note })
+  return {
+    yes: r.statements.filter(s => s.verdict === 'supported').length,
+    bad: r.statements.filter(s => s.verdict === 'not-supported' || s.verdict === 'calculation-wrong').map(s => line(s, s.verdict, s.note)),
+    look: [...r.statements.filter(s => s.verdict === 'no-source').map(s => line(s, s.verdict, s.note)), ...r.missed.map(s => line(s, 'missed')), ...r.aside.map(s => line(s, s.why))],
+  }
+}
+/** The texts of an item that can be changed on the screen: its paragraphs, key points and the entries of its lists, each with its place. */
+function textsOf(sections: Row[]): { at: string; section: string; text: string }[] {
+  return sections.flatMap(s => rowsOf(s.blocks).flatMap((b, i) => (b.type === 'paragraph' || b.type === 'key_point' ? [{ at: `${str(s.id)}.${i}`, section: str(s.id), text: str(b.text) }] : b.type === 'list' && Array.isArray(b.items) ? b.items.map((t, j) => ({ at: `${str(s.id)}.${i}.${j}`, section: str(s.id), text: str(t) })) : [])))
+}
+function withTexts(sections: Row[], texts: Map<string, string>): Row[] {
+  return sections.map(s => ({ ...s, blocks: rowsOf(s.blocks).map((b, i) => { const at = `${str(s.id)}.${i}`; return b.type === 'list' && Array.isArray(b.items) ? { ...b, items: b.items.map((t, j) => texts.get(`${at}.${j}`) ?? t) } : texts.has(at) ? { ...b, text: texts.get(at) } : b }) }))
+}
+/** One write of a kept item, for the text the page showed. The database's own rules answer with a sentence. */
+async function change(k: Kept, values: Row, status: 'draft' | 'published'): Promise<void> {
+  const { data, error } = await db().update(values).eq('id', str(k.row.id)).eq('text_mark', str(k.row.text_mark)).eq('status', status).select('id')
+  if (error) {
+    const code = errorCode(error)
+    if (code === '23505') throw new Refusal(409, W.taken)
+    if (code === 'NW003') throw new Refusal(409, W.needsCheck)
+    if (code === 'NW007') throw new Refusal(409, W.needsMending)
+    if (code === 'NW008') throw new Refusal(409, W.needsReason)
+    if (code === 'NW009') throw new Refusal(409, W.fullList)
+    if (/^NW00[1-6]$/.test(code)) throw new Refusal(409, W.refusedByRule)
+    throw Object.assign(new Error('news item write failed'), { code })
+  }
+  if (!Array.isArray(data) || data.length !== 1) throw new Refusal(409, W.changed)
+}
+/** After a write that a visitor sees; it never turns the success into an error. */
+function refreshNews(): void {
+  try { revalidateTag(NEWS_CACHE_TAG) } catch (error) { console.error('[news desk] cache refresh failed'); reportServerError('admin news cache refresh failed', error, { area: 'admin' }) }
+}
+const nameOf = (v: unknown): string => { const n = str(v).replace(/\s+/g, ' ').trim(); if (n.length < 2 || n.length > 120) throw new Refusal(400, W.needsName); return n }
+const reasonOf = (v: unknown): string => { const r = str(v).replace(/\s+/g, ' ').trim(); if (r.length < 10 || r.length > 500) throw new Refusal(400, W.needsReason); return r }
+const correction = (k: Kept, text: string): Row[] => [...rowsOf(k.row.corrections), { on: londonDay(new Date().toISOString()), text }]
+
+/** The words the page proposes for a kept item, held to the gate as a whole; every text of the item is named, and none besides. */
+function proposed(k: Kept, body: Row) {
+  const given = rowsOf(body.texts), known = textsOf(rowsOf(k.row.sections)), at = new Map(given.map(t => [str(t.at), str(t.text).trim()] as const))
+  if (given.length !== known.length || at.size !== known.length || known.some(t => !at.has(t.at))) throw bad()
+  const sections = withTexts(rowsOf(k.row.sections), at), title = str(body.title).trim(), summary = str(body.summary).trim()
+  if (title === k.row.title && summary === k.row.summary && known.every(t => at.get(t.at) === t.text)) throw new Refusal(400, W.nothingNew)
+  const j = judged({
+    engine: 'ab-content-engine', promptId: k.compiled.promptId, promptVersion: k.compiled.promptVersion, blueprint: k.compiled.blueprintId, contentType: k.brief.contentType, title, summary, keyTerms: k.row.key_terms, validAsAt: k.brief.validAsAt ?? null, sourceSectionsCovered: [],
+    news: { personsNamed: k.persons.filter(p => JSON.stringify(sections).includes(p.name)), sourcesCited: citedSources(sections), sections },
+  }, k.compiled)
+  if (!j.output) throw new Refusal(409, W.refused, { problems: j.problems })
+  const values = { title, summary, sections: j.output.news.sections, quality_score: j.score, brief: { brief: k.brief, persons: j.output.news.personsNamed, warnings: j.warnings } }
+  return { values, warnings: j.warnings, input: claimsOf(k, title, j.output.news.sections as unknown as Row[]) }
+}
+/** A check's answer, read against the text it is of, as it is kept; or what is wrong with it. */
+function factsRead(answer: unknown, input: ClaimsInput, promptId: string, door: unknown): Row {
+  const read = checkClaimsAnswer(answerOf(answer), input)
+  if (!read.ok || !read.result) throw new Refusal(409, W.factsRefused, { problems: read.problems })
+  return { ...read.result, model: door === 'copy' ? OUTSIDE_AI_MODEL : CHECK_MODEL, prompt: promptId }
+}
+
+function viewOf(k: Kept): Row {
+  const r = k.row, input = claimsOf(k), prompt = compileClaimsPrompt(input)
+  return {
+    id: r.id, slug: r.slug, kind: k.brief.contentType, status: r.status, title: r.title, summary: r.summary, mark: r.text_mark, corrections: rowsOf(r.corrections), interest: r.interest, persons: k.persons,
+    warnings: isRecord(r.brief) && Array.isArray(r.brief.warnings) ? r.brief.warnings.filter(w => typeof w === 'string') : [],
+    html: newsFromRow({ ...r, status: 'published', published_at: str(r.published_at) || new Date().toISOString() })?.html ?? '', texts: textsOf(rowsOf(r.sections)), sources: rowsOf(r.sources),
+    facts: factsOf(r.facts_check), factsFresh: r.checked_mark !== null && r.checked_mark === r.text_mark,
+    factsCost: isCheckPrompt(prompt) ? formatUsd(estimateUsd([prompt.text.length], MAX_OUTPUT_TOKENS_CHECK, CHECK_PRICES)) : '',
+  }
+}
+
+async function act(body: Row): Promise<NextResponse> {
+  const action = str(body.action), fields = Object.hasOwn(FIELDS, action) ? FIELDS[action] : null
+  if (!fields || Object.keys(body).sort().join() !== ['action', ...fields].sort().join()) throw bad()
+  if ('door' in body && body.door !== 'copy' && body.door !== 'generate') throw bad()
+  if (action === 'prompt' || action === 'check' || action === 'generate' || action === 'save') {
+    const made = briefOf(body.item)
+    if (action === 'prompt') return reply({ prompt: made.compiled.text, cost: formatUsd(estimateUsd([made.compiled.text.length], MAX_OUTPUT_TOKENS_DOCUMENT)) })
+    if (action === 'generate') return asked(made.compiled.text, MAX_OUTPUT_TOKENS_DOCUMENT, STUDIO_MODEL)
+    const j = judged(answerOf(body.answer), made.compiled), o = j.output
+    if (action === 'check') return reply({ problems: j.problems, warnings: j.warnings, ready: o !== null, title: o?.title ?? '', summary: o?.summary ?? '', html: o ? previewOf(made.brief.contentType, o, made.sources) : '' })
+    if (!o) throw new Refusal(409, W.refused, { problems: j.problems })
+    const { data, error } = await db().insert({
+      slug: slugOfTitle(o.title), kind: made.brief.contentType === 'news-analysis' ? 'analysis' : 'brief', title: o.title.trim(), summary: o.summary.trim(), key_terms: o.keyTerms.slice(0, 12), sections: o.news.sections, sources: made.sources, happened_on: made.brief.news!.happenedOn, subject: made.brief.subject,
+      brief: { brief: made.brief, persons: o.news.personsNamed, warnings: j.warnings }, prompt_id: made.compiled.promptId, prompt_version: made.compiled.promptVersion, model: body.door === 'copy' ? OUTSIDE_AI_MODEL : STUDIO_MODEL, quality_score: j.score,
+    }).select('id').single()
+    if (error) { if (errorCode(error) === '23505') throw new Refusal(409, W.taken); throw Object.assign(new Error('news item insert failed'), { code: errorCode(error) }) }
+    return reply({ id: (data as Row).id }, 201)
+  }
+  const k = await keptOf(body.id, body.mark), status = str(k.row.status)
+  if (action.startsWith('facts-')) {
+    if (status === 'withdrawn') throw new Refusal(409, W.refusedByRule)
+    const input = claimsOf(k), prompt = compileClaimsPrompt(input)
+    if (!isCheckPrompt(prompt)) throw new Refusal(409, W.factsRefused, { problems: prompt.problems })
+    if (action === 'facts-prompt') return reply({ prompt: prompt.text })
+    if (action === 'facts-generate') return asked(prompt.text, MAX_OUTPUT_TOKENS_CHECK, CHECK_MODEL)
+    await change(k, { facts_check: factsRead(body.answer, input, prompt.promptId, body.door), checked_at: new Date().toISOString() }, status as 'draft' | 'published')
+    return reply({ success: true })
+  }
+  if (action === 'edit') {
+    if (status !== 'draft') throw new Refusal(409, W.refusedByRule)
+    const p = proposed(k, body)
+    await change(k, p.values, 'draft')
+    return reply({ success: true, warnings: p.warnings })
+  }
+  if (action === 'correct' || action.startsWith('proposed-')) {
+    if (status !== 'published') throw new Refusal(409, W.refusedByRule)
+    if (action === 'correct' && rowsOf(k.row.corrections).length >= 50) throw new Refusal(409, W.fullList)
+    const reason = action === 'correct' ? reasonOf(body.reason) : '', name = action === 'correct' ? nameOf(body.name) : ''
+    const p = proposed(k, body), prompt = compileClaimsPrompt(p.input)
+    if (!isCheckPrompt(prompt)) throw new Refusal(409, W.factsRefused, { problems: prompt.problems })
+    if (action === 'proposed-prompt') return reply({ prompt: prompt.text, warnings: p.warnings })
+    if (action === 'proposed-generate') return asked(prompt.text, MAX_OUTPUT_TOKENS_CHECK, CHECK_MODEL)
+    const read = factsRead(body.answer, p.input, prompt.promptId, body.door), facts = factsOf(read)
+    if (action === 'proposed-check') return reply({ facts, warnings: p.warnings })
+    if (!facts || facts.bad.length > 0) throw new Refusal(409, W.needsMending)
+    const now = new Date().toISOString()
+    // The words, their check, the correction and the signature stand or fall together.
+    await change(k, { ...p.values, facts_check: read, checked_at: now, corrections: correction(k, reason), signed_by: name, signed_at: now }, 'published')
+    refreshNews()
+    return reply({ success: true, warnings: p.warnings })
+  }
+  if (action === 'publish') {
+    if (status !== 'draft') throw new Refusal(409, W.changed)
+    const name = nameOf(body.name), interest = str(body.interest).replace(/\s+/g, ' ').trim().replace(/^none\.?$/i, 'none'), facts = factsOf(k.row.facts_check)
+    if (interest.length < 2 || interest.length > 400) throw new Refusal(400, W.needsInterest)
+    if (!facts || k.row.checked_mark !== k.row.text_mark) throw new Refusal(409, W.needsCheck)
+    if (facts.bad.length > 0) throw new Refusal(409, W.needsMending)
+    await change(k, { status: 'published', signed_by: name, signed_at: new Date().toISOString(), interest }, 'draft')
+    refreshNews()
+    return reply({ success: true })
+  }
+  if (action === 'withdraw') {
+    await change(k, { status: 'withdrawn', corrections: correction(k, reasonOf(body.reason)) }, 'published')
+    refreshNews()
+    return reply({ success: true })
+  }
+  // A draft that was never on the site; the database refuses any other.
+  const { data, error } = await db().delete().eq('id', str(k.row.id)).eq('text_mark', str(k.row.text_mark)).eq('status', 'draft').select('id')
+  if (error) throw Object.assign(new Error('news draft delete failed'), { code: errorCode(error) })
+  if (!Array.isArray(data) || data.length !== 1) throw new Refusal(409, W.changed)
+  return reply({ success: true })
+}
+
+/** One request to the AI. Its answer goes back whole; a cut-off one is marked, and shown, because it was paid for. */
+async function asked(text: string, most: number, model: string): Promise<NextResponse> {
+  const answer = await askAi(text, most, model)
+  if (!answer.ok) return reply({ error: answer.noKey ? W.aiNoKey : because(W.aiFailed, answer.why) }, 502)
+  const cut = answer.stopReason === 'max_tokens' ? { cut: W.aiCut } : {}
+  return reply({ raw: answer.text, ...cut })
+}
+
+export async function handleNewsDesk(req: NextRequest): Promise<NextResponse> {
+  try {
+    if (req.method === 'GET') {
+      const id = req.nextUrl.searchParams.get('id')
+      if (id !== null) return reply({ item: viewOf(await keptOf(id)) })
+      const { data, error } = await db().select(LIST).order('updated_at', { ascending: false }).limit(200)
+      if (error) throw Object.assign(new Error('news list read failed'), { code: errorCode(error) })
+      return reply({ items: rowsOf(data).map(r => ({ id: r.id, slug: r.slug, kind: r.kind, status: r.status, title: r.title, happenedOn: r.happened_on, publishedOn: londonDay(str(r.published_at)), checked: r.checked_mark !== null && r.checked_mark === r.text_mark })) })
+    }
+    const raw = await req.text()
+    let body: unknown = null
+    if (raw.length <= MAX_BODY) try { body = JSON.parse(raw) } catch { body = null }
+    if (!isRecord(body)) throw bad()
+    return await act(body)
+  } catch (error) {
+    if (error instanceof Refusal) return reply({ error: error.error, ...error.more }, error.status)
+    console.error('[news desk] request failed:', errorCode(error))
+    reportServerError('admin news desk request failed', error, { area: 'admin' })
+    return reply({ error: W.somethingWrong }, 500)
+  }
+}

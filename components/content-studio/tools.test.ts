@@ -3,9 +3,9 @@ import { WORDING } from '@/lib/content-studio/wording'
 import { markOf, STUDIO_TABS, studioTabOf, studioTools, tabMarks, toolLabel } from './tools'
 
 // The hub (D1048) in the owner's order (D1051): Plan, Make practice questions, Make notes and guides,
-// Explain a question, Video and podcast, Social posting, Course Planner, Course Factory.
+// Explain a question, Video and podcast, Social posting, Course Planner, Course Factory; then the News desk (D1c).
 describe('the Content Studio\'s tools', () => {
-  it('stand in the owner\'s order, the course tools last, each with its label and its address', () => {
+  it('stand in the owner\'s order, the course tools and the News desk last, each with its label and its address', () => {
     expect(studioTools('/base').map(t => [t.id, t.label, t.href, t.tab])).toEqual([
       ['plan', 'Plan', '/base/content-studio', 'plan'],
       ['make', 'Make practice questions', '/base/content-studio?tool=make', 'make'],
@@ -15,14 +15,15 @@ describe('the Content Studio\'s tools', () => {
       ['social', 'Social posting', '/base/content-studio?tool=social', 'social'],
       ['course-planner', 'Course Planner', '/base/course-planner', null],
       ['course-factory', 'Course Factory', '/base/course-factory', null],
+      ['news-desk', 'News desk', '/base/news-desk', null],
     ])
-    expect(studioTools('/base').map(t => t.label)).toEqual([WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.tabCoursePlanner, WORDING.tabCourseFactory])
+    expect(studioTools('/base').map(t => t.label)).toEqual([WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.tabCoursePlanner, WORDING.tabCourseFactory, WORDING.tabNewsDesk])
     expect(STUDIO_TABS).toEqual(['plan', 'make', 'notes', 'explain', 'video', 'social'])
   })
 
   it('reads the tab a page address names, and takes anything else as the first tab', () => {
     for (const tab of STUDIO_TABS) expect(studioTabOf(tab)).toBe(tab)
-    for (const other of [undefined, null, '', 'Plan', 'course-planner', 'course-factory', 'video ', ['video'], 3, { tool: 'video' }, '__proto__', 'constructor']) expect(studioTabOf(other)).toBe('plan')
+    for (const other of [undefined, null, '', 'Plan', 'course-planner', 'course-factory', 'news-desk', 'video ', ['video'], 3, { tool: 'video' }, '__proto__', 'constructor']) expect(studioTabOf(other)).toBe('plan')
   })
 
   it('every tab\'s address comes back to that tab', () => {

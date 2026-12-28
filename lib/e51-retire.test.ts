@@ -45,7 +45,7 @@ describe('E5-1: the old content tools are removed (D414, D415)', () => {
   it('the Content Studio holds the two course tools in the menu; Courses keeps its own page and links to both', () => {
     // D1048 (the hub, 25 Dec 2026): the two course tools are reached from the Content Studio, which is lit on their pages; Courses keeps its own page only.
     expect(navBlock()).toContain(`label: 'Courses',         sub: 'Assemble, manage and publish courses' }`)
-    expect(navBlock()).toContain(`label: 'Content Studio',  sub: 'Plan, make and check content and courses', alsoActive: ['/${A}/course-planner', '/${A}/course-factory'] }`)
+    expect(navBlock()).toContain(`label: 'Content Studio',  sub: 'Plan, make and check content and courses', alsoActive: ['/${A}/course-planner', '/${A}/course-factory', '/${A}/news-desk'] }`)
     const courses = read('app', A, 'courses', 'page.tsx')
     expect([courses.includes(`href="/${A}/course-planner"`), courses.includes(`href="/${A}/course-factory"`)]).toEqual([true, true])
     // The same line stands on the Command Centre's card.

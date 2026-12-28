@@ -16,6 +16,7 @@ const PINNED: Record<string, string> = {
   pageTitle: 'Content Studio',
   tabCoursePlanner: 'Course Planner',
   tabCourseFactory: 'Course Factory',
+  tabNewsDesk: 'News desk',
   toolsLabel: 'Content Studio tools',
   leaveUnsaved: 'Leave this page? Anything here that you have not saved or published will be lost.',
   leaveStay: 'Stay on this page',

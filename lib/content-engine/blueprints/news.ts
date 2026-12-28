@@ -37,16 +37,16 @@ WHAT A NEWS ITEM NEVER DOES:
 
 export const NEWS_STYLE = `${FORBIDDEN_PHRASES}
 
-IN A NEWS ITEM: dates are absolute ("on 3 March 2027"), never "yesterday", "this week" or "last month": the item is read for years. Give a company's or an authority's full name once, then its short name.`
+IN A NEWS ITEM: dates are absolute ("on 3 March 2027"), never "yesterday", "this week" or "last month", and never a weekday without its date: the item is read for years. Give a company's or an authority's full name once, then its short name; the BODY-NAME RULE comes before this one.`
 
 export const NEWS_RULES = `NEWS RULES:
-1. FACTS AND SOURCES. Every fact comes from a passage under SOURCES and is cited by its own id in square brackets, like [s1]; two at one place are written [s1][s2]. Each source is marked OFFICIAL (the company itself, a regulator, a government, a court, a stock exchange, a standard-setter) or PRESS. Every paragraph of "what-happened" cites at least one OFFICIAL source. A PRESS source never carries a fact alone: use it only beside an official one, or to say that a matter is being discussed there.
+1. FACTS AND SOURCES. Every fact comes from a passage under SOURCES and is cited by its own id in square brackets, like [s1]; two at one place are written [s1][s2]. Each source is marked OFFICIAL (the company itself, a regulator, a government, a court, a stock exchange, a standard-setter) or PRESS. Every part of "what-happened" (a paragraph, a list, a table, a key point) cites at least one OFFICIAL source. A PRESS source never carries a fact alone: use it only beside an official one, or to say that a matter is being discussed there.
 2. WHAT IS NOT KNOWN is said plainly ("the company has not said how …"). Never fill a gap with a guess.
 3. OPINION stands in "our-reading" and nowhere else. That section opens with the words "Our reading", cites the facts it rests on, gives the strongest point against it, and says what would change it.
 4. NO INVESTMENT ADVICE, in no section and in no form: no advice to buy, sell, hold or avoid, no price target, no word such as undervalued, overvalued or bargain. Say what an event means for the accounts, the cash, the risks and the people who read them.
 5. FAIRNESS. A word for wrongdoing (fraud, misled, falsified, breached and the like) stands only in a sentence that cites the OFFICIAL source which used it, never in the title or the summary, and says whether it is an allegation, a finding or a judgment. When a company has answered, its answer is given beside it.
 6. PERSONS. Name a person only where the story needs the name, with the role in the same sentence ("the finance director, …"). List every person named in "personsNamed", each with the role.
-7. QUOTATIONS. At most one short quotation from each source, of fewer than ${NEWS_LIMITS.quoteWords} words, word for word as its passage has it, in quotation marks and cited. Everything else is said in your own words.
+7. QUOTATIONS. At most one short quotation from each source, of fewer than ${NEWS_LIMITS.quoteWords} words, word for word as its passage has it, in double quotation marks and cited; what is left out is shown by "…". The short quotation of rule 7 is the one exception to the rules against verbatim text below: it may repeat what a company or an authority announced, never the text of a law or a standard. Everything else is said in your own words.
 8. THE DATE. "what-happened" gives the day of the event, written like 3 March 2027.
 9. THE CLOSING LINE that says what this is and is not is set by the site. Do not write one.`
 
@@ -68,11 +68,11 @@ export function newsSelfCheck(sections: readonly BlueprintSection[]): string {
 - The title has at most ${L.titleChars} characters. The summary is 120 to 200 characters; keyTerms has 3 to 12 terms.
 - "news" has exactly personsNamed, sourcesCited and sections; the sections are ${sections.map(s => s.id).join(', ')}, each once, in this order, inside its range of words.
 - The only blocks are ${NEWS_BLOCKS.join(', ')}. Every block has exactly its fields, within its limits; no text contains < or >.
-- Every paragraph of "what-happened" cites an OFFICIAL source; the section gives the day of the event.
+- Every part of "what-happened" (paragraph, list, table or key point) cites an OFFICIAL source; the section gives the day of the event.
 - "our-reading" opens with "Our reading" and cites at least one source; opinion words elsewhere are flagged.
 - Only sources that are given are cited, each as its own id in square brackets, never a range, a list in one bracket or round brackets; at most ${L.cited}. "sourcesCited" lists them. "sources-used" has one paragraph for each, starting with its id, saying what the item took from it and naming no title.
 - A number that stands in no source is flagged.
-- Words of investment advice, words for wrongdoing without an official source, words for wrongdoing in the title or the summary, and relative dates are refused.
+- Words of investment advice, a word for wrongdoing beside no official source that uses such a word, a word for wrongdoing in the title or the summary, relative dates and a weekday without its date are refused.
 - Every entry of "personsNamed" stands in the text, with its role in the same sentence.
 - A quotation has fewer than ${L.quoteWords} words, stands in a source's passage word for word, and is the only one from that source. No longer run of a passage's words is repeated outside quotation marks.
 - No internal path, no web link and no professional body name appears anywhere. No forbidden phrase appears.

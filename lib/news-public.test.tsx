@@ -13,11 +13,11 @@ vi.mock('@/lib/read-retry', () => ({ withOneRetry: (fn: () => unknown) => fn() }
 vi.mock('@/lib/report-error', () => ({ reportServerError: (...a: unknown[]) => { D.reports.push(a) } }))
 vi.mock('@/lib/brand-server', () => ({ getRequestBrand: async () => ({ isEthioTax: D.et }) }))
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT FOUND') } }))
-vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (t: string) => { const q = { select: (c: string) => { D.asked.push([t, c]); return q }, in: (f: string, v: unknown[]) => { D.asked.push([f, v]); return q }, order: () => q, limit: async () => (D.fail ? { data: null, error: { code: '57014' } } : { data: D.rows.filter(r => r.status !== 'draft'), error: null }) }; return q } }) }))
+vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (t: string) => { let rows = D.rows; const answer = () => (D.fail ? { data: null, error: { code: '57014' } } : { data: rows, error: null }); const q = { select: (c: string) => { D.asked.push([t, c]); return q }, in: (f: string, v: unknown[]) => { D.asked.push([f, v]); rows = rows.filter(r => v.includes(r[f])); return q }, eq: (f: string, v: unknown) => { rows = rows.filter(r => r[f] === v); return q }, contains: (f: string, v: unknown[]) => { rows = rows.filter(r => v.every(x => (r[f] as unknown[]).includes(x))); return q }, order: () => q, limit: () => q, maybeSingle: async () => { const a = answer(); return { ...a, data: a.data?.[0] ?? null } }, then: (done: (r: unknown) => unknown) => Promise.resolve(answer()).then(done) }; return q } }) }))
 import NewsPage from '@/app/news/page'
 import CorrectionsPage from '@/app/news/corrections/page'
 import ItemPage, { generateMetadata } from '@/app/news/[slug]/page'
-import { NEWS_COLUMNS, londonDay, newsFromRow, newsShown, readNews } from './news-public'
+import { NEWS_COLUMNS, NEWS_LIST_COLUMNS, londonDay, newsFromRow, newsShown, readNews, readNewsItem } from './news-public'
 import { NEWS_WORDING as W } from './news-wording'
 
 vi.stubGlobal('React', React)
@@ -34,8 +34,12 @@ beforeEach(() => { D.rows = [row('one'), row('two', { kind: 'analysis', publishe
 
 describe('what leaves the server', () => {
   it('only the columns a visitor may see, of published and withdrawn items: never the brief, the passages, the check or who signed', async () => {
-    await readNews('ab')
-    expect(D.asked).toEqual([['news_items', NEWS_COLUMNS], ['status', ['published', 'withdrawn']]])
+    await readNewsItem('ab', 'one')
+    expect(D.asked).toEqual([['news_items', NEWS_LIST_COLUMNS], ['status', ['published', 'withdrawn']], ['news_items', NEWS_COLUMNS], ['status', ['published', 'withdrawn']]])
+    // The list, which every visit of the hub reads, carries no text and no source; what every page of the site asks is one address.
+    for (const heavy of ['sections', 'sources', 'interest']) expect([heavy, NEWS_LIST_COLUMNS.includes(heavy)]).toEqual([heavy, false])
+    D.asked = []; expect(await newsShown('ab')).toBe(true); expect(D.asked).toEqual([['news_items', 'slug']])
+    D.asked = []; expect(await readNewsItem('ab', 'nowhere')).toEqual({ item: null, ok: true }); expect(D.asked).toHaveLength(2)
     for (const secret of ['brief', 'facts_check', 'signed', 'checked', 'model', 'prompt', 'quality', 'mark', 'subject', 'id,', '*']) expect([secret, NEWS_COLUMNS.includes(secret)]).toEqual([secret, false])
   })
   it('a row becomes an item: its sections in their own order, checked blocks only, every mark a link to a source that is there', () => {
@@ -43,7 +47,7 @@ describe('what leaves the server', () => {
     expect(n.html.indexOf('What happened')).toBeLessThan(n.html.indexOf('Our reading')); expect(n.html).not.toContain('What it gave')
     expect(n.html).toContain('Stock &amp; '); expect(n.html).not.toContain('a tag'); expect(n.html).toContain('href="#source-1"'); expect(n.html).not.toContain('s9')
     expect([n.publishedOn, londonDay('2026-07-01T23:30:00Z'), londonDay('nonsense')]).toEqual(['2026-12-04', '2026-07-02', ''])
-    expect([n.interest, newsFromRow(row('x', { interest: 'We hold shares in it.' }))!.interest]).toEqual(['', 'We hold shares in it.'])
+    expect([n.interest, newsFromRow(row('x', { interest: 'We hold shares in it.' }))!.interest, newsFromRow(row('x', { interest: 'None.' }))!.interest]).toEqual(['', 'We hold shares in it.', ''])
   })
   it('a draft, a row without its text or its day, and an unknown kind are no item', () => {
     for (const bad of [{ status: 'draft' }, { sections: [] }, { published_at: null }, { kind: 'opinion' }, { title: '' }]) expect([bad, newsFromRow(row('x', bad))]).toEqual([bad, null])
@@ -59,16 +63,19 @@ describe('what leaves the server', () => {
 })
 
 describe('the section exists only with an item to read', () => {
-  it('nothing published, or only a withdrawn item: not found, and nothing leads there', async () => {
+  it('nothing ever published: not found; only withdrawn items: a page that says so, and nothing but those items leads there', async () => {
     D.rows = []; await expect(NewsPage()).rejects.toThrow('NOT FOUND'); await expect(CorrectionsPage()).rejects.toThrow('NOT FOUND'); expect(await newsShown('ab')).toBe(false)
-    D.rows = [row('gone', { status: 'withdrawn' })]; await expect(NewsPage()).rejects.toThrow('NOT FOUND'); expect(await newsShown('ab')).toBe(false)
+    D.rows = [row('gone', { status: 'withdrawn' })]; const h = await html(NewsPage()); expect(h).toContain(W.none); expect(h).not.toContain('Title of gone'); expect(await newsShown('ab')).toBe(false)
   })
   it('EthioTax has no News; an item of the other site is not shown', async () => {
-    D.et = true; await expect(NewsPage()).rejects.toThrow('NOT FOUND'); await expect(item('one')).rejects.toThrow('NOT FOUND')
+    D.et = true; await expect(NewsPage()).rejects.toThrow('NOT FOUND'); await expect(item('one')).rejects.toThrow('NOT FOUND'); expect(await generateMetadata({ params: Promise.resolve({ slug: 'one' }) })).toEqual({})
     D.et = false; D.rows = [row('et', { show_on_sites: ['et'] })]; await expect(item('et')).rejects.toThrow('NOT FOUND')
   })
   it('a failed read is an error page, never "not found"', async () => {
     D.fail = true; for (const page of [NewsPage(), CorrectionsPage(), item('one')]) await expect(page).rejects.toThrow('the news read failed')
+  })
+  it('an item that stands in the list and cannot be shown is an error page too, and is reported', async () => {
+    D.rows = [row('one', { sections: [] })]; await expect(item('one')).rejects.toThrow('the news read failed'); expect((D.reports[0] as unknown[])[0]).toBe('news read failed')
   })
   it('the footer and the sitemap open with the first item only', () => {
     expect(read('components/layout/Footer.tsx')).toContain("...(newsShown ? [{ label: 'News and analysis', href: '/news' }] : []),")
@@ -80,12 +87,16 @@ describe('the section exists only with an item to read', () => {
 describe('the pages', () => {
   it('the list: each item with its kind, its day, its title and its summary', async () => {
     const h = await html(NewsPage())
-    for (const t of ['Title of one', 'Summary of two.', 'In brief', 'Analysis', '4 December 2026', 'href="/news/one"', 'href="/news/corrections"', W.closing]) expect(h).toContain(t)
+    for (const t of ['Title of one', 'Summary of two.', 'In brief', 'Analysis', '<h2 class="font-display text-xl', '4 December 2026', 'href="/news/one"', 'href="/news/corrections"', W.closing]) expect(h).toContain(t)
   })
   it('an item: its text, the fixed closing line, its sources with their kind, and no script in an address', async () => {
     const h = await item('one')
     for (const t of ['Title of one', 'id="source-1"', 'Official source · Harrow Lane Stores plc, read on 4 December 2026', 'Press · The Daily Ledger', W.closing, W.signed, '"@type":"NewsArticle"', '"datePublished":"2026-12-04T23:30:00Z"']) expect([t, h.includes(t)]).toEqual([t, true])
     expect(h).not.toContain('javascript:'); expect(h).toContain('rel="noopener noreferrer"'); expect(h).not.toContain('Our interest in this story')
+  })
+  it('the sixty newest stand as cards, the older ones as links; under "More news" the titles are one level lower', async () => {
+    D.rows = Array.from({ length: 62 }, (_, i) => row(`n${i}`)); const h = await html(NewsPage()); expect(h).toContain(W.older); expect(h).toContain('href="/news/n61"'); expect(h).not.toContain('Summary of n61.'); expect(h).toContain('Summary of n59.')
+    const one = await item('n0'); expect(one).toContain('<h3 class="font-display text-xl'); expect(one).not.toContain('<h2 class="font-display text-xl')
   })
   it('an interest that is held is said; a correction stands above the text and in the list of corrections', async () => {
     D.rows = [row('one', { interest: 'We hold shares in the company.', corrections: [{ on: '2026-12-05', text: 'The first text gave the wrong year.' }] }), row('two')]
@@ -94,8 +105,9 @@ describe('the pages', () => {
     D.rows = [row('two')]; expect(await html(CorrectionsPage())).toContain(W.correctionsNone)
   })
   it('a withdrawn item says so with its reason, shows no text and stays out of search engines', async () => {
-    D.rows = [row('one', { status: 'withdrawn', corrections: [{ on: '2026-12-06', text: 'The source was withdrawn.' }] }), row('two')]
-    const h = await item('one'); expect(h).toContain(W.withdrawnHelp); expect(h).toContain('The source was withdrawn.'); expect(h).not.toContain('Our reading'); expect(h).not.toContain('NewsArticle')
+    D.rows = [row('one', { status: 'withdrawn', corrections: [{ on: '2026-12-06', text: 'The year was wrong.' }, { on: '2026-12-06', text: 'The source was withdrawn.' }] }), row('two')]
+    const h = await item('one'); expect(h).toContain(W.withdrawnHelp); expect(h.indexOf('The source was withdrawn.')).toBeLessThan(h.indexOf('The year was wrong.')); expect(h.slice(h.indexOf('id="corrections"'))).toContain('The year was wrong.')
+    const c = await html(CorrectionsPage()); expect(c.indexOf('The source was withdrawn.')).toBeLessThan(c.indexOf('The year was wrong.')); expect(c).toContain('<h2'); expect(h).toContain('The source was withdrawn.'); expect(h).not.toContain('Our reading'); expect(h).not.toContain('NewsArticle')
     expect((await generateMetadata({ params: Promise.resolve({ slug: 'one' }) })).robots).toEqual({ index: false, follow: true }); await expect(item('nowhere')).rejects.toThrow('NOT FOUND')
   })
   it('says nothing the legal rules forbid, names no person as its author and never how it was written', () => {

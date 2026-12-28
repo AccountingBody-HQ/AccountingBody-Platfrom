@@ -98,6 +98,7 @@ export const WORDING = {
   // The hub (D1048): the two course tools stand last in the tool row (the owner's order, D1051).
   tabCoursePlanner: 'Course Planner',
   tabCourseFactory: 'Course Factory',
+  tabNewsDesk: 'News desk',
   toolsLabel: 'Content Studio tools',
   // MH2: asked by the tool row before a link leaves a page that holds work in memory only.
   leaveUnsaved: 'Leave this page? Anything here that you have not saved or published will be lost.',

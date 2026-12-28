@@ -115,7 +115,7 @@ describe('the Course Planner screen source', () => {
     for (const text of [W.pageTitle, W.pageIntro, W.listTitle, W.listLoading, W.newCourse]) expect(html).toContain(text)
     // The hub (D1048): the Content Studio's heading and tool row stand above the planner's own heading; every tool is a link here, and this one is marked.
     const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'))
-    expect(nav.match(/href="([^"]*)"/g)).toEqual(['href="/test/content-studio"', 'href="/test/content-studio?tool=make"', 'href="/test/content-studio?tool=notes"', 'href="/test/content-studio?tool=explain"', 'href="/test/content-studio?tool=video"', 'href="/test/content-studio?tool=social"', 'href="/test/course-planner"', 'href="/test/course-factory"'])
+    expect(nav.match(/href="([^"]*)"/g)).toEqual(['href="/test/content-studio"', 'href="/test/content-studio?tool=make"', 'href="/test/content-studio?tool=notes"', 'href="/test/content-studio?tool=explain"', 'href="/test/content-studio?tool=video"', 'href="/test/content-studio?tool=social"', 'href="/test/course-planner"', 'href="/test/course-factory"', 'href="/test/news-desk"'])
     expect(nav).not.toContain('<button')
     expect(nav).toMatch(/<a [^>]*href="\/test\/course-planner"[^>]*aria-current="page"|<a [^>]*aria-current="page"[^>]*href="\/test\/course-planner"/)
     expect((nav.match(/aria-current="page"/g) ?? []).length).toBe(1)
