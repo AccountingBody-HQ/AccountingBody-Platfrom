@@ -353,14 +353,16 @@ describe('G6 scope: only the planned lines change', () => {
     ['lib/slug-param.ts', '23aff618c927ccded22026c3ea21391b9009fda6eb97eca0ee40ba174c0e95eb'],
     // W0-1 C1: the search words come from lib/search-words.ts (hyphens split too).
     // PRIV-3 S5: the failed-query log line carries the error code only.
-    ['app/api/search/route.ts', 'cb0e5ac79afbd0f7b8453ba5b01dd4bdcbec81a1391f6aeeb8ca3d8e165ad098'],
+    // B5: the lessons of published planned courses are results of their own.
+    ['app/api/search/route.ts', 'd3399742a2a32c493c203c262333d4482fcef2fab069ca8c402f26c438443179'],
     // QF-4a part 2 (D525): the browse links and result colours follow the admin list.
     ['app/search/page.tsx', '5d12dd21c0e34f23d5aa7b5e97ef2ab37b3703386178504a80a027b917edb859'],
     // VF-2 (F2, F6): the clear button is 24 by 24 px and the only one shown.
     // VF-2b (G2, G3): readable subject chips; the clear button is centred.
     // ET-2: the EthioTax popular search 'ERCA' became 'Ethiopian tax'.
     // QF-4a part 2 (D525): the same.
-    ['app/search/SearchClient.tsx', 'f9f9a9f516377949e827a0a7c70ae811fc079a2068026a9d986e276d041d4478'],
+    // B5: the kind "Course lesson", shown by the Courses filter too.
+    ['app/search/SearchClient.tsx', 'dcf00b83f72e1f02d17bc92c6cc1ebc93dad56e093e189347aa9e8a60775bd90'],
     ['app/api/ingest/[slug]/route.test.ts', '99c20fa8a9d3934f6cd3cc9daa43e9030bdcb04e0e196dec89274262c22eb627'],
   ])('%s is byte-identical to main', (file, hash) => {
     expect(sha256(readFileSync(file, 'utf8'))).toBe(hash)

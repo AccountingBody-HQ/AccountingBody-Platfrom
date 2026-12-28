@@ -13,7 +13,7 @@ import { studyCategoryName } from '@/lib/study-category-name'
 import { BUILT_IN_EXAM_BODIES } from '@/lib/qualification-links'
 import { studyStyle } from '@/lib/study-styles'
 
-type ContentType = 'all' | 'article' | 'practicePost' | 'course'
+type ContentType = 'all' | 'article' | 'practicePost' | 'course' | 'lesson'
 
 // The filter row's own selection space is wider than ContentType: 'jobs'
 // selects the jobs panel, which is a completely separate result set
@@ -75,14 +75,18 @@ function getUrl(r: SearchResult): string {
       return resolveArticlePath(r)
     case 'practicePost':   return `/practice-questions/${r.slug}`
     case 'course':         return `/free-courses/${r.slug}`
+    case 'lesson':         return r.slug // its whole path: a lesson stands inside its course
     default:               return `/${r.slug}`
   }
 }
 
+/** The "Courses" filter shows a course and the lessons of courses. */
+const inFilter = (r: SearchResult, type: ContentType): boolean => type === 'all' || r._type === type || (type === 'course' && r._type === 'lesson')
+
 function getTypeLabel(type: ContentType): string {
   const map: Record<ContentType, string> = {
     all: 'All', article: 'Article', practicePost: 'Practice Question',
-    course: 'Course',
+    course: 'Course', lesson: 'Course lesson',
   }
   return map[type]
 }
@@ -93,6 +97,7 @@ function getTypeBadgeClass(type: ContentType): string {
     article:        'bg-navy-50 text-navy-700 border-navy-200',
     practicePost:   'bg-gold-50 text-gold-700 border-gold-200',
     course:         'bg-teal-50 text-teal-700 border-teal-200',
+    lesson:         'bg-teal-50 text-teal-700 border-teal-200',
   }
   return map[type]
 }
@@ -305,11 +310,11 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
   }, [query, activeType, router])
 
   const countFor = (type: ContentType) =>
-    type === 'all' ? results.length : results.filter(r => r._type === type).length
+    results.filter(r => inFilter(r, type)).length
 
   const displayed = activeType === 'all' || activeType === 'jobs'
     ? results
-    : results.filter(r => r._type === activeType)
+    : results.filter(r => inFilter(r, activeType))
 
   return (
     <>

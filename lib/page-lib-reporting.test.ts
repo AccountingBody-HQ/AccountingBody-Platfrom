@@ -655,6 +655,8 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError(`${tool} cost not added`, new Error(`${tool} cost not added`), { area: 'admin', code: 'no-record' })",
     "reportServerError(`${tool} cost not added`, new Error(`${tool} cost not added`), { area: 'admin', code: 'add-failed' })",
   ],
+  // B5: where a lesson of a course stands, for the site search.
+  'lib/search-lessons.ts:placeLessons': ["reportServerError('search lesson lookup failed', error, { area: 'public' })"],
   'lib/indexnow.ts:sendIndexNow': [
     "reportServerError('indexnow notice refused', new Error('indexnow notice refused'), { code: `status-${status}` })",
     "reportServerError('indexnow notice failed', new Error('indexnow notice failed'))",

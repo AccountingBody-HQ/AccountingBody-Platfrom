@@ -37,7 +37,14 @@ export interface QuizBankData {
   rawJson?:      string
 }
 
-interface Props { data: QuizBankData }
+interface Props { data: QuizBankData; /** Told the score in per cent when the quiz is submitted, and null when it is started again. */ onScore?: (score: number | null) => void }
+
+/** The marked questions answered rightly, of all marked ones; a written answer is never marked. */
+function marksOf(questions: SanityQuestion[], answers: Record<string, string>): { correct: number; total: number; pct: number } {
+  const marked = questions.filter(q => q.type !== 'writing')
+  const correct = marked.filter(q => (answers[q.id] ?? '').trim().toLowerCase() === (q.options?.[q.correctIndex ?? 0] ?? '').trim().toLowerCase()).length
+  return { correct, total: marked.length, pct: marked.length > 0 ? Math.round((correct / marked.length) * 100) : 0 }
+}
 
 // ── Raw JSON parser ───────────────────────────────────────────────────────────
 // Maps the bulk JSON format (produced externally) to SanityQuestion shape.
@@ -116,7 +123,7 @@ const DIFF_CLS_DARK: Record<string, string> = {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
-export default function QuizBankRenderer({ data }: Props) {
+export default function QuizBankRenderer({ data, onScore }: Props) {
   const { title, showTimer, showMap, theme, quizQuestions, cases } = data
   const safeQuestions = quizQuestions ?? []
   const safeCases = cases ?? []
@@ -186,7 +193,7 @@ export default function QuizBankRenderer({ data }: Props) {
     })
   }
 
-  const pct = gradedTotal > 0 ? Math.round((correct / gradedTotal) * 100) : 0
+  const pct = submitted ? marksOf(questions, answers).pct : 0
 
   // ── Question map ─────────────────────────────────────────────────────────
 
@@ -228,6 +235,7 @@ export default function QuizBankRenderer({ data }: Props) {
   const handleReset = () => {
     setAnswers({}); setWriting({}); setSubmitted(false)
     setRevealed({}); setCurrentIdx(0); setElapsed(0); setTimerActive(true)
+    onScore?.(null)
   }
 
   // ── Question result state ─────────────────────────────────────────────────
@@ -571,7 +579,7 @@ export default function QuizBankRenderer({ data }: Props) {
             {!submitted ? (
               allAnswered && !nothingToMark ? (
                 <button
-                  onClick={() => setSubmitted(true)}
+                  onClick={() => { setSubmitted(true); onScore?.(marksOf(questions, answers).pct) }}
                   className="h-10 px-6 rounded-lg text-sm font-semibold bg-gold-500 text-navy-950 hover:bg-gold-400 transition-colors shadow-gold"
                 >
                   Submit quiz

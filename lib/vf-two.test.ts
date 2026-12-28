@@ -150,7 +150,9 @@ describe('G2 the search result chips show a readable subject name', () => {
     expect(src).toContain('href={`/jobs/listings?search=${encodeURIComponent(linkQuery)}`}')
     expect(src).toContain('return resolveArticlePath(r)')
     expect(src).toContain('href={getUrl(result)}')
-    expect(src).toContain('results.filter(r => r._type === activeType)')
+    // B5: the Courses filter shows the lessons of courses too; every other kind is filtered as before.
+    expect(src).toContain('results.filter(r => inFilter(r, activeType))')
+    expect(src).toContain("type === 'all' || r._type === type || (type === 'course' && r._type === 'lesson')")
   })
 })
 
