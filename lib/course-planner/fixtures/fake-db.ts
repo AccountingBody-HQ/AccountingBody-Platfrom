@@ -395,7 +395,21 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
   if (fn === 'course_sign_withdraw') {
     const kept = rowsOf(db, 'course_signoffs').find(s => s.id === a.p_signoff && s.course_id === a.p_course && s.withdrawn_at === null)
     if (!kept) return refused('CS003')
+    if (rowsOf(db, 'courses').some(c => c.published_signoff === kept.id)) return refused('CS004')
     kept.withdrawn_at = now
+    return { data: null, error: null }
+  }
+  if (fn === 'course_publish') {
+    const c = rowsOf(db, 'courses').find(x => x.id === a.p_course && !x.published_signoff)
+    const signed = rowsOf(db, 'course_signoffs').find(s => s.course_id === a.p_course && s.withdrawn_at === null && s.state_stamp === a.p_state && s.design_version === a.p_version)
+    if (!c || !isApproved() || !signed || a.p_state !== wholeStamp(db, course)) return refused('CS003')
+    c.status = 'published'; c.published_signoff = signed.id
+    return { data: null, error: null }
+  }
+  if (fn === 'course_unpublish') {
+    const c = rowsOf(db, 'courses').find(x => x.id === a.p_course && x.published_signoff)
+    if (!c) return refused('CS003')
+    c.status = 'draft'; c.published_signoff = null
     return { data: null, error: null }
   }
   return refused('XX000')

@@ -163,6 +163,8 @@ export default function QuizBankRenderer({ data }: Props) {
 
   const answeredCount = questions.filter((_, i) => isAnswered(i)).length
   const allAnswered   = answeredCount === total
+  // A set of written answers only has nothing to mark: no submit and no score, each answer shows its model answer.
+  const nothingToMark = questions.every(qq => qq.type === 'writing')
 
   // ── Score & topic breakdown ───────────────────────────────────────────────
 
@@ -443,7 +445,7 @@ export default function QuizBankRenderer({ data }: Props) {
             )}
 
             {/* Question text */}
-            <p id={stemId} className={`text-base font-semibold leading-snug mb-5 ${T.bodyText}`}>
+            <p id={stemId} className={`text-base font-semibold leading-snug mb-5 whitespace-pre-line ${T.bodyText}`}>
               {q.questionText}
             </p>
 
@@ -477,13 +479,13 @@ export default function QuizBankRenderer({ data }: Props) {
                     {q.writingModelAnswer && (
                       <div className={`p-4 rounded-lg border ${dark ? 'bg-teal-900/30 border-teal-700' : 'bg-teal-50 border-teal-200'}`}>
                         <p className={`text-[0.625rem] font-semibold uppercase tracking-widest mb-2 ${dark ? 'text-teal-400' : 'text-teal-600'}`}>Model Answer</p>
-                        <p className={`text-sm leading-relaxed ${dark ? 'text-teal-200' : 'text-teal-800'}`}>{q.writingModelAnswer}</p>
+                        <p className={`text-sm leading-relaxed whitespace-pre-line ${dark ? 'text-teal-200' : 'text-teal-800'}`}>{q.writingModelAnswer}</p>
                       </div>
                     )}
                     {q.writingExplanation && (
                       <div className={`p-4 rounded-lg border ${T.explain}`}>
                         <p className={`text-[0.625rem] font-semibold uppercase tracking-widest mb-2 ${T.explainHd}`}>Explanation</p>
-                        <p className={`text-sm leading-relaxed ${T.explainTxt}`}>{q.writingExplanation}</p>
+                        <p className={`text-sm leading-relaxed whitespace-pre-line ${T.explainTxt}`}>{q.writingExplanation}</p>
                       </div>
                     )}
                   </div>
@@ -567,7 +569,7 @@ export default function QuizBankRenderer({ data }: Props) {
           {/* Centre: submit or status */}
           <div className="flex-1 text-center">
             {!submitted ? (
-              allAnswered ? (
+              allAnswered && !nothingToMark ? (
                 <button
                   onClick={() => setSubmitted(true)}
                   className="h-10 px-6 rounded-lg text-sm font-semibold bg-gold-500 text-navy-950 hover:bg-gold-400 transition-colors shadow-gold"
@@ -576,7 +578,7 @@ export default function QuizBankRenderer({ data }: Props) {
                 </button>
               ) : (
                 <span className={`text-xs ${T.bodyMuted}`}>
-                  {total - answeredCount} remaining
+                  {allAnswered ? 'All answered' : `${total - answeredCount} remaining`}
                 </span>
               )
             ) : (

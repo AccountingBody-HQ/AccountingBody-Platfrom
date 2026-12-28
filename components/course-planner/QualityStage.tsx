@@ -1,11 +1,11 @@
 'use client'
 
-// The Course Planner, stage 6: the quality review (release B4). Each lesson's facts are checked against its kept
+// The Course Planner, stage 6: the quality review (release B4), and stage 7: publishing the signed course (release B5). Each lesson's facts are checked against its kept
 // sources, the course is reviewed once, and a named person signs it off. A check is made only on a press, one press
 // one request (the owner's decision D1149), or by a paste from an outside AI. A kept check is shown as React elements
 // from plain text, never as HTML. State lives in memory only: the server keeps every check and the sign-off.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, BadgeCheck, CheckCircle2, Sparkles } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, CheckCircle2, Globe, Sparkles } from 'lucide-react'
 import type { AskAct } from '@/components/content-studio/useAsk'
 import { holdsWork } from '@/components/content-studio/leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
@@ -17,8 +17,9 @@ import { request } from './planner-view'
 import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, stillReading, titleOf, type ClaimLine, type KeptCheck, type QualityView, type Subject } from './quality-view'
 
 type Busy = null | 'loading' | 'checking' | 'working'
-type Message = { tone: 'danger' | 'success'; text: string } | null
-const PLACE = 'quality'
+/** `at`: the stage the message belongs to; it is shown there. */
+type Message = { tone: 'danger' | 'success'; text: string; at?: 'publish' } | null
+const PLACE = 'quality', PUBLISH = 'publish'
 
 export default function QualityStage({ apiBase, courseId, approved, locked, tick, onHeld, onChanged, askAct, forget, questionAt }: {
   apiBase: string; courseId: string; approved: boolean; locked: boolean
@@ -78,7 +79,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
   }, [tick, approved, load])
 
   // A call that starts takes this stage's standing question away (it was asked about the page as it stood before).
-  useEffect(() => { if (busy !== null) forget([PLACE]) }, [busy, forget])
+  useEffect(() => { if (busy !== null) forget([PLACE, PUBLISH]) }, [busy, forget])
   const readFrom = useRef<HTMLButtonElement | null>(null)
   useEffect(() => { if (reading) document.getElementById('cq-panel')?.focus() }, [reading])
   // The planner's ONE rule: a pasted answer that is not blank, or a check that is being made, is work that leaving would lose.
@@ -172,14 +173,14 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
   }
 
   /** One small call that changes what is kept: cancel, sign, take the sign-off back. */
-  const change = async (body: unknown, done: string, ends = false) => {
+  const change = async (body: unknown, done: string, ends = false, at?: 'publish') => {
     setMessage(null)
     setBusy('working')
     const got = await send(request('POST', body))
     if (got && got.ok) {
       setProblems([]); if (ends) setOutside(null)
-      setMessage({ tone: 'success', text: done })
-    } else if (got) fail(qualityErrorOf(got.body))
+      setMessage({ tone: 'success', text: done, at })
+    } else if (got) setMessage({ tone: 'danger', text: qualityErrorOf(got.body), at })
     await load()
     setBusy(null)
   }
@@ -195,7 +196,9 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
     setBusy(null)
   }
 
-  const off = locked || busy !== null
+  // A live course stands still: its checks can be read, and nothing else is pressed until it is taken back.
+  const live = view?.live.on === true
+  const off = locked || busy !== null || live
   const making = view?.making ?? null
   const makingTitle = making && view ? titleOf(view, making.check, making.key) : ''
   const outsideJob = outside?.job ?? null
@@ -218,7 +221,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
         </>
       )}
       {(state === 'fresh' || state === 'old') && (
-        <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.readOf(s.title)} onClick={e => void onRead(s, e.currentTarget)}>{W.read}</button>
+        <button type="button" className={BUTTON} style={C.idle} disabled={locked || busy !== null} aria-label={W.readOf(s.title)} onClick={e => void onRead(s, e.currentTarget)}>{W.read}</button>
       )}
       {state === 'fresh' && !making && (
         <>
@@ -239,7 +242,15 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
     </li>
   )
 
+  const said = (m: NonNullable<Message>) => (
+    <p className="rounded-xl p-3 mb-3 text-xs flex items-start gap-2" style={m.tone === 'success' ? C.success : C.danger}>
+      {m.tone === 'success' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
+      <span>{m.text}</span>
+    </p>
+  )
+
   return (
+    <>
     <div className={CARD} style={C.card}>
       <div className="flex items-center gap-2 mb-1">
         <BadgeCheck size={16} style={C.gold} aria-hidden="true" />
@@ -256,12 +267,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
           {view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
           {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
           <div aria-live="polite" id="cq-status" tabIndex={-1}>
-            {message && (
-              <p className="rounded-xl p-3 mb-3 text-xs flex items-start gap-2" style={message.tone === 'success' ? C.success : C.danger}>
-                {message.tone === 'success' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
-                <span>{message.text}</span>
-              </p>
-            )}
+            {message && message.at !== PUBLISH && said(message)}
             {busy === 'checking' && progress !== null && <p className="text-xs mb-3 text-white">{W.working(progress)}</p>}
           </div>
           {making && busy !== 'checking' && (
@@ -427,5 +433,31 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
         </>
       )}
     </div>
+    {approved && view && (
+      <div className={CARD} style={C.card}>
+        <div className="flex items-center gap-2 mb-1">
+          <Globe size={16} style={C.gold} aria-hidden="true" />
+          <h2 className={HEADING}>{W.publishTitle}</h2>
+        </div>
+        <p className={HELP} style={C.muted}>{W.publishHelp}</p>
+        <div aria-live="polite" id="cq-publish" tabIndex={-1}>{message?.at === PUBLISH && said(message)}</div>
+        {questionAt(PUBLISH) && <div className="mt-3 mb-3">{questionAt(PUBLISH)}</div>}
+        {live ? (
+          <>
+            <p className="text-xs mb-3" style={C.successText}>{W.isLive}</p>
+            <div className="flex items-center gap-3 flex-wrap">
+              {view.live.address !== '' && <a href={view.live.address} target="_blank" rel="noopener noreferrer" className={BUTTON} style={C.idle}>{W.seeIt}<span className="sr-only"> ({W.opensTab})</span></a>}
+              <button type="button" className={BUTTON} style={C.idle} disabled={locked || busy !== null} onClick={e => askAct(() => void change(qualityBodies.unpublish(courseId), W.unpublished, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.unpublishAsk, go: W.unpublish, stay: W.keepIt, danger: true, after: 'cq-publish' }, PUBLISH)}>{W.unpublish}</button>
+            </div>
+          </>
+        ) : view.ready && view.signoff?.current ? (
+          <>
+            <p className="text-xs mb-3" style={C.successText}>{W.publishReady}</p>
+            <button type="button" className={BUTTON} style={C.active} disabled={off} onClick={e => askAct(() => void change(qualityBodies.publish(courseId, view.state), W.published, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.publishAsk, go: W.publish, stay: W.notYet, after: 'cq-publish' }, PUBLISH)}><Globe size={14} />{W.publish}</button>
+          </>
+        ) : <p className="text-xs" style={C.muted}>{W.publishWaits}</p>}
+      </div>
+    )}
+    </>
   )
 }

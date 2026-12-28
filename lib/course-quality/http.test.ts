@@ -14,10 +14,11 @@ import { readDesign, type ApprovedDesign } from '@/lib/course-lessons/brief'
 import { plannerClient, plannerDb, type PlannerDb, type Row } from '@/lib/course-planner/fixtures/fake-db'
 import { designBriefOf, parsePlanChoices, type PlanChoices } from '@/lib/course-planner/plan'
 import { CHECK_CUT_OFF_PROBLEM, checkPromptOf, checkSpent, checksCounted, checksMost, isCurrentCheck, isSubject, newCheckMaking, readCheckMaking, type CheckMaking } from './making'
+import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { QUALITY_WORDING as W } from './wording'
 
-const state = vi.hoisted(() => ({ signedIn: true, db: null as unknown, aiCalls: [] as { model: string; messages: { content: string }[]; max_tokens: number }[], aiAnswers: [] as string[], aiFails: false, reports: [] as unknown[][], stops: [] as string[], onAi: null as null | (() => void) }))
-vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown) => fn, revalidateTag: () => {} }))
+const state = vi.hoisted(() => ({ signedIn: true, db: null as unknown, aiCalls: [] as { model: string; messages: { content: string }[]; max_tokens: number }[], aiAnswers: [] as string[], aiFails: false, reports: [] as unknown[][], stops: [] as string[], onAi: null as null | (() => void), tags: [] as string[] }))
+vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown) => fn, revalidateTag: (tag: string) => { state.tags.push(tag) } }))
 vi.mock('@/lib/admin-auth', () => ({ isAuthenticated: async () => state.signedIn, signedOutResponse: () => NextResponse.json({ error: 'Signed out' }, { status: 401 }) }))
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => plannerClient(state.db as PlannerDb) }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: (...a: unknown[]) => { state.reports.push(a) } }))
@@ -110,7 +111,7 @@ async function ready(): Promise<string> {
 }
 
 beforeEach(async () => {
-  state.signedIn = true; state.aiCalls = []; state.aiAnswers = []; state.aiFails = false; state.stops = []; state.onAi = null; state.reports = []
+  state.signedIn = true; state.aiCalls = []; state.aiAnswers = []; state.aiFails = false; state.stops = []; state.onAi = null; state.reports = []; state.tags = []
   db = plannerDb({ courses: [] })
   state.db = db
   vi.stubEnv('ANTHROPIC_API_KEY', 'test-key-not-real')
@@ -470,6 +471,70 @@ describe('the sign-off', () => {
     expect((await post({ action: 'withdraw', signoff: id })).json).toEqual({ success: true })
     expect([(await read()).json.signoff, table('course_signoffs').length]).toEqual([null, 1])
     expect((await post({ action: 'withdraw', signoff: id })).json).toEqual({ error: W.withdrawRefused })
+  })
+})
+
+describe('publishing', () => {
+  const sign = async () => { const stamp = await ready(); expect((await post({ action: 'sign', state: stamp, name: 'Alex Example' })).status).toBe(201); return stamp }
+  const courseRow = () => table('courses')[0]
+
+  it('is offered for the signed course as it stands only; the public pages are renewed in the same press', async () => {
+    const stamp = await ready()
+    expect((await read()).json.live).toEqual({ on: false, address: `/free-courses/${courseRow().slug}` })
+    // Not signed yet.
+    expect(await post({ action: 'publish', state: stamp })).toEqual({ status: 409, json: { error: W.publishRefused } })
+    expect((await post({ action: 'sign', state: stamp, name: 'Alex Example' })).status).toBe(201)
+    // Another state than the one the page showed.
+    expect((await post({ action: 'publish', state: 'another' })).json).toEqual({ error: W.publishRefused })
+    expect([courseRow().status, state.tags]).toEqual(['draft', []])
+    // Both were refused before the database was asked.
+    expect(JSON.stringify(db.rpcs)).not.toContain('"course_publish"')
+    db.rpcs = []
+    expect(await post({ action: 'publish', state: stamp })).toEqual({ status: 201, json: { success: true } })
+    expect([courseRow().status, state.tags]).toEqual(['published', ['courses']])
+    expect(JSON.stringify(db.rpcs)).toContain('"course_publish"')
+    expect((await read()).json).toMatchObject({ live: { on: true }, signoff: { current: true } })
+  })
+
+  it('a signed course that changed since is refused, and so is a second press', async () => {
+    const stamp = await sign()
+    const was = textOf(1).text
+    textOf(1).text = 'Changed after the sign-off [s1].'
+    expect((await post({ action: 'publish', state: (await read()).json.state })).json).toEqual({ error: W.publishRefused })
+    textOf(1).text = was
+    expect((await post({ action: 'publish', state: stamp })).status).toBe(201)
+    expect(await post({ action: 'publish', state: stamp })).toEqual({ status: 409, json: { error: W.publishRefused } })
+    expect(state.tags).toEqual(['courses'])
+  })
+
+  it('while it is live nothing is checked or signed anew, and its sign-off stays; taken back, all of it opens again', async () => {
+    const stamp = await sign()
+    await post({ action: 'publish', state: stamp })
+    state.tags = []; const made = jobs().length
+    expect(await post({ action: 'start', check: 'claims', key: 'l1', again: true })).toEqual({ status: 409, json: { error: W.liveStands } })
+    expect((await post({ action: 'sign', state: stamp, name: 'Kim Example' })).json).toEqual({ error: W.liveStands })
+    expect([jobs().length, state.aiCalls.length, table('course_signoffs').length]).toEqual([made, 0, 1])
+    const signoff = ((await read()).json.signoff as { id: string }).id
+    expect((await post({ action: 'withdraw', signoff })).json).toEqual({ error: PW.standsStill })
+    expect(await post({ action: 'unpublish' })).toEqual({ status: 200, json: { success: true } })
+    expect([courseRow().status, state.tags]).toEqual(['draft', ['courses']])
+    expect(await post({ action: 'unpublish' })).toEqual({ status: 409, json: { error: W.unpublishRefused } })
+    expect((await post({ action: 'withdraw', signoff })).status).toBe(200)
+  })
+
+  it('a live course can be taken back even when its design can no longer be read', async () => {
+    await post({ action: 'publish', state: await sign() })
+    table('course_designs')[0].design = {}
+    expect((await read()).status).toBe(409)
+    expect((await post({ action: 'unpublish' })).status).toBe(200)
+  })
+
+  it('takes nothing but its own fields, and renews no page when the database refuses or fails', async () => {
+    const stamp = await sign()
+    for (const body of [{ action: 'publish', state: stamp, name: 'x' }, { action: 'unpublish', state: stamp }]) expect((await post(body)).status).toBe(400)
+    db.rpcErrors.course_publish = 'XX000'
+    expect((await post({ action: 'publish', state: stamp })).status).toBe(500)
+    expect(state.tags).toEqual([])
   })
 })
 

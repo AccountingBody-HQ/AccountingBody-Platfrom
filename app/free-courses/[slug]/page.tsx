@@ -10,6 +10,11 @@ import { getRequestBrand } from '@/lib/brand-server'
 import StructuredData from '@/components/StructuredData'
 import { courseSchema } from '@/lib/structured-data'
 import { courseTitleFor, countLabel } from '@/lib/course-display'
+import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
+import { getPlannedCourse } from '@/lib/course-planned'
+import { timeCode, timeWords } from '@/lib/course-planned-html'
+import { PLANNED_WORDING } from '@/lib/course-planned-wording'
+import { PlannedTests } from '@/components/course/PlannedLesson'
 
 export async function generateStaticParams() {
   const courses = await getPublishedCourses()
@@ -39,6 +44,8 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
   const course = await getPublicCourseBySlug(slug)
   if (!course) notFound()
   const { name, isEthioTax } = await getRequestBrand()
+  // What a planned course promises, asks and tests (its approved design); null for every other course.
+  const planned = course.kind === COURSE_KIND_PLANNED ? await getPlannedCourse(slug) : null
 
   const badge        = levelBadge(course.level)
   const firstLesson  = course.chapters?.[0]?.lessons?.[0]
@@ -56,6 +63,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
       <StructuredData data={courseSchema({
         name: title, description: course.description || undefined, url: canonicalUrl,
         level: course.level ? capitalize(course.level) : undefined, isEthioTax,
+        ...(planned ? { planned: { time: timeCode(planned.minutes), teaches: planned.outcomes, needs: planned.prerequisites } } : {}),
       })} />
       {/* Hero */}
       <section className="bg-navy-950 py-16 md:py-24 relative overflow-hidden">
@@ -89,6 +97,12 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
                 <svg className="w-4 h-4 text-gold-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
                 {countLabel(totalLessons, 'lesson', 'lessons')}
               </span>
+              {planned && planned.minutes > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <svg className="w-4 h-4 text-gold-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" strokeWidth="2" /><path strokeLinecap="round" strokeWidth="2" d="M12 7v5l3 2" /></svg>
+                  {PLANNED_WORDING.time(timeWords(planned.minutes))}
+                </span>
+              )}
             </div>
             <div className="flex flex-col sm:flex-row items-stretch gap-3">
               {firstLesson ? (
@@ -108,6 +122,41 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
           </div>
         </div>
       </section>
+
+      {/* What a planned course promises and asks */}
+      {planned && (
+        <section className="section bg-white border-b border-slate-200">
+          <div className="container-site">
+            <div className="max-w-3xl space-y-8">
+              <div>
+                <h2 className="section-title mb-4">{PLANNED_WORDING.outcomesTitle}</h2>
+                <ul className="space-y-2.5">
+                  {planned.outcomes.map(outcome => (
+                    <li key={outcome} className="flex gap-3 text-slate-700 leading-relaxed">
+                      <svg className="w-5 h-5 mt-0.5 shrink-0 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
+                      <span>{outcome}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                {planned.audience && (
+                  <div>
+                    <h3 className="font-display text-navy-950 text-base mb-1.5">{PLANNED_WORDING.audienceTitle}</h3>
+                    <p className="text-sm text-slate-700 leading-relaxed">{planned.audience}</p>
+                  </div>
+                )}
+                <div>
+                  <h3 className="font-display text-navy-950 text-base mb-1.5">{PLANNED_WORDING.neededTitle}</h3>
+                  {planned.prerequisites.length === 0
+                    ? <p className="text-sm text-slate-700 leading-relaxed">{PLANNED_WORDING.neededNothing}</p>
+                    : <ul className="list-disc pl-5 text-sm text-slate-700 leading-relaxed space-y-1">{planned.prerequisites.map(need => <li key={need}>{need}</li>)}</ul>}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Curriculum */}
       <section className="section bg-slate-50">
@@ -142,6 +191,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
                 </div>
               ))}
             </div>
+            {planned && planned.items.length > 0 && <div className="mt-8"><PlannedTests courseSlug={course.slug} items={planned.items} title={PLANNED_WORDING.testsTitle} /></div>}
             {firstLesson && (
               <div className="mt-8">
                 <Link href={`/free-courses/${course.slug}/learn/${firstLesson.slug}`}
@@ -166,7 +216,9 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
               <div>
                 <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-0.5">Developed by</p>
                 <p className="font-display text-navy-950 text-lg">{`${name} Editorial Team`}</p>
-                <p className="text-sm text-slate-500 mt-0.5">Written and reviewed by qualified accountants. Always free.</p>
+                {planned
+                  ? <p className="text-sm text-slate-600 mt-0.5">{PLANNED_WORDING.made}</p>
+                  : <p className="text-sm text-slate-500 mt-0.5">Written and reviewed by qualified accountants. Always free.</p>}
               </div>
             </div>
           </div>

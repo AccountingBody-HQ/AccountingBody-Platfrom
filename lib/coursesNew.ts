@@ -61,6 +61,8 @@ export interface Course {
   isFeatured:       boolean
   showOnSites:      string[]
   canonicalOwner:   string
+  /** 'planned' for a course the course system made (lib/course-kinds.ts); none for every other course. */
+  kind?:            string
   chapters:         CourseChapter[]
 }
 
@@ -103,6 +105,7 @@ interface RawCourseStageRow {
   is_featured:     boolean
   show_on_sites:   string[]
   canonical_owner: string
+  kind?:           string | null
 }
 
 interface RawChapterStageRow {
@@ -264,7 +267,7 @@ export async function getCourseBySlug(slug: string, adminMode = false): Promise<
   // Stage 1: fetch course
   const { data: courseData, error: courseError, status: courseStatus } = await supabase
     .from('courses')
-    .select('id, title, slug, description, level, status, is_featured, show_on_sites, canonical_owner')
+    .select('id, title, slug, description, level, status, is_featured, show_on_sites, canonical_owner, kind')
     .eq('slug', slug)
     .single()
 
@@ -387,6 +390,7 @@ export async function getCourseBySlug(slug: string, adminMode = false): Promise<
     isFeatured:      course.is_featured,
     showOnSites:     course.show_on_sites,
     canonicalOwner:  course.canonical_owner,
+    kind:            course.kind ?? undefined,
     chapters:        courseChapters,
   }
   } catch (err) {

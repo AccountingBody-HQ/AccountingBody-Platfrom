@@ -1,0 +1,109 @@
+// A planned course as visitors read it (release B5): what its approved design promises, the sources of a lesson and
+// the questions of its tests. Every read starts from a PUBLISHED planned course: a draft is never read here, whatever
+// address is asked for. A failed read throws, so a page shows its error page and nothing half-read is cached.
+import { cache } from 'react'
+import { unstable_cache } from 'next/cache'
+import { guardCachedRead } from '@/lib/cache-guard'
+import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
+import type { PlannedSource } from '@/lib/course-planned-html'
+import { errorCode } from '@/lib/recycle-bin'
+import { getServerSupabase } from '@/lib/supabase-server'
+import type { QuizBankData } from '@/components/QuizBankRenderer'
+
+export type ItemKind = 'quiz' | 'case' | 'exercise'
+/** `after`: the address of the last lesson that serves the item; the item is offered at that lesson's end. */
+export interface PlannedItem { key: string; kind: ItemKind; title: string; questions: number; after: string }
+export interface PlannedCourse { audience: string; prerequisites: string[]; outcomes: string[]; minutes: number; items: PlannedItem[] }
+export interface PlannedLessonFacts { sources: PlannedSource[]; validAsAt: string | null; minutes: number | null }
+
+type Row = Record<string, unknown>
+const isRecord = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v)
+const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
+const list = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRecord) : [])
+const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : [])
+const KINDS: readonly string[] = ['quiz', 'case', 'exercise']
+
+async function rows(what: string, read: PromiseLike<{ data: unknown; error: unknown }>): Promise<Row[]> {
+  const { data, error } = await read
+  if (error) throw new Error(`planned course: ${what} could not be read (${errorCode(error)})`)
+  return list(data)
+}
+
+/** The published planned course behind an address: its id and the version it went live with; null when there is none. */
+async function liveCourse(slug: string): Promise<{ id: string; version: number; design: Row } | null> {
+  const db = getServerSupabase('publicRead')
+  const course = (await rows('course', db.from('courses').select('id').eq('slug', slug).eq('status', 'published').eq('kind', COURSE_KIND_PLANNED).limit(1)))[0]
+  if (!course) return null
+  const saved = (await rows('design', db.from('course_designs').select('version, design').eq('course_id', course.id).eq('state', 'approved').limit(1)))[0]
+  const design = isRecord(saved?.design) && isRecord(saved.design.courseDesign) ? saved.design.courseDesign : null
+  if (!design) throw new Error('planned course: the approved design cannot be read')
+  return { id: str(course.id), version: num(saved.version), design }
+}
+
+export async function readPlannedCourse(slug: string): Promise<PlannedCourse | null> {
+  const live = await liveCourse(slug)
+  if (!live) return null
+  const db = getServerSupabase('publicRead')
+  const lessons = await rows('lessons', db.from('course_lessons').select('id, slug, lesson_key').eq('course_id', live.id).limit(200))
+  const links = lessons.length ? await rows('links', db.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessons.map(l => l.id)).limit(400)) : []
+  const items = links.length ? await rows('texts', db.from('articles').select('id, read_time').in('id', links.map(l => l.article_id)).eq('status', 'lesson').limit(400)) : []
+  const sets = await rows('tests', db.from('question_sets').select('id, item_key, title').eq('course_id', live.id).eq('design_version', live.version).limit(50))
+  const questions = sets.length ? await rows('questions', db.from('questions').select('set_id, time_target_minutes').in('set_id', sets.map(s => s.id)).limit(1000)) : []
+  const slugOf = (key: string) => str(lessons.find(l => l.lesson_key === key)?.slug)
+  const tests = list(live.design.assessment).flatMap(a => {
+    const set = sets.find(s => s.item_key === a.id), proven = texts(a.outcomes)
+    if (!set || !KINDS.includes(str(a.kind))) return []
+    const serving = list(live.design.lessons).filter(l => texts(l.outcomes).some(o => proven.includes(o)))
+    return [{ key: str(a.id), kind: str(a.kind) as ItemKind, title: str(set.title) || str(a.title), questions: questions.filter(q => q.set_id === set.id).length, after: slugOf(str((serving[serving.length - 1] ?? {}).id)) }]
+  })
+  return {
+    audience: str(live.design.audience).trim(), prerequisites: texts(live.design.prerequisites), outcomes: list(live.design.outcomes).map(o => str(o.text).trim()).filter(Boolean),
+    minutes: items.reduce((n, a) => n + num(a.read_time), 0) + questions.reduce((n, q) => n + num(q.time_target_minutes), 0), items: tests,
+  }
+}
+
+/** What a lesson of a published planned course rests on. `articleId` is the lesson's own item. */
+export async function readPlannedLesson(articleId: string): Promise<PlannedLessonFacts> {
+  const db = getServerSupabase('publicRead')
+  const item = (await rows('lesson', db.from('articles').select('id, read_time, valid_as_at').eq('id', articleId).eq('status', 'lesson').limit(1)))[0]
+  if (!item) return { sources: [], validAsAt: null, minutes: null }
+  const uses = await rows('citations', db.from('content_source_uses').select('source_id, used_for').eq('article_id', articleId).limit(100))
+  const found = uses.length ? await rows('sources', db.from('content_sources').select('id, title, publisher, address, read_on').in('id', uses.map(u => u.source_id)).limit(100)) : []
+  const sources = uses.flatMap(u => {
+    const s = found.find(f => f.id === u.source_id)
+    return s && /^s[1-9][0-9]?$/.test(str(u.used_for)) ? [{ mark: str(u.used_for), title: str(s.title), publisher: str(s.publisher), address: str(s.address), readOn: str(s.read_on) }] : []
+  }).sort((a, b) => Number(a.mark.slice(1)) - Number(b.mark.slice(1)))
+  return { sources, validAsAt: str(item.valid_as_at) || null, minutes: num(item.read_time) || null }
+}
+
+/** The questions of one test, in the shape the question player reads; null when the course has no such test. */
+export async function readPlannedTest(slug: string, key: string): Promise<QuizBankData | null> {
+  if (!/^a[1-9][0-9]?$/.test(key)) return null
+  const live = await liveCourse(slug)
+  if (!live) return null
+  const db = getServerSupabase('publicRead')
+  const set = (await rows('test', db.from('question_sets').select('id, title').eq('course_id', live.id).eq('design_version', live.version).eq('item_key', key).limit(1)))[0]
+  if (!set) return null
+  const questions = await rows('questions', db.from('questions').select('id, type, question_text, option_a, option_b, option_c, option_d, correct_index, explanation, writing_model_answer, writing_explanation, case_id, difficulty, time_target_minutes').eq('set_id', set.id).order('question_order', { ascending: true }).limit(100))
+  const cases = await rows('exhibits', db.from('question_cases').select('case_id, title, exhibit_html').eq('set_id', set.id).limit(10))
+  if (questions.length === 0) return null
+  return {
+    title: str(set.title), showTimer: false, showMap: questions.length > 1, theme: 'light',
+    cases: cases.map(c => ({ caseId: str(c.case_id), title: str(c.title), exhibitHtml: str(c.exhibit_html) })),
+    quizQuestions: questions.map((q, i) => ({
+      id: `q${i + 1}`, type: q.type === 'writing' ? 'writing' as const : q.type === 'scenario' ? 'scenario' as const : 'multiple-choice' as const, questionText: str(q.question_text),
+      ...(q.type === 'writing' ? { writingModelAnswer: str(q.writing_model_answer), writingExplanation: str(q.writing_explanation) } : { options: texts([q.option_a, q.option_b, q.option_c, q.option_d]), correctIndex: typeof q.correct_index === 'number' ? q.correct_index : 0, explanation: str(q.explanation) }),
+      ...(str(q.case_id) ? { caseId: str(q.case_id) } : {}), ...(num(q.time_target_minutes) ? { timeTargetMinutes: num(q.time_target_minutes) } : {}),
+    })),
+  }
+}
+
+// Kept for an hour, as the course and its lessons are; the tag `courses` renews all of them when a course goes live or is taken back.
+const COURSE_KEY = ['public-planned-course'], LESSON_KEY = ['public-planned-lesson'], TEST_KEY = ['public-planned-test']
+const guardedCourse = guardCachedRead(COURSE_KEY, (slug: string) => unstable_cache(readPlannedCourse, COURSE_KEY, { revalidate: 3600, tags: ['courses', `course:${slug}`] })(slug))
+const guardedLesson = guardCachedRead(LESSON_KEY, (id: string) => unstable_cache(readPlannedLesson, LESSON_KEY, { revalidate: 3600, tags: ['courses'] })(id))
+const guardedTest = guardCachedRead(TEST_KEY, (slug: string, key: string) => unstable_cache(readPlannedTest, TEST_KEY, { revalidate: 3600, tags: ['courses', `course:${slug}`] })(slug, key))
+export const getPlannedCourse = cache((slug: string) => guardedCourse(slug))
+export const getPlannedLesson = cache((id: string) => guardedLesson(id))
+export const getPlannedTest = cache((slug: string, key: string) => guardedTest(slug, key))

@@ -1,0 +1,164 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+// Release B5: the public pages of a planned course. The database is a small table of rows; nothing is read from outside.
+const D = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, unknown>[]>, fail: '' }))
+vi.mock('react', async (original) => ({ ...(await original<typeof import('react')>()), cache: <T,>(fn: T): T => fn }))
+vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown) => fn, revalidateTag: vi.fn() }))
+vi.mock('next/headers', () => ({ headers: async () => ({ get: () => null }), cookies: async () => ({ get: () => undefined }) }))
+vi.mock('next/navigation', () => ({ notFound: vi.fn(() => { throw new Error('NOT_FOUND') }), permanentRedirect: vi.fn(), usePathname: () => '/', useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('@/lib/cache-guard', () => ({ guardCachedRead: (_: unknown, fn: unknown) => fn }))
+vi.mock('@/lib/supabase-server', () => {
+  const query = (table: string) => {
+    let rows = [...(D.tables[table] ?? [])]
+    const q = {
+      select: () => q, order: (f: string) => { rows.sort((a, b) => Number(a[f]) - Number(b[f])); return q }, limit: () => q,
+      eq: (f: string, v: unknown) => { rows = rows.filter(r => r[f] === v); return q },
+      in: (f: string, v: unknown[]) => { rows = rows.filter(r => v.includes(r[f])); return q },
+      single: async () => (rows[0] ? { data: rows[0], error: null, status: 200 } : { data: null, error: { code: 'PGRST116' }, status: 406 }),
+      then: (done: (r: unknown) => unknown) => Promise.resolve(D.fail === table ? { data: null, error: { code: '57014' }, status: 500 } : { data: rows, error: null, status: 200 }).then(done),
+    }
+    return q
+  }
+  return { getServerSupabase: () => ({ from: query }) }
+})
+
+import * as ReactModule from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { readPlannedCourse, readPlannedLesson, readPlannedTest } from './course-planned'
+import { plannedDay, plannedLessonHtml, timeCode, timeWords } from './course-planned-html'
+import { PLANNED_WORDING as W } from './course-planned-wording'
+;(globalThis as { React?: unknown }).React = ReactModule
+
+const design = {
+  audience: 'People who keep the books of a small firm.', prerequisites: ['Reading a bank statement'], outcomes: [{ id: 'o1', text: 'Record a sale on credit' }, { id: 'o2', text: 'Prepare a trial balance' }],
+  lessons: [{ id: 'l1', outcomes: ['o1'] }, { id: 'l2', outcomes: ['o2'] }, { id: 'l3', outcomes: [] }],
+  assessment: [{ id: 'a1', kind: 'quiz', title: 'First quiz', outcomes: ['o1'] }, { id: 'a2', kind: 'exercise', title: 'Write it up', outcomes: ['o1', 'o2'] }, { id: 'a3', kind: 'case', title: 'Never made', outcomes: ['o2'] }],
+}
+const lesson = (n: number) => ({ id: `L${n}`, course_id: 'C1', chapter_id: 'H1', slug: `books-l${n}`, title: `Lesson title ${n}`, lesson_order: n, lesson_key: `l${n}` })
+beforeEach(() => {
+  D.fail = ''
+  D.tables = {
+    courses: [{ id: 'C1', slug: 'books', title: 'Books of a Small Firm', description: 'Keep the books.', level: 'beginner', status: 'published', kind: 'planned', show_on_sites: ['ab'], canonical_owner: 'accountingbody', is_featured: false },
+      { id: 'C2', slug: 'draft-one', title: 'Draft', status: 'draft', kind: 'planned' }, { id: 'C3', slug: 'ordinary', title: 'Ordinary Course', description: 'As ever.', level: 'beginner', status: 'published', kind: null, show_on_sites: ['ab'], canonical_owner: 'accountingbody', is_featured: false }],
+    course_designs: [{ course_id: 'C1', state: 'approved', version: 2, design: { courseDesign: design } }, { course_id: 'C2', state: 'approved', version: 1, design: { courseDesign: design } }],
+    course_chapters: [{ id: 'H1', course_id: 'C1', chapter_title: 'The daily records', chapter_order: 1 }, { id: 'H3', course_id: 'C3', chapter_title: 'Old chapter', chapter_order: 1 }],
+    course_lessons: [lesson(1), lesson(2), lesson(3), { ...lesson(1), id: 'L9', course_id: 'C3', chapter_id: 'H3', slug: 'ordinary-l1', lesson_key: null }],
+    course_lesson_articles: [1, 2, 3].map(n => ({ lesson_id: `L${n}`, article_id: `A${n}`, article_order: 1 })).concat([{ lesson_id: 'L9', article_id: 'A9', article_order: 1 }]),
+    articles: [1, 2, 3].map(n => ({ id: `A${n}`, title: `Lesson title ${n}`, slug: `item-${n}`, status: 'lesson', read_time: 10, valid_as_at: '2026-11-30', excerpt: 'Short.',
+      content: '<h2>The teaching</h2>\n<p>A sale is recorded on the day [s1]. So is a refund [s2] and more [s7].</p>\n<table title="[s1]"></table>\n<h2>Sources used</h2>\n<p>[s1] What the model wrote.</p>' }))
+      .concat([{ id: 'A9', title: 'Study note', slug: 'study-note', status: 'published', read_time: 5, valid_as_at: '', excerpt: '', content: '<p>Old note [s1]</p>' }]),
+    content_source_uses: [{ source_id: 'S2', article_id: 'A1', used_for: 's2' }, { source_id: 'S1', article_id: 'A1', used_for: 's1' }, { source_id: 'S3', article_id: 'A1', used_for: 'a note' }],
+    content_sources: [{ id: 'S1', title: 'Record keeping', publisher: 'The Tax Office', address: 'https://example.org/records', read_on: '2026-12-01' }, { id: 'S2', title: 'A printed handbook', publisher: null, address: null, read_on: '2026-12-02' }, { id: 'S3', title: 'Hidden', publisher: null, address: null, read_on: '2026-12-02' }],
+    question_sets: [{ id: 'Q1', course_id: 'C1', design_version: 2, item_key: 'a1', title: 'First quiz' }, { id: 'Q2', course_id: 'C1', design_version: 2, item_key: 'a2', title: 'Write it up' }, { id: 'Q0', course_id: 'C1', design_version: 1, item_key: 'a3', title: 'An old one' }, { id: 'Q5', course_id: 'C2', design_version: 1, item_key: 'a1', title: 'Of a draft' }],
+    questions: [{ id: 'q2', set_id: 'Q1', question_order: 2, type: 'scenario', question_text: 'Second?', option_a: 'Yes', option_b: 'No', option_c: null, option_d: null, correct_index: 1, explanation: 'Because.', case_id: 'k1', time_target_minutes: 5 },
+      { id: 'q1', set_id: 'Q1', question_order: 1, type: 'multiple-choice', question_text: 'First?', option_a: 'A thing', option_b: 'Another', correct_index: 0, explanation: 'So.', time_target_minutes: 5 },
+      { id: 'q3', set_id: 'Q2', question_order: 1, type: 'writing', question_text: 'Write one line.\nAnd another.', writing_model_answer: 'Line one\nLine two', writing_explanation: 'Why.', time_target_minutes: 20 },
+      { id: 'q5', set_id: 'Q5', question_order: 1, type: 'multiple-choice', question_text: 'Hidden?', option_a: 'x', option_b: 'y', correct_index: 0 }],
+    question_cases: [{ set_id: 'Q1', case_id: 'k1', title: 'The shop', exhibit_html: '<p>Figures</p>' }],
+  }
+})
+type Page = (p: { params: Promise<Record<string, string>> }) => Promise<ReactModule.ReactElement>
+const show = async (page: unknown, params: Record<string, string>) => renderToStaticMarkup(await (page as Page)({ params: Promise.resolve(params) })).replace(/&#x27;/g, "'").replace(/&amp;/g, '&')
+
+describe('what a visitor may read of a planned course', () => {
+  it('its promise, its time and its tests, each test after the last lesson that serves it', async () => {
+    expect(await readPlannedCourse('books')).toEqual({
+      audience: design.audience, prerequisites: design.prerequisites, outcomes: ['Record a sale on credit', 'Prepare a trial balance'], minutes: 60,
+      items: [{ key: 'a1', kind: 'quiz', title: 'First quiz', questions: 2, after: 'books-l1' }, { key: 'a2', kind: 'exercise', title: 'Write it up', questions: 1, after: 'books-l2' }],
+    })
+  })
+  it('nothing of a draft, of an ordinary course, or at an address that is no course', async () => {
+    for (const slug of ['draft-one', 'ordinary', 'nowhere']) { expect(await readPlannedCourse(slug)).toBeNull(); expect(await readPlannedTest(slug, 'a1')).toBeNull() }
+    D.tables.articles[0].status = 'lesson-draft'
+    expect(await readPlannedLesson('A1')).toEqual({ sources: [], validAsAt: null, minutes: null })
+    expect(await readPlannedLesson('A9')).toEqual({ sources: [], validAsAt: null, minutes: null })
+  })
+  it('a test: its questions in order, a case beside its question; an item of an older design or a strange key is none', async () => {
+    const quiz = await readPlannedTest('books', 'a1')
+    expect(quiz?.quizQuestions.map(q => [q.id, q.type, q.questionText, q.options, q.correctIndex, q.caseId, q.timeTargetMinutes])).toEqual([['q1', 'multiple-choice', 'First?', ['A thing', 'Another'], 0, undefined, 5], ['q2', 'scenario', 'Second?', ['Yes', 'No'], 1, 'k1', 5]])
+    expect(quiz?.cases).toEqual([{ caseId: 'k1', title: 'The shop', exhibitHtml: '<p>Figures</p>' }])
+    expect((await readPlannedTest('books', 'a2'))?.quizQuestions[0]).toMatchObject({ type: 'writing', writingModelAnswer: 'Line one\nLine two', writingExplanation: 'Why.' })
+    expect(quiz).toMatchObject({ showTimer: false, showMap: true, theme: 'light' })
+    D.tables.questions.push({ id: 'q0', set_id: 'Q0', question_order: 1, type: 'multiple-choice', question_text: 'Of the old design?', option_a: 'x', option_b: 'y', correct_index: 0 })
+    for (const key of ['a3', 'a01', '__proto__', '']) expect(await readPlannedTest('books', key)).toBeNull()
+    // A strange address asks the database nothing.
+    D.fail = 'courses'; expect(await readPlannedTest('books', '../a1')).toBeNull()
+  })
+  it('a lesson\'s sources stand in the order of their marks', async () => {
+    D.tables.content_source_uses.unshift({ source_id: 'S3', article_id: 'A1', used_for: 's10' })
+    expect((await readPlannedLesson('A1')).sources.map(x => x.mark)).toEqual(['s1', 's2', 's10'])
+  })
+  it('a failed read is an error, never an empty course', async () => {
+    for (const table of ['courses', 'course_designs', 'course_lessons', 'question_sets', 'questions']) { D.fail = table; await expect(readPlannedCourse('books')).rejects.toThrow('could not be read (57014)') }
+    D.fail = 'content_sources'; await expect(readPlannedLesson('A1')).rejects.toThrow('sources could not be read')
+    D.fail = 'question_cases'; await expect(readPlannedTest('books', 'a1')).rejects.toThrow('exhibits could not be read')
+  })
+})
+
+describe('a lesson\'s text', () => {
+  const sources = [{ mark: 's1', title: 'T', publisher: '', address: '', readOn: '' }]
+  it('loses the written list of sources; a mark becomes a link to the kept source, or goes', () => {
+    const html = plannedLessonHtml('<p>A fact [s1], another [s2] and [s12].</p><a title="[s1]">x</a>\n<h2>Sources used</h2><p>[s1] said</p>', sources)
+    expect(html).toBe('<p>A fact<sup class="lesson-mark"><a href="#source-1" aria-label="Source 1">1</a></sup>, another and.</p><a title="[s1]">x</a>')
+  })
+  it('says a time and a day as people do', () => {
+    expect([0, 3, 41, 60, 61, 90, 151].map(timeWords)).toEqual(['', '5 minutes', '45 minutes', '1 hour', '1 hour 30 minutes', '1 hour 30 minutes', '3 hours'])
+    expect([0, 41, 60, 61, 151].map(timeCode)).toEqual(['', 'PT45M', 'PT1H', 'PT1H30M', 'PT3H'])
+    expect([plannedDay('2026-11-30'), plannedDay('2026-13-01'), plannedDay(null)]).toEqual(['30 November 2026', '', ''])
+  })
+})
+
+describe('the pages', () => {
+  it('the lesson: its text, its sources with their addresses, its day, the tests that follow; no study-note card and no untrue credit', async () => {
+    const { default: page } = await import('@/app/free-courses/[slug]/learn/[lessonSlug]/page')
+    const html = await show(page, { slug: 'books', lessonSlug: 'books-l1' })
+    expect(html).toContain('<a href="#source-1" aria-label="Source 1">1</a>')
+    expect(html).toMatch(/id="source-1"[\s\S]*?href="https:\/\/example\.org\/records" target="_blank" rel="noopener noreferrer"[\s\S]*?The Tax Office, read on 1 December 2026/)
+    expect(html).toMatch(/id="source-2"[\s\S]*?A printed handbook<\/span><span class="block text-slate-600">Read on 2 December 2026/)
+    expect(html).not.toContain('What the model wrote'); expect(html).not.toContain('Hidden'); expect(html).not.toContain('[s7]')
+    expect(html).toContain(W.asAt('30 November 2026')); expect(html).toContain('About 10 minutes')
+    expect(html).toContain('href="/free-courses/books/test/a1"'); expect(html).not.toContain('/test/a2')
+    expect(html).not.toContain('View original article'); expect(html).not.toContain('qualified accountants'); expect(html).toContain(W.made)
+    expect(await show(page, { slug: 'books', lessonSlug: 'books-l2' })).toContain('/test/a2')
+  })
+  it('an ordinary course\'s lesson stands as before', async () => {
+    const { default: page } = await import('@/app/free-courses/[slug]/learn/[lessonSlug]/page')
+    const html = await show(page, { slug: 'ordinary', lessonSlug: 'ordinary-l1' })
+    for (const x of ['View original article', 'Study Notes', 'Old note [s1]', 'Written and reviewed by qualified accountants']) expect(html).toContain(x)
+    for (const x of [W.made, W.sourcesTitle, W.testOffer, 'About 5']) expect(html).not.toContain(x)
+  })
+  it('the course: outcomes, who it is for, what is needed, its time and its tests; the label says what the page shows', async () => {
+    const { default: page } = await import('@/app/free-courses/[slug]/page')
+    const html = await show(page, { slug: 'books' })
+    for (const x of ['Record a sale on credit', design.audience, 'Reading a bank statement', 'About 1 hour', '/test/a1', '/test/a2', 'Quiz · 2 questions', 'Written exercise · 1 question', W.made]) expect(html).toContain(x)
+    expect(html).not.toContain('qualified accountants')
+    const label = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1])
+    expect(label).toMatchObject({ teaches: ['Record a sale on credit', 'Prepare a trial balance'], coursePrerequisites: ['Reading a bank statement'], offers: { category: 'Free', price: 0 }, hasCourseInstance: { courseMode: 'Online', courseWorkload: 'PT1H' } })
+    const old = await show(page, { slug: 'ordinary' })
+    expect(old).toContain('Written and reviewed by qualified accountants. Always free.')
+    for (const x of ['hasCourseInstance', 'offers', W.outcomesTitle, W.testsTitle, W.made]) expect(old).not.toContain(x)
+  })
+  it('the test: the question player, the way back, and search engines asked not to list it; anything else is not found', async () => {
+    const { default: page, generateMetadata } = await import('@/app/free-courses/[slug]/test/[item]/page')
+    const html = await show(page, { slug: 'books', item: 'a1' })
+    for (const x of ['First quiz', 'First?', W.testsHelp, 'href="/free-courses/books/learn/books-l1"', 'href="/free-courses/books"', '2 remaining']) expect(html).toContain(x)
+    expect(await generateMetadata({ params: Promise.resolve({ slug: 'books', item: 'a1' }) })).toMatchObject({ title: 'First quiz — Books of a Small Firm', robots: { index: false, follow: true }, alternates: { canonical: 'https://accountingbody.com/free-courses/books/test/a1' } })
+    for (const [slug, item] of [['books', 'a3'], ['books', 'x'], ['ordinary', 'a1'], ['draft-one', 'a1'], ['nowhere', 'a1']]) await expect(show(page, { slug, item })).rejects.toThrow('NOT_FOUND')
+    expect(await generateMetadata({ params: Promise.resolve({ slug: 'draft-one', item: 'a1' }) })).toEqual({ title: 'Test Not Found', robots: { index: false, follow: true } })
+    const exercise = await show(page, { slug: 'books', item: 'a2' })
+    expect(exercise).toContain('whitespace-pre-line text-navy-950">Write one line.\nAnd another.')
+  })
+  it('a set of written answers: lines stay lines, and nothing to submit or score', () => {
+    const player = readFileSync(join(process.cwd(), 'components/QuizBankRenderer.tsx'), 'utf8')
+    expect(player.split('whitespace-pre-line').length - 1).toBe(3)
+    expect(player).toContain("const nothingToMark = questions.every(qq => qq.type === 'writing')")
+    expect(player).toContain('allAnswered && !nothingToMark ? (')
+  })
+  it('says nothing the legal rules forbid: no promise of a qualification, and that it is education and not advice', () => {
+    const all = JSON.stringify(W) + W.asAt('x') + W.source('p', 'd')
+    expect(all).not.toMatch(/accredit|certif|qualif|guarantee|expert|official|endorse/i)
+    expect(W.made).toContain('Written with AI'); expect(W.made).toContain('not professional advice'); expect(W.made).toContain('signed off by a person')
+  })
+})

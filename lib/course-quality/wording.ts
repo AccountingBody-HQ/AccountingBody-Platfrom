@@ -33,6 +33,9 @@ export const QUALITY_WORDING = {
   signNeedsName: 'Write the name of the person who signs (2 to 120 characters). Nothing was signed.',
   signRefused: 'The course was not signed: a check is missing or old, or the course changed after this page was loaded. Reload the page to see what is open.',
   withdrawRefused: 'That sign-off is no longer in force. Nothing was changed. Reload the page.',
+  publishRefused: 'The course was not published: it is not signed off as it stands now, it changed after this page was loaded, or it is published already. Reload the page. If it shows a sign-off in force, take that back, sign again and publish.',
+  unpublishRefused: 'This course is not published, so there was nothing to take back. Reload the page.',
+  liveStands: 'This course is published, and a published course stands still. Nothing was started, saved or spent. Take the course back first (stage 7).',
 
   // ── The screen ─────────────────────────────────────────────────────────────
   stageTitle: '6. The quality review',
@@ -139,4 +142,19 @@ export const QUALITY_WORDING = {
   withdraw: 'Take the sign-off back',
   withdrawAsk: 'Take the sign-off back? The record of it stays; the course then counts as not signed.',
   withdrawn: 'The sign-off was taken back.',
+
+  // ── Stage 7 ──────────────────────────────────────────────────────────────
+  publishTitle: '7. Publish the course',
+  publishHelp: 'Publishing puts the course, its lessons and its tests on the public site, exactly as they were signed off. While it is published nothing of it can be changed; to change it, take it back first. Each lesson says that it was written with AI, checked against its sources and signed off by a person; the name of that person is not shown.',
+  publishWaits: 'It opens when the course is signed off as it stands (above).',
+  publishReady: 'The course is signed off and ready to be published.',
+  publish: 'Publish the course',
+  publishAsk: 'Publish this course now? Every visitor can read it from then on. You can take it back at any time.',
+  published: 'The course is published. The free courses list shows it within a minute or so.',
+  isLive: 'This course is published: visitors read it as it was signed off.',
+  seeIt: 'See it on the site',
+  opensTab: 'opens in a new tab',
+  unpublish: 'Take the course back',
+  unpublishAsk: 'Take this course back? Its pages leave the public site, and a visitor who follows a link to them finds nothing there. The sign-off stays.',
+  unpublished: 'The course was taken back. It is no longer on the public site, and it can be changed again.',
 } as const
