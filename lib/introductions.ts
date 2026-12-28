@@ -9,7 +9,7 @@ import { dayLabel, londonDay, realDay, recheckDay, verificationState } from './n
 export type YearlyState = 'none' | 'current' | 'due'
 type Text = unknown
 export interface IntroMember { id?: Text; status?: Text; firm_name?: Text; contact_name?: Text; contact_email?: Text; verified_on?: Text; confirmed_at?: Text; yearly_confirmed_on?: Text; platform?: Text }
-export interface IntroRequest { id?: Text; platform?: Text; name?: Text; email?: Text; phone?: Text; service_type?: Text; message?: Text; withdrawn_at?: Text; consent_read?: Text; consent_share?: Text; consent_at?: Text; consent_code?: Text }
+export interface IntroRequest { id?: Text; platform?: Text; name?: Text; email?: Text; phone?: Text; service_type?: Text; message?: Text; created_at?: Text; withdrawn_at?: Text; consent_read?: Text; consent_share?: Text; consent_at?: Text; consent_code?: Text }
 export interface IntroductionRow {
   id: string; request_id: string | null; member_id: string | null; platform: string; service_type: string
   customer_name: string; customer_email: string; member_name: string; member_email: string; passed: string
@@ -32,10 +32,11 @@ export const INTRO_WORDS = {
   member: 'Member', choose: 'Choose a member', accepted: 'Offer accepted in writing on', commission: 'Commission in the offer', standard: 'Standard: 10% for 12 months', other: 'Other, as written in the offer', none: 'None: their rules do not allow it', otherText: 'The commission, as written in the offer',
   writing: 'Both confirmations given in writing on', save: 'Record the introduction', saving: 'Saving…', failed: 'Saving failed. Nothing was changed. Try again.', noMembers: 'No member can be introduced for this service now.', readFailed: 'The introductions could not be read. Refresh the page.',
   withdraw: 'The customer withdrew', withdrawSure: 'Mark this request as withdrawn?', yes: 'Yes', no: 'No', undo: 'Not withdrawn after all',
+  withdrawnAfter: 'The customer withdrew after this was recorded. If no details were passed, strike it out; if they were, tell the customer who has them.',
   withdrawn: (day: string) => `Withdrawn on ${day}. Do not pass any details.`,
   line: (member: string, day: string) => `Introduced to ${member} on ${day}`,
   told: (day: string) => `The customer was told on ${day}.`, notTold: 'The customer has not been told who yet.', tell: 'The customer was told today',
-  copyMember: 'Copy the text for the member', copyCustomer: 'Copy the text for the customer', copied: 'Copied. Paste it into your e-mail.', copyFailed: 'Copying failed. Try again.', saved: 'Saved.', noService: 'Not named', newest: (n: number) => `Only the newest ${n.toLocaleString('en-GB')} are shown here; older ones stand in the database.`,
+  copyMember: 'Copy the text for the member', copyCustomer: 'Copy the text for the customer', copied: 'Copied. Paste it into your e-mail.', copyFailed: 'Copying failed. Try again.', saved: 'Saved.', noService: 'Not named', newest: (n: number) => `Only the newest ${n.toLocaleString('en-GB')} records are read here; an older one may stand in the database.`,
   strike: 'Recorded by mistake', strikeReason: 'What was wrong', strikeSave: 'Strike it out', struck: (day: string, why: string) => `Struck out on ${day}: ${why}`,
   listHeading: 'Introductions Made', listNone: 'No introduction recorded yet.', export: 'Export Introductions', kept: 'Kept for 6 years.',
   yearlyHeading: 'Yearly confirmation', yearlyNone: 'No confirmation of their qualifications on record.', yearlyOn: (day: string) => `Confirmed on ${day}`, yearlyDue: (day: string) => `Next one due ${day}`, yearlyMark: 'They confirmed in writing today',
@@ -54,9 +55,9 @@ export const INTRO_REFUSED = {
   recheck: 'The check of this member is more than 12 months old. Check them again first.',
   yearlyNone: 'This member has not confirmed their qualifications to us. Ask them in writing first.',
   yearlyDue: 'This member’s yearly confirmation is out of date. Ask them in writing first.',
-  offer: 'Enter the day the member accepted the offer in writing: not in the future, and at most 12 months ago.',
+  offer: 'Enter the day the member accepted the offer in writing: not before the request, not in the future, and at most 12 months ago.',
   commission: `Say the commission as the offer does, in at most ${COMMISSION_MAX} characters.`,
-  writing: 'Enter the day the customer gave both confirmations in writing: not in the future, and at most 24 months ago.',
+  writing: 'Enter the day the customer gave both confirmations in writing: not before the request, not in the future, and at most 24 months ago.',
   reason: `Say in ${REASON_MIN} to ${REASON_MAX} characters what was wrong.`,
 } as const
 
@@ -70,7 +71,8 @@ function monthsBefore(day: string, months: number): string {
 }
 /** The start of a day, never after this moment: in summer a London day begins an hour before the same day of the database's clock. */
 const startOf = (day: string, now: Date): string => { const start = new Date(`${day}T00:00:00Z`); return (start > now ? now : start).toISOString() }
-const pastDay = (v: unknown, today: string, months: number): string | null => { const day = realDay(text(v)); return day && day <= today && day >= monthsBefore(today, months) ? day : null }
+/** A day that is not in the future, not older than so many months and, where one is given, not before `first`. */
+const pastDay = (v: unknown, today: string, months: number, first: string | null): string | null => { const day = realDay(text(v)); return day && day <= today && day >= monthsBefore(today, months) && (!first || day >= first) ? day : null }
 
 /** The last day the member confirmed what our terms ask: when they joined through the confirmed form, or a later yearly word in writing. */
 export function yearlyDay(m: IntroMember): string | null {
@@ -107,12 +109,12 @@ export function introductionOf(payload: unknown, r: IntroRequest, m: IntroMember
   const p = (typeof payload === 'object' && payload !== null ? payload : {}) as Record<string, unknown>, today = londonDay(now), no = (error: string) => ({ ok: false as const, error })
   const stop = requestStop(r) ?? memberStop(m, today)
   if (stop) return no(stop)
-  const accepted = pastDay(p.offerAcceptedOn, today, 12)
+  const asked = dayOf(r.created_at), accepted = pastDay(p.offerAcceptedOn, today, 12, asked)
   if (!accepted) return no(INTRO_REFUSED.offer)
   const kind = p.commissionKind, other = oneLine(p.commission)
   if (kind !== 'standard' && kind !== 'other' && kind !== 'none') return no(INTRO_REFUSED.commission)
   if (kind === 'other' && (!other || other.length > COMMISSION_MAX)) return no(INTRO_REFUSED.commission)
-  const form = hasFormConsent(r), wrote = form ? null : pastDay(p.consentInWritingOn, today, 24)
+  const form = hasFormConsent(r), wrote = form ? null : pastDay(p.consentInWritingOn, today, 24, asked)
   if (!form && !wrote) return no(text(p.consentInWritingOn) ? INTRO_REFUSED.writing : INTRO_REFUSED.consent)
   return { ok: true, row: {
     request_id: String(r.id), member_id: String(m.id), platform: r.platform === 'et' ? 'et' : 'ab', service_type: oneLine(r.service_type).slice(0, SERVICE_MAX) || INTRO_WORDS.noService,

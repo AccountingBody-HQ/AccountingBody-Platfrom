@@ -149,7 +149,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
   } catch (err: any) {
-    console.error('admin/actions error:', err)
+    // The code alone: the database adds the whole refused row to its message, a person's name and address with it.
+    console.error('admin/actions error:', errorCode(err))
     reportServerError('admin record action failed', err, { area: 'admin' })
     return NextResponse.json({ error: err.message ?? 'Internal server error' }, { status: 500 })
   }

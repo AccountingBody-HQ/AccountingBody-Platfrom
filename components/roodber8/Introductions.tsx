@@ -57,6 +57,7 @@ export function IntroductionItem({ first, request, withdrawn = false }: { first:
       <p className="break-words" style={GREY}>{T.accepted} {dayLabel(row.offer_accepted_on)}. {consentLineOf(row)}.</p>
       {struck ? <p style={{ color: ADMIN_COLORS.warning }}>{T.struck(introDay(row.struck_at ?? ''), row.struck_reason ?? '')}</p> : (
         <>
+          {withdrawn && <p style={{ color: ADMIN_COLORS.warning }}>{T.withdrawnAfter}</p>}
           <p style={{ color: row.customer_told_on ? ADMIN_COLORS.textMuted : ADMIN_COLORS.warning }}>{row.customer_told_on ? T.told(dayLabel(row.customer_told_on)) : T.notTold}</p>
           <div className="flex items-center gap-2 flex-wrap mt-2">
             {request && !withdrawn && <CopyButton label={T.copyMember} of={`${row.member_name}, ${row.customer_name}`} make={() => textForMember(row, request)} />}
@@ -80,7 +81,7 @@ export function IntroductionItem({ first, request, withdrawn = false }: { first:
 
 export interface IntroChoice { id: string; name: string; stop: string | null }
 /** The introductions of one request: withdrawn or not, those made, and the form for the next. */
-export function RequestIntroductions({ request, choices, made, formConsent, failed }: { request: IntroRequest & { id: string }; choices: IntroChoice[]; made: IntroductionRow[]; formConsent: boolean; failed: boolean }) {
+export function RequestIntroductions({ request, choices, made, formConsent, failed, newest = '' }: { request: IntroRequest & { id: string }; choices: IntroChoice[]; made: IntroductionRow[]; formConsent: boolean; failed: boolean; newest?: string }) {
   const [withdrawn, setWithdrawn] = useState(typeof request.withdrawn_at === 'string' ? request.withdrawn_at : null)
   const [rows, setRows] = useState(made), [open, setOpen] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const [member, setMember] = useState(''), [accepted, setAccepted] = useState(''), [kind, setKind] = useState('standard'), [commission, setCommission] = useState(''), [wrote, setWrote] = useState('')
@@ -101,19 +102,18 @@ export function RequestIntroductions({ request, choices, made, formConsent, fail
       {failed && <p role="alert" className="text-xs mb-2" style={{ color: ADMIN_COLORS.warning }}>{T.readFailed}</p>}
       {withdrawn && <p className="text-xs font-semibold mb-2" style={{ color: ADMIN_COLORS.warning }}>{T.withdrawn(introDay(withdrawn))}</p>}
       {rows.length > 0 && <ul className="flex flex-col gap-2 mb-2">{rows.map(r => <IntroductionItem key={r.id} first={r} request={request} withdrawn={withdrawn !== null} />)}</ul>}
-      {!failed && (
-        <div className="flex items-center gap-2 flex-wrap">
-          {withdrawn ? <button type="button" className={BUTTON} style={QUIET} disabled={busy} onClick={() => void run('withdraw_undo', {}, () => setWithdrawn(null))}>{T.undo}</button> : (
-            <>
-              <button type="button" className={BUTTON} style={GOLD} aria-expanded={open} onClick={() => setOpen(o => !o)}>{T.record}</button>
-              {sure ? <span className="inline-flex items-center gap-2 text-xs" style={{ color: ADMIN_COLORS.warning }}>{T.withdrawSure}
-                <button type="button" className={BUTTON} style={QUIET} disabled={busy} onClick={() => void run('withdraw', {}, b => { setWithdrawn(String(b.withdrawn_at)); setSure(false); setOpen(false) })}>{T.yes}</button>
-                <button type="button" className={BUTTON} style={QUIET} onClick={() => setSure(false)}>{T.no}</button></span>
-                : <button type="button" className={BUTTON} style={QUIET} onClick={() => setSure(true)}>{T.withdraw}</button>}
-            </>
-          )}
-        </div>
-      )}
+      {newest && <p className="text-xs mb-2" style={{ color: ADMIN_COLORS.warning }}>{newest}</p>}
+      <div className="flex items-center gap-2 flex-wrap">
+        {withdrawn ? <button type="button" className={BUTTON} style={QUIET} disabled={busy} onClick={() => void run('withdraw_undo', {}, () => setWithdrawn(null))}>{T.undo}</button> : (
+          <>
+            {!failed && <button type="button" className={BUTTON} style={GOLD} aria-expanded={open} onClick={() => setOpen(o => !o)}>{T.record}</button>}
+            {sure ? <span className="inline-flex items-center gap-2 text-xs" style={{ color: ADMIN_COLORS.warning }}>{T.withdrawSure}
+              <button type="button" className={BUTTON} style={QUIET} disabled={busy} onClick={() => void run('withdraw', {}, b => { setWithdrawn(String(b.withdrawn_at)); setSure(false); setOpen(false) })}>{T.yes}</button>
+              <button type="button" className={BUTTON} style={QUIET} onClick={() => setSure(false)}>{T.no}</button></span>
+              : <button type="button" className={BUTTON} style={QUIET} onClick={() => setSure(true)}>{T.withdraw}</button>}
+          </>
+        )}
+      </div>
       {open && !withdrawn && (
         <div className="mt-2 rounded-xl p-3" style={{ border: '1px solid ' + ADMIN_COLORS.borderLight, color: ADMIN_COLORS.textMuted }}>
           <p className="text-xs mb-3" style={GREY}>{T.help}</p>
@@ -141,13 +141,14 @@ export function RequestIntroductions({ request, choices, made, formConsent, fail
 
 /** An approved member's yearly word, under their verification. */
 export function YearlyConfirmation({ id, confirmedAt, first }: { id: string; confirmedAt?: string | null; first?: string | null }) {
-  const [on, setOn] = useState(first ?? null), [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const [on, setOn] = useState(first ?? null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [said, setSaid] = useState('')
+  useEffect(() => { setOn(first ?? null) }, [first])
   const row = { confirmed_at: confirmedAt, yearly_confirmed_on: on }, day = yearlyDay(row), state = yearlyState(row, londonDay()), due = day ? recheckDay(day) : null
   const mark = async () => {
     if (busy) return
     setBusy(true); setError('')
     const done = await step('firms_applications', id, 'yearly_confirmed')
-    if (done.ok) setOn(String(done.body.yearly_confirmed_on)); else setError(done.error)
+    if (done.ok) { setOn(String(done.body.yearly_confirmed_on)); setSaid(T.saved) } else setError(done.error)
     setBusy(false)
   }
   return (
@@ -156,6 +157,7 @@ export function YearlyConfirmation({ id, confirmedAt, first }: { id: string; con
       <p className="text-sm" style={{ color: ADMIN_COLORS.text }}>{day ? T.yearlyOn(dayLabel(day)) : T.yearlyNone}</p>
       {due && <p className="text-xs" style={{ color: state === 'due' ? ADMIN_COLORS.warning : ADMIN_COLORS.textMuted }}>{T.yearlyDue(dayLabel(due))}</p>}
       <button type="button" className={BUTTON + ' mt-2'} style={GOLD} disabled={busy} onClick={() => void mark()}>{busy ? T.saving : T.yearlyMark}</button>
+      <p role="status" className="text-xs mt-1" style={GREY}>{said}</p>
       {error && <p role="alert" className="text-xs mt-2" style={{ color: ADMIN_COLORS.danger }}>{error}</p>}
     </div>
   )

@@ -79,6 +79,8 @@ const screens: Screen[] = [
   { path: 'app/freelancing-pathways/FreelancingPathwaysClient.tsx', routes: ['/api/recruitment/job-seeker-apply'] },
   { path: 'app/jobs/find-work/FindWorkClient.tsx', routes: ['/api/recruitment/job-seeker-apply'] },
   { path: 'app/jobs/hire-talent/HireTalentClient.tsx', routes: ['/api/recruitment/employer-brief'] },
+  { path: 'app/jobs/find-work/manage/FindWorkManageClient.tsx', routes: ['/api/recruitment/update-candidate'] },
+  { path: 'app/jobs/hire-talent/manage/HireTalentManageClient.tsx', routes: ['/api/recruitment/update-employer'] },
 ]
 
 const rendersWidget = (text: string) => text.includes('<PersonCheck ') || text.includes('turnstile.render(')
@@ -113,6 +115,7 @@ describe.each(screens)('$path', ({ path, routes }) => {
 
 describe('person check script', () => {
   const touched = [
+    ...screens.map(({ path }) => path).filter((path) => source(path).includes('<PersonCheck ')),
     'components/PersonCheck.tsx',
     'app/firms-freelancers/join/page.tsx',
     'app/get-help/_service-page-client.tsx',
@@ -129,6 +132,14 @@ describe('person check script', () => {
   it.each(touched)('is not loaded again by %s', (path) => {
     expect(source(path)).not.toContain('turnstile/v0/api.js')
   })
+})
+
+// A widget made by hand on a page kept its number after the form was sent and never came back for a second enquiry, and two forms
+// never renewed a used check: every form but these three (which wait for the script in their own way) uses the shared component.
+it('only the contact form and the two newsletter forms make the widget themselves', () => {
+  const byHand = screens.map(({ path }) => path).filter((path) => source(path).includes('turnstile.render('))
+  expect(byHand).toEqual(['app/contact/ContactForm.tsx', 'components/EmailSignupForm.tsx', 'components/layout/Footer.tsx'])
+  expect(screens.filter(({ path }) => /cf-turnstile-response"\]/.test(source(path))).map(({ path }) => path)).toEqual(['components/EmailSignupForm.tsx'])
 })
 
 describe('person check widget', () => {

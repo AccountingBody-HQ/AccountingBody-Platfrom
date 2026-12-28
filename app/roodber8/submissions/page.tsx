@@ -114,7 +114,7 @@ export default async function SubmissionsPage({
   const introCsvContent = 'introduced_at,platform,service,customer_name,customer_email,member_name,member_email,passed,commission,offer_accepted_on,consent,customer_told_on,struck_at,struck_reason\n' + introductions.rows.map(r => [
     r.introduced_at, r.platform, r.service_type, r.customer_name, r.customer_email, r.member_name, r.member_email, r.passed, r.commission, r.offer_accepted_on, consentLineOf(r), r.customer_told_on ?? '', r.struck_at ?? '', r.struck_reason ?? '',
   ].map(csvCell).join(',')).join('\n')
-  const lineOf = (r: any): IntroRequest & { id: string } => ({ id: r.id, platform: r.platform, name: r.name, email: r.email, phone: r.phone, service_type: r.service_type, message: r.message, withdrawn_at: r.withdrawn_at, consent_read: r.consent_read, consent_share: r.consent_share, consent_at: r.consent_at, consent_code: r.consent_code })
+  const lineOf = (r: any): IntroRequest & { id: string } => ({ id: r.id, platform: r.platform, name: r.name, email: r.email, phone: r.phone, service_type: r.service_type, message: r.message, created_at: r.created_at, withdrawn_at: r.withdrawn_at, consent_read: r.consent_read, consent_share: r.consent_share, consent_at: r.consent_at, consent_code: r.consent_code })
 
   return (
     <div className="p-4 sm:p-8">
@@ -266,7 +266,7 @@ export default async function SubmissionsPage({
                       {/* IR-1: withdrawn or not, the introductions made, and the next one */}
                       {!isOwnService(item.service_type) && (
                         <RequestIntroductions request={lineOf(item)} choices={network.failed ? [] : choicesFor(item.service_type, network.members, today)}
-                          made={introductions.rows.filter(r => r.request_id === item.id)} formConsent={hasFormConsent(item)} failed={network.failed || introductions.failed} />
+                          made={introductions.rows.filter(r => r.request_id === item.id)} formConsent={hasFormConsent(item)} failed={network.failed || introductions.failed} newest={introductions.rows.length === INTRO_LIMIT ? INTRO_WORDS.newest(INTRO_LIMIT) : ''} />
                       )}
                       <NotesField id={item.id} table="help_requests" initialNotes={item.notes} />
                     </div>

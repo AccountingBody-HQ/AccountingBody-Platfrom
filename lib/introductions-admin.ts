@@ -1,5 +1,5 @@
 // The admin's six steps on an introduction (IR-1), called by the admin's one actions route after the sign-in check. The rules are
-// in lib/introductions.ts and, once more, in the table itself (migration 0072). Logs and answers carry no name and no address.
+// in lib/introductions.ts; the table (migration 0072) holds the shape of a record, not who may be introduced. Nothing is logged here.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { INTRO_REFUSED, INTRO_WORDS, introductionOf, strikeReason, type IntroMember, type IntroRequest } from './introductions'
 import { VERIFICATION_WORDS, londonDay } from './network-verification'
@@ -13,7 +13,7 @@ export const isIntroAction = (table: string, action: string): boolean => Object.
 
 type Answer = { status: number; body: Record<string, unknown> }
 const no = (status: number, error: string): Answer => ({ status, body: { error } })
-const REQUEST = 'id, platform, name, email, phone, service_type, message, withdrawn_at, consent_read, consent_share, consent_at, consent_code'
+const REQUEST = 'id, platform, name, email, phone, service_type, message, created_at, withdrawn_at, consent_read, consent_share, consent_at, consent_code'
 const MEMBER = 'id, status, firm_name, contact_name, contact_email, verified_on, confirmed_at, yearly_confirmed_on'
 
 /** One row changed, or none; a failed write is thrown for the route's own answer. */
@@ -26,7 +26,9 @@ async function changed(query: PromiseLike<{ data: unknown; error: unknown }>): P
 export async function handleIntroAction(db: SupabaseClient, table: string, action: string, id: string, payload: unknown, now: Date = new Date()): Promise<Answer> {
   const p = (typeof payload === 'object' && payload !== null ? payload : {}) as Record<string, unknown>
   if (action === 'withdraw' || action === 'withdraw_undo') {
-    const row = await changed(db.from(table).update({ withdrawn_at: action === 'withdraw' ? now.toISOString() : null }).eq('id', id).select('id, withdrawn_at'))
+    // The first day stands: a second press, from another tab, finds it and changes nothing.
+    const write = action === 'withdraw' ? db.from(table).update({ withdrawn_at: now.toISOString() }).eq('id', id).is('withdrawn_at', null) : db.from(table).update({ withdrawn_at: null }).eq('id', id)
+    const row = await changed(write.select('id, withdrawn_at')) ?? (action === 'withdraw' ? await changed(db.from(table).select('id, withdrawn_at').eq('id', id)) : null)
     return row ? { status: 200, body: { success: true, withdrawn_at: row.withdrawn_at } } : no(404, INTRO_WORDS.notFound)
   }
   if (action === 'yearly_confirmed') {

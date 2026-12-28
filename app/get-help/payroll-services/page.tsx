@@ -1,7 +1,7 @@
 'use client'
 import { useState, useRef } from 'react'
 import { useFormIds, useFocusOnShow } from '@/lib/form-a11y'
-import Script from 'next/script'
+import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import PrivacyNote from '@/components/PrivacyNote'
 
 const countries = [
@@ -53,38 +53,40 @@ export default function PayrollServicesPage() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const ids = useFormIds()
   const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success')
-  const turnstileWidgetId = useRef<string | null>(null)
+  const personCheck = useRef<PersonCheckHandle>(null)
+  const [personCheckToken, setPersonCheckToken] = useState('')
+  const [serverSentence, setServerSentence] = useState('')
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (form._h) return
+    setServerSentence('')
     setStatus('loading')
     try {
       const res = await fetch('/api/help-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, 'cf-turnstile-response': (document.querySelector('[name="cf-turnstile-response"]') as HTMLInputElement)?.value ?? '', service_type: 'Payroll Services' }),
+        body: JSON.stringify({ ...form, 'cf-turnstile-response': personCheckToken, service_type: 'Payroll Services' }),
       })
       if (res.ok) {
         setStatus('success')
-        if (turnstileWidgetId.current) window.turnstile?.reset(turnstileWidgetId.current)
+        setForm(sent => ({ ...sent, message: '' }))
+        personCheck.current?.reset()
       } else {
+        const answer = await res.json().catch(() => null)
+        if (answer && typeof answer.error === 'string') setServerSentence(answer.error)
         setStatus('error')
-        if (turnstileWidgetId.current) window.turnstile?.reset(turnstileWidgetId.current)
+        personCheck.current?.reset()
       }
     } catch {
       setStatus('error')
-      if (turnstileWidgetId.current) window.turnstile?.reset(turnstileWidgetId.current)
+      personCheck.current?.reset()
     }
   }
 
 
   return (
     <>
-      <Script
-        src="https://challenges.cloudflare.com/turnstile/v0/api.js"
-        strategy="afterInteractive"
-      />
       <div className="min-h-screen bg-[#F7F8F4]">
 
       {/* HERO */}
@@ -344,22 +346,13 @@ export default function PayrollServicesPage() {
                     placeholder="Please describe your business, the number of employees in Ethiopia, whether you need payroll or Employer of Record, and any current issues or deadlines..." />
                 </div>
                 {status === 'error' && (
-                  <p role="alert" className="text-red-600 text-sm">Something went wrong. Please try again or use WhatsApp to reach us directly.</p>
+                  <p role="alert" className="text-red-600 text-sm">{serverSentence || 'Something went wrong. Please try again or use WhatsApp to reach us directly.'}</p>
                 )}
                 <button type="submit" disabled={status === 'loading'}
                   className="w-full h-[52px] rounded-xl bg-[#1A4731] text-white font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50">
                   {status === 'loading' ? 'Submitting...' : 'Submit Enquiry →'}
                 </button>
-                {/* Turnstile invisible widget */}
-                <div
-                  ref={(el) => {
-                    if (el && window.turnstile && !turnstileWidgetId.current) {
-                      turnstileWidgetId.current = window.turnstile.render(el, {
-                        sitekey: (typeof document !== 'undefined' && document.cookie.includes('x-et-platform=ethiotax')) ? (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '') : (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY_AB ?? ''),
-                      })
-                    }
-                  }}
-                />
+                <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax />
                 <input type="text" value={form._h} onChange={e => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-500 text-center">
                   We aim to reply within one working day. No work starts without a signed agreement.

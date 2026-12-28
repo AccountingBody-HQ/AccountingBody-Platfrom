@@ -148,11 +148,11 @@ describe('IR-1: introductions on the submissions page', () => {
   it('once the customer withdrew, the text with their details is not offered any more', async () => {
     const r1 = requests[0] as (typeof requests)[0] & { withdrawn_at?: string }; r1.withdrawn_at = '2026-12-20T15:00:00Z'
     const out = await html('submissions', { platform: 'et' }); delete r1.withdrawn_at
-    expect(card(out, 'r1')).toContain('Withdrawn on 20 Dec 2026. Do not pass any details.'); expect(card(out, 'r1')).not.toContain(I.copyMember); expect(card(out, 'r1')).toContain(I.copyCustomer); expect(card(out, 'r1')).not.toContain(I.record)
+    expect(card(out, 'r1')).toContain('Withdrawn on 20 Dec 2026. Do not pass any details.'); expect(card(out, 'r1')).not.toContain(I.copyMember); expect(card(out, 'r1')).toContain(I.copyCustomer); expect(card(out, 'r1')).toContain(I.withdrawnAfter); expect(card(out, 'r1')).not.toContain(I.record)
   })
   it('a failed read is said, and nothing can be recorded then', async () => {
     net.failIntroductions = true; const out = await html('submissions', { platform: 'et' })
-    expect(card(out, 'r1')).toContain(I.readFailed); expect(card(out, 'r1')).not.toContain(I.record); expect(out).not.toContain(I.listNone); expect(out).not.toContain('database detail')
+    expect(card(out, 'r1')).toContain(I.readFailed); expect(card(out, 'r1')).not.toContain(I.record); expect(card(out, 'r1')).toContain(I.withdraw); expect(out).not.toContain(I.listNone); expect(out).not.toContain('database detail')
   })
 })
 
