@@ -1,6 +1,6 @@
 // /news/<slug> — one news item (release D1b; Accounting Body only). A withdrawn item keeps its address, its title and the
 // reason, and is kept out of search engines. Unknown or a draft → not found. A failed read is an error page. No device
-// storage, no personal data; sources open with rel="noopener noreferrer".
+// storage, nothing of a visitor is read; sources open with rel="noopener noreferrer".
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { NewsBody, NewsList } from '@/components/news/News'

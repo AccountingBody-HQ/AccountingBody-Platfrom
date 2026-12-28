@@ -2,7 +2,8 @@
 // has no browser rights), kept for an hour behind the cache guard (tag 'news', refreshed by every save of the News
 // desk that a visitor sees). Three reads: whether there is an item (every page of the site asks), the list without its texts,
 // and one item whole. It asks only for the columns a visitor may see: never the brief, the passages, the check or the name of the person
-// who signed. A failed read is never kept, and the caller is told that it failed. No device storage, no personal data.
+// who signed. A failed read is never kept, and the caller is told that it failed. No device storage, nothing of a visitor is read;
+// an item may name persons of public life, with their role.
 import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { guardCachedRead } from '@/lib/cache-guard'
