@@ -1,7 +1,7 @@
 // MV-1: the video tab sends exactly the bodies the server reads, and copies a
 // production prompt only for the script that was checked and is still in the box.
 import { describe, expect, it } from 'vitest'
-import { canMakeProduction, canMakeVideo, videoBodies, videoChoicesOf } from './video-view'
+import { canMakeProduction, canMakeVideo, hasProduction, narrationFor, playersOf, videoBodies, videoChoicesOf } from './video-view'
 import type { NoteInfo } from './view'
 
 const NOTE: NoteInfo = {
@@ -35,5 +35,17 @@ describe('the video bodies', () => {
     expect(canMakeProduction({ busy: true, answer: 'A', ready: true, checked })).toBe(false)
     expect(canMakeProduction({ busy: false, answer: 'A', ready: false, checked })).toBe(false)
     expect(canMakeProduction({ busy: false, answer: 'A', ready: true, checked: null })).toBe(false)
+  })
+})
+
+describe('what an episode is, and is not (C4)', () => {
+  it('its talk is never offered as the words of the note’s video, and it has no production prompt', () => {
+    const scenes = [{ narration: ['One.', 'Two.'] }, { narration: ['Three.'] }]
+    expect([narrationFor('standard', scenes), narrationFor('upright', scenes), narrationFor('episode', scenes), narrationFor('short', undefined)]).toEqual(['One. Two.\n\nThree.', 'One. Two.\n\nThree.', '', ''])
+    expect((['short', 'standard', 'deep', 'upright', 'episode'] as const).map(hasProduction)).toEqual([true, true, true, false, false])
+  })
+  it('the film is played where there is one, else the sound', () => {
+    const film = { kind: 'video', id: 1 }, sound = { kind: 'sound', id: 2 }, cover = { kind: 'cover', id: 3 }
+    expect([playersOf([sound, film, cover]), playersOf([cover, sound]), playersOf([cover])]).toEqual([{ film }, { sound }, {}])
   })
 })

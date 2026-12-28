@@ -62,7 +62,7 @@ import { UPGRADE_COLUMNS, upgradeBrief, upgradeUpdateOf } from './upgrade'
 import { buildPlan, moduleTitleOf, searchPlan, searchWords } from './plan'
 import { publishPayloadOf, type Door } from './publish'
 import { orderVideo } from './video-line'
-import { parseVideoChoices, parseVoice, makerFile, productionPrompt, videoBrief, videoPreview } from './video'
+import { parseVideoChoices, parseVoice, episodeFile, episodePreview, makerFile, type VideoKind, productionPrompt, videoBrief, videoPreview } from './video'
 import { NO_MODULE_LABEL, WORDING } from './wording'
 
 export const MAX_BODY_CHARS = 2000000
@@ -905,7 +905,7 @@ export async function handlePublishUpgrade(req: NextRequest): Promise<NextRespon
 // ── Video and podcast (MV-1, D419) ───────────────────────────────────────────
 
 /** The note (read again from the database), the choices checked, and the lesson-script prompt written from the note. */
-async function prepareVideo(body: Body): Promise<{ note: StudyNote; compiled: CompiledPrompt; videoLength: VideoLength; subjects: Subject[] }> {
+async function prepareVideo(body: Body): Promise<{ note: StudyNote; compiled: CompiledPrompt; videoLength: VideoKind; subjects: Subject[] }> {
   const choices = parseVideoChoices(body, await levelSubjects(body.level))
   if (!choices) throw bad()
   const note = await noteFor(body.noteId)
@@ -925,10 +925,10 @@ async function checkVideo(body: Body): Promise<NextResponse> {
   const answer = answerText(body.answer)
   const { compiled } = await prepareVideo(body)
   const card = runGate(answer, compiled)
-  const output = card.output && 'script' in card.output ? card.output : null
+  const output = card.output && ('script' in card.output || 'episode' in card.output) ? card.output : null
   return reply({
     card: cardView(card, card.ok && output !== null, []),
-    preview: output ? videoPreview(output) : null,
+    preview: output ? ('episode' in output ? episodePreview(output) : videoPreview(output)) : null,
     ready: card.ok && output !== null,
   })
 }
@@ -948,10 +948,11 @@ async function production(body: Body, mode: 'production' | 'maker' | 'order'): P
   const { note, compiled, videoLength, subjects } = await prepareVideo(body)
   const card = runGate(answer, compiled)
   const output = card.output
-  if (!card.ok || !output || !('script' in output)) throw new Refusal(400, WORDING.notReady)
+  if (!card.ok || !output || !('script' in output || 'episode' in output)) throw new Refusal(400, WORDING.notReady)
   if (mode !== 'production') {
-    const file = makerFile(output, note, voice, videoLength, subjects)
+    const file = 'episode' in output ? episodeFile(output, note, voice) : makerFile(output, note, voice, videoLength as VideoLength, subjects)
     return mode === 'maker' ? reply(file) : await orderVideo(file) as NextResponse
   }
-  return reply({ text: productionPrompt(output, note, voice, videoLength, subjects) })
+  if (!('script' in output)) throw bad()
+  return reply({ text: productionPrompt(output, note, voice, videoLength as VideoLength, subjects) })
 }

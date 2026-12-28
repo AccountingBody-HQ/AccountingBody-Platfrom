@@ -22,12 +22,12 @@ const UPLOAD_FIELDS = ['thumbnailText', 'description', 'tags', 'scenes']
 const SCENE_FIELDS = ['id', 'purpose', 'layout', 'kicker', 'heading', 'subheading', 'elements', 'narration']
 const ELEMENT_FIELDS = ['cue', 'type', 'title', 'text']
 /** Things a voice cannot read as written (MV-1 rule: numbers and symbols are written as spoken). */
-const DIGIT = /[0-9]/
-const SYMBOL = /[£$€%&/@#+=]/
-const MARKS = /[*<>]/
+export const DIGIT = /[0-9]/
+export const SYMBOL = /[£$€%&/@#+=]/
+export const MARKS = /[*<>]/
 /** A dotted abbreviation (E.U., I.F.R.S., e.g.): the voice reads each dot as the end of a sentence (MV-1b). */
-const DOTTED = /\b(?:[A-Za-z]\.){2,}/
-const LINK = /https?:\/\/|www\./i
+export const DOTTED = /\b(?:[A-Za-z]\.){2,}/
+export const LINK = /https?:\/\/|www\./i
 /** Lines that only make sense with a picture; the same audio is a podcast episode. */
 export const VISUAL_PHRASES = ['as you can see', 'on screen', 'on the screen', 'shown here', 'this slide', 'in this video']
 

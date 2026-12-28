@@ -27,6 +27,7 @@ import {
   type VideoAnswer,
   type VideoLengthId,
   type VoiceId,
+  hasProduction, narrationFor,
 } from './video-view'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'production' | 'ordering'
@@ -293,7 +294,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
         return
       }
       setOrdered(true)
-      void made.look()
+      // GitHub lists a new run a few seconds after the order.
+      window.setTimeout(() => void made.look(), 6000)
     } catch {
       setOrderError(WORDING.lineNotReached)
     } finally {
@@ -434,8 +436,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
               <p className="text-xs mb-3" style={C.muted}>{WORDING.scriptSummary(result.preview.scenes.length, result.preview.minutes)}</p>
               <h3 className={`${HEADING} mb-1`}>{WORDING.videoTitleLabel}</h3>
               <p className="text-sm text-white mb-3">{result.preview.title}</p>
-              <h3 className={`${HEADING} mb-1`}>{WORDING.thumbnailLabel}</h3>
-              <p className="text-sm text-white mb-3">{result.preview.thumbnailText}</p>
+              {result.preview.thumbnailText !== '' && <h3 className={`${HEADING} mb-1`}>{WORDING.thumbnailLabel}</h3>}
+              {result.preview.thumbnailText !== '' && <p className="text-sm text-white mb-3">{result.preview.thumbnailText}</p>}
               <h3 className={`${HEADING} mb-1`}>{WORDING.descriptionLabel}</h3>
               <p className="text-xs text-white mb-3 whitespace-pre-line">{result.preview.description}</p>
               <h3 className={`${HEADING} mb-1`}>{WORDING.tagsLabel}</h3>
@@ -466,7 +468,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
                       </ol>
                     </li>
                   ))}
-                  <li className="text-xs" style={C.muted}>{videoLength === 'upright' ? WORDING.endCardUpright : WORDING.endCardNote}</li>
+                  <li className="text-xs" style={C.muted}>{videoLength === 'episode' ? WORDING.endCardEpisode : videoLength === 'upright' ? WORDING.endCardUpright : WORDING.endCardNote}</li>
                 </ol>
               )}
             </>
@@ -487,7 +489,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
               onChange={e => { setVoice(e.target.value as VoiceId); dropMade() }}>
               {WORDING.videoVoiceOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
-            <p id="cs-v-voice-help" className="text-xs mt-1" style={C.muted}>{WORDING.voiceHelp}</p>
+            <p id="cs-v-voice-help" className="text-xs mt-1" style={C.muted}>{videoLength === 'episode' ? WORDING.voiceHelpEpisode : WORDING.voiceHelp}</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             {made.line?.on && (
@@ -501,7 +503,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
           </div>
           <p role="status" className="text-xs mt-2" style={C.successText}>{ordered ? WORDING.ordered : saved ? WORDING.makerSaved : ''}</p>
           {orderError && <p role="alert" className="rounded-xl p-3 mt-3 text-xs" style={C.danger}>{orderError}</p>}
-          {videoLength !== 'upright' && (
+          {hasProduction(videoLength) && (
             <>
               <h3 className={`${HEADING} mt-4 mb-1`}>{WORDING.productionTitle}</h3>
               <p className={HELP} style={C.muted}>{WORDING.productionHelp}</p>
@@ -522,7 +524,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
         </div>
       )}
 
-      {note && usable && <VideoRecord key={note.contentId} apiBase={apiBase} noteId={note.contentId} script={(result?.preview?.scenes ?? []).map(s => s.narration.join(' ')).join('\n\n')} onHeld={setRecordHeld} ask={ask} askAct={askAct ?? (run => run())} />}
+      {note && usable && <VideoRecord key={note.contentId} apiBase={apiBase} noteId={note.contentId} script={narrationFor(videoLength, result?.preview?.scenes)} onHeld={setRecordHeld} ask={ask} askAct={askAct ?? (run => run())} />}
 
       <VideoLine apiBase={apiBase} state={made} />
     </>

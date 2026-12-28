@@ -217,6 +217,9 @@ describe('a short for phones (C3)', () => {
   }, UP)
   it('has its own prompt: a hook, one idea, sixty seconds; no welcome, no recap, no quick check of a lesson', () => {
     expect(UP.text).toContain('3 to 5 scenes, at most sixty seconds with its end card. The narration has 50 to 100 words in total')
+    // The template a model reads last offers nothing that the gate refuses, and the task speaks of a short.
+    for (const has of ['"subheading": "",', 'for one video held upright', 'two to six words are usual', 'does no line repeat the text of an element word for word?']) expect([has, UP.text.includes(has), mustCompile(LESSON_SCRIPT_BRIEF).text.includes(has)]).toEqual([has, true, false])
+    for (const not of ['or an empty text', 'also a podcast episode', 'Teach the source note as a spoken lesson']) expect([not, UP.text.includes(not), mustCompile(LESSON_SCRIPT_BRIEF).text.includes(not)]).toEqual([not, false, true])
     for (const has of ['This is a SHORT for phones', 'Scene 1 is the hook', 'at most 12 words', 'At most 4 elements in a scene', 'no scene is a recap; no scene has a subheading; no scene has more than 4 elements', 'The description is 30 to 120 words with no links', 'does the last line hold what is worth remembering?', '<30 to 120 words of plain sentences']) expect([has, UP.text.includes(has)]).toEqual([has, true])
     for (const not of ['a brief welcome', 'Just before the recap', "Give every scene a teacher's shape", 'episode title', 'a full natural sentence around it', 'the last scene is the recap', 'at least one scene is a worked example', '120 to 300 words', 'say "in this lesson"', 'at most 8 elements in a scene', 'end with a one-line takeaway?', 'example, check, recap', "Let's recap"]) expect([not, UP.text.includes(not), SCRIPT.text.includes(not)]).toEqual([not, false, true])
     // The rules of the voice are the same for every length.

@@ -190,8 +190,8 @@ const NEW: Record<string, string> = {
   tabVideo: 'Video and podcast',
   videoHelp: "Type the study note's ID (AB-ART-…), its address, or a few words of its title. The lesson is written from this note only, as one video that is also a podcast episode; a short for phones is a video only.",
   videoEthioTaxParked: 'Videos for EthioTax notes are not made yet. Choose an Accounting Body note.',
-  videoLengthLabel: 'Length',
-  videoLengthHelp: 'How long the video will be. A short for phones shows its spoken words on the screen and is no podcast episode.',
+  videoLengthLabel: 'What to make',
+  videoLengthHelp: 'A lesson video in three lengths, a short that shows its spoken words, or a conversation for the podcast, with no picture.',
   videoLevelHelp: 'Sets the depth. It is never named in the lesson.',
   videoDateHelp: 'Tax rules change. The lesson is written as at this date.',
   writingScript: 'Writing the lesson script…',
@@ -205,21 +205,26 @@ const NEW: Record<string, string> = {
   narrationLabel: 'Narration',
   endCardNote: 'The site adds the same end card to every video: accountingbody.com · Free study notes and practice questions on this topic.',
   endCardUpright: 'The site adds the same end card to every short: accountingbody.com · The full study note is free.',
+  endCardEpisode: 'The site adds the same closing words to every episode: that the voices are AI voices, where the text comes from, and accountingbody.com.',
+  episodePart: 'Conversation',
+  host: 'Host',
+  guest: 'Guest',
+  voiceHelpEpisode: 'The host’s voice. The guest gets another one by itself.',
   makerTitle: 'Make the video',
-  makerHelp: 'This one file holds all that the video maker needs: the script, the voice and the texts for YouTube. The maker records the voice, listens to every line, draws and checks every scene, and writes the captions and the upload texts by itself.',
+  makerHelp: 'This one file holds all that the video maker needs: the script, the voice and the texts to paste. The maker records the voice, listens to every line, draws and checks every scene (an episode has none), and writes the captions and the texts by itself.',
   makerFile: 'Download the file for the video maker', makerSaved: 'Your browser is saving the file: look in your downloads before you leave this page.',
-  orderNow: 'Make this video now', ordering: 'Sending it to the video maker…', ordered: 'The video maker has it. A lesson takes about ten minutes, a short about three; it then stands under “Your videos”.',
-  lineTitle: 'Your videos', lineHelp: 'What the video maker made, the newest first. Nothing here is public: you watch it, listen to it once from start to end, and then put it on YouTube yourself.',
+  orderNow: 'Make it now', ordering: 'Sending it to the video maker…', ordered: 'The video maker has it. A lesson takes about ten minutes, a short or an episode less; it then stands under “Your videos”.',
+  lineTitle: 'Your videos', lineHelp: 'What the video maker made, the newest first. Nothing here is public: you watch it, or listen to it, once from start to end, and then publish it yourself.',
   lineRefresh: 'Look again', lineNone: 'No video has been made yet.',
-  lineGood: 'Finished, every check met', lineStopped: 'Stopped: see why below', lineChecks: 'What was checked', lineTexts: 'Copy the texts for YouTube', lineTextsDone: 'Copied. Paste them when you upload the video.',
-  lineNotReached: 'The video maker could not be reached just now. Nothing was lost: try again, or download the file.', lineKeyRefused: 'The video maker did not accept the site’s key: it may have run out. The file can still be downloaded.',
-  lineBusy: 'One video is being made and one waits. Order this one when the first is ready.', lineNotOrdered: 'The video maker did not take the script. Nothing was lost: try again, or download the file.', lineNoFile: 'That file is not there any more. Press “Look again”.',
+  lineGood: 'Finished, every check met', lineStopped: 'Stopped: see why below', lineChecks: 'What was checked', lineTexts: 'Copy the texts to paste', lineTextsDone: 'Copied. Paste them when you upload it.',
+  lineNotReached: 'The video maker could not be reached just now. Nothing was lost: try again, or download the file.', lineKeyRefused: 'The video maker did not accept the site’s key: it may have run out, or one of its rights is missing. The file can still be downloaded.',
+  lineBusy: 'One video is being made and one waits. Order this one when the first is ready.', lineNotOrdered: 'The video maker did not take the script. Nothing was lost: try again, or download the file.', lineMaybeOrdered: 'The video maker took too long to answer and may have the script already. Press “Look again” before you order it a second time.', lineLost: 'The last order ended without a video. Order it again; if that ends the same way, tell the adviser.', lineNoFile: 'That file is not there any more. Press “Look again”.',
   productionTitle: 'Or: the production prompt',
   productionHelp: 'Paste it into a new Claude chat that has a workspace. Claude makes the video, the captions, the thumbnail and the upload pack for YouTube and the podcast.',
   voiceLabel: 'Voice',
   voiceHelp: 'For the pilot, try more than one voice and choose by ear.',
   copyProduction: 'Copy production prompt',
-  listenFirst: 'Before you publish, listen to the whole video once: a program compares the words, only a person hears how they sound.',
+  listenFirst: 'Before you publish, listen to the whole of it once: a program compares the words, only a person hears how they sound.',
   videoNothingSaved: 'Nothing is saved on the site. The script stays here until you leave the Content Studio or reload the page.',
   // P-1: the Plan tab's search and layout
   planSearchLabel: 'Search the plan',
@@ -329,8 +334,8 @@ describe('the Content Studio wording', () => {
     expect(WORDING.explainerHome('accountingbody.com')).toBe('Home: accountingbody.com, the same as its practice set.')
     expect(WORDING.explainerPublished('How to record an accrual', 'ethiotax.com')).toBe('Published: How to record an accrual. It is on both sites. Its home is ethiotax.com.')
     expect(WORDING.scriptSummary(9, 4.5)).toBe('9 scenes · about 4.5 minutes with the end card')
-    expect(WORDING.lineFile).toEqual({ video: 'Video', sound: 'Podcast sound', cover: 'Cover picture', texts: 'Texts for YouTube', captions: 'Captions', other: 'All scenes, chapters and result' })
-    expect([WORDING.lineOpen(1), WORDING.lineOpen(2), WORDING.linePlayer('Accruals')]).toEqual(['One video is being made now.', '2 videos are being made or wait their turn.', 'Video: Accruals'])
+    expect(WORDING.lineFile).toEqual({ video: 'Video', sound: 'Sound', cover: 'Cover picture', texts: 'Texts to paste', captions: 'Captions', other: 'All scenes, chapters and result' })
+    expect([WORDING.lineOpen(1), WORDING.lineOpen(2), WORDING.linePlayer('Accruals')]).toEqual(['One video is being made now.', '2 videos are being made or wait their turn.', 'Play: Accruals'])
     expect(WORDING.scriptSummary(3, 1)).toBe('3 scenes · about 1 minute with the end card')
     expect(WORDING.sceneHeading(2, 'Diagram')).toBe('Scene 2 · Diagram')
     expect(WORDING.stepsKept(2, 3)).toBe('The questions of steps 1 to 2 of 3 are kept on this page and are not paid for twice: press “Generate here” and only what is missing is asked for. The price above is that of the whole set.')
@@ -347,12 +352,13 @@ describe('the Content Studio wording', () => {
     expect(Object.keys(WORDING).sort()).toEqual(all)
   })
 
-  it('has the four lengths, three voices and a plain name for every layout of the video tab (MV-1)', () => {
+  it('has the four lengths and the episode, three voices and a plain name for every layout of the video tab (MV-1)', () => {
     expect(VIDEO_LENGTH_OPTIONS.map(o => [o.id, o.label])).toEqual([
       ['short', 'Short · about 1 to 3 minutes'], ['standard', 'Standard · about 4 to 7 minutes'], ['deep', 'Deep dive · about 8 to 12 minutes'],
       ['upright', 'Short for phones · upright, up to 60 seconds'],
+      ['episode', 'Podcast episode · two voices, about 4 to 8 minutes'],
     ])
-    expect(VIDEO_LENGTH_OPTIONS.map(o => o.id)).toEqual([...VIDEO_LENGTH_IDS])
+    expect(VIDEO_LENGTH_OPTIONS.map(o => o.id)).toEqual([...VIDEO_LENGTH_IDS, 'episode'])
     expect(VIDEO_VOICE_OPTIONS.map(o => [o.id, o.label])).toEqual([
       // MV-1b (D428): Heart first and chosen by default
       ['af_heart', 'American English, female (Heart) · most natural'], ['bf_emma', 'British English, female (Emma)'], ['bm_george', 'British English, male (George)'],

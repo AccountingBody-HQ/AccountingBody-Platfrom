@@ -6,7 +6,8 @@ import { ASSESSMENT_LIMITS, ASSESSMENT_ROLE, CASE_ID, aKind, assessmentQualityCh
 import { ASSESSMENT_KINDS, DESIGN_LIMITS, DESIGN_ROLE, DESIGN_RULES, DESIGN_SELF_CHECK, courseSizeOf } from './blueprints/course-design'
 import { LESSON_LIMITS, LESSON_ROLE, LESSON_STYLE, LESSON_TEACHING_FLOOR, lessonAccuracy, lessonBlockGuide, lessonQualityCheck, lessonSelfCheck } from './blueprints/course-lesson'
 import { blueprintFor, sectionsFor, type BlueprintChoice } from './blueprints/index'
-import { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, SCRIPT_ROLE, UPRIGHT_LIMITS, isUpright, scriptRulesOf, videoLengthOf } from './blueprints/lesson-script'
+import { EPISODE_LIMITS, EPISODE_ROLE, EPISODE_SPEAKERS } from './blueprints/podcast-episode'
+import { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, SCRIPT_ROLE, UPRIGHT_LIMITS, UPRIGHT_PURPOSE, isUpright, scriptRulesOf, videoLengthOf } from './blueprints/lesson-script'
 import { NEWS_LIMITS, NEWS_ROLE, NEWS_RULES, NEWS_STYLE, newsQualityCheck, newsSelfCheck, NEWS_BLOCKS } from './blueprints/news'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { newsDay } from './news-gate'
@@ -109,12 +110,37 @@ function shortOf(list: string, changes: readonly (readonly [string, string])[]):
 }
 export const SHORT_QUALITY_CHECK = shortOf(SCRIPT_QUALITY_CHECK, [
   ['4. Does each scene open with a question or a hook and end with a one-line takeaway?', '4. Does the first line stop a learner, does the next scene answer it at once, and does the last line hold what is worth remembering?'],
+  ['does no line read the screen word for word?', 'does no line repeat the text of an element word for word?'],
   ['lesson that is a pleasure to listen to', 'short that keeps the promise of its first line'],
 ])
 export const SHORT_SELF_CHECK = shortOf(SCRIPT_SELF_CHECK, [
   ['Scene 1 is the title card; the scene before the last is the quick check (two elements: question, answer); the last scene is the recap; at least one scene is a worked example.', `Scene 1 is the title card, with no elements and a first line of at most ${UPRIGHT_LIMITS.hookWords} words; no scene is a recap; no scene has a subheading; no scene has more than ${UPRIGHT_LIMITS.elementsPerScene} elements. A quick check is not needed; if there is one, it has exactly two elements, the question and the answer.`],
   [`The description is ${SCRIPT_LIMITS.descriptionWords.min} to ${SCRIPT_LIMITS.descriptionWords.max} words`, `The description is ${UPRIGHT_LIMITS.descriptionWords.min} to ${UPRIGHT_LIMITS.descriptionWords.max} words`],
 ])
+
+const EPISODE_QUALITY_CHECK = `QUALITY SELF-CHECK — RUN BEFORE FINALISING OUTPUT:
+1. Does every fact, figure and example come from the source note, with nothing added?
+2. Read it aloud in your head, both voices: is it two people thinking together, or one text cut in two?
+3. Does the first minute make somebody want to stay, and does the host ask what a listener would ask?
+4. Could somebody who only listens follow every figure and every step?
+5. Is every figure said the way a person would say it, and every abbreviation written without dots?
+6. Does the last part leave two or three things that somebody could repeat to a colleague?
+If any answer is no — rewrite that part.`
+
+/** The gate's checks of an episode in plain words (C4). */
+const EPISODE_SELF_CHECK = `THE AUTOMATIC CHECKS YOUR ANSWER WILL FACE:
+- The answer is one JSON object with exactly the fields of the OUTPUT template; engine, promptId, promptVersion, blueprint and contentType are copied exactly.
+- The title is at most ${EPISODE_LIMITS.titleChars} characters; the summary is 120 to 200 characters; keyTerms has 3 to 12 terms.
+- There are ${EPISODE_LIMITS.parts.min} to ${EPISODE_LIMITS.parts.max} parts, and the words are inside the range in STRUCTURE.
+- Every part has exactly title and lines; every line has exactly who and text; both voices speak, and neither speaks more than ${EPISODE_LIMITS.runWords} words before the other is heard.
+- Every line has 1 to ${EPISODE_LIMITS.lineWords} words (lines average ${EPISODE_LIMITS.lineAverage.min} to ${EPISODE_LIMITS.lineAverage.max}), with no digits, no symbols, no dotted abbreviations and no stage directions.
+- No line says "as you can see", "on screen", "this slide" or "in this video".
+- The description is ${EPISODE_LIMITS.descriptionWords.min} to ${EPISODE_LIMITS.descriptionWords.max} words with no links; tags are ${EPISODE_LIMITS.tags.min} to ${EPISODE_LIMITS.tags.max} phrases of at most ${EPISODE_LIMITS.tagChars} characters.
+- No text contains asterisks, < or >, a web link or an internal path.
+- No professional body name appears anywhere.
+- validAsAt is exactly as the RULES say.
+- sourceSectionsCovered lists the source sections the episode teaches, and only real section ids.
+- No forbidden phrase appears.`
 
 const QUESTION_SELF_CHECK = `- Exactly the requested number of questions, ids q1, q2, … in order, each with every field of the template.
 - The summary does not say how many questions the set has.
@@ -199,6 +225,14 @@ function structureBlock(brief: Brief, choice: BlueprintChoice, sections: Bluepri
       `Write the lesson script in "script" of the OUTPUT template: ${length.scenes.min} to ${length.scenes.max} scenes, ${isUpright(brief) ? 'at most sixty seconds with its end card' : `about ${length.minutes.min} to ${length.minutes.max} minutes spoken`}. The narration has ${length.words.min} to ${length.words.max} words in total; aim for about ${aimFor(length.words)}. More than ${ceilingOf(length.words)} words of narration is refused, so count before you answer.`,
       `Allowed values. purpose: ${SCRIPT_PURPOSES.filter(p => p !== 'recap' || !isUpright(brief)).join(', ')}. layout: ${SCRIPT_LAYOUTS.join(', ')}. element type: ${SCRIPT_ELEMENT_TYPES.join(', ')}.`,
       ...scriptRulesOf(brief).map(r => `- ${r}`),
+    ].join('\n')
+  }
+  if (blueprint.output === 'episode') {
+    const L = EPISODE_LIMITS
+    return [
+      `Write the episode in "episode" of the OUTPUT template: ${L.parts.min} to ${L.parts.max} parts, about 4 to 8 minutes spoken. The conversation has ${L.words.min} to ${L.words.max} words in total; aim for about ${aimFor(L.words)}. More than ${ceilingOf(L.words)} words is refused, so count before you answer.`,
+      `Allowed values. who: ${EPISODE_SPEAKERS.join(', ')}.`,
+      ...blueprint.rules.map(r => `- ${r}`),
     ].join('\n')
   }
   if (blueprint.output === 'courseDesign') {
@@ -388,11 +422,26 @@ function template(compiled: { promptId: string; promptVersion: string }, brief: 
       '        "layout": "<a layout>",',
       `        "kicker": "<up to ${SCRIPT_LIMITS.kickerWords} words>",`,
       `        "heading": "<up to ${SCRIPT_LIMITS.headingWords} words>",`,
-      `        "subheading": "<up to ${SCRIPT_LIMITS.subheadingWords} words, or an empty text>",`,
+      isUpright(brief) ? '        "subheading": "",' : `        "subheading": "<up to ${SCRIPT_LIMITS.subheadingWords} words, or an empty text>",`,
       `        "elements": [ { "cue": 1, "type": "<an element type>", "title": "<up to ${SCRIPT_LIMITS.elementTitleWords} words>", "text": "<up to ${SCRIPT_LIMITS.elementTextWords} words>" } ],`,
       '        "narration": ["<line 0, spoken as the heading appears>", "<line 1>", "<line 2> … one short spoken beat per line"]',
       '      }',
       `      … ${length.scenes.min} to ${length.scenes.max} scenes in all, ids 1, 2, 3 …`,
+      '    ]',
+      '  }',
+      '}',
+    ].join('\n')
+  }
+  if (blueprint.output === 'episode') {
+    const L = EPISODE_LIMITS
+    return [
+      ...head,
+      '  "episode": {',
+      `    "description": "<${L.descriptionWords.min} to ${L.descriptionWords.max} words of plain sentences, no links>",`,
+      `    "tags": ["<${L.tags.min} to ${L.tags.max} search phrases>"],`,
+      '    "parts": [',
+      `      { "title": "<up to ${L.partTitleChars} characters>", "lines": [ { "who": "host", "text": "<one breath, as it is spoken>" }, { "who": "guest", "text": "<…>" } ] }`,
+      `      … ${L.parts.min} to ${L.parts.max} parts in all`,
       '    ]',
       '  }',
       '}',
@@ -598,6 +647,9 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
   const difficulty = brief.difficulty ?? 'intermediate'
   const isQuestions = blueprint.output === 'questionSet'
   const isScript = blueprint.output === 'script'
+  const isEpisode = blueprint.output === 'episode'
+  // Both are spoken from a note that was reviewed: neither is asked for new insight.
+  const isSpoken = isScript || isEpisode
   const isDesign = blueprint.output === 'courseDesign'
   const isLesson = blueprint.output === 'lesson'
   const isAssessment = blueprint.output === 'assessment'
@@ -606,20 +658,20 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
   const assessmentOutcomes = brief.assessment?.item.outcomes.length ?? 1
   const hasSources = (brief.sources ?? []).length > 0
   // Plain-text answers (no blocks, no marks): a lesson script and a course design.
-  const isPlain = isScript || isDesign
+  const isPlain = isSpoken || isDesign
   // The three kinds of the course system: taught in order, not written for an examination.
   const isCourse = isDesign || isLesson || isAssessment
 
   const task = [
     `Content type: ${brief.contentType} (blueprint ${blueprint.id} ${blueprint.version})`,
-    `Purpose: ${blueprint.purpose}`,
+    `Purpose: ${isUpright(brief) ? UPRIGHT_PURPOSE : blueprint.purpose}`,
     ...(choice.preset ? [`Emphasis: ${choice.preset.emphasis}`] : []),
     `Topic: ${oneLine(brief.topic)}`,
     ...(isDesign && brief.courseBrief ? [
       `Who the course is for (the words of the person who asked for it; plan for exactly this learner): ${oneLine(brief.courseBrief.audience)}`,
       `What the course is for (its aim; every outcome serves it): ${oneLine(brief.courseBrief.aim)}`,
     ] : []),
-    isScript
+    isSpoken
       ? 'Depth: the depth of the source note; never go beyond it.'
       : isNews ? 'Depth: for a reader who works with accounts; explain a special term once, in passing.'
       : `Difficulty: ${difficulty} — ${isDesign || isAssessment ? DIFFICULTY_GUIDE[difficulty].replace(WORKED_EXAMPLES_SENTENCES, '') : DIFFICULTY_GUIDE[difficulty]}`,
@@ -658,7 +710,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     // A course design and a course lesson have their own rules: the two packs
     // speak of an article written for peers (A2b).
     // An assessment item has its own rules too: the note maker's question packs speak of an article and of an examination (B3b).
-    ...(isScript ? [] : isDesign ? [DESIGN_RULES] : isLesson ? [lessonAccuracy(hasSources)] : isAssessment ? [assessmentRules(assessmentKind, assessmentOutcomes)] : isNews ? [NEWS_RULES] : [INSIGHT_DENSITY, TECHNICAL_ACCURACY]),
+    ...(isSpoken ? [] : isDesign ? [DESIGN_RULES] : isLesson ? [lessonAccuracy(hasSources)] : isAssessment ? [assessmentRules(assessmentKind, assessmentOutcomes)] : isNews ? [NEWS_RULES] : [INSIGHT_DENSITY, TECHNICAL_ACCURACY]),
     ORIGINALITY_AND_LEGAL,
     `BODY-NAME RULE: ${BODY_NAME_RULE}`,
     ...(isQuestions ? [STUDIO_QUESTION_STANDARD, DISTRACTOR_LIBRARY, EXPLANATION_STANDARDS, ANSWER_BALANCE, OPTION_REFERENCES, SUMMARY_NO_COUNT] : []),
@@ -677,6 +729,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     : isLesson ? [lessonQualityCheck(hasSources), lessonSelfCheck(hasSources, LESSON_TEACHING_FLOOR)].join('\n\n')
       : isAssessment ? [assessmentQualityCheck(assessmentKind), assessmentSelfCheck(brief.assessment?.item.id ?? '', assessmentKind, assessmentOutcomes)].join('\n\n')
       : isNews ? [newsQualityCheck(), newsSelfCheck(sections)].join('\n\n')
+      : isEpisode ? [EPISODE_QUALITY_CHECK, EPISODE_SELF_CHECK].join('\n\n')
       : [isScript ? (isUpright(brief) ? SHORT_QUALITY_CHECK : SCRIPT_QUALITY_CHECK) : QUALITY_SELF_CHECK, isScript ? (isUpright(brief) ? SHORT_SELF_CHECK : SCRIPT_SELF_CHECK) : GATE_SELF_CHECK, ...(isQuestions ? [QUESTION_SELF_CHECK] : [])].join('\n\n')
 
   const output = [
@@ -686,7 +739,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
   ].join('\n')
 
   const text = assemble([
-    ['ROLE', isScript ? SCRIPT_ROLE : isDesign ? DESIGN_ROLE : isLesson ? LESSON_ROLE : isAssessment ? ASSESSMENT_ROLE : isNews ? NEWS_ROLE : VOICE],
+    ['ROLE', isScript ? SCRIPT_ROLE : isEpisode ? EPISODE_ROLE : isDesign ? DESIGN_ROLE : isLesson ? LESSON_ROLE : isAssessment ? ASSESSMENT_ROLE : isNews ? NEWS_ROLE : VOICE],
     ['TASK', task],
     ['SOURCE NOTE', isNews ? 'No source note. This item is written from the NEWS part below: the event, and the passages under SOURCES.' : isLesson ? lessonSourceNote(hasSources) : isAssessment ? 'No source note. This item is set on the COURSE part below: the lessons under LESSONS, and the running case.' : isDesign && hasSources ? researchPack(brief) : sourceBlock(source)],
     ...(brief.course ? [['COURSE', courseBlock(brief)] as [string, string]] : []),
@@ -697,6 +750,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     ['STRUCTURE', structureBlock(brief, choice, sections, questionCount)],
     ['BLOCKS', blueprint.output === 'questionSet'
       ? 'Questions use plain text fields only (no blocks). The only marks allowed are **bold** and *italic*; never use < or >.'
+      : isEpisode ? 'An episode uses plain text fields only (no blocks). Never use asterisks, < or >, or any other marks.'
       : isScript ? 'A lesson script uses plain text fields only (no blocks). Never use asterisks, < or >, or any other marks.'
         : isDesign ? 'A course design uses plain text fields only (no blocks). Never use asterisks, < or >, or any other marks.' : isLesson ? lessonBlockGuide(BLOCK_GUIDE) : isNews ? newsBlockGuide(BLOCK_GUIDE)
           : isAssessment ? `An assessment uses plain text fields only (no blocks). The only marks allowed are **bold** and *italic*${assessmentKind === 'exercise' ? ' (and the "- " that starts each marking point)' : ''}; never use < or >.` : BLOCK_GUIDE],

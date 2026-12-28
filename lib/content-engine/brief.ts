@@ -179,6 +179,7 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
   } else if (isScript) {
     fail('videoLength', 'A lesson script needs a video length.')
   }
+  if (value.contentType === 'podcast-episode' && !('source' in value)) fail('source', 'A podcast episode needs a source note: it retells that note.')
   if (isScript && !('source' in value)) fail('source', 'A lesson script needs a source note: it retells that note.')
 
   // The course system (A2): a course design is planned from the topic, at one of three sizes.

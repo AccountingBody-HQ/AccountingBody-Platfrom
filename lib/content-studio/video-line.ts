@@ -22,16 +22,20 @@ const isRecord = (v: unknown): v is Row => typeof v === 'object' && v !== null &
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRecord) : [])
 const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 const key = (): string => (process.env.AB_VIDEO_KEY ?? '').trim()
+/** The form of a key. Another one is never sent: the error of a broken header would repeat it. */
+const KEY_FORM = /^[A-Za-z0-9_]{20,255}$/
 
 export interface MadeFile { id: number; name: string; kind: 'video' | 'sound' | 'cover' | 'texts' | 'captions' | 'other' }
 export interface MadeVideo { name: string; title: string; on: string; good: boolean; says: string[]; files: MadeFile[] }
-/** `on` is false without a key: the screen then shows nothing of the maker. `open` counts the runs that are not over. */
-export interface VideoLine { on: boolean; open: number; videos: MadeVideo[] }
+/** `on` is false without a key: the screen then shows nothing of the maker. `open` counts the runs that are not over; `lost` says
+    that the last run that is over failed and left nothing. */
+export interface VideoLine { on: boolean; open: number; lost: boolean; videos: MadeVideo[] }
 
-/** What went wrong, as the screen says it; the reason itself goes to the error service, never the key or an answer. */
+/** What went wrong, as the screen says it. The error service gets a fixed name and GitHub's number, or the network's own words. */
 class LineError extends Error { constructor(readonly said: string) { super('video line: refused') } }
 
-async function ask(path: string, init: { method?: string; body?: string; accept?: string; range?: string; wait?: number } = {}): Promise<Response> {
+async function ask(path: string, init: { method?: string; body?: string; accept?: string; range?: string; wait?: number; silent?: string } = {}): Promise<Response> {
+  if (!KEY_FORM.test(key())) { reportServerError('admin video line key refused', new Error('the key has not the form of a key'), { area: 'admin' }); throw new LineError(WORDING.lineKeyRefused) }
   const headers: Record<string, string> = { Authorization: `Bearer ${key()}`, Accept: init.accept ?? 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'AccountingBody content studio' }
   if (init.range) headers.Range = init.range
   let res: Response
@@ -39,7 +43,7 @@ async function ask(path: string, init: { method?: string; body?: string; accept?
     res = await fetch(`${REPO}${path}`, { method: init.method ?? 'GET', headers, ...(init.body ? { body: init.body } : {}), cache: 'no-store', signal: AbortSignal.timeout(init.wait ?? WAIT_MS) })
   } catch (error) {
     reportServerError('admin video line not reached', error, { area: 'admin' })
-    throw new LineError(WORDING.lineNotReached)
+    throw new LineError(init.silent ?? WORDING.lineNotReached)
   }
   if (res.status === 401 || res.status === 403) {
     reportServerError('admin video line key refused', new Error('the key was refused'), { area: 'admin', code: String(res.status) })
@@ -49,12 +53,21 @@ async function ask(path: string, init: { method?: string; body?: string; accept?
 }
 async function read(path: string): Promise<unknown> {
   const res = await ask(path)
-  if (!res.ok) { reportServerError('admin video line not read', new Error('an unexpected answer'), { area: 'admin', code: String(res.status) }); throw new LineError(WORDING.lineNotReached) }
-  return res.json()
+  // A private repository that the key cannot see answers 404, as if it were not there.
+  if (!res.ok) { reportServerError('admin video line not read', new Error('an unexpected answer'), { area: 'admin', code: String(res.status) }); throw new LineError(res.status === 404 ? WORDING.lineKeyRefused : WORDING.lineNotReached) }
+  try { return await res.json() as unknown } catch {
+    reportServerError('admin video line not read', new Error('an answer that is no JSON'), { area: 'admin', code: String(res.status) }); throw new LineError(WORDING.lineNotReached)
+  }
 }
-const openRuns = async (): Promise<number> => {
+const runsOf = async (): Promise<Row[]> => {
   const answer = await read('/actions/workflows/video.yml/runs?per_page=10')
-  return rows(isRecord(answer) ? answer.workflow_runs : null).filter(r => r.status !== 'completed').length
+  return rows(isRecord(answer) ? answer.workflow_runs : null)
+}
+const openOf = (runs: Row[]): number => runs.filter(r => r.status !== 'completed').length
+/** Did the last run that is over fail and leave no release? A release carries its run's number at the end of its tag. */
+export function lostOf(runs: Row[], releases: Row[]): boolean {
+  const last = runs.filter(r => r.status === 'completed').sort((a, b) => Number(b.run_number) - Number(a.run_number))[0]
+  return last !== undefined && last.conclusion !== 'success' && !releases.some(r => text(r.tag_name).endsWith(`-${String(last.run_number)}`))
 }
 
 function fileOf(raw: Row): MadeFile[] {
@@ -63,10 +76,10 @@ function fileOf(raw: Row): MadeFile[] {
   const kind = name.endsWith('.mp4') ? 'video' : name.endsWith('.mp3') ? 'sound' : /-(?:cover|thumbnail)\.png$/.test(name) ? 'cover' : name.endsWith('-upload-pack.txt') ? 'texts' : name.endsWith('.srt') ? 'captions' : 'other'
   return [{ id, name, kind }]
 }
-/** A release of the maker as the screen shows it; a release that is none of the maker's is left out. */
+/** A release of the maker as the screen shows it; one that is none of the maker's, or is still being filled, is left out. */
 export function madeOf(raw: Row): MadeVideo[] {
   const tag = TAG.exec(text(raw.tag_name))
-  if (!tag) return []
+  if (!tag || raw.draft === true) return []
   const lines = text(raw.body).split('\n').map(l => l.trim()).filter(Boolean), first = /^VIDEO: (.+?) \| /.exec(lines[0] ?? '')
   return [{ name: tag[1], title: first ? first[1] : tag[1], on: text(raw.published_at) || text(raw.created_at), good: lines[lines.length - 1] === 'DONE',
     // The first line is the title and the last says that it is done: neither is said twice.
@@ -84,10 +97,11 @@ async function guarded(run: () => Promise<Response>): Promise<Response> {
 
 /** What the maker made, the newest first, and how many videos are being made now. */
 export async function handleVideoList(): Promise<Response> {
-  if (!key()) return answer({ on: false, open: 0, videos: [] } satisfies VideoLine)
+  if (!key()) return answer({ on: false, open: 0, lost: false, videos: [] } satisfies VideoLine)
   return guarded(async () => {
-    const [releases, open] = await Promise.all([read('/releases?per_page=20'), openRuns()])
-    return answer({ on: true, open, videos: rows(releases).flatMap(madeOf) } satisfies VideoLine)
+    const [found, runs] = await Promise.all([read('/releases?per_page=20'), runsOf()]), releases = rows(found)
+    // GitHub gives them in an order of its own: the newest first is ours.
+    return answer({ on: true, open: openOf(runs), lost: lostOf(runs, releases), videos: releases.flatMap(madeOf).sort((a, b) => b.on.localeCompare(a.on)) } satisfies VideoLine)
   })
 }
 
@@ -119,11 +133,11 @@ export async function orderVideo(file: { name: string; text: string }): Promise<
   const stem = file.name.replace(/\.json$/, '')
   if (!key() || !STEM.test(stem)) return answer({ error: WORDING.lineNotReached }, 400)
   return guarded(async () => {
-    if (await openRuns() >= MOST_OPEN) return answer({ error: WORDING.lineBusy }, 409)
+    if (openOf(await runsOf()) >= MOST_OPEN) return answer({ error: WORDING.lineBusy }, 409)
     const path = `/contents/video/${stem}/script.json`, before = await ask(path), old = before.ok ? await before.json() as unknown : null
     if (!before.ok && before.status !== 404) throw new LineError(WORDING.lineNotReached)
     const script = JSON.stringify({ ...(JSON.parse(file.text) as Row), ordered: new Date().toISOString() }, null, 1)
-    const put = await ask(path, { method: 'PUT', body: JSON.stringify({ message: `video: ${stem}`, branch: 'main', content: Buffer.from(script, 'utf8').toString('base64'), ...(isRecord(old) && text(old.sha) ? { sha: text(old.sha) } : {}) }) })
+    const put = await ask(path, { method: 'PUT', silent: WORDING.lineMaybeOrdered, body: JSON.stringify({ message: `video: ${stem}`, branch: 'main', content: Buffer.from(script, 'utf8').toString('base64'), ...(isRecord(old) && text(old.sha) ? { sha: text(old.sha) } : {}) }) })
     if (!put.ok) { reportServerError('admin video line order refused', new Error('an unexpected answer'), { area: 'admin', code: String(put.status) }); throw new LineError(WORDING.lineNotOrdered) }
     return answer({ ordered: stem })
   })

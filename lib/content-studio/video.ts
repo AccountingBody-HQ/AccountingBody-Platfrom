@@ -5,7 +5,7 @@
 // upload pack. The site never renders video and stores nothing here.
 import { isIsoDate } from '@/lib/content-engine/brief'
 import { VIDEO_LENGTHS, VIDEO_LENGTH_IDS, validateBrief } from '@/lib/content-engine'
-import type { Brief, ScriptOutput, ScriptScene, VideoLength } from '@/lib/content-engine'
+import type { Brief, EpisodeOutput, ScriptOutput, ScriptScene, VideoLength } from '@/lib/content-engine'
 import { resolveArticlePath } from '@/lib/article-path'
 import type { Subject } from '@/lib/subjects-rules'
 import { eticpaOf, needsValidAsAt, subjectOf, topicOf } from './brief'
@@ -22,7 +22,9 @@ type Made<T> = ({ ok: true } & T) | { ok: false; message: string }
 export const VIDEO_VOICE_IDS = ['af_heart', 'bf_emma', 'bm_george'] as const
 export type VideoVoice = (typeof VIDEO_VOICE_IDS)[number]
 
-export interface VideoChoices { level: StudioLevel; videoLength: VideoLength; validAsAt?: string }
+/** What the tab makes: a video of one of the lengths, or a podcast episode of two voices (C4). */
+export type VideoKind = VideoLength | 'episode'
+export interface VideoChoices { level: StudioLevel; videoLength: VideoKind; validAsAt?: string }
 
 const SITE = 'https://accountingbody.com'
 /** The kit's calm pace (MV-1b): about 150 spoken words a minute, pauses by meaning (about 0.7 s), 0.8 s lead, 1.6 s tail. */
@@ -47,6 +49,7 @@ export const END_CARD = {
 export const HONEST_LINE = {
   video: 'This lesson is narrated by an AI voice. It is written from an Accounting Body study note written or reviewed by a qualified accountant.',
   short: 'This short is narrated by an AI voice. It is written from an Accounting Body study note written or reviewed by a qualified accountant.',
+  episode: 'The two voices of this episode are AI voices. It is written from an Accounting Body study note written or reviewed by a qualified accountant.',
   podcast: 'This episode is narrated by an AI voice. It is written from an Accounting Body study note written or reviewed by a qualified accountant.',
 } as const
 
@@ -59,9 +62,9 @@ export function parseVideoChoices(body: unknown, subjects: readonly Subject[] = 
   if (!isRecord(body)) return null
   const { level, videoLength, validAsAt } = body
   if (!isStudioLevel(level, subjects)) return null
-  if (typeof videoLength !== 'string' || !(VIDEO_LENGTH_IDS as readonly string[]).includes(videoLength)) return null
+  if (typeof videoLength !== 'string' || (videoLength !== 'episode' && !(VIDEO_LENGTH_IDS as readonly string[]).includes(videoLength))) return null
   if (validAsAt !== undefined && typeof validAsAt !== 'string') return null
-  return { level, videoLength: videoLength as VideoLength, ...(validAsAt !== undefined ? { validAsAt } : {}) }
+  return { level, videoLength: videoLength as VideoKind, ...(validAsAt !== undefined ? { validAsAt } : {}) }
 }
 
 /** A voice id from a request body, or null. */
@@ -79,14 +82,14 @@ export function videoBrief(note: StudyNote, choices: VideoChoices, subjects: rea
   const topic = topicOf(note.title)
   const eticpa = eticpaOf(note)
   const brief: Brief = {
-    contentType: 'lesson-script',
+    contentType: choices.videoLength === 'episode' ? 'podcast-episode' : 'lesson-script',
     topic,
     ...levelFieldsOf(choices.level, subjects),
     ...subjectFieldsOf(note.category, subjectOf(note), subjects),
     jurisdiction: jurisdictionOf(choices.level, subjects, note.eticpaLevel && note.eticpaModule ? 'ethiopia' : 'uk-ifrs'),
     ...(eticpa ? { eticpa } : {}),
     source: { contentId: note.contentId, title: topic, slug: note.slug, html: note.html },
-    videoLength: choices.videoLength,
+    ...(choices.videoLength === 'episode' ? {} : { videoLength: choices.videoLength }),
   }
   if (needsValidAsAt(note)) {
     if (!isIsoDate(choices.validAsAt)) return { ok: false, message: WORDING.validAsAtNeeded }
@@ -181,6 +184,18 @@ export function makerFile(output: ScriptOutput, note: Pick<StudyNote, 'title' | 
     ...(upright ? {} : { podcast: { read: `Read the free study note: ${taggedLink(note, 'podcast')}`, honest: HONEST_LINE.podcast } }),
   }
   return { name: `${stem}.json`, text: JSON.stringify({ ...kit, fileStem: stem, ...(upright ? { format: 'short' } : {}), voice, madeFrom: note.contentId, pack }, null, 1) }
+}
+
+/** The guest's voice beside the chosen host: always another person, and one of the voices heard and approved. */
+export const guestOf = (host: VideoVoice): VideoVoice => (host === 'bm_george' ? 'af_heart' : 'bm_george')
+/** The maker's file of a podcast episode (C4): the conversation, its two voices and the show notes. */
+export function episodeFile(output: EpisodeOutput, note: Pick<StudyNote, 'title' | 'slug' | 'category' | 'contentId'>, voice: VideoVoice): { name: string; text: string } {
+  const stem = fileStemOf(output.title).slice(0, 72).replace(/-+$/, '') + '-episode', { description, tags, parts } = output.episode
+  return { name: `${stem}.json`, text: JSON.stringify({
+    title: output.title, fileStem: stem, format: 'podcast', voices: { A: voice, B: guestOf(voice) }, names: { A: 'Host', B: 'Guest' },
+    script: { parts: parts.map(p => ({ title: p.title, lines: p.lines.map(l => [l.who === 'host' ? 'A' : 'B', l.text]) })) },
+    madeFrom: note.contentId, pack: { description, tags, podcast: { read: `Read the free study note: ${taggedLink(note, 'podcast')}`, honest: HONEST_LINE.episode } },
+  }, null, 1) }
 }
 
 /**
@@ -309,4 +324,14 @@ export function videoPreview(output: ScriptOutput): VideoPreview {
     minutes: aboutMinutes(output.script.scenes),
     scenes: output.script.scenes,
   }
+}
+
+/** A conversation runs at about 160 words a minute, its short pauses and the closing words included (measured on the first episode, C4). */
+const EPISODE_WORDS_PER_MINUTE = 160
+/** The same view for an episode: each part stands as a scene whose lines name who speaks. */
+export function episodePreview(output: EpisodeOutput): VideoPreview {
+  const { description, tags, parts } = output.episode
+  const words = parts.reduce((n, p) => n + p.lines.reduce((m, l) => m + l.text.trim().split(/\s+/).length, 0), 0)
+  return { title: output.title, thumbnailText: '', description, tags: tags.slice(), minutes: Math.max(0.5, Math.round((words / EPISODE_WORDS_PER_MINUTE) * 2) / 2),
+    scenes: parts.map((p, i) => ({ id: i + 1, purpose: 'conversation', layout: WORDING.episodePart, kicker: '', heading: p.title, subheading: '', elements: [], narration: p.lines.map(l => `${l.who === 'host' ? WORDING.host : WORDING.guest}: ${l.text}`) })) }
 }

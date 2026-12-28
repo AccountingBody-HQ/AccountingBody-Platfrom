@@ -27,9 +27,9 @@ const mustCompile = (brief: unknown) => { const c = compilePrompt(brief); if (!i
 
 describe('the lists name the assessment', () => {
   it('is the 17th content type and the 11th blueprint, with a payload of its own', () => {
-    expect(CONTENT_TYPES).toHaveLength(19)
+    expect(CONTENT_TYPES).toHaveLength(20)
     expect(CONTENT_TYPES[16]).toBe('course-assessment')
-    expect(BLUEPRINT_IDS).toHaveLength(13)
+    expect(BLUEPRINT_IDS).toHaveLength(14)
     expect(BLUEPRINT_IDS[10]).toBe('course-assessment')
     expect(BLUEPRINTS['course-assessment']).toBe(COURSE_ASSESSMENT)
     expect(COURSE_ASSESSMENT).toMatchObject({ id: 'course-assessment', version: '1.0.0', contentTypes: ['course-assessment'], output: 'assessment', sections: [], totalWords: { min: 0, max: 0 } })
@@ -131,9 +131,9 @@ describe('the brief of an assessment item', () => {
 describe('the three assessment prompts are pinned', () => {
   // Their texts live beside the blueprint, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
-    ['quiz', QUIZ, '5c18b428f8a8ff98/3fec56cc59a8d510'],
-    ['exercise', EXERCISE, 'a61470d48227ba9b/073776769728705d'],
-    ['case', CASE, 'e25de449b032b775/fd4431663ca2c0b5'],
+    ['quiz', QUIZ, '1dcc8e7e338ce901/9b5bd6e1520dd8c9'],
+    ['exercise', EXERCISE, '9537474b6109f1c6/99fa58019d9ac265'],
+    ['case', CASE, '8e22947f946bcccc/218e8672b1671c4f'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { compilePrompt, isCompiled, type CompiledPrompt } from '@/lib/content-engine'
+import { episodeOutput } from '@/lib/content-engine/fixtures/episode'
 import { SCRIPT_SCENES, scriptOutput } from '@/lib/content-engine/fixtures/outputs'
 import { BUILT_IN_SUBJECTS } from '@/lib/subjects-rules'
 import { MAX_OUTPUT_TOKENS_SCRIPT } from './config'
@@ -16,6 +17,9 @@ import {
   aboutMinutes,
   fileStemOf,
   kitScript,
+  episodeFile,
+  episodePreview,
+  guestOf,
   makerFile,
   parseVideoChoices,
   parseVoice,
@@ -342,13 +346,32 @@ describe('the video requests', () => {
     expect([db.inserts, db.updates]).toEqual([[], []])
   })
 
+  it('a podcast episode goes the same road: its own prompt, a check shown as a conversation, one file with two voices (C4)', async () => {
+    const ASK = { ...BASE, videoLength: 'episode' }, made = videoBrief(NOTE, { level: 'aat', videoLength: 'episode' })
+    if (!made.ok) throw new Error(made.message)
+    expect([made.brief.contentType, 'videoLength' in made.brief]).toEqual(['podcast-episode', false])
+    const compiled = compilePrompt(made.brief); if (!isCompiled(compiled)) throw new Error('not compiled')
+    const p = await call(handlePrompt, { mode: 'video', ...ASK }); expect([p.status, p.json.text]).toEqual([200, compiled.text])
+    const out = episodeOutput(compiled), text = JSON.stringify(out), r = await call(handleCheck, { mode: 'video', ...ASK, door: 'copy', answer: text })
+    expect(r.json.ready).toBe(true); expect(r.json.preview).toEqual(JSON.parse(JSON.stringify(episodePreview(out))))
+    const view = episodePreview(out); expect([view.thumbnailText, view.scenes.length, view.scenes[0].layout, view.scenes[0].narration.slice(1, 3), view.minutes]).toEqual(['', 7, 'Conversation', ['Host: It is the last day of the year, and a small pottery has used electricity all month.', 'Guest: And the bill for it has not arrived yet.'], 4.5])
+    const f = await call(handlePrompt, { mode: 'maker', ...ASK, voice: 'bm_george', answer: text }); expect(f.json).toEqual(episodeFile(out, NOTE, 'bm_george'))
+    const file = JSON.parse(f.json.text as string) as { format: string; voices: object; script: { parts: { title: string; lines: string[][] }[] }; pack: { podcast: { honest: string } }; fileStem: string }
+    expect([f.json.name, file.fileStem, file.format, file.voices, file.script.parts[0].lines[2], file.pack.podcast.honest]).toEqual(['no-bill-yet-is-it-a-cost-this-year-episode.json', 'no-bill-yet-is-it-a-cost-this-year-episode', 'podcast', { A: 'bm_george', B: 'af_heart' }, ['B', 'And the bill for it has not arrived yet.'], HONEST_LINE.episode])
+    expect(episodeFile({ ...out, title: `${'Very '.repeat(18)}long?` }, NOTE, 'af_heart').name).toMatch(/^.{1,72}-episode\.json$/); expect(f.json.text as string).toContain('utm_source=podcast&utm_medium=audio')
+    expect([guestOf('af_heart'), guestOf('bf_emma')]).toEqual(['bm_george', 'bm_george'])
+    expect((await call(handlePrompt, { mode: 'production', ...ASK, voice: 'af_heart', answer: text })).json).toEqual({ error: WORDING.somethingWrong })
+    // A lesson's answer is no episode's.
+    expect((await call(handleCheck, { mode: 'video', ...ASK, door: 'copy', answer: answer() })).json.ready).toBe(false)
+  })
+
   it('an order is checked like the file itself, and without a key it is refused in plain words (C2)', async () => {
     vi.stubEnv('AB_VIDEO_KEY', '')
     const bad = scriptOutput(compiledFor()); bad.script.scenes[4].narration[1] = 'The amount is £2,317.'
     expect(await call(handlePrompt, { mode: 'order', ...BASE, voice: 'af_heart', answer: JSON.stringify(bad) })).toEqual({ status: 400, json: { error: WORDING.notReady } })
     expect((await call(handlePrompt, { mode: 'order', ...BASE, voice: 'nobody', answer: answer() })).json).toEqual({ error: WORDING.somethingWrong })
     expect(await call(handlePrompt, { mode: 'order', ...BASE, voice: 'af_heart', answer: answer() })).toEqual({ status: 400, json: { error: WORDING.lineNotReached } })
-    vi.stubEnv('AB_VIDEO_KEY', 'invented'); const sent: string[] = []
+    vi.stubEnv('AB_VIDEO_KEY', 'invented_key_for_these_tests'); const sent: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => { if (init.method === 'PUT') sent.push(url, Buffer.from((JSON.parse(String(init.body)) as { content: string }).content, 'base64').toString('utf8')); return new Response('{}', { status: url.includes('/contents/') && init.method !== 'PUT' ? 404 : 200 }) }))
     expect((await call(handlePrompt, { mode: 'order', ...BASE, voice: 'bf_emma', answer: answer() })).json).toEqual({ ordered: 'how-to-record-and-reverse-an-accrual' })
     expect(sent[0]).toMatch(/\/contents\/video\/how-to-record-and-reverse-an-accrual\/script\.json$/); expect((JSON.parse(sent[1]) as { voice: string }).voice).toBe('bf_emma')

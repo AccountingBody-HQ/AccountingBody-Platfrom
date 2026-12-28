@@ -2,7 +2,7 @@
 // for the production prompt button. No visible text lives here (WORDING).
 import type { LevelId, NoteInfo } from './view'
 
-export type VideoLengthId = 'short' | 'standard' | 'deep' | 'upright'
+export type VideoLengthId = 'short' | 'standard' | 'deep' | 'upright' | 'episode'
 export type VoiceId = 'bf_emma' | 'bm_george' | 'af_heart'
 export interface VideoChoices { noteId: string; level: LevelId; videoLength: VideoLengthId; validAsAt?: string }
 export type VideoAnswer = { door: 'copy' | 'generate'; answer: string }
@@ -32,4 +32,17 @@ export const videoBodies = {
 export function canMakeProduction(s: { busy: boolean; answer: string; ready: boolean; checked: VideoAnswer | null }): boolean {
   if (s.busy || !s.ready || !s.checked) return false
   return s.checked.door === 'generate' || s.checked.answer === s.answer
+}
+
+/** The narration offered for a note's own video: an episode is no video of the note, so its talk is never offered. */
+export const narrationFor = (kind: VideoLengthId, scenes: readonly { narration: string[] }[] | undefined): string =>
+  kind === 'episode' ? '' : (scenes ?? []).map(s => s.narration.join(' ')).join('\n\n')
+
+/** The production prompt is for the three lengths of a lesson: a short and an episode have none. */
+export const hasProduction = (kind: VideoLengthId): boolean => kind !== 'upright' && kind !== 'episode'
+
+/** What is played: the film, or the sound where there is no film (a lesson has both; only an episode is played as a sound). */
+export function playersOf<F extends { kind: string }>(files: readonly F[]): { film?: F; sound?: F } {
+  const film = files.find(f => f.kind === 'video'), sound = files.find(f => f.kind === 'sound')
+  return film ? { film } : sound ? { sound } : {}
 }
