@@ -1,3 +1,6 @@
+import { copiedShare } from './lesson-gate'
+import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 /* eslint-disable @typescript-eslint/no-explicit-any -- the brief tests break a brief's shape on purpose */
 // The course system, release A2: the course lesson — its brief, its prompt
 // and its gate checks (continuity with the course, and citations).
@@ -24,6 +27,16 @@ function changed(change: (o: LessonOutput) => void, compiled = LESSON): LessonOu
 function errors(o: unknown, compiled = LESSON): string[] {
   return runGate(o, compiled).findings.filter(f => f.severity === 'error').map(f => `${f.check}: ${f.message}`)
 }
+
+describe('MW9: the copy rule of an own note is counted on the lesson too', () => {
+  it('a lesson of which more than a quarter stands in the note word for word is caught, however long the note is', () => {
+    const own = (n: number) => Array.from({ length: n }, (_, i) => `own${i}`), shared = Array.from({ length: 30 }, (_, i) => `note${i}`)
+    const long = [...Array.from({ length: 4000 }, (_, i) => `x${i}`), ...shared].join(' ')
+    const share = (n: number) => [copiedShare([...own(n), ...shared].join(' '), long, 8) > 0.25, copiedShare(long, [...own(n), ...shared].join(' '), 8) > 0.25]
+    expect([share(40), share(200)]).toEqual([[false, true], [false, false]])
+    expect(readFileSync(join(process.cwd(), 'lib/content-engine/lesson-gate.ts'), 'utf8')).toContain('copiedShare(note, allText, L.shareRunWords) > L.shareLimit')
+  })
+})
 
 describe('course lesson: the lists', () => {
   it('is the 16th content type and the 10th blueprint, with a kind of answer of its own and seven sections', () => {

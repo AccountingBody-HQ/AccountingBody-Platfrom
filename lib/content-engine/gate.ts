@@ -14,7 +14,7 @@ import { findBodyNames } from './packs/body-names'
 import { checkDesign, designKey, namesCase } from './design-gate'
 import { checkLesson } from './lesson-gate'
 import { checkScript } from './script-gate'
-import { FORBIDDEN_PHRASE_LIST } from './packs/house-style'
+import { FORBIDDEN_PHRASE_LIST, saysMadeWithAi } from './packs/house-style'
 import { extractJson } from './parse'
 import { checkAnswerBalance, checkDuplicateStems, checkExplanation, checkOptionList, checkQuestionTexts, normaliseTitle } from './question-checks'
 import {
@@ -378,6 +378,8 @@ function checkTexts(r: Report, texts: TextItem[], compiled: CompiledPrompt, stri
 }
 
 function checkPhrases(r: Report, texts: TextItem[]): void {
+  const own = texts.find(t => saysMadeWithAi(t.text))
+  if (own) r.error('style.forbidden', `${where(own.path)}: says how or with what this content was made; take that sentence out.`, own.path)
   const normalised = texts.map(t => ({ path: t.path, text: normaliseForPhrases(t.text) }))
   for (const phrase of FORBIDDEN_PHRASE_LIST) {
     const needle = normaliseForPhrases(phrase)

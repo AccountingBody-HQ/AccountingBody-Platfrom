@@ -126,7 +126,7 @@ export const QUALITY_WORDING = {
   moreFindings: (n: number) => `The review named ${n} more here; ${n === 1 ? 'it is' : 'they are'} not kept.`,
   places: (where: readonly string[]) => where.map(w => (w === 'course' ? 'the whole course' : w)).join(', '),
 
-  signHelp: 'The person who signs has read the checks and answers for the course. The sign-off keeps the name, the day and what the checks had found by then; a course that changes afterwards has to be signed again. Nothing is published by it.',
+  signHelp: 'The person who signs has read the course and its checks, and answers for it. The public page of the course says so. The sign-off keeps the name, the day and what the checks had found by then; a course that changes afterwards has to be signed again. Nothing is published by it.',
   signOpen: 'It opens when every lesson is written and checked, every assessment is made and the review is of the course as it stands. Still open:',
   openLesson: (n: string, title: string) => `Lesson ${n}: ${title}`,
   openItem: (key: string, title: string) => `Assessment ${key}: ${title} (stage 5)`,
@@ -134,7 +134,7 @@ export const QUALITY_WORDING = {
   signName: 'Name of the person who signs',
   signSummary: (s: { notSupported: number; noSource: number; calculationWrong: number; missed: number; aside: number; lowestScore: number; uncited: number }) => `The checks as they stand: ${s.notSupported} sentence${s.notSupported === 1 ? '' : 's'} not borne out, ${s.calculationWrong} wrong calculation${s.calculationWrong === 1 ? '' : 's'}, ${s.noSource} without a source, ${s.missed} not judged, ${s.aside} set aside, lowest area ${s.lowestScore} of 5${s.uncited > 0 ? `, ${s.uncited} lesson${s.uncited === 1 ? '' : 's'} that cite${s.uncited === 1 ? 's' : ''} no source` : ''}.`,
   sign: 'Sign the course off',
-  signAsk: (name: string) => `Sign this course off as ${name}? You confirm that you have read the checks and answer for the course.`,
+  signAsk: (name: string) => `Sign this course off as ${name}? You confirm that you have read the course and its checks, and that you answer for it.`,
   notYet: 'Not yet',
   signedBy: (name: string, day: string) => `Signed off by ${name} on ${day}.`,
   signedOld: 'The course or one of its checks changed after this sign-off, so it no longer counts. Sign again when the checks are complete.',
@@ -145,7 +145,7 @@ export const QUALITY_WORDING = {
 
   // ── Stage 7 ──────────────────────────────────────────────────────────────
   publishTitle: '7. Publish the course',
-  publishHelp: 'Publishing puts the course, its lessons and its tests on the public site, exactly as they were signed off. While it is published nothing of it can be changed; to change it, take it back first. The course says that it was written with AI, that what its lessons say with a source was checked against that source, and that a person signed it off; the name of that person is not shown.',
+  publishHelp: 'Publishing puts the course, its lessons and its tests on the public site, exactly as they were signed off. While it is published nothing of it can be changed; to change it, take it back first. The course says that what its lessons say with a source was checked against that source, and that a person signed it off; the name of that person is not shown.',
   publishWaits: 'It opens when the course is signed off as it stands (above).',
   publishReady: 'The course is signed off and ready to be published.',
   publish: 'Publish the course',

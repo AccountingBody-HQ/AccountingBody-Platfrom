@@ -316,7 +316,7 @@ describe('the Content Studio screen source', () => {
     }
     const studio = read('ContentStudio.tsx')
     expect(studio).toContain('const startFromPlan = (row: PlanRow, from: HTMLElement) => orAskMake(() => {')
-    expect(studio).toContain("const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (makeHeld) askOf('make')(run, from); else run() }")
+    expect(studio).toContain("const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (opinion !== null && from) askAct(run, from, answer.trim() === '' ? opinionWords() : { text: `${partWords('make').text} ${WORDING.opinionGoesToo}`, go: WORDING.replaceGo }); else if (makeHeld) askOf('make')(run, from); else run() }")
     expect(studio).toContain("useAsk(unsaved, part => (part === 'make' ? makeHeld : held[part] === true))")
     for (const [tag, part] of [['ExplainMaker', 'explain'], ['VideoMaker', 'video'], ['SocialPoster', 'social'], ['UpgradeMaker', 'upgrade']]) expect([tag, studio.includes(`<${tag} ask={askOf('${part}')} `)]).toEqual([tag, true])
     for (const file of ['UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx']) expect([file, read(file).includes('const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }')]).toEqual([file, true])

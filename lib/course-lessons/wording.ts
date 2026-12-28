@@ -12,8 +12,7 @@ export const LESSONS_WORDING = {
   designUnread: 'The approved design of this course can no longer be read, so no lesson can be written from it. Make and approve a new design.',
   // A lesson adapted from a note of our own.
   noteTitle: 'Adapt one of our notes (optional)',
-  noteLabel: 'Content ID of a published study note',
-  noteHelp: (more: string) => `For example AB-ART-00042. The next lesson is then written anew from that note, for this course and its running case; the note itself stays as it is and is not cited. It counts for the next lesson only, by either way of writing it, and adds up to about ${more} to each request to the platform’s AI.`,
+  noteHelp: (more: string) => `Type the content ID of a published study note, for example AB-ART-00042. The next lesson is then written anew from that note, for this course and its running case; the note itself stays as it is and is not cited. It counts for the next lesson only, by either way of writing it, and adds up to about ${more} to each request to the platform’s AI.`,
   noteUsed: (id: string) => `This lesson is being adapted from the note ${id}.`,
   noteId: 'That is not the ID of a study note. It looks like AB-ART-00042. Nothing was started.',
   noteNotFound: 'No published study note with text has that ID. Nothing was started.',

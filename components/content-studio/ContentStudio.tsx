@@ -207,6 +207,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     setPublished(c.published)
     setReviewText(null)
     setReviewError(null)
+    setOpinion(null)
     setCopyState('idle')
     setReviewCopy('idle')
     setDropped(null)
@@ -217,11 +218,13 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }
     // ML1: the second-opinion paste is the owner's own text too: it stays.
     const keptReview = reviewPaste
+    const keptOpinion = opinion
     const kept = answer
     const line = droppedLine(result !== null || checked !== null, kept, dropped)
     clear()
     setAnswer(kept)
     setReviewPaste(keptReview)
+    setOpinion(keptOpinion)
     setDropped(line)
   }
 
@@ -229,9 +232,10 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   const choiceNow = choices ? JSON.stringify(choices) : ''
   /** The kept steps belong to these choices AND to this text of the note. */
   const nowKey = `${choiceNow}|${prompt?.basis ?? ''}`
-  // MW7: a WHOLE set made from an earlier text of the note still waits for its check: it is checked as it is (the page then says that the text moved), never paid for again.
+  // MW7, MW9: a WHOLE set made from an EARLIER text of the note, still without its check, is found too: the next press costs nothing and shows it. The check then refuses to publish it (it was made from another prompt), and the page says so before the press and after it.
   const keptKey = prompt && paid.of(nowKey) === undefined ? paid.keyOf((key, steps) => key.startsWith(`${choiceNow}|`) && steps.length === prompt.steps) ?? nowKey : nowKey
   const keptSteps = paid.of(keptKey)?.length ?? 0
+  const earlierText = prompt !== null && keptKey !== nowKey
   const makeOpen = canMake(note)
   const state = { note, busy: busy !== null, answer, result, checked }
   const running = isRunning(busy)
@@ -488,9 +492,11 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   /** ML1: a question asked by ONE tool names that tool (the question stands above all six tabs). */
   const partWords = (part: string): AskWords => ({ text: WORDING.replacePart(toolLabel(part === 'upgrade' ? 'notes' : (part as StudioTab))), go: WORDING.replaceGo })
   const askOf = (part: string): Ask => (run, from, words) => askPart(part, run, from, words ?? partWords(part))
-  const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (makeHeld) askOf('make')(run, from); else run() }
+  /** MW9: what goes with this press when an unread opinion is held: the opinion alone, or the set the AI made here too. */
+  const opinionWords = (): AskWords => ({ text: madeHere(checked) ? WORDING.replaceMadeOpinion : WORDING.replaceOpinion, go: WORDING.replaceMadeGo })
+  const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (opinion !== null && from) askAct(run, from, answer.trim() === '' ? opinionWords() : { text: `${partWords('make').text} ${WORDING.opinionGoesToo}`, go: WORDING.replaceGo }); else if (makeHeld) askOf('make')(run, from); else run() }
   /** ML1: a press that would throw away a result the AI made here asks first. */
-  const orAskMade = (run: () => void, from: HTMLElement) => { if (opinion !== null) askOf('make')(run, from, { text: WORDING.replaceOpinion, go: WORDING.replaceMadeGo }); else if (madeHere(checked)) askOf('make')(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
+  const orAskMade = (run: () => void, from: HTMLElement) => { if (opinion !== null) askAct(run, from, opinionWords()); else if (madeHere(checked)) askOf('make')(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
   /** MW7: an unread second opinion goes with the set it speaks of; the press that ends the set asks first. */
   const orAskOpinion = (run: () => void, from: HTMLElement) => { if (opinion !== null) askAct(run, from, { text: WORDING.replaceOpinion, go: WORDING.replaceMadeGo }); else run() }
 
@@ -704,7 +710,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                     <Sparkles size={14} />{WORDING.generateHere}
                   </button>
                   {prompt && <p className="text-xs mt-2" style={C.muted}>{WORDING.generateHelp(prompt.estimate)}</p>}
-                  {prompt && busy === null && keptSteps > 0 && <KeptLine text={keptSteps < prompt.steps ? WORDING.stepsKept(keptSteps, prompt.steps) : WORDING.answerKept} onLetGo={() => paid.drop(keptKey)} ask={askAct} />}
+                  {prompt && busy === null && keptSteps > 0 && <KeptLine text={earlierText ? WORDING.earlierSetKept : keptSteps < prompt.steps ? WORDING.stepsKept(keptSteps, prompt.steps) : WORDING.answerKept} onLetGo={() => paid.drop(keptKey)} ask={askAct} />}
                   {progress && <p className="text-xs mt-2 text-white">{WORDING.stepProgress(progress.i, progress.n)}</p>}
                 </div>
               </div>
@@ -718,7 +724,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
               {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
               {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
               {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
-              {result?.textMoved && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.textMoved}</p>}
+              {result?.textMoved && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{result.publish ? WORDING.textMoved : WORDING.textMovedRefused}</p>}
             </div>
           )}
 
