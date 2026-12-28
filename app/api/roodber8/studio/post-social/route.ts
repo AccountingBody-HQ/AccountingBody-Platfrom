@@ -5,7 +5,7 @@ import { readSubjects } from '@/lib/subjects'
 import type { Subject } from '@/lib/subjects-rules'
 import { buildHashtags, socialQualificationName } from '@/lib/content-studio/social-tags'
 import { askForPost } from '@/lib/content-studio/social-caption'
-import { NEVER_SAY_HOW_MADE } from '@/lib/content-engine/packs/made-with-ai'
+import { NEVER_SAY_HOW_MADE, saysMadeWithAi } from '@/lib/content-engine/packs/made-with-ai'
 
 /** As the Studio's other routes that ask the AI: longer than one request may take. */
 export const maxDuration = 300
@@ -262,6 +262,8 @@ export async function POST(req: NextRequest) {
       if (!body.caption?.trim()) {
         return NextResponse.json({ error: 'Caption required' }, { status: 400 })
       }
+      // An edited or pasted post is read again: what goes out is never changed behind the back of the person who sends it.
+      if (saysMadeWithAi(body.caption)) return NextResponse.json({ error: 'Nothing was posted: the post says how it was written. Take that sentence out, then post it again.' }, { status: 400 })
       const result = await postToFacebook(body.caption)
 
       try {

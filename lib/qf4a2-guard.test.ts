@@ -35,7 +35,6 @@ const ALLOWED: Record<string, number> = {
   'app/jobs/post-a-job/PostAJobClient.tsx': 1,
   'app/jobs/post-a-job/page.tsx': 1,
   'app/get-help/page.tsx': 1,
-  // A fact about who writes the lessons (members of these bodies), not a list of what we teach.
   // AB Press (locked, CLAUDE.md §6).
   'components/book/BookTemplate.tsx': 2,
   'components/book/FrontmatterTemplate.tsx': 1,

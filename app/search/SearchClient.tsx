@@ -13,7 +13,7 @@ import { studyCategoryName } from '@/lib/study-category-name'
 import { BUILT_IN_EXAM_BODIES } from '@/lib/qualification-links'
 import { studyStyle } from '@/lib/study-styles'
 
-type ContentType = 'all' | 'article' | 'practicePost' | 'course' | 'lesson'
+type ContentType = 'all' | 'article' | 'practicePost' | 'course' | 'lesson' | 'news'
 
 // The filter row's own selection space is wider than ContentType: 'jobs'
 // selects the jobs panel, which is a completely separate result set
@@ -58,6 +58,8 @@ const FILTERS: { id: ContentType; label: string }[] = [
   { id: 'article',        label: 'Articles'           },
   { id: 'practicePost',   label: 'Practice Questions' },
   { id: 'course',         label: 'Courses'            },
+  // Shown only while the results hold a news item, as the Jobs pill is.
+  { id: 'news',           label: 'News'               },
 ]
 
 const ET_POPULAR_SEARCHES = [
@@ -76,6 +78,7 @@ function getUrl(r: SearchResult): string {
     case 'practicePost':   return `/practice-questions/${r.slug}`
     case 'course':         return `/free-courses/${r.slug}`
     case 'lesson':         return r.slug // its whole path: a lesson stands inside its course
+    case 'news':           return `/news/${r.slug}`
     default:               return `/${r.slug}`
   }
 }
@@ -86,7 +89,7 @@ const inFilter = (r: SearchResult, type: ContentType): boolean => type === 'all'
 function getTypeLabel(type: ContentType): string {
   const map: Record<ContentType, string> = {
     all: 'All', article: 'Article', practicePost: 'Practice Question',
-    course: 'Course', lesson: 'Course lesson',
+    course: 'Course', lesson: 'Course lesson', news: 'News',
   }
   return map[type]
 }
@@ -98,6 +101,7 @@ function getTypeBadgeClass(type: ContentType): string {
     practicePost:   'bg-gold-50 text-gold-700 border-gold-200',
     course:         'bg-teal-50 text-teal-700 border-teal-200',
     lesson:         'bg-teal-50 text-teal-700 border-teal-200',
+    news:           'bg-navy-50 text-navy-700 border-navy-200',
   }
   return map[type]
 }
@@ -296,12 +300,13 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
         // there would be nothing left on screen and no visible pill to
         // recover with. Fall back to "All" rather than leave a blank page.
         if (activeType === 'jobs' && newJobs.length === 0) setActiveType('all')
+        if (activeType === 'news' && !(data.results ?? []).some((r: SearchResult) => r._type === 'news')) setActiveType('all')
       } catch {
         setResults([])
         setJobs([])
         setJobsTotal(0)
         setJobsSearchQuery(null)
-        if (activeType === 'jobs') setActiveType('all')
+        if (activeType === 'jobs' || activeType === 'news') setActiveType('all')
       }
       setSearched(true)
       setLoading(false)
@@ -406,7 +411,7 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
                   they read as a second, disconnected feature. */}
               {searched && (results.length > 0 || jobs.length > 0) && (
                 <div className="flex flex-wrap gap-2 mb-8" role="group" aria-label="Filter search results by type">
-                  {FILTERS.map(f => (
+                  {FILTERS.filter(f => f.id !== 'news' || countFor('news') > 0).map(f => (
                     <button key={f.id} type="button" onClick={() => setActiveType(f.id)}
                       aria-pressed={activeType === f.id}
                       className={`flex items-center gap-1.5 h-9 px-4 rounded-full text-sm font-medium border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 ${

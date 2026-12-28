@@ -8,6 +8,8 @@ import Link from 'next/link'
 import { headers } from 'next/headers'
 import { getHomeLatestFront } from '@/lib/featured-articles'
 import LatestFront from '@/components/home/LatestFront'
+import { withNews } from '@/lib/news-beside'
+import { readNews } from '@/lib/news-public'
 import EmailSignupForm from '@/components/EmailSignupForm'
 import HomepageJobSearch from '@/components/HomepageJobSearch'
 import { ownerCanonical } from '@/lib/canonical'
@@ -158,10 +160,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const quals = homeQualifications(isEthioTax, await getShownExamBodies())
   const qualNames = quals.map(q => q.name)
   const listNames = quals.filter(q => q.slug !== 'eticpa').map(q => q.name)
-  const latestFront = await getHomeLatestFront(isEthioTax ? 'et' : 'ab')
+  const articlesFront = await getHomeLatestFront(isEthioTax ? 'et' : 'ab')
   // SC-3 (D680, D681, D686): hero card 2 names scholarships and gets its button only when the brand has listings.
   const showScholarships = await scholarshipsShown(isEthioTax)
   const now = new Date()
+  // The News pages' items of the last days lead the section (D1D; Accounting Body only); none is published → the section as it was.
+  const latestFront = isEthioTax ? { ...articlesFront, newsPages: false } : withNews(articlesFront, (await readNews('ab')).list, now)
 
   return (
     <>
@@ -1213,7 +1217,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {/* ════════════════════════════════════════════════════════════════
           5. LATEST FROM … (LF-3, D513)
           ════════════════════════════════════════════════════════════════ */}
-      <LatestFront items={latestFront.items} news={latestFront.news} isEthioTax={isEthioTax} now={now} />
+      <LatestFront items={latestFront.items} news={latestFront.news} newsPages={latestFront.newsPages} isEthioTax={isEthioTax} now={now} />
 
       {/* ════════════════════════════════════════════════════════════════
           9. QUALIFICATION PATHWAYS

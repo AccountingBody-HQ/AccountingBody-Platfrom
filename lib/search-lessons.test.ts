@@ -60,7 +60,8 @@ describe('lessons in the site search', () => {
   it('while no planned course is live on the site the search asks for no lesson at all, and the notes are asked for as they always were', async () => {
     D.tables.courses = D.tables.courses.filter(c => c.id !== 'C1')
     expect((await search('trade credit')).map(r => r._type)).toEqual(['article'])
-    expect(D.asked.filter(t => t !== 'courses').sort()).toEqual(['articles', 'question_sets'])
+    // The list of the News pages is asked for beside them (D1D; kept for an hour outside this test).
+    expect(D.asked.filter(t => t !== 'courses' && t !== 'news_items').sort()).toEqual(['articles', 'question_sets'])
     expect(D.limits).toContainEqual(['articles', 100])
   })
   it('a hundred lessons can push no note out: they have a query and a limit of their own', async () => {

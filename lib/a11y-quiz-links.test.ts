@@ -46,7 +46,7 @@ describe('template link names', () => {
   it('home "Latest from" links say where they go (LF-3: "All news and updates" / "All study notes")', () => {
     expect(count(read('app/page.tsx'), /home-articles-(?:et|ab)-link/g)).toBe(0)
     const src = read('components/home/LatestFront.tsx')
-    expect(src).toContain("const allLabel = news ? 'All news and updates' : 'All study notes'")
+    expect(src).toContain("const allLabel = newsPages ? 'All news and analysis' : news ? 'All news and updates' : 'All study notes', allHref = newsPages ? '/news' : '/articles'")
     expect(count(src, /\{allLabel\} <span aria-hidden="true"[^>]*>→<\/span>/g)).toBe(2)
   })
 

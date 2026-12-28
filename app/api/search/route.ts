@@ -6,6 +6,7 @@ import { reportServerError } from '@/lib/report-error'
 import { sanitiseWord, searchWords } from '@/lib/search-words'
 import { errorCode } from '@/lib/recycle-bin'
 import { findLessons } from '@/lib/search-lessons'
+import { findNews } from '@/lib/news-beside'
 
 const JOB_PANEL_LIMIT = 5
 
@@ -272,13 +273,15 @@ export async function GET(req: NextRequest) {
   }
   courseQuery = courseQuery.limit(20)
 
-  const [articleResults, pqResults, courseResults, jobsResult, placed] = await Promise.all([
+  const [articleResults, pqResults, courseResults, jobsResult, placed, told] = await Promise.all([
     articleQuery,
     pqQuery,
     courseQuery,
     jobsPromise,
     // The lessons of published planned courses: a query, a limit and a deadline of their own.
     findLessons(words, platform),
+    // The items of the News pages (Accounting Body only), from their own kept list, with a deadline of their own.
+    isEthioTax ? [] : findNews(words),
   ])
 
   // A failed read would look like "nothing found": it is said to us.
@@ -365,11 +368,22 @@ export async function GET(req: NextRequest) {
     _score:   scoreText(l.title, l.excerpt),
   }))
 
+  // An item of the News pages, at its own address.
+  const news = told.map(n => ({
+    _id:         `news-${n.slug}`,
+    _type:       'news' as const,
+    title:       n.title,
+    slug:        n.slug,
+    excerpt:     n.summary,
+    publishedAt: n.publishedAt,
+    _score:      scoreText(n.title, n.summary),
+  }))
+
   // Sort by score descending.
   // Tie-break: articles, then courses, then PQs (study content before
-  // structured courses before quick assessments).
-  const TYPE_PRIORITY: Record<string, number> = { article: 0, course: 1, lesson: 2, practicePost: 3 }
-  const combined = [...articles, ...courses, ...lessons, ...pqs]
+  // structured courses before news before quick assessments).
+  const TYPE_PRIORITY: Record<string, number> = { article: 0, course: 1, lesson: 2, news: 3, practicePost: 4 }
+  const combined = [...articles, ...courses, ...lessons, ...news, ...pqs]
   combined.sort((a, b) => {
     if (b._score !== a._score) return b._score - a._score
     return TYPE_PRIORITY[a._type] - TYPE_PRIORITY[b._type]
