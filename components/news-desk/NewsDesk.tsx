@@ -21,6 +21,7 @@ interface Facts { yes: number; bad: Line[]; look: Line[]; unread: number }
 interface Line { text: string; why: keyof typeof W.why; note: string }
 interface Item { id: string; slug: string; status: Listed['status']; title: string; summary: string; mark: string; html: string; texts: Text[]; interest: string | null; stale: boolean; checked: string | null; facts: Facts | null; factsFresh: boolean; factsCost: string; warnings: string[] }
 interface Judged { problems: string[]; warnings: string[]; ready: boolean; title: string; summary: string; html: string }
+interface Lead { publisher: string; title: string; address: string; on: string }
 type Said = { good: boolean; text: string; problems?: string[] } | null
 type Reply = { ok: boolean; body: Record<string, unknown> }
 
@@ -31,6 +32,7 @@ const EMPTY: ItemForm = { kind: 'news-brief', event: '', day: '', audience: W.au
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const listOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 const subjectName = (key: string): string => { const t = key.replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
+const dayOf = (iso: string): string => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`))
 const started = (f: ItemForm): boolean => f.event.trim() !== '' || f.sources.some(s => (s.title + s.publisher + s.address + s.passage).trim() !== '')
 
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
@@ -74,6 +76,7 @@ function Why({ id, when, text }: { id: string; when: boolean; text: string }) {
 export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; toolsBase: string }) {
   const [items, setItems] = useState<Listed[] | null>(null)
   const [item, setItem] = useState<Item | null>(null)
+  const [leads, setLeads] = useState<{ leads: Lead[]; silent: string[] } | null>(null)
   const [writing, setWriting] = useState(false)
   const [form, setForm] = useState<ItemForm>(EMPTY)
   const [prompt, setPrompt] = useState<{ text: string; cost: string } | null>(null)
@@ -84,6 +87,8 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
   const [factsPrompt, setFactsPrompt] = useState<{ text: string; cost: string } | null>(null)
   const [factsAnswer, setFactsAnswer] = useState('')
   const [factsDoor, setFactsDoor] = useState<'copy' | 'generate'>('copy')
+  /** The prompt that the paid answer in the box was asked with. */
+  const [factsOfPrompt, setFactsOfPrompt] = useState('')
   const [proposal, setProposal] = useState<Facts | null>(null)
   const [name, setName] = useState('')
   const [held, setHeld] = useState<'none' | 'held' | ''>('')
@@ -118,10 +123,13 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
   const show = (next: Item) => { setItem(next); setEdit({ title: next.title, summary: next.summary, texts: Object.fromEntries(next.texts.map(t => [t.at, t.text])) }); setFactsPrompt(null); setFactsAnswer(''); setFactsDoor('copy'); setProposal(null); setReason(''); if (next.status !== 'draft') { setHeld(''); setInterest('') } }
   // A changed word makes the check of the words proposed before it untrue; a pasted or paid answer stays in its box.
   const changeWords = (next: NonNullable<typeof edit>) => { setEdit(next); setProposal(null); setFactsPrompt(null) }
-  const reload = async (id: string): Promise<boolean> => { const r = await call(null, `?id=${encodeURIComponent(id)}`); if (r?.ok) show(r.body.item as Item); else if (r) refuse(r); return r?.ok === true }
+  const reload = async (id: string): Promise<Item | null> => { const r = await call(null, `?id=${encodeURIComponent(id)}`); if (r?.ok) show(r.body.item as Item); else if (r) refuse(r); return r?.ok ? (r.body.item as Item) : null }
   /** One press: nothing else can be pressed while it runs. */
   const press = async (run: () => Promise<void>) => { forget(); setBusy(true); setSaid(null); try { await run() } finally { setBusy(false) } }
   const open = (id: string) => press(async () => { setWriting(false); setName(''); setHeld(''); setInterest(''); if (await reload(id)) setBrought('nd-item') })
+  const onLeads = () => press(async () => { const r = await call(null, '?leads=1'); if (r?.ok) { setLeads(r.body as unknown as { leads: Lead[]; silent: string[] }); setBrought('nd-leads-found') } else if (r) refuse(r) })
+  /** A new item with this page as its first source; its text, its day and what happened are for the person to read there. */
+  const startFrom = (l: Lead) => { startNew(); setForm({ ...EMPTY, sources: [{ ...SOURCE, title: l.title, publisher: l.publisher, address: l.address }] }) }
   const startNew = () => { forget(); setItem(null); setEdit(null); setWriting(true); setForm(EMPTY); setPrompt(null); setAnswer(''); setJudged(null); setSaid(null); setFactsAnswer(''); setReason(''); setName(''); setHeld(''); setInterest(''); setBrought('nd-brief') }
   // A change of the item makes the prompt and the check of the old one untrue; the pasted answer stays in its box.
   const change = (part: Partial<ItemForm>) => { setForm(f => ({ ...f, ...part })); setPrompt(null); setJudged(null) }
@@ -153,10 +161,13 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
     if (body.action === 'remove') { setItem(null); setEdit(null) } else await reload(item.id)
     await loadList(); setSaid({ good: true, text: str(r.body.late) || done, problems: listOf(r.body.warnings) })
   })
+  /** A check of the kept words that was just kept: what it found is said and brought, a fault never as a success. */
+  const checked = async () => { if (!item) return; const next = await reload(item.id); await loadList(); const bad = next?.facts?.bad.length ?? 0; if (next) { setSaid({ good: bad === 0, text: bad === 0 ? W.factsSaved : W.factsSavedBad(bad) }); setBrought('nd-found') } }
+  const keepCheck = async (answer: string, door: 'copy' | 'generate', of: string) => { if (!item) return; const r = await call({ action: 'facts-save', id: item.id, mark: item.mark, answer, door, of }); if (r?.ok) await checked(); else if (r) refuse(r) }
   /** On a published item the words in the boxes are checked before they are written; everywhere else the item as it is kept. */
   const ahead = item !== null && item.status === 'published' && changedWords
   const words = () => ({ title: edit?.title ?? '', summary: edit?.summary ?? '', texts: (item?.texts ?? []).map(t => ({ at: t.at, text: edit?.texts[t.at] ?? t.text })) })
-  const readProposal = async (answer: string) => { if (!item) return; const r = await call({ action: 'proposed-check', id: item.id, mark: item.mark, ...words(), answer }); if (r?.ok) { setProposal(r.body.facts as Facts); setBrought('nd-found') } else if (r) refuse(r) }
+  const readProposal = async (answer: string, door: 'copy' | 'generate', of: string) => { if (!item) return; const r = await call({ action: 'proposed-check', id: item.id, mark: item.mark, ...words(), answer, door, of }); if (r?.ok) { setProposal(r.body.facts as Facts); setBrought('nd-found') } else if (r) refuse(r) }
   const onFactsPrompt = () => press(async () => { if (!item) return; const r = await call(ahead ? { action: 'proposed-prompt', id: item.id, mark: item.mark, ...words() } : { action: 'facts-prompt', id: item.id, mark: item.mark }); if (r?.ok) { setFactsPrompt({ text: str(r.body.prompt), cost: str(r.body.cost) || item.factsCost }); setBrought('nd-facts-prompt') } else if (r) refuse(r) })
   const onFactsGenerate = () => press(async () => {
     if (!item) return
@@ -164,13 +175,10 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
     if (!r) return
     if (!r.ok) return refuse(r)
     // The paid answer stands in the box before anything else is tried with it.
-    setFactsAnswer(str(r.body.raw)); setFactsDoor('generate'); setProposal(null)
+    setFactsAnswer(str(r.body.raw)); setFactsDoor('generate'); setFactsOfPrompt(str(r.body.of)); setProposal(null)
     if (r.body.cut) return setSaid({ good: false, text: str(r.body.cut) })
-    if (ahead) return readProposal(str(r.body.raw))
-    const kept = await call({ action: 'facts-save', id: item.id, mark: item.mark, answer: str(r.body.raw), door: 'generate' })
-    if (!kept) return
-    if (!kept.ok) return refuse(kept)
-    await reload(item.id); await loadList(); setSaid({ good: true, text: W.factsSaved })
+    if (ahead) return readProposal(str(r.body.raw), 'generate', str(r.body.of))
+    await keepCheck(str(r.body.raw), 'generate', str(r.body.of))
   })
   const clean = item?.facts !== null && item?.facts !== undefined && item.factsFresh && item.facts.bad.length === 0
   /** The most a check asked here costs: of the words as they are kept, or, once their prompt was made, of the words proposed. */
@@ -185,6 +193,7 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
   )
   const withdraws = <button type="button" className={BUTTON} style={C.idle} onClick={e => askAct(() => void write({ action: 'withdraw', reason }, W.withdrawn), e.currentTarget, { text: changedWords ? W.withdrawAskWords : W.withdrawAsk, go: W.withdraw, stay: W.keep, danger: true, after: 'nd-says' })}>{W.withdraw}</button>
   const removes = <button type="button" className={BUTTON} style={C.idle} onClick={e => askAct(() => void write({ action: 'remove' }, W.removed), e.currentTarget, { text: W.removeAsk, go: W.remove, stay: W.keep, danger: true, after: 'nd-says' })}>{W.remove}</button>
+  const givesName = <Field id="nd-name-c" label={W.signer}><input id="nd-name-c" autoComplete="off" maxLength={120} className={FIELD} style={C.input} value={name} onChange={e => setName(e.target.value)} /></Field>
   const givesReason = <Field id="nd-reason" label={W.reason}><textarea id="nd-reason" rows={2} maxLength={500} className={FIELD} style={C.input} value={reason} onChange={e => setReason(e.target.value)} /></Field>
 
   return (
@@ -217,6 +226,29 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
           ))}
         </ul>
       </section>
+
+      {!writing && !item && (
+        <section className={CARD} style={C.card} aria-labelledby="nd-leads">
+          <h2 id="nd-leads" className={`${HEADING} mb-1`}>{W.leadsTitle}</h2>
+          <p className={HELP} style={C.muted}>{W.leadsHelp}</p>
+          <button type="button" className={`${BUTTON} mb-3`} style={C.idle} disabled={busy} onClick={() => void onLeads()}>{W.leadsShow}</button>
+          {leads && (
+            <div id="nd-leads-found" tabIndex={-1} role="group" aria-label={W.leadsTitle}>
+              <p className="text-xs mb-3 text-white">{leads.leads.length === 0 ? W.leadsNone : W.leadsCount(leads.leads.length)}</p>
+              {leads.silent.length > 0 && <p className="text-xs mb-3" style={C.warningText}>{W.leadsSilent(leads.silent.join(', '))}</p>}
+              <ul className="flex flex-col gap-2">
+                {leads.leads.map(l => (
+                  <li key={l.address} className="flex items-center gap-3 flex-wrap px-4 py-3" style={C.row}>
+                    <span className="flex-1 min-w-[12rem]"><a href={l.address} target="_blank" rel="noopener noreferrer" aria-label={W.leadOpen(l.title)} className="block text-sm font-semibold text-white underline underline-offset-4 break-words">{l.title}</a><span className="block text-xs mt-1" style={C.muted}>{W.leadOn(l.publisher, dayOf(l.on))}</span></span>
+                    <button type="button" className={BUTTON} style={C.idle} disabled={busy} aria-label={W.leadUseOf(l.title)} onClick={() => startFrom(l)}>{W.leadUse}</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="text-xs mt-3" style={C.muted}>{W.leadsAlso}{W.leadsHand.map(([name, address], n) => <span key={address}>{n > 0 && ', '}<a href={address} target="_blank" rel="noopener noreferrer" aria-label={W.leadOpen(name)} className="underline underline-offset-4 text-white">{name}</a></span>)}</p>
+        </section>
+      )}
 
       {writing && (
         <>
@@ -287,7 +319,7 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
             <section className={CARD} style={C.card} aria-labelledby="nd-stale">
               <h2 id="nd-stale" className={`${HEADING} mb-1`}>{item.status === 'published' ? W.afterTitle : W.editTitle}</h2>
               <p className={HELP} style={C.muted}>{W.stale}</p>
-              <fieldset disabled={busy} className="flex flex-col gap-3 min-w-0 items-start">{item.status === 'published' ? <><div className="w-full">{givesReason}</div>{withdraws}</> : removes}</fieldset>
+              <fieldset disabled={busy} className="flex flex-col gap-3 min-w-0 items-start">{item.status === 'published' ? <><div className="w-full">{givesReason}</div><div className="w-full">{givesName}</div>{withdraws}</> : removes}</fieldset>
             </section>
           )}
           {!item.stale && item.status !== 'withdrawn' && (
@@ -302,9 +334,9 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
                   {item.status === 'published' ? (
                     <>
                       {givesReason}
-                      <Field id="nd-name-c" label={W.signer}><input id="nd-name-c" autoComplete="off" maxLength={120} className={FIELD} style={C.input} value={name} onChange={e => setName(e.target.value)} /></Field>
+                      {givesName}
                       <div className="flex gap-2 flex-wrap">
-                        <button type="button" className={BUTTON} style={C.active} disabled={!changedWords || proposal === null || proposal.bad.length > 0} aria-describedby={!changedWords || proposal === null || proposal.bad.length > 0 ? 'nd-why-correct' : undefined} onClick={e => askAct(() => void write({ action: 'correct', ...words(), answer: factsAnswer, door: factsDoor, reason, name }, W.corrected), e.currentTarget, { text: W.correctAsk, go: W.correct, stay: W.notYet, after: 'nd-says' })}>{W.correct}</button>
+                        <button type="button" className={BUTTON} style={C.active} disabled={!changedWords || proposal === null || proposal.bad.length > 0} aria-describedby={!changedWords || proposal === null || proposal.bad.length > 0 ? 'nd-why-correct' : undefined} onClick={e => askAct(() => void write({ action: 'correct', ...words(), answer: factsAnswer, door: factsDoor, of: factsOfPrompt, reason, name }, W.corrected), e.currentTarget, { text: W.correctAsk, go: W.correct, stay: W.notYet, after: 'nd-says' })}>{W.correct}</button>
                         {withdraws}
                       </div>
                       <Why id="nd-why-correct" when={!changedWords || proposal === null || proposal.bad.length > 0} text={W.whyCorrect} />
@@ -323,7 +355,7 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
                 <p className={HELP} style={C.muted}>{ahead ? W.proposedHelp : W.factsHelp}</p>
                 {ahead && proposal && <div id="nd-found" tabIndex={-1} role="group" aria-label={W.factsTitle} className="mb-4"><Found facts={proposal} good={W.proposedGood} /></div>}
                 {!ahead && item.facts && (
-                  <div className="mb-4">
+                  <div id="nd-found" tabIndex={-1} role="group" aria-label={W.factsTitle} className="mb-4">
                     {!item.factsFresh && <div className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{W.factsOld}</div>}
                     <Found facts={item.facts} good="" />
                   </div>
@@ -337,23 +369,23 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
                 {factsPrompt !== null && <Prompt id="nd-facts-prompt" text={factsPrompt.text} />}
                 <Field id="nd-facts-answer" label={W.factsAnswer}><textarea id="nd-facts-answer" rows={5} className={`${FIELD} font-mono mb-2`} style={C.input} readOnly={busy} value={factsAnswer} onChange={e => { setFactsAnswer(e.target.value); setFactsDoor('copy'); setProposal(null) }} /></Field>
                 {ahead
-                  ? <button type="button" className={BUTTON} style={C.active} disabled={busy || factsAnswer.trim() === ''} onClick={() => void press(() => readProposal(factsAnswer))}>{W.proposedRead}</button>
-                  : <button type="button" className={BUTTON} style={C.active} disabled={busy || changedWords || factsAnswer.trim() === ''} onClick={() => void write({ action: 'facts-save', answer: factsAnswer, door: factsDoor }, W.factsSaved)}>{W.factsSave}</button>}
+                  ? <button type="button" className={BUTTON} style={C.active} disabled={busy || factsAnswer.trim() === ''} aria-describedby={factsAnswer.trim() === '' ? 'nd-why-read' : undefined} onClick={() => void press(() => readProposal(factsAnswer, factsDoor, factsOfPrompt))}>{W.proposedRead}</button>
+                  : <button type="button" className={BUTTON} style={C.active} disabled={busy || changedWords || factsAnswer.trim() === ''} aria-describedby={factsAnswer.trim() === '' ? 'nd-why-read' : changedWords ? 'nd-why-facts' : undefined} onClick={() => void press(() => keepCheck(factsAnswer, factsDoor, factsOfPrompt))}>{W.factsSave}</button>}
                 <Why id="nd-why-read" when={factsAnswer.trim() === ''} text={W.needsAnswer} />
               </section>
-              {item.status === 'published' && (
-                <section className={CARD} style={C.card} aria-labelledby="nd-declare">
-                  <h2 id="nd-declare" className={`${HEADING} mb-1`}>{W.declareTitle}</h2>
-                  <p className={HELP} style={C.muted}>{W.declareHelp}</p>
-                  <p className="text-xs mb-3 text-white">{W.declareNow(item.interest === 'none' || !item.interest ? W.interestNone : item.interest)}</p>
-                  <fieldset disabled={busy} className="flex flex-col gap-3 min-w-0">
-                    {asksInterest('nd-interest-now')}
-                    <button type="button" className={`${BUTTON} self-start`} style={C.idle} disabled={changedWords || held === '' || (held === 'held' && interest.trim().length < 2)} aria-describedby={changedWords ? 'nd-why-declare' : undefined} onClick={e => askAct(() => void write({ action: 'declare', interest: declared, reason, name }, W.declared), e.currentTarget, { text: W.declareAsk, go: W.declare, stay: W.notYet, after: 'nd-says' })}>{W.declare}</button>
-                    <Why id="nd-why-declare" when={changedWords} text={W.declareAlone} />
-                  </fieldset>
-                </section>
-              )}
             </>
+          )}
+          {item.status === 'published' && (
+            <section className={CARD} style={C.card} aria-labelledby="nd-declare">
+              <h2 id="nd-declare" className={`${HEADING} mb-1`}>{W.declareTitle}</h2>
+              <p className={HELP} style={C.muted}>{W.declareHelp}</p>
+              <p className="text-xs mb-3 text-white">{W.declareNow(item.interest === 'none' || !item.interest ? W.interestNone : item.interest)}</p>
+              <fieldset disabled={busy} className="flex flex-col gap-3 min-w-0">
+                {asksInterest('nd-interest-now')}
+                <button type="button" className={`${BUTTON} self-start`} style={C.idle} disabled={changedWords || held === '' || (held === 'held' && interest.trim().length < 2)} aria-describedby={changedWords || held === '' || (held === 'held' && interest.trim().length < 2) ? 'nd-why-declare' : undefined} onClick={e => askAct(() => void write({ action: 'declare', interest: declared, reason, name }, W.declared), e.currentTarget, { text: W.declareAsk, go: W.declare, stay: W.notYet, after: 'nd-says' })}>{W.declare}</button>
+                <Why id="nd-why-declare" when={changedWords || held === '' || (held === 'held' && interest.trim().length < 2)} text={changedWords ? W.declareAlone : W.declareFirst} />
+              </fieldset>
+            </section>
           )}
           {!item.stale && item.status === 'draft' && (
             <section className={CARD} style={C.card} aria-labelledby="nd-publish">

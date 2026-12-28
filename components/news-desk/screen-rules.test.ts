@@ -22,7 +22,7 @@ function strayTexts(text: string): string[] {
   const styled = (node: ts.Node): boolean => {
     for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
       if (ts.isImportDeclaration(at)) return true
-      if (ts.isJsxAttribute(at)) return ['className', 'style'].includes(at.name.getText())
+      if (ts.isJsxAttribute(at)) return ['className', 'style', 'rel'].includes(at.name.getText())
     }
     return ts.isExpressionStatement(node.parent) && node.parent.parent === file
   }

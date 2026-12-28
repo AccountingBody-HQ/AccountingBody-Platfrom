@@ -24,7 +24,7 @@ const ADVICE: readonly RegExp[] = [
   /\b(?:undervalued|overvalued|under-valued|over-valued|share to (?:own|buy|hold|avoid)|stock to (?:own|buy|hold|avoid)|underpriced|overpriced|price targets?|target price|buying opportunity|strong buy|good buy|safe bet|safe investment|good investment|great investment|must-have)\b/i,
   new RegExp(`\\b${ASSET}\\b[^.!?]{0,25}\\b(?:is|are|look|looks|seem|seems)\\s+(?:\\w+\\s+)?(?:cheap|expensive|a bargain|attractive)\\b`, 'i'),
   new RegExp(`\\b${ASSET}\\b[^.!?]{0,25}\\boffers?\\s+(?:\\w+\\s+){0,2}value\\b`, 'i'),
-  /\b(?:investors|shareholders|readers|savers|holders)\s+(?:should|ought to|would do well to|would be wise to)\b(?!\s+(?:receive|get|hear|be (?:paid|sent|told|given))\b)/i,
+  /\b(?:investors|shareholders|readers|savers|holders)\s+(?:should|ought to|would do well to|would be wise to)\b(?!\s+(?:receive|get|hear|return|register|submit|send|vote by|be (?:paid|sent|told|given))\b)/i,
   /\b(?:investors|shareholders|savers|holders)\s+(?:will|can expect to)\s+be\s+(?:\w+\s+)?rewarded\b/i,
   new RegExp(`\\b(?:prices?|${STRICT})\\b[^.!?]{0,30}\\b(?:has|have)\\s+(?:further|more|some way|room)\\s+to\\s+(?:rise|fall|run|go|grow|climb|drop)\\b`, 'i'),
   /\b(?:anyone|anybody|everyone|those|people|investors|shareholders|holders)\s+who\s+(?:buys?|sells?|holds?|waits?|invests?)\b[^.!?]{0,40}\bwill\s+(?:regret|profit|be sorry|be glad|be rewarded|do well|miss out|lose out)\b/i,
@@ -32,26 +32,30 @@ const ADVICE: readonly RegExp[] = [
   new RegExp(`^\\W*(?:buy|sell|hold|avoid|dump|snap up)\\s+(?:\\w+\\s+){0,3}${ASSET}\\b`, 'i'),
 ]
 /** A duty or a value that is the company's own and advises nobody: "the company must sell its shares in the subsidiary", "the inventory was overvalued by £4.2 million". The first is still shown as a trade. */
-const OWN_DUTY = /\b(?:company|group|bank|retailer|parent|seller|owner|board|plc|fund|trust|subsidiary)\s+must\s+(?:sell|buy|hold)\s+(?:its|the)\b/i
+const OWN_DUTY = /\b(?:company|group|bank|retailer|parent|seller|owner|board|plc|fund|trust|subsidiary|trustees?|employees|directors|executives|managers|staff|liquidators?|administrators?)\s+must\s+(?:sell|buy|hold)\s+(?:its|the|their|these|those)\b/i
 const INVESTMENT = new RegExp(`\\b${STRICT}\\b`, 'i')
 const VALUED = /\b(?:over|under)-?valued\b/i
-const BOOKED = /\b(?:inventory|inventories|goods|assets?|property|properties|goodwill|buildings?|land|plant|equipment|receivables|liabilit(?:y|ies)|provisions?|contracts?)\b[^.!?;]{0,60}\b(?:over|under)-?valued\b/i
+const BOOKED = /\b(?:inventory|inventories|goods|assets?|property|properties|goodwill|buildings?|land|plant|equipment|receivables|liabilit(?:y|ies)|provisions?|contracts?)\b(?!\s+(?:group|company|companies|developers?|business(?:es)?|firms?|sector|trusts?|funds?|market|makers?|stocks?)\b)[^.!?;]{0,60}\b(?:over|under)-?valued\b/i
 /** Shown, not refused: a trade reported, a duty of shareholders, an investment that may be a van. */
 const TRADE = new RegExp(`\\b(?:(?:buy|buying|sell|selling|hold|holding)\\s+(?:\\w+\\s+){0,2}${ASSET}|(?:investors|shareholders|savers|holders)\\s+must|(?:should|must|ought to|you can|worth)\\s+(?:to\\s+)?(?:buy|sell|invest)(?:ing)?)\\b`, 'i')
-const WRONG = /\b(?:fraud(?:s|ulent(?:ly)?|sters?)?|misled|mislead(?:s|ing)?|deceiv(?:e|es|ed|ing)|deception|lied|lying to|crimes?|criminal(?:s|ly)?|illegal(?:ly)?|unlawful(?:ly)?|cook(?:ed|ing) the books|falsif(?:y|ied|ies|ication)|bribe(?:s|d|ry)?|corrupt(?:ion)?|embezzle(?:d|ment)?|launder(?:ed|ing)|theft|stole|stolen|cheat(?:ed|ing)?|scams?|sham|misconduct|cover-?up|breach(?:ed|es)?|violat(?:ed|es|ions?)|guilty|convicted|manipulat(?:ed|ion|ing)|dishonest(?:y|ly)?|negligen(?:t|ce)|pocketed|siphon(?:ed|ing)|swindled|duped|rigged|rigging|faked|fabricat(?:ed|ion|ing)|hid|hiding|hidden from|invent(?:ed|ing)\s+(?:(?:the|its|their|his|her|false)\s+)?(?:\w+\s+){0,2}(?:figures?|numbers?|sales|invoices?|customers?|suppliers?|orders|records?|profits?|revenues?|contracts?|stock)|conceal(?:ed|ing|ment)|forger(?:y|ies)|forged(?!\s+(?:an?|links?|ties|ahead|steel|metal|parts)\b))\b/gi
+const WRONG = /\b(?:fraud(?:s|ulent(?:ly)?|sters?)?|misled|mislead(?:s|ing)?|deceiv(?:e|es|ed|ing)|deception|lied|lying to|crimes?|criminal(?:s|ly)?|illegal(?:ly)?|unlawful(?:ly)?|cook(?:ed|ing) the books|falsif(?:y|ied|ies|ication)|bribe(?:s|d|ry)?|corrupt(?:ion)?|embezzle(?:d|ment)?|launder(?:ed|ing)|theft|stole|stolen|cheat(?:ed|ing)?|scams?|sham|misconduct|cover-?up|breach(?:ed|es)?|violat(?:ed|es|ions?)|guilty|convicted|manipulat(?:ed|ion|ing)|dishonest(?:y|ly)?|negligen(?:t|ce)|pocketed|siphon(?:ed|ing)|swindled|duped|rigged|rigging|faked|fabricat(?:ed|ion|ing)|hid|hiding|hidden from|invent(?:ed|ing)\s+(?:(?:the|its|their|his|her|false)\s+)?(?:\w+\s+){0,2}(?:figures?|numbers?|sales|invoices?|customers?|suppliers?|orders|records?|profits?|revenues?|contracts?|stock)|inflat(?:ed|ing)\s+(?:the|its|their|his|her)\s+(?:\w+\s+)?(?:figures?|numbers?|sales|profits?|revenues?|earnings|results?|assets?|stock|accounts)|dress(?:ed|ing)\s+up\s+(?:the|its|their)\s+(?:\w+\s+)?(?:figures?|numbers?|sales|profits?|revenues?|results?|accounts|books)|made\s+up\s+(?:(?:the|its|their)\s+)?(?:figures?|numbers?|sales|orders|invoices?|customers?|suppliers?|records?|contracts?)|conceal(?:ed|ing|ment)|forger(?:y|ies)|forged(?!\s+(?:an?|links?|ties|ahead|steel|metal|parts)\b))\b/gi
 /** The name of an office, an agency or an Act accuses nobody ("the Serious Fraud Office", "the Bribery Act 2010"). */
 const WRONG_NAME = /\b(?:[A-Z][a-z]+\s+){0,3}(?:Fraud|Crimes?|Criminal|Bribery|Corruption|Theft|Misconduct)(?:\s+(?:[A-Z][a-z]+|and|of|for|the))*\s+(?:Act|Office|Agency|Bureau|Court|Commission|Unit|Service|Authority|Code|Centre|Team|Appeal)\b/g
 /** A word for wrongdoing said of nobody: a control against it, the risk of it, the offence as the law has it. */
 const GENERAL_BEFORE = /\b(?:against|prevent(?:s|ing|ion of)?|detect(?:s|ing|ion of)?|risks? of|deter(?:s|ring)?|combat(?:s|ing)?|fight(?:s|ing)?|(?:new|higher|tougher|heavier|maximum)\s+penalt(?:y|ies)\s+for|(?:rules?|guidance)\s+(?:on|about))\s+(?:\w+\s+){0,2}$/i
+/** What somebody suffered: "lost £2 million to theft", "losses from card scams", "a data breach". */
+const SUFFERED = /\b(?:(?:lost|losing|loss(?:es)?|cost(?:s|ing)?|victims?)\b(?:[^.!?;,]|[.,](?=[0-9])){0,40}\b(?:to|from|of)\s+(?:\w+\s+){0,2}|data\s+)$/i
 const GENERAL_AFTER = /^criminal offences?\s+(?:to|for|under|if|when)\b/i
 const KNEW = /\bknew\s+(?:that|of|about)\b/i
 /** A word of the accounts that is a mistake as often as a wrong: shown to the person who signs, never refused by itself. */
 const MISSTATED = /\bmisstat(?:ed|es|ing|ements?)\b/i
 /** What stands before a word for wrongdoing that is denied: "had not breached", "found no fraud", "denied that it misled". A comma or a stop between the two ends its reach. */
-const DENIED = /\b(?:not(?!\s+only)|never|no|neither|nor|without|den(?:y|ies|ied|ying)|cleared\s+of|rather\s+than)\s+(?:[\w']+\s+){0,4}$/i
+const DENIED = /\b(?:not(?!\s+only)|never|no|neither|nor|without|den(?:y|ies|ied|ying)|cleared\s+of|rather\s+than)\s+((?:[\w']+\s+){0,4})$/i
+/** "It is not disputed that the group misled the market" denies nothing. */
+const denied = (before: string): boolean => { const m = DENIED.exec(before); return m !== null && !/\b(?:disput|den(?:y|ied)|doubt|contest)/i.test(m[1]) }
 const RELATIVE = /\b(?:yesterday|tomorrow|tonight|(?:this|last|next)\s+(?:week|month|night|morning|evening|afternoon|quarter|weekend|spring|summer|autumn|winter|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?!\s+(?:of|after|following)\b)|the other (?:day|week|month)|(?:a|two|three|several|few)\s+(?:days|weeks|months)\s+ago|in recent (?:days|weeks|months)|in\s+(?:an?|\w+)\s+(?:days?|weeks?|months?)['\u2019]?s?\s+time)\b/i
 /** A weekday that no date follows ("on Thursday"); a named day such as Black Friday is no date. */
-const WEEKDAY = /(?<!\b(?:Black|Cyber|Good|Easter)\s)\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b(?!,?\s+\(?[0-9]{1,2}(?:st|nd|rd|th)?\s+[A-Z][a-z]+)/
+const WEEKDAY = /(?<!\b(?:Black|Cyber|Good|Easter|[Ee]very|[Ee]ach)\s)\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b(?!,?\s+\(?[0-9]{1,2}(?:st|nd|rd|th)?\s+[A-Z][a-z]+|\s+(?:trading|opening|working|deliver(?:y|ies))\b)/
 /** The days of a working week ("from Monday to Friday"): mostly a habit, now and then one certain week. */
 const WEEK = /\b(?:Monday|Tuesday|Sunday)\s+(?:to|until|through)\s+(?:Friday|Saturday|Sunday)\b/g
 const DATED = new RegExp(`\\b[0-9]{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTHS.join('|')})\\b`)
@@ -61,7 +65,8 @@ const QUOTED = /[\u201c"]([^\u201c\u201d"]{2,1200})[\u201d"]/g
 /** Two or three capitalised words, in any Latin letters, then a word that only a person does. */
 const SPEAKER = new RegExp("(?<![\\p{L}])(\\p{Lu}\\p{Ll}+(?:[ -]\\p{Lu}[\\p{L}'\u2019]+){1,2}),?\\s+(?:who\\s+)?(?:said|told|added|resigned|stepped down|retired|joined|warned|argued|wrote|quit|(?:was|has been) (?:dismissed|sacked|suspended|appointed|arrested)|left(?=\\s+(?:after|before|when|in|on|the|his|her)\\b))(?![\\p{L}])", 'gu')
 /** What is nobody's business, said of a named person: health and family life stay out, also when a source gives them. */
-const PRIVATE = /\b(?:sick leave|ill(?:ness)?|ill[- ]health|poor health|cancer|surgery|stroke|depression|pregnan(?:t|cy)|maternity|divorced?|bereave(?:d|ment)|rehab(?:ilitation)?)\b/i
+const PRIVATE = /\b(?:sick leave|ill(?:ness)?|ill[- ]health|poor health|health (?:reasons|grounds|problems)|(?:family|personal) reasons|time with (?:his|her|their) (?:family|children|wife|husband|partner)|cancer(?!\s+(?:charity|research|care|drugs?|treatments?|centres?|trust|support))|surgery|stroke|depression|pregnan(?:t|cy)|maternity(?!\s+(?:pay|benefits?|rights?|policy|rules?|allowance))|divorced?|bereave(?:d|ment)|rehab(?:ilitation)?)\b/i
+const SOMEBODY = new RegExp('\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+|\\b(?:[Ss]he|[Hh]e|[Hh]er|[Hh]is)\\b', 'u')
 /** "chief executive officer" and "chief executive" are one role. */
 const roleKey = (text: string): string => designKey(text).replace(/\bchief (\w+) officer\b/g, 'chief $1')
 /** What makes a name in front of "said" a body and not a person. */
@@ -91,6 +96,14 @@ function sentencesOf(text: string): string[] {
 function givesDay(text: string, iso: string): boolean {
   const [y, m, d] = iso.split('-').map(Number), th = '(?:st|nd|rd|th)?', and = '\\s*(?:,|and|to|\\u2013|-)\\s*'
   return new RegExp(`(?<![0-9])${d}${th}(?:${and}[0-9]{1,2}${th})*\\s+${MONTHS[m - 1]}\\s+${y}(?![0-9])`).test(text)
+}
+/** "Thursday 3 December 2026", with the day of the week that this date really had. */
+const NAMED_DAY = new RegExp(`\\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\\s+\\(?([0-9]{1,2})(?:st|nd|rd|th)?\\s+(${MONTHS.join('|')})\\s+([0-9]{4})\\b`, 'g')
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+/** The day of the week of a date (month 1 to 12), by arithmetic: the engine has no clock. */
+function weekdayOf(year: number, month: number, day: number): string {
+  const y = month < 3 ? year - 1 : year
+  return DAYS[(y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4][month - 1] + day) % 7]
 }
 const DAY_FIRST = new RegExp(`(?<![0-9])((?:[0-9]{1,2}(?:st|nd|rd|th)?\\s*(?:,|and|to|\\u2013|-)\\s*)*[0-9]{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTHS.join('|')})\\b`, 'gi')
 const MONTH_FIRST = new RegExp(`\\b(${MONTHS.join('|')})\\s+([0-9]{1,2})(?![0-9])`, 'gi')
@@ -205,6 +218,7 @@ export function checkNews(add: Add, part: Record<string, unknown>, compiled: Com
     else { const loose = LOOSE.exec(s); if (loose) warn('news.dates', `"${loose[0]}" depends on the day of reading; consider a date: "${s.slice(0, 80)}".`) }
   }
 
+  for (const m of Array.from([...head, bodyText].join('\n').matchAll(NAMED_DAY))) { const real = weekdayOf(Number(m[4]), MONTHS.indexOf(m[3]) + 1, Number(m[2])); if (real !== m[1]) error('news.dates', `${m[2]} ${m[3]} ${m[4]} was a ${real}, not a ${m[1]}.`) }
   // A day that no source gives: a wrong day whose numbers are small stands out nowhere else.
   const theirDays = new Set([news.happenedOn.slice(5), ...sources.flatMap(s => daysOf(`${s.title} ${s.passage}`))])
   for (const day of Array.from(new Set(daysOf([...head, bodyText].join('\n')))).filter(d => !theirDays.has(d)).slice(0, 5)) warn('news.dates', `The day ${Number(day.slice(3))} ${MONTHS[Number(day.slice(0, 2)) - 1]} stands in no source given; check it.`)
@@ -215,6 +229,7 @@ export function checkNews(add: Add, part: Record<string, unknown>, compiled: Com
     if (reading.length > 0 && !/^\W*our reading\b/i.test(blocksToText([reading[0]]).trim())) error('news.reading', '"our-reading" must open with the words "Our reading", so that a reader knows whose opinion it is.')
     if (citedIn(textOf('our-reading')).length === 0) error('news.reading', '"our-reading" cites no source; name the facts it rests on.')
   }
+  for (const h of head) { const hit = OPINION.exec(h.replace(QUOTED, ' ')); if (hit) warn('news.reading', `The title or the summary holds an opinion ("${hit[0]}"); check that a reader takes it as ours.`, 'title') }
   for (const [id, blocks] of body) {
     if (id === 'our-reading') continue
     const hit = OPINION.exec(blocksToText(blocks).replace(QUOTED, ' '))
@@ -230,7 +245,7 @@ export function checkNews(add: Add, part: Record<string, unknown>, compiled: Com
     else { const trade = TRADE.exec(text); if (trade) warn('news.advice', `Speaks of a trade in an investment ("${trade[0].slice(0, 60)}"); check that it reports a fact and advises nobody.`) }
     const plain = text.replace(WRONG_NAME, ' '), cites = citedIn(text).filter(id => official.has(id))
     const hits = Array.from(plain.matchAll(WRONG)), at = (m: RegExpMatchArray) => m.index ?? 0
-    const accused = hits.filter(m => !GENERAL_BEFORE.test(plain.slice(0, at(m))) && !GENERAL_AFTER.test(plain.slice(at(m))))
+    const accused = hits.filter(m => !GENERAL_BEFORE.test(plain.slice(0, at(m))) && !SUFFERED.test(plain.slice(0, at(m))) && !GENERAL_AFTER.test(plain.slice(at(m))))
     if (accused.length === 0) {
       if (hits.length > 0) warn('news.fairness', `"${hits[0][0]}" is said of nobody; check that no reader takes it as said of the company: "${text.slice(0, 100)}".`)
       else if (KNEW.test(plain)) warn('news.fairness', `Says what somebody knew${cites.length === 0 ? ', without an official source' : '; check that the source says so'}: "${text.slice(0, 100)}".`)
@@ -242,9 +257,9 @@ export function checkNews(add: Add, part: Record<string, unknown>, compiled: Com
     if (cites.length === 0) { error('news.fairness', `"${wrong}" stands in a sentence without an official source: "${text.slice(0, 100)}".`); continue }
     // The source it cites must use such a word itself; whether it says the same is for the person who signs.
     const cited = sources.filter(x => cites.indexOf(x.id) >= 0).map(x => `${x.title}. ${x.passage}`.replace(WRONG_NAME, ' '))
-    const found = cited.flatMap(x => Array.from(x.matchAll(WRONG), m => ({ word: m[0].toLowerCase().slice(0, 4), denied: DENIED.test(x.slice(0, at(m))) }))), theirs = found.map(f => f.word)
+    const found = cited.flatMap(x => Array.from(x.matchAll(WRONG), m => ({ word: m[0].toLowerCase().slice(0, 4), denied: denied(x.slice(0, at(m))) }))), theirs = found.map(f => f.word)
     // "It had not breached its covenants" accuses nobody; "it committed fraud" beside a source that "found no fraud" does, and turns it round.
-    if (accused.every(m => DENIED.test(plain.slice(0, at(m))))) warn('news.fairness', `"${wrong}" is denied here; check that the source says the same, and that the denial does not plant the charge: "${text.slice(0, 100)}".`)
+    if (accused.every(m => denied(plain.slice(0, at(m))))) warn('news.fairness', `"${wrong}" is denied here; check that the source says the same, and that the denial does not plant the charge: "${text.slice(0, 100)}".`)
     else if (found.length > 0 && found.every(f => f.denied)) error('news.fairness', `"${wrong}" cites ${cites.join(', ')}, which uses the word only to deny it: "${text.slice(0, 100)}".`)
     else if (theirs.length === 0) error('news.fairness', `"${wrong}" cites ${cites.join(', ')}, whose passage uses no word for wrongdoing: "${text.slice(0, 100)}".`)
     else warn('news.fairness', `"${wrong}": ${theirs.indexOf(wrong.toLowerCase().slice(0, 4)) < 0 ? 'the source uses another word; ' : ''}check that the official source says so, and that the sentence tells an allegation from a finding: "${text.slice(0, 100)}".`)
@@ -259,13 +274,18 @@ export function checkNews(add: Add, part: Record<string, unknown>, compiled: Com
     names.push(name)
     const all = [...head, ...sentencesOf(bodyText)], has = (s: string | undefined) => s !== undefined && roleKey(s).indexOf(roleKey(role)) >= 0
     const inIt = all.filter(s => designKey(s).indexOf(designKey(name)) >= 0)
-    const secret = inIt.map(s => PRIVATE.exec(s)).find(Boolean)
+    // The sentence after the name counts too when it goes on with "she" or "he".
+    const goesOn = all.filter((s, i) => i > head.length && /^(?:She|He|They|Her|His|Their)\b/.test(s) && inIt.indexOf(all[i - 1]) >= 0)
+    const secret = [...inIt, ...goesOn].map(s => PRIVATE.exec(s)).find(Boolean)
     if (secret) error('news.persons', `"${secret[0]}" is said beside ${name.slice(0, 60)}: a person's health and family life are left out.`)
     if (inIt.length === 0) error('news.persons', `"personsNamed" lists ${name.slice(0, 60)}, who is not named in the text.`, 'news.personsNamed')
     else if (inIt.some(has)) warn('news.persons', `${name.slice(0, 60)} is named, as ${role.slice(0, 60)}: check that the name is needed and the role is right.`)
     else if (inIt.some(s => all.indexOf(s) > head.length && has(all[all.indexOf(s) - 1]))) warn('news.persons', `${name.slice(0, 60)} is named, and the role ("${role.slice(0, 60)}") stands only in the sentence before; check that a reader sees who it is, that the name is needed and that the role is right.`)
     else error('news.persons', `${name.slice(0, 60)} is named without the role ("${role.slice(0, 60)}") in the same sentence or the one before.`)
   }
+  // Of somebody nobody listed: a sentence with a name in it, or with "she" or "he".
+  const life = [...head, ...sentencesOf(bodyText)].filter(s => SOMEBODY.test(s)).map(s => PRIVATE.exec(s)).find(Boolean)
+  if (life) warn('news.persons', `The item speaks of "${life[0]}"; check that it is said of no person who could be known from it.`)
   for (const n of names) if (head.some(h => holds(h, n))) warn('news.persons', `${n.slice(0, 60)} stands in the title or the summary; check that the story is about the person's public role.`, 'title')
   const bodies = sources.map(x => ` ${designKey(x.publisher)} `)
   for (const m of Array.from([...head, bodyText].join('\n').matchAll(SPEAKER)).slice(0, 5)) {
@@ -287,7 +307,10 @@ export function checkNews(add: Add, part: Record<string, unknown>, compiled: Com
     const there = citedIn(sentenceRound(text, q.index ?? 0, q[0].length)), mine = from.find(x => there.indexOf(x.id) >= 0)
     if (!mine) error('news.quotes', `The quotation "${q[1].slice(0, 60)}" is from ${from.map(x => x.id).join(' or ')}, which its sentence does not cite.`)
     const id = (mine ?? from[0]).id, theirs = sentencesOf((mine ?? from[0]).passage), whole = theirs.find(s => holds(s, q[1]))
-    if (!whole && /\u2026|\.{3}/.test(q[1])) warn('news.quotes', `The quotation "${q[1].slice(0, 60)}" joins words of more than one sentence; check that it says what the source says.`)
+    const added = (/\[(?!s[0-9]+\])([^\]]{1,40})\]/.exec(q[1]) ?? [])[1]
+    if (added !== undefined && /\b(?:not|no|never|none|without)\b/i.test(added)) error('news.quotes', `The word "${added}" in square brackets turns the quotation "${q[1].slice(0, 60)}" round; say it in your own words.`)
+    else if (added !== undefined) warn('news.quotes', `"${added}" was put into the quotation "${q[1].slice(0, 60)}"; check that it changes nothing of its meaning.`)
+    if (!whole && /\u2026|\.{3}|\[/.test(q[1])) warn('news.quotes', `The quotation "${q[1].slice(0, 60)}" joins words of more than one sentence; check that it says what the source says.`)
     else if (whole && TURNED.test(designKey(whole).split(designKey(q[1].split(/\u2026|\.{3}|\[/)[0]))[0])) warn('news.quotes', `In the source, words before "${q[1].slice(0, 60)}" may turn its meaning round; check it against the whole sentence: "${whole.slice(0, 120)}".`)
     quotedFrom.set(id, (quotedFrom.get(id) ?? 0) + 1)
   } }

@@ -8,8 +8,7 @@ import Link from 'next/link'
 import { headers } from 'next/headers'
 import { getHomeLatestFront } from '@/lib/featured-articles'
 import LatestFront from '@/components/home/LatestFront'
-import { withNews } from '@/lib/news-beside'
-import { readNews } from '@/lib/news-public'
+import { newsInTime, withNews } from '@/lib/news-beside'
 import EmailSignupForm from '@/components/EmailSignupForm'
 import HomepageJobSearch from '@/components/HomepageJobSearch'
 import { ownerCanonical } from '@/lib/canonical'
@@ -165,7 +164,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const showScholarships = await scholarshipsShown(isEthioTax)
   const now = new Date()
   // The News pages' items of the last days lead the section (D1D; Accounting Body only); none is published → the section as it was.
-  const latestFront = isEthioTax ? { ...articlesFront, newsPages: false } : withNews(articlesFront, (await readNews('ab')).list, now)
+  const latestFront = isEthioTax ? { ...articlesFront, newsPages: false } : withNews(articlesFront, await newsInTime(), now)
 
   return (
     <>

@@ -8,7 +8,7 @@
 import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
 import { because } from '@/lib/ai-why'
-import { checkClaimsAnswer, compileClaimsPrompt, compilePrompt, isCheckPrompt, isCompiled, runGate, sentencesOf, validateBlocks, blocksToText, sectionsFor, blueprintFor, type Brief, type ClaimsInput, type ClaimsResult, type CompiledPrompt, type NewsOutput } from '@/lib/content-engine'
+import { checkClaimsAnswer, compileClaimsPrompt, compilePrompt, isCheckPrompt, type CheckPrompt, isCompiled, runGate, sentencesOf, validateBlocks, blocksToText, sectionsFor, blueprintFor, type Brief, type ClaimsInput, type ClaimsResult, type CompiledPrompt, type NewsOutput } from '@/lib/content-engine'
 import { citedSources } from '@/lib/content-engine/lesson-gate'
 import { askAi } from '@/lib/content-studio/ai'
 import { CHECK_MODEL, MAX_ANSWER_CHARS, MAX_OUTPUT_TOKENS_CHECK, MAX_OUTPUT_TOKENS_DOCUMENT, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-studio/config'
@@ -18,6 +18,7 @@ import { NEWS_CACHE_TAG, londonDay, newsFromRow } from '@/lib/news-public'
 import { errorCode } from '@/lib/recycle-bin'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { readLeads } from './feeds'
 import { DESK_WORDING as W } from './wording'
 
 type Row = Record<string, unknown>
@@ -27,9 +28,9 @@ const WHOLE = 'id, slug, kind, status, title, summary, key_terms, sections, sour
 /** The fields of each request, `action` included; nothing else is taken. */
 const FIELDS: Record<string, readonly string[]> = {
   prompt: ['item'], check: ['item', 'answer'], generate: ['item'], save: ['item', 'answer', 'door'],
-  'facts-prompt': ['id', 'mark'], 'facts-generate': ['id', 'mark'], 'facts-save': ['id', 'mark', 'answer', 'door'],
-  'proposed-prompt': ['id', 'mark', 'title', 'summary', 'texts'], 'proposed-generate': ['id', 'mark', 'title', 'summary', 'texts'], 'proposed-check': ['id', 'mark', 'title', 'summary', 'texts', 'answer'],
-  edit: ['id', 'mark', 'title', 'summary', 'texts'], correct: ['id', 'mark', 'title', 'summary', 'texts', 'answer', 'door', 'reason', 'name'], declare: ['id', 'mark', 'interest', 'reason', 'name'], publish: ['id', 'mark', 'checked', 'name', 'interest'], withdraw: ['id', 'mark', 'reason'], remove: ['id', 'mark'],
+  'facts-prompt': ['id', 'mark'], 'facts-generate': ['id', 'mark'], 'facts-save': ['id', 'mark', 'answer', 'door', 'of'],
+  'proposed-prompt': ['id', 'mark', 'title', 'summary', 'texts'], 'proposed-generate': ['id', 'mark', 'title', 'summary', 'texts'], 'proposed-check': ['id', 'mark', 'title', 'summary', 'texts', 'answer', 'door', 'of'],
+  edit: ['id', 'mark', 'title', 'summary', 'texts'], correct: ['id', 'mark', 'title', 'summary', 'texts', 'answer', 'door', 'of', 'reason', 'name'], declare: ['id', 'mark', 'interest', 'reason', 'name'], publish: ['id', 'mark', 'checked', 'name', 'interest'], withdraw: ['id', 'mark', 'reason'], remove: ['id', 'mark'],
 }
 class Refusal extends Error { constructor(readonly status: number, readonly error: string, readonly more: Row = {}) { super('news desk: refused'); this.name = 'Refusal' } }
 const bad = () => new Refusal(400, W.somethingWrong)
@@ -107,7 +108,9 @@ function claimsOf(k: Kept, title = str(k.row.title), summary = str(k.row.summary
   return { lessonKey: 'l1', title, sources: k.brief.sources ?? [], sections: [{ id: HEAD, title: 'Title and summary', text: headText(title, summary, sections) }, ...sectionsFor(blueprintFor(k.brief.contentType)).filter(s => s.id !== 'sources-used').flatMap(s => { const text = blocksToText(validateBlocks(sections.find(x => x.id === s.id)?.blocks, 'news').blocks); return text.trim() === '' ? [] : [{ id: s.id, title: s.title, text }] })] }
 }
 /** The check as the screen shows it: what must be mended, and what a person looks at. */
-export function factsOf(result: unknown): { yes: number; bad: Row[]; look: Row[]; unread: number } | null {
+const officialOf = (b: Brief): ReadonlySet<string> => new Set((b.sources ?? []).filter((_, i) => b.news?.kinds[i] === 'official').map(s => s.id))
+/** `official`: the ids of the official sources, to show a title or a summary that the press alone bears out. */
+export function factsOf(result: unknown, official?: ReadonlySet<string>): { yes: number; bad: Row[]; look: Row[]; unread: number } | null {
   if (!isRecord(result) || !Array.isArray(result.statements)) return null
   const r = result as unknown as ClaimsResult, line = (s: { text: string; section: string }, why: string, note = '') => ({ text: s.section === HEAD ? s.text.replace(/\s*(?:\[s\d+\])+$/, '') : s.text, why, note })
   // Borne out, but by another source than the one it cites: the citation is wrong, and a reader who follows it finds nothing.
@@ -116,7 +119,7 @@ export function factsOf(result: unknown): { yes: number; bad: Row[]; look: Row[]
     yes: r.statements.filter(s => s.verdict === 'supported').length,
     bad: r.statements.filter(s => s.verdict === 'not-supported' || s.verdict === 'calculation-wrong').map(s => line(s, s.verdict, s.note)),
     unread: typeof r.unlisted === 'number' ? r.unlisted : 0,
-    look: [...elsewhere.map(s => line(s, 'elsewhere', s.note)), ...r.statements.filter(s => s.verdict === 'no-source').map(s => line(s, s.verdict, s.note)), ...r.missed.map(s => line(s, 'missed')), ...r.aside.map(s => line(s, s.why))],
+    look: [...r.statements.filter(s => official !== undefined && s.section === HEAD && s.verdict === 'supported' && !s.sources.some(x => official.has(x))).map(s => line(s, 'press')), ...elsewhere.map(s => line(s, 'elsewhere', s.note)), ...r.statements.filter(s => s.verdict === 'no-source').map(s => line(s, s.verdict, s.note)), ...r.missed.map(s => line(s, 'missed')), ...r.aside.map(s => line(s, s.why))],
   }
 }
 type Part = { at: string; section: string; what: 'text' | 'heading' | 'term' | 'caption' | 'cell'; text: string }
@@ -132,17 +135,20 @@ function textsOf(sections: Row[]): Part[] {
     return []
   }))
 }
-/** The sections with the texts of the boxes. An emptied box takes its paragraph, heading, definition or entry out; an emptied caption takes the table out; the last entry of a list stands as a paragraph. */
+/** The sections with the texts of the boxes. An emptied box takes its paragraph, heading, definition or entry out; an emptied caption takes the table out, and a row whose cells are all emptied goes; the last entry of a list stands as a paragraph; a heading that is left with nothing under it goes too. */
 function withTexts(sections: Row[], texts: Map<string, string>): Row[] {
-  return sections.map(s => ({ ...s, blocks: rowsOf(s.blocks).flatMap((b, i): Row[] => {
-    const at = `${str(s.id)}.${i}`, now = (more: string, was: unknown) => texts.get(`${at}${more}`) ?? was
-    if (b.type === 'list' && Array.isArray(b.items)) { const items = b.items.map((t, j) => now(`.${j}`, t)).filter(t => t !== ''); return items.length > 1 ? [{ ...b, items }] : items.map(text => ({ type: 'paragraph', text })) }
+  return sections.map(s => { const was = rowsOf(s.blocks), now = was.map((b, i): Row[] => {
+    const at = `${str(s.id)}.${i}`, word = (more: string, old: unknown) => texts.get(`${at}${more}`) ?? old
+    if (b.type === 'list' && Array.isArray(b.items)) { const items = b.items.map((t, j) => word(`.${j}`, t)).filter(t => t !== ''); return items.length > 1 ? [{ ...b, items }] : items.map(text => ({ type: 'paragraph', text })) }
     if (!texts.has(at)) return [b]
     if (texts.get(at) === '') return []
-    if (b.type === 'definition') return [{ ...b, term: now('.term', b.term), text: texts.get(at) }]
-    if (b.type === 'table') return [{ ...b, caption: texts.get(at), columns: (b.columns as unknown[]).map((t, j) => now(`.c${j}`, t)), rows: (b.rows as unknown[][]).map((r, j) => r.map((t, n) => now(`.${j}.${n}`, t))) }]
+    if (b.type === 'definition') return [{ ...b, term: word('.term', b.term), text: texts.get(at) }]
+    if (b.type === 'table') return [{ ...b, caption: texts.get(at), columns: (b.columns as unknown[]).map((t, j) => word(`.c${j}`, t)), rows: (b.rows as unknown[][]).map((r, j) => r.map((t, n) => word(`.${j}.${n}`, t))).filter(r => r.some(t => t !== '')) }]
     return [{ ...b, text: texts.get(at) }]
-  }) }))
+  })
+    const heads = (b: Row | undefined) => b === undefined || b.type === 'heading', after = (i: number) => now.slice(i + 1).find(x => x.length > 0)?.[0]
+    return { ...s, blocks: now.flatMap((x, i) => (x.length > 0 && x[0].type === 'heading' && !heads(was[i + 1]) && heads(after(i)) ? [] : x)) }
+  })
 }
 /** One write of a kept item, for the text the page showed. The database's own rules answer with a sentence. */
 async function change(row: Row, values: Row, status: 'draft' | 'published', checked?: string): Promise<void> {
@@ -184,9 +190,15 @@ function proposed(k: Kept, body: Row) {
   const values = { title, summary, sections: j.output.news.sections, quality_score: j.score, brief: { brief: k.brief, persons: j.output.news.personsNamed, warnings: j.warnings } }
   return { values, warnings: j.warnings, input: claimsOf(k, title, summary, j.output.news.sections as unknown as Row[]) }
 }
-/** A check's answer, read against the text it is of, as it is kept; or what is wrong with it. */
-function factsRead(answer: unknown, input: ClaimsInput, promptId: string, door: unknown): Row {
-  const read = checkClaimsAnswer(answerOf(answer), input)
+/** The check's prompt as the desk gives it. The answer speaks of the sentences by number, so it must name the prompt whose numbers they are. */
+const checkText = (p: CheckPrompt): string => `${p.text}\n\nTHIS PROMPT\nAdd one more field to the JSON object: "prompt": "${p.promptId}", exactly so.`
+/** The prompt an answer names, wherever it stands in it. */
+const promptIn = (answer: string): string => /"prompt"\s*:\s*"([^"]{1,80})"/.exec(answer)?.[1] ?? ''
+/** A check's answer, read against the text it is of, as it is kept; or what is wrong with it. `of`: the prompt a paid answer was asked with, kept beside it by the page. */
+function factsRead(answer: unknown, input: ClaimsInput, promptId: string, door: unknown, of: unknown): Row {
+  const text = answerOf(answer), named = promptIn(text) || (door === 'generate' ? str(of) : '')
+  if (named !== promptId) throw new Refusal(409, named === '' ? W.checkOfNothing : W.checkOfOther)
+  const read = checkClaimsAnswer(text, input)
   if (!read.ok || !read.result) throw new Refusal(409, W.factsRefused, { problems: read.problems })
   // The title and the summary are what most people read: a check that says nothing of one of their sentences is no check of this item.
   const left = read.result.missed.filter(s => s.section === HEAD)
@@ -201,8 +213,8 @@ function viewOf(r: Row): Row {
     id: r.id, slug: r.slug, status: r.status, title: r.title, summary: r.summary, mark: r.text_mark, interest: r.interest, stale: k === null, checked: r.checked_at,
     warnings: isRecord(r.brief) && Array.isArray(r.brief.warnings) ? r.brief.warnings.filter(w => typeof w === 'string') : [],
     html: newsFromRow({ ...r, status: 'published', published_at: str(r.published_at) || new Date().toISOString() })?.html ?? '', texts: textsOf(rowsOf(r.sections)),
-    facts: factsOf(r.facts_check), factsFresh: r.checked_mark !== null && r.checked_mark === r.text_mark,
-    factsCost: prompt && isCheckPrompt(prompt) ? costOf(prompt.text) : '',
+    facts: factsOf(r.facts_check, k ? officialOf(k.brief) : undefined), factsFresh: r.checked_mark !== null && r.checked_mark === r.text_mark,
+    factsCost: prompt && isCheckPrompt(prompt) ? costOf(checkText(prompt)) : '',
   }
 }
 
@@ -242,6 +254,8 @@ async function act(body: Row): Promise<NextResponse> {
     if (status !== 'published') throw new Refusal(409, W.refusedByRule)
     if (rowsOf(row.corrections).length >= 50) throw new Refusal(409, W.fullList)
     const interest = interestOf(body.interest), reason = reasonOf(body.reason), name = nameOf(body.name)
+    // Who signs anew signs the whole item: not while its own check says that something is wrong.
+    if (row.checked_mark === row.text_mark && (factsOf(row.facts_check)?.bad.length ?? 0) > 0) throw new Refusal(409, W.needsMending)
     if (interest === row.interest) throw new Refusal(400, W.sameInterest)
     // The words stand, so their check stands; who declares it signs the item anew.
     await change(row, { interest, corrections: correction(row, reason), signed_by: name, signed_at: new Date().toISOString() }, 'published')
@@ -253,9 +267,9 @@ async function act(body: Row): Promise<NextResponse> {
     if (status === 'withdrawn') throw new Refusal(409, W.refusedByRule)
     const input = claimsOf(k), prompt = compileClaimsPrompt(input)
     if (!isCheckPrompt(prompt)) throw new Refusal(409, W.factsRefused, { problems: prompt.problems })
-    if (action === 'facts-prompt') return reply({ prompt: prompt.text })
-    if (action === 'facts-generate') return asked(prompt.text, MAX_OUTPUT_TOKENS_CHECK, CHECK_MODEL)
-    await change(row, { facts_check: factsRead(body.answer, input, prompt.promptId, body.door), checked_at: new Date().toISOString() }, status as 'draft' | 'published')
+    if (action === 'facts-prompt') return reply({ prompt: checkText(prompt) })
+    if (action === 'facts-generate') return asked(checkText(prompt), MAX_OUTPUT_TOKENS_CHECK, CHECK_MODEL, prompt.promptId)
+    await change(row, { facts_check: factsRead(body.answer, input, prompt.promptId, body.door, body.of), checked_at: new Date().toISOString() }, status as 'draft' | 'published')
     return reply({ success: true })
   }
   if (action === 'edit') {
@@ -270,9 +284,9 @@ async function act(body: Row): Promise<NextResponse> {
     const reason = action === 'correct' ? reasonOf(body.reason) : '', name = action === 'correct' ? nameOf(body.name) : ''
     const p = proposed(k, body), prompt = compileClaimsPrompt(p.input)
     if (!isCheckPrompt(prompt)) throw new Refusal(409, W.factsRefused, { problems: prompt.problems })
-    if (action === 'proposed-prompt') return reply({ prompt: prompt.text, cost: costOf(prompt.text), warnings: p.warnings })
-    if (action === 'proposed-generate') return asked(prompt.text, MAX_OUTPUT_TOKENS_CHECK, CHECK_MODEL)
-    const read = factsRead(body.answer, p.input, prompt.promptId, body.door), facts = factsOf(read)
+    if (action === 'proposed-prompt') return reply({ prompt: checkText(prompt), cost: costOf(checkText(prompt)), warnings: p.warnings })
+    if (action === 'proposed-generate') return asked(checkText(prompt), MAX_OUTPUT_TOKENS_CHECK, CHECK_MODEL, prompt.promptId)
+    const read = factsRead(body.answer, p.input, prompt.promptId, body.door, body.of), facts = factsOf(read, officialOf(k.brief))
     if (action === 'proposed-check') return reply({ facts, warnings: p.warnings })
     if (!facts || facts.bad.length > 0) throw new Refusal(409, W.needsMending)
     const now = new Date().toISOString()
@@ -291,16 +305,17 @@ async function act(body: Row): Promise<NextResponse> {
 }
 
 /** One request to the AI. Its answer goes back whole; a cut-off one is marked, and shown, because it was paid for. */
-async function asked(text: string, most: number, model: string): Promise<NextResponse> {
+async function asked(text: string, most: number, model: string, of = ''): Promise<NextResponse> {
   const answer = await askAi(text, most, model)
   if (!answer.ok) return reply({ error: answer.noKey ? W.aiNoKey : because(W.aiFailed, answer.why) }, 502)
   const cut = answer.stopReason === 'max_tokens' ? { cut: W.aiCut } : {}
-  return reply({ raw: answer.text, ...cut })
+  return reply({ raw: answer.text, ...(of ? { of } : {}), ...cut })
 }
 
 export async function handleNewsDesk(req: NextRequest): Promise<NextResponse> {
   try {
     if (req.method === 'GET') {
+      if (req.nextUrl.searchParams.has('leads')) return reply(await readLeads())
       const id = req.nextUrl.searchParams.get('id')
       if (id !== null) return reply({ item: viewOf(await rowOf(id)) })
       const { data, error } = await db().select(LIST).order('updated_at', { ascending: false }).limit(200)

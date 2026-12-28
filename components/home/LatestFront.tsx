@@ -3,8 +3,8 @@
 // stories, framed by the accountant's double rule. Text only; gold is used
 // only as text (subject labels and the numbers).
 //
-// Honest by design: while none of the items shown carries the "Latest" label
-// (news === false), the section says "New study notes" and shows dates only,
+// Honest by design: while no item of the News pages and none with the "Latest" label is
+// shown (news === false), the section says "New study notes" and shows dates only,
 // so study notes never pose as news. Times and dates are London time.
 import Link from 'next/link'
 import { resolveArticlePath } from '@/lib/canonical'
@@ -71,6 +71,8 @@ export default function LatestFront({ items, news, isEthioTax, now, newsPages = 
   const rule = isEthioTax ? 'border-[#1A4731]' : 'border-navy-950'
   // With an item of the News pages among them the link leads there (D1D); before, to the study notes, as it did.
   const allLabel = newsPages ? 'All news and analysis' : news ? 'All news and updates' : 'All study notes', allHref = newsPages ? '/news' : '/articles'
+  // Most items are study notes even then: the button under the section keeps leading to them.
+  const endLabel = newsPages ? 'All study notes' : allLabel
   const leadDate = frontDate(lead.published_at)
   const leadMeta = [leadDate, lead.read_time ? `${lead.read_time} min read` : ''].filter(Boolean).join(' · ')
   const long = lead.title.length > 70
@@ -156,10 +158,10 @@ export default function LatestFront({ items, news, isEthioTax, now, newsPages = 
             {news ? 'Every story, every subject — free to read' : 'Every note, every subject — free to read'}
           </p>
           <Link
-            href={allHref}
+            href="/articles"
             className={`group inline-flex items-center gap-2 h-11 px-6 text-sm font-semibold text-white border-b-[3px] border-gold-500 transition-colors hover:bg-gold-500 ${isEthioTax ? 'bg-[#1A4731] hover:text-[#0f2d1e]' : 'bg-navy-950 hover:text-navy-950'}`}
           >
-            {allLabel} <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">→</span>
+            {endLabel} <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">→</span>
           </Link>
         </div>
       </div>
