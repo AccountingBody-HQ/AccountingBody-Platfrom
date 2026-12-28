@@ -112,7 +112,7 @@ describe('the study note page', () => {
     expect(facts(s)).toEqual(['ACCA', 'CIMA', 'By Accounting Body Team', '7 min read'])
     expect(s).toContain(`background:${et ? '#1A4731' : '#0C1A3D'}`)
     // the review date stays lower down, as today (D494)
-    expect(s).toContain('Last reviewed by a qualified accountant on')
+    expect(s).toContain('Last reviewed on')
     expect(s).not.toContain('Reviewed 3 December 2026</li>')
   })
   it('the breadcrumb keeps the subject address', async () => {

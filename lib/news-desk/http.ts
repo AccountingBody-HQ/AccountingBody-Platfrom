@@ -206,7 +206,7 @@ function factsRead(answer: unknown, input: ClaimsInput, promptId: string, door: 
   return { ...read.result, answered: promptId, model: door === 'copy' ? OUTSIDE_AI_MODEL : CHECK_MODEL, prompt: promptId }
 }
 
-/** Whether the kept check is of the item as it stands: of its words, by the rules a check has now, and an answer to that very prompt (a check kept before D1E does not say so). */
+/** Whether the kept check is of the item as it stands: of its words, by the rules a check has now, and an answer to that very prompt (a check kept before ND3 does not say so). */
 function checkStands(row: Row, k: Kept): boolean {
   const prompt = compileClaimsPrompt(claimsOf(k))
   return row.checked_mark !== null && row.checked_mark === row.text_mark && isRecord(row.facts_check) && isCheckPrompt(prompt) && row.facts_check.answered === prompt.promptId

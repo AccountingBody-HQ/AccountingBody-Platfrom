@@ -45,8 +45,8 @@ export const END_CARD = {
 
 /** The honest line in every description and show notes (D419). */
 export const HONEST_LINE = {
-  video: 'This lesson is narrated by an AI voice. It is written from an Accounting Body study note reviewed by a qualified accountant.',
-  podcast: 'This episode is narrated by an AI voice. It is written from an Accounting Body study note reviewed by a qualified accountant.',
+  video: 'This lesson is narrated by an AI voice. It is written from an Accounting Body study note written or reviewed by a qualified accountant.',
+  podcast: 'This episode is narrated by an AI voice. It is written from an Accounting Body study note written or reviewed by a qualified accountant.',
 } as const
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -163,8 +163,13 @@ describe('after the first reading of the desk (ND2)', () => {
 })
 
 describe('after the second reading of the desk (D1E)', () => {
-  it.each(['Shareholders should return their proxy forms by 14 April 2027 [s1].', 'Employees must hold the shares for three years [s1].', 'The trustees must sell the shares by 14 April 2027 [s1].'])('is no advice: %s', s => { expect(of('news.advice', s)).not.toBe('error') })
+  it.each(['Shareholders should return their proxy forms by 14 April 2027 [s1].', 'Shareholders should return completed proxy forms by 14 April 2027 [s1].', 'Employees must hold the shares for three years [s1].', 'The trustees must sell the shares by 14 April 2027 [s1].'])('is no advice: %s', s => { expect(of('news.advice', s)).not.toBe('error') })
   it.each(['The property group is undervalued.', 'The land developer is overvalued.', 'The contracts business is undervalued.', 'The asset manager is undervalued.', 'The property and construction group is undervalued.', 'Investors should return to the stock market.'])('is advice: %s', s => { expect(of('news.advice', s)).toBe('error') })
+  it('an amount after "over" is no reason, the cost of fraud is suffered, and somebody\'s own doing is not', () => {
+    const charged = (t: string) => after(o => { o.title = t }).some(x => x.startsWith('error news.fairness'))
+    for (const t of ['Retailers lost over £2 billion to theft', 'Shops lost over 300 million pounds to fraud', 'Cost of fraud to retailers rises', 'The bill of card fraud grows', 'Low rates inflated asset prices', 'Cheap money inflated stock markets']) expect([t, charged(t)]).toEqual([t, false])
+    for (const t of ['Losses from its own misconduct reach £4 million', 'Help for victims of Harrow Lane fraud', 'The bank lost its case over claims of bribery', 'The cost of its misconduct rises', 'The cost of misconduct at the bank rises', 'The bank lost its case over links to fraud', 'The group inflated assets', 'It inflated its stock']) expect([t, charged(t)]).toEqual([t, true])
+  })
   it('what somebody suffered accuses nobody, in the title too', () => {
     for (const t of ['Retailers lost £2.2 billion to theft', 'Data breach cost the group £4 million', 'Bank cuts losses from card scams']) expect([t, after(o => { o.title = t }).some(x => x.startsWith('error news.fairness'))]).toEqual([t, false])
     for (const t of ['The group lost its licence and misled the market', 'Harrow Lane lost its licence because of fraud', 'The director lost his job because of misconduct', 'The bank lost its case over claims of bribery', 'The bank lost its case due to fraud', 'The group admitted data manipulation', 'The director lost his job in a case of bribery']) expect([t, after(o => { o.title = t }).some(x => x.startsWith('error news.fairness'))]).toEqual([t, true]); expect(after(o => { o.title = 'New help for victims of fraud' }).some(x => x.startsWith('error news.fairness'))).toBe(false)

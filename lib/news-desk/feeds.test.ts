@@ -37,12 +37,16 @@ describe('the leads', () => {
     const r = await readLeads(NOW); expect(r.leads.map(l => l.title)).toEqual(['Newest', 'Both', 'Older'])
     expect(r.silent).toEqual(['Financial Conduct Authority', 'US Securities and Exchange Commission'])
     // An answer that is no feed is told from silence, and we hear of it.
-    expect(r.unread).toEqual(['Companies House', 'The Insolvency Service', 'Competition and Markets Authority']); expect(REPORTED.map(a => [a[0], (a[2] as { code: string }).code])).toEqual(['companies-house', 'insolvency-service', 'competition-and-markets-authority'].map(k => ['news desk feed could not be read', k]))
+    expect(r.unread).toEqual(['Companies House', 'The Insolvency Service', 'Competition and Markets Authority']); expect(REPORTED.map(a => [a[0], (a[2] as { code: string }).code])).toEqual(['companies-house', 'insolvency-service', 'competition-and-markets-authority'].map(k => [`news desk feed could not be read: ${k}`, k]))
   })
   it('a busy body keeps its newest, whatever the order of its feed; a quiet one is neither silent nor unread', async () => {
     const many = [...Array.from({ length: 40 }, (_, i) => entry(`Old ${i}`, `https://www.gov.uk/o${i}`, '2026-11-01T10:00:00Z')), ...Array.from({ length: 40 }, (_, i) => entry(`T${i}`, `https://www.gov.uk/${i}`, `2026-12-${String(i < 35 ? 20 : 27)}T10:00:00Z`))]
     answers(url => (url.includes('hm-revenue') ? atom(...many) : url.includes('hm-treasury') ? atom(entry('Old', 'https://www.gov.uk/t', '2026-11-01T10:00:00Z')) : 0))
     const r = await readLeads(NOW); expect(r.leads).toHaveLength(LEADS_PER_FEED); expect(r.leads.slice(0, 5).every(l => l.on === '2026-12-27')).toBe(true); expect([r.silent.length, r.unread]).toEqual([6, []])
+  })
+  it('a feed with nothing in it is quiet, one whose entries give nothing is unread; both are kept, so an old list never stands in for them', async () => {
+    answers(url => (url.includes('hm-revenue') ? atom() : url.includes('hm-treasury') ? atom('<entry><heading>New form</heading></entry>') : url.includes('fca') ? rss('') : 0))
+    const r = await readLeads(NOW); expect([r.leads, r.unread]).toEqual([[], ['HM Treasury']]); expect(r.silent).toHaveLength(5); expect(r.silent).not.toContain('Financial Conduct Authority')
   })
   it('an answer from another address, or one that never ends, is not read', async () => {
     const good = atom(entry('Good', 'https://www.gov.uk/a', '2026-12-27T10:00:00Z')); let pulled = 0
