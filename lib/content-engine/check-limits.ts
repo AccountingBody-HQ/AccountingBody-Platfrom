@@ -11,6 +11,8 @@ export const CHECK_LIMITS = {
   passageChars: 4000,
   /** The sentences one answer lists. */
   statements: 250,
+  /** The sentences with a source mark that an answer may leave out: this many, or a fifth of them when that is more. */
+  leftOut: 2,
   noteChars: 400,
   /** The academic review: what it is given, and what it may say. */
   lessons: 60,

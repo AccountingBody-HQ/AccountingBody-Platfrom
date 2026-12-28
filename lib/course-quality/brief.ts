@@ -1,7 +1,6 @@
 // What the two quality checks of a planned course read (release B4; stage 6 of the Course Planner). Everything comes
 // from the database: a written lesson's own blocks, the sources it cites with the passages that were kept, the
 // approved design and the assessment items. Nothing the browser sends is part of a prompt. Pure: reads and returns values.
-import { sentencesOf } from '@/lib/content-engine'
 import type { AcademicInput, ClaimsInput, ClaimsSection, KeptSource } from '@/lib/content-engine'
 import { sectionsFor, blueprintFor } from '@/lib/content-engine/blueprints/index'
 import { blocksToText, validateBlocks } from '@/lib/content-engine/blocks'
@@ -63,6 +62,3 @@ export function reviewInputOf(level: string, design: ApprovedDesign, planned: st
     }),
   }
 }
-
-/** How many sentences of a lesson the claims check is given. */
-export const sentencesIn = (lesson: WrittenLesson): number => sentencesOf(lesson.sections).length

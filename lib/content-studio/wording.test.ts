@@ -52,7 +52,7 @@ const PINNED: Record<string, string> = {
   copyPrompt: 'Copy prompt',
   copyHelp: 'Free. Paste it into any AI (Claude, ChatGPT, Gemini…), then paste the output below.',
   generateHere: 'Generate here',
-  aiFailed: 'The AI gave no answer that could be used, or did not answer in time. Nothing was saved. Please try again.',
+  aiFailed: 'The AI gave no answer that could be used, or did not answer in time. Nothing was saved. The provider may still have charged for the request. Please try again.',
   aiCutOff: 'The AI ran out of room before the end of its answer, so none of it was used and nothing was saved. This request was paid for, and another try is paid for too. You can also use another AI.',
   aiNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help.',
   // D398 (the owner's own wording): "output" replaces "answer" for what the AI writes

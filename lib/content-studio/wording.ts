@@ -168,7 +168,7 @@ export const WORDING = {
   // D417: the one shortening step (shown to the owner by picture)
   generateHelpShorten: (cost: string, more: string) => `The site asks the AI for you. Estimated cost: up to ${cost}. If the answer is too long, the site asks the AI once more to shorten it: up to ${more} more.`,
   stepProgress: (i: number, n: number) => `Step ${i} of ${n}: writing questions…`,
-  aiFailed: 'The AI gave no answer that could be used, or did not answer in time. Nothing was saved. Please try again.',
+  aiFailed: 'The AI gave no answer that could be used, or did not answer in time. Nothing was saved. The provider may still have charged for the request. Please try again.',
   aiCutOff: 'The AI ran out of room before the end of its answer, so none of it was used and nothing was saved. This request was paid for, and another try is paid for too. You can also use another AI.',
   aiNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help.',
   stepsKept: (kept: number, steps: number) => `The questions of ${kept === 1 ? 'step 1' : `steps 1 to ${kept}`} of ${steps} are kept on this page: press “Generate here” again and only what is missing is asked for.`,

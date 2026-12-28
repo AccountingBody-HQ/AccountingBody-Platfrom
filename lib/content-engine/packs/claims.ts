@@ -36,7 +36,7 @@ THE VERDICT ON A CALCULATION:
 
 HOW YOU REPORT:
 - "at" is the sentence's number exactly as it stands in THE LESSON. List the sentences in the lesson's order, each once, but for the one case above.
-- Leave none out because it is supported. If more than ${L.statements} sentences are to be listed, list the ${L.statements} a reader would most rely on: rules, rates, thresholds and dates first.
+- Leave none out because it is supported. An answer that leaves out more than a few of the sentences that carry a source mark is not accepted. If more than ${L.statements} sentences are to be listed, list the ${L.statements} a reader would most rely on: rules, rates, thresholds and dates first.
 - "sources" is always a list. For "no-source", "calculation-right" and "calculation-wrong" it is the empty list [].
 - A note is one plain sentence of at most ${L.noteChars} characters. It is required for "not-supported" and "calculation-wrong"; for the others it is empty, except where a rule above asks for one.
 - Never name a professional accounting body in a note: say "the body the passage names".`

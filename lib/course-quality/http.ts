@@ -29,6 +29,8 @@ import { QUALITY_WORDING as W } from './wording'
 
 const JOB_KIND = 'course-check'
 const JOB_COLUMNS = 'id, state, steps, error_code, cost_micros'
+/** Room in the estimate for the problems of a refused answer, which the next prompt names. */
+const PROBLEMS_ROOM = 4000
 type Row = Record<string, unknown>
 type SubjectState = 'missing' | 'uncited' | 'unchecked' | 'old' | 'fresh' | 'made'
 interface StateRow { kind: string; key: string; state: SubjectState; stamp: string; check: string }
@@ -230,11 +232,13 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
   }
 }
 
-/** What the list says of a kept check: how many sentences of each kind, or the lowest score. */
+/** What the list says of a kept check: how many sentences of each kind, how many cited ones it did not judge, and how many sentences there are to look at (each once); or the lowest score. */
 function factsOf(check: CheckKind, result: Row): Row {
   if (check === 'academic') return { lowest: num(result.lowest) }
   const n = isRecord(result.counts) ? result.counts : {}
-  return { counts: { supported: num(n.supported), notSupported: num(n['not-supported']), noSource: num(n['no-source']), calculationWrong: num(n['calculation-wrong']) } }
+  const missed = Array.isArray(result.missed) ? result.missed.length : 0
+  const look = new Set((Array.isArray(result.statements) ? result.statements : []).filter(isRecord).filter(s => ['not-supported', 'no-source', 'calculation-wrong'].includes(str(s.verdict))).map(s => str(s.at)))
+  return { counts: { supported: num(n.supported), notSupported: num(n['not-supported']), noSource: num(n['no-source']), calculationWrong: num(n['calculation-wrong']), missed, look: look.size + missed } }
 }
 
 async function signoffOf(courseId: string, whole: string): Promise<Row | null> {
@@ -246,7 +250,7 @@ async function signoffOf(courseId: string, whole: string): Promise<Row | null> {
 function summaryOf(c: Course): Row {
   const kept = c.state.filter(s => s.state === 'fresh').map(s => c.checks.find(k => k.id === s.check)).filter((k): k is KeptCheck => k !== undefined)
   const sum = (field: string) => kept.filter(k => k.kind === 'claims').reduce((n, k) => n + num((factsOf('claims', k.result).counts as Row)[field]), 0)
-  return { notSupported: sum('notSupported'), noSource: sum('noSource'), calculationWrong: sum('calculationWrong'), lowestScore: num(kept.find(k => k.kind === 'academic')?.result.lowest), uncited: c.state.filter(s => s.state === 'uncited').length }
+  return { notSupported: sum('notSupported'), noSource: sum('noSource'), calculationWrong: sum('calculationWrong'), missed: sum('missed'), lowestScore: num(kept.find(k => k.kind === 'academic')?.result.lowest), uncited: c.state.filter(s => s.state === 'uncited').length }
 }
 const isReady = (c: Course): boolean => c.state.length > 0 && c.state.every(s => s.state === 'fresh' || s.state === 'uncited' || s.state === 'made')
 
@@ -267,7 +271,16 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
       }
       const jobs = await recentJobs(courseId)
       const running = jobOf(jobs.find(j => j.state === 'running'))
-      const now = running ? await compiledCheck(courseId, c, running.making.check, running.making.key) : null
+      // A check whose prompt cannot be built says why beside its own button; it never takes the whole stage away. A failed read still does.
+      const tried = async (check: CheckKind, k: string): Promise<Compiled> => {
+        try {
+          return await compiledCheck(courseId, c, check, k)
+        } catch (error) {
+          if (error instanceof Refusal && error.status < 500) return { ok: false, error: error.error }
+          throw error
+        }
+      }
+      const now = running ? await tried(running.making.check, running.making.key) : null
       const current = running !== null && now !== null && now.ok && isCurrentCheck(running.making, c.design.version, now.id, now.stamp)
       const { used, unread } = await usedOf(courseId, c.design.version)
       const lessons = c.design.lessons.length
@@ -277,22 +290,26 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
         const kept = c.checks.find(x => x.kind === check && x.key === k)
         return { key: k, state: row?.state ?? 'missing', at: kept?.at ?? '', ...(kept ? factsOf(check, kept.result) : {}) }
       }
-      const open = c.design.lessons.map(l => l.key).find(k => ['unchecked', 'old'].includes(stateOf(c, 'claims', k)?.state ?? ''))
-      const next = open ? await compiledCheck(courseId, c, 'claims', open) : null
-      const review = await compiledCheck(courseId, c, 'academic', COURSE_KEY)
-      const cost = (made: Compiled | null) => (made && made.ok ? formatUsd(estimateUsd([made.prompt.length], MAX_OUTPUT_TOKENS_CHECK, CHECK_PRICES)) : '')
+      // The most ONE press of that very check can cost, or what stops it; neither where there is nothing to check yet.
+      const price = async (check: CheckKind, k: string) => {
+        if (!['unchecked', 'old', 'fresh'].includes(stateOf(c, check, k)?.state ?? '')) return { cost: '', why: '' }
+        const made = await tried(check, k)
+        return made.ok ? { cost: formatUsd(estimateUsd([made.prompt.length + PROBLEMS_ROOM], MAX_OUTPUT_TOKENS_CHECK, CHECK_PRICES)), why: '' } : { cost: '', why: made.error }
+      }
+      const lessonRows: Row[] = []
+      for (const l of c.design.lessons) lessonRows.push({ title: l.title, ...view('claims', l.key), ...(await price('claims', l.key)) })
+      const reviewRow = { ...view('academic', COURSE_KEY), ...(await price('academic', COURSE_KEY)) }
       const cause = running && current ? checkSpent(running.making, used, lessons) : null
       return reply({
         version: c.design.version,
-        lessons: c.design.lessons.map(l => ({ title: l.title, ...view('claims', l.key) })),
+        lessons: lessonRows,
         items: c.plan.map(i => ({ key: i.key, title: i.title, made: c.state.some(s => s.kind === 'item' && s.key === i.key && s.state === 'made') })),
-        review: view('academic', COURSE_KEY),
+        review: reviewRow,
         making: running && current ? { job: running.id, check: running.making.check, key: running.making.key, problems: running.making.problems, waits: cause !== null, why: whyOf(cause, most) } : null,
         spent: used >= most, limit: most, used, unread,
         costMissing: jobs.map(j => readCheckMaking(j.steps)).some(m => m !== null && m.version === c.design.version && (m.unpaid ?? 0) > 0),
         stale: running !== null && !current,
         staleCost: running !== null && !current ? formatUsd(running.cost / 1000000) : '',
-        estimates: { claims: cost(next), review: cost(review) },
         ready: isReady(c), state: c.whole, summary: summaryOf(c), signoff: await signoffOf(courseId, c.whole),
       })
     }

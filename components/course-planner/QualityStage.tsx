@@ -13,7 +13,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
 import { promptTextOf } from './lessons-view'
 import { request } from './planner-view'
-import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, titleOf, type ClaimLine, type KeptCheck, type QualityView, type Subject } from './quality-view'
+import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, stillReading, titleOf, type ClaimLine, type KeptCheck, type QualityView, type Subject } from './quality-view'
 
 type Busy = null | 'loading' | 'checking' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
@@ -56,6 +56,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
     const found = got && got.ok ? qualityOf(got.body) : null
     if (got && !found) setMessage({ tone: 'danger', text: qualityErrorOf(got.body) })
     setView(found)
+    setReading(r => stillReading(r, found))
     return found
   }, [send, courseId])
 
@@ -135,7 +136,8 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
     if (job) {
       const got = await send(request('POST', qualityBodies.prompt(courseId, job)))
       const prompt = got && got.ok ? promptTextOf(got.body) : null
-      if (prompt) { setCopied(null); setOutside({ job, prompt, answer: '' }) }
+      // The prompt of the same check shown again keeps the answer that stands in its box.
+      if (prompt) { setCopied(null); setOutside({ job, prompt, answer: outside?.job === job ? outside.answer : '' }) }
       else if (got) fail(qualityErrorOf(got.body))
     }
     await load()
@@ -195,19 +197,22 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
   const making = view?.making ?? null
   const makingTitle = making && view ? titleOf(view, making.check, making.key) : ''
   const outsideJob = outside?.job ?? null
+  const dead = outside !== null && view !== null && busy === null && making?.job !== outside.job
   useEffect(() => { if (outsideJob) document.getElementById('cq-prompt')?.focus() }, [outsideJob])
   // After a reload the problems of the last answer are the server's (the record keeps them); a press since then shows its own.
   const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
   const open = view ? openOf(view) : []
+  const handCost = !making || !view ? '' : making.check === 'academic' ? view.review.cost : view.lessons.find(l => l.key === making.key)?.cost ?? ''
   const signer = name.replace(/\s+/g, ' ').trim()
 
   /** The buttons of one subject: check it (or again), the outside way, read what is kept. */
-  const buttons = (s: Subject, state: QualityView['review']['state']) => (
+  const buttons = (s: Subject, state: QualityView['review']['state'], cost: string, why: string) => (
     <>
       {(state === 'unchecked' || state === 'old') && !making && (
         <>
-          <button type="button" className={BUTTON} style={C.active} disabled={off || view?.spent} aria-label={s.check === 'claims' ? W.checkOf(s.title) : W.review} onClick={() => void run(s)}><Sparkles size={14} />{s.check === 'claims' ? W.check : W.review}</button>
-          <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.showPromptOf(s.title)} onClick={() => void onShowPrompt(s)}>{W.showPrompt}</button>
+          <button type="button" className={BUTTON} style={C.active} disabled={off || view?.spent || why !== ''} aria-label={s.check === 'claims' ? W.checkOf(s.title) : W.review} onClick={() => void run(s)}><Sparkles size={14} />{s.check === 'claims' ? W.check : W.review}</button>
+          {!view?.spent && cost !== '' && <span className="text-xs" style={C.muted}>{W.upTo(cost)}</span>}
+          <button type="button" className={BUTTON} style={C.idle} disabled={off || why !== ''} aria-label={W.showPromptOf(s.title)} onClick={() => void onShowPrompt(s)}>{W.showPrompt}</button>
         </>
       )}
       {(state === 'fresh' || state === 'old') && (
@@ -215,10 +220,12 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
       )}
       {state === 'fresh' && !making && (
         <>
-          <button type="button" className={BUTTON} style={C.idle} disabled={off || view?.spent} aria-label={W.againOf(s.title)} onClick={e => askAct(() => void run(s, true), e.currentTarget, { text: W.againAsk(s.title), go: W.againOf(s.title), stay: W.keepIt, after: 'cq-status' }, PLACE)}>{W.again}</button>
-          <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.showPromptOf(s.title)} onClick={e => askAct(() => void onShowPrompt(s, true), e.currentTarget, { text: W.againAsk(s.title), go: W.showPrompt, stay: W.keepIt, after: 'cq-status' }, PLACE)}>{W.showPrompt}</button>
+          <button type="button" className={BUTTON} style={C.idle} disabled={off || view?.spent || why !== ''} aria-label={W.againOf(s.title)} onClick={e => askAct(() => void run(s, true), e.currentTarget, { text: W.againAsk(s.title), go: W.againOf(s.title), stay: W.keepIt, after: 'cq-status' }, PLACE)}>{W.again}</button>
+          {!view?.spent && cost !== '' && <span className="text-xs" style={C.muted}>{W.upTo(cost)}</span>}
+          <button type="button" className={BUTTON} style={C.idle} disabled={off || why !== ''} aria-label={W.showPromptOf(s.title)} onClick={e => askAct(() => void onShowPrompt(s, true), e.currentTarget, { text: W.againAsk(s.title), go: W.showPrompt, stay: W.keepIt, after: 'cq-status' }, PLACE)}>{W.showPrompt}</button>
         </>
       )}
+      {why !== '' && !making && <span className="text-xs w-full" style={C.warningText}>{why}</span>}
     </>
   )
   const line = (l: ClaimLine) => (
@@ -226,6 +233,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
       <p className="mb-1">{l.text}</p>
       {l.sources.length > 0 && <p className="text-xs text-slate-500">{W.sources(l.sources)}</p>}
       {l.note !== '' && <p className="text-xs text-slate-600">{l.note}</p>}
+      {l.said !== '' && l.said !== l.verdict && <p className="text-xs text-slate-500">{W.putRight(W.verdicts[l.said] ?? l.said)}</p>}
     </li>
   )
 
@@ -239,7 +247,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
       {approved && view && (
         <>
           <p className={HELP} style={C.muted}>{W.stageHelp}</p>
-          {!view.spent && (view.estimates.claims !== '' || view.estimates.review !== '') && <p className="text-xs mb-3" style={C.muted}>{W.costs(view.estimates.claims, view.estimates.review, Math.max(0, view.limit - view.used))}</p>}
+          {!view.spent && <p className="text-xs mb-3" style={C.muted}>{W.costs(Math.max(0, view.limit - view.used))}</p>}
           {view.spent && <p className="text-xs mb-3" style={C.warning}>{W.designSpent(view.limit)}</p>}
           {view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}
           {view.unread > 0 && <p className="text-xs mb-3" style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
@@ -259,7 +267,8 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
               <p className="text-xs mb-3" style={C.warning}>{W.inHand(makingTitle)}</p>
               {making.waits && making.why !== '' && message?.text !== making.why && <p className="text-xs mb-3" style={C.warning}>{making.why}</p>}
               <div className="flex items-center gap-2 flex-wrap mb-3">
-                <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={() => void run(null)}><Sparkles size={14} />{W.continueCheck}</button>
+                <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={e => { if ((outside?.answer ?? '').trim() === '') void run(null); else askAct(() => void run(null), e.currentTarget, { text: W.pasteAsk, go: W.pasteGo, stay: W.pasteStay, after: 'cq-status' }, PLACE) }}><Sparkles size={14} />{W.continueCheck}</button>
+                {!view.spent && !making.waits && handCost !== '' && <span className="text-xs" style={C.muted}>{W.upTo(handCost)}</span>}
                 <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void onShowPrompt(null)}>{W.showPrompt}</button>
                 <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(qualityBodies.cancel(courseId, making.job), W.cancelled), e.currentTarget, { text: W.cancelAsk, go: W.cancelCheck, stay: W.keepIt, danger: true, after: 'cq-status' }, PLACE)}>{W.cancelCheck}</button>
               </div>
@@ -291,7 +300,10 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                   <textarea id="cq-answer" className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.answer} onChange={e => setOutside({ ...outside, answer: e.target.value })} />
                 </div>
                 <div>
-                  <button type="button" className={BUTTON} style={C.active} disabled={off || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.pasteButton}</button>
+                  {dead && <p className="text-xs mb-3" style={C.warning}>{W.pasteDead}</p>}
+                  {dead
+                    ? <button type="button" className={BUTTON} style={C.idle} onClick={() => setOutside(null)}>{W.pasteClose}</button>
+                    : <button type="button" className={BUTTON} style={C.active} disabled={off || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.pasteButton}</button>}
                 </div>
               </div>
             </div>
@@ -304,7 +316,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                 <span className="text-xs font-mono" style={C.gold}>{l.key}</span>
                 <span className="text-xs text-white break-words w-full sm:w-auto sm:flex-1 sm:min-w-[20rem]">{l.title}</span>
                 <span className={l.counts ? 'text-xs w-full' : 'text-xs'} style={l.state === 'fresh' ? C.successText : l.state === 'old' ? C.warningText : C.muted}>{lessonWords(l)}</span>
-                {buttons({ check: 'claims', key: l.key, title: l.title }, l.state)}
+                {buttons({ check: 'claims', key: l.key, title: l.title }, l.state, l.cost, l.why)}
               </li>
             ))}
           </ul>
@@ -312,7 +324,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
           <h3 className={`${HEADING} mt-6 mb-2`}>{W.reviewTitle}</h3>
           <div className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.check === 'academic' ? C.active : C.row}>
             <span className="text-xs w-full sm:w-auto sm:flex-1" style={view.review.state === 'fresh' ? C.successText : view.review.state === 'old' ? C.warningText : C.muted}>{reviewWords(view.review)}</span>
-            {buttons(COURSE, view.review.state)}
+            {buttons(COURSE, view.review.state, view.review.cost, view.review.why)}
           </div>
 
           {reading && (

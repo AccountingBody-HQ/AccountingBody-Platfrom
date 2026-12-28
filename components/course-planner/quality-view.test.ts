@@ -2,23 +2,23 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
-import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, titleOf, type KeptCheck, type LessonRow, type QualityView } from './quality-view'
+import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, stillReading, titleOf, type KeptCheck, type LessonRow, type QualityView } from './quality-view'
 
-const COUNTS = { supported: 40, notSupported: 2, noSource: 1, calculationWrong: 0 }
+const COUNTS = { supported: 40, notSupported: 2, noSource: 1, calculationWrong: 0, missed: 0, look: 3 }
 const STATE = {
   version: 3,
   lessons: [
-    { key: 'l1', title: 'What a ratio is', state: 'fresh', at: '2026-12-28T09:10:00Z', counts: COUNTS },
-    { key: 'l2', title: 'Days', state: 'old', at: '2026-12-27T09:10:00Z', counts: { ...COUNTS, calculationWrong: 1 } },
+    { key: 'l1', title: 'What a ratio is', state: 'fresh', at: '2026-12-28T09:10:00Z', counts: COUNTS, cost: '$0.68', why: '' },
+    { key: 'l2', title: 'Days', state: 'old', at: '2026-12-27T09:10:00Z', counts: { ...COUNTS, calculationWrong: 1, missed: 4 } },
     { key: 'l3', title: 'Limits', state: 'uncited', at: '' },
     { key: 'l4', title: 'Practice', state: 'missing', at: '' },
     { key: 'l5', title: 'Cash', state: 'unchecked', at: '' },
   ],
   items: [{ key: 'a1', title: 'Terms', made: true }, { key: 'a2', title: 'Advise', made: false }],
-  review: { key: 'course', state: 'old', at: '2026-12-26T09:10:00Z', lowest: 3 },
+  review: { key: 'course', state: 'old', at: '2026-12-26T09:10:00Z', lowest: 3, cost: '$0.77', why: 'Its level is no longer offered.' },
   making: { job: 'j1', check: 'claims', key: 'l2', problems: ['One.'], waits: true, why: 'Why it waits.' },
-  spent: false, limit: 18, used: 4, unread: 1, costMissing: true, stale: true, staleCost: '$0.12', estimates: { claims: '$0.68', review: '$0.77' },
-  ready: false, state: 'f'.repeat(64), summary: { notSupported: 2, noSource: 1, calculationWrong: 0, lowestScore: 3, uncited: 1 },
+  spent: false, limit: 18, used: 4, unread: 1, costMissing: true, stale: true, staleCost: '$0.12',
+  ready: false, state: 'f'.repeat(64), summary: { notSupported: 2, noSource: 1, calculationWrong: 0, missed: 4, lowestScore: 3, uncited: 1 },
   signoff: { id: 's1', signer: 'A Person', at: '2026-12-26T10:00:00Z', current: false },
 }
 const view = () => qualityOf(STATE) as QualityView
@@ -39,13 +39,13 @@ describe('the request bodies are exactly what the server reads', () => {
 describe('the stage\'s state as the server gave it', () => {
   it('is read field by field, with the days in words', () => {
     const v = view()
-    expect(v.lessons[0]).toEqual({ key: 'l1', title: 'What a ratio is', state: 'fresh', day: '28 December 2026', counts: COUNTS })
+    expect(v.lessons[0]).toEqual({ key: 'l1', title: 'What a ratio is', state: 'fresh', day: '28 December 2026', counts: COUNTS, cost: '$0.68', why: '' })
     expect(v.lessons.map(l => l.state)).toEqual(['fresh', 'old', 'uncited', 'missing', 'unchecked'])
-    expect(v.lessons[4]).toEqual({ key: 'l5', title: 'Cash', state: 'unchecked', day: '', counts: null })
+    expect(v.lessons[4]).toEqual({ key: 'l5', title: 'Cash', state: 'unchecked', day: '', counts: null, cost: '', why: '' })
     expect(v.items).toEqual(STATE.items)
-    expect(v.review).toEqual({ state: 'old', day: '26 December 2026', lowest: 3 })
+    expect(v.review).toEqual({ state: 'old', day: '26 December 2026', lowest: 3, cost: '$0.77', why: 'Its level is no longer offered.' })
     expect(v.making).toEqual(STATE.making)
-    expect([v.spent, v.limit, v.used, v.unread, v.costMissing, v.stale, v.staleCost, v.estimates, v.ready, v.state, v.summary]).toEqual([false, 18, 4, 1, true, true, '$0.12', STATE.estimates, false, STATE.state, STATE.summary])
+    expect([v.spent, v.limit, v.used, v.unread, v.costMissing, v.stale, v.staleCost, v.ready, v.state, v.summary]).toEqual([false, 18, 4, 1, true, true, '$0.12', false, STATE.state, STATE.summary])
     expect(v.signoff).toEqual({ id: 's1', signer: 'A Person', day: '26 December 2026', current: false })
   })
 
@@ -56,8 +56,8 @@ describe('the stage\'s state as the server gave it', () => {
   it('takes nothing on trust: a state it does not know counts as not written, and nothing odd makes a course ready or signed', () => {
     const odd = qualityOf({ version: 1, lessons: [{ key: 'l1', state: 'passed', counts: 'many' }, 7], review: { state: 'made', lowest: -1 }, making: { job: '' }, spent: 'yes', ready: 'yes', signoff: { id: '', signer: 'X', current: true }, estimates: 'none', summary: null }) as QualityView
     expect(odd).toEqual({
-      lessons: [{ key: 'l1', title: '', state: 'missing', day: '', counts: null }], items: [], review: { state: 'missing', day: '', lowest: 0 }, making: null, spent: false, limit: 0, used: 0, unread: 0, costMissing: false, stale: false, staleCost: '',
-      estimates: { claims: '', review: '' }, ready: false, state: '', summary: { notSupported: 0, noSource: 0, calculationWrong: 0, lowestScore: 0, uncited: 0 }, signoff: null,
+      lessons: [{ key: 'l1', title: '', state: 'missing', day: '', counts: null, cost: '', why: '' }], items: [], review: { state: 'missing', day: '', lowest: 0, cost: '', why: '' }, making: null, spent: false, limit: 0, used: 0, unread: 0, costMissing: false, stale: false, staleCost: '',
+      ready: false, state: '', summary: { notSupported: 0, noSource: 0, calculationWrong: 0, missed: 0, lowestScore: 0, uncited: 0 }, signoff: null,
     })
     expect(qualityOf({ ...STATE, signoff: { ...STATE.signoff, current: 'yes' } })?.signoff?.current).toBe(false)
   })
@@ -70,14 +70,14 @@ describe('the stage\'s state as the server gave it', () => {
   it('a row says its lesson\'s state in the tool\'s words', () => {
     expect(view().lessons.map(lessonWords)).toEqual([
       'checked 28 December 2026 — 40 borne out by a source, 2 not borne out, 1 without a source',
-      'changed since it was checked: check it again — 40 borne out by a source, 2 not borne out, 1 without a source, 1 wrong calculation',
+      'changed since it was checked: check it again — 40 borne out by a source, 2 not borne out, 1 without a source, 1 wrong calculation, 4 not judged',
       W.stateUncited, W.stateMissing, W.stateUnchecked,
     ])
     expect(lessonWords({ ...(view().lessons[0] as LessonRow), counts: null })).toBe('checked 28 December 2026')
     expect(reviewWords(view().review)).toBe('changed since it was checked: check it again — lowest area: 3 of 5')
-    expect(reviewWords({ state: 'fresh', day: '1 May 2026', lowest: 4 })).toBe('checked 1 May 2026 — lowest area: 4 of 5')
-    expect(reviewWords({ state: 'unchecked', day: '', lowest: 0 })).toBe(W.stateUnchecked)
-    expect(reviewWords({ state: 'missing', day: '', lowest: 0 })).toBe(W.reviewMissing)
+    expect(reviewWords({ state: 'fresh', day: '1 May 2026', lowest: 4, cost: '', why: '' })).toBe('checked 1 May 2026 — lowest area: 4 of 5')
+    expect(reviewWords({ state: 'unchecked', day: '', lowest: 0, cost: '', why: '' })).toBe(W.stateUnchecked)
+    expect(reviewWords({ state: 'missing', day: '', lowest: 0, cost: '', why: '' })).toBe(W.reviewMissing)
   })
 
   it('says everything that stands between the course and its sign-off, and nothing that does not', () => {
@@ -89,15 +89,15 @@ describe('the stage\'s state as the server gave it', () => {
       'The review of the whole course — changed since it was checked: check it again',
     ])
     const v = view()
-    expect(openOf({ ...v, lessons: [v.lessons[0], v.lessons[2]], items: [v.items[0]], review: { state: 'fresh', day: '', lowest: 4 } })).toEqual([])
+    expect(openOf({ ...v, lessons: [v.lessons[0], v.lessons[2]], items: [v.items[0]], review: { state: 'fresh', day: '', lowest: 4, cost: '', why: '' } })).toEqual([])
   })
 })
 
 describe('what a step or a pasted answer answered', () => {
   it('saved, with what there is to look at', () => {
-    expect(qualityAnswerOf(true, { state: 'saved', check: 'claims', key: 'l1', counts: { ...COUNTS, calculationWrong: 1 } }, 'Days')).toEqual({ kind: 'saved', message: '“Days” is checked: 4 sentences to look at. Press “Read” beside it.' })
-    expect(qualityAnswerOf(true, { state: 'saved', counts: { supported: 9, notSupported: 0, noSource: 1, calculationWrong: 0 } }, 'Days')).toEqual({ kind: 'saved', message: '“Days” is checked: 1 sentence to look at. Press “Read” beside it.' })
-    expect(qualityAnswerOf(true, { state: 'saved', counts: { supported: 9, notSupported: 0, noSource: 0, calculationWrong: 0 } }, 'Days')).toEqual({ kind: 'saved', message: '“Days” is checked: nothing to look at.' })
+    expect(qualityAnswerOf(true, { state: 'saved', check: 'claims', key: 'l1', counts: { ...COUNTS, missed: 1, look: 4 } }, 'Days')).toEqual({ kind: 'saved', message: '“Days” is checked: 4 sentences to look at, 1 of them not judged by the check. Press “Read” beside it.' })
+    expect(qualityAnswerOf(true, { state: 'saved', counts: { supported: 9, notSupported: 0, noSource: 1, calculationWrong: 0, missed: 0, look: 1 } }, 'Days')).toEqual({ kind: 'saved', message: '“Days” is checked: 1 sentence to look at. Press “Read” beside it.' })
+    expect(qualityAnswerOf(true, { state: 'saved', counts: { supported: 9, notSupported: 0, noSource: 0, calculationWrong: 0, missed: 0, look: 0 } }, 'Days')).toEqual({ kind: 'saved', message: '“Days” is checked: nothing to look at.' })
     expect(qualityAnswerOf(true, { state: 'saved', check: 'academic', lowest: 3 }, 'x')).toEqual({ kind: 'saved', message: 'The course is reviewed. Its lowest area scores 3 of 5. Press “Read” to see why.' })
   })
 
@@ -122,7 +122,9 @@ describe('a kept check as the screen reads it', () => {
     }) as KeptCheck & { check: 'claims' }
     expect(kept.look.map(l => l.at)).toEqual(['t3', 't5', 't2'])
     expect(kept.fine.map(l => l.at)).toEqual(['t1', 't4'])
-    expect(kept.look[0]).toEqual({ at: 't3', text: 'Sentence t3.', verdict: 'not-supported', sources: ['s1'], note: 'N.' })
+    expect(kept.look[0]).toEqual({ at: 't3', text: 'Sentence t3.', verdict: 'not-supported', sources: ['s1'], note: 'N.', said: '' })
+    // The check's own word, where the platform put the verdict right.
+    expect(keptOf({ check: 'claims', key: 'l1', result: { statements: [{ ...s('t3', 'not-supported'), said: 'no-source' }] } })).toMatchObject({ look: [{ said: 'no-source' }] })
     expect([kept.missed, kept.unlisted, kept.title, kept.model, kept.day, kept.old, kept.sources]).toEqual([[{ at: 't6', text: 'Left out.' }], 4, 'Days', 'outside-ai', '28 December 2026', false, [{ id: 's1', title: 'A guide', publisher: 'A body' }]])
   })
 
@@ -135,6 +137,16 @@ describe('a kept check as the screen reads it', () => {
     expect(kept.areas[0].findings).toEqual([{ where: ['l1', 'course'], problem: 'P.', suggestion: 'S.' }])
     expect([kept.title, kept.overall, kept.old]).toEqual([W.courseName, 'In short.', true])
     expect(W.places(['l1', 'course'])).toBe('l1, the whole course')
+  })
+
+  // NZZZZZZZO (F): an open check went on showing itself after the lesson above it was written again.
+  it('an open check says that its text changed as soon as the stage knows it', () => {
+    const claims = keptOf({ check: 'claims', key: 'l1', old: false, sources: [{ id: 's1', title: 'A', publisher: '' }], result: { statements: [] } }) as KeptCheck
+    expect(stillReading(claims, view())).toBe(claims)
+    const changed = { ...view(), lessons: view().lessons.map(l => ({ ...l, state: 'old' as const })) }
+    expect(stillReading(claims, changed)).toEqual({ ...claims, old: true, sources: [] })
+    expect(stillReading(keptOf({ check: 'academic', key: 'course', old: false, result: {} }), view())?.old).toBe(true)
+    expect([stillReading(null, view()), stillReading(claims, null)]).toEqual([null, claims])
   })
 
   it('is none for an answer that is not one', () => {
@@ -158,13 +170,14 @@ describe('the screen itself', () => {
   it('asks the platform\'s AI once a press, never by itself and never in a loop', () => {
     expect(STAGE.match(/qualityBodies\.step\(/g)?.length).toBe(1)
     expect(STAGE).not.toMatch(/\b(while|for) ?\(|setInterval|setTimeout/)
-    expect(STAGE.match(/void run\(/g)?.length).toBe(3)
-    for (const press of ['onClick={() => void run(s)}', 'onClick={() => void run(null)}', 'onClick={e => askAct(() => void run(s, true), e.currentTarget']) expect(STAGE).toContain(press)
+    expect(STAGE.match(/void run\(/g)?.length).toBe(4)
+    for (const press of ['onClick={() => void run(s)}', "onClick={e => { if ((outside?.answer ?? '').trim() === '') void run(null); else askAct(() => void run(null), e.currentTarget, { text: W.pasteAsk,", 'onClick={e => askAct(() => void run(s, true), e.currentTarget']) expect(STAGE).toContain(press)
     expect(STAGE).toContain("fail(answer.kind === 'again' ? W.againNeeded : answer.message)")
     expect(W.againNeeded).toContain('it is not asked again by itself')
-    expect(STAGE).toContain('W.costs(view.estimates.claims, view.estimates.review, Math.max(0, view.limit - view.used))')
-    // The cost stands above the first button.
-    expect(STAGE.indexOf('W.costs(')).toBeLessThan(STAGE.indexOf('{W.continueCheck}'))
+    // The most a press can cost stands beside its own button: a first check, a check made again and the check in hand.
+    expect(STAGE.split('{W.upTo(cost)}').length - 1).toBe(2)
+    expect(STAGE).toContain('{W.upTo(handCost)}')
+    expect(STAGE).toContain('buttons(COURSE, view.review.state, view.review.cost, view.review.why)')
   })
 
   it('the second way never asks the platform\'s AI', () => {
@@ -174,8 +187,8 @@ describe('the screen itself', () => {
     expect(second).not.toContain('qualityBodies.step(')
     expect(second).not.toContain('run(')
     // It still works when the design's requests are used up: its button is never off for that.
-    expect(STAGE).toContain('disabled={off} aria-label={W.showPromptOf(s.title)} onClick={() => void onShowPrompt(s)}')
-    expect(STAGE).toContain('disabled={off || view?.spent} aria-label={s.check === \'claims\' ? W.checkOf(s.title) : W.review} onClick={() => void run(s)}')
+    expect(STAGE).toContain('disabled={off || why !== \'\'} aria-label={W.showPromptOf(s.title)} onClick={() => void onShowPrompt(s)}')
+    expect(STAGE).toContain('disabled={off || view?.spent || why !== \'\'} aria-label={s.check === \'claims\' ? W.checkOf(s.title) : W.review} onClick={() => void run(s)}')
   })
 
   it('the name a voice user says holds the words the button shows', () => {
@@ -188,5 +201,17 @@ describe('the screen itself', () => {
     // The name is typed by the person each time: never filled in, never kept on the device.
     expect(STAGE).toContain("const [name, setName] = useState('')")
     expect(STAGE).toContain('id="cq-name" type="text" autoComplete="off" maxLength={120}')
+  })
+
+  // NZZZZZZZO (B): "Continue" and "Show the prompt" emptied the box a pasted answer stood in, in stages 4, 5 and 6.
+  it('a pasted answer is never lost without a question, in any of the three stages', () => {
+    for (const [file, act] of [['LessonsStage.tsx', 'write(false)'], ['AssessmentsStage.tsx', 'make(null)'], ['QualityStage.tsx', 'run(null)']]) {
+      const text = readFileSync(join(process.cwd(), 'components/course-planner', file), 'utf8')
+      expect([file, text.includes(`if ((outside?.answer ?? '').trim() === '') void ${act}; else askAct(() => void ${act}, e.currentTarget, { text: `)]).toEqual([file, true])
+      expect([file, text.includes("setOutside({ job, prompt, answer: outside?.job === job ? outside.answer : '' })")]).toEqual([file, true])
+    }
+    // The answer of a check that is no longer in hand cannot be read: its button goes, and the box says so and can be closed.
+    expect(STAGE).toContain('const dead = outside !== null && view !== null && busy === null && making?.job !== outside.job')
+    expect(STAGE).toContain('onClick={() => setOutside(null)}>{W.pasteClose}</button>')
   })
 })

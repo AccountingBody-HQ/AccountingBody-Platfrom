@@ -20,7 +20,7 @@ export const LESSONS_WORDING = {
   makingGone: 'This lesson is no longer being written by this press: it was cancelled, replaced or taken on by another press before the platform’s AI was asked. Nothing was asked and nothing was spent. Reload the page to see where the lesson stands.',
   // M64: no key is set, so trying again cannot help.
   aiNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help. Press “Show the prompt for this lesson” and paste an outside AI’s answer, or have the key set.',
-  aiFailed: 'The AI did not answer. Nothing was saved, and every lesson already written is kept. Continue to try this lesson again.',
+  aiFailed: 'The AI gave no answer that could be used, or did not answer in time. The provider may still have charged for the request. Nothing was saved, and every lesson already written is kept. Continue to try this lesson again.',
   // ML1: what is true — three failed answers end ONE try of a lesson (an answer cut off in between is not one of them, and a new try starts at nought).
   waitsTries: 'The platform’s AI will not be asked again for this try of the lesson: three of its answers did not pass the checks.' + WAITS,
   waitsCut: 'The platform’s AI will not be asked again for this lesson: its answer was too long for its room twice.' + WAITS,

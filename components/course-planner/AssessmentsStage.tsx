@@ -11,6 +11,7 @@ import { holdsWork } from '@/components/content-studio/leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
 import { ASSESSMENTS_WORDING as W } from '@/lib/course-assessments/wording'
+import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { request } from './planner-view'
 import { promptTextOf } from './lessons-view'
 import { assessmentAnswerOf, assessmentBodies, assessmentErrorOf, assessmentsOf, itemTextOf, nextItem, offWhy, optionLetter, rowWords, type AssessmentsView, type ItemRow, type ItemText } from './assessments-view'
@@ -143,7 +144,8 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
     if (job) {
       const got = await send(request('POST', assessmentBodies.prompt(courseId, job)))
       const prompt = got && got.ok ? promptTextOf(got.body) : null
-      if (prompt) { setCopied(null); setOutside({ job, prompt, answer: '' }) }
+      // The prompt of the same making shown again keeps the answer that stands in its box.
+      if (prompt) { setCopied(null); setOutside({ job, prompt, answer: outside?.job === job ? outside.answer : '' }) }
       else if (got) fail(assessmentErrorOf(got.body))
     }
     await load()
@@ -247,7 +249,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
 
           {making && (
             <div className="flex items-center gap-2 flex-wrap">
-              <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={() => void make(null)}><Sparkles size={14} />{W.continueItem}</button>
+              <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={e => { if ((outside?.answer ?? '').trim() === '') void make(null); else askAct(() => void make(null), e.currentTarget, { text: PW.pasteAsk, go: PW.pasteGo, stay: PW.pasteStay, after: 'ca-status' }, PLACE) }}><Sparkles size={14} />{W.continueItem}</button>
               {busy !== 'making' && (
                 <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(assessmentBodies.cancel(courseId, making.job), () => W.itemCancelled), e.currentTarget, { text: W.cancelItemAsk, go: W.cancelItem, stay: W.keepThem, danger: true, after: 'ca-status' }, PLACE)}>{W.cancelItem}</button>
               )}

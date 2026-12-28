@@ -6,13 +6,13 @@ import { dayWords } from './lessons-view'
 
 export type CheckKind = 'claims' | 'academic'
 export type CheckState = 'missing' | 'uncited' | 'unchecked' | 'old' | 'fresh'
-export interface Counts { supported: number; notSupported: number; noSource: number; calculationWrong: number }
-export interface LessonRow { key: string; title: string; state: CheckState; day: string; counts: Counts | null }
+export interface Counts { supported: number; notSupported: number; noSource: number; calculationWrong: number; /** Cited sentences the check did not judge. */ missed: number; /** Sentences to look at, each once. */ look: number }
+export interface LessonRow { key: string; title: string; state: CheckState; day: string; counts: Counts | null; /** The most one press can cost, or what stops it. */ cost: string; why: string }
 export interface Subject { check: CheckKind; key: string; title: string }
 export interface QualityView {
   lessons: LessonRow[]
   items: { key: string; title: string; made: boolean }[]
-  review: { state: CheckState; day: string; lowest: number }
+  review: { state: CheckState; day: string; lowest: number; cost: string; why: string }
   making: { job: string; check: CheckKind; key: string; problems: string[]; waits: boolean; why: string } | null
   spent: boolean
   limit: number
@@ -21,14 +21,13 @@ export interface QualityView {
   costMissing: boolean
   stale: boolean
   staleCost: string
-  estimates: { claims: string; review: string }
   ready: boolean
   /** The fingerprint of the course as this page shows it: a signature is given for exactly this. */
   state: string
-  summary: { notSupported: number; noSource: number; calculationWrong: number; lowestScore: number; uncited: number }
+  summary: { notSupported: number; noSource: number; calculationWrong: number; missed: number; lowestScore: number; uncited: number }
   signoff: { id: string; signer: string; day: string; current: boolean } | null
 }
-export interface ClaimLine { at: string; text: string; verdict: string; sources: string[]; note: string }
+export interface ClaimLine { at: string; text: string; verdict: string; sources: string[]; note: string; /** The check's own word, when the platform read it as another. */ said: string }
 export interface AreaLine { area: string; score: number; findings: { where: string[]; problem: string; suggestion: string }[] }
 export type KeptCheck =
   | { check: 'claims'; key: string; title: string; model: string; day: string; old: boolean; look: ClaimLine[]; fine: ClaimLine[]; missed: { at: string; text: string }[]; unlisted: number; sources: { id: string; title: string; publisher: string }[] }
@@ -63,26 +62,32 @@ export function qualityErrorOf(body: unknown): string {
   return message === '' || /^Request failed/.test(message) ? W.somethingWrong : message
 }
 
-const countsOf = (value: unknown): Counts | null => (isRecord(value) ? { supported: whole(value.supported), notSupported: whole(value.notSupported), noSource: whole(value.noSource), calculationWrong: whole(value.calculationWrong) } : null)
+const countsOf = (value: unknown): Counts | null => (isRecord(value) ? { supported: whole(value.supported), notSupported: whole(value.notSupported), noSource: whole(value.noSource), calculationWrong: whole(value.calculationWrong), missed: whole(value.missed), look: whole(value.look) } : null)
 
 /** The stage's state as the server gave it; null when the answer is not one. */
 export function qualityOf(body: unknown): QualityView | null {
   if (!isRecord(body) || !Array.isArray(body.lessons) || typeof body.version !== 'number' || !isRecord(body.review)) return null
-  const estimates = isRecord(body.estimates) ? body.estimates : {}
   const summary = isRecord(body.summary) ? body.summary : {}
   const m = isRecord(body.making) && text(body.making.job) !== '' ? body.making : null
   const s = isRecord(body.signoff) && text(body.signoff.id) !== '' ? body.signoff : null
   return {
-    lessons: records(body.lessons).map(l => ({ key: text(l.key), title: text(l.title), state: stateOf(l.state), day: day(l.at), counts: countsOf(l.counts) })),
+    lessons: records(body.lessons).map(l => ({ key: text(l.key), title: text(l.title), state: stateOf(l.state), day: day(l.at), counts: countsOf(l.counts), cost: text(l.cost), why: text(l.why) })),
     items: records(body.items).map(i => ({ key: text(i.key), title: text(i.title), made: i.made === true })),
-    review: { state: stateOf(body.review.state), day: day(body.review.at), lowest: whole(body.review.lowest) },
+    review: { state: stateOf(body.review.state), day: day(body.review.at), lowest: whole(body.review.lowest), cost: text(body.review.cost), why: text(body.review.why) },
     making: m ? { job: text(m.job), check: kindOf(m.check), key: text(m.key), problems: texts(m.problems), waits: m.waits === true, why: text(m.why) } : null,
     spent: body.spent === true, limit: whole(body.limit), used: whole(body.used), unread: whole(body.unread), costMissing: body.costMissing === true, stale: body.stale === true, staleCost: text(body.staleCost),
-    estimates: { claims: text(estimates.claims), review: text(estimates.review) },
     ready: body.ready === true, state: text(body.state),
-    summary: { notSupported: whole(summary.notSupported), noSource: whole(summary.noSource), calculationWrong: whole(summary.calculationWrong), lowestScore: whole(summary.lowestScore), uncited: whole(summary.uncited) },
+    summary: { notSupported: whole(summary.notSupported), noSource: whole(summary.noSource), calculationWrong: whole(summary.calculationWrong), missed: whole(summary.missed), lowestScore: whole(summary.lowestScore), uncited: whole(summary.uncited) },
     signoff: s ? { id: text(s.id), signer: text(s.signer), day: day(s.at), current: s.current === true } : null,
   }
+}
+
+/** An open check after the stage was read again: it says that its text changed as soon as that is so, and its source numbers then stand for nothing. */
+export function stillReading(kept: KeptCheck | null, view: QualityView | null): KeptCheck | null {
+  if (kept === null || view === null || kept.old) return kept
+  const state = kept.check === 'academic' ? view.review.state : view.lessons.find(l => l.key === kept.key)?.state
+  if (state === 'fresh') return kept
+  return kept.check === 'claims' ? { ...kept, old: true, sources: [] } : { ...kept, old: true }
 }
 
 export const titleOf = (view: QualityView, check: CheckKind, key: string): string => (check === 'academic' ? W.courseName : view.lessons.find(l => l.key === key)?.title ?? '')
@@ -120,7 +125,7 @@ export function qualityAnswerOf(ok: boolean, body: unknown, title: string): Qual
   const b = isRecord(body) ? body : {}
   if (ok && b.state === 'saved') {
     const c = countsOf(b.counts)
-    return { kind: 'saved', message: c ? W.savedClaims(title, c.notSupported + c.noSource + c.calculationWrong) : W.savedReview(whole(b.lowest)) }
+    return { kind: 'saved', message: c ? W.savedClaims(title, c.look, c.missed) : W.savedReview(whole(b.lowest)) }
   }
   if (ok && b.state === 'running' && b.retry === true) return { kind: 'again', problems: texts(b.problems) }
   return { kind: 'stopped', message: qualityErrorOf(b), problems: texts(b.problems) }
@@ -140,7 +145,7 @@ export function keptOf(body: unknown): KeptCheck | null {
       areas: records(r.areas).map(a => ({ area: text(a.area), score: whole(a.score), findings: records(a.findings).map(f => ({ where: texts(f.where), problem: text(f.problem), suggestion: text(f.suggestion) })) })).sort((a, b) => a.score - b.score),
     }
   }
-  const lines = records(r.statements).map(s => ({ at: text(s.at), text: text(s.text), verdict: text(s.verdict), sources: texts(s.sources), note: text(s.note) }))
+  const lines = records(r.statements).map(s => ({ at: text(s.at), text: text(s.text), verdict: text(s.verdict), sources: texts(s.sources), note: text(s.note), said: text(s.said) }))
   return {
     ...base, check: 'claims', title: text(body.title), unlisted: whole(r.unlisted),
     look: LOOK.flatMap(v => lines.filter(l => l.verdict === v)), fine: lines.filter(l => !LOOK.includes(l.verdict)),

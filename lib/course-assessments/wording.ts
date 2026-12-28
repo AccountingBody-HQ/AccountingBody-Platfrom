@@ -25,7 +25,7 @@ export const ASSESSMENTS_WORDING = {
   makingGone: 'This item is no longer being made by this press: it was cancelled, replaced or taken on by another press before the platform’s AI was asked. Nothing was asked and nothing was spent. Reload the page to see where the item stands.',
   pasteLost: 'This pasted answer was not kept: while it was being checked, the item was cancelled, replaced or taken on by another press. The platform’s AI was not asked and nothing was spent. Reload the page to see where the item stands.',
   aiNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help. Press “Show the prompt for this item” and paste an outside AI’s answer, or have the key set.',
-  aiFailed: 'The AI gave no answer that could be used. Nothing was saved, and every item already made is kept. Try this item again if the button to continue is on; if it is off, the line beside it says why.',
+  aiFailed: 'The AI gave no answer that could be used, or did not answer in time. The provider may still have charged for the request. Nothing was saved, and every item already made is kept. Try this item again if the button to continue is on; if it is off, the line beside it says why.',
   waitsTries: 'The platform’s AI will not be asked again for this try of the item: three of its answers did not pass the checks.' + WAITS,
   waitsCut: 'The platform’s AI will not be asked again for this item: its answer was too long for its room twice.' + WAITS,
   waitsDesign: (most: number) => `The platform’s AI will not be asked again for the assessments of this design: together they have used their ${most} requests (three times the number of its items).` + WAITS,

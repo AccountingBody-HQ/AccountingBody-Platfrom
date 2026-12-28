@@ -35,7 +35,7 @@ export const PLANNER_WORDING = {
   sourceHere: (title: string) => `This course already keeps this address as “${title}”. Its title and note stay as they are. Nothing was added.`,
   sourceAddress: 'A source address must start with https:// and have at most 2,000 characters.',
   tooManySources: 'A course keeps at most 12 sources. Remove one first. Nothing was added.',
-  aiFailed: 'The AI gave no answer that could be used, or did not answer in time. Nothing was saved. Please try again.',
+  aiFailed: 'The AI gave no answer that could be used, or did not answer in time. Nothing was saved. The provider may still have charged for the request. Please try again.',
   aiCutOff: 'The AI stopped before the end of its answer, and no new source could be read from it. The request was paid for, and another try is paid for too. You can also use an outside AI.',
   findNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help. You can use an outside AI instead.',
   proposalsCut: 'The answer stops before its end: the sources it had finished are shown below, and there may have been more.',
@@ -75,7 +75,7 @@ export const PLANNER_WORDING = {
   nothingToAsk: 'Every step is made. Continue the design to check the whole of it.',
   stepLeft: 'A step of this design is still to be made, so the whole design was not checked. Nothing was asked or saved. Show the prompt for this step, or continue the design.',
   findUnread: 'No source could be read from the pasted answer: it holds no list of sources with https addresses. If the outside AI found none, run the prompt again or name the sources you know; otherwise paste its whole answer. Nothing was kept.',
-  aiFailedStep: 'The AI did not answer. The steps already made are kept. Continue the design to try this step again.',
+  aiFailedStep: 'The AI gave no answer that could be used, or did not answer in time. The provider may still have charged for the request. The steps already made are kept. Continue the design to try this step again.',
 
   // ── The screen ─────────────────────────────────────────────────────────────
   menuLabel: 'Course Planner',
@@ -196,6 +196,9 @@ export const PLANNER_WORDING = {
   lessonExample: (text: string) => `Example: ${text}`,
   assessmentProves: (ids: string) => `proves ${ids}`,
   // The second way (the owner's rule): the prompt copied out, the answer of an outside AI pasted back.
+  pasteAsk: 'A pasted answer stands in its box and was not checked yet. Ask the platform’s AI all the same? The pasted answer is then gone.',
+  pasteGo: 'Ask the platform’s AI',
+  pasteStay: 'Keep the pasted answer',
   outsideTitle: 'Or use an outside AI',
   outsideDesignHelp: 'Show the prompt of the step, copy it into another AI tool such as Claude or ChatGPT, and paste its whole answer here. A pasted answer goes through the same checks as the platform’s own, and costs nothing on this platform. When every step is made, the whole design is checked and saved; the platform’s AI is not asked.',
   outsideFindHelp: 'Show the prompt, copy it into another AI tool that can search the web, and paste its whole answer here. Nothing is kept until you choose it.',
