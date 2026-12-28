@@ -39,6 +39,9 @@ export type {
   KeptSource,
   LessonCourse,
   LessonOutput,
+  NewsBrief,
+  NewsOutput,
+  NewsSourceKind,
   ScriptElement,
   ScriptOutput,
   ScriptScene,
@@ -86,3 +89,5 @@ export type { DesignLessonStep, DesignPlan } from './design-steps'
 export type { EarlierQuestion, StepPlan } from './steps'
 export { parseReviewerNotes } from './reviewer-notes'
 export type { ReviewerNote } from './reviewer-notes'
+export { NEWS_CLOSING, NEWS_LIMITS, NEWS_SECTION_IDS } from './blueprints/news'
+export { newsDay } from './news-gate'

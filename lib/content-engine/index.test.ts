@@ -7,7 +7,7 @@ import { documentOutput } from './fixtures/outputs'
 
 const PUBLIC_NAMES = [
   'ACADEMIC_AREAS', 'ACADEMIC_REVIEW_VERSION', 'CHECK_LIMITS', 'CLAIMS_CHECK_VERSION', 'CLAIMS_VERDICTS', 'checkAcademicAnswer', 'checkClaimsAnswer', 'compileAcademicPrompt', 'compileClaimsPrompt', 'isCheckPrompt', 'marksOf', 'sentencesOf',
-  'ASSESSMENT_KINDS', 'DESIGN_STEP_LESSONS', 'checkLessonStep', 'framePromptText', 'lessonStepPromptText', 'lessonsOfSteps', 'mergeDesignSteps', 'planDesignSteps', 'COURSE_SIZES', 'COURSE_SIZE_IDS', 'DESIGN_LIMITS', 'LESSON_LIMITS', 'LESSON_SECTION_IDS', 'LESSON_TEACHING_FLOOR', 'OUTCOME_WEAK_VERBS', 'changedFigures', 'copiedPlaces', 'copiedShare', 'copiesRun', 'courseSizeOf', 'designKey', 'lookAlikeCitations',
+  'NEWS_CLOSING', 'NEWS_LIMITS', 'NEWS_SECTION_IDS', 'newsDay', 'ASSESSMENT_KINDS', 'DESIGN_STEP_LESSONS', 'checkLessonStep', 'framePromptText', 'lessonStepPromptText', 'lessonsOfSteps', 'mergeDesignSteps', 'planDesignSteps', 'COURSE_SIZES', 'COURSE_SIZE_IDS', 'DESIGN_LIMITS', 'LESSON_LIMITS', 'LESSON_SECTION_IDS', 'LESSON_TEACHING_FLOOR', 'OUTCOME_WEAK_VERBS', 'changedFigures', 'copiedPlaces', 'copiedShare', 'copiesRun', 'courseSizeOf', 'designKey', 'lookAlikeCitations',
   'BLOCK_TYPES', 'BLUEPRINTS', 'BLUEPRINT_IDS', 'BODY_NAMES', 'BODY_NAME_RULE', 'CHECK_ORDER', 'CONTENT_TYPES',
   'DIFFICULTIES', 'ENGINE_NAME', 'ENGINE_VERSION', 'ETICPA_LEVELS', 'ETICPA_MODULES', 'FAR_OVER', 'FAR_UNDER', 'JURISDICTIONS', 'LEVEL_IDS',
   'PACKS', 'PACKS_FINGERPRINT', 'SCRIPT_ELEMENT_TYPES', 'SCRIPT_LAYOUTS', 'SCRIPT_LIMITS', 'SCRIPT_PURPOSES', 'STEP_SIZE', 'SUBJECT_KEYS',

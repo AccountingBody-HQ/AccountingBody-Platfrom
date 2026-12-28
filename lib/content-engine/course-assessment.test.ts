@@ -27,9 +27,9 @@ const mustCompile = (brief: unknown) => { const c = compilePrompt(brief); if (!i
 
 describe('the lists name the assessment', () => {
   it('is the 17th content type and the 11th blueprint, with a payload of its own', () => {
-    expect(CONTENT_TYPES).toHaveLength(17)
+    expect(CONTENT_TYPES).toHaveLength(19)
     expect(CONTENT_TYPES[16]).toBe('course-assessment')
-    expect(BLUEPRINT_IDS).toHaveLength(11)
+    expect(BLUEPRINT_IDS).toHaveLength(13)
     expect(BLUEPRINT_IDS[10]).toBe('course-assessment')
     expect(BLUEPRINTS['course-assessment']).toBe(COURSE_ASSESSMENT)
     expect(COURSE_ASSESSMENT).toMatchObject({ id: 'course-assessment', version: '1.0.0', contentTypes: ['course-assessment'], output: 'assessment', sections: [], totalWords: { min: 0, max: 0 } })
@@ -110,7 +110,7 @@ describe('the brief of an assessment item', () => {
     expect(refused(changed(QUIZ_BRIEF, b => { b.source = { contentId: 'AB-1', title: 'A note', slug: 'a-note', html: '<p>Text</p>' } }))).toEqual(['brief.source: A course assessment takes no source note: it is set on its kept lessons.'])
     expect(refused(changed(QUIZ_BRIEF, b => { b.relatedNotes = [] }))).toEqual(['brief.relatedNotes: A course assessment takes no related notes: it holds no link.'])
     expect(refused(changed(QUIZ_BRIEF, b => { b.taught = [] }))).toEqual(['brief.taught: Only a course lesson takes "taught".'])
-    expect(refused(changed(QUIZ_BRIEF, b => { b.sources = [] }))).toEqual(['brief.sources: Only a course lesson and a course design take "sources".'])
+    expect(refused(changed(QUIZ_BRIEF, b => { b.sources = [] }))).toEqual(['brief.sources: Only a course lesson, a course design and a news item take "sources".'])
     expect(refused(changed(QUIZ_BRIEF, b => { b.questionCount = 10 }))).toEqual(['brief.questionCount: Only a practice question set takes a question count.'])
   })
 
@@ -131,9 +131,9 @@ describe('the brief of an assessment item', () => {
 describe('the three assessment prompts are pinned', () => {
   // Their texts live beside the blueprint, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
-    ['quiz', QUIZ, '9be31707e4b7b31c/8aa2784974ac86f8'],
-    ['exercise', EXERCISE, '14e274c999ff910c/ec75f646fd9eb9f0'],
-    ['case', CASE, '2b4451ecacc5e41c/0518ff71fbe02793'],
+    ['quiz', QUIZ, '5c18b428f8a8ff98/3fec56cc59a8d510'],
+    ['exercise', EXERCISE, 'a61470d48227ba9b/073776769728705d'],
+    ['case', CASE, 'e25de449b032b775/fd4431663ca2c0b5'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })

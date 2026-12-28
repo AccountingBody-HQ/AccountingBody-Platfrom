@@ -68,7 +68,7 @@ describe('what a visitor may read of a planned course', () => {
   it('its promise, its time and its tests, each test after the last lesson that serves it', async () => {
     expect(await readPlannedCourse('books')).toEqual({
       audience: design.audience, prerequisites: design.prerequisites, outcomes: ['Record a sale on credit', 'Prepare a trial balance'], minutes: 60,
-      items: [{ key: 'a1', kind: 'quiz', title: 'First quiz', questions: 2, after: 'books-l1' }, { key: 'a2', kind: 'exercise', title: 'Write it up', questions: 1, after: 'books-l2' }],
+      items: [{ key: 'a1', kind: 'quiz', title: 'First quiz', questions: 2, marked: 2, after: 'books-l1' }, { key: 'a2', kind: 'exercise', title: 'Write it up', questions: 1, marked: 0, after: 'books-l2' }],
     })
   })
   it('nothing of a draft, of an ordinary course, or at an address that is no course', async () => {
@@ -193,4 +193,8 @@ describe('MB5F: the right answer is the option, not its place', () => {
     expect(optionsOf(['a', 'b', 'c', 'd'], 3)).toEqual({ options: ['a', 'b', 'c', 'd'], correctIndex: 3 })
     expect(optionsOf(['a', ' ', null, 'd'], 1)).toEqual({ options: ['a', 'd'], correctIndex: -1 })
   })
+})
+
+it('D1b: two marks side by side are read as two sources, never as "12"', () => {
+  for (const f of ['components/course/PlannedLesson.tsx', 'components/news/News.tsx']) expect(readFileSync(join(process.cwd(), f), 'utf8')).toContain("[&_.lesson-mark+.lesson-mark]:before:content-[',_']")
 })

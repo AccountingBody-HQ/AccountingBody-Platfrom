@@ -8,6 +8,7 @@ import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
 import { getShownPapers, paperHref } from '@/lib/papers'
 import { shownCountries } from '@/lib/countries'
 import { SCHOLARSHIP_REGIONS } from '@/lib/scholarships-rules'
+import { NEWS_CORRECTIONS, NEWS_HUB, newsPath, readNews } from '@/lib/news-public'
 import { SCHOLARSHIPS_HUB, byRegion, listingPath, readPublishedScholarships, regionPath } from '@/lib/scholarships-public'
 
 const AB_BASE_URL = 'https://accountingbody.com'
@@ -51,6 +52,8 @@ export async function GET() {
     ...SCHOLARSHIP_REGIONS.filter(r => byRegion(scholarships, r).length > 0).map(regionPath),
     ...scholarships.map(s => listingPath(s.slug)),
   ]
+  // D1b: News and analysis, once an item is published (a withdrawn one is left out).
+  const news = (await readNews('ab')).list.filter(n => !n.withdrawn)
   const studyPages = [
     ...studyLists.examBodies.map(b => b.slug),
     ...studyLists.subjects.filter(s => s.slug !== MOCK_EXAMS_SLUG).map(s => s.slug),
@@ -82,6 +85,8 @@ export async function GET() {
       changeFrequency: 'weekly' as const,
       priority:        path === SCHOLARSHIPS_HUB ? 0.8 : 0.7,
     })),
+    ...(news.length === 0 ? [] : [NEWS_HUB, NEWS_CORRECTIONS]).map(path => ({ url: `${AB_BASE_URL}${path}`, lastModified: new Date(), changeFrequency: 'daily' as const, priority: path === NEWS_HUB ? 0.8 : 0.3 })),
+    ...news.map(n => ({ url: `${AB_BASE_URL}${newsPath(n.slug)}`, lastModified: new Date(n.publishedAt), changeFrequency: 'monthly' as const, priority: 0.7 })),
     { url: `${AB_BASE_URL}/contributors`,       lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
     { url: `${AB_BASE_URL}/contributors/apply`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
     { url: `${AB_BASE_URL}/get-help`,           lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.7 },

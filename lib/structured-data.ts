@@ -74,6 +74,11 @@ export function articleSchema({
   }
 }
 
+/** A news item (D1b): the site is its author and its publisher; no person is named. */
+export function newsArticleSchema({ title, description, url, published, modified }: { title: string; description: string; url: string; published: string; modified: string }) {
+  return { ...articleSchema({ title, description, url, isEthioTax: false }), '@type': 'NewsArticle', datePublished: published, dateModified: modified, author: organisation(false) }
+}
+
 export function courseSchema({
   name,
   description,

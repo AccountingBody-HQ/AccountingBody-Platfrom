@@ -12,7 +12,7 @@ import type { QuizBankData } from '@/components/QuizBankRenderer'
 
 export type ItemKind = 'quiz' | 'case' | 'exercise'
 /** `after`: the address of the last lesson that serves the item; the item is offered at that lesson's end. */
-export interface PlannedItem { key: string; kind: ItemKind; title: string; questions: number; after: string }
+export interface PlannedItem { key: string; kind: ItemKind; title: string; questions: number; /** Those the player can mark: a written answer has no mark. */ marked: number; after: string }
 export interface PlannedCourse { audience: string; prerequisites: string[]; outcomes: string[]; minutes: number; items: PlannedItem[] }
 export interface PlannedLessonFacts { sources: PlannedSource[]; validAsAt: string | null; minutes: number | null }
 
@@ -49,13 +49,13 @@ export async function readPlannedCourse(slug: string): Promise<PlannedCourse | n
   const links = lessons.length ? await rows('links', db.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessons.map(l => l.id)).limit(400)) : []
   const items = links.length ? await rows('texts', db.from('articles').select('id, read_time').in('id', links.map(l => l.article_id)).eq('status', 'lesson').limit(400)) : []
   const sets = await rows('tests', db.from('question_sets').select('id, item_key, title').eq('course_id', live.id).eq('design_version', live.version).limit(50))
-  const questions = sets.length ? await rows('questions', db.from('questions').select('set_id, time_target_minutes').in('set_id', sets.map(s => s.id)).limit(1000)) : []
+  const questions = sets.length ? await rows('questions', db.from('questions').select('set_id, type, time_target_minutes').in('set_id', sets.map(s => s.id)).limit(1000)) : []
   const slugOf = (key: string) => str(lessons.find(l => l.lesson_key === key)?.slug)
   const tests = list(live.design.assessment).flatMap(a => {
     const set = sets.find(s => s.item_key === a.id), proven = texts(a.outcomes)
     if (!set || !KINDS.includes(str(a.kind))) return []
     const serving = list(live.design.lessons).filter(l => texts(l.outcomes).some(o => proven.includes(o)))
-    return [{ key: str(a.id), kind: str(a.kind) as ItemKind, title: str(set.title) || str(a.title), questions: questions.filter(q => q.set_id === set.id).length, after: slugOf(str((serving[serving.length - 1] ?? {}).id)) }]
+    return [{ key: str(a.id), kind: str(a.kind) as ItemKind, title: str(set.title) || str(a.title), questions: questions.filter(q => q.set_id === set.id).length, marked: questions.filter(q => q.set_id === set.id && q.type !== 'writing').length, after: slugOf(str((serving[serving.length - 1] ?? {}).id)) }]
   })
   return {
     audience: str(live.design.audience).trim(), prerequisites: texts(live.design.prerequisites), outcomes: list(live.design.outcomes).map(o => str(o.text).trim()).filter(Boolean),

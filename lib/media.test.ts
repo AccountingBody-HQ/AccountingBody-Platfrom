@@ -167,12 +167,26 @@ describe('the MC2 report, mended (MC3)', () => {
   })
   it('"Take it off the site" asks as an act, whether anything is typed or not, and the focus stays on the card', () => {
     const card = read('components/content-studio/VideoRecord.tsx')
-    expect(card).toContain("onClick={e => askAct(() => void send({ action: 'withdraw', video: video.id }, W.withdrawn), e.currentTarget, { text: W.withdrawAsk, go: W.withdraw, stay: W.keep, after: 'cs-m-says' })}")
+    expect(card).toContain("onClick={e => askAct(() => void send({ action: 'withdraw', video: video.id }, W.withdrawn), e.currentTarget, { text: W.withdrawAsk(noteId), go: W.withdraw, stay: W.keep, after: 'cs-m-says' })}")
     expect(card).toContain('id="cs-m-says" tabIndex={-1}')
     expect(read('components/content-studio/ContentStudio.tsx')).toContain("<VideoMaker ask={askOf('video')} askAct={askAct} ")
   })
   it('the notice and the cookie page say all that a press sends, and what "Cookie settings" does not reach', () => {
     expect(V.notice).toBe('The video is on YouTube. Nothing is loaded from there until you press play; then YouTube, a Google service, receives your IP address, details of your browser and the address of this site, and may keep data on this device.')
     expect(read('app/cookie-policy/page.tsx')).toContain('“Cookie settings” does not reach what YouTube keeps: remove that in your browser’s own settings.')
+  })
+})
+
+describe('D1b: the two mends of the MC3 reading', () => {
+  it('the question names the note it speaks of', () => {
+    expect(W.withdrawAsk('AB-ART-00042')).toBe('Take the video of AB-ART-00042 off the site? The note stays, and the video stays on YouTube. You can record it again.')
+  })
+  it('"take off" and "still right" are written only to a video that is still on the site', () => {
+    const route = readFileSync(join(process.cwd(), 'lib/media-admin.ts'), 'utf8')
+    expect(route).toContain(".eq('id', body.video).eq('state', 'published').select('id')")
+    expect(route).toContain('if (written.data?.length !== 1) throw new Refusal(409, W.gone)')
+  })
+  it('after a video is saved or confirmed the focus is on the line that says so', () => {
+    expect(readFileSync(join(process.cwd(), 'components/content-studio/VideoRecord.tsx'), 'utf8')).toContain("useEffect(() => { if (message && document.activeElement === document.body) document.getElementById('cs-m-says')?.focus() }, [message])")
   })
 })

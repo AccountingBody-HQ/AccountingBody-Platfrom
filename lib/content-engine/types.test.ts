@@ -13,17 +13,17 @@ import {
 const unique = (list: readonly string[]) => new Set(list).size === list.length
 
 describe('engine value lists', () => {
-  it('has the 17 content types (the lesson script is the 14th, MV-1; the course design and the course lesson are the 15th and 16th, A2; the course assessment is the 17th, B3b)', () => {
-    expect(CONTENT_TYPES).toHaveLength(17)
-    expect(CONTENT_TYPES.slice(14)).toEqual(['course-design', 'course-lesson', 'course-assessment'])
+  it('has the 19 content types (the news analysis and the news brief are the last two, D1a; the lesson script is the 14th, MV-1; the course design and the course lesson are the 15th and 16th, A2; the course assessment is the 17th, B3b)', () => {
+    expect(CONTENT_TYPES).toHaveLength(19)
+    expect(CONTENT_TYPES.slice(14)).toEqual(['course-design', 'course-lesson', 'course-assessment', 'news-analysis', 'news-brief'])
     expect(CONTENT_TYPES[13]).toBe('lesson-script')
     expect(unique(CONTENT_TYPES)).toBe(true)
   })
 
-  it('has the 11 blueprints', () => {
+  it('has the 13 blueprints', () => {
     expect(BLUEPRINT_IDS).toEqual([
       'article', 'study-note', 'exam-technique-guide', 'practice-question-set',
-      'question-explainer', 'subject-overview', 'topic-guide', 'lesson-script', 'course-design', 'course-lesson', 'course-assessment',
+      'question-explainer', 'subject-overview', 'topic-guide', 'lesson-script', 'course-design', 'course-lesson', 'course-assessment', 'news-analysis', 'news-brief',
     ])
   })
 
@@ -45,8 +45,8 @@ describe('engine value lists', () => {
     expect(unique(CHECK_ORDER)).toBe(true)
     expect(CHECK_ORDER.indexOf('parse.json')).toBeLessThan(CHECK_ORDER.indexOf('envelope.engine'))
     expect(CHECK_ORDER.indexOf('style.forbidden')).toBeLessThan(CHECK_ORDER.indexOf('q.count'))
-    expect(CHECK_ORDER).toHaveLength(53)
-    expect(CHECK_ORDER.slice(36).every(c => c.startsWith('design.') || c.startsWith('lesson.'))).toBe(true)
+    expect(CHECK_ORDER).toHaveLength(63)
+    expect(CHECK_ORDER.slice(36).every(c => c.startsWith('design.') || c.startsWith('lesson.') || c.startsWith('news.'))).toBe(true)
     expect(CHECK_ORDER.slice(30, 36)).toEqual(['script.scenes', 'script.cues', 'script.screen', 'script.narration', 'script.audio', 'script.upload'])
   })
 })

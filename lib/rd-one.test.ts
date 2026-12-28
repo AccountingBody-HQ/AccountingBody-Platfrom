@@ -355,7 +355,7 @@ describe('G6 scope: only the planned lines change', () => {
     // W0-1 C1: the search words come from lib/search-words.ts (hyphens split too).
     // PRIV-3 S5: the failed-query log line carries the error code only.
     // B5: the lessons of published planned courses are results of their own.
-    ['app/api/search/route.ts', '637c91182c03460c27b42f9d06535e6733b95fe795e157d41c65f1ad06bf4ade'],
+    ['app/api/search/route.ts', 'c0c4dcf54c47abfbd0012b6e473fddb0bd805c18aaa622992514f46ac0dca119'],
     // QF-4a part 2 (D525): the browse links and result colours follow the admin list.
     ['app/search/page.tsx', '5d12dd21c0e34f23d5aa7b5e97ef2ab37b3703386178504a80a027b917edb859'],
     // VF-2 (F2, F6): the clear button is 24 by 24 px and the only one shown.
