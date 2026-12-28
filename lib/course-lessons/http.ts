@@ -20,7 +20,7 @@ import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { readSubjects } from '@/lib/subjects'
 import {
-  MAX_ANSWER_BODY_CHARS, Refusal, bad, call, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable,
+  MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable,
   type SourceView,
 } from '@/lib/course-planner/http'
 import { PLAN_LIMITS } from '@/lib/course-planner/plan'
@@ -275,6 +275,8 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
     const courseId = courseIdOf(body.courseId)
     const action = body.action
     const c = await readCourse(courseId)
+    // Only an answer that still waits can be ended on a published course.
+    if (action !== 'cancel') changeable(c.planned)
 
     if (action === 'start') {
       onlyFields(body, ['courseId', 'action', 'key'], ['again'])

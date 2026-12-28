@@ -1319,4 +1319,12 @@ describe('a change of a live course', () => {
     await expect(call('course_lesson_remove', { p_course: courseId }, 'take a lesson away', 'ANOTHER SENTENCE')).rejects.toMatchObject({ status: 409, error: 'ANOTHER SENTENCE' })
     expect(W.standsStill).toContain('Nothing was changed.')
   })
+  it('is refused before the AI is asked or a source is added, and works again once the course is taken back', async () => {
+    db.tables.courses.find(c => c.id === courseId)!.status = 'published'
+    expect(await send(handleResearch, 'POST', { courseId })).toMatchObject({ status: 409, json: { error: W.standsStill } })
+    expect(await send(handleSources, 'POST', { courseId, title: 'T', publisher: 'P', note: 'N' })).toMatchObject({ status: 409, json: { error: W.standsStill } })
+    expect([state.aiCalls.length, db.rpcs.length]).toEqual([0, 0])
+    db.tables.courses.find(c => c.id === courseId)!.status = 'draft'
+    expect((await send(handleSources, 'POST', { courseId, title: 'T', publisher: 'P', note: 'N' })).status).toBe(201)
+  })
 })

@@ -18,7 +18,7 @@ import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { needsDate, readDesign, type ApprovedDesign } from '@/lib/course-lessons/brief'
 import { answered, counted, cutOff, refusedPaste, rejected, unanswered, unpaid, uncounted } from '@/lib/course-lessons/making'
 import { makingStore } from '@/lib/course-making'
-import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
+import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { readSubjects } from '@/lib/subjects'
@@ -331,6 +331,8 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
     const courseId = courseIdOf(body.courseId)
     const action = body.action
     const c = await readCourse(courseId)
+    // Only an answer that still waits can be ended on a published course.
+    if (action !== 'cancel') changeable(c.planned)
 
     if (action === 'start') {
       onlyFields(body, ['courseId', 'action', 'key'], ['again'])
