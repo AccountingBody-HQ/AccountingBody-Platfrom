@@ -9,6 +9,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { extractJson } from '@/lib/content-engine'
 import { AI_TIMEOUT_MS, CHARS_PER_TOKEN_ESTIMATE, PRICE_INPUT_USD_PER_MTOK, PRICE_OUTPUT_USD_PER_MTOK, STUDIO_MODEL } from '@/lib/content-studio/config'
+import { whyOfError, type AiWhy } from '@/lib/ai-why'
 import { reportServerError } from '@/lib/report-error'
 import type { PlanChoices } from './plan'
 
@@ -27,7 +28,7 @@ export type ResearchAnswer =
   /** `cut`: the answer stopped before its end (its room ran out, or the provider paused it); it was paid for all the same. */
   | { ok: true; text: string; cut: boolean; inputTokens: number | null; outputTokens: number | null; searches: number | null }
   /** No answer. With its numbers when one came back all the same (empty, or a refusal): it was paid for. */
-  | { ok: false; noKey?: true; inputTokens?: number | null; outputTokens?: number | null; searches?: number | null }
+  | { ok: false; noKey?: true; why?: AiWhy; inputTokens?: number | null; outputTokens?: number | null; searches?: number | null }
 
 function oneLine(text: string, max: number): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, max)
@@ -65,10 +66,10 @@ export function researchPromptText(choices: PlanChoices, named: readonly string[
   return lines.join('\n')
 }
 
-/** The whole objects of a "sources" list whose end is missing, each read by itself; the half one at its end is left out. */
-function wholeSourcesOf(raw: string): unknown[] {
+/** The whole objects of the first "sources" list in the text, each read by itself; a half one at its end is left out. `ended`: the list itself was closed. */
+function wholeSourcesOf(raw: string): { list: unknown[]; ended: boolean } {
   const list = /"sources"\s*:\s*\[/.exec(raw)
-  if (!list) return []
+  if (!list) return { list: [], ended: true }
   const out: unknown[] = []
   let depth = 0, from = 0, quoted = false
   for (let i = list.index + list[0].length; i < raw.length; i++) {
@@ -77,13 +78,13 @@ function wholeSourcesOf(raw: string): unknown[] {
       if (c === '\\') i++
       else if (c === '"') quoted = false
     } else if (c === '"') quoted = true
-    else if (c === ']' && depth === 0) break
+    else if (c === ']' && depth === 0) return { list: out, ended: true }
     else if (c === '{') { if (depth++ === 0) from = i }
     else if (c === '}' && --depth === 0) {
       try { out.push(JSON.parse(raw.slice(from, i + 1))) } catch { /* not an object: left out */ }
     }
   }
-  return out
+  return { list: out, ended: false }
 }
 
 /** The proposals of an answer, each checked; anything that is not exactly a source is left out. `cut`: the answer's list has no end, and these are the whole ones before it. Never throws. */
@@ -95,9 +96,9 @@ export function readProposals(raw: string): { proposals: SourceProposal[]; cut: 
     value = null
   }
   const whole = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as { sources?: unknown }).sources : undefined
-  const list = Array.isArray(whole) ? whole : wholeSourcesOf(raw)
-  const proposals = checkedSources(list)
-  return { proposals, cut: !Array.isArray(whole) && proposals.length > 0 }
+  const read = Array.isArray(whole) ? { list: whole, ended: true } : wholeSourcesOf(raw)
+  const proposals = checkedSources(read.list)
+  return { proposals, cut: !read.ended && proposals.length > 0 }
 }
 export const proposalsOf = (raw: string): SourceProposal[] => readProposals(raw).proposals
 
@@ -146,11 +147,11 @@ export async function askAiWithSearch(text: string): Promise<ResearchAnswer> {
       const nothing = new Error(refused ? 'refused answer' : 'empty answer')
       if (refused) reportServerError('admin course planner research answer refused', nothing, { area: 'admin' })
       else reportServerError('admin course planner research answer empty', nothing, { area: 'admin' })
-      return { ok: false, ...paid }
+      return { ok: false, why: refused ? 'refused' : 'empty', ...paid }
     }
     return { ok: true, text: answer, cut, ...paid }
   } catch (error) {
     reportServerError('admin course planner research call failed', error, { area: 'admin' })
-    return { ok: false }
+    return { ok: false, why: whyOfError(error) }
   }
 }

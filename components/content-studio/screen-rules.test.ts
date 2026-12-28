@@ -73,7 +73,7 @@ const SCREEN_FILES_FOR_LEAVE = ['StudioTools.tsx', 'ContentStudio.tsx', 'NotesMa
 
 describe('the Content Studio screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'LeaveQuestion.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'StudioTools.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'explain-view.ts', 'leave.ts', 'notes-view.ts', 'styles.ts', 'tools.ts', 'upgrade-view.ts', 'useAsk.tsx', 'video-view.ts', 'view.ts'])
+    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'LeaveQuestion.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'StudioTools.tsx', 'UpgradeMaker.tsx', 'VideoMaker.tsx', 'explain-view.ts', 'kept.ts', 'leave.ts', 'notes-view.ts', 'styles.ts', 'tools.ts', 'upgrade-view.ts', 'useAsk.tsx', 'video-view.ts', 'view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -218,12 +218,13 @@ describe('the Content Studio screen source', () => {
     for (const file of SCREEN_FILES_FOR_LEAVE) expect([file, readFileSync(path.join(FOLDER, file), 'utf8').includes('window.confirm')]).toEqual([file, false])
     // Each page says what it holds in memory only.
     const studio = readFileSync(path.join(FOLDER, 'ContentStudio.tsx'), 'utf8')
-    expect(studio).toContain('const makeHeld = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })\n  const partHeld = partMade !== null && partMade.key === choiceNow\n  const unsaved = makeHeld || partHeld || Object.values(held).some(Boolean)\n')
+    expect(studio).toContain('const makeHeld = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })\n  const partHeld = paid.any\n  const unsaved = makeHeld || partHeld || Object.values(held).some(Boolean)\n')
     expect(studio).toContain('unsaved={unsaved} ask={askLeave} marks={marks} />\n      {question}\n')
     // MH3: the makers stay on the page once opened, and each reports what it holds.
     for (const part of ["{seen.includes('explain') && <div hidden={tab !== 'explain'}><ExplainMaker", "{seen.includes('video') && <div hidden={tab !== 'video'}><VideoMaker", "{seen.includes('social') && <div hidden={tab !== 'social'}><SocialPoster", "{seen.includes('notes') && (", "<div hidden={notesMode !== 'new'}><NotesMaker", "{seen.includes('notes:upgrade') && <div hidden={notesMode !== 'upgrade'}><UpgradeMaker", 'if (!held.notes) setNotesPreset(']) expect([part, studio.includes(part)]).toEqual([part, true])
     expect(studio).not.toMatch(/\{tab === '(notes|explain|video|social)' && /)
-    for (const file of ['NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx']) expect([file, readFileSync(path.join(FOLDER, file), 'utf8').includes('useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])')]).toEqual([file, true])
+    for (const file of ['NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx']) expect([file, readFileSync(path.join(FOLDER, file), 'utf8').includes('const holdsPaid = held || paid.any\n  useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])')]).toEqual([file, true])
+    expect(readFileSync(path.join(FOLDER, 'SocialPoster.tsx'), 'utf8')).toContain('useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])')
     const planner = readFileSync(path.join(process.cwd(), 'components', 'course-planner', 'CoursePlanner.tsx'), 'utf8')
     for (const part of ['unsaved={holds} ask={askLeave} />\n      {question}\n', 'const holds = unsaved || ', "(detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== ''))", 'disabled={locked} onClick={e => orAskPaid(() => setProposals(null), e.currentTarget)}>{W.proposalsDismiss}</button>', " || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld\n", 'onClick={e => orAsk(startNew, e.currentTarget)}', 'onClick={e => orAsk(() => void open(course.id), e.currentTarget)}', 'if (!found) { setSelected(null); setForm(EMPTY_FORM) }', 'const { orAsk, askLeave, askAct, forget, question, questionAt } = useAsk(holds)\n', "Object.values(source).some(v => v.trim() !== '')", "named.trim() !== ''", 'proposals.length > 0', "outside.answer.trim() !== ''", "findOutside.answer.trim() !== ''"]) expect([part, planner.includes(part)]).toEqual([part, true])
   })

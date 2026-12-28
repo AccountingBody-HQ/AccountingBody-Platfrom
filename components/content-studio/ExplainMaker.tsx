@@ -27,8 +27,9 @@ import {
   type ExplainQuestion,
   type ExplainSet,
 } from './explain-view'
+import { useKept } from './kept'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
-import { cardLines, copyText, failure, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
+import { cardLines, copyText, failure, afterFailedCheck, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 import type { Subject } from '@/lib/subjects-rules'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'publishing'
@@ -68,6 +69,8 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
   const [validAsAt, setValidAsAt] = useState(() => londonToday(new Date()))
   const [prompt, setPrompt] = useState<{ text: string; estimate: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  // The AI's answer made here (and paid for), until its check is made (kept.ts).
+  const paid = useKept<string>()
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -172,14 +175,19 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
     setCopyState((await copyText(prompt.text)) ? 'copied' : 'failed')
   }
 
+  /** What an answer made here belongs to; it is kept under this until it is checked. */
+  const keptKey = choiceNow
   const runCheck = async (from: ExplainAnswer) => {
     if (!choices) return
     const res = await adminFetch(`${apiBase}/check`, jsonPost(explainBodies.check(choices, from)))
     if (!res.ok) {
-      if (!res.signedOut) setMessage(await failure(res))
+      const next = afterFailedCheck(res, from.door)
+      if (next === 'drop') paid.drop(keptKey)
+      if (!res.signedOut) setMessage(next === 'keep' ? WORDING.checkNotMade : await failure(res))
       return
     }
     setResult((await res.json()) as ExplainCheckResult)
+    if (from.door === 'generate') paid.drop(keptKey)
     setChecked(from)
     setDropped(null)
     setMadeFor(choiceNow)
@@ -208,18 +216,26 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
     setResult(null)
     setChecked(null)
     setDropped(null)
-    setBusy('generating')
+    let raw = paid.of(keptKey)
+    /** What is said when the connection fails: it names the call that was under way. */
+    let lost: string = raw === undefined ? WORDING.aiFailed : WORDING.checkNotMade
+    setBusy(raw === undefined ? 'generating' : 'checking')
     try {
-      const res = await adminFetch(`${apiBase}/generate`, jsonPost(explainBodies.generate(choices)))
-      if (!res.ok) {
-        if (!res.signedOut) setMessage(await generateFailure(res))
-        return
+      // An answer that was paid for and never checked is checked now; nothing is asked again.
+      if (raw === undefined) {
+        const res = await adminFetch(`${apiBase}/generate`, jsonPost(explainBodies.generate(choices)))
+        if (!res.ok) {
+          if (!res.signedOut) setMessage(await generateFailure(res))
+          return
+        }
+        raw = ((await res.json()) as { raw: string }).raw
+        paid.put(keptKey, raw)
+        lost = WORDING.checkNotMade
+        setBusy('checking')
       }
-      const raw = ((await res.json()) as { raw: string }).raw
-      setBusy('checking')
       await runCheck({ door: 'generate', answer: raw })
     } catch {
-      setMessage(WORDING.aiFailed)
+      setMessage(lost)
     } finally {
       setBusy(null)
     }
@@ -262,7 +278,8 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
 
   // MH3: tell the Studio whether leaving would lose anything here.
   const held = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })
-  useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])
+  const holdsPaid = held || paid.any
+  useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])
   // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
   const says = message !== null || setError !== null || published !== null
   useEffect(() => { onSays?.(says) }, [says, onSays])
@@ -358,6 +375,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
           </div>
           <p className="text-xs mt-2" style={C.muted}>{WORDING.copyHelp}</p>
           {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelp(prompt.estimate)}</p>}
+          {prompt && busy === null && paid.of(keptKey) !== undefined && <p className="rounded-xl p-3 mt-2 text-xs" style={C.warning}>{WORDING.answerKept}</p>}
           {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
           {copyState === 'failed' && prompt && (
             <>

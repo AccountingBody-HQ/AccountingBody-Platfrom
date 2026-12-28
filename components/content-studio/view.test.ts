@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { WORDING } from '@/lib/content-studio/wording'
 import {
+  afterFailedCheck,
   bodies,
   canCheck,
   canMake,
@@ -127,7 +128,7 @@ describe('request bodies', () => {
     expect(bodies.prompt(c)).toEqual({ mode: 'questions', ...c })
     expect(bodies.checkCopy(c, 'a')).toEqual({ mode: 'questions', ...c, door: 'copy', answer: 'a' })
     expect(bodies.checkGenerate(c, ['a', 'b'])).toEqual({ mode: 'questions', ...c, door: 'generate', parts: ['a', 'b'] })
-    expect(bodies.generateStep(c, 1, ['a'])).toEqual({ kind: 'questions', ...c, step: 1, earlier: ['a'] })
+    expect(bodies.generateStep(c, 1, ['a'], '0123456789abcdef')).toEqual({ kind: 'questions', ...c, step: 1, earlier: ['a'], basis: '0123456789abcdef' })
     expect(bodies.reviewPrompt(c, { door: 'copy', answer: 'a' })).toEqual({ mode: 'review', ...c, answer: 'a' })
     expect(bodies.reviewGenerate(c, { door: 'generate', parts: ['a', 'b'] })).toEqual({ kind: 'review', ...c, parts: ['a', 'b'] })
     expect(bodies.reviewCheck('r')).toEqual({ mode: 'review', reviewAnswer: 'r' })
@@ -157,11 +158,17 @@ describe('reading answers', () => {
 
 // FINDINGS NZZZZZZZN (1): the makers threw the server's sentence away and showed their own.
 describe('why "Generate here" gave nothing', () => {
-  const answer = (body: unknown) => ({ ok: false, status: 502, signedOut: false, error: null, json: async () => body, blob: async () => new Blob() }) as unknown as Parameters<typeof generateFailure>[0]
-  it('is the server\'s own sentence; the plain one only when none came back', async () => {
-    expect(await generateFailure(answer({ error: WORDING.aiCutOff }))).toBe(WORDING.aiCutOff)
-    expect(await generateFailure(answer({ error: WORDING.aiNoKey }))).toBe(WORDING.aiNoKey)
-    for (const body of [{}, null, { error: '' }, { error: 7 }, { error: 'Request failed with 504' }]) expect(await generateFailure(answer(body))).toBe(WORDING.aiFailed)
+  const answer = (body: unknown, said?: true) => ({ ok: false, status: 502, signedOut: false, error: null, ...(said ? { said } : {}), json: async () => body, blob: async () => new Blob() }) as unknown as Parameters<typeof generateFailure>[0]
+  it('is the server\'s own sentence; the plain one when the words are the platform\'s', async () => {
+    expect(await generateFailure(answer({ error: WORDING.aiCutOff }, true))).toBe(WORDING.aiCutOff)
+    expect(await generateFailure(answer({ error: WORDING.aiNoKey }, true))).toBe(WORDING.aiNoKey)
+    // FINDINGS NZZZZZZZP (C): a stopped server's plain text is no cause to show.
+    for (const body of [{ error: 'An error occurred with your deployment' }, { error: 'Request failed (504)' }, {}]) expect(await generateFailure(answer(body))).toBe(WORDING.aiFailed)
+  })
+  it('an answer whose check was not made is kept while the check may yet be made, and dropped when the server refuses that answer', () => {
+    const at = (status: number, signedOut = false) => afterFailedCheck({ status, signedOut }, 'generate')
+    expect([at(500), at(502), at(401, true), at(400), at(409), at(413)]).toEqual(['keep', 'keep', 'keep', 'drop', 'drop', 'drop'])
+    expect([afterFailedCheck({ status: 500, signedOut: false }, 'copy'), afterFailedCheck({ status: 400, signedOut: false }, 'copy')]).toEqual(['none', 'none'])
   })
   it('every maker shows it: none answers a refused request with a sentence of its own', () => {
     const folder = join(process.cwd(), 'components/content-studio')
@@ -174,13 +181,16 @@ describe('why "Generate here" gave nothing', () => {
   // NZZZZZZZN (6): a set of twenty is made in two paid steps.
   it('a step that fails keeps the steps before it, for the same choices only, and the next press asks only for the rest', () => {
     const text = readFileSync(join(folder(), 'ContentStudio.tsx'), 'utf8')
-    expect(text).toContain('const got: string[] = partMade?.key === choiceNow ? [...partMade.parts] : []')
+    expect(text).toContain('const got: string[] = [...(paid.of(keptKey) ?? [])]')
+    expect(text).toContain("const keptKey = `${choiceNow}|${prompt?.basis ?? ''}`")
     expect(text).toContain('for (let step = got.length; step < prompt.steps; step++) {')
-    expect(text).toContain('setPartMade(got.length > 0 ? { key: choiceNow, parts: got } : null)')
-    expect(text).toContain('keep(await generateFailure(res))')
-    expect(text).toContain('if (got.length < prompt.steps) keep(WORDING.aiFailed)')
-    // A set that was checked, by either way, takes the kept steps away; while they stand, leaving the page asks.
-    expect(text).toContain('    setPublished(null)\n    setPartMade(null)\n  }\n\n  const onCheckPasted')
+    // Kept the moment it is there: a sign-out, a failure or another choice after it takes nothing away.
+    expect(text).toMatch(/got\.push\([^\n]*\n[^\n]*\n        paid\.put\(keptKey, \[\.\.\.got\]\)\n/)
+    expect(text).toContain('setMessage(got.length < prompt.steps ? WORDING.aiFailed : WORDING.checkNotMade)')
+    expect(text).toContain('if (res.status === 409) paid.drop(keptKey)')
+    expect(text).toContain("if (from.door === 'generate') paid.drop(keptKey)")
+    expect(text).toContain('{prompt && busy === null && keptSteps > 0 && ')
+    expect(text).toContain('bodies.generateStep(choices, step, got, prompt.basis)')
     expect(text).toContain('const unsaved = makeHeld || partHeld || Object.values(held)')
   })
 })

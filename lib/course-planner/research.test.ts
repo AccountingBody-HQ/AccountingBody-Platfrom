@@ -88,6 +88,9 @@ describe('an answer that stops inside its list', () => {
   })
   it('a whole answer is not cut, and one that holds no whole source gives none', () => {
     expect(readProposals(whole)).toMatchObject({ cut: false })
+    // MW4: a whole list that lies one level deeper is read, and is not called cut.
+    expect(readProposals(JSON.stringify({ answer: JSON.parse(whole) }))).toEqual({ ...readProposals(whole), cut: false })
+    expect(readProposals(JSON.stringify({ answer: JSON.parse(whole) }).slice(0, -60))).toMatchObject({ cut: true })
     expect(readProposals(whole).proposals).toHaveLength(3)
     for (const odd of ['', '{"sources": [', '{"sources": [{"title": "Half', 'no list', '{"sources": "x"}', '{"other": [{"title": "a"}']) expect(readProposals(odd)).toEqual({ proposals: [], cut: false })
   })

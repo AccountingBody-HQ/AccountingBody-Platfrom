@@ -20,7 +20,8 @@ export const MAX_OUTPUT_TOKENS_CHECK = 32000
  * THE WRITER'S ANSWER LIMITS (below, and LESSON_MAX_TOKENS, DESIGN_STEP_MAX_TOKENS, ASSESSMENT_MAX_TOKENS,
  * RESEARCH_MAX_OUTPUT_TOKENS, DRAFT_MAX_OUTPUT_TOKENS in their own files): on the provider's current models thinking is
  * always on and counts toward the limit, and the same words are more tokens than on the model before; each limit is
- * twice what it was on that model. A cut-off answer is refused by every caller: none hands it on as if it were whole.
+ * twice what it was on that model. No caller hands a cut-off answer on as if it were whole:
+ * all refuse it, but the course research, which reads the sources that were finished and says that the answer stopped.
  */
 /** The model recorded for "Copy prompt", where the owner chose the AI. */
 export const OUTSIDE_AI_MODEL = 'outside-ai'

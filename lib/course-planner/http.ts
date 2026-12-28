@@ -14,6 +14,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { compilePrompt, courseSizeOf, extractJson, isCompiled } from '@/lib/content-engine'
 import type { CompiledPrompt, Finding } from '@/lib/content-engine'
+import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
 import { askAi } from '@/lib/content-studio/ai'
 import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
 import { type ModelPrices, WRITER_PRICES, estimateUsd, formatUsd } from '@/lib/content-studio/cost'
@@ -403,16 +404,17 @@ export async function handleResearch(req: NextRequest): Promise<NextResponse> {
       if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
       if (proposalsOf(body.text).length === 0) throw new Refusal(400, W.findUnread)
       const read = proposed(body.text)
+      if (read.cut && read.proposals.length === 0) throw new Refusal(400, W.cutAllKept)
       return reply({ proposals: read.proposals, searches: null, ...(read.cut ? { cut: true } : {}) })
     }
     const answer = await askAiWithSearch(prompt)
-    if (!answer.ok && answer.inputTokens == null && answer.outputTokens == null) return reply({ error: answer.noKey ? W.findNoKey : W.aiFailed }, 502)
+    if (!answer.ok && answer.inputTokens == null && answer.outputTokens == null) return reply({ error: answer.noKey ? W.findNoKey : because(W.aiFailed, answer.why) }, 502)
     // What the search cost is kept beside the course (best effort: the proposals are the answer either way); a refused or empty answer was paid for too.
     const cost = costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0) + (answer.searches ?? 0) * SEARCH_PRICE_USD_PER_1000 * 1000
     const now = new Date().toISOString()
     const noted = await db().from('production_jobs').insert({ kind: 'course-research', state: 'done', subject_kind: 'course', subject_id: courseId, steps: [{ requests: 1, searches: answer.searches ?? 0, inputTokens: answer.inputTokens ?? 0, outputTokens: answer.outputTokens ?? 0 }], cost_micros: Math.round(cost), started_at: now, finished_at: now })
     if (noted.error) console.error('course planner: the search was not noted', errorCode(noted.error))
-    if (!answer.ok) return reply({ error: W.aiFailed }, 502)
+    if (!answer.ok) return reply({ error: because(W.aiFailed, answer.why) }, 502)
     const read = proposed(answer.text)
     const cut = answer.cut || read.cut
     if (cut && read.proposals.length === 0) return reply({ error: W.aiCutOff }, 502)
@@ -666,7 +668,7 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
       m = answer.noKey ? uncounted(m) : answered(m, answer.inputTokens ?? null, answer.outputTokens ?? null)
       if (!added) m = unpaid(m)
       await keep(job, mine, m)
-      return reply({ state: 'running', ...progressOf(m, compiled), error: answer.noKey ? W.aiNoKey : W.aiFailedStep }, 502)
+      return reply({ state: 'running', ...progressOf(m, compiled), error: answer.noKey ? W.aiNoKey : because(W.aiFailedStep, answer.why) }, 502)
     }
     m = answered(m, answer.inputTokens, answer.outputTokens)
     if (!added) m = unpaid(m)
@@ -675,6 +677,7 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
       m = cutOff(m)
       if (m.cut >= MAKING_LIMITS.cuts) return outOfTries(job, mine, m, compiled)
       await keep(job, mine, m)
+      if (answer.text.trim() === '') return reply({ state: 'running', ...progressOf(m, compiled), error: CUT_BEFORE_A_WORD }, 502)
       return reply({ state: 'running', ...progressOf(m, compiled), retry: true, problems: m.problems })
     }
     text = answer.text

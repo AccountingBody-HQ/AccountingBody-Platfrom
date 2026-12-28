@@ -1,3 +1,4 @@
+import { because } from '@/lib/ai-why'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { compilePrompt, compileReviewerPrompt, isCompiled, runGate, type CompiledPrompt } from '@/lib/content-engine'
@@ -309,7 +310,19 @@ describe('POST generate', () => {
 
   it('answers 502 when the AI fails, and nothing else', async () => {
     state.aiFails = true
-    expect(await post(handleGenerate, { kind: 'questions', ...TEN, step: 0, earlier: [] })).toMatchObject({ status: 502, json: { error: WORDING.aiFailed } })
+    expect(await post(handleGenerate, { kind: 'questions', ...TEN, step: 0, earlier: [] })).toMatchObject({ status: 502, json: { error: because(WORDING.aiFailed, 'error') } })
+  })
+
+  // FINDINGS NZZZZZZZP (B): step 2 was written from the new text beside a step 1 from the old one.
+  it('every step of a set is written from the text its page was shown; when that changed, nothing is asked', async () => {
+    const shown = await post(handlePrompt, { mode: 'questions', ...TWENTY })
+    expect(shown.json.basis).toMatch(/^[0-9a-f]{16}$/)
+    expect((await post(handlePrompt, { mode: 'questions', ...TEN })).json.basis).not.toBe(shown.json.basis)
+    const other = await post(handleGenerate, { kind: 'questions', ...TWENTY, step: 0, earlier: [], basis: 'ffffffffffffffff' })
+    expect([other.status, other.json, state.aiCalls.length]).toEqual([409, { error: WORDING.basisChanged }, 0])
+    expect((await post(handleGenerate, { kind: 'questions', ...TWENTY, step: 0, earlier: [], basis: 7 })).status).toBe(400)
+    state.aiAnswers = ['{}']
+    expect((await post(handleGenerate, { kind: 'questions', ...TWENTY, step: 0, earlier: [], basis: shown.json.basis })).status).toBe(200)
   })
 
   it('asks the AI for the second opinion with the reviewer prompt', async () => {

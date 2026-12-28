@@ -74,13 +74,13 @@ describe('askAi', () => {
 
   it('answers not ok on an error or an empty answer, and never reports the text', async () => {
     state.throws = new Error('invented timeout')
-    expect(await askAi(PROMPT, 4000)).toEqual({ ok: false })
+    expect(await askAi(PROMPT, 4000)).toEqual({ ok: false, why: 'timeout' })
     state.throws = null
     state.answer = { content: [{ type: 'text', text: '  ' }], stop_reason: 'end_turn', usage: {} }
-    expect(await askAi(PROMPT, 4000)).toEqual({ ok: false, inputTokens: null, outputTokens: null })
+    expect(await askAi(PROMPT, 4000)).toEqual({ ok: false, why: 'empty', inputTokens: null, outputTokens: null })
     // ML1: an empty answer was still paid for: its tokens come back with it, and nothing else of it.
     state.answer = { content: [{ type: 'text', text: '' }], stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 3 } }
-    expect(await askAi(PROMPT, 4000)).toEqual({ ok: false, inputTokens: 900, outputTokens: 3 })
+    expect(await askAi(PROMPT, 4000)).toEqual({ ok: false, why: 'empty', inputTokens: 900, outputTokens: 3 })
     expect(state.reports.map(r => [r[0], r[2]])).toEqual([
       ['admin content studio AI call failed', { area: 'admin' }],
       ['admin content studio AI answer empty', { area: 'admin' }],
@@ -99,7 +99,7 @@ describe('askAi', () => {
   // FINDINGS NZZZZZZZN (3)
   it('a refusal is no answer, whatever words stand before it; it was paid for, and it is reported under its own label without a word of it', async () => {
     state.answer = { content: [{ type: 'text', text: 'Half a post, then' }], stop_reason: 'refusal', usage: { input_tokens: 900, output_tokens: 7 } }
-    expect(await askAi(PROMPT, 4000)).toEqual({ ok: false, inputTokens: 900, outputTokens: 7 })
+    expect(await askAi(PROMPT, 4000)).toEqual({ ok: false, why: 'refused', inputTokens: 900, outputTokens: 7 })
     expect(state.reports.map(r => [r[0], String(r[1])])).toEqual([['admin content studio AI answer refused', 'Error: refused answer']])
   })
 })

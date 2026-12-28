@@ -9,6 +9,7 @@
 import type { NextRequest, NextResponse } from 'next/server'
 import { checkAcademicAnswer, checkClaimsAnswer, compileAcademicPrompt, compileClaimsPrompt, isCheckPrompt } from '@/lib/content-engine'
 import type { AcademicInput, ClaimsInput, KeptSource } from '@/lib/content-engine'
+import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
 import { askAi } from '@/lib/content-studio/ai'
 import { CHECK_MODEL, MAX_ANSWER_CHARS, MAX_OUTPUT_TOKENS_CHECK, OUTSIDE_AI_MODEL } from '@/lib/content-studio/config'
 import { CHECK_PRICES, estimateUsd, formatUsd } from '@/lib/content-studio/cost'
@@ -197,12 +198,13 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
         // Nothing came back at all: the request stays counted in the record, and is forgiven in the design's count (up to the limit).
         if (answer.inputTokens == null && answer.outputTokens == null) m = unanswered(m)
         await store.keep(job, mine, m)
-        return reply({ state: 'running', error: W.aiFailed }, 502)
+        return reply({ state: 'running', error: because(W.aiFailed, answer.why) }, 502)
       }
       if (answer.stopReason === 'max_tokens') {
         m = cutOff(m, CHECK_CUT_OFF_PROBLEM)
         await store.keep(job, mine, m)
         if (m.cut >= CHECK_MAKING_LIMITS.cuts) return reply({ state: 'waiting', error: W.waitsCut, problems: m.problems }, 422)
+        if (answer.text.trim() === '') return reply({ state: 'running', error: CUT_BEFORE_A_WORD }, 502)
         return reply({ state: 'running', retry: true, problems: m.problems })
       }
       text = answer.text

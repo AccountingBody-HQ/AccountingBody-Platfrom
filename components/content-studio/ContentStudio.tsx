@@ -21,7 +21,7 @@ import {
   clearOnChange,
   copyText,
   failure,
-  generateFailure,
+  afterFailedCheck, generateFailure,
   foundLine,
   jsonPost,
   londonToday,
@@ -47,6 +47,7 @@ import UpgradeMaker from './UpgradeMaker'
 import VideoMaker from './VideoMaker'
 import StudioTools, { Mark } from './StudioTools'
 import { markOf, tabMarks, toolLabel, type StudioTab } from './tools'
+import { useKept } from './kept'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishing'
@@ -171,13 +172,13 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   // D397: 25 questions per topic by default; 10 and 20 stay available.
   const [count, setCount] = useState<Count>(25)
   const [validAsAt, setValidAsAt] = useState(() => londonToday(new Date()))
-  const [prompt, setPrompt] = useState<{ text: string; estimate: string; steps: number } | null>(null)
+  const [prompt, setPrompt] = useState<{ text: string; estimate: string; steps: number; basis: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
   const [progress, setProgress] = useState<{ i: number; n: number } | null>(null)
-  // MW3: the answers of the steps already made (and paid for) when a later step failed, for the choices they were made from.
-  const [partMade, setPartMade] = useState<{ key: string; parts: string[] } | null>(null)
+  // The answers of the steps already made (and paid for), until the set is checked (kept.ts).
+  const paid = useKept<string[]>()
   const [message, setMessage] = useState<string | null>(null)
   const [result, setResult] = useState<CheckResult | null>(null)
   const [checked, setChecked] = useState<Answer | null>(null)
@@ -223,6 +224,9 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
 
   const choices = note ? choicesOf(note, level, count, validAsAt) : null
   const choiceNow = choices ? JSON.stringify(choices) : ''
+  /** The kept steps belong to these choices AND to this text of the note. */
+  const keptKey = `${choiceNow}|${prompt?.basis ?? ''}`
+  const keptSteps = paid.of(keptKey)?.length ?? 0
   const makeOpen = canMake(note)
   const state = { note, busy: busy !== null, answer, result, checked }
   const running = isRunning(busy)
@@ -277,7 +281,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
           if (!res.signedOut) setMessage(await failure(res))
           return
         }
-        setPrompt((await res.json()) as { text: string; estimate: string; steps: number })
+        setPrompt((await res.json()) as { text: string; estimate: string; steps: number; basis: string })
       } catch {
         if (live) setMessage(WORDING.somethingWrong)
       }
@@ -295,17 +299,19 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   const runCheck = async (body: unknown, from: Answer) => {
     const res = await adminFetch(`${apiBase}/check`, jsonPost(body))
     if (!res.ok) {
-      if (!res.signedOut) setMessage(await failure(res))
+      const next = afterFailedCheck(res, from.door)
+      if (next === 'drop') paid.drop(keptKey)
+      if (!res.signedOut) setMessage(next === 'keep' ? WORDING.checkNotMade : await failure(res))
       return
     }
     setResult((await res.json()) as CheckResult)
+    if (from.door === 'generate') paid.drop(keptKey)
     setChecked(from)
     setDropped(null)
     setMadeFor(choiceNow)
     setReviewNotes(null)
     setReviewText(null)
     setPublished(null)
-    setPartMade(null)
   }
 
   const onCheckPasted = async () => {
@@ -332,28 +338,27 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     setChecked(null)
     setDropped(null)
     setBusy('generating')
-    // Only what is missing is asked for: the steps already made from these same choices are not paid for twice.
-    const got: string[] = partMade?.key === choiceNow ? [...partMade.parts] : []
-    const keep = (why: string) => {
-      setPartMade(got.length > 0 ? { key: choiceNow, parts: got } : null)
-      setMessage(got.length > 0 ? `${why} ${WORDING.stepsKept(got.length, prompt.steps)}` : why)
-    }
+    // Only what is missing is asked for: the steps already made from these same choices and this same text are not paid for twice.
+    const got: string[] = [...(paid.of(keptKey) ?? [])]
     try {
       for (let step = got.length; step < prompt.steps; step++) {
         setProgress({ i: step + 1, n: prompt.steps })
-        const res = await adminFetch(`${apiBase}/generate`, jsonPost(bodies.generateStep(choices, step, got)))
+        const res = await adminFetch(`${apiBase}/generate`, jsonPost(bodies.generateStep(choices, step, got, prompt.basis)))
         if (!res.ok) {
-          if (!res.signedOut) keep(await generateFailure(res))
+          // The note changed: nothing was asked, and steps written from its old text fit no longer.
+          if (res.status === 409) paid.drop(keptKey)
+          if (!res.signedOut) setMessage(await generateFailure(res))
           return
         }
         got.push(((await res.json()) as { raw: string }).raw)
+        // Kept at once, whatever comes next: a failure, a sign-out, another choice.
+        paid.put(keptKey, [...got])
       }
       setProgress(null)
       setBusy('checking')
       await runCheck(bodies.checkGenerate(choices, got), { door: 'generate', parts: got })
     } catch {
-      if (got.length < prompt.steps) keep(WORDING.aiFailed)
-      else setMessage(WORDING.somethingWrong)
+      setMessage(got.length < prompt.steps ? WORDING.aiFailed : WORDING.checkNotMade)
     } finally {
       setProgress(null)
       setBusy(null)
@@ -458,7 +463,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   // MH4: ONE question at a time for the whole Studio. The tool row's link asks about everything; a press inside a
   // tool asks about that tool's own work only (`askPart`), and is forgotten when that work is saved or emptied.
   const makeHeld = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })
-  const partHeld = partMade !== null && partMade.key === choiceNow
+  const partHeld = paid.any
   const unsaved = makeHeld || partHeld || Object.values(held).some(Boolean)
   const { askLeave, askPart, question } = useAsk(unsaved, part => (part === 'make' ? makeHeld : held[part] === true))
   const makeSays = message !== null || noteError !== null || published !== null
@@ -681,6 +686,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                     <Sparkles size={14} />{WORDING.generateHere}
                   </button>
                   {prompt && <p className="text-xs mt-2" style={C.muted}>{WORDING.generateHelp(prompt.estimate)}</p>}
+                  {prompt && busy === null && keptSteps > 0 && <p className="rounded-xl p-3 mt-2 text-xs" style={C.warning}>{keptSteps < prompt.steps ? WORDING.stepsKept(keptSteps, prompt.steps) : WORDING.answerKept}</p>}
                   {progress && <p className="text-xs mt-2 text-white">{WORDING.stepProgress(progress.i, progress.n)}</p>}
                 </div>
               </div>

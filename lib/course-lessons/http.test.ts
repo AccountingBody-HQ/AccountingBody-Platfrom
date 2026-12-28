@@ -1,3 +1,4 @@
+import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
 import { CLAIM_SECONDS } from '@/lib/course-planner/http'
 import { AI_TIMEOUT_MS } from '@/lib/content-studio/config'
 import { existsSync, readdirSync } from 'node:fs'
@@ -244,7 +245,17 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     const other = await start('l1')
     state.aiFails = true
     const failed = await post({ action: 'step', job: other })
-    expect([failed.status, failed.json.error, makingOf(jobs().find(j => j.id === other) as Row).requests]).toEqual([502, W.aiFailed, 1])
+    expect([failed.status, failed.json.error, makingOf(jobs().find(j => j.id === other) as Row).requests]).toEqual([502, because(W.aiFailed, 'error'), 1])
+  })
+
+  // FINDINGS NZZZZZZZP (E), D1149: no paid request without a press.
+  it('an answer cut off before its first word is not asked again by itself; a second one waits', async () => {
+    await approve()
+    const job = await start('l1')
+    state.aiAnswers = ['', '']; state.stops = ['max_tokens', 'max_tokens']
+    const r = await post({ action: 'step', job })
+    expect([r.status, r.json, makingOf(jobs()[0]).cut, state.aiCalls.length]).toEqual([502, { state: 'running', key: 'l1', error: CUT_BEFORE_A_WORD }, 1, 1])
+    expect((await post({ action: 'step', job })).json.error).toBe(W.waitsCut)
   })
 
   it('a refused paste spends no try and never pays; the platform is not asked by it', async () => {
@@ -375,7 +386,7 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     const row = jobs().find(j => j.id === job) as Row
     state.aiAnswers = ['']
     const empty = await post({ action: 'step', job })
-    expect([empty.status, empty.json.error, makingOf(row).requests, makingOf(row).inputTokens, makingOf(row).outputTokens, row.cost_micros, makingOf(row).tries]).toEqual([502, W.aiFailed, 1, 1000, 500, costMicros(1000, 500), 0])
+    expect([empty.status, empty.json.error, makingOf(row).requests, makingOf(row).inputTokens, makingOf(row).outputTokens, row.cost_micros, makingOf(row).tries]).toEqual([502, because(W.aiFailed, 'empty'), 1, 1000, 500, costMicros(1000, 500), 0])
     vi.stubEnv('ANTHROPIC_API_KEY', '')
     for (let i = 0; i < 4; i++) expect((await post({ action: 'step', job })).status).toBe(502)
     // Four presses with no key: no request was made and none is counted, so the course's ceiling is untouched.

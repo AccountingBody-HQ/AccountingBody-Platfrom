@@ -35,6 +35,7 @@ import { readSubjects } from '@/lib/subjects'
 import { readTopicChoices } from '@/lib/topics'
 import type { Subject } from '@/lib/subjects-rules'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { because } from '@/lib/ai-why'
 import { askAi, type AiAnswer } from './ai'
 import { briefFor, defaultLevelOf, needsValidAsAt, parseChoices } from './brief'
 import {
@@ -69,7 +70,7 @@ type Body = Record<string, unknown>
 
 const CHOICE_FIELDS = ['noteId', 'level', 'questionCount', 'validAsAt']
 // canonicalOwner is read by its own rule (D395), so a missing owner gets its own message.
-const OPTIONAL_FIELDS = ['validAsAt', 'answer', 'parts', 'eticpaModule', 'sourceNoteId', 'canonicalOwner']
+const OPTIONAL_FIELDS = ['validAsAt', 'basis', 'answer', 'parts', 'eticpaModule', 'sourceNoteId', 'canonicalOwner']
 const DOCUMENT_FIELDS = ['contentType', 'topic', 'subject', 'level', 'eticpaModule', 'sourceNoteId', 'validAsAt']
 
 /** The allowed fields of each request kind (the mode or kind field included). */
@@ -79,7 +80,7 @@ export const FIELDS = {
   promptReview: ['mode', ...CHOICE_FIELDS, 'answer', 'parts'],
   checkQuestions: ['mode', ...CHOICE_FIELDS, 'door', 'answer', 'parts'],
   checkReview: ['mode', 'reviewAnswer'],
-  generateQuestions: ['kind', ...CHOICE_FIELDS, 'step', 'earlier'],
+  generateQuestions: ['kind', ...CHOICE_FIELDS, 'step', 'earlier', 'basis'],
   generateReview: ['kind', ...CHOICE_FIELDS, 'answer', 'parts'],
   publishNote: [...DOCUMENT_FIELDS, 'canonicalOwner', 'door', 'answer'],
   promptDocument: ['mode', ...DOCUMENT_FIELDS],
@@ -359,6 +360,7 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
         promptVersion: p.compiled.promptVersion,
         steps,
         estimate: formatUsd(estimateUsd(stepInputSizes(p.compiled.text.length, steps), MAX_OUTPUT_TOKENS_QUESTIONS)),
+        basis: basisOf(p.compiled.text),
       })
     }
     if (body.mode === 'document') {
@@ -472,9 +474,12 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
   })
 }
 
+/** A short mark of the text a set is written from; the screen sends it back with every step. */
+const basisOf = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16)
+
 /** The AI's answer as the screen gets it, or the one sentence that says why there is none. A cut-off answer is never handed on as if it were whole. */
 function given(answer: AiAnswer, more: Record<string, unknown> = {}): NextResponse {
-  if (!answer.ok) return reply({ error: answer.noKey ? WORDING.aiNoKey : WORDING.aiFailed }, 502)
+  if (!answer.ok) return reply({ error: answer.noKey ? WORDING.aiNoKey : because(WORDING.aiFailed, answer.why) }, 502)
   if (answer.stopReason === 'max_tokens') return reply({ error: WORDING.aiCutOff }, 502)
   return reply({ raw: answer.text, ...more })
 }
@@ -493,7 +498,10 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
       const earlier = body.earlier
       if (!Array.isArray(earlier) || earlier.length !== step) throw bad()
       const earlierTexts = earlier.map(answerText)
+      if (body.basis !== undefined && typeof body.basis !== 'string') throw bad()
       const p = await prepare(body)
+      // Before anything is paid: all the steps of a set are written from ONE text of the note and its rules.
+      if (body.basis !== undefined && body.basis !== basisOf(p.compiled.text)) throw new Refusal(409, WORDING.basisChanged)
       const earlierQs = earlierTexts.flatMap(text => earlierQuestionsOf(extractJson(text).value))
       const text = stepPromptText(p.compiled, plan[step], earlierQs)
       return given(await askAi(text, MAX_OUTPUT_TOKENS_QUESTIONS), { step, steps: plan.length })

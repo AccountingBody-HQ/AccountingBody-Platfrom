@@ -115,6 +115,7 @@ describe('other failures', () => {
     reply({ body: 'partial reply', headers: { 'content-type': 'text/plain' } })
     const res = await adminFetch(ROUTE)
     expect(res).toMatchObject({ ok: false, signedOut: false, error: 'partial reply' })
+    expect(res.said).toBeUndefined()
     expect(notices).toBe(0)
   })
 
@@ -129,6 +130,8 @@ describe('other failures', () => {
     const res = await adminFetch(ROUTE)
     expect(res).toMatchObject({ ok: false, status: 409, signedOut: false, error: 'In use' })
     expect(await res.json()).toEqual({ error: 'In use', count: 3 })
+    // MW4: the route's own sentence is marked as such; a platform's text is not.
+    expect(res.said).toBe(true)
   })
 
   it('always gives an error text, even when a route sent none', async () => {
@@ -141,6 +144,7 @@ describe('other failures', () => {
     reply({ body: '<html>Bad gateway</html>', status: 502, headers: HTML_TYPE })
     const res = await adminFetch(ROUTE)
     expect(res).toMatchObject({ ok: false, signedOut: false, error: 'Request failed (502)' })
+    expect(res.said).toBeUndefined()
   })
 
   it('passes on a network failure', async () => {

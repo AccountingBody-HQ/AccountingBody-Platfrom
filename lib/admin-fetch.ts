@@ -17,6 +17,8 @@ export type AdminResponse = {
   status: number
   signedOut: boolean
   error: string | null
+  // True when `error` is a sentence the route itself sent; without it the text is the platform's (a stopped server, a gateway).
+  said?: true
   // The JSON body. On a failure this is always an object with an error string.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same type as Response.json()
   json(): Promise<any>
@@ -63,6 +65,7 @@ function failed(status: number, error: string, signedOut: boolean, body?: unknow
     status,
     signedOut,
     error,
+    ...(ownSentence(body) !== null ? { said: true as const } : {}),
     json: async () => (isRecord(body) ? { ...body, error } : { error }),
     blob: async () => {
       throw new Error(error)
@@ -77,8 +80,13 @@ function signedOut(status: number): AdminResponse {
   return failed(status, SIGNED_OUT_ERROR, true)
 }
 
+function ownSentence(body: unknown): string | null {
+  return isRecord(body) && typeof body.error === 'string' && body.error ? body.error : null
+}
+
 function failureMessage(status: number, contentType: string, text: string, body: unknown): string {
-  if (isRecord(body) && typeof body.error === 'string' && body.error) return body.error
+  const own = ownSentence(body)
+  if (own !== null) return own
   const isPlainText = body === undefined && !contentType.includes('html')
   return (isPlainText && text.trim().slice(0, TEXT_SNIPPET_LENGTH)) || `Request failed (${status})`
 }
