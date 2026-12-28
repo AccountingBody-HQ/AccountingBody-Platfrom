@@ -61,6 +61,7 @@ import { STUDIO_LEVEL_IDS, isStudioLevel } from './qualification-levels'
 import { UPGRADE_COLUMNS, upgradeBrief, upgradeUpdateOf } from './upgrade'
 import { buildPlan, moduleTitleOf, searchPlan, searchWords } from './plan'
 import { publishPayloadOf, type Door } from './publish'
+import { orderVideo } from './video-line'
 import { parseVideoChoices, parseVoice, makerFile, productionPrompt, videoBrief, videoPreview } from './video'
 import { NO_MODULE_LABEL, WORDING } from './wording'
 
@@ -426,7 +427,7 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
         estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_SCRIPT)),
       })
     }
-    if (body.mode === 'production' || body.mode === 'maker') return production(body, body.mode)
+    if (body.mode === 'production' || body.mode === 'maker' || body.mode === 'order') return production(body, body.mode)
     if (body.mode === 'review') {
       onlyFields(body, FIELDS.promptReview)
       const p = await prepare(body)
@@ -935,10 +936,10 @@ async function checkVideo(body: Body): Promise<NextResponse> {
 /**
  * The production prompt for a checked script: the script is checked again
  * here, and the fixed standard is filled from it with the chosen voice. Only
- * a script with no problem gets one. The mode "maker" gives the video maker's one file in its place. Stores nothing.
+ * a script with no problem gets one. The mode "maker" gives the video maker's one file in its place, "order" sends that file to the maker. Stores nothing here.
  */
-async function production(body: Body, mode: 'production' | 'maker'): Promise<NextResponse> {
-  onlyFields(body, mode === 'maker' ? FIELDS.makerVideo : FIELDS.productionVideo)
+async function production(body: Body, mode: 'production' | 'maker' | 'order'): Promise<NextResponse> {
+  onlyFields(body, mode === 'production' ? FIELDS.productionVideo : FIELDS.makerVideo)
   // The prompt's hand-drawn method knows the wide picture only.
   if (mode === 'production' && body.videoLength === 'upright') throw bad()
   const voice = parseVoice(body.voice)
@@ -948,6 +949,9 @@ async function production(body: Body, mode: 'production' | 'maker'): Promise<Nex
   const card = runGate(answer, compiled)
   const output = card.output
   if (!card.ok || !output || !('script' in output)) throw new Refusal(400, WORDING.notReady)
-  if (mode === 'maker') return reply(makerFile(output, note, voice, videoLength, subjects))
+  if (mode !== 'production') {
+    const file = makerFile(output, note, voice, videoLength, subjects)
+    return mode === 'maker' ? reply(file) : await orderVideo(file) as NextResponse
+  }
   return reply({ text: productionPrompt(output, note, voice, videoLength, subjects) })
 }

@@ -217,8 +217,8 @@ describe('a short for phones (C3)', () => {
   }, UP)
   it('has its own prompt: a hook, one idea, sixty seconds; no welcome, no recap, no quick check of a lesson', () => {
     expect(UP.text).toContain('3 to 5 scenes, at most sixty seconds with its end card. The narration has 50 to 100 words in total')
-    for (const has of ['This is a SHORT for phones', 'Scene 1 is the hook', 'at most 12 words', 'At most 4 elements in a scene', '<30 to 120 words of plain sentences']) expect([has, UP.text.includes(has)]).toEqual([has, true])
-    for (const not of ['a brief welcome', 'Just before the recap', "Give every scene a teacher's shape", 'episode title', 'a full natural sentence around it']) expect([not, UP.text.includes(not), SCRIPT.text.includes(not)]).toEqual([not, false, true])
+    for (const has of ['This is a SHORT for phones', 'Scene 1 is the hook', 'at most 12 words', 'At most 4 elements in a scene', 'no scene is a recap; no scene has a subheading; no scene has more than 4 elements', 'The description is 30 to 120 words with no links', 'does the last line hold what is worth remembering?', '<30 to 120 words of plain sentences']) expect([has, UP.text.includes(has)]).toEqual([has, true])
+    for (const not of ['a brief welcome', 'Just before the recap', "Give every scene a teacher's shape", 'episode title', 'a full natural sentence around it', 'the last scene is the recap', 'at least one scene is a worked example', '120 to 300 words', 'say "in this lesson"', 'at most 8 elements in a scene', 'end with a one-line takeaway?', 'example, check, recap', "Let's recap"]) expect([not, UP.text.includes(not), SCRIPT.text.includes(not)]).toEqual([not, false, true])
     // The rules of the voice are the same for every length.
     for (const same of ['Speak in short beats', 'Write abbreviations in capitals', 'Say figures the way a person would']) expect(UP.text).toContain(same)
   })
@@ -230,6 +230,7 @@ describe('a short for phones (C3)', () => {
     expect(checks(short(o => { o.script.scenes[0].narration[0] = 'In this short we are going to look at the question of whether a cost counts.' }), UP).errors).toEqual(['script.narration: The first line has 16 words; the hook of a short has at most 12.'])
     expect(checks(short(o => { o.script.scenes[0].elements = [{ cue: 1, type: 'card', title: 'A', text: 'B' }] as never }), UP).errors).toEqual(['script.screen: The hook of a short has no elements: its heading stands alone.'])
     expect(checks(short(o => { const s = o.script.scenes[1]; s.elements = [1, 2, 3, 4, 5].map(cue => ({ cue, type: 'card', title: 'A', text: 'B' })) as never; s.narration = ['One is here.', 'Two is here now.', 'Three is here now.', 'Four is here now.', 'Five is here now.', 'Six is here now.'] }), UP).errors).toEqual(['script.screen: Scene 2: has 5 elements; at most 4 fit on screen.'])
+    expect(checks(short(o => { o.script.scenes[1].subheading = 'More words' }), UP).errors).toEqual(['script.screen: Scene 2: a short shows no subheading; leave it an empty text.'])
     expect(checks(short(o => { o.script.scenes[2].purpose = 'recap' }), UP).errors).toEqual(['script.scenes: Scene 3: a short has no recap.'])
     expect(checks(short(o => { o.script.scenes[2].narration = Array.from({ length: 12 }, () => 'You book the cost now, and you reverse it when the bill comes.') }), UP).errors.join()).toContain('far outside the 50 to 100 words')
     expect(checks(short(o => { o.script.description = 'Too short.' }), UP).warnings).toEqual(['script.upload: The description has 2 words; it should have 30 to 120.'])

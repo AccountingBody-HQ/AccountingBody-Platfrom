@@ -1,0 +1,130 @@
+// The road between the Content Studio and the video maker (release C2). The maker lives in a private repository of ours on
+// GitHub: a script put into its folder "video" starts it, and what it made stands there as a release. This file puts the script
+// there, lists what was made, and hands a file to the signed-in admin through our own server, so no page speaks to another host.
+// It works only with the key AB_VIDEO_KEY (that one repository: contents to write, runs to read); without it nothing is asked of
+// anyone and the Studio offers the file as a download, as before. The key is read inside the call and never leaves the server.
+import { NextResponse } from 'next/server'
+import { reportServerError } from '@/lib/report-error'
+import { WORDING } from './wording'
+
+const REPO = 'https://api.github.com/repos/AccountingBody-HQ/ab-post'
+const WAIT_MS = 15000
+/** A file is given for as long as a call may last; a player asks for it in parts of at most this many bytes. */
+const FILE_WAIT_MS = 55000, PART = 4_000_000
+/** The maker makes one video and keeps one waiting; a third order would push the waiting one out. */
+const MOST_OPEN = 2
+const STEM = /^[a-z0-9][a-z0-9-]{2,90}$/, TAG = /^video-([a-z0-9][a-z0-9-]*)-\d+$/
+const KINDS: Readonly<Record<string, string>> = { mp4: 'video/mp4', mp3: 'audio/mpeg', png: 'image/png', srt: 'text/plain; charset=utf-8', txt: 'text/plain; charset=utf-8' }
+const kindOf = (name: string): string | undefined => KINDS[(/\.([a-z0-9]+)$/.exec(name) ?? [])[1] ?? '']
+
+type Row = Record<string, unknown>
+const isRecord = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v)
+const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isRecord) : [])
+const text = (v: unknown): string => (typeof v === 'string' ? v : '')
+const key = (): string => (process.env.AB_VIDEO_KEY ?? '').trim()
+
+export interface MadeFile { id: number; name: string; kind: 'video' | 'sound' | 'cover' | 'texts' | 'captions' | 'other' }
+export interface MadeVideo { name: string; title: string; on: string; good: boolean; says: string[]; files: MadeFile[] }
+/** `on` is false without a key: the screen then shows nothing of the maker. `open` counts the runs that are not over. */
+export interface VideoLine { on: boolean; open: number; videos: MadeVideo[] }
+
+/** What went wrong, as the screen says it; the reason itself goes to the error service, never the key or an answer. */
+class LineError extends Error { constructor(readonly said: string) { super('video line: refused') } }
+
+async function ask(path: string, init: { method?: string; body?: string; accept?: string; range?: string; wait?: number } = {}): Promise<Response> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${key()}`, Accept: init.accept ?? 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'AccountingBody content studio' }
+  if (init.range) headers.Range = init.range
+  let res: Response
+  try {
+    res = await fetch(`${REPO}${path}`, { method: init.method ?? 'GET', headers, ...(init.body ? { body: init.body } : {}), cache: 'no-store', signal: AbortSignal.timeout(init.wait ?? WAIT_MS) })
+  } catch (error) {
+    reportServerError('admin video line not reached', error, { area: 'admin' })
+    throw new LineError(WORDING.lineNotReached)
+  }
+  if (res.status === 401 || res.status === 403) {
+    reportServerError('admin video line key refused', new Error('the key was refused'), { area: 'admin', code: String(res.status) })
+    throw new LineError(WORDING.lineKeyRefused)
+  }
+  return res
+}
+async function read(path: string): Promise<unknown> {
+  const res = await ask(path)
+  if (!res.ok) { reportServerError('admin video line not read', new Error('an unexpected answer'), { area: 'admin', code: String(res.status) }); throw new LineError(WORDING.lineNotReached) }
+  return res.json()
+}
+const openRuns = async (): Promise<number> => {
+  const answer = await read('/actions/workflows/video.yml/runs?per_page=10')
+  return rows(isRecord(answer) ? answer.workflow_runs : null).filter(r => r.status !== 'completed').length
+}
+
+function fileOf(raw: Row): MadeFile[] {
+  const name = text(raw.name), id = Number(raw.id)
+  if (!Number.isSafeInteger(id) || id <= 0 || raw.state !== 'uploaded' || !kindOf(name)) return []
+  const kind = name.endsWith('.mp4') ? 'video' : name.endsWith('.mp3') ? 'sound' : /-(?:cover|thumbnail)\.png$/.test(name) ? 'cover' : name.endsWith('-upload-pack.txt') ? 'texts' : name.endsWith('.srt') ? 'captions' : 'other'
+  return [{ id, name, kind }]
+}
+/** A release of the maker as the screen shows it; a release that is none of the maker's is left out. */
+export function madeOf(raw: Row): MadeVideo[] {
+  const tag = TAG.exec(text(raw.tag_name))
+  if (!tag) return []
+  const lines = text(raw.body).split('\n').map(l => l.trim()).filter(Boolean), first = /^VIDEO: (.+?) \| /.exec(lines[0] ?? '')
+  return [{ name: tag[1], title: first ? first[1] : tag[1], on: text(raw.published_at) || text(raw.created_at), good: lines[lines.length - 1] === 'DONE',
+    // The first line is the title and the last says that it is done: neither is said twice.
+    says: lines.filter((l, i) => !(i === 0 && first) && l !== 'DONE'), files: rows(raw.assets).flatMap(fileOf) }]
+}
+
+const answer = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+async function guarded(run: () => Promise<Response>): Promise<Response> {
+  try { return await run() } catch (error) {
+    if (error instanceof LineError) return answer({ error: error.said }, 502)
+    reportServerError('admin video line failed', error, { area: 'admin' })
+    return answer({ error: WORDING.lineNotReached }, 502)
+  }
+}
+
+/** What the maker made, the newest first, and how many videos are being made now. */
+export async function handleVideoList(): Promise<Response> {
+  if (!key()) return answer({ on: false, open: 0, videos: [] } satisfies VideoLine)
+  return guarded(async () => {
+    const [releases, open] = await Promise.all([read('/releases?per_page=20'), openRuns()])
+    return answer({ on: true, open, videos: rows(releases).flatMap(madeOf) } satisfies VideoLine)
+  })
+}
+
+/** The part a player asked for, never more than PART at once: it asks again for the next. Anything else is no part. */
+export function partOf(range: string | null): string | undefined {
+  const m = /^bytes=(\d{1,12})-(\d{0,12})$/.exec(range ?? '')
+  if (!m) return undefined
+  const from = Number(m[1]), to = m[2] === '' ? Infinity : Number(m[2])
+  return to < from ? undefined : `bytes=${from}-${Math.min(to, from + PART - 1)}`
+}
+/** One file of the maker, through our server: whole as a download, in parts for a player. */
+export async function handleVideoFile(raw: string, range: string | null): Promise<Response> {
+  if (!key() || !/^[1-9][0-9]{0,15}$/.test(raw)) return answer({ error: WORDING.lineNoFile }, 404)
+  const part = partOf(range)
+  return guarded(async () => {
+    const about = await ask(`/releases/assets/${raw}`), what = about.ok ? await about.json() as unknown : null
+    const kind = isRecord(what) ? kindOf(text(what.name)) : undefined
+    if (!kind) return answer({ error: WORDING.lineNoFile }, 404)
+    const file = await ask(`/releases/assets/${raw}`, { accept: 'application/octet-stream', wait: FILE_WAIT_MS, ...(part ? { range: part } : {}) })
+    if (!file.ok || !file.body) return answer({ error: WORDING.lineNoFile }, file.status === 416 ? 416 : 502)
+    const headers: Record<string, string> = { 'Content-Type': kind, 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `inline; filename="${text((what as Row).name)}"` }
+    for (const name of ['content-length', 'content-range']) { const v = file.headers.get(name); if (v) headers[name] = v }
+    return new Response(file.body, { status: file.status, headers })
+  })
+}
+
+/** Puts a checked script into the maker's folder; that starts it. The time of the order stands in the file, so the same script can be ordered again. */
+export async function orderVideo(file: { name: string; text: string }): Promise<Response> {
+  const stem = file.name.replace(/\.json$/, '')
+  if (!key() || !STEM.test(stem)) return answer({ error: WORDING.lineNotReached }, 400)
+  return guarded(async () => {
+    if (await openRuns() >= MOST_OPEN) return answer({ error: WORDING.lineBusy }, 409)
+    const path = `/contents/video/${stem}/script.json`, before = await ask(path), old = before.ok ? await before.json() as unknown : null
+    if (!before.ok && before.status !== 404) throw new LineError(WORDING.lineNotReached)
+    const script = JSON.stringify({ ...(JSON.parse(file.text) as Row), ordered: new Date().toISOString() }, null, 1)
+    const put = await ask(path, { method: 'PUT', body: JSON.stringify({ message: `video: ${stem}`, branch: 'main', content: Buffer.from(script, 'utf8').toString('base64'), ...(isRecord(old) && text(old.sha) ? { sha: text(old.sha) } : {}) }) })
+    if (!put.ok) { reportServerError('admin video line order refused', new Error('an unexpected answer'), { area: 'admin', code: String(put.status) }); throw new LineError(WORDING.lineNotOrdered) }
+    return answer({ ordered: stem })
+  })
+}

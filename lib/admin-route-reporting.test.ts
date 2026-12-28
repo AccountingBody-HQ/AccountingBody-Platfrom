@@ -787,7 +787,8 @@ describe('admin route sources', () => {
     // C1: 61 → 63 — the media record's request catch and its cache refresh each report once with their own label.
     // MC3: 63 → 64 — a video record that could not be written reports with its own label.
     // D1c: 64 → 66 — the News desk's request catch and its cache refresh each report once with their own label.
-    expect(calls).toHaveLength(66)
+    // C2: 66 → 68 — the road to the video maker (lib/content-studio/video-line.ts) brings two calls of this form.
+    expect(calls).toHaveLength(68)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

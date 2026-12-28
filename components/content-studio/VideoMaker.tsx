@@ -14,6 +14,7 @@ import { MatchList, useContentSearch } from './ContentSearch'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
 import type { AskAct } from './useAsk'
+import VideoLine, { useVideoLine } from './VideoLine'
 import VideoRecord from '@/components/content-studio/VideoRecord'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
 import { bodies, cardLines, copyText, failure, afterFailedCheck, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
@@ -28,7 +29,7 @@ import {
   type VoiceId,
 } from './video-view'
 
-type Busy = null | 'finding' | 'checking' | 'generating' | 'production'
+type Busy = null | 'finding' | 'checking' | 'generating' | 'production' | 'ordering'
 
 interface Scene {
   id: number
@@ -70,7 +71,10 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
 
   // The maker's file, once it is saved: like a copied production prompt, it holds the script outside this page.
   const [saved, setSaved] = useState(false)
-  const dropMade = () => { setProduction(null); setSaved(false) }
+  const [ordered, setOrdered] = useState(false)
+  const [orderError, setOrderError] = useState<string | null>(null)
+  const made = useVideoLine(apiBase)
+  const dropMade = () => { setProduction(null); setSaved(false); setOrdered(false); setOrderError(null) }
 
   const clearMade = () => {
     setPrompt(null)
@@ -277,15 +281,35 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
     }
   }
 
+  const onOrder = async () => {
+    if (stale || !choices || !checked || !canMakeProduction(state)) return
+    setOrderError(null)
+    setOrdered(false)
+    setBusy('ordering')
+    try {
+      const res = await adminFetch(`${apiBase}/prompt`, jsonPost(videoBodies.order(choices, voice, checked)))
+      if (!res.ok) {
+        if (!res.signedOut) setOrderError(await failure(res))
+        return
+      }
+      setOrdered(true)
+      void made.look()
+    } catch {
+      setOrderError(WORDING.lineNotReached)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const lines = result ? cardLines(result.card) : null
   const usable = canMakeVideo(note)
 
   // MH3: tell the Studio whether leaving would lose anything here.
-  const held = isRunning(busy) || recordHeld || (production?.state !== 'copied' && !saved && holdsWork({ answer, checked: checked !== null }))
+  const held = isRunning(busy) || recordHeld || (production?.state !== 'copied' && !saved && !ordered && holdsWork({ answer, checked: checked !== null }))
   const holdsPaid = held || paid.any
   useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])
   // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
-  const says = message !== null || noteError !== null || production !== null || saved
+  const says = message !== null || noteError !== null || production !== null || saved || ordered
   useEffect(() => { onSays?.(says) }, [says, onSays])
   // MH4: a press that would replace work this tool holds asks first, through the Studio's ONE question.
   const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }
@@ -459,16 +483,24 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
           <p className={HELP} style={C.muted}>{WORDING.makerHelp}</p>
           <div className="mb-4 max-w-md">
             <label htmlFor="cs-v-voice" className={`${HEADING} block mb-1`}>{WORDING.voiceLabel}</label>
-            <select id="cs-v-voice" aria-describedby="cs-v-voice-help" className={FIELD} style={C.input} value={voice}
+            <select id="cs-v-voice" aria-describedby="cs-v-voice-help" className={FIELD} style={C.input} value={voice} disabled={running}
               onChange={e => { setVoice(e.target.value as VoiceId); dropMade() }}>
               {WORDING.videoVoiceOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
             <p id="cs-v-voice-help" className="text-xs mt-1" style={C.muted}>{WORDING.voiceHelp}</p>
           </div>
-          <button type="button" className={BUTTON} style={C.success} disabled={stale || !canMakeProduction(state)} onClick={() => void onMakerFile()}>
-            <Download size={14} />{WORDING.makerFile}
-          </button>
-          <p role="status" className="text-xs mt-2" style={C.successText}>{saved ? WORDING.makerSaved : ''}</p>
+          <div className="flex items-center gap-2 flex-wrap">
+            {made.line?.on && (
+              <button type="button" className={BUTTON} style={C.success} disabled={stale || ordered || !canMakeProduction(state)} onClick={() => void onOrder()}>
+                <Clapperboard size={14} />{busy === 'ordering' ? WORDING.ordering : WORDING.orderNow}
+              </button>
+            )}
+            <button type="button" className={BUTTON} style={made.line?.on ? C.idle : C.success} disabled={stale || !canMakeProduction(state)} onClick={() => void onMakerFile()}>
+              <Download size={14} />{WORDING.makerFile}
+            </button>
+          </div>
+          <p role="status" className="text-xs mt-2" style={C.successText}>{ordered ? WORDING.ordered : saved ? WORDING.makerSaved : ''}</p>
+          {orderError && <p role="alert" className="rounded-xl p-3 mt-3 text-xs" style={C.danger}>{orderError}</p>}
           {videoLength !== 'upright' && (
             <>
               <h3 className={`${HEADING} mt-4 mb-1`}>{WORDING.productionTitle}</h3>
@@ -491,6 +523,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
       )}
 
       {note && usable && <VideoRecord key={note.contentId} apiBase={apiBase} noteId={note.contentId} script={(result?.preview?.scenes ?? []).map(s => s.narration.join(' ')).join('\n\n')} onHeld={setRecordHeld} ask={ask} askAct={askAct ?? (run => run())} />}
+
+      <VideoLine apiBase={apiBase} state={made} />
     </>
   )
 }
