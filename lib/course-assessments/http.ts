@@ -31,12 +31,12 @@ import { ASSESSMENTS_WORDING as W } from './wording'
 /** The answer room of one item (a quiz of twelve questions, or an exercise's model answers, as JSON). */
 export const ASSESSMENT_MAX_TOKENS = 16000
 const JOB_KIND = 'course-assessment'
-const JOB_COLUMNS = 'id, state, steps, error_code'
+const JOB_COLUMNS = 'id, state, steps, error_code, cost_micros'
 type Row = Record<string, unknown>
 
 interface Written { key: string; title: string; text: string; date: string | null; updatedAt: string }
 interface Kept { id: string; key: string; version: number; title: string; status: string; score: number; updatedAt: string; questions: number }
-interface Job { id: string; state: string; making: AssessmentMaking; marker: string }
+interface Job { id: string; state: string; making: AssessmentMaking; marker: string; cost: number }
 interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; items: DesignItem[]; written: Written[]; sets: Kept[] }
 
 const store = makingStore('course assessments', { lost: W.makingLost, pasteLost: W.pasteLost, gone: W.makingGone, busy: W.stepBusy, over: W.makingOver })
@@ -127,7 +127,7 @@ const whyNot = (made: Extract<Compiled, { ok: false }>): string => (made.why ===
 
 function jobOf(row: Row | null | undefined): Job | null {
   const making = row ? readAssessmentMaking(row.steps) : null
-  return row && making ? { id: String(row.id), state: String(row.state), making, marker: typeof row.error_code === 'string' ? row.error_code : '' } : null
+  return row && making ? { id: String(row.id), state: String(row.state), making, marker: typeof row.error_code === 'string' ? row.error_code : '', cost: Number(row.cost_micros) || 0 } : null
 }
 
 /** The course's newest makings of assessments (the running one is among them: one a course, migration 0065). The COUNT of requests is not read from these: the database makes it. */
@@ -315,7 +315,7 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
         unread,
         costMissing: jobs.map(j => readAssessmentMaking(j.steps)).some(m => m !== null && m.version === c.design.version && (m.unpaid ?? 0) > 0),
         stale: running !== null && !current,
-        staleCost: running !== null && !current ? formatUsd(costMicros(running.making.inputTokens, running.making.outputTokens) / 1000000) : '',
+        staleCost: running !== null && !current ? formatUsd(running.cost / 1000000) : '',
         date: running && current ? running.making.date : next && next.ok ? next.date : null,
         estimates: chars ? {
           one: formatUsd(estimateUsd([chars], ASSESSMENT_MAX_TOKENS)),

@@ -1,51 +1,32 @@
-import { describe, expect, it } from 'vitest'
-import { captionOf } from './social-caption'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
-import * as config from './config'
-import { LESSON_MAX_TOKENS } from '@/lib/course-lessons/http'
-import { DESIGN_STEP_MAX_TOKENS } from '@/lib/course-planner/http'
-import { ASSESSMENT_MAX_TOKENS } from '@/lib/course-assessments/http'
-import { DRAFT_MAX_OUTPUT_TOKENS } from '@/lib/scholarships-draft'
+import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AiAnswer } from './ai'
+import { WORDING } from './wording'
 
-describe('captionOf: the text of a social post, read from the AI\'s answer', () => {
-  it('reads the text when a thinking block comes first (the current models think before they write)', () => {
-    expect(captionOf([{ type: 'thinking' }, { type: 'text', text: '  A post.  ' }])).toBe('A post.')
-    // Words of a block that is not text are never part of the post.
-    expect(captionOf([{ type: 'thinking', text: 'private reasoning' }, { type: 'text', text: 'A post.' }])).toBe('A post.')
-  })
-  it('joins the text blocks in order and ignores every other block', () => {
-    expect(captionOf([{ type: 'text', text: 'One. ' }, { type: 'tool_use' }, { type: 'text', text: 'Two.' }])).toBe('One. Two.')
-  })
-  it('refuses an answer with no text, as before', () => {
-    for (const content of [[], [{ type: 'thinking' }], [{ type: 'text', text: '   ' }], [{ type: 'text' }]]) expect(() => captionOf(content)).toThrow('Unexpected response type')
-  })
-})
+const state = vi.hoisted(() => ({ asked: [] as unknown[][], answer: null as unknown }))
+vi.mock('./ai', () => ({ askAi: async (...args: unknown[]) => { state.asked.push(args); return state.answer } }))
+import { askForPost } from './social-caption'
 
-describe('the writer\'s model is named in ONE place', () => {
-  const files: string[] = []
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      if (name === 'node_modules' || name.startsWith('.')) continue
-      const p = join(dir, name)
-      if (statSync(p).isDirectory()) walk(p)
-      else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)) files.push(p)
-    }
-  }
-  for (const top of ['app', 'lib', 'components']) walk(join(process.cwd(), top))
-  it('no file but the settings names a model of the provider', () => {
-    const naming = files.filter(f => /['"`]claude-[a-z0-9-]+['"`]/.test(readFileSync(f, 'utf8'))).map(f => f.slice(process.cwd().length + 1))
-    expect(naming).toEqual(['lib/content-studio/config.ts'])
+const good = (over: Partial<Extract<AiAnswer, { ok: true }>> = {}): AiAnswer => ({ ok: true, text: '  A post.\n\n#Tax  ', stopReason: 'end_turn', inputTokens: 10, outputTokens: 5, ...over })
+beforeEach(() => { state.asked = []; state.answer = good() })
+
+describe('askForPost: the text of a social post', () => {
+  it('asks once, as every other request of the Studio, with the social limit, and trims the text', async () => {
+    expect(await askForPost('PROMPT')).toBe('A post.\n\n#Tax')
+    expect(state.asked).toEqual([['PROMPT', 4000]])
   })
-  it('the social-post maker asks the writer of the settings, with the settings\' limit, and reads the answer through captionOf', () => {
-    const route = files.filter(f => f.endsWith(join('studio', 'post-social', 'route.ts')))
-    expect(route).toHaveLength(1)
-    const text = readFileSync(route[0], 'utf8')
-    const count = (part: string) => text.split(part).length - 1
-    expect([count('model: STUDIO_MODEL,'), count('max_tokens: MAX_OUTPUT_TOKENS_SOCIAL,'), count('return captionOf(message.content)'), count('max_tokens:'), count('message.content')]).toEqual([2, 2, 2, 2, 2])
+  it('a cut-off post is refused with its own sentence: it is never shown as if it were whole', async () => {
+    state.answer = good({ stopReason: 'max_tokens' })
+    await expect(askForPost('PROMPT')).rejects.toThrow(WORDING.aiCutOff)
   })
-  it('is the current writer, and every answer limit holds room for its thinking', () => {
-    expect(config.STUDIO_MODEL).toBe('claude-sonnet-5-6')
-    expect([LESSON_MAX_TOKENS, DESIGN_STEP_MAX_TOKENS, ASSESSMENT_MAX_TOKENS, DRAFT_MAX_OUTPUT_TOKENS, config.MAX_OUTPUT_TOKENS_SOCIAL]).toEqual([16000, 16000, 16000, 8000, 4000])
+  it('no answer is refused with the Studio\'s sentence', async () => {
+    state.answer = { ok: false }
+    await expect(askForPost('PROMPT')).rejects.toThrow(WORDING.aiFailed)
+  })
+  it('the route asks through it for both kinds of post, holds no client of its own and may take as long as the request may', () => {
+    const file = execFileSync('git', ['ls-files', 'app/api/*/studio/post-social/route.ts'], { encoding: 'utf8' }).trim()
+    const route = readFileSync(file, 'utf8')
+    expect([route.split('return askForPost(prompt)').length - 1, route.includes('Anthropic'), route.includes('export const maxDuration = 300')]).toEqual([2, false, true])
   })
 })

@@ -169,6 +169,7 @@ export const WORDING = {
   generateHelpShorten: (cost: string, more: string) => `The site asks the AI for you. Estimated cost: up to ${cost}. If the answer is too long, the site asks the AI once more to shorten it: up to ${more} more.`,
   stepProgress: (i: number, n: number) => `Step ${i} of ${n}: writing questions…`,
   aiFailed: 'The AI did not answer in time. Nothing was saved. Please try again.',
+  aiCutOff: 'The AI’s answer was cut off before its end because it was too long, so none of it was used. Nothing was saved. Try again, or use “Copy prompt” with another AI.',
   shortening: 'The answer was too long. Asking the AI once to shorten it…',
   shortened: "The AI's first answer was too long, so the site asked it once to shorten it. This is the shortened answer.",
   shortenFailed: 'The AI could not shorten the answer. The first answer is shown below; you can generate again.',

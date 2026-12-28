@@ -53,6 +53,7 @@ const PINNED: Record<string, string> = {
   copyHelp: 'Free. Paste it into any AI (Claude, ChatGPT, Gemini…), then paste the output below.',
   generateHere: 'Generate here',
   aiFailed: 'The AI did not answer in time. Nothing was saved. Please try again.',
+  aiCutOff: 'The AI’s answer was cut off before its end because it was too long, so none of it was used. Nothing was saved. Try again, or use “Copy prompt” with another AI.',
   // D398 (the owner's own wording): "output" replaces "answer" for what the AI writes
   pasteLabel: "Paste the AI's output here",
   checkAnswer: 'Check the output',

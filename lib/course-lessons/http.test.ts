@@ -297,6 +297,16 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     expect(((await state_()).json as { stale: boolean; making: unknown }).making).toBeNull()
   })
 
+  it('a part-made lesson that can no longer be continued shows what its record COST, not its tokens at today\'s prices', async () => {
+    await approve()
+    const job = await start('l1')
+    const row = jobs().find(j => j.id === job) as Row
+    row.cost_micros = 340000
+    row.steps = [{ ...makingOf(row), brief: 'another', inputTokens: 1000, outputTokens: 500 }]
+    const s = (await state_()).json as { stale: boolean; staleCost: string }
+    expect([s.stale, s.staleCost]).toEqual([true, '$0.34'])
+  })
+
   it('while lessons stand the plan, another design and a cited source are refused with their own sentences; taking the lessons away lifts it', async () => {
     await approve()
     await write('l1'); await write('l2')

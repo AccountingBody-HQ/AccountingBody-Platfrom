@@ -334,6 +334,19 @@ describe('sources', () => {
   })
 })
 
+describe('research: a cut-off answer', () => {
+  it('that holds no proposal is said to be cut off, and what it cost is still kept', async () => {
+    state.aiAnswers = ['{"sources": [{"title": "Half a so']; state.stops = ['max_tokens']
+    const r = await send(handleResearch, 'POST', { courseId })
+    expect([r.status, r.json]).toEqual([502, { error: W.aiCutOff }])
+    expect(jobs()).toMatchObject([{ kind: 'course-research', state: 'done', cost_micros: costMicros(1000, 500) + 20000 }])
+  })
+  it('an answer that is whole and proposes nothing is no failure', async () => {
+    state.aiAnswers = ['{"sources": []}']
+    expect(await send(handleResearch, 'POST', { courseId })).toMatchObject({ status: 200, json: { proposals: [], searches: 2 } })
+  })
+})
+
 describe('research: proposals only', () => {
   const proposal = (n: number) => ({ title: `Source ${n}`, publisher: 'A public body', address: `https://example.org/source-${n}`, note: 'What it is and what to take from it.' })
 

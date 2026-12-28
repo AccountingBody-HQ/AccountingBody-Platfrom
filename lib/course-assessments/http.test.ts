@@ -410,8 +410,10 @@ describe('the handler: one item at a time, and what is kept stays kept', () => {
     const job = await start('a1')
     const article = table('articles').find(x => String(x.slug).endsWith('-l2')) as Row
     ;(((article.content_blocks as Row).sections as Row[])[0].blocks as Row[])[0].text = 'Lesson 2 now teaches something else for Harbour Tiles.'
+    ;(jobs().find(j => j.id === job) as Row).cost_micros = 120000
     const s = (await read()).json
-    expect([s.making, s.stale, s.staleCost]).toEqual([null, true, '$0.00'])
+    // What the record cost when it was paid, whatever the prices are today.
+    expect([s.making, s.stale, s.staleCost]).toEqual([null, true, '$0.12'])
     const r = await post({ action: 'step', job })
     expect([r.status, r.json, jobs()[1].state, state.aiCalls.length, setsOf().length]).toEqual([409, { error: W.itemChanged }, 'cancelled', 0, 1])
     // A new start is of the lesson as it reads now.
@@ -548,7 +550,7 @@ describe('the tool is wired as the lessons tool is', () => {
   it('saves through the ONE database function, passes no cost, and keeps its records through the shared store', () => {
     expect(handler).toContain("id = await call('course_assessment_store', { p_course: courseId, p_version: c.design.version, p_key: m.key, p_set: kept.set, p_case: kept.case, p_questions: kept.questions, p_job: job.id, p_claim: mine, p_steps: [{ ...m, tries: 0, problems: [] }] }, 'save an assessment', W.saveRefused)")
     expect(handler).toContain("const store = makingStore('course assessments', { lost: W.makingLost, pasteLost: W.pasteLost, gone: W.makingGone, busy: W.stepBusy, over: W.makingOver })")
-    expect(handler).not.toMatch(/p_paid|p_cost|cost_micros/)
+    expect(handler).not.toMatch(/p_paid|p_cost|cost_micros:/)
     expect((handler.match(/\.from\('production_jobs'\)\.(update|delete)/g) ?? []).length).toBe(0)
     expect((handler.match(/\.from\('question_sets'\)\.(insert|update)/g) ?? []).length).toBe(0)
     expect(handler).toContain("let q = db().from('question_sets').delete().eq('course_id', courseId).eq('status', 'draft')")

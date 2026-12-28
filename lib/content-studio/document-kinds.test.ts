@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ceilingOf, compilePrompt, isCompiled, shortenPromptText, type CompiledPrompt } from '@/lib/content-engine'
@@ -12,7 +14,7 @@ const state = vi.hoisted(() => ({
   db: null as unknown,
   reports: [] as unknown[][],
   ai: [] as { text: string; max: number }[],
-  aiAnswer: { ok: true, text: 'raw answer' } as { ok: boolean; text?: string },
+  aiAnswer: { ok: true, text: 'raw answer' } as { ok: boolean; text?: string; stopReason?: string },
 }))
 
 vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown) => fn, revalidateTag: () => {} }))
@@ -142,6 +144,20 @@ describe('"Generate here" for a note', () => {
     state.aiAnswer = { ok: false }
     expect(await call(handleGenerate, { kind: 'document', ...CHOICES })).toEqual({ status: 502, json: { error: WORDING.aiFailed } })
     expect(db.inserts).toEqual([])
+  })
+
+  it('a cut-off answer is never handed on as if it were whole: the screen is told, and gets none of it', async () => {
+    state.aiAnswer = { ok: true, text: '{"title": "Half a no', stopReason: 'max_tokens' }
+    expect(await call(handleGenerate, { kind: 'document', ...CHOICES })).toEqual({ status: 502, json: { error: WORDING.aiCutOff } })
+    expect(WORDING.aiCutOff).toContain('cut off before its end')
+    state.aiAnswer = { ok: true, text: 'whole', stopReason: 'end_turn' }
+    expect(await call(handleGenerate, { kind: 'document', ...CHOICES })).toEqual({ status: 200, json: { raw: 'whole' } })
+  })
+
+  it('every kind of "Generate here" answers through that ONE rule', () => {
+    const source = readFileSync(join(process.cwd(), 'lib/content-studio/http.ts'), 'utf8')
+    const count = (part: string) => source.split(part).length - 1
+    expect([count('await askAi('), count('return given(await askAi('), count('raw: answer.text')]).toEqual([7, 7, 1])
   })
 
   it('never asks the AI for a wrong request or signed out', async () => {

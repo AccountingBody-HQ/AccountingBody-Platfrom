@@ -43,7 +43,8 @@ export function draftPrompt(url: string, today: string): string {
   ].join('\n')
 }
 
-export type DraftAnswer = { ok: true; text: string } | { ok: false }
+/** `cut`: the answer stopped before its end (its room ran out, or it was still paused after the last continue). */
+export type DraftAnswer = { ok: true; text: string } | { ok: false; cut?: true }
 
 /** One AI request with web fetch limited to the official page's host; a paused turn is continued (at most DRAFT_MAX_CONTINUES times). */
 export async function askDraft(url: string, today: string): Promise<DraftAnswer> {
@@ -54,6 +55,7 @@ export async function askDraft(url: string, today: string): Promise<DraftAnswer>
     const client = new Anthropic({ apiKey: key, timeout: AI_TIMEOUT_MS, maxRetries: 0 })
     const messages: Anthropic.MessageParam[] = [{ role: 'user', content: draftPrompt(url, today) }]
     let text = ''
+    let whole = false
     for (let turn = 0; turn <= DRAFT_MAX_CONTINUES; turn++) {
       const message = await client.messages.create({
         model: STUDIO_MODEL,
@@ -62,9 +64,14 @@ export async function askDraft(url: string, today: string): Promise<DraftAnswer>
         messages,
       })
       text += message.content.map(block => (block.type === 'text' ? block.text : '')).join('')
-      if (message.stop_reason !== 'pause_turn') break
+      if (message.stop_reason === 'max_tokens') break
+      if (message.stop_reason !== 'pause_turn') {
+        whole = true
+        break
+      }
       messages.push({ role: 'assistant', content: message.content })
     }
+    if (!whole) return { ok: false, cut: true }
     if (text.trim() === '') return { ok: false }
     return { ok: true, text }
   } catch (error) {
