@@ -13,6 +13,7 @@ import {
   SCHOLARSHIP_FIELDS, SCHOLARSHIP_FUNDING, SCHOLARSHIP_KINDS, SCHOLARSHIP_LEVELS, SCHOLARSHIP_REGIONS,
 } from '@/lib/scholarships-rules'
 import { draftHost } from '@/lib/scholarships-parse'
+import { NEVER_SAY_HOW_MADE } from '@/lib/content-engine/packs/made-with-ai'
 // SC-5: the pure site and answer helpers live in lib/scholarships-parse.ts (safe in the browser); kept importable from here.
 export { draftHost, organisationDomain, parseDraft, sameOrganisation, sameSite, type DraftResult } from '@/lib/scholarships-parse'
 
@@ -30,6 +31,7 @@ export function draftPrompt(url: string, today: string): string {
     'Write ONE JSON object and nothing else, describing the scholarship for a directory for accounting and finance students.',
     'Rules: use ONLY what the official pages say; write every text in your own plain English words (never copy sentences);',
     'leave a field empty ("" or [] or null) when the pages do not say it; never guess dates, amounts or countries.',
+    NEVER_SAY_HOW_MADE,
     'Fields:',
     '{"title": string, "provider": string (who funds it), "kind": one of ' + JSON.stringify(SCHOLARSHIP_KINDS) + ',',
     ' "levels": array of ' + JSON.stringify(SCHOLARSHIP_LEVELS) + ', "fields": array of ' + JSON.stringify(SCHOLARSHIP_FIELDS) + ' ("any" when any subject),',

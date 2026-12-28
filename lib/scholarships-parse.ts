@@ -2,6 +2,7 @@
 // pasted AI answers — which host is the official site, which pages belong to
 // the same organisation, and turning an answer into a draft. No database, no
 // network, no AI client: safe in the admin screen's browser code.
+import { withoutMadeWithAi } from '@/lib/content-engine/packs/made-with-ai'
 import { inputFrom, isHttpsUrl, type ScholarshipInput } from '@/lib/scholarships-rules'
 
 /**
@@ -94,7 +95,9 @@ export function parseDraft(text: string, url: string): DraftResult {
   if (!host) return { ok: false, reason: 'not-official' }
   const raw = jsonIn(text)
   if (!raw || typeof raw !== 'object') return { ok: false, reason: 'no-json' }
-  const draft = inputFrom({ ...(raw as Record<string, unknown>), officialUrl: url })
+  // No text of a listing says how it was written: such a sentence is left out, the rest of the draft stays.
+  const said = Object.fromEntries(Object.entries(raw as Record<string, unknown>).map(([k, v]) => [k, typeof v === 'string' ? withoutMadeWithAi(v) : v]))
+  const draft = inputFrom({ ...said, officialUrl: url })
   // SC-5: a page of the same organisation (www2.daad.de for www.daad.de) is official too.
   const kept = draft.sources.filter(s => { const h = draftHost(s.url); return h !== null && (sameSite(h, host) || sameOrganisation(h, host)) })
   const dropped = draft.sources.length - kept.length

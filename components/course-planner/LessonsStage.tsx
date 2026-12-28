@@ -193,6 +193,8 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
     const got = await send(request('POST', body))
     if (got && got.ok) {
       setProblems([]); setWarnings([]); if (ends) setOutside(null); setReading(null)
+      // MW10: a lesson that is cancelled gives its note back to the box, also after a reload; an ID typed since then stays.
+      if (ends && view?.making?.note) { const note = view.making.note; setNote(id => (id.trim() === '' ? note : id)) }
       setMessage({ tone: 'success', text: done(got.body) })
     } else if (got) fail(lessonErrorOf(got.body))
     await load()

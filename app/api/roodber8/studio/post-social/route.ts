@@ -5,6 +5,7 @@ import { readSubjects } from '@/lib/subjects'
 import type { Subject } from '@/lib/subjects-rules'
 import { buildHashtags, socialQualificationName } from '@/lib/content-studio/social-tags'
 import { askForPost } from '@/lib/content-studio/social-caption'
+import { NEVER_SAY_HOW_MADE } from '@/lib/content-engine/packs/made-with-ai'
 
 /** As the Studio's other routes that ask the AI: longer than one request may take. */
 export const maxDuration = 300
@@ -76,6 +77,7 @@ STYLE RULES — follow these exactly:
 — No bold or formatting marks
 — Write in clean, natural prose — the kind a senior accountant or finance editor would write
 — Do not sound like AI generated content
+— ${NEVER_SAY_HOW_MADE}
 — Do not use phrases like "dive in", "delve into", "unlock", "game-changer", "crucial", "key takeaways"
 — Do not start with "In this article" or "This article"
 — Write as if a knowledgeable colleague is recommending an article to a peer
@@ -140,6 +142,7 @@ STYLE RULES — follow these exactly:
 — Do not mention how many questions are in the set
 — Write in clean, natural prose — the kind a senior accountant or finance editor would write
 — Do not sound like AI generated content
+— ${NEVER_SAY_HOW_MADE}
 — Do not use phrases like "dive in", "delve into", "unlock", "game-changer", "crucial"
 — Write as if a knowledgeable colleague is recommending a revision resource to a peer
 — Maximum 2 short paragraphs

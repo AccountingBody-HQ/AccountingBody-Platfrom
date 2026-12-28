@@ -126,7 +126,7 @@ export const QUALITY_WORDING = {
   moreFindings: (n: number) => `The review named ${n} more here; ${n === 1 ? 'it is' : 'they are'} not kept.`,
   places: (where: readonly string[]) => where.map(w => (w === 'course' ? 'the whole course' : w)).join(', '),
 
-  signHelp: 'The person who signs has read the course and its checks, and answers for it. The public page of the course says so. The sign-off keeps the name, the day and what the checks had found by then; a course that changes afterwards has to be signed again. Nothing is published by it.',
+  signHelp: 'The person who signs has read the course and its checks, and answers for it. The public page of the course says that a person read it and signed it off, and names nobody. The sign-off keeps the name, the day and what the checks had found by then; a course that changes afterwards has to be signed again. Nothing is published by it.',
   signOpen: 'It opens when every lesson is written and checked, every assessment is made and the review is of the course as it stands. Still open:',
   openLesson: (n: string, title: string) => `Lesson ${n}: ${title}`,
   openItem: (key: string, title: string) => `Assessment ${key}: ${title} (stage 5)`,
