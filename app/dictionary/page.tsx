@@ -234,7 +234,7 @@ export default async function DictionaryPage({
                       Why trust us?
                     </p>
                     <h2 className="font-display text-2xl text-white mb-3 leading-snug">
-                      Every definition written by a qualified accountant
+                      Every definition written or reviewed by a qualified accountant
                     </h2>
                     <p className="text-white/60 text-sm leading-relaxed">
                       {`The internet is full of accounting content written by people who have never sat an exam. Every term on ${platformName} is written or reviewed by a qualified accountant. We have been trusted by students since 2018.`}

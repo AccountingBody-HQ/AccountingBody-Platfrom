@@ -358,7 +358,7 @@ export default async function EticpaModulePage({ slug }: { slug: string }) {
                 <span className="eyebrow mb-3 block" style={{ color: GREEN }}>Study Notes</span>
                 <h2 className="section-title mb-4">{m.title} notes</h2>
                 <p className="text-slate-500 text-lg leading-relaxed">
-                  Free study notes for each topic of this module, written by qualified accountants.
+                  Free study notes for each topic of this module, written or reviewed by qualified accountants.
                 </p>
               </div>
               <div className="shrink-0 text-right">

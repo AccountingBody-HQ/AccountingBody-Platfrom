@@ -51,7 +51,7 @@ describe('PRIV-1 wording', () => {
   it('contact form: the box is unticked, its label unchanged, and the success line is exact', () => {
     const source = read('app/contact/ContactForm.tsx')
     expect(source).not.toContain('defaultChecked')
-    expect(source).toContain('Also subscribe me to the free weekly email — exam tips and study guides written by qualified accountants.')
+    expect(source).toContain('Also subscribe me to the free weekly email — exam tips and study guides written or reviewed by qualified accountants.')
     expect(source).toContain('Check your inbox to confirm your newsletter sign-up.')
   })
 
