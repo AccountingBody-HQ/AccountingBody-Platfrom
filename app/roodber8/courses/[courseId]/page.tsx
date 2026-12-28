@@ -913,7 +913,7 @@ export default function CourseEditorPage() {
                   {c.pass
                     ? <CheckCircle2 size={14} style={{ color: '#10b981' }} className="shrink-0" />
                     : <AlertTriangle size={14} style={{ color: '#f59e0b' }} className="shrink-0" />}
-                  <span style={{ color: c.pass ? '#64748b' : '#f59e0b' }}>{c.label}</span>
+                  <span style={{ color: c.pass ? '#94a3b8' : '#f59e0b' }}>{c.label}</span>
                 </div>
               ))}
             </div>

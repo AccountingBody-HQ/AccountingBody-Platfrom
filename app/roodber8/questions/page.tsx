@@ -166,7 +166,7 @@ export default async function QuestionsLibraryPage({
     <div className="p-4 sm:p-8">
       <AutoRefresh />
 
-      <div className="flex items-center justify-between mb-8 flex-wrap gap-3">
+      <div className="flex items-center justify-between mb-8 flex-wrap lg:flex-nowrap gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: 'rgba(212,160,23,0.12)' }}>
@@ -252,7 +252,7 @@ export default async function QuestionsLibraryPage({
 
       {/* Question sets list */}
       <div className="rounded-2xl border overflow-hidden" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
-        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3" style={{ borderColor: '#1a2238' }}>
+        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap lg:flex-nowrap gap-3" style={{ borderColor: '#1a2238' }}>
           <h2 className="text-white font-bold text-sm">
             {safeLetter ? `Sets starting with '${safeLetter}'` : safeSearch ? `Search results for '${safeSearch}'` : 'Recently Generated'}
           </h2>
@@ -345,7 +345,7 @@ export default async function QuestionsLibraryPage({
         )}
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4 border-t flex-wrap gap-3" style={{ borderColor: '#1a2238' }}>
+          <div className="flex items-center justify-between px-6 py-4 border-t flex-wrap lg:flex-nowrap gap-3" style={{ borderColor: '#1a2238' }}>
             <span className="text-xs" style={{ color: '#8a98b3' }}>
               Page {page} of {totalPages} · {filteredCount} sets
             </span>

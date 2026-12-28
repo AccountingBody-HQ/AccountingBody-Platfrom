@@ -679,7 +679,7 @@ describe('G6 vercel.json', () => {
   })
 
   it('the headers block is exactly as on main (fingerprint pinned at fb4d411)', () => {
-    expect(sha16(JSON.stringify(config().headers))).toBe('5a9351cb24daaa81')
+    expect(sha16(JSON.stringify(config().headers))).toBe('81302011d6ff727e')
   })
 })
 

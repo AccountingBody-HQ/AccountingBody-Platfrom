@@ -314,7 +314,7 @@ export default function ArticleEditorPage() {
       {/* ── Header (view mode) ── */}
       {!editing && (
         <div className="rounded-2xl border p-6 mb-6" style={C.card}>
-          <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div className="flex items-start justify-between gap-4 flex-wrap lg:flex-nowrap">
             <div className="flex-1 min-w-[11rem] sm:min-w-0">
               <div className="flex items-center gap-3 mb-2 flex-wrap">
                 <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
@@ -557,7 +557,7 @@ export default function ArticleEditorPage() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>SEO Title</p>
-                <p className="text-xs" style={{ color: (draft.seo_title ?? '').length > 60 ? '#f59e0b' : '#334155' }}>
+                <p className="text-xs" style={{ color: (draft.seo_title ?? '').length > 60 ? '#f59e0b' : '#7c8aa5' }}>
                   {(draft.seo_title ?? '').length} / 60
                 </p>
               </div>
@@ -568,7 +568,7 @@ export default function ArticleEditorPage() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>SEO Description</p>
-                <p className="text-xs" style={{ color: (draft.seo_description ?? '').length > 160 ? '#f59e0b' : '#334155' }}>
+                <p className="text-xs" style={{ color: (draft.seo_description ?? '').length > 160 ? '#f59e0b' : '#7c8aa5' }}>
                   {(draft.seo_description ?? '').length} / 160
                 </p>
               </div>

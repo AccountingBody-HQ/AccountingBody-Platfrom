@@ -567,7 +567,7 @@ export default function ImportArticlePage() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>SEO Title</p>
-                <p className="text-xs" style={{ color: metaSeoTitle.length > 60 ? '#f59e0b' : '#334155' }}>
+                <p className="text-xs" style={{ color: metaSeoTitle.length > 60 ? '#f59e0b' : '#7c8aa5' }}>
                   {metaSeoTitle.length} / 60
                 </p>
               </div>
@@ -581,7 +581,7 @@ export default function ImportArticlePage() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>SEO Description</p>
-                <p className="text-xs" style={{ color: metaSeoDesc.length > 160 ? '#f59e0b' : '#334155' }}>
+                <p className="text-xs" style={{ color: metaSeoDesc.length > 160 ? '#f59e0b' : '#7c8aa5' }}>
                   {metaSeoDesc.length} / 160
                 </p>
               </div>

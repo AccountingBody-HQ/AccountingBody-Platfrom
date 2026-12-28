@@ -854,7 +854,7 @@ export default function QuestionSetManagerPage() {
       {/* ── Set header ── */}
       {!editingMeta && (
         <div className="rounded-2xl border p-6 mb-6" style={C.card}>
-          <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div className="flex items-start justify-between gap-4 flex-wrap lg:flex-nowrap">
             <div className="flex-1 min-w-[11rem] sm:min-w-0">
               <div className="flex items-center gap-3 mb-2 flex-wrap">
                 <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"

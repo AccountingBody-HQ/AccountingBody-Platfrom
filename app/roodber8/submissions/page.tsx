@@ -100,7 +100,7 @@ export default async function SubmissionsPage({
       <AutoRefresh />
 
       {/* Header */}
-      <div className="flex items-start justify-between mb-8 flex-wrap gap-3">
+      <div className="flex items-start justify-between mb-8 flex-wrap lg:flex-nowrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Submissions</h1>
           <p className="text-sm" style={{ color: '#8a98b3' }}>
@@ -134,13 +134,13 @@ export default async function SubmissionsPage({
           </div>
           <select name="service" defaultValue={serviceType}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
-            style={{ background: '#111827', border: '1px solid #1f2937', color: serviceType ? '#ffffff' : '#475569' }}>
+            style={{ background: '#111827', border: '1px solid #1f2937', color: serviceType ? '#ffffff' : '#8a98b3' }}>
             <option value="">All services</option>
             {serviceTypes.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
           <select name="status" defaultValue={status}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
-            style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#475569' }}>
+            style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#8a98b3' }}>
             <option value="">All statuses</option>
             <option value="open">Open</option>
             <option value="in_progress">In Progress</option>
@@ -149,7 +149,7 @@ export default async function SubmissionsPage({
           </select>
           <select name="platform" defaultValue={platform}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
-            style={{ background: '#111827', border: '1px solid #1f2937', color: platform ? '#ffffff' : '#475569' }}>
+            style={{ background: '#111827', border: '1px solid #1f2937', color: platform ? '#ffffff' : '#8a98b3' }}>
             <option value="ab">AccountingBody</option>
             <option value="et">EthioTax</option>
           </select>

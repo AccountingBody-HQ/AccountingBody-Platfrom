@@ -252,8 +252,8 @@ describe('cookie page wording', () => {
 
   it('everything else stays: date, metadata (the PRIV-3 rows are checked below)', async () => {
     const ab = await render(false)
-    expect(ab).toContain('Last updated: November 2026')
-    expect(src).toContain("description: brandText(isEthioTax, 'How Accounting Body uses cookies and how to manage your preferences. Last updated November 2026.'),")
+    expect(ab).toContain('Last updated: December 2026')
+    expect(src).toContain("description: brandText(isEthioTax, 'How Accounting Body uses cookies and how to manage your preferences. Last updated December 2026.'),")
   })
 })
 

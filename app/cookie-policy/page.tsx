@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { isEthioTax } = await getRequestBrand()
   return {
     title: 'Cookie Policy',
-    description: brandText(isEthioTax, 'How Accounting Body uses cookies and how to manage your preferences. Last updated November 2026.'),
+    description: brandText(isEthioTax, 'How Accounting Body uses cookies and how to manage your preferences. Last updated December 2026.'),
     ...ownerCanonical('accountingbody', '/cookie-policy'),
   }
 }
@@ -48,6 +48,11 @@ const cookies: { category: string; bar: string; always: boolean; adsOnly?: boole
       { name: '_gid',     provider: 'Google Analytics', purpose: 'Tells visits apart for Google Analytics for one day (only if you accept).', duration: '24 hours' },
       { name: '_gat*',    provider: 'Google Analytics', purpose: 'Limits how often Google Analytics collects data (only if you accept).', duration: '1 minute' },
       { name: '_gcl_*',   provider: 'Google',           purpose: 'Measures whether a Google advert led to your visit (only if you accept).', duration: '90 days' },
+    ],
+  },
+  { category: 'Video player',  bar: OPTIONAL_BAR,  always: false,
+    items: [
+      { name: 'Set by YouTube', provider: 'YouTube (Google)', purpose: 'Only if you press play on a video. The player then loads from YouTube, which may keep data on this device to play the video and to protect its service. Until you press play, nothing is loaded from YouTube.', duration: 'Set by YouTube' },
     ],
   },
   { category: 'Advertising cookies',  bar: OPTIONAL_BAR,  always: false,  adsOnly: true,
@@ -86,7 +91,7 @@ export default async function CookiePolicyPage() {
         <div className="container-site relative z-10">
           <span className="eyebrow text-gold-400 mb-4 block">Legal</span>
           <h1 className="font-display text-white mb-3 leading-tight">Cookie Policy</h1>
-          <p className="text-white/70 text-sm">Last updated: November 2026</p>
+          <p className="text-white/70 text-sm">Last updated: December 2026</p>
         </div>
       </section>
 
