@@ -244,7 +244,7 @@ describe('MM1 part 3: what the question on the page rests on, and the Video make
     expect(PLANNER).not.toMatch(/\bmemo\(|useMemo\(\(\) => <LessonsStage/)
   })
   it('a change of length, level or date over a script made here re-arms the Video maker\'s question after its production copy was copied', () => {
-    expect(file('components/content-studio/VideoMaker.tsx')).toContain("if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); setProduction(null); return }")
+    expect(file('components/content-studio/VideoMaker.tsx')).toContain("if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); dropMade(); return }")
   })
 })
 

@@ -167,6 +167,22 @@ export function kitScript(output: ScriptOutput, series = ''): string {
 }
 
 /**
+ * The one file the video maker works from (A3, C3): the script in the kit's own shape, the voice, and every text of the
+ * upload pack, filled in here so that no person and no AI copies them. The maker adds the chapters, whose times it measures.
+ */
+export function makerFile(output: ScriptOutput, note: Pick<StudyNote, 'title' | 'slug' | 'category' | 'contentId'>, voice: VideoVoice, videoLength: VideoLength, subjects: readonly Subject[] = []): { name: string; text: string } {
+  const upright = videoLength === 'upright', stem = fileStemOf(output.title).slice(0, 74).replace(/-+$/, '') + (upright ? '-short' : '')
+  const kit = JSON.parse(kitScript(output, seriesOf(note.category, subjects))) as Record<string, unknown>
+  const pack = {
+    description: output.script.description,
+    tags: output.script.tags,
+    youtube: { read: `Read the free study note: ${taggedLink(note, 'youtube')}`, honest: HONEST_LINE.video },
+    ...(upright ? {} : { podcast: { read: `Read the free study note: ${taggedLink(note, 'podcast')}`, honest: HONEST_LINE.podcast } }),
+  }
+  return { name: `${stem}.json`, text: JSON.stringify({ ...kit, fileStem: stem, ...(upright ? { format: 'short' } : {}), voice, madeFrom: note.contentId, pack }, null, 1) }
+}
+
+/**
  * The production prompt (MV-1b, D428): the reference method, in the brand. The
  * render chat sets up the tested kit (carried word for word, fingerprint
  * checked), writes the checked script, records the voice, draws each scene by

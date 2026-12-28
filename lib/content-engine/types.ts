@@ -221,7 +221,7 @@ export interface Brief {
   /** question-explainer only. */
   question?: BriefQuestion
   /** lesson-script only (MV-1): the length of the video and episode. */
-  videoLength?: 'short' | 'standard' | 'deep'
+  videoLength?: 'short' | 'standard' | 'deep' | 'upright'
   /** course-design only (the course system, A2): how many lessons and chapters the course has. */
   courseSize?: 'short' | 'standard' | 'long'
   /** course-lesson only (A2), and always with it: this lesson's place in its course. */

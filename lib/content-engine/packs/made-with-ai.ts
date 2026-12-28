@@ -9,7 +9,8 @@ const DID = '(?:wrote|made|produced|created|generated|drafted|prepared|composed)
 const DO = '(?:write|make|produce|create|generate|draft|prepare|compose)'
 /** What the platform publishes. A "set of accounts" is a client's. */
 const OWN = '(?:courses?|lessons?|notes?|articles?|guides?|pages?|sites?|website|platform|videos?|scripts?|posts?|sets?(?!\\s+of\\b)|questions?|answers?|explanations?|content|texts?|materials?|summar(?:y|ies)|episodes?|podcasts?|listings?|captions?|quiz(?:zes)?|chapters?)'
-const HELP = '(?:with|by|using|through)\\b[^.!?]{0,20}\\b'
+/** "by people who teach AI", "by a team that uses AI" say who; "by our team with AI" says how. */
+const HELP = '(?:with|by|using|through)\\b(?:(?!\\b(?:who|that)\\b)[^.!?]){0,20}\\b'
 /** "In this question the invoices are checked by AI" is said of the invoices. */
 const NOT_IN = '(?<!\\b(?:in|on|for|from|of|to|under)\\s)'
 /** Where a sentence starts: also after the mark or the number of a list. */
@@ -18,7 +19,7 @@ const MADE_BY = `AI[- ](?:generated|written|made|assisted|produced|created)`
 /** What may stand between the thing and the verb; "this question SHOWS invoices THAT were created by AI" speaks of the invoices. */
 const BETWEEN = '(?:(?!\\b(?:that|which|whose|where|shows?|says?|asks?|explains?|describes?|about)\\b)[^.!?]){0,30}'
 /** "written FOR firms working with AI" says for whom, not how; "written for you with AI", "written on our platform by AI" say how. */
-const GAP = '(?:(?!\\b(?:for(?!\\s+(?:you|everyone)\\b)|about|on(?!\\s+(?:our|this)\\b)|to)\\b)[^.!?]){0,25}'
+const GAP = '(?:(?!\\b(?:for(?!\\s+you\\b)|about|on(?!\\s+(?:our|this)\\b)|to)\\b)[^.!?]){0,25}'
 const PATTERNS: readonly RegExp[] = [
   // "This lesson was written with (the help of) AI", "Our notes are checked by AI"
   new RegExp(`${NOT_IN}\\b(?:this|our)\\s+(?:\\w+\\s+){0,2}${OWN}\\b${BETWEEN}\\b(?:is|are|was|were|been)\\s+(?:\\w+\\s+){0,2}${ANY}\\b${GAP}\\b${HELP}${AI}(?![\\w])`, 'i'),

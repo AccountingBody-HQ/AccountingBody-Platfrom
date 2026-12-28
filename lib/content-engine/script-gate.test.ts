@@ -36,7 +36,7 @@ describe('lesson script brief', () => {
     const noSource = { ...LESSON_SCRIPT_BRIEF }
     delete noSource.source
     expect(validateBrief(noSource).findings.map(f => f.path)).toEqual(['brief.source'])
-    expect(validateBrief({ ...LESSON_SCRIPT_BRIEF, videoLength: 'long' }).findings.map(f => f.message)).toEqual(['The video length must be short, standard or deep.'])
+    expect(validateBrief({ ...LESSON_SCRIPT_BRIEF, videoLength: 'long' }).findings.map(f => f.message)).toEqual(['The video length must be short, standard, deep or upright.'])
     expect(validateBrief({ ...STUDY_NOTE_BRIEF, videoLength: 'short' }).findings.map(f => f.message)).toEqual(['Only a lesson script takes a video length.'])
   })
 
@@ -200,4 +200,39 @@ describe('lesson script gate', () => {
     expect(checks(changed(o => { o.script.scenes[0].narration[0] += ' It suits ACCA students.' })).errors[0]).toMatch(/^body\.names: .*names "ACCA"/)
     expect(checks(changed(o => { o.script.scenes[1].elements[0].text = 'See /study/accruals for more' })).errors[0]).toMatch(/^links\.internal: /)
   })
+})
+
+describe('a short for phones (C3)', () => {
+  const UP = mustCompile({ ...LESSON_SCRIPT_BRIEF, videoLength: 'upright' })
+  const scene = (id: number, purpose: string, layout: string, heading: string, elements: [number, string, string][], narration: string[]) =>
+    ({ id, purpose, layout, kicker: 'Accruals', heading, subheading: '', elements: elements.map(([cue, title, text]) => ({ cue, type: 'card', title, text })), narration })
+  const short = (change: (o: ScriptOutput) => void = () => {}): ScriptOutput => changed(o => {
+    o.script.scenes = [
+      scene(1, 'title', 'title_card', 'No invoice yet. Is it a cost?', [], ['The power is used, but no bill has come.', 'Is it a cost this month?']),
+      scene(2, 'concept', 'card_grid', 'Yes. This month.', [[1, 'Used in December', 'So it is a December cost'], [2, 'The bill comes later', 'That changes nothing']], ['Yes, it is.', 'You used the power in December, so December bears the cost.', 'The date on the bill changes nothing.']),
+      scene(3, 'example', 'worked_example', 'What you book', [[1, 'Estimate', '£2,317']], ['So you estimate it and book it.', 'Two thousand three hundred and seventeen pounds, as an accrual.', 'Profit is right, with or without the bill.']),
+    ] as unknown as ScriptOutput['script']['scenes']
+    o.script.description = 'The power is used in December and the bill comes in January. This short shows in under a minute why the cost belongs to December, how an accrual puts it there, and what happens to profit when somebody waits for the invoice.'
+    change(o)
+  }, UP)
+  it('has its own prompt: a hook, one idea, sixty seconds; no welcome, no recap, no quick check of a lesson', () => {
+    expect(UP.text).toContain('3 to 5 scenes, at most sixty seconds with its end card. The narration has 50 to 100 words in total')
+    for (const has of ['This is a SHORT for phones', 'Scene 1 is the hook', 'at most 12 words', 'At most 4 elements in a scene', '<30 to 120 words of plain sentences']) expect([has, UP.text.includes(has)]).toEqual([has, true])
+    for (const not of ['a brief welcome', 'Just before the recap', "Give every scene a teacher's shape", 'episode title', 'a full natural sentence around it']) expect([not, UP.text.includes(not), SCRIPT.text.includes(not)]).toEqual([not, false, true])
+    // The rules of the voice are the same for every length.
+    for (const same of ['Speak in short beats', 'Write abbreviations in capitals', 'Say figures the way a person would']) expect(UP.text).toContain(same)
+  })
+  it('a good one passes with no word about a lesson, also without an example', () => {
+    expect(checks(short(), UP)).toEqual({ errors: [], warnings: [] })
+    expect(checks(short(o => { o.script.scenes[2].purpose = 'concept' }), UP)).toEqual({ errors: [], warnings: [] })
+  })
+  it('refuses a slow hook, parts beside the hook, a full screen, a recap and a script longer than a minute', () => {
+    expect(checks(short(o => { o.script.scenes[0].narration[0] = 'In this short we are going to look at the question of whether a cost counts.' }), UP).errors).toEqual(['script.narration: The first line has 16 words; the hook of a short has at most 12.'])
+    expect(checks(short(o => { o.script.scenes[0].elements = [{ cue: 1, type: 'card', title: 'A', text: 'B' }] as never }), UP).errors).toEqual(['script.screen: The hook of a short has no elements: its heading stands alone.'])
+    expect(checks(short(o => { const s = o.script.scenes[1]; s.elements = [1, 2, 3, 4, 5].map(cue => ({ cue, type: 'card', title: 'A', text: 'B' })) as never; s.narration = ['One is here.', 'Two is here now.', 'Three is here now.', 'Four is here now.', 'Five is here now.', 'Six is here now.'] }), UP).errors).toEqual(['script.screen: Scene 2: has 5 elements; at most 4 fit on screen.'])
+    expect(checks(short(o => { o.script.scenes[2].purpose = 'recap' }), UP).errors).toEqual(['script.scenes: Scene 3: a short has no recap.'])
+    expect(checks(short(o => { o.script.scenes[2].narration = Array.from({ length: 12 }, () => 'You book the cost now, and you reverse it when the bill comes.') }), UP).errors.join()).toContain('far outside the 50 to 100 words')
+    expect(checks(short(o => { o.script.description = 'Too short.' }), UP).warnings).toEqual(['script.upload: The description has 2 words; it should have 30 to 120.'])
+  })
+  it('a lesson is judged as before', () => { expect(checks(changed(o => { o.script.scenes[0].narration[0] = 'Welcome to Accounting Body, where today we look at what an accrual is and why.' })).errors).toEqual([]) })
 })

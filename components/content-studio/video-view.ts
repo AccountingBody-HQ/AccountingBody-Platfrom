@@ -2,7 +2,7 @@
 // for the production prompt button. No visible text lives here (WORDING).
 import type { LevelId, NoteInfo } from './view'
 
-export type VideoLengthId = 'short' | 'standard' | 'deep'
+export type VideoLengthId = 'short' | 'standard' | 'deep' | 'upright'
 export type VoiceId = 'bf_emma' | 'bm_george' | 'af_heart'
 export interface VideoChoices { noteId: string; level: LevelId; videoLength: VideoLengthId; validAsAt?: string }
 export type VideoAnswer = { door: 'copy' | 'generate'; answer: string }
@@ -23,6 +23,7 @@ export const videoBodies = {
   prompt: (c: VideoChoices) => ({ mode: 'video', ...c }),
   check: (c: VideoChoices, a: VideoAnswer) => ({ mode: 'video', ...c, door: a.door, answer: a.answer }),
   generate: (c: VideoChoices) => ({ kind: 'video', ...c }),
+  maker: (c: VideoChoices, voice: VoiceId, a: VideoAnswer) => ({ mode: 'maker', ...c, voice, answer: a.answer }),
   production: (c: VideoChoices, voice: VoiceId, a: VideoAnswer) => ({ mode: 'production', ...c, voice, answer: a.answer }),
 }
 
