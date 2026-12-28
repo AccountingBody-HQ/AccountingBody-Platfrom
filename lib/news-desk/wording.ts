@@ -1,8 +1,10 @@
-// Every sentence of the News desk (release D1c): its server's answers and its screen. Each says what happened, what was not
+// Every sentence of the News desk (releases D1c, ND2): its server's answers and its screen. Each says what happened, what was not
 // done and what to do next. The desk is seen by a signed-in admin only.
 const SAME = ' Nothing was changed.'
 export const DESK_WORDING = {
-  somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
+  somethingWrong: 'Something went wrong on the server. Open the item again to see how it stands, then try once more.',
+  lost: 'The connection broke before the answer came. If you were saving, the change may be there: open the item again before you press once more.',
+  lostPaid: 'The connection broke, or the AI took too long. The request may have been charged for, and its answer did not arrive. Nothing was saved.',
   title: 'News desk',
   intro: 'Write a news item from official sources, have its facts checked, sign it and publish it on the News pages. Nothing asks the platform’s AI by itself: each button that does shows its most first.',
   // ── 1. The item ──
@@ -19,12 +21,13 @@ export const DESK_WORDING = {
   badAddress: (n: number) => `Source ${n} needs its full address, beginning with https://`,
   // ── 2. The text ──
   textTitle: '2. The text',
-  makePrompt: 'Show the prompt', promptHelp: 'Copy it into an AI of your own; that costs nothing on this platform. Then paste its whole answer below.',
+  makePrompt: 'Show the prompt', promptBox: 'The prompt', needsEvent: 'Say first what happened, or fill in a source.', oldPrompt: 'This prompt is more than seven days old. Show it again and use the new one.' + SAME, promptHelp: 'Copy it into an AI of your own; that costs nothing on this platform. Then paste its whole answer below.',
   copy: 'Copy the prompt', copied: 'Copied.', copyFailed: 'It could not be copied. Select the text and copy it by hand.',
   generate: 'Generate here', generateCost: (most: string) => `“Generate here” asks the platform’s AI once and costs up to ${most}.`,
   answer: 'The AI’s whole answer', check: 'Check the answer', pasteFirst: 'Paste the AI’s whole answer first.',
-  refused: 'The text is not ready. What must change:', shown: 'Look at these before you save:', ready: 'The text passed its checks.',
-  save: 'Save as a draft', saved: 'Saved as a draft. Next, have its facts checked.', taken: 'An item with this title’s address is there already. Give this one another title.',
+  refused: 'The text is not ready. What must change:', shown: 'For you to look at in the text:', ready: 'The text passed its checks.',
+  save: 'Save as a draft', saved: 'Saved as a draft. Next, have its facts checked.', taken: 'An item with this title’s address is there already; a withdrawn item keeps its address too. Give this one another title.',
+  badTitle: 'The title makes no address for the page: it needs at least three Latin letters or figures, and it cannot be “Corrections”.',
   aiNoKey: 'The platform’s AI is not set up here: its key is missing. Nothing was asked and nothing was spent.', aiFailed: 'The AI gave no answer that could be used, or did not answer in time. The provider may still have charged for the request. Nothing was saved.',
   aiCut: 'The AI ran out of room before the end of its answer. The request was paid for. What it wrote stands in the box; it is not whole.',
   replaceAnswer: 'The answer in the box is replaced by the new one. Go on?',
@@ -34,27 +37,34 @@ export const DESK_WORDING = {
   checkedYes: 'facts checked', checkedNo: 'facts not checked for this text',
   notFound: 'That item is not there.' + SAME, changed: 'This item changed after you opened it. Open it again.' + SAME,
   // ── 3. Its words ──
-  editTitle: 'Its words', editHelp: 'Change a sentence here. The whole item goes through its checks again, and its facts must then be checked again.',
-  editTitleOf: 'Title', editSummary: 'Summary', editSave: 'Save the changes', edited: 'The changes are saved.', nothingNew: 'Nothing was changed: the words are the same.',
+  editTitle: 'Its words', editHelp: 'Change a sentence here, or empty its box to take it out; empty a table’s caption to take the table out. The whole item goes through its checks again, and its facts must then be checked again.',
+  part: { text: '', heading: ' (a heading)', term: ' (the word explained)', caption: ' (a table’s caption)', cell: ' (in the table)' }, saveFirst: 'You changed some words: save them first.',
+  stale: 'The rules for a news item changed after this one was written, so its words and its check can no longer be handled here. It can be withdrawn, or deleted while it is a draft.' + SAME,
+  editTitleOf: 'Title', editSummary: 'Summary', editSave: 'Save the changes', edited: 'The changes are saved.', nothingNew: 'The words are the same as those that are kept, so there is nothing to save.',
   // ── 4. The facts ──
-  factsTitle: '3. The facts', factsHelp: 'A second AI reads every sentence against the passages it cites. You read what it found.',
+  factsTitle: '3. The facts', factsHelp: 'An AI reads the title, the summary and every sentence with a source against the passages of the sources. Use another one than the AI that wrote the text. You read what it found.',
   factsPrompt: 'Show the check’s prompt', factsGenerate: 'Check the facts here', factsCost: (most: string) => `“Check the facts here” asks the checking AI once and costs up to ${most}.`,
-  factsAnswer: 'The checking AI’s whole answer', factsSave: 'Read the check', factsRefused: 'The check could not be read. Nothing was kept. What is wrong with it:', factsSaved: 'The check is kept.',
+  factsAnswer: 'The checking AI’s whole answer', factsSave: 'Read the check', factsRefused: 'The check could not be used. Nothing was kept. What is wrong with it:', headLeftOut: (at: string) => `It says nothing of the title or of a sentence of the summary (${at}). Each of them must be judged.`,
+  factsFirst: 'Show the check’s prompt first: it is made from the words you propose, and its cost is said there.', needsAnswer: 'Paste the checking AI’s whole answer first.', factsSaved: 'The check is kept.',
   factsCounts: (yes: number, no: number, open: number) => `${yes} sentences borne out by their sources, ${no} not borne out, ${open} for you to look at.`,
-  factsBad: 'Not borne out: change or take out each of these before the item can be published.', factsLook: 'For you to look at:', factsOld: 'The text changed after this check. Have the facts checked again.',
-  why: { 'not-supported': 'the source does not say it', 'calculation-wrong': 'the sum is wrong', 'no-source': 'it cites no source', missed: 'the check left it out', 'no-fact': 'the check saw no fact in it', calculation: 'only its sum was checked' },
+  factsUnread: (n: number) => (n === 1 ? 'The check did not speak of one sentence that cites no source. Read it yourself.' : `The check did not speak of ${n} sentences that cite no source. Read them yourself.`),
+  factsBad: 'Not borne out by the sources: change each of these, or take it out.', factsLook: 'For you to look at:', factsOld: 'The text changed after this check. Have the facts checked again.',
+  why: { elsewhere: 'a source says it, but not the one it cites', 'not-supported': 'the source does not say it', 'calculation-wrong': 'the sum is wrong', 'no-source': 'it cites no source', missed: 'the check left it out', 'no-fact': 'the check saw no fact in it', calculation: 'only its sum was checked' },
   proposedHelp: 'These are the words you propose. Have them checked before they go on the site: the check is of the new text, and is kept with the correction.', proposedRead: 'Read this check', proposedGood: 'The check found nothing wrong in the new words. You can publish the correction.',
   // ── 5. Publish ──
   publishTitle: '4. Sign and publish', signer: 'Your name (kept with the item, never shown)', interest: 'Do you, or the company, hold an interest in this story (for example shares of a company in it)?',
   interestNone: 'No interest', interestHeld: 'Yes: this is shown under the item', interestText: 'The interest, in one sentence',
   publish: 'Publish the item', publishAsk: (name: string) => `Publish this item as ${name}? You confirm that you have read the item and its check, that each person named in it is needed, and that you answer for it.`, notYet: 'Not yet',
-  published: 'The item is on the site.', needsCheck: 'Its facts must be checked for this text first.' + SAME, needsMending: 'The check found sentences their sources do not bear out. Mend them first.' + SAME,
+  published: 'The item is on the site.', needsCheck: 'Its facts must be checked for this text first.' + SAME, otherCheck: 'This text was checked again after you opened the item. Open it again and read that check before you sign.' + SAME, whyPublish: 'To publish: a good check of the saved words, your name, and what is said of an interest.', needsMending: 'The check found sentences their sources do not bear out. Mend them first.' + SAME,
   needsName: 'Give your name.' + SAME, needsInterest: 'Say whether an interest is held.' + SAME,
   // ── 6. After ──
-  afterTitle: 'It is on the site', afterHelp: 'To correct it: change its words here, have the new words checked below, and say what was wrong. The correction is shown with the item and stays.',
+  afterTitle: 'It is on the site', afterHelp: 'To correct it: change its words here, have the new words checked below, and say what was wrong. Empty a box to take its words out. The correction is shown with the item and stays. An item keeps its sources, the day it happened and the persons’ roles as they are: when one of those is wrong, withdraw the item and write a new one under another title.',
+  whyCorrect: 'To publish the correction: change the words, have the new words checked below, and let that check find nothing wrong.', reasonOrDay: 'The correction was not taken: say what was wrong in 10 to 500 characters. If you did, midnight passed while you pressed: press again.' + SAME,
+  declareTitle: 'The interest it declares', declareHelp: 'This is shown under the item. To change it, say below what is right, and above why it changes and who you are. The change is shown as a correction.', declareNow: (text: string) => `Now: ${text}`, declare: 'Publish the changed interest', declareAsk: 'Publish this change? It is shown as a correction, with today’s date, and cannot be taken away.', declared: 'The changed interest is on the site.', declareAlone: 'You changed some words above: publish or undo that correction first.', sameInterest: 'That is what the item says already.' + SAME,
   reason: 'What was wrong, for the readers', needsReason: 'Say what was wrong, in a sentence of 10 to 500 characters.' + SAME, correct: 'Publish the correction', correctAsk: 'Publish this correction? It is shown above the item, with today’s date, and cannot be taken away.', corrected: 'The correction is on the site.',
-  withdraw: 'Withdraw the item', withdrawAsk: 'Withdraw this item? Its text goes from the site; its title and your reason stay at its address.', withdrawn: 'The item was withdrawn. Its title and the reason stay.',
-  remove: 'Delete the draft', removeAsk: 'Delete this draft for good? Its text, its sources and its check go with it.', removed: 'The draft was deleted.', keep: 'Keep it',
+  withdraw: 'Withdraw the item', withdrawAsk: 'Withdraw this item? Its text goes from the site; its title and your reason stay at its address.', withdrawAskWords: 'Withdraw this item? Its text goes from the site; its title and your reason stay at its address. The words you changed in the boxes are lost.', withdrawn: 'The item was withdrawn. Its title and the reason stay.',
+  remove: 'Delete the draft', removeAsk: 'Delete this draft? Its text, its sources and its check go with it, and it cannot be brought back here.', removed: 'The draft was deleted.', keep: 'Keep it',
   fullList: 'This item has fifty corrections, the most it can hold. It can only be withdrawn.' + SAME,
+  late: 'The change is kept, but the pages could not be renewed at once: the site shows it within the hour.',
   refusedByRule: 'This change is not allowed: a published item changes only with a checked and signed correction, and a withdrawn one not at all.' + SAME,
 } as const

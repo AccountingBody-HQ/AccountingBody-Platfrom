@@ -1,5 +1,5 @@
 // /news/corrections — the public list of corrections (release D1b; Accounting Body only): every change made to a published
-// item, the newest first. It exists from the first item on, also when that item was withdrawn. No device storage, no personal data.
+// item, the newest first. It exists from the first item on, also when that item was withdrawn. No device storage, nothing of a visitor is read.
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -12,7 +12,10 @@ import { NEWS_WORDING as W } from '@/lib/news-wording'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = { title: `${W.correctionsTitle} | ${W.hub}`, description: W.correctionsIntro, ...ownerCanonical('accountingbody', NEWS_CORRECTIONS) }
+/** Nothing of this section on EthioTax, where the page answers "not found". */
+export async function generateMetadata(): Promise<Metadata> {
+  return (await getRequestBrand()).isEthioTax ? {} : { title: `${W.correctionsTitle} | ${W.hub}`, description: W.correctionsIntro, ...ownerCanonical('accountingbody', NEWS_CORRECTIONS) }
+}
 
 export default async function NewsCorrectionsPage() {
   if ((await getRequestBrand()).isEthioTax) notFound()

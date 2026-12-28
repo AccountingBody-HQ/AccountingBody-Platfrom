@@ -1,7 +1,7 @@
 // /news — News and analysis (releases D1b, D1c; Accounting Body only). While nothing was ever published the section does not
 // exist: the page answers "not found". When every item was withdrawn it says that nothing stands here, because those items
-// lead to it; nothing else does. A failed read is an error page, never "not found". No device storage,
-// no personal data.
+// and the list of corrections lead to it. A failed read is an error page, never "not found". No device storage,
+// nothing of a visitor is read.
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -16,7 +16,10 @@ import { breadcrumbSchema, webPageSchema } from '@/lib/structured-data'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = { title: W.hub, description: W.intro, ...ownerCanonical('accountingbody', NEWS_HUB) }
+/** Nothing of this section on EthioTax, where the page answers "not found". */
+export async function generateMetadata(): Promise<Metadata> {
+  return (await getRequestBrand()).isEthioTax ? {} : { title: W.hub, description: W.intro, ...ownerCanonical('accountingbody', NEWS_HUB) }
+}
 
 export default async function NewsPage() {
   if ((await getRequestBrand()).isEthioTax) notFound()

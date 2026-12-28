@@ -1,4 +1,4 @@
-// Rules for the News desk's screen source (release D1c), the same as the Course Planner's: every visible text comes from
+// Rules for the News desk's screen source (releases D1c, ND2), the same as the Course Planner's: every visible text comes from
 // the desk's wording, nothing is kept on the device, and the server is called only through adminFetch.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -52,9 +52,11 @@ describe('the News desk\'s screen source', () => {
   it('asks the AI only from a press: the three calls stand in the two handlers of their buttons, each beside its cost', () => {
     for (const action of ['generate', 'facts-generate', 'proposed-generate']) expect([action, SCREEN.split(`action: '${action}'`).length - 1]).toEqual([action, 1])
     expect(SCREEN).toContain('{W.generateCost(prompt.cost)}')
-    expect(SCREEN).toContain('{W.factsCost(item.factsCost)}')
-    // The only thing the page does by itself is to read the list.
-    expect((SCREEN.match(/useEffect\(/g) ?? []).length).toBe(2)
+    expect(SCREEN).toContain('{W.factsCost(checkCost)}')
+    // The price of a check stands before its button, and for proposed words it is that of their own prompt.
+    expect(SCREEN.indexOf('{W.factsCost(checkCost)}')).toBeLessThan(SCREEN.indexOf('{W.factsGenerate}</button>')); expect(SCREEN).toContain("const checkCost = ahead ? factsPrompt?.cost ?? '' : item?.factsCost ?? ''")
+    // The only thing the page does by itself is to read the list; the two others move the focus.
+    expect((SCREEN.match(/useEffect\(/g) ?? []).length).toBe(3)
     expect(SCREEN).toContain('useEffect(() => { void loadList() }, [loadList])')
   })
   it('renders its first view: one top heading, the tool row with this tool marked, the list, and nothing of an item', () => {

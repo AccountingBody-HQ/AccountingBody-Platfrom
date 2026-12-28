@@ -101,6 +101,66 @@ describe('quotations', () => {
   })
 })
 
+describe('after the first reading of the desk (ND2)', () => {
+  const none = (check: string, c = C) => (s: string) => expect([s, of(check, s, c)]).toEqual([s, ''])
+  it('a value in the accounts, a company\'s own duty (still shown as a trade) and a payment to holders are no advice', () => {
+    none('news.advice')('The inventory was overvalued by £4.2 million [s1].'); none('news.advice')('Shareholders should receive the payment on 14 April 2027 [s1].')
+    expect(of('news.advice', 'The company must sell its shares in the subsidiary by 14 April 2027 [s1].')).toBe('warning')
+  })
+  it.each(['The shares are undervalued by 20%.', 'The group is overvalued.', 'Shares in the property group are undervalued.', 'Shareholders should be wary.', 'Investors must sell their shares.', 'The company must sell its stake, and you should sell your shares.', 'The share price has further to rise.', 'Anyone who sells now will regret it.', 'The dividend alone makes this a share to own.'])('is still, or is now, advice: %s', s => { expect(of('news.advice', s)).toBe('error') })
+  it('a new penalty for an offence accuses nobody, in the title too; a penalty that was paid does', () => {
+    expect(after(o => { o.title = 'HMRC sets out new penalties for tax fraud' }).some(x => x.startsWith('error news.fairness'))).toBe(false)
+    expect(after(o => { o.title = 'The group paid penalties for tax fraud' }).some(x => x.startsWith('error news.fairness'))).toBe(true)
+  })
+  it('a misstatement is a word of the accounts: shown, never refused by itself', () => {
+    const t = after(o => { o.title = 'Company corrects a misstatement in its 2025 accounts' }); expect([t.some(x => x.startsWith('error news.fairness')), t.some(x => x.startsWith('warning news.fairness'))]).toEqual([false, true])
+  })
+  it('a denial is shown; a source that only denies bears out no charge', () => {
+    expect(of('news.fairness', 'The group said it had not breached its covenants [s1].')).toBe('warning'); expect(of('news.fairness', 'The group not only misled the market but paid for it [s1].')).toBe('error')
+    const cleared = withPassage('The authority found no fraud at the group.'), found = withPassage('The authority found fraud at the group.')
+    expect(of('news.fairness', 'The authority found that the group committed fraud [s1].', cleared)).toBe('error'); expect(of('news.fairness', 'The authority found that the group committed fraud [s1].', found)).toBe('warning'); expect(of('news.fairness', 'The authority found no fraud [s1].', cleared)).toBe('warning')
+    // The "not" of another part of the sentence denies nothing.
+    expect(of('news.fairness', 'It did not reply, and it misled the market [s1].')).toBe('error')
+  })
+  it.each(['The finance director invented the stock figures [s1].', 'The group hid the loss from its auditors [s1].', 'The invoices were fabricated [s1].'])('has the words it lacked: %s', s => { expect(of('news.fairness', s)).toBe('error') })
+  it('what a board knew is shown beside a source too', () => { expect(of('news.fairness', 'The board knew that the stock did not exist [s1].')).toBe('warning') })
+  it('a weekday with its date in brackets and the month after an event stand; a working week is shown', () => {
+    none('news.dates')('The vote was held on Thursday (3 December 2026).'); none('news.dates')('Payment falls due in the next month after the invoice.')
+    expect(of('news.dates', 'The market is open from Monday to Friday.')).toBe('warning'); expect(of('news.dates', 'It reported the loss the other day.')).toBe('error'); expect(of('news.dates', 'The company has just announced a second loss.')).toBe('warning')
+  })
+  it('a day that no source gives is shown, in every form a source may write it', () => {
+    expect(of('news.dates', 'The board met on 5 November 2026 [s1].')).toBe('warning')
+    for (const day of ['5 November 2026', 'November 5, 2026', '2026-11-05', '05/11/2026', '4 and 5 November 2026']) expect([day, of('news.dates', 'The board met on 5 November 2026 [s1].', withPassage(`The board met: ${day}.`))]).toEqual([day, ''])
+    expect(after(o => { o.summary = `${o.summary.slice(0, 100)} It was told on 4 December 2026.` }).some(x => x.startsWith('warning news.dates: The day 4 December'))).toBe(true)
+  })
+  it('a figure of the title or the summary is held to the sources too', () => {
+    expect(after(o => { o.title = 'Harrow Lane Stores corrects its half-year stock figure by £4.9 million' }).some(x => x.startsWith('warning news.figures: The figure 4,900,000'))).toBe(true)
+  })
+  const holt = (text: string, role = 'finance director') => after(o => { para(o, 0, 1).text = para(o, 0, 1).text.replace('The finance director, Mara Holt, said the group', text); o.news.personsNamed = [{ name: 'Mara Holt', role }] }).filter(x => x.includes(' news.persons: ') && x.includes('Mara Holt'))
+  it('a role may stand in the sentence before, and "chief executive officer" is "chief executive"', () => {
+    const before = holt('The finance director resigned. Mara Holt had said the group'); expect([before.length, before[0].startsWith('warning'), before[0].includes('only in the sentence before')]).toEqual([1, true, true])
+    expect(holt('The finance director resigned. Goods were counted again. Mara Holt had said the group')[0]).toContain('error news.persons: Mara Holt is named without the role')
+    expect(holt('The chief executive, Mara Holt, said the group', 'chief executive officer').some(x => x.startsWith('error'))).toBe(false); expect(holt('The chief operating officer, Mara Holt, said the group', 'chief executive officer').some(x => x.startsWith('error'))).toBe(true)
+  })
+  it('a person who stands only in the summary is named in the item', () => {
+    const list = after(o => { para(o, 0, 1).text = para(o, 0, 1).text.replace('The finance director, Mara Holt,', 'The finance director'); o.summary = 'The finance director, Mara Holt, corrected the half-year report: goods on the road were counted twice, and the profit falls by the same sum.' }); expect(list.some(x => x.startsWith('error news.persons'))).toBe(false)
+  })
+  it('a name with an accent, and one who left, are seen', () => {
+    for (const s of ['Zo\u00eb M\u00fcller resigned in May [s1].', '\u00c9lodie Brook said nothing [s1].', 'Ada Brook left after the loss was found [s1].', 'Ada Brook was dismissed [s1].']) expect([s, of('news.persons', s, C, 0)]).toEqual([s, 'warning'])
+    expect(of('news.persons', 'Harrow Lane left the index [s1].', C, 0)).toBe(''); expect(of('news.persons', 'The Group Finance left nothing out [s1].', C, 0)).toBe('')
+  })
+  it('the health and the family life of a named person stay out', () => {
+    expect(holt('Mara Holt, the finance director, was on sick leave and said the group')[0]).toContain('error news.persons: "sick leave" is said beside Mara Holt'); expect(of('news.persons', 'The rules on sick leave change for every employer [s1].')).toBe('')
+    expect(C.text).toContain('Never write of a named person\'s health or family life')
+  })
+  it('a word put right in brackets leaves a quotation true; words left out in front of it, or a join of two sentences, are shown', () => {
+    const c = compiled(b => { b.sources!.push({ id: 's3', title: 'Note', publisher: 'The Exchange', readOn: '2026-12-04', passage: 'It would be wrong to say that the accounts are complete at this point. The loss was a surprise to all of us. The recovery was expected by nobody else.' }); b.news!.kinds.push('official') })
+    const cite = (text: string) => after(o => { para(o, 1).text += ` ${text}`; o.news.sourcesCited.push('s3'); o.news.sections[2].blocks.push({ type: 'paragraph', text: '[s3] The rule on counting.' }) }, c).filter(x => x.includes('news.quotes'))
+    expect(cite('It said "the accounts are complete at this point" [s3].')[0]).toContain('may turn its meaning round'); expect(cite('It said "The loss was \u2026 expected by nobody else" [s3].')[0]).toContain('joins words of more than one sentence')
+    expect(cite('It said "The loss was a surprise to [everyone]" [s3].')).toEqual([]); expect(cite('It said "The recovery was expected by nobody" [s3].')).toEqual([])
+  })
+})
+
 describe('the prompt', () => {
   it('says one thing about quoting, and asks for what the gate looks at', () => {
     expect(C.text).toContain('The short quotation of rule 7 is the one exception'); expect(C.text).toContain('a weekday'); expect(C.text).toContain('Every part of "what-happened"')
