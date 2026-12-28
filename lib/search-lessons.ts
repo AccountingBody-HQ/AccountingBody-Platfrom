@@ -1,6 +1,7 @@
 // The site search's lessons (release B5; MB5F): a lesson of a published planned course is a result of its own, and leads
 // to its page inside the course. The lessons have a query, a limit and a deadline of their own, beside the others: they
-// push no note out and hold no answer up. While no planned course is live on the site nothing is asked at all.
+// push no note out and hold an answer up for 1.5 seconds at most. While no planned course is live on the site only the list
+// of live courses is asked for, about once an hour.
 // Never throws.
 import { unstable_cache } from 'next/cache'
 import { guardCachedRead } from '@/lib/cache-guard'
@@ -9,8 +10,8 @@ import { errorCode } from '@/lib/recycle-bin'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 
-/** The most lessons one search finds, and how long it waits for them. */
-export const LESSONS_MOST = 20, LESSONS_WAIT_MS = 1500
+/** The most lessons one search shows; how many it looks at for them (some may belong to another site, or to a course taken back); how long it waits. */
+export const LESSONS_MOST = 20, LESSONS_READ = 100, LESSONS_WAIT_MS = 1500
 export interface PlacedLesson { id: string; title: string; excerpt: string; href: string; course: string }
 type Row = Record<string, unknown>
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
@@ -34,7 +35,7 @@ async function lessonsFor(words: readonly string[], platform: 'ab' | 'et'): Prom
   const db = getServerSupabase('publicRead')
   let query = db.from('articles').select('id, title, excerpt').eq('status', 'lesson')
   for (const word of words) query = query.or(`title.ilike.%${word}%,excerpt.ilike.%${word}%`)
-  const items = await read('lessons', query.order('published_at', { ascending: false, nullsFirst: false }).limit(LESSONS_MOST))
+  const items = await read('lessons', query.order('published_at', { ascending: false, nullsFirst: false }).limit(LESSONS_READ))
   if (items.length === 0) return []
   const links = await read('lesson links', db.from('course_lesson_articles').select('lesson_id, article_id').in('article_id', items.map(i => i.id)).limit(100))
   const lessons = links.length ? await read('lesson rows', db.from('course_lessons').select('id, slug, course_id').in('id', links.map(l => l.lesson_id)).limit(100)) : []
@@ -42,7 +43,7 @@ async function lessonsFor(words: readonly string[], platform: 'ab' | 'et'): Prom
     const lesson = lessons.find(l => l.id === links.find(k => k.article_id === item.id)?.lesson_id)
     const course = courses.find(c => c.id === lesson?.course_id)
     return lesson && course ? [{ id: str(item.id), title: str(item.title), excerpt: str(item.excerpt), href: `/free-courses/${course.slug}/learn/${str(lesson.slug)}`, course: course.title }] : []
-  })
+  }).slice(0, LESSONS_MOST)
 }
 
 /** `words`: already made safe for a pattern by the search. */

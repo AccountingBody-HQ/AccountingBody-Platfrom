@@ -137,9 +137,13 @@ export default function QuizBankRenderer({ data, onScore }: Props) {
   const [elapsed, setElapsed]         = useState(0)
   const [timerActive, setTimerActive] = useState(true)
   const stemId = useId()
-  // After "Submit" the button is gone: the focus goes to the result, so that it is read out and the keyboard keeps its place.
+  // After "Submit" the button is gone: the focus goes to the result, whose name holds the score, and the keyboard keeps its place.
   const result = useRef<HTMLDivElement | null>(null)
   useEffect(() => { if (submitted) result.current?.focus() }, [submitted])
+  // "Retry quiz" takes itself away too: the focus goes to the first question.
+  const stem = useRef<HTMLParagraphElement | null>(null)
+  const [again, setAgain] = useState(0)
+  useEffect(() => { if (again > 0) stem.current?.focus() }, [again])
 
   // Use rawJson if present (bulk workflow), otherwise use structured questions
   const parsedRaw  = data.rawJson ? parseRawJson(data.rawJson) : []
@@ -238,6 +242,7 @@ export default function QuizBankRenderer({ data, onScore }: Props) {
   const handleReset = () => {
     setAnswers({}); setWriting({}); setSubmitted(false)
     setRevealed({}); setCurrentIdx(0); setElapsed(0); setTimerActive(true)
+    setAgain(n => n + 1)
     onScore?.(null)
   }
 
@@ -355,7 +360,7 @@ export default function QuizBankRenderer({ data, onScore }: Props) {
 
         {/* ── Results Banner ───────────────────────────────────────── */}
         {submitted && gradedTotal > 0 && (
-          <div ref={result} tabIndex={-1} role="group" aria-label="Your result" className={`p-5 rounded-xl border ${
+          <div ref={result} tabIndex={-1} role="group" aria-label={`Your result: ${pct}%`} className={`p-5 rounded-xl border ${
             pct >= 70
               ? dark ? 'bg-teal-900/30 border-teal-700' : 'bg-teal-50 border-teal-200'
               : dark ? 'bg-crimson-900/30 border-crimson-700' : 'bg-crimson-50 border-crimson-200'
@@ -456,7 +461,7 @@ export default function QuizBankRenderer({ data, onScore }: Props) {
             )}
 
             {/* Question text */}
-            <p id={stemId} className={`text-base font-semibold leading-snug mb-5 whitespace-pre-line ${T.bodyText}`}>
+            <p id={stemId} ref={stem} tabIndex={-1} className={`text-base font-semibold leading-snug mb-5 whitespace-pre-line ${T.bodyText}`}>
               {q.questionText}
             </p>
 

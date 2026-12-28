@@ -338,6 +338,7 @@ export function Footer({
   questionCount = 0,
   qualifications = BUILT_IN_EXAM_BODIES,
   scholarshipsShown = false,
+  newsShown = false,
 }: {
   isEthioTax?: boolean
   jobCount?: number
@@ -347,6 +348,8 @@ export function Footer({
   qualifications?: readonly QualificationRow[]
   /** SC-3 (D680): the Scholarships link only when the brand has listings (app/layout.tsx). */
   scholarshipsShown?: boolean
+  /** D1b: the News link only when an item is published (app/layout.tsx). */
+  newsShown?: boolean
 }) {
 
   // formatJobCountLabel/formatCountLabel return null for a zero or failed
@@ -406,6 +409,7 @@ export function Footer({
     ] : [
       { label: 'All Qualifications',        href: '/study' },
       { label: 'Country Guide',             href: '/countries' },
+      ...(newsShown ? [{ label: 'News and analysis', href: '/news' }] : []),
       ...(scholarshipsShown ? [{ label: 'Scholarships', href: '/scholarships' }] : []),
       ...qualificationFooterLinks(brandQualifications(false, qualifications)),
     ],

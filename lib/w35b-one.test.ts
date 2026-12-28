@@ -78,7 +78,7 @@ describe('the code that uses them', () => {
   it('saved progress is read through currentLessonSlugs, under the same device key', () => {
     const tracker = read('components/course/ProgressTracker.tsx')
     expect(tracker).toContain("import { currentLessonSlugs } from '@/lib/course-display'")
-    expect(tracker).toContain('if (stored) setCompleted(currentLessonSlugs(courseSlug, JSON.parse(stored)))')
+    expect(tracker).toContain('const now = stored ? currentLessonSlugs(courseSlug, JSON.parse(stored)) : []')
     expect(tracker).toContain('const getKey = (courseSlug: string) => `course_progress_${courseSlug}`')
     expect(tracker).not.toContain('setCompleted(JSON.parse(stored))')
   })

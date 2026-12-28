@@ -11,12 +11,31 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
   const [mounted, setMounted]     = useState(false)
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(getKey(courseSlug))
-      // W3-5b (D575): ticks saved under a renamed lesson's old address still count.
-      if (stored) setCompleted(currentLessonSlugs(courseSlug, JSON.parse(stored)))
-    } catch { /* silent */ }
+    // `cleared`: another tab took the marks away. Else an empty store changes nothing here: where the device refuses to keep
+    // the marks, those of this page still count.
+    const readMarks = (cleared = false) => {
+      try {
+        const stored = localStorage.getItem(getKey(courseSlug))
+        if (!stored && !cleared) return
+        // W3-5b (D575): ticks saved under a renamed lesson's old address still count.
+        const now = stored ? currentLessonSlugs(courseSlug, JSON.parse(stored)) : []
+        setCompleted(before => (before.length === now.length && before.every(s => now.includes(s)) ? before : now))
+      } catch { /* silent */ }
+    }
+    readMarks()
     setMounted(true)
+    // MB5G: a lesson marked in another tab counts here at once, and when this page is shown again.
+    const other = (e: StorageEvent) => { if (e.key === null || e.key === getKey(courseSlug)) readMarks(true) }
+    const shown = () => { if (document.visibilityState === 'visible') readMarks() }
+    const back = () => readMarks()
+    window.addEventListener('storage', other)
+    window.addEventListener('pageshow', back)
+    document.addEventListener('visibilitychange', shown)
+    return () => {
+      window.removeEventListener('storage', other)
+      window.removeEventListener('pageshow', back)
+      document.removeEventListener('visibilitychange', shown)
+    }
   }, [courseSlug])
 
   const markComplete = useCallback((lessonSlug: string) => {

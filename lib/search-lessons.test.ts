@@ -27,7 +27,7 @@ vi.mock('@/lib/supabase-server', () => {
   return { getServerSupabase: () => ({ from }) }
 })
 import { GET } from '@/app/api/search/route'
-import { LESSONS_MOST, LESSONS_WAIT_MS } from './search-lessons'
+import { LESSONS_MOST, LESSONS_READ, LESSONS_WAIT_MS, findLessons } from './search-lessons'
 
 let n = 0
 const search = async (q: string, et = false) => ((await (await GET(new NextRequest(`https://example.test/api/search?q=${encodeURIComponent(q)}`, { headers: { 'x-forwarded-for': `10.0.0.${n++}`, ...(et ? { 'x-et-platform': 'ethiotax' } : {}) } }))).json()) as { results: Row[] }).results
@@ -65,8 +65,18 @@ describe('lessons in the site search', () => {
   })
   it('a hundred lessons can push no note out: they have a query and a limit of their own', async () => {
     await search('trade credit')
-    expect(D.limits.filter(l => (l as unknown[])[0] === 'articles')).toEqual(expect.arrayContaining([['articles', 100], ['articles', LESSONS_MOST]]))
-    expect(LESSONS_MOST).toBe(20)
+    expect(D.limits.filter(l => (l as unknown[])[0] === 'articles')).toEqual(expect.arrayContaining([['articles', 100], ['articles', LESSONS_READ]]))
+    expect([LESSONS_MOST, LESSONS_READ]).toEqual([20, 100])
+    expect(D.limits.filter(l => (l as unknown[])[0] === 'articles')).toEqual([['articles', 100], ['articles', LESSONS_READ]])
+  })
+  it('lessons that belong to no live course of the site use up no place of those that do', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ id: `x${i}`, title: `Trade credit elsewhere ${i}`, slug: `x-${i}`, excerpt: '', status: 'lesson' }))
+    D.tables.articles = [...many, ...D.tables.articles]
+    D.tables.course_lesson_articles = [...many.map((m, i) => ({ lesson_id: `X${i}`, article_id: m.id })), ...D.tables.course_lesson_articles]
+    D.tables.course_lessons = [...many.map((_, i) => ({ id: `X${i}`, slug: `x-${i}`, course_id: 'C3' })), ...D.tables.course_lessons]
+    expect((await search('trade credit')).filter(r => r._type === 'lesson').map(r => r._id)).toEqual(['i1'])
+    D.tables.course_lessons = D.tables.course_lessons.map(l => ({ ...l, course_id: 'C1' }))
+    expect((await findLessons(['trade'], 'ab')).length).toBe(LESSONS_MOST)
   })
   it('a lesson lookup that hangs is waited for no longer than its own time; the other results come, and it is reported', async () => {
     vi.useFakeTimers()
@@ -87,5 +97,8 @@ describe('lessons in the site search', () => {
     D.fail = 'articles'
     expect((await search('trade credit')).map(r => r._type)).toEqual(['course'])
     expect(D.reports.map(r => (r as unknown[])[0]).sort()).toEqual(['search articles read failed', 'search lesson lookup failed'])
+    // A fixed name and the database's code: its own message could quote the words searched for.
+    const said = D.reports.find(r => (r as unknown[])[0] === 'search articles read failed') as [string, Error, { code?: string }]
+    expect([said[1].message, said[2].code]).toEqual(['articles could not be read', '57014'])
   })
 })

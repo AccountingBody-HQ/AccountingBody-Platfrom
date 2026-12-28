@@ -24,7 +24,7 @@ export const MEDIA_WORDING = {
   replaceAsk: 'Show this video in the place of the one on the site now? The old record stays, marked as taken off.',
   confirm: 'Still right',
   withdraw: 'Take it off the site',
-  withdrawAsk: 'Take this video off the site? The note stays, and the video stays on YouTube. You can record it again.',
+  withdrawAsk: (note: string) => `Take the video of ${note} off the site? The note stays, and the video stays on YouTube. You can record it again.`,
   keep: 'Keep it',
   recorded: 'The video is on the note’s page.',
   confirmed: 'Noted: the video still says what the note says.',

@@ -26,6 +26,9 @@ export default function VideoRecord({ apiBase, noteId, script, onHeld, ask, askA
   useEffect(() => { onHeld(held) }, [held, onHeld])
   useEffect(() => () => onHeld(false), [onHeld])
 
+  // The button that was pressed is off while the call runs: the focus goes to the line that says what became of it.
+  useEffect(() => { if (message && document.activeElement === document.body) document.getElementById('cs-m-says')?.focus() }, [message])
+
   const load = useCallback(async () => {
     try {
       const res = await adminFetch(`${apiBase}/media?note=${encodeURIComponent(noteId)}`)
@@ -70,7 +73,7 @@ export default function VideoRecord({ apiBase, noteId, script, onHeld, ask, askA
           {video.outOfDate && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{W.outOfDate}</p>}
           <div className="flex items-center gap-2 flex-wrap">
             {video.outOfDate && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => void send({ action: 'confirm', video: video.id }, W.confirmed)}>{W.confirm}</button>}
-            <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={e => askAct(() => void send({ action: 'withdraw', video: video.id }, W.withdrawn), e.currentTarget, { text: W.withdrawAsk, go: W.withdraw, stay: W.keep, after: 'cs-m-says' })}>{W.withdraw}</button>
+            <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={e => askAct(() => void send({ action: 'withdraw', video: video.id }, W.withdrawn), e.currentTarget, { text: W.withdrawAsk(noteId), go: W.withdraw, stay: W.keep, after: 'cs-m-says' })}>{W.withdraw}</button>
           </div>
         </div>
       )}

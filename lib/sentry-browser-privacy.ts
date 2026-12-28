@@ -54,6 +54,7 @@ export const PUBLIC_PAGE_SEGMENTS: readonly string[] = [
   'jobs',
   'llms.txt',
   'mock-exams',
+  'news',
   'practice-questions',
   'privacy-policy',
   'scholarships',

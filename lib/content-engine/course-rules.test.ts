@@ -32,9 +32,9 @@ describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   // B3b: the course-assessment blueprint moves the fingerprint, so the three ids and versions change; no other character does.
   it.each<[string, CompiledPrompt, string]>([
-    ['course-design', DESIGN, 'ef44bcc77d55c853/4978ba3794c67f93'],
-    ['course-lesson', LESSON, '999f3faf38ba32fc/3f86ea7149854065'],
-    ['course-lesson (no sources)', NO_SOURCES, '5f2bed57b2b4d2bc/2301c78b0eb4b1db'],
+    ['course-design', DESIGN, '6e204dea8eb32673/05664c3566688a78'],
+    ['course-lesson', LESSON, '50256c867025a779/bc21d29891596145'],
+    ['course-lesson (no sources)', NO_SOURCES, '34f37855b523ec97/59e60fd22696d3e7'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
@@ -833,7 +833,7 @@ describe('course design: the research pack and the course brief', () => {
   it.each<[string, unknown, string]>([
     ['a note with a course brief', { ...STUDY_NOTE_BRIEF, courseBrief: BRIEF }, 'Only a course design takes "courseBrief".'],
     ['a lesson with a course brief', { ...COURSE_LESSON_BRIEF, courseBrief: BRIEF }, 'Only a course design takes "courseBrief".'],
-    ['a note with sources', { ...STUDY_NOTE_BRIEF, sources: SOURCES }, 'Only a course lesson and a course design take "sources".'],
+    ['a note with sources', { ...STUDY_NOTE_BRIEF, sources: SOURCES }, 'Only a course lesson, a course design and a news item take "sources".'],
     ['a design whose course brief has no aim', { ...COURSE_DESIGN_BRIEF, courseBrief: { audience: 'Owners' } }, 'The course brief needs exactly an audience and an aim, each of 1 to 600 characters.'],
     ['a design whose audience has 601 characters', { ...COURSE_DESIGN_BRIEF, courseBrief: { audience: 'a'.repeat(601), aim: 'Cash' } }, 'The course brief needs exactly an audience and an aim, each of 1 to 600 characters.'],
     ['a design with an empty list of sources', { ...COURSE_DESIGN_BRIEF, sources: [] }, 'The sources must be a list of 1 to 12, ids s1, s2, … in order, each with a title, a publisher, the date it was read (YYYY-MM-DD) and a passage of up to 4000 characters.'],

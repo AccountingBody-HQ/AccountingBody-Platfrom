@@ -285,7 +285,7 @@ export async function GET(req: NextRequest) {
   const err = articleResults.error
   if (err) {
     console.error('[search] articles read failed:', errorCode(err))
-    reportServerError('search articles read failed', err, { area: 'public' })
+    reportServerError('search articles read failed', new Error('articles could not be read'), { area: 'public', code: errorCode(err) })
   }
 
   // Relevance scoring — multi-tier (higher = more relevant).

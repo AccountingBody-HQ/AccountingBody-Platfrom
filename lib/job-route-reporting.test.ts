@@ -854,7 +854,7 @@ describe('job route reporting', () => {
     expect(calls).toHaveLength(count)
     for (const call of calls) {
       expect(call).toMatch(
-        /^reportServerError\('[a-z ]+', (err|reapErr|new Error\('[a-z ]+'\)), \{ area: '(cron|ingest|public)'(, code: platform)? \}\)$/,
+        /^reportServerError\('[a-z ]+', (err|reapErr|new Error\('[a-z ]+'\)), \{ area: '(cron|ingest|public)'(, code: (platform|errorCode\(err\)))? \}\)$/,
       )
     }
     expect(source).not.toContain('@sentry/nextjs')

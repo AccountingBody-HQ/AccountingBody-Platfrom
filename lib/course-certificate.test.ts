@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CERTIFICATE_WORDING as W, NAME_MAX, PASS_MARK, certificateFile, certificateLines, certificateName, certificateState, finalTestOf } from './course-certificate'
+import { CERTIFICATE_WORDING as W, NAME_MAX, PASS_MARK, certificateFile, certificateLines, certificateName, certificateState, finalTestOf, nameProblem } from './course-certificate'
 import { wrap } from './certificate-pdf'
 import { PLANNED_WORDING } from './course-planned-wording'
 
@@ -44,22 +44,39 @@ describe('the certificate of completion', () => {
     const page = read('app/free-courses/[slug]/test/[item]/page.tsx')
     expect(page).toContain('const isFinal = finalTestOf(planned.items)?.key === item')
     expect(read('app/free-courses/[slug]/page.tsx')).toContain('{finalTestOf(planned.items) && <p')
-    const items = [{ key: 'a1', kind: 'quiz', questions: 3 }, { key: 'a2', kind: 'case', questions: 0 }, { key: 'a3', kind: 'exercise', questions: 2 }]
+    const items = [{ key: 'a1', kind: 'quiz', marked: 3 }, { key: 'a2', kind: 'case', marked: 0 }, { key: 'a3', kind: 'exercise', marked: 2 }]
     expect([finalTestOf(items)?.key, finalTestOf(items.slice(1))]).toEqual(['a1', undefined])
     expect(page).toContain('site: name } : null}')
     const player = read('components/QuizBankRenderer.tsx')
     expect(player).toContain('onClick={() => { setSubmitted(true); onScore?.(marksOf(questions, answers).pct) }}')
     // MB5F: the button that was pressed is gone after "Submit": the focus goes to the result, which is read out.
     expect(player).toContain('useEffect(() => { if (submitted) result.current?.focus() }, [submitted])')
-    expect(player).toMatch(/<div ref=\{result\} tabIndex=\{-1\} role="group" aria-label="Your result"/)
+    expect(player).toMatch(/<div ref=\{result\} tabIndex=\{-1\} role="group" aria-label=\{`Your result: \$\{pct\}%`\}/)
     expect(player).toContain('    onScore?.(null)\n')
   })
   it('one box, before and after the test; it never says that a file was saved, and says why the button waits (MB5F)', () => {
     const player = read('components/course/CourseTestPlayer.tsx')
     expect(player.split('<Offer ').length - 1).toBe(1)
     expect(player).toContain('{course && <p className="text-sm text-slate-600 mt-4">{W.below}</p>}')
-    expect(player).toContain("{name ? '' : W.nameNeeded}")
+    expect(player).toContain("{nameProblem(typed)}")
     expect(W.made).not.toMatch(/was (made and )?saved/); expect(W.made).toContain('press the button again')
     expect(read('lib/certificate-pdf.ts')).toContain('await document.fonts.load(')
+  })
+})
+
+describe('MB5G: the mends of the MB5F reading', () => {
+  it('the reason beside the button is the true one: too short, too long, or none', () => {
+    expect([nameProblem(''), nameProblem(' x '), nameProblem('n'.repeat(NAME_MAX + 1)), nameProblem('n'.repeat(NAME_MAX)), nameProblem('Alex Example')]).toEqual([W.nameNeeded, W.nameNeeded, W.nameLong, '', ''])
+    expect(W.nameLong).toBe('The name is too long for the certificate: use at most 80 characters.')
+  })
+  it('the marks of the lessons are read again when another tab changes them and when the page is shown again', () => {
+    const hook = read('components/course/ProgressTracker.tsx')
+    expect(hook).toContain("window.addEventListener('storage', other)"); expect(hook).toContain("window.addEventListener('pageshow', back)"); expect(hook).toContain("document.addEventListener('visibilitychange', shown)")
+    for (const gone of ["removeEventListener('storage', other)", "removeEventListener('pageshow', back)", "removeEventListener('visibilitychange', shown)"]) expect(hook).toContain(gone)
+  })
+  it('"Retry" leaves the focus on the first question, not nowhere', () => {
+    const player = read('components/QuizBankRenderer.tsx')
+    expect(player).toContain('useEffect(() => { if (again > 0) stem.current?.focus() }, [again])')
+    expect(player).toContain('<p id={stemId} ref={stem} tabIndex={-1} '); expect(player).toContain('    setAgain(n => n + 1)\n    onScore?.(null)\n')
   })
 })

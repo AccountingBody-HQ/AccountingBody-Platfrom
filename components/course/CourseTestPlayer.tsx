@@ -6,7 +6,7 @@
 import { useId, useRef, useState } from 'react'
 import QuizBankRenderer, { type QuizBankData } from '@/components/QuizBankRenderer'
 import { useProgress } from '@/components/course/ProgressTracker'
-import { CERTIFICATE_WORDING as W, certificateFile, certificateName, certificateState } from '@/lib/course-certificate'
+import { CERTIFICATE_WORDING as W, certificateFile, certificateName, certificateState, nameProblem } from '@/lib/course-certificate'
 
 export interface CertificateCourse { slug: string; title: string; lessons: string[]; time: string; site: string }
 
@@ -21,7 +21,7 @@ export default function CourseTestPlayer({ data, course }: { data: QuizBankData;
   )
 }
 
-/** ONE box, under the questions. Before the test (`score` null): what the certificate needs. After it: the certificate, or what is still missing, said in the same live region. */
+/** ONE box, under the questions. Before the test (`score` null): what the certificate needs. After it: the certificate, or what is still missing, said in the same live region. The lessons' marks are read again when another tab changes them and when the page is shown again (useProgress). */
 function Offer({ course, score }: { course: CertificateCourse; score: number | null }) {
   const { completed, mounted } = useProgress(course.slug, course.lessons)
   const [typed, setTyped] = useState('')
@@ -64,7 +64,7 @@ function Offer({ course, score }: { course: CertificateCourse; score: number | n
             <input id={id} type="text" autoComplete="name" maxLength={160} value={typed} onChange={e => { setTyped(e.target.value); setState('idle') }} aria-describedby={`${id}-privacy`} className="w-full h-11 px-3 rounded-lg border border-slate-300 text-base text-navy-950 focus:outline-none focus:ring-2 focus:ring-navy-950" />
             <p id={`${id}-privacy`} className="text-xs text-slate-600 mt-1.5">{W.privacy}</p>
           </div>
-          <p id={`${id}-needed`} className="text-xs text-slate-600">{name ? '' : W.nameNeeded}</p>
+          <p id={`${id}-needed`} aria-live="polite" className="text-xs text-slate-600">{nameProblem(typed)}</p>
           <button type="submit" aria-describedby={`${id}-needed`} disabled={!name || state === 'making'} className="self-start min-h-11 px-5 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">{state === 'making' ? W.making : W.make}</button>
           <p aria-live="polite" className="text-sm text-slate-700">{state === 'made' ? W.made : state === 'failed' ? W.failed : ''}</p>
         </form>

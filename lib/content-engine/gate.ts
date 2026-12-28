@@ -28,6 +28,7 @@ import {
   type Scorecard,
   type Severity,
 } from './types'
+import { checkNews } from './news-gate'
 import { ENGINE_NAME } from './version'
 import { FAR_OVER, FAR_UNDER } from './word-limits'
 
@@ -54,13 +55,13 @@ export function topicsOfOutput(output: { topics?: unknown }, brief: { topicChoic
 }
 
 const ENVELOPE_FIELDS = ['engine', 'promptId', 'promptVersion', 'blueprint', 'contentType', 'title', 'summary', 'keyTerms', 'validAsAt', 'sourceSectionsCovered']
-const PAYLOADS = ['document', 'questionSet', 'explainer', 'script', 'courseDesign', 'lesson', 'assessment'] as const
+const PAYLOADS = ['document', 'questionSet', 'explainer', 'script', 'courseDesign', 'lesson', 'assessment', 'news'] as const
 const QUESTION_FIELDS = [
   'id', 'type', 'questionText', 'options', 'correctIndex', 'explanation', 'writingModelAnswer',
   'writingExplanation', 'caseId', 'primaryTopic', 'difficulty', 'timeTargetMinutes', 'points', 'sourceSection',
 ]
 /** Findings that mean the answer does not have the contract's shape. */
-const SHAPE_CHECKS: CheckId[] = ['parse.json', 'envelope.fields', 'structure.sections', 'blocks.shape', 'q.shape', 'q.options', 'q.answer', 'script.scenes', 'design.shape', 'lesson.shape']
+const SHAPE_CHECKS: CheckId[] = ['parse.json', 'envelope.fields', 'structure.sections', 'blocks.shape', 'q.shape', 'q.options', 'q.answer', 'script.scenes', 'design.shape', 'lesson.shape', 'news.shape']
 const INTERNAL_PATH = /(^|[\s("'[])(\/(?:study|articles|practice-questions|free-courses)(?:\/[^\s)"'\],;<>]*)?)/g
 const WEB_LINK = /https?:\/\/[^\s)"'<>]+/i
 const COVERAGE_MIN_WORDS = 40
@@ -188,12 +189,12 @@ function checkEnvelope(r: Report, value: Record<string, unknown>, compiled: Comp
 interface DocumentResult { texts: TextItem[]; words: number; sections: number; blocks: number }
 
 /** `root` names the part in the findings' paths: "document", or "lesson" for a course lesson's sections. */
-function checkDocument(r: Report, doc: Record<string, unknown>, compiled: CompiledPrompt, root: 'document' | 'lesson' = 'document'): DocumentResult {
+function checkDocument(r: Report, doc: Record<string, unknown>, compiled: CompiledPrompt, root: 'document' | 'lesson' | 'news' = 'document'): DocumentResult {
   const result: DocumentResult = { texts: [], words: 0, sections: 0, blocks: 0 }
   const choice = blueprintFor(compiled.brief.contentType)
   const expected = sectionsFor(choice)
   const related = compiled.brief.relatedNotes ?? []
-  const what = root === 'lesson' ? 'The lesson' : 'The document'
+  const what = root === 'lesson' ? 'The lesson' : root === 'news' ? 'The item' : 'The document'
   for (const key of Object.keys(doc)) {
     if (key !== 'sections') r.error('structure.sections', `${what} has an unexpected field "${key.slice(0, 40)}".`, root)
   }
@@ -454,6 +455,14 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       stats.sections = d.sections
       stats.blocks = d.blocks
       checkLesson((check, severity, message, path) => r.add(check, severity, message, path), part, compiled, value.title)
+    } else if (payload === 'news' && isRecord(part)) {
+      const d = checkDocument(r, { sections: part.sections }, compiled, 'news')
+      texts.push(...d.texts)
+      if (Array.isArray(part.personsNamed)) part.personsNamed.forEach((p, i) => { if (isRecord(p) && typeof p.role === 'string') texts.push({ path: `news.personsNamed[${i}]`, text: p.role }) })
+      stats.words = d.words
+      stats.sections = d.sections
+      stats.blocks = d.blocks
+      checkNews((check, severity, message, path) => r.add(check, severity, message, path), part, compiled, value.title, value.summary)
     } else if (payload === 'courseDesign' && isRecord(part)) {
       const d = checkDesign((check, severity, message, path) => r.add(check, severity, message, path), part, compiled)
       texts.push(...d.texts)
@@ -497,7 +506,7 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       questionSources = q.sourceSections
     }
 
-    checkTexts(r, texts, compiled, payload === 'courseDesign' || payload === 'lesson' || payload === 'assessment')
+    checkTexts(r, texts, compiled, payload === 'courseDesign' || payload === 'lesson' || payload === 'assessment' || payload === 'news')
 
     // validAsAt
     const brief = compiled.brief

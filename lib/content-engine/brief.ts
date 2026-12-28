@@ -5,6 +5,7 @@ import { isRecord } from './blocks'
 import { ASSESSMENT_BRIEF_LIMITS } from './blueprints/course-assessment'
 import { ASSESSMENT_KINDS, COURSE_SIZE_IDS, DESIGN_LIMITS } from './blueprints/course-design'
 import { LESSON_LIMITS } from './blueprints/course-lesson'
+import { NEWS_LIMITS } from './blueprints/news'
 import { designKey } from './design-gate'
 import { VIDEO_LENGTH_IDS } from './blueprints/lesson-script'
 import { ETICPA_LEVELS, ETICPA_MODULES } from './packs/jurisdictions'
@@ -20,7 +21,7 @@ import {
 
 const BRIEF_FIELDS = [
   'contentType', 'topic', 'level', 'subject', 'jurisdiction', 'difficulty', 'eticpa', 'source',
-  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources', 'ownNote', 'courseBrief', 'assessment',
+  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources', 'ownNote', 'courseBrief', 'assessment', 'news',
 ]
 
 // S-1d: the admin Subjects list's limits (lib/subjects-rules.ts SUBJECT_LIMITS; a test keeps them the same).
@@ -196,6 +197,7 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
 
   // The course system (A2): a course lesson is written for its place in a designed course.
   const isLesson = value.contentType === 'course-lesson'
+  const isNews = value.contentType === 'news-analysis' || value.contentType === 'news-brief'
   const K = LESSON_LIMITS
   const exact = (v: unknown, keys: string): v is Record<string, unknown> => isRecord(v) && Object.keys(v).sort().join(',') === keys
   const neighbour = (v: unknown) => v === null || (exact(v, 'aim,title') && isText(v.title, K.titleChars) && isText(v.aim, K.aimChars))
@@ -204,8 +206,8 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
     else if (!exact(value.ownNote, 'text,title') || !isText(value.ownNote.title, K.sourceTitleChars) || !isText(value.ownNote.text, K.ownNoteChars)) fail('ownNote', `The note a lesson is adapted from must have its title and a text of up to ${K.ownNoteChars} characters.`)
   }
   for (const field of ['course', 'taught', 'earlier', 'sources'] as const) {
-    if (field === 'sources' && isDesign) continue
-    if (field in value && !isLesson) fail(field, field === 'sources' ? 'Only a course lesson and a course design take "sources".' : `Only a course lesson takes "${field}".`)
+    if (field === 'sources' && (isDesign || isNews)) continue
+    if (field in value && !isLesson) fail(field, field === 'sources' ? 'Only a course lesson, a course design and a news item take "sources".' : `Only a course lesson takes "${field}".`)
   }
   // The planner (B2): a design may be given its research pack (the lesson's shape and limits) and the words of the person who asked for the course.
   if (isDesign && 'sources' in value) {
@@ -214,6 +216,25 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
       s.every((x, i) => exact(x, 'id,passage,publisher,readOn,title') && x.id === `s${i + 1}` && isText(x.title, K.sourceTitleChars) &&
         isText(x.publisher, K.sourcePublisherChars) && isIsoDate(x.readOn) && isText(x.passage, K.sourcePassageChars))
     if (!good) fail('sources', `The sources must be a list of 1 to ${K.sources}, ids s1, s2, … in order, each with a title, a publisher, the date it was read (YYYY-MM-DD) and a passage of up to ${K.sourcePassageChars} characters.`)
+  }
+  // News (D1a): written from kept sources only, each marked official or press; at least one is official.
+  if ('news' in value && !isNews) fail('news', 'Only a news item takes "news".')
+  if (isNews) {
+    const N = NEWS_LIMITS
+    const s = value.sources
+    const good = Array.isArray(s) && s.length >= 1 && s.length <= N.sources &&
+      s.every((x, i) => exact(x, 'id,passage,publisher,readOn,title') && x.id === `s${i + 1}` && isText(x.title, K.sourceTitleChars) &&
+        isText(x.publisher, K.sourcePublisherChars) && isIsoDate(x.readOn) && isText(x.passage, K.sourcePassageChars))
+    if (!good) fail('sources', `A news item needs 1 to ${N.sources} sources, ids s1, s2, … in order, each with a title, a publisher, the date it was read (YYYY-MM-DD) and a passage of up to ${K.sourcePassageChars} characters.`)
+    const n = value.news
+    const ok = exact(n, 'audience,event,happenedOn,kinds') && isText(n.event, N.eventChars) && isText(n.audience, N.eventChars) && isIsoDate(n.happenedOn) &&
+      Array.isArray(n.kinds) && n.kinds.every(k => k === 'official' || k === 'press')
+    if (!ok) fail('news', `The news part needs exactly the event and the audience (each up to ${N.eventChars} characters), the day it happened (YYYY-MM-DD) and the kind of each source, official or press.`)
+    else if (good && (n.kinds as unknown[]).length !== s.length) fail('news', 'Every source needs its kind, official or press, in the order of the sources.')
+    else if ((n.kinds as unknown[]).indexOf('official') < 0) fail('news', 'A news item needs at least one official source: the company itself, a regulator, a government, a court, a stock exchange or a standard-setter.')
+    else if (good && s.some(x => String((x as { readOn: string }).readOn) < String(n.happenedOn))) fail('news', 'A source was read before the day of the event; check both dates.')
+    if ('source' in value) fail('source', 'A news item takes no source note: it is written from its kept sources.')
+    if ('relatedNotes' in value) fail('relatedNotes', 'A news item takes no related notes: the site adds its links.')
   }
   if ('courseBrief' in value) {
     const b = value.courseBrief

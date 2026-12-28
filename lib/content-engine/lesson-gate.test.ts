@@ -40,8 +40,8 @@ describe('MW9: the copy rule of an own note is counted on the lesson too', () =>
 
 describe('course lesson: the lists', () => {
   it('is the 16th content type and the 10th blueprint, with a kind of answer of its own and seven sections', () => {
-    expect(CONTENT_TYPES).toHaveLength(17)
-    expect(BLUEPRINT_IDS).toHaveLength(11)
+    expect(CONTENT_TYPES).toHaveLength(19)
+    expect(BLUEPRINT_IDS).toHaveLength(13)
     expect(CONTENT_TYPES.slice(14, 16)).toEqual(['course-design', 'course-lesson'])
     const choice = blueprintFor('course-lesson')
     expect(choice.blueprint.output).toBe('lesson')
@@ -54,10 +54,10 @@ describe('course lesson: the lists', () => {
     expect(DOCUMENT_TYPES).toHaveLength(11)
   })
 
-  it('adds its eight checks at the end of the scorecard order, after the design checks', () => {
-    expect(CHECK_ORDER.slice(-8)).toEqual(['lesson.shape', 'lesson.title', 'lesson.outcomes', 'lesson.terms', 'lesson.case', 'lesson.neighbours', 'lesson.sources', 'lesson.own-words'])
-    expect(CHECK_ORDER).toHaveLength(53)
-    expect(new Set(CHECK_ORDER).size).toBe(53)
+  it('adds its eight checks to the scorecard order, after the design checks and before the news checks', () => {
+    expect(CHECK_ORDER.slice(-18, -10)).toEqual(['lesson.shape', 'lesson.title', 'lesson.outcomes', 'lesson.terms', 'lesson.case', 'lesson.neighbours', 'lesson.sources', 'lesson.own-words'])
+    expect(CHECK_ORDER).toHaveLength(63)
+    expect(new Set(CHECK_ORDER).size).toBe(63)
   })
 })
 
@@ -70,7 +70,7 @@ describe('course lesson brief', () => {
     delete none.course
     expect(messages(none)).toEqual(['A course lesson needs its course: the lesson, its outcomes, the running case and its neighbours.'])
     for (const field of ['course', 'taught', 'earlier', 'sources'] as const) {
-      expect(messages({ ...STUDY_NOTE_BRIEF, [field]: COURSE_LESSON_BRIEF[field] })).toEqual([field === 'sources' ? 'Only a course lesson and a course design take "sources".' : `Only a course lesson takes "${field}".`])
+      expect(messages({ ...STUDY_NOTE_BRIEF, [field]: COURSE_LESSON_BRIEF[field] })).toEqual([field === 'sources' ? 'Only a course lesson, a course design and a news item take "sources".' : `Only a course lesson takes "${field}".`])
     }
   })
 

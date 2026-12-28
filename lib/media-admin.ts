@@ -82,7 +82,10 @@ export async function handleMedia(req: NextRequest): Promise<NextResponse> {
     if (body.action !== 'confirm' && body.action !== 'withdraw') throw new Refusal(400, W.somethingWrong)
     const now = (await standing(note.id))[0]
     if (typeof body.video !== 'string' || !UUID.test(body.video) || now?.id !== body.video) throw new Refusal(409, W.gone)
-    saved((await db().from('media_items').update({ ...(body.action === 'confirm' ? { made_from_stamp: note.updatedAt } : { state: 'withdrawn' }), updated_at: new Date().toISOString() }).eq('id', body.video)).error, String(body.action))
+    // Another tab may have put a new video on since the page was read: only a video that still stands is changed.
+    const written = await db().from('media_items').update({ ...(body.action === 'confirm' ? { made_from_stamp: note.updatedAt } : { state: 'withdrawn' }), updated_at: new Date().toISOString() }).eq('id', body.video).eq('state', 'published').select('id')
+    saved(written.error, String(body.action))
+    if (written.data?.length !== 1) throw new Refusal(409, W.gone)
     if (body.action === 'withdraw') refreshMediaCaches(note.id)
     return reply({ success: true })
   } catch (error) {

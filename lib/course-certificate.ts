@@ -16,6 +16,7 @@ export const CERTIFICATE_WORDING = {
   privacy: 'The certificate is made on this device. Your name is not sent to us and not saved, and we keep no list of certificates, so we cannot confirm or replace one later.',
   name: 'Your name',
   nameNeeded: `Type at least ${NAME_MIN} letters of your name first.`,
+  nameLong: `The name is too long for the certificate: use at most ${NAME_MAX} characters.`,
   make: 'Make the certificate',
   making: 'Making it…',
   // The page hands the file to the browser and cannot know what becomes of it.
@@ -34,8 +35,14 @@ export function certificateName(typed: string): string | null {
   return length >= NAME_MIN && length <= NAME_MAX ? name : null
 }
 
-/** The course's final test: the last one that is marked and has a question; the certificate is offered there. */
-export const finalTestOf = <T extends { kind: string; questions: number }>(items: readonly T[]): T | undefined => items.filter(i => i.kind !== 'exercise' && i.questions > 0).at(-1)
+/** Why the name cannot be printed, in one sentence; '' when it can. */
+export function nameProblem(typed: string): string {
+  if (certificateName(typed)) return ''
+  return Array.from(typed.trim()).length > NAME_MAX ? CERTIFICATE_WORDING.nameLong : CERTIFICATE_WORDING.nameNeeded
+}
+
+/** The course's final test: the last one that is marked and has a question the player can mark; the certificate is offered there. */
+export const finalTestOf = <T extends { kind: string; marked: number }>(items: readonly T[]): T | undefined => items.filter(i => i.kind !== 'exercise' && i.marked > 0).at(-1)
 
 /** What stands between a visitor and the certificate: the final test's score (null until it is submitted) and the lessons marked complete. */
 export function certificateState(score: number | null, lessons: readonly string[], completed: readonly string[]): 'open' | 'lessons' | 'score' | 'ready' {

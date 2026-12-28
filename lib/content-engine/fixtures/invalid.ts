@@ -1,9 +1,10 @@
 // One invalid fixture per check: each starts from a valid answer and breaks
 // exactly one rule. Every text is invented.
 import { compilePrompt, isCompiled } from '../compiler'
-import type { Block, CheckId, CompiledPrompt, CourseDesignOutput, DocumentOutput, LessonOutput, QuestionSetOutput, ScriptOutput } from '../types'
+import type { Block, CheckId, CompiledPrompt, CourseDesignOutput, DocumentOutput, LessonOutput, NewsOutput, QuestionSetOutput, ScriptOutput } from '../types'
 import { ARTICLE_BRIEF, EXPLAINER_BRIEF, LESSON_SCRIPT_BRIEF, QUESTION_SET_BRIEF, TAX_GUIDE_BRIEF } from './briefs'
 import { COURSE_DESIGN_BRIEF, DESIGN, LESSON, PASSAGE, designOutput, lessonOutput, section, words } from './course'
+import { NEWS_BRIEF_FIXTURE, quietNews } from './news'
 import { documentOutput, explainerOutput, prose, questionSetOutput, scriptOutput } from './outputs'
 
 export function mustCompile(brief: unknown): CompiledPrompt {
@@ -57,6 +58,10 @@ function lesson(change: (o: LessonOutput) => void): LessonOutput {
   change(o)
   return o
 }
+const NEWS = mustCompile(NEWS_BRIEF_FIXTURE)
+/** A news item (D1a) broken in exactly one way; `add` puts a sentence at the end of "our-reading". */
+function news(change: (o: NewsOutput) => void): NewsOutput { const o = quietNews(NEWS); change(o); return o }
+const add = (text: string) => news(o => { (o.news.sections[1].blocks[0] as Paragraph).text += ` ${text}` })
 type Paragraph = Extract<Block, { type: 'paragraph' }>
 
 export interface InvalidFixture {
@@ -137,4 +142,15 @@ export const INVALID_FIXTURES: InvalidFixture[] = [
   { check: 'lesson.neighbours', compiled: LESSON, severity: 'warning', raw: lesson(o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: words(60) } }) },
   { check: 'lesson.sources', compiled: LESSON, severity: 'error', raw: lesson(o => { (section(o, 'sources-used')[0] as Paragraph).text = 'The guide to ratios, for the meaning of the figure.' }) },
   { check: 'lesson.own-words', compiled: LESSON, severity: 'error', raw: lesson(o => { (section(o, 'teaching')[2] as Paragraph).text += ` ${PASSAGE.split(' ').slice(0, 26).join(' ')}` }) },
+  // … and the news item's own checks
+  { check: 'news.shape', compiled: NEWS, severity: 'error', raw: news(o => { (o.news as unknown as Record<string, unknown>).video = 'yes' }) },
+  { check: 'news.sources', compiled: NEWS, severity: 'error', raw: news(o => { const p = o.news.sections[0].blocks[0] as Paragraph; p.text = p.text.replace(/ \[s1\]/g, '') }) },
+  { check: 'news.figures', compiled: NEWS, severity: 'warning', raw: add('That is a quarter of 77 stores [s1].') },
+  { check: 'news.dates', compiled: NEWS, severity: 'error', raw: add('The board met last week [s1].') },
+  { check: 'news.reading', compiled: NEWS, severity: 'error', raw: news(o => { const p = o.news.sections[1].blocks[0] as Paragraph; p.text = p.text.replace('Our reading is that this', 'This') }) },
+  { check: 'news.advice', compiled: NEWS, severity: 'error', raw: add('The shares look cheap [s1].') },
+  { check: 'news.fairness', compiled: NEWS, severity: 'error', raw: add('The figures misled the market.') },
+  { check: 'news.persons', compiled: NEWS, severity: 'error', raw: news(o => { o.news.personsNamed = [{ name: 'Jon Reed', role: 'chair' }] }) },
+  { check: 'news.quotes', compiled: NEWS, severity: 'error', raw: add('The group spoke of “a small slip in one depot” [s1].') },
+  { check: 'news.own-words', compiled: NEWS, severity: 'error', raw: add(`${NEWS_BRIEF_FIXTURE.sources![1].passage.split(' ').slice(0, 26).join(' ')} [s2].`) },
 ]
