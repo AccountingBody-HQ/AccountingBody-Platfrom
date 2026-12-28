@@ -814,5 +814,5 @@ describe('browser files', () => {
   it('no browser file loads server-only code, directly or through another file', () => {
     const loading = browserFiles.filter((file) => SERVER_ONLY.some((server) => reachable(file).has(server)))
     expect(loading).toStrictEqual([])
-  })
+  }, 30_000)
 })

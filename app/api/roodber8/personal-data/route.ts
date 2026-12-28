@@ -9,7 +9,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import {
-  KEEP_NOTE,
   OUTSIDE_OUR_DATABASE,
   erasePerson,
   findPerson,
@@ -61,7 +60,7 @@ export async function POST(req: NextRequest) {
         table: source.table,
         label: source.label,
         action: source.action,
-        note: source.action === 'keep' ? KEEP_NOTE : null,
+        note: source.action === 'keep' ? source.note ?? null : null,
         count: rows.length,
         rows: rows.map(redactRow),
       })),

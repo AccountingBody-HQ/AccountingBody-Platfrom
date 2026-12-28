@@ -55,7 +55,7 @@ export function checkConsent(body: unknown, service: unknown, now: Date): Consen
 /** The words the admin sees on a request's card (admin only). */
 export const CONSENT_ADMIN_WORDS = {
   recorded: (time: string, code: string) => `Consent recorded: both confirmations, ${time}, ${code}.`,
-  none: 'No consent record. Get both confirmations in writing before passing any details (operating rule A).',
+  none: 'No consent record. Get both confirmations in writing first; they are entered with the introduction below.',
 } as const
 
 /**

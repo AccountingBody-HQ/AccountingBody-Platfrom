@@ -6,6 +6,7 @@ import { reportServerError } from '@/lib/report-error'
 import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotRows } from '@/lib/recycle-bin'
 import { VERIFICATION_WORDS, londonDay, verificationChange } from '@/lib/network-verification'
 import { isNotYetConfirmed } from '@/lib/network-confirm'
+import { handleIntroAction, isIntroAction } from '@/lib/introductions-admin'
 import { APPLICATION_STATUSES, LEFT_ONLY_APPROVED_TEXT, LEFT_STATUS, UNCONFIRMED_STATUS_TEXT, UNKNOWN_STATUS_TEXT } from '@/lib/network-application'
 
 export const runtime = 'nodejs'
@@ -38,7 +39,13 @@ export async function POST(req: NextRequest) {
       employer_briefs:          ['update_status', 'update_notes', 'delete'],
     }
 
-    if (!ALLOWED[table] || !ALLOWED[table].includes(action)) {
+    // IR-1: a withdrawn request, an introduction and a member's yearly word have their own rules.
+    if (typeof table === 'string' && typeof action === 'string' && isIntroAction(table, action)) {
+      const done = await handleIntroAction(getClient(), table, action, String(id), payload)
+      return NextResponse.json(done.body, { status: done.status })
+    }
+
+    if (!Object.hasOwn(ALLOWED, table) || !ALLOWED[table].includes(action)) {
       return NextResponse.json({ error: 'Action not permitted' }, { status: 403 })
     }
 

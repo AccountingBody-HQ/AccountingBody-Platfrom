@@ -48,7 +48,7 @@ const privacy = (brand: string, site: string, et: boolean): Section[] => [
   { id: 'what-we-collect', nav: 'What we collect', title: '2. What we collect and why', body: [
     'You can read and practise without giving us any personal details. You do not need an account. We collect personal data only when you send it to us:',
     'Contact form: your name, e-mail, subject and message, so we can reply.',
-    'Service enquiries ("Get help"): your name, e-mail, phone if you give it, the service and your message, so we can reply. If you ask to be introduced to a professional, we also record that you gave the two confirmations on the form, when, and which version of the notice you saw.',
+    `Service enquiries ("Get help"): your name, e-mail, phone if you give it, ${et ? 'your country and preferred language, ' : ''}the service and your message, so we can reply. If you ask to be introduced to a professional, we also record that you gave the two confirmations, when, and, on the form, which version of the notice you saw. If we introduce you, we keep a record of it: to whom, when, and the commission agreed with the professional.`,
     'Newsletter: your e-mail, after you confirm it by clicking the link we send. We use it to send our weekly e-mail about study, exams and jobs.',
     // A1-2 (D953): true of what runs — nobody is listed; contributors are named on Accounting Body.
     'Professional network: your details and practice details, so we can review your application, confirm your membership and contact you about introductions. We do not show your contact details on any public page without your agreement.',
@@ -64,6 +64,7 @@ const privacy = (brand: string, site: string, et: boolean): Section[] => [
   { id: 'lawful-bases', nav: 'Lawful bases', title: '3. Our lawful bases', body: [
     'Replying to you and running the service you asked for: steps you asked for, and our legitimate interest in answering. Newsletter, Google Analytics and advertising cookies: your consent, which you can withdraw at any time. Security, error reports and visit counting: our legitimate interest in keeping the site safe and working.',
     'Passing your details to a professional you asked to be introduced to: your consent, which you can withdraw at any time before we pass them on, through our contact form or by replying to our e-mail.',
+    'Keeping a record of the introductions we make: our legitimate interest in being able to show what you agreed to and what commission is due.',
   ] },
   { id: 'third-parties', nav: 'Who we share with', title: '4. Who we share it with', body: [
     'We do not sell your data. Our service providers are Supabase (database), Vercel (hosting and statistics), Resend (sending e-mails), Cloudflare (security check on forms) and Sentry (error reports). Google (only if you accept cookies), YouTube (only if you press play on a video), WhatsApp (only if you message us there) and Lemon Squeezy (job-post payments) make their own decisions about the data they receive. If you register as a job seeker, we may share your profile with an employer, in the UK or abroad, but we will always tell you first.',

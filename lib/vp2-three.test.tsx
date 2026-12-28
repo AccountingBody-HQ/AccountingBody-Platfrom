@@ -5,6 +5,7 @@ import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAdminPath } from './middleware-logic'
+import { INTRO_WORDS as I } from './introductions'
 import { MATCH_WORDS as W } from './network-match'
 
 // VP-2 (D770): the two admin screens as first rendered - the members line on a
@@ -43,7 +44,9 @@ const requests = [
   { id: 'r4', name: 'Client Four', email: 'four@example.invalid', service_type: 'Payroll Services', status: 'open', platform: 'et', created_at: '2026-12-17T10:00:00Z', message: 'Payroll for six staff.' },
   { id: 'r5', name: 'Client Five', email: 'five@example.invalid', service_type: 'Company Formation', status: 'open', platform: 'et', created_at: '2026-12-16T10:00:00Z', message: 'Please set up a company.' },
 ]
-const net = { failMembers: false, calls: [] as string[] }
+const introductions = [{ id: 'i1', request_id: 'r1', member_id: 'm2', platform: 'et', service_type: 'Accounting & Bookkeeping', customer_name: 'Client One', customer_email: 'one@example.invalid', member_name: 'Alpha Payroll', member_email: 'a-private@example.invalid', passed: 'Name, contact details and request',
+  commission_kind: 'standard', commission: '10% for 12 months', offer_accepted_on: '2026-12-20', consent_source: 'writing', consent_at: '2026-12-20T00:00:00Z', consent_code: 'IN-WRITING', introduced_at: '2026-12-20T12:00:00Z', customer_told_on: null, struck_at: null, struck_reason: null }]
+const net = { failIntroductions: false, failMembers: false, calls: [] as string[] }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const fakeFetch: typeof fetch = async (input) => {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
@@ -53,6 +56,7 @@ const fakeFetch: typeof fetch = async (input) => {
   net.calls.push(`${table}?${decodeURIComponent(url.search)}`)
   if (table === 'help_requests') return json(requests)
   if (table === 'contact_submissions') return json([])
+  if (table === 'introductions') return net.failIntroductions ? json({ code: 'XX000', message: 'database detail', details: null, hint: null }, 500) : json(introductions)
   if (table === 'firms_applications') {
     const select = q.get('select') ?? ''
     if (select.startsWith('id, firm_name') || select.startsWith('id,firm_name')) {
@@ -74,7 +78,7 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', DB_URL)
   vi.stubEnv('SUPABASE_SECRET_KEY', 'test-key')
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  net.failMembers = false; net.calls = []
+  net.failMembers = false; net.failIntroductions = false; net.calls = []
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -129,6 +133,26 @@ describe('VP-2: the members line on a client request', () => {
     expect(block(out, 'r1')).toContain(W.failed)
     expect(out).not.toContain(W.none)
     expect(out).not.toContain('database detail')
+  })
+})
+
+describe('IR-1: introductions on the submissions page', () => {
+  const card = (markup: string, id: string) => { const i = markup.indexOf(`data-introductions="${id}"`); return i < 0 ? '' : markup.slice(i, markup.indexOf('Notes', i)) }
+  it('stand on their request and in the list of all, with what is still to do; none for our own services', async () => {
+    const out = await html('submissions', { platform: 'et' })
+    expect(card(out, 'r1')).toContain('Introduced to Alpha Payroll on 20 Dec 2026'); expect(card(out, 'r1')).toContain(I.notTold); expect(card(out, 'r1')).toContain(I.copyMember)
+    expect(card(out, 'r2')).not.toContain('Introduced to'); expect(card(out, 'r2')).toContain(I.record)
+    expect([card(out, 'r4'), card(out, 'r5')]).toEqual(['', ''])
+    const list = out.slice(out.indexOf(I.listHeading)); expect(list).toContain('Client One · one@example.invalid'); expect(list).toContain('download="introductions.csv"'); expect(list).not.toContain(I.copyMember)
+  })
+  it('once the customer withdrew, the text with their details is not offered any more', async () => {
+    const r1 = requests[0] as (typeof requests)[0] & { withdrawn_at?: string }; r1.withdrawn_at = '2026-12-20T15:00:00Z'
+    const out = await html('submissions', { platform: 'et' }); delete r1.withdrawn_at
+    expect(card(out, 'r1')).toContain('Withdrawn on 20 Dec 2026. Do not pass any details.'); expect(card(out, 'r1')).not.toContain(I.copyMember); expect(card(out, 'r1')).toContain(I.copyCustomer); expect(card(out, 'r1')).not.toContain(I.record)
+  })
+  it('a failed read is said, and nothing can be recorded then', async () => {
+    net.failIntroductions = true; const out = await html('submissions', { platform: 'et' })
+    expect(card(out, 'r1')).toContain(I.readFailed); expect(card(out, 'r1')).not.toContain(I.record); expect(out).not.toContain(I.listNone); expect(out).not.toContain('database detail')
   })
 })
 

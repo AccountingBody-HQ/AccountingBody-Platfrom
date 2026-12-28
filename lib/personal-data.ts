@@ -30,9 +30,17 @@ export type PdSource = {
   emailColumns: readonly string[]
   label: string
   action: PdAction
+  // Why the rows are kept, for a source that an erase leaves alone.
+  note?: string
   // Extra equality filters (column → value) applied to every read.
   only?: Readonly<Record<string, string>>
 }
+
+export const KEEP_NOTE =
+  'Job records are kept. To remove the contact details, edit the job and replace the e-mail address and phone number.'
+
+export const INTRODUCTIONS_NOTE =
+  'Records of introductions are kept for 6 years, as our Privacy Policy says: they show the customer’s agreement and the commission. Tell the person so.'
 
 export const PD_SOURCES: readonly PdSource[] = [
   { table: 'help_requests', emailColumns: ['email'], label: 'Help requests', action: 'erase' },
@@ -42,6 +50,8 @@ export const PD_SOURCES: readonly PdSource[] = [
   { table: 'job_seeker_registrations', emailColumns: ['email'], label: 'Candidate registrations', action: 'erase' },
   { table: 'employer_briefs', emailColumns: ['contact_email'], label: 'Employer briefs', action: 'erase' },
   { table: 'job_applications', emailColumns: ['applicant_email'], label: 'Job applications', action: 'erase' },
+  // IR-1: kept six years, as the Privacy Policy says; both sides of a record are people we may be asked about.
+  { table: 'introductions', emailColumns: ['customer_email', 'member_email'], label: 'Records of introductions', action: 'keep', note: INTRODUCTIONS_NOTE },
   // Job records are kept by rule; only employer-posted jobs hold real
   // contact details (ingested jobs carry placeholders).
   {
@@ -50,11 +60,9 @@ export const PD_SOURCES: readonly PdSource[] = [
     label: 'Jobs posted by an employer',
     action: 'keep',
     only: { source: 'employer' },
+    note: KEEP_NOTE,
   },
 ]
-
-export const KEEP_NOTE =
-  'Job records are kept. To remove the contact details, edit the job and replace the e-mail address and phone number.'
 
 // Places outside our database the admin must check by hand.
 export const OUTSIDE_OUR_DATABASE: readonly string[] = [
@@ -248,7 +256,7 @@ export async function erasePerson(supabase: SupabaseClient, found: { sources: So
   const kept: EraseResult['kept'] = []
   for (const { source, rows } of found.sources) {
     if (source.action === 'keep') {
-      if (rows.length > 0) kept.push({ table: source.table, label: source.label, count: rows.length, note: KEEP_NOTE })
+      if (rows.length > 0) kept.push({ table: source.table, label: source.label, count: rows.length, note: source.note ?? '' })
       continue
     }
     steps.push({ table: source.table, label: source.label, ids: rows.map((row) => String(row.id)) })
