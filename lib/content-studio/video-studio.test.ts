@@ -331,6 +331,7 @@ describe('the video requests', () => {
       youtube: { read: `Read the free study note: ${taggedLink(NOTE, 'youtube')}`, honest: HONEST_LINE.video }, podcast: { read: `Read the free study note: ${taggedLink(NOTE, 'podcast')}`, honest: HONEST_LINE.podcast } })
     // A short is told to the maker, is no podcast episode, and never takes the lesson's file name.
     const short = makerFile(out, NOTE, 'af_heart', 'upright'), told = JSON.parse(short.text) as { format: string; fileStem: string; pack: object }
+    expect((told.pack as { youtube: { honest: string } }).youtube.honest).toBe(HONEST_LINE.short)
     expect([short.name, told.format, told.fileStem, 'podcast' in told.pack]).toEqual(['how-to-record-and-reverse-an-accrual-short.json', 'short', 'how-to-record-and-reverse-an-accrual-short', false])
     expect(makerFile({ ...out, title: 'A'.repeat(200) }, NOTE, 'af_heart', 'upright').name.length).toBeLessThanOrEqual(85)
     const bad = scriptOutput(compiledFor()); bad.script.scenes[4].narration[1] = 'The amount is £2,317.'
@@ -339,6 +340,19 @@ describe('the video requests', () => {
     expect((await call(handlePrompt, { mode: 'maker', ...BASE, voice: 'nobody', answer: answer() })).status).toBe(400)
     expect((await call(handlePrompt, { mode: 'maker', ...BASE, voice: 'af_heart', door: 'copy', answer: answer() })).status).toBe(400)
     expect([db.inserts, db.updates]).toEqual([[], []])
+  })
+
+  it('an order is checked like the file itself, and without a key it is refused in plain words (C2)', async () => {
+    vi.stubEnv('AB_VIDEO_KEY', '')
+    const bad = scriptOutput(compiledFor()); bad.script.scenes[4].narration[1] = 'The amount is £2,317.'
+    expect(await call(handlePrompt, { mode: 'order', ...BASE, voice: 'af_heart', answer: JSON.stringify(bad) })).toEqual({ status: 400, json: { error: WORDING.notReady } })
+    expect((await call(handlePrompt, { mode: 'order', ...BASE, voice: 'nobody', answer: answer() })).json).toEqual({ error: WORDING.somethingWrong })
+    expect(await call(handlePrompt, { mode: 'order', ...BASE, voice: 'af_heart', answer: answer() })).toEqual({ status: 400, json: { error: WORDING.lineNotReached } })
+    vi.stubEnv('AB_VIDEO_KEY', 'invented'); const sent: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => { if (init.method === 'PUT') sent.push(url, Buffer.from((JSON.parse(String(init.body)) as { content: string }).content, 'base64').toString('utf8')); return new Response('{}', { status: url.includes('/contents/') && init.method !== 'PUT' ? 404 : 200 }) }))
+    expect((await call(handlePrompt, { mode: 'order', ...BASE, voice: 'bf_emma', answer: answer() })).json).toEqual({ ordered: 'how-to-record-and-reverse-an-accrual' })
+    expect(sent[0]).toMatch(/\/contents\/video\/how-to-record-and-reverse-an-accrual\/script\.json$/); expect((JSON.parse(sent[1]) as { voice: string }).voice).toBe('bf_emma')
+    vi.unstubAllGlobals(); vi.unstubAllEnvs()
   })
 
   it('generate asks the AI once with the script limit; a failed call says so', async () => {

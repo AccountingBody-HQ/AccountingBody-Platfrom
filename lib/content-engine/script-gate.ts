@@ -157,6 +157,7 @@ export function checkScript(add: Add, part: Record<string, unknown>, compiled: C
       if (first > UPRIGHT_LIMITS.hookWords) error('script.narration', `The first line has ${first} words; the hook of a short has at most ${UPRIGHT_LIMITS.hookWords}.`, `${path}.narration[0]`)
       if (Array.isArray(raw.elements) && raw.elements.length > 0) error('script.screen', 'The hook of a short has no elements: its heading stands alone.', `${path}.elements`)
     }
+    if (upright && isText(raw.subheading) && raw.subheading.trim() !== '') error('script.screen', `${label}: a short shows no subheading; leave it an empty text.`, `${path}.subheading`)
     if (upright && purpose === 'recap') error('script.scenes', `${label}: a short has no recap.`, `${path}.purpose`)
     if (!upright && i === scenes.length - 1 && i > 0) {
       if (purpose !== 'recap') error('script.scenes', 'The last scene must be the recap (purpose recap).', path)

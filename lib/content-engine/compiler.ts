@@ -100,6 +100,22 @@ export const SCRIPT_SELF_CHECK = `THE AUTOMATIC CHECKS YOUR ANSWER WILL FACE:
 - sourceSectionsCovered lists the source sections the lesson teaches, and only real section ids.
 - No forbidden phrase appears.`
 
+/** The same two lists for a short for phones (VL1): line by line the lesson's, but for what a short does otherwise. */
+function shortOf(list: string, changes: readonly (readonly [string, string])[]): string {
+  return changes.reduce((text, [from, to]) => {
+    if (!text.includes(from)) throw new Error(`the self-check of a short does not find: ${from.slice(0, 40)}`)
+    return text.replace(from, to)
+  }, list)
+}
+export const SHORT_QUALITY_CHECK = shortOf(SCRIPT_QUALITY_CHECK, [
+  ['4. Does each scene open with a question or a hook and end with a one-line takeaway?', '4. Does the first line stop a learner, does the next scene answer it at once, and does the last line hold what is worth remembering?'],
+  ['lesson that is a pleasure to listen to', 'short that keeps the promise of its first line'],
+])
+export const SHORT_SELF_CHECK = shortOf(SCRIPT_SELF_CHECK, [
+  ['Scene 1 is the title card; the scene before the last is the quick check (two elements: question, answer); the last scene is the recap; at least one scene is a worked example.', `Scene 1 is the title card, with no elements and a first line of at most ${UPRIGHT_LIMITS.hookWords} words; no scene is a recap; no scene has a subheading; no scene has more than ${UPRIGHT_LIMITS.elementsPerScene} elements. A quick check is not needed; if there is one, it has exactly two elements, the question and the answer.`],
+  [`The description is ${SCRIPT_LIMITS.descriptionWords.min} to ${SCRIPT_LIMITS.descriptionWords.max} words`, `The description is ${UPRIGHT_LIMITS.descriptionWords.min} to ${UPRIGHT_LIMITS.descriptionWords.max} words`],
+])
+
 const QUESTION_SELF_CHECK = `- Exactly the requested number of questions, ids q1, q2, … in order, each with every field of the template.
 - The summary does not say how many questions the set has.
 - Exactly 4 options per question, none empty, no two the same, none of "all of the above", "none of the above" or similar.
@@ -181,7 +197,7 @@ function structureBlock(brief: Brief, choice: BlueprintChoice, sections: Bluepri
     const length = videoLengthOf(brief)
     return [
       `Write the lesson script in "script" of the OUTPUT template: ${length.scenes.min} to ${length.scenes.max} scenes, ${isUpright(brief) ? 'at most sixty seconds with its end card' : `about ${length.minutes.min} to ${length.minutes.max} minutes spoken`}. The narration has ${length.words.min} to ${length.words.max} words in total; aim for about ${aimFor(length.words)}. More than ${ceilingOf(length.words)} words of narration is refused, so count before you answer.`,
-      `Allowed values. purpose: ${SCRIPT_PURPOSES.join(', ')}. layout: ${SCRIPT_LAYOUTS.join(', ')}. element type: ${SCRIPT_ELEMENT_TYPES.join(', ')}.`,
+      `Allowed values. purpose: ${SCRIPT_PURPOSES.filter(p => p !== 'recap' || !isUpright(brief)).join(', ')}. layout: ${SCRIPT_LAYOUTS.join(', ')}. element type: ${SCRIPT_ELEMENT_TYPES.join(', ')}.`,
       ...scriptRulesOf(brief).map(r => `- ${r}`),
     ].join('\n')
   }
@@ -661,7 +677,7 @@ export function compilePrompt(input: unknown): CompiledPrompt | CompileFailure {
     : isLesson ? [lessonQualityCheck(hasSources), lessonSelfCheck(hasSources, LESSON_TEACHING_FLOOR)].join('\n\n')
       : isAssessment ? [assessmentQualityCheck(assessmentKind), assessmentSelfCheck(brief.assessment?.item.id ?? '', assessmentKind, assessmentOutcomes)].join('\n\n')
       : isNews ? [newsQualityCheck(), newsSelfCheck(sections)].join('\n\n')
-      : [isScript ? SCRIPT_QUALITY_CHECK : QUALITY_SELF_CHECK, isScript ? SCRIPT_SELF_CHECK : GATE_SELF_CHECK, ...(isQuestions ? [QUESTION_SELF_CHECK] : [])].join('\n\n')
+      : [isScript ? (isUpright(brief) ? SHORT_QUALITY_CHECK : SCRIPT_QUALITY_CHECK) : QUALITY_SELF_CHECK, isScript ? (isUpright(brief) ? SHORT_SELF_CHECK : SCRIPT_SELF_CHECK) : GATE_SELF_CHECK, ...(isQuestions ? [QUESTION_SELF_CHECK] : [])].join('\n\n')
 
   const output = [
     template({ promptId, promptVersion }, brief, choice, sections, questionCount, source),

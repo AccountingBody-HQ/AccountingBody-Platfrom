@@ -9,8 +9,8 @@ const DID = '(?:wrote|made|produced|created|generated|drafted|prepared|composed)
 const DO = '(?:write|make|produce|create|generate|draft|prepare|compose)'
 /** What the platform publishes. A "set of accounts" is a client's. */
 const OWN = '(?:courses?|lessons?|notes?|articles?|guides?|pages?|sites?|website|platform|videos?|scripts?|posts?|sets?(?!\\s+of\\b)|questions?|answers?|explanations?|content|texts?|materials?|summar(?:y|ies)|episodes?|podcasts?|listings?|captions?|quiz(?:zes)?|chapters?)'
-/** "by people who teach AI", "by a team that uses AI" say who; "by our team with AI" says how. */
-const HELP = '(?:with|by|using|through)\\b(?:(?!\\b(?:who|that)\\b)[^.!?]){0,20}\\b'
+/** "by people who teach AI" says who; "by our team with AI", "by a tool that uses AI" say how. */
+const HELP = '(?:with|by|using|through)\\b(?:(?!\\bwho\\b)[^.!?]){0,20}\\b'
 /** "In this question the invoices are checked by AI" is said of the invoices. */
 const NOT_IN = '(?<!\\b(?:in|on|for|from|of|to|under)\\s)'
 /** Where a sentence starts: also after the mark or the number of a list. */

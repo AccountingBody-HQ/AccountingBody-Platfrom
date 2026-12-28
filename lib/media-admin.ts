@@ -4,6 +4,7 @@ import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
 import { checkRead } from '@/lib/db-check'
 import { normaliseNoteId } from '@/lib/content-studio/note'
+import { handleVideoFile, handleVideoList } from '@/lib/content-studio/video-line'
 import { clockOf, secondsOf, youtubeAddress, youtubeIdOf } from '@/lib/media-video'
 import { MEDIA_WORDING as W } from '@/lib/media-wording'
 import { errorCode } from '@/lib/recycle-bin'
@@ -52,9 +53,13 @@ export function refreshMediaCaches(noteId: string): void {
   }
 }
 
-export async function handleMedia(req: NextRequest): Promise<NextResponse> {
+export async function handleMedia(req: NextRequest): Promise<Response> {
   try {
     if (req.method === 'GET') {
+      // C2: the video maker's own list and files come by the same address.
+      const ask = req.nextUrl.searchParams, file = ask.get('file')
+      if (file !== null) return handleVideoFile(file, req.headers.get('range'))
+      if (ask.get('made') === '1') return handleVideoList()
       const note = await noteOf(req.nextUrl.searchParams.get('note')), now = (await standing(note.id))[0]
       // "Out of date" is a question to a person, not a verdict: the note was saved again after the video was recorded or confirmed.
       return reply({ video: now ? { id: now.id, address: now.public_address, clock: clockOf(Number(now.seconds) || 0), transcript: now.transcript, since: now.created_at, outOfDate: Date.parse(note.updatedAt) > Date.parse(String(now.made_from_stamp)) } : null })

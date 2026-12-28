@@ -24,6 +24,7 @@ export const videoBodies = {
   check: (c: VideoChoices, a: VideoAnswer) => ({ mode: 'video', ...c, door: a.door, answer: a.answer }),
   generate: (c: VideoChoices) => ({ kind: 'video', ...c }),
   maker: (c: VideoChoices, voice: VoiceId, a: VideoAnswer) => ({ mode: 'maker', ...c, voice, answer: a.answer }),
+  order: (c: VideoChoices, voice: VoiceId, a: VideoAnswer) => ({ mode: 'order', ...c, voice, answer: a.answer }),
   production: (c: VideoChoices, voice: VoiceId, a: VideoAnswer) => ({ mode: 'production', ...c, voice, answer: a.answer }),
 }
 

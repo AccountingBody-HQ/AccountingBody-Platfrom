@@ -45,8 +45,8 @@ const WRONG_NAME = /\b(?:[A-Z][a-z]+\s+){0,3}(?:Fraud|Crimes?|Criminal|Bribery|C
 const GENERAL_BEFORE = /\b(?:against|prevent(?:s|ing|ion of)?|detect(?:s|ing|ion of)?|risks? of|deter(?:s|ring)?|combat(?:s|ing)?|fight(?:s|ing)?|(?:new|higher|tougher|heavier|maximum)\s+penalt(?:y|ies)\s+for|(?:rules?|guidance)\s+(?:on|about))\s+(?:\w+\s+){0,2}$/i
 /** What somebody suffered: "lost £2 million to theft", "losses from card scams", "victims of fraud", "a data breach". Not "lost its licence because of fraud". */
 const SUFFERED = /\b(?:(?:lost|losing|loss(?:es)?|cost(?:s|ing)?)\b(?:[^.!?;,]|[.,](?=[0-9])){0,40}\b(?:to|from)|victims?\s+of)\s+((?:\w+\s+){0,2})$/i
-/** What the economy did, never a company: "low rates inflated asset prices", "the weak pound inflated overseas sales". */
-const ECONOMY = /\b(?:(?:interest\s+)?rates|(?:cheap|easy)\s+money|demand|easing|liquidity|(?:weak(?:er)?|strong(?:er)?|falling|rising)\s+(?:pound|dollar|euro))\s+(?:(?:has|have|had)\s+)?$/i
+/** What the economy did, not what is said to be a company's own ("the group's easy money"): "low rates inflated asset prices", "the weak pound inflated overseas sales". */
+const ECONOMY = /(?<!(?:['’]s|\b(?:its|their|his|her))\s)\b(?:(?:interest\s+)?rates|(?:cheap|easy)\s+money|demand|easing|liquidity|(?:weak(?:er)?|strong(?:er)?|falling|rising)\s+(?:pound|dollar|euro))\s+(?:(?:has|have|had)\s+)?$/i
 /** What fraud costs its victims, as a headline says it: "the cost of fraud to retailers". */
 const COST_OF = /\b(?:costs?|bill)\s+of\s+(?:(?:card|retail|online|payment|cheque|invoice)\s+)?$/i
 /** Words that make it somebody's own doing: "losses from its own misconduct", "victims of Harrow Lane fraud". */
