@@ -595,3 +595,17 @@ describe('the tool is wired as the lessons tool is', () => {
     for (const s of Object.values(W)) if (typeof s === 'string') expect(s).not.toMatch(/\b(job|record id|rpc|null|undefined|JSON)\b/)
   })
 })
+
+describe('a published course', () => {
+  it('stands still for every press but "Cancel": refused before anything is asked, spent, closed or saved', async () => {
+    await approve()
+    db.tables.courses.forEach(c => { if (c.kind === 'planned') c.status = 'published' })
+    const kept = () => JSON.stringify([db.tables.courses, db.tables.course_designs, jobs(), db.rpcs]), writes = kept()
+    for (const body of [{ action: 'start', key: 'a1' }, { action: 'remove', key: 'a1' }, { action: 'clear', drafts: 0 }, { action: 'step', job: courseId }, { action: 'answer', job: courseId, text: 'x' }, { action: 'prompt', job: courseId }]) {
+      const r = await post(body)
+      expect([body.action, r.status, r.json.error]).toEqual([body.action, 409, PW.standsStill])
+    }
+    expect([kept(), state.aiCalls.length]).toEqual([writes, 0])
+    expect((await post({ action: 'cancel', job: courseId })).json.error).not.toBe(PW.standsStill)
+  })
+})

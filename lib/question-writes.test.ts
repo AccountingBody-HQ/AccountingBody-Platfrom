@@ -1968,3 +1968,19 @@ describe('migration 0067', () => {
     expect(sql()).toContain("s.withdrawn_at IS NULL AND s.design_version = p_version AND s.state_stamp = now_state AND s.findings IS NOT NULL")
   })
 })
+
+// ── A second lock behind the first: a live course keeps its checks and its sign-off (migration 0068, release B5) ──
+describe('migration 0068', () => {
+  const sql = () => readFileSync(join(process.cwd(), 'migrations/0068_course_stands_still.sql'), 'utf8')
+  it('is the file that was proven: its fingerprint, its guards, and no write of a row', () => {
+    expect(createHash('sha256').update(sql()).digest('hex')).toBe('81a8a86a83dccdf55389a23ac0044dc03d94f43ead17ad106c35bf3763cb8604')
+    expect((sql().match(/c68_stop:/g) ?? []).length).toBe(4)
+    expect((sql().match(/c68_check_failed:/g) ?? []).length).toBe(7)
+    expect((sql().match(/^SECURITY INVOKER$/gm) ?? []).length).toBe(3)
+    expect((sql().match(/^CREATE FUNCTION /gm) ?? []).length).toBe(1)
+    expect((sql().match(/^CREATE OR REPLACE FUNCTION /gm) ?? []).length).toBe(2)
+    const outside = sql().replace(/\$fn\$[\s\S]*?\$fn\$;/g, '').replace(/^--.*$/gm, '').replace(/'[^']*'/g, "''").replace(/BEFORE INSERT OR UPDATE OR DELETE/g, '')
+    expect(/\b(INSERT INTO|UPDATE|DELETE FROM)\b/.test(outside)).toBe(false)
+    expect(readFileSync(join(process.cwd(), 'migrations/README.md'), 'utf8')).toContain('| `0068_course_stands_still.sql` |')
+  })
+})

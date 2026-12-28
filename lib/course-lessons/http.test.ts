@@ -824,3 +824,17 @@ describe('MM1 part 3: a source dated after today is no source of a lesson', () =
     expect(W.taxDate('30 November 2026', true)).toBe('Tax course: the lesson being written says that its rates and rules are as at 30 November 2026 — the date fixed when it was started.')
   })
 })
+
+describe('a published course', () => {
+  it('stands still for every press but "Cancel": refused before anything is asked, spent, closed or saved', async () => {
+    await approve()
+    db.tables.courses.forEach(c => { if (c.kind === 'planned') c.status = 'published' })
+    const kept = () => JSON.stringify([db.tables.courses, db.tables.course_designs, jobs(), db.rpcs]), writes = kept()
+    for (const body of [{ action: 'start', key: 'l1' }, { action: 'remove', key: 'l1' }, { action: 'clear', drafts: 0 }, { action: 'step', job: courseId }, { action: 'answer', job: courseId, text: 'x' }, { action: 'prompt', job: courseId }]) {
+      const r = await post(body)
+      expect([body.action, r.status, r.json.error]).toEqual([body.action, 409, PW.standsStill])
+    }
+    expect([kept(), state.aiCalls.length]).toEqual([writes, 0])
+    expect((await post({ action: 'cancel', job: courseId })).json.error).not.toBe(PW.standsStill)
+  })
+})

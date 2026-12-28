@@ -171,6 +171,11 @@ export function usable(p: Planned): Usable {
   return p as Usable
 }
 
+/** A published course stands still. The database refuses its changes too; asked here first, nothing is spent on an answer that could not be kept. */
+export function changeable(p: Planned): void {
+  if (p.course.status === 'published') throw new Refusal(409, W.standsStill)
+}
+
 export async function readPlanned(courseId: string): Promise<Planned> {
   const supabase = db()
   const course = checkRead(await supabase.from('courses').select('id, title, slug, description, level, status, kind, updated_at').eq('id', courseId).eq('kind', COURSE_KIND_PLANNED).maybeSingle(), 'course planner: course')
@@ -344,6 +349,7 @@ export async function handleSources(req: NextRequest): Promise<NextResponse> {
       const address = body.address === undefined || body.address === null || body.address === '' ? null : body.address
       if (address !== null && (typeof address !== 'string' || !/^https:\/\/[^\s<>"']{4,1990}$/.test(address))) throw new Refusal(400, W.sourceAddress)
       const p = await readPlanned(courseId)
+      changeable(p)
       if (p.sources.length >= PLAN_LIMITS.sources && !p.sources.some(s => address !== null && s.address === address)) throw new Refusal(409, W.tooManySources)
       // One address is one source for every course: when it is already kept, its own title and note stand, and the answer says so.
       let already: Row | null = null
@@ -396,6 +402,7 @@ export async function handleResearch(req: NextRequest): Promise<NextResponse> {
     if ((action === 'answer') !== (body.text !== undefined)) throw bad()
     const courseId = courseIdOf(body.courseId)
     const p = await readPlanned(courseId)
+    changeable(p)
     const prompt = researchPromptText(usable(p).choices, named as string[])
     const kept = new Set(p.sources.map(s => s.address).filter(Boolean))
     const proposed = (text: string) => { const r = readProposals(text); return { proposals: r.proposals.filter(s => !kept.has(s.address)), cut: r.cut } }
