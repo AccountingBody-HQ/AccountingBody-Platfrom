@@ -1,7 +1,7 @@
 // app/free-courses/page.tsx
 // Accounting Body — Free Courses
 // PRIMARY URL for all courses content. /study/courses, /courses, /course
-// all 301 redirect here. This is the Google-indexed canonical page.
+// all redirect here. This is the Google-indexed canonical page.
 
 import Link from 'next/link'
 import type { Metadata } from 'next'
@@ -18,7 +18,7 @@ import { PageHeader } from '@/components/page/PageHeader'
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'Free Accounting Courses',
-    description: 'Free online accounting courses for accounting and finance students. Structured lessons, worked examples, and built-in practice questions. No signup required.',
+    description: 'Free online accounting courses for accounting and finance students. Learn lesson by lesson, at your own pace. No signup required.',
     ...ownerCanonical('accountingbody', '/free-courses'),
   }
 }
@@ -31,7 +31,7 @@ const LEVEL_BADGE: Record<string, string> = {
 }
 
 const WHY_FREE = [
-  { title: 'One step at a time',                body: 'Each course is divided into chapters and lessons, in an order that builds on what came before.' },
+  { title: 'One step at a time',                body: 'Courses are built from chapters and lessons, so you always know what comes next.' },
   { title: 'Practise as you learn',             body: 'Test yourself on any topic in our free bank of exam-standard practice questions.' },
   { title: 'No registration required',          body: 'Start any course right now. Your progress is saved on this device. No account needed.' },
   { title: 'Free forever',                      body: 'Every course and lesson is free. No paywall, no credit card.' },
@@ -71,7 +71,7 @@ export default async function FreeCoursesPage({ searchParams }: { searchParams: 
         eyebrow="Free Courses"
         title="Free accounting courses."
         accent="No signup. No paywall."
-        intro="Structured online courses for accounting and finance students. Chapters and lessons in a clear order. Always free."
+        intro="Structured online courses for accounting and finance students. Learn lesson by lesson, at your own pace. Always free."
       >
         <div className="flex flex-wrap items-center gap-3">
           <a href="/free-courses"

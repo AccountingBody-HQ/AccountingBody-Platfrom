@@ -14,6 +14,8 @@ export interface FeaturedArticle {
   exam_body?:      string[]
   read_time?:      number
   published_at?:   string
+  /** The item's own address when it is no article (a news item, D1D). */
+  href?:           string
 }
 
 // The home "Latest from …" section shows eight items (LF-3, D513: a lead,
@@ -91,7 +93,7 @@ export function topUpLatest<T extends { id: string }>(latest: T[], newest: T[], 
 // "New study notes" state (D508). The home page must keep rendering, so a
 // failed read of the labelled items is reported with its own fixed label and
 // the section shows the newest articles as study notes; it is never thrown.
-export async function getHomeLatestFront(siteCode: 'ab' | 'et'): Promise<{ items: FeaturedArticle[]; news: boolean }> {
+export async function getHomeLatestFront(siteCode: 'ab' | 'et'): Promise<{ items: FeaturedArticle[]; news: boolean; labelled: number }> {
   const newest = await getFeaturedArticlesForSite(siteCode)
   let latest: FeaturedArticle[] = []
   try {
@@ -100,8 +102,8 @@ export async function getHomeLatestFront(siteCode: 'ab' | 'et'): Promise<{ items
     reportServerError('home latest articles read failed', error, { area: 'public' })
   }
   const items = topUpLatest(latest, newest)
-  const labelled = new Set(latest.map(a => a.id))
-  return { items, news: items.some(a => labelled.has(a.id)) }
+  const marked = new Set(latest.map(a => a.id)), labelled = items.filter(a => marked.has(a.id)).length
+  return { items, news: labelled > 0, labelled }
 }
 
 export async function getHomeLatestForSite(siteCode: 'ab' | 'et'): Promise<FeaturedArticle[]> {

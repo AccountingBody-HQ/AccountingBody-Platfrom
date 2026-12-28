@@ -49,13 +49,15 @@ export function frontStamp(iso: string | undefined, now: Date, news: boolean): s
   return new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, day: 'numeric', month: 'short' }).format(d)
 }
 
+/** Where an item stands: an article at its study address, a news item at its own (D1D). */
+const hrefOf = (a: FeaturedArticle): string => a.href ?? resolveArticlePath(a)
 const FLY = 'font-sans text-[11px] font-bold uppercase tracking-[0.18em] text-gold-600'
 
 function DoubleRule({ rule }: { rule: string }) {
   return <div className={`h-[7px] border-t-[3px] ${rule}`} aria-hidden="true"><div className="h-[4px]" /><div className="border-b border-gold-500" /></div>
 }
 
-export default function LatestFront({ items, news, isEthioTax, now }: { items: FeaturedArticle[]; news: boolean; isEthioTax: boolean; now: Date }) {
+export default function LatestFront({ items, news, isEthioTax, now, newsPages = false }: { items: FeaturedArticle[]; news: boolean; isEthioTax: boolean; now: Date; newsPages?: boolean }) {
   if (items.length === 0) return null
   const [lead, ...rest] = items
   const rail = rest.slice(0, 4)
@@ -67,7 +69,8 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
   // into the paper); the thick gold underline is the hover cue.
   const inkHover = isEthioTax ? 'hover:text-[#1A4731]' : 'hover:text-navy-950'
   const rule = isEthioTax ? 'border-[#1A4731]' : 'border-navy-950'
-  const allLabel = news ? 'All news and updates' : 'All study notes'
+  // With an item of the News pages among them the link leads there (D1D); before, to the study notes, as it did.
+  const allLabel = newsPages ? 'All news and analysis' : news ? 'All news and updates' : 'All study notes', allHref = newsPages ? '/news' : '/articles'
   const leadDate = frontDate(lead.published_at)
   const leadMeta = [leadDate, lead.read_time ? `${lead.read_time} min read` : ''].filter(Boolean).join(' · ')
   const long = lead.title.length > 70
@@ -92,7 +95,7 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
           <div className="lg:col-span-8 lg:row-start-1 pt-9 lg:pr-12">
             {lead.category_title ? <p className={FLY}>{lead.category_title}</p> : null}
             <h3 className={`font-display ${ink} mt-3 leading-[1.06] ${long ? 'text-[1.9rem] md:text-[2.6rem] max-w-[24ch]' : 'text-[2.1rem] md:text-[3.25rem] max-w-[19ch]'}`} style={{ letterSpacing: '-0.018em' }}>
-              <Link href={resolveArticlePath(lead)} className={`${ink} transition-colors ${inkHover} hover:underline decoration-gold-500 decoration-[3px] underline-offset-[7px]`}>{lead.title}</Link>
+              <Link href={hrefOf(lead)} className={`${ink} transition-colors ${inkHover} hover:underline decoration-gold-500 decoration-[3px] underline-offset-[7px]`}>{lead.title}</Link>
             </h3>
             {lead.excerpt ? <p className="mt-5 text-[1.15rem] md:text-[1.25rem] leading-relaxed text-slate-700 max-w-[52ch] line-clamp-3">{lead.excerpt}</p> : null}
             {leadMeta ? <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.16em] text-slate-600">{leadMeta}</p> : null}
@@ -111,7 +114,7 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
                       <div>
                         {a.category_title ? <p className={FLY}>{a.category_title}</p> : null}
                         <h4 className={`font-display ${ink} mt-1.5 text-[1.12rem] leading-snug`}>
-                          <Link href={resolveArticlePath(a)} className={`${ink} transition-colors ${inkHover} hover:underline decoration-gold-500 decoration-2 underline-offset-4`}>{a.title}</Link>
+                          <Link href={hrefOf(a)} className={`${ink} transition-colors ${inkHover} hover:underline decoration-gold-500 decoration-2 underline-offset-4`}>{a.title}</Link>
                         </h4>
                         {stamp ? <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.12em] text-slate-600">{stamp}</p> : null}
                       </div>
@@ -119,7 +122,7 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
                   )
                 })}
               </ol>
-              <Link href="/articles" className={`group mt-6 inline-flex items-center gap-1.5 text-sm font-semibold ${ink} border-b-2 border-gold-500 pb-0.5 transition-colors hover:text-gold-600`}>
+              <Link href={allHref} className={`group mt-6 inline-flex items-center gap-1.5 text-sm font-semibold ${ink} border-b-2 border-gold-500 pb-0.5 transition-colors hover:text-gold-600`}>
                 {allLabel} <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">→</span>
               </Link>
             </div>
@@ -135,7 +138,7 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
                     <div key={a.id} className={i === 0 ? 'sm:pr-6' : i === 1 ? 'sm:px-6' : 'sm:pl-6'}>
                       {a.category_title ? <p className={FLY}>{a.category_title}</p> : null}
                       <h4 className={`font-display ${ink} mt-2 text-[1.3rem] leading-[1.2]`}>
-                        <Link href={resolveArticlePath(a)} className={`${ink} transition-colors ${inkHover} hover:underline decoration-gold-500 decoration-2 underline-offset-4`}>{a.title}</Link>
+                        <Link href={hrefOf(a)} className={`${ink} transition-colors ${inkHover} hover:underline decoration-gold-500 decoration-2 underline-offset-4`}>{a.title}</Link>
                       </h4>
                       {a.excerpt ? <p className="mt-2.5 text-[0.95rem] leading-relaxed text-slate-600 line-clamp-3">{a.excerpt}</p> : null}
                       {date ? <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-slate-600">{date}</p> : null}
@@ -153,7 +156,7 @@ export default function LatestFront({ items, news, isEthioTax, now }: { items: F
             {news ? 'Every story, every subject — free to read' : 'Every note, every subject — free to read'}
           </p>
           <Link
-            href="/articles"
+            href={allHref}
             className={`group inline-flex items-center gap-2 h-11 px-6 text-sm font-semibold text-white border-b-[3px] border-gold-500 transition-colors hover:bg-gold-500 ${isEthioTax ? 'bg-[#1A4731] hover:text-[#0f2d1e]' : 'bg-navy-950 hover:text-navy-950'}`}
           >
             {allLabel} <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">→</span>

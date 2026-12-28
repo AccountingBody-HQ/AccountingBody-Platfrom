@@ -254,7 +254,7 @@ const SHARED: Array<{ path: string; load: () => Promise<Gen>; title?: string; de
   { path: '/disclaimer', load: async () => (await import('@/app/disclaimer/page')).generateMetadata as Gen,
     title: 'Disclaimer', description: 'Important disclaimers regarding the accuracy and use of content on this platform. Last updated March 2026.' },
   { path: '/free-courses', load: async () => (await import('@/app/free-courses/page')).generateMetadata as Gen,
-    title: 'Free Accounting Courses', description: 'Free online accounting courses for accounting and finance students. Structured lessons, worked examples, and built-in practice questions. No signup required.' },
+    title: 'Free Accounting Courses', description: 'Free online accounting courses for accounting and finance students. Learn lesson by lesson, at your own pace. No signup required.' },
   { path: '/freelancing-pathways', load: async () => (await import('@/app/freelancing-pathways/page')).generateMetadata as Gen,
     title: 'Freelancing Pathways | Accounting & Finance' },
   // W3-4 (D505): /glossary forwards to /dictionary (lib/w34-one.test.ts); it has no metadata of its own.
