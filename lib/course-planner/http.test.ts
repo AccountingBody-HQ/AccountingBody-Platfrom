@@ -1,3 +1,4 @@
+import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
@@ -352,12 +353,18 @@ describe('research: a cut-off answer', () => {
     }
     expect((await send(handleResearch, 'POST', { courseId, action: 'answer', text: cut })).json).toEqual({ proposals: [one], searches: null, cut: true })
   })
+  it('a pasted cut answer whose finished sources are all in the list already says so', async () => {
+    const one = { title: 'A code of good practice', publisher: 'A professional institute', address: 'https://example.org/code', note: 'What it asks.' }
+    expect((await send(handleSources, 'POST', { courseId, ...one })).status).toBeLessThan(300)
+    const r = await send(handleResearch, 'POST', { courseId, action: 'answer', text: JSON.stringify({ sources: [one, one] }).slice(0, -40) })
+    expect([r.status, r.json]).toEqual([400, { error: W.cutAllKept }])
+  })
   it('a refused or an empty answer was paid for: its cost is kept, and nothing of it is used', async () => {
     const whole = JSON.stringify({ sources: [{ title: 'Source 1', publisher: 'A public body', address: 'https://example.org/source-1', note: 'What it is.' }] })
     for (const [text, stop] of [[whole, 'refusal'], ['', 'end_turn']]) {
       state.aiAnswers = [text]; state.stops = [stop]
       const r = await send(handleResearch, 'POST', { courseId })
-      expect([stop, r.status, r.json]).toEqual([stop, 502, { error: W.aiFailed }])
+      expect([stop, r.status, r.json]).toEqual([stop, 502, { error: because(W.aiFailed, stop === 'refusal' ? 'refused' : 'empty') }])
     }
     expect(jobs().map(j => j.cost_micros)).toEqual([costMicros(1000, 500) + 20000, costMicros(1000, 500) + 20000])
   })
@@ -392,7 +399,7 @@ describe('research: proposals only', () => {
 
   it('says the AI did not answer, and refuses six named sources or one that is too long', async () => {
     state.aiFails = true
-    expect((await send(handleResearch, 'POST', { courseId })).json).toEqual({ error: W.aiFailed })
+    expect((await send(handleResearch, 'POST', { courseId })).json).toEqual({ error: because(W.aiFailed, 'error') })
     state.aiFails = false
     expect((await send(handleResearch, 'POST', { courseId, named: ['a', 'b', 'c', 'd', 'e', 'f'] })).status).toBe(400)
     expect((await send(handleResearch, 'POST', { courseId, named: ['a'.repeat(201)] })).status).toBe(400)
@@ -578,13 +585,21 @@ describe('a design: made in steps that the server keeps', () => {
     expect([(await step(job)).status, state.aiCalls.length, db.rpcs.filter(r => r.fn !== 'job_cost_add' && r.fn !== 'course_requests')]).toEqual([409, 3, []])
   })
 
+  // FINDINGS NZZZZZZZP (E), D1149: no paid request without a press.
+  it('a step cut off before its first word is not asked again by itself', async () => {
+    const job = await start()
+    state.aiAnswers = ['']; state.stops = ['max_tokens']
+    const r = await step(job)
+    expect([r.status, r.json, makingOf(jobs()[0]).cut, state.aiCalls.length]).toEqual([502, { state: 'running', done: 0, total: null, error: CUT_BEFORE_A_WORD }, 1, 1])
+  })
+
   it('keeps the steps already made when the AI does not answer, and tries the same step again', async () => {
     const job = await start()
     state.aiAnswers = GOOD_ANSWERS()
     await step(job)
     state.aiFails = true
     const failed = await step(job)
-    expect([failed.status, failed.json]).toEqual([502, { state: 'running', done: 1, total: TOTAL, error: W.aiFailedStep }])
+    expect([failed.status, failed.json]).toEqual([502, { state: 'running', done: 1, total: TOTAL, error: because(W.aiFailedStep, 'error') }])
     expect(makingOf(jobs()[0])).toMatchObject({ requests: 2, tries: 0 })
     expect(jobs()[0].state).toBe('running')
     state.aiFails = false
@@ -1205,7 +1220,7 @@ describe('M64 part 3: one design is made at a time, and a missing key is said as
 
   it('a design step with no key says so and counts nothing', () => {
     const route = readFileSync(join(process.cwd(), 'lib/course-planner/http.ts'), 'utf8')
-    expect(route).toContain('error: answer.noKey ? W.aiNoKey : W.aiFailedStep }, 502)')
+    expect(route).toContain('error: answer.noKey ? W.aiNoKey : because(W.aiFailedStep, answer.why) }, 502)')
     expect(W.aiNoKey).toContain('Nothing was asked and nothing was spent')
     expect(W.makingGone).toContain('Nothing was asked and nothing was spent')
     expect(W.makingLost).not.toMatch(/has been paid for/)

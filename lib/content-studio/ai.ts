@@ -3,14 +3,15 @@
 // answer is ever logged or reported.
 import Anthropic from '@anthropic-ai/sdk'
 import { reportServerError } from '@/lib/report-error'
+import { whyOfError, type AiWhy } from '@/lib/ai-why'
 import { AI_TIMEOUT_MS, STUDIO_MODEL } from './config'
 
 /** `text` is empty only when the answer ran out of its room before its first word (`stopReason` is then `max_tokens`): every caller looks at the stop reason first. */
 export type AiAnswer =
   | { ok: true; text: string; stopReason: string | null; inputTokens: number | null; outputTokens: number | null }
   // ML1: an answer that failed may still have been paid for (an empty text, or a refusal): its tokens come back, so the caller can
-  // record the cost. `noKey` says that NO request was made at all.
-  | { ok: false; noKey?: true; inputTokens?: number | null; outputTokens?: number | null }
+  // record the cost. `noKey` says that NO request was made at all; `why` is the known cause of any other failure.
+  | { ok: false; noKey?: true; why?: AiWhy; inputTokens?: number | null; outputTokens?: number | null }
 
 /** `model` is the writer's unless another is named (the quality checks name theirs: lib/content-studio/config.ts, CHECK_MODEL). */
 export async function askAi(text: string, maxTokens: number, model: string = STUDIO_MODEL): Promise<AiAnswer> {
@@ -30,7 +31,7 @@ export async function askAi(text: string, maxTokens: number, model: string = STU
       const nothing = new Error(refused ? 'refused answer' : 'empty answer')
       if (refused) reportServerError('admin content studio AI answer refused', nothing, { area: 'admin' })
       else reportServerError('admin content studio AI answer empty', nothing, { area: 'admin' })
-      return { ok: false, inputTokens: message.usage?.input_tokens ?? null, outputTokens: message.usage?.output_tokens ?? null }
+      return { ok: false, why: refused ? 'refused' : 'empty', inputTokens: message.usage?.input_tokens ?? null, outputTokens: message.usage?.output_tokens ?? null }
     }
     return {
       ok: true,
@@ -41,6 +42,6 @@ export async function askAi(text: string, maxTokens: number, model: string = STU
     }
   } catch (error) {
     reportServerError('admin content studio AI call failed', error, { area: 'admin' })
-    return { ok: false }
+    return { ok: false, why: whyOfError(error) }
   }
 }

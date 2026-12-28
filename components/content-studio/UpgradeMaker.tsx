@@ -13,8 +13,9 @@ import { WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
 import NotePreview from './NotePreview'
 import type { NotePreviewView } from './notes-view'
+import { useKept } from './kept'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
-import { bodies, cardLines, copyText, failure, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
+import { bodies, cardLines, copyText, failure, afterFailedCheck, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
 import type { Subject } from '@/lib/subjects-rules'
 import { canPublishUpgrade, publishedUpgradeOf, upgradeBodies, upgradeChoicesOf, type UpgradeAnswer } from './upgrade-view'
 
@@ -34,6 +35,8 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
   const [validAsAt, setValidAsAt] = useState(() => londonToday(new Date()))
   const [prompt, setPrompt] = useState<{ text: string; estimate: string; shortenEstimate: string; version: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  // The AI's answer made here (and paid for), until its check is made (kept.ts).
+  const paid = useKept<string>()
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -130,15 +133,20 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
   }
 
 
+  /** What an answer made here belongs to; it is kept under this until it is checked. */
+  const keptKey = `${choiceNow}|${prompt?.version ?? ''}`
   const runCheck = async (from: UpgradeAnswer): Promise<UpgradeCheck | null> => {
     if (!choices || !prompt) return null
     const res = await adminFetch(`${apiBase}/check`, jsonPost(upgradeBodies.check(choices, prompt.version, from)))
     if (!res.ok) {
-      if (!res.signedOut) setMessage(await failure(res))
+      const next = afterFailedCheck(res, from.door)
+      if (next === 'drop') paid.drop(keptKey)
+      if (!res.signedOut) setMessage(next === 'keep' ? WORDING.checkNotMade : await failure(res))
       return null
     }
     const checkedResult = (await res.json()) as UpgradeCheck
     setResult(checkedResult)
+    if (from.door === 'generate') paid.drop(keptKey)
     setChecked(from)
     setDropped(null)
     setMadeFor(choiceNow)
@@ -170,18 +178,27 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
     setChecked(null)
     setDropped(null)
     setShortened(false)
-    setBusy('generating')
+    let raw = paid.of(keptKey)
+    /** What is said when the connection fails: it names the call that was under way. */
+    let lost: string = raw === undefined ? WORDING.aiFailed : WORDING.checkNotMade
+    setBusy(raw === undefined ? 'generating' : 'checking')
     try {
-      const res = await adminFetch(`${apiBase}/generate`, jsonPost(upgradeBodies.generate(choices, prompt.version)))
-      if (!res.ok) {
-        if (!res.signedOut) setMessage(await generateFailure(res))
-        return
+      // An answer that was paid for and never checked is checked now; nothing is asked again.
+      if (raw === undefined) {
+        const res = await adminFetch(`${apiBase}/generate`, jsonPost(upgradeBodies.generate(choices, prompt.version)))
+        if (!res.ok) {
+          if (!res.signedOut) setMessage(await generateFailure(res))
+          return
+        }
+        raw = ((await res.json()) as { raw: string }).raw
+        paid.put(keptKey, raw)
+        lost = WORDING.checkNotMade
+        setBusy('checking')
       }
-      const raw = ((await res.json()) as { raw: string }).raw
-      setBusy('checking')
       const first = await runCheck({ door: 'generate', answer: raw })
       // D417: too long and nothing else wrong — ask the AI once to shorten it, then check again.
       if (first?.canShorten) {
+        lost = WORDING.shortenFailed
         setBusy('shortening')
         const again = await adminFetch(`${apiBase}/generate`, jsonPost(upgradeBodies.shorten(choices, prompt.version, raw)))
         if (!again.ok) {
@@ -189,11 +206,13 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
           return
         }
         const shorter = ((await again.json()) as { raw: string }).raw
+        paid.put(keptKey, shorter)
+        lost = WORDING.checkNotMade
         setBusy('checking')
         if (await runCheck({ door: 'generate', answer: shorter })) setShortened(true)
       }
     } catch {
-      setMessage(WORDING.aiFailed)
+      setMessage(lost)
     } finally {
       setBusy(null)
     }
@@ -235,7 +254,8 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
 
   // MH3: tell the Studio whether leaving would lose anything here.
   const held = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })
-  useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])
+  const holdsPaid = held || paid.any
+  useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])
   // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
   const says = message !== null || noteError !== null || published !== null
   useEffect(() => { onSays?.(says) }, [says, onSays])
@@ -297,6 +317,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
             </div>
             <p className="text-xs mt-2" style={C.muted}>{WORDING.copyHelp}</p>
             {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelpShorten(prompt.estimate, prompt.shortenEstimate)}</p>}
+            {prompt && busy === null && paid.of(keptKey) !== undefined && <p className="rounded-xl p-3 mt-2 text-xs" style={C.warning}>{WORDING.answerKept}</p>}
             {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
             {copyState === 'failed' && prompt && (
               <>

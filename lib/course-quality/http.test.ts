@@ -1,5 +1,6 @@
 // The quality stage (release B4): its handler, on the planner's in-memory database, which plays the functions of
 // migrations/0062 to 0066 and refuses what they refuse.
+import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
@@ -268,7 +269,7 @@ describe('the platform\'s way', () => {
     await writeLesson(1)
     const job = await start('claims', 'l1')
     state.aiFails = true
-    expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', error: W.aiFailed })
+    expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', error: because(W.aiFailed, 'error') })
     expect([(await read()).json.used, makingOf(jobs()[0]).requests, jobs()[0].cost_micros]).toEqual([0, 1, 0])
     vi.stubEnv('ANTHROPIC_API_KEY', '')
     expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', error: W.aiNoKey })
@@ -342,11 +343,11 @@ describe('the record of a request', () => {
     expect(state.aiCalls[0].messages[0].content).not.toContain('AN EARLIER ANSWER WAS NOT ACCEPTED.')
   })
 
-  it('an answer cut off before its first word counts as a cut-off answer', async () => {
+  it('an answer cut off before its first word counts as a cut-off answer, and is not asked again by itself (D1149)', async () => {
     await writeLesson(1)
     const job = await start('claims', 'l1')
     state.aiAnswers = ['']; state.stops = ['max_tokens']
-    expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', retry: true, problems: [CHECK_CUT_OFF_PROBLEM] })
+    expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', error: CUT_BEFORE_A_WORD })
     expect([makingOf(jobs()[0]).cut, jobs()[0].cost_micros]).toEqual([1, PRICE])
   })
 

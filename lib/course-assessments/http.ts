@@ -11,6 +11,7 @@
 import type { NextRequest, NextResponse } from 'next/server'
 import { compilePrompt, isCompiled, runGate } from '@/lib/content-engine'
 import type { AssessmentOutput, CompiledPrompt } from '@/lib/content-engine'
+import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
 import { askAi } from '@/lib/content-studio/ai'
 import { MAX_ANSWER_CHARS, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-studio/config'
 import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
@@ -191,7 +192,7 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
         // Nothing came back at all: the request stays counted in the making, and is forgiven in the design's count (up to the limit).
         if (answer.inputTokens == null && answer.outputTokens == null) m = unanswered(m)
         await store.keep(job, mine, m)
-        return reply({ state: 'running', key: m.key, error: W.aiFailed }, 502)
+        return reply({ state: 'running', key: m.key, error: because(W.aiFailed, answer.why) }, 502)
       }
       const added = await store.paidFor(job, costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0))
       m = answered(m, answer.inputTokens, answer.outputTokens)
@@ -200,6 +201,7 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
         m = cutOff(m, ASSESSMENT_CUT_OFF_PROBLEM)
         await store.keep(job, mine, m)
         if (m.cut >= ASSESSMENT_MAKING_LIMITS.cuts) return reply({ state: 'waiting', key: m.key, error: W.waitsCut, problems: m.problems }, 422)
+        if (answer.text.trim() === '') return reply({ state: 'running', key: m.key, error: CUT_BEFORE_A_WORD }, 502)
         return reply({ state: 'running', key: m.key, retry: true, problems: m.problems })
       }
       text = answer.text

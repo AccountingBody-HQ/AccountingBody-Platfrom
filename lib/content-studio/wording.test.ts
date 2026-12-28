@@ -241,7 +241,9 @@ const NEW_FUNCTIONS = ['replacePart', 'questionLabel', 'setHome', 'setFound', 'e
   // QF-4c (D525): under the level, for a qualification added in the Subjects list.
   'noteLevelTagged',
   // MW3: beside a failed step of a set made in steps.
-  'stepsKept']
+  'stepsKept',
+  // MW4: an answer that was paid for is kept until its check is made.
+  'answerKept', 'checkNotMade', 'basisChanged']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text, and every text of the hub written by the adviser, exactly', () => {
@@ -313,8 +315,8 @@ describe('the Content Studio wording', () => {
     expect(WORDING.explainerPublished('How to record an accrual', 'ethiotax.com')).toBe('Published: How to record an accrual. It is on both sites. Its home is ethiotax.com.')
     expect(WORDING.scriptSummary(9, 4.5)).toBe('9 scenes · about 4.5 minutes with the end card')
     expect(WORDING.sceneHeading(2, 'Diagram')).toBe('Scene 2 · Diagram')
-    expect(WORDING.stepsKept(2, 3)).toBe('The questions of steps 1 to 2 of 3 are kept on this page: press “Generate here” again and only what is missing is asked for.')
-    expect(WORDING.stepsKept(1, 2)).toBe('The questions of step 1 of 2 are kept on this page: press “Generate here” again and only what is missing is asked for.')
+    expect(WORDING.stepsKept(2, 3)).toBe('The questions of steps 1 to 2 of 3 are kept on this page and are not paid for twice: press “Generate here” and only what is missing is asked for. The price above is that of the whole set.')
+    expect(WORDING.stepsKept(1, 2)).toBe('The questions of step 1 of 2 are kept on this page and are not paid for twice: press “Generate here” and only what is missing is asked for. The price above is that of the whole set.')
     expect(WORDING.planResultsTitle('deferred tax', 3)).toBe('Results for "deferred tax" (3)')
     expect(WORDING.showingOf(10, 140)).toBe('Showing 10 of 140')
     expect(WORDING.queue1Title(140)).toBe('Study notes for the empty subjects, taken in turn (140)')

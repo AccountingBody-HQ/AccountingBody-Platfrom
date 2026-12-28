@@ -163,7 +163,7 @@ export const bodies = {
   prompt: (c: Choices) => ({ mode: 'questions', ...c }),
   checkCopy: (c: Choices, answer: string) => ({ mode: 'questions', ...c, door: 'copy', answer }),
   checkGenerate: (c: Choices, parts: string[]) => ({ mode: 'questions', ...c, door: 'generate', parts }),
-  generateStep: (c: Choices, step: number, earlier: string[]) => ({ kind: 'questions', ...c, step, earlier }),
+  generateStep: (c: Choices, step: number, earlier: string[], basis: string) => ({ kind: 'questions', ...c, step, earlier, basis }),
   reviewPrompt: (c: Choices, a: Answer) => ({ mode: 'review', ...c, ...answerField(a) }),
   reviewGenerate: (c: Choices, a: Answer) => ({ kind: 'review', ...c, ...answerField(a) }),
   reviewCheck: (reviewAnswer: string) => ({ mode: 'review', reviewAnswer }),
@@ -201,10 +201,15 @@ export async function failure(res: AdminResponse): Promise<string> {
   return /^Request failed/.test(message) ? WORDING.somethingWrong : message
 }
 
-/** Why "Generate here" gave nothing: the server's own sentence (cut off, no key, a changed prompt), or the plain one when none came back. */
+/** Why "Generate here" gave nothing: the server's own sentence (cut off, declined, no key, a changed note), or the plain one when the words are the platform's and not the route's. */
 export async function generateFailure(res: AdminResponse): Promise<string> {
-  const message = errorOf(await res.json(), '')
-  return message === '' || /^Request failed/.test(message) ? WORDING.aiFailed : message
+  return res.said ? errorOf(await res.json(), WORDING.aiFailed) : WORDING.aiFailed
+}
+
+/** What becomes of an answer the AI made here when its CHECK was not made: kept while the check may yet be made (signed out, or the server failed), dropped when the server refuses that very answer. A pasted answer stands in its own box. */
+export function afterFailedCheck(res: Pick<AdminResponse, 'signedOut' | 'status'>, door: 'copy' | 'generate'): 'keep' | 'drop' | 'none' {
+  if (door !== 'generate') return 'none'
+  return res.signedOut || res.status >= 500 ? 'keep' : 'drop'
 }
 
 export async function copyText(text: string): Promise<boolean> {
