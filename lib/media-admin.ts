@@ -28,7 +28,7 @@ async function noteOf(raw: unknown): Promise<{ id: string; updatedAt: string }> 
   return { id: String(row.id), updatedAt: String(row.updated_at) }
 }
 
-/** The records that stand on the site for a note, newest first (more than one only after two presses in the same moment). */
+/** The record that stands on the site for a note: one at the most (an index of migration 0069 holds it). */
 async function standing(noteId: string): Promise<Row[]> {
   const read = checkRead(await db().from('media_items').select('id, public_address, seconds, transcript, made_from_stamp, created_at').eq('made_from', noteId).eq('kind', 'lesson-video').eq('state', 'published').order('created_at', { ascending: false }).limit(20), 'media: records')
   if (!read.ok) throw new Refusal(500, W.somethingWrong)
@@ -38,6 +38,7 @@ async function standing(noteId: string): Promise<Row[]> {
 function saved(error: unknown, what: string): void {
   if (!error) return
   console.error(`media: ${what} failed`, errorCode(error))
+  reportServerError('admin media write failed', error, { area: 'admin' })
   throw new Refusal(500, W.somethingWrong)
 }
 
@@ -71,11 +72,11 @@ export async function handleMedia(req: NextRequest): Promise<NextResponse> {
       if (!id) throw new Refusal(400, W.badAddress)
       if (!seconds) throw new Refusal(400, W.badSeconds)
       if (transcript.length < TRANSCRIPT_MIN || transcript.length > TRANSCRIPT_MAX) throw new Refusal(400, W.badTranscript)
-      const before = await standing(note.id)
-      // The new one first: the note is never left without a video because the second step failed (the page shows the newest).
-      saved((await db().from('media_items').insert({ kind: 'lesson-video', made_from: note.id, made_from_stamp: note.updatedAt, state: 'published', public_address: youtubeAddress(id), seconds, transcript })).error, 'record')
+      // One step of the database (migrations/0069_media_video_record.sql): the earlier one comes off and this one goes on, or nothing changes.
+      const { error } = await db().rpc('media_video_record', { p_note: note.id, p_address: youtubeAddress(id), p_seconds: seconds, p_transcript: transcript })
+      if (error && errorCode(error) === 'MV001') throw new Refusal(404, W.notFound)
+      saved(error, 'record')
       refreshMediaCaches(note.id)
-      if (before.length > 0) saved((await db().from('media_items').update({ state: 'withdrawn', updated_at: new Date().toISOString() }).in('id', before.map(b => b.id))).error, 'taking the earlier one off')
       return reply({ success: true }, 201)
     }
     if (body.action !== 'confirm' && body.action !== 'withdraw') throw new Refusal(400, W.somethingWrong)

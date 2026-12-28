@@ -659,6 +659,7 @@ const REPORTING: Record<string, string[]> = {
   'lib/search-lessons.ts:found': ["reportServerError('search lesson lookup failed', error, { area: 'public' })"],
   'lib/search-lessons.ts:findLessons': ["reportServerError('search lesson lookup failed', error, { area: 'public' })", "reportServerError('search lessons timed out', new Error('lessons not found in time'), { area: 'public' })"],
   // C1: the video of a note or a lesson.
+  'lib/media-admin.ts:saved': ["reportServerError('admin media write failed', error, { area: 'admin' })"],
   'lib/media-admin.ts:refreshMediaCaches': ["reportServerError('admin media cache refresh failed', error, { area: 'admin' })"],
   'lib/media-public.ts:videoOf': ["reportServerError('video read failed', error, { area: 'public' })"],
   'lib/indexnow.ts:sendIndexNow': [
@@ -669,7 +670,6 @@ const REPORTING: Record<string, string[]> = {
 
 // Log lines that stay log lines, with the reason.
 const LOG_ONLY: Record<string, string> = {
-  'lib/media-admin.ts:saved': 'a video record could not be written: the admin gets the tool\'s sentence; code only',
   'lib/cache-guard.ts:refresh': 'the last good value is served; without one the problem goes to the reader, which reports',
   'lib/adapters/adzuna.ts:fetch': 'some search words failed and the run goes on; when all fail the run fails and reports',
   'lib/ingestion/validate.ts:validate': 'a job refused for its data',

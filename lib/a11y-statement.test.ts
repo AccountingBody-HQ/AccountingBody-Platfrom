@@ -20,7 +20,7 @@ const cards: Array<[string, string]> = [
 ]
 
 const limitations = [
-  'Some free-course lessons include YouTube or Vimeo videos. These players are run by those companies.',
+  'A study note or a lesson can show a YouTube video. That player is run by YouTube. The words of the video stand under it as text.',
   'Our forms use a security check from Cloudflare, which we do not control.',
   'Some animations do not yet follow the "reduce motion" setting on your device.',
   'Internal tools used by our staff are not covered by this statement.',

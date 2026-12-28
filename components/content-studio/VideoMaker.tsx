@@ -13,6 +13,7 @@ import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
+import type { AskAct } from './useAsk'
 import VideoRecord from '@/components/content-studio/VideoRecord'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
 import { bodies, cardLines, copyText, failure, afterFailedCheck, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
@@ -43,7 +44,7 @@ interface VideoCheck { card: CardView; preview: VideoPreview | null; ready: bool
 
 const PROMPT_WAIT_MS = 400
 
-export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays, ask }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: Ask }) {
+export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays, ask, askAct }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: Ask; askAct?: AskAct }) {
   const [typed, setTyped] = useState('')
   const [dropped, setDropped] = useState<Dropped>(null)
   // ML1: the choices the result on the page was made for.
@@ -449,7 +450,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
         </div>
       )}
 
-      {note && usable && <VideoRecord key={note.contentId} apiBase={apiBase} noteId={note.contentId} script={(result?.preview?.scenes ?? []).map(s => s.narration.join(' ')).join('\n\n')} onHeld={setRecordHeld} ask={ask} />}
+      {note && usable && <VideoRecord key={note.contentId} apiBase={apiBase} noteId={note.contentId} script={(result?.preview?.scenes ?? []).map(s => s.narration.join(' ')).join('\n\n')} onHeld={setRecordHeld} ask={ask} askAct={askAct ?? (run => run())} />}
     </>
   )
 }

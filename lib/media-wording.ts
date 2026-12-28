@@ -3,7 +3,7 @@ export const VIDEO_WORDING = {
   title: 'Watch the lesson',
   play: 'Play the video',
   length: (clock: string) => `Length ${clock}`,
-  notice: 'The video is on YouTube. Nothing is loaded from there until you press play; then YouTube, a Google service, receives your IP address and may keep data on this device.',
+  notice: 'The video is on YouTube. Nothing is loaded from there until you press play; then YouTube, a Google service, receives your IP address, details of your browser and the address of this site, and may keep data on this device.',
   moreTitle: 'Read what the video says',
   frame: (title: string) => `Video: ${title}`,
 } as const
