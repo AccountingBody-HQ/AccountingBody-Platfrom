@@ -35,7 +35,7 @@ import {
   type OwnerId,
 } from './notes-view'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING } from './styles'
-import { cardLines, copyText, failure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
+import { cardLines, copyText, failure, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 
 type Busy = null | 'checking' | 'generating' | 'shortening' | 'publishing'
 
@@ -171,7 +171,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
     try {
       const res = await adminFetch(`${apiBase}/generate`, jsonPost(noteBodies.generate(choices)))
       if (!res.ok) {
-        if (!res.signedOut) setMessage(WORDING.aiFailed)
+        if (!res.signedOut) setMessage(await generateFailure(res))
         return
       }
       const raw = ((await res.json()) as { raw: string }).raw

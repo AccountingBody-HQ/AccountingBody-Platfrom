@@ -218,7 +218,7 @@ describe('the Content Studio screen source', () => {
     for (const file of SCREEN_FILES_FOR_LEAVE) expect([file, readFileSync(path.join(FOLDER, file), 'utf8').includes('window.confirm')]).toEqual([file, false])
     // Each page says what it holds in memory only.
     const studio = readFileSync(path.join(FOLDER, 'ContentStudio.tsx'), 'utf8')
-    expect(studio).toContain('const makeHeld = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })\n  const unsaved = makeHeld || Object.values(held).some(Boolean)\n')
+    expect(studio).toContain('const makeHeld = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })\n  const partHeld = partMade !== null && partMade.key === choiceNow\n  const unsaved = makeHeld || partHeld || Object.values(held).some(Boolean)\n')
     expect(studio).toContain('unsaved={unsaved} ask={askLeave} marks={marks} />\n      {question}\n')
     // MH3: the makers stay on the page once opened, and each reports what it holds.
     for (const part of ["{seen.includes('explain') && <div hidden={tab !== 'explain'}><ExplainMaker", "{seen.includes('video') && <div hidden={tab !== 'video'}><VideoMaker", "{seen.includes('social') && <div hidden={tab !== 'social'}><SocialPoster", "{seen.includes('notes') && (", "<div hidden={notesMode !== 'new'}><NotesMaker", "{seen.includes('notes:upgrade') && <div hidden={notesMode !== 'upgrade'}><UpgradeMaker", 'if (!held.notes) setNotesPreset(']) expect([part, studio.includes(part)]).toEqual([part, true])
@@ -411,7 +411,7 @@ describe('the Content Studio screen source', () => {
     expect(studio).toContain('const next = value ? (shownNow.current === part ? u[part] === true : true) : false')
     expect(studio).toContain('useEffect(() => { setUnseen(u => (u[shown] ? { ...u, [shown]: false } : u)) }, [shown])')
     expect(studio).toContain("{notesMode !== m && <Mark mark={markOf(held[m === 'new' ? 'notes' : 'upgrade'], unseen[m === 'new' ? 'notes' : 'upgrade'])} />}")
-    expect(studio).toContain('const marks = tabMarks(tab, { make: makeHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, { ...unseen, notes: unseen.notes === true || unseen.upgrade === true })')
+    expect(studio).toContain('const marks = tabMarks(tab, { make: makeHeld || partHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, { ...unseen, notes: unseen.notes === true || unseen.upgrade === true })')
     for (const [file, says] of [['NotesMaker.tsx', 'message !== null || published !== null'], ['UpgradeMaker.tsx', 'message !== null || noteError !== null || published !== null'], ['ExplainMaker.tsx', 'message !== null || setError !== null || published !== null'], ['VideoMaker.tsx', 'message !== null || noteError !== null || production !== null'], ['SocialPoster.tsx', 'error !== null || idError !== null || posted']]) {
       expect([file, read(file).includes(`  const says = ${says}\n  useEffect(() => { onSays?.(says) }, [says, onSays])\n`)]).toEqual([file, true])
     }

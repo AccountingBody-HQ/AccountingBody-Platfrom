@@ -21,6 +21,7 @@ import {
   clearOnChange,
   copyText,
   failure,
+  generateFailure,
   foundLine,
   jsonPost,
   londonToday,
@@ -175,6 +176,8 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
   const [progress, setProgress] = useState<{ i: number; n: number } | null>(null)
+  // MW3: the answers of the steps already made (and paid for) when a later step failed, for the choices they were made from.
+  const [partMade, setPartMade] = useState<{ key: string; parts: string[] } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [result, setResult] = useState<CheckResult | null>(null)
   const [checked, setChecked] = useState<Answer | null>(null)
@@ -302,6 +305,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     setReviewNotes(null)
     setReviewText(null)
     setPublished(null)
+    setPartMade(null)
   }
 
   const onCheckPasted = async () => {
@@ -328,13 +332,18 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     setChecked(null)
     setDropped(null)
     setBusy('generating')
-    const got: string[] = []
+    // Only what is missing is asked for: the steps already made from these same choices are not paid for twice.
+    const got: string[] = partMade?.key === choiceNow ? [...partMade.parts] : []
+    const keep = (why: string) => {
+      setPartMade(got.length > 0 ? { key: choiceNow, parts: got } : null)
+      setMessage(got.length > 0 ? `${why} ${WORDING.stepsKept(got.length, prompt.steps)}` : why)
+    }
     try {
-      for (let step = 0; step < prompt.steps; step++) {
+      for (let step = got.length; step < prompt.steps; step++) {
         setProgress({ i: step + 1, n: prompt.steps })
         const res = await adminFetch(`${apiBase}/generate`, jsonPost(bodies.generateStep(choices, step, got)))
         if (!res.ok) {
-          if (!res.signedOut) setMessage(WORDING.aiFailed)
+          if (!res.signedOut) keep(await generateFailure(res))
           return
         }
         got.push(((await res.json()) as { raw: string }).raw)
@@ -343,7 +352,8 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
       setBusy('checking')
       await runCheck(bodies.checkGenerate(choices, got), { door: 'generate', parts: got })
     } catch {
-      setMessage(WORDING.aiFailed)
+      if (got.length < prompt.steps) keep(WORDING.aiFailed)
+      else setMessage(WORDING.somethingWrong)
     } finally {
       setProgress(null)
       setBusy(null)
@@ -389,7 +399,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     try {
       const res = await adminFetch(`${apiBase}/generate`, jsonPost(bodies.reviewGenerate(choices, checked)))
       if (!res.ok) {
-        if (!res.signedOut) setReviewError(WORDING.aiFailed)
+        if (!res.signedOut) setReviewError(await generateFailure(res))
         return
       }
       await readNotes(((await res.json()) as { raw: string }).raw)
@@ -448,11 +458,12 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   // MH4: ONE question at a time for the whole Studio. The tool row's link asks about everything; a press inside a
   // tool asks about that tool's own work only (`askPart`), and is forgotten when that work is saved or emptied.
   const makeHeld = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })
-  const unsaved = makeHeld || Object.values(held).some(Boolean)
+  const partHeld = partMade !== null && partMade.key === choiceNow
+  const unsaved = makeHeld || partHeld || Object.values(held).some(Boolean)
   const { askLeave, askPart, question } = useAsk(unsaved, part => (part === 'make' ? makeHeld : held[part] === true))
   const makeSays = message !== null || noteError !== null || published !== null
   useEffect(() => { saysMake(makeSays) }, [makeSays, saysMake])
-  const marks = tabMarks(tab, { make: makeHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, { ...unseen, notes: unseen.notes === true || unseen.upgrade === true })
+  const marks = tabMarks(tab, { make: makeHeld || partHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, { ...unseen, notes: unseen.notes === true || unseen.upgrade === true })
   /** ML1: a question asked by ONE tool names that tool (the question stands above all six tabs). */
   const partWords = (part: string): AskWords => ({ text: WORDING.replacePart(toolLabel(part === 'upgrade' ? 'notes' : (part as StudioTab))), go: WORDING.replaceGo })
   const askOf = (part: string): Ask => (run, from, words) => askPart(part, run, from, words ?? partWords(part))

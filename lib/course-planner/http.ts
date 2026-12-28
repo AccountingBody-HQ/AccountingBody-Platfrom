@@ -29,7 +29,7 @@ import {
   rejected, spent, stepFaults, stepGateFaults, wordFaults, MAKING_LIMITS, type Making,
 } from './making'
 import { PLAN_LIMITS, choicesOfPlan, designBriefOf, isCourseSlug, parsePlanChoices, planBriefOf, slugOfTitle, type PlanChoices, type PlanSource } from './plan'
-import { RESEARCH_MAX_NAMED, RESEARCH_NAMED_CHARS, SEARCH_PRICE_USD_PER_1000, askAiWithSearch, proposalsOf, researchEstimateUsd, researchPromptText } from './research'
+import { RESEARCH_MAX_NAMED, RESEARCH_NAMED_CHARS, SEARCH_PRICE_USD_PER_1000, askAiWithSearch, proposalsOf, readProposals, researchEstimateUsd, researchPromptText } from './research'
 import { PLANNER_WORDING as W } from './wording'
 
 export const MAX_BODY_CHARS = 20000
@@ -395,25 +395,28 @@ export async function handleResearch(req: NextRequest): Promise<NextResponse> {
     const p = await readPlanned(courseId)
     const prompt = researchPromptText(usable(p).choices, named as string[])
     const kept = new Set(p.sources.map(s => s.address).filter(Boolean))
-    const proposed = (text: string) => proposalsOf(text).filter(s => !kept.has(s.address))
+    const proposed = (text: string) => { const r = readProposals(text); return { proposals: r.proposals.filter(s => !kept.has(s.address)), cut: r.cut } }
     // THE SECOND WAY (the owner's rule, D1047): the prompt to copy into an outside AI that can search the web,
     // and its answer pasted back through the same reading. Nothing is asked and nothing is saved.
     if (action === 'prompt') return reply({ prompt })
     if (action === 'answer') {
       if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
       if (proposalsOf(body.text).length === 0) throw new Refusal(400, W.findUnread)
-      return reply({ proposals: proposed(body.text), searches: null })
+      const read = proposed(body.text)
+      return reply({ proposals: read.proposals, searches: null, ...(read.cut ? { cut: true } : {}) })
     }
     const answer = await askAiWithSearch(prompt)
-    if (!answer.ok) return reply({ error: W.aiFailed }, 502)
-    // What the search cost is kept beside the course (best effort: the proposals are the answer either way).
+    if (!answer.ok && answer.inputTokens == null && answer.outputTokens == null) return reply({ error: answer.noKey ? W.findNoKey : W.aiFailed }, 502)
+    // What the search cost is kept beside the course (best effort: the proposals are the answer either way); a refused or empty answer was paid for too.
     const cost = costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0) + (answer.searches ?? 0) * SEARCH_PRICE_USD_PER_1000 * 1000
     const now = new Date().toISOString()
     const noted = await db().from('production_jobs').insert({ kind: 'course-research', state: 'done', subject_kind: 'course', subject_id: courseId, steps: [{ requests: 1, searches: answer.searches ?? 0, inputTokens: answer.inputTokens ?? 0, outputTokens: answer.outputTokens ?? 0 }], cost_micros: Math.round(cost), started_at: now, finished_at: now })
     if (noted.error) console.error('course planner: the search was not noted', errorCode(noted.error))
-    const proposals = proposed(answer.text)
-    if (answer.cut && proposals.length === 0) return reply({ error: W.aiCutOff }, 502)
-    return reply({ proposals, searches: answer.searches })
+    if (!answer.ok) return reply({ error: W.aiFailed }, 502)
+    const read = proposed(answer.text)
+    const cut = answer.cut || read.cut
+    if (cut && read.proposals.length === 0) return reply({ error: W.aiCutOff }, 502)
+    return reply({ proposals: read.proposals, searches: answer.searches, ...(cut ? { cut: true } : {}) })
   })
 }
 

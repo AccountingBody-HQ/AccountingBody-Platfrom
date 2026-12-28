@@ -14,7 +14,7 @@ import { MatchList, useContentSearch } from './ContentSearch'
 import NotePreview from './NotePreview'
 import type { NotePreviewView } from './notes-view'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
-import { bodies, cardLines, copyText, failure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
+import { bodies, cardLines, copyText, failure, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
 import type { Subject } from '@/lib/subjects-rules'
 import { canPublishUpgrade, publishedUpgradeOf, upgradeBodies, upgradeChoicesOf, type UpgradeAnswer } from './upgrade-view'
 
@@ -174,7 +174,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
     try {
       const res = await adminFetch(`${apiBase}/generate`, jsonPost(upgradeBodies.generate(choices, prompt.version)))
       if (!res.ok) {
-        if (!res.signedOut) setMessage(res.status === 409 ? await failure(res) : WORDING.aiFailed)
+        if (!res.signedOut) setMessage(await generateFailure(res))
         return
       }
       const raw = ((await res.json()) as { raw: string }).raw

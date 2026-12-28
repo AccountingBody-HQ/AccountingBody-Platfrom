@@ -5,9 +5,10 @@ import Anthropic from '@anthropic-ai/sdk'
 import { reportServerError } from '@/lib/report-error'
 import { AI_TIMEOUT_MS, STUDIO_MODEL } from './config'
 
+/** `text` is empty only when the answer ran out of its room before its first word (`stopReason` is then `max_tokens`): every caller looks at the stop reason first. */
 export type AiAnswer =
   | { ok: true; text: string; stopReason: string | null; inputTokens: number | null; outputTokens: number | null }
-  // ML1: an answer that failed may still have been paid for (an empty text): its tokens come back, so the caller can
+  // ML1: an answer that failed may still have been paid for (an empty text, or a refusal): its tokens come back, so the caller can
   // record the cost. `noKey` says that NO request was made at all.
   | { ok: false; noKey?: true; inputTokens?: number | null; outputTokens?: number | null }
 
@@ -23,9 +24,12 @@ export async function askAi(text: string, maxTokens: number, model: string = STU
       messages: [{ role: 'user', content: text }],
     })
     const answer = message.content.map(block => (block.type === 'text' ? block.text : '')).join('')
-    if (answer.trim() === '') {
-      const empty = new Error('empty answer')
-      reportServerError('admin content studio AI answer empty', empty, { area: 'admin' })
+    // MW3: a refusal is no answer, whatever words stand before it; an answer whose thinking used all its room is a cut-off answer, not an empty one.
+    const refused = message.stop_reason === 'refusal'
+    if (refused || (answer.trim() === '' && message.stop_reason !== 'max_tokens')) {
+      const nothing = new Error(refused ? 'refused answer' : 'empty answer')
+      if (refused) reportServerError('admin content studio AI answer refused', nothing, { area: 'admin' })
+      else reportServerError('admin content studio AI answer empty', nothing, { area: 'admin' })
       return { ok: false, inputTokens: message.usage?.input_tokens ?? null, outputTokens: message.usage?.output_tokens ?? null }
     }
     return {

@@ -52,8 +52,9 @@ const PINNED: Record<string, string> = {
   copyPrompt: 'Copy prompt',
   copyHelp: 'Free. Paste it into any AI (Claude, ChatGPT, Gemini…), then paste the output below.',
   generateHere: 'Generate here',
-  aiFailed: 'The AI did not answer in time. Nothing was saved. Please try again.',
-  aiCutOff: 'The AI’s answer was cut off before its end because it was too long, so none of it was used. Nothing was saved. Try again, or use “Copy prompt” with another AI.',
+  aiFailed: 'The AI gave no answer that could be used, or did not answer in time. Nothing was saved. Please try again.',
+  aiCutOff: 'The AI ran out of room before the end of its answer, so none of it was used and nothing was saved. This request was paid for, and another try is paid for too. You can also use another AI.',
+  aiNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help.',
   // D398 (the owner's own wording): "output" replaces "answer" for what the AI writes
   pasteLabel: "Paste the AI's output here",
   checkAnswer: 'Check the output',
@@ -238,7 +239,9 @@ const OPTION_LISTS = ['levelOptions', 'typeOptions', 'subjectOptions', 'moduleOp
 const NEW_FUNCTIONS = ['replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
   'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen',
   // QF-4c (D525): under the level, for a qualification added in the Subjects list.
-  'noteLevelTagged']
+  'noteLevelTagged',
+  // MW3: beside a failed step of a set made in steps.
+  'stepsKept']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text, and every text of the hub written by the adviser, exactly', () => {
@@ -310,6 +313,8 @@ describe('the Content Studio wording', () => {
     expect(WORDING.explainerPublished('How to record an accrual', 'ethiotax.com')).toBe('Published: How to record an accrual. It is on both sites. Its home is ethiotax.com.')
     expect(WORDING.scriptSummary(9, 4.5)).toBe('9 scenes · about 4.5 minutes with the end card')
     expect(WORDING.sceneHeading(2, 'Diagram')).toBe('Scene 2 · Diagram')
+    expect(WORDING.stepsKept(2, 3)).toBe('The questions of steps 1 to 2 of 3 are kept on this page: press “Generate here” again and only what is missing is asked for.')
+    expect(WORDING.stepsKept(1, 2)).toBe('The questions of step 1 of 2 are kept on this page: press “Generate here” again and only what is missing is asked for.')
     expect(WORDING.planResultsTitle('deferred tax', 3)).toBe('Results for "deferred tax" (3)')
     expect(WORDING.showingOf(10, 140)).toBe('Showing 10 of 140')
     expect(WORDING.queue1Title(140)).toBe('Study notes for the empty subjects, taken in turn (140)')

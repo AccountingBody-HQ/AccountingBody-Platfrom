@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { WORDING } from '@/lib/content-studio/wording'
 import {
@@ -9,6 +11,7 @@ import {
   choicesOf,
   clearOnChange,
   errorOf,
+  generateFailure,
   foundLine,
   jsonPost,
   londonToday,
@@ -151,3 +154,34 @@ describe('reading answers', () => {
     expect(errorOf('x', 'F')).toBe('F')
   })
 })
+
+// FINDINGS NZZZZZZZN (1): the makers threw the server's sentence away and showed their own.
+describe('why "Generate here" gave nothing', () => {
+  const answer = (body: unknown) => ({ ok: false, status: 502, signedOut: false, error: null, json: async () => body, blob: async () => new Blob() }) as unknown as Parameters<typeof generateFailure>[0]
+  it('is the server\'s own sentence; the plain one only when none came back', async () => {
+    expect(await generateFailure(answer({ error: WORDING.aiCutOff }))).toBe(WORDING.aiCutOff)
+    expect(await generateFailure(answer({ error: WORDING.aiNoKey }))).toBe(WORDING.aiNoKey)
+    for (const body of [{}, null, { error: '' }, { error: 7 }, { error: 'Request failed with 504' }]) expect(await generateFailure(answer(body))).toBe(WORDING.aiFailed)
+  })
+  it('every maker shows it: none answers a refused request with a sentence of its own', () => {
+    const folder = join(process.cwd(), 'components/content-studio')
+    for (const [file, n] of [['ContentStudio.tsx', 2], ['NotesMaker.tsx', 1], ['UpgradeMaker.tsx', 1], ['ExplainMaker.tsx', 1], ['VideoMaker.tsx', 1]] as [string, number][]) {
+      const text = readFileSync(join(folder, file), 'utf8')
+      expect([file, text.split('await generateFailure(res)').length - 1]).toEqual([file, n])
+      expect([file, /signedOut\) set(Message|ReviewError)\([^\n]*WORDING\.aiFailed/.test(text)]).toEqual([file, false])
+    }
+  })
+  // NZZZZZZZN (6): a set of twenty is made in two paid steps.
+  it('a step that fails keeps the steps before it, for the same choices only, and the next press asks only for the rest', () => {
+    const text = readFileSync(join(folder(), 'ContentStudio.tsx'), 'utf8')
+    expect(text).toContain('const got: string[] = partMade?.key === choiceNow ? [...partMade.parts] : []')
+    expect(text).toContain('for (let step = got.length; step < prompt.steps; step++) {')
+    expect(text).toContain('setPartMade(got.length > 0 ? { key: choiceNow, parts: got } : null)')
+    expect(text).toContain('keep(await generateFailure(res))')
+    expect(text).toContain('if (got.length < prompt.steps) keep(WORDING.aiFailed)')
+    // A set that was checked, by either way, takes the kept steps away; while they stand, leaving the page asks.
+    expect(text).toContain('    setPublished(null)\n    setPartMade(null)\n  }\n\n  const onCheckPasted')
+    expect(text).toContain('const unsaved = makeHeld || partHeld || Object.values(held)')
+  })
+})
+function folder(): string { return join(process.cwd(), 'components/content-studio') }

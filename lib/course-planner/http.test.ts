@@ -341,6 +341,31 @@ describe('research: a cut-off answer', () => {
     expect([r.status, r.json]).toEqual([502, { error: W.aiCutOff }])
     expect(jobs()).toMatchObject([{ kind: 'course-research', state: 'done', cost_micros: costMicros(1000, 500) + 20000 }])
   })
+  it('a cut-off or paused answer gives the whole sources before the stop and says so; an answer cut before its first word is a cut-off answer', async () => {
+    const one = { title: 'Source 1', publisher: 'A public body', address: 'https://example.org/source-1', note: 'What it is.' }
+    const cut = JSON.stringify({ sources: [one, one] }).slice(0, -40)
+    for (const stop of ['max_tokens', 'pause_turn']) {
+      state.aiAnswers = [cut]; state.stops = [stop]
+      expect([stop, (await send(handleResearch, 'POST', { courseId })).json]).toEqual([stop, { proposals: [one], searches: 2, cut: true }])
+      state.aiAnswers = ['']; state.stops = [stop]
+      expect([stop, (await send(handleResearch, 'POST', { courseId })).json]).toEqual([stop, { error: W.aiCutOff }])
+    }
+    expect((await send(handleResearch, 'POST', { courseId, action: 'answer', text: cut })).json).toEqual({ proposals: [one], searches: null, cut: true })
+  })
+  it('a refused or an empty answer was paid for: its cost is kept, and nothing of it is used', async () => {
+    const whole = JSON.stringify({ sources: [{ title: 'Source 1', publisher: 'A public body', address: 'https://example.org/source-1', note: 'What it is.' }] })
+    for (const [text, stop] of [[whole, 'refusal'], ['', 'end_turn']]) {
+      state.aiAnswers = [text]; state.stops = [stop]
+      const r = await send(handleResearch, 'POST', { courseId })
+      expect([stop, r.status, r.json]).toEqual([stop, 502, { error: W.aiFailed }])
+    }
+    expect(jobs().map(j => j.cost_micros)).toEqual([costMicros(1000, 500) + 20000, costMicros(1000, 500) + 20000])
+  })
+  it('a missing key is said, and is no request', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    expect((await send(handleResearch, 'POST', { courseId })).json).toEqual({ error: W.findNoKey })
+    expect([jobs(), state.aiCalls]).toEqual([[], []])
+  })
   it('an answer that is whole and proposes nothing is no failure', async () => {
     state.aiAnswers = ['{"sources": []}']
     expect(await send(handleResearch, 'POST', { courseId })).toMatchObject({ status: 200, json: { proposals: [], searches: 2 } })

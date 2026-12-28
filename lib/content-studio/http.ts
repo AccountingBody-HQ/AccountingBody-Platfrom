@@ -474,7 +474,7 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
 
 /** The AI's answer as the screen gets it, or the one sentence that says why there is none. A cut-off answer is never handed on as if it were whole. */
 function given(answer: AiAnswer, more: Record<string, unknown> = {}): NextResponse {
-  if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
+  if (!answer.ok) return reply({ error: answer.noKey ? WORDING.aiNoKey : WORDING.aiFailed }, 502)
   if (answer.stopReason === 'max_tokens') return reply({ error: WORDING.aiCutOff }, 502)
   return reply({ raw: answer.text, ...more })
 }

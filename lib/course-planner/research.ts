@@ -24,9 +24,10 @@ export const SEARCH_PRICE_USD_PER_1000 = 10
 export interface SourceProposal { title: string; publisher: string; address: string; note: string }
 
 export type ResearchAnswer =
-  /** `cut`: the answer ran out of its room before its end; it was paid for all the same. */
+  /** `cut`: the answer stopped before its end (its room ran out, or the provider paused it); it was paid for all the same. */
   | { ok: true; text: string; cut: boolean; inputTokens: number | null; outputTokens: number | null; searches: number | null }
-  | { ok: false }
+  /** No answer. With its numbers when one came back all the same (empty, or a refusal): it was paid for. */
+  | { ok: false; noKey?: true; inputTokens?: number | null; outputTokens?: number | null; searches?: number | null }
 
 function oneLine(text: string, max: number): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, max)
@@ -64,17 +65,43 @@ export function researchPromptText(choices: PlanChoices, named: readonly string[
   return lines.join('\n')
 }
 
-/** The proposals of an answer, each checked; anything that is not exactly a source is left out. Never throws. */
-export function proposalsOf(raw: string): SourceProposal[] {
-  let value: unknown
+/** The whole objects of a "sources" list whose end is missing, each read by itself; the half one at its end is left out. */
+function wholeSourcesOf(raw: string): unknown[] {
+  const list = /"sources"\s*:\s*\[/.exec(raw)
+  if (!list) return []
+  const out: unknown[] = []
+  let depth = 0, from = 0, quoted = false
+  for (let i = list.index + list[0].length; i < raw.length; i++) {
+    const c = raw[i]
+    if (quoted) {
+      if (c === '\\') i++
+      else if (c === '"') quoted = false
+    } else if (c === '"') quoted = true
+    else if (c === ']' && depth === 0) break
+    else if (c === '{') { if (depth++ === 0) from = i }
+    else if (c === '}' && --depth === 0) {
+      try { out.push(JSON.parse(raw.slice(from, i + 1))) } catch { /* not an object: left out */ }
+    }
+  }
+  return out
+}
+
+/** The proposals of an answer, each checked; anything that is not exactly a source is left out. `cut`: the answer's list has no end, and these are the whole ones before it. Never throws. */
+export function readProposals(raw: string): { proposals: SourceProposal[]; cut: boolean } {
+  let value: unknown = null
   try {
     value = extractJson(raw).value
   } catch {
-    return []
+    value = null
   }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return []
-  const list = (value as { sources?: unknown }).sources
-  if (!Array.isArray(list)) return []
+  const whole = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as { sources?: unknown }).sources : undefined
+  const list = Array.isArray(whole) ? whole : wholeSourcesOf(raw)
+  const proposals = checkedSources(list)
+  return { proposals, cut: !Array.isArray(whole) && proposals.length > 0 }
+}
+export const proposalsOf = (raw: string): SourceProposal[] => readProposals(raw).proposals
+
+function checkedSources(list: readonly unknown[]): SourceProposal[] {
   const out: SourceProposal[] = []
   const seen = new Set<string>()
   for (const item of list) {
@@ -100,7 +127,7 @@ export function researchEstimateUsd(promptChars: number): number {
 
 export async function askAiWithSearch(text: string): Promise<ResearchAnswer> {
   const key = process.env.ANTHROPIC_API_KEY
-  if (!key) return { ok: false }
+  if (!key) return { ok: false, noKey: true }
   try {
     const client = new Anthropic({ apiKey: key, timeout: AI_TIMEOUT_MS, maxRetries: 0 })
     const message = await client.messages.create({
@@ -110,19 +137,18 @@ export async function askAiWithSearch(text: string): Promise<ResearchAnswer> {
       messages: [{ role: 'user', content: text }],
     })
     const answer = message.content.map(block => (block.type === 'text' ? block.text : '')).join('')
-    if (answer.trim() === '') {
-      reportServerError('admin course planner research answer empty', new Error('empty answer'), { area: 'admin' })
-      return { ok: false }
-    }
     const searches = message.usage?.server_tool_use?.web_search_requests
-    return {
-      ok: true,
-      text: answer,
-      cut: message.stop_reason === 'max_tokens',
-      inputTokens: message.usage?.input_tokens ?? null,
-      outputTokens: message.usage?.output_tokens ?? null,
-      searches: typeof searches === 'number' ? searches : null,
+    const paid = { inputTokens: message.usage?.input_tokens ?? null, outputTokens: message.usage?.output_tokens ?? null, searches: typeof searches === 'number' ? searches : null }
+    // A turn the provider paused is not asked on: that would be another request for one press. What it had finished is read, and the stop is said.
+    const cut = message.stop_reason === 'max_tokens' || message.stop_reason === 'pause_turn'
+    const refused = message.stop_reason === 'refusal'
+    if (refused || (answer.trim() === '' && !cut)) {
+      const nothing = new Error(refused ? 'refused answer' : 'empty answer')
+      if (refused) reportServerError('admin course planner research answer refused', nothing, { area: 'admin' })
+      else reportServerError('admin course planner research answer empty', nothing, { area: 'admin' })
+      return { ok: false, ...paid }
     }
+    return { ok: true, text: answer, cut, ...paid }
   } catch (error) {
     reportServerError('admin course planner research call failed', error, { area: 'admin' })
     return { ok: false }

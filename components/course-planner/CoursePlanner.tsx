@@ -19,7 +19,7 @@ import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-stud
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import { LESSONS_WORDING as LW } from '@/lib/course-lessons/wording'
 import {
-  EMPTY_FORM, alreadyKeptOf, bodies, coursesOf, detailOf, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, promptOfBody, proposalsOf, request, stateName, stepOf, subjectOptions,
+  EMPTY_FORM, alreadyKeptOf, bodies, coursesOf, detailOf, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, promptOfBody, proposalsOf, request, stateName, stepOf, subjectOptions, wasCut,
   withSaved, workingLine, type CourseDetail, type CourseRow, type Note, type PlanForm, type Proposal,
 } from './planner-view'
 
@@ -199,7 +199,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
     setBusy('finding')
     setProposals(null)
     const body = await send('research', request('POST', bodies.research(detail.id, names)))
-    if (body !== null) { setProposals(proposalsOf(body)); setProposalsPaid(true) }
+    if (body !== null) { setProposals(proposalsOf(body)); setProposalsPaid(true); if (wasCut(body)) fail(W.proposalsCut) }
     setBusy(null)
   }
 
@@ -238,6 +238,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       setProposals(proposalsOf(body))
       setProposalsPaid(false)
       setFindOutside(null)
+      if (wasCut(body)) fail(W.proposalsCut)
     }
     setBusy(null)
   }
