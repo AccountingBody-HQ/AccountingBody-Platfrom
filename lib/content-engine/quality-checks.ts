@@ -11,10 +11,10 @@ import { CLAIMS_OUTPUT, CLAIMS_RULES } from './packs/claims'
 import type { KeptSource } from './types'
 
 export { CHECK_LIMITS } from './check-limits'
-/** 2.1.0 (FINDINGS NZZZZZZZM): the same thing in other words is stated; two facts with a source each; what is never listed. */
-export const CLAIMS_CHECK_VERSION = '2.1.0'
-/** 1.3.0 (FINDINGS NZZZZZZZM): the course's level, what it asks for first and its running case are given. */
-export const ACADEMIC_REVIEW_VERSION = '1.3.0'
+/** 2.2.0 (FINDINGS NZZZZZZZO): an answer that leaves out the cited sentences is no check. */
+export const CLAIMS_CHECK_VERSION = '2.2.0'
+/** 1.4.0 (FINDINGS NZZZZZZZO): how the course runs (its hours, the rule for completing it) is not shown, and not reported as missing. */
+export const ACADEMIC_REVIEW_VERSION = '1.4.0'
 
 export const CLAIMS_VERDICTS = ['supported', 'not-supported', 'no-source', 'calculation-right', 'calculation-wrong'] as const
 export type ClaimsVerdict = (typeof CLAIMS_VERDICTS)[number]
@@ -109,11 +109,6 @@ export function marksOf(sections: readonly ClaimsSection[]): string[] {
   return found
 }
 
-/** A lesson that cites no source has nothing to be checked against: the screen says so in one line and no request is made (D-B4-1). */
-export function claimsCheckable(input: ClaimsInput): boolean {
-  return marksOf(input.sections).length > 0
-}
-
 function claimsProblems(input: ClaimsInput): string[] {
   const problems: string[] = []
   if (!isRecord(input)) return ['The lesson cannot be read.']
@@ -175,14 +170,21 @@ const numberOf = (value: unknown): string => {
 }
 /** A source's id as a model may write it: "s1", "[s1]", " s1 ". */
 const sourceOf = (value: string): string => value.trim().toLowerCase().replace(/^\[(.*)\]$/, '$1')
+/** A fixed word as a model may write it: "Supported", " not_supported ". */
+const wordOf = (value: unknown): string => (typeof value === 'string' ? value.trim().toLowerCase().replace(/[ _]+/g, '-') : '')
+/** A list of names as a model may write it: a list, or one name as text; null when it is neither. */
+const listOf = (value: unknown): string[] | null => (typeof value === 'string' ? (value.trim() === '' ? [] : value.split(',')) : Array.isArray(value) && value.every(v => typeof v === 'string') ? (value as string[]) : null)
+/** A model's own words, at most `max` characters, without what the database cannot keep: a zero character, or half of a character of two parts. */
+const words = (value: unknown, max: number): string => (typeof value === 'string' ? value.replace(/\u0000/g, '').trim().slice(0, max).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').trim() : '')
 
 /**
  * Reads the claims check's answer for `input` by rule. `ok` only when nothing is wrong with the ANSWER (its shape,
  * its numbers, its sources); what it says of the LESSON is in `result`, in the lesson's own order and words.
  * An answer is paid for, so a small fault of form is put right and never refuses it: a note over its limit is cut, a
- * field nobody asked for is left out, a source named where none belongs is dropped, an entry said twice with the same
- * verdict counts once. A fault of SENSE is refused: a sentence or a source that is not there, no verdict, no reason
- * given where one is due, two verdicts for one thing.
+ * field nobody asked for is left out, a capital letter or one name in the place of a list is read, a source named where
+ * none belongs is dropped, an entry said twice with the same verdict counts once, a reason that is missing is said to be
+ * missing. A fault of SENSE is refused: a sentence or a source that is not there, no verdict, two verdicts for one thing —
+ * and an answer that does not speak of the sentences it was asked about: it would make an unread lesson "checked".
  * "no-source" on a sentence that carries a mark is the case the rules call "not-supported" (the citation leads
  * nowhere): it is read as that, never as the milder word, and `said` keeps the check's own.
  * `input` must be exactly what the prompt was made of (its promptId): the numbers mean nothing for another text.
@@ -205,9 +207,10 @@ export function checkClaimsAnswer(raw: string, input: ClaimsInput): { ok: boolea
     if (!isRecord(item)) { problems.push(`${label}: must be an object.`); return }
     const at = numberOf(item.at)
     const sentence = place.has(at) ? sentences[place.get(at) as number] : null
-    const verdict = CLAIMS_VERDICTS.find(v => v === item.verdict)
-    const named = item.sources === undefined || item.sources === null ? [] : Array.isArray(item.sources) && item.sources.every(s => typeof s === 'string') ? Array.from(new Set((item.sources as string[]).map(sourceOf))) : null
-    let note = typeof item.note === 'string' ? item.note.trim().slice(0, CHECK_LIMITS.noteChars).trim() : ''
+    const verdict = CLAIMS_VERDICTS.find(v => v === wordOf(item.verdict))
+    const listed = item.sources === undefined || item.sources === null ? [] : listOf(item.sources)
+    const named = listed && Array.from(new Set(listed.map(sourceOf)))
+    let note = words(item.note, CHECK_LIMITS.noteChars)
     const wrong: string[] = []
     if (sentence === null) wrong.push(`names a sentence the lesson does not have ("${String(item.at).slice(0, 20)}").`)
     if (!verdict) wrong.push(`its verdict must be one of ${CLAIMS_VERDICTS.join(', ')}.`)
@@ -215,7 +218,8 @@ export function checkClaimsAnswer(raw: string, input: ClaimsInput): { ok: boolea
     const sources = verdict && NEEDS_SOURCE.includes(verdict) ? named ?? [] : []
     for (const s of sources) if (!cited.has(s)) wrong.push(`names a source the lesson does not cite ("${s.slice(0, 20)}").`)
     if (verdict && named !== null && NEEDS_SOURCE.includes(verdict) && sources.length === 0) wrong.push(`a "${verdict}" sentence names the source it was judged against.`)
-    if (verdict && NEEDS_NOTE.includes(verdict) && note === '') wrong.push(`a "${verdict}" sentence says in its note what was found instead.`)
+    // One reason left out does not undo an answer of 250 entries: the person who reads it sees that none was given.
+    if (verdict && NEEDS_NOTE.includes(verdict) && note === '') note = 'The check gave no reason.'
     // A sentence is judged once for its fact and may be judged once more for its calculation.
     const key = `${at} ${verdict?.startsWith('calculation') ? 'calculation' : 'fact'}`
     if (wrong.length === 0 && verdict && seen.has(key)) {
@@ -232,12 +236,16 @@ export function checkClaimsAnswer(raw: string, input: ClaimsInput): { ok: boolea
     if (verdict === 'supported' && note === '' && !sources.some(s => sentence.cites.includes(s))) note = sentence.cites.length ? 'The citation points elsewhere: the source named here states it.' : 'The sentence cites nothing; the source named here states it.'
     statements.push({ ...sentence, verdict, sources, note })
   })
+  // Only an answer that is right in itself is asked what it left out: a refused one is made again whole.
+  const spoken = new Set(statements.map(s => s.at))
+  const marked = sentences.filter(t => t.cites.length > 0), left = marked.filter(t => !spoken.has(t.at))
+  if (problems.length === 0 && left.length > Math.max(CHECK_LIMITS.leftOut, Math.floor(marked.length / 5))) {
+    problems.push(`The answer leaves out ${left.length} of the ${marked.length} sentences that carry a source mark: ${left.slice(0, 60).map(t => t.at).join(', ')}${left.length > 60 ? ', …' : ''}. Judge each of them, or it is not a check.`)
+  }
   if (problems.length > 0) return { ok: false, problems: problems.slice(0, 40), result: null }
   statements.sort((a, b) => (place.get(a.at) as number) - (place.get(b.at) as number))
   const counts = Object.fromEntries(CLAIMS_VERDICTS.map(v => [v, statements.filter(s => s.verdict === v).length])) as Record<ClaimsVerdict, number>
-  const listed = new Set(statements.map(s => s.at))
-  const silent = sentences.filter(t => !listed.has(t.at))
-  return { ok: true, problems: [], result: { statements, counts, missed: silent.filter(t => t.cites.length > 0), unlisted: silent.filter(t => t.cites.length === 0).length } }
+  return { ok: true, problems: [], result: { statements, counts, missed: left, unlisted: sentences.filter(t => t.cites.length === 0 && !spoken.has(t.at)).length } }
 }
 
 function academicProblems(input: AcademicInput): string[] {
@@ -287,51 +295,50 @@ export function compileAcademicPrompt(input: AcademicInput): CheckPrompt | Check
   return { promptId: sha16(canonicalJson({ promptVersion, input })), promptVersion, text }
 }
 
-const AREA_FIELDS = ['area', 'score', 'findings']
-const FINDING_FIELDS = ['where', 'problem', 'suggestion']
+/** A score as a model may write it: 4, "4", "4/5"; null when it is no whole number from 1 to 5. */
+const scoreOf = (value: unknown): number | null => {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(/^\s*([1-5])(?:\s*(?:\/|of)\s*5)?\s*$/.exec(value)?.[1] ?? NaN) : NaN
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null
+}
 
-/** Reads the academic review's answer for `input` by rule: every area once, a whole score, findings that name a place of this course. */
+/**
+ * Reads the academic review's answer for `input` by rule: every area once, a whole score, findings that name a place of
+ * this course. It is the dearest answer the platform asks for, so a fault of FORM never refuses it (as the claims check): a field
+ * nobody asked for, a capital letter, a long sentence, a sixth finding, a place named twice, a remark beside a 5.
+ */
 export function checkAcademicAnswer(raw: string, input: AcademicInput): { ok: boolean; problems: string[]; result: AcademicResult | null } {
   const parsed = extractJson(raw)
   const problems: string[] = []
   if (!isRecord(parsed.value)) return { ok: false, problems: ['The answer is not a JSON object.'], result: null }
   const value = parsed.value
-  for (const key of Object.keys(value)) if (key !== 'areas' && key !== 'overall') problems.push(`The answer has an unexpected field "${key.slice(0, 40)}".`)
-  if (!Array.isArray(value.areas)) return { ok: false, problems: [...problems, 'The answer has no list "areas".'], result: null }
-  const overall = typeof value.overall === 'string' ? value.overall.trim() : ''
+  if (!Array.isArray(value.areas)) return { ok: false, problems: ['The answer has no list "areas".'], result: null }
+  const overall = words(value.overall, CHECK_LIMITS.overallChars)
   if (overall === '') problems.push('The answer has no "overall" sentences.')
-  if (overall.length > CHECK_LIMITS.overallChars) problems.push(`"overall" is longer than ${CHECK_LIMITS.overallChars} characters.`)
   const places = new Set<string>(['course', ...input.outcomes.map(o => o.id), ...input.lessons.map(l => l.key), ...input.items.map(a => a.key)])
   const areas: AcademicAreaResult[] = []
   const seen = new Set<string>()
   value.areas.slice(0, ACADEMIC_AREAS.length + 5).forEach((item, i) => {
     const label = `Area ${i + 1}`
     if (!isRecord(item)) { problems.push(`${label}: must be an object.`); return }
-    for (const key of AREA_FIELDS) if (!(key in item)) problems.push(`${label}: is missing its "${key}" field.`)
-    for (const key of Object.keys(item)) if (!AREA_FIELDS.includes(key)) problems.push(`${label}: has an unexpected field "${key.slice(0, 40)}".`)
-    const area = ACADEMIC_AREAS.find(a => a === item.area)
+    const area = ACADEMIC_AREAS.find(a => a === wordOf(item.area))
     if (!area) { problems.push(`${label}: its area must be one of ${ACADEMIC_AREAS.join(', ')}.`); return }
     if (seen.has(area)) { problems.push(`${label}: the area "${area}" is reported twice.`); return }
     seen.add(area)
-    const score = typeof item.score === 'number' && Number.isInteger(item.score) && item.score >= 1 && item.score <= 5 ? item.score : null
+    const score = scoreOf(item.score)
     if (score === null) problems.push(`${label} (${area}): its score must be a whole number from 1 to 5.`)
-    const list = Array.isArray(item.findings) ? item.findings : null
+    const list = Array.isArray(item.findings) ? item.findings : item.findings === undefined || item.findings === null ? [] : null
     if (list === null) { problems.push(`${label} (${area}): "findings" must be a list.`); return }
-    if (list.length > CHECK_LIMITS.areaFindings) problems.push(`${label} (${area}): has ${list.length} findings; the most is ${CHECK_LIMITS.areaFindings}.`)
     if (score !== null && score <= 4 && list.length === 0) problems.push(`${label} (${area}): a score of ${score} needs a finding that says why.`)
     if (area === 'assessment' && score === 5 && (input.items.length === 0 || input.items.some(a => a.questions.length === 0))) problems.push(`${label} (${area}): a course whose assessment items or questions are not all made cannot score 5 here.`)
-    if (score === 5 && list.length > 0) problems.push(`${label} (${area}): a score of 5 means nothing to change, so it has no finding.`)
     const findings: AcademicFinding[] = []
     list.slice(0, CHECK_LIMITS.areaFindings).forEach((f, n) => {
       const at = `${label} (${area}), finding ${n + 1}`
       if (!isRecord(f)) { problems.push(`${at}: must be an object.`); return }
-      for (const key of Object.keys(f)) if (!FINDING_FIELDS.includes(key)) problems.push(`${at}: has an unexpected field "${key.slice(0, 40)}".`)
-      const [problem, suggestion] = ['problem', 'suggestion'].map(key => (typeof f[key] === 'string' ? (f[key] as string).trim() : ''))
-      const where = Array.isArray(f.where) && f.where.every(w => typeof w === 'string') ? (f.where as string[]).map(w => w.trim()) : null
-      if (where === null || where.length < 1 || where.length > CHECK_LIMITS.findingPlaces || !unique(where)) { problems.push(`${at}: "where" must be a list of one to ${CHECK_LIMITS.findingPlaces} different places.`); return }
+      const [problem, suggestion] = ['problem', 'suggestion'].map(key => words(f[key], CHECK_LIMITS.findingChars))
+      const where = Array.from(new Set((listOf(f.where) ?? []).map(w => w.trim().toLowerCase()).filter(Boolean))).slice(0, CHECK_LIMITS.findingPlaces)
+      if (where.length === 0) { problems.push(`${at}: "where" must name one to ${CHECK_LIMITS.findingPlaces} places.`); return }
       if (problem === '' || suggestion === '') { problems.push(`${at}: needs "problem" and "suggestion".`); return }
       for (const w of where) if (!places.has(w)) problems.push(`${at}: "where" names a place this course does not have ("${w.slice(0, 40)}").`)
-      if (problem.length > CHECK_LIMITS.findingChars || suggestion.length > CHECK_LIMITS.findingChars) problems.push(`${at}: a sentence is longer than ${CHECK_LIMITS.findingChars} characters.`)
       findings.push({ where, problem, suggestion })
     })
     if (score !== null) areas.push({ area, score, findings })

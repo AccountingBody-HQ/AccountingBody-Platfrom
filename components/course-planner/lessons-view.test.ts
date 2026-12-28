@@ -115,7 +115,7 @@ describe('the rules of the screen, held to its source', () => {
   it('the loop asks again only on "again", stops on anything else, and "Continue" is off while the lesson waits for a paste', () => {
     expect(STAGE).toContain("if (answer.kind === 'stopped') { fail(answer.message); break }")
     expect(STAGE).toContain('if (!saved || !all) break')
-    expect(STAGE).toContain('disabled={off || making.waits} onClick={() => void write(false)}')
+    expect(STAGE).toContain("disabled={off || making.waits} onClick={e => { if ((outside?.answer ?? '').trim() === '') void write(false); else askAct(() => void write(false), e.currentTarget, { text: PW.pasteAsk, go: PW.pasteGo, stay: PW.pasteStay, after: 'cl-status' }, 'lessons') }}")
     // A pasted answer that is refused stays in its box.
     expect(STAGE).toContain('if (prompt) setOutside({ ...outside, prompt })')
   })

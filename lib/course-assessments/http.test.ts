@@ -574,7 +574,7 @@ describe('the tool is wired as the lessons tool is', () => {
   it('every sentence says what happened and what was not done, in plain words', () => {
     // FINDINGS NZZZZZZZG (7c, 7d, 7e): a sentence never names a cause that may not be the cause.
     expect(W.saveRefused).toBe('The item passed its checks but could not be saved as it was made: the course, its design or its lessons may have changed meanwhile, or the answer is set out in a way that cannot be kept. Reload the page: if the item is not shown as made, nothing was saved — make it again.')
-    expect(W.aiFailed).toBe('The AI gave no answer that could be used. Nothing was saved, and every item already made is kept. Try this item again if the button to continue is on; if it is off, the line beside it says why.')
+    expect(W.aiFailed).toBe('The AI gave no answer that could be used, or did not answer in time. The provider may still have charged for the request. Nothing was saved, and every item already made is kept. Try this item again if the button to continue is on; if it is off, the line beside it says why.')
     expect(W.stateOld(true)).toBe('One of its lessons was written again or taken away after this item was made. Make it again.')
     expect(W.stateOld(false)).toBe('One of its lessons was written again or taken away after this item was made.')
     expect(W.blockedDate).toBe('It cannot be made yet: this is a tax course, and none of this item’s lessons states the date its rates and rules are as at. Write those lessons again (stage 4).')

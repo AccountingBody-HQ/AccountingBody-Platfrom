@@ -12,6 +12,7 @@ import { holdsWork } from '@/components/content-studio/leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
 import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
+import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { request } from './planner-view'
 import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf, type LessonText, type LessonsView } from './lessons-view'
 
@@ -137,7 +138,8 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
     if (job) {
       const got = await send(request('POST', lessonBodies.prompt(courseId, job)))
       const prompt = got && got.ok ? promptTextOf(got.body) : null
-      if (prompt) { setCopied(null); setOutside({ job, prompt, answer: '' }) }
+      // The prompt of the same making shown again keeps the answer that stands in its box.
+      if (prompt) { setCopied(null); setOutside({ job, prompt, answer: outside?.job === job ? outside.answer : '' }) }
       else if (got) fail(lessonErrorOf(got.body))
     }
     await load()
@@ -237,7 +239,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
 
           <div className="flex items-center gap-2 flex-wrap">
             {making && (
-              <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={() => void write(false)}><Sparkles size={14} />{W.continueLesson}</button>
+              <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={e => { if ((outside?.answer ?? '').trim() === '') void write(false); else askAct(() => void write(false), e.currentTarget, { text: PW.pasteAsk, go: PW.pasteGo, stay: PW.pasteStay, after: 'cl-status' }, 'lessons') }}><Sparkles size={14} />{W.continueLesson}</button>
             )}
             {!making && next && (
               <button type="button" className={BUTTON} style={C.active} disabled={off || view.spent || view.undated} onClick={() => void write(false)}><Sparkles size={14} />{W.writeNext(next.title)}</button>

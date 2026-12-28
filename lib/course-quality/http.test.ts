@@ -132,10 +132,10 @@ describe('the state of the stage', () => {
   })
 
   it('says of every lesson whether it is written, cites a source, is checked and is checked as it stands', async () => {
-    expect((await read()).json).toMatchObject({ version: 1, limit: MOST, used: 0, spent: false, ready: false, signoff: null, making: null, review: { state: 'missing' }, estimates: { claims: '', review: '' } })
+    expect((await read()).json).toMatchObject({ version: 1, limit: MOST, used: 0, spent: false, ready: false, signoff: null, making: null, review: { state: 'missing', cost: '', why: '' } })
     await writeLesson(1); await writeLesson(2)
     expect((await statesOf()).slice(0, 3)).toEqual(['unchecked', 'unchecked', 'missing'])
-    expect((await paste('claims', 'l1', GOOD)).json).toEqual({ state: 'saved', check: 'claims', key: 'l1', counts: { supported: 1, notSupported: 0, noSource: 1, calculationWrong: 0 } })
+    expect((await paste('claims', 'l1', GOOD)).json).toEqual({ state: 'saved', check: 'claims', key: 'l1', counts: { supported: 1, notSupported: 0, noSource: 1, calculationWrong: 0, missed: 0, look: 1 } })
     expect((await statesOf()).slice(0, 2)).toEqual(['fresh', 'unchecked'])
     // The passage a lesson was written from is part of what was checked: another passage, another check.
     table('content_sources')[0].passage = 'Another passage.'
@@ -145,13 +145,38 @@ describe('the state of the stage', () => {
     expect((await read()).json.review).toMatchObject({ state: 'unchecked' })
   })
 
-  it('shows what a press may cost at the CHECKING model\'s prices, for the next lesson and for the review', async () => {
+  // NZZZZZZZO (C): the line above the list gave the first open lesson's price for every button.
+  it('says beside EACH check the most one press of it can cost, at the CHECKING model\'s prices, also when it is checked already', async () => {
     await writeAll()
-    const e = (await read()).json.estimates as { claims: string; review: string }
+    const second = table('articles').find(a => String(a.slug).endsWith('-l2')) as Row
+    ;(((second.content_blocks as Row).sections as Row[])[0].blocks as Row[]).push(...Array.from({ length: 15 }, () => ({ type: 'paragraph', text: 'It says a little more. '.repeat(45).trim() })))
+    expect((await paste('claims', 'l1', GOOD)).status).toBe(201)
+    const s = (await read()).json, rows = s.lessons as { state: string; cost: string; why: string }[], of = (r: { cost: string }) => Number(r.cost.slice(1))
     // The answer's room alone is 32,000 x $20 a million = $0.64.
-    expect(Number(e.claims.slice(1))).toBeGreaterThanOrEqual(0.64)
-    expect(Number(e.claims.slice(1))).toBeLessThan(0.7)
-    expect(Number(e.review.slice(1))).toBeGreaterThanOrEqual(0.64)
+    expect([rows[0].state, of(rows[0]) >= 0.64, of(rows[0]) < 0.7]).toEqual(['fresh', true, true])
+    expect(of(rows[1])).toBeGreaterThan(of(rows[0]))
+    expect(of(s.review as { cost: string })).toBeGreaterThanOrEqual(0.64)
+    // A lesson that cites nothing has no price: it has no button.
+    expect([rows[TOTAL - 1].state, rows[TOTAL - 1].cost, rows[TOTAL - 1].why]).toEqual(['uncited', '', ''])
+  })
+
+  // NZZZZZZZO (G)
+  it('a check whose prompt cannot be built says why beside its button; the stage and the other checks stay', async () => {
+    await writeAll()
+    const was = textOf(1).text
+    textOf(1).text = 'Too long [s1]. ' + 'x'.repeat(60000)
+    const s = (await read()).json, rows = s.lessons as { cost: string; why: string }[]
+    expect([rows[0].cost, rows[0].why.startsWith('This cannot be checked as it stands.'), rows[1].why]).toEqual(['', true, ''])
+    // A plan that can no longer be read (its level is no longer offered): the review alone stops.
+    textOf(1).text = was; (table('course_plans')[0].brief as Row).size = 'no-such-size'
+    const later = await read()
+    expect([later.status, (later.json.review as { cost: string }).cost, (later.json.review as { why: string }).why !== '', (later.json.lessons as unknown[]).length]).toEqual([200, '', true, TOTAL])
+    expect(((await read()).json.lessons as { cost: string }[])[0].cost).not.toBe('')
+  })
+
+  it('a table that cannot be read while a price is worked out is a failure, never a sentence beside a button', async () => {
+    await writeAll(); db.failing.add('question_sets')
+    expect([(await read()).status, (await read()).json.error]).toEqual([500, W.somethingWrong])
   })
 })
 
@@ -393,6 +418,17 @@ describe('a kept check is read whole', () => {
   })
 })
 
+describe('what a check did not judge', () => {
+  it('is counted in the row, in the answer and in the summary the signer sees; a sentence with two findings is one to look at', async () => {
+    await writeLesson(1)
+    textOf(1).text = 'Fact one holds [s1]. Fact two holds [s1]. Fact three gives 60 days [s1].'
+    const r = await paste('claims', 'l1', JSON.stringify({ statements: [{ at: 't3', verdict: 'not-supported', sources: ['s1'], note: 'It says 61.' }, { at: 't3', verdict: 'calculation-wrong', sources: [], note: 'It gives 61.' }] }))
+    expect(r.json.counts).toEqual({ supported: 0, notSupported: 1, noSource: 0, calculationWrong: 1, missed: 2, look: 3 })
+    const s = (await read()).json
+    expect([(s.lessons as LessonView[])[0].counts?.missed, (s.summary as { missed: number }).missed]).toEqual([2, 2])
+  })
+})
+
 describe('the sign-off', () => {
   it('is refused until every check is of the text as it stands and every assessment is made', async () => {
     await writeAll()
@@ -406,7 +442,7 @@ describe('the sign-off', () => {
 
   it('keeps the name; the course that changes afterwards no longer counts as signed', async () => {
     const stamp = await ready()
-    expect((await read()).json.summary).toEqual({ notSupported: 0, noSource: TOTAL - 1, calculationWrong: 0, lowestScore: 3, uncited: 1 })
+    expect((await read()).json.summary).toEqual({ notSupported: 0, noSource: TOTAL - 1, calculationWrong: 0, missed: 0, lowestScore: 3, uncited: 1 })
     expect((await post({ action: 'sign', state: stamp, name: '  Alex   Example ' })).status).toBe(201)
     expect((await read()).json.signoff).toMatchObject({ signer: 'Alex Example', current: true })
     textOf(1).text = 'Changed after the sign-off [s1].'
