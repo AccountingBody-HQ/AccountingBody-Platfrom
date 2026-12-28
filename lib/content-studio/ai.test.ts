@@ -76,7 +76,7 @@ describe('askAi', () => {
     state.throws = new Error('invented timeout')
     expect(await askAi(PROMPT, 4000)).toEqual({ ok: false })
     state.throws = null
-    state.answer = { content: [{ type: 'text', text: '  ' }], stop_reason: 'max_tokens', usage: {} }
+    state.answer = { content: [{ type: 'text', text: '  ' }], stop_reason: 'end_turn', usage: {} }
     expect(await askAi(PROMPT, 4000)).toEqual({ ok: false, inputTokens: null, outputTokens: null })
     // ML1: an empty answer was still paid for: its tokens come back with it, and nothing else of it.
     state.answer = { content: [{ type: 'text', text: '' }], stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 3 } }
@@ -87,5 +87,19 @@ describe('askAi', () => {
       ['admin content studio AI answer empty', { area: 'admin' }],
     ])
     expect(JSON.stringify(state.reports.map(r => [r[0], String(r[1]), r[2]]))).not.toContain(PROMPT)
+  })
+
+  // FINDINGS NZZZZZZZN (2): the thinking may use all the room; that answer was cut off, it is no silence.
+  it('an answer cut off before its first word is a cut-off answer, with its tokens, and is no failure to report', async () => {
+    state.answer = { content: [{ type: 'thinking', thinking: 'x' }], stop_reason: 'max_tokens', usage: { input_tokens: 900, output_tokens: 4000 } }
+    expect(await askAi(PROMPT, 4000)).toEqual({ ok: true, text: '', stopReason: 'max_tokens', inputTokens: 900, outputTokens: 4000 })
+    expect(state.reports).toEqual([])
+  })
+
+  // FINDINGS NZZZZZZZN (3)
+  it('a refusal is no answer, whatever words stand before it; it was paid for, and it is reported under its own label without a word of it', async () => {
+    state.answer = { content: [{ type: 'text', text: 'Half a post, then' }], stop_reason: 'refusal', usage: { input_tokens: 900, output_tokens: 7 } }
+    expect(await askAi(PROMPT, 4000)).toEqual({ ok: false, inputTokens: 900, outputTokens: 7 })
+    expect(state.reports.map(r => [r[0], String(r[1])])).toEqual([['admin content studio AI answer refused', 'Error: refused answer']])
   })
 })

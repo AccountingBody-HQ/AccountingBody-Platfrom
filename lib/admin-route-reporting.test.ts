@@ -783,7 +783,8 @@ describe('admin route sources', () => {
     // SC-1 (D691, D692): 54 → 55 — the scholarship draft's AI call reports once with its own label.
     // SC-3 (D709): 55 → 56 — the public scholarships cache refresh after an admin save reports once with its own label.
     // MB2B (the course planner): 56 → 58 — its request catch and its research call each report once with their own label.
-    expect(calls).toHaveLength(58)
+    // MW3: 58 → 61 — a refused answer reports with its own label in askAi and in the research call, and the research call's empty one is now counted.
+    expect(calls).toHaveLength(61)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

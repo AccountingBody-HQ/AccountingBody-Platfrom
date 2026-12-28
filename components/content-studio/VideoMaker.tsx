@@ -12,7 +12,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
-import { bodies, cardLines, copyText, failure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
+import { bodies, cardLines, copyText, failure, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
 import type { Subject } from '@/lib/subjects-rules'
 import {
   canMakeProduction,
@@ -189,7 +189,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
     try {
       const res = await adminFetch(`${apiBase}/generate`, jsonPost(videoBodies.generate(choices)))
       if (!res.ok) {
-        if (!res.signedOut) setMessage(WORDING.aiFailed)
+        if (!res.signedOut) setMessage(await generateFailure(res))
         return
       }
       const raw = ((await res.json()) as { raw: string }).raw

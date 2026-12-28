@@ -138,6 +138,9 @@ export function coursesOf(body: unknown): CourseRow[] {
 
 const notesOf = (value: unknown): Note[] => records(value).map(n => ({ message: text(n.message) })).filter(n => n.message !== '')
 
+/** True when the server says that the answer stopped before its end. */
+export const wasCut = (body: unknown): boolean => isRecord(body) && body.cut === true
+
 export function proposalsOf(body: unknown): Proposal[] {
   return records(isRecord(body) ? body.proposals : null)
     .map(p => ({ title: text(p.title), publisher: text(p.publisher), address: text(p.address), note: text(p.note) }))

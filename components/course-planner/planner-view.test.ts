@@ -7,7 +7,7 @@ import { designOutput } from '@/lib/content-engine/fixtures/course'
 import { parsePlanChoices } from '@/lib/course-planner/plan'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import {
-  EMPTY_FORM, alreadyKeptOf, bodies, promptOfBody, coursesOf, dayOf, detailOf, designView, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, proposalsOf, request, stateName, stepOf,
+  EMPTY_FORM, alreadyKeptOf, bodies, promptOfBody, coursesOf, dayOf, detailOf, designView, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, proposalsOf, wasCut, request, stateName, stepOf,
   subjectOptions, withSaved, workingLine, type PlanForm,
 } from './planner-view'
 
@@ -241,4 +241,8 @@ describe('MM1 part 2: the planner says a missing cost and sends the job of the p
   it('a making whose cost could not be added says so on the page', () => {
     expect(PLANNER_SOURCE).toContain('{detail.making?.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}')
   })
+})
+
+it('an answer that stopped before its end is one only when the server says so', () => {
+  expect([{ cut: true }, { cut: false }, { cut: 'yes' }, {}, null].map(wasCut)).toEqual([true, false, false, false, false])
 })

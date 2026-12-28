@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
   db: null as unknown,
   reports: [] as unknown[][],
   ai: [] as { text: string; max: number }[],
-  aiAnswer: { ok: true, text: 'raw answer' } as { ok: boolean; text?: string; stopReason?: string },
+  aiAnswer: { ok: true, text: 'raw answer' } as { ok: boolean; text?: string; stopReason?: string; noKey?: true },
 }))
 
 vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown) => fn, revalidateTag: () => {} }))
@@ -149,7 +149,11 @@ describe('"Generate here" for a note', () => {
   it('a cut-off answer is never handed on as if it were whole: the screen is told, and gets none of it', async () => {
     state.aiAnswer = { ok: true, text: '{"title": "Half a no', stopReason: 'max_tokens' }
     expect(await call(handleGenerate, { kind: 'document', ...CHOICES })).toEqual({ status: 502, json: { error: WORDING.aiCutOff } })
-    expect(WORDING.aiCutOff).toContain('cut off before its end')
+    expect(WORDING.aiCutOff).toContain('ran out of room before the end of its answer')
+    state.aiAnswer = { ok: true, text: '', stopReason: 'max_tokens' }
+    expect(await call(handleGenerate, { kind: 'document', ...CHOICES })).toEqual({ status: 502, json: { error: WORDING.aiCutOff } })
+    state.aiAnswer = { ok: false, noKey: true }
+    expect(await call(handleGenerate, { kind: 'document', ...CHOICES })).toEqual({ status: 502, json: { error: WORDING.aiNoKey } })
     state.aiAnswer = { ok: true, text: 'whole', stopReason: 'end_turn' }
     expect(await call(handleGenerate, { kind: 'document', ...CHOICES })).toEqual({ status: 200, json: { raw: 'whole' } })
   })

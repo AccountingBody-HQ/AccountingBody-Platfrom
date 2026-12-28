@@ -28,7 +28,7 @@ import {
   type ExplainSet,
 } from './explain-view'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
-import { cardLines, copyText, failure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
+import { cardLines, copyText, failure, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 import type { Subject } from '@/lib/subjects-rules'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'publishing'
@@ -212,7 +212,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
     try {
       const res = await adminFetch(`${apiBase}/generate`, jsonPost(explainBodies.generate(choices)))
       if (!res.ok) {
-        if (!res.signedOut) setMessage(WORDING.aiFailed)
+        if (!res.signedOut) setMessage(await generateFailure(res))
         return
       }
       const raw = ((await res.json()) as { raw: string }).raw

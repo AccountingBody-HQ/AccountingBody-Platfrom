@@ -33,6 +33,11 @@ describe('askDraft', () => {
     expect(await askDraft('https://example.org/award', '2026-12-28')).toEqual({ ok: false, cut: true })
     expect(state.calls).toHaveLength(3)
   })
+  it('a refused answer is no draft, whatever words stand before it', async () => {
+    state.answers = [{ text: '{"title": "Whole"}', stop: 'refusal' }]
+    expect(await askDraft('https://example.org/award', '2026-12-28')).toEqual({ ok: false })
+    expect(state.calls).toHaveLength(1)
+  })
   it('an empty answer is no draft', async () => {
     state.answers = [{ text: ' ', stop: 'end_turn' }]
     expect(await askDraft('https://example.org/award', '2026-12-28')).toEqual({ ok: false })

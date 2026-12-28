@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -35,5 +36,21 @@ describe('every request to the AI has a time limit and is never repeated by the 
     const asking = files.filter(f => read(f).includes('new Anthropic('))
     expect(asking.map(short).sort()).toEqual(['lib/content-studio/ai.ts', 'lib/course-planner/research.ts', 'lib/scholarships-draft.ts'])
     for (const f of asking) expect([short(f), read(f).split('new Anthropic({ apiKey: key, timeout: AI_TIMEOUT_MS, maxRetries: 0 })').length - 1, read(f).split('new Anthropic(').length - 1]).toEqual([short(f), 1, 1])
+  })
+})
+
+describe('an answer that ran out of its room may hold no word at all', () => {
+  it('every file that asks through askAi looks at the stop reason before it uses the text', () => {
+    const files = execFileSync('git', ['ls-files', 'lib', 'app'], { encoding: 'utf8' }).split('\n').filter(f => /\.ts$/.test(f) && !/\.test\.ts$/.test(f) && !f.includes('/fixtures/') && f !== 'lib/content-studio/ai.ts')
+    const askers = files.filter(f => readFileSync(f, 'utf8').includes('askAi('))
+    expect(askers.length).toBe(6)
+    for (const f of askers) {
+      const text = readFileSync(f, 'utf8')
+      // The Studio's requests all answer through `given`; every other file looks at the reason between the request and the first use of its text.
+      const from = f === 'lib/content-studio/http.ts' ? text.indexOf('function given(') : text.indexOf('answer = await askAi(')
+      expect([f, from > 0]).toEqual([f, true])
+      const stop = text.indexOf("answer.stopReason === 'max_tokens'", from), use = text.indexOf('answer.text', from)
+      expect([f, stop > 0, use > stop]).toEqual([f, true, true])
+    }
   })
 })

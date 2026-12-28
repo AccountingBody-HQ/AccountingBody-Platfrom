@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parsePlanChoices, type PlanChoices } from './plan'
-import { RESEARCH_MAX_OUTPUT_TOKENS, RESEARCH_MAX_PROPOSALS, RESEARCH_MAX_SEARCHES, proposalsOf, researchEstimateUsd, researchPromptText } from './research'
+import { RESEARCH_MAX_OUTPUT_TOKENS, RESEARCH_MAX_PROPOSALS, RESEARCH_MAX_SEARCHES, proposalsOf, readProposals, researchEstimateUsd, researchPromptText } from './research'
 
 const CHOICES = (parsePlanChoices({
   title: 'Financial modelling', audience: 'Finance analysts who must build a forecast.', aim: 'Build and test a three-statement model of one business.',
@@ -73,5 +73,22 @@ describe('what comes back is data, checked field by field', () => {
     // A long prompt: (100,000 + 36,000) x $2 + $0.08 + $0.06 = $0.412 (three characters a token).
     expect(researchEstimateUsd(300000)).toBe(0.42)
     expect(researchEstimateUsd(0)).toBeLessThan(researchEstimateUsd(40000))
+  })
+})
+
+// FINDINGS NZZZZZZZN (4): a list whose end is missing lost its whole sources too.
+describe('an answer that stops inside its list', () => {
+  const source = (n: number, note = 'What it is.') => ({ title: `Source ${n}`, publisher: 'A body', address: `https://example.org/${n}`, note })
+  const whole = JSON.stringify({ sources: [source(1), source(2, 'One quote " then an open { and a ] in words'), source(3)] })
+  it('gives the whole sources before the cut, and says that it was cut', () => {
+    const cut = whole.slice(0, whole.indexOf('Source 3') + 4)
+    expect(readProposals(cut)).toEqual({ proposals: [source(1), source(2, 'One quote " then an open { and a ] in words')], cut: true })
+    expect(readProposals(cut + '"}').proposals).toHaveLength(2)
+    expect(readProposals('Here it is: ' + cut).proposals).toHaveLength(2)
+  })
+  it('a whole answer is not cut, and one that holds no whole source gives none', () => {
+    expect(readProposals(whole)).toMatchObject({ cut: false })
+    expect(readProposals(whole).proposals).toHaveLength(3)
+    for (const odd of ['', '{"sources": [', '{"sources": [{"title": "Half', 'no list', '{"sources": "x"}', '{"other": [{"title": "a"}']) expect(readProposals(odd)).toEqual({ proposals: [], cut: false })
   })
 })

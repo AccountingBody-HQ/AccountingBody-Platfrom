@@ -24,6 +24,13 @@ describe('askForPost: the text of a social post', () => {
     state.answer = { ok: false }
     await expect(askForPost('PROMPT')).rejects.toThrow(WORDING.aiFailed)
   })
+  it('a missing key says so: trying again would not help', async () => {
+    state.answer = { ok: false, noKey: true }
+    await expect(askForPost('PROMPT')).rejects.toThrow(WORDING.aiNoKey)
+  })
+  it('no sentence of a failed post names a button the social tab has not', () => {
+    for (const text of [WORDING.aiFailed, WORDING.aiCutOff, WORDING.aiNoKey]) expect(text).not.toMatch(/Copy prompt/)
+  })
   it('the route asks through it for both kinds of post, holds no client of its own and may take as long as the request may', () => {
     const file = execFileSync('git', ['ls-files', 'app/api/*/studio/post-social/route.ts'], { encoding: 'utf8' }).trim()
     const route = readFileSync(file, 'utf8')

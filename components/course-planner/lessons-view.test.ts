@@ -169,7 +169,7 @@ describe('R2: the admin screens that list and count notes leave a lesson item ou
     expect(PLANNER).toContain("const orAskPaid = (run: () => void, from: HTMLElement) => { if (paidShown) askAct(run, from, { text: W.proposalsAsk, go: W.proposalsDrop, stay: W.keepIt }, 'proposals'); else run() }")
     expect(PLANNER).toContain('const paidShown = proposalsPaid && proposals !== null && proposals.length > 0')
     // Paid: the platform's search. Not paid: a pasted answer.
-    expect(PLANNER).toContain('if (body !== null) { setProposals(proposalsOf(body)); setProposalsPaid(true) }')
+    expect(PLANNER).toContain('if (body !== null) { setProposals(proposalsOf(body)); setProposalsPaid(true); if (wasCut(body)) fail(W.proposalsCut) }')
     expect(PLANNER).toContain('      setProposals(proposalsOf(body))\n      setProposalsPaid(false)\n')
     for (const press of ['orAskPaid(() => void onFind(), e.currentTarget)', 'orAskPaid(() => void onReadFindAnswer(), e.currentTarget)', 'orAskPaid(() => setProposals(null), e.currentTarget)']) expect([press, PLANNER.includes(press)]).toEqual([press, true])
     for (const place of ['delete', 'replace', 'approve', 'proposals']) expect([place, PLANNER.includes(`{questionAt('${place}')}`)]).toEqual([place, true])

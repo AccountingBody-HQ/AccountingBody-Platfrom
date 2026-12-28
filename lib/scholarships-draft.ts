@@ -65,6 +65,7 @@ export async function askDraft(url: string, today: string): Promise<DraftAnswer>
       })
       text += message.content.map(block => (block.type === 'text' ? block.text : '')).join('')
       if (message.stop_reason === 'max_tokens') break
+      if (message.stop_reason === 'refusal') return { ok: false }
       if (message.stop_reason !== 'pause_turn') {
         whole = true
         break

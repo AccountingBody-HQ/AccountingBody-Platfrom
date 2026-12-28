@@ -201,6 +201,12 @@ export async function failure(res: AdminResponse): Promise<string> {
   return /^Request failed/.test(message) ? WORDING.somethingWrong : message
 }
 
+/** Why "Generate here" gave nothing: the server's own sentence (cut off, no key, a changed prompt), or the plain one when none came back. */
+export async function generateFailure(res: AdminResponse): Promise<string> {
+  const message = errorOf(await res.json(), '')
+  return message === '' || /^Request failed/.test(message) ? WORDING.aiFailed : message
+}
+
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)

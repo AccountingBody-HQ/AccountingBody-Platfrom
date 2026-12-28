@@ -6,7 +6,7 @@ import { WORDING } from './wording'
 
 export async function askForPost(prompt: string): Promise<string> {
   const answer = await askAi(prompt, MAX_OUTPUT_TOKENS_SOCIAL)
-  if (!answer.ok) throw new Error(WORDING.aiFailed)
+  if (!answer.ok) throw new Error(answer.noKey ? WORDING.aiNoKey : WORDING.aiFailed)
   if (answer.stopReason === 'max_tokens') throw new Error(WORDING.aiCutOff)
   return answer.text.trim()
 }

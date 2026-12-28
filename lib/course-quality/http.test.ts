@@ -317,6 +317,14 @@ describe('the record of a request', () => {
     expect(state.aiCalls[0].messages[0].content).not.toContain('AN EARLIER ANSWER WAS NOT ACCEPTED.')
   })
 
+  it('an answer cut off before its first word counts as a cut-off answer', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    state.aiAnswers = ['']; state.stops = ['max_tokens']
+    expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', retry: true, problems: [CHECK_CUT_OFF_PROBLEM] })
+    expect([makingOf(jobs()[0]).cut, jobs()[0].cost_micros]).toEqual([1, PRICE])
+  })
+
   it('after two cut-off answers the next press asks nothing', async () => {
     await writeLesson(1)
     const job = await start('claims', 'l1')
