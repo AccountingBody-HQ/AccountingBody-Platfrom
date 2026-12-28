@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import { useFormIds } from '@/lib/form-a11y'
-import Script from 'next/script'
+import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { LINK_RETRY_HEADING, MANAGE_LINK_RETRY_TEXT, manageLinkStatus } from '@/lib/message-rules'
 
 const employmentStatusOptions = ['Employed','Self-employed','Between roles','Student']
@@ -27,7 +27,8 @@ export default function FindWorkManageClient({ isEthioTax: isEthioTaxProp }: { i
   const [roleTypes, setRoleTypes] = useState<string[]>([])
   const [jurisdictions, setJurisdictions] = useState<string[]>([])
   const [languages, setLanguages] = useState<string[]>([])
-  const turnstileWidgetId = useRef<string | null>(null)
+  const personCheck = useRef<PersonCheckHandle>(null)
+  const [personCheckToken, setPersonCheckToken] = useState('')
   const ids = useFormIds()
 
   useEffect(() => {
@@ -69,19 +70,20 @@ export default function FindWorkManageClient({ isEthioTax: isEthioTaxProp }: { i
     e.preventDefault()
     if (!token) return
     setStatus('loading')
-    const cfToken = (document.querySelector('[name="cf-turnstile-response"]') as HTMLInputElement)?.value ?? ''
     try {
       const res = await fetch('/api/recruitment/update-candidate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, role_types: roleTypes, jurisdictions, languages, token, 'cf-turnstile-response': cfToken }),
+        body: JSON.stringify({ ...form, role_types: roleTypes, jurisdictions, languages, token, 'cf-turnstile-response': personCheckToken }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error ?? 'Update failed')
       setStatus('success')
-      if (turnstileWidgetId.current) window.turnstile?.reset(turnstileWidgetId.current)
+      personCheck.current?.reset()
     } catch {
+      // One check is good for one try: the next try gets a fresh one.
       setStatus('error')
+      personCheck.current?.reset()
     }
   }
 
@@ -136,7 +138,6 @@ export default function FindWorkManageClient({ isEthioTax: isEthioTaxProp }: { i
 
   return (
     <>
-      <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="afterInteractive" />
       <div style={{ background: brand, padding: '32px 24px 48px' }}>
         <div className="max-w-3xl mx-auto">
           <p style={{ color: '#C9982A', fontSize: 11, fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 8 }}>
@@ -238,8 +239,7 @@ export default function FindWorkManageClient({ isEthioTax: isEthioTaxProp }: { i
             </div>
 
             <div className="flex justify-center">
-              <div className="cf-turnstile" data-sitekey={isEthioTax ? process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY : process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY_AB}
-                ref={el => { if (el && !turnstileWidgetId.current) { turnstileWidgetId.current = window.turnstile?.render(el, { sitekey: el.dataset.sitekey ?? '' }) } }} />
+              <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
             </div>
 
             {status === 'error' && <p role="alert" className="text-center text-sm font-semibold" style={{ color: '#dc2626' }}>Something went wrong. Please try again.</p>}

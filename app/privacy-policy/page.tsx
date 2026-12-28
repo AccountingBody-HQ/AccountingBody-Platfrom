@@ -37,7 +37,7 @@ export default async function PrivacyPolicyPage() {
       body: [
         'You can read and practise without giving us any personal details. You do not need an account. We collect personal data only when you send it to us:',
         'Contact form: your name, e-mail, subject and message, so we can reply.',
-        `Service enquiries ("Get help"): your name, e-mail, phone if you give it, ${isEthioTax ? 'your country and preferred language, ' : ''}the service and your message, so we can reply. If you ask to be introduced to a professional, we also record that you gave the two confirmations, when, and, on the form, which version of the notice you saw. If we introduce you, we keep a record of it: to whom, when, and the commission agreed with the professional.`,
+        `Service enquiries ("Get help"): your name, e-mail, phone if you give it, ${isEthioTax ? 'your country and preferred language, ' : ''}the service and your message, so we can reply. If you ask to be introduced to a professional, we also record that you gave the two confirmations, when, and, on the form, which version of the notice you saw. If we introduce you, we keep a record of it with your name and e-mail: to whom, when, and the commission agreed with the professional.`,
         'Newsletter: your e-mail, after you confirm it by clicking the link we send. We use it to send our weekly e-mail about study, exams and jobs.',
         'Professional network: your details and practice details, so we can review your application, confirm your membership and contact you about introductions. We do not show your contact details on any public page without your agreement.',
         ...(isEthioTax ? [] : ['Contributor Network: your contact details, country and city, your studies or work, qualifications and topics, so we can review your application and contact you about contributing.']),
@@ -62,7 +62,7 @@ export default async function PrivacyPolicyPage() {
       id: 'third-parties', nav: 'Who we share with', title: '4. Who we share it with',
       body: [
         'We do not sell your data. Our service providers are Supabase (database), Vercel (hosting and statistics), Resend (sending e-mails), Cloudflare (security check on forms) and Sentry (error reports). Google (only if you accept cookies), YouTube (only if you press play on a video), WhatsApp (only if you message us there) and Lemon Squeezy (job-post payments) make their own decisions about the data they receive. If you register as a job seeker, we may share your profile with an employer, in the UK or abroad, but we will always tell you first.',
-        'If you ask to be introduced to a professional, and only with your agreement on the form, we pass your name, contact details and request to the independent professional or professionals we select for you. They decide for themselves how they use them to answer you.',
+        'If you ask to be introduced to a professional, and only with your agreement, on the form or in writing, we pass your name, contact details and request to the independent professional or professionals we select for you. They decide for themselves how they use them to answer you.',
         ...(isEthioTax ? ['On EthioTax, Google Translate is used only if you choose Amharic or Oromo.'] : []),
       ],
     },
@@ -85,7 +85,7 @@ export default async function PrivacyPolicyPage() {
         'Unconfirmed newsletter sign-ups: 7 days.',
         'Saved jobs: 7 days.',
         'Newsletter: until you unsubscribe, then deleted within 30 days.',
-        'Contact messages and enquiries: 24 months after our last contact.',
+        'Contact messages and enquiries: 24 months after our last contact. If we introduced you to a professional, the record of that introduction: 6 years.',
         'Job seeker profiles and Freelancing Pathways registrations: 24 months after your last update.',
         'Network and contributor applications: applications waiting for our decision, until we decide; applications we do not accept, 6 months; applications whose email address is never confirmed, 30 days.',
         'Network members and contributors: for as long as you are a member of the network or a contributor, and then for 12 months after you leave or ask us to remove you. Records of introductions and commission: 6 years. Your name on work we have published stays as your credit unless you ask us to remove it.',

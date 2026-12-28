@@ -22,7 +22,7 @@ import { CONSENT_CODE } from './introduction-consent'
 import { COMMISSION_TEXT, INTRO_REFUSED as R, INTRO_WORDS, IN_WRITING, introductionOf, memberStop, requestStop, strikeReason, textForCustomer, textForMember, yearlyState, type IntroductionRow } from './introductions'
 
 const NOW = new Date('2026-12-28T21:00:00Z')
-const REQUEST = { id: 'r1', platform: 'et', name: 'Client  One', email: ' one@example.org ', phone: '+44 20 0000', service_type: 'Audit & Assurance', message: 'Country: Ethiopia\nPreferred language: Amharic\nWe need an audit.', withdrawn_at: null, consent_read: true, consent_share: true, consent_at: '2026-12-27T10:00:00Z', consent_code: CONSENT_CODE }
+const REQUEST = { id: 'r1', platform: 'et', name: 'Client  One', email: ' one@example.org ', phone: '+44 20 0000', service_type: 'Audit & Assurance', message: 'Country: Ethiopia\nPreferred language: Amharic\nWe need an audit.', created_at: '2024-12-01T10:00:00Z', withdrawn_at: null, consent_read: true, consent_share: true, consent_at: '2026-12-27T10:00:00Z', consent_code: CONSENT_CODE }
 const MEMBER = { id: 'm1', status: 'approved', firm_name: 'Invented Audit Ltd', contact_name: 'A Person', contact_email: 'member@example.org', verified_on: '2026-06-01', confirmed_at: '2026-05-01T09:00:00Z', yearly_confirmed_on: null }
 const PAY = { memberId: 'm1', offerAcceptedOn: '2026-12-28', commissionKind: 'standard' }
 const made = (p: object = {}, r: object = {}, m: object = {}) => { const d = introductionOf({ ...PAY, ...p }, { ...REQUEST, ...r }, { ...MEMBER, ...m }, NOW); return d.ok ? d.row : d.error }
@@ -38,7 +38,8 @@ describe('when an introduction may be made', () => {
     ['our own service', {}, { service_type: 'Payroll' }, {}, R.own], ['withdrawn', {}, { withdrawn_at: '2026-12-28T08:00:00Z' }, {}, R.withdrawn], ['no address', {}, { email: ' ' }, {}, R.noAddress], ['no name', {}, { name: null }, {}, R.noAddress],
     ['a member not approved', {}, {}, { status: 'pending' }, R.notApproved], ['a member who left', {}, {}, { status: 'left' }, R.notApproved], ['a member without an address', {}, {}, { contact_email: '' }, R.noMemberAddress],
     ['never checked', {}, {}, { verified_on: null }, R.notVerified], ['checked too long ago', {}, {}, { verified_on: '2025-12-28' }, R.recheck], ['no yearly word', {}, {}, { confirmed_at: null }, R.yearlyNone], ['an old yearly word', {}, {}, { confirmed_at: '2025-12-20T00:00:00Z' }, R.yearlyDue],
-    ['no day of the offer', { offerAcceptedOn: '' }, {}, {}, R.offer], ['an offer in the future', { offerAcceptedOn: '2026-12-29' }, {}, {}, R.offer], ['an old offer', { offerAcceptedOn: '2025-12-27' }, {}, {}, R.offer], ['a day that is none', { offerAcceptedOn: '2026-02-30' }, {}, {}, R.offer],
+    ['no day of the offer', { offerAcceptedOn: '' }, {}, {}, R.offer], ['an offer in the future', { offerAcceptedOn: '2026-12-29' }, {}, {}, R.offer], ['an old offer', { offerAcceptedOn: '2025-12-27' }, {}, {}, R.offer], ['an offer before the request', { offerAcceptedOn: '2026-12-25' }, { created_at: '2026-12-26T10:00:00Z' }, {}, R.offer], ['an agreement before the request', { consentInWritingOn: '2026-12-25' }, { created_at: '2026-12-26T10:00:00Z', consent_at: null }, {}, R.writing],
+    ['a day that is none', { offerAcceptedOn: '2026-02-30' }, {}, {}, R.offer],
     ['an unknown commission', { commissionKind: 'gift' }, {}, {}, R.commission], ['another commission without words', { commissionKind: 'other', commission: ' ' }, {}, {}, R.commission], ['too many words', { commissionKind: 'other', commission: 'a'.repeat(201) }, {}, {}, R.commission],
     ['no agreement', {}, { consent_at: null }, {}, R.consent], ['half an agreement', {}, { consent_share: false }, {}, R.consent], ['an agreement in the future', { consentInWritingOn: '2027-01-01' }, { consent_at: null }, {}, R.writing], ['a very old agreement', { consentInWritingOn: '2024-12-27' }, { consent_at: null }, {}, R.writing],
   ])('refuses: %s', (_n, p, r, m, says) => { expect(made(p, r, m)).toBe(says) })
@@ -94,7 +95,9 @@ describe('the admin’s steps', () => {
     expect(await handleIntroAction(twice as never, 'help_requests', 'introduce', 'r1', PAY, NOW)).toEqual({ status: 409, body: { error: INTRO_WORDS.already } })
   })
   it('withdraws a request and takes that back; marks the customer as told once; strikes out once; keeps a member’s yearly word', async () => {
-    expect(await post('help_requests', 'withdraw', 'r1')).toEqual([200, { success: true, withdrawn_at: NOW.toISOString() }]); expect(await post('help_requests', 'withdraw_undo', 'r1')).toEqual([200, { success: true, withdrawn_at: null }])
+    expect(await post('help_requests', 'withdraw', 'r1')).toEqual([200, { success: true, withdrawn_at: NOW.toISOString() }])
+    // A second press, from another tab, finds the first day and leaves it.
+    DB.rows.help_requests!.withdrawn_at = '2026-12-27T09:00:00Z'; expect(await post('help_requests', 'withdraw', 'r1')).toEqual([200, { success: true, withdrawn_at: '2026-12-27T09:00:00Z' }]); expect((await post('help_requests', 'withdraw', 'r9'))[0]).toBe(404); DB.rows.help_requests!.withdrawn_at = null; expect(await post('help_requests', 'withdraw_undo', 'r1')).toEqual([200, { success: true, withdrawn_at: null }])
     expect((await post('introductions', 'customer_told', 'i1'))[1].introduction).toMatchObject({ customer_told_on: '2026-12-28' }); DB.rows.introductions!.customer_told_on = '2026-12-27'; expect((await post('introductions', 'customer_told', 'i1'))[0]).toBe(404)
     expect(await post('introductions', 'strike', 'i1', { reason: 'no' })).toEqual([400, { error: R.reason }]); expect((await post('introductions', 'strike', 'i1', { reason: 'The wrong member' }))[1].introduction).toMatchObject({ struck_at: NOW.toISOString(), struck_reason: 'The wrong member' }); DB.rows.introductions!.struck_at = 'x'; expect((await post('introductions', 'strike', 'i1', { reason: 'The wrong member' }))[0]).toBe(404)
     DB.rows.introductions = { id: 'i1', customer_told_on: null, struck_at: 'x' }; expect((await post('introductions', 'customer_told', 'i1'))[0]).toBe(404)
@@ -103,7 +106,9 @@ describe('the admin’s steps', () => {
   it('only for a signed-in admin, only on the right table, and a record is never deleted by hand', async () => {
     for (const [t, a] of [['introductions', 'delete'], ['introductions', 'update_status'], ['introductions', 'introduce'], ['contact_submissions', 'withdraw'], ['constructor', 'introduce']]) expect((await post(t, a, 'x'))[0]).toBe(403)
     DB.asked = []; DB.signedIn = false; expect((await post('help_requests', 'withdraw', 'r1'))[0]).toBe(401); expect(DB.asked).toEqual([])
-    DB.signedIn = true; DB.error = { code: 'XX000', message: 'details of the database' }; expect((await post('help_requests', 'introduce', 'r1', PAY))[0]).toBe(500)
+    // The hosting log gets the code alone: the database puts the refused row, a name and an address with it, into its details.
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {}); DB.signedIn = true; DB.error = { code: '23514', message: 'x', details: 'Failing row contains (Client One, one@example.org)' } as never; expect((await post('help_requests', 'introduce', 'r1', PAY))[0]).toBe(500)
+    expect(logged.mock.calls).toEqual([['admin/actions error:', '23514']])
   })
   it('migration 0072 stands as proven', () => {
     const file = readFileSync(join(process.cwd(), 'migrations/0072_introductions.sql'), 'utf8'); expect(createHash('sha256').update(file).digest('hex').slice(0, 16)).toBe('888388eae45b431f')
