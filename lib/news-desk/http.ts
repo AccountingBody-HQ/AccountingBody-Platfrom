@@ -8,7 +8,7 @@
 import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
 import { because } from '@/lib/ai-why'
-import { checkClaimsAnswer, compileClaimsPrompt, compilePrompt, isCheckPrompt, type CheckPrompt, isCompiled, runGate, sentencesOf, validateBlocks, blocksToText, sectionsFor, blueprintFor, type Brief, type ClaimsInput, type ClaimsResult, type CompiledPrompt, type NewsOutput } from '@/lib/content-engine'
+import { checkClaimsAnswer, compileClaimsPrompt, compilePrompt, extractJson, isCheckPrompt, type CheckPrompt, isCompiled, runGate, sentencesOf, validateBlocks, blocksToText, sectionsFor, blueprintFor, type Brief, type ClaimsInput, type ClaimsResult, type CompiledPrompt, type NewsOutput } from '@/lib/content-engine'
 import { citedSources } from '@/lib/content-engine/lesson-gate'
 import { askAi } from '@/lib/content-studio/ai'
 import { CHECK_MODEL, MAX_ANSWER_CHARS, MAX_OUTPUT_TOKENS_CHECK, MAX_OUTPUT_TOKENS_DOCUMENT, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-studio/config'
@@ -191,21 +191,26 @@ function proposed(k: Kept, body: Row) {
   return { values, warnings: j.warnings, input: claimsOf(k, title, summary, j.output.news.sections as unknown as Row[]) }
 }
 /** The check's prompt as the desk gives it. The answer speaks of the sentences by number, so it must name the prompt whose numbers they are. */
-const checkText = (p: CheckPrompt): string => `${p.text}\n\nTHIS PROMPT\nAdd one more field to the JSON object: "prompt": "${p.promptId}", exactly so.`
-/** The prompt an answer names, wherever it stands in it. */
-const promptIn = (answer: string): string => /"prompt"\s*:\s*"([^"]{1,80})"/.exec(answer)?.[1] ?? ''
+const checkText = (p: CheckPrompt): string => `${p.text}\n\nTHIS PROMPT\nThe JSON object described above has one more field, its last: "prompt": "${p.promptId}", copied exactly. An answer without it cannot be used.`
+/** The prompt an answer names, read from the same JSON as its judgements. */
+function promptIn(answer: string): string { const v = extractJson(answer).value; return isRecord(v) ? str(Object.entries(v).find(([k]) => k.toLowerCase() === 'prompt')?.[1]).trim() : '' }
 /** A check's answer, read against the text it is of, as it is kept; or what is wrong with it. `of`: the prompt a paid answer was asked with, kept beside it by the page. */
 function factsRead(answer: unknown, input: ClaimsInput, promptId: string, door: unknown, of: unknown): Row {
-  const text = answerOf(answer), named = promptIn(text) || (door === 'generate' ? str(of) : '')
+  const text = answerOf(answer), named = (door === 'generate' ? str(of) : '') || promptIn(text)
   if (named !== promptId) throw new Refusal(409, named === '' ? W.checkOfNothing : W.checkOfOther)
   const read = checkClaimsAnswer(text, input)
   if (!read.ok || !read.result) throw new Refusal(409, W.factsRefused, { problems: read.problems })
   // The title and the summary are what most people read: a check that says nothing of one of their sentences is no check of this item.
   const left = read.result.missed.filter(s => s.section === HEAD)
   if (left.length > 0) throw new Refusal(409, W.factsRefused, { problems: [W.headLeftOut(left.map(s => s.at).join(', '))] })
-  return { ...read.result, model: door === 'copy' ? OUTSIDE_AI_MODEL : CHECK_MODEL, prompt: promptId }
+  return { ...read.result, answered: promptId, model: door === 'copy' ? OUTSIDE_AI_MODEL : CHECK_MODEL, prompt: promptId }
 }
 
+/** Whether the kept check is of the item as it stands: of its words, by the rules a check has now, and an answer to that very prompt (a check kept before D1E does not say so). */
+function checkStands(row: Row, k: Kept): boolean {
+  const prompt = compileClaimsPrompt(claimsOf(k))
+  return row.checked_mark !== null && row.checked_mark === row.text_mark && isRecord(row.facts_check) && isCheckPrompt(prompt) && row.facts_check.answered === prompt.promptId
+}
 const costOf = (text: string): string => formatUsd(estimateUsd([text.length], MAX_OUTPUT_TOKENS_CHECK, CHECK_PRICES))
 function viewOf(r: Row): Row {
   const k = keptIn(r), prompt = k && compileClaimsPrompt(claimsOf(k))
@@ -213,7 +218,7 @@ function viewOf(r: Row): Row {
     id: r.id, slug: r.slug, status: r.status, title: r.title, summary: r.summary, mark: r.text_mark, interest: r.interest, stale: k === null, checked: r.checked_at,
     warnings: isRecord(r.brief) && Array.isArray(r.brief.warnings) ? r.brief.warnings.filter(w => typeof w === 'string') : [],
     html: newsFromRow({ ...r, status: 'published', published_at: str(r.published_at) || new Date().toISOString() })?.html ?? '', texts: textsOf(rowsOf(r.sections)),
-    facts: factsOf(r.facts_check, k ? officialOf(k.brief) : undefined), factsFresh: r.checked_mark !== null && r.checked_mark === r.text_mark,
+    facts: factsOf(r.facts_check, k ? officialOf(k.brief) : undefined), factsFresh: k !== null && checkStands(r, k),
     factsCost: prompt && isCheckPrompt(prompt) ? costOf(checkText(prompt)) : '',
   }
 }
@@ -297,7 +302,7 @@ async function act(body: Row): Promise<NextResponse> {
   // Publish.
   if (status !== 'draft') throw new Refusal(409, W.changed)
   const name = nameOf(body.name), interest = interestOf(body.interest), facts = factsOf(row.facts_check)
-  if (!facts || row.checked_mark !== row.text_mark) throw new Refusal(409, W.needsCheck)
+  if (!facts || !checkStands(row, k)) throw new Refusal(409, W.needsCheck)
   if (facts.bad.length > 0) throw new Refusal(409, W.needsMending)
   if (typeof body.checked !== 'string' || body.checked !== row.checked_at) throw new Refusal(409, W.otherCheck)
   await change(row, { status: 'published', signed_by: name, signed_at: new Date().toISOString(), interest }, 'draft', body.checked)
