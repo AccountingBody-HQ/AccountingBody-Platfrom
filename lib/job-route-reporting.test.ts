@@ -845,7 +845,7 @@ describe('job route reporting', () => {
     ['app/api/jobs/manage/route.ts', 2],
     ['app/api/saved-jobs/route.ts', 3],
     ['app/api/saved-jobs/import/route.ts', 1],
-    ['app/api/search/route.ts', 2],
+    ['app/api/search/route.ts', 3],
   ]
 
   it.each(SOURCES)('%s reports with fixed labels, its area and fixed words only', (file, count) => {

@@ -656,7 +656,8 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError(`${tool} cost not added`, new Error(`${tool} cost not added`), { area: 'admin', code: 'add-failed' })",
   ],
   // B5: where a lesson of a course stands, for the site search.
-  'lib/search-lessons.ts:placeLessons': ["reportServerError('search lesson lookup failed', error, { area: 'public' })"],
+  'lib/search-lessons.ts:found': ["reportServerError('search lesson lookup failed', error, { area: 'public' })"],
+  'lib/search-lessons.ts:findLessons': ["reportServerError('search lesson lookup failed', error, { area: 'public' })", "reportServerError('search lessons timed out', new Error('lessons not found in time'), { area: 'public' })"],
   // C1: the video of a note or a lesson.
   'lib/media-admin.ts:refreshMediaCaches': ["reportServerError('admin media cache refresh failed', error, { area: 'admin' })"],
   'lib/media-public.ts:videoOf': ["reportServerError('video read failed', error, { area: 'public' })"],

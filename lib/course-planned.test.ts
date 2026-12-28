@@ -28,7 +28,7 @@ vi.mock('@/lib/supabase-server', () => {
 
 import * as ReactModule from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { readPlannedCourse, readPlannedLesson, readPlannedTest } from './course-planned'
+import { optionsOf, readPlannedCourse, readPlannedLesson, readPlannedTest } from './course-planned'
 import { plannedDay, plannedLessonHtml, timeCode, timeWords } from './course-planned-html'
 import { PLANNED_WORDING as W } from './course-planned-wording'
 ;(globalThis as { React?: unknown }).React = ReactModule
@@ -184,5 +184,13 @@ describe('the words are true of every planned course (MW6)', () => {
     const stage = readFileSync(join(process.cwd(), 'components/course-planner/QualityStage.tsx'), 'utf8')
     expect(stage).toContain("if (!quiet) setMessage({ tone: 'danger', text: W.somethingWrong, at })")
     expect(stage).toContain("const got = await send(request('POST', body), '', false, at)")
+  })
+})
+
+describe('MB5F: the right answer is the option, not its place', () => {
+  it('an empty option before the right one shifts nothing; a right answer that is empty marks none', () => {
+    expect(optionsOf(['a', '', 'c', 'd'], 2)).toEqual({ options: ['a', 'c', 'd'], correctIndex: 1 })
+    expect(optionsOf(['a', 'b', 'c', 'd'], 3)).toEqual({ options: ['a', 'b', 'c', 'd'], correctIndex: 3 })
+    expect(optionsOf(['a', ' ', null, 'd'], 1)).toEqual({ options: ['a', 'd'], correctIndex: -1 })
   })
 })

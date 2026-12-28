@@ -1,5 +1,6 @@
 // Draws the certificate on this device: a picture first (so that a name in any alphabet shows as the browser shows it),
-// then a one-page PDF around it. Loaded only when the button is pressed. Nothing is requested from anywhere.
+// then a one-page PDF around it. Loaded only when the button is pressed. Nothing leaves the device;
+// the only things asked for are the site's own: the code that makes the PDF and, if it is not there yet, a weight of its font.
 import { certificateLines } from '@/lib/course-certificate'
 
 const W = 2380, H = 1684 // A4 landscape at 203 dots an inch
@@ -20,6 +21,8 @@ export async function certificatePdf(c: Parameters<typeof certificateLines>[0], 
   const g = canvas.getContext('2d')
   if (!g) throw new Error('no canvas')
   const [heading, name, has, course, facts, site, note] = certificateLines(c)
+  // The canvas does not wait for a font: the ones used are asked for first (a browser that cannot is drawn with what it has).
+  try { for (const f of [`600 48px ${look.body}`, `400 48px ${look.body}`, `500 48px ${look.body}`, `500 120px ${look.display}`, `600 104px ${look.display}`]) await document.fonts.load(f, `${name}${course}`) } catch { /* drawn with the fonts at hand */ }
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H)
   g.strokeStyle = look.ink; g.lineWidth = 10; g.strokeRect(70, 70, W - 140, H - 140)
   g.strokeStyle = look.gold; g.lineWidth = 4; g.strokeRect(98, 98, W - 196, H - 196)
@@ -42,7 +45,7 @@ export async function certificatePdf(c: Parameters<typeof certificateLines>[0], 
   const png = await new Promise<Blob>((done, fail) => canvas.toBlob(b => (b ? done(b) : fail(new Error('no picture'))), 'image/png'))
   const { PDFDocument } = await import('pdf-lib')
   const pdf = await PDFDocument.create()
-  pdf.setTitle(`${heading}: ${course}`); pdf.setProducer(site); pdf.setCreator(site)
+  pdf.setTitle(`${heading}: ${course}`); pdf.setProducer(c.site); pdf.setCreator(c.site)
   const page = pdf.addPage([841.89, 595.28])
   page.drawImage(await pdf.embedPng(await png.arrayBuffer()), { x: 0, y: 0, width: 841.89, height: 595.28 })
   return new Blob([(await pdf.save()) as BlobPart], { type: 'application/pdf' })
