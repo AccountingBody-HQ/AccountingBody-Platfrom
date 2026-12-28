@@ -105,7 +105,7 @@ export default function RecycleBinPage() {
   }
 
   return (
-    <div className="p-8 max-w-4xl" style={C.page}>
+    <div className="p-4 sm:p-8 max-w-4xl" style={C.page}>
       <div className="flex items-center gap-3 mb-8">
         <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
           style={{ background: 'rgba(212,160,23,0.12)' }}>

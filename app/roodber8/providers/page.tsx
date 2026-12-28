@@ -122,9 +122,9 @@ export default async function ProvidersPage() {
   ]
 
   return (
-    <div className="p-8" style={{ background: ADMIN_COLORS.bg }}>
+    <div className="p-4 sm:p-8" style={{ background: ADMIN_COLORS.bg }}>
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-8">
+      <div className="flex items-start justify-between gap-4 mb-8 flex-wrap">
         <div>
           <div className="flex items-center gap-2 text-xs mb-3" style={{ color: ADMIN_COLORS.textMuted }}>
             <Link href="/roodber8" style={{ color: ADMIN_COLORS.textMuted }}>Command Centre</Link>
@@ -146,7 +146,7 @@ export default async function ProvidersPage() {
       </div>
 
       {/* Aggregate stats */}
-      <div className="grid grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {STATS.map(s => (
           <div
             key={s.label}

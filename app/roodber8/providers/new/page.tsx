@@ -220,7 +220,7 @@ export default function AddProviderPage() {
           {/* Section 1 — Identity */}
           <div style={sectionStyle}>
             <h2 style={sectionTitleStyle}>Identity</h2>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label style={labelStyle}>Name</label>
                 <input
@@ -313,7 +313,7 @@ export default function AddProviderPage() {
           {/* Section 2 — API Configuration */}
           <div style={sectionStyle}>
             <h2 style={sectionTitleStyle}>API Configuration</h2>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label style={labelStyle}>Adapter</label>
                 <select
@@ -345,7 +345,7 @@ export default function AddProviderPage() {
                 </p>
               </div>
 
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <label style={labelStyle}>Base URL</label>
                 <input
                   type="text"
@@ -399,7 +399,7 @@ export default function AddProviderPage() {
                 />
               </div>
 
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <label style={labelStyle}>Request Config</label>
                 <textarea
                   rows={4}
@@ -412,7 +412,7 @@ export default function AddProviderPage() {
                 {fieldErrors.request_config && <p style={errorTextStyle}>{fieldErrors.request_config}</p>}
               </div>
 
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <label style={labelStyle}>Auth Config</label>
                 <textarea
                   rows={4}
@@ -433,8 +433,8 @@ export default function AddProviderPage() {
           {/* Section 2b — Relevance & Rate Limits */}
           <div style={sectionStyle}>
             <h2 style={sectionTitleStyle}>Relevance &amp; Rate Limits</h2>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
                 <label style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: '8px', textTransform: 'none', letterSpacing: 'normal', fontSize: '14px' }}>
                   <input
                     type="checkbox"
@@ -502,7 +502,7 @@ export default function AddProviderPage() {
           {/* Section 4 — Coverage & Schedule */}
           <div style={sectionStyle}>
             <h2 style={sectionTitleStyle}>Coverage &amp; Schedule</h2>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label style={labelStyle}>Platform Tags</label>
                 <input

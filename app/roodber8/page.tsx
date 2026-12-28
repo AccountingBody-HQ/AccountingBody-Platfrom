@@ -254,19 +254,19 @@ export default async function AdminCommandCentre() {
   ]
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <AutoRefresh />
 
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-white mb-1">Command Centre</h1>
-        <p className="text-sm" style={{ color: "#475569" }}>
+        <p className="text-sm" style={{ color: "#8a98b3" }}>
           AB: {stats.subscriberCount} subscribers · {stats.contactCount} contacts · {stats.helpCount} help requests &nbsp;|&nbsp; ET: {stats.etSubscriberCount} subscribers · {stats.etHelpCount} help requests · {stats.etOpenHelpCount} open
         </p>
       </div>
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {STAT_CARDS.map(card => (
           <Link key={card.label} href={card.href}
             className="rounded-2xl p-5 border transition-all hover:scale-[1.02] group"
@@ -280,9 +280,9 @@ export default async function AdminCommandCentre() {
             </div>
             <p className="text-3xl font-black text-white mb-1">{card.value}</p>
             <p className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: card.color }}>{card.label}</p>
-            <p className="text-xs" style={{ color: "#334155" }}>{card.sub}</p>
+            <p className="text-xs" style={{ color: "#7c8aa5" }}>{card.sub}</p>
             {card.label === "Pending Approval" && (
-              <p className="text-xs mt-0.5" style={{ color: "#334155" }}>
+              <p className="text-xs mt-0.5" style={{ color: "#7c8aa5" }}>
                 AB: {stats.jobsPendingAB} · ET: {stats.jobsPendingET}
               </p>
             )}
@@ -291,12 +291,12 @@ export default async function AdminCommandCentre() {
       </div>
 
       {/* Main grid */}
-      <div className="grid grid-cols-3 gap-6 mb-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
 
         {/* Recent Submissions */}
-        <div className="col-span-2 rounded-2xl border overflow-hidden"
+        <div className="lg:col-span-2 rounded-2xl border overflow-hidden"
           style={{ background: "#0d1424", borderColor: "#1a2238" }}>
-          <div className="px-6 py-4 border-b flex items-center justify-between"
+          <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3"
             style={{ borderColor: "#1a2238" }}>
             <div className="flex items-center gap-2">
               <Inbox size={15} style={{ color: "#3b82f6" }} />
@@ -304,14 +304,14 @@ export default async function AdminCommandCentre() {
             </div>
             <Link href="/roodber8/submissions"
               className="text-xs font-semibold flex items-center gap-1"
-              style={{ color: "#475569" }}>
+              style={{ color: "#8a98b3" }}>
               View all <ArrowRight size={11} />
             </Link>
           </div>
           <div className="divide-y" style={{ borderColor: "#1a2238" }}>
             {stats.recentSubmissions.length === 0 ? (
               <div className="px-6 py-8 text-center">
-                <p className="text-sm" style={{ color: "#334155" }}>No submissions yet.</p>
+                <p className="text-sm" style={{ color: "#7c8aa5" }}>No submissions yet.</p>
               </div>
             ) : (
               stats.recentSubmissions.map((item) => (
@@ -319,9 +319,9 @@ export default async function AdminCommandCentre() {
                   style={{ borderColor: "#1a2238" }}>
                   <div>
                     <p className="text-white text-sm font-semibold">{item.name}</p>
-                    <p className="text-xs" style={{ color: "#475569" }}>{item.email} · {item.subject ?? "No subject"}</p>
+                    <p className="text-xs" style={{ color: "#8a98b3" }}>{item.email} · {item.subject ?? "No subject"}</p>
                   </div>
-                  <p className="text-xs" style={{ color: "#334155" }}>
+                  <p className="text-xs" style={{ color: "#7c8aa5" }}>
                     {new Date(item.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                   </p>
                 </div>
@@ -341,7 +341,7 @@ export default async function AdminCommandCentre() {
           <div className="divide-y" style={{ borderColor: "#1a2238" }}>
             {stats.recentSubscribers.length === 0 ? (
               <div className="px-5 py-6 text-center">
-                <p className="text-xs" style={{ color: "#334155" }}>No subscribers yet.</p>
+                <p className="text-xs" style={{ color: "#7c8aa5" }}>No subscribers yet.</p>
               </div>
             ) : (
               stats.recentSubscribers.map((item) => (
@@ -351,9 +351,9 @@ export default async function AdminCommandCentre() {
                     style={{ background: "rgba(16,185,129,0.1)" }}>
                     <Users size={12} style={{ color: "#10b981" }} />
                   </div>
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-[11rem] sm:min-w-0">
                     <p className="text-white text-xs font-semibold truncate">{item.email}</p>
-                    <p className="text-xs" style={{ color: "#334155" }}>
+                    <p className="text-xs" style={{ color: "#7c8aa5" }}>
                       {item.subscribed_at ? new Date(item.subscribed_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}
                     </p>
                   </div>
@@ -366,10 +366,10 @@ export default async function AdminCommandCentre() {
       </div>
 
       {/* Open Help Requests */}
-      <div className="grid grid-cols-2 gap-6 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
         <div className="rounded-2xl border overflow-hidden"
           style={{ background: "#0d1424", borderColor: "#1a2238" }}>
-          <div className="px-6 py-4 border-b flex items-center justify-between"
+          <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3"
             style={{ borderColor: "#1a2238" }}>
             <div className="flex items-center gap-2">
               <HelpCircle size={15} style={{ color: "#f59e0b" }} />
@@ -384,7 +384,7 @@ export default async function AdminCommandCentre() {
               )}
               <Link href="/roodber8/submissions"
                 className="text-xs font-semibold flex items-center gap-1"
-                style={{ color: "#475569" }}>
+                style={{ color: "#8a98b3" }}>
                 View all <ArrowRight size={11} />
               </Link>
             </div>
@@ -392,13 +392,13 @@ export default async function AdminCommandCentre() {
           <div className="divide-y" style={{ borderColor: "#1a2238" }}>
             {stats.recentHelpRequests.length === 0 ? (
               <div className="px-6 py-8 text-center">
-                <p className="text-sm" style={{ color: "#334155" }}>No open help requests.</p>
+                <p className="text-sm" style={{ color: "#7c8aa5" }}>No open help requests.</p>
               </div>
             ) : (
               stats.recentHelpRequests.map((item) => (
                 <div key={item.id} className="px-6 py-3.5 flex items-center justify-between gap-4"
                   style={{ borderColor: "#1a2238" }}>
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-[11rem] sm:min-w-0">
                     <p className="text-white text-sm font-semibold truncate">{item.name}</p>
                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                       {item.service_type && (
@@ -407,7 +407,7 @@ export default async function AdminCommandCentre() {
                           {item.service_type}
                         </span>
                       )}
-                      <span className="text-xs" style={{ color: "#334155" }}>
+                      <span className="text-xs" style={{ color: "#7c8aa5" }}>
                         {new Date(item.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                       </span>
                     </div>
@@ -426,7 +426,7 @@ export default async function AdminCommandCentre() {
         {/* Pending Firm Applications */}
         <div className="rounded-2xl border overflow-hidden"
           style={{ background: "#0d1424", borderColor: "#1a2238" }}>
-          <div className="px-6 py-4 border-b flex items-center justify-between"
+          <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3"
             style={{ borderColor: "#1a2238" }}>
             <div className="flex items-center gap-2">
               <Building2 size={15} style={{ color: "#8b5cf6" }} />
@@ -441,7 +441,7 @@ export default async function AdminCommandCentre() {
               )}
               <Link href="/roodber8/jobs-firms"
                 className="text-xs font-semibold flex items-center gap-1"
-                style={{ color: "#475569" }}>
+                style={{ color: "#8a98b3" }}>
                 View all <ArrowRight size={11} />
               </Link>
             </div>
@@ -449,13 +449,13 @@ export default async function AdminCommandCentre() {
           <div className="divide-y" style={{ borderColor: "#1a2238" }}>
             {stats.pendingFirms.length === 0 ? (
               <div className="px-6 py-8 text-center">
-                <p className="text-sm" style={{ color: "#334155" }}>No pending applications.</p>
+                <p className="text-sm" style={{ color: "#7c8aa5" }}>No pending applications.</p>
               </div>
             ) : (
               stats.pendingFirms.map((item) => (
                 <div key={item.id} className="px-6 py-3.5 flex items-center justify-between gap-4"
                   style={{ borderColor: "#1a2238" }}>
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-[11rem] sm:min-w-0">
                     <p className="text-white text-sm font-semibold truncate">{item.firm_name}</p>
                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                       {item.firm_type && (
@@ -464,7 +464,7 @@ export default async function AdminCommandCentre() {
                           {item.firm_type}
                         </span>
                       )}
-                      <span className="text-xs" style={{ color: "#334155" }}>
+                      <span className="text-xs" style={{ color: "#7c8aa5" }}>
                         {new Date(item.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                       </span>
                     </div>
@@ -484,7 +484,7 @@ export default async function AdminCommandCentre() {
       {/* Provider Monitoring */}
       <div className="rounded-2xl border overflow-hidden mb-6"
         style={{ background: "#0d1424", borderColor: "#1a2238" }}>
-        <div className="px-6 py-4 border-b flex items-center justify-between"
+        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3"
           style={{ borderColor: "#1a2238" }}>
           <div className="flex items-center gap-2">
             <Server size={15} style={{ color: "#60a5fa" }} />
@@ -504,7 +504,7 @@ export default async function AdminCommandCentre() {
             </Link>
             <Link href="/roodber8/providers"
               className="text-xs font-semibold flex items-center gap-1"
-              style={{ color: "#475569" }}>
+              style={{ color: "#8a98b3" }}>
               View all <ArrowRight size={11} />
             </Link>
           </div>
@@ -513,19 +513,19 @@ export default async function AdminCommandCentre() {
           <div className="px-6 py-5">
             <p className="text-3xl font-black text-white mb-1">{stats.providerActiveCount}</p>
             <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#34d399" }}>Active Providers</p>
-            <p className="text-xs mt-0.5" style={{ color: "#334155" }}>{stats.providerTotalCount} total configured</p>
+            <p className="text-xs mt-0.5" style={{ color: "#7c8aa5" }}>{stats.providerTotalCount} total configured</p>
           </div>
           <div className="px-6 py-5">
             <p className="text-3xl font-black text-white mb-1">{stats.providerJobsToday.toLocaleString()}</p>
             <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#60a5fa" }}>Jobs Ingested Today</p>
-            <p className="text-xs mt-0.5" style={{ color: "#334155" }}>across all providers</p>
+            <p className="text-xs mt-0.5" style={{ color: "#7c8aa5" }}>across all providers</p>
           </div>
           <div className="px-6 py-5">
             <p className="text-3xl font-black mb-1" style={{ color: stats.providerDownCount > 0 ? "#f87171" : "#ffffff" }}>
               {stats.providerDownCount}
             </p>
             <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#f87171" }}>Providers Down</p>
-            <p className="text-xs mt-0.5" style={{ color: "#334155" }}>needs attention</p>
+            <p className="text-xs mt-0.5" style={{ color: "#7c8aa5" }}>needs attention</p>
           </div>
         </div>
       </div>
@@ -537,7 +537,7 @@ export default async function AdminCommandCentre() {
           <TrendingUp size={14} style={{ color: "#2563eb" }} />
           <h2 className="text-white font-bold text-sm">Quick Actions</h2>
         </div>
-        <div className="grid grid-cols-4 divide-x" style={{ borderColor: "#1a2238" }}>
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-x" style={{ borderColor: "#1a2238" }}>
           {QUICK_ACTIONS.map(action => (
             <Link key={action.label} href={action.href}
               target={action.external ? "_blank" : undefined}
@@ -549,7 +549,7 @@ export default async function AdminCommandCentre() {
               </div>
               <div>
                 <p className="text-white text-sm font-semibold mb-0.5">{action.label}</p>
-                <p className="text-xs" style={{ color: "#334155" }}>{action.sub}</p>
+                <p className="text-xs" style={{ color: "#7c8aa5" }}>{action.sub}</p>
               </div>
               <div className="flex items-center gap-1 text-xs font-semibold mt-auto"
                 style={{ color: action.color }}>

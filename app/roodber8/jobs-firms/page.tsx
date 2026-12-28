@@ -20,7 +20,7 @@ const PLATFORM_SEGMENTS = [
   { value: 'et', label: 'ET'  },
 ]
 const SEGMENT_ACTIVE   = { background: 'rgba(201,152,42,0.15)', border: '1px solid #C9982A', color: '#C9982A', borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }
-const SEGMENT_INACTIVE = { background: 'transparent', border: '1px solid #1f2937', color: '#64748b', borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', fontWeight: 500, cursor: 'pointer' }
+const SEGMENT_INACTIVE = { background: 'transparent', border: '1px solid #1f2937', color: '#94a3b8', borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', fontWeight: 500, cursor: 'pointer' }
 
 function platformHref(basePath: string, current: { search?: string; status?: string; kind?: string; country?: string }, platform: string) {
   const params = new URLSearchParams()
@@ -42,7 +42,7 @@ function PlatformBadges({ platform }: { platform: unknown }) {
   const hasAB = values.includes('ab')
   const hasET = values.includes('et')
   if (!hasAB && !hasET) {
-    return <span className="text-xs" style={{ color: '#334155' }}>—</span>
+    return <span className="text-xs" style={{ color: '#7c8aa5' }}>—</span>
   }
   return (
     <>
@@ -124,7 +124,7 @@ export default async function JobsFirmsPage({
   const firmsCsvContent = 'firm_name,contact_name,contact_email,contact_phone,firm_type,status,website,message,created_at,kind,country,city,whatsapp,linkedin,qualifications,expertise,current_work,availability,confirmed,platform\n' + firmsCsvRows
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <AutoRefresh />
 
       <div className="rounded-xl px-4 py-3 mb-6 text-sm"
@@ -133,10 +133,10 @@ export default async function JobsFirmsPage({
         <Link href="/roodber8/jobs" className="font-bold" style={{ color: '#C9982A' }}>Manage Jobs</Link>
       </div>
 
-      <div className="flex items-start justify-between mb-8">
+      <div className="flex items-start justify-between mb-8 flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Jobs & Firms</h1>
-          <p className="text-sm" style={{ color: '#475569' }}>
+          <p className="text-sm" style={{ color: '#8a98b3' }}>
             {firmsApplications.length} firm applications
           </p>
         </div>
@@ -199,7 +199,7 @@ export default async function JobsFirmsPage({
           <input type="hidden" name="country" value={country} />
           <div className="flex items-center gap-2 flex-1 min-w-48 rounded-xl px-3 py-2"
             style={{ background: '#111827', border: '1px solid #1f2937' }}>
-            <Search size={13} style={{ color: '#475569' }} />
+            <Search size={13} style={{ color: '#8a98b3' }} />
             <input name="search" defaultValue={safeSearch} placeholder="Search name or email..."
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
@@ -221,7 +221,7 @@ export default async function JobsFirmsPage({
             Filter
           </button>
           {(safeSearch || status || platform || kind || country) && (
-            <a href="/roodber8/jobs-firms" className="text-xs font-semibold" style={{ color: '#475569' }}>Clear</a>
+            <a href="/roodber8/jobs-firms" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</a>
           )}
         </form>
       </div>
@@ -238,7 +238,7 @@ export default async function JobsFirmsPage({
         </div>
 
         {firmsApplications.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm" style={{ color: '#334155' }}>No applications yet.</div>
+          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>No applications yet.</div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
             {firmsApplications.map((item: any) => (

@@ -326,9 +326,9 @@ export default async function ProviderDetailPage({
     : []
 
   return (
-    <div className="p-8" style={{ background: ADMIN_COLORS.bg }}>
+    <div className="p-4 sm:p-8" style={{ background: ADMIN_COLORS.bg }}>
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-8">
+      <div className="flex items-start justify-between gap-4 mb-8 flex-wrap">
         <div>
           <div className="flex items-center gap-2 text-xs mb-3" style={{ color: ADMIN_COLORS.textDim }}>
             <Link href="/roodber8" style={{ color: ADMIN_COLORS.textDim }}>Command Centre</Link>
@@ -343,7 +343,7 @@ export default async function ProviderDetailPage({
             <StatusPill status={provider.status} />
           </div>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-3 flex-wrap sm:shrink-0">
           <HealthBadge status={provider.health_status} />
           <StatusToggleButton
             slug={provider.slug}
@@ -362,7 +362,7 @@ export default async function ProviderDetailPage({
       </div>
 
       {/* Stat tiles */}
-      <div className="grid grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
         {STATS.map(s => (
           <div
             key={s.label}
@@ -376,7 +376,7 @@ export default async function ProviderDetailPage({
       </div>
 
       {/* Configuration + Health panels */}
-      <div className="mb-6" style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: '1.5rem' }}>
+      <div className="mb-6 grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-6">
         {/* Configuration */}
         <div className="rounded-2xl overflow-hidden" style={{ background: ADMIN_COLORS.card, border: `1px solid ${ADMIN_COLORS.border}` }}>
           <div className="px-6 py-4" style={{ borderBottom: `1px solid ${ADMIN_COLORS.border}` }}>
@@ -517,7 +517,7 @@ export default async function ProviderDetailPage({
       </div>
 
       {/* Keywords + Notes */}
-      <div className="grid grid-cols-2 gap-6 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
         <div className="rounded-2xl overflow-hidden" style={{ background: ADMIN_COLORS.card, border: `1px solid ${ADMIN_COLORS.border}` }}>
           <div className="px-6 py-4" style={{ borderBottom: `1px solid ${ADMIN_COLORS.border}` }}>
             <h2 className="font-bold text-sm" style={{ color: ADMIN_COLORS.text }}>Keywords</h2>

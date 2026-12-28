@@ -96,14 +96,14 @@ export default async function SubmissionsPage({
   const contactCsvContent = 'name,email,subject,status,message,created_at\n' + contactCsvRows
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <AutoRefresh />
 
       {/* Header */}
-      <div className="flex items-start justify-between mb-8">
+      <div className="flex items-start justify-between mb-8 flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Submissions</h1>
-          <p className="text-sm" style={{ color: '#475569' }}>
+          <p className="text-sm" style={{ color: '#8a98b3' }}>
             {helpRequests.length} help requests · {contactSubmissions.length} contact submissions
           </p>
         </div>
@@ -127,7 +127,7 @@ export default async function SubmissionsPage({
         <form method="GET" className="flex items-center gap-3 flex-wrap flex-1">
           <div className="flex items-center gap-2 flex-1 min-w-48 rounded-xl px-3 py-2"
             style={{ background: '#111827', border: '1px solid #1f2937' }}>
-            <Search size={13} style={{ color: '#475569' }} />
+            <Search size={13} style={{ color: '#8a98b3' }} />
             <input name="search" defaultValue={safeSearch} placeholder="Search name or email…"
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
@@ -159,7 +159,7 @@ export default async function SubmissionsPage({
             Filter
           </button>
           {(safeSearch || serviceType || status) && (
-            <a href="/roodber8/submissions" className="text-xs font-semibold" style={{ color: '#475569' }}>Clear</a>
+            <a href="/roodber8/submissions" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</a>
           )}
         </form>
       </div>
@@ -176,7 +176,7 @@ export default async function SubmissionsPage({
         </div>
 
         {helpRequests.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm" style={{ color: '#334155' }}>
+          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>
             No help requests{safeSearch || serviceType || status ? ' matching filters' : ' yet'}.
           </div>
         ) : (
@@ -188,7 +188,7 @@ export default async function SubmissionsPage({
               return (
                 <div key={item.id} className="px-6 py-4 hover:bg-white/[0.01] transition-colors">
                   <div className="flex items-start justify-between gap-4 flex-wrap">
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-[11rem] sm:min-w-0">
                       <div className="flex items-center gap-3 mb-2 flex-wrap">
                         <p className="text-white font-semibold text-sm">{item.name ?? '—'}</p>
                         {item.service_type && (
@@ -199,7 +199,7 @@ export default async function SubmissionsPage({
                         )}
                         <StatusBadge id={item.id} table="help_requests" currentStatus={item.status ?? 'open'} />
                       </div>
-                      <div className="flex items-center gap-4 text-xs mb-3 flex-wrap" style={{ color: '#475569' }}>
+                      <div className="flex items-center gap-4 text-xs mb-3 flex-wrap" style={{ color: '#8a98b3' }}>
                         <a href={'mailto:' + item.email} style={{ color: '#60a5fa' }}>{item.email ?? '—'}</a>
                         {item.phone && <span>{item.phone}</span>}
                         <span>{item.created_at ? new Date(item.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
@@ -207,7 +207,7 @@ export default async function SubmissionsPage({
                         {asked.language && <span>{MATCH_WORDS.language}: {asked.language}</span>}
                       </div>
                       {asked.text && (
-                        <p className="text-sm leading-relaxed" style={{ color: '#64748b' }}>{asked.text}</p>
+                        <p className="text-sm leading-relaxed" style={{ color: '#94a3b8' }}>{asked.text}</p>
                       )}
                       {/* The consent release: did the customer give both confirmations? (introductions only) */}
                       {consent && (
@@ -244,7 +244,7 @@ export default async function SubmissionsPage({
                       </div>
                       <NotesField id={item.id} table="help_requests" initialNotes={item.notes} />
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                       <ReplyButton email={item.email} subject={item.service_type ? 'Re: ' + item.service_type + ' enquiry' : undefined} name={item.name} platform={item.platform} />
                       <DeleteButton id={item.id} table="help_requests" />
                     </div>
@@ -268,7 +268,7 @@ export default async function SubmissionsPage({
         </div>
 
         {contactSubmissions.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm" style={{ color: '#334155' }}>
+          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>
             No contact submissions{safeSearch ? ' matching search' : ' yet'}.
           </div>
         ) : (
@@ -276,25 +276,25 @@ export default async function SubmissionsPage({
             {contactSubmissions.map((item: any) => (
               <div key={item.id} className="px-6 py-4 hover:bg-white/[0.01] transition-colors">
                 <div className="flex items-start justify-between gap-4 flex-wrap">
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-[11rem] sm:min-w-0">
                     <div className="flex items-center gap-3 mb-2 flex-wrap">
                       <p className="text-white font-semibold text-sm">{item.name ?? item.full_name ?? '—'}</p>
                       {item.subject && (
-                        <span className="text-xs" style={{ color: '#475569' }}>{item.subject}</span>
+                        <span className="text-xs" style={{ color: '#8a98b3' }}>{item.subject}</span>
                       )}
                       <StatusBadge id={item.id} table="contact_submissions" currentStatus={item.status ?? 'open'} />
                     </div>
-                    <div className="flex items-center gap-4 text-xs mb-3 flex-wrap" style={{ color: '#475569' }}>
+                    <div className="flex items-center gap-4 text-xs mb-3 flex-wrap" style={{ color: '#8a98b3' }}>
                       <a href={'mailto:' + item.email} style={{ color: '#60a5fa' }}>{item.email ?? '—'}</a>
                       {item.organisation && <span>{item.organisation}</span>}
                       <span>{item.created_at ? new Date(item.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
                     </div>
                     {item.message && (
-                      <p className="text-sm leading-relaxed" style={{ color: '#64748b' }}>{item.message}</p>
+                      <p className="text-sm leading-relaxed" style={{ color: '#94a3b8' }}>{item.message}</p>
                     )}
                     <NotesField id={item.id} table="contact_submissions" initialNotes={item.notes} />
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                     <ReplyButton email={item.email} subject={item.subject} name={item.name ?? item.full_name} platform={item.platform} />
                     <DeleteButton id={item.id} table="contact_submissions" />
                   </div>

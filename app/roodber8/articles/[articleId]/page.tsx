@@ -75,7 +75,7 @@ const C = {
   card:    { background: '#0d1424', border: '1px solid #1a2238', borderRadius: 16 },
   input:   { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
-  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' },
+  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
   danger:  { background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10b981' },
   warning: { background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', color: '#f59e0b' },
@@ -115,7 +115,7 @@ function FieldInput({
 }) {
   return (
     <div>
-      <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>{label}</p>
+      <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>{label}</p>
       {multiline ? (
         <textarea
           rows={rows}
@@ -156,7 +156,7 @@ function ConfirmModal({
           </div>
           <h3 className="text-white font-bold text-base">{title}</h3>
         </div>
-        <p className="text-sm mb-6" style={{ color: '#64748b' }}>{message}</p>
+        <p className="text-sm mb-6" style={{ color: '#94a3b8' }}>{message}</p>
         <div className="flex gap-3 justify-end">
           <button onClick={onCancel} disabled={loading}
             className="px-5 py-2 rounded-xl text-sm font-semibold"
@@ -266,7 +266,7 @@ export default function ArticleEditorPage() {
   // ── Loading ──
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-64">
+      <div className="p-4 sm:p-8 flex items-center justify-center min-h-64">
         <Loader2 size={28} className="animate-spin" style={{ color: '#C9982A' }} />
       </div>
     )
@@ -275,10 +275,10 @@ export default function ArticleEditorPage() {
   // ── Error ──
   if (error || !article || !draft) {
     return (
-      <div className="p-8">
+      <div className="p-4 sm:p-8">
         <Link href="/roodber8/articles"
           className="flex items-center gap-2 text-sm font-semibold mb-6"
-          style={{ color: '#475569' }}>
+          style={{ color: '#8a98b3' }}>
           <ArrowLeft size={15} /> Back to Articles
         </Link>
         <div className="rounded-2xl p-6" style={C.danger}>
@@ -292,7 +292,7 @@ export default function ArticleEditorPage() {
   const diff = DIFF_STYLE[article.difficulty ?? ''] ?? null
 
   return (
-    <div className="p-8 max-w-5xl">
+    <div className="p-4 sm:p-8 max-w-5xl">
 
       {confirmDel && (
         <ConfirmModal
@@ -307,15 +307,15 @@ export default function ArticleEditorPage() {
       {/* ── Back link ── */}
       <Link href="/roodber8/articles"
         className="flex items-center gap-2 text-sm font-semibold mb-6 w-fit"
-        style={{ color: '#475569' }}>
+        style={{ color: '#8a98b3' }}>
         <ArrowLeft size={15} /> Back to Articles
       </Link>
 
       {/* ── Header (view mode) ── */}
       {!editing && (
         <div className="rounded-2xl border p-6 mb-6" style={C.card}>
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div className="flex-1 min-w-[11rem] sm:min-w-0">
               <div className="flex items-center gap-3 mb-2 flex-wrap">
                 <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                   style={{ background: 'rgba(212,160,23,0.12)' }}>
@@ -325,12 +325,12 @@ export default function ArticleEditorPage() {
               </div>
               <div className="flex items-center gap-3 flex-wrap mt-1">
                 {(article.category_title || article.category) && (
-                  <span className="text-sm" style={{ color: '#475569' }}>
+                  <span className="text-sm" style={{ color: '#8a98b3' }}>
                     {article.category_title || article.category}
                   </span>
                 )}
                 {article.author_name && (
-                  <span className="text-sm" style={{ color: '#475569' }}>{article.author_name}</span>
+                  <span className="text-sm" style={{ color: '#8a98b3' }}>{article.author_name}</span>
                 )}
                 <span className="text-xs font-semibold px-2.5 py-1 rounded-lg capitalize"
                   style={article.status === 'published' ? C.success : C.idle}>
@@ -349,16 +349,16 @@ export default function ArticleEditorPage() {
                   </span>
                 )}
                 {article.read_time != null && (
-                  <span className="text-xs" style={{ color: '#334155' }}>{article.read_time} min read</span>
+                  <span className="text-xs" style={{ color: '#7c8aa5' }}>{article.read_time} min read</span>
                 )}
-                <span className="text-xs" style={{ color: '#334155' }}>
+                <span className="text-xs" style={{ color: '#7c8aa5' }}>
                   {article.created_at
                     ? new Date(article.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
                     : '—'}
                 </span>
               </div>
               {article.excerpt && (
-                <p className="text-sm mt-3 leading-relaxed" style={{ color: '#475569' }}>{article.excerpt}</p>
+                <p className="text-sm mt-3 leading-relaxed" style={{ color: '#8a98b3' }}>{article.excerpt}</p>
               )}
               {article.status === 'published' && article.slug && (
                 <a href={`/articles/${article.slug}`} target="_blank" rel="noopener noreferrer"
@@ -369,7 +369,7 @@ export default function ArticleEditorPage() {
             </div>
 
             {/* Header actions */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
               <button onClick={() => setEditing(true)}
                 className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl"
                 style={{ background: 'rgba(37,99,235,0.1)', color: '#3b82f6', border: '1px solid rgba(37,99,235,0.2)' }}>
@@ -414,7 +414,7 @@ export default function ArticleEditorPage() {
             <FieldInput label="Author" value={draft.author_name ?? ''} onChange={v => setDraft(d => d && ({ ...d, author_name: v }))} />
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Category</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Category</p>
               <div className="grid grid-cols-3 gap-2">
                 {categoryChoices(subjects, article.category ?? '').map(cat => (
                   <button key={cat.slug}
@@ -434,9 +434,9 @@ export default function ArticleEditorPage() {
                 subjectSlug={draft.category} max={TOPIC_LIMITS.noteTopics} C={C} />
             )}
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Status</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Status</p>
                 <div className="flex gap-2">
                   {['published', 'draft'].map(s => (
                     <button key={s} onClick={() => setDraft(d => d && ({ ...d, status: s }))}
@@ -448,7 +448,7 @@ export default function ArticleEditorPage() {
                 </div>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Difficulty</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
                 <div className="flex gap-2">
                   {DIFFICULTIES.map(dKey => {
                     const s = DIFF_STYLE[dKey]
@@ -465,7 +465,7 @@ export default function ArticleEditorPage() {
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Qualification</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Qualification</p>
               <div className="flex gap-2 flex-wrap">
                 {examBodyChoices(subjects, article.exam_body ?? []).map(({ slug: b, label }) => {
                   const active = (draft.exam_body ?? []).includes(b)
@@ -488,7 +488,7 @@ export default function ArticleEditorPage() {
 
             {/* QF-3 (D536): the regions the note is for; none chosen = all regions. */}
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>{REGION_WORDING.heading}</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>{REGION_WORDING.heading}</p>
               <div className="flex gap-2 flex-wrap">
                 {(['all', ...MARKETS] as const).map(choice => {
                   const chosen = cleanRegions(draft.regions)
@@ -504,11 +504,11 @@ export default function ArticleEditorPage() {
                   )
                 })}
               </div>
-              <p className="text-xs mt-1.5" style={{ color: '#64748b' }}>{REGION_WORDING.help}</p>
+              <p className="text-xs mt-1.5" style={{ color: '#94a3b8' }}>{REGION_WORDING.help}</p>
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Show On Sites</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Show On Sites</p>
               <div className="flex gap-2">
                 {SITE_CODES.map(site => {
                   const active = (draft.show_on_sites ?? []).includes(site.code)
@@ -531,7 +531,7 @@ export default function ArticleEditorPage() {
 
             {/* LF-1 (D499): labels — where else this item appears; several may be on at once. */}
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Also Show In</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Also Show In</p>
               <div className="flex gap-2 flex-wrap">
                 {ARTICLE_LABELS.map(l => {
                   const active = (draft.labels ?? []).includes(l.value)
@@ -551,12 +551,12 @@ export default function ArticleEditorPage() {
                   )
                 })}
               </div>
-              <p className="text-xs mt-1.5" style={{ color: '#64748b' }}>{ARTICLE_LABELS[0].hint}. Its subject and qualifications stay as they are.</p>
+              <p className="text-xs mt-1.5" style={{ color: '#94a3b8' }}>{ARTICLE_LABELS[0].hint}. Its subject and qualifications stay as they are.</p>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#475569' }}>SEO Title</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>SEO Title</p>
                 <p className="text-xs" style={{ color: (draft.seo_title ?? '').length > 60 ? '#f59e0b' : '#334155' }}>
                   {(draft.seo_title ?? '').length} / 60
                 </p>
@@ -567,7 +567,7 @@ export default function ArticleEditorPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#475569' }}>SEO Description</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>SEO Description</p>
                 <p className="text-xs" style={{ color: (draft.seo_description ?? '').length > 160 ? '#f59e0b' : '#334155' }}>
                   {(draft.seo_description ?? '').length} / 160
                 </p>
@@ -610,7 +610,7 @@ export default function ArticleEditorPage() {
           className="w-full px-5 py-4 border-b flex items-center justify-between"
           style={{ borderColor: '#1a2238' }}>
           <p className="text-white font-bold text-sm">Content</p>
-          <span className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: '#475569' }}>
+          <span className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: '#8a98b3' }}>
             {showContent ? 'Hide Content' : 'Show Content'}
             {showContent ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </span>
@@ -623,7 +623,7 @@ export default function ArticleEditorPage() {
               dangerouslySetInnerHTML={{ __html: article.content }}
             />
           ) : (
-            <p className="text-sm leading-relaxed" style={{ color: '#475569' }}>
+            <p className="text-sm leading-relaxed" style={{ color: '#8a98b3' }}>
               {stripHtml(article.content).slice(0, 300)}
               {stripHtml(article.content).length > 300 ? '…' : ''}
             </p>

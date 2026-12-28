@@ -21,7 +21,7 @@ const C = {
   input:   { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   select:  { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
-  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' },
+  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
   danger:  { background: 'rgba(239,68,68,0.08)',  border: '1px solid rgba(239,68,68,0.25)',   color: '#ef4444' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)',  color: '#10b981' },
   warning: { background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)',  color: '#f59e0b' },
@@ -478,7 +478,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
   const totalLessons = chapters.reduce((acc, ch) => acc + ch.lessons.length, 0)
 
   return (
-    <div className="p-8 max-w-4xl" style={C.page}>
+    <div className="p-4 sm:p-8 max-w-4xl" style={C.page}>
       <AutoRefresh />
 
       {/* The hub (D1048): the Content Studio's heading and tool row, then this tool's own heading. */}
@@ -493,7 +493,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
         </div>
         <div>
           <h2 className="text-xl font-bold text-white">Course Factory</h2>
-          <p className="text-sm" style={{ color: '#475569' }}>
+          <p className="text-sm" style={{ color: '#8a98b3' }}>
             Assemble structured courses from existing articles. Publish directly to Supabase.
           </p>
         </div>
@@ -506,7 +506,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-bold text-white">Load Existing Course</h2>
-              <p className="text-xs mt-0.5" style={{ color: '#475569' }}>Load a course to edit its structure or add more lessons.</p>
+              <p className="text-xs mt-0.5" style={{ color: '#8a98b3' }}>Load a course to edit its structure or add more lessons.</p>
             </div>
             <div className="flex gap-2 flex-wrap">
               <button
@@ -538,13 +538,13 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
           {showLoadPanel && (
             <div className="rounded-xl border overflow-hidden" style={{ borderColor: '#1a2238' }}>
               {loadingList && (
-                <p className="text-sm px-4 py-6 text-center" style={{ color: '#475569' }}>Loading courses...</p>
+                <p className="text-sm px-4 py-6 text-center" style={{ color: '#8a98b3' }}>Loading courses...</p>
               )}
               {loadError && (
                 <p className="text-sm px-4 py-3" style={{ color: '#ef4444' }}>{loadError}</p>
               )}
               {!loadingList && courseList.length === 0 && (
-                <p className="text-sm px-4 py-6 text-center" style={{ color: '#475569' }}>No courses found.</p>
+                <p className="text-sm px-4 py-6 text-center" style={{ color: '#8a98b3' }}>No courses found.</p>
               )}
               {!loadingList && courseList.map(c => (
                 <button
@@ -554,9 +554,9 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                   className="w-full flex items-center gap-4 px-4 py-3 border-b last:border-0 hover:bg-white/[0.02] transition-colors text-left disabled:opacity-50"
                   style={{ borderColor: '#1a2238' }}
                 >
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-[11rem] sm:min-w-0">
                     <p className="text-sm font-semibold text-white truncate">{c.title}</p>
-                    <p className="text-xs mt-0.5" style={{ color: '#475569' }}>{c.level} · {c.chapterCount ?? 0} chapters · {c.status}</p>
+                    <p className="text-xs mt-0.5" style={{ color: '#8a98b3' }}>{c.level} · {c.chapterCount ?? 0} chapters · {c.status}</p>
                   </div>
                   <span className="text-xs font-bold px-2.5 py-1 rounded-full shrink-0"
                     style={{
@@ -566,7 +566,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                   >
                     {c.status}
                   </span>
-                  <svg className="w-4 h-4 shrink-0" style={{ color: '#334155' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4 shrink-0" style={{ color: '#7c8aa5' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
                   </svg>
                 </button>
@@ -587,7 +587,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
           </h2>
 
           <div>
-            <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>Course Title <span style={{ color: '#ef4444' }}>*</span></label>
+            <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Course Title <span style={{ color: '#ef4444' }}>*</span></label>
             <input
               type="text"
               value={title}
@@ -599,7 +599,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>Description</label>
+            <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Description</label>
             <textarea
               value={description}
               onChange={e => setDescription(e.target.value)}
@@ -610,9 +610,9 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>Level</label>
+              <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Level</label>
               <select
                 value={level}
                 onChange={e => setLevel(e.target.value)}
@@ -625,7 +625,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>Status</label>
+              <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Status</label>
               <select
                 value={status}
                 onChange={e => setStatus(e.target.value)}
@@ -646,11 +646,11 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
               onChange={e => setIsFeatured(e.target.checked)}
               className="w-4 h-4 rounded"
             />
-            <span className="text-sm" style={{ color: '#64748b' }}>Feature this course on the homepage</span>
+            <span className="text-sm" style={{ color: '#94a3b8' }}>Feature this course on the homepage</span>
           </label>
           {/* ── Publish To ── */}
           <div className="pt-2 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: '#475569' }}>Publish To</p>
+            <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: '#8a98b3' }}>Publish To</p>
             <div className="flex gap-2 flex-wrap">
               {['accountingbody', 'ethiotax'].map(site => (
                 <button
@@ -670,7 +670,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
               ))}
             </div>
             <div className="space-y-1 pt-1">
-              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: '#475569' }}>Canonical Owner</p>
+              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: '#8a98b3' }}>Canonical Owner</p>
               <div className="flex gap-2 flex-wrap">
                 {['accountingbody', 'ethiotax'].map(site => (
                   <button
@@ -697,7 +697,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
               style={{ background: '#C9982A', color: '#0C1A3D' }}>2</span>
             Add Content by ID
           </h2>
-          <p className="text-xs" style={{ color: '#475569' }}>Enter a wpId (e.g. 1999) or contentId (e.g. AB-ART-00001) to fetch an article.</p>
+          <p className="text-xs" style={{ color: '#8a98b3' }}>Enter a wpId (e.g. 1999) or contentId (e.g. AB-ART-00001) to fetch an article.</p>
 
           <div className="flex gap-2">
             <textarea
@@ -739,9 +739,9 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t" style={{ borderColor: 'rgba(16,185,129,0.2)' }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t" style={{ borderColor: 'rgba(16,185,129,0.2)' }}>
                 <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>Add to Chapter</label>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Add to Chapter</label>
                   <select
                     value={targetChapter}
                     onChange={e => { setTargetChapter(e.target.value); setTargetLesson('new') }}
@@ -754,7 +754,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>Add to Lesson</label>
+                  <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Add to Lesson</label>
                   <select
                     value={targetLesson}
                     onChange={e => setTargetLesson(e.target.value)}
@@ -789,7 +789,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                 style={{ background: '#C9982A', color: '#0C1A3D' }}>3</span>
               Course Structure
             </h2>
-            <span className="text-xs" style={{ color: '#475569' }}>{chapters.length} chapters · {totalLessons} lessons</span>
+            <span className="text-xs" style={{ color: '#8a98b3' }}>{chapters.length} chapters · {totalLessons} lessons</span>
           </div>
 
           <div className="space-y-4">
@@ -811,7 +811,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                   <button
                     onClick={() => removeChapter(ci)}
                     className="p-1 transition-colors"
-                    style={{ color: '#475569' }}
+                    style={{ color: '#8a98b3' }}
                     title="Remove chapter"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -823,12 +823,12 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                 {/* Lessons */}
                 <div className="divide-y" style={{ borderColor: '#1a2238' }}>
                   {chapter.lessons.length === 0 ? (
-                    <p className="text-xs px-4 py-3 italic" style={{ color: '#475569' }}>No lessons yet — fetch content above and add to this chapter.</p>
+                    <p className="text-xs px-4 py-3 italic" style={{ color: '#8a98b3' }}>No lessons yet — fetch content above and add to this chapter.</p>
                   ) : (
                     chapter.lessons.map((lesson, li) => (
                       <div key={lesson.id} className="px-4 py-3 space-y-2">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs w-5 shrink-0" style={{ color: '#475569' }}>{li + 1}.</span>
+                          <span className="text-xs w-5 shrink-0" style={{ color: '#8a98b3' }}>{li + 1}.</span>
                           <input
                             type="text"
                             value={lesson.title}
@@ -836,17 +836,17 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                             className="flex-1 h-8 px-2 text-sm focus:outline-none"
                             style={C.input}
                           />
-                          <button onClick={() => moveLessonUp(ci, li)} disabled={li === 0} className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#475569' }}>
+                          <button onClick={() => moveLessonUp(ci, li)} disabled={li === 0} className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeWidth="2" d="M5 15l7-7 7 7" />
                             </svg>
                           </button>
-                          <button onClick={() => moveLessonDown(ci, li)} disabled={li === chapter.lessons.length - 1} className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#475569' }}>
+                          <button onClick={() => moveLessonDown(ci, li)} disabled={li === chapter.lessons.length - 1} className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                             </svg>
                           </button>
-                          <button onClick={() => removeLesson(ci, li)} className="p-1 transition-colors" style={{ color: '#475569' }}>
+                          <button onClick={() => removeLesson(ci, li)} className="p-1 transition-colors" style={{ color: '#8a98b3' }}>
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -855,11 +855,11 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                         {/* Articles in lesson */}
                         {lesson.articles.map((article, ai) => (
                           <div key={article._id} className="flex items-center gap-2 pl-5">
-                            <svg className="w-3.5 h-3.5 shrink-0" style={{ color: '#334155' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-3.5 h-3.5 shrink-0" style={{ color: '#7c8aa5' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
-                            <span className="text-xs flex-1 truncate" style={{ color: '#64748b' }}>{article.title}</span>
-                            <button onClick={() => removeArticle(ci, li, ai)} className="p-0.5 transition-colors shrink-0" style={{ color: '#334155' }}>
+                            <span className="text-xs flex-1 truncate" style={{ color: '#94a3b8' }}>{article.title}</span>
+                            <button onClick={() => removeArticle(ci, li, ai)} className="p-0.5 transition-colors shrink-0" style={{ color: '#7c8aa5' }}>
                               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
                               </svg>
@@ -877,7 +877,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
           <button
             onClick={addChapter}
             className="w-full h-10 rounded-lg border-2 border-dashed text-sm font-semibold transition-colors"
-            style={{ borderColor: '#1f2937', color: '#475569' }}
+            style={{ borderColor: '#1f2937', color: '#8a98b3' }}
           >
             + Add Chapter
           </button>
@@ -893,11 +893,11 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
 
           {/* Preview summary */}
           <div className="rounded-lg border p-4 text-sm space-y-1" style={{ background: '#111827', borderColor: '#1f2937' }}>
-            <p><span className="font-semibold text-white">Title:</span> <span style={{ color: '#64748b' }}>{title || '—'}</span></p>
-            <p><span className="font-semibold text-white">Level:</span> <span style={{ color: '#64748b' }}>{level}</span></p>
-            <p><span className="font-semibold text-white">Status:</span> <span style={{ color: '#64748b' }}>{status}</span></p>
-            <p><span className="font-semibold text-white">Chapters:</span> <span style={{ color: '#64748b' }}>{chapters.length}</span></p>
-            <p><span className="font-semibold text-white">Total Lessons:</span> <span style={{ color: '#64748b' }}>{totalLessons}</span></p>
+            <p><span className="font-semibold text-white">Title:</span> <span style={{ color: '#94a3b8' }}>{title || '—'}</span></p>
+            <p><span className="font-semibold text-white">Level:</span> <span style={{ color: '#94a3b8' }}>{level}</span></p>
+            <p><span className="font-semibold text-white">Status:</span> <span style={{ color: '#94a3b8' }}>{status}</span></p>
+            <p><span className="font-semibold text-white">Chapters:</span> <span style={{ color: '#94a3b8' }}>{chapters.length}</span></p>
+            <p><span className="font-semibold text-white">Total Lessons:</span> <span style={{ color: '#94a3b8' }}>{totalLessons}</span></p>
           </div>
 
           {saveError && (
@@ -920,8 +920,8 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
           {loadedSlug && (
             <div className="pt-4 border-t space-y-3" style={{ borderColor: '#1a2238' }}>
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#475569' }}>Danger Zone</p>
-                <p className="text-xs" style={{ color: '#475569' }}>
+                <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#8a98b3' }}>Danger Zone</p>
+                <p className="text-xs" style={{ color: '#8a98b3' }}>
                   Deletes this course and all its chapters and lessons. A copy is kept in the Recycle bin for 90 days.
                 </p>
               </div>

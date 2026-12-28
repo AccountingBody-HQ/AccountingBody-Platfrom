@@ -49,13 +49,13 @@ export default async function SubscribersPage({
   const csvContent = 'email,status,source,subscribed_at\n' + csvRows
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <AutoRefresh />
 
-      <div className="flex items-start justify-between mb-8">
+      <div className="flex items-start justify-between mb-8 flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Subscribers</h1>
-          <p className="text-sm" style={{ color: '#475569' }}>Email list from footer and homepage signup forms</p>
+          <p className="text-sm" style={{ color: '#8a98b3' }}>Email list from footer and homepage signup forms</p>
         </div>
         <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent)} download="subscribers.csv"
           className="flex items-center gap-2 text-sm font-bold px-4 py-2.5 rounded-xl"
@@ -65,7 +65,7 @@ export default async function SubscribersPage({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
         {[
           { label: 'Total Subscribers', value: total,             color: '#C9982A', bg: 'rgba(212,160,23,0.08)',  border: 'rgba(212,160,23,0.2)'  },
           { label: 'Subscribed',        value: subscribedCount,   color: '#34d399', bg: 'rgba(16,185,129,0.08)',  border: 'rgba(16,185,129,0.2)'  },
@@ -106,7 +106,7 @@ export default async function SubscribersPage({
             Filter
           </button>
           {(status || source) && (
-            <a href="/roodber8/subscribers" className="text-xs font-semibold" style={{ color: '#475569' }}>Clear</a>
+            <a href="/roodber8/subscribers" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</a>
           )}
         </form>
       </div>
@@ -123,25 +123,25 @@ export default async function SubscribersPage({
         </div>
 
         {subscribers.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm" style={{ color: '#334155' }}>
+          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>
             No subscribers{status || source ? ' matching filters' : ' yet'}.
           </div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
             {subscribers.map((item: any) => (
-              <div key={item.id} className="px-6 py-3.5 flex items-center gap-4 hover:bg-white/[0.01] transition-colors">
-                <div className="flex-1 min-w-0">
+              <div key={item.id} className="px-6 py-3.5 flex items-center gap-4 hover:bg-white/[0.01] transition-colors flex-wrap sm:flex-nowrap">
+                <div className="flex-1 min-w-[11rem] sm:min-w-0">
                   <p className="text-white text-sm font-semibold truncate">{item.email}</p>
                   <div className="flex items-center gap-3 mt-1 flex-wrap">
                     {item.source && (
-                      <span className="text-xs" style={{ color: '#334155' }}>{item.source}</span>
+                      <span className="text-xs" style={{ color: '#7c8aa5' }}>{item.source}</span>
                     )}
-                    <span className="text-xs" style={{ color: '#334155' }}>
+                    <span className="text-xs" style={{ color: '#7c8aa5' }}>
                       {item.subscribed_at ? new Date(item.subscribed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-3 flex-wrap sm:shrink-0">
                   <StatusBadge id={item.id} table="email_subscribers" currentStatus={item.status ?? 'subscribed'} />
                   <DeleteButton id={item.id} table="email_subscribers" />
                 </div>

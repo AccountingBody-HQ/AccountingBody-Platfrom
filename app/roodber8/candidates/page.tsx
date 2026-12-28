@@ -18,7 +18,7 @@ const PLATFORM_SEGMENTS = [
   { value: 'et', label: 'ET'  },
 ]
 const SEGMENT_ACTIVE   = { background: 'rgba(201,152,42,0.15)', border: '1px solid #C9982A', color: '#C9982A', borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }
-const SEGMENT_INACTIVE = { background: 'transparent', border: '1px solid #1f2937', color: '#64748b', borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', fontWeight: 500, cursor: 'pointer' }
+const SEGMENT_INACTIVE = { background: 'transparent', border: '1px solid #1f2937', color: '#94a3b8', borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', fontWeight: 500, cursor: 'pointer' }
 
 function platformHref(basePath: string, current: { search?: string; status?: string }, platform: string) {
   const params = new URLSearchParams()
@@ -38,7 +38,7 @@ function PlatformBadges({ platform }: { platform: unknown }) {
   const hasAB = values.includes('ab')
   const hasET = values.includes('et')
   if (!hasAB && !hasET) {
-    return <span className="text-xs" style={{ color: '#334155' }}>—</span>
+    return <span className="text-xs" style={{ color: '#7c8aa5' }}>—</span>
   }
   return (
     <>
@@ -91,13 +91,13 @@ export default async function CandidatesPage({
   const csvContent = 'full_name,email,role,qualification,experience,city,country,employment_status,status,platform,created_at\n' + csvRows
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <AutoRefresh />
 
-      <div className="flex items-start justify-between mb-8">
+      <div className="flex items-start justify-between mb-8 flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Candidates</h1>
-          <p className="text-sm" style={{ color: '#475569' }}>
+          <p className="text-sm" style={{ color: '#8a98b3' }}>
             {candidates.length} total registrations
           </p>
         </div>
@@ -109,7 +109,7 @@ export default async function CandidatesPage({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
           { label: 'Awaiting Verification', value: pendingVerCount, color: '#94a3b8', bg: 'rgba(148,163,184,0.08)',  border: 'rgba(148,163,184,0.2)' },
           { label: 'Pending Review',        value: pendingRevCount, color: '#fbbf24', bg: 'rgba(245,158,11,0.08)',   border: 'rgba(245,158,11,0.2)' },
@@ -140,7 +140,7 @@ export default async function CandidatesPage({
           <input type="hidden" name="platform" value={platform} />
           <div className="flex items-center gap-2 flex-1 min-w-48 rounded-xl px-3 py-2"
             style={{ background: '#111827', border: '1px solid #1f2937' }}>
-            <Search size={13} style={{ color: '#475569' }} />
+            <Search size={13} style={{ color: '#8a98b3' }} />
             <input name="search" defaultValue={safeSearch} placeholder="Search name, email or role..."
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
@@ -160,7 +160,7 @@ export default async function CandidatesPage({
             Filter
           </button>
           {(safeSearch || status || platform) && (
-            <a href="/roodber8/candidates" className="text-xs font-semibold" style={{ color: '#475569' }}>Clear</a>
+            <a href="/roodber8/candidates" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</a>
           )}
         </form>
       </div>
@@ -177,7 +177,7 @@ export default async function CandidatesPage({
         </div>
 
         {candidates.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm" style={{ color: '#334155' }}>No candidate registrations yet.</div>
+          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>No candidate registrations yet.</div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
             {candidates.map((c: any) => {
@@ -191,7 +191,7 @@ export default async function CandidatesPage({
               return (
                 <div key={c.id} className="px-6 py-5 hover:bg-white/[0.01] transition-colors">
                   <div className="flex items-start justify-between gap-4 flex-wrap">
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-[11rem] sm:min-w-0">
                       <div className="flex items-center gap-3 mb-2 flex-wrap">
                         <p className="text-white font-bold text-sm">{c.full_name}</p>
                         <span className="text-xs font-semibold px-2 py-0.5 rounded-lg"
@@ -206,7 +206,7 @@ export default async function CandidatesPage({
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-4 text-xs flex-wrap mb-2" style={{ color: '#475569' }}>
+                      <div className="flex items-center gap-4 text-xs flex-wrap mb-2" style={{ color: '#8a98b3' }}>
                         <a href={'mailto:' + c.email} style={{ color: '#60a5fa' }}>{c.email}</a>
                         {c.phone && <a href={'tel:' + c.phone} style={{ color: '#94a3b8' }}>{c.phone}</a>}
                         <span>{c.professional_role}</span>
@@ -215,7 +215,7 @@ export default async function CandidatesPage({
                         <span>{c.employment_status}</span>
                         <span>{c.location_city}{c.location_country ? ', ' + c.location_country : ''}</span>
                       </div>
-                      <div className="flex items-center gap-4 text-xs flex-wrap mb-2" style={{ color: '#334155' }}>
+                      <div className="flex items-center gap-4 text-xs flex-wrap mb-2" style={{ color: '#7c8aa5' }}>
                         {c.languages && <span>Languages: {Array.isArray(c.languages) ? c.languages.join(', ') : c.languages}</span>}
                         {c.jurisdictions && <span>Jurisdictions: {Array.isArray(c.jurisdictions) ? c.jurisdictions.join(', ') : c.jurisdictions}</span>}
                         {c.role_types && <span>Seeking: {Array.isArray(c.role_types) ? c.role_types.join(', ') : c.role_types}</span>}
@@ -228,10 +228,10 @@ export default async function CandidatesPage({
                         </div>
                       )}
                       {c.biography && (
-                        <p className="text-xs mt-2" style={{ color: '#475569' }}>{c.biography}</p>
+                        <p className="text-xs mt-2" style={{ color: '#8a98b3' }}>{c.biography}</p>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                       <ReplyButton email={c.email} subject={candidateReplySubject(c.pathway, c.full_name)} platform={c.platform} />
                       <CandidateActionButtons id={c.id} currentStatus={c.status} email={c.email} name={c.full_name} platform={c.platform} pathway={c.pathway} />
                       <DeleteButton id={c.id} table="job_seeker_registrations" />
