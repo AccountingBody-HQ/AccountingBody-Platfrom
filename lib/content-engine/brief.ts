@@ -175,7 +175,7 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
   const isScript = value.contentType === 'lesson-script'
   if ('videoLength' in value) {
     if (!isScript) fail('videoLength', 'Only a lesson script takes a video length.')
-    else if (!oneOf(VIDEO_LENGTH_IDS, value.videoLength)) fail('videoLength', 'The video length must be short, standard or deep.')
+    else if (!oneOf(VIDEO_LENGTH_IDS, value.videoLength)) fail('videoLength', 'The video length must be short, standard, deep or upright.')
   } else if (isScript) {
     fail('videoLength', 'A lesson script needs a video length.')
   }

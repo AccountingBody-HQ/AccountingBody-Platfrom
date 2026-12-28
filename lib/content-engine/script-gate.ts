@@ -6,6 +6,8 @@ import {
   SCRIPT_LAYOUTS,
   SCRIPT_LIMITS,
   SCRIPT_PURPOSES,
+  UPRIGHT_LIMITS,
+  isUpright,
   videoLengthOf,
 } from './blueprints/lesson-script'
 import { countWords, isRecord } from './blocks'
@@ -41,7 +43,9 @@ function list(items: readonly string[]): string {
 export function checkScript(add: Add, part: Record<string, unknown>, compiled: CompiledPrompt, title: unknown): ScriptResult {
   const result: ScriptResult = { texts: [], words: 0, scenes: 0, elements: 0 }
   const length = videoLengthOf(compiled.brief)
-  const L = SCRIPT_LIMITS
+  // C3: a short for phones has a hook, no recap and no quick check of its own; fewer parts stand on its screen.
+  const upright = isUpright(compiled.brief)
+  const L = upright ? { ...SCRIPT_LIMITS, ...UPRIGHT_LIMITS } : SCRIPT_LIMITS
   const error = (check: CheckId, message: string, path?: string) => add(check, 'error', message, path)
   const warn = (check: CheckId, message: string, path?: string) => add(check, 'warning', message, path)
   const screenText = (value: unknown, path: string, label: string, max: number, required: boolean) => {
@@ -142,13 +146,19 @@ export function checkScript(add: Add, part: Record<string, unknown>, compiled: C
       checks++
       if (layout !== 'quick_check') error('script.scenes', `${label}: a quick check uses the quick_check layout.`, `${path}.layout`)
       if (Array.isArray(raw.elements) && raw.elements.length !== 2) error('script.scenes', `${label}: a quick check has exactly two elements, the question and the answer.`, `${path}.elements`)
-      if (i !== scenes.length - 2) warn('script.scenes', `${label}: the quick check usually comes just before the recap.`, path)
+      if (!upright && i !== scenes.length - 2) warn('script.scenes', `${label}: the quick check usually comes just before the recap.`, path)
     } else if (layout === 'quick_check') {
       error('script.scenes', `${label}: only the quick check uses the quick_check layout.`, `${path}.layout`)
     }
     if (i === 0 && (purpose !== 'title' || layout !== 'title_card')) error('script.scenes', 'Scene 1 must be the title card (purpose title, layout title_card).', path)
     if (i > 0 && (purpose === 'title' || layout === 'title_card')) error('script.scenes', `${label}: only scene 1 is a title card.`, path)
-    if (i === scenes.length - 1 && i > 0) {
+    if (upright && i === 0) {
+      const first = Array.isArray(raw.narration) && isText(raw.narration[0]) ? countWords(raw.narration[0]) : 0
+      if (first > UPRIGHT_LIMITS.hookWords) error('script.narration', `The first line has ${first} words; the hook of a short has at most ${UPRIGHT_LIMITS.hookWords}.`, `${path}.narration[0]`)
+      if (Array.isArray(raw.elements) && raw.elements.length > 0) error('script.screen', 'The hook of a short has no elements: its heading stands alone.', `${path}.elements`)
+    }
+    if (upright && purpose === 'recap') error('script.scenes', `${label}: a short has no recap.`, `${path}.purpose`)
+    if (!upright && i === scenes.length - 1 && i > 0) {
       if (purpose !== 'recap') error('script.scenes', 'The last scene must be the recap (purpose recap).', path)
       else if (layout && layout !== 'checklist') warn('script.scenes', 'The recap usually uses the checklist layout.', `${path}.layout`)
     }
@@ -231,11 +241,11 @@ export function checkScript(add: Add, part: Record<string, unknown>, compiled: C
       warn('script.narration', `The narration lines average ${Math.round(avg * 10) / 10} words; short spoken beats average ${L.lineAverage.min} to ${L.lineAverage.max}.`, 'script.scenes')
     }
   }
-  if (scenes.length > 0 && checks === 0) warn('script.scenes', 'There is no quick check; add one just before the recap.', 'script.scenes')
+  if (!upright && scenes.length > 0 && checks === 0) warn('script.scenes', 'There is no quick check; add one just before the recap.', 'script.scenes')
   if (checks > 1) warn('script.scenes', `There are ${checks} quick checks; one is enough.`, 'script.scenes')
-  if (scenes.length > 0 && examples === 0) warn('script.scenes', 'No scene is a worked example; add one from the note if it has one.', 'script.scenes')
+  if (!upright && scenes.length > 0 && examples === 0) warn('script.scenes', 'No scene is a worked example; add one from the note if it has one.', 'script.scenes')
   const distinct = layouts.filter((l, i) => layouts.indexOf(l) === i).length
-  if (scenes.length >= 5 && distinct < 4) warn('script.scenes', `The scenes use only ${distinct} different layouts; vary them to suit the content.`, 'script.scenes')
+  if (!upright && scenes.length >= 5 && distinct < 4) warn('script.scenes', `The scenes use only ${distinct} different layouts; vary them to suit the content.`, 'script.scenes')
 
   const w = length.words
   if (result.words < FAR_UNDER * w.min || result.words > FAR_OVER * w.max) {

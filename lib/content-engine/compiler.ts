@@ -6,7 +6,7 @@ import { ASSESSMENT_LIMITS, ASSESSMENT_ROLE, CASE_ID, aKind, assessmentQualityCh
 import { ASSESSMENT_KINDS, DESIGN_LIMITS, DESIGN_ROLE, DESIGN_RULES, DESIGN_SELF_CHECK, courseSizeOf } from './blueprints/course-design'
 import { LESSON_LIMITS, LESSON_ROLE, LESSON_STYLE, LESSON_TEACHING_FLOOR, lessonAccuracy, lessonBlockGuide, lessonQualityCheck, lessonSelfCheck } from './blueprints/course-lesson'
 import { blueprintFor, sectionsFor, type BlueprintChoice } from './blueprints/index'
-import { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, SCRIPT_ROLE, videoLengthOf } from './blueprints/lesson-script'
+import { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, SCRIPT_ROLE, UPRIGHT_LIMITS, isUpright, scriptRulesOf, videoLengthOf } from './blueprints/lesson-script'
 import { NEWS_LIMITS, NEWS_ROLE, NEWS_RULES, NEWS_STYLE, newsQualityCheck, newsSelfCheck, NEWS_BLOCKS } from './blueprints/news'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { newsDay } from './news-gate'
@@ -180,9 +180,9 @@ function structureBlock(brief: Brief, choice: BlueprintChoice, sections: Bluepri
   if (blueprint.output === 'script') {
     const length = videoLengthOf(brief)
     return [
-      `Write the lesson script in "script" of the OUTPUT template: ${length.scenes.min} to ${length.scenes.max} scenes, about ${length.minutes.min} to ${length.minutes.max} minutes spoken. The narration has ${length.words.min} to ${length.words.max} words in total; aim for about ${aimFor(length.words)}. More than ${ceilingOf(length.words)} words of narration is refused, so count before you answer.`,
+      `Write the lesson script in "script" of the OUTPUT template: ${length.scenes.min} to ${length.scenes.max} scenes, ${isUpright(brief) ? 'at most sixty seconds with its end card' : `about ${length.minutes.min} to ${length.minutes.max} minutes spoken`}. The narration has ${length.words.min} to ${length.words.max} words in total; aim for about ${aimFor(length.words)}. More than ${ceilingOf(length.words)} words of narration is refused, so count before you answer.`,
       `Allowed values. purpose: ${SCRIPT_PURPOSES.join(', ')}. layout: ${SCRIPT_LAYOUTS.join(', ')}. element type: ${SCRIPT_ELEMENT_TYPES.join(', ')}.`,
-      ...blueprint.rules.map(r => `- ${r}`),
+      ...scriptRulesOf(brief).map(r => `- ${r}`),
     ].join('\n')
   }
   if (blueprint.output === 'courseDesign') {
@@ -358,12 +358,12 @@ function template(compiled: { promptId: string; promptVersion: string }, brief: 
     ].join('\n')
   }
   if (blueprint.output === 'script') {
-    const length = videoLengthOf(brief)
+    const length = videoLengthOf(brief), described = (isUpright(brief) ? UPRIGHT_LIMITS : SCRIPT_LIMITS).descriptionWords
     return [
       ...head,
       '  "script": {',
       `    "thumbnailText": "<1 to ${SCRIPT_LIMITS.thumbnailWords} words>",`,
-      `    "description": "<${SCRIPT_LIMITS.descriptionWords.min} to ${SCRIPT_LIMITS.descriptionWords.max} words of plain sentences, no links>",`,
+      `    "description": "<${described.min} to ${described.max} words of plain sentences, no links>",`,
       `    "tags": ["<${SCRIPT_LIMITS.tags.min} to ${SCRIPT_LIMITS.tags.max} search phrases>"],`,
       '    "scenes": [',
       '      {',

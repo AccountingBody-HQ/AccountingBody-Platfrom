@@ -16,6 +16,7 @@ import {
   aboutMinutes,
   fileStemOf,
   kitScript,
+  makerFile,
   parseVideoChoices,
   parseVoice,
   productionPrompt,
@@ -114,7 +115,7 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
   it('carries the tested kit byte for byte, with its pinned fingerprint', () => {
     expect(between('abkit.py')).toBe(VIDEO_KIT_PY.trimEnd())
     expect(createHash('sha256').update(VIDEO_KIT_PY).digest('hex').slice(0, 16)).toBe(VIDEO_KIT_SHA16)
-    expect(VIDEO_KIT_SHA16).toBe('d7fc10c46d52b30e')
+    expect(VIDEO_KIT_SHA16).toBe('e985a2e9594264da')
     expect(text).toContain(`the first 16 characters of its SHA-256 must be ${VIDEO_KIT_SHA16}`)
     expect(between('example-scenes.py')).toBe(VIDEO_KIT_EXAMPLE.trimEnd())
   })
@@ -319,6 +320,27 @@ describe('the video requests', () => {
     expect([db.inserts, db.updates]).toEqual([[], []])
   })
 
+  it('the video maker\'s one file is made on the server: the script, the voice and every text of the upload pack (A3)', async () => {
+    const r = await call(handlePrompt, { mode: 'maker', ...BASE, voice: 'af_heart', answer: answer() })
+    const file = JSON.parse(r.json.text as string) as Record<string, unknown> & { pack: Record<string, unknown>; script: { scenes: unknown[] } }
+    expect(r.json.name).toBe('how-to-record-and-reverse-an-accrual.json')
+    expect(Object.keys(file)).toEqual(['title', 'fileStem', 'thumbnailText', 'series', 'script', 'voice', 'madeFrom', 'pack'])
+    expect([file.fileStem, file.voice, file.madeFrom, file.script.scenes]).toEqual(['how-to-record-and-reverse-an-accrual', 'af_heart', NOTE.contentId, SCRIPT_SCENES])
+    const out = scriptOutput(compiledFor())
+    expect(file.pack).toEqual({ description: out.script.description, tags: out.script.tags,
+      youtube: { read: `Read the free study note: ${taggedLink(NOTE, 'youtube')}`, honest: HONEST_LINE.video }, podcast: { read: `Read the free study note: ${taggedLink(NOTE, 'podcast')}`, honest: HONEST_LINE.podcast } })
+    // A short is told to the maker, is no podcast episode, and never takes the lesson's file name.
+    const short = makerFile(out, NOTE, 'af_heart', 'upright'), told = JSON.parse(short.text) as { format: string; fileStem: string; pack: object }
+    expect([short.name, told.format, told.fileStem, 'podcast' in told.pack]).toEqual(['how-to-record-and-reverse-an-accrual-short.json', 'short', 'how-to-record-and-reverse-an-accrual-short', false])
+    expect(makerFile({ ...out, title: 'A'.repeat(200) }, NOTE, 'af_heart', 'upright').name.length).toBeLessThanOrEqual(85)
+    const bad = scriptOutput(compiledFor()); bad.script.scenes[4].narration[1] = 'The amount is £2,317.'
+    expect(await call(handlePrompt, { mode: 'maker', ...BASE, voice: 'af_heart', answer: JSON.stringify(bad) })).toEqual({ status: 400, json: { error: WORDING.notReady } })
+    expect((await call(handlePrompt, { mode: 'production', ...BASE, videoLength: 'upright', voice: 'af_heart', answer: answer() })).json).toEqual({ error: WORDING.somethingWrong })
+    expect((await call(handlePrompt, { mode: 'maker', ...BASE, voice: 'nobody', answer: answer() })).status).toBe(400)
+    expect((await call(handlePrompt, { mode: 'maker', ...BASE, voice: 'af_heart', door: 'copy', answer: answer() })).status).toBe(400)
+    expect([db.inserts, db.updates]).toEqual([[], []])
+  })
+
   it('generate asks the AI once with the script limit; a failed call says so', async () => {
     const r = await call(handleGenerate, { kind: 'video', ...BASE })
     expect(r.json).toEqual({ raw: 'RAW' })
@@ -332,5 +354,6 @@ describe('the video requests', () => {
     expect(FIELDS.checkVideo).toEqual(['mode', 'noteId', 'level', 'videoLength', 'validAsAt', 'door', 'answer'])
     expect(FIELDS.generateVideo).toEqual(['kind', 'noteId', 'level', 'videoLength', 'validAsAt'])
     expect(FIELDS.productionVideo).toEqual(['mode', 'noteId', 'level', 'videoLength', 'validAsAt', 'voice', 'answer'])
+    expect(FIELDS.makerVideo).toEqual(FIELDS.productionVideo)
   })
 })

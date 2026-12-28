@@ -7,7 +7,7 @@
 // WORDING; content is plain React text. State lives in memory only.
 import { useEffect, useState } from 'react'
 import { droppedLine, droppedNow, holdsWork, isRunning, isStale, madeHere, type Ask, type Dropped } from './leave'
-import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Clapperboard } from 'lucide-react'
+import { ClipboardCopy, Sparkles, Check, CheckCircle2, AlertTriangle, Clapperboard, Download } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
@@ -68,6 +68,10 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
   const [recordHeld, setRecordHeld] = useState(false)
   const [production, setProduction] = useState<{ text: string; state: 'copied' | 'failed' } | null>(null)
 
+  // The maker's file, once it is saved: like a copied production prompt, it holds the script outside this page.
+  const [saved, setSaved] = useState(false)
+  const dropMade = () => { setProduction(null); setSaved(false) }
+
   const clearMade = () => {
     setPrompt(null)
     setAnswer('')
@@ -76,14 +80,14 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
     setShowScript(false)
     setMessage(null)
     setCopyState('idle')
-    setProduction(null)
+    dropMade()
     setDropped(null)
   }
   /** MH4: a change of a CHOICE keeps the text in the paste box (it is the owner's own); only what was made from the old choices goes, and one line says so. */
   const choiceChanged = () => {
     // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
     // MM1: the production copy was made of the OLD choices: it goes, so the maker holds the script again and the next "Generate here" asks.
-    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); setProduction(null); return }
+    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); dropMade(); return }
     const kept = answer
     const line = droppedLine(result !== null || checked !== null, kept, dropped)
     clearMade()
@@ -172,7 +176,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
     setDropped(null)
     setMadeFor(choiceNow)
     setShowScript(false)
-    setProduction(null)
+    dropMade()
   }
 
   const onCheckPasted = async () => {
@@ -247,15 +251,41 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
     }
   }
 
+  const onMakerFile = async () => {
+    if (stale || !choices || !checked || !canMakeProduction(state)) return
+    setMessage(null)
+    setBusy('production')
+    try {
+      const res = await adminFetch(`${apiBase}/prompt`, jsonPost(videoBodies.maker(choices, voice, checked)))
+      if (!res.ok) {
+        if (!res.signedOut) setMessage(await failure(res))
+        return
+      }
+      const file = (await res.json()) as { name: string; text: string }
+      const link = document.createElement('a'), address = URL.createObjectURL(new Blob([file.text], { type: 'application/json' }))
+      link.href = address
+      link.download = file.name
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(address), 10000)
+      setSaved(true)
+    } catch {
+      setMessage(WORDING.somethingWrong)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const lines = result ? cardLines(result.card) : null
   const usable = canMakeVideo(note)
 
   // MH3: tell the Studio whether leaving would lose anything here.
-  const held = isRunning(busy) || recordHeld || (production?.state !== 'copied' && holdsWork({ answer, checked: checked !== null }))
+  const held = isRunning(busy) || recordHeld || (production?.state !== 'copied' && !saved && holdsWork({ answer, checked: checked !== null }))
   const holdsPaid = held || paid.any
   useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])
   // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
-  const says = message !== null || noteError !== null || production !== null
+  const says = message !== null || noteError !== null || production !== null || saved
   useEffect(() => { onSays?.(says) }, [says, onSays])
   // MH4: a press that would replace work this tool holds asks first, through the Studio's ONE question.
   const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }
@@ -412,7 +442,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
                       </ol>
                     </li>
                   ))}
-                  <li className="text-xs" style={C.muted}>{WORDING.endCardNote}</li>
+                  <li className="text-xs" style={C.muted}>{videoLength === 'upright' ? WORDING.endCardUpright : WORDING.endCardNote}</li>
                 </ol>
               )}
             </>
@@ -424,20 +454,30 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
         <div className={CARD} style={C.card}>
           <div className="flex items-center gap-2 mb-1">
             <Clapperboard size={16} style={C.gold} />
-            <h2 className={HEADING}>{WORDING.productionTitle}</h2>
+            <h2 className={HEADING}>{WORDING.makerTitle}</h2>
           </div>
-          <p className={HELP} style={C.muted}>{WORDING.productionHelp}</p>
+          <p className={HELP} style={C.muted}>{WORDING.makerHelp}</p>
           <div className="mb-4 max-w-md">
             <label htmlFor="cs-v-voice" className={`${HEADING} block mb-1`}>{WORDING.voiceLabel}</label>
             <select id="cs-v-voice" aria-describedby="cs-v-voice-help" className={FIELD} style={C.input} value={voice}
-              onChange={e => { setVoice(e.target.value as VoiceId); setProduction(null) }}>
+              onChange={e => { setVoice(e.target.value as VoiceId); dropMade() }}>
               {WORDING.videoVoiceOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
             <p id="cs-v-voice-help" className="text-xs mt-1" style={C.muted}>{WORDING.voiceHelp}</p>
           </div>
-          <button type="button" className={BUTTON} style={C.success} disabled={stale || !canMakeProduction(state)} onClick={() => void onCopyProduction()}>
-            <ClipboardCopy size={14} />{WORDING.copyProduction}
+          <button type="button" className={BUTTON} style={C.success} disabled={stale || !canMakeProduction(state)} onClick={() => void onMakerFile()}>
+            <Download size={14} />{WORDING.makerFile}
           </button>
+          <p role="status" className="text-xs mt-2" style={C.successText}>{saved ? WORDING.makerSaved : ''}</p>
+          {videoLength !== 'upright' && (
+            <>
+              <h3 className={`${HEADING} mt-4 mb-1`}>{WORDING.productionTitle}</h3>
+              <p className={HELP} style={C.muted}>{WORDING.productionHelp}</p>
+              <button type="button" className={BUTTON} style={C.idle} disabled={stale || !canMakeProduction(state)} onClick={() => void onCopyProduction()}>
+                <ClipboardCopy size={14} />{WORDING.copyProduction}
+              </button>
+            </>
+          )}
           {production?.state === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
           {production?.state === 'failed' && (
             <>

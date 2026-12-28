@@ -53,11 +53,12 @@ export const ETICPA_MODULE_OPTIONS = [
   { id: 'level-2/ethiopian-public-sector-accounting', label: 'Level 2 · Ethiopian Public Sector Accounting' },
 ] as const
 
-/** MV-1: the three lengths of a video and episode (VIDEO_LENGTHS in the engine). */
+/** MV-1: the lengths of a video and episode (VIDEO_LENGTHS in the engine); C3: the upright short. */
 export const VIDEO_LENGTH_OPTIONS = [
   { id: 'short', label: 'Short · about 1 to 3 minutes' },
   { id: 'standard', label: 'Standard · about 4 to 7 minutes' },
   { id: 'deep', label: 'Deep dive · about 8 to 12 minutes' },
+  { id: 'upright', label: 'Short for phones · upright, up to 60 seconds' },
 ] as const
 
 /** MV-1: the voices for the pilot (D419 (6)); MV-1b (D428): Heart first and chosen by default, the voice judged most natural. */
@@ -348,11 +349,11 @@ export const WORDING = {
   videoEthioTaxParked: 'Videos for EthioTax notes are not made yet. Choose an Accounting Body note.',
   videoLengthLabel: 'Length',
   videoLengthOptions: VIDEO_LENGTH_OPTIONS,
-  videoLengthHelp: 'How long the video and the episode will be.',
+  videoLengthHelp: 'How long the video will be. A short for phones shows its spoken words on the screen and is no podcast episode.',
   videoLevelHelp: 'Sets the depth. It is never named in the lesson.',
   videoDateHelp: 'Tax rules change. The lesson is written as at this date.',
   writingScript: 'Writing the lesson script…',
-  scriptReady: 'Ready: choose a voice and copy the production prompt below.',
+  scriptReady: 'Ready: choose a voice and take the file for the video maker below.',
   scriptSummary: (scenes: number, minutes: number) => `${scenes} scenes · about ${minutes} minutes with the end card`,
   videoTitleLabel: 'Video and episode title',
   thumbnailLabel: 'Thumbnail text',
@@ -363,13 +364,17 @@ export const WORDING = {
   sceneHeading: (n: number, layout: string) => `Scene ${n} · ${layout}`,
   narrationLabel: 'Narration',
   endCardNote: 'The site adds the same end card to every video: accountingbody.com · Free study notes and practice questions on this topic.',
-  productionTitle: 'Production prompt',
+  endCardUpright: 'The site adds the same end card to every short: accountingbody.com · The full study note is free.',
+  makerTitle: 'Make the video',
+  makerHelp: 'This one file holds all that the video maker needs: the script, the voice and the texts for YouTube. The maker records the voice, listens to every line, draws and checks every scene, and writes the captions and the upload texts by itself.',
+  makerFile: 'Download the file for the video maker', makerSaved: 'The file is in your downloads.',
+  productionTitle: 'Or: the production prompt',
   productionHelp: 'Paste it into a new Claude chat that has a workspace. Claude makes the video, the captions, the thumbnail and the upload pack for YouTube and the podcast.',
   voiceLabel: 'Voice',
   videoVoiceOptions: VIDEO_VOICE_OPTIONS,
   voiceHelp: 'For the pilot, try more than one voice and choose by ear.',
   copyProduction: 'Copy production prompt',
-  listenFirst: 'Before you publish, listen to the whole video once: Claude cannot hear it.',
+  listenFirst: 'Before you publish, listen to the whole video once: a program compares the words, only a person hears how they sound.',
   videoNothingSaved: 'Nothing is saved on the site. The script stays here until you leave the Content Studio or reload the page.',
 } as const
 

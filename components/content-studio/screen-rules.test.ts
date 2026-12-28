@@ -342,7 +342,7 @@ describe('the Content Studio screen source', () => {
       expect([file, /onClick=\{\(\) => void on(Generate|CheckPasted)\(\)\}/.test(text)]).toEqual([file, false])
       expect([file, text.includes('{ text: WORDING.replaceMade, go: WORDING.replaceMadeGo }')]).toEqual([file, true])
       // A change of choice keeps it; the page then says it is stale and Publish (or the production copy) is off.
-      expect([file, text.includes(file === 'VideoMaker.tsx' ? "    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); setProduction(null); return }\n" : "    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }\n")]).toEqual([file, true])
+      expect([file, text.includes(file === 'VideoMaker.tsx' ? "    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); dropMade(); return }\n" : "    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }\n")]).toEqual([file, true])
       expect([file, text.includes('  const stale = isStale(checked, madeFor, choiceNow)\n')]).toEqual([file, true])
       expect([file, /disabled=\{stale \|\| !can(Publish\w*|MakeProduction)\(state\)\}/.test(text), /    if \(stale \|\| /.test(text)]).toEqual([file, true, true])
       // No choice can change under a call that makes something: every control that changes one is off while it runs.
@@ -413,7 +413,7 @@ describe('the Content Studio screen source', () => {
     expect(studio).toContain('useEffect(() => { setUnseen(u => (u[shown] ? { ...u, [shown]: false } : u)) }, [shown])')
     expect(studio).toContain("{notesMode !== m && <Mark mark={markOf(held[m === 'new' ? 'notes' : 'upgrade'], unseen[m === 'new' ? 'notes' : 'upgrade'])} />}")
     expect(studio).toContain('const marks = tabMarks(tab, { make: makeHeld || partHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, { ...unseen, notes: unseen.notes === true || unseen.upgrade === true })')
-    for (const [file, says] of [['NotesMaker.tsx', 'message !== null || published !== null'], ['UpgradeMaker.tsx', 'message !== null || noteError !== null || published !== null'], ['ExplainMaker.tsx', 'message !== null || setError !== null || published !== null'], ['VideoMaker.tsx', 'message !== null || noteError !== null || production !== null'], ['SocialPoster.tsx', 'error !== null || idError !== null || posted']]) {
+    for (const [file, says] of [['NotesMaker.tsx', 'message !== null || published !== null'], ['UpgradeMaker.tsx', 'message !== null || noteError !== null || published !== null'], ['ExplainMaker.tsx', 'message !== null || setError !== null || published !== null'], ['VideoMaker.tsx', 'message !== null || noteError !== null || production !== null || saved'], ['SocialPoster.tsx', 'error !== null || idError !== null || posted']]) {
       expect([file, read(file).includes(`  const says = ${says}\n  useEffect(() => { onSays?.(says) }, [says, onSays])\n`)]).toEqual([file, true])
     }
     for (const part of ['onUnsaved={heldNotes} onSays={saysNotes}', 'onUnsaved={heldUpgrade} onSays={saysUpgrade}', 'onUnsaved={heldExplain} onSays={saysExplain}', 'onUnsaved={heldVideo} onSays={saysVideo}', 'onUnsaved={heldSocial} onSays={saysSocial}']) expect([part, studio.includes(part)]).toEqual([part, true])
