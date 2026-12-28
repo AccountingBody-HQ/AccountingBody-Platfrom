@@ -251,6 +251,13 @@ describe('POST check', () => {
   it('joins the two steps of "Generate here" and scores them as one set', async () => {
     const c = compiledFor(NOTE_ROW, { level: 'aat', questionCount: 20 })
     const r = await post(handleCheck, { mode: 'questions', ...TWENTY, door: 'generate', parts: halvesOf(c) })
+    // NZZZZZZZR (D): the text the set was written from has changed since: said beside the result, never refused.
+    const basis = (await post(handlePrompt, { mode: 'questions', ...TWENTY })).json.basis
+    const at = (b: unknown, door = 'generate') => post(handleCheck, { mode: 'questions', ...TWENTY, door, ...(door === 'copy' ? { answer: 'x' } : { parts: halvesOf(c) }), basis: b })
+    const [same, moved] = [await at(basis), await at('ffffffffffffffff')]
+    expect([same.status, 'textMoved' in same.json, moved.status, moved.json.textMoved, 'textMoved' in r.json]).toEqual([200, false, 200, true, false])
+    expect(moved.json.card).toEqual(same.json.card)
+    expect([(await at(7)).status, (await at(basis, 'copy')).status]).toEqual([400, 400])
     expect(r.json.card).toMatchObject({ ok: true, score: 100 })
     expect((r.json.preview as unknown[]).length).toBe(20)
     expect(r.json.publish).toMatchObject({ registry: { model: 'claude-sonnet-5-6' } })

@@ -1,4 +1,4 @@
-import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
+import { CUT_BEFORE_A_WORD, CUT_BEFORE_A_WORD_PROBLEM, because } from '@/lib/ai-why'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
@@ -591,6 +591,7 @@ describe('a design: made in steps that the server keeps', () => {
     state.aiAnswers = ['']; state.stops = ['max_tokens']
     const r = await step(job)
     expect([r.status, r.json, makingOf(jobs()[0]).cut, state.aiCalls.length]).toEqual([502, { state: 'running', done: 0, total: null, error: CUT_BEFORE_A_WORD }, 1, 1])
+    expect(makingOf(jobs()[0]).problems).toEqual([CUT_BEFORE_A_WORD_PROBLEM])
   })
 
   it('keeps the steps already made when the AI does not answer, and tries the same step again', async () => {

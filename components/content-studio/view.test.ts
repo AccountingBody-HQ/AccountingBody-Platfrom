@@ -127,7 +127,7 @@ describe('request bodies', () => {
     expect(bodies.find('AB-ART-1')).toEqual({ mode: 'find', noteId: 'AB-ART-1' })
     expect(bodies.prompt(c)).toEqual({ mode: 'questions', ...c })
     expect(bodies.checkCopy(c, 'a')).toEqual({ mode: 'questions', ...c, door: 'copy', answer: 'a' })
-    expect(bodies.checkGenerate(c, ['a', 'b'])).toEqual({ mode: 'questions', ...c, door: 'generate', parts: ['a', 'b'] })
+    expect(bodies.checkGenerate(c, ['a', 'b'], '0123456789abcdef')).toEqual({ mode: 'questions', ...c, door: 'generate', parts: ['a', 'b'], basis: '0123456789abcdef' })
     expect(bodies.generateStep(c, 1, ['a'], '0123456789abcdef')).toEqual({ kind: 'questions', ...c, step: 1, earlier: ['a'], basis: '0123456789abcdef' })
     expect(bodies.reviewPrompt(c, { door: 'copy', answer: 'a' })).toEqual({ mode: 'review', ...c, answer: 'a' })
     expect(bodies.reviewGenerate(c, { door: 'generate', parts: ['a', 'b'] })).toEqual({ kind: 'review', ...c, parts: ['a', 'b'] })
@@ -167,7 +167,9 @@ describe('why "Generate here" gave nothing', () => {
   })
   it('an answer whose check was not made is kept while the check may yet be made, and dropped when the server refuses that answer', () => {
     const at = (status: number, signedOut = false) => afterFailedCheck({ status, signedOut }, 'generate')
-    expect([at(500), at(502), at(401, true), at(400), at(409), at(413)]).toEqual(['keep', 'keep', 'keep', 'drop', 'drop', 'drop'])
+    expect([at(400), at(409), at(422)]).toEqual(['drop', 'drop', 'drop'])
+    // NZZZZZZZR (C): a refusal that says nothing against the answer never costs the owner a paid one.
+    expect([500, 502, 403, 404, 408, 413, 429].map(s => at(s)).concat(at(401, true), at(400, true))).toEqual(Array(9).fill('keep'))
     expect([afterFailedCheck({ status: 500, signedOut: false }, 'copy'), afterFailedCheck({ status: 400, signedOut: false }, 'copy')]).toEqual(['none', 'none'])
   })
   it('every maker shows it: none answers a refused request with a sentence of its own', () => {
@@ -177,6 +179,27 @@ describe('why "Generate here" gave nothing', () => {
       expect([file, text.split('await generateFailure(res)').length - 1]).toEqual([file, n])
       expect([file, /signedOut\) set(Message|ReviewError)\([^\n]*WORDING\.aiFailed/.test(text)]).toEqual([file, false])
     }
+  })
+  // NZZZZZZZR (A), (C): the line says what the next press can cost, and the answer goes only by its own button, after a question.
+  it('a kept answer says what comes next, and can be let go by its owner', () => {
+    const folder = join(process.cwd(), 'components/content-studio'), of = (f: string) => readFileSync(join(folder, f), 'utf8')
+    for (const [file, line] of [['NotesMaker.tsx', 'answerKeptShorten'], ['UpgradeMaker.tsx', 'answerKeptShorten'], ['ExplainMaker.tsx', 'answerKept'], ['VideoMaker.tsx', 'answerKept']]) {
+      expect([file, of(file).includes(`<KeptLine text={WORDING.${line}} onLetGo={() => paid.drop(keptKey)} ask={ask} />`)]).toEqual([file, true])
+      expect([file, of(file).includes("setBusy('shortening')")]).toEqual([file, line === 'answerKeptShorten'])
+    }
+    expect(of('ContentStudio.tsx')).toContain('onLetGo={() => paid.drop(keptKey)} ask={askAct} />')
+    expect(of('KeptLine.tsx')).toContain('{ text: WORDING.letGoAsk, go: WORDING.letGo, stay: WORDING.letGoKeep }')
+    expect(WORDING.answerKeptShorten).toContain('another paid request')
+  })
+  // NZZZZZZZR (B)
+  it('a second opinion that was paid for is asked once: the next press only reads it', () => {
+    const text = readFileSync(join(process.cwd(), 'components/content-studio/ContentStudio.tsx'), 'utf8')
+    const act = text.slice(text.indexOf('const onReviewGenerate = async'), text.indexOf('const onReviewPasted = async'))
+    expect(act).toContain('let raw = opinion\n'); expect(act).toContain('if (raw === null) {'); expect(act.indexOf('setOpinion(raw)')).toBeLessThan(act.indexOf('await readNotes(raw, true)'))
+    expect(text).toContain("if (made && (res.ok || afterFailedCheck(res, 'generate') === 'drop')) setOpinion(null)")
+    expect(text).toContain('const partHeld = paid.any || opinion !== null')
+    expect(text).toContain('    setMadeFor(choiceNow)\n    setOpinion(null)\n')
+    expect(text).toContain('{WORDING.opinionKept}</p>')
   })
   // NZZZZZZZN (6): a set of twenty is made in two paid steps.
   it('a step that fails keeps the steps before it, for the same choices only, and the next press asks only for the rest', () => {

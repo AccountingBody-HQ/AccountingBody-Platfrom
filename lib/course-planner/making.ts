@@ -382,8 +382,8 @@ export function joinsSpent(m: Making): boolean {
 export const CUT_OFF_PROBLEM = 'An earlier answer to this step was cut off before its end because it was too long. Write every text of this step briefly, and return the whole answer.'
 
 /** The platform's AI ran out of answer room: no try is spent; the step is asked again once, more briefly. */
-export function cutOff(m: Making): Making {
-  return { ...m, cut: m.cut + 1, problems: [CUT_OFF_PROBLEM] }
+export function cutOff(m: Making, problem: string = CUT_OFF_PROBLEM): Making {
+  return { ...m, cut: m.cut + 1, problems: [problem] }
 }
 
 /** One answer was pasted from an outside AI: it is counted, and costs the platform nothing. */

@@ -14,7 +14,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { compilePrompt, courseSizeOf, extractJson, isCompiled } from '@/lib/content-engine'
 import type { CompiledPrompt, Finding } from '@/lib/content-engine'
-import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
+import { CUT_BEFORE_A_WORD, because, cutProblem } from '@/lib/ai-why'
 import { askAi } from '@/lib/content-studio/ai'
 import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
 import { type ModelPrices, WRITER_PRICES, estimateUsd, formatUsd } from '@/lib/content-studio/cost'
@@ -26,7 +26,7 @@ import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
 import {
-  accepted, answered, counted, uncounted, causeOf, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, progressOf, promptOf, readMaking, redoOf, redone, redoneOutside, refusedPaste, unpaid,
+  CUT_OFF_PROBLEM, accepted, answered, counted, uncounted, causeOf, cutOff, dueOf, emptied, frameFaults, isCurrent, joinOf, joinsSpent, newMaking, otherStepOf, pasted, progressOf, promptOf, readMaking, redoOf, redone, redoneOutside, refusedPaste, unpaid,
   rejected, spent, stepFaults, stepGateFaults, wordFaults, MAKING_LIMITS, type Making,
 } from './making'
 import { PLAN_LIMITS, choicesOfPlan, designBriefOf, isCourseSlug, parsePlanChoices, planBriefOf, slugOfTitle, type PlanChoices, type PlanSource } from './plan'
@@ -676,7 +676,7 @@ async function claimedStep(courseId: string, job: Job, mine: string, compiled: C
     if (!added) m = unpaid(m)
     if (answer.stopReason === 'max_tokens') {
       // Cut off by its room: not a bad answer. Asked again once, more briefly; no try is spent.
-      m = cutOff(m)
+        m = cutOff(m, cutProblem(answer.text, CUT_OFF_PROBLEM))
       if (m.cut >= MAKING_LIMITS.cuts) return outOfTries(job, mine, m, compiled)
       await keep(job, mine, m)
       if (answer.text.trim() === '') return reply({ state: 'running', ...progressOf(m, compiled), error: CUT_BEFORE_A_WORD }, 502)

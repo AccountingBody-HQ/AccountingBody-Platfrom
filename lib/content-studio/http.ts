@@ -78,7 +78,7 @@ export const FIELDS = {
   promptFind: ['mode', 'noteId'],
   promptQuestions: ['mode', ...CHOICE_FIELDS],
   promptReview: ['mode', ...CHOICE_FIELDS, 'answer', 'parts'],
-  checkQuestions: ['mode', ...CHOICE_FIELDS, 'door', 'answer', 'parts'],
+  checkQuestions: ['mode', ...CHOICE_FIELDS, 'door', 'answer', 'parts', 'basis'],
   checkReview: ['mode', 'reviewAnswer'],
   generateQuestions: ['kind', ...CHOICE_FIELDS, 'step', 'earlier', 'basis'],
   generateReview: ['kind', ...CHOICE_FIELDS, 'answer', 'parts'],
@@ -457,6 +457,7 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
     if (door !== 'copy' && door !== 'generate') throw bad()
     if (door === 'copy' && (body.answer === undefined || body.parts !== undefined)) throw bad()
     if (door === 'generate' && (body.parts === undefined || body.answer !== undefined)) throw bad()
+    if (body.basis !== undefined && (typeof body.basis !== 'string' || door !== 'generate')) throw bad()
     const choices = parseChoices(body, await levelSubjects(body.level))
     if (!choices) throw bad()
     const answer = door === 'copy' ? answerText(body.answer) : null
@@ -470,6 +471,8 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
       preview: previewOf(card),
       publish: made && made.ok ? made.payload : null,
       publishProblem: made && !made.ok ? made.message : null,
+      // Said, never refused: the set was paid for, and it was checked against the text as it stands now.
+      ...(body.basis !== undefined && body.basis !== basisOf(p.compiled.text) ? { textMoved: true } : {}),
     })
   })
 }

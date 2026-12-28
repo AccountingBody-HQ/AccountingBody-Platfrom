@@ -243,7 +243,7 @@ const NEW_FUNCTIONS = ['replacePart', 'questionLabel', 'setHome', 'setFound', 'e
   // MW3: beside a failed step of a set made in steps.
   'stepsKept',
   // MW4: an answer that was paid for is kept until its check is made.
-  'answerKept', 'checkNotMade', 'basisChanged']
+  'answerKept', 'checkNotMade', 'basisChanged', 'answerKeptShorten', 'letGo', 'letGoAsk', 'letGoKeep', 'opinionKept', 'opinionNotRead', 'textMoved']
 
 describe('the Content Studio wording', () => {
   it('holds every approved text, and every text of the hub written by the adviser, exactly', () => {

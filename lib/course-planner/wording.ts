@@ -54,12 +54,12 @@ export const PLANNER_WORDING = {
   gaveUpRequests: 'The making was stopped at its first step, the frame of the course: this design has used its 30 requests to the platform’s AI.' + ENDED,
   stepBroken: 'The making was stopped: its first step, kept earlier, can no longer be read, so the lessons cannot be planned from it. No design was saved, and the steps already made were not kept. Start the design again.',
   stepWaits: 'The platform’s AI will not be asked again for this step: it answered three times and no answer passed the checks.' + WAITS,
-  stepWaitsCut: 'The platform’s AI will not be asked again for this step: its answer was too long for its room twice.' + WAITS,
+  stepWaitsCut: 'The platform’s AI will not be asked again for this step: its answer ran out of room twice.' + WAITS,
   stepWaitsRequests: 'The platform’s AI will not be asked again for this design, for this step or a later one: the design has used its 30 requests.' + WAITS,
   // MH4: the two sentences share one frame (what happened; what must be made again; the free way; then the other way).
   joinRefused: 'The whole design did not pass its checks, more than twice, because of some of its lessons. Nothing was saved, and the platform’s AI will not be asked for this step. The step that holds those lessons, and every step after it, must be made again; the steps before it are kept. Free: press “Show the prompt for this step” and paste an outside AI’s answer. Or press “Cancel this design” and start again. The problems shown are the ones found last.',
   joinRedoFree: 'The whole design did not pass its checks because of some of its lessons. Nothing was saved, and the platform’s AI was not asked. The step that holds those lessons, and every step after it, must be made again; the steps before it are kept. Free: press “Show the prompt for this step” and paste an outside AI’s answer. Paid: press “Continue the design”.',
-  cutOff: 'The making was stopped at its first step, the frame of the course: the AI’s answer was too long for its room twice. No design was saved. Choose a smaller size or shorten the plan’s texts, then start the design again; or show the prompt for this step and use an outside AI.',
+  cutOff: 'The making was stopped at its first step, the frame of the course: the AI’s answer ran out of room twice. No design was saved. Choose a smaller size or shorten the plan’s texts, then start the design again; or show the prompt for this step and use an outside AI.',
   stepBusy: 'This design is busy: a step is being made, or one ended without finishing. Nothing was asked or kept by this press. Wait until the step ends — six minutes at the most — then continue the design.',
   makingLost: 'This step was not kept: while it was being made, the design was cancelled, replaced or taken on by another press. If the platform’s AI answered, what that answer cost is in the design’s record. Reload the page to see where the design stands.',
   // MM1: a paid answer whose cost could not be added to the record (reported to the error service too).
@@ -205,6 +205,7 @@ export const PLANNER_WORDING = {
   pasteDead: 'The making this answer belongs to is no longer in hand: it was saved, cancelled or replaced, or what it is written from changed. The answer cannot be read any more. Show the prompt again for a new one.',
   pasteClose: 'Close this box',
   loadAgain: 'Load this part again',
+  notReadAgain: 'This part could not be read again just now, so it may still show how things stood before your last press. Load it again before you go on; a pasted answer stays in its box.',
   outsideTitle: 'Or use an outside AI',
   outsideDesignHelp: 'Show the prompt of the step, copy it into another AI tool such as Claude or ChatGPT, and paste its whole answer here. A pasted answer goes through the same checks as the platform’s own, and costs nothing on this platform. When every step is made, the whole design is checked and saved; the platform’s AI is not asked.',
   outsideFindHelp: 'Show the prompt, copy it into another AI tool that can search the web, and paste its whole answer here. Nothing is kept until you choose it.',

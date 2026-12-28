@@ -48,6 +48,7 @@ import VideoMaker from './VideoMaker'
 import StudioTools, { Mark } from './StudioTools'
 import { markOf, tabMarks, toolLabel, type StudioTab } from './tools'
 import { useKept } from './kept'
+import KeptLine from './KeptLine'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishing'
@@ -185,6 +186,8 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   const [reviewText, setReviewText] = useState<string | null>(null)
   const [reviewCopy, setReviewCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [reviewPaste, setReviewPaste] = useState('')
+  // The second opinion as the AI gave it (and was paid for), until it is read.
+  const [opinion, setOpinion] = useState<string | null>(null)
   const [reviewNotes, setReviewNotes] = useState<{ where: string; problem: string; suggestion: string }[] | null>(null)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [published, setPublished] = useState<string[] | null>(null)
@@ -309,6 +312,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     setChecked(from)
     setDropped(null)
     setMadeFor(choiceNow)
+    setOpinion(null)
     setReviewNotes(null)
     setReviewText(null)
     setPublished(null)
@@ -356,7 +360,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
       }
       setProgress(null)
       setBusy('checking')
-      await runCheck(bodies.checkGenerate(choices, got), { door: 'generate', parts: got })
+      await runCheck(bodies.checkGenerate(choices, got, prompt.basis), { door: 'generate', parts: got })
     } catch {
       setMessage(got.length < prompt.steps ? WORDING.aiFailed : WORDING.checkNotMade)
     } finally {
@@ -386,10 +390,12 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     }
   }
 
-  const readNotes = async (raw: string) => {
+  /** `made`: the opinion was made here. It is let go once it was read, or when the server refuses that very text. */
+  const readNotes = async (raw: string, made = false) => {
     const res = await adminFetch(`${apiBase}/check`, jsonPost(bodies.reviewCheck(raw)))
+    if (made && (res.ok || afterFailedCheck(res, 'generate') === 'drop')) setOpinion(null)
     if (!res.ok) {
-      if (!res.signedOut) setReviewError(await failure(res))
+      if (!res.signedOut) setReviewError(made && afterFailedCheck(res, 'generate') === 'keep' ? WORDING.opinionNotRead : await failure(res))
       return
     }
     const body = (await res.json()) as { ok: boolean; notes?: { where: string; problem: string; suggestion: string }[]; error?: string }
@@ -401,15 +407,20 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     if (!choices || !checked) return
     setReviewError(null)
     setBusy('review')
+    let raw = opinion
     try {
-      const res = await adminFetch(`${apiBase}/generate`, jsonPost(bodies.reviewGenerate(choices, checked)))
-      if (!res.ok) {
-        if (!res.signedOut) setReviewError(await generateFailure(res))
-        return
+      if (raw === null) {
+        const res = await adminFetch(`${apiBase}/generate`, jsonPost(bodies.reviewGenerate(choices, checked)))
+        if (!res.ok) {
+          if (!res.signedOut) setReviewError(await generateFailure(res))
+          return
+        }
+        raw = ((await res.json()) as { raw: string }).raw
+        setOpinion(raw)
       }
-      await readNotes(((await res.json()) as { raw: string }).raw)
+      await readNotes(raw, true)
     } catch {
-      setReviewError(WORDING.aiFailed)
+      setReviewError(raw === null ? WORDING.aiFailed : WORDING.opinionNotRead)
     } finally {
       setBusy(null)
     }
@@ -463,9 +474,9 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   // MH4: ONE question at a time for the whole Studio. The tool row's link asks about everything; a press inside a
   // tool asks about that tool's own work only (`askPart`), and is forgotten when that work is saved or emptied.
   const makeHeld = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })
-  const partHeld = paid.any
+  const partHeld = paid.any || opinion !== null
   const unsaved = makeHeld || partHeld || Object.values(held).some(Boolean)
-  const { askLeave, askPart, question } = useAsk(unsaved, part => (part === 'make' ? makeHeld : held[part] === true))
+  const { askLeave, askPart, askAct, question } = useAsk(unsaved, part => (part === 'make' ? makeHeld : held[part] === true))
   const makeSays = message !== null || noteError !== null || published !== null
   useEffect(() => { saysMake(makeSays) }, [makeSays, saysMake])
   const marks = tabMarks(tab, { make: makeHeld || partHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, { ...unseen, notes: unseen.notes === true || unseen.upgrade === true })
@@ -686,7 +697,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                     <Sparkles size={14} />{WORDING.generateHere}
                   </button>
                   {prompt && <p className="text-xs mt-2" style={C.muted}>{WORDING.generateHelp(prompt.estimate)}</p>}
-                  {prompt && busy === null && keptSteps > 0 && <p className="rounded-xl p-3 mt-2 text-xs" style={C.warning}>{keptSteps < prompt.steps ? WORDING.stepsKept(keptSteps, prompt.steps) : WORDING.answerKept}</p>}
+                  {prompt && busy === null && keptSteps > 0 && <KeptLine text={keptSteps < prompt.steps ? WORDING.stepsKept(keptSteps, prompt.steps) : WORDING.answerKept} onLetGo={() => paid.drop(keptKey)} ask={askAct} />}
                   {progress && <p className="text-xs mt-2 text-white">{WORDING.stepProgress(progress.i, progress.n)}</p>}
                 </div>
               </div>
@@ -700,6 +711,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
               {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
               {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
               {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
+              {result?.textMoved && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.textMoved}</p>}
             </div>
           )}
 
@@ -766,6 +778,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                     {WORDING.checkAnswer}
                   </button>
                   {reviewError && <p className="text-xs mt-2" style={C.danger}>{reviewError}</p>}
+                  {opinion !== null && busy === null && <p className="rounded-xl p-3 mt-2 text-xs" style={C.warning}>{WORDING.opinionKept}</p>}
                   {reviewNotes && (
                     <div className="mt-3">
                       {reviewNotes.length === 0 ? (
