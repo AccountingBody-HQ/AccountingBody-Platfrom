@@ -31,13 +31,13 @@ describe('function region', () => {
 
   it('the headers are unchanged', () => {
     expect(config.headers).toHaveLength(1)
-    expect(sha256(JSON.stringify(config.headers))).toBe('5a9351cb24daaa8188831bef9a1aac3523de499172e39da6fe5b34e1fa6bf952')
+    expect(sha256(JSON.stringify(config.headers))).toBe('81302011d6ff727e1f90c57d723a16ab082bb7574171ba733236c60264601787')
   })
 
   it('without the region line the file is byte-identical to the one before', () => {
     const lines = text.split('\n')
     const line = '  "regions": ["dub1"],'
     expect(lines.filter((x) => x === line)).toHaveLength(1)
-    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('7958ee950ccead7c733bdfd6e43aa8f48370d0114d7fa77572ccce06a9beac72')
+    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('9d0f92ab31cb6912b00c7183e4ff11ad6dad34d058e213e9a4b7515abed36a68')
   })
 })

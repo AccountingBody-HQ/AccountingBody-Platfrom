@@ -164,7 +164,7 @@ const SITES: Array<[string, string]> = [
   ['app/calculators/page.tsx', CALC_HERO],
   ['app/calculators/page.tsx', CALC_NOTE],
   ['app/cookie-policy/page.tsx', COOKIE_INTRO],
-  ['app/cookie-policy/page.tsx', "How Accounting Body uses cookies and how to manage your preferences. Last updated November 2026."],
+  ['app/cookie-policy/page.tsx', "How Accounting Body uses cookies and how to manage your preferences. Last updated December 2026."],
   ['app/jobs/listings/page.tsx', 'Find accounting and finance jobs globally. Search roles for ACCA, CIMA, ICAEW, CPA and AAT qualified professionals across UK, US, Australia, Canada, Singapore and Africa.'],
   ['app/jobs/listings/structured-data.tsx', LISTINGS_LD],
   ['app/jobs/post-a-job/page.tsx', 'Reach thousands of qualified ACCA, CIMA, ICAEW and AAT professionals.'],
@@ -315,7 +315,7 @@ describe('G9 e-mail addresses (D274): no ethiotax.com address from the app', () 
 type Gen = () => Promise<{ description?: string | null; title?: unknown }>
 const META: Array<[string, () => Promise<Gen>, string]> = [
   ['/jobs/listings', async () => (await import('@/app/jobs/listings/page')).generateMetadata as Gen, 'Find accounting and finance jobs globally. Search roles for ACCA, CIMA, ICAEW, CPA and AAT qualified professionals across UK, US, Australia, Canada, Singapore and Africa.'],
-  ['/cookie-policy', async () => (await import('@/app/cookie-policy/page')).generateMetadata as Gen, 'How Accounting Body uses cookies and how to manage your preferences. Last updated November 2026.'],
+  ['/cookie-policy', async () => (await import('@/app/cookie-policy/page')).generateMetadata as Gen, 'How Accounting Body uses cookies and how to manage your preferences. Last updated December 2026.'],
 ]
 describe('G10 page metadata: Accounting Body unchanged, EthioTax = the proxy string', () => {
   // QF-4a part 2 (D525): /study names the qualifications of the admin list (here

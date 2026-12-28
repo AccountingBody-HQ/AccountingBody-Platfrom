@@ -38,7 +38,7 @@ export default function TestConnectionButton({ slug }: { slug: string }) {
         className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
         style={{
           background: loading ? 'rgba(148,163,184,0.08)' : 'rgba(96,165,250,0.1)',
-          color: loading ? '#475569' : '#60a5fa',
+          color: loading ? '#8a98b3' : '#60a5fa',
           border: '1px solid rgba(96,165,250,0.2)',
           cursor: loading ? 'not-allowed' : 'pointer',
         }}

@@ -14,7 +14,9 @@ import { JobsRecruitmentBanner } from '@/components/JobsRecruitmentSection'
 import { brandExamBodies } from '@/lib/brand'
 import { ownerUrl, resolveArticleCanonical } from '@/lib/canonical'
 import StructuredData from '@/components/StructuredData'
-import { articleSchema, breadcrumbSchema } from '@/lib/structured-data'
+import { articleSchema, breadcrumbSchema, videoSchema } from '@/lib/structured-data'
+import VideoPlayer from '@/components/course/VideoPlayer'
+import { videoOf } from '@/lib/media-public'
 import { toStoredSlug } from '@/lib/slug-param'
 import { studyCategoryName } from '@/lib/study-category-name'
 import { studyEticpaRedirect } from '@/lib/study-eticpa-redirect'
@@ -125,6 +127,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
   const eticpaTarget = studyEticpaRedirect(isEthioTax, category, article.slug)
   if (eticpaTarget) permanentRedirect(eticpaTarget)
   const notePractice = await notePracticeQuiz(article.mcq_url)
+  const video = await videoOf(article.id)
 
   const examBodies = brandExamBodies(article.exam_body, isEthioTax)
   // QF-4a part 2 (D525): qualification colours and names from the admin list.
@@ -161,6 +164,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
           { name: studyCategoryName(category, article), url: ownerUrl('accountingbody', `/study/${category}`) },
           { name: article.title, url: canonicalUrl },
         ]),
+        ...(video ? [videoSchema({ name: article.title, video })] : []),
       ]} />
       {/* ── Hero — PageHeader detail (PAGE STANDARD, W3-2) ──────────────────── */}
       <PageHeader
@@ -194,6 +198,8 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
               )}
 
               <OnThisPage headings={contents.headings.length >= CONTENTS_MIN_HEADINGS ? contents.headings : []} />
+
+              {video && <VideoPlayer video={video} title={article.title} />}
 
               <HtmlRenderer html={contents.html} stripLeadingH1 />
 

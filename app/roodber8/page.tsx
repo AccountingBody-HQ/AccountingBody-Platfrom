@@ -296,7 +296,7 @@ export default async function AdminCommandCentre() {
         {/* Recent Submissions */}
         <div className="lg:col-span-2 rounded-2xl border overflow-hidden"
           style={{ background: "#0d1424", borderColor: "#1a2238" }}>
-          <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3"
+          <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap lg:flex-nowrap gap-3"
             style={{ borderColor: "#1a2238" }}>
             <div className="flex items-center gap-2">
               <Inbox size={15} style={{ color: "#3b82f6" }} />
@@ -369,7 +369,7 @@ export default async function AdminCommandCentre() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
         <div className="rounded-2xl border overflow-hidden"
           style={{ background: "#0d1424", borderColor: "#1a2238" }}>
-          <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3"
+          <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap lg:flex-nowrap gap-3"
             style={{ borderColor: "#1a2238" }}>
             <div className="flex items-center gap-2">
               <HelpCircle size={15} style={{ color: "#f59e0b" }} />
@@ -426,7 +426,7 @@ export default async function AdminCommandCentre() {
         {/* Pending Firm Applications */}
         <div className="rounded-2xl border overflow-hidden"
           style={{ background: "#0d1424", borderColor: "#1a2238" }}>
-          <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3"
+          <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap lg:flex-nowrap gap-3"
             style={{ borderColor: "#1a2238" }}>
             <div className="flex items-center gap-2">
               <Building2 size={15} style={{ color: "#8b5cf6" }} />
@@ -484,7 +484,7 @@ export default async function AdminCommandCentre() {
       {/* Provider Monitoring */}
       <div className="rounded-2xl border overflow-hidden mb-6"
         style={{ background: "#0d1424", borderColor: "#1a2238" }}>
-        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3"
+        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap lg:flex-nowrap gap-3"
           style={{ borderColor: "#1a2238" }}>
           <div className="flex items-center gap-2">
             <Server size={15} style={{ color: "#60a5fa" }} />

@@ -10,6 +10,8 @@
 // - No dates are emitted, and there is no FAQPage helper.
 import { AB_URL, ET_URL } from '@/lib/canonical'
 import { brandName } from '@/lib/brand'
+import { durationOf, paragraphsOf } from '@/lib/media-video'
+import type { PublicVideo } from '@/lib/media-public'
 
 const CONTEXT = 'https://schema.org'
 
@@ -103,6 +105,21 @@ export function courseSchema({
       ...(planned.time ? { hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'Online', courseWorkload: planned.time } } : {}),
     } : {}),
     provider:    organisation(isEthioTax),
+  }
+}
+
+/** A video shown on a page: its words are the transcript the page shows. The picture's address is read by search engines, never loaded by the page. */
+export function videoSchema({ name, video }: { name: string; video: PublicVideo }) {
+  return {
+    '@context':   CONTEXT,
+    '@type':      'VideoObject',
+    name,
+    description:  paragraphsOf(video.transcript)[0] ?? name,
+    thumbnailUrl: `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`,
+    uploadDate:   video.since,
+    duration:     durationOf(video.seconds),
+    embedUrl:     `https://www.youtube-nocookie.com/embed/${video.id}`,
+    transcript:   paragraphsOf(video.transcript).join('\n\n'),
   }
 }
 

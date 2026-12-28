@@ -144,7 +144,7 @@ export default async function CourseLibraryPage() {
       <AutoRefresh />
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-8 flex-wrap gap-3">
+      <div className="flex items-center justify-between mb-8 flex-wrap lg:flex-nowrap gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: 'rgba(212,160,23,0.12)' }}>
@@ -183,7 +183,7 @@ export default async function CourseLibraryPage() {
 
       {/* Course list */}
       <div className="rounded-2xl border overflow-hidden" style={C.card}>
-        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3" style={{ borderColor: '#1a2238' }}>
+        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap lg:flex-nowrap gap-3" style={{ borderColor: '#1a2238' }}>
           <h2 className="text-white font-bold text-sm">All Courses</h2>
           <span className="text-xs font-semibold" style={{ color: '#8a98b3' }}>
             {courses.length} courses

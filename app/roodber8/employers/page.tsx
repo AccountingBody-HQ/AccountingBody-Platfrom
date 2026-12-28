@@ -92,7 +92,7 @@ export default async function EmployersPage({
     <div className="p-4 sm:p-8">
       <AutoRefresh />
 
-      <div className="flex items-start justify-between mb-8 flex-wrap gap-3">
+      <div className="flex items-start justify-between mb-8 flex-wrap lg:flex-nowrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Employer Briefs</h1>
           <p className="text-sm" style={{ color: '#8a98b3' }}>
@@ -145,7 +145,7 @@ export default async function EmployersPage({
           </div>
           <select name="status" defaultValue={status}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
-            style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#475569' }}>
+            style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#8a98b3' }}>
             <option value="">All statuses</option>
             <option value="pending">Pending</option>
             <option value="reviewing">Reviewing</option>

@@ -36,6 +36,9 @@ function isActive(pathname: string, href: string, exact: boolean) {
   return pathname === href || pathname.startsWith(href + '/')
 }
 
+// Below this width the menu is a drawer (Tailwind's lg).
+const NARROW = '(max-width: 1023.98px)'
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function getBreadcrumb(pathname: string) {
@@ -94,17 +97,35 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement | null>(null)
   const closeButton = useRef<HTMLButtonElement | null>(null)
-  const closeMenu = () => { setMenuOpen(false); menuButton.current?.focus() }
+  const drawer = useRef<HTMLElement | null>(null)
+  const closeMenu = () => setMenuOpen(false)
 
   // Another page: the drawer closes by itself.
   useEffect(() => { setMenuOpen(false) }, [pathname])
-  // Open: the focus goes into the drawer, and Escape closes it.
+  // Open: the focus goes into the drawer and the page behind is out of use. Escape closes it, and so does every press on a
+  // link or on "Log out" (before a page that asks "leave?" is asked, so that its question can be seen and answered).
+  // However it closes, the focus goes to the button that opens it, once the page behind is in use again.
   useEffect(() => {
     if (!menuOpen) return
+    const opener = menuButton.current, narrow = window.matchMedia(NARROW), scroll = document.body.style.overflow
     closeButton.current?.focus()
+    document.body.style.overflow = 'hidden'
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeMenu() }
+    const onPress = (event: MouseEvent) => {
+      const pressed = event.target instanceof Element ? event.target.closest('a[href],[data-leaves-page]') : null
+      if (pressed && drawer.current?.contains(pressed)) closeMenu()
+    }
+    const onWidth = () => { if (!narrow.matches) closeMenu() }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('click', onPress, true)
+    narrow.addEventListener('change', onWidth)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('click', onPress, true)
+      narrow.removeEventListener('change', onWidth)
+      document.body.style.overflow = scroll
+      opener?.focus()
+    }
   }, [menuOpen])
 
   async function handleLogout() {
@@ -112,6 +133,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const res = await adminFetch('/api/roodber8-logout', { method: 'POST' }).catch(() => null)
     if (!res || (!res.ok && !res.signedOut)) {
       setLogoutFailed(true)
+      if (window.matchMedia(NARROW).matches) setMenuOpen(true)   // the sentence stands in the menu
       return
     }
     router.push('/roodber8-login')
@@ -122,7 +144,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* SIDEBAR */}
       {menuOpen && <div aria-hidden="true" className="fixed inset-0 z-40 lg:hidden" style={{ background: 'rgba(0,0,0,0.6)' }} onClick={closeMenu} />}
-      <aside id="admin-menu" className={`${menuOpen ? 'flex fixed inset-y-0 left-0 z-50 max-w-[85vw]' : 'hidden'} lg:flex lg:static lg:z-auto lg:max-w-none w-64 shrink-0 flex-col border-r`} style={{ background: '#0d1424', borderColor: '#1a2238' }}>
+      <aside ref={drawer} id="admin-menu" role={menuOpen ? 'dialog' : undefined} aria-modal={menuOpen ? true : undefined} aria-label="Admin menu" className={`${menuOpen ? 'flex fixed inset-y-0 left-0 z-50 max-w-[85vw]' : 'hidden'} lg:flex lg:static lg:z-auto lg:max-w-none w-64 shrink-0 flex-col border-r`} style={{ background: '#0d1424', borderColor: '#1a2238' }}>
 
         {/* Logo */}
         <div className="px-5 py-5 border-b" style={{ borderColor: '#1a2238' }}>
@@ -139,7 +161,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </div>
             </div>
             <button ref={closeButton} type="button" aria-label="Close the menu" onClick={closeMenu}
-              className="lg:hidden ml-auto w-10 h-10 rounded-xl flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              className="lg:hidden ml-auto w-11 h-11 rounded-xl flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               style={{ color: '#94a3b8' }}>
               <X size={18} aria-hidden="true" />
             </button>
@@ -206,13 +228,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* MAIN */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div inert={menuOpen} className="flex-1 flex flex-col min-w-0">
 
         {/* Topbar */}
         <header className="h-12 shrink-0 flex items-center gap-3 px-4 sm:px-6 border-b"
           style={{ background: '#0d1424', borderColor: '#1a2238' }}>
           <button ref={menuButton} type="button" aria-label="Open the menu" aria-expanded={menuOpen} aria-controls="admin-menu" onClick={() => setMenuOpen(true)}
-            className="lg:hidden w-10 h-10 -ml-2 rounded-xl flex items-center justify-center shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            className="lg:hidden w-11 h-11 -ml-2 rounded-xl flex items-center justify-center shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             style={{ color: '#94a3b8' }}>
             <Menu size={18} aria-hidden="true" />
           </button>
@@ -235,7 +257,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Suspense fallback={
             <div className="p-4 sm:p-8 space-y-4 animate-pulse">
               <div className="h-8 w-64 rounded-xl" style={{ background: '#0d1424' }} />
-              <div className="h-4 w-96 rounded-lg" style={{ background: '#0d1424' }} />
+              <div className="h-4 w-96 max-w-full rounded-lg" style={{ background: '#0d1424' }} />
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
                 {[...Array(4)].map((_,i) => (
                   <div key={i} className="h-28 rounded-2xl" style={{ background: '#0d1424' }} />

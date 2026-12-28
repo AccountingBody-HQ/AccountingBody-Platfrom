@@ -13,6 +13,7 @@ import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
+import VideoRecord from '@/components/content-studio/VideoRecord'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
 import { bodies, cardLines, copyText, failure, afterFailedCheck, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
 import type { Subject } from '@/lib/subjects-rules'
@@ -63,6 +64,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
   const [checked, setChecked] = useState<VideoAnswer | null>(null)
   const [showScript, setShowScript] = useState(false)
   const [voice, setVoice] = useState<VoiceId>('af_heart')
+  const [recordHeld, setRecordHeld] = useState(false)
   const [production, setProduction] = useState<{ text: string; state: 'copied' | 'failed' } | null>(null)
 
   const clearMade = () => {
@@ -248,7 +250,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
   const usable = canMakeVideo(note)
 
   // MH3: tell the Studio whether leaving would lose anything here.
-  const held = isRunning(busy) || (production?.state !== 'copied' && holdsWork({ answer, checked: checked !== null }))
+  const held = isRunning(busy) || recordHeld || (production?.state !== 'copied' && holdsWork({ answer, checked: checked !== null }))
   const holdsPaid = held || paid.any
   useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])
   // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
@@ -446,6 +448,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
           <p className="text-xs mt-3" style={C.muted}>{WORDING.videoNothingSaved}</p>
         </div>
       )}
+
+      {note && usable && <VideoRecord key={note.contentId} apiBase={apiBase} noteId={note.contentId} script={(result?.preview?.scenes ?? []).map(s => s.narration.join(' ')).join('\n\n')} onHeld={setRecordHeld} ask={ask} />}
     </>
   )
 }

@@ -116,7 +116,7 @@ function truncate(s: string, n: number): string {
 }
 
 // ── Styling (reused admin tokens only) ──────────────────────────────────────
-const pageStyle = { background: ADMIN_COLORS.bg, minHeight: '100vh', padding: '32px' }
+const pageStyle = { background: ADMIN_COLORS.bg, minHeight: '100vh', padding: 'clamp(16px, 4vw, 32px)' }
 const sectionStyle = {
   background: ADMIN_COLORS.card,
   border: `1px solid ${ADMIN_COLORS.border}`,
@@ -608,7 +608,7 @@ export default function ProviderMapPage() {
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))', gap: 20, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 21rem), 1fr))', gap: 20, alignItems: 'start' }}>
           {/* LEFT — raw JSON tree */}
           <div style={sectionStyle}>
             <div style={sectionTitleStyle}>Raw sample payload</div>

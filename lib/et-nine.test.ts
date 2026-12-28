@@ -250,7 +250,7 @@ const SHARED: Array<{ path: string; load: () => Promise<Gen>; title?: string; de
   { path: '/calculators', load: async () => (await import('@/app/calculators/layout')).generateMetadata as Gen },
   { path: '/contact', load: async () => (await import('@/app/contact/page')).generateMetadata as Gen },
   { path: '/cookie-policy', load: async () => (await import('@/app/cookie-policy/page')).generateMetadata as Gen,
-    title: 'Cookie Policy', description: 'How Accounting Body uses cookies and how to manage your preferences. Last updated November 2026.' },
+    title: 'Cookie Policy', description: 'How Accounting Body uses cookies and how to manage your preferences. Last updated December 2026.' },
   { path: '/disclaimer', load: async () => (await import('@/app/disclaimer/page')).generateMetadata as Gen,
     title: 'Disclaimer', description: 'Important disclaimers regarding the accuracy and use of content on this platform. Last updated March 2026.' },
   { path: '/free-courses', load: async () => (await import('@/app/free-courses/page')).generateMetadata as Gen,

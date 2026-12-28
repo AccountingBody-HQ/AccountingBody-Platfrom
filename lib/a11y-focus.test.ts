@@ -105,6 +105,7 @@ describe('keyboard focus (A11-F4)', () => {
       'app/jobs/listings/JobListingsClient.tsx': 1, // alert field on the navy panel (gold-400, 8.7:1)
       'app/search/SearchClient.tsx': 1, // search field in the navy hero
       'components/QuizBankRenderer.tsx': 1, // writing answer field, dark variant only (the light variant is navy)
+      'components/course/VideoPlayer.tsx': 1, // the play button, which is the navy box itself (C1)
       'components/layout/Footer.tsx': 2, // newsletter field and EthioTax footer logo
       'components/page/PageHeader.tsx': 2, // breadcrumb links and second button, both on the navy / EthioTax green header band (PS-1, D460)
       'components/home/HomeQualifications.tsx': 1, // the home hero's qualification pills, on the navy / EthioTax green hero (H-batch, D561)

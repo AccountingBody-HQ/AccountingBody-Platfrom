@@ -19,6 +19,8 @@ import { courseTitleFor, movedLessonSlug } from '@/lib/course-display'
 import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
 import { getPlannedCourse, getPlannedLesson } from '@/lib/course-planned'
 import { timeWords } from '@/lib/course-planned-html'
+import VideoPlayer from '@/components/course/VideoPlayer'
+import { videoOf } from '@/lib/media-public'
 import { PLANNED_WORDING } from '@/lib/course-planned-wording'
 import { PlannedLessonBody, PlannedTests } from '@/components/course/PlannedLesson'
 
@@ -79,9 +81,9 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
 
   // A planned course (the course system): its lesson is one item of its own, shown whole with its sources, not a study note with an address.
   const isPlanned = course.kind === COURSE_KIND_PLANNED
-  const [plannedCourse, plannedFacts] = isPlanned
-    ? await Promise.all([getPlannedCourse(slug), getPlannedLesson(lesson.articles[0]?.id ?? '')])
-    : [null, null]
+  const [plannedCourse, plannedFacts, plannedVideo] = isPlanned
+    ? await Promise.all([getPlannedCourse(slug), getPlannedLesson(lesson.articles[0]?.id ?? ''), videoOf(lesson.articles[0]?.id)])
+    : [null, null, null]
   const testsHere = plannedCourse?.items.filter(i => i.after === lessonSlug) ?? []
 
   const allLessons: string[] = []
@@ -242,10 +244,8 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
               }} />
             </div>
 
-            {/* Video: no player until the consent-gated one (MV-2, COURSES-VIDEO-PODCASTS.md §4) — a plain
-                YouTube frame would load before consent (W3-5, D570). No lesson has a video today. */}
-
             {/* A planned course's lesson, and the tests that follow it */}
+            {plannedVideo && <VideoPlayer video={plannedVideo} title={lesson.title} />}
             {plannedFacts && <PlannedLessonBody content={lesson.articles[0]?.content ?? ''} facts={plannedFacts} />}
             {plannedCourse && <PlannedTests courseSlug={course.slug} items={testsHere} title={PLANNED_WORDING.testOffer} />}
 
