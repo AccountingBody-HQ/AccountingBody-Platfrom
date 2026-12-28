@@ -8,6 +8,7 @@ import { notFound } from 'next/navigation'
 import CourseTestPlayer from '@/components/course/CourseTestPlayer'
 import { getRequestBrand } from '@/lib/brand-server'
 import { contentOwner, ownerCanonical } from '@/lib/canonical'
+import { finalTestOf } from '@/lib/course-certificate'
 import { courseTitleFor } from '@/lib/course-display'
 import { getPlannedCourse, getPlannedTest } from '@/lib/course-planned'
 import { PLANNED_WORDING as W } from '@/lib/course-planned-wording'
@@ -35,7 +36,7 @@ export default async function CourseTestPage({ params }: Params) {
   const { name, isEthioTax } = await getRequestBrand()
   const about = planned.items.find(i => i.key === item)
   // The course's final test is the last one that is marked; the certificate of completion is offered there.
-  const isFinal = planned.items.filter(i => i.kind !== 'exercise').at(-1)?.key === item
+  const isFinal = finalTestOf(planned.items)?.key === item
   const lessons = course.chapters.flatMap(c => c.lessons).map(l => l.slug)
   const lesson = course.chapters.flatMap(c => c.lessons).find(l => l.slug === about?.after)
 

@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useId } from 'react'
+import { useState, useEffect, useId, useRef } from 'react'
 import ExplanationRenderer from './ExplanationRenderer'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -137,6 +137,9 @@ export default function QuizBankRenderer({ data, onScore }: Props) {
   const [elapsed, setElapsed]         = useState(0)
   const [timerActive, setTimerActive] = useState(true)
   const stemId = useId()
+  // After "Submit" the button is gone: the focus goes to the result, so that it is read out and the keyboard keeps its place.
+  const result = useRef<HTMLDivElement | null>(null)
+  useEffect(() => { if (submitted) result.current?.focus() }, [submitted])
 
   // Use rawJson if present (bulk workflow), otherwise use structured questions
   const parsedRaw  = data.rawJson ? parseRawJson(data.rawJson) : []
@@ -352,7 +355,7 @@ export default function QuizBankRenderer({ data, onScore }: Props) {
 
         {/* ── Results Banner ───────────────────────────────────────── */}
         {submitted && gradedTotal > 0 && (
-          <div className={`p-5 rounded-xl border ${
+          <div ref={result} tabIndex={-1} role="group" aria-label="Your result" className={`p-5 rounded-xl border ${
             pct >= 70
               ? dark ? 'bg-teal-900/30 border-teal-700' : 'bg-teal-50 border-teal-200'
               : dark ? 'bg-crimson-900/30 border-crimson-700' : 'bg-crimson-50 border-crimson-200'

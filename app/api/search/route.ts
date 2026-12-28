@@ -5,7 +5,7 @@ import { buildPhraseQuery, buildAndQuery, pickJobSearchTier } from '@/app/search
 import { reportServerError } from '@/lib/report-error'
 import { sanitiseWord, searchWords } from '@/lib/search-words'
 import { errorCode } from '@/lib/recycle-bin'
-import { LESSON_ITEM, placeLessons } from '@/lib/search-lessons'
+import { findLessons } from '@/lib/search-lessons'
 
 const JOB_PANEL_LIMIT = 5
 
@@ -224,9 +224,8 @@ export async function GET(req: NextRequest) {
   const supabase = getSupabase()
   let articleQuery = supabase
     .from('articles')
-    .select('id, title, slug, excerpt, category, exam_body, published_at, created_at, status')
-    // The lessons of published planned courses are items of the same table: read in the same query, told apart below.
-    .in('status', ['published', LESSON_ITEM])
+    .select('id, title, slug, excerpt, category, exam_body, published_at, created_at')
+    .eq('status', 'published')
 
   for (const word of words) {
     articleQuery = articleQuery.or(
@@ -273,15 +272,21 @@ export async function GET(req: NextRequest) {
   }
   courseQuery = courseQuery.limit(20)
 
-  const [articleResults, pqResults, courseResults, jobsResult] = await Promise.all([
+  const [articleResults, pqResults, courseResults, jobsResult, placed] = await Promise.all([
     articleQuery,
     pqQuery,
     courseQuery,
     jobsPromise,
+    // The lessons of published planned courses: a query, a limit and a deadline of their own.
+    findLessons(words, platform),
   ])
 
-  const found = articleResults.data ?? []
-  const placed = await placeLessons(supabase, found.filter(a => a.status === LESSON_ITEM), platform)
+  // A failed read would look like "nothing found": it is said to us.
+  const err = articleResults.error
+  if (err) {
+    console.error('[search] articles read failed:', errorCode(err))
+    reportServerError('search articles read failed', err, { area: 'public' })
+  }
 
   // Relevance scoring — multi-tier (higher = more relevant).
   // Uses sanitised words for word-level checks.
@@ -314,7 +319,7 @@ export async function GET(req: NextRequest) {
     return 1
   }
 
-  const articles = found.filter(a => a.status !== LESSON_ITEM).map(a => ({
+  const articles = (articleResults.data ?? []).map(a => ({
     _id:         a.id,
     _type:       'article' as const,
     title:       a.title,

@@ -11,6 +11,7 @@ import StructuredData from '@/components/StructuredData'
 import { courseSchema } from '@/lib/structured-data'
 import { courseTitleFor, countLabel } from '@/lib/course-display'
 import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
+import { finalTestOf } from '@/lib/course-certificate'
 import { getPlannedCourse } from '@/lib/course-planned'
 import { timeCode, timeWords } from '@/lib/course-planned-html'
 import { PLANNED_WORDING } from '@/lib/course-planned-wording'
@@ -191,7 +192,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
                 </div>
               ))}
             </div>
-            {planned && planned.items.length > 0 && <div className="mt-8"><PlannedTests courseSlug={course.slug} items={planned.items} title={PLANNED_WORDING.testsTitle} />{planned.items.some(i => i.kind !== 'exercise') && <p className="-mt-6 mb-10 text-sm text-slate-600">{PLANNED_WORDING.certificate}</p>}</div>}
+            {planned && planned.items.length > 0 && <div className="mt-8"><PlannedTests courseSlug={course.slug} items={planned.items} title={PLANNED_WORDING.testsTitle} />{finalTestOf(planned.items) && <p className="-mt-6 mb-10 text-sm text-slate-600">{PLANNED_WORDING.certificate}</p>}</div>}
             {firstLesson && (
               <div className="mt-8">
                 <Link href={`/free-courses/${course.slug}/learn/${firstLesson.slug}`}

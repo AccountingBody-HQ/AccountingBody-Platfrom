@@ -14,14 +14,14 @@ export default function CourseTestPlayer({ data, course }: { data: QuizBankData;
   const [score, setScore] = useState<number | null>(null)
   return (
     <>
-      {course && <Offer course={course} score={null} />}
+      {course && <p className="text-sm text-slate-600 mt-4">{W.below}</p>}
       <QuizBankRenderer data={data} onScore={setScore} />
-      {course && score !== null && <Offer course={course} score={score} />}
+      {course && <Offer course={course} score={score} />}
     </>
   )
 }
 
-/** Before the test (`score` null): what the certificate needs. After it: the certificate, or what is still missing. */
+/** ONE box, under the questions. Before the test (`score` null): what the certificate needs. After it: the certificate, or what is still missing, said in the same live region. */
 function Offer({ course, score }: { course: CertificateCourse; score: number | null }) {
   const { completed, mounted } = useProgress(course.slug, course.lessons)
   const [typed, setTyped] = useState('')
@@ -64,7 +64,8 @@ function Offer({ course, score }: { course: CertificateCourse; score: number | n
             <input id={id} type="text" autoComplete="name" maxLength={160} value={typed} onChange={e => { setTyped(e.target.value); setState('idle') }} aria-describedby={`${id}-privacy`} className="w-full h-11 px-3 rounded-lg border border-slate-300 text-base text-navy-950 focus:outline-none focus:ring-2 focus:ring-navy-950" />
             <p id={`${id}-privacy`} className="text-xs text-slate-600 mt-1.5">{W.privacy}</p>
           </div>
-          <button type="submit" disabled={!name || state === 'making'} className="self-start min-h-11 px-5 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">{state === 'making' ? W.making : W.make}</button>
+          <p id={`${id}-needed`} className="text-xs text-slate-600">{name ? '' : W.nameNeeded}</p>
+          <button type="submit" aria-describedby={`${id}-needed`} disabled={!name || state === 'making'} className="self-start min-h-11 px-5 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">{state === 'making' ? W.making : W.make}</button>
           <p aria-live="polite" className="text-sm text-slate-700">{state === 'made' ? W.made : state === 'failed' ? W.failed : ''}</p>
         </form>
       )}

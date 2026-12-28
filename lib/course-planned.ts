@@ -77,6 +77,12 @@ export async function readPlannedLesson(articleId: string): Promise<PlannedLesso
   return { sources, validAsAt: str(item.valid_as_at) || null, minutes: num(item.read_time) || null }
 }
 
+/** A question's options without the empty ones, and the place of the right one among them (-1 when it is empty itself). */
+export function optionsOf(all: readonly unknown[], right: unknown): { options: string[]; correctIndex: number } {
+  const kept = all.map((o, place) => ({ text: str(o), place })).filter(o => o.text.trim() !== '')
+  return { options: kept.map(o => o.text), correctIndex: kept.findIndex(o => o.place === (typeof right === 'number' ? right : 0)) }
+}
+
 /** The questions of one test, in the shape the question player reads; null when the course has no such test. */
 export async function readPlannedTest(slug: string, key: string): Promise<QuizBankData | null> {
   if (!/^a[1-9][0-9]?$/.test(key)) return null
@@ -93,7 +99,7 @@ export async function readPlannedTest(slug: string, key: string): Promise<QuizBa
     cases: cases.map(c => ({ caseId: str(c.case_id), title: str(c.title), exhibitHtml: str(c.exhibit_html) })),
     quizQuestions: questions.map((q, i) => ({
       id: `q${i + 1}`, type: q.type === 'writing' ? 'writing' as const : q.type === 'scenario' ? 'scenario' as const : 'multiple-choice' as const, questionText: str(q.question_text),
-      ...(q.type === 'writing' ? { writingModelAnswer: str(q.writing_model_answer), writingExplanation: str(q.writing_explanation) } : { options: texts([q.option_a, q.option_b, q.option_c, q.option_d]), correctIndex: typeof q.correct_index === 'number' ? q.correct_index : 0, explanation: str(q.explanation) }),
+      ...(q.type === 'writing' ? { writingModelAnswer: str(q.writing_model_answer), writingExplanation: str(q.writing_explanation) } : { ...optionsOf([q.option_a, q.option_b, q.option_c, q.option_d], q.correct_index), explanation: str(q.explanation) }),
       ...(str(q.case_id) ? { caseId: str(q.case_id) } : {}), ...(num(q.time_target_minutes) ? { timeTargetMinutes: num(q.time_target_minutes) } : {}),
     })),
   }
