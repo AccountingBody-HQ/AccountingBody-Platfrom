@@ -21,6 +21,7 @@ export const CONTENT_TYPES = [
   'course-assessment',
   'news-analysis',
   'news-brief',
+  'podcast-episode',
 ] as const
 export type ContentType = (typeof CONTENT_TYPES)[number]
 
@@ -38,6 +39,7 @@ export const BLUEPRINT_IDS = [
   'course-assessment',
   'news-analysis',
   'news-brief',
+  'podcast-episode',
 ] as const
 export type BlueprintId = (typeof BLUEPRINT_IDS)[number]
 
@@ -311,7 +313,7 @@ export interface SourceNote { title: string; sections: SourceSection[]; words: n
 
 // ── Blueprints ───────────────────────────────────────────────────────────────
 
-export type BlueprintOutput = 'document' | 'questionSet' | 'explainer' | 'script' | 'courseDesign' | 'lesson' | 'assessment' | 'news'
+export type BlueprintOutput = 'document' | 'questionSet' | 'explainer' | 'script' | 'courseDesign' | 'lesson' | 'assessment' | 'news' | 'episode'
 
 export interface BlueprintSection {
   id: string
@@ -412,6 +414,11 @@ export interface ScriptOutput extends EngineOutputBase {
   script: { thumbnailText: string; description: string; tags: string[]; scenes: ScriptScene[] }
 }
 
+/** A conversation of two voices for the podcast (C4). */
+export interface EpisodeLine { who: 'host' | 'guest'; text: string }
+export interface EpisodePart { title: string; lines: EpisodeLine[] }
+export interface EpisodeOutput extends EngineOutputBase { episode: { description: string; tags: string[]; parts: EpisodePart[] } }
+
 /** The design of a course (the course system, A2): structured data, checked by rule. */
 export interface DesignOutcome { id: string; text: string }
 export interface DesignAssessmentItem { id: string; kind: string; title: string; outcomes: string[] }
@@ -474,7 +481,7 @@ export interface AssessmentOutput extends EngineOutputBase {
   assessment: { item: string; kind: 'quiz' | 'exercise' | 'case'; case: AssessmentCase | null; questions: AssessmentQuestion[] }
 }
 
-export type EngineOutput = DocumentOutput | QuestionSetOutput | ExplainerOutput | ScriptOutput | CourseDesignOutput | LessonOutput | AssessmentOutput | NewsOutput
+export type EngineOutput = DocumentOutput | QuestionSetOutput | ExplainerOutput | ScriptOutput | CourseDesignOutput | LessonOutput | AssessmentOutput | NewsOutput | EpisodeOutput
 
 // ── Scorecard ────────────────────────────────────────────────────────────────
 

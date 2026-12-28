@@ -13,6 +13,7 @@ import { SUMMARY_COUNT_PATTERN } from './packs/assessment'
 import { findBodyNames } from './packs/body-names'
 import { checkDesign, designKey, namesCase } from './design-gate'
 import { checkLesson } from './lesson-gate'
+import { checkEpisode } from './episode-gate'
 import { checkScript } from './script-gate'
 import { FORBIDDEN_PHRASE_LIST, saysMadeWithAi } from './packs/house-style'
 import { extractJson } from './parse'
@@ -55,7 +56,7 @@ export function topicsOfOutput(output: { topics?: unknown }, brief: { topicChoic
 }
 
 const ENVELOPE_FIELDS = ['engine', 'promptId', 'promptVersion', 'blueprint', 'contentType', 'title', 'summary', 'keyTerms', 'validAsAt', 'sourceSectionsCovered']
-const PAYLOADS = ['document', 'questionSet', 'explainer', 'script', 'courseDesign', 'lesson', 'assessment', 'news'] as const
+const PAYLOADS = ['document', 'questionSet', 'explainer', 'script', 'courseDesign', 'lesson', 'assessment', 'news', 'episode'] as const
 const QUESTION_FIELDS = [
   'id', 'type', 'questionText', 'options', 'correctIndex', 'explanation', 'writingModelAnswer',
   'writingExplanation', 'caseId', 'primaryTopic', 'difficulty', 'timeTargetMinutes', 'points', 'sourceSection',
@@ -447,6 +448,12 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       stats.words = sc.words
       stats.sections = sc.scenes
       stats.blocks = sc.elements
+    } else if (payload === 'episode' && isRecord(part)) {
+      const ep = checkEpisode((check, severity, message, path) => r.add(check, severity, message, path), part, value.title)
+      texts.push(...ep.texts)
+      stats.words = ep.words
+      stats.sections = ep.parts
+      stats.blocks = ep.lines
     } else if (payload === 'lesson' && isRecord(part)) {
       // The seven sections are checked like a note's (ids, order, blocks, word ranges); the lesson's own checks follow.
       const d = checkDocument(r, { sections: part.sections }, compiled, 'lesson')
@@ -543,8 +550,8 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
           if (stats.questions >= big.length && questionSources.indexOf(s.id) < 0) {
             r.error('coverage.source', `No question is tied to source section ${s.id} ("${s.heading.slice(0, 60)}").`, 'questionSet.questions')
           }
-        } else if (covered.indexOf(s.id) < 0 && payload === 'script') {
-          // A spoken lesson may leave a part of a long note out (MV-1): shown, not refused.
+        } else if (covered.indexOf(s.id) < 0 && (payload === 'script' || payload === 'episode')) {
+          // A spoken lesson or episode may leave a part of a long note out (MV-1): shown, not refused.
           r.warn('coverage.source', `Source section ${s.id} ("${s.heading.slice(0, 60)}") is not covered in the lesson.`, 'sourceSectionsCovered')
         } else if (covered.indexOf(s.id) < 0) {
           r.error('coverage.source', `Source section ${s.id} ("${s.heading.slice(0, 60)}") is not covered.`, 'sourceSectionsCovered')

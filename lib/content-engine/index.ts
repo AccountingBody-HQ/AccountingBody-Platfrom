@@ -44,6 +44,7 @@ export type {
   NewsSourceKind,
   ScriptElement,
   ScriptOutput,
+  EpisodeOutput,
   ScriptScene,
   Finding,
   Jurisdiction,

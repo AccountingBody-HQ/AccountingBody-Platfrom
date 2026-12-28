@@ -8,6 +8,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import type { MadeVideo, VideoLine as Line } from '@/lib/content-studio/video-line'
 import { WORDING } from '@/lib/content-studio/wording'
 import { copyText } from './view'
+import { playersOf } from './video-view'
 import { BUTTON, C, CARD, HEADING, HELP } from './styles'
 
 const dayOf = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) }
@@ -25,7 +26,7 @@ export function useVideoLine(apiBase: string): LineState {
       const res = await adminFetch(`${apiBase}/media?made=1`)
       if (res.signedOut) return
       const body = await res.json() as Line & { error?: string }
-      if (res.ok) setLine(body); else { setError(body.error ?? WORDING.lineNotReached); setLine(l => l ?? { on: true, open: 0, videos: [] }) }
+      if (res.ok) setLine(body); else { setError(body.error ?? WORDING.lineNotReached); setLine(l => l ?? { on: true, open: 0, lost: false, videos: [] }) }
     } catch {
       setError(WORDING.lineNotReached)
     } finally {
@@ -38,7 +39,7 @@ export function useVideoLine(apiBase: string): LineState {
 
 function Made({ apiBase, video }: { apiBase: string; video: MadeVideo }) {
   const [texts, setTexts] = useState<{ good: boolean; text: string } | null>(null)
-  const film = video.files.find(f => f.kind === 'video'), cover = video.files.find(f => f.kind === 'cover'), pack = video.files.find(f => f.kind === 'texts')
+  const { film, sound } = playersOf(video.files), cover = video.files.find(f => f.kind === 'cover'), pack = video.files.find(f => f.kind === 'texts')
   const onTexts = async () => {
     if (!pack) return
     setTexts(null)
@@ -59,6 +60,7 @@ function Made({ apiBase, video }: { apiBase: string; video: MadeVideo }) {
         {video.good ? <CheckCircle2 size={12} aria-hidden="true" /> : <AlertTriangle size={12} aria-hidden="true" />}{video.good ? WORDING.lineGood : WORDING.lineStopped}
       </p>
       {film && <video className="rounded-xl mb-3 max-w-full" style={{ maxHeight: 520 }} controls preload="none" playsInline aria-label={WORDING.linePlayer(video.title)} src={fileAddress(apiBase, film.id)} {...(cover ? { poster: fileAddress(apiBase, cover.id) } : {})} />}
+      {sound && <audio className="mb-3 w-full max-w-md" controls preload="none" aria-label={WORDING.linePlayer(video.title)} src={fileAddress(apiBase, sound.id)} />}
       {pack && (
         <button type="button" className={`${BUTTON} mb-3`} style={C.active} onClick={() => void onTexts()}><ClipboardCopy size={14} aria-hidden="true" />{WORDING.lineTexts}</button>
       )}
@@ -87,6 +89,7 @@ export default function VideoLine({ apiBase, state }: { apiBase: string; state: 
       <div aria-live="polite">
         {error && <p className="rounded-xl p-3 mb-3 text-xs" style={C.danger}>{error}</p>}
         {line.open > 0 && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineOpen(line.open)}</p>}
+        {line.lost && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineLost}</p>}
         {!error && line.videos.length === 0 && line.open === 0 && <p className="text-xs" style={C.muted}>{WORDING.lineNone}</p>}
       </div>
       {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={`${v.name} ${v.on}`} apiBase={apiBase} video={v} />)}</ul>}

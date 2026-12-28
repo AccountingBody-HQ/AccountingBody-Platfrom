@@ -79,14 +79,16 @@ VOICE: A warm, expert accounting teacher talking to ONE learner, the way the bes
 WHAT THE LESSON NEVER DOES: names a professional body; adds a fact, figure, rule or claim that is not in the source note; reads the screen aloud; sounds like a document read out.`
 
 /** The rules of a lesson that an upright short does not have: its welcome, its order, its check, its recap, its visual words. */
-const LESSON_ONLY = [/^Give every scene a teacher's shape/, /^Scene 1 is the title card/, /^Between the first and the last scene/, /^Just before the recap/, /^Never read the screen/, /^The title is the video and podcast/, /^Write for the ear first/, /^On-screen text is short and exact/]
+const LESSON_ONLY = [/^Teach the source note as a spoken lesson/, /^Give every scene a teacher's shape/, /^Scene 1 is the title card/, /^Between the first and the last scene/, /^Just before the recap/, /^Never read the screen/, /^The title is the video and podcast/, /^Write for the ear first/, /^On-screen text is short and exact/]
+export const UPRIGHT_PURPOSE = 'A spoken short for phones made from one published study note, scene by scene, with the exact on-screen text and the narration line for every item, for one video held upright.'
 const UPRIGHT_RULES: readonly string[] = [
+  'Use only the facts, figures and examples of the source note: you may re-phrase for speech and add plain-English framing, but never add a fact, figure, rule or claim.',
   'This is a SHORT for phones: one idea, held upright, at most sixty seconds. Take the single sharpest point of the note, the one that surprises or that learners get wrong, and nothing else.',
   `Scene 1 is the hook (purpose "title", layout "title_card") with no elements: its heading is the question or the claim that makes a learner stop, and its first narration line says it in at most ${UPRIGHT_LIMITS.hookWords} words. No welcome, no name of the site, no "in this lesson".`,
   'The scenes after it answer the hook at once and show why, one step at a time: the answer first, then the reason or the example with its figures from the note. The last scene ends on the line worth remembering. No recap and no farewell: the site adds an end card.',
   'Write for the ear all the same: every line must make complete sense to somebody who only listens. Never say "as you can see", "on screen", "on the screen", "shown here", "this slide" or "in this video".',
   `On-screen text is short and exact: kicker up to ${SCRIPT_LIMITS.kickerWords} words, heading up to ${SCRIPT_LIMITS.headingWords} words, subheading an empty text, element title up to ${SCRIPT_LIMITS.elementTitleWords} words and element text up to ${SCRIPT_LIMITS.elementTextWords} words. It shows figures exactly as the note gives them (£2,317, 20%).`,
-  `At most ${UPRIGHT_LIMITS.elementsPerScene} elements in a scene, each short enough to read on a phone in two seconds. Every spoken word also stands on the screen while it is said, so an element adds a label or a figure and never repeats its line.`,
+  `At most ${UPRIGHT_LIMITS.elementsPerScene} elements in a scene, each read on a phone in two seconds: two to six words are usual. The video shows every spoken line as a caption while it is said, so an element adds a label or a figure and never repeats its line.`,
   `The title is the video's title: up to 70 characters, plain and exact, never a promise the short does not keep. The description is ${UPRIGHT_LIMITS.descriptionWords.min} to ${UPRIGHT_LIMITS.descriptionWords.max} words of plain sentences, with no links (the site adds them). thumbnailText is 1 to 4 words. tags are 10 to 15 search phrases a learner would type, each up to 30 characters.`,
 ]
 /** The rules a script of this length is written by. */

@@ -190,16 +190,18 @@ describe('compiled prompts are unchanged by this batch', () => {
   // B3b: the course-assessment blueprint is added: the fingerprint moves and
   // every id with it; no other character of any of these nine prompts changes
   // (proven the same way).
+  // C4: the podcast-episode blueprint is added: the fingerprint moves and every id with it; no other character of these prompts,
+  // of the course prompts, the assessment prompts or the news prompt changes (29 texts compared the same way).
   const EXPECTED: Record<string, string> = {
-    'article': '095c92787de5e275/ceb0626cba81da81',
-    'exam-technique-guide': '1c5e9b7bf9b6f8ff/ce054c84e02c17f9',
-    'lesson-script': '6e34ff7d5c5ac91b/4c665a434a54f966',
-    'practice-question-set': '523eb50dba3252ad/405bc34ce60a594f',
-    'question-explainer': 'c0ae53b6bc57481e/d8e0eac57a19a6e6',
-    'study-note': '07751c3602c1aa34/e6c6fe821bdcf533',
-    'subject-overview': '26c202eeccf067f6/5f1fe9634b61c9f8',
-    'topic-guide': 'de5cfad9b1ef6a80/6dee0b9377d1ed99',
-    'topic-guide (tax-guide)': '67a6e2e4508eff55/1bfa57fc1b55af3f',
+    'article': 'd0a98cc94b8354d8/30566d08b298a9fe',
+    'exam-technique-guide': 'f0d063869996469a/205fb4f263e2aedb',
+    'lesson-script': '4c886fe49ed9331a/3b9966e38199a032',
+    'practice-question-set': 'b5bc17dd960c13b1/06a361ff4fbdbb5e',
+    'question-explainer': '17a5b6d76eff7f28/0760761ea6c798a5',
+    'study-note': 'a76cf325990ca13d/dba1e58066a0014c',
+    'subject-overview': 'b36b6d8f193ed2a6/22bc51c6c4f6c436',
+    'topic-guide': '09564c465069ecdf/b0791559e44a65e0',
+    'topic-guide (tax-guide)': '7556a7b5cc54506b/c35c9665a4c44cb4',
   }
   it('compiles every fixture brief to the same text and id', () => {
     const got: Record<string, string> = {}
