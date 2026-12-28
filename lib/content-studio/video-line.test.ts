@@ -96,6 +96,10 @@ describe('an order', () => {
     expect(await (await orderVideo(FILE)).json()).toEqual({ error: WORDING.lineNotReached })
     github({ [RUNS]: { json: {} }, [`PUT https://api.github.com/repos/AccountingBody-HQ/ab-post${PATH}`]: 'silent' })
     expect(await (await orderVideo(FILE)).json()).toEqual({ error: WORDING.lineMaybeOrdered })
+    // A fault of GitHub's own does not prove that the script was not taken.
+    github({ [RUNS]: { json: {} }, [`PUT https://api.github.com/repos/AccountingBody-HQ/ab-post${PATH}`]: { status: 502 } }); expect(await (await orderVideo(FILE)).json()).toEqual({ error: WORDING.lineMaybeOrdered })
+    REPORTED.length = 0; github({ [RUNS]: { json: {} }, [`GET https://api.github.com/repos/AccountingBody-HQ/ab-post${PATH}`]: { bytes: '<html>private words' } }); expect(await (await orderVideo(FILE)).json()).toEqual({ error: WORDING.lineNotReached })
+    github({ '/releases/assets/9': { bytes: 'private words' } }); expect((await get('file=9')).status).toBe(502); expect(REPORTED.map(r => String(r[1])).join()).toBe('Error: an answer that is no JSON,Error: an answer that is no JSON')
     calls.length = 0
     for (const name of ['../out/x.json', 'A.json', 'a b.json', '.json']) expect((await orderVideo({ ...FILE, name })).status).toBe(400)
     expect(calls).toEqual([])

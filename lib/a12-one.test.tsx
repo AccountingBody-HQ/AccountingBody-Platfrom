@@ -343,7 +343,7 @@ describe('A1-2 the confirmation link: its rules and words', () => {
       ])
       expect(text(m.html)).toBe([
         'Accounting Body', 'Confirm your email address.', `${thanks}, ${MARKUP_SHOWN}.`,
-        `Please confirm your email address: click the button below, then press the button on the page that opens. ${done}`, 'Confirm my email address &rarr;',
+        `Please confirm your email address: click the button below, then press the button on the page that opens. ${done}`, 'Open the confirmation page &rarr;',
         'If you did not apply to Accounting Body, you can safely ignore this email.', `Accounting Body &middot; ${area}`,
       ].join(' '))
       expect(m.html).toContain(`<a href="${SITE}/api/network-application/confirm?token=t&amp;door=contributor"`)
@@ -816,6 +816,8 @@ describe('A1-4 the follow-up to the fix job', () => {
     for (const init of bodies) {
       const res: Response = await confirmApplication(new NextRequest(address, init as ConstructorParameters<typeof NextRequest>[1]))
       expect([res.status, landed(res)]).toStrictEqual([303, `${SITE}/firms-freelancers/join?confirmed=invalid`])
+      // Area 1's closing list: the address names the contributor form, so the answer lands there.
+      expect(landed(await confirmApplication(new NextRequest(`${address}&door=contributor`, init as ConstructorParameters<typeof NextRequest>[1])))).toBe(`${SITE}/contributors/apply?confirmed=invalid`)
     }
     expect([db.rows[0].confirmed_at, mail.sent.length, db.writes]).toStrictEqual([null, sentBefore, ['POST']])
     expect(logs.filter(l => l.includes('confirm'))).toStrictEqual([])
@@ -835,7 +837,9 @@ describe('A1-4 the follow-up to the fix job', () => {
 
   it('a CSV cell that a spreadsheet would read as a formula is written as text', () => {
     expect(csvCell('=HYPERLINK("http://x","y")')).toBe('"\'=HYPERLINK(""http://x"",""y"")"')
-    expect([csvCell('+44 20 7946 0000'), csvCell('-1'), csvCell('@ada'), csvCell('\tx')]).toStrictEqual(['"\'+44 20 7946 0000"', '"\'-1"', '"\'@ada"', '"\'\tx"'])
+    // Area 1's closing list: a telephone number stays as typed; a line break and the full-width signs count as a sign.
+    expect([csvCell('+44 (0)20 7946-0000'), csvCell('-1'), csvCell('@ada'), csvCell('\tx')]).toStrictEqual(['"+44 (0)20 7946-0000"', '"-1"', '"\'@ada"', '"\'\tx"'])
+    expect(['\n=1', '\uFF1D1+1', '\uFF0Bcmd', '\uFF0D1', '\uFF20ada', '+cmd', '-2+3|x', '+44 20=1'].map(v => csvCell(v).startsWith('"\'')) ).toStrictEqual(Array(8).fill(true))
     expect([csvCell('Ada, "the first"'), csvCell(''), csvCell(null), csvCell(undefined), csvCell(7), csvCell('a=b'), csvCell('ada@example.com')])
       .toStrictEqual(['"Ada, ""the first"""', '""', '""', '""', '"7"', '"a=b"', '"ada@example.com"'])
   })
@@ -855,7 +859,7 @@ describe('A1-4 the follow-up to the fix job', () => {
     for (const not of [null, undefined, '', 7]) expect(leftLine(not)).toBe('Left the network today. Kept for 12 months from that day.')
     const card = read('components', folder, 'AdminActions.tsx')
     expect(card).toContain('{status === LEFT_STATUS && (')
-    expect(card).toContain('data-left-line style={{ color: \'#94a3b8\' }}>{leftLine(item.status === LEFT_STATUS ? item.left_at : null)}</p>')
+    expect(card).toContain('data-left-line style={{ color: \'#94a3b8\' }}>{leftLine(item.status === LEFT_STATUS && !touched ? item.left_at : null)}</p>')
     const page = read('app', folder, 'jobs-firms', 'page.tsx')
     for (const option of ['<option value="pending">Pending</option>', '<option value="under_review">Under review</option>', '<option value="approved">Approved</option>',
       '<option value="rejected">Rejected</option>', '<option value="left">{LEFT_STATUS_LABEL}</option>']) expect(page).toContain(option)

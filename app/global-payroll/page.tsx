@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { isEthioTaxBrowser } from '@/lib/brand'
+import { brandName, isEthioTaxBrowser } from '@/lib/brand'
+import { useIsEthioTaxView } from '@/components/EthioTaxViewContext'
 import { CountryGuideBand } from '@/components/CountryGuideBand'
 
 const services = [
@@ -102,6 +103,8 @@ const stats = [
 ]
 
 export default function GlobalPayrollPage() {
+  // The site's name as the server read it: the HTML and the browser hold the same words.
+  const name = brandName(useIsEthioTaxView())
   // W4 extras (D661, D664, D668): the Country Guide band is Accounting Body's
   // only (D652, D653). This page is built in the browser, so the band is added
   // after mount once the browser check (as the join form's) says Accounting
@@ -129,12 +132,12 @@ export default function GlobalPayrollPage() {
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
               <span className="text-white/70">Global Payroll</span>
             </nav>
-            <span className="eyebrow text-gold-400 mb-5 block">Accounting Body Global Payroll</span>
+            <span className="eyebrow text-gold-400 mb-5 block">{name} Global Payroll</span>
             <h1 className="font-display text-white text-4xl md:text-5xl lg:text-6xl mb-6 leading-tight" style={{ letterSpacing: '-0.02em' }}>
               Global Payroll & Employer<br />of Record, In-Country
             </h1>
             <p className="text-white/60 text-xl leading-relaxed mb-4 max-w-2xl">
-              Accounting Body runs payroll and acts as Employer of Record all over the world: in-country, through our own entity in the country where your people work. You deal with us directly.
+              {name} runs payroll and acts as Employer of Record all over the world: in-country, through our own entity in the country where your people work. You deal with us directly.
             </p>
             <p className="text-white/70 text-base leading-relaxed mb-10 max-w-2xl">
               Tell us the country where your people work. We confirm in writing what we will do there before anything starts.
@@ -172,7 +175,7 @@ export default function GlobalPayrollPage() {
             <span className="eyebrow mb-3 block">Our Services</span>
             <h2 className="section-title mb-4">Payroll and Employer of Record, in-country</h2>
             <p className="text-slate-500 text-lg leading-relaxed">
-              Each service is delivered by Accounting Body through our own entity in the country, under a signed agreement. You deal with us directly.
+              Each service is delivered by {name} through our own entity in the country, under a signed agreement. You deal with us directly.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -244,7 +247,7 @@ export default function GlobalPayrollPage() {
               From your first message to every pay period
             </h2>
             <p className="text-white/60 text-lg max-w-xl mx-auto">
-              You deal with Accounting Body directly. The work is done by our own entity in the country, not passed to another firm.
+              You deal with {name} directly. The work is done by our own entity in the country, not passed to another firm.
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
@@ -269,7 +272,7 @@ export default function GlobalPayrollPage() {
               <span className="eyebrow mb-3 block">For Professionals</span>
               <h2 className="font-display text-3xl text-navy-950 mb-4 leading-tight">Are you an independent accountant or adviser?</h2>
               <p className="text-slate-500 text-lg leading-relaxed">
-                Accounting Body introduces customers to independent accountants, tax advisers and auditors. If that is your work, apply to join our professional network.
+                {name} introduces customers to independent accountants, tax advisers and auditors. If that is your work, apply to join our professional network.
               </p>
             </div>
             <div className="shrink-0 flex flex-col gap-3 w-full md:w-auto">
@@ -298,7 +301,7 @@ export default function GlobalPayrollPage() {
                 style={{ background: 'rgba(0,0,0,0.12)', border: '1px solid rgba(0,0,0,0.15)' }}>
                 <div className="w-1.5 h-1.5 rounded-full" style={{ background: '#0C1A3D' }} />
                 <span className="text-xs font-bold uppercase tracking-widest" style={{ color: '#0C1A3D' }}>
-                  Accounting Body Recruitment
+                  {name} Recruitment
                 </span>
               </div>
               <h2 className="font-display leading-[1.06] mb-4"
@@ -328,7 +331,7 @@ export default function GlobalPayrollPage() {
               style={{ background: '#0C1A3D', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}>
               <div className="px-7 pt-6 pb-4 border-b" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Why Accounting Body</p>
+                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Why {name}</p>
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: 'rgba(201,152,42,0.15)', color: '#C9982A', border: '1px solid rgba(201,152,42,0.3)' }}>Not a job board</span>
                 </div>
               </div>
@@ -349,7 +352,7 @@ export default function GlobalPayrollPage() {
               </div>
               <div className="px-7 py-4 flex items-center justify-between"
                 style={{ borderTop: '1px solid rgba(255,255,255,0.08)', background: 'rgba(201,152,42,0.06)' }}>
-                <p className="text-xs text-white/70">Accounting Body manages every placement.</p>
+                <p className="text-xs text-white/70">{name} manages every placement.</p>
                 <a href="/jobs/how-it-works" className="text-xs font-semibold ml-4 hover:opacity-80 transition-opacity" style={{ color: '#C9982A' }}>How it works →</a>
               </div>
             </div>

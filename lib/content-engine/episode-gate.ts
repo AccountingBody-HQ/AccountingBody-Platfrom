@@ -2,15 +2,15 @@
 // podcast app — never facts (D335). Called by runGate; it only adds findings and never throws.
 import { EPISODE_LIMITS as L, EPISODE_SPEAKERS } from './blueprints/podcast-episode'
 import { countWords, isRecord } from './blocks'
-import { DIGIT, DOTTED, LINK, MARKS, SYMBOL, VISUAL_PHRASES } from './script-gate'
+import { DIGIT, DOTTED, LINK, MARKS, SYMBOL, visualIn } from './script-gate'
 import type { CheckId, Severity } from './types'
 import { FAR_OVER, FAR_UNDER } from './word-limits'
 
 type Add = (check: CheckId, severity: Severity, message: string, path?: string) => void
 export interface EpisodeResult { texts: { path: string; text: string }[]; words: number; parts: number; lines: number }
 const FIELDS = ['description', 'tags', 'parts'], PART_FIELDS = ['title', 'lines'], LINE_FIELDS = ['who', 'text']
-/** Words for the reader of a play, not for a listener. */
-const DIRECTION = /[([]\s*(?:laughs?|laughing|pauses?|sighs?|music|smiles?|chuckles?|beat)\b/i
+/** Words for the reader of a play, not for a listener: a bracket that holds little more than such a word. */
+const DIRECTION = /[([]\s*(?:[a-z]+\s+){0,2}(?:laugh(?:s|ing)?|pauses?|sigh(?:s|ing)?|music|smil(?:es?|ing)|chuckl(?:es?|ing)|whisper(?:s|ing)?|beat|softly|quietly|warmly)(?:\s+[a-z]+ly)?\s*[)\]]/i
 const isText = (v: unknown): v is string => typeof v === 'string'
 
 export function checkEpisode(add: Add, part: Record<string, unknown>, title: unknown): EpisodeResult {
@@ -78,6 +78,7 @@ export function checkEpisode(add: Add, part: Record<string, unknown>, title: unk
       if (!isText(line.text)) { if ('text' in line) error('script.scenes', `${lLabel}: must be spoken text.`, `${lPath}.text`); return }
       const text = line.text, at = `${lPath}.text`
       if (text.trim() === '') { error('script.narration', `${lLabel}: is empty.`, at); return }
+      if (!/[a-z]/i.test(text)) { error('script.narration', `${lLabel}: holds no word; leave a pause out, the voices make their own.`, at); return }
       const words = countWords(text)
       result.words += words; result.lines++; counts.push(words)
       if (words > L.lineWords) error('script.narration', `${lLabel}: has ${words} words; one breath has at most ${L.lineWords}.`, at)
@@ -85,8 +86,9 @@ export function checkEpisode(add: Add, part: Record<string, unknown>, title: unk
       if (SYMBOL.test(text)) error('script.narration', `${lLabel}: contains a symbol such as £, % or /; write it as it is spoken.`, at)
       if (MARKS.test(text)) error('script.narration', `${lLabel}: contains an asterisk, < or >.`, at)
       if (DOTTED.test(text)) error('script.narration', `${lLabel}: writes an abbreviation with dots; write it in capitals with no dots (IFRS, EU).`, at)
+      if (LINK.test(text)) error('script.narration', `${lLabel}: contains a web address; say "accounting body dot com".`, at)
       if (DIRECTION.test(text)) error('script.narration', `${lLabel}: holds a stage direction; the voice would read it aloud.`, at)
-      const lower = text.toLowerCase().replace(/[‘’]/g, "'"), visual = VISUAL_PHRASES.find(p => lower.includes(p))
+      const lower = text.toLowerCase().replace(/[‘’]/g, "'"), visual = visualIn(lower)
       if (visual) error('script.audio', `${lLabel}: says "${visual}"; an episode has no picture.`, at)
       if (who) {
         share[who] = (share[who] ?? 0) + words

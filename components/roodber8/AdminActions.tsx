@@ -516,6 +516,8 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
   const [verification, setVerification] = useState<Verification>({ on: item.verified_on ?? null, body: item.verified_body ?? '', evidence: item.verified_evidence ?? '' })
   // The status as last saved from this card, so the badge and the block follow a change at once (VP-2).
   const [status, setStatus] = useState(item.status)
+  // A day read before a change on this card is an old day: after a change the line says "today" until the list is read again.
+  const [touched, setTouched] = useState(false)
   const verifyState = verificationState({ status, verified_on: verification.on }, londonDay())
 
   const msg = item.message ?? ''
@@ -575,7 +577,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
                 {NOT_CONFIRMED_LABEL}
               </span>
             )}
-            <StatusBadge id={item.id} table="firms_applications" currentStatus={item.status ?? 'pending'} onChange={setStatus} unconfirmed={unconfirmed} />
+            <StatusBadge id={item.id} table="firms_applications" currentStatus={item.status ?? 'pending'} onChange={next => { setStatus(next); setTouched(true) }} unconfirmed={unconfirmed} />
             {verifyState !== 'none' && (
               <span className="text-xs font-bold px-2 py-0.5 rounded-lg"
                 style={{ background: VERIFY_BADGE[verifyState].bg, color: VERIFY_BADGE[verifyState].color, border: `1px solid ${VERIFY_BADGE[verifyState].border}` }}>
@@ -593,7 +595,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
             <span>{item.created_at ? new Date(item.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
           </div>
           {status === LEFT_STATUS && (
-            <p className="text-xs mt-1" data-left-line style={{ color: '#94a3b8' }}>{leftLine(item.status === LEFT_STATUS ? item.left_at : null)}</p>
+            <p className="text-xs mt-1" data-left-line style={{ color: '#94a3b8' }}>{leftLine(item.status === LEFT_STATUS && !touched ? item.left_at : null)}</p>
           )}
         </div>
 

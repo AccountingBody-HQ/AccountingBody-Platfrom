@@ -135,7 +135,7 @@ export default function ContributorApplyForm() {
     : linkState === 'confirmed' ? { heading: CONFIRM_WORDS.confirmed.heading, text: CONFIRM_WORDS.confirmed.contributor }
     : linkState === 'already' ? CONFIRM_WORDS.already
     : linkState === 'invalid' ? CONFIRM_WORDS.invalid
-    : linkState === 'linkRetry' ? { heading: 'Please Try Again', text: 'Something went wrong on our side. Please click the link in your email again in a few minutes.' }
+    : linkState === 'linkRetry' ? { heading: 'Please Try Again', text: 'Something went wrong on our side. Please press the button in our email again in a few minutes.' }
     : null
   if (message) {
     return (

@@ -19,12 +19,14 @@ vi.mock('next/link', () => ({
   default: ({ href, children, className }: { href: string; children?: unknown; className?: string }) =>
     createElement('a', { href, className }, children as never),
 }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }) }))
+const at = vi.hoisted(() => ({ slug: 'entity-setup' }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), useParams: () => at, notFound: () => { throw new Error('not found') } }))
 vi.mock('@/components/PersonCheck', () => ({ default: () => null }))
 
 import { ApplyButton } from '@/app/jobs/[slug]/ApplyButton'
 import JobsHubClient from '@/app/jobs/JobsHubClient'
 import JoinPage from '@/app/firms-freelancers/join/page'
+import { EthioTaxViewProvider } from '@/components/EthioTaxViewContext'
 import type { Job } from '@/lib/jobs'
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
@@ -203,4 +205,22 @@ describe('rendered labels', () => {
     expect(html).toContain('>Every application is read by our team. Joining the Accounting Body network is free, and acceptance is not guaranteed.</p>')
     expect(html).not.toContain('The EthioTax Network')
   })
+  // The EthioTax site changes the HTML on its way to the reader, and the page then wakes up in the browser: a word that is the
+  // other site's name in the first render does not match and is drawn twice (React's error 418).
+  it('the join page, global payroll and the job form hold the EthioTax name in their first render on EthioTax, and never the other', async () => {
+    // global payroll draws its icons when it is loaded, with React as the site gives it.
+    vi.stubGlobal('React', await import('react'))
+    const { default: GlobalPayrollPage } = await import('@/app/global-payroll/page'), { default: PayrollServicePage } = await import('@/app/global-payroll/[slug]/page'), { default: PostAJobClient } = await import('@/app/jobs/post-a-job/PostAJobClient')
+    const shown = (page: () => React.ReactNode, isEthioTax: boolean) => renderToStaticMarkup(createElement(EthioTaxViewProvider, { isEthioTax } as never, createElement(page as never)))
+    const join = shown(JoinPage, true), payroll = shown(GlobalPayrollPage, true)
+    expect(join).toContain('The EthioTax Network'); expect(join).not.toContain('Accounting Body'); expect(join).not.toContain('ICAEW')
+    expect(payroll).toContain('EthioTax Global Payroll'); expect(payroll).toContain('Why EthioTax'); expect(payroll).not.toContain('Accounting Body')
+    const own = shown(GlobalPayrollPage, false); expect(own).toContain('>Accounting Body Global Payroll</span>'); expect(own).toContain('You deal with Accounting Body directly.'); expect(own).not.toContain('EthioTax')
+    // The service pages under it take their texts through the same name.
+    for (const slug of ['entity-setup', 'global-payroll-management', 'payroll-compliance', 'multi-country-payroll', 'payroll-advisory', 'eor-support']) {
+      at.slug = slug; expect(shown(PayrollServicePage, true)).toContain('Why EthioTax'); expect(shown(PayrollServicePage, true)).not.toContain('Accounting Body'); expect(shown(PayrollServicePage, false)).toContain('Accounting Body'); expect(shown(PayrollServicePage, false)).not.toContain('EthioTax')
+    }
+    const job = (et: boolean) => renderToStaticMarkup(createElement(PostAJobClient, { isEthioTax: et })); expect([job(true).includes('ICAEW'), job(true).includes('ETICPA'), job(false).includes('ICAEW')]).toEqual([false, true, true])
+  })
+  it('the join form says what financial planning covers', () => { expect(read('app/firms-freelancers/join/page.tsx')).toContain('It does not cover investment, pension, insurance, mortgage or credit advice.') })
 })

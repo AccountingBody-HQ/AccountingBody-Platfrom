@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic'
 
 import { useState, useRef, useEffect } from 'react'
 import { brandName, isEthioTaxBrowser } from '@/lib/brand'
+import { useIsEthioTaxView } from '@/components/EthioTaxViewContext'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { invalidProps, useFocusFirstInvalid, useFocusOnShow, useFormIds } from '@/lib/form-a11y'
 import FormErrorSummary from '@/components/FormErrorSummary'
@@ -82,10 +83,9 @@ export default function JoinNetworkPage() {
   const cityRef = useRef<HTMLDivElement>(null)
   const personCheck = useRef<PersonCheckHandle>(null)
   const [personCheckToken, setPersonCheckToken] = useState('')
-  const isEthioTax = typeof window !== 'undefined' && window.location.hostname.includes('ethiotax.com')
-  // Brand name for the wording (owner decision D248). Set after mount so the
-  // server render and the first client render match (no hydration mismatch).
-  const [isEthioTaxBrand, setIsEthioTaxBrand] = useState(false)
+  // Brand name for the wording (owner decision D248). The layout reads it on the server, so the HTML and the
+  // browser hold the same words (EthioTax's own HTML is changed on its way; a word set later would not match).
+  const isEthioTaxBrand = useIsEthioTaxView()
   // W4-1 (D643): an invitation from a country page (?interest=…&country=…) is
   // named on the form, pre-fills the location and is added to the
   // application text; read after mount, like the brand above.
@@ -94,7 +94,6 @@ export default function JoinNetworkPage() {
   // mount once the browser check says so, so the first HTML never holds it.
   const [showStudentPointer, setShowStudentPointer] = useState(false)
   useEffect(() => {
-    setIsEthioTaxBrand(isEthioTaxBrowser(document.cookie, window.location.hostname))
     setShowStudentPointer(!isEthioTaxBrowser(document.cookie, window.location.hostname))
     // A1-2: contributors and students apply on the contributor form; an older link is sent on to it.
     const params = new URLSearchParams(window.location.search)
@@ -235,7 +234,7 @@ export default function JoinNetworkPage() {
                   : linkState === 'confirmed' ? (payroll ? CONFIRM_WORDS.confirmed.payroll : CONFIRM_WORDS.confirmed.member)
                   : linkState === 'already' ? CONFIRM_WORDS.already.text
                   : linkState === 'invalid' ? CONFIRM_WORDS.invalid.text
-                  : 'Something went wrong on our side. Please click the link in your email again in a few minutes.'}
+                  : 'Something went wrong on our side. Please press the button in our email again in a few minutes.'}
               </p>
               {linkState === 'invalid' && (
                 <a href="/firms-freelancers/join" className="inline-block mt-6 text-sm font-medium text-navy-700 hover:text-gold-600 transition-colors">
@@ -424,12 +423,12 @@ export default function JoinNetworkPage() {
                           <option value="10+ years">10+ years</option>
                         </select>
                       </div>
-                      {(isEthioTax || applicantType === 'independent') && (
+                      {(isEthioTaxBrand || applicantType === 'independent') && (
                         <div>
                           <label htmlFor={ids.id('languages')} className="block text-sm font-semibold text-navy-950 mb-2">Languages Spoken</label>
                           <input id={ids.id('languages')} type="text" value={form.languages} onChange={(e) => setForm({ ...form, languages: e.target.value })}
                             className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
-                            placeholder={isEthioTax ? "e.g. English, Amharic, Afaan Oromoo" : "e.g. English, French, Spanish"} />
+                            placeholder={isEthioTaxBrand ? "e.g. English, Amharic, Afaan Oromoo" : "e.g. English, French, Spanish"} />
                         </div>
                       )}
                     </div>
@@ -467,6 +466,7 @@ export default function JoinNetworkPage() {
                         </label>
                       ))}
                     </div>
+                    <p className="text-xs text-slate-500">Financial planning here means budgets, cash-flow forecasts and business funding plans. It does not cover investment, pension, insurance, mortgage or credit advice.</p>
                   </div>
 
                   {/* EMPLOYMENT QUESTIONS */}

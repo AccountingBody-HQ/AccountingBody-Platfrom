@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useRef } from 'react'
+import { useIsEthioTaxView } from '@/components/EthioTaxViewContext'
+import { brandName } from '@/lib/brand'
 import { notFound, useParams } from 'next/navigation'
 import Link from 'next/link'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
@@ -111,9 +113,18 @@ const allServices = [
   { name: 'Payroll Set-up Support',               slug: 'payroll-advisory' },
 ]
 
+/** The texts above with the name of the site that shows them. */
+const named = <T,>(service: T, name: string): T => {
+  const say = (v: unknown): unknown => (typeof v === 'string' ? v.split('Accounting Body').join(name) : Array.isArray(v) ? v.map(say) : v)
+  return Object.fromEntries(Object.entries(service as object).map(([k, v]) => [k, say(v)])) as T
+}
+
 export default function GlobalPayrollServicePage() {
   const params = useParams<{ slug: string }>()
-  const service = services[params.slug]
+  // The site's name as the server read it (the layout above gives it): the HTML and the browser hold the same words.
+  const name = brandName(useIsEthioTaxView())
+  const found = services[params.slug]
+  const service = found && named(found, name)
   if (!service) notFound()
 
   const [form, setForm] = useState({
@@ -276,7 +287,7 @@ export default function GlobalPayrollServicePage() {
                 <PersonCheck ref={personCheck} onToken={setPersonCheckToken} />
                 <input type="text" value={form._h} onChange={(e) => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-400 text-center">
-                  Delivered by Accounting Body through our own in-country entity, under a signed agreement. No work starts before you have signed it.
+                  Delivered by {name} through our own in-country entity, under a signed agreement. No work starts before you have signed it.
                 </p>
                 <PrivacyNote />
               </form>
@@ -317,7 +328,7 @@ export default function GlobalPayrollServicePage() {
                 style={{ background: 'rgba(0,0,0,0.12)', border: '1px solid rgba(0,0,0,0.15)' }}>
                 <div className="w-1.5 h-1.5 rounded-full" style={{ background: '#0C1A3D' }} />
                 <span className="text-xs font-bold uppercase tracking-widest" style={{ color: '#0C1A3D' }}>
-                  Accounting Body Recruitment
+                  {name} Recruitment
                 </span>
               </div>
               <h2 className="font-display leading-[1.06] mb-4"
@@ -347,7 +358,7 @@ export default function GlobalPayrollServicePage() {
               style={{ background: '#0C1A3D', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}>
               <div className="px-7 pt-6 pb-4 border-b" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Why Accounting Body</p>
+                  <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Why {name}</p>
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: 'rgba(201,152,42,0.15)', color: '#C9982A', border: '1px solid rgba(201,152,42,0.3)' }}>Not a job board</span>
                 </div>
               </div>
@@ -368,7 +379,7 @@ export default function GlobalPayrollServicePage() {
               </div>
               <div className="px-7 py-4 flex items-center justify-between"
                 style={{ borderTop: '1px solid rgba(255,255,255,0.08)', background: 'rgba(201,152,42,0.06)' }}>
-                <p className="text-xs text-white/70">Accounting Body manages every placement.</p>
+                <p className="text-xs text-white/70">{name} manages every placement.</p>
                 <Link href="/jobs/how-it-works" className="text-xs font-semibold ml-4 hover:opacity-80 transition-opacity" style={{ color: '#C9982A' }}>How it works →</Link>
               </div>
             </div>

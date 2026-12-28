@@ -55,6 +55,10 @@ async function read(path: string): Promise<unknown> {
   const res = await ask(path)
   // A private repository that the key cannot see answers 404, as if it were not there.
   if (!res.ok) { reportServerError('admin video line not read', new Error('an unexpected answer'), { area: 'admin', code: String(res.status) }); throw new LineError(res.status === 404 ? WORDING.lineKeyRefused : WORDING.lineNotReached) }
+  return jsonOf(res)
+}
+/** What GitHub answered, read; an answer that is no JSON is reported by a fixed name, never by its words. */
+async function jsonOf(res: Response): Promise<unknown> {
   try { return await res.json() as unknown } catch {
     reportServerError('admin video line not read', new Error('an answer that is no JSON'), { area: 'admin', code: String(res.status) }); throw new LineError(WORDING.lineNotReached)
   }
@@ -117,7 +121,7 @@ export async function handleVideoFile(raw: string, range: string | null): Promis
   if (!key() || !/^[1-9][0-9]{0,15}$/.test(raw)) return answer({ error: WORDING.lineNoFile }, 404)
   const part = partOf(range)
   return guarded(async () => {
-    const about = await ask(`/releases/assets/${raw}`), what = about.ok ? await about.json() as unknown : null
+    const about = await ask(`/releases/assets/${raw}`), what = about.ok ? await jsonOf(about) : null
     const kind = isRecord(what) ? kindOf(text(what.name)) : undefined
     if (!kind) return answer({ error: WORDING.lineNoFile }, 404)
     const file = await ask(`/releases/assets/${raw}`, { accept: 'application/octet-stream', wait: FILE_WAIT_MS, ...(part ? { range: part } : {}) })
@@ -134,11 +138,11 @@ export async function orderVideo(file: { name: string; text: string }): Promise<
   if (!key() || !STEM.test(stem)) return answer({ error: WORDING.lineNotReached }, 400)
   return guarded(async () => {
     if (openOf(await runsOf()) >= MOST_OPEN) return answer({ error: WORDING.lineBusy }, 409)
-    const path = `/contents/video/${stem}/script.json`, before = await ask(path), old = before.ok ? await before.json() as unknown : null
+    const path = `/contents/video/${stem}/script.json`, before = await ask(path), old = before.ok ? await jsonOf(before) : null
     if (!before.ok && before.status !== 404) throw new LineError(WORDING.lineNotReached)
     const script = JSON.stringify({ ...(JSON.parse(file.text) as Row), ordered: new Date().toISOString() }, null, 1)
     const put = await ask(path, { method: 'PUT', silent: WORDING.lineMaybeOrdered, body: JSON.stringify({ message: `video: ${stem}`, branch: 'main', content: Buffer.from(script, 'utf8').toString('base64'), ...(isRecord(old) && text(old.sha) ? { sha: text(old.sha) } : {}) }) })
-    if (!put.ok) { reportServerError('admin video line order refused', new Error('an unexpected answer'), { area: 'admin', code: String(put.status) }); throw new LineError(WORDING.lineNotOrdered) }
+    if (!put.ok) { reportServerError('admin video line order refused', new Error('an unexpected answer'), { area: 'admin', code: String(put.status) }); throw new LineError(put.status >= 500 ? WORDING.lineMaybeOrdered : WORDING.lineNotOrdered) }
     return answer({ ordered: stem })
   })
 }

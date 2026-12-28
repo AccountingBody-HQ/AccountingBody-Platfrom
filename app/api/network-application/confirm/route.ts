@@ -78,14 +78,15 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  let named: 'student' | null = null
+  // The address names the contributor form too, for a body that is no form.
+  let named = namedDoor(req.nextUrl.searchParams.get('door'))
   // 303: the browser fetches the landing page with GET after this POST.
   const go = (to: URL) => NextResponse.redirect(to, 303)
   try {
     // A body that is not a form (or no body) was not sent by the page's button: an invalid link, nothing more.
     const form = await req.formData().catch(() => null)
-    if (!form) return go(new URL(confirmLandingPath(null, 'invalid'), req.url))
-    named = namedDoor(form.get('door'))
+    if (!form) return go(new URL(confirmLandingPath(named, 'invalid'), req.url))
+    named = namedDoor(form.get('door')) ?? named
     const posted = form.get('token')
     const found = await find(req, typeof posted === 'string' ? posted : null, named)
     if (found.state === 'go') return go(found.to)

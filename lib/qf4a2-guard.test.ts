@@ -32,7 +32,7 @@ const ALLOWED: Record<string, number> = {
   'app/jobs/listings/page.tsx': 3,
   'app/jobs/listings/structured-data.tsx': 1,
   'app/jobs/listings/urlState.ts': 1,
-  'app/jobs/post-a-job/PostAJobClient.tsx': 1,
+  'app/jobs/post-a-job/PostAJobClient.tsx': 2, // the list, and the entry EthioTax leaves out
   'app/jobs/post-a-job/page.tsx': 1,
   'app/get-help/page.tsx': 1,
   // AB Press (locked, CLAUDE.md §6).
