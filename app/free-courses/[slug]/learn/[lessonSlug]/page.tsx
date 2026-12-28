@@ -16,6 +16,11 @@ import { brandName } from '@/lib/brand'
 import StructuredData from '@/components/StructuredData'
 import { lessonSchema } from '@/lib/structured-data'
 import { courseTitleFor, movedLessonSlug } from '@/lib/course-display'
+import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
+import { getPlannedCourse, getPlannedLesson } from '@/lib/course-planned'
+import { timeWords } from '@/lib/course-planned-html'
+import { PLANNED_WORDING } from '@/lib/course-planned-wording'
+import { PlannedLessonBody, PlannedTests } from '@/components/course/PlannedLesson'
 
 export async function generateStaticParams() {
   const courses = await getPublishedCourses()
@@ -71,6 +76,13 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
   }
   const { course, lesson, prevLesson, nextLesson } = data
   const courseTitle = courseTitleFor(course.title, isEthioTax)
+
+  // A planned course (the course system): its lesson is one item of its own, shown whole with its sources, not a study note with an address.
+  const isPlanned = course.kind === COURSE_KIND_PLANNED
+  const [plannedCourse, plannedFacts] = isPlanned
+    ? await Promise.all([getPlannedCourse(slug), getPlannedLesson(lesson.articles[0]?.id ?? '')])
+    : [null, null]
+  const testsHere = plannedCourse?.items.filter(i => i.after === lessonSlug) ?? []
 
   const allLessons: string[] = []
   for (const ch of course.chapters ?? []) {
@@ -213,7 +225,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
                   {chapterTitle}
                 </span>
                 <span className="text-[0.65rem] font-semibold" style={{ color: '#475569' }}>
-                  Lesson {currentIdx + 1} of {totalLessons}
+                  Lesson {currentIdx + 1} of {totalLessons}{plannedFacts?.minutes ? ` · ${PLANNED_WORDING.time(timeWords(plannedFacts.minutes))}` : ''}
                 </span>
               </div>
               <h1
@@ -233,8 +245,12 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
             {/* Video: no player until the consent-gated one (MV-2, COURSES-VIDEO-PODCASTS.md §4) — a plain
                 YouTube frame would load before consent (W3-5, D570). No lesson has a video today. */}
 
+            {/* A planned course's lesson, and the tests that follow it */}
+            {plannedFacts && <PlannedLessonBody content={lesson.articles[0]?.content ?? ''} facts={plannedFacts} />}
+            {plannedCourse && <PlannedTests courseSlug={course.slug} items={testsHere} title={PLANNED_WORDING.testOffer} />}
+
             {/* Study Notes */}
-            {lesson.articles?.length > 0 && (
+            {!isPlanned && lesson.articles?.length > 0 && (
               <div className="mb-10">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: brand }}>
@@ -437,9 +453,9 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
               <svg className="w-3.5 h-3.5 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
-              <p className="text-xs text-slate-500">
+              {isPlanned ? <p className="text-xs text-slate-600">{PLANNED_WORDING.made}</p> : <p className="text-xs text-slate-500">
                 Developed by <strong className="text-slate-500">{`${brandName(isEthioTax)} Editorial Team`}</strong> · Written and reviewed by qualified accountants · Always free
-              </p>
+              </p>}
             </div>
 
           </div>

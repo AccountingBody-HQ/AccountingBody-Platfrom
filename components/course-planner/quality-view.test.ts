@@ -57,9 +57,17 @@ describe('the stage\'s state as the server gave it', () => {
     const odd = qualityOf({ version: 1, lessons: [{ key: 'l1', state: 'passed', counts: 'many' }, 7], review: { state: 'made', lowest: -1 }, making: { job: '' }, spent: 'yes', ready: 'yes', signoff: { id: '', signer: 'X', current: true }, estimates: 'none', summary: null }) as QualityView
     expect(odd).toEqual({
       lessons: [{ key: 'l1', title: '', state: 'missing', day: '', counts: null, cost: '', why: '' }], items: [], review: { state: 'missing', day: '', lowest: 0, cost: '', why: '' }, making: null, spent: false, limit: 0, used: 0, unread: 0, costMissing: false, stale: false, staleCost: '',
-      ready: false, state: '', summary: { notSupported: 0, noSource: 0, calculationWrong: 0, missed: 0, aside: 0, lowestScore: 0, uncited: 0 }, signoff: null,
+      ready: false, state: '', summary: { notSupported: 0, noSource: 0, calculationWrong: 0, missed: 0, aside: 0, lowestScore: 0, uncited: 0 }, signoff: null, live: { on: false, address: '' },
     })
     expect(qualityOf({ ...STATE, signoff: { ...STATE.signoff, current: 'yes' } })?.signoff?.current).toBe(false)
+  })
+
+  // Stage 7 (release B5)
+  it('a live course is said only on the clear word of the server, and its link leads to the free courses only', () => {
+    const live = (v: unknown) => qualityOf({ ...STATE, live: v })?.live
+    expect(live({ on: true, address: '/free-courses/working-capital' })).toEqual({ on: true, address: '/free-courses/working-capital' })
+    for (const address of ['https://example.org', '//example.org', '/free-courses/../x', '/free-courses/', 7]) expect(live({ on: 'yes', address })).toEqual({ on: false, address: '' })
+    expect([qualityBodies.publish('c1', 'st'), qualityBodies.unpublish('c1')]).toEqual([{ courseId: 'c1', action: 'publish', state: 'st' }, { courseId: 'c1', action: 'unpublish' }])
   })
 
   it('names what a check speaks of', () => {
@@ -204,6 +212,20 @@ describe('the screen itself', () => {
   })
 
   // NZZZZZZZO (B): "Continue" and "Show the prompt" emptied the box a pasted answer stood in, in stages 4, 5 and 6.
+  // Stage 7 (release B5): both acts ask first and answer in their own part; a live course has nothing else to press.
+  it('publishes only a signed course as it stands, after a question, and stands still while it is live', () => {
+    expect(STAGE).toContain('view.ready && view.signoff?.current ? (')
+    expect(STAGE).toContain("onClick={e => askAct(() => void change(qualityBodies.publish(courseId, view.state), W.published, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.publishAsk, go: W.publish, stay: W.notYet, after: 'cq-publish' }, PUBLISH)}")
+    expect(STAGE).toContain("onClick={e => askAct(() => void change(qualityBodies.unpublish(courseId), W.unpublished, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.unpublishAsk, go: W.unpublish, stay: W.keepIt, danger: true, after: 'cq-publish' }, PUBLISH)}")
+    expect(STAGE).toContain('const off = locked || busy !== null || live')
+    expect(STAGE).toContain('disabled={locked || busy !== null} aria-label={W.readOf(s.title)}')
+    expect(STAGE).toContain('{message && message.at !== PUBLISH && said(message)}')
+    expect(STAGE).toContain('{message?.at === PUBLISH && said(message)}')
+    expect(STAGE).toContain('forget([PLACE, PUBLISH])')
+    expect(W.publishHelp).toContain('the name of that person is not shown')
+    expect(W.publishHelp).toContain('written with AI, checked against its sources and signed off by a person')
+  })
+
   it('a pasted answer is never lost without a question, in any of the three stages', () => {
     for (const [file, act] of [['LessonsStage.tsx', 'write(false)'], ['AssessmentsStage.tsx', 'make(null)'], ['QualityStage.tsx', 'run(null)']]) {
       const text = readFileSync(join(process.cwd(), 'components/course-planner', file), 'utf8')
@@ -211,7 +233,7 @@ describe('the screen itself', () => {
       expect([file, text.includes("setOutside(o => ({ job, prompt, answer: o?.job === job ? o.answer : '' }))")]).toEqual([file, true])
       // NZZZZZZZQ (D): cancelling names the paste that goes with it, no other act empties the box, and a dead box says so.
       expect([file, text.includes("Ask + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`)")]).toEqual([file, true])
-      expect([file, text.includes('ends = false) => {'), text.includes('if (ends) setOutside(null)'), text.split('ancelled, true), e.currentTarget').length - 1]).toEqual([file, true, true, 1])
+      expect([file, /ends = false(, at\?: 'publish')?\) => \{/.test(text), text.includes('if (ends) setOutside(null)'), text.split('ancelled, true), e.currentTarget').length - 1]).toEqual([file, true, true, 1])
       expect([file, text.includes('const dead = outside !== null && view !== null && busy === null && making?.job !== outside.job'), text.includes('.pasteDead}</p>}'), text.includes('.pasteClose}</button>')]).toEqual([file, true, true, true])
       // (H): a read that failed takes nothing off the page, and a first one can be tried again.
       expect([file, text.includes('    if (found) setView(found)\n'), text.includes('    setView(found)\n    '), text.includes('{PW.loadAgain}</button>')]).toEqual([file, true, false, true])

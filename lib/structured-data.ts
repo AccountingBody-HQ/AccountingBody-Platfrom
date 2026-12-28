@@ -78,12 +78,15 @@ export function courseSchema({
   url,
   level,
   isEthioTax,
+  planned,
 }: {
   name:         string
   description?: string
   url:          string
   level?:       string
   isEthioTax:   boolean
+  /** A planned course: what its page says of its time (PT1H30M), its outcomes and what is needed first. */
+  planned?:     { time: string; teaches: readonly string[]; needs: readonly string[] }
 }) {
   return {
     '@context':  CONTEXT,
@@ -93,6 +96,12 @@ export function courseSchema({
     url,
     ...(level ? { educationalLevel: level } : {}),
     isAccessibleForFree: true,
+    ...(planned ? {
+      ...(planned.teaches.length ? { teaches: planned.teaches } : {}),
+      ...(planned.needs.length ? { coursePrerequisites: planned.needs } : {}),
+      offers: { '@type': 'Offer', category: 'Free', price: 0, priceCurrency: 'GBP' },
+      ...(planned.time ? { hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'Online', courseWorkload: planned.time } } : {}),
+    } : {}),
     provider:    organisation(isEthioTax),
   }
 }

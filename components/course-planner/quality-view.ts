@@ -26,6 +26,8 @@ export interface QualityView {
   state: string
   summary: { notSupported: number; noSource: number; calculationWrong: number; missed: number; aside: number; lowestScore: number; uncited: number }
   signoff: { id: string; signer: string; day: string; current: boolean } | null
+  /** Stage 7: whether visitors can read the course, and where. */
+  live: { on: boolean; address: string }
 }
 export interface ClaimLine { at: string; text: string; verdict: string; sources: string[]; note: string; /** The check's own word, when the platform read it as another. */ said: string }
 export interface AreaLine { area: string; score: number; findings: { where: string[]; problem: string; suggestion: string }[]; /** Findings over the limit, not kept. */ more: number }
@@ -54,6 +56,8 @@ export const qualityBodies = {
   answer: (courseId: string, job: string, answer: string) => ({ courseId, action: 'answer', job, text: answer }),
   cancel: (courseId: string, job: string) => ({ courseId, action: 'cancel', job }),
   sign: (courseId: string, state: string, name: string) => ({ courseId, action: 'sign', state, name }),
+  publish: (courseId: string, state: string) => ({ courseId, action: 'publish', state }),
+  unpublish: (courseId: string) => ({ courseId, action: 'unpublish' }),
   withdraw: (courseId: string, signoff: string) => ({ courseId, action: 'withdraw', signoff }),
 }
 
@@ -79,6 +83,7 @@ export function qualityOf(body: unknown): QualityView | null {
     ready: body.ready === true, state: text(body.state),
     summary: { notSupported: whole(summary.notSupported), noSource: whole(summary.noSource), calculationWrong: whole(summary.calculationWrong), missed: whole(summary.missed), aside: whole(summary.aside), lowestScore: whole(summary.lowestScore), uncited: whole(summary.uncited) },
     signoff: s ? { id: text(s.id), signer: text(s.signer), day: day(s.at), current: s.current === true } : null,
+    live: { on: isRecord(body.live) && body.live.on === true, address: isRecord(body.live) && /^\/free-courses\/[a-z0-9-]+$/.test(text(body.live.address)) ? text(body.live.address) : '' },
   }
 }
 

@@ -18,6 +18,7 @@ import { LEVEL_OPTIONS } from '@/lib/content-studio/wording'
 import { readItems, type DesignItem } from '@/lib/course-assessments/brief'
 import { exhibitText } from '@/lib/course-assessments/http'
 import { readDesign, type ApprovedDesign } from '@/lib/course-lessons/brief'
+import { refreshCourseCaches } from '@/lib/course-cache'
 import { answered, counted, cutOff, refusedPaste, rejected, unanswered, uncounted, unpaid } from '@/lib/course-lessons/making'
 import { makingStore } from '@/lib/course-making'
 import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
@@ -257,6 +258,9 @@ function summaryOf(c: Course): Row {
 }
 const isReady = (c: Course): boolean => c.state.length > 0 && c.state.every(s => s.state === 'fresh' || s.state === 'uncited' || s.state === 'made')
 
+/** Published: visitors read it, and nothing of it changes until it is taken back (migration 0067). */
+const isLive = (c: Course): boolean => c.planned.course.status === 'published'
+
 export async function handleQuality(req: NextRequest): Promise<NextResponse> {
   return guarded(req, async () => {
     if (req.method === 'GET') {
@@ -314,6 +318,7 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
         stale: running !== null && !current,
         staleCost: running !== null && !current ? formatUsd(running.cost / 1000000) : '',
         ready: isReady(c), state: c.whole, summary: summaryOf(c), signoff: await signoffOf(courseId, c.whole),
+        live: { on: isLive(c), address: `/free-courses/${str(c.planned.course.slug)}` },
       })
     }
     if (req.method !== 'POST') throw bad()
@@ -326,7 +331,24 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
       await call('course_sign_withdraw', { p_course: courseId, p_signoff: courseIdOf(body.signoff) }, 'take a sign-off back', W.withdrawRefused)
       return reply({ success: true })
     }
+    // Taking a course back needs nothing of it but that it is live, so it works whatever else cannot be read.
+    if (action === 'unpublish') {
+      onlyFields(body, ['courseId', 'action'])
+      await call('course_unpublish', { p_course: courseId }, 'take a course back', W.unpublishRefused)
+      refreshCourseCaches()
+      return reply({ success: true })
+    }
     const c = await readCourse(courseId)
+    if (action === 'publish') {
+      onlyFields(body, ['courseId', 'action', 'state'])
+      const signed = await signoffOf(courseId, c.whole)
+      if (typeof body.state !== 'string' || body.state !== c.whole || isLive(c) || !isReady(c) || !signed?.current) throw new Refusal(409, W.publishRefused)
+      await call('course_publish', { p_course: courseId, p_version: c.design.version, p_state: body.state }, 'publish a course', W.publishRefused)
+      refreshCourseCaches()
+      return reply({ success: true }, 201)
+    }
+    // A live course stands still: a check of it could not lead to a change, and would be paid for.
+    if (isLive(c) && (action === 'sign' || action === 'start' || action === 'answer' || action === 'step')) throw new Refusal(409, W.liveStands)
     if (action === 'sign') {
       onlyFields(body, ['courseId', 'action', 'state', 'name'])
       const name = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : ''
