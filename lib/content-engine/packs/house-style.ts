@@ -1,6 +1,7 @@
 // House style: the platform's writing rules, ported from the existing content
-// generator. Only format instructions (markdown) and body-naming lines were
-// changed; the body-name rule itself lives in body-names.ts.
+// generator. Changed since: format instructions (markdown), body-naming lines (the
+// rule itself lives in body-names.ts) and, since 28 December 2026, the line that no
+// text says how it was written.
 import type { Difficulty } from '../types'
 
 export const VOICE = `AUDIENCE: Accounting and finance students at every level of professional study. Qualified accountants, management accountants, auditors, tax professionals, financial controllers, CFOs, and business owners worldwide. The platform serves both learners and practitioners — content must be valuable to both.
@@ -106,20 +107,8 @@ export const FORBIDDEN_PHRASE_LIST: readonly string[] = (() => {
   return phrases
 })()
 
-const AI_NAME = '(?:AI|A\\.I\\.|artificial intelligence|(?:large )?language model|ChatGPT|Claude|Gemini)'
-const MAKING = '(?:written|made|produced|created|generated|drafted|prepared|composed|narrated|voiced|checked|reviewed)'
-const OWN = '(?:courses?|lessons?|notes?|articles?|guides?|pages?|sites?|website|platform|videos?|scripts?|posts?|sets?|questions?|answers?|explanations?|content|texts?|materials?|summar(?:y|ies)|episodes?|podcasts?)'
-const MADE_WITH_AI: readonly RegExp[] = [
-  // "This lesson was written with (the help of) AI"
-  new RegExp(`\\b(?:this|these|our|all)\\s+(?:\\w+\\s+){0,2}${OWN}\\b[^.!?]{0,30}\\b(?:is|are|was|were|been)\\s+(?:\\w+\\s+){0,2}${MAKING}\\b[^.!?]{0,20}\\b(?:with|by|using|through)\\b[^.!?]{0,20}\\b${AI_NAME}(?![\\w])`, 'i'),
-  // "Made with AI." as a sentence of its own
-  new RegExp(`(?:^|[.!?(\\n]\\s*)${MAKING}\\s+(?:with|by|using)\\s+(?:the\\s+help\\s+of\\s+)?(?:an?\\s+)?${AI_NAME}\\s*(?:[.!?,;)]|$)`, 'i'),
-  // "this is an AI-generated course"
-  new RegExp(`\\b(?:this|these|our)\\s+(?:(?:is|are)\\s+)?(?:an?\\s+)?AI[- ](?:generated|written|made|assisted|produced|created)\\b`, 'i'),
-  /\bas an? (?:AI|artificial intelligence|language)(?: language)?(?: model| assistant)?,? I\b/i,
-]
-/** Whether a text says of ITSELF that AI made it or helped with it (the owner, 28 Dec 2026: never, anywhere). A text about AI in the world is no such text. */
-export function saysMadeWithAi(text: string): boolean { return MADE_WITH_AI.some(p => p.test(text)) }
+// The rule stands in made-with-ai.ts beside this file, for the code outside the engine too.
+export { saysMadeWithAi } from './made-with-ai'
 
 export const INSIGHT_DENSITY = `INSIGHT DENSITY RULES — THE PROFESSIONAL READER TEST:
 Every paragraph must pass this test: would a qualified accountant, finance professional, or serious accounting student read this paragraph and think "I learned something I did not already know, or I now understand something I was previously unclear on"?

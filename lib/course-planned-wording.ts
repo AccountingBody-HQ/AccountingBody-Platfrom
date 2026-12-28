@@ -1,6 +1,6 @@
 // What a planned course says about itself to its visitors (release B5). Each sentence was read against the legal
-// rules, and against what is done for EVERY planned course (MW6): it promises no qualification, names no professional body, says how the course was made, and that it is
-// education and not advice.
+// rules, and against what is done for EVERY planned course (MW6): it promises no qualification, names no professional body, never says how the
+// course was written (the owner, 28 December 2026), and says what was checked and that it is education and not advice.
 export const PLANNED_WORDING = {
   outcomesTitle: 'What you will be able to do',
   audienceTitle: 'Who it is for',

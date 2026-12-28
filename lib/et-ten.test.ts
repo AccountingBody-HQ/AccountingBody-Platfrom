@@ -91,7 +91,7 @@ const CALC_HERO = '24 free instant calculators for accounting and finance studen
 const CALC_NOTE = 'These calculators use standard accounting formulas and are suitable for professional accounting exam preparation. For professional decisions always consult a qualified accountant.'
 const COOKIE_INTRO = 'Cookies are small text files stored on your device. This policy explains every cookie Accounting Body uses and how to control your preferences.'
 const COOKIE_PURPOSE = 'Identifies which platform (Accounting Body or EthioTax) the visitor is using. No personal data stored.'
-const FC_TRUST = 'Every lesson is written or reviewed by ACCA, CIMA, or ICAEW members — not generic content writers.'
+const FC_ORDER = 'Each course is divided into chapters and lessons, in an order that builds on what came before.'
 const LISTINGS_LD = 'Find accounting and finance jobs globally. Roles for ACCA, CIMA, ICAEW, CPA and AAT qualified professionals.'
 
 async function renderCalculators(et: boolean) {
@@ -129,7 +129,7 @@ describe('G2 class-(b) sites render the proxy string on the EthioTax view only',
   })
   it('/free-courses: the trust point goes through the wording source', () => {
     const s = read('app/free-courses/page.tsx')
-    expect(s).toContain(FC_TRUST)
+    expect(s).toContain(FC_ORDER)
     expect(s).toContain('<p className="text-xs text-slate-500 leading-relaxed">{brandText(isEthioTax, w.body)}</p>')
     expect(s.split('{w.body}').length - 1).toBe(0)
   })

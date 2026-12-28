@@ -31,7 +31,7 @@ const LEVEL_BADGE: Record<string, string> = {
 }
 
 const WHY_FREE = [
-  { title: 'Written by qualified accountants', body: 'Every lesson is written or reviewed by ACCA, CIMA, or ICAEW members — not generic content writers.' },
+  { title: 'One step at a time',                body: 'Each course is divided into chapters and lessons, in an order that builds on what came before.' },
   { title: 'Practise as you learn',             body: 'Test yourself on any topic in our free bank of exam-standard practice questions.' },
   { title: 'No registration required',          body: 'Start any course right now. Your progress is saved on this device. No account needed.' },
   { title: 'Free forever',                      body: 'Every course and lesson is free. No paywall, no credit card.' },
@@ -71,7 +71,7 @@ export default async function FreeCoursesPage({ searchParams }: { searchParams: 
         eyebrow="Free Courses"
         title="Free accounting courses."
         accent="No signup. No paywall."
-        intro="Structured online courses for accounting and finance students. Written by qualified accountants. Always free."
+        intro="Structured online courses for accounting and finance students. Chapters and lessons in a clear order. Always free."
       >
         <div className="flex flex-wrap items-center gap-3">
           <a href="/free-courses"

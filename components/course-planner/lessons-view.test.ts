@@ -273,8 +273,12 @@ describe('MW9: the note of a lesson is never lost unseen', () => {
     expect(text.split("setNote('')").length - 1).toBe(3)
     expect(text).toContain("if (carried) setNote('')")
     expect(text).toContain("if (view?.making?.note) setNote('')")
-    // After a reload the box is filled again from the making itself, so that a making that stops leaves its note in sight.
+    // After a reload, "Continue" fills the box again from the making itself, so that a making that stops leaves its note in sight.
     expect(text).toContain("if (now.making?.note) { setNote(now.making.note); note = '' }")
+  })
+  it('MW10: a cancelled lesson gives its note back, when the cancel went through; an ID typed since then stays', () => {
+    const from = text.indexOf('if (got && got.ok) {\n      setProblems([]); setWarnings([]); if (ends) setOutside(null)'), back = text.indexOf("if (ends && view?.making?.note) { const note = view.making.note; setNote(id => (id.trim() === '' ? note : id)) }")
+    expect([from > 0, back > from, back < text.indexOf('} else if (got) fail(lessonErrorOf(got.body))', from)]).toEqual([true, true, true])
   })
   it('the box is named by the label that is seen, and the note in use is said where changes are read out', () => {
     expect(text).not.toContain('aria-label={W.noteLabel}')

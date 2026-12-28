@@ -264,5 +264,5 @@ describe('the screen itself', () => {
 
 it('MW9: the signer confirms what the public page says of him: that he read the course, not only its checks', () => {
   expect(W.signAsk('A Person')).toBe('Sign this course off as A Person? You confirm that you have read the course and its checks, and that you answer for it.')
-  expect(W.signHelp).toMatch(/^The person who signs has read the course and its checks, and answers for it\. The public page of the course says so\. /)
+  expect(W.signHelp).toMatch(/^The person who signs has read the course and its checks, and answers for it\. The public page of the course says that a person read it and signed it off, and names nobody\. /)
 })
