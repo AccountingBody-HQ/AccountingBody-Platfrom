@@ -552,7 +552,7 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
           }
         } else if (covered.indexOf(s.id) < 0 && (payload === 'script' || payload === 'episode')) {
           // A spoken lesson or episode may leave a part of a long note out (MV-1): shown, not refused.
-          r.warn('coverage.source', `Source section ${s.id} ("${s.heading.slice(0, 60)}") is not covered in the lesson.`, 'sourceSectionsCovered')
+          r.warn('coverage.source', `Source section ${s.id} ("${s.heading.slice(0, 60)}") is not covered in the ${payload === 'episode' ? 'episode' : 'lesson'}.`, 'sourceSectionsCovered')
         } else if (covered.indexOf(s.id) < 0) {
           r.error('coverage.source', `Source section ${s.id} ("${s.heading.slice(0, 60)}") is not covered.`, 'sourceSectionsCovered')
         }

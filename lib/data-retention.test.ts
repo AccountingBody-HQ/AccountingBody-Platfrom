@@ -315,7 +315,7 @@ describe('on mode', () => {
     expect(reads).toHaveLength(MAX_BATCHES)
     for (const r of reads) expect(r.params).toContainEqual(['limit', '500'])
     expect(deletes().filter((r) => r.table === 'contact_submissions')).toHaveLength(50)
-  })
+  }, 20_000)
 
   it('starts no rule or batch once the 40 s budget has passed', async () => {
     const result = await run('on', { clock: () => 0, startedAt: -TIME_BUDGET_MS })

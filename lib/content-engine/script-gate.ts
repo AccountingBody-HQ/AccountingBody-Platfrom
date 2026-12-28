@@ -30,6 +30,8 @@ export const DOTTED = /\b(?:[A-Za-z]\.){2,}/
 export const LINK = /https?:\/\/|www\./i
 /** Lines that only make sense with a picture; the same audio is a podcast episode. */
 export const VISUAL_PHRASES = ['as you can see', 'on screen', 'on the screen', 'shown here', 'this slide', 'in this video']
+/** The first of them that a spoken line says, in whole words ("on screening" is none). The line comes in small letters. */
+export const visualIn = (lower: string): string | undefined => VISUAL_PHRASES.find(p => new RegExp(`\\b${p}\\b`).test(lower))
 
 function isText(value: unknown): value is string {
   return typeof value === 'string'
@@ -231,7 +233,7 @@ export function checkScript(add: Add, part: Record<string, unknown>, compiled: C
       const label4 = shown && isText(shown.text) && countWords(shown.text) >= 4 ? shown.text.trim().toLowerCase().replace(/[.!?]+$/, '') : ''
       if (label4 && line.toLowerCase().includes(label4)) warn('script.narration', `${lLabel}: reads its element's text word for word; say a full sentence around it instead.`, lPath)
       const lower = line.toLowerCase().replace(/[‘’]/g, "'")
-      const visual = VISUAL_PHRASES.find(p => lower.indexOf(p) >= 0)
+      const visual = visualIn(lower)
       if (visual) warn('script.audio', `${lLabel}: says "${visual}"; the lesson is also heard with no picture.`, lPath)
       result.texts.push({ path: lPath, text: line })
     })

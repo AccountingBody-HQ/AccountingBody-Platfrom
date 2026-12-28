@@ -89,7 +89,7 @@ export default function VideoLine({ apiBase, state }: { apiBase: string; state: 
       <div aria-live="polite">
         {error && <p className="rounded-xl p-3 mb-3 text-xs" style={C.danger}>{error}</p>}
         {line.open > 0 && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineOpen(line.open)}</p>}
-        {line.lost && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineLost}</p>}
+        {line.lost && line.open === 0 && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineLost}</p>}
         {!error && line.videos.length === 0 && line.open === 0 && <p className="text-xs" style={C.muted}>{WORDING.lineNone}</p>}
       </div>
       {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={`${v.name} ${v.on}`} apiBase={apiBase} video={v} />)}</ul>}

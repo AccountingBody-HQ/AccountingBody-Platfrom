@@ -297,7 +297,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
       // GitHub lists a new run a few seconds after the order.
       window.setTimeout(() => void made.look(), 6000)
     } catch {
-      setOrderError(WORDING.lineNotReached)
+      setOrderError(WORDING.lineMaybeOrdered)
     } finally {
       setBusy(null)
     }

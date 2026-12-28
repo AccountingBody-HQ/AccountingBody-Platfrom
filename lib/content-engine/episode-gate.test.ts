@@ -35,10 +35,12 @@ describe('a podcast episode', () => {
   })
   it.each([
     ['It costs £2,317.', ['contains a digit', 'contains a symbol']], ['The U.S.A. pays.', ['writes an abbreviation with dots']], ['This is **bold** talk.', ['contains an asterisk']], ['Yes. (laughs) Of course.', ['holds a stage direction']], ['   ', ['is empty']],
-    ['As you can see, it is a cost.', ['says "as you can see"; an episode has no picture']], [Array(33).fill('word').join(' '), ['has 33 words; one breath has at most 32']],
+    ['(she laughs) Of course.', ['holds a stage direction']], ['Well. (softly)', ['holds a stage direction']], ['…', ['holds no word']], ['It stands at www.example.org today.', ['contains a web address']],
+    ['Look at what is on screen now.', ['says "on screen"']], ['As you can see, it is a cost.', ['says "as you can see"; an episode has no picture']], [Array(33).fill('word').join(' '), ['has 33 words; one breath has at most 32']],
   ])('refuses what a voice cannot say well: %s', (text, says) => {
     const { errors } = checks(line(text)); expect(errors).toHaveLength(says.length); says.forEach((s, i) => { expect(errors[i]).toContain(s) })
   })
+  it.each(['The bank decides on screening each customer.', 'The rights (music rights, for example) are an asset.', 'We beat the deadline (by two days).'])('takes a true line that only looks like one: %s', text => { expect(checks(line(text)).errors).toEqual([]) })
   it('is a conversation: both speak, and neither gives a speech', () => {
     expect(checks(o => { for (const p of o.episode.parts) for (const l of p.lines) l.who = 'guest' }).errors).toEqual(['script.scenes: The host never speaks; an episode is a conversation of two.'])
     const long = checks(o => { for (const l of o.episode.parts[2].lines) l.who = 'guest'; for (const l of o.episode.parts[3].lines) l.who = 'guest' })

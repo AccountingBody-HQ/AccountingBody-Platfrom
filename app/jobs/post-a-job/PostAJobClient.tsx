@@ -7,6 +7,8 @@ import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 
 type ApplyMethod = 'platform' | 'external' | 'email'
 
+// EthioTax names ETICPA where Accounting Body names ICAEW, so its list leaves the ICAEW entry out (it would say ETICPA twice).
+const qualificationsFor = (isEthioTax: boolean) => QUALIFICATIONS.filter(q => !isEthioTax || q !== 'ICAEW')
 const QUALIFICATIONS = ['ACCA', 'CIMA', 'ICAEW', 'AAT', 'CPA', 'ETICPA', 'ATT', 'None required']
 
 const EMPLOYMENT_TYPES: { value: string; label: string }[] = [
@@ -331,7 +333,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                 </Field>
                 <Field label="Qualifications required" group="group">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {QUALIFICATIONS.map(q => (
+                    {qualificationsFor(isEthioTax).map(q => (
                       <label key={q} className="flex items-center gap-2 min-h-[44px] text-sm text-slate-600 px-3 py-2 rounded-lg border border-slate-200 cursor-pointer"
                         style={form.qualifications.includes(q) ? { borderColor: gold, background: '#fdf8ee' } : undefined}>
                         <input type="checkbox" checked={form.qualifications.includes(q)} onChange={() => toggleQualification(q)} className="accent-gold-500 shrink-0" />

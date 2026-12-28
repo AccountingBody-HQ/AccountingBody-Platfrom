@@ -53,10 +53,10 @@ const IntroductionConsent = forwardRef<HTMLParagraphElement, Props>(function Int
   // The sentence is for a form sent without both boxes; once both are ticked it has done its work.
   const showMissing = missing && !(read && share)
   return (
-    <div role="group" aria-labelledby={`${id}-heading`} aria-describedby={showMissing ? `${id}-missing` : undefined} data-consent-notice=""
+    <div role="group" aria-labelledby={`${id}-heading`} aria-describedby={showMissing ? `${id}-points ${id}-missing` : `${id}-points`} data-consent-notice=""
       className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-left">
       <p id={`${id}-heading`} className={`mb-3 text-sm font-semibold ${strong}`}>{CONSENT_HEADING}</p>
-      <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600">
+      <ol id={`${id}-points`} className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600">
         {CONSENT_POINTS.map((point, i) => (
           <li key={i}>{i === 0 ? <FirstPoint text={point} isEthioTax={isEthioTax} /> : named(point, isEthioTax)}</li>
         ))}

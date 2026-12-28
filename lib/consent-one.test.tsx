@@ -131,13 +131,14 @@ describe('what a reader sees', () => {
     const html = render(false, true)
     expect(html).toContain(CONSENT_MISSING_TEXT)
     expect(html).toMatch(/<p id="[^"]+-missing" tabindex="-1" role="alert"/)
-    expect(html).toMatch(/<div role="group"[^>]* aria-describedby="[^"]+-missing"/)
+    expect(html).toMatch(/<div role="group"[^>]* aria-describedby="[^" ]+-points [^"]+-missing"/)
   })
 
   it('the sentence goes as soon as both boxes are ticked', () => {
     const html = render(false, true, true)
     expect(html).not.toContain(CONSENT_MISSING_TEXT)
-    expect(html).not.toContain('aria-describedby')
+    // The five points describe the group for a screen reader; the sentence joins them only while it stands.
+    expect(html).toMatch(/aria-describedby="[^" ]+-points"/); expect(html).toMatch(/<ol id="[^"]+-points"/)
     expect(html.split(' checked=""')).toHaveLength(3)
   })
 })
