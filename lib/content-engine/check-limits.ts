@@ -5,12 +5,12 @@ export const CHECK_LIMITS = {
   /** A lesson's whole text given to a check, in characters. */
   lessonChars: 60000,
   sections: 12,
+  /** The numbered sentences of one lesson. */
+  sentences: 900,
   sources: 50,
   passageChars: 4000,
-  statements: 200,
-  statementChars: 400,
-  /** A statement is a sentence, or the start of one: never a word or two lifted out of it. */
-  statementWords: 3,
+  /** The sentences one answer lists. */
+  statements: 250,
   noteChars: 400,
   /** The academic review: what it is given, and what it may say. */
   lessons: 60,
@@ -18,8 +18,12 @@ export const CHECK_LIMITS = {
   courseChars: 900000,
   items: 12,
   itemQuestions: 20,
-  questionChars: 2000,
+  questionChars: 6000,
   outcomes: 12,
+  /** The course's title and any other title. */
+  titleChars: 300,
+  /** Who the course is for, and one outcome. */
+  lineChars: 2000,
   areaFindings: 5,
   /** The places one finding may name (a repeat is between two lessons). */
   findingPlaces: 3,

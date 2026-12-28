@@ -11,9 +11,10 @@ import { CLAIMS_OUTPUT, CLAIMS_RULES } from './packs/claims'
 import type { KeptSource } from './types'
 
 export { CHECK_LIMITS } from './check-limits'
-/** 1.1.0 (FINDINGS NZZZZZZZJ): the verdicts by what the lesson does; the review reads the lessons' own text. */
-export const CLAIMS_CHECK_VERSION = '1.1.0'
-export const ACADEMIC_REVIEW_VERSION = '1.1.0'
+/** 2.0.0 (FINDINGS NZZZZZZZK, D1161): the platform numbers the lesson's sentences and the check answers by number. */
+export const CLAIMS_CHECK_VERSION = '2.0.0'
+/** 1.2.0 (FINDINGS NZZZZZZZK): the questions come with their answers; what the reviewer is not shown is said. */
+export const ACADEMIC_REVIEW_VERSION = '1.2.0'
 
 export const CLAIMS_VERDICTS = ['supported', 'not-supported', 'no-source', 'calculation-right', 'calculation-wrong'] as const
 export type ClaimsVerdict = (typeof CLAIMS_VERDICTS)[number]
@@ -24,8 +25,12 @@ export interface ClaimsInput { lessonKey: string; title: string; sections: Claim
 export interface CheckPrompt { promptId: string; promptVersion: string; text: string }
 export interface CheckFailure { problems: string[] }
 
-export interface ClaimsStatement { section: string; statement: string; verdict: ClaimsVerdict; sources: string[]; note: string }
-export interface ClaimsResult { statements: ClaimsStatement[]; counts: Record<ClaimsVerdict, number> }
+/** One sentence of a lesson as the check is given it: its number, its section, its words with their marks, and the sources those marks cite. */
+export interface NumberedSentence { at: string; section: string; text: string; cites: string[] }
+/** What the check says of one sentence. The words are the lesson's own, looked up by the number: the answer holds none. */
+export interface ClaimsStatement extends NumberedSentence { verdict: ClaimsVerdict; sources: string[]; note: string }
+/** `missed`: the numbers of the sentences that carry a mark and that the answer does not speak of (the screen says so). */
+export interface ClaimsResult { statements: ClaimsStatement[]; counts: Record<ClaimsVerdict, number>; missed: string[] }
 
 export interface AcademicInput {
   courseTitle: string
@@ -33,7 +38,7 @@ export interface AcademicInput {
   outcomes: { id: string; text: string }[]
   /** Each written lesson with its own text (its sections' plain text, as the claims check reads them). */
   lessons: { key: string; title: string; text: string }[]
-  /** Each made assessment item with its questions' texts. */
+  /** Each made assessment item with its questions, each as one text: the question with its options, its answer and its explanation. */
   items: { key: string; kind: string; title: string; outcomes: string[]; questions: string[] }[]
 }
 export interface AcademicFinding { where: string[]; problem: string; suggestion: string }
@@ -41,11 +46,11 @@ export interface AcademicAreaResult { area: AcademicArea; score: number; finding
 export interface AcademicResult { areas: AcademicAreaResult[]; overall: string; lowest: number }
 
 const MARK = /\[(s[0-9]+)\]/g
-/** A run of marks with what joins them ("[s1], [s2]", "[s1] and [s2]") and the white space before it. */
-const MARK_RUN = /[ \t]*\[s[0-9]+\](?:[ \t]*(?:,|;|and)?[ \t]*\[s[0-9]+\])*/g
-/** Stands where a line of the lesson ends: a sentence never runs across it. */
-const LINE = '\u0001'
 const SOURCE_ID = /^s[1-9][0-9]?$/
+/** Where a sentence may end: a stop, what closes it (quotes, brackets, marks), white space, and something that can start a sentence. */
+const SENTENCE_END = /[.!?]["'\u2019\u201d)]*(?:[ \t]*\[s[0-9]+\])*[ \t]+(?=["'\u2018\u201c(]*[A-Z0-9])/g
+/** Words whose full stop is not the end of a sentence ("e.g." and "U.S." are found by their shape). A stop left out here joins two sentences at worst; it never cuts one. */
+const SHORT_FORMS = new Set(['etc', 'no', 'nos', 'approx', 'vs', 'cf', 'dr', 'mr', 'mrs', 'ms', 'prof', 'inc', 'ltd', 'co', 'corp', 'p', 'pp', 'para', 'paras', 'art', 'arts', 'sec', 'secs', 'fig', 'figs', 'ch', 'vol', 'ed', 'st', 'est', 'max', 'min', 'incl', 'excl', 'ref'])
 const LESSON_KEY = /^l[1-9][0-9]?$/
 const ITEM_KEY = /^a[1-9][0-9]?$/
 const OUTCOME_ID = /^o[1-9][0-9]?$/
@@ -56,6 +61,33 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const filled = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 const assemble = (parts: [string, string][]): string => parts.map(([heading, body]) => `${heading}\n${body}`).join('\n\n')
 const unique = (values: readonly string[]): boolean => new Set(values).size === values.length
+
+/** True when the full stop at `at` belongs to a short form, to an initial ("U.S.") or to a line's own number ("2. Cash"). */
+function stopOfAWord(line: string, at: number): boolean {
+  if (line[at] !== '.') return false
+  const before = line.slice(0, at)
+  if (/^(?:[-*\u2022][ \t]+)?\(?[0-9]{1,2}$/.test(before)) return true
+  const word = (/[^\s(["'\u2018\u201c]*$/.exec(before) as RegExpExecArray)[0]
+  return /^(?:[A-Za-z]\.)*[A-Za-z]$/.test(word) || SHORT_FORMS.has(word.toLowerCase())
+}
+
+/** The lesson's sentences, numbered t1, t2, … through its sections in order. A sentence never runs across a line end. */
+export function sentencesOf(sections: readonly ClaimsSection[]): NumberedSentence[] {
+  const out: NumberedSentence[] = []
+  for (const s of sections) {
+    for (const line of s.text.split(/\r\n?|\n/).map(l => l.trim()).filter(l => l !== '')) {
+      let from = 0
+      const add = (to: number) => {
+        const text = line.slice(from, to).trim()
+        from = to
+        out.push({ at: `t${out.length + 1}`, section: s.id, text, cites: marksOf([{ ...s, text }]) })
+      }
+      for (const m of Array.from(line.matchAll(SENTENCE_END))) if (!stopOfAWord(line, m.index as number)) add((m.index as number) + m[0].length)
+      add(line.length)
+    }
+  }
+  return out
+}
 
 /** The source marks a lesson's text cites, in the order of their first use. */
 export function marksOf(sections: readonly ClaimsSection[]): string[] {
@@ -84,6 +116,7 @@ function claimsProblems(input: ClaimsInput): string[] {
   else {
     if (!unique(sections.map(s => s.id))) problems.push('Two sections of the lesson have the same id.')
     if (sections.reduce((n, s) => n + s.text.length, 0) > CHECK_LIMITS.lessonChars) problems.push(`The lesson's text is longer than ${CHECK_LIMITS.lessonChars} characters.`)
+    else if (sentencesOf(sections).length > CHECK_LIMITS.sentences) problems.push(`The lesson has more than ${CHECK_LIMITS.sentences} sentences.`)
   }
   const sources = Array.isArray(input.sources) ? input.sources : []
   if (sources.length > CHECK_LIMITS.sources) problems.push(`A lesson is checked against at most ${CHECK_LIMITS.sources} sources.`)
@@ -106,13 +139,14 @@ export function compileClaimsPrompt(input: ClaimsInput): CheckPrompt | CheckFail
   // Only the sources the lesson cites are given: a passage it never used is no evidence for it.
   const sources = input.sources.filter(s => cited.includes(s.id))
   const promptVersion = `claims@${CLAIMS_CHECK_VERSION}/rules@${sha16(CLAIMS_RULES + CLAIMS_OUTPUT)}`
-  const lesson = input.sections.map(s => `SECTION ${s.id} — ${s.title.trim()}\n${s.text.trim()}`).join('\n\n')
+  const sentences = sentencesOf(input.sections)
+  const lesson = input.sections.map(s => `SECTION — ${s.title.trim()}\n${sentences.filter(t => t.section === s.id).map(t => `${t.at}: ${t.text}`).join('\n')}`).join('\n\n')
   const kept = sources.map(s => `[${s.id}] ${s.title.trim()} — ${filled(s.publisher) ? s.publisher.trim() : 'Publisher not recorded'}, read on ${s.readOn}\nPASSAGE:\n${s.passage.trim()}`).join('\n\n')
   const text = assemble([
     ['ROLE', CLAIMS_RULES],
     ['THE LESSON', `Lesson ${input.lessonKey}: ${input.title.trim()}\n\n${lesson}`],
     ['SOURCES', kept],
-    ['LIMITS', `At most ${CHECK_LIMITS.statements} statements; a statement at most ${CHECK_LIMITS.statementChars} characters; a note at most ${CHECK_LIMITS.noteChars} characters. The section ids of this lesson: ${input.sections.map(s => s.id).join(', ')}. The sources of this lesson: ${cited.join(', ')}.`],
+    ['LIMITS', `At most ${CHECK_LIMITS.statements} entries; a note at most ${CHECK_LIMITS.noteChars} characters. The sentences of this lesson: t1 to t${sentences.length}. The sources of this lesson: ${cited.join(', ')}.`],
     ['OUTPUT', CLAIMS_OUTPUT],
   ])
   return { promptId: sha16(canonicalJson({ promptVersion, lessonKey: input.lessonKey, title: input.title, sections: input.sections, sources })), promptVersion, text }
@@ -122,37 +156,15 @@ export function isCheckPrompt(value: CheckPrompt | CheckFailure): value is Check
   return 'text' in value
 }
 
-/**
- * Text as it is compared, in this order: every run of marks out, with what joins them and the space before it; a
- * line end made the LINE sign (`lines` true: the lesson) or a space (a statement); a list sign at a line's start
- * out; curly quotes made straight; every run of white space one space; a space before . , ; : ! ? out. (A mark
- * before a closing bracket or quote leaves no space behind: the run takes the space before it.)
- */
-function plain(text: string, lines: boolean): string {
-  return text.replace(MARK_RUN, '')
-    .replace(/\r\n?/g, '\n').replace(/[ \t]*\n\s*/g, lines ? LINE : ' ')
-    .replace(new RegExp(`(^|${LINE})(?:[-*\u2022]|[0-9]{1,2}[.)])[ \\t]+`, 'g'), '$1')
-    .replace(/[\u2018\u2019]/g, '\'').replace(/[\u201c\u201d]/g, '"')
-    .replace(/[^\S\u0001]+/g, ' ').replace(/ ([.,;:!?])/g, '$1').trim()
-}
-
-/** True when `statement` stands in `section` from the first word of a sentence: at the section's start, at a line's start, or after . ! ? : and a space. */
-function standsAtSentenceStart(section: string, statement: string): boolean {
-  for (let at = section.indexOf(statement); at >= 0; at = section.indexOf(statement, at + 1)) {
-    if (at === 0 || section[at - 1] === LINE) return true
-    if (section[at - 1] === ' ' && at >= 2 && '.!?:'.includes(section[at - 2])) return true
-  }
-  return false
-}
-
-const STATEMENT_FIELDS = ['section', 'statement', 'verdict', 'sources', 'note']
+const STATEMENT_FIELDS = ['at', 'verdict', 'sources', 'note']
 const NEEDS_SOURCE: readonly ClaimsVerdict[] = ['supported', 'not-supported']
 const NEEDS_NOTE: readonly ClaimsVerdict[] = ['not-supported', 'calculation-wrong']
 
 /**
  * Reads the claims check's answer for `input` by rule. `ok` only when nothing is wrong with the ANSWER (its shape,
- * its places, its sources); what it says of the LESSON is in `result`. A statement must stand in the lesson, word
- * for word: a check that reports a sentence the lesson does not hold is refused.
+ * its numbers, its sources); what it says of the LESSON is in `result`, in the lesson's own order and words.
+ * One verdict is put right by rule and not refused: "no-source" on a sentence that carries a mark is the case the
+ * rules call "not-supported" (the citation leads nowhere), so it is read as that, never as the milder word.
  */
 export function checkClaimsAnswer(raw: string, input: ClaimsInput): { ok: boolean; problems: string[]; result: ClaimsResult | null } {
   const parsed = extractJson(raw)
@@ -163,65 +175,69 @@ export function checkClaimsAnswer(raw: string, input: ClaimsInput): { ok: boolea
   if (!Array.isArray(value.statements)) return { ok: false, problems: [...problems, 'The answer has no list "statements".'], result: null }
   const list = value.statements
   if (list.length === 0) problems.push('The list of statements is empty: a lesson states facts.')
-  if (list.length > CHECK_LIMITS.statements) problems.push(`The answer lists ${list.length} statements; the most is ${CHECK_LIMITS.statements}.`)
-  const sections = new Map(input.sections.map(s => [s.id, plain(s.text, true)] as const))
+  if (list.length > CHECK_LIMITS.statements) problems.push(`The answer lists ${list.length} sentences; the most is ${CHECK_LIMITS.statements}.`)
+  const sentences = sentencesOf(input.sections)
+  const place = new Map(sentences.map((t, n) => [t.at, n] as const))
   const cited = new Set(marksOf(input.sections))
   const statements: ClaimsStatement[] = []
   const seen = new Set<string>()
   list.slice(0, CHECK_LIMITS.statements).forEach((item, i) => {
-    const label = `Statement ${i + 1}`
+    const label = `Entry ${i + 1}`
     if (!isRecord(item)) { problems.push(`${label}: must be an object.`); return }
     for (const key of STATEMENT_FIELDS) if (!(key in item)) problems.push(`${label}: is missing its "${key}" field.`)
     for (const key of Object.keys(item)) if (!STATEMENT_FIELDS.includes(key)) problems.push(`${label}: has an unexpected field "${key.slice(0, 40)}".`)
-    const section = typeof item.section === 'string' ? item.section : ''
-    // An ellipsis a model adds where it cut a long sentence is no part of the lesson's words.
-    const statement = typeof item.statement === 'string' ? item.statement.trim().replace(/(?:\u2026|\.\.\.)$/, '').trim() : ''
-    const words = plain(statement, false)
-    const verdict = CLAIMS_VERDICTS.find(v => v === item.verdict)
-    const sources = Array.isArray(item.sources) && item.sources.every(s => typeof s === 'string') ? (item.sources as string[]) : null
-    const note = typeof item.note === 'string' ? item.note.trim() : null
+    const at = typeof item.at === 'string' ? item.at.trim() : ''
+    const sentence = place.has(at) ? sentences[place.get(at) as number] : null
+    let verdict = CLAIMS_VERDICTS.find(v => v === item.verdict)
+    let sources = Array.isArray(item.sources) && item.sources.every(s => typeof s === 'string') ? (item.sources as string[]) : null
+    let note = typeof item.note === 'string' ? item.note.trim() : null
     let good = true
     const bad = (message: string) => { problems.push(`${label}: ${message}`); good = false }
-    if (!sections.has(section)) bad(`names a section the lesson does not have ("${section.slice(0, 40)}").`)
-    if (words === '') bad('has no statement.')
-    else if (statement.length > CHECK_LIMITS.statementChars) bad(`its statement is longer than ${CHECK_LIMITS.statementChars} characters.`)
-    else if (words.split(' ').length < CHECK_LIMITS.statementWords) bad(`its statement is shorter than ${CHECK_LIMITS.statementWords} words: a statement is a sentence, or the start of one.`)
-    else if (sections.has(section) && !standsAtSentenceStart(sections.get(section) as string, words)) bad('its statement does not stand in that section of the lesson, word for word from the start of a sentence.')
+    if (sentence === null) bad(`names a sentence the lesson does not have ("${at.slice(0, 20)}").`)
     if (!verdict) bad(`its verdict must be one of ${CLAIMS_VERDICTS.join(', ')}.`)
     if (sources === null) bad('"sources" must be a list of source ids.')
     else {
       if (!unique(sources)) bad('names a source twice.')
       for (const s of sources) if (!cited.has(s)) bad(`names a source the lesson does not cite ("${s.slice(0, 20)}").`)
-      if (verdict && NEEDS_SOURCE.includes(verdict) && sources.length === 0) bad(`a "${verdict}" statement names the source it was judged against.`)
-      if (verdict && !NEEDS_SOURCE.includes(verdict) && sources.length > 0) bad(`a "${verdict}" statement names no source.`)
+      if (verdict && NEEDS_SOURCE.includes(verdict) && sources.length === 0) bad(`a "${verdict}" sentence names the source it was judged against.`)
+      if (verdict && !NEEDS_SOURCE.includes(verdict) && sources.length > 0) bad(`a "${verdict}" sentence names no source.`)
     }
     if (note === null) bad('"note" must be text (it may be empty).')
     else {
       if (note.length > CHECK_LIMITS.noteChars) bad(`its note is longer than ${CHECK_LIMITS.noteChars} characters.`)
-      if (verdict && NEEDS_NOTE.includes(verdict) && note === '') bad(`a "${verdict}" statement says in its note what was found instead.`)
+      if (verdict && NEEDS_NOTE.includes(verdict) && note === '') bad(`a "${verdict}" sentence says in its note what was found instead.`)
     }
-    const key = `${section}\n${words}`
+    // A sentence is judged once for its fact and may be judged once more for its calculation.
+    const key = `${at} ${verdict?.startsWith('calculation') ? 'calculation' : 'fact'}`
     if (good && seen.has(key)) bad('is listed twice.')
     seen.add(key)
-    if (good && verdict && sources && note !== null) statements.push({ section, statement, verdict, sources, note })
+    if (!good || !sentence || !verdict || sources === null || note === null) return
+    if (verdict === 'no-source' && sentence.cites.length > 0) {
+      verdict = 'not-supported'
+      sources = sentence.cites
+      if (note === '') note = 'The sentence cites a source, and the check found no passage that states it.'
+    }
+    statements.push({ ...sentence, verdict, sources, note })
   })
   if (problems.length > 0) return { ok: false, problems: problems.slice(0, 40), result: null }
+  statements.sort((a, b) => (place.get(a.at) as number) - (place.get(b.at) as number))
   const counts = Object.fromEntries(CLAIMS_VERDICTS.map(v => [v, statements.filter(s => s.verdict === v).length])) as Record<ClaimsVerdict, number>
-  return { ok: true, problems: [], result: { statements, counts } }
+  const listed = new Set(statements.map(s => s.at))
+  return { ok: true, problems: [], result: { statements, counts, missed: sentences.filter(t => t.cites.length > 0 && !listed.has(t.at)).map(t => t.at) } }
 }
 
 function academicProblems(input: AcademicInput): string[] {
   const problems: string[] = []
   if (!isRecord(input)) return ['The course cannot be read.']
-  if (!filled(input.courseTitle)) problems.push('The course has no title.')
-  if (!filled(input.audience)) problems.push('The course does not say who it is for.')
+  if (!filled(input.courseTitle) || input.courseTitle.length > CHECK_LIMITS.titleChars) problems.push(`The course needs a title of at most ${CHECK_LIMITS.titleChars} characters.`)
+  if (!filled(input.audience) || input.audience.length > CHECK_LIMITS.lineChars) problems.push(`The course needs a line of at most ${CHECK_LIMITS.lineChars} characters that says who it is for.`)
   const outcomes = Array.isArray(input.outcomes) ? input.outcomes : []
   const lessons = Array.isArray(input.lessons) ? input.lessons : []
   const items = Array.isArray(input.items) ? input.items : []
-  if (outcomes.length < 1 || outcomes.length > CHECK_LIMITS.outcomes || outcomes.some(o => !isRecord(o) || !filled(o.id) || !OUTCOME_ID.test(o.id) || !filled(o.text)) || !unique(outcomes.map(o => o.id))) problems.push(`A course is reviewed with 1 to ${CHECK_LIMITS.outcomes} outcomes, each with its own id (o1, o2, …) and its text.`)
-  if (lessons.length < 1 || lessons.length > CHECK_LIMITS.lessons || lessons.some(l => !isRecord(l) || !filled(l.key) || !LESSON_KEY.test(l.key) || !filled(l.title) || !filled(l.text) || l.text.length > CHECK_LIMITS.lessonChars) || !unique(lessons.map(l => l.key))) problems.push(`A course is reviewed with 1 to ${CHECK_LIMITS.lessons} written lessons, each with its own key (l1, l2, …), its title and its text of at most ${CHECK_LIMITS.lessonChars} characters.`)
+  if (outcomes.length < 1 || outcomes.length > CHECK_LIMITS.outcomes || outcomes.some(o => !isRecord(o) || !filled(o.id) || !OUTCOME_ID.test(o.id) || !filled(o.text) || o.text.length > CHECK_LIMITS.lineChars) || !unique(outcomes.map(o => o.id))) problems.push(`A course is reviewed with 1 to ${CHECK_LIMITS.outcomes} outcomes, each with its own id (o1, o2, …) and its text.`)
+  if (lessons.length < 1 || lessons.length > CHECK_LIMITS.lessons || lessons.some(l => !isRecord(l) || !filled(l.key) || !LESSON_KEY.test(l.key) || !filled(l.title) || l.title.length > CHECK_LIMITS.titleChars || !filled(l.text) || l.text.length > CHECK_LIMITS.lessonChars) || !unique(lessons.map(l => l.key))) problems.push(`A course is reviewed with 1 to ${CHECK_LIMITS.lessons} written lessons, each with its own key (l1, l2, …), its title and its text of at most ${CHECK_LIMITS.lessonChars} characters.`)
   else if (lessons.reduce((n, l) => n + l.text.length, 0) > CHECK_LIMITS.courseChars) problems.push(`The lessons' text together is longer than ${CHECK_LIMITS.courseChars} characters.`)
-  if (items.length > CHECK_LIMITS.items || items.some(a => !isRecord(a) || !filled(a.key) || !ITEM_KEY.test(a.key) || !filled(a.kind) || !filled(a.title) || !Array.isArray(a.outcomes) || a.outcomes.some(o => typeof o !== 'string') || !Array.isArray(a.questions) || a.questions.length > CHECK_LIMITS.itemQuestions || a.questions.some(q => !filled(q) || q.length > CHECK_LIMITS.questionChars)) || !unique(items.map(a => a.key))) problems.push(`A course is reviewed with at most ${CHECK_LIMITS.items} assessment items, each with its own key (a1, a2, …), its kind, its title, the outcomes it proves and at most ${CHECK_LIMITS.itemQuestions} questions of at most ${CHECK_LIMITS.questionChars} characters.`)
+  if (items.length > CHECK_LIMITS.items || items.some(a => !isRecord(a) || !filled(a.key) || !ITEM_KEY.test(a.key) || !filled(a.kind) || !filled(a.title) || a.title.length > CHECK_LIMITS.titleChars || !Array.isArray(a.outcomes) || a.outcomes.some(o => typeof o !== 'string') || !Array.isArray(a.questions) || a.questions.length > CHECK_LIMITS.itemQuestions || a.questions.some(q => !filled(q) || q.length > CHECK_LIMITS.questionChars)) || !unique(items.map(a => a.key))) problems.push(`A course is reviewed with at most ${CHECK_LIMITS.items} assessment items, each with its own key (a1, a2, …), its kind, its title, the outcomes it proves and at most ${CHECK_LIMITS.itemQuestions} questions of at most ${CHECK_LIMITS.questionChars} characters.`)
   else {
     const known = new Set(outcomes.map(o => (isRecord(o) ? o.id : '')))
     for (const a of items) for (const o of a.outcomes) if (!known.has(o)) problems.push(`Item ${a.key} proves an outcome this course does not have ("${o.slice(0, 20)}").`)
@@ -244,7 +260,7 @@ export function compileAcademicPrompt(input: AcademicInput): CheckPrompt | Check
   const text = assemble([
     ['ROLE', ACADEMIC_RULES],
     ['THE COURSE', course],
-    ['LIMITS', `At most ${CHECK_LIMITS.areaFindings} findings for an area; "where" names one to ${CHECK_LIMITS.findingPlaces} places; each of "problem" and "suggestion" at most ${CHECK_LIMITS.findingChars} characters; "overall" at most ${CHECK_LIMITS.overallChars} characters. The ids of this course: ${[...input.outcomes.map(o => o.id), ...input.lessons.map(l => l.key), ...input.items.map(a => a.key)].join(', ')}.`],
+    ['LIMITS', `At most ${CHECK_LIMITS.areaFindings} findings for an area; "where" names one to ${CHECK_LIMITS.findingPlaces} places; each of "problem" and "suggestion" at most ${CHECK_LIMITS.findingChars} characters; "overall" at most ${CHECK_LIMITS.overallChars} characters. The places of this course: ${['course', ...input.outcomes.map(o => o.id), ...input.lessons.map(l => l.key), ...input.items.map(a => a.key)].join(', ')}.`],
     ['OUTPUT', ACADEMIC_OUTPUT],
   ])
   return { promptId: sha16(canonicalJson({ promptVersion, input })), promptVersion, text }
@@ -282,6 +298,7 @@ export function checkAcademicAnswer(raw: string, input: AcademicInput): { ok: bo
     if (list === null) { problems.push(`${label} (${area}): "findings" must be a list.`); return }
     if (list.length > CHECK_LIMITS.areaFindings) problems.push(`${label} (${area}): has ${list.length} findings; the most is ${CHECK_LIMITS.areaFindings}.`)
     if (score !== null && score <= 4 && list.length === 0) problems.push(`${label} (${area}): a score of ${score} needs a finding that says why.`)
+    if (area === 'assessment' && score === 5 && input.items.length === 0) problems.push(`${label} (${area}): a course with no assessment item yet cannot score 5 here.`)
     if (score === 5 && list.length > 0) problems.push(`${label} (${area}): a score of 5 means nothing to change, so it has no finding.`)
     const findings: AcademicFinding[] = []
     list.slice(0, CHECK_LIMITS.areaFindings).forEach((f, n) => {

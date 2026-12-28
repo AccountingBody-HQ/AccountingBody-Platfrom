@@ -72,9 +72,9 @@ export { validateBrief } from './brief'
 export { compilePrompt, compileReviewerPrompt, isCompiled } from './compiler'
 export { extractJson } from './parse'
 export {
-  ACADEMIC_REVIEW_VERSION, CHECK_LIMITS, CLAIMS_CHECK_VERSION, CLAIMS_VERDICTS, checkAcademicAnswer, checkClaimsAnswer, claimsCheckable, compileAcademicPrompt, compileClaimsPrompt, isCheckPrompt, marksOf,
+  ACADEMIC_REVIEW_VERSION, CHECK_LIMITS, CLAIMS_CHECK_VERSION, CLAIMS_VERDICTS, checkAcademicAnswer, checkClaimsAnswer, claimsCheckable, compileAcademicPrompt, compileClaimsPrompt, isCheckPrompt, marksOf, sentencesOf,
 } from './quality-checks'
-export type { AcademicAreaResult, AcademicFinding, AcademicInput, AcademicResult, CheckFailure, CheckPrompt, ClaimsInput, ClaimsResult, ClaimsSection, ClaimsStatement, ClaimsVerdict } from './quality-checks'
+export type { AcademicAreaResult, AcademicFinding, AcademicInput, AcademicResult, CheckFailure, CheckPrompt, ClaimsInput, ClaimsResult, ClaimsSection, ClaimsStatement, ClaimsVerdict, NumberedSentence } from './quality-checks'
 export { ACADEMIC_AREAS } from './packs/academic'
 export type { AcademicArea } from './packs/academic'
 export { runGate } from './gate'
