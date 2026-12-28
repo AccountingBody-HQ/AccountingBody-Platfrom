@@ -5,12 +5,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import QuizBankRenderer from '@/components/QuizBankRenderer'
+import CourseTestPlayer from '@/components/course/CourseTestPlayer'
 import { getRequestBrand } from '@/lib/brand-server'
 import { contentOwner, ownerCanonical } from '@/lib/canonical'
 import { courseTitleFor } from '@/lib/course-display'
 import { getPlannedCourse, getPlannedTest } from '@/lib/course-planned'
 import { PLANNED_WORDING as W } from '@/lib/course-planned-wording'
+import { timeWords } from '@/lib/course-planned-html'
 import { getPublicCourseBySlug } from '@/lib/coursesNew'
 
 type Params = { params: Promise<{ slug: string; item: string }> }
@@ -31,8 +32,11 @@ export default async function CourseTestPage({ params }: Params) {
   const { slug, item } = await params
   const [course, planned, test] = await Promise.all([getPublicCourseBySlug(slug), getPlannedCourse(slug), getPlannedTest(slug, item)])
   if (!course || !planned || !test) notFound()
-  const { isEthioTax } = await getRequestBrand()
+  const { name, isEthioTax } = await getRequestBrand()
   const about = planned.items.find(i => i.key === item)
+  // The course's final test is the last one that is marked; the certificate of completion is offered there.
+  const isFinal = planned.items.filter(i => i.kind !== 'exercise').at(-1)?.key === item
+  const lessons = course.chapters.flatMap(c => c.lessons).map(l => l.slug)
   const lesson = course.chapters.flatMap(c => c.lessons).find(l => l.slug === about?.after)
 
   return (
@@ -47,7 +51,7 @@ export default async function CourseTestPage({ params }: Params) {
           {about && <p className="text-sm font-semibold text-slate-600 mb-1">{W.testKind[about.kind]} · {W.testQuestions(about.questions)}</p>}
           <h1 className="font-display text-navy-950 text-2xl md:text-3xl leading-tight">{test.title}</h1>
           <p className="text-sm text-slate-600 mt-2">{W.testsHelp}</p>
-          <QuizBankRenderer data={test} />
+          <CourseTestPlayer data={test} course={isFinal ? { slug: course.slug, title: courseTitleFor(course.title, isEthioTax), lessons, time: timeWords(planned.minutes), site: name } : null} />
           <div className="flex flex-col sm:flex-row gap-3">
             {lesson && <Link href={`/free-courses/${course.slug}/learn/${lesson.slug}`} className="inline-flex items-center justify-center min-h-11 px-5 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors">{W.backToLesson}</Link>}
             <Link href={`/free-courses/${course.slug}`} className="inline-flex items-center justify-center min-h-11 px-5 rounded-lg text-sm font-semibold border border-slate-300 text-slate-700 hover:bg-white transition-colors">{W.toCourse}</Link>

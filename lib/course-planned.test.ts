@@ -157,7 +157,9 @@ describe('the pages', () => {
     expect(player).toContain('allAnswered && !nothingToMark ? (')
   })
   it('says nothing the legal rules forbid: no promise of a qualification, and that it is education and not advice', () => {
-    const all = JSON.stringify(W) + W.asAt('x') + W.source('p', 'd')
+    // One sentence names the certificate of completion, and says in the same breath what it is not.
+    expect(W.certificate).toContain('not a qualification')
+    const all = JSON.stringify({ ...W, certificate: undefined }) + W.asAt('x') + W.source('p', 'd')
     expect(all).not.toMatch(/accredit|certif|qualif|guarantee|expert|official|endorse/i)
     expect(W.made).toContain('Written with AI'); expect(W.made).toContain('not professional advice'); expect(W.made).toContain('signed off by a person')
   })

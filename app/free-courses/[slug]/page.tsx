@@ -191,7 +191,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
                 </div>
               ))}
             </div>
-            {planned && planned.items.length > 0 && <div className="mt-8"><PlannedTests courseSlug={course.slug} items={planned.items} title={PLANNED_WORDING.testsTitle} /></div>}
+            {planned && planned.items.length > 0 && <div className="mt-8"><PlannedTests courseSlug={course.slug} items={planned.items} title={PLANNED_WORDING.testsTitle} />{planned.items.some(i => i.kind !== 'exercise') && <p className="-mt-6 mb-10 text-sm text-slate-600">{PLANNED_WORDING.certificate}</p>}</div>}
             {firstLesson && (
               <div className="mt-8">
                 <Link href={`/free-courses/${course.slug}/learn/${firstLesson.slug}`}

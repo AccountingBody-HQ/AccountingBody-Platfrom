@@ -11,6 +11,7 @@ export const PLANNED_WORDING = {
   testKind: { quiz: 'Quiz', case: 'Case with questions', exercise: 'Written exercise' } as Record<string, string>,
   testQuestions: (n: number) => `${n} question${n === 1 ? '' : 's'}`,
   testsHelp: 'Your answers stay on this page: they are not sent or saved.',
+  certificate: 'Mark every lesson complete and pass the final test (70% or more), and you can make a certificate of completion on your own device. It is a record of a free course completed, not a qualification.',
   testOffer: 'Test yourself on what you have read',
   startTest: 'Start',
   backToLesson: 'Back to the lesson',

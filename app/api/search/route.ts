@@ -5,6 +5,7 @@ import { buildPhraseQuery, buildAndQuery, pickJobSearchTier } from '@/app/search
 import { reportServerError } from '@/lib/report-error'
 import { sanitiseWord, searchWords } from '@/lib/search-words'
 import { errorCode } from '@/lib/recycle-bin'
+import { LESSON_ITEM, placeLessons } from '@/lib/search-lessons'
 
 const JOB_PANEL_LIMIT = 5
 
@@ -223,8 +224,9 @@ export async function GET(req: NextRequest) {
   const supabase = getSupabase()
   let articleQuery = supabase
     .from('articles')
-    .select('id, title, slug, excerpt, category, exam_body, published_at, created_at')
-    .eq('status', 'published')
+    .select('id, title, slug, excerpt, category, exam_body, published_at, created_at, status')
+    // The lessons of published planned courses are items of the same table: read in the same query, told apart below.
+    .in('status', ['published', LESSON_ITEM])
 
   for (const word of words) {
     articleQuery = articleQuery.or(
@@ -278,6 +280,9 @@ export async function GET(req: NextRequest) {
     jobsPromise,
   ])
 
+  const found = articleResults.data ?? []
+  const placed = await placeLessons(supabase, found.filter(a => a.status === LESSON_ITEM), platform)
+
   // Relevance scoring — multi-tier (higher = more relevant).
   // Uses sanitised words for word-level checks.
   // Uses rawSearch for exact-phrase check — rawSearch has punctuation
@@ -309,7 +314,7 @@ export async function GET(req: NextRequest) {
     return 1
   }
 
-  const articles = (articleResults.data ?? []).map(a => ({
+  const articles = found.filter(a => a.status !== LESSON_ITEM).map(a => ({
     _id:         a.id,
     _type:       'article' as const,
     title:       a.title,
@@ -344,11 +349,22 @@ export async function GET(req: NextRequest) {
     _score:  scoreText(c.title ?? '', c.description ?? ''),
   }))
 
+  // A lesson of a published planned course: its own address, and the course it belongs to.
+  const lessons = placed.map(l => ({
+    _id:      l.id,
+    _type:    'lesson' as const,
+    title:    l.title,
+    slug:     l.href,
+    excerpt:  l.excerpt,
+    category: l.course,
+    _score:   scoreText(l.title, l.excerpt),
+  }))
+
   // Sort by score descending.
   // Tie-break: articles, then courses, then PQs (study content before
   // structured courses before quick assessments).
-  const TYPE_PRIORITY: Record<string, number> = { article: 0, course: 1, practicePost: 2 }
-  const combined = [...articles, ...courses, ...pqs]
+  const TYPE_PRIORITY: Record<string, number> = { article: 0, course: 1, lesson: 2, practicePost: 3 }
+  const combined = [...articles, ...courses, ...lessons, ...pqs]
   combined.sort((a, b) => {
     if (b._score !== a._score) return b._score - a._score
     return TYPE_PRIORITY[a._type] - TYPE_PRIORITY[b._type]
