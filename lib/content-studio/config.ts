@@ -20,7 +20,7 @@ export const MAX_OUTPUT_TOKENS_CHECK = 32000
  * THE WRITER'S ANSWER LIMITS (below, and LESSON_MAX_TOKENS, DESIGN_STEP_MAX_TOKENS, ASSESSMENT_MAX_TOKENS,
  * RESEARCH_MAX_OUTPUT_TOKENS, DRAFT_MAX_OUTPUT_TOKENS in their own files): on the provider's current models thinking is
  * always on and counts toward the limit, and the same words are more tokens than on the model before; each limit is
- * twice what the answer alone needed. A cut-off answer is refused by its caller, as before.
+ * twice what it was on that model. A cut-off answer is refused by every caller: none hands it on as if it were whole.
  */
 /** The model recorded for "Copy prompt", where the owner chose the AI. */
 export const OUTSIDE_AI_MODEL = 'outside-ai'
@@ -40,7 +40,7 @@ export const AI_TIMEOUT_MS = 270000
 /** Estimates only, used for the "up to" cost shown on the screen. */
 export const PRICE_INPUT_USD_PER_MTOK = 2
 export const PRICE_OUTPUT_USD_PER_MTOK = 10
-/** Estimates only: a token is counted as three characters, so an "up to" cost is never under-stated. */
+/** Estimates only: a token is counted as three characters, which leans high for English text. */
 export const CHARS_PER_TOKEN_ESTIMATE = 3
 export const PLAN_PAGE_SIZE = 10
 /** Per pasted answer or step answer, in characters. */

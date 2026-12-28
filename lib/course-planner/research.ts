@@ -24,7 +24,8 @@ export const SEARCH_PRICE_USD_PER_1000 = 10
 export interface SourceProposal { title: string; publisher: string; address: string; note: string }
 
 export type ResearchAnswer =
-  | { ok: true; text: string; inputTokens: number | null; outputTokens: number | null; searches: number | null }
+  /** `cut`: the answer ran out of its room before its end; it was paid for all the same. */
+  | { ok: true; text: string; cut: boolean; inputTokens: number | null; outputTokens: number | null; searches: number | null }
   | { ok: false }
 
 function oneLine(text: string, max: number): string {
@@ -117,6 +118,7 @@ export async function askAiWithSearch(text: string): Promise<ResearchAnswer> {
     return {
       ok: true,
       text: answer,
+      cut: message.stop_reason === 'max_tokens',
       inputTokens: message.usage?.input_tokens ?? null,
       outputTokens: message.usage?.output_tokens ?? null,
       searches: typeof searches === 'number' ? searches : null,

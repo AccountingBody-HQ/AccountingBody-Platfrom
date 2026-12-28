@@ -1,5 +1,5 @@
-// The "up to" cost shown next to "Generate here": every step's input (about
-// four characters a token) plus the full output allowance, rounded up to the cent.
+// The "up to" cost shown next to "Generate here": every step's input (three
+// characters counted as a token) plus the full output allowance, rounded up to the cent.
 import { CHARS_PER_TOKEN_ESTIMATE, PRICE_INPUT_USD_PER_MTOK, PRICE_OUTPUT_USD_PER_MTOK } from './config'
 
 /** Room in a later step's prompt for the list of earlier questions. */

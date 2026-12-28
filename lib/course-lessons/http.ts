@@ -30,11 +30,11 @@ import { LESSONS_WORDING as W } from './wording'
 /** The answer room of one lesson (700 to 2,200 words as blocks in JSON). */
 export const LESSON_MAX_TOKENS = 16000
 const JOB_KIND = 'course-lesson'
-const JOB_COLUMNS = 'id, state, steps, error_code'
+const JOB_COLUMNS = 'id, state, steps, error_code, cost_micros'
 type Row = Record<string, unknown>
 
 interface Written { key: string; rowId: string; item: string; title: string; words: number; score: number; summary: string; blocks: unknown; updatedAt: string }
-interface Job { id: string; state: string; making: LessonMaking; marker: string }
+interface Job { id: string; state: string; making: LessonMaking; marker: string; cost: number }
 interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; written: Written[] }
 
 /** B3b: a making's record is cancelled, paid for, kept, held and claimed by the ONE shared store, with the lessons' own sentences. */
@@ -108,7 +108,7 @@ async function undated(c: Course): Promise<boolean> {
 
 function jobOf(row: Row | null | undefined): Job | null {
   const making = row ? readLessonMaking(row.steps) : null
-  return row && making ? { id: String(row.id), state: String(row.state), making, marker: typeof row.error_code === 'string' ? row.error_code : '' } : null
+  return row && making ? { id: String(row.id), state: String(row.state), making, marker: typeof row.error_code === 'string' ? row.error_code : '', cost: Number(row.cost_micros) || 0 } : null
 }
 
 /** The course's newest makings of lessons (the running one is among them: one a course, migration 0064). B3b: the COUNT of requests is not read from these — the database makes it. */
@@ -257,7 +257,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
         costMissing: makingsOf(jobs, c.design.version).some(m => (m.unpaid ?? 0) > 0),
         stale: running !== null && !current,
         // ML1: said on the page before the press that closes it, with what it has cost.
-        staleCost: running !== null && !current ? formatUsd(costMicros(running.making.inputTokens, running.making.outputTokens) / 1000000) : '',
+        staleCost: running !== null && !current ? formatUsd(running.cost / 1000000) : '',
         undated: nextKey !== null && next === null && (await undated(c)),
         // M64: the date a tax lesson will state (the part-made lesson's own, fixed when it started; else the next lesson's), said on the page before the press.
         date: running && current ? running.making.date : next?.date ?? null,

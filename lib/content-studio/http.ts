@@ -35,7 +35,7 @@ import { readSubjects } from '@/lib/subjects'
 import { readTopicChoices } from '@/lib/topics'
 import type { Subject } from '@/lib/subjects-rules'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { askAi } from './ai'
+import { askAi, type AiAnswer } from './ai'
 import { briefFor, defaultLevelOf, needsValidAsAt, parseChoices } from './brief'
 import {
   MAX_ANSWER_CHARS,
@@ -472,6 +472,13 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
   })
 }
 
+/** The AI's answer as the screen gets it, or the one sentence that says why there is none. A cut-off answer is never handed on as if it were whole. */
+function given(answer: AiAnswer, more: Record<string, unknown> = {}): NextResponse {
+  if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
+  if (answer.stopReason === 'max_tokens') return reply({ error: WORDING.aiCutOff }, 502)
+  return reply({ raw: answer.text, ...more })
+}
+
 export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
   if (!(await isAuthenticated(req))) return signedOutResponse()
   return guarded(async () => {
@@ -489,16 +496,12 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
       const p = await prepare(body)
       const earlierQs = earlierTexts.flatMap(text => earlierQuestionsOf(extractJson(text).value))
       const text = stepPromptText(p.compiled, plan[step], earlierQs)
-      const answer = await askAi(text, MAX_OUTPUT_TOKENS_QUESTIONS)
-      if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
-      return reply({ raw: answer.text, step, steps: plan.length })
+      return given(await askAi(text, MAX_OUTPUT_TOKENS_QUESTIONS), { step, steps: plan.length })
     }
     if (body.kind === 'document') {
       onlyFields(body, FIELDS.generateDocument)
       const p = await prepareDocument(body)
-      const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_DOCUMENT)
-      if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
-      return reply({ raw: answer.text })
+      return given(await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_DOCUMENT))
     }
     if (body.kind === 'document-shorten') {
       onlyFields(body, FIELDS.shortenDocument)
@@ -513,31 +516,23 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
     if (body.kind === 'upgrade') {
       onlyFields(body, FIELDS.generateUpgrade)
       const p = await prepareUpgrade(body, true)
-      const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_DOCUMENT)
-      if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
-      return reply({ raw: answer.text })
+      return given(await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_DOCUMENT))
     }
     if (body.kind === 'explainer') {
       onlyFields(body, FIELDS.generateExplainer)
       const p = await prepareExplainer(body)
-      const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_EXPLAINER)
-      if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
-      return reply({ raw: answer.text })
+      return given(await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_EXPLAINER))
     }
     if (body.kind === 'video') {
       onlyFields(body, FIELDS.generateVideo)
       const p = await prepareVideo(body)
-      const answer = await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_SCRIPT)
-      if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
-      return reply({ raw: answer.text })
+      return given(await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_SCRIPT))
     }
     if (body.kind === 'review') {
       onlyFields(body, FIELDS.generateReview)
       const p = await prepare(body)
       const text = reviewerText(p, body)
-      const answer = await askAi(text, MAX_OUTPUT_TOKENS_REVIEW)
-      if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
-      return reply({ raw: answer.text })
+      return given(await askAi(text, MAX_OUTPUT_TOKENS_REVIEW))
     }
     throw bad()
   })
@@ -552,9 +547,7 @@ async function shorten(compiled: CompiledPrompt, previous: unknown): Promise<Nex
   const text = answerText(previous)
   const card = runGate(text, compiled)
   if (!tooLongOnly(card, compiled)) throw new Refusal(400, WORDING.nothingToShorten)
-  const answer = await askAi(shortenPromptText(compiled, text, card.stats.words), MAX_OUTPUT_TOKENS_DOCUMENT)
-  if (!answer.ok) return reply({ error: WORDING.aiFailed }, 502)
-  return reply({ raw: answer.text })
+  return given(await askAi(shortenPromptText(compiled, text, card.stats.words), MAX_OUTPUT_TOKENS_DOCUMENT))
 }
 
 /** The most the shortening step can cost: the instructions plus a full-length answer in, a full answer out. */

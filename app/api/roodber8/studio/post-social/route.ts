@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
-import Anthropic from '@anthropic-ai/sdk'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { readSubjects } from '@/lib/subjects'
 import type { Subject } from '@/lib/subjects-rules'
 import { buildHashtags, socialQualificationName } from '@/lib/content-studio/social-tags'
-import { MAX_OUTPUT_TOKENS_SOCIAL, STUDIO_MODEL } from '@/lib/content-studio/config'
-import { captionOf } from '@/lib/content-studio/social-caption'
+import { askForPost } from '@/lib/content-studio/social-caption'
+
+/** As the Studio's other routes that ask the AI: longer than one request may take. */
+export const maxDuration = 300
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -60,7 +61,6 @@ async function generateArticleCaption(article: {
   category_title: string | null
   exam_body: string[] | null
 }, includeLink: boolean, subjects: readonly Subject[]): Promise<string> {
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   // QF-4c (D525): the qualification's name and hashtag from the admin Subjects list; none when the note has none.
   const examBody = socialQualificationName(article.exam_body, subjects)
   const category = article.category ?? 'financial-accounting'
@@ -115,13 +115,7 @@ Summary: ${article.excerpt ?? article.title}
 
 Return ONLY the post text. No preamble, no explanation, no quotes around the output.`
 
-  const message = await client.messages.create({
-    model: STUDIO_MODEL,
-    max_tokens: MAX_OUTPUT_TOKENS_SOCIAL,
-    messages: [{ role: 'user', content: prompt }],
-  })
-
-  return captionOf(message.content)
+  return askForPost(prompt)
 }
 
 async function generatePqCaption(qs: {
@@ -132,7 +126,6 @@ async function generatePqCaption(qs: {
   exam_body: string[] | null
   difficulty: string | null
 }, includeLink: boolean, subjects: readonly Subject[]): Promise<string> {
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   const examBody = socialQualificationName(qs.exam_body, subjects)
   const pqUrl = `https://accountingbody.com/practice-questions/${qs.slug}`
   const hashtags = buildHashtags(examBody, qs.topic ?? '', true)
@@ -185,13 +178,7 @@ Summary: ${qs.excerpt ?? qs.title}
 
 Return ONLY the post text. No preamble, no explanation, no quotes around the output.`
 
-  const message = await client.messages.create({
-    model: STUDIO_MODEL,
-    max_tokens: MAX_OUTPUT_TOKENS_SOCIAL,
-    messages: [{ role: 'user', content: prompt }],
-  })
-
-  return captionOf(message.content)
+  return askForPost(prompt)
 }
 
 // ── Facebook poster ───────────────────────────────────────

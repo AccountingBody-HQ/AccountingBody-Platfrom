@@ -36,6 +36,7 @@ export const PLANNER_WORDING = {
   sourceAddress: 'A source address must start with https:// and have at most 2,000 characters.',
   tooManySources: 'A course keeps at most 12 sources. Remove one first. Nothing was added.',
   aiFailed: 'The AI did not answer. Nothing was saved. Please try again.',
+  aiCutOff: 'The AI’s answer was cut off before its end, so no source could be read from it. What it cost is kept with the course. Please try again.',
   stepUnreadable: 'The AI answered, but this step could not be read. Nothing was saved. Try this step again.',
   designRefused: 'The whole design did not pass its checks, so it was not saved. The steps already made are kept, but making its lessons again cannot mend these problems. Make a new design, which discards the steps already made; if the same problems come back, change the plan or its sources first.',
   notDraft: 'Only the newest draft can be approved. Reload the page.',

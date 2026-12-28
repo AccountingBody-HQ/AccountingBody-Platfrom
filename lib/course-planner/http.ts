@@ -411,7 +411,9 @@ export async function handleResearch(req: NextRequest): Promise<NextResponse> {
     const now = new Date().toISOString()
     const noted = await db().from('production_jobs').insert({ kind: 'course-research', state: 'done', subject_kind: 'course', subject_id: courseId, steps: [{ requests: 1, searches: answer.searches ?? 0, inputTokens: answer.inputTokens ?? 0, outputTokens: answer.outputTokens ?? 0 }], cost_micros: Math.round(cost), started_at: now, finished_at: now })
     if (noted.error) console.error('course planner: the search was not noted', errorCode(noted.error))
-    return reply({ proposals: proposed(answer.text), searches: answer.searches })
+    const proposals = proposed(answer.text)
+    if (answer.cut && proposals.length === 0) return reply({ error: W.aiCutOff }, 502)
+    return reply({ proposals, searches: answer.searches })
   })
 }
 

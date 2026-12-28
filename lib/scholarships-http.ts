@@ -169,7 +169,7 @@ export async function handleScholarshipDraft(req: NextRequest): Promise<NextResp
     text = typeof body.answer === 'string' ? body.answer : ''
   } else {
     const answer = await askDraft(url, today())
-    if (!answer.ok) return refuse(W.aiFailed, 502)
+    if (!answer.ok) return refuse(answer.cut ? W.aiCutOff : W.aiFailed, 502)
     text = answer.text
   }
   const result = parseDraft(text, url)

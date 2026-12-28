@@ -136,6 +136,7 @@ export const SCHOLARSHIPS_WORDING = {
   badMove: 'That status change is not allowed.',
   needOfficialUrl: 'Give the official page as an https address.',
   aiFailed: 'The AI could not read the page. Try again, or use "Copy prompt".',
+  aiCutOff: 'The AI stopped before the end of its answer, so none of it was used. Try again, or use "Copy prompt".',
   noJson: 'The answer held no listing. Try again.',
   // SC-5c (D746): an archived listing can be deleted for good, after a confirm step.
   deleting: {
