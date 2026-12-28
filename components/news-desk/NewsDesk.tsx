@@ -22,6 +22,7 @@ interface Line { text: string; why: keyof typeof W.why; note: string }
 interface Item { id: string; slug: string; status: Listed['status']; title: string; summary: string; mark: string; html: string; texts: Text[]; interest: string | null; stale: boolean; checked: string | null; facts: Facts | null; factsFresh: boolean; factsCost: string; warnings: string[] }
 interface Judged { problems: string[]; warnings: string[]; ready: boolean; title: string; summary: string; html: string }
 interface Lead { publisher: string; title: string; address: string; on: string }
+interface Leads { leads: Lead[]; silent: string[]; unread: string[] }
 type Said = { good: boolean; text: string; problems?: string[] } | null
 type Reply = { ok: boolean; body: Record<string, unknown> }
 
@@ -76,7 +77,7 @@ function Why({ id, when, text }: { id: string; when: boolean; text: string }) {
 export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; toolsBase: string }) {
   const [items, setItems] = useState<Listed[] | null>(null)
   const [item, setItem] = useState<Item | null>(null)
-  const [leads, setLeads] = useState<{ leads: Lead[]; silent: string[] } | null>(null)
+  const [leads, setLeads] = useState<Leads | null>(null)
   const [writing, setWriting] = useState(false)
   const [form, setForm] = useState<ItemForm>(EMPTY)
   const [prompt, setPrompt] = useState<{ text: string; cost: string } | null>(null)
@@ -127,7 +128,7 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
   /** One press: nothing else can be pressed while it runs. */
   const press = async (run: () => Promise<void>) => { forget(); setBusy(true); setSaid(null); try { await run() } finally { setBusy(false) } }
   const open = (id: string) => press(async () => { setWriting(false); setName(''); setHeld(''); setInterest(''); if (await reload(id)) setBrought('nd-item') })
-  const onLeads = () => press(async () => { const r = await call(null, '?leads=1'); if (r?.ok) { setLeads(r.body as unknown as { leads: Lead[]; silent: string[] }); setBrought('nd-leads-found') } else if (r) refuse(r) })
+  const onLeads = () => press(async () => { const r = await call(null, '?leads=1'); if (r?.ok) { setLeads(r.body as unknown as Leads); setBrought('nd-leads-found') } else if (r) refuse(r) })
   /** A new item with this page as its first source; its text, its day and what happened are for the person to read there. */
   const startFrom = (l: Lead) => { startNew(); setForm({ ...EMPTY, sources: [{ ...SOURCE, title: l.title, publisher: l.publisher, address: l.address }] }) }
   const startNew = () => { forget(); setItem(null); setEdit(null); setWriting(true); setForm(EMPTY); setPrompt(null); setAnswer(''); setJudged(null); setSaid(null); setFactsAnswer(''); setReason(''); setName(''); setHeld(''); setInterest(''); setBrought('nd-brief') }
@@ -162,7 +163,7 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
     await loadList(); setSaid({ good: true, text: str(r.body.late) || done, problems: listOf(r.body.warnings) })
   })
   /** A check of the kept words that was just kept: what it found is said and brought, a fault never as a success. */
-  const checked = async () => { if (!item) return; const next = await reload(item.id); await loadList(); const bad = next?.facts?.bad.length ?? 0; if (next) { setSaid({ good: bad === 0, text: bad === 0 ? W.factsSaved : W.factsSavedBad(bad) }); setBrought('nd-found') } }
+  const checked = async () => { if (!item) return; const next = await reload(item.id); await loadList(); const bad = next?.facts?.bad.length ?? 0, left = (next?.facts?.look.length ?? 0) + (next?.facts?.unread ?? 0); if (next) { setSaid({ good: bad === 0, text: bad > 0 ? W.factsSavedBad(bad) : left > 0 ? W.factsSavedLook(left) : W.factsSaved }); setBrought('nd-found') } }
   const keepCheck = async (answer: string, door: 'copy' | 'generate', of: string) => { if (!item) return; const r = await call({ action: 'facts-save', id: item.id, mark: item.mark, answer, door, of }); if (r?.ok) await checked(); else if (r) refuse(r) }
   /** On a published item the words in the boxes are checked before they are written; everywhere else the item as it is kept. */
   const ahead = item !== null && item.status === 'published' && changedWords
@@ -234,8 +235,9 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
           <button type="button" className={`${BUTTON} mb-3`} style={C.idle} disabled={busy} onClick={() => void onLeads()}>{W.leadsShow}</button>
           {leads && (
             <div id="nd-leads-found" tabIndex={-1} role="group" aria-label={W.leadsTitle}>
-              <p className="text-xs mb-3 text-white">{leads.leads.length === 0 ? W.leadsNone : W.leadsCount(leads.leads.length)}</p>
+              <p className="text-xs mb-3 text-white">{leads.leads.length === 0 ? (leads.silent.length + leads.unread.length < W.leadsBodies ? W.leadsNone : W.leadsNobody) : W.leadsCount(leads.leads.length)}</p>
               {leads.silent.length > 0 && <p className="text-xs mb-3" style={C.warningText}>{W.leadsSilent(leads.silent.join(', '))}</p>}
+              {leads.unread.length > 0 && <p className="text-xs mb-3" style={C.warningText}>{W.leadsUnread(leads.unread.join(', '))}</p>}
               <ul className="flex flex-col gap-2">
                 {leads.leads.map(l => (
                   <li key={l.address} className="flex items-center gap-3 flex-wrap px-4 py-3" style={C.row}>

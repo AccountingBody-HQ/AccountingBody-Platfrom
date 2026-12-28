@@ -120,7 +120,7 @@ describe('the facts', () => {
   it('the check reads the item without its list of sources, by the checking model, and is kept for this text', async () => {
     const id = await draft(), i = await item(id)
     expect([i.facts, i.factsFresh, String(i.factsCost).startsWith('$')]).toEqual([null, false, true])
-    const p = await send({ action: 'facts-prompt', id, mark: i.mark }); expect(p.json.prompt).toContain('t1:'); expect(p.json.prompt).toContain('Add one more field to the JSON object: "prompt": "'); expect(p.json.prompt).not.toContain('The correction, its cause')
+    const p = await send({ action: 'facts-prompt', id, mark: i.mark }); expect(p.json.prompt).toContain('t1:'); expect(p.json.prompt).toContain('has one more field, its last: "prompt": "'); expect(p.json.prompt).not.toContain('The correction, its cause')
     D.answer = { ok: true, text: check(D.rows[0]), stopReason: 'end_turn' }; const raw = (await send({ action: 'facts-generate', id, mark: i.mark })).json.raw
     expect((D.ai[0] as unknown[])[2]).toBe('claude-opus-5-6'); expect(D.rows[0].facts_check).toBeNull()
     await send({ action: 'facts-save', id, mark: i.mark, answer: raw, door: 'generate' }); const after = await item(id)
@@ -237,13 +237,20 @@ describe('the mends of the first reading (ND2)', () => {
     expect(await save(good.replace('"@"', '"another"'))).toMatchObject({ status: 409, json: { error: W.checkOfOther } }); expect(await save(good.replace(',"prompt":"@"', ''))).toMatchObject({ status: 409, json: { error: W.checkOfNothing } }); expect(D.rows[0].facts_check).toBeNull()
     // A paid answer may leave the field out: the page keeps beside it which prompt it was asked with; a pasted one cannot borrow that.
     const own = promptId((await send({ action: 'facts-prompt', id, mark: i.mark })).json.prompt), bare = good.replace(',"prompt":"@"', '')
-    expect(await save(bare, { of: own })).toMatchObject({ status: 409 }); expect(await save(bare, { door: 'generate', of: 'another' })).toMatchObject({ status: 409, json: { error: W.checkOfOther } }); expect(await save(bare, { door: 'generate', of: own })).toMatchObject({ status: 200 })
+    expect(await save(bare, { of: own })).toMatchObject({ status: 409 });
+    // Curly quotation marks and a capital letter are read as they are meant; the new prompt's words around an old answer prove nothing; for a paid answer the page's own word counts.
+    expect(await save(`{"prompt": "${own}"} was the prompt. ${good.replace('"@"', '"another"')}`)).toMatchObject({ status: 409 }); expect(await save(good.replace('"prompt":"@"', `"Prompt":"${own}"`))).toMatchObject({ status: 200 }); expect(await save(good.replace('"prompt":"@"', `\u201cprompt\u201d:\u201c${own}\u201d`))).toMatchObject({ status: 200 }); expect(await save(good.replace('"@"', '"mistyped"'), { door: 'generate', of: own })).toMatchObject({ status: 200 }); expect(await save(bare, { door: 'generate', of: 'another' })).toMatchObject({ status: 409, json: { error: W.checkOfOther } }); expect(await save(bare, { door: 'generate', of: own })).toMatchObject({ status: 200 })
   })
   it('the check of one proposed figure does not pass for another: the correction is refused', async () => {
     const id = await published(), i = await item(id), words = (to: string) => (i.texts as Row[]).map(t => ({ at: t.at, text: String(t.text).replace('14 April 2027', to) }))
     const seen = await send(propose(i, { texts: words('15 April 2027') }, 'proposed-prompt')), answer = check(D.rows[0]).replace('"@"', JSON.stringify(promptId(seen.json.prompt)))
     const correct = (to: string) => send(propose(i, { texts: words(to) }, 'correct', { answer, door: 'copy', reason: WHY, name: 'A Person' }))
     expect(await correct('16 April 2027')).toMatchObject({ status: 409, json: { error: W.checkOfOther } }); expect(D.rows[0].corrections).toEqual([]); expect(await correct('15 April 2027')).toMatchObject({ status: 200 })
+  })
+  it('a check kept before its answer named its prompt, or by older rules of a check, is no check of today', async () => {
+    const id = await checkedDraft(), facts = D.rows[0].facts_check as Row; expect((await item(id)).factsFresh).toBe(true)
+    for (const was of [undefined, 'older rules']) { D.rows[0].facts_check = { ...facts, answered: was }; expect([(await item(id)).factsFresh, (await send(await sign(id))).json.error]).toEqual([false, W.needsCheck]) }
+    D.rows[0].facts_check = facts; expect(await send(await sign(id))).toMatchObject({ status: 200 })
   })
   it('nobody signs an item anew while its own check says that something is wrong', async () => {
     const id = await published(), i = await item(id); await send({ action: 'facts-save', id, mark: i.mark, answer: check(D.rows[0], ['t2']), door: 'copy' })
