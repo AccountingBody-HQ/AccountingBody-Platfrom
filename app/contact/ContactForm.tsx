@@ -338,7 +338,7 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
                 <input id="subscribe" name="subscribe" type="checkbox"
                   className="w-4 h-4 mt-0.5 rounded border-slate-300 text-navy-950 focus:ring-navy-950 shrink-0" />
                 <label htmlFor="subscribe" className="text-sm text-slate-600 leading-relaxed cursor-pointer">
-                  Also subscribe me to the free weekly email — exam tips and study guides written by qualified accountants.
+                  Also subscribe me to the free weekly email — exam tips and study guides written or reviewed by qualified accountants.
                 </label>
               </div>
               {formState === 'error' && (
@@ -386,7 +386,7 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
             <span className="eyebrow text-gold-400 mb-3 block">Stay Ahead</span>
             <h2 className="font-display text-2xl text-white mb-2 leading-tight">Free exam tips, straight to your inbox</h2>
             <p className="text-white/60 text-sm leading-relaxed mb-6 max-w-lg">
-              Weekly study tips and new question releases — written by qualified accountants.
+              Weekly study tips and new question releases — written or reviewed by qualified accountants.
               Join accounting students and professionals.
             </p>
             {subscribeState === 'success' ? (

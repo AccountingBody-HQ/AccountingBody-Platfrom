@@ -588,7 +588,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             },
             {
               title: 'Instant marking and detailed explanations',
-              body: 'Every question marked instantly with a full worked explanation written by qualified accountants.',
+              body: 'Every question marked instantly with a full worked explanation, written or reviewed by qualified accountants.',
               d: 'M13 10V3L4 14h7v7l9-11h-7z',
             },
             {

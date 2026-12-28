@@ -128,7 +128,7 @@ describe('the pages', () => {
   it('an ordinary course\'s lesson stands as before', async () => {
     const { default: page } = await import('@/app/free-courses/[slug]/learn/[lessonSlug]/page')
     const html = await show(page, { slug: 'ordinary', lessonSlug: 'ordinary-l1' })
-    for (const x of ['View original article', 'Study Notes', 'Old note [s1]', 'Written and reviewed by qualified accountants']) expect(html).toContain(x)
+    for (const x of ['View original article', 'Study Notes', 'Old note [s1]', 'Written or reviewed by qualified accountants']) expect(html).toContain(x)
     for (const x of [W.made, W.sourcesTitle, W.testOffer, 'About 5']) expect(html).not.toContain(x)
   })
   it('the course: outcomes, who it is for, what is needed, its time and its tests; the label says what the page shows', async () => {
@@ -139,7 +139,7 @@ describe('the pages', () => {
     const label = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)![1])
     expect(label).toMatchObject({ teaches: ['Record a sale on credit', 'Prepare a trial balance'], coursePrerequisites: ['Reading a bank statement'], offers: { category: 'Free', price: 0 }, hasCourseInstance: { courseMode: 'Online', courseWorkload: 'PT1H' } })
     const old = await show(page, { slug: 'ordinary' })
-    expect(old).toContain('Written and reviewed by qualified accountants. Always free.')
+    expect(old).toContain('Written or reviewed by qualified accountants. Always free.')
     for (const x of ['hasCourseInstance', 'offers', W.outcomesTitle, W.testsTitle, W.made]) expect(old).not.toContain(x)
   })
   it('the test: the question player, the way back, and search engines asked not to list it; anything else is not found', async () => {

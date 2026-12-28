@@ -170,7 +170,7 @@ export default async function AboutPage() {
                 grid; whitespace-nowrap on the value stops that wrap. */}
             <div className="grid grid-cols-2 gap-4">
               {[
-                ...(articleCountLabel ? [{ value: articleCountLabel, label: 'Articles', sub: 'Written by qualified accountants' }] : []),
+                ...(articleCountLabel ? [{ value: articleCountLabel, label: 'Articles', sub: 'Written or reviewed by qualified accountants' }] : []),
                 ...(questionCountLabel ? [{ value: questionCountLabel, label: 'Practice Questions', sub: 'MCQ, written & scenario' }] : []),
                 { value: 'Since 2018', label: 'Trusted Platform',       sub: 'Helping students pass exams' },
                 { value: 'Free',     label: 'To Start',                 sub: 'No credit card required' },

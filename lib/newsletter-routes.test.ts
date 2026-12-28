@@ -108,7 +108,7 @@ describe('contact form newsletter box', () => {
     expect(box).not.toContain('defaultChecked')
     expect(box).not.toMatch(/\bchecked\b/)
     expect(source).toContain(
-      'Also subscribe me to the free weekly email — exam tips and study guides written by qualified accountants.',
+      'Also subscribe me to the free weekly email — exam tips and study guides written or reviewed by qualified accountants.',
     )
   })
 

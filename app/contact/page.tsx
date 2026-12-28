@@ -99,7 +99,7 @@ export default async function ContactPage() {
                   <p className="text-gold-400 text-xs font-semibold uppercase tracking-widest mb-3">Stay Ahead</p>
                   <h4 className="font-display text-white text-lg mb-2 leading-snug">Get free exam tips by email</h4>
                   <p className="text-white/60 text-sm leading-relaxed">
-                    Weekly study tips written by qualified accountants. Subscribe using the contact form — just tick the box.
+                    Weekly study tips written or reviewed by qualified accountants. Subscribe using the contact form — just tick the box.
                   </p>
                 </div>
               </div>
