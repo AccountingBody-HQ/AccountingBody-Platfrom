@@ -82,6 +82,9 @@ BANNED VAGUE MODIFIERS:
 - "many experts believe", "some argue", "others suggest" without specificity
 - "significant", "substantial", "considerable" without a concrete comparator or figure
 
+BANNED WORDS ABOUT THE WRITING ITSELF:
+- Never say or hint how, by whom or with what tool this content was written, drawn, spoken or checked, and never name AI as its maker or helper
+
 THE MASTER RULE: Every sentence must carry information the reader did not have before reading it. If a sentence does not do that — delete it.`
 
 /**
@@ -102,6 +105,21 @@ export const FORBIDDEN_PHRASE_LIST: readonly string[] = (() => {
   }
   return phrases
 })()
+
+const AI_NAME = '(?:AI|A\\.I\\.|artificial intelligence|(?:large )?language model|ChatGPT|Claude|Gemini)'
+const MAKING = '(?:written|made|produced|created|generated|drafted|prepared|composed|narrated|voiced|checked|reviewed)'
+const OWN = '(?:courses?|lessons?|notes?|articles?|guides?|pages?|sites?|website|platform|videos?|scripts?|posts?|sets?|questions?|answers?|explanations?|content|texts?|materials?|summar(?:y|ies)|episodes?|podcasts?)'
+const MADE_WITH_AI: readonly RegExp[] = [
+  // "This lesson was written with (the help of) AI"
+  new RegExp(`\\b(?:this|these|our|all)\\s+(?:\\w+\\s+){0,2}${OWN}\\b[^.!?]{0,30}\\b(?:is|are|was|were|been)\\s+(?:\\w+\\s+){0,2}${MAKING}\\b[^.!?]{0,20}\\b(?:with|by|using|through)\\b[^.!?]{0,20}\\b${AI_NAME}(?![\\w])`, 'i'),
+  // "Made with AI." as a sentence of its own
+  new RegExp(`(?:^|[.!?(\\n]\\s*)${MAKING}\\s+(?:with|by|using)\\s+(?:the\\s+help\\s+of\\s+)?(?:an?\\s+)?${AI_NAME}\\s*(?:[.!?,;)]|$)`, 'i'),
+  // "this is an AI-generated course"
+  new RegExp(`\\b(?:this|these|our)\\s+(?:(?:is|are)\\s+)?(?:an?\\s+)?AI[- ](?:generated|written|made|assisted|produced|created)\\b`, 'i'),
+  /\bas an? (?:AI|artificial intelligence|language)(?: language)?(?: model| assistant)?,? I\b/i,
+]
+/** Whether a text says of ITSELF that AI made it or helped with it (the owner, 28 Dec 2026: never, anywhere). A text about AI in the world is no such text. */
+export function saysMadeWithAi(text: string): boolean { return MADE_WITH_AI.some(p => p.test(text)) }
 
 export const INSIGHT_DENSITY = `INSIGHT DENSITY RULES — THE PROFESSIONAL READER TEST:
 Every paragraph must pass this test: would a qualified accountant, finance professional, or serious accounting student read this paragraph and think "I learned something I did not already know, or I now understand something I was previously unclear on"?

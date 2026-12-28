@@ -332,6 +332,8 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
     const note = brief.ownNote.text
     if (copiesRun(allText, note, L.copiedRunWords)) error('lesson.own-words', `The lesson repeats ${L.copiedRunWords} words or more of our own note word for word; write it anew for this course.`, 'lesson.sections')
     else if (words(note).length >= L.sharePassageWords && copiedShare(allText, note, L.shareRunWords) > L.shareLimit) error('lesson.own-words', 'The lesson repeats more than a quarter of our own note in pieces; write it anew for this course.', 'lesson.sections')
+    // MW9: counted on the lesson too; a quarter of a very long note could be most of a lesson.
+    else if (copiedShare(note, allText, L.shareRunWords) > L.shareLimit) error('lesson.own-words', 'More than a quarter of the lesson stands word for word in our own note; write it anew for this course.', 'lesson.sections')
     else if (copiesRun(allText, note, L.flaggedRunWords)) warn('lesson.own-words', `The lesson repeats ${L.flaggedRunWords} words or more of our own note word for word; check that it is written anew.`, 'lesson.sections')
   }
 

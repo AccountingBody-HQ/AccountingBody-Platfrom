@@ -266,3 +266,21 @@ describe('MW7: a press whose first read failed', () => {
     }
   })
 })
+
+describe('MW9: the note of a lesson is never lost unseen', () => {
+  const text = readFileSync(join(process.cwd(), 'components/course-planner/LessonsStage.tsx'), 'utf8')
+  it('the ID leaves its box only when a lesson written from it was saved', () => {
+    expect(text.split("setNote('')").length - 1).toBe(3)
+    expect(text).toContain("if (carried) setNote('')")
+    expect(text).toContain("if (view?.making?.note) setNote('')")
+    // After a reload the box is filled again from the making itself, so that a making that stops leaves its note in sight.
+    expect(text).toContain("if (now.making?.note) { setNote(now.making.note); note = '' }")
+  })
+  it('the box is named by the label that is seen, and the note in use is said where changes are read out', () => {
+    expect(text).not.toContain('aria-label={W.noteLabel}')
+    expect('noteLabel' in W).toBe(false)
+    expect(W.noteHelp('$0.01')).toMatch(/^Type the content ID of a published study note, for example AB-ART-00042\. /)
+    const live = text.indexOf('<div aria-live="polite" id="cl-status"'), used = text.indexOf('W.noteUsed('), end = text.indexOf('{W.lessonWaiting(makingTitle)}')
+    expect([live > 0, used > live, used < end]).toEqual([true, true, true])
+  })
+})

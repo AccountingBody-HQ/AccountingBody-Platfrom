@@ -131,9 +131,9 @@ describe('the brief of an assessment item', () => {
 describe('the three assessment prompts are pinned', () => {
   // Their texts live beside the blueprint, outside the packs fingerprint: any change must change these lines on purpose.
   it.each<[string, CompiledPrompt, string]>([
-    ['quiz', QUIZ, 'e96d3627b565e28c/057fc6a4903bedf7'],
-    ['exercise', EXERCISE, '6de810b30988df0e/845c3c937df70cba'],
-    ['case', CASE, 'c258cef7e8172854/46bf541711bd7aa5'],
+    ['quiz', QUIZ, '9be31707e4b7b31c/8aa2784974ac86f8'],
+    ['exercise', EXERCISE, '14e274c999ff910c/ec75f646fd9eb9f0'],
+    ['case', CASE, '2b4451ecacc5e41c/0518ff71fbe02793'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })

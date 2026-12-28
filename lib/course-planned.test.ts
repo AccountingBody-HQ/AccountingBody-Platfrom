@@ -163,7 +163,7 @@ describe('the pages', () => {
     expect(W.certificate).toContain('not a qualification')
     const all = JSON.stringify({ ...W, certificate: undefined }) + W.asAt('x') + W.source('p', 'd')
     expect(all).not.toMatch(/accredit|certif|qualif|guarantee|expert|official|endorse/i)
-    expect(W.made).toContain('Written with AI'); expect(W.made).toContain('not professional advice'); expect(W.made).toContain('a person read the course and signed it off')
+    expect(W.made).toContain('not professional advice'); expect(W.made).toContain('a person read the course and signed it off')
   })
 })
 
@@ -174,8 +174,8 @@ describe('the words are true of every planned course (MW6)', () => {
     expect(draw([source])).toContain(W.sourcesHelp); expect(draw([source])).not.toContain(W.noSources)
     expect(draw([])).toContain(W.noSources); expect(draw([])).not.toContain(W.sourcesHelp); expect(draw([])).not.toContain('checked')
   })
-  it('nothing is said of a check of the tests or of a sentence without a source, and no team of people stands over a course written with AI', () => {
-    expect(W.made).toBe('Written with AI. What a lesson says with a source was checked against that source, and a person read the course and signed it off before it was published. It is education, not professional advice. Always free.')
+  it('nothing is said of a check of the tests or of a sentence without a source, and no team of people stands over a planned course', () => {
+    expect(W.made).toBe('What a lesson says with a source was checked against that source, and a person read the course and signed it off before it was published. It is education, not professional advice. Always free.')
     expect(W.neededNothing).toBe('No earlier course or knowledge is asked for.')
     const page = readFileSync(join(process.cwd(), 'app/free-courses/[slug]/page.tsx'), 'utf8')
     expect(page).toContain('{planned\n                  ? <p className="font-display text-navy-950 text-lg">{name}</p>\n')

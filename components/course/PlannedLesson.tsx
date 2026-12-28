@@ -1,5 +1,5 @@
 // The body of a lesson of a planned course (release B5): the lesson itself, the day its facts hold for, the sources it
-// was written from, and the tests that follow it. The page around it (bar, contents, "mark complete") is every
+// cites, and the tests that follow it. The page around it (bar, contents, "mark complete") is every
 // course's. No state and no script: everything here is made on the server.
 import Link from 'next/link'
 import HtmlRenderer from '@/components/HtmlRenderer'

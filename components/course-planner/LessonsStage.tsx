@@ -86,6 +86,9 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
       if (!now) { fail(PW.nothingStarted); break }
       let job = redo ? null : now.making?.job ?? null
       let key = redo ? null : now.making?.key ?? null
+      // MW9: the note's ID leaves its box only when a lesson written from it was saved; a making that stops leaves it in sight.
+      let carried = !redo && Boolean(now.making?.note)
+      if (now.making?.note) { setNote(now.making.note); note = '' }
       if (!job) {
         const target = redo ? lastWritten(now) : nextLesson(now)
         if (!target) { setMessage({ tone: 'success', text: W.allWritten }); break }
@@ -94,7 +97,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
         if (!id) { if (started) fail(lessonErrorOf(started.body)); break }
         job = id; key = target.key
         // The note counts for one lesson; the ones after it are written without it.
-        if (!redo) { note = ''; setNote('') }
+        if (!redo) { carried = note.trim() !== ''; note = '' }
       }
       redo = false
       const at = now.lessons.findIndex(l => l.key === key)
@@ -106,6 +109,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
         const answer = lessonAnswerOf(got.ok, got.body)
         if (answer.kind === 'saved') {
           saved = true
+          if (carried) setNote('')
           setProblems([]); setWarnings(answer.warnings)
           setMessage({ tone: 'success', text: W.lessonSaved(answer.number, answer.total) })
           break
@@ -141,8 +145,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
       const target = nextLesson(view)
       const started = target ? await send(request('POST', lessonBodies.start(courseId, target.key, false, noteId))) : null
       job = started && started.ok && typeof (started.body as { job?: unknown }).job === 'string' ? (started.body as { job: string }).job : null
-      if (job) setNote('')
-      else if (started) fail(lessonErrorOf(started.body))
+      if (!job && started) fail(lessonErrorOf(started.body))
     }
     if (job) {
       const got = await send(request('POST', lessonBodies.prompt(courseId, job)))
@@ -164,6 +167,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
       const answer = lessonAnswerOf(got.ok, got.body)
       if (answer.kind === 'saved') {
         setOutside(null); setProblems([]); setWarnings(answer.warnings)
+        if (view?.making?.note) setNote('')
         setMessage({ tone: 'success', text: W.lessonSaved(answer.number, answer.total) })
         onChanged()
       } else if (answer.kind === 'again') {
@@ -247,16 +251,16 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
               </p>
             )}
             {busy === 'writing' && progress && <p className="text-xs mb-3 text-white">{W.working(progress.n, progress.total, progress.title)}</p>}
+            {making && making.note !== '' && <p className="text-xs mb-3" style={C.muted}>{W.noteUsed(making.note)}</p>}
           </div>
           {making && busy !== 'writing' && <p className="text-xs mb-3" style={C.warning}>{W.lessonWaiting(makingTitle)}</p>}
-          {making && making.note !== '' && <p className="text-xs mb-3" style={C.muted}>{W.noteUsed(making.note)}</p>}
           {making && making.waits && making.why !== '' && message?.text !== making.why && busy !== 'writing' && <p className="text-xs mb-3" style={C.warning}>{making.why}</p>}
 
           {!making && next && busy !== 'writing' && (
             <div className="mb-4">
               <label htmlFor="cl-note" className={`${HEADING} block mb-1`}>{W.noteTitle}</label>
               <p id="cl-note-help" className="text-xs mb-2" style={C.muted}>{W.noteHelp(view.estimates.note)}</p>
-              <input id="cl-note" aria-label={W.noteLabel} aria-describedby="cl-note-help" className={`${FIELD} max-w-xs`} style={C.input} maxLength={20} value={noteId} disabled={off} onChange={e => setNote(e.target.value)} />
+              <input id="cl-note" aria-describedby="cl-note-help" className={`${FIELD} max-w-xs`} style={C.input} maxLength={20} value={noteId} disabled={off} onChange={e => setNote(e.target.value)} />
             </div>
           )}
 

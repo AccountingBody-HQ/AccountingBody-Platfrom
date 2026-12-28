@@ -32,9 +32,9 @@ describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   // B3b: the course-assessment blueprint moves the fingerprint, so the three ids and versions change; no other character does.
   it.each<[string, CompiledPrompt, string]>([
-    ['course-design', DESIGN, '645606eb4d3837af/a359e6455163504e'],
-    ['course-lesson', LESSON, 'd418e6047b08d9f6/974321efff151fb9'],
-    ['course-lesson (no sources)', NO_SOURCES, '70965746185c3a6f/f3fdd4981a02fd89'],
+    ['course-design', DESIGN, 'ef44bcc77d55c853/4978ba3794c67f93'],
+    ['course-lesson', LESSON, '999f3faf38ba32fc/3f86ea7149854065'],
+    ['course-lesson (no sources)', NO_SOURCES, '5f2bed57b2b4d2bc/2301c78b0eb4b1db'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })

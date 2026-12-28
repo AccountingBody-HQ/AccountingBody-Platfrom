@@ -191,15 +191,15 @@ describe('compiled prompts are unchanged by this batch', () => {
   // every id with it; no other character of any of these nine prompts changes
   // (proven the same way).
   const EXPECTED: Record<string, string> = {
-    'article': '1712d2b28ff0abd9/f75d3c2532017b77',
-    'exam-technique-guide': '1af84ff678fc86d3/bdd838a9a6d1b86d',
-    'lesson-script': '58d2dc9ee6e0b836/c1d5c5348fa28ecd',
-    'practice-question-set': '059b4e131f6e3b9c/d668360824cab5a7',
-    'question-explainer': '19b3e7530f7d7d76/27c11bd46878c9f4',
-    'study-note': 'ac93231a5461e6ef/61e1d57d80c61702',
-    'subject-overview': '66e6162c82bf0644/9756a60092db07c1',
-    'topic-guide': 'ad692f3d7452fe5d/fe6d6ada501e7eef',
-    'topic-guide (tax-guide)': '78d0c306e36c1c32/9f820b97b5364e58',
+    'article': 'aa5bd7bb9176d7fc/2e59502ce1001adf',
+    'exam-technique-guide': '838c2b5a48d80cad/5946b47cf58d8404',
+    'lesson-script': 'dc352ce5addaa063/6c94f2e80102603f',
+    'practice-question-set': 'b0bb60739c5e5350/fbcf26fb28e57c33',
+    'question-explainer': '2e44e56376585f2c/c9edc57511d3d267',
+    'study-note': '071cadc2094dea27/79612ff2ed6a8aa0',
+    'subject-overview': 'c0fd1bdc2de70cf5/82763af7541cea91',
+    'topic-guide': '16e145373fb2f8c9/f50b88df062344c9',
+    'topic-guide (tax-guide)': '764fc8b29cb22c8a/2f9c5fe65453fc66',
   }
   it('compiles every fixture brief to the same text and id', () => {
     const got: Record<string, string> = {}

@@ -226,11 +226,28 @@ function folder(): string { return join(process.cwd(), 'components/content-studi
 describe('MW7: a second opinion that was paid for is never dropped unasked', () => {
   const text = readFileSync(join(process.cwd(), 'components/content-studio/ContentStudio.tsx'), 'utf8')
   it('a new check or a new set asks first while an opinion is unread, and the set takes its opinion with it only then', () => {
-    expect(text).toContain("if (opinion !== null) askOf('make')(run, from, { text: WORDING.replaceOpinion, go: WORDING.replaceMadeGo });")
+    expect(text).toContain("if (opinion !== null) askAct(run, from, opinionWords());")
     expect(text).toContain("    setChecked(null)\n    setDropped(null)\n    setOpinion(null)\n    setBusy('generating')")
   })
   it('publishing asks first too, and then nothing unseen is held', () => {
     expect(text).toContain('onClick={e => orAskOpinion(() => void onPublish(), e.currentTarget)}')
     expect(text).toMatch(/setResult\(null\)\n      setChecked\(null\)\n      setOpinion\(null\)\n/)
+  })
+})
+
+describe('MW9: the mends of the MN2 reading in the Content Studio', () => {
+  const text = readFileSync(join(process.cwd(), 'components/content-studio/ContentStudio.tsx'), 'utf8')
+  it('no opinion outlives the set it speaks of, so "Generate here" is never dead after another note was found', () => {
+    expect(text).toMatch(/setReviewText\(null\)\n    setReviewError\(null\)\n    setOpinion\(null\)\n    setCopyState\('idle'\)/)
+    // Asked with the question that is about THIS press (askAct), never with the one that needs held work to be asked.
+    expect(text).not.toContain("askOf('make')(run, from, { text: WORDING.replaceOpinion")
+    expect(text).toContain("const opinionWords = (): AskWords => ({ text: madeHere(checked) ? WORDING.replaceMadeOpinion : WORDING.replaceOpinion, go: WORDING.replaceMadeGo })")
+    expect(text).toContain("const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (opinion !== null && from) askAct(run, from, answer.trim() === '' ? opinionWords() : { text: `${partWords('make').text} ${WORDING.opinionGoesToo}`, go: WORDING.replaceGo }); else if (makeHeld)")
+  })
+  it('a set written from an earlier text of the note says that it can be read but not published', () => {
+    expect(text).toContain('const earlierText = prompt !== null && keptKey !== nowKey')
+    expect(text).toContain('earlierText ? WORDING.earlierSetKept : keptSteps < prompt.steps ?')
+    expect(text).toContain('{result.publish ? WORDING.textMoved : WORDING.textMovedRefused}')
+    expect(text).not.toContain('it is checked as it is (the page then says that the text moved), never paid for again')
   })
 })

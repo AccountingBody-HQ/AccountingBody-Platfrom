@@ -121,7 +121,7 @@ export function lessonQualityCheck(hasSources: boolean): string {
 If any answer is no — rewrite that section.`
 }
 
-/** The gate's checks of a course lesson in plain words: every check, and only checks that run. */
+/** The gate's checks of a course lesson in plain words, and only checks that run. The check of an own note is told beside the note itself (compiler.ts). */
 export function lessonSelfCheck(hasSources: boolean, teachingFloor: number): string {
   const L = LESSON_LIMITS
   return `THE AUTOMATIC CHECKS YOUR ANSWER WILL FACE:

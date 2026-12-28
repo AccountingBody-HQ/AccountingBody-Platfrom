@@ -179,8 +179,15 @@ export const WORDING = {
   letGoKeep: 'Keep it',
   opinionKept: 'The second opinion is kept on this page until it is read, and is not paid for twice. Press “Generate here” above it again (with the choices this set was made with) and only its reading is tried.',
   replaceOpinion: 'A second opinion of this set was paid for and has not been read yet. Go on and let it go?',
+  // MW9: the set the AI made here goes together with the opinion that was not read.
+  replaceMadeOpinion: 'Throw this result and its second opinion away? The AI made both here; the result is not published and the opinion has not been read yet. Neither can be got back, and making them again costs again.',
+  // MW9: beside the question about a pasted answer.
+  opinionGoesToo: 'A second opinion that was paid for and has not been read yet is lost too.',
   opinionNotRead: 'The AI gave its second opinion, but it could not be read just now.',
   textMoved: 'The note, or the rules for its questions, changed after these questions were written. They were checked against the new text: read them against the note before you publish.',
+  // MW9: the check refuses to publish a set that was made from another prompt.
+  textMovedRefused: 'The note, or the rules for its questions, changed after these questions were written, so this set cannot be published. You can still read it here. A new set, written from the text as it stands now, is paid for again.',
+  earlierSetKept: 'A whole set written from an earlier text of this note, or from earlier rules, is kept on this page. Press “Generate here” to see it, which costs nothing. It most likely cannot be published; let it go to have a new set written from the text as it stands now, which costs again.',
   checkNotMade: 'The AI answered, but its answer could not be checked.',
   basisChanged: 'The note, or the rules for its questions, changed after this page was opened. This step was not asked and not paid. Steps already made from the old text, if there were any, fit no longer and were let go. Find the note again and start from its new text.',
   shortening: 'The answer was too long. Asking the AI once to shorten it…',

@@ -223,7 +223,7 @@ describe('the screen itself', () => {
     expect(STAGE).toContain('{message?.at === PUBLISH && said(message)}')
     expect(STAGE).toContain('forget([PLACE, PUBLISH])')
     expect(W.publishHelp).toContain('the name of that person is not shown')
-    expect(W.publishHelp).toContain('that it was written with AI, that what its lessons say with a source was checked against that source, and that a person signed it off')
+    expect(W.publishHelp).toContain('that what its lessons say with a source was checked against that source, and that a person signed it off')
   })
 
   it('a pasted answer is never lost without a question, in any of the three stages', () => {
@@ -260,4 +260,9 @@ describe('the screen itself', () => {
     const review = keptOf({ check: 'academic', key: 'course', model: 'm', at: '2026-12-28', result: { overall: 'O.', areas: [{ area: 'depth', score: 5, findings: [] }, { area: 'overview', score: 5, findings: [f], more: 2 }, { area: 'outcomes', score: 3, findings: [f] }] } })
     expect(review && review.check === 'academic' ? review.areas.map(a => [a.area, a.more]) : null).toEqual([['outcomes', 0], ['overview', 2], ['depth', 0]])
   })
+})
+
+it('MW9: the signer confirms what the public page says of him: that he read the course, not only its checks', () => {
+  expect(W.signAsk('A Person')).toBe('Sign this course off as A Person? You confirm that you have read the course and its checks, and that you answer for it.')
+  expect(W.signHelp).toMatch(/^The person who signs has read the course and its checks, and answers for it\. The public page of the course says so\. /)
 })
