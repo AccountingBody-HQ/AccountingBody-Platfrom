@@ -20,15 +20,18 @@ export function claimsInput(): ClaimsInput {
   }
 }
 
-/** A good answer to `claimsInput()`: one statement of each verdict the lesson gives cause for (its last sentence cites nothing and no passage speaks of it). */
-export function claimsAnswer(): { statements: { section: string; statement: string; verdict: string; sources: string[]; note: string }[] } {
+/**
+ * A good answer to `claimsInput()`, whose sentences are numbered t1 to t4 (the teaching), t5 and t6 (the worked example)
+ * and t7 (the summary, which cites nothing and which no passage speaks of).
+ */
+export function claimsAnswer(): { statements: { at: string; verdict: string; sources: string[]; note: string }[] } {
   return {
     statements: [
-      { section: 'teaching', statement: 'Inventory days measure how long stock is held before it is sold', verdict: 'supported', sources: ['s1'], note: '' },
-      { section: 'teaching', statement: 'The measure divides inventory by the cost of sales and multiplies by the days in the period', verdict: 'supported', sources: ['s1'], note: '' },
-      { section: 'teaching', statement: 'A trader with slow stock ties up cash', verdict: 'supported', sources: ['s2'], note: '' },
-      { section: 'worked-example', statement: 'Its inventory days are 41,370 ÷ 251,650 × 365 = 60 days.', verdict: 'calculation-right', sources: [], note: '' },
-      { section: 'summary', statement: 'Most traders review their stock every month.', verdict: 'no-source', sources: [], note: '' },
+      { at: 't1', verdict: 'supported', sources: ['s1'], note: '' },
+      { at: 't2', verdict: 'supported', sources: ['s1'], note: '' },
+      { at: 't3', verdict: 'supported', sources: ['s2'], note: '' },
+      { at: 't6', verdict: 'calculation-right', sources: [], note: '' },
+      { at: 't7', verdict: 'no-source', sources: [], note: '' },
     ],
   }
 }
