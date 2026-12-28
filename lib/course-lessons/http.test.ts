@@ -1,4 +1,4 @@
-import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
+import { CUT_BEFORE_A_WORD, CUT_BEFORE_A_WORD_PROBLEM, because } from '@/lib/ai-why'
 import { CLAIM_SECONDS } from '@/lib/course-planner/http'
 import { AI_TIMEOUT_MS } from '@/lib/content-studio/config'
 import { existsSync, readdirSync } from 'node:fs'
@@ -255,6 +255,7 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     state.aiAnswers = ['', '']; state.stops = ['max_tokens', 'max_tokens']
     const r = await post({ action: 'step', job })
     expect([r.status, r.json, makingOf(jobs()[0]).cut, state.aiCalls.length]).toEqual([502, { state: 'running', key: 'l1', error: CUT_BEFORE_A_WORD }, 1, 1])
+    expect(makingOf(jobs()[0]).problems).toEqual([CUT_BEFORE_A_WORD_PROBLEM])
     expect((await post({ action: 'step', job })).json.error).toBe(W.waitsCut)
   })
 

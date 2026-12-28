@@ -234,18 +234,20 @@ describe('the screen itself', () => {
       // NZZZZZZZQ (D): cancelling names the paste that goes with it, no other act empties the box, and a dead box says so.
       expect([file, text.includes("Ask + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`)")]).toEqual([file, true])
       expect([file, /ends = false(, at\?: 'publish')?\) => \{/.test(text), text.includes('if (ends) setOutside(null)'), text.split('ancelled, true), e.currentTarget').length - 1]).toEqual([file, true, true, 1])
-      expect([file, text.includes('const dead = outside !== null && view !== null && busy === null && making?.job !== outside.job'), text.includes('.pasteDead}</p>}'), text.includes('.pasteClose}</button>')]).toEqual([file, true, true, true])
+      expect([file, text.includes('const dead = outside !== null && view !== null && unread === null && busy === null && making?.job !== outside.job'), text.includes('.pasteDead}</p>}'), text.includes('.pasteClose}</button>')]).toEqual([file, true, true, true])
       // (H): a read that failed takes nothing off the page, and a first one can be tried again.
       expect([file, text.includes('    if (found) setView(found)\n'), text.includes('    setView(found)\n    '), text.includes('{PW.loadAgain}</button>')]).toEqual([file, true, false, true])
+      // NZZZZZZZS (b), (c), (e): a failed read is said in its own line; it neither replaces the message of the press before it nor calls a living answer dead.
+      expect([file, text.includes('.body) : PW.notReadAgain)\n'), text.includes('if (!quiet) setMessage('), text.includes('${encodeURIComponent(courseId)}`, true)\n'), text.split('{again}').length - 1, text.includes('if (got && !found) setMessage(')]).toEqual([file, true, true, true, 2, false])
     }
     // The answer of a check that is no longer in hand cannot be read: its button goes, and the box says so and can be closed.
-    expect(STAGE).toContain('const dead = outside !== null && view !== null && busy === null && making?.job !== outside.job')
+    expect(STAGE).toContain('const dead = outside !== null && view !== null && unread === null && busy === null && making?.job !== outside.job')
     expect(STAGE).toContain('onClick={() => setOutside(null)}>{W.pasteClose}</button>')
   })
 
   // NZZZZZZZQ (C), (F), (G)
   it('nothing the check left open is hidden behind a good line', () => {
-    expect(STAGE).toContain('{reading.look.length === 0 && reading.missed.length === 0 && <p className="mb-3">{W.nothingToLook}</p>}')
+    expect(STAGE).toContain('{reading.look.length === 0 && reading.missed.length === 0 && reading.aside.length === 0 && <p className="mb-3">{W.nothingToLook}</p>}')
     expect(STAGE).toContain('{W.asideTitle(reading.aside.length)}')
     expect(STAGE).toContain('{a.score === 5 && a.findings.length > 0 && ')
     expect(STAGE).toContain('{a.more > 0 && ')

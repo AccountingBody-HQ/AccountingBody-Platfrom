@@ -34,6 +34,8 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
   const [message, setMessage] = useState<Message>(null)
   const [progress, setProgress] = useState<string | null>(null)
   const [problems, setProblems] = useState<string[]>([])
+  /** Why the last read of this stage failed (null when it did not): the page may then show an earlier state. */
+  const [unread, setUnread] = useState<string | null>(null)
   const [outside, setOutside] = useState<{ job: string; prompt: string; answer: string } | null>(null)
   const [copied, setCopied] = useState<null | 'yes' | 'no'>(null)
   const [reading, setReading] = useState<KeptCheck | null>(null)
@@ -42,23 +44,24 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
   const fail = (text: string) => setMessage({ tone: 'danger', text })
 
   /** One call to the quality route: whether it succeeded, and its body. null (with the message shown) when nothing came back. */
-  const send = useCallback(async (init?: RequestInit, query = ''): Promise<{ ok: boolean; body: unknown } | null> => {
+  const send = useCallback(async (init?: RequestInit, query = '', quiet = false): Promise<{ ok: boolean; body: unknown } | null> => {
     try {
       const res = await adminFetch(`${apiBase}/quality${query}`, init)
       if (res.signedOut) return null
       return { ok: res.ok, body: await res.json() }
     } catch {
-      setMessage({ tone: 'danger', text: W.somethingWrong })
+      if (!quiet) setMessage({ tone: 'danger', text: W.somethingWrong })
       return null
     }
   }, [apiBase])
 
   const load = useCallback(async (): Promise<QualityView | null> => {
-    const got = await send(undefined, `?course=${encodeURIComponent(courseId)}`)
+    const got = await send(undefined, `?course=${encodeURIComponent(courseId)}`, true)
     const found = got && got.ok ? qualityOf(got.body) : null
-    if (got && !found) setMessage({ tone: 'danger', text: qualityErrorOf(got.body) })
     // A read that failed leaves the stage, and a pasted answer in it, as they stand.
     if (found) setView(found)
+    // Said in a line of its own: the message of the press before it (what was saved, what it cost) stays true and stays.
+    setUnread(found ? null : got ? qualityErrorOf(got.body) : PW.notReadAgain)
     setReading(r => stillReading(r, found))
     return found
   }, [send, courseId])
@@ -202,7 +205,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
   const making = view?.making ?? null
   const makingTitle = making && view ? titleOf(view, making.check, making.key) : ''
   const outsideJob = outside?.job ?? null
-  const dead = outside !== null && view !== null && busy === null && making?.job !== outside.job
+  const dead = outside !== null && view !== null && unread === null && busy === null && making?.job !== outside.job
   useEffect(() => { if (outsideJob) document.getElementById('cq-prompt')?.focus() }, [outsideJob])
   // After a reload the problems of the last answer are the server's (the record keeps them); a press since then shows its own.
   const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
@@ -249,6 +252,8 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
     </p>
   )
 
+  const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => { setBusy('loading'); void load().then(() => setBusy(null)) }}>{PW.loadAgain}</button>
+
   return (
     <>
     <div className={CARD} style={C.card}>
@@ -266,6 +271,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
           {view.unread > 0 && <p className="text-xs mb-3" style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
           {view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
           {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
+          {unread && busy === null && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
           <div aria-live="polite" id="cq-status" tabIndex={-1}>
             {message && message.at !== PUBLISH && said(message)}
             {busy === 'checking' && progress !== null && <p className="text-xs mb-3 text-white">{W.working(progress)}</p>}
@@ -345,7 +351,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                 <p className="text-xs text-slate-500 mb-3">{W.panelBy(reading.model, reading.day)}{reading.old ? ` ${W.panelOld}` : ''}</p>
                 {reading.check === 'claims' ? (
                   <>
-                    {reading.look.length === 0 && reading.missed.length === 0 && <p className="mb-3">{W.nothingToLook}</p>}
+                    {reading.look.length === 0 && reading.missed.length === 0 && reading.aside.length === 0 && <p className="mb-3">{W.nothingToLook}</p>}
                     {Array.from(new Set(reading.look.map(l => l.verdict))).map(v => (
                       <div key={v} className="mb-4">
                         <p className="font-bold">{W.verdicts[v]}</p>
@@ -428,8 +434,8 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
       )}
       {approved && !view && busy === null && (
         <>
-          {message && <p className="text-xs mb-3" style={C.danger}>{message.text}</p>}
-          <button type="button" className={BUTTON} style={C.idle} onClick={() => { setMessage(null); setBusy('loading'); void load().then(() => setBusy(null)) }}>{PW.loadAgain}</button>
+          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread}</p>}
+          {again}
         </>
       )}
     </div>

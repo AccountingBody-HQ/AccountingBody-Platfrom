@@ -11,7 +11,7 @@
 import type { NextRequest, NextResponse } from 'next/server'
 import { compilePrompt, isCompiled, runGate } from '@/lib/content-engine'
 import type { AssessmentOutput, CompiledPrompt } from '@/lib/content-engine'
-import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
+import { CUT_BEFORE_A_WORD, because, cutProblem } from '@/lib/ai-why'
 import { askAi } from '@/lib/content-studio/ai'
 import { MAX_ANSWER_CHARS, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-studio/config'
 import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
@@ -198,7 +198,7 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
       m = answered(m, answer.inputTokens, answer.outputTokens)
       if (!added) m = unpaid(m)
       if (answer.stopReason === 'max_tokens') {
-        m = cutOff(m, ASSESSMENT_CUT_OFF_PROBLEM)
+        m = cutOff(m, cutProblem(answer.text, ASSESSMENT_CUT_OFF_PROBLEM))
         await store.keep(job, mine, m)
         if (m.cut >= ASSESSMENT_MAKING_LIMITS.cuts) return reply({ state: 'waiting', key: m.key, error: W.waitsCut, problems: m.problems }, 422)
         if (answer.text.trim() === '') return reply({ state: 'running', key: m.key, error: CUT_BEFORE_A_WORD }, 502)

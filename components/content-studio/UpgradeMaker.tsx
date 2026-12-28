@@ -14,6 +14,7 @@ import { MatchList, useContentSearch } from './ContentSearch'
 import NotePreview from './NotePreview'
 import type { NotePreviewView } from './notes-view'
 import { useKept } from './kept'
+import KeptLine from './KeptLine'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
 import { bodies, cardLines, copyText, failure, afterFailedCheck, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
 import type { Subject } from '@/lib/subjects-rules'
@@ -317,7 +318,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
             </div>
             <p className="text-xs mt-2" style={C.muted}>{WORDING.copyHelp}</p>
             {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelpShorten(prompt.estimate, prompt.shortenEstimate)}</p>}
-            {prompt && busy === null && paid.of(keptKey) !== undefined && <p className="rounded-xl p-3 mt-2 text-xs" style={C.warning}>{WORDING.answerKept}</p>}
+            {prompt && busy === null && paid.of(keptKey) !== undefined && <KeptLine text={WORDING.answerKeptShorten} onLetGo={() => paid.drop(keptKey)} ask={ask} />}
             {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
             {copyState === 'failed' && prompt && (
               <>

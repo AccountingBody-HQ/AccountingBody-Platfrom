@@ -66,7 +66,7 @@ describe('the claims check: its prompt', () => {
   it('its id is tied to the lesson\'s text, its sources and the rules: a lesson written again is another check', () => {
     const a = prompt(compileClaimsPrompt(claimsInput()))
     expect(a.promptId).toMatch(/^[0-9a-f]{16}$/)
-    expect(a.promptVersion).toMatch(/^claims@2\.3\.0\/rules@[0-9a-f]{16}$/)
+    expect(a.promptVersion).toMatch(/^claims@2\.4\.0\/rules@[0-9a-f]{16}$/)
     expect(prompt(compileClaimsPrompt(claimsInput())).promptId).toBe(a.promptId)
     const changed = claimsInput(); changed.sections[2].text += ' One more sentence.'
     expect(prompt(compileClaimsPrompt(changed)).promptId).not.toBe(a.promptId)
@@ -154,6 +154,11 @@ describe('the claims check: its answer is read by rule', () => {
   })
 
   // NZZZZZZZO (A): an answer of one sentence made a whole lesson "checked".
+  // NZZZZZZZS (f): places as people write them.
+  it('reads a place written out, a range and a full stop', () => {
+    const input = academicInput(), at = (where: unknown) => checkAcademicAnswer(json({ ...academicAnswer(), areas: academicAnswer().areas.map((a: { area: string }) => (a.area === 'depth' ? { area: 'depth', score: 3, findings: [{ where, problem: 'P.', suggestion: 'S.' }] } : a)) }), input).result?.areas.find(a => a.area === 'depth')?.findings[0].where
+    expect([at('lesson 1.'), at(['Lessons 1 and l2']), at('l1/l2'), at('l1: the start')?.includes('l1'), at('l1 to l2'), at('item 1')]).toEqual([['l1'], ['l1', 'l2'], ['l1', 'l2'], true, ['l1', 'l2'], ['a1']])
+  })
   it('an answer that leaves out more than a few of the cited sentences is no check, and is told which', () => {
     const lesson = claimsInput(); lesson.sections[0].text = Array.from({ length: 20 }, (_, i) => `Fact ${i + 1} holds [s1].`).join(' ')
     const of = (n: number) => checkClaimsAnswer(json({ statements: Array.from({ length: n }, (_, i) => ({ at: `t${i + 1}`, verdict: 'supported', sources: ['s1'], note: '' })) }), lesson)
@@ -169,6 +174,8 @@ describe('the claims check: its answer is read by rule', () => {
       const small = claimsInput(); small.sections[0].text = [...Array.from({ length: n }, (_, k) => `Fact ${k + 1} holds [s1].`), 'It is so.'].join(' ')
       return checkClaimsAnswer(json({ statements: listed.map(at => ({ at, verdict: Number(at.slice(1)) > n ? 'no-source' : 'supported', sources: Number(at.slice(1)) > n ? [] : ['s1'], note: '' })), not_facts: notFacts }), small)
     }
+    // NZZZZZZZS (a): one marked heading, named as such, is no reason to refuse a lesson for ever.
+    expect([cites(1, ['t2'], ['t1']).ok, cites(3, ['t4'], ['t1', 't2', 't3']).ok, cites(3, ['t4'], ['t1', 't2']).ok]).toEqual([true, true, false])
     expect([cites(1, ['t2']).ok, cites(2, ['t3']).ok, cites(1, ['t1']).ok, cites(2, ['t2']).ok, cites(3, ['t1']).ok, cites(3, ['t1', 't2']).ok]).toEqual([false, false, true, true, false, true])
     // (E): each line of numbers stands inside what a kept problem holds (300 characters), and together they name every one.
     const long = claimsInput(); long.sections[0].text = Array.from({ length: 200 }, (_, k) => `Fact ${k + 1} holds [s1].`).join(' ')
@@ -176,7 +183,7 @@ describe('the claims check: its answer is read by rule', () => {
     expect([told.length, told.every(p => p.length <= 300), told.slice(1).join(' ').match(/t[0-9]+/g)?.length]).toEqual([6, true, 199])
     // An answer that is wrong in itself is told that first.
     expect(checkClaimsAnswer(json({ statements: [{ at: 't99', verdict: 'supported', sources: ['s1'], note: '' }] }), lesson).problems).toEqual(['Entry 1: names a sentence the lesson does not have ("t99").'])
-    expect(CLAIMS_RULES).toContain('An answer that leaves out more than a few of them is not accepted, and neither is one that judges fewer than half of them.')
+    expect(CLAIMS_RULES).toContain('An answer that leaves out more than a few of them is not accepted, and neither is one that judges too few: fewer than half of them when it leaves any out, fewer than a quarter when every other one stands in "not_facts".')
   })
 
   // FINDINGS NZZZZZZZQ (A), L900: the rules forbade what the gate asked for. An answer that follows every rule must pass.
@@ -187,8 +194,12 @@ describe('the claims check: its answer is read by rule', () => {
     expect(answer([]).ok).toBe(false)
     const r = answer(ten)
     expect([r.ok, r.result?.missed, r.result?.aside.map(a => [a.at, a.why])]).toEqual([true, [], ten.map(at => [at, 'no-fact'])])
-    for (const form of [ten.join(', '), ten.map(t => t.toUpperCase()), ten.map((_, i) => i + 1), [...ten, 't999', 't1']]) expect(answer(form).result?.aside).toHaveLength(10)
-    // It is no way round the check: most of them must be judged, and a sentence judged for a fact is not set aside.
+    for (const form of [ten.join(', '), ten.map(t => t.toUpperCase()), ten.map((_, i) => i + 1), [...ten, 't999', 't1'], ['t1, t2', 't3 to t10'], ['[t1]', 't2-t10.'], ten.map(at => ({ at })), 'sentences 1 to 10', 'sentence 1, t2–t10']) expect(answer(form).result?.aside).toHaveLength(10)
+    // NZZZZZZZS (a): a lesson told through its invented case: fifteen facts of forty marks, the others named. It was refused for obeying.
+    const some = (judged: number, listed: number) => checkClaimsAnswer(json({ statements: Array.from({ length: judged }, (_, i) => ({ at: `t${i + 11}`, verdict: 'supported', sources: ['s1'], note: '' })), not_facts: Array.from({ length: 40 }, (_, i) => `t${i + 1}`).filter((_, i) => i < 10 || i >= 10 + judged).slice(0, listed) }), lesson)
+    expect([some(15, 25).ok, some(10, 30).ok, some(9, 31).ok, some(15, 24).ok]).toEqual([true, true, false, false])
+    expect(some(9, 31).problems).toEqual(['The answer judges 9 of the 40 sentences that carry a source mark and names the others as holding no fact: at least a quarter must be judged. Look at each again, and judge every one that states a fact.'])
+    // It is no way round the check: a quarter of them must be judged, and a sentence judged for a fact is not set aside.
     expect(checkClaimsAnswer(json({ statements: [{ at: 't1', verdict: 'supported', sources: ['s1'], note: '' }], not_facts: Array.from({ length: 39 }, (_, i) => `t${i + 2}`) }), lesson).ok).toBe(false)
     expect(answer([...ten, 't11']).result?.aside).toHaveLength(10)
     expect(CLAIMS_RULES).toContain('When such a sentence carries a source mark, put its number in "not_facts"')

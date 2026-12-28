@@ -35,6 +35,7 @@ import {
   type OwnerId,
 } from './notes-view'
 import { useKept } from './kept'
+import KeptLine from './KeptLine'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING } from './styles'
 import { cardLines, copyText, failure, afterFailedCheck, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 
@@ -355,7 +356,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
         </div>
         <p className="text-xs mt-2" style={C.muted}>{WORDING.copyHelp}</p>
         {prompt && <p className="text-xs mt-1" style={C.muted}>{WORDING.generateHelpShorten(prompt.estimate, prompt.shortenEstimate)}</p>}
-        {prompt && busy === null && paid.of(keptKey) !== undefined && <p className="rounded-xl p-3 mt-2 text-xs" style={C.warning}>{WORDING.answerKept}</p>}
+        {prompt && busy === null && paid.of(keptKey) !== undefined && <KeptLine text={WORDING.answerKeptShorten} onLetGo={() => paid.drop(keptKey)} ask={ask} />}
         {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
         {copyState === 'failed' && prompt && (
           <>

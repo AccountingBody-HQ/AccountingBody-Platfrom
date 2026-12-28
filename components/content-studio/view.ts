@@ -57,6 +57,8 @@ export interface CheckResult {
   preview: PreviewQuestion[] | null
   publish: PublishPayload | null
   publishProblem: string | null
+  /** The note or the rules changed after the questions were written (the server says so). */
+  textMoved?: boolean
 }
 
 /** The answer a check was made from: pasted (Door 1) or the steps' answers (Door 2). */
@@ -162,7 +164,7 @@ export const bodies = {
   find: (noteId: string) => ({ mode: 'find', noteId }),
   prompt: (c: Choices) => ({ mode: 'questions', ...c }),
   checkCopy: (c: Choices, answer: string) => ({ mode: 'questions', ...c, door: 'copy', answer }),
-  checkGenerate: (c: Choices, parts: string[]) => ({ mode: 'questions', ...c, door: 'generate', parts }),
+  checkGenerate: (c: Choices, parts: string[], basis: string) => ({ mode: 'questions', ...c, door: 'generate', parts, basis }),
   generateStep: (c: Choices, step: number, earlier: string[], basis: string) => ({ kind: 'questions', ...c, step, earlier, basis }),
   reviewPrompt: (c: Choices, a: Answer) => ({ mode: 'review', ...c, ...answerField(a) }),
   reviewGenerate: (c: Choices, a: Answer) => ({ kind: 'review', ...c, ...answerField(a) }),
@@ -209,7 +211,8 @@ export async function generateFailure(res: AdminResponse): Promise<string> {
 /** What becomes of an answer the AI made here when its CHECK was not made: kept while the check may yet be made (signed out, or the server failed), dropped when the server refuses that very answer. A pasted answer stands in its own box. */
 export function afterFailedCheck(res: Pick<AdminResponse, 'signedOut' | 'status'>, door: 'copy' | 'generate'): 'keep' | 'drop' | 'none' {
   if (door !== 'generate') return 'none'
-  return res.signedOut || res.status >= 500 ? 'keep' : 'drop'
+  // 400, 409 and 422 speak of the answer or of what it was made from; every other refusal (signed out, too many calls, a note not found just now, the server) may be gone at the next press.
+  return !res.signedOut && [400, 409, 422].includes(res.status) ? 'drop' : 'keep'
 }
 
 export async function copyText(text: string): Promise<boolean> {

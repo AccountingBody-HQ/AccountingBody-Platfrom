@@ -25,7 +25,7 @@ export const QUALITY_WORDING = {
   aiNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help. Press “Show the prompt” and paste an outside AI’s answer, or have the key set.',
   aiFailed: 'The AI gave no answer that could be used, or did not answer in time. Nothing was saved, and every check already kept stays. The provider may still have charged for the request; the course’s costs show only what it reports. Continue to try again if the button is on; if it is off, the line beside it says why.',
   waitsTries: 'The checking AI will not be asked again for this try: three of its answers could not be read.' + WAITS,
-  waitsCut: 'The checking AI will not be asked again for this check: its answer was too long for its room twice.' + WAITS,
+  waitsCut: 'The checking AI will not be asked again for this check: its answer ran out of room twice.' + WAITS,
   waitsDesign: (most: number) => `The checking AI will not be asked again for this design: its checks have used their ${most} requests (three for each lesson and three for the course).` + WAITS,
   answerNeeded: 'Paste the whole answer of the outside AI (at most 300,000 characters). Nothing was checked or kept.',
   saveRefused: 'The answer could be read but the database did not keep it: most often because the course, its design or the text it was checked against changed meanwhile. Reload the page and check again.',

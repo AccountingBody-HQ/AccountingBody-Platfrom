@@ -1,6 +1,6 @@
 // The assessments tool (release B3b): its handler, on the planner's in-memory database, which plays the functions of
 // migrations/0062 to 0065 and refuses what they refuse.
-import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
+import { CUT_BEFORE_A_WORD, CUT_BEFORE_A_WORD_PROBLEM, because } from '@/lib/ai-why'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
@@ -298,6 +298,7 @@ describe('the handler: the two ways an item is made', () => {
     state.aiAnswers = ['']; state.stops = ['max_tokens']
     const r = await post({ action: 'step', job })
     expect([r.status, r.json, makingOf(jobs()[0]).cut, state.aiCalls.length]).toEqual([502, { state: 'running', key: 'a1', error: CUT_BEFORE_A_WORD }, 1, 1])
+    expect(makingOf(jobs()[0]).problems).toEqual([CUT_BEFORE_A_WORD_PROBLEM])
   })
 
   it('when the AI does not answer nothing is saved; a request that never came back is forgiven in the design\'s count, up to three', async () => {

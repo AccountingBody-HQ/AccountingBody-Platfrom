@@ -1,6 +1,6 @@
 // The quality stage (release B4): its handler, on the planner's in-memory database, which plays the functions of
 // migrations/0062 to 0066 and refuses what they refuse.
-import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
+import { CUT_BEFORE_A_WORD, CUT_BEFORE_A_WORD_PROBLEM, because } from '@/lib/ai-why'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
@@ -349,6 +349,7 @@ describe('the record of a request', () => {
     const job = await start('claims', 'l1')
     state.aiAnswers = ['']; state.stops = ['max_tokens']
     expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', error: CUT_BEFORE_A_WORD })
+    expect(makingOf(jobs()[0]).problems).toEqual([CUT_BEFORE_A_WORD_PROBLEM])
     expect([makingOf(jobs()[0]).cut, jobs()[0].cost_micros]).toEqual([1, PRICE])
   })
 
@@ -426,6 +427,11 @@ describe('what a check did not judge', () => {
     textOf(1).text = 'Fact one holds [s1]. Fact two holds [s1]. Fact three gives 60 days [s1]. Is it so [s1]?'
     const r = await paste('claims', 'l1', JSON.stringify({ statements: [{ at: 't1', verdict: 'supported', sources: ['s1'], note: '' }, { at: 't3', verdict: 'not-supported', sources: ['s1'], note: 'It says 61.' }, { at: 't3', verdict: 'calculation-wrong', sources: [], note: 'It gives 61.' }], not_facts: ['t4'] }))
     expect(r.json.counts).toEqual({ supported: 1, notSupported: 1, noSource: 0, calculationWrong: 1, missed: 1, aside: 1, look: 2 })
+    // NZZZZZZZS (a): more set aside than judged: whether that is right is for a person to see.
+    textOf(1).text = 'Fact one holds [s1]. Is it so [s1]? Why [s1]?'
+    expect((await paste('claims', 'l1', JSON.stringify({ statements: [{ at: 't1', verdict: 'supported', sources: ['s1'], note: '' }], not_facts: ['t2', 't3'] }))).json.counts).toMatchObject({ supported: 1, aside: 2, look: 2 })
+    textOf(1).text = 'Fact one holds [s1]. Fact two holds [s1]. Fact three holds [s1]. Is it so [s1]?'
+    expect((await paste('claims', 'l1', JSON.stringify({ statements: ['t1', 't2'].map(at => ({ at, verdict: 'supported', sources: ['s1'], note: '' })), not_facts: ['t4'] }))).json.counts).toMatchObject({ missed: 1, aside: 1, look: 1 })
     const s = (await read()).json
     expect([(s.lessons as LessonView[])[0].counts?.missed, (s.summary as { missed: number; aside: number }).missed, (s.summary as { missed: number; aside: number }).aside]).toEqual([1, 1, 1])
   })

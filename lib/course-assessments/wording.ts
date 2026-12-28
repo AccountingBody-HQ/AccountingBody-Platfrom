@@ -27,7 +27,7 @@ export const ASSESSMENTS_WORDING = {
   aiNoKey: 'The platform’s AI is not set up on this site: its key is missing. Nothing was asked and nothing was spent, and trying again will not help. Press “Show the prompt for this item” and paste an outside AI’s answer, or have the key set.',
   aiFailed: 'The AI gave no answer that could be used, or did not answer in time. The provider may still have charged for the request. Nothing was saved, and every item already made is kept. Try this item again if the button to continue is on; if it is off, the line beside it says why.',
   waitsTries: 'The platform’s AI will not be asked again for this try of the item: three of its answers did not pass the checks.' + WAITS,
-  waitsCut: 'The platform’s AI will not be asked again for this item: its answer was too long for its room twice.' + WAITS,
+  waitsCut: 'The platform’s AI will not be asked again for this item: its answer ran out of room twice.' + WAITS,
   waitsDesign: (most: number) => `The platform’s AI will not be asked again for the assessments of this design: together they have used their ${most} requests (three times the number of its items).` + WAITS,
   answerNeeded: 'Paste the whole answer of the outside AI (at most 300,000 characters). Nothing was checked or kept.',
   saveRefused: 'The item passed its checks but could not be saved as it was made: the course, its design or its lessons may have changed meanwhile, or the answer is set out in a way that cannot be kept. Reload the page: if the item is not shown as made, nothing was saved — make it again.',

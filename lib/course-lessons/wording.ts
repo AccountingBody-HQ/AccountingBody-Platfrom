@@ -23,7 +23,7 @@ export const LESSONS_WORDING = {
   aiFailed: 'The AI gave no answer that could be used, or did not answer in time. The provider may still have charged for the request. Nothing was saved, and every lesson already written is kept. Continue to try this lesson again.',
   // ML1: what is true — three failed answers end ONE try of a lesson (an answer cut off in between is not one of them, and a new try starts at nought).
   waitsTries: 'The platform’s AI will not be asked again for this try of the lesson: three of its answers did not pass the checks.' + WAITS,
-  waitsCut: 'The platform’s AI will not be asked again for this lesson: its answer was too long for its room twice.' + WAITS,
+  waitsCut: 'The platform’s AI will not be asked again for this lesson: its answer ran out of room twice.' + WAITS,
   waitsCourse: (most: number) => `The platform’s AI will not be asked again for the lessons of this design: together they have used their ${most} requests (three times the number of its lessons).` + WAITS,
   answerNeeded: 'Paste the whole answer of the outside AI (at most 300,000 characters). Nothing was checked or kept.',
   answerRefused: 'The answer did not pass the checks and was not kept. The problems are listed below; the prompt now names them. Run it again and paste the new answer.',

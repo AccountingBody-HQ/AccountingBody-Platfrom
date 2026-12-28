@@ -11,8 +11,8 @@ import { CLAIMS_OUTPUT, CLAIMS_RULES } from './packs/claims'
 import type { KeptSource } from './types'
 
 export { CHECK_LIMITS } from './check-limits'
-/** 2.3.0 (FINDINGS NZZZZZZZQ): a cited sentence that holds no fact is named as such, so the rules and the reader ask for the same. */
-export const CLAIMS_CHECK_VERSION = '2.3.0'
+/** 2.4.0 (FINDINGS NZZZZZZZS): a lesson whose cited sentences are mostly of the invented case can pass a checker that obeys; what it set aside is then to be looked at. */
+export const CLAIMS_CHECK_VERSION = '2.4.0'
 /** 1.4.0 (FINDINGS NZZZZZZZO): how the course runs (its hours, the rule for completing it) is not shown, and not reported as missing. */
 export const ACADEMIC_REVIEW_VERSION = '1.4.0'
 
@@ -173,10 +173,15 @@ const numberOf = (value: unknown): string => {
 }
 /** A fixed word as a model may write it: "Supported", " not_supported ". */
 const wordOf = (value: unknown): string => (typeof value === 'string' ? value.trim().toLowerCase().replace(/[ _]+/g, '-') : '')
-/** Names as a model may write them: a list, or text; "l3 and l4", "lesson l3; item a2", "[s1], [s2]"; null when it is neither. */
+/** The letter each kind of name begins with, for a name written out: "lesson 3" is l3. */
+const LETTER: Readonly<Record<string, string>> = { lesson: 'l', item: 'a', assessment: 'a', outcome: 'o', source: 's', sentence: 't' }
+/** Names as a model may write them: a list, or text; "l3 and l4", "lesson 3; item a2", "[s1], [s2]", "l3/l4.", "t2 to t5"; null when it is neither. */
 const namesOf = (value: unknown): string[] | null => {
   const parts = typeof value === 'string' ? [value] : Array.isArray(value) && value.every(v => typeof v === 'string') ? (value as string[]) : null
-  return parts && parts.flatMap(p => p.toLowerCase().replace(/\b(?:and|the|whole|lessons?|items?|assessments?|outcomes?|sources?|sentences?)\b/g, ' ').split(/[\s,;&[\]()]+/)).filter(Boolean)
+  return parts && parts.flatMap(p => p.toLowerCase()
+    .replace(/\b(lesson|item|assessment|outcome|source|sentence)s? ([0-9]+)\b/g, (_, kind: string, n: string) => `${LETTER[kind]}${n}`)
+    .replace(/\b([a-z])([0-9]+) ?(?:-|–|to) ?\1?([0-9]+)\b/g, (all: string, letter: string, a: string, b: string) => { const n = Number(b) - Number(a); return n >= 0 && n < 100 ? Array.from({ length: n + 1 }, (_, i) => `${letter}${Number(a) + i}`).join(' ') : all })
+    .replace(/\b(?:and|the|whole|lessons?|items?|assessments?|outcomes?|sources?|sentences?)\b/g, ' ').split(/[\s,;:/&[\]()]+/)).map(w => w.replace(/\.+$/, '')).filter(Boolean)
 }
 const clipped = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
 /** A model's own words, at most `max` characters (a longer text ends in "…", so the cut is seen), without what the database cannot keep: a zero character, or half of a character of two parts. */
@@ -189,7 +194,7 @@ const words = (value: unknown, max: number): string => (typeof value === 'string
  * field nobody asked for is left out, a capital letter or one name in the place of a list is read, a source named where
  * none belongs is dropped, an entry said twice with the same verdict counts once, a reason that is missing is said to be
  * missing. A fault of SENSE is refused: a sentence or a source that is not there, no verdict, two verdicts for one thing —
- * and an answer that leaves out the sentences it was asked about, or judges fewer than half of them: it would make an unread lesson "checked".
+ * and an answer that leaves out the sentences it was asked about, or judges too few of them (fewer than half when it leaves any out, fewer than a quarter when it names all the others as no fact; of three or fewer it may then judge none): it would make an unread lesson "checked".
  * "no-source" on a sentence that carries a mark is the case the rules call "not-supported" (the citation leads
  * nowhere): it is read as that, never as the milder word, and `said` keeps the check's own.
  * `input` must be exactly what the prompt was made of (its promptId): the numbers mean nothing for another text.
@@ -243,10 +248,13 @@ export function checkClaimsAnswer(raw: string, input: ClaimsInput): { ok: boolea
   })
   // Only an answer that is right in itself is asked what it left out: a refused one is made again whole.
   const facts = new Set(statements.filter(s => !s.verdict.startsWith('calculation')).map(s => s.at)), spoken = new Set(statements.map(s => s.at))
-  const noFact = new Set((Array.isArray(parsed.value.not_facts) ? parsed.value.not_facts : namesOf(parsed.value.not_facts) ?? []).map(numberOf))
+  const notFacts: unknown = parsed.value.not_facts
+  const noFact = new Set((Array.isArray(notFacts) ? notFacts : [notFacts]).flatMap(v => (isRecord(v) ? [v.at] : [v])).flatMap(v => namesOf(typeof v === 'number' ? String(v) : v) ?? []).map(numberOf))
   const marked = sentences.filter(t => t.cites.length > 0), judged = marked.filter(t => spoken.has(t.at)), left = marked.filter(t => !spoken.has(t.at) && !noFact.has(t.at))
   const aside: AsideSentence[] = marked.filter(t => !facts.has(t.at) && (spoken.has(t.at) || noFact.has(t.at))).map(t => ({ ...t, why: spoken.has(t.at) ? 'calculation' : 'no-fact' }))
-  if (problems.length === 0 && (left.length > Math.max(CHECK_LIMITS.leftOut, Math.floor(marked.length / 5)) || judged.length * 2 < marked.length)) {
+  // Every marked sentence accounted for: a lesson told through its invented case may hold few facts. The person who signs sees what was set aside.
+  if (problems.length === 0 && left.length === 0 && marked.length > 3 && judged.length * 4 < marked.length) problems.push(`The answer judges ${judged.length} of the ${marked.length} sentences that carry a source mark and names the others as holding no fact: at least a quarter must be judged. Look at each again, and judge every one that states a fact.`)
+  if (problems.length === 0 && left.length > 0 && (left.length > Math.max(CHECK_LIMITS.leftOut, Math.floor(marked.length / 5)) || judged.length * 2 < marked.length)) {
     const open = marked.filter(t => !spoken.has(t.at)).map(t => t.at)
     problems.push(`The answer judges ${judged.length} of the ${marked.length} sentences that carry a source mark. Judge each of the others too, or name it in "not_facts" when it truly holds no fact: at least half must be judged.`)
     // Each line stands inside what a kept problem may hold, so that the next prompt names every one of them.

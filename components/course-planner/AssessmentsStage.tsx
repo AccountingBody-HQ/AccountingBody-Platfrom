@@ -34,6 +34,8 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
   const [progress, setProgress] = useState<string | null>(null)
   const [problems, setProblems] = useState<string[]>([])
   const [warnings, setWarnings] = useState<string[]>([])
+  /** Why the last read of this stage failed (null when it did not): the page may then show an earlier state. */
+  const [unread, setUnread] = useState<string | null>(null)
   const [outside, setOutside] = useState<{ job: string; prompt: string; answer: string } | null>(null)
   const [copied, setCopied] = useState<null | 'yes' | 'no'>(null)
   const [reading, setReading] = useState<ItemText | null>(null)
@@ -41,24 +43,24 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
   const fail = (text: string) => setMessage({ tone: 'danger', text })
 
   /** One call to the assessments route: whether it succeeded, and its body. null (with the message shown) when nothing came back. */
-  const send = useCallback(async (init?: RequestInit, query = ''): Promise<{ ok: boolean; body: unknown } | null> => {
+  const send = useCallback(async (init?: RequestInit, query = '', quiet = false): Promise<{ ok: boolean; body: unknown } | null> => {
     try {
       const res = await adminFetch(`${apiBase}/assessments${query}`, init)
       if (res.signedOut) return null
       return { ok: res.ok, body: await res.json() }
     } catch {
-      setMessage({ tone: 'danger', text: W.somethingWrong })
+      if (!quiet) setMessage({ tone: 'danger', text: W.somethingWrong })
       return null
     }
   }, [apiBase])
 
   const load = useCallback(async (): Promise<AssessmentsView | null> => {
-    const got = await send(undefined, `?course=${encodeURIComponent(courseId)}`)
+    const got = await send(undefined, `?course=${encodeURIComponent(courseId)}`, true)
     const found = got && got.ok ? assessmentsOf(got.body) : null
-    // A state that cannot be shown says why (the approved design's assessment plan cannot be read, say).
-    if (got && !found) setMessage({ tone: 'danger', text: assessmentErrorOf(got.body) })
     // A read that failed leaves the stage, and a pasted answer in it, as they stand.
     if (found) setView(found)
+    // Said in a line of its own: the message of the press before it (what was saved, what it cost) stays true and stays.
+    setUnread(found ? null : got ? assessmentErrorOf(got.body) : PW.notReadAgain)
     return found
   }, [send, courseId])
 
@@ -210,7 +212,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
   const next = view ? nextItem(view) : null
   const making = view?.making ?? null
   /** The box holds an answer whose making is no longer in hand: it cannot be read any more, and says so. */
-  const dead = outside !== null && view !== null && busy === null && making?.job !== outside.job
+  const dead = outside !== null && view !== null && unread === null && busy === null && making?.job !== outside.job
   // A prompt shown from a row of the list stands further up the page, in the outside box: the box is drawn whenever a prompt is held,
   // and the focus goes to the prompt once BOTH are on the page (a kept item's prompt can arrive before the list is read again).
   const outsideJob = outside?.job ?? null
@@ -219,6 +221,8 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
   // After a reload the problems of the last answer are the server's (the making keeps them); a press since then shows its own.
   const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
   const makingTitle = making && view ? view.items.find(i => i.key === making.key)?.title ?? '' : ''
+
+  const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => { setBusy('loading'); void load().then(() => setBusy(null)) }}>{PW.loadAgain}</button>
 
   return (
     <div className={CARD} style={C.card}>
@@ -238,6 +242,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
           {view.date !== '' && (making || next) && <p className="text-xs mb-3" style={C.muted}>{W.taxDate(view.date)}</p>}
           {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
           {view.made === view.items.length && !making && <p className="text-xs mb-3" style={C.muted}>{W.allMade}</p>}
+          {unread && busy === null && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
           <div aria-live="polite" id="ca-status" tabIndex={-1}>
             {message && (
               <p className="rounded-xl p-3 mb-3 text-xs flex items-start gap-2" style={message.tone === 'success' ? C.success : C.danger}>
@@ -383,8 +388,8 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
       )}
       {approved && !view && busy === null && (
         <>
-          {message && <p className="text-xs mb-3" style={C.danger}>{message.text}</p>}
-          <button type="button" className={BUTTON} style={C.idle} onClick={() => { setMessage(null); setBusy('loading'); void load().then(() => setBusy(null)) }}>{PW.loadAgain}</button>
+          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread}</p>}
+          {again}
         </>
       )}
     </div>

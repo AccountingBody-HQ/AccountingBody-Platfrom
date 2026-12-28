@@ -9,7 +9,7 @@
 import type { NextRequest, NextResponse } from 'next/server'
 import { checkAcademicAnswer, checkClaimsAnswer, compileAcademicPrompt, compileClaimsPrompt, isCheckPrompt } from '@/lib/content-engine'
 import type { AcademicInput, ClaimsInput, KeptSource } from '@/lib/content-engine'
-import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
+import { CUT_BEFORE_A_WORD, because, cutProblem } from '@/lib/ai-why'
 import { askAi } from '@/lib/content-studio/ai'
 import { CHECK_MODEL, MAX_ANSWER_CHARS, MAX_OUTPUT_TOKENS_CHECK, OUTSIDE_AI_MODEL } from '@/lib/content-studio/config'
 import { CHECK_PRICES, estimateUsd, formatUsd } from '@/lib/content-studio/cost'
@@ -202,7 +202,7 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
         return reply({ state: 'running', error: because(W.aiFailed, answer.why) }, 502)
       }
       if (answer.stopReason === 'max_tokens') {
-        m = cutOff(m, CHECK_CUT_OFF_PROBLEM)
+        m = cutOff(m, cutProblem(answer.text, CHECK_CUT_OFF_PROBLEM))
         await store.keep(job, mine, m)
         if (m.cut >= CHECK_MAKING_LIMITS.cuts) return reply({ state: 'waiting', error: W.waitsCut, problems: m.problems }, 422)
         if (answer.text.trim() === '') return reply({ state: 'running', error: CUT_BEFORE_A_WORD }, 502)
@@ -235,14 +235,16 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
   }
 }
 
-/** What the list says of a kept check: how many sentences of each kind, how many cited ones it left out (`missed`) or set aside as no fact or a calculation only (`aside`), and how many sentences there are to look at (each once); or the lowest score. */
+/** What the list says of a kept check: how many sentences of each kind, how many cited ones it left out (`missed`) or set aside as no fact or a calculation only (`aside`), and how many sentences there are to look at (each once; those set aside too, when they are more than those judged); or the lowest score. */
 function factsOf(check: CheckKind, result: Row): Row {
   if (check === 'academic') return { lowest: num(result.lowest) }
   const n = isRecord(result.counts) ? result.counts : {}
   const missed = Array.isArray(result.missed) ? result.missed.length : 0
   const aside = Array.isArray(result.aside) ? result.aside.length : 0
   const look = new Set((Array.isArray(result.statements) ? result.statements : []).filter(isRecord).filter(s => ['not-supported', 'no-source', 'calculation-wrong'].includes(str(s.verdict))).map(s => str(s.at)))
-  return { counts: { supported: num(n.supported), notSupported: num(n['not-supported']), noSource: num(n['no-source']), calculationWrong: num(n['calculation-wrong']), missed, aside, look: look.size + missed } }
+  // Set aside more often than judged: whether that is right is for a person to see.
+  const mostAside = aside > num(n.supported) + num(n['not-supported']) ? aside : 0
+  return { counts: { supported: num(n.supported), notSupported: num(n['not-supported']), noSource: num(n['no-source']), calculationWrong: num(n['calculation-wrong']), missed, aside, look: look.size + missed + mostAside } }
 }
 
 async function signoffOf(courseId: string, whole: string): Promise<Row | null> {
