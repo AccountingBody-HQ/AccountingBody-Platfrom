@@ -9,7 +9,7 @@ import StructuredData from '@/components/StructuredData'
 import { getRequestBrand } from '@/lib/brand-server'
 import { ownerCanonical, ownerUrl } from '@/lib/canonical'
 import { plannedDay } from '@/lib/course-planned-html'
-import { NEWS_HUB, newsPath, readNews } from '@/lib/news-public'
+import { NEWS_HUB, newsPath, readNews, readNewsItem } from '@/lib/news-public'
 import { NEWS_WORDING as W } from '@/lib/news-wording'
 import { breadcrumbSchema, newsArticleSchema } from '@/lib/structured-data'
 
@@ -19,6 +19,7 @@ type Params = { params: Promise<{ slug: string }> }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params
+  if ((await getRequestBrand()).isEthioTax) return {}
   const item = (await readNews('ab')).list.find(n => n.slug === slug)
   if (!item) return {}
   return { title: item.title, ...(item.summary ? { description: item.summary } : {}), ...ownerCanonical('accountingbody', newsPath(slug)), ...(item.withdrawn ? { robots: { index: false, follow: true } } : {}) }
@@ -27,12 +28,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function NewsItemPage({ params }: Params) {
   const { slug } = await params
   if ((await getRequestBrand()).isEthioTax) notFound()
-  const { list, ok } = await readNews('ab')
+  const { item, ok } = await readNewsItem('ab', slug)
   if (!ok) throw new Error('news page: the news read failed')
-  const item = list.find(n => n.slug === slug)
   if (!item) notFound()
   const url = ownerUrl('accountingbody', newsPath(slug)), last = item.corrections[item.corrections.length - 1]
-  const more = list.filter(n => !n.withdrawn && n.slug !== slug).slice(0, 2)
+  const more = (await readNews('ab')).list.filter(n => !n.withdrawn && n.slug !== slug).slice(0, 2)
   return (
     <div>
       {!item.withdrawn && (
@@ -49,7 +49,7 @@ export default async function NewsItemPage({ params }: Params) {
           {more.length > 0 && (
             <div className="mt-10">
               <h2 className="section-title mb-5">{W.more}</h2>
-              <NewsList items={more} />
+              <NewsList items={more} under />
             </div>
           )}
         </div>

@@ -43,7 +43,8 @@ describe('an answer that ran out of its room may hold no word at all', () => {
   it('every file that asks through askAi looks at the stop reason before it uses the text', () => {
     const files = execFileSync('git', ['ls-files', 'lib', 'app'], { encoding: 'utf8' }).split('\n').filter(f => /\.ts$/.test(f) && !/\.test\.ts$/.test(f) && !f.includes('/fixtures/') && f !== 'lib/content-studio/ai.ts')
     const askers = files.filter(f => readFileSync(f, 'utf8').includes('askAi('))
-    expect(askers.length).toBe(6)
+    // D1c: 6 → 7, the News desk.
+    expect(askers.length).toBe(7)
     for (const f of askers) {
       const text = readFileSync(f, 'utf8')
       // The Studio's requests all answer through `given`; every other file looks at the reason between the request and the first use of its text.

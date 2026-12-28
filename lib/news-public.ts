@@ -1,6 +1,7 @@
-// The News pages' one reader (release D1b). Server only: PUBLISHED and withdrawn items through the server client (the table
-// has no browser rights), kept for an hour behind the cache guard (tag 'news', to be refreshed by every save of the News
-// desk). It asks only for the columns a visitor may see: never the brief, the passages, the check or the name of the person
+// The News pages' one reader (releases D1b, D1c). Server only: PUBLISHED and withdrawn items through the server client (the table
+// has no browser rights), kept for an hour behind the cache guard (tag 'news', refreshed by every save of the News
+// desk that a visitor sees). Three reads: whether there is an item (every page of the site asks), the list without its texts,
+// and one item whole. It asks only for the columns a visitor may see: never the brief, the passages, the check or the name of the person
 // who signed. A failed read is never kept, and the caller is told that it failed. No device storage, no personal data.
 import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
@@ -19,12 +20,16 @@ export const newsPath = (slug: string): string => `${NEWS_HUB}/${slug}`
 /** The columns of an item that may leave the server. */
 export const NEWS_COLUMNS = 'slug, kind, status, title, summary, sections, sources, happened_on, show_on_sites, corrections, interest, published_at'
 
+/** The list's columns: no text, no source, so that a list of hundreds stays small. */
+export const NEWS_LIST_COLUMNS = 'slug, kind, status, title, summary, happened_on, show_on_sites, corrections, published_at'
+
 export interface NewsSource { mark: string; title: string; publisher: string; address: string; readOn: string; official: boolean }
 export interface NewsCorrection { on: string; text: string }
-export interface NewsItem {
-  slug: string; kind: 'analysis' | 'brief'; withdrawn: boolean; title: string; summary: string; html: string; sources: NewsSource[]
-  happenedOn: string; publishedOn: string; publishedAt: string; corrections: NewsCorrection[]; interest: string; sites: string[]
+export interface NewsEntry {
+  slug: string; kind: 'analysis' | 'brief'; withdrawn: boolean; title: string; summary: string
+  happenedOn: string; publishedOn: string; publishedAt: string; corrections: NewsCorrection[]; sites: string[]
 }
+export interface NewsItem extends NewsEntry { html: string; sources: NewsSource[]; interest: string }
 type Row = Record<string, unknown>
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const listOf = (v: unknown): Row[] => (Array.isArray(v) ? v.filter((x): x is Row => typeof x === 'object' && x !== null) : [])
@@ -44,45 +49,87 @@ function htmlOf(kind: 'analysis' | 'brief', sections: Row[], sources: readonly N
   return plannedLessonHtml(html, sources)
 }
 
-/** One row as the pages show it; null when it is not a whole, readable item. A withdrawn item keeps its title and its reasons, never its text. */
-export function newsFromRow(r: Row): NewsItem | null {
+/** One row as a list shows it; null when it is no item a visitor may see. A withdrawn item keeps its title and its reasons, never its summary. */
+export function entryFromRow(r: Row): NewsEntry | null {
   const kind = r.kind === 'analysis' || r.kind === 'brief' ? r.kind : null
   const slug = str(r.slug), title = str(r.title), publishedAt = str(r.published_at)
   if (!kind || !slug || !title || !publishedAt || (r.status !== 'published' && r.status !== 'withdrawn')) return null
   const withdrawn = r.status === 'withdrawn'
-  const sources = listOf(r.sources).map(s => ({ mark: str(s.mark), title: str(s.title), publisher: str(s.publisher), address: str(s.address), readOn: str(s.readOn), official: s.kind === 'official' })).filter(s => /^s[1-9][0-9]?$/.test(s.mark) && s.title !== '')
-  const html = withdrawn ? '' : htmlOf(kind, listOf(r.sections), sources)
-  if (!withdrawn && html === '') return null
-  const interest = str(r.interest).trim()
   return {
-    slug, kind, withdrawn, title, summary: withdrawn ? '' : str(r.summary), html, sources: withdrawn ? [] : sources,
+    slug, kind, withdrawn, title, summary: withdrawn ? '' : str(r.summary),
     happenedOn: str(r.happened_on), publishedOn: londonDay(publishedAt), publishedAt,
     corrections: listOf(r.corrections).map(c => ({ on: str(c.on), text: str(c.text) })).filter(c => c.text !== ''),
-    interest: withdrawn || interest.toLowerCase() === 'none' ? '' : interest,
     sites: Array.isArray(r.show_on_sites) ? r.show_on_sites.filter((x): x is string => typeof x === 'string') : [],
   }
 }
-
-/** Every published or withdrawn item, the newest first. Throws on a failed read (an empty list is a real answer). */
-export async function fetchNews(): Promise<NewsItem[]> {
-  const { data, error } = await getServerSupabase('publicRead').from('news_items').select(NEWS_COLUMNS).in('status', ['published', 'withdrawn']).order('published_at', { ascending: false }).limit(1000)
-  if (error || !Array.isArray(data)) throw Object.assign(new Error('the news could not be read'), { code: errorCode(error) })
-  return (data as unknown as Row[]).map(newsFromRow).filter((n): n is NewsItem => n !== null)
+/** One row as its page shows it; null when it is not a whole, readable item. A withdrawn item has no text and no sources. */
+export function newsFromRow(r: Row): NewsItem | null {
+  const entry = entryFromRow(r)
+  if (!entry) return null
+  if (entry.withdrawn) return { ...entry, html: '', sources: [], interest: '' }
+  const sources = listOf(r.sources).map(s => ({ mark: str(s.mark), title: str(s.title), publisher: str(s.publisher), address: str(s.address), readOn: str(s.readOn), official: s.kind === 'official' })).filter(s => /^s[1-9][0-9]?$/.test(s.mark) && s.title !== '')
+  const html = htmlOf(entry.kind, listOf(r.sections), sources), interest = str(r.interest).trim()
+  return html === '' ? null : { ...entry, html, sources, interest: /^none\.?$/i.test(interest) ? '' : interest }
 }
-const KEY = ['public-news']
-const guardedNews = guardCachedRead(KEY, () => unstable_cache(() => withOneRetry(fetchNews), KEY, { revalidate: 3600, tags: [NEWS_CACHE_TAG] })())
 
+const failed = (error: unknown) => Object.assign(new Error('the news could not be read'), { code: errorCode(error) })
+const table = () => getServerSupabase('publicRead').from('news_items')
+const SEEN = ['published', 'withdrawn']
+/** Every published or withdrawn item without its text, the newest first. Throws on a failed read (an empty list is a real answer). */
+export async function fetchNews(): Promise<NewsEntry[]> {
+  const { data, error } = await table().select(NEWS_LIST_COLUMNS).in('status', SEEN).order('published_at', { ascending: false }).limit(1000)
+  if (error || !Array.isArray(data)) throw failed(error)
+  return (data as unknown as Row[]).map(entryFromRow).filter((n): n is NewsEntry => n !== null)
+}
+/** One item whole. An item that stands in the list and cannot be shown is a failure, never "not found". */
+export async function fetchNewsItem(slug: string): Promise<NewsItem> {
+  const { data, error } = await table().select(NEWS_COLUMNS).in('status', SEEN).eq('slug', slug).limit(1).maybeSingle()
+  const item = error || !data ? null : newsFromRow(data as unknown as Row)
+  if (!item) throw failed(error)
+  return item
+}
+/** Whether a site has a published item. */
+export async function fetchNewsShown(site: string): Promise<boolean> {
+  const { data, error } = await table().select('slug').eq('status', 'published').contains('show_on_sites', [site]).limit(1)
+  if (error || !Array.isArray(data)) throw failed(error)
+  return data.length > 0
+}
+const KEY = ['public-news-list'], ITEM_KEY = ['public-news-item'], SHOWN_KEY = ['public-news-shown']
+const KEPT = { revalidate: 3600, tags: [NEWS_CACHE_TAG] }
+const guardedNews = guardCachedRead(KEY, () => unstable_cache(() => withOneRetry(fetchNews), KEY, KEPT)())
+const guardedItem = guardCachedRead(ITEM_KEY, (slug: string) => unstable_cache((s: string) => withOneRetry(() => fetchNewsItem(s)), ITEM_KEY, KEPT)(slug))
+const guardedShown = guardCachedRead(SHOWN_KEY, (site: string) => unstable_cache((s: string) => withOneRetry(() => fetchNewsShown(s)), SHOWN_KEY, KEPT)(site))
+
+function told(error: unknown): void {
+  console.error('[news] read failed:', errorCode(error))
+  reportServerError('news read failed', error, { area: 'public' })
+}
 /** The items of one site and whether the read worked (`ok` false: the list is empty because it failed). Never throws. */
-export const readNews = cache(async (site: 'ab' | 'et'): Promise<{ list: NewsItem[]; ok: boolean }> => {
+export const readNews = cache(async (site: 'ab' | 'et'): Promise<{ list: NewsEntry[]; ok: boolean }> => {
   try {
     return { list: (await guardedNews()).filter(n => n.sites.includes(site)), ok: true }
   } catch (error) {
-    console.error('[news] read failed:', errorCode(error))
-    reportServerError('news read failed', error, { area: 'public' })
+    told(error)
     return { list: [], ok: false }
   }
 })
-/** Whether a site has an item to read: every way in (footer, sitemap, the section itself) opens only then. Never throws. */
+/** One item of one site: null when the site has none at that address. The list is asked first, so an invented address reads nothing. Never throws. */
+export const readNewsItem = cache(async (site: 'ab' | 'et', slug: string): Promise<{ item: NewsItem | null; ok: boolean }> => {
+  const { list, ok } = await readNews(site)
+  if (!ok || !list.some(n => n.slug === slug)) return { item: null, ok }
+  try {
+    return { item: await guardedItem(slug), ok: true }
+  } catch (error) {
+    told(error)
+    return { item: null, ok: false }
+  }
+})
+/** Whether a site has an item to read: every way in (footer, sitemap) opens only then. Never throws. */
 export async function newsShown(site: 'ab' | 'et'): Promise<boolean> {
-  return (await readNews(site)).list.some(n => !n.withdrawn)
+  try {
+    return await guardedShown(site)
+  } catch (error) {
+    told(error)
+    return false
+  }
 }

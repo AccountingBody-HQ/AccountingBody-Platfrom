@@ -1,5 +1,6 @@
-// /news — News and analysis (release D1b; Accounting Body only). While nothing is published the section does not exist: the
-// page answers "not found" and nothing leads to it. A failed read is an error page, never "not found". No device storage,
+// /news — News and analysis (releases D1b, D1c; Accounting Body only). While nothing was ever published the section does not
+// exist: the page answers "not found". When every item was withdrawn it says that nothing stands here, because those items
+// lead to it; nothing else does. A failed read is an error page, never "not found". No device storage,
 // no personal data.
 import type { Metadata } from 'next'
 import Link from 'next/link'
@@ -9,7 +10,7 @@ import { PageHeader } from '@/components/page/PageHeader'
 import StructuredData from '@/components/StructuredData'
 import { getRequestBrand } from '@/lib/brand-server'
 import { ownerCanonical, ownerUrl } from '@/lib/canonical'
-import { NEWS_CORRECTIONS, NEWS_HUB, readNews } from '@/lib/news-public'
+import { NEWS_CORRECTIONS, NEWS_HUB, newsPath, readNews } from '@/lib/news-public'
 import { NEWS_WORDING as W } from '@/lib/news-wording'
 import { breadcrumbSchema, webPageSchema } from '@/lib/structured-data'
 
@@ -21,8 +22,8 @@ export default async function NewsPage() {
   if ((await getRequestBrand()).isEthioTax) notFound()
   const { list, ok } = await readNews('ab')
   if (!ok) throw new Error('news page: the news read failed')
-  const items = list.filter(n => !n.withdrawn)
-  if (items.length === 0) notFound()
+  if (list.length === 0) notFound()
+  const items = list.filter(n => !n.withdrawn), older = items.slice(60)
   const url = ownerUrl('accountingbody', NEWS_HUB)
   return (
     <div>
@@ -30,7 +31,13 @@ export default async function NewsPage() {
       <PageHeader kind="hub" crumbs={[{ label: 'Home', href: '/' }, { label: W.hub }]} eyebrow={W.eyebrow} title={W.hub} intro={W.intro} />
       <section className="section bg-surface">
         <div className="container-site">
-          <NewsList items={items.slice(0, 60)} />
+          {items.length === 0 ? <p className="text-slate-700">{W.none}</p> : <NewsList items={items.slice(0, 60)} />}
+          {older.length > 0 && (
+            <div className="mt-10">
+              <h2 className="section-title mb-4">{W.older}</h2>
+              <ul className="space-y-2 text-sm">{older.map(n => <li key={n.slug}><Link href={newsPath(n.slug)} className="font-medium text-navy-950 underline underline-offset-2">{n.title}</Link></li>)}</ul>
+            </div>
+          )}
           <p className="text-sm text-slate-600 mt-8">{W.closing} <Link href={NEWS_CORRECTIONS} className="font-medium text-navy-950 underline underline-offset-2">{W.correctionsLink}</Link></p>
         </div>
       </section>

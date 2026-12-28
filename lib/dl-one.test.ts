@@ -572,6 +572,7 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0068_course_stands_still.sql',
       'migrations/0069_media_video_record.sql',
       'migrations/0070_news_items.sql',
+      'migrations/0071_news_items_rules.sql',
     ])
   })
 

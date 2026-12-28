@@ -6,7 +6,7 @@ import { WORDING } from '@/lib/content-studio/wording'
 /** The Studio's own tabs, in order. */
 export const STUDIO_TABS = ['plan', 'make', 'notes', 'explain', 'video', 'social'] as const
 export type StudioTab = (typeof STUDIO_TABS)[number]
-export type StudioToolId = StudioTab | 'course-planner' | 'course-factory'
+export type StudioToolId = StudioTab | 'course-planner' | 'course-factory' | 'news-desk'
 
 export type StudioTool = { id: StudioToolId; label: string; href: string; tab: StudioTab | null }
 
@@ -47,5 +47,6 @@ export function studioTools(base: string): StudioTool[] {
     ...STUDIO_TABS.map((tab): StudioTool => ({ id: tab, label: labels[tab], href: tab === STUDIO_TABS[0] ? studio : `${studio}?tool=${tab}`, tab })),
     { id: 'course-planner', label: WORDING.tabCoursePlanner, href: `${base}/course-planner`, tab: null },
     { id: 'course-factory', label: WORDING.tabCourseFactory, href: `${base}/course-factory`, tab: null },
+    { id: 'news-desk', label: WORDING.tabNewsDesk, href: `${base}/news-desk`, tab: null },
   ]
 }

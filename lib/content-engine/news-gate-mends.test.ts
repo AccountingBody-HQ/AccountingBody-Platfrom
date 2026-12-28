@@ -1,0 +1,108 @@
+// The mends of the News gate (release D1c, after the reading of D1a): true sentences that were refused, and untrue or unfair
+// ones that passed. Every company and person is invented.
+import { describe, expect, it } from 'vitest'
+import { compilePrompt, isCompiled } from './compiler'
+import { NEWS_BRIEF_FIXTURE, newsOutput } from './fixtures/news'
+import { runGate } from './gate'
+import type { Brief, CompiledPrompt, NewsOutput, ParagraphBlock } from './types'
+
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+function compiled(change: (b: Brief) => void = () => {}): CompiledPrompt { const b = clone(NEWS_BRIEF_FIXTURE); change(b); const c = compilePrompt(b); if (!isCompiled(c)) throw new Error(JSON.stringify(c.findings)); return c }
+const C = compiled()
+/** A brief whose official source holds one more sentence. */
+const withPassage = (more: string) => compiled(b => { b.sources![0].passage += ` ${more}` })
+const para = (o: NewsOutput, section: number, block = 0) => o.news.sections[section].blocks[block] as ParagraphBlock
+function after(change: (o: NewsOutput) => void, c = C): string[] { const o = newsOutput(c); change(o); return runGate(JSON.stringify(o), c).findings.map(f => `${f.severity} ${f.check}: ${f.message}`) }
+/** What the gate says of one more sentence in "Our reading", of one check: "error", "warning" or "". */
+function of(check: string, text: string, c = C, section = 1): string {
+  const list = after(o => { para(o, section).text += ` ${text}` }, c).filter(x => x.includes(` ${check}: `) && !x.includes('Mara Holt is named, as'))
+  return list.some(x => x.startsWith('error')) ? 'error' : list.length > 0 ? 'warning' : ''
+}
+
+describe('advice is about an investment', () => {
+  it.each(['Companies must hold a general meeting within six months.', 'You can avoid the penalty by filing before 31 January 2027.', 'Every firm should hold its records for six years.'])('lets a duty stand: %s', s => { expect(of('news.advice', s)).toBe('') })
+  it.each(['Shareholders must approve the sale.', 'You can invest part of the cash in new vans.'])('shows, and does not refuse: %s', s => { expect(of('news.advice', s)).toBe('warning') })
+  it.each(['Buy the shares before April.', 'Sell your shares now.', 'Avoid the stock until the count is done.', 'At this price the shares offer real value.', 'Patient holders will be rewarded.', 'You should hold the shares.', 'You should invest in the company.', 'Now is the time to invest in the group.', 'Investors should wait.'])('refuses: %s', s => { expect(of('news.advice', s)).toBe('error') })
+})
+
+describe('a word for wrongdoing', () => {
+  it('is not one inside the name of an office, an agency or an Act, in the title too', () => {
+    expect(of('news.fairness', 'The Serious Fraud Office opened an office in Leeds.')).toBe(''); expect(of('news.fairness', 'The Fraud Act 2006 and the Bribery Act 2010 apply.')).toBe('')
+    expect(after(o => { o.title = 'Serious Fraud Office opens an office in Leeds' }).some(x => x.startsWith('error news.fairness'))).toBe(false)
+  })
+  it.each(['Firms need better controls against theft of stock.', 'It becomes a criminal offence to file late.', 'The test helps to prevent fraud.'])('is shown when nobody is accused: %s', s => { expect(of('news.fairness', s)).toBe('warning') })
+  it('is refused in a general form too, once a second word in the sentence accuses', () => { expect(of('news.fairness', 'Controls against theft failed because the board lied.')).toBe('error') })
+  it.each(['The finance director pocketed the difference.', 'The count was forged.', 'The group concealed the loss.'])('has more words than it had: %s', s => { expect(of('news.fairness', s)).toBe('error') })
+  it('shows what a company is said to have known', () => { expect(of('news.fairness', 'The board knew that the stock did not exist.')).toBe('warning') })
+  it('is refused beside an official source that uses no such word, and shown beside one that does', () => {
+    expect(of('news.fairness', 'The regulator found that the group committed fraud [s1].')).toBe('error')
+    expect(of('news.fairness', 'The regulator found that the group committed fraud [s1].', withPassage('The authority said that the group had committed fraud.'))).toBe('warning')
+  })
+  it('borrows no source from the sentence before it, when it starts with an amount', () => {
+    expect(of('news.fairness', 'The count was wrong [s1]. £4.2 million was stolen.', withPassage('Some goods were stolen.'))).toBe('error')
+  })
+})
+
+describe('dates', () => {
+  it.each(['The rule applies from the last quarter of 2027.', 'It closed in the last week of March 2027.', 'The vote was held on Thursday 3 December 2026.', 'Shops did well on Black Friday.'])('stand: %s', s => { expect(of('news.dates', s)).toBe('') })
+  it.each(['The company announced the loss on Thursday.', 'The vote takes place this summer.', 'The next report comes in ten days\' time.'])('are refused: %s', s => { expect(of('news.dates', s)).toBe('error') })
+  it.each(['The office opens next month, on 4 January 2027.', 'The deadline is in ten days.'])('are shown: %s', s => { expect(of('news.dates', s)).toBe('warning') })
+  it('inside a quotation are the speaker\'s own, also when the quotation has two sentences', () => {
+    expect(of('news.dates', 'It said: "We met last week. We counted again tomorrow morning" [s1].')).toBe('')
+  })
+  it('the day of the event may be one of several', () => {
+    const none = (list: string[]) => list.some(x => x.includes('does not give the day'))
+    for (const day of ['3 and 4 December 2026', '3 to 5 December 2026', '3rd December 2026', '1, 2 and 3 December 2026']) expect([day, none(after(o => { para(o, 0).text = para(o, 0).text.replace('3 December 2026', day) }))]).toEqual([day, false])
+    for (const day of ['13 December 2026', '30 and 31 December 2026', '3 December 2025']) expect([day, none(after(o => { para(o, 0).text = para(o, 0).text.replace('3 December 2026', day) }))]).toEqual([day, true])
+  })
+})
+
+describe('persons', () => {
+  const chair = (o: NewsOutput, text: string) => { para(o, 0, 1).text += ` ${text}`; o.news.personsNamed.push({ name: 'John A. Smith', role: 'chair' }) }
+  it('an initial, a title and an abbreviation end no sentence', () => {
+    expect(after(o => chair(o, 'The chair, John A. Smith, said the count was wrong [s1].')).some(x => x.startsWith('error news.persons'))).toBe(false)
+    expect(of('news.fairness', 'Under rule No. 4 the group misled the market [s1].', withPassage('The group misled the market.'))).toBe('warning')
+  })
+  it('a company, an office and a listed person under the surname are nobody new', () => {
+    for (const s of ['Harrow Lane Stores said the count was wrong [s1].', 'The Financial Reporting Council said nothing [s1].', 'Ms Holt, who resigned in May, gave no reason [s1].']) expect([s, of('news.persons', s, C, 0)]).toEqual([s, ''])
+    expect(of('news.persons', 'Ada Brook said nothing [s1].', C, 0)).toBe('warning')
+  })
+  it('a name in the title or the summary is looked at too', () => {
+    expect(after(o => { o.title = 'Ada Brook resigned from Harrow Lane Stores' }).some(x => x.startsWith('warning news.persons: "Ada Brook"'))).toBe(true)
+    expect(after(o => { o.summary = `${o.summary.slice(0, 100)} Mara Holt answered.` }).some(x => x.startsWith('warning news.persons: Mara Holt stands in the title or the summary'))).toBe(true)
+  })
+})
+
+describe('quotations', () => {
+  it('the title of a source and a shortened quotation are true ones', () => {
+    expect(of('news.quotes', 'It is called "Correction to the half-year report" [s1].')).toBe('')
+    const c = compiled(b => { b.sources!.push({ id: 's3', title: 'Note', publisher: 'The Exchange', readOn: '2026-12-04', passage: 'The exchange expects every issuer to count its goods once at the end of each period and to say how it did so.' }); b.news!.kinds.push('official') })
+    const cite = (o: NewsOutput, text: string) => { para(o, 1).text += ` ${text}`; o.news.sourcesCited.push('s3'); o.news.sections[2].blocks.push({ type: 'paragraph', text: '[s3] The rule on counting.' }) }
+    expect(after(o => cite(o, 'It wants "every issuer to count its goods once … and to say how it did so" [s3].'), c).some(x => x.includes('news.quotes'))).toBe(false)
+    expect(after(o => cite(o, 'It wants "every issuer to say how it did so … to count its goods once" [s3].'), c).some(x => x.startsWith('error news.quotes'))).toBe(true)
+    // Both parts are there, in the other order.
+    expect(after(o => cite(o, 'It wants issuers "to say how it did so … to count its goods once" [s3].'), c).some(x => x.startsWith('error news.quotes: A quotation stands in no source'))).toBe(true)
+  })
+  it('a sentence that two sources hold may be cited to either', () => {
+    const c = compiled(b => { b.sources![1].passage += ' The finance director said the group had "changed the way it closes its warehouses" at the period end.' })
+    expect(after(o => { para(o, 0, 1).text = para(o, 0, 1).text.replace('closes its warehouses" [s1]', 'closes its warehouses" [s2]') }, c).some(x => x.startsWith('error news.quotes'))).toBe(false)
+  })
+  it('is searched for in whole words', () => {
+    const c = withPassage('The court said it was illegal to pay the dividend at once.')
+    expect(after(o => { para(o, 1).text += ' It held that it was "legal to pay the dividend at once" [s1].' }, c).some(x => x.startsWith('error news.quotes: A quotation stands in no source'))).toBe(true)
+  })
+  it('a few words in quotation marks that no source holds are shown; so are single marks', () => {
+    expect(of('news.quotes', 'It spoke of "entirely made up figures" [s1].')).toBe('warning'); expect(of('news.quotes', 'It spoke of a "goods in transit" error [s1].')).toBe('')
+    expect(of('news.quotes', 'It spoke of \u2018figures that nobody could explain at all\u2019 [s1].')).toBe('warning')
+  })
+  it('in the title and the summary are held to the passages too', () => {
+    expect(after(o => { o.title = 'Stores group: "we never counted the goods twice"' }).some(x => x.startsWith('error news.quotes: The title or the summary'))).toBe(true)
+    expect(after(o => { o.title = 'Stores group "changed the way it closes its warehouses"' }).some(x => x.startsWith('error news.quotes'))).toBe(false)
+  })
+})
+
+describe('the prompt', () => {
+  it('says one thing about quoting, and asks for what the gate looks at', () => {
+    expect(C.text).toContain('The short quotation of rule 7 is the one exception'); expect(C.text).toContain('a weekday'); expect(C.text).toContain('Every part of "what-happened"')
+  })
+})
