@@ -1,0 +1,467 @@
+// The quality stage (release B4): its handler, on the planner's in-memory database, which plays the functions of
+// migrations/0062 to 0066 and refuses what they refuse.
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { NextRequest, NextResponse } from 'next/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ACADEMIC_AREAS, compilePrompt, isCompiled, type CompiledPrompt } from '@/lib/content-engine'
+import { designOutput } from '@/lib/content-engine/fixtures/course'
+import { CHECK_MODEL, MAX_OUTPUT_TOKENS_CHECK, OUTSIDE_AI_MODEL } from '@/lib/content-studio/config'
+import { CHECK_PRICES } from '@/lib/content-studio/cost'
+import { readItems, type DesignItem } from '@/lib/course-assessments/brief'
+import { readDesign, type ApprovedDesign } from '@/lib/course-lessons/brief'
+import { plannerClient, plannerDb, type PlannerDb, type Row } from '@/lib/course-planner/fixtures/fake-db'
+import { designBriefOf, parsePlanChoices, type PlanChoices } from '@/lib/course-planner/plan'
+import { CHECK_CUT_OFF_PROBLEM, checkPromptOf, checkSpent, checksCounted, checksMost, isCurrentCheck, isSubject, newCheckMaking, readCheckMaking, type CheckMaking } from './making'
+import { QUALITY_WORDING as W } from './wording'
+
+const state = vi.hoisted(() => ({ signedIn: true, db: null as unknown, aiCalls: [] as { model: string; messages: { content: string }[]; max_tokens: number }[], aiAnswers: [] as string[], aiFails: false, reports: [] as unknown[][], stops: [] as string[], onAi: null as null | (() => void) }))
+vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown) => fn, revalidateTag: () => {} }))
+vi.mock('@/lib/admin-auth', () => ({ isAuthenticated: async () => state.signedIn, signedOutResponse: () => NextResponse.json({ error: 'Signed out' }, { status: 401 }) }))
+vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => plannerClient(state.db as PlannerDb) }))
+vi.mock('@/lib/report-error', () => ({ reportServerError: (...a: unknown[]) => { state.reports.push(a) } }))
+vi.mock('@/lib/subjects', async () => {
+  const rules = await import('@/lib/subjects-rules')
+  return { readSubjects: async () => rules.sortSubjects(rules.BUILT_IN_SUBJECTS) }
+})
+vi.mock('@anthropic-ai/sdk', () => ({
+  default: class {
+    messages = {
+      create: async (params: { model: string; messages: { content: string }[]; max_tokens: number }) => {
+        state.aiCalls.push(params)
+        state.onAi?.()
+        if (state.aiFails) throw new Error('invented failure')
+        return { content: [{ type: 'text', text: state.aiAnswers.shift() ?? '{}' }], stop_reason: state.stops.shift() ?? 'end_turn', usage: { input_tokens: 1000, output_tokens: 500 } }
+      },
+    }
+  },
+}))
+
+import { costMicros, handleCourses, handleDesign, handleSources } from '@/lib/course-planner/http'
+import { handleQuality } from './http'
+
+const BODY = { title: 'Working capital for a small trader', description: 'Manage the cash tied up in trading.', audience: 'Owners of small trading businesses who keep their own books.', aim: 'Manage the cash tied up in inventory, customers and suppliers.', size: 'short', level: 'acca', subject: 'financial-management', difficulty: 'intermediate' }
+const CHOICES = (parsePlanChoices(BODY) as { ok: true; choices: PlanChoices }).choices
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+function designCompiled(): CompiledPrompt {
+  const made = designBriefOf(CHOICES, [])
+  if (!made.ok) throw new Error('no brief')
+  const c = compilePrompt(made.brief)
+  if (!isCompiled(c)) throw new Error('not compiled')
+  return c
+}
+const SAVED = designOutput(designCompiled())
+const DESIGN = readDesign(1, SAVED) as ApprovedDesign
+const ITEMS = readItems(SAVED) as DesignItem[]
+const TOTAL = DESIGN.lessons.length
+const MOST = (TOTAL + 1) * 3
+const PRICE = costMicros(1000, 500, CHECK_PRICES)
+
+type Handler = (req: NextRequest) => Promise<NextResponse>
+async function send(handler: Handler, method: string, body?: unknown, query = ''): Promise<{ status: number; json: Record<string, unknown> }> {
+  const init = body === undefined ? { method } : { method, body: JSON.stringify(body) }
+  const res = await handler(new NextRequest(`http://localhost/api/test${query}`, init))
+  return { status: res.status, json: (await res.json()) as Record<string, unknown> }
+}
+let db: PlannerDb
+let courseId: string
+let sourceId: string
+const table = (name: string): Row[] => (db.tables[name] ??= [])
+const jobs = () => table('production_jobs').filter(j => j.kind === 'course-check')
+const makingOf = (job: Row): CheckMaking => (job.steps as CheckMaking[])[0]
+const post = (body: Record<string, unknown>) => send(handleQuality, 'POST', { courseId, ...body })
+const read = (query = '') => send(handleQuality, 'GET', undefined, `?course=${courseId}${query}`)
+type LessonView = { key: string; title: string; state: string; at: string; counts?: Record<string, number> }
+const statesOf = async () => ((await read()).json.lessons as LessonView[]).map(l => l.state)
+
+/** Writes lesson `i` as the lessons tool's function keeps it; every lesson but the last cites the source. */
+async function writeLesson(i: number, more = ''): Promise<void> {
+  const cites = i < TOTAL
+  const text = `Stock is held for resale${cites ? ' [s1]' : ''}. Harbour Tiles counts it each month.${more}`
+  const item = { title: DESIGN.lessons[i - 1].title, content: '<p>x</p>', excerpt: 'e', content_blocks: { sections: [{ id: 'teaching', blocks: [{ type: 'paragraph', text }] }, { id: 'sources-used', blocks: [{ type: 'paragraph', text: '[s1] What stock is.' }] }] }, read_time: 3, ai_summary: 's', ai_key_terms: [], blueprint: 'course-lesson', prompt_id: 'p', prompt_version: 'v', model: 'm', quality_score: 90, valid_as_at: null, difficulty: 'intermediate' }
+  const r = await plannerClient(db).rpc('course_lesson_store', { p_course: courseId, p_version: 1, p_key: `l${i}`, p_item: item, p_cited: cites ? [{ source: sourceId, mark: 's1' }] : [], p_job: null, p_claim: null, p_steps: [] })
+  expect(r.error).toBeNull()
+}
+const writeAll = async () => { for (let i = 1; i <= TOTAL; i++) await writeLesson(i) }
+const textOf = (i: number): Row => ((((table('articles').find(a => String(a.slug).endsWith(`-l${i}`)) as Row).content_blocks as Row).sections as Row[])[0].blocks as Row[])[0]
+const makeItems = () => ITEMS.forEach(i => {
+  const id = `set-${i.key}`
+  table('question_sets').push({ id, course_id: courseId, design_version: 1, item_key: i.key, title: i.title, status: 'draft' })
+  table('questions').push({ id: `q-${i.key}`, set_id: id, question_order: 1, question_text: `What is ${i.key}?`, option_a: 'One', option_b: 'Two', option_c: 'Three', option_d: 'Four', correct_index: 1, explanation: 'Because it is two.', writing_model_answer: null, writing_explanation: null })
+})
+const GOOD = JSON.stringify({ statements: [{ at: 't1', verdict: 'supported', sources: ['s1'], note: '' }, { at: 't2', verdict: 'no-source', sources: [], note: '' }] })
+const REVIEW = (score = 3) => JSON.stringify({ areas: ACADEMIC_AREAS.map(area => ({ area, score: area === 'depth' ? score : 5, findings: area === 'depth' ? [{ where: ['l1'], problem: 'It stops early.', suggestion: 'Add a case.' }] : [] })), overall: 'Sound. Depth comes first.' })
+
+async function start(check: string, key: string, again?: boolean): Promise<string> {
+  const r = await post({ action: 'start', check, key, ...(again === undefined ? {} : { again }) })
+  expect([r.status, r.json.check, r.json.key]).toEqual([201, check, key])
+  return r.json.job as string
+}
+const paste = async (check: string, key: string, text: string, again?: boolean) => { const job = await start(check, key, again); return post({ action: 'answer', job, text }) }
+/** Everything the sign-off needs, by the free way. */
+async function ready(): Promise<string> {
+  await writeAll(); makeItems()
+  for (let i = 1; i < TOTAL; i++) expect((await paste('claims', `l${i}`, GOOD)).status).toBe(201)
+  expect((await paste('academic', 'course', REVIEW())).status).toBe(201)
+  const s = (await read()).json
+  expect(s.ready).toBe(true)
+  return s.state as string
+}
+
+beforeEach(async () => {
+  state.signedIn = true; state.aiCalls = []; state.aiAnswers = []; state.aiFails = false; state.stops = []; state.onAi = null; state.reports = []
+  db = plannerDb({ courses: [] })
+  state.db = db
+  vi.stubEnv('ANTHROPIC_API_KEY', 'test-key-not-real')
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  courseId = (await send(handleCourses, 'POST', BODY)).json.id as string
+  sourceId = (await send(handleSources, 'POST', { courseId, title: 'Inventories', publisher: 'A public body', note: 'Stock is what a trader holds in order to sell it.', address: 'https://example.org/stock' })).json.id as string
+  table('course_designs').push({ course_id: courseId, version: 1, state: 'draft', design: clone(SAVED), approved_at: null, created_at: '2026-12-26T10:00:00Z' })
+  expect((await send(handleDesign, 'POST', { courseId, action: 'approve', version: 1 })).json).toEqual({ success: true })
+  db.rpcs = []
+})
+
+describe('the state of the stage', () => {
+  it('is behind the session, and needs an approved design', async () => {
+    state.signedIn = false
+    expect((await read()).status).toBe(401)
+    expect((await post({ action: 'sign', state: 'x', name: 'A B' })).status).toBe(401)
+    state.signedIn = true
+    table('course_designs')[0].state = 'draft'
+    expect([(await read()).status, (await read()).json.error]).toEqual([409, W.noDesign])
+  })
+
+  it('says of every lesson whether it is written, cites a source, is checked and is checked as it stands', async () => {
+    expect((await read()).json).toMatchObject({ version: 1, limit: MOST, used: 0, spent: false, ready: false, signoff: null, making: null, review: { state: 'missing' }, estimates: { claims: '', review: '' } })
+    await writeLesson(1); await writeLesson(2)
+    expect((await statesOf()).slice(0, 3)).toEqual(['unchecked', 'unchecked', 'missing'])
+    expect((await paste('claims', 'l1', GOOD)).json).toEqual({ state: 'saved', check: 'claims', key: 'l1', counts: { supported: 1, notSupported: 0, noSource: 1, calculationWrong: 0 } })
+    expect((await statesOf()).slice(0, 2)).toEqual(['fresh', 'unchecked'])
+    // The passage a lesson was written from is part of what was checked: another passage, another check.
+    table('content_sources')[0].passage = 'Another passage.'
+    expect((await statesOf()).slice(0, 2)).toEqual(['old', 'unchecked'])
+    for (let i = 3; i <= TOTAL; i++) await writeLesson(i)
+    expect((await statesOf())[TOTAL - 1]).toBe('uncited')
+    expect((await read()).json.review).toMatchObject({ state: 'unchecked' })
+  })
+
+  it('shows what a press may cost at the CHECKING model\'s prices, for the next lesson and for the review', async () => {
+    await writeAll()
+    const e = (await read()).json.estimates as { claims: string; review: string }
+    // The answer's room alone is 32,000 x $20 a million = $0.64.
+    expect(Number(e.claims.slice(1))).toBeGreaterThanOrEqual(0.64)
+    expect(Number(e.claims.slice(1))).toBeLessThan(0.7)
+    expect(Number(e.review.slice(1))).toBeGreaterThanOrEqual(0.64)
+  })
+})
+
+describe('a check is made only on a press, and never for nothing', () => {
+  it('starting one, reading its prompt and pasting an answer ask nothing of the platform\'s AI and cost nothing', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    const p = (await post({ action: 'prompt', job })).json.prompt as string
+    expect(p).toContain('t1: Stock is held for resale [s1].\nt2: Harbour Tiles counts it each month.')
+    expect(p).toContain('PASSAGE:\nStock is what a trader holds in order to sell it.')
+    // The list of the sources says nothing of the subject: it is not checked.
+    expect(p).not.toContain('What stock is.')
+    expect((await post({ action: 'answer', job, text: GOOD })).status).toBe(201)
+    expect([state.aiCalls.length, jobs()[0].cost_micros, jobs()[0].state, makingOf(jobs()[0]).outside, table('course_checks')[0].model]).toEqual([0, 0, 'done', 1, OUTSIDE_AI_MODEL])
+  })
+
+  it('a lesson not written, one that cites nothing, a name that is none and a review before the last lesson start nothing', async () => {
+    const no = async (check: string, key: string) => { const r = await post({ action: 'start', check, key }); return [r.status, r.json.error] }
+    expect(await no('claims', 'l1')).toEqual([409, W.notWritten])
+    expect(await no('academic', 'course')).toEqual([409, W.reviewWaits])
+    await writeAll()
+    expect(await no('claims', `l${TOTAL}`)).toEqual([409, W.uncited])
+    expect(await no('claims', 'l99')).toEqual([409, W.noSubject])
+    for (const [check, key] of [['claims', 'course'], ['academic', 'l1'], ['style', 'l1']]) expect(await no(check, key)).toEqual([409, W.noSubject])
+    table('content_sources')[0].passage = ''
+    expect((await no('claims', 'l1'))[1]).toContain('This cannot be checked as it stands.')
+    expect(jobs()).toEqual([])
+  })
+
+  it('a check of a text that has not changed is made again only with the clear word', async () => {
+    await writeLesson(1); await paste('claims', 'l1', GOOD)
+    expect((await post({ action: 'start', check: 'claims', key: 'l1' })).json.error).toBe(W.alreadyChecked)
+    const id = table('course_checks')[0].id
+    expect((await paste('claims', 'l1', GOOD, true)).status).toBe(201)
+    expect(table('course_checks').map(k => k.id)).toEqual([id])
+    textOf(1).text = 'Stock is not held [s1]. Harbour Tiles counts it.'
+    await start('claims', 'l1')
+  })
+
+  it('one check at a time', async () => {
+    await writeLesson(1); await writeLesson(2)
+    const job = await start('claims', 'l1')
+    expect((await post({ action: 'start', check: 'claims', key: 'l2' })).json).toEqual({ error: W.makingExists, job, check: 'claims', key: 'l1' })
+    expect((await post({ action: 'cancel', job })).json).toEqual({ success: true })
+    expect((await post({ action: 'step', job })).json).toEqual({ error: W.makingOver })
+    await start('claims', 'l2')
+  })
+})
+
+describe('the platform\'s way', () => {
+  it('asks the CHECKING model once, counts the request, records its cost at the checking model\'s prices and keeps the answer', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    state.aiAnswers = [GOOD]
+    expect((await post({ action: 'step', job })).status).toBe(201)
+    expect(state.aiCalls.map(c => [c.model, c.max_tokens])).toEqual([[CHECK_MODEL, MAX_OUTPUT_TOKENS_CHECK]])
+    expect([jobs()[0].cost_micros, makingOf(jobs()[0]).requests, makingOf(jobs()[0]).inputTokens, table('course_checks')[0].model]).toEqual([PRICE, 1, 1000, CHECK_MODEL])
+    expect(PRICE).toBe(1000 * 4 + 500 * 20)
+    expect((await read()).json).toMatchObject({ used: 1 })
+    // Nothing of the lesson is touched.
+    expect(textOf(1).text).toBe('Stock is held for resale [s1]. Harbour Tiles counts it each month.')
+  })
+
+  it('an answer that cannot be read is asked for again with its problems, and after three the model is not asked', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    const bad = JSON.stringify({ statements: [{ at: 't9', verdict: 'supported', sources: ['s1'], note: '' }] })
+    state.aiAnswers = [bad, bad, bad, GOOD]
+    expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', retry: true, problems: ['Entry 1: names a sentence the lesson does not have ("t9").'] })
+    await post({ action: 'step', job })
+    expect(state.aiCalls[1].messages[0].content).toContain('AN EARLIER ANSWER WAS NOT ACCEPTED.')
+    expect((await post({ action: 'step', job })).json).toMatchObject({ state: 'waiting', error: W.waitsTries })
+    expect((await post({ action: 'step', job })).json.error).toBe(W.waitsTries)
+    expect([state.aiCalls.length, table('course_checks').length, jobs()[0].cost_micros]).toEqual([3, 0, 3 * PRICE])
+    // The free way still works.
+    expect((await post({ action: 'answer', job, text: GOOD })).status).toBe(201)
+  })
+
+  it('a cut-off answer is never read: it is asked for once more, more briefly, then not again', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    state.aiAnswers = [GOOD, GOOD]; state.stops = ['max_tokens', 'max_tokens']
+    expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', retry: true, problems: [CHECK_CUT_OFF_PROBLEM] })
+    expect((await post({ action: 'step', job })).json).toMatchObject({ state: 'waiting', error: W.waitsCut })
+    expect([table('course_checks').length, jobs()[0].cost_micros]).toEqual([0, 2 * PRICE])
+  })
+
+  it('no answer at all is said, costs nothing known and is forgiven in the count; no key is no request', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    state.aiFails = true
+    expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', error: W.aiFailed })
+    expect([(await read()).json.used, makingOf(jobs()[0]).requests, jobs()[0].cost_micros]).toEqual([0, 1, 0])
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    expect((await post({ action: 'step', job })).json).toEqual({ state: 'running', error: W.aiNoKey })
+    expect(makingOf(jobs()[0]).requests).toBe(1)
+  })
+
+  it('a design\'s checks together ask at most three times for each lesson and for the course', async () => {
+    await writeLesson(1)
+    table('production_jobs').push({ id: 'old', kind: 'course-check', state: 'cancelled', subject_kind: 'course', subject_id: courseId, cost_micros: 0, steps: [{ version: 1, requests: MOST }], created_at: '2026-12-01T00:00:00Z' })
+    const job = await start('claims', 'l1')
+    expect((await post({ action: 'step', job })).json).toMatchObject({ state: 'waiting', error: W.waitsDesign(MOST) })
+    expect([state.aiCalls.length, (await read()).json.spent]).toEqual([0, true])
+  })
+
+  it('a cost that cannot be added is said and reported, and the check is kept all the same', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    state.aiAnswers = [GOOD]; db.rpcErrors.job_cost_add = 'XX000'
+    expect((await post({ action: 'step', job })).status).toBe(201)
+    expect([(await read()).json.costMissing, state.reports.length]).toEqual([true, 1])
+  })
+})
+
+describe('an answer speaks of ONE text', () => {
+  it('a lesson changed after its check was started ends it: the numbers would point at other sentences', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    textOf(1).text = 'A new first sentence. Stock is held for resale [s1]. Harbour Tiles counts it each month.'
+    expect((await read()).json).toMatchObject({ making: null, stale: true, staleCost: '$0.00' })
+    expect((await post({ action: 'answer', job, text: GOOD })).json).toEqual({ error: W.textChanged })
+    expect([jobs()[0].state, table('course_checks').length]).toEqual(['cancelled', 0])
+  })
+
+  it('a lesson changed WHILE the model answers: the database refuses the check, what it cost stays, and the record is closed on the next press', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    state.aiAnswers = [GOOD]; state.onAi = () => { textOf(1).text = 'Changed meanwhile [s1].' }
+    expect((await post({ action: 'step', job })).json).toEqual({ error: W.saveRefused })
+    expect([table('course_checks').length, jobs()[0].state, jobs()[0].cost_micros]).toEqual([0, 'running', PRICE])
+    await start('claims', 'l1')
+    expect(jobs().map(j => j.state).sort()).toEqual(['cancelled', 'running'])
+  })
+
+  it('a check in hand that was cancelled while the model answered is not kept', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    state.aiAnswers = [GOOD]; state.onAi = () => { Object.assign(jobs()[0], { state: 'cancelled', error_code: 'cancelled' }) }
+    expect((await post({ action: 'step', job })).status).toBe(409)
+    expect(table('course_checks')).toEqual([])
+  })
+})
+
+describe('the record of a request', () => {
+  it('counts the request BEFORE the model is asked: a request that never ends is still counted', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    let atTheAsk = -1
+    state.aiAnswers = [GOOD]; state.onAi = () => { atTheAsk = makingOf(jobs()[0]).requests }
+    await post({ action: 'step', job })
+    expect(atTheAsk).toBe(1)
+  })
+
+  it('the problems of a PASTED answer are shown in the prompt to copy, and never sent to the checking model', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    expect((await post({ action: 'answer', job, text: JSON.stringify({ statements: [{ at: 't9', verdict: 'supported', sources: ['s1'], note: '' }] }) })).json.retry).toBe(true)
+    expect([makingOf(jobs()[0]).tries, makingOf(jobs()[0]).pasted]).toEqual([0, true])
+    expect((await post({ action: 'prompt', job })).json.prompt).toContain('AN EARLIER ANSWER WAS NOT ACCEPTED.')
+    state.aiAnswers = [GOOD]
+    expect((await post({ action: 'step', job })).status).toBe(201)
+    expect(state.aiCalls[0].messages[0].content).not.toContain('AN EARLIER ANSWER WAS NOT ACCEPTED.')
+  })
+
+  it('after two cut-off answers the next press asks nothing', async () => {
+    await writeLesson(1)
+    const job = await start('claims', 'l1')
+    state.aiAnswers = [GOOD, GOOD, GOOD]; state.stops = ['max_tokens', 'max_tokens']
+    await post({ action: 'step', job }); await post({ action: 'step', job })
+    expect((await post({ action: 'step', job })).json).toMatchObject({ state: 'waiting', error: W.waitsCut })
+    expect(state.aiCalls.length).toBe(2)
+  })
+
+  it('two presses in the same moment: the database takes one, and the other is told which is in hand', async () => {
+    await writeLesson(1)
+    const both = await Promise.all([post({ action: 'start', check: 'claims', key: 'l1' }), post({ action: 'start', check: 'claims', key: 'l1' })])
+    expect(both.map(r => r.status).sort()).toEqual([201, 409])
+    const made = both.find(r => r.status === 201)?.json.job
+    expect(both.find(r => r.status === 409)?.json).toEqual({ error: W.makingExists, job: made, check: 'claims', key: 'l1' })
+    expect(jobs().length).toBe(1)
+  })
+
+  it('its rules, one by one', () => {
+    const m = newCheckMaking('claims', 'l1', 2, 'p', 'f')
+    expect([isCurrentCheck(m, 2, 'p', 'f'), isCurrentCheck(m, 1, 'p', 'f'), isCurrentCheck(m, 2, 'q', 'f'), isCurrentCheck(m, 2, 'p', 'g')]).toEqual([true, false, false, false])
+    expect([checksMost(5), checksCounted(10, 2), checksCounted(10, 9) > 1, checksCounted(1, 3)]).toEqual([18, 8, true, 0])
+    expect([checkSpent({ cut: 0, tries: 0 }, 17, 5), checkSpent({ cut: 2, tries: 3 }, 18, 5), checkSpent({ cut: 2, tries: 3 }, 0, 5), checkSpent({ cut: 1, tries: 3 }, 0, 5)]).toEqual([null, 'design', 'cut', 'tries'])
+    expect([isSubject('claims', 'l12'), isSubject('claims', 'course'), isSubject('claims', 'l0'), isSubject('academic', 'course'), isSubject('academic', 'l1'), isSubject('sign', 'l1')]).toEqual([true, false, false, true, false, false])
+    expect(readCheckMaking([m])).toEqual(m)
+    for (const odd of [null, [], [m, m], [{ ...m, kind: 'lesson' }], [{ ...m, stamp: '' }], [{ ...m, prompt: 7 }], [{ ...m, requests: -1 }], [{ ...m, problems: [1] }], [{ ...m, pasted: 'yes' }]]) expect(readCheckMaking(odd)).toBeNull()
+    expect(checkPromptOf({ problems: ['One.'] }, 'P', true)).toBe('P\n\nAN EARLIER ANSWER WAS NOT ACCEPTED. Return the whole answer again, with exactly these points mended:\n- One.')
+  })
+})
+
+describe('the review of the whole course', () => {
+  it('is given the level, the running case, every lesson and every question with its answer', async () => {
+    await writeAll(); makeItems()
+    table('question_cases').push({ id: 'c', set_id: `set-${ITEMS[2].key}`, title: 'The exhibit', exhibit_html: '<p>Figures &amp; facts.</p>' })
+    const p = (await post({ action: 'prompt', job: await start('academic', 'course') })).json.prompt as string
+    expect(p).toContain('Level: ACCA level, intermediate')
+    expect(p).toContain(`The running case: ${DESIGN.runningCase.name}: `)
+    for (const l of DESIGN.lessons) expect(p).toContain(`LESSON ${l.key} — ${l.title}\nThe teaching\nStock is held for resale`)
+    expect(p).toContain('Q1. What is a1?\nA. One\nB. Two\nC. Three\nD. Four\nAnswer: B. Because it is two.')
+    expect(p).toContain('Exhibit for every question of this item — The exhibit\nFigures & facts.')
+  })
+
+  it('is kept with its lowest score, and is old as soon as a lesson or an assessment changes', async () => {
+    await writeAll(); makeItems()
+    expect((await paste('academic', 'course', REVIEW(2))).json).toEqual({ state: 'saved', check: 'academic', key: 'course', lowest: 2 })
+    expect((await read()).json.review).toMatchObject({ state: 'fresh', lowest: 2 })
+    table('questions')[0].question_text = 'Another question?'
+    expect((await read()).json.review).toMatchObject({ state: 'old' })
+  })
+})
+
+describe('a kept check is read whole', () => {
+  it('with the lesson\'s own words, who made it, and whether the text changed since', async () => {
+    await writeLesson(1); await paste('claims', 'l1', GOOD)
+    const r = await read('&check=claims&key=l1')
+    expect([r.status, r.json.title, r.json.model, r.json.old]).toEqual([200, DESIGN.lessons[0].title, OUTSIDE_AI_MODEL, false])
+    expect((r.json.result as { statements: Row[] }).statements[0]).toMatchObject({ at: 't1', text: 'Stock is held for resale [s1].', verdict: 'supported' })
+    // The numbers have names, while they are the ones the check used; none is given for an old check or for the review.
+    expect((r.json.sources as Row[]).map(s => Object.keys(s))).toEqual([['id', 'title', 'publisher']])
+    expect((r.json.sources as Row[])[0].id).toBe('s1')
+    expect((r.json.sources as Row[])[0].title).not.toBe('')
+    textOf(1).text = 'Changed [s1].'
+    const old = (await read('&check=claims&key=l1')).json
+    expect([old.old, old.sources]).toEqual([true, []])
+    expect([(await read('&check=claims&key=l2')).status, (await read('&check=academic&key=course')).json.error]).toEqual([404, W.notKept])
+  })
+})
+
+describe('the sign-off', () => {
+  it('is refused until every check is of the text as it stands and every assessment is made', async () => {
+    await writeAll()
+    const before = (await read()).json
+    expect(before.ready).toBe(false)
+    expect((await post({ action: 'sign', state: before.state, name: 'Alex Example' })).json).toEqual({ error: W.signRefused })
+    expect(table('course_signoffs')).toEqual([])
+    // It is refused here, before the database is asked (which would refuse it too).
+    expect(db.rpcs.filter(r => JSON.stringify(r).includes('"course_sign"'))).toEqual([])
+  })
+
+  it('keeps the name; the course that changes afterwards no longer counts as signed', async () => {
+    const stamp = await ready()
+    expect((await read()).json.summary).toEqual({ notSupported: 0, noSource: TOTAL - 1, calculationWrong: 0, lowestScore: 3, uncited: 1 })
+    expect((await post({ action: 'sign', state: stamp, name: '  Alex   Example ' })).status).toBe(201)
+    expect((await read()).json.signoff).toMatchObject({ signer: 'Alex Example', current: true })
+    textOf(1).text = 'Changed after the sign-off [s1].'
+    expect((await read()).json).toMatchObject({ ready: false, signoff: { signer: 'Alex Example', current: false } })
+  })
+
+  it('a check made again after the page was loaded refuses the signature: the person did not see it', async () => {
+    const stamp = await ready()
+    expect((await paste('claims', 'l1', GOOD, true)).status).toBe(201)
+    expect((await post({ action: 'sign', state: stamp, name: 'Alex Example' })).json).toEqual({ error: W.signRefused })
+  })
+
+  it('needs a name of 2 to 120 characters', async () => {
+    const stamp = await ready()
+    for (const name of ['', ' H ', 'x'.repeat(121), 7]) expect((await post({ action: 'sign', state: stamp, name })).json).toEqual({ error: W.signNeedsName })
+    // The name is told to nobody but the database.
+    expect(state.reports).toEqual([])
+  })
+
+  it('is taken back once, and its record stays', async () => {
+    const stamp = await ready()
+    await post({ action: 'sign', state: stamp, name: 'Alex Example' })
+    const id = ((await read()).json.signoff as { id: string }).id
+    expect((await post({ action: 'withdraw', signoff: id })).json).toEqual({ success: true })
+    expect([(await read()).json.signoff, table('course_signoffs').length]).toEqual([null, 1])
+    expect((await post({ action: 'withdraw', signoff: id })).json).toEqual({ error: W.withdrawRefused })
+  })
+})
+
+describe('the request is read field by field', () => {
+  it('refuses a field nobody asked for, an action it does not know and an empty paste', async () => {
+    await writeLesson(1)
+    expect((await post({ action: 'start', check: 'claims', key: 'l1', model: 'x' })).status).toBe(400)
+    const job = await start('claims', 'l1')
+    expect((await post({ action: 'publish', job })).status).toBe(400)
+    expect((await post({ action: 'answer', job, text: ' ' })).json).toEqual({ error: W.answerNeeded })
+    expect((await send(handleQuality, 'PUT', {})).status).toBe(400)
+  })
+
+  it('a table that cannot be read is said, never taken for an empty one', async () => {
+    await writeLesson(1)
+    for (const name of ['course_checks', 'content_source_uses', 'course_signoffs', 'production_jobs']) {
+      db.failing.add(name)
+      expect([name, (await read()).status, (await read()).json.error]).toEqual([name, 500, W.somethingWrong])
+      db.failing.delete(name)
+    }
+    db.rpcErrors.course_quality_state = 'XX000'
+    expect((await read()).json.error).toBe(W.somethingWrong)
+  })
+
+  it('asks through askAi with the checking model by name, in ONE place, and never on a reading', () => {
+    const handler = readFileSync(join(process.cwd(), 'lib/course-quality/http.ts'), 'utf8')
+    expect(handler.split('askAi(').length - 1).toBe(1)
+    expect(handler).toContain('MAX_OUTPUT_TOKENS_CHECK, CHECK_MODEL)')
+    expect(handler).not.toContain('STUDIO_MODEL')
+  })
+
+  it('its address checks the session itself, on both ways in, and has the time a long answer needs', () => {
+    const api = join(process.cwd(), 'app/api')
+    const admin = readdirSync(api).find(name => existsSync(join(api, name, 'course-planner/quality/route.ts'))) as string
+    const route = readFileSync(join(api, admin, 'course-planner/quality/route.ts'), 'utf8')
+    expect(route).toContain("export const runtime = 'nodejs'\nexport const maxDuration = 300\nexport const dynamic = 'force-dynamic'")
+    for (const method of ['GET', 'POST']) expect(route).toContain(`export async function ${method}(req: NextRequest) {\n  if (!(await isAuthenticated(req))) return signedOutResponse()\n  return handleQuality(req)\n}`)
+    expect(route.match(/export async function/g)?.length).toBe(2)
+  })
+})

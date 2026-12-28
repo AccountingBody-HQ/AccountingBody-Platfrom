@@ -1,0 +1,403 @@
+'use client'
+
+// The Course Planner, stage 6: the quality review (release B4). Each lesson's facts are checked against its kept
+// sources, the course is reviewed once, and a named person signs it off. A check is made only on a press, one press
+// one request (the owner's decision D1149), or by a paste from an outside AI. A kept check is shown as React elements
+// from plain text, never as HTML. State lives in memory only: the server keeps every check and the sign-off.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { AlertTriangle, BadgeCheck, CheckCircle2, Sparkles } from 'lucide-react'
+import type { AskAct } from '@/components/content-studio/useAsk'
+import { holdsWork } from '@/components/content-studio/leave'
+import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
+import { adminFetch } from '@/lib/admin-fetch'
+import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
+import { promptTextOf } from './lessons-view'
+import { request } from './planner-view'
+import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, titleOf, type ClaimLine, type KeptCheck, type QualityView, type Subject } from './quality-view'
+
+type Busy = null | 'loading' | 'checking' | 'working'
+type Message = { tone: 'danger' | 'success'; text: string } | null
+const PLACE = 'quality'
+
+export default function QualityStage({ apiBase, courseId, approved, locked, tick, onHeld, onChanged, askAct, forget, questionAt }: {
+  apiBase: string; courseId: string; approved: boolean; locked: boolean
+  /** Changes whenever stage 4 or stage 5 changed something: what is checked is read again. */
+  tick: number
+  onHeld: (held: boolean) => void; onChanged: () => void
+  /** The page's ONE question asks about this stage's acts, and is shown here. */
+  askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode
+}) {
+  const [view, setView] = useState<QualityView | null>(null)
+  const [busy, setBusy] = useState<Busy>(null)
+  const [message, setMessage] = useState<Message>(null)
+  const [progress, setProgress] = useState<string | null>(null)
+  const [problems, setProblems] = useState<string[]>([])
+  const [outside, setOutside] = useState<{ job: string; prompt: string; answer: string } | null>(null)
+  const [copied, setCopied] = useState<null | 'yes' | 'no'>(null)
+  const [reading, setReading] = useState<KeptCheck | null>(null)
+  const [name, setName] = useState('')
+
+  const fail = (text: string) => setMessage({ tone: 'danger', text })
+
+  /** One call to the quality route: whether it succeeded, and its body. null (with the message shown) when nothing came back. */
+  const send = useCallback(async (init?: RequestInit, query = ''): Promise<{ ok: boolean; body: unknown } | null> => {
+    try {
+      const res = await adminFetch(`${apiBase}/quality${query}`, init)
+      if (res.signedOut) return null
+      return { ok: res.ok, body: await res.json() }
+    } catch {
+      setMessage({ tone: 'danger', text: W.somethingWrong })
+      return null
+    }
+  }, [apiBase])
+
+  const load = useCallback(async (): Promise<QualityView | null> => {
+    const got = await send(undefined, `?course=${encodeURIComponent(courseId)}`)
+    const found = got && got.ok ? qualityOf(got.body) : null
+    if (got && !found) setMessage({ tone: 'danger', text: qualityErrorOf(got.body) })
+    setView(found)
+    return found
+  }, [send, courseId])
+
+  useEffect(() => {
+    setView(null); setMessage(null); setProblems([]); setOutside(null); setReading(null); setName('')
+    if (!approved) return
+    setBusy('loading')
+    void load().then(() => setBusy(null))
+  }, [approved, courseId, load])
+
+  // A lesson or an assessment changed further up the page: what is checked is read again (a pasted answer stays).
+  const seen = useRef(tick)
+  useEffect(() => {
+    if (seen.current === tick) return
+    seen.current = tick
+    if (approved) void load()
+  }, [tick, approved, load])
+
+  // A call that starts takes this stage's standing question away (it was asked about the page as it stood before).
+  useEffect(() => { if (busy !== null) forget([PLACE]) }, [busy, forget])
+  const readFrom = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => { if (reading) document.getElementById('cq-panel')?.focus() }, [reading])
+  // The planner's ONE rule: a pasted answer that is not blank, or a check that is being made, is work that leaving would lose.
+  const held = holdsWork({ answer: outside?.answer, running: busy === 'checking' })
+  useEffect(() => { onHeld(held) }, [held, onHeld])
+  useEffect(() => () => onHeld(false), [onHeld])
+
+  /** Starts the check of `target`, or says why it cannot be. */
+  const startOf = async (target: Subject, again: boolean): Promise<string | null> => {
+    const started = await send(request('POST', qualityBodies.start(courseId, target.check, target.key, again)))
+    const job = started && started.ok ? (started.body as { job?: unknown }).job : null
+    if (typeof job === 'string') return job
+    if (started) fail(qualityErrorOf(started.body))
+    return null
+  }
+
+  /** ONE press, ONE request: the check in hand (`target` null), or a new one. An answer that cannot be used is said; the next request is another press. */
+  const run = async (target: Subject | null, again = false) => {
+    setMessage(null); setProblems([]); setOutside(null)
+    setBusy('checking')
+    const making = view?.making ?? null
+    const title = target ? target.title : view && making ? titleOf(view, making.check, making.key) : ''
+    const job = target ? await startOf(target, again) : making?.job ?? null
+    if (job) {
+      setProgress(title)
+      const got = await send(request('POST', qualityBodies.step(courseId, job)))
+      if (got) {
+        const answer = qualityAnswerOf(got.ok, got.body, title)
+        // The panel may show the check this one replaced: it is closed, and "Read" shows the new one.
+        if (answer.kind === 'saved') { setReading(null); setMessage({ tone: 'success', text: answer.message }) }
+        else {
+          setProblems(answer.problems)
+          fail(answer.kind === 'again' ? W.againNeeded : answer.message)
+        }
+      }
+    }
+    setProgress(null)
+    await load()
+    onChanged()
+    setBusy(null)
+  }
+
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied('yes')
+    } catch {
+      setCopied('no')
+    }
+  }
+
+  /** The second way: shows the prompt of the check in hand, or of `target`. It asks the platform's AI nothing. */
+  const onShowPrompt = async (target: Subject | null, again = false) => {
+    setMessage(null)
+    setBusy('working')
+    const job = target ? await startOf(target, again) : view?.making?.job ?? null
+    if (job) {
+      const got = await send(request('POST', qualityBodies.prompt(courseId, job)))
+      const prompt = got && got.ok ? promptTextOf(got.body) : null
+      if (prompt) { setCopied(null); setOutside({ job, prompt, answer: '' }) }
+      else if (got) fail(qualityErrorOf(got.body))
+    }
+    await load()
+    setBusy(null)
+  }
+
+  const onCheckAnswer = async () => {
+    if (!outside || !view) return
+    setMessage(null)
+    setBusy('working')
+    const title = view.making ? titleOf(view, view.making.check, view.making.key) : ''
+    const got = await send(request('POST', qualityBodies.answer(courseId, outside.job, outside.answer)))
+    if (got) {
+      const answer = qualityAnswerOf(got.ok, got.body, title)
+      if (answer.kind === 'saved') {
+        setOutside(null); setProblems([]); setReading(null)
+        setMessage({ tone: 'success', text: answer.message })
+        onChanged()
+      } else {
+        setProblems(answer.problems)
+        fail(answer.kind === 'again' ? W.answerRefused : answer.message)
+        // The pasted text stays in its box; the prompt now names the problems.
+        const again = answer.kind === 'again' ? await send(request('POST', qualityBodies.prompt(courseId, outside.job))) : null
+        const prompt = again && again.ok ? promptTextOf(again.body) : null
+        if (prompt) setOutside({ ...outside, prompt })
+      }
+    }
+    await load()
+    setBusy(null)
+  }
+
+  /** One small call that changes what is kept: cancel, sign, take the sign-off back. */
+  const change = async (body: unknown, done: string) => {
+    setMessage(null)
+    setBusy('working')
+    const got = await send(request('POST', body))
+    if (got && got.ok) {
+      setProblems([]); setOutside(null)
+      setMessage({ tone: 'success', text: done })
+    } else if (got) fail(qualityErrorOf(got.body))
+    await load()
+    setBusy(null)
+  }
+
+  const onRead = async (s: Subject, from: HTMLButtonElement) => {
+    readFrom.current = from
+    setMessage(null)
+    setBusy('working')
+    const got = await send(undefined, `?course=${encodeURIComponent(courseId)}&check=${s.check}&key=${encodeURIComponent(s.key)}`)
+    const found = got && got.ok ? keptOf(got.body) : null
+    if (found) setReading(found)
+    else if (got) fail(qualityErrorOf(got.body))
+    setBusy(null)
+  }
+
+  const off = locked || busy !== null
+  const making = view?.making ?? null
+  const makingTitle = making && view ? titleOf(view, making.check, making.key) : ''
+  const outsideJob = outside?.job ?? null
+  useEffect(() => { if (outsideJob) document.getElementById('cq-prompt')?.focus() }, [outsideJob])
+  // After a reload the problems of the last answer are the server's (the record keeps them); a press since then shows its own.
+  const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
+  const open = view ? openOf(view) : []
+  const signer = name.replace(/\s+/g, ' ').trim()
+
+  /** The buttons of one subject: check it (or again), the outside way, read what is kept. */
+  const buttons = (s: Subject, state: QualityView['review']['state']) => (
+    <>
+      {(state === 'unchecked' || state === 'old') && !making && (
+        <>
+          <button type="button" className={BUTTON} style={C.active} disabled={off || view?.spent} aria-label={s.check === 'claims' ? W.checkOf(s.title) : W.review} onClick={() => void run(s)}><Sparkles size={14} />{s.check === 'claims' ? W.check : W.review}</button>
+          <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.showPromptOf(s.title)} onClick={() => void onShowPrompt(s)}>{W.showPrompt}</button>
+        </>
+      )}
+      {(state === 'fresh' || state === 'old') && (
+        <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.readOf(s.title)} onClick={e => void onRead(s, e.currentTarget)}>{W.read}</button>
+      )}
+      {state === 'fresh' && !making && (
+        <>
+          <button type="button" className={BUTTON} style={C.idle} disabled={off || view?.spent} aria-label={W.againOf(s.title)} onClick={e => askAct(() => void run(s, true), e.currentTarget, { text: W.againAsk(s.title), go: W.againOf(s.title), stay: W.keepIt, after: 'cq-status' }, PLACE)}>{W.again}</button>
+          <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.showPromptOf(s.title)} onClick={e => askAct(() => void onShowPrompt(s, true), e.currentTarget, { text: W.againAsk(s.title), go: W.showPrompt, stay: W.keepIt, after: 'cq-status' }, PLACE)}>{W.showPrompt}</button>
+        </>
+      )}
+    </>
+  )
+  const line = (l: ClaimLine) => (
+    <li key={`${l.at}-${l.verdict}`} className="mb-3">
+      <p className="mb-1">{l.text}</p>
+      {l.sources.length > 0 && <p className="text-xs text-slate-500">{W.sources(l.sources)}</p>}
+      {l.note !== '' && <p className="text-xs text-slate-600">{l.note}</p>}
+    </li>
+  )
+
+  return (
+    <div className={CARD} style={C.card}>
+      <div className="flex items-center gap-2 mb-1">
+        <BadgeCheck size={16} style={C.gold} aria-hidden="true" />
+        <h2 className={HEADING}>{W.stageTitle}</h2>
+      </div>
+      {!approved && <p className="text-xs" style={C.muted}>{W.waitForDesign}</p>}
+      {approved && view && (
+        <>
+          <p className={HELP} style={C.muted}>{W.stageHelp}</p>
+          {!view.spent && (view.estimates.claims !== '' || view.estimates.review !== '') && <p className="text-xs mb-3" style={C.muted}>{W.costs(view.estimates.claims, view.estimates.review, Math.max(0, view.limit - view.used))}</p>}
+          {view.spent && <p className="text-xs mb-3" style={C.warning}>{W.designSpent(view.limit)}</p>}
+          {view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}
+          {view.unread > 0 && <p className="text-xs mb-3" style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
+          {view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
+          {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
+          <div aria-live="polite" id="cq-status" tabIndex={-1}>
+            {message && (
+              <p className="rounded-xl p-3 mb-3 text-xs flex items-start gap-2" style={message.tone === 'success' ? C.success : C.danger}>
+                {message.tone === 'success' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
+                <span>{message.text}</span>
+              </p>
+            )}
+            {busy === 'checking' && progress !== null && <p className="text-xs mb-3 text-white">{W.working(progress)}</p>}
+          </div>
+          {making && busy !== 'checking' && (
+            <>
+              <p className="text-xs mb-3" style={C.warning}>{W.inHand(makingTitle)}</p>
+              {making.waits && making.why !== '' && message?.text !== making.why && <p className="text-xs mb-3" style={C.warning}>{making.why}</p>}
+              <div className="flex items-center gap-2 flex-wrap mb-3">
+                <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={() => void run(null)}><Sparkles size={14} />{W.continueCheck}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void onShowPrompt(null)}>{W.showPrompt}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(qualityBodies.cancel(courseId, making.job), W.cancelled), e.currentTarget, { text: W.cancelAsk, go: W.cancelCheck, stay: W.keepIt, danger: true, after: 'cq-status' }, PLACE)}>{W.cancelCheck}</button>
+              </div>
+            </>
+          )}
+          {questionAt(PLACE) && <div className="mt-3 mb-3">{questionAt(PLACE)}</div>}
+          {shown.length > 0 && (
+            <div className="rounded-xl p-3 mb-3" style={C.danger}>
+              <p className="text-xs font-bold mb-1">{W.problemsTitle}</p>
+              <ul className="list-disc pl-5">{shown.map((p, i) => <li key={i} className="text-xs break-words">{p}</li>)}</ul>
+            </div>
+          )}
+
+          {outside && (
+            <div className="mb-4 px-4 py-3" style={C.row}>
+              <h3 className={`${HEADING} mb-1`}>{W.outsideTitle}</h3>
+              <p className={HELP} style={C.muted}>{W.outsideHelp}</p>
+              <div className="flex flex-col gap-3">
+                <div>
+                  <label htmlFor="cq-prompt" className={`${HEADING} block mb-1`}>{W.promptLabel}</label>
+                  <textarea id="cq-prompt" readOnly className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.prompt} />
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button type="button" className={BUTTON} style={C.idle} onClick={() => void copy(outside.prompt)}>{W.copyPrompt}</button>
+                  <span aria-live="polite" className="text-xs" style={C.muted}>{copied === 'yes' ? W.promptCopied : copied === 'no' ? W.promptNotCopied : ''}</span>
+                </div>
+                <div>
+                  <label htmlFor="cq-answer" className={`${HEADING} block mb-1`}>{W.pasteLabel}</label>
+                  <textarea id="cq-answer" className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.answer} onChange={e => setOutside({ ...outside, answer: e.target.value })} />
+                </div>
+                <div>
+                  <button type="button" className={BUTTON} style={C.active} disabled={off || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.pasteButton}</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <h3 className={`${HEADING} mt-6 mb-2`}>{W.lessonsTitle(view.lessons.filter(l => l.state === 'fresh').length, view.lessons.length)}</h3>
+          <ul className="flex flex-col gap-1">
+            {view.lessons.map(l => (
+              <li key={l.key} aria-current={reading?.check === 'claims' && reading.key === l.key ? 'true' : undefined} className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.check === 'claims' && reading.key === l.key ? C.active : C.row}>
+                <span className="text-xs font-mono" style={C.gold}>{l.key}</span>
+                <span className="text-xs text-white break-words w-full sm:w-auto sm:flex-1 sm:min-w-[20rem]">{l.title}</span>
+                <span className={l.counts ? 'text-xs w-full' : 'text-xs'} style={l.state === 'fresh' ? C.successText : l.state === 'old' ? C.warningText : C.muted}>{lessonWords(l)}</span>
+                {buttons({ check: 'claims', key: l.key, title: l.title }, l.state)}
+              </li>
+            ))}
+          </ul>
+
+          <h3 className={`${HEADING} mt-6 mb-2`}>{W.reviewTitle}</h3>
+          <div className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.check === 'academic' ? C.active : C.row}>
+            <span className="text-xs w-full sm:w-auto sm:flex-1" style={view.review.state === 'fresh' ? C.successText : view.review.state === 'old' ? C.warningText : C.muted}>{reviewWords(view.review)}</span>
+            {buttons(COURSE, view.review.state)}
+          </div>
+
+          {reading && (
+            <div className="mt-4" id="cq-panel" tabIndex={-1} role="region" aria-labelledby="cq-panel-title">
+              <div className="flex items-center justify-between gap-3 flex-wrap mb-2">
+                <h3 id="cq-panel-title" className={HEADING}>{W.panelTitle(reading.title)}</h3>
+                <button type="button" className={BUTTON} style={C.idle} onClick={() => { setReading(null); readFrom.current?.focus() }}>{W.close}</button>
+              </div>
+              <div className="bg-white rounded-xl p-6 mb-2 text-sm text-slate-800">
+                <p className="text-xs text-slate-500 mb-3">{W.panelBy(reading.model, reading.day)}{reading.old ? ` ${W.panelOld}` : ''}</p>
+                {reading.check === 'claims' ? (
+                  <>
+                    {reading.look.length === 0 && <p className="mb-3">{W.nothingToLook}</p>}
+                    {Array.from(new Set(reading.look.map(l => l.verdict))).map(v => (
+                      <div key={v} className="mb-4">
+                        <p className="font-bold">{W.verdicts[v]}</p>
+                        <p className="text-xs text-slate-500 mb-2">{W.verdictHelp[v]}</p>
+                        <ul>{reading.look.filter(l => l.verdict === v).map(line)}</ul>
+                      </div>
+                    ))}
+                    {reading.missed.length > 0 && (
+                      <div className="mb-4">
+                        <p className="font-bold mb-1">{W.missedTitle(reading.missed.length)}</p>
+                        <ul className="list-disc pl-5">{reading.missed.map(m => <li key={m.at}>{m.text}</li>)}</ul>
+                      </div>
+                    )}
+                    {reading.fine.length > 0 && <details className="mb-3"><summary className="cursor-pointer">{W.borneOut(reading.fine.length)}</summary><ul className="mt-2">{reading.fine.map(line)}</ul></details>}
+                    {reading.sources.length > 0 && (
+                      <div className="mb-3 text-xs text-slate-600">
+                        <p className="font-bold">{W.sourceList}</p>
+                        <ul>{reading.sources.map(s => <li key={s.id}>{W.sourceLine(s.id, s.title, s.publisher)}</li>)}</ul>
+                      </div>
+                    )}
+                    {reading.unlisted > 0 && <p className="text-xs text-slate-500">{W.unlisted(reading.unlisted)}</p>}
+                  </>
+                ) : (
+                  <>
+                    <p className="font-bold mb-1">{W.overall}</p>
+                    <p className="mb-4 whitespace-pre-line">{reading.overall}</p>
+                    <ul>
+                      {reading.areas.map(a => (
+                        <li key={a.area} className="mb-3">
+                          <p className="font-bold">{W.areas[a.area] ?? a.area}: {W.score(a.score)}</p>
+                          {a.findings.map((f, i) => (
+                            <div key={i} className="mt-1">
+                              <p>{f.problem} <span className="text-xs text-slate-500">({W.places(f.where)})</span></p>
+                              <p className="text-xs text-slate-600"><span className="font-bold">{W.suggestion}: </span>{f.suggestion}</p>
+                            </div>
+                          ))}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          <h3 className={`${HEADING} mt-6 mb-2`}>{W.signTitle}</h3>
+          <p className={HELP} style={C.muted}>{W.signHelp}</p>
+          {view.signoff && <p className="text-xs mb-3" style={view.signoff.current ? C.successText : C.warningText}>{W.signedBy(view.signoff.signer, view.signoff.day)}{view.signoff.current ? '' : ` ${W.signedOld}`}</p>}
+          {!view.ready && (
+            <>
+              <p className="text-xs mb-1" style={C.muted}>{W.signOpen}</p>
+              <ul className="list-disc pl-5 mb-3">{open.map(o => <li key={o} className="text-xs break-words" style={C.muted}>{o}</li>)}</ul>
+            </>
+          )}
+          {view.ready && !(view.signoff?.current) && (
+            <div className="flex flex-col gap-3 max-w-md">
+              <p className="text-xs" style={C.muted}>{W.signSummary(view.summary)}</p>
+              <div>
+                <label htmlFor="cq-name" className={`${HEADING} block mb-1`}>{W.signName}</label>
+                <input id="cq-name" type="text" autoComplete="off" maxLength={120} className={FIELD} style={C.input} value={name} onChange={e => setName(e.target.value)} />
+              </div>
+              <div>
+                <button type="button" className={BUTTON} style={C.active} disabled={off || signer.length < 2} onClick={e => askAct(() => void change(qualityBodies.sign(courseId, view.state, signer), W.signed), e.currentTarget, { text: W.signAsk(signer), go: W.sign, stay: W.notYet, after: 'cq-status' }, PLACE)}><BadgeCheck size={14} />{W.sign}</button>
+              </div>
+            </div>
+          )}
+          {view.signoff && (
+            <button type="button" className={`${BUTTON} mt-3`} style={C.idle} disabled={off} onClick={e => { const id = view.signoff?.id ?? ''; askAct(() => void change(qualityBodies.withdraw(courseId, id), W.withdrawn), e.currentTarget, { text: W.withdrawAsk, go: W.withdraw, stay: W.keepIt, danger: true, after: 'cq-status' }, PLACE) }}>{W.withdraw}</button>
+          )}
+        </>
+      )}
+      {approved && !view && busy === null && message && <p className="text-xs" style={C.danger}>{message.text}</p>}
+    </div>
+  )
+}

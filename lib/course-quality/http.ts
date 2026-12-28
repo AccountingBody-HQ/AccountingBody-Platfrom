@@ -1,0 +1,371 @@
+// The quality stage's admin API handler (release B4; stage 6 of the Course Planner). It checks the session first,
+// reads its body field by field and rebuilds every prompt from the database: a written lesson with the passages of
+// the sources it cites, or the whole course. Nothing the browser sends is used as a prompt.
+// A check is ONE answer — the checking model's (never the platform's own writer: the owner's decision D1150), asked
+// only on a press (D1149), or one pasted from an outside AI. It is read by the engine's rules and kept at once by the
+// database function course_check_store (migrations/0066_course_quality.sql), which refuses it when the text changed
+// meanwhile and closes the check's record in the same step. What a check says changes nothing: the lesson stays as it is.
+// The sign-off is made by the database too (course_sign): only when every check is of the text as it stands.
+import type { NextRequest, NextResponse } from 'next/server'
+import { checkAcademicAnswer, checkClaimsAnswer, compileAcademicPrompt, compileClaimsPrompt, isCheckPrompt } from '@/lib/content-engine'
+import type { AcademicInput, ClaimsInput, KeptSource } from '@/lib/content-engine'
+import { askAi } from '@/lib/content-studio/ai'
+import { CHECK_MODEL, MAX_ANSWER_CHARS, MAX_OUTPUT_TOKENS_CHECK, OUTSIDE_AI_MODEL } from '@/lib/content-studio/config'
+import { CHECK_PRICES, estimateUsd, formatUsd } from '@/lib/content-studio/cost'
+import { addedLevelName } from '@/lib/content-studio/qualification-levels'
+import { LEVEL_OPTIONS } from '@/lib/content-studio/wording'
+import { readItems, type DesignItem } from '@/lib/course-assessments/brief'
+import { exhibitText } from '@/lib/course-assessments/http'
+import { readDesign, type ApprovedDesign } from '@/lib/course-lessons/brief'
+import { answered, counted, cutOff, refusedPaste, rejected, unanswered, uncounted, unpaid } from '@/lib/course-lessons/making'
+import { makingStore } from '@/lib/course-making'
+import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
+import { checkRead } from '@/lib/db-check'
+import { errorCode } from '@/lib/recycle-bin'
+import { readSubjects } from '@/lib/subjects'
+import { checkedSections, claimsInputOf, reviewInputOf, type KeptItem, type WrittenLesson } from './brief'
+import { CHECK_CUT_OFF_PROBLEM, CHECK_MAKING_LIMITS, COURSE_KEY, checkPromptOf, checkSpent, checksCounted, checksMost, isCurrentCheck, isSubject, newCheckMaking, readCheckMaking, type CheckKind, type CheckMaking, type CheckSpent } from './making'
+import { QUALITY_WORDING as W } from './wording'
+
+const JOB_KIND = 'course-check'
+const JOB_COLUMNS = 'id, state, steps, error_code, cost_micros'
+type Row = Record<string, unknown>
+type SubjectState = 'missing' | 'uncited' | 'unchecked' | 'old' | 'fresh' | 'made'
+interface StateRow { kind: string; key: string; state: SubjectState; stamp: string; check: string }
+interface KeptCheck { id: string; kind: CheckKind; key: string; model: string; at: string; result: Row }
+interface Job { id: string; state: string; making: CheckMaking; marker: string; cost: number }
+interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; plan: DesignItem[]; state: StateRow[]; whole: string; written: WrittenLesson[]; checks: KeptCheck[] }
+
+const store = makingStore('course checks', { lost: W.makingLost, pasteLost: W.pasteLost, gone: W.makingGone, busy: W.stepBusy, over: W.makingOver })
+
+async function rows(read: PromiseLike<{ data: unknown; error: unknown }>, label: string): Promise<Row[]> {
+  const got = checkRead(await read as never, `course checks: ${label}`)
+  if (!got.ok) throw new Refusal(500, W.somethingWrong)
+  return ((got.data ?? []) as unknown as Row[])
+}
+/** A read-only function of the database: its answer, or the tool's own general sentence. */
+async function asked(fn: string, args: Row, label: string): Promise<unknown> {
+  try {
+    return await call(fn, args, label)
+  } catch {
+    throw new Refusal(500, W.somethingWrong)
+  }
+}
+const isRecord = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value)
+const str = (value: unknown): string => (typeof value === 'string' ? value : '')
+const num = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
+const STATES: readonly SubjectState[] = ['missing', 'uncited', 'unchecked', 'old', 'fresh', 'made']
+
+/** The course as the checks need it. The database's own account of it (every text's fingerprint) is read FIRST: a text that changes while the rest is read then no longer fits its fingerprint, and the save refuses. */
+async function readCourse(courseId: string): Promise<Course> {
+  const planned = await readPlanned(courseId)
+  const supabase = db()
+  const approved = await rows(supabase.from('course_designs').select('version, state, design').eq('course_id', courseId).eq('state', 'approved').limit(1), 'approved design')
+  if (approved.length === 0) throw new Refusal(409, W.noDesign)
+  const design = readDesign(approved[0].version, approved[0].design)
+  const plan = readItems(approved[0].design)
+  if (!design || !plan) throw new Refusal(409, W.designUnread)
+  const answer = await asked('course_quality_state', { p_course: courseId }, 'read the state of the checks')
+  const state = (Array.isArray(answer) ? answer : []).filter(isRecord).map(s => ({ kind: str(s.kind), key: str(s.key), state: STATES.includes(s.state as SubjectState) ? s.state as SubjectState : 'missing', stamp: str(s.stamp), check: str(s.check_id) }))
+  const whole = str(await asked('course_state_stamp', { p_course: courseId }, 'read the fingerprint of the course'))
+  const lessonRows = (await rows(supabase.from('course_lessons').select('id, lesson_key').eq('course_id', courseId).limit(200), 'lesson rows')).filter(l => typeof l.lesson_key === 'string')
+  const links = lessonRows.length ? await rows(supabase.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessonRows.map(l => l.id)), 'links') : []
+  const items = links.map(l => l.article_id)
+  const texts = items.length ? await rows(supabase.from('articles').select('id, title, content_blocks').in('id', items), 'lesson items') : []
+  const uses = items.length ? await rows(supabase.from('content_source_uses').select('source_id, article_id, used_for').in('article_id', items).limit(1000), 'cited sources') : []
+  const sourceIds = Array.from(new Set(uses.map(u => u.source_id)))
+  const sources = sourceIds.length ? await rows(supabase.from('content_sources').select('id, title, publisher, read_on, passage').in('id', sourceIds), 'sources') : []
+  const written: WrittenLesson[] = []
+  for (const l of design.lessons) {
+    const row = lessonRows.find(r => r.lesson_key === l.key)
+    const item = row ? texts.find(t => t.id === links.find(x => x.lesson_id === row.id)?.article_id) : undefined
+    if (!item) continue
+    const cited: KeptSource[] = uses.filter(u => u.article_id === item.id).flatMap(u => {
+      const s = sources.find(x => x.id === u.source_id)
+      return s ? [{ id: str(u.used_for), title: str(s.title), publisher: str(s.publisher), readOn: str(s.read_on), passage: str(s.passage) }] : []
+    }).sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))
+    written.push({ key: l.key, title: str(item.title).trim() || l.title, sections: checkedSections(isRecord(item.content_blocks) ? item.content_blocks.sections : null), sources: cited })
+  }
+  const kept = await rows(supabase.from('course_checks').select('id, kind, subject_key, model, checked_at, result').eq('course_id', courseId).limit(200), 'kept checks')
+  const checks: KeptCheck[] = kept.filter(k => isSubject(k.kind, k.subject_key)).map(k => ({ id: str(k.id), kind: k.kind as CheckKind, key: str(k.subject_key), model: str(k.model), at: str(k.checked_at), result: isRecord(k.result) ? k.result : {} }))
+  return { planned, design, plan, state, whole, written, checks }
+}
+
+/** The kept assessment items of the approved design with their questions, for the review. */
+async function readKeptItems(courseId: string, version: number): Promise<KeptItem[]> {
+  const supabase = db()
+  const sets = await rows(supabase.from('question_sets').select('id, item_key').eq('course_id', courseId).eq('design_version', version).limit(100), 'sets')
+  if (sets.length === 0) return []
+  const ids = sets.map(s => s.id)
+  const questions = await rows(supabase.from('questions').select('set_id, question_order, question_text, option_a, option_b, option_c, option_d, correct_index, explanation, writing_model_answer, writing_explanation').in('set_id', ids).order('question_order', { ascending: true }).limit(1000), 'questions')
+  const cases = await rows(supabase.from('question_cases').select('set_id, title, exhibit_html').in('set_id', ids).limit(100), 'exhibits')
+  return sets.map(s => {
+    const exhibit = cases.find(c => c.set_id === s.id)
+    return {
+      key: str(s.item_key),
+      exhibit: exhibit ? { title: str(exhibit.title), text: exhibitText(str(exhibit.exhibit_html)) } : null,
+      questions: questions.filter(q => q.set_id === s.id).sort((a, b) => num(a.question_order) - num(b.question_order)).map(q => ({
+        text: str(q.question_text), options: [q.option_a, q.option_b, q.option_c, q.option_d].filter((o): o is string => typeof o === 'string'),
+        correct: typeof q.correct_index === 'number' ? q.correct_index : null, explanation: str(q.explanation), modelAnswer: str(q.writing_model_answer), markingPoints: str(q.writing_explanation),
+      })),
+    }
+  })
+}
+
+type Compiled =
+  | { ok: true; prompt: string; id: string; version: string; stamp: string; read: (raw: string) => { problems: string[]; result: unknown } }
+  | { ok: false; error: string }
+
+const stateOf = (c: Course, check: CheckKind, key: string): StateRow | undefined => c.state.find(s => s.kind === check && s.key === key)
+
+/** The prompt of a check as it would be made now, tied to the database's fingerprint of what it reads. */
+async function compiledCheck(courseId: string, c: Course, check: CheckKind, key: string): Promise<Compiled> {
+  const row = stateOf(c, check, key)
+  if (!row) return { ok: false, error: W.noSubject }
+  if (row.state === 'missing') return { ok: false, error: check === 'claims' ? W.notWritten : W.reviewWaits }
+  if (row.state === 'uncited') return { ok: false, error: W.uncited }
+  if (check === 'claims') {
+    const lesson = c.written.find(w => w.key === key)
+    if (!lesson) return { ok: false, error: W.notWritten }
+    const input: ClaimsInput = claimsInputOf(lesson)
+    const made = compileClaimsPrompt(input)
+    if (!isCheckPrompt(made)) return { ok: false, error: W.cannotCheck(made.problems[0]) }
+    return { ok: true, prompt: made.text, id: made.promptId, version: made.promptVersion, stamp: row.stamp, read: raw => checkClaimsAnswer(raw, input) }
+  }
+  const choices = usable(c.planned).choices
+  const level = LEVEL_OPTIONS.find(o => o.id === choices.level)?.label ?? addedLevelName(choices.level, await readSubjects())
+  const input: AcademicInput = reviewInputOf([level, choices.difficulty].filter(Boolean).join(', '), c.design, choices.title, c.written, c.plan, await readKeptItems(courseId, c.design.version))
+  const made = compileAcademicPrompt(input)
+  if (!isCheckPrompt(made)) return { ok: false, error: W.cannotCheck(made.problems[0]) }
+  return { ok: true, prompt: made.text, id: made.promptId, version: made.promptVersion, stamp: row.stamp, read: raw => checkAcademicAnswer(raw, input) }
+}
+
+function jobOf(row: Row | null | undefined): Job | null {
+  const making = row ? readCheckMaking(row.steps) : null
+  return row && making ? { id: String(row.id), state: String(row.state), making, marker: str(row.error_code), cost: num(row.cost_micros) } : null
+}
+async function recentJobs(courseId: string): Promise<Row[]> {
+  return rows(db().from('production_jobs').select(`${JOB_COLUMNS}, created_at`).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).order('created_at', { ascending: false }).order('id', { ascending: true }).limit(200), 'makings')
+}
+async function readJob(courseId: string, jobId: string): Promise<Job> {
+  const found = await rows(db().from('production_jobs').select(JOB_COLUMNS).eq('id', jobId).eq('kind', JOB_KIND).eq('subject_kind', 'course').eq('subject_id', courseId).limit(1), 'making')
+  const job = jobOf(found[0])
+  if (!job) throw new Refusal(409, W.makingOver)
+  return job
+}
+async function usedOf(courseId: string, version: number): Promise<{ used: number; unread: number }> {
+  const n = countedFor(await courseRequests(courseId, W.somethingWrong), JOB_KIND, version)
+  return { used: checksCounted(n.requests, n.failed), unread: n.unread }
+}
+const whyOf = (cause: CheckSpent, most: number): string | null => (cause === null ? null : cause === 'design' ? W.waitsDesign(most) : cause === 'cut' ? W.waitsCut : W.waitsTries)
+const checkCost = (answer: { inputTokens?: number | null; outputTokens?: number | null }): number => costMicros(answer.inputTokens ?? 0, answer.outputTokens ?? 0, CHECK_PRICES)
+
+/** One answer for a check: the checking model is asked once (`outside` null) or the pasted answer is taken; read by the engine's rules; kept at once when it stands. */
+async function advance(courseId: string, c: Course, job: Job, outside: string | null): Promise<NextResponse> {
+  if (job.state !== 'running') throw new Refusal(409, W.makingOver)
+  const made = await compiledCheck(courseId, c, job.making.check, job.making.key)
+  if (!made.ok || !isCurrentCheck(job.making, c.design.version, made.id, made.stamp)) {
+    await store.cancel(job.id)
+    throw new Refusal(409, W.textChanged)
+  }
+  const mine = await store.claim(job)
+  try {
+    let m = job.making
+    let text: string
+    if (outside !== null) text = outside
+    else {
+      const lessons = c.design.lessons.length
+      const cause = checkSpent(m, (await usedOf(courseId, c.design.version)).used, lessons)
+      if (cause) {
+        await store.keep(job, mine, m)
+        return reply({ state: 'waiting', error: whyOf(cause, checksMost(lessons)), problems: m.problems }, 422)
+      }
+      // The request is counted and written BEFORE it is made; the tokens and the cost follow the answer.
+      m = counted(m)
+      await store.hold(job, mine, m)
+      const answer = await askAi(checkPromptOf(m, made.prompt, true), MAX_OUTPUT_TOKENS_CHECK, CHECK_MODEL)
+      if (!answer.ok && answer.noKey) {
+        await store.keep(job, mine, uncounted(m))
+        return reply({ state: 'running', error: W.aiNoKey }, 502)
+      }
+      const added = await store.paidFor(job, checkCost(answer))
+      m = answered(m, answer.inputTokens ?? null, answer.outputTokens ?? null)
+      if (!added) m = unpaid(m)
+      if (!answer.ok) {
+        // Nothing came back at all: the request stays counted in the record, and is forgiven in the design's count (up to the limit).
+        if (answer.inputTokens == null && answer.outputTokens == null) m = unanswered(m)
+        await store.keep(job, mine, m)
+        return reply({ state: 'running', error: W.aiFailed }, 502)
+      }
+      if (answer.stopReason === 'max_tokens') {
+        m = cutOff(m, CHECK_CUT_OFF_PROBLEM)
+        await store.keep(job, mine, m)
+        if (m.cut >= CHECK_MAKING_LIMITS.cuts) return reply({ state: 'waiting', error: W.waitsCut, problems: m.problems }, 422)
+        return reply({ state: 'running', retry: true, problems: m.problems })
+      }
+      text = answer.text
+    }
+    const { problems, result } = made.read(text)
+    if (!result) {
+      m = outside === null ? rejected(m, problems) : refusedPaste(m, problems)
+      await store.keep(job, mine, m, outside !== null)
+      if (outside === null && m.tries >= CHECK_MAKING_LIMITS.tries) return reply({ state: 'waiting', error: W.waitsTries, problems: m.problems }, 422)
+      return reply({ state: 'running', retry: true, problems: m.problems })
+    }
+    if (outside !== null) m = { ...m, outside: m.outside + 1 }
+    try {
+      await call('course_check_store', {
+        p_course: courseId, p_version: c.design.version, p_kind: m.check, p_key: m.key, p_stamp: m.stamp,
+        p_check: { prompt_id: made.id, prompt_version: made.version, model: outside === null ? CHECK_MODEL : OUTSIDE_AI_MODEL, result }, p_job: job.id, p_claim: mine, p_steps: [{ ...m, tries: 0, problems: [] }],
+      }, 'keep a check', W.saveRefused)
+    } catch (error) {
+      // The answer could be read but was not kept: what it cost already stands in the record, and the claim is given back below.
+      await store.keep(job, mine, m, outside !== null)
+      throw error
+    }
+    return reply({ state: 'saved', check: m.check, key: m.key, ...factsOf(m.check, result as Row) }, 201)
+  } catch (error) {
+    await release(job, mine)
+    throw error
+  }
+}
+
+/** What the list says of a kept check: how many sentences of each kind, or the lowest score. */
+function factsOf(check: CheckKind, result: Row): Row {
+  if (check === 'academic') return { lowest: num(result.lowest) }
+  const n = isRecord(result.counts) ? result.counts : {}
+  return { counts: { supported: num(n.supported), notSupported: num(n['not-supported']), noSource: num(n['no-source']), calculationWrong: num(n['calculation-wrong']) } }
+}
+
+async function signoffOf(courseId: string, whole: string): Promise<Row | null> {
+  const found = (await rows(db().from('course_signoffs').select('id, signer, state_stamp, signed_at, withdrawn_at').eq('course_id', courseId).order('signed_at', { ascending: false }).limit(50), 'sign-offs')).find(s => s.withdrawn_at === null)
+  return found ? { id: found.id, signer: str(found.signer), at: str(found.signed_at), current: str(found.state_stamp) === whole } : null
+}
+
+/** The summary the person who signs is shown: the same facts the database keeps with the sign-off. */
+function summaryOf(c: Course): Row {
+  const kept = c.state.filter(s => s.state === 'fresh').map(s => c.checks.find(k => k.id === s.check)).filter((k): k is KeptCheck => k !== undefined)
+  const sum = (field: string) => kept.filter(k => k.kind === 'claims').reduce((n, k) => n + num((factsOf('claims', k.result).counts as Row)[field]), 0)
+  return { notSupported: sum('notSupported'), noSource: sum('noSource'), calculationWrong: sum('calculationWrong'), lowestScore: num(kept.find(k => k.kind === 'academic')?.result.lowest), uncited: c.state.filter(s => s.state === 'uncited').length }
+}
+const isReady = (c: Course): boolean => c.state.length > 0 && c.state.every(s => s.state === 'fresh' || s.state === 'uncited' || s.state === 'made')
+
+export async function handleQuality(req: NextRequest): Promise<NextResponse> {
+  return guarded(req, async () => {
+    if (req.method === 'GET') {
+      const q = req.nextUrl.searchParams
+      const courseId = courseIdOf(q.get('course'))
+      const c = await readCourse(courseId)
+      const [kind, key] = [q.get('check'), q.get('key')]
+      if (kind !== null || key !== null) {
+        const kept = c.checks.find(k => k.kind === kind && k.key === key)
+        if (!kept) throw new Refusal(404, W.notKept)
+        const old = stateOf(c, kept.kind, kept.key)?.state !== 'fresh'
+        // The names of the sources its numbers stand for: only while the text is the one that was checked (the numbers may stand for others since).
+        const sources = old ? [] : (c.written.find(w => kept.kind === 'claims' && w.key === kept.key)?.sources ?? []).map(s => ({ id: s.id, title: s.title, publisher: s.publisher }))
+        return reply({ check: kept.kind, key: kept.key, title: c.design.lessons.find(l => l.key === kept.key)?.title ?? '', model: kept.model, at: kept.at, old, sources, result: kept.result })
+      }
+      const jobs = await recentJobs(courseId)
+      const running = jobOf(jobs.find(j => j.state === 'running'))
+      const now = running ? await compiledCheck(courseId, c, running.making.check, running.making.key) : null
+      const current = running !== null && now !== null && now.ok && isCurrentCheck(running.making, c.design.version, now.id, now.stamp)
+      const { used, unread } = await usedOf(courseId, c.design.version)
+      const lessons = c.design.lessons.length
+      const most = checksMost(lessons)
+      const view = (check: CheckKind, k: string) => {
+        const row = stateOf(c, check, k)
+        const kept = c.checks.find(x => x.kind === check && x.key === k)
+        return { key: k, state: row?.state ?? 'missing', at: kept?.at ?? '', ...(kept ? factsOf(check, kept.result) : {}) }
+      }
+      const open = c.design.lessons.map(l => l.key).find(k => ['unchecked', 'old'].includes(stateOf(c, 'claims', k)?.state ?? ''))
+      const next = open ? await compiledCheck(courseId, c, 'claims', open) : null
+      const review = await compiledCheck(courseId, c, 'academic', COURSE_KEY)
+      const cost = (made: Compiled | null) => (made && made.ok ? formatUsd(estimateUsd([made.prompt.length], MAX_OUTPUT_TOKENS_CHECK, CHECK_PRICES)) : '')
+      const cause = running && current ? checkSpent(running.making, used, lessons) : null
+      return reply({
+        version: c.design.version,
+        lessons: c.design.lessons.map(l => ({ title: l.title, ...view('claims', l.key) })),
+        items: c.plan.map(i => ({ key: i.key, title: i.title, made: c.state.some(s => s.kind === 'item' && s.key === i.key && s.state === 'made') })),
+        review: view('academic', COURSE_KEY),
+        making: running && current ? { job: running.id, check: running.making.check, key: running.making.key, problems: running.making.problems, waits: cause !== null, why: whyOf(cause, most) } : null,
+        spent: used >= most, limit: most, used, unread,
+        costMissing: jobs.map(j => readCheckMaking(j.steps)).some(m => m !== null && m.version === c.design.version && (m.unpaid ?? 0) > 0),
+        stale: running !== null && !current,
+        staleCost: running !== null && !current ? formatUsd(running.cost / 1000000) : '',
+        estimates: { claims: cost(next), review: cost(review) },
+        ready: isReady(c), state: c.whole, summary: summaryOf(c), signoff: await signoffOf(courseId, c.whole),
+      })
+    }
+    if (req.method !== 'POST') throw bad()
+    const body = await readBody(req, MAX_ANSWER_BODY_CHARS)
+    const courseId = courseIdOf(body.courseId)
+    const action = body.action
+
+    if (action === 'withdraw') {
+      onlyFields(body, ['courseId', 'action', 'signoff'])
+      await call('course_sign_withdraw', { p_course: courseId, p_signoff: courseIdOf(body.signoff) }, 'take a sign-off back', W.withdrawRefused)
+      return reply({ success: true })
+    }
+    const c = await readCourse(courseId)
+    if (action === 'sign') {
+      onlyFields(body, ['courseId', 'action', 'state', 'name'])
+      const name = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : ''
+      if (name.length < 2 || name.length > 120) throw new Refusal(400, W.signNeedsName)
+      if (typeof body.state !== 'string' || body.state !== c.whole || !isReady(c)) throw new Refusal(409, W.signRefused)
+      await call('course_sign', { p_course: courseId, p_version: c.design.version, p_state: body.state, p_signer: name }, 'sign a course', W.signRefused)
+      return reply({ success: true }, 201)
+    }
+
+    if (action === 'start') {
+      onlyFields(body, ['courseId', 'action', 'check', 'key'], ['again'])
+      if (body.again !== undefined && typeof body.again !== 'boolean') throw bad()
+      if (!isSubject(body.check, body.key)) throw new Refusal(409, W.noSubject)
+      const [check, key] = [body.check, String(body.key)]
+      // A check of the text as it stands is made again only with the clear word: it would be paid for twice.
+      if (stateOf(c, check, key)?.state === 'fresh' && body.again !== true) throw new Refusal(409, W.alreadyChecked)
+      const made = await compiledCheck(courseId, c, check, key)
+      if (!made.ok) throw new Refusal(409, made.error)
+      for (const row of (await recentJobs(courseId)).filter(j => j.state === 'running')) {
+        const job = jobOf(row)
+        const same = job ? await compiledCheck(courseId, c, job.making.check, job.making.key) : null
+        // One check at a time. One that can still be continued is never closed without the user's word.
+        if (job && same && same.ok && isCurrentCheck(job.making, c.design.version, same.id, same.stamp)) throw new Refusal(409, W.makingExists, { job: job.id, check: job.making.check, key: job.making.key })
+        await store.cancel(String(row.id))
+      }
+      const inserted = await db().from('production_jobs').insert({ kind: JOB_KIND, state: 'running', subject_kind: 'course', subject_id: courseId, steps: [newCheckMaking(check, key, c.design.version, made.id, made.stamp)], error_code: idleMarker(0), started_at: new Date().toISOString() }).select('id').single()
+      // Two presses in the same moment: the database takes one running check a course (the index of migration 0066).
+      if (inserted.error && errorCode(inserted.error) === '23505') {
+        const other = (await recentJobs(courseId)).map(jobOf).find(j => j !== null && j.state === 'running')
+        throw new Refusal(409, W.makingExists, other ? { job: other.id, check: other.making.check, key: other.making.key } : undefined)
+      }
+      if (inserted.error || !inserted.data) {
+        console.error('course checks: the check was not started', inserted.error ? errorCode(inserted.error) : 'no row')
+        throw new Refusal(500, W.somethingWrong)
+      }
+      return reply({ job: (inserted.data as Row).id, check, key }, 201)
+    }
+
+    if (action === 'answer') {
+      onlyFields(body, ['courseId', 'action', 'job', 'text'])
+      if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
+      return advance(courseId, c, await readJob(courseId, courseIdOf(body.job)), body.text)
+    }
+    onlyFields(body, ['courseId', 'action', 'job'])
+    const job = await readJob(courseId, courseIdOf(body.job))
+    if (job.state !== 'running') throw new Refusal(409, W.makingOver)
+    if (action === 'cancel') {
+      await store.cancel(job.id)
+      return reply({ success: true })
+    }
+    if (action === 'prompt') {
+      const made = await compiledCheck(courseId, c, job.making.check, job.making.key)
+      if (!made.ok || !isCurrentCheck(job.making, c.design.version, made.id, made.stamp)) {
+        await store.cancel(job.id)
+        throw new Refusal(409, W.textChanged)
+      }
+      return reply({ check: job.making.check, key: job.making.key, prompt: checkPromptOf(job.making, made.prompt) })
+    }
+    if (action !== 'step') throw bad()
+    return advance(courseId, c, job, null)
+  })
+}

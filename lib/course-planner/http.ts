@@ -15,8 +15,8 @@ import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { compilePrompt, courseSizeOf, extractJson, isCompiled } from '@/lib/content-engine'
 import type { CompiledPrompt, Finding } from '@/lib/content-engine'
 import { askAi } from '@/lib/content-studio/ai'
-import { MAX_ANSWER_CHARS, PRICE_INPUT_USD_PER_MTOK, PRICE_OUTPUT_USD_PER_MTOK } from '@/lib/content-studio/config'
-import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
+import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
+import { type ModelPrices, WRITER_PRICES, estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { COURSE_KIND_PLANNED, COURSE_SYSTEM_REFUSED, COURSE_SYSTEM_STOP } from '@/lib/course-kinds'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
@@ -438,9 +438,9 @@ export const CLAIM_SECONDS = 330
 
 interface Job { id: string; state: string; making: Making; marker: string }
 
-/** The cost in millionths of a dollar, from the tokens the AI reported. */
-export function costMicros(inputTokens: number, outputTokens: number): number {
-  return Math.round(inputTokens * PRICE_INPUT_USD_PER_MTOK + outputTokens * PRICE_OUTPUT_USD_PER_MTOK)
+/** The cost in millionths of a dollar, from the tokens the AI reported: at the writer's prices, or at `prices` for another model. */
+export function costMicros(inputTokens: number, outputTokens: number, prices: ModelPrices = WRITER_PRICES): number {
+  return Math.round(inputTokens * prices.input + outputTokens * prices.output)
 }
 
 export const idleMarker = (turn: number) => `turn.${turn}`

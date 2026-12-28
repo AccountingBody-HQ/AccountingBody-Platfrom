@@ -193,6 +193,16 @@ describe('the handler: the two ways an item is made', () => {
     expect([makingOf(jobs()[0]), state.aiCalls.length]).toEqual([{ kind: 'assessment', key: 'a1', version: 1, brief: makingOf(jobs()[0]).brief, date: null, requests: 0, inputTokens: 0, outputTokens: 0, tries: 0, cut: 0, outside: 0, problems: [] }, 0])
   })
 
+  it('a lesson written again between the reading and the save refuses the item: it would be kept on a text it was not set on', async () => {
+    const job = await start('a1')
+    const text = goodAnswer(await promptOf(job), 'a1')
+    // The lesson is written again (its text the same, so nothing but its time tells) after the handler read it and before it saves.
+    db.onWrite = () => { (table('articles').find(x => String(x.slug).endsWith('-l1')) as Row).updated_at = '2027-01-01T00:00:00Z' }
+    const r = await post({ action: 'answer', job, text })
+    db.onWrite = undefined
+    expect([r.status, r.json.error, setsOf().length]).toEqual([409, W.saveRefused, 0])
+  })
+
   it('a pasted answer that passes is saved at once as a DRAFT set tied to the course, and costs nothing', async () => {
     const r = await make('a1')
     expect([r.status, r.json.state, r.json.key, r.json.questions, typeof r.json.set, state.aiCalls.length]).toEqual([201, 'saved', 'a1', 9, 'string', 0])
@@ -204,7 +214,7 @@ describe('the handler: the two ways an item is made', () => {
     expect([job.state, job.error_code, job.cost_micros, makingOf(job).outside, makingOf(job).requests]).toEqual(['done', null, 0, 1, 0])
     const call = db.rpcs.find(x => x.fn === 'course_assessment_store') as { args: Row }
     expect(Object.keys(call.args).sort()).toEqual(['p_case', 'p_claim', 'p_course', 'p_job', 'p_key', 'p_questions', 'p_set', 'p_steps', 'p_version'])
-    expect([call.args.p_case, Object.keys(call.args.p_set as Row).sort()]).toEqual([null, ['difficulty', 'excerpt', 'model', 'prompt_id', 'prompt_version', 'quality_score', 'title', 'topic']])
+    expect([call.args.p_case, Object.keys(call.args.p_set as Row).sort()]).toEqual([null, ['difficulty', 'excerpt', 'lessons_at', 'model', 'prompt_id', 'prompt_version', 'quality_score', 'title', 'topic']])
     expect((await itemsOf())[0]).toMatchObject({ state: 'made', questions: 9, old: false })
   })
 
@@ -548,7 +558,7 @@ describe('the tool is wired as the lessons tool is', () => {
   })
 
   it('saves through the ONE database function, passes no cost, and keeps its records through the shared store', () => {
-    expect(handler).toContain("id = await call('course_assessment_store', { p_course: courseId, p_version: c.design.version, p_key: m.key, p_set: kept.set, p_case: kept.case, p_questions: kept.questions, p_job: job.id, p_claim: mine, p_steps: [{ ...m, tries: 0, problems: [] }] }, 'save an assessment', W.saveRefused)")
+    expect(handler).toContain("id = await call('course_assessment_store', { p_course: courseId, p_version: c.design.version, p_key: m.key, p_set: made.lessonsAt === '' ? kept.set : { ...kept.set, lessons_at: made.lessonsAt }, p_case: kept.case, p_questions: kept.questions, p_job: job.id, p_claim: mine, p_steps: [{ ...m, tries: 0, problems: [] }] }, 'save an assessment', W.saveRefused)")
     expect(handler).toContain("const store = makingStore('course assessments', { lost: W.makingLost, pasteLost: W.pasteLost, gone: W.makingGone, busy: W.stepBusy, over: W.makingOver })")
     expect(handler).not.toMatch(/p_paid|p_cost|cost_micros:/)
     expect((handler.match(/\.from\('production_jobs'\)\.(update|delete)/g) ?? []).length).toBe(0)

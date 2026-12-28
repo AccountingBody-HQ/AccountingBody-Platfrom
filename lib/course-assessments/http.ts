@@ -97,7 +97,7 @@ function oldSet(c: Course, item: DesignItem, set: Kept): boolean {
 }
 
 type Subjects = Awaited<ReturnType<typeof readSubjects>>
-type Compiled = { ok: true; compiled: CompiledPrompt; sha: string; date: string | null } | { ok: false; why: 'item' | 'lessons' | 'date' | 'unread'; missing: string[] }
+type Compiled = { ok: true; compiled: CompiledPrompt; sha: string; date: string | null; lessonsAt: string } | { ok: false; why: 'item' | 'lessons' | 'date' | 'unread'; missing: string[] }
 
 /** The prompt of item `key` as it would be made now (or with the date a making fixed). Not made while a lesson it is set on is not written. */
 async function compiledItem(c: Course, key: unknown, fixed: { date: string | null } | null, known?: Subjects): Promise<Compiled> {
@@ -119,7 +119,8 @@ async function compiledItem(c: Course, key: unknown, fixed: { date: string | nul
   // The date is no part of the making's tie (it is fixed in the record); everything else of the brief is — the lessons' text too.
   const { validAsAt: _date, ...tie } = made.brief
   void _date
-  return { ok: true, compiled, sha: assessmentSha(tie as typeof made.brief), date }
+  // The newest of its lessons, as they were read: the save refuses an item whose lesson was written again meanwhile (migration 0066).
+  return { ok: true, compiled, sha: assessmentSha(tie as typeof made.brief), date, lessonsAt: kept.reduce((newest, k) => (k.updatedAt > newest ? k.updatedAt : newest), '') }
 }
 /** What stops an item, as the list says it before a press. */
 const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)
@@ -216,7 +217,7 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
     const kept = storedOf(output, made.compiled, outside === null ? STUDIO_MODEL : OUTSIDE_AI_MODEL, card.score)
     let id: unknown
     try {
-      id = await call('course_assessment_store', { p_course: courseId, p_version: c.design.version, p_key: m.key, p_set: kept.set, p_case: kept.case, p_questions: kept.questions, p_job: job.id, p_claim: mine, p_steps: [{ ...m, tries: 0, problems: [] }] }, 'save an assessment', W.saveRefused)
+      id = await call('course_assessment_store', { p_course: courseId, p_version: c.design.version, p_key: m.key, p_set: made.lessonsAt === '' ? kept.set : { ...kept.set, lessons_at: made.lessonsAt }, p_case: kept.case, p_questions: kept.questions, p_job: job.id, p_claim: mine, p_steps: [{ ...m, tries: 0, problems: [] }] }, 'save an assessment', W.saveRefused)
     } catch (error) {
       // The answer passed but was not saved: what it cost already stands in the record, and the claim is given back below.
       await store.keep(job, mine, m, outside !== null)

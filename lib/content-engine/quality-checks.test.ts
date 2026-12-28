@@ -59,13 +59,13 @@ describe('the claims check: its prompt', () => {
     expect(CLAIMS_RULES).toContain('Judge a sentence ONLY against the passages given here.')
     expect(CLAIMS_RULES).toContain('You never rewrite the lesson')
     expect(CLAIMS_RULES).toContain('the invented facts of the running case')
-    expect(CLAIMS_RULES).toContain('never return any of its words: every sentence of THE LESSON carries a number (t1, t2, …), and you answer by that number.')
+    expect(CLAIMS_RULES).toContain('never quote it at length: every sentence of THE LESSON carries a number (t1, t2, …), and you answer by that number.')
   })
 
   it('its id is tied to the lesson\'s text, its sources and the rules: a lesson written again is another check', () => {
     const a = prompt(compileClaimsPrompt(claimsInput()))
     expect(a.promptId).toMatch(/^[0-9a-f]{16}$/)
-    expect(a.promptVersion).toMatch(/^claims@2\.0\.0\/rules@[0-9a-f]{16}$/)
+    expect(a.promptVersion).toMatch(/^claims@2\.1\.0\/rules@[0-9a-f]{16}$/)
     expect(prompt(compileClaimsPrompt(claimsInput())).promptId).toBe(a.promptId)
     const changed = claimsInput(); changed.sections[2].text += ' One more sentence.'
     expect(prompt(compileClaimsPrompt(changed)).promptId).not.toBe(a.promptId)
@@ -93,8 +93,9 @@ describe('the claims check: its prompt', () => {
     expect(bad(i => { i.sections[1].id = 'teaching' })).toEqual(['Two sections of the lesson have the same id.'])
     expect(bad(i => { i.sections[0].text = 'x'.repeat(CHECK_LIMITS.lessonChars + 1) })).toContain(`The lesson's text is longer than ${CHECK_LIMITS.lessonChars} characters.`)
     expect(bad(i => { i.sections[0].text = 'A fact [s1]. ' + 'It is so. '.repeat(CHECK_LIMITS.sentences); i.sources = i.sources.slice(0, 1) })).toEqual([`The lesson has more than ${CHECK_LIMITS.sentences} sentences.`])
-    expect(bad(i => { i.sources[0].passage = '' })[0]).toContain('Every source needs an id of the form s1, s2, …, a title and a kept passage')
+    expect(bad(i => { i.sources[0].passage = '' })[0]).toContain('Every source needs an id of the form s1, s2, …, a title, the day it was read and a kept passage')
     expect(bad(i => { i.sources[0].passage = 'x'.repeat(4001) })[0]).toContain('at most 4000 characters')
+    expect(bad(i => { (i.sources[0] as { readOn: unknown }).readOn = undefined })[0]).toContain('the day it was read')
     expect(bad(i => { i.sources[1].id = 's1' })).toEqual(['Two sources have the same id.'])
     expect(bad(i => { i.sources = i.sources.slice(0, 1) })).toEqual(['The lesson cites [s2], and no such source was given.'])
   })
@@ -121,38 +122,50 @@ describe('the claims check: its answer is read by rule', () => {
   })
 
   it('names sentences by their number: one the lesson does not have is refused, and the result stands in the lesson\'s order', () => {
-    for (const at of ['t8', 't0', 't01', 'T1', '1', 'teaching', '']) expect(problemsOf(a => { a.statements[0].at = at })).toEqual([`Entry 1: names a sentence the lesson does not have ("${at}").`])
+    for (const at of ['t8', 't0', 't01', 'teaching', '']) expect(problemsOf(a => { a.statements[0].at = at })).toEqual([`Entry 1: names a sentence the lesson does not have ("${at}").`])
     expect(check(a => { a.statements.reverse() }).result?.statements.map(s => s.at)).toEqual(['t1', 't2', 't3', 't6', 't7'])
-    expect(check(a => { a.statements[0].at = ' t1 ' }).ok).toBe(true)
+    // The same number written another way is the same number.
+    for (const at of [' t1 ', 'T1', '1', 1]) expect(check(a => { (a.statements[0] as { at: unknown }).at = at }).result?.statements[0].at).toBe('t1')
   })
 
-  it('says which sentences that cite a source the answer does not speak of', () => {
-    expect(check(a => { a.statements.splice(1, 2) }).result?.missed).toEqual(['t2', 't3'])
+  it('says which sentences that cite a source it does not speak of, and how many others', () => {
+    const r = check(a => { a.statements.splice(1, 2) }).result
+    expect([r?.missed.map(m => [m.at, m.text, m.cites]), r?.unlisted]).toEqual([[['t2', 'The measure divides inventory by the cost of sales and multiplies by the days in the period [s1].', ['s1']], ['t3', 'A trader with slow stock ties up cash [s2].', ['s2']]], 2])
   })
 
-  it('a verdict that rests on a source names one the lesson cites; the others name none', () => {
+  it('a small fault of form never refuses an answer that was paid for', () => {
+    expect(check(a => { a.statements[0].sources = [' [S1] ', 's1'] }).result?.statements[0].sources).toEqual(['s1'])
+    expect(check(a => { a.statements[0].note = 'x'.repeat(401) }).result?.statements[0].note).toHaveLength(400)
+    expect(check(a => { (a as Record<string, unknown>).comment = 'x'; (a.statements[0] as Record<string, unknown>).words = 'x' }).result?.statements[0]).toEqual(check().result?.statements[0])
+    expect(check(a => { a.statements[4].sources = ['s1'] }).result?.statements[4]).toMatchObject({ verdict: 'no-source', sources: [] })
+    expect(check(a => { delete (a.statements[3] as Record<string, unknown>).sources; delete (a.statements[3] as Record<string, unknown>).note }).ok).toBe(true)
+    expect(check(a => { a.statements.push({ ...a.statements[0] }) }).result?.counts.supported).toBe(3)
+  })
+
+  it('a verdict that rests on a source names one the lesson cites', () => {
     expect(problemsOf(a => { a.statements[0].sources = [] })).toEqual(['Entry 1: a "supported" sentence names the source it was judged against.'])
     expect(problemsOf(a => { a.statements[0].sources = ['s3'] })).toEqual(['Entry 1: names a source the lesson does not cite ("s3").'])
-    expect(problemsOf(a => { a.statements[0].sources = ['s1', 's1'] })).toEqual(['Entry 1: names a source twice.'])
-    expect(problemsOf(a => { a.statements[4].sources = ['s1'] })).toEqual(['Entry 5: a "no-source" sentence names no source.'])
-    expect(problemsOf(a => { a.statements[3].sources = ['s1'] })).toEqual(['Entry 4: a "calculation-right" sentence names no source.'])
+    expect(problemsOf(a => { (a.statements[0] as { sources: unknown }).sources = 's1' })).toEqual(['Entry 1: "sources" must be a list of source ids.'])
     expect(problemsOf(a => { a.statements[0].verdict = 'true' })).toEqual([`Entry 1: its verdict must be one of ${CLAIMS_VERDICTS.join(', ')}.`])
+  })
+
+  it('"supported" by another source than the one it cites says so, also when the check wrote no note', () => {
+    expect(check(a => { a.statements[0].sources = ['s2'] }).result?.statements[0].note).toBe('The citation points elsewhere: the source named here states it.')
+    expect(check(a => { a.statements[4].verdict = 'supported'; a.statements[4].sources = ['s2'] }).result?.statements[4].note).toBe('The sentence cites nothing; the source named here states it.')
+    expect(check(a => { a.statements[0].sources = ['s2']; a.statements[0].note = 'Its own words.' }).result?.statements[0].note).toBe('Its own words.')
+    expect(check(a => { a.statements[0].sources = ['s2', 's1'] }).result?.statements[0].note).toBe('')
   })
 
   it('what was found instead is said: a statement that is not supported, or a calculation that is wrong, carries its note', () => {
     expect(problemsOf(a => { a.statements[2].verdict = 'not-supported' })).toEqual(['Entry 3: a "not-supported" sentence says in its note what was found instead.'])
     expect(check(a => { a.statements[2].verdict = 'not-supported'; a.statements[2].note = 'The passage speaks of stock that sells slowly, not of a trader.' }).result?.counts['not-supported']).toBe(1)
     expect(problemsOf(a => { a.statements[3].verdict = 'calculation-wrong' })).toEqual(['Entry 4: a "calculation-wrong" sentence says in its note what was found instead.'])
-    expect(problemsOf(a => { a.statements[0].note = 'x'.repeat(401) })).toEqual(['Entry 1: its note is longer than 400 characters.'])
   })
 
-  it('the shape is held: one list, known fields, nothing twice, nothing empty, not too many', () => {
+  it('the shape is held: one list, nothing empty, not too many, one verdict for one thing', () => {
     expect(checkClaimsAnswer('not json', claimsInput())).toEqual({ ok: false, problems: ['The answer is not a JSON object.'], result: null })
-    expect(checkClaimsAnswer('{"claims":[]}', claimsInput()).problems).toEqual(['The answer has an unexpected field "claims".', 'The answer has no list "statements".'])
+    expect(checkClaimsAnswer('{"claims":[]}', claimsInput()).problems).toEqual(['The answer has no list "statements".'])
     expect(checkClaimsAnswer('{"statements":[]}', claimsInput()).problems).toEqual(['The list of statements is empty: a lesson states facts.'])
-    expect(problemsOf(a => { a.statements.push({ ...a.statements[0] }) })).toEqual(['Entry 6: is listed twice.'])
-    expect(problemsOf(a => { (a.statements[0] as Record<string, unknown>).rewrite = 'A better sentence.' })).toEqual(['Entry 1: has an unexpected field "rewrite".'])
-    expect(problemsOf(a => { delete (a.statements[0] as Record<string, unknown>).note })).toEqual(['Entry 1: is missing its "note" field.', 'Entry 1: "note" must be text (it may be empty).'])
     expect(problemsOf(a => { (a.statements as unknown[])[1] = 'a sentence' })).toEqual(['Entry 2: must be an object.'])
     const many = { statements: Array.from({ length: 251 }, () => claimsAnswer().statements[4]) }
     expect(checkClaimsAnswer(json(many), claimsInput()).problems[0]).toBe('The answer lists 251 sentences; the most is 250.')
@@ -183,13 +196,20 @@ describe('the lesson\'s sentences, numbered by the platform', () => {
     expect(of('The rule is "count at cost." Stock is an asset.')).toEqual(['The rule is "count at cost."', 'Stock is an asset.'])
     expect(of('(See the standard.) Stock is an asset. 12 per cent is lost. \u201cCost\u201d is a price. (Tax is not.)')).toEqual(['(See the standard.)', 'Stock is an asset.', '12 per cent is lost.', '\u201cCost\u201d is a price.', '(Tax is not.)'])
     expect(of('Is it an asset? Yes! It is. Is the firm a Ltd? It is not.')).toEqual(['Is it an asset?', 'Yes!', 'It is.', 'Is the firm a Ltd?', 'It is not.'])
+    // Money starts a sentence too, and a no-break space is white space.
+    expect(of('Costs rose. \u00a35m was paid. $2m was not. \u20ac1m is due.\u00a0Tax is not.')).toEqual(['Costs rose.', '\u00a35m was paid.', '$2m was not.', '\u20ac1m is due.', 'Tax is not.'])
+    expect(of('A payment falls due in note 12. The next is later.')).toEqual(['A payment falls due in note 12.', 'The next is later.'])
   })
 
   it('never cuts at a short form, an initial, a decimal point or a line\'s own number: a sentence that turns a mistake round stays whole', () => {
     for (const whole of [
       'It is not true that in the U.S. Stock is always valued at cost.', 'Some costs, e.g. VAT, are left out.', 'It cites i.e. The Act.', 'See para. 12 of the rule.', 'The rate is approx. 12 per cent.',
-      'Add 1.5 Percent.', '2. Cash is counted last.', '- 2. Cash is counted last.', '(3. Cash is counted last)', 'It is a common mistake to think: Stock is always an asset.', 'Harbour Tiles Ltd. Holds stock.', 'Rent, rates, etc. Are left out.',
+      'Add 1.5 Percent.', '2. Cash is counted last.', '- 2. Cash is counted last.', '(3. Cash is counted last)', 'It is a common mistake to think: Stock is always an asset.', 'Harbour Tiles Ltd. Holds stock.', 'Rent, rates, etc. Are left out.', 'The year ends on 31 Dec. 2026 [s1].', 'It ran from Jan. 2026 to Sept. 2026.', 'See Reg. 4 and Sch. 2 of the rules.', 'Cr. Cash 500', 'App. B and Ex. 3 show it.',
     ]) expect(of(whole)).toEqual([whole])
+  })
+
+  it('a step\'s own number inside a line stays with its step', () => {
+    expect(of('Steps: 1. Take the cost. 2. Divide it. (3) Stop.')).toEqual(['Steps: 1. Take the cost.', '2. Divide it.', '(3) Stop.'])
   })
 
   it('a line of the lesson is never joined to the next, and an empty line is no sentence', () => {
@@ -208,14 +228,15 @@ describe('the claims check: the verdicts', () => {
   it('"no-source" on a sentence that carries a mark is read as "not-supported": a citation that leads nowhere is never the milder word', () => {
     const r = answer({ at: 't3', verdict: 'no-source' }, { at: 't7', verdict: 'no-source' })
     expect(r.result?.statements.map(s => [s.at, s.verdict, s.sources, s.note])).toEqual([['t3', 'not-supported', ['s2'], 'The sentence cites a source, and the check found no passage that states it.'], ['t7', 'no-source', [], '']])
+    expect(r.result?.statements.map(s => s.said)).toEqual(['no-source', undefined])
     expect(r.result?.counts).toMatchObject({ 'not-supported': 1, 'no-source': 1 })
     expect(answer({ at: 't3', verdict: 'no-source', note: 'The passage speaks of cash.' }).result?.statements[0].note).toBe('The passage speaks of cash.')
   })
 
   it('a sentence may be judged twice: once for its fact and once for its calculation, never twice for one', () => {
     expect(answer({ at: 't2', verdict: 'supported', sources: ['s1'] }, { at: 't2', verdict: 'calculation-wrong', note: 'It gives 61.' }).result?.counts).toMatchObject({ supported: 1, 'calculation-wrong': 1 })
-    expect(answer({ at: 't6', verdict: 'calculation-right' }, { at: 't6', verdict: 'calculation-wrong', note: 'It gives 61.' }).problems).toEqual(['Entry 2: is listed twice.'])
-    expect(answer({ at: 't7', verdict: 'no-source' }, { at: 't7', verdict: 'supported', sources: ['s1'] }).problems).toEqual(['Entry 2: is listed twice.'])
+    expect(answer({ at: 't6', verdict: 'calculation-right' }, { at: 't6', verdict: 'calculation-wrong', note: 'It gives 61.' }).problems).toEqual(['Entry 2: gives that sentence a second verdict.'])
+    expect(answer({ at: 't7', verdict: 'no-source' }, { at: 't7', verdict: 'supported', sources: ['s1'] }).problems).toEqual(['Entry 2: gives that sentence a second verdict.'])
   })
 
   it('a sentence without a mark that a passage contradicts is "not-supported", with that source and its note', () => {
@@ -225,10 +246,15 @@ describe('the claims check: the verdicts', () => {
 
   it('the rules give ONE order in which a fact is judged, and say how a calculation beside a fact is listed', () => {
     expect(CLAIMS_RULES).toContain('THE VERDICT ON A FACT — TAKE THE FIRST OF THESE THAT IS TRUE:')
-    const order = ['says the OPPOSITE', 'states two facts or more', 'a source the sentence cites states it: "supported"', 'ANOTHER source given here states it: "supported"', 'carries a mark and no passage states it: "not-supported"', 'carries no mark and no passage states it: "no-source"'].map(part => CLAIMS_RULES.indexOf(part))
+    const order = ['says the OPPOSITE', 'states two facts or more', 'one alone or several together, state all of it: "supported"', 'ANOTHER source given here states it: "supported"', 'carries a mark and no passage states it: "not-supported"', 'carries no mark and no passage states it: "no-source"'].map(part => CLAIMS_RULES.indexOf(part))
     expect(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1]))).toBe(true)
     expect(CLAIMS_RULES).toContain('it is listed a second time, for the calculation, only when the calculation is wrong.')
     expect(CLAIMS_RULES).toContain('A result rounded as the lesson rounds it is right.')
+    // FINDINGS NZZZZZZZM (2): the same thing in other words is stated; a calculation is a calculation, mark or no mark; what is never listed.
+    expect(CLAIMS_RULES).toContain('in the same words or in OTHER words')
+    expect(CLAIMS_RULES).toContain('A sentence that holds ONLY a calculation is judged as a calculation, whether or not it carries a mark.')
+    expect(CLAIMS_RULES).toContain('NEVER listed, even when it carries a mark: an instruction to the learner, a question, a heading,')
+    expect(CLAIMS_RULES).toContain('a journal entry at its last line')
     expect(prompt(compileClaimsPrompt(claimsInput())).text).toContain('{ "at": "t4", "verdict": "no-source", "sources": [], "note": "" }')
   })
 
@@ -236,7 +262,7 @@ describe('the claims check: the verdicts', () => {
     expect(CLAIMS_RULES).toContain(`If more than ${CHECK_LIMITS.statements} sentences are to be listed, list the ${CHECK_LIMITS.statements} a reader would most rely on`)
     expect(CLAIMS_RULES).toContain(`one plain sentence of at most ${CHECK_LIMITS.noteChars} characters`)
     expect(ACADEMIC_RULES).toContain(`At most ${CHECK_LIMITS.areaFindings} findings for an area.`)
-    expect(ACADEMIC_RULES).toContain(`a list of one to ${CHECK_LIMITS.findingPlaces} places`)
+    expect(ACADEMIC_RULES).toContain(`a list of one to ${CHECK_LIMITS.findingPlaces} different places`)
     expect(ACADEMIC_RULES).toContain('A score of 5 has no finding. A score of 4 or less has at least one finding that says why.')
     for (const file of ['claims', 'academic']) expect(readFileSync(join(process.cwd(), `lib/content-engine/packs/${file}.ts`), 'utf8')).toContain("import { CHECK_LIMITS as L } from '../check-limits'")
     expect(readFileSync(join(process.cwd(), 'lib/content-studio/config.ts'), 'utf8')).toContain('never judged by the platform\'s own writer')
@@ -257,11 +283,15 @@ describe('the academic review', () => {
     expect(p.text.indexOf('LESSON l1 — Cash and profit are not the same')).toBeLessThan(p.text.indexOf('LESSON l2 — Inventory days'))
     // FINDINGS NZZZZZZZJ (4): the review is shown what it must judge — each lesson's own text and each item's questions.
     expect(p.text).toContain('LESSON l2 — Inventory days\nInventory days measure how long stock is held. Practice: work out the inventory days of a trader')
-    expect(p.text).toContain('ITEM a1 (quiz) — The three ratios — proves o1\nQ1. Which figure is divided by the cost of sales to find inventory days?')
-    expect(p.text).toContain('ITEM a2 (exercise) — Work out the ratios for Harbour Tiles — proves o1, o2\nIts questions are not made yet.')
+    expect(p.text).toContain('ITEM a1 (quiz) — The three ratios — proves o1\nQ1. Which figure is divided by the cost of sales to find inventory days?\nA. Inventory\nB. Revenue')
+    expect(p.text).toContain('Level: Introductory\n\nNeeded first: Read a simple balance sheet.\n\nThe running case: Harbour Tiles:')
+    expect(p.text).toContain('ITEM a2 (exercise) — Work out the ratios for Harbour Tiles — proves o1, o2\nQ1. Work out the three ratios')
+    const unmade = academicInput(); unmade.items[1].questions = []; unmade.prerequisites = []
+    expect((compileAcademicPrompt(unmade) as CheckPrompt).text).toContain('proves o1, o2\nIts questions are not made yet.')
+    expect((compileAcademicPrompt(unmade) as CheckPrompt).text).toContain('Needed first: nothing')
     expect(p.text).toContain('The places of this course: course, o1, o2, l1, l2, a1, a2.')
     expect(ACADEMIC_RULES).toContain('You are given every lesson\'s own text and every assessment item\'s questions with their answers: judge from them, not from the titles.')
-    expect(p.promptVersion).toMatch(/^academic@1\.2\.0\/rules@[0-9a-f]{16}$/)
+    expect(p.promptVersion).toMatch(/^academic@1\.3\.0\/rules@[0-9a-f]{16}$/)
     const changed = academicInput(); changed.lessons[1].text += ' More.'
     expect((compileAcademicPrompt(changed) as CheckPrompt).promptId).not.toBe(p.promptId)
     const none = academicInput(); none.items = []
@@ -277,6 +307,10 @@ describe('the academic review', () => {
     expect(bad(i => { i.outcomes[0].text = 'x'.repeat(2001) })[0]).toContain('A course is reviewed with 1 to 12 outcomes')
     expect(bad(i => { i.lessons[0].title = 'x'.repeat(301) })[0]).toContain('written lessons')
     expect(bad(i => { i.items[0].title = 'x'.repeat(301) })[0]).toContain('assessment items')
+    expect(bad(i => { i.level = '' })).toEqual(['The course needs its level, in at most 300 characters.'])
+    expect(bad(i => { i.prerequisites = [' '] })[0]).toContain('What a learner needs first')
+    expect(bad(i => { i.runningCase = '' })[0]).toContain('The running case needs a line')
+    expect(bad(i => { i.items = Array.from({ length: 6 }, (_, n) => ({ key: `a${n + 1}`, kind: 'quiz', title: 'T', outcomes: ['o1'], questions: Array.from({ length: 20 }, () => 'x'.repeat(5001)) })) })).toEqual(['The questions together are longer than 600000 characters.'])
     expect(bad(i => { i.outcomes = [] })[0]).toContain('A course is reviewed with 1 to 12 outcomes')
     expect(bad(i => { i.lessons = [] })[0]).toContain('A course is reviewed with 1 to 60 written lessons')
     expect(bad(i => { i.lessons[1].key = 'l1' })[0]).toContain('each with its own key')
@@ -312,7 +346,9 @@ describe('the academic review', () => {
   it('a course with no assessment item yet cannot score 5 for its assessment, and the rules say the same', () => {
     const none = academicInput(); none.items = []
     const a = academicAnswer(); a.areas[2] = { area: 'assessment', score: 5, findings: [] }
-    expect(checkAcademicAnswer(json(a), none).problems).toEqual(['Area 3 (assessment): a course with no assessment item yet cannot score 5 here.'])
+    expect(checkAcademicAnswer(json(a), none).problems).toEqual(['Area 3 (assessment): a course whose assessment items or questions are not all made cannot score 5 here.'])
+    const unmade = academicInput(); unmade.items[1].questions = []
+    expect(checkAcademicAnswer(json(a), unmade).ok).toBe(false)
     expect(checkAcademicAnswer(json(a), academicInput()).ok).toBe(true)
     expect(ACADEMIC_RULES).toContain('If no assessment item is made yet, score "assessment" 4 or less')
   })
@@ -344,5 +380,14 @@ describe('the academic review', () => {
     expect(check(a => { a.overall = 'x'.repeat(1201) }).problems).toEqual(['"overall" is longer than 1200 characters.'])
     expect(check(a => { (a as Record<string, unknown>).rewrite = 'x' }).problems).toEqual(['The answer has an unexpected field "rewrite".'])
     expect(check(a => { a.areas[0].score = 0 }).result).toBeNull()
+  })
+})
+
+describe('a date is one piece', () => {
+  it('no month\'s short form ends a sentence', () => {
+    for (const month of ['Jan', 'Feb', 'Mar', 'Apr', 'Jun', 'Jul', 'Aug', 'Sep', 'Sept', 'Oct', 'Nov', 'Dec']) {
+      const text = `It ran to 28 ${month}. 2026 in full [s1].`
+      expect(sentencesOf([{ id: 'teaching', title: 'T', text }]).map(t => t.text)).toEqual([text])
+    }
   })
 })

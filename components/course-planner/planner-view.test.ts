@@ -225,8 +225,8 @@ describe('a saved design as lines to show', () => {
     expect(W.joinRefused).toContain(`“${W.cancelDesign}”`)
   })
 
-  it('ML1: the page says it has four stages, and a delete says that the lessons\' cost record goes too', () => {
-    expect(W.pageIntro).toBe('Plan a course in four stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, then have its lessons written from the approved design. Nothing here is shown to visitors.')
+  it('ML1: the page says it has six stages, and a delete says that the lessons\' cost record goes too', () => {
+    expect(W.pageIntro).toBe('Plan a course in six stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, have its lessons written from it, have its assessments made, then have everything checked and sign it off. Nothing here is shown to visitors.')
     expect(W.deleteHelp).toBe('This deletes the plan, its designs, its sources (a source another course also keeps stays) and the record of what its designs and its lessons cost. It cannot be undone.')
   })
 })

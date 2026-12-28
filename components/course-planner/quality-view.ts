@@ -1,0 +1,150 @@
+// Pure helpers of the planner's stage 6, the quality review (release B4): the request bodies (the exact shapes the
+// server reads) and what a server answer holds. Runs in the browser; nothing here asks the server or keeps
+// anything on the device.
+import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
+import { dayWords } from './lessons-view'
+
+export type CheckKind = 'claims' | 'academic'
+export type CheckState = 'missing' | 'uncited' | 'unchecked' | 'old' | 'fresh'
+export interface Counts { supported: number; notSupported: number; noSource: number; calculationWrong: number }
+export interface LessonRow { key: string; title: string; state: CheckState; day: string; counts: Counts | null }
+export interface Subject { check: CheckKind; key: string; title: string }
+export interface QualityView {
+  lessons: LessonRow[]
+  items: { key: string; title: string; made: boolean }[]
+  review: { state: CheckState; day: string; lowest: number }
+  making: { job: string; check: CheckKind; key: string; problems: string[]; waits: boolean; why: string } | null
+  spent: boolean
+  limit: number
+  used: number
+  unread: number
+  costMissing: boolean
+  stale: boolean
+  staleCost: string
+  estimates: { claims: string; review: string }
+  ready: boolean
+  /** The fingerprint of the course as this page shows it: a signature is given for exactly this. */
+  state: string
+  summary: { notSupported: number; noSource: number; calculationWrong: number; lowestScore: number; uncited: number }
+  signoff: { id: string; signer: string; day: string; current: boolean } | null
+}
+export interface ClaimLine { at: string; text: string; verdict: string; sources: string[]; note: string }
+export interface AreaLine { area: string; score: number; findings: { where: string[]; problem: string; suggestion: string }[] }
+export type KeptCheck =
+  | { check: 'claims'; key: string; title: string; model: string; day: string; old: boolean; look: ClaimLine[]; fine: ClaimLine[]; missed: { at: string; text: string }[]; unlisted: number; sources: { id: string; title: string; publisher: string }[] }
+  | { check: 'academic'; key: string; title: string; model: string; day: string; old: boolean; areas: AreaLine[]; overall: string }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+const text = (value: unknown): string => (typeof value === 'string' ? value : '')
+const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [])
+const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isRecord) : [])
+const whole = (value: unknown): number => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0)
+const day = (value: unknown): string => dayWords(text(value).slice(0, 10))
+const STATES: readonly CheckState[] = ['missing', 'uncited', 'unchecked', 'old', 'fresh']
+const stateOf = (value: unknown): CheckState => (STATES.includes(value as CheckState) ? value as CheckState : 'missing')
+const kindOf = (value: unknown): CheckKind => (value === 'academic' ? 'academic' : 'claims')
+
+export const COURSE = { check: 'academic', key: 'course', title: W.courseName } as const
+
+export const qualityBodies = {
+  start: (courseId: string, check: CheckKind, key: string, again = false) => (again ? { courseId, action: 'start', check, key, again: true } : { courseId, action: 'start', check, key }),
+  step: (courseId: string, job: string) => ({ courseId, action: 'step', job }),
+  prompt: (courseId: string, job: string) => ({ courseId, action: 'prompt', job }),
+  answer: (courseId: string, job: string, answer: string) => ({ courseId, action: 'answer', job, text: answer }),
+  cancel: (courseId: string, job: string) => ({ courseId, action: 'cancel', job }),
+  sign: (courseId: string, state: string, name: string) => ({ courseId, action: 'sign', state, name }),
+  withdraw: (courseId: string, signoff: string) => ({ courseId, action: 'withdraw', signoff }),
+}
+
+export function qualityErrorOf(body: unknown): string {
+  const message = isRecord(body) ? text(body.error) : ''
+  return message === '' || /^Request failed/.test(message) ? W.somethingWrong : message
+}
+
+const countsOf = (value: unknown): Counts | null => (isRecord(value) ? { supported: whole(value.supported), notSupported: whole(value.notSupported), noSource: whole(value.noSource), calculationWrong: whole(value.calculationWrong) } : null)
+
+/** The stage's state as the server gave it; null when the answer is not one. */
+export function qualityOf(body: unknown): QualityView | null {
+  if (!isRecord(body) || !Array.isArray(body.lessons) || typeof body.version !== 'number' || !isRecord(body.review)) return null
+  const estimates = isRecord(body.estimates) ? body.estimates : {}
+  const summary = isRecord(body.summary) ? body.summary : {}
+  const m = isRecord(body.making) && text(body.making.job) !== '' ? body.making : null
+  const s = isRecord(body.signoff) && text(body.signoff.id) !== '' ? body.signoff : null
+  return {
+    lessons: records(body.lessons).map(l => ({ key: text(l.key), title: text(l.title), state: stateOf(l.state), day: day(l.at), counts: countsOf(l.counts) })),
+    items: records(body.items).map(i => ({ key: text(i.key), title: text(i.title), made: i.made === true })),
+    review: { state: stateOf(body.review.state), day: day(body.review.at), lowest: whole(body.review.lowest) },
+    making: m ? { job: text(m.job), check: kindOf(m.check), key: text(m.key), problems: texts(m.problems), waits: m.waits === true, why: text(m.why) } : null,
+    spent: body.spent === true, limit: whole(body.limit), used: whole(body.used), unread: whole(body.unread), costMissing: body.costMissing === true, stale: body.stale === true, staleCost: text(body.staleCost),
+    estimates: { claims: text(estimates.claims), review: text(estimates.review) },
+    ready: body.ready === true, state: text(body.state),
+    summary: { notSupported: whole(summary.notSupported), noSource: whole(summary.noSource), calculationWrong: whole(summary.calculationWrong), lowestScore: whole(summary.lowestScore), uncited: whole(summary.uncited) },
+    signoff: s ? { id: text(s.id), signer: text(s.signer), day: day(s.at), current: s.current === true } : null,
+  }
+}
+
+export const titleOf = (view: QualityView, check: CheckKind, key: string): string => (check === 'academic' ? W.courseName : view.lessons.find(l => l.key === key)?.title ?? '')
+
+/** What a row says of its lesson, in the stage's words. */
+export function lessonWords(l: LessonRow): string {
+  if (l.state === 'missing') return W.stateMissing
+  if (l.state === 'uncited') return W.stateUncited
+  if (l.state === 'unchecked') return W.stateUnchecked
+  const found = l.counts ? W.counts(l.counts) : ''
+  return [l.state === 'old' ? W.stateOld : W.stateFresh(l.day), found].filter(Boolean).join(' — ')
+}
+export function reviewWords(r: QualityView['review']): string {
+  if (r.state === 'missing' || r.state === 'uncited') return W.reviewMissing
+  if (r.state === 'unchecked') return W.stateUnchecked
+  return [r.state === 'old' ? W.stateOld : W.stateFresh(r.day), W.lowest(r.lowest)].join(' — ')
+}
+
+/** What still stands between the course and its sign-off, in the order it is done. */
+export function openOf(view: QualityView): string[] {
+  return [
+    ...view.lessons.filter(l => l.state === 'missing' || l.state === 'unchecked' || l.state === 'old').map(l => `${W.openLesson(l.key.slice(1), l.title)} — ${l.state === 'missing' ? W.stateMissing : l.state === 'old' ? W.stateOld : W.stateUnchecked}`),
+    ...view.items.filter(i => !i.made).map(i => W.openItem(i.key, i.title)),
+    ...(view.review.state === 'fresh' ? [] : [`${W.openReview} — ${reviewWords({ ...view.review, lowest: 0 }).split(' — ')[0]}`]),
+  ]
+}
+
+export type QualityAnswer =
+  | { kind: 'saved'; message: string }
+  /** The answer could not be used. Nothing is asked again by itself: the button to continue is pressed for the next request. */
+  | { kind: 'again'; problems: string[] }
+  | { kind: 'stopped'; message: string; problems: string[] }
+
+export function qualityAnswerOf(ok: boolean, body: unknown, title: string): QualityAnswer {
+  const b = isRecord(body) ? body : {}
+  if (ok && b.state === 'saved') {
+    const c = countsOf(b.counts)
+    return { kind: 'saved', message: c ? W.savedClaims(title, c.notSupported + c.noSource + c.calculationWrong) : W.savedReview(whole(b.lowest)) }
+  }
+  if (ok && b.state === 'running' && b.retry === true) return { kind: 'again', problems: texts(b.problems) }
+  return { kind: 'stopped', message: qualityErrorOf(b), problems: texts(b.problems) }
+}
+
+/** What needs a look comes first, in this order; the rest is shown on request. */
+const LOOK = ['not-supported', 'calculation-wrong', 'no-source']
+
+/** A kept check as the server gave it; null when the answer is not one. */
+export function keptOf(body: unknown): KeptCheck | null {
+  if (!isRecord(body) || !isRecord(body.result) || text(body.key) === '') return null
+  const r = body.result
+  const base = { key: text(body.key), model: text(body.model), day: day(body.at), old: body.old === true }
+  if (body.check === 'academic') {
+    return {
+      ...base, check: 'academic', title: W.courseName, overall: text(r.overall),
+      areas: records(r.areas).map(a => ({ area: text(a.area), score: whole(a.score), findings: records(a.findings).map(f => ({ where: texts(f.where), problem: text(f.problem), suggestion: text(f.suggestion) })) })).sort((a, b) => a.score - b.score),
+    }
+  }
+  const lines = records(r.statements).map(s => ({ at: text(s.at), text: text(s.text), verdict: text(s.verdict), sources: texts(s.sources), note: text(s.note) }))
+  return {
+    ...base, check: 'claims', title: text(body.title), unlisted: whole(r.unlisted),
+    look: LOOK.flatMap(v => lines.filter(l => l.verdict === v)), fine: lines.filter(l => !LOOK.includes(l.verdict)),
+    missed: records(r.missed).map(m => ({ at: text(m.at), text: text(m.text) })),
+    sources: records(body.sources).map(s => ({ id: text(s.id), title: text(s.title), publisher: text(s.publisher) })),
+  }
+}

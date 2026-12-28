@@ -11,6 +11,7 @@ import { AlertTriangle, CheckCircle2, Compass, Sparkles } from 'lucide-react'
 import StudioTools from '@/components/content-studio/StudioTools'
 import { useAsk } from '@/components/content-studio/useAsk'
 import AssessmentsStage from './AssessmentsStage'
+import QualityStage from './QualityStage'
 import LessonsStage from './LessonsStage'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
@@ -52,6 +53,9 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   // B3b: stage 5 holds work of its own, and is told when stage 4 changed a lesson (its items wait for lessons).
   const [assessmentsHeld, setAssessmentsHeld] = useState(false)
   const [lessonsTick, setLessonsTick] = useState(0)
+  // B4: stage 6 holds work of its own, and is told when stage 4 or stage 5 changed something it checks.
+  const [qualityHeld, setQualityHeld] = useState(false)
+  const [itemsTick, setItemsTick] = useState(0)
 
   const fail = (text: string) => setMessage({ tone: 'danger', text })
 
@@ -396,7 +400,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const blocked = unsaved || detail?.unusable === true
   // MH3: everything on this page that leaving or opening another course would lose (the plan's own `unsaved` is the plan only).
   // A new plan counts only while its form is on the page; a sources search that is running is paid for.
-  const holds = unsaved || (detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== '')) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '') || busy === 'finding' || lessonsHeld || assessmentsHeld
+  const holds = unsaved || (detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== '')) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '') || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld
   // MH4: ONE question at a time for the whole page (the tool row's and the in-page one); forgotten when nothing is held any more.
   const { orAsk, askLeave, askAct, forget, question, questionAt } = useAsk(holds)
   // ML1: a call that starts takes a standing question about an act away (it was asked about the page as it stood before).
@@ -778,7 +782,11 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       )}
 
       {detail && !detail.unusable && (
-        <AssessmentsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} tick={lessonsTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        <AssessmentsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} tick={lessonsTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+      )}
+
+      {detail && !detail.unusable && (
+        <QualityStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />
       )}
     </div>
   )
