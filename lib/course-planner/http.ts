@@ -18,7 +18,7 @@ import { CUT_BEFORE_A_WORD, because } from '@/lib/ai-why'
 import { askAi } from '@/lib/content-studio/ai'
 import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
 import { type ModelPrices, WRITER_PRICES, estimateUsd, formatUsd } from '@/lib/content-studio/cost'
-import { COURSE_KIND_PLANNED, COURSE_SYSTEM_REFUSED, COURSE_SYSTEM_STOP } from '@/lib/course-kinds'
+import { COURSE_KIND_PLANNED, COURSE_STANDS_STILL, COURSE_SYSTEM_REFUSED, COURSE_SYSTEM_STOP } from '@/lib/course-kinds'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { costAdded } from '@/lib/course-money'
@@ -100,6 +100,8 @@ export const db = () => getServerSupabase('admin')
 function refusedBy(code: string, onRefused: string = W.refused, onTaken: string | null = null): Refusal {
   // A unique-key refusal means "this address is taken" only where a course is made; elsewhere it is not said as that.
   if (code === UNIQUE_REFUSED) return onTaken ? new Refusal(409, onTaken) : new Refusal(500, W.somethingWrong)
+  // Whatever was asked for: a live course is changed only after it is taken back.
+  if (code === COURSE_STANDS_STILL) return new Refusal(409, W.standsStill)
   if (code === COURSE_SYSTEM_REFUSED || code === COURSE_SYSTEM_STOP) return new Refusal(409, onRefused)
   return new Refusal(500, W.somethingWrong)
 }

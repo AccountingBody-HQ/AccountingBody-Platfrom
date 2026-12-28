@@ -249,7 +249,7 @@ async function signoffOf(courseId: string, whole: string): Promise<Row | null> {
   return found ? { id: found.id, signer: str(found.signer), at: str(found.signed_at), current: str(found.state_stamp) === whole } : null
 }
 
-/** The summary the person who signs is shown. The database counts the same facts itself and keeps them with the sign-off, but for `missed` and `aside` (they come with the next migration). */
+/** The summary the person who signs is shown. The database counts the same facts itself and keeps them with the sign-off, beside what the checks found (migrations/0067_course_publish.sql). */
 function summaryOf(c: Course): Row {
   const kept = c.state.filter(s => s.state === 'fresh').map(s => c.checks.find(k => k.id === s.check)).filter((k): k is KeptCheck => k !== undefined)
   const sum = (field: string) => kept.filter(k => k.kind === 'claims').reduce((n, k) => n + num((factsOf('claims', k.result).counts as Row)[field]), 0)

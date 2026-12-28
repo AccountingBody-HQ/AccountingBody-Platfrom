@@ -43,10 +43,12 @@ export const TIE_REFUSED = '23503'
 // The course system's own codes (migrations/0062_course_planner.sql):
 // - the database stopped a change that only the course system may make;
 // - the recycle bin's restore refused a copy that belongs to a planned course;
-// - one of the course system's functions refused what it was asked.
+// - one of the course system's functions refused what it was asked;
+// - a published course stands still until it is taken back (migrations/0067_course_publish.sql).
 export const COURSE_SYSTEM_STOP = 'CS001'
 export const RESTORE_PLANNED = 'CS002'
 export const COURSE_SYSTEM_REFUSED = 'CS003'
+export const COURSE_STANDS_STILL = 'CS004'
 
 export const COURSE_SYSTEM_MESSAGES = {
   plannedCourse: 'This course is planned in the course system and cannot be changed here. Nothing was changed.',

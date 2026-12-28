@@ -1307,3 +1307,15 @@ describe('MM1 part 2: the design\'s money and its one making', () => {
     expect(W.pasteLost).toBe('This pasted answer was not kept: while it was being checked, the design was cancelled, replaced or taken on by another press. The platform’s AI was not asked and nothing was spent. Reload the page to see where the design stands.')
   })
 })
+
+// Migration 0067: a published course stands still, and the database says so with a code of its own.
+describe('a change of a live course', () => {
+  it('is refused with its own sentence, whichever tool asked; nothing was changed', async () => {
+    const { call } = await import('./http')
+    db.rpcErrors.course_lesson_remove = 'CS004'
+    await expect(call('course_lesson_remove', { p_course: courseId }, 'take a lesson away', 'ANOTHER SENTENCE')).rejects.toMatchObject({ status: 409, error: W.standsStill })
+    db.rpcErrors.course_lesson_remove = 'CS003'
+    await expect(call('course_lesson_remove', { p_course: courseId }, 'take a lesson away', 'ANOTHER SENTENCE')).rejects.toMatchObject({ status: 409, error: 'ANOTHER SENTENCE' })
+    expect(W.standsStill).toContain('Nothing was changed.')
+  })
+})
