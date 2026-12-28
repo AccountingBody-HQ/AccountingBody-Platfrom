@@ -11,8 +11,8 @@ import { CLAIMS_OUTPUT, CLAIMS_RULES } from './packs/claims'
 import type { KeptSource } from './types'
 
 export { CHECK_LIMITS } from './check-limits'
-/** 2.2.0 (FINDINGS NZZZZZZZO): an answer that leaves out the cited sentences is no check. */
-export const CLAIMS_CHECK_VERSION = '2.2.0'
+/** 2.3.0 (FINDINGS NZZZZZZZQ): a cited sentence that holds no fact is named as such, so the rules and the reader ask for the same. */
+export const CLAIMS_CHECK_VERSION = '2.3.0'
 /** 1.4.0 (FINDINGS NZZZZZZZO): how the course runs (its hours, the rule for completing it) is not shown, and not reported as missing. */
 export const ACADEMIC_REVIEW_VERSION = '1.4.0'
 
@@ -30,8 +30,10 @@ export interface NumberedSentence { at: string; section: string; text: string; c
 /** What the check says of one sentence. The words are the lesson's own, looked up by the number: the answer holds none. */
 /** `said`: the word the check used, when the platform put the verdict right by rule. */
 export interface ClaimsStatement extends NumberedSentence { verdict: ClaimsVerdict; sources: string[]; note: string; said?: ClaimsVerdict }
-/** `missed`: the sentences that carry a mark and that the answer does not speak of; `unlisted`: how many sentences without a mark it does not speak of (both are for the person who reads the check). */
-export interface ClaimsResult { statements: ClaimsStatement[]; counts: Record<ClaimsVerdict, number>; missed: NumberedSentence[]; unlisted: number }
+/** A cited sentence that was not judged against its source: the check says that it holds no fact, or judged its calculation only. */
+export interface AsideSentence extends NumberedSentence { why: 'no-fact' | 'calculation' }
+/** `missed`: the sentences that carry a mark and that the answer does not speak of; `aside`: those it names without judging them against a source; `unlisted`: how many sentences without a mark it does not speak of (all are for the person who reads the check). */
+export interface ClaimsResult { statements: ClaimsStatement[]; counts: Record<ClaimsVerdict, number>; missed: NumberedSentence[]; aside: AsideSentence[]; unlisted: number }
 
 export interface AcademicInput {
   courseTitle: string
@@ -49,7 +51,8 @@ export interface AcademicInput {
   items: { key: string; kind: string; title: string; outcomes: string[]; questions: string[] }[]
 }
 export interface AcademicFinding { where: string[]; problem: string; suggestion: string }
-export interface AcademicAreaResult { area: AcademicArea; score: number; findings: AcademicFinding[] }
+/** `more`: findings over the limit that were left out. */
+export interface AcademicAreaResult { area: AcademicArea; score: number; findings: AcademicFinding[]; more: number }
 export interface AcademicResult { areas: AcademicAreaResult[]; overall: string; lowest: number }
 
 const MARK = /\[(s[0-9]+)\]/g
@@ -150,7 +153,7 @@ export function compileClaimsPrompt(input: ClaimsInput): CheckPrompt | CheckFail
     ['ROLE', CLAIMS_RULES],
     ['THE LESSON', `Lesson ${input.lessonKey}: ${input.title.trim()}\n\n${lesson}`],
     ['SOURCES', kept],
-    ['LIMITS', `At most ${CHECK_LIMITS.statements} entries; a note at most ${CHECK_LIMITS.noteChars} characters. The sentences of this lesson: t1 to t${sentences.length}. The sources of this lesson: ${cited.join(', ')}.`],
+    ['LIMITS', `At most ${CHECK_LIMITS.statements} entries; a note at most ${CHECK_LIMITS.noteChars} characters. The sentences of this lesson: t1 to t${sentences.length}. Those that carry a source mark: ${sentences.filter(t => t.cites.length > 0).map(t => t.at).join(', ')}. The sources of this lesson: ${cited.join(', ')}.`],
     ['OUTPUT', CLAIMS_OUTPUT],
   ])
   return { promptId: sha16(canonicalJson({ promptVersion, lessonKey: input.lessonKey, title: input.title, sections: input.sections, sources })), promptVersion, text }
@@ -168,23 +171,25 @@ const numberOf = (value: unknown): string => {
   const at = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim().toLowerCase() : ''
   return /^[0-9]+$/.test(at) ? `t${at}` : at
 }
-/** A source's id as a model may write it: "s1", "[s1]", " s1 ". */
-const sourceOf = (value: string): string => value.trim().toLowerCase().replace(/^\[(.*)\]$/, '$1')
 /** A fixed word as a model may write it: "Supported", " not_supported ". */
 const wordOf = (value: unknown): string => (typeof value === 'string' ? value.trim().toLowerCase().replace(/[ _]+/g, '-') : '')
-/** A list of names as a model may write it: a list, or one name as text; null when it is neither. */
-const listOf = (value: unknown): string[] | null => (typeof value === 'string' ? (value.trim() === '' ? [] : value.split(',')) : Array.isArray(value) && value.every(v => typeof v === 'string') ? (value as string[]) : null)
-/** A model's own words, at most `max` characters, without what the database cannot keep: a zero character, or half of a character of two parts. */
-const words = (value: unknown, max: number): string => (typeof value === 'string' ? value.replace(/\u0000/g, '').trim().slice(0, max).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').trim() : '')
+/** Names as a model may write them: a list, or text; "l3 and l4", "lesson l3; item a2", "[s1], [s2]"; null when it is neither. */
+const namesOf = (value: unknown): string[] | null => {
+  const parts = typeof value === 'string' ? [value] : Array.isArray(value) && value.every(v => typeof v === 'string') ? (value as string[]) : null
+  return parts && parts.flatMap(p => p.toLowerCase().replace(/\b(?:and|the|whole|lessons?|items?|assessments?|outcomes?|sources?|sentences?)\b/g, ' ').split(/[\s,;&[\]()]+/)).filter(Boolean)
+}
+const clipped = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
+/** A model's own words, at most `max` characters (a longer text ends in "…", so the cut is seen), without what the database cannot keep: a zero character, or half of a character of two parts. */
+const words = (value: unknown, max: number): string => (typeof value === 'string' ? clipped(value.replace(/\u0000/g, '').trim(), max).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '').trim() : '')
 
 /**
  * Reads the claims check's answer for `input` by rule. `ok` only when nothing is wrong with the ANSWER (its shape,
  * its numbers, its sources); what it says of the LESSON is in `result`, in the lesson's own order and words.
- * An answer is paid for, so a small fault of form is put right and never refuses it: a note over its limit is cut, a
+ * An answer is paid for, so these small faults of form are put right and do not refuse it: a note over its limit is cut, a
  * field nobody asked for is left out, a capital letter or one name in the place of a list is read, a source named where
  * none belongs is dropped, an entry said twice with the same verdict counts once, a reason that is missing is said to be
  * missing. A fault of SENSE is refused: a sentence or a source that is not there, no verdict, two verdicts for one thing —
- * and an answer that does not speak of the sentences it was asked about: it would make an unread lesson "checked".
+ * and an answer that leaves out the sentences it was asked about, or judges fewer than half of them: it would make an unread lesson "checked".
  * "no-source" on a sentence that carries a mark is the case the rules call "not-supported" (the citation leads
  * nowhere): it is read as that, never as the milder word, and `said` keeps the check's own.
  * `input` must be exactly what the prompt was made of (its promptId): the numbers mean nothing for another text.
@@ -208,8 +213,8 @@ export function checkClaimsAnswer(raw: string, input: ClaimsInput): { ok: boolea
     const at = numberOf(item.at)
     const sentence = place.has(at) ? sentences[place.get(at) as number] : null
     const verdict = CLAIMS_VERDICTS.find(v => v === wordOf(item.verdict))
-    const listed = item.sources === undefined || item.sources === null ? [] : listOf(item.sources)
-    const named = listed && Array.from(new Set(listed.map(sourceOf)))
+    const listed = item.sources === undefined || item.sources === null ? [] : namesOf(item.sources)
+    const named = listed && Array.from(new Set(listed))
     let note = words(item.note, CHECK_LIMITS.noteChars)
     const wrong: string[] = []
     if (sentence === null) wrong.push(`names a sentence the lesson does not have ("${String(item.at).slice(0, 20)}").`)
@@ -237,15 +242,20 @@ export function checkClaimsAnswer(raw: string, input: ClaimsInput): { ok: boolea
     statements.push({ ...sentence, verdict, sources, note })
   })
   // Only an answer that is right in itself is asked what it left out: a refused one is made again whole.
-  const spoken = new Set(statements.map(s => s.at))
-  const marked = sentences.filter(t => t.cites.length > 0), left = marked.filter(t => !spoken.has(t.at))
-  if (problems.length === 0 && left.length > Math.max(CHECK_LIMITS.leftOut, Math.floor(marked.length / 5))) {
-    problems.push(`The answer leaves out ${left.length} of the ${marked.length} sentences that carry a source mark: ${left.slice(0, 60).map(t => t.at).join(', ')}${left.length > 60 ? ', …' : ''}. Judge each of them, or it is not a check.`)
+  const facts = new Set(statements.filter(s => !s.verdict.startsWith('calculation')).map(s => s.at)), spoken = new Set(statements.map(s => s.at))
+  const noFact = new Set((Array.isArray(parsed.value.not_facts) ? parsed.value.not_facts : namesOf(parsed.value.not_facts) ?? []).map(numberOf))
+  const marked = sentences.filter(t => t.cites.length > 0), judged = marked.filter(t => spoken.has(t.at)), left = marked.filter(t => !spoken.has(t.at) && !noFact.has(t.at))
+  const aside: AsideSentence[] = marked.filter(t => !facts.has(t.at) && (spoken.has(t.at) || noFact.has(t.at))).map(t => ({ ...t, why: spoken.has(t.at) ? 'calculation' : 'no-fact' }))
+  if (problems.length === 0 && (left.length > Math.max(CHECK_LIMITS.leftOut, Math.floor(marked.length / 5)) || judged.length * 2 < marked.length)) {
+    const open = marked.filter(t => !spoken.has(t.at)).map(t => t.at)
+    problems.push(`The answer judges ${judged.length} of the ${marked.length} sentences that carry a source mark. Judge each of the others too, or name it in "not_facts" when it truly holds no fact: at least half must be judged.`)
+    // Each line stands inside what a kept problem may hold, so that the next prompt names every one of them.
+    for (let n = 0; n < open.length && n < 400; n += 40) problems.push(`Not judged: ${open.slice(n, n + 40).join(', ')}.`)
   }
   if (problems.length > 0) return { ok: false, problems: problems.slice(0, 40), result: null }
   statements.sort((a, b) => (place.get(a.at) as number) - (place.get(b.at) as number))
   const counts = Object.fromEntries(CLAIMS_VERDICTS.map(v => [v, statements.filter(s => s.verdict === v).length])) as Record<ClaimsVerdict, number>
-  return { ok: true, problems: [], result: { statements, counts, missed: left, unlisted: sentences.filter(t => t.cites.length === 0 && !spoken.has(t.at)).length } }
+  return { ok: true, problems: [], result: { statements, counts, missed: left, aside, unlisted: sentences.filter(t => t.cites.length === 0 && !spoken.has(t.at)).length } }
 }
 
 function academicProblems(input: AcademicInput): string[] {
@@ -303,8 +313,9 @@ const scoreOf = (value: unknown): number | null => {
 
 /**
  * Reads the academic review's answer for `input` by rule: every area once, a whole score, findings that name a place of
- * this course. It is the dearest answer the platform asks for, so a fault of FORM never refuses it (as the claims check): a field
- * nobody asked for, a capital letter, a long sentence, a sixth finding, a place named twice, a remark beside a 5.
+ * this course. It is the dearest answer the platform asks for, so small faults of FORM do not refuse it (as the claims check): a field
+ * nobody asked for, a capital letter, a long sentence, a sixth finding, a place named twice or beside one that is not there,
+ * a missing suggestion, a remark beside a 5. What was cut or left out is marked, so the person who signs sees it.
  */
 export function checkAcademicAnswer(raw: string, input: AcademicInput): { ok: boolean; problems: string[]; result: AcademicResult | null } {
   const parsed = extractJson(raw)
@@ -335,13 +346,15 @@ export function checkAcademicAnswer(raw: string, input: AcademicInput): { ok: bo
       const at = `${label} (${area}), finding ${n + 1}`
       if (!isRecord(f)) { problems.push(`${at}: must be an object.`); return }
       const [problem, suggestion] = ['problem', 'suggestion'].map(key => words(f[key], CHECK_LIMITS.findingChars))
-      const where = Array.from(new Set((listOf(f.where) ?? []).map(w => w.trim().toLowerCase()).filter(Boolean))).slice(0, CHECK_LIMITS.findingPlaces)
+      const named = Array.from(new Set(namesOf(f.where) ?? [])), known = named.filter(w => places.has(w))
+      // A place that is not of this course is left out while the finding still names one that is.
+      const where = (known.length > 0 ? known : named).slice(0, CHECK_LIMITS.findingPlaces)
       if (where.length === 0) { problems.push(`${at}: "where" must name one to ${CHECK_LIMITS.findingPlaces} places.`); return }
-      if (problem === '' || suggestion === '') { problems.push(`${at}: needs "problem" and "suggestion".`); return }
+      if (problem === '') { problems.push(`${at}: needs a "problem".`); return }
       for (const w of where) if (!places.has(w)) problems.push(`${at}: "where" names a place this course does not have ("${w.slice(0, 40)}").`)
-      findings.push({ where, problem, suggestion })
+      findings.push({ where, problem, suggestion: suggestion || 'The review gave no suggestion.' })
     })
-    if (score !== null) areas.push({ area, score, findings })
+    if (score !== null) areas.push({ area, score, findings, more: Math.max(0, list.length - CHECK_LIMITS.areaFindings) })
   })
   for (const area of ACADEMIC_AREAS) if (!seen.has(area)) problems.push(`The area "${area}" is not reported.`)
   if (problems.length > 0) return { ok: false, problems: problems.slice(0, 40), result: null }

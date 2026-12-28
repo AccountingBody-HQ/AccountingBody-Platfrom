@@ -48,7 +48,8 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
   const load = useCallback(async (): Promise<LessonsView | null> => {
     const got = await send(undefined, `?course=${encodeURIComponent(courseId)}`)
     const found = got && got.ok ? lessonsOf(got.body) : null
-    setView(found)
+    // A read that failed leaves the stage, and a pasted answer in it, as they stand.
+    if (found) setView(found)
     return found
   }, [send, courseId])
 
@@ -139,7 +140,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
       const got = await send(request('POST', lessonBodies.prompt(courseId, job)))
       const prompt = got && got.ok ? promptTextOf(got.body) : null
       // The prompt of the same making shown again keeps the answer that stands in its box.
-      if (prompt) { setCopied(null); setOutside({ job, prompt, answer: outside?.job === job ? outside.answer : '' }) }
+      if (prompt) { setCopied(null); setOutside(o => ({ job, prompt, answer: o?.job === job ? o.answer : '' })) }
       else if (got) fail(lessonErrorOf(got.body))
     }
     await load()
@@ -163,7 +164,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
         fail(W.answerRefused)
         const again = await send(request('POST', lessonBodies.prompt(courseId, outside.job)))
         const prompt = again && again.ok ? promptTextOf(again.body) : null
-        if (prompt) setOutside({ ...outside, prompt })
+        if (prompt) setOutside(o => (o ? { ...o, prompt } : o))
       } else {
         setProblems(answer.problems)
         fail(answer.message)
@@ -174,12 +175,12 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
   }
 
   /** One small call that changes what is kept: cancel, take the last one away, take all away. */
-  const change = async (body: unknown, done: (answer: unknown) => string) => {
+  const change = async (body: unknown, done: (answer: unknown) => string, ends = false) => {
     setMessage(null)
     setBusy('working')
     const got = await send(request('POST', body))
     if (got && got.ok) {
-      setProblems([]); setWarnings([]); setOutside(null); setReading(null)
+      setProblems([]); setWarnings([]); if (ends) setOutside(null); setReading(null)
       setMessage({ tone: 'success', text: done(got.body) })
     } else if (got) fail(lessonErrorOf(got.body))
     await load()
@@ -203,6 +204,8 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
   const last = view ? lastWritten(view) : null
   const left = view ? view.lessons.length - view.written : 0
   const making = view?.making ?? null
+  /** The box holds an answer whose making is no longer in hand: it cannot be read any more, and says so. */
+  const dead = outside !== null && view !== null && busy === null && making?.job !== outside.job
   // ML1: after a reload the problems of the last answer are the server's (the making keeps them); a press since then shows its own.
   const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
   const makingTitle = making && view ? view.lessons.find(l => l.key === making.key)?.title ?? '' : ''
@@ -248,7 +251,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
               <button type="button" className={BUTTON} style={C.idle} disabled={off || view.spent || view.undated} onClick={() => void write(true)}><Sparkles size={14} />{W.writeAll(left)}</button>
             )}
             {making && busy !== 'writing' && (
-              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled), e.currentTarget, { text: W.cancelLessonAsk, go: W.cancelLesson, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.cancelLesson}</button>
+              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled, true), e.currentTarget, { text: W.cancelLessonAsk + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`), go: W.cancelLesson, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.cancelLesson}</button>
             )}
             {busy === 'writing' && <button type="button" className={BUTTON} style={C.idle} onClick={() => { pause.current = true }}>{W.pauseAll}</button>}
           </div>
@@ -256,7 +259,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
           {/* M64: the stage's one question is drawn here whenever its own spot (beside the last written lesson) is not on the page. */}
           {!(last && !making) && questionAt('lessons') && <div className="mb-3">{questionAt('lessons')}</div>}
 
-          {(making || next) && (
+          {(making || next || outside) && (
             <div className="mt-4 px-4 py-3" style={C.row}>
               <h3 className={`${HEADING} mb-1`}>{W.outsideTitle}</h3>
               <p className={HELP} style={C.muted}>{W.outsideHelp}</p>
@@ -276,7 +279,10 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
                     <textarea id="cl-answer" className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.answer} onChange={e => setOutside({ ...outside, answer: e.target.value })} />
                   </div>
                   <div>
-                    <button type="button" className={BUTTON} style={C.active} disabled={off || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.checkAnswer}</button>
+                    {dead && <p className="text-xs mb-3" style={C.warning}>{PW.pasteDead}</p>}
+                    {dead
+                      ? <button type="button" className={BUTTON} style={C.idle} onClick={() => setOutside(null)}>{PW.pasteClose}</button>
+                      : <button type="button" className={BUTTON} style={C.active} disabled={off || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.checkAnswer}</button>}
                   </div>
                 </div>
               )}
@@ -343,7 +349,12 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
           )}
         </>
       )}
-      {approved && !view && busy === null && message && <p className="text-xs" style={C.danger}>{message.text}</p>}
+      {approved && !view && busy === null && (
+        <>
+          {message && <p className="text-xs mb-3" style={C.danger}>{message.text}</p>}
+          <button type="button" className={BUTTON} style={C.idle} onClick={() => { setMessage(null); setBusy('loading'); void load().then(() => setBusy(null)) }}>{PW.loadAgain}</button>
+        </>
+      )}
     </div>
   )
 }

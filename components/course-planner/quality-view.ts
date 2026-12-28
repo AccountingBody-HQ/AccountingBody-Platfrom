@@ -6,7 +6,7 @@ import { dayWords } from './lessons-view'
 
 export type CheckKind = 'claims' | 'academic'
 export type CheckState = 'missing' | 'uncited' | 'unchecked' | 'old' | 'fresh'
-export interface Counts { supported: number; notSupported: number; noSource: number; calculationWrong: number; /** Cited sentences the check did not judge. */ missed: number; /** Sentences to look at, each once. */ look: number }
+export interface Counts { supported: number; notSupported: number; noSource: number; calculationWrong: number; /** Cited sentences the check did not judge. */ missed: number; /** Cited sentences it set aside: no fact, or a calculation only. */ aside: number; /** Sentences to look at, each once. */ look: number }
 export interface LessonRow { key: string; title: string; state: CheckState; day: string; counts: Counts | null; /** The most one press can cost, or what stops it. */ cost: string; why: string }
 export interface Subject { check: CheckKind; key: string; title: string }
 export interface QualityView {
@@ -24,13 +24,13 @@ export interface QualityView {
   ready: boolean
   /** The fingerprint of the course as this page shows it: a signature is given for exactly this. */
   state: string
-  summary: { notSupported: number; noSource: number; calculationWrong: number; missed: number; lowestScore: number; uncited: number }
+  summary: { notSupported: number; noSource: number; calculationWrong: number; missed: number; aside: number; lowestScore: number; uncited: number }
   signoff: { id: string; signer: string; day: string; current: boolean } | null
 }
 export interface ClaimLine { at: string; text: string; verdict: string; sources: string[]; note: string; /** The check's own word, when the platform read it as another. */ said: string }
-export interface AreaLine { area: string; score: number; findings: { where: string[]; problem: string; suggestion: string }[] }
+export interface AreaLine { area: string; score: number; findings: { where: string[]; problem: string; suggestion: string }[]; /** Findings over the limit, not kept. */ more: number }
 export type KeptCheck =
-  | { check: 'claims'; key: string; title: string; model: string; day: string; old: boolean; look: ClaimLine[]; fine: ClaimLine[]; missed: { at: string; text: string }[]; unlisted: number; sources: { id: string; title: string; publisher: string }[] }
+  | { check: 'claims'; key: string; title: string; model: string; day: string; old: boolean; look: ClaimLine[]; fine: ClaimLine[]; missed: { at: string; text: string }[]; aside: { at: string; text: string; why: string }[]; unlisted: number; sources: { id: string; title: string; publisher: string }[] }
   | { check: 'academic'; key: string; title: string; model: string; day: string; old: boolean; areas: AreaLine[]; overall: string }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -62,7 +62,7 @@ export function qualityErrorOf(body: unknown): string {
   return message === '' || /^Request failed/.test(message) ? W.somethingWrong : message
 }
 
-const countsOf = (value: unknown): Counts | null => (isRecord(value) ? { supported: whole(value.supported), notSupported: whole(value.notSupported), noSource: whole(value.noSource), calculationWrong: whole(value.calculationWrong), missed: whole(value.missed), look: whole(value.look) } : null)
+const countsOf = (value: unknown): Counts | null => (isRecord(value) ? { supported: whole(value.supported), notSupported: whole(value.notSupported), noSource: whole(value.noSource), calculationWrong: whole(value.calculationWrong), missed: whole(value.missed), aside: whole(value.aside), look: whole(value.look) } : null)
 
 /** The stage's state as the server gave it; null when the answer is not one. */
 export function qualityOf(body: unknown): QualityView | null {
@@ -77,7 +77,7 @@ export function qualityOf(body: unknown): QualityView | null {
     making: m ? { job: text(m.job), check: kindOf(m.check), key: text(m.key), problems: texts(m.problems), waits: m.waits === true, why: text(m.why) } : null,
     spent: body.spent === true, limit: whole(body.limit), used: whole(body.used), unread: whole(body.unread), costMissing: body.costMissing === true, stale: body.stale === true, staleCost: text(body.staleCost),
     ready: body.ready === true, state: text(body.state),
-    summary: { notSupported: whole(summary.notSupported), noSource: whole(summary.noSource), calculationWrong: whole(summary.calculationWrong), missed: whole(summary.missed), lowestScore: whole(summary.lowestScore), uncited: whole(summary.uncited) },
+    summary: { notSupported: whole(summary.notSupported), noSource: whole(summary.noSource), calculationWrong: whole(summary.calculationWrong), missed: whole(summary.missed), aside: whole(summary.aside), lowestScore: whole(summary.lowestScore), uncited: whole(summary.uncited) },
     signoff: s ? { id: text(s.id), signer: text(s.signer), day: day(s.at), current: s.current === true } : null,
   }
 }
@@ -142,7 +142,9 @@ export function keptOf(body: unknown): KeptCheck | null {
   if (body.check === 'academic') {
     return {
       ...base, check: 'academic', title: W.courseName, overall: text(r.overall),
-      areas: records(r.areas).map(a => ({ area: text(a.area), score: whole(a.score), findings: records(a.findings).map(f => ({ where: texts(f.where), problem: text(f.problem), suggestion: text(f.suggestion) })) })).sort((a, b) => a.score - b.score),
+      areas: records(r.areas).map(a => ({ area: text(a.area), score: whole(a.score), findings: records(a.findings).map(f => ({ where: texts(f.where), problem: text(f.problem), suggestion: text(f.suggestion) })), more: whole(a.more) }))
+        // The lowest score first; a 5 that still names something stands before one that does not.
+        .sort((a, b) => a.score - b.score || b.findings.length - a.findings.length),
     }
   }
   const lines = records(r.statements).map(s => ({ at: text(s.at), text: text(s.text), verdict: text(s.verdict), sources: texts(s.sources), note: text(s.note), said: text(s.said) }))
@@ -150,6 +152,7 @@ export function keptOf(body: unknown): KeptCheck | null {
     ...base, check: 'claims', title: text(body.title), unlisted: whole(r.unlisted),
     look: LOOK.flatMap(v => lines.filter(l => l.verdict === v)), fine: lines.filter(l => !LOOK.includes(l.verdict)),
     missed: records(r.missed).map(m => ({ at: text(m.at), text: text(m.text) })),
+    aside: records(r.aside).map(m => ({ at: text(m.at), text: text(m.text), why: text(m.why) })),
     sources: records(body.sources).map(s => ({ id: text(s.id), title: text(s.title), publisher: text(s.publisher) })),
   }
 }

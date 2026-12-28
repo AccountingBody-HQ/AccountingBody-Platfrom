@@ -12,6 +12,7 @@ import {
   CHECK_LIMITS, CLAIMS_VERDICTS, checkAcademicAnswer, checkClaimsAnswer, compileAcademicPrompt, compileClaimsPrompt, isCheckPrompt, marksOf, sentencesOf,
   type CheckPrompt,
 } from './quality-checks'
+import { CLAIMS_OUTPUT } from './packs/claims'
 
 const json = (value: unknown) => JSON.stringify(value)
 const prompt = (made: ReturnType<typeof compileClaimsPrompt>): CheckPrompt => { if (!isCheckPrompt(made)) throw new Error(made.problems.join(' ')); return made }
@@ -49,9 +50,9 @@ describe('the claims check: its prompt', () => {
     expect(p.text).toContain('[s1] Working capital measures — An invented publisher, read on 2026-11-30\nPASSAGE:\nInventory days show the average time stock is held before sale.')
     expect(p.text).toContain('[s2] Cash and stock — Publisher not recorded, read on 2026-11-30')
     expect(p.text).not.toContain('NEVER GIVEN TO THE CHECK')
-    expect(p.text).toContain('The sentences of this lesson: t1 to t7. The sources of this lesson: s1, s2.')
+    expect(p.text).toContain('The sentences of this lesson: t1 to t7. Those that carry a source mark: t1, t2, t3. The sources of this lesson: s1, s2.')
     expect(p.text).toContain(`At most ${CHECK_LIMITS.statements} entries; a note at most ${CHECK_LIMITS.noteChars} characters.`)
-    expect(p.text.trimEnd().endsWith('The verdict is one of: supported, not-supported, no-source, calculation-right, calculation-wrong.')).toBe(true)
+    expect(p.text.trimEnd().endsWith('The verdict is one of: supported, not-supported, no-source, calculation-right, calculation-wrong. "not_facts" is the empty list [] when there is none.')).toBe(true)
     for (const v of CLAIMS_VERDICTS) expect(p.text).toContain(`"${v}"`)
   })
 
@@ -65,7 +66,7 @@ describe('the claims check: its prompt', () => {
   it('its id is tied to the lesson\'s text, its sources and the rules: a lesson written again is another check', () => {
     const a = prompt(compileClaimsPrompt(claimsInput()))
     expect(a.promptId).toMatch(/^[0-9a-f]{16}$/)
-    expect(a.promptVersion).toMatch(/^claims@2\.2\.0\/rules@[0-9a-f]{16}$/)
+    expect(a.promptVersion).toMatch(/^claims@2\.3\.0\/rules@[0-9a-f]{16}$/)
     expect(prompt(compileClaimsPrompt(claimsInput())).promptId).toBe(a.promptId)
     const changed = claimsInput(); changed.sections[2].text += ' One more sentence.'
     expect(prompt(compileClaimsPrompt(changed)).promptId).not.toBe(a.promptId)
@@ -127,8 +128,8 @@ describe('the claims check: its answer is read by rule', () => {
   })
 
   it('says which sentences that cite a source it does not speak of, and how many others', () => {
-    const r = check(a => { a.statements.splice(1, 2) }).result
-    expect([r?.missed.map(m => [m.at, m.text, m.cites]), r?.unlisted]).toEqual([[['t2', 'The measure divides inventory by the cost of sales and multiplies by the days in the period [s1].', ['s1']], ['t3', 'A trader with slow stock ties up cash [s2].', ['s2']]], 2])
+    const r = check(a => { a.statements.splice(2, 1) }).result
+    expect([r?.missed.map(m => [m.at, m.text, m.cites]), r?.aside, r?.unlisted]).toEqual([[['t3', 'A trader with slow stock ties up cash [s2].', ['s2']]], [], 2])
   })
 
   it('a small fault of form never refuses an answer that was paid for', () => {
@@ -141,13 +142,14 @@ describe('the claims check: its answer is read by rule', () => {
     // NZZZZZZZO (D): a capital letter, and one name in the place of a list.
     for (const word of ['Supported', ' SUPPORTED ']) expect(check(a => { a.statements[0].verdict = word }).result?.statements[0].verdict).toBe('supported')
     expect(check(a => { a.statements[4].verdict = 'No source' }).result?.statements[4].verdict).toBe('no-source')
-    for (const one of ['s1', '[S1]', 's1, s2']) expect(check(a => { (a.statements[0] as { sources: unknown }).sources = one }).result?.statements[0].sources).toEqual(one === 's1, s2' ? ['s1', 's2'] : ['s1'])
+    for (const one of ['s1', '[S1]', 's1, s2', 's1 and s2', '[s1] [s2]', 'source s1; source s2']) expect(check(a => { (a.statements[0] as { sources: unknown }).sources = one }).result?.statements[0].sources).toEqual(one.includes('2') ? ['s1', 's2'] : ['s1'])
   })
 
   // NZZZZZZZO (H): the database keeps neither a zero character nor half of a character of two parts.
   it('a note is cut and cleaned so that it can be kept', () => {
     const note = check(a => { a.statements[0].note = 'A\u0000B' + 'x'.repeat(397) + '\ud83d\ude00 end' }).result?.statements[0].note ?? ''
-    expect([note.startsWith('ABx'), note.length, /[\ud800-\udfff]/.test(note), note.includes('\u0000')]).toEqual([true, 399, false, false])
+    // A note over its limit ends in "…": the cut is seen. The half character before it is gone.
+    expect([note.startsWith('ABx'), note.length <= 400, note.endsWith('x…'), /[\ud800-\udfff]/.test(note), note.includes('\u0000')]).toEqual([true, true, true, false, false])
     expect(check(a => { a.statements[0].note = 'Fine \ud83d\ude00.' }).result?.statements[0].note).toBe('Fine \ud83d\ude00.')
   })
 
@@ -158,13 +160,47 @@ describe('the claims check: its answer is read by rule', () => {
     expect(of(20).result?.missed).toEqual([])
     // A fifth of twenty may be left out: they are named in the result.
     expect(of(16).result?.missed.map(m => m.at)).toEqual(['t17', 't18', 't19', 't20'])
-    expect(of(15)).toEqual({ ok: false, problems: ['The answer leaves out 5 of the 20 sentences that carry a source mark: t16, t17, t18, t19, t20. Judge each of them, or it is not a check.'], result: null })
+    const head = (judged: number, all: number) => `The answer judges ${judged} of the ${all} sentences that carry a source mark. Judge each of the others too, or name it in "not_facts" when it truly holds no fact: at least half must be judged.`
+    expect(of(15)).toEqual({ ok: false, problems: [head(15, 20), 'Not judged: t16, t17, t18, t19, t20.'], result: null })
     expect(of(1).ok).toBe(false)
-    // In a short lesson two may be left out, never all three.
-    expect(checkClaimsAnswer(json({ statements: [{ at: 't7', verdict: 'no-source', sources: [], note: '' }] }), claimsInput()).problems).toEqual(['The answer leaves out 3 of the 3 sentences that carry a source mark: t1, t2, t3. Judge each of them, or it is not a check.'])
+    expect(checkClaimsAnswer(json({ statements: [{ at: 't7', verdict: 'no-source', sources: [], note: '' }] }), claimsInput()).problems).toEqual([head(0, 3), 'Not judged: t1, t2, t3.'])
+    // FINDINGS NZZZZZZZQ (B): a lesson with one or two cited sentences passed with none of them judged.
+    const cites = (n: number, listed: string[], notFacts: unknown = []) => {
+      const small = claimsInput(); small.sections[0].text = [...Array.from({ length: n }, (_, k) => `Fact ${k + 1} holds [s1].`), 'It is so.'].join(' ')
+      return checkClaimsAnswer(json({ statements: listed.map(at => ({ at, verdict: Number(at.slice(1)) > n ? 'no-source' : 'supported', sources: Number(at.slice(1)) > n ? [] : ['s1'], note: '' })), not_facts: notFacts }), small)
+    }
+    expect([cites(1, ['t2']).ok, cites(2, ['t3']).ok, cites(1, ['t1']).ok, cites(2, ['t2']).ok, cites(3, ['t1']).ok, cites(3, ['t1', 't2']).ok]).toEqual([false, false, true, true, false, true])
+    // (E): each line of numbers stands inside what a kept problem holds (300 characters), and together they name every one.
+    const long = claimsInput(); long.sections[0].text = Array.from({ length: 200 }, (_, k) => `Fact ${k + 1} holds [s1].`).join(' ')
+    const told = checkClaimsAnswer(json({ statements: [{ at: 't1', verdict: 'supported', sources: ['s1'], note: '' }] }), long).problems
+    expect([told.length, told.every(p => p.length <= 300), told.slice(1).join(' ').match(/t[0-9]+/g)?.length]).toEqual([6, true, 199])
     // An answer that is wrong in itself is told that first.
     expect(checkClaimsAnswer(json({ statements: [{ at: 't99', verdict: 'supported', sources: ['s1'], note: '' }] }), lesson).problems).toEqual(['Entry 1: names a sentence the lesson does not have ("t99").'])
-    expect(CLAIMS_RULES).toContain('An answer that leaves out more than a few of the sentences that carry a source mark is not accepted.')
+    expect(CLAIMS_RULES).toContain('An answer that leaves out more than a few of them is not accepted, and neither is one that judges fewer than half of them.')
+  })
+
+  // FINDINGS NZZZZZZZQ (A), L900: the rules forbade what the gate asked for. An answer that follows every rule must pass.
+  it('an obedient answer passes: a cited heading, question or sentence of the case is named in "not_facts", and the person who reads sees it', () => {
+    const lesson = claimsInput(); lesson.sections[0].text = Array.from({ length: 40 }, (_, i) => `${i < 10 ? 'Is it so' : 'Fact holds'} [s1]${i < 10 ? '?' : '.'}`).join(' ')
+    const answer = (notFacts: unknown) => checkClaimsAnswer(json({ statements: Array.from({ length: 30 }, (_, i) => ({ at: `t${i + 11}`, verdict: 'supported', sources: ['s1'], note: '' })), not_facts: notFacts }), lesson)
+    const ten = Array.from({ length: 10 }, (_, i) => `t${i + 1}`)
+    expect(answer([]).ok).toBe(false)
+    const r = answer(ten)
+    expect([r.ok, r.result?.missed, r.result?.aside.map(a => [a.at, a.why])]).toEqual([true, [], ten.map(at => [at, 'no-fact'])])
+    for (const form of [ten.join(', '), ten.map(t => t.toUpperCase()), ten.map((_, i) => i + 1), [...ten, 't999', 't1']]) expect(answer(form).result?.aside).toHaveLength(10)
+    // It is no way round the check: most of them must be judged, and a sentence judged for a fact is not set aside.
+    expect(checkClaimsAnswer(json({ statements: [{ at: 't1', verdict: 'supported', sources: ['s1'], note: '' }], not_facts: Array.from({ length: 39 }, (_, i) => `t${i + 2}`) }), lesson).ok).toBe(false)
+    expect(answer([...ten, 't11']).result?.aside).toHaveLength(10)
+    expect(CLAIMS_RULES).toContain('When such a sentence carries a source mark, put its number in "not_facts"')
+    expect(CLAIMS_RULES).toContain('LIMITS names the sentences that carry a source mark: each of them stands in your answer')
+    expect(CLAIMS_OUTPUT).toContain('"not_facts": ["t2"]')
+  })
+
+  // (G): a cited sentence judged for its sum only was counted as judged against its source.
+  it('a cited sentence whose calculation alone was judged is set aside, never passed in silence', () => {
+    const r = check(a => { a.statements[0].verdict = 'calculation-right'; a.statements[0].sources = [] }).result
+    expect([r?.aside.map(a => [a.at, a.why]), r?.missed]).toEqual([[['t1', 'calculation']], []])
+    expect(check().result?.aside).toEqual([])
   })
 
   it('a verdict that rests on a source names one the lesson cites', () => {
@@ -283,7 +319,7 @@ describe('the claims check: the verdicts', () => {
     // FINDINGS NZZZZZZZM (2): the same thing in other words is stated; a calculation is a calculation, mark or no mark; what is never listed.
     expect(CLAIMS_RULES).toContain('in the same words or in OTHER words')
     expect(CLAIMS_RULES).toContain('A sentence that holds ONLY a calculation is judged as a calculation, whether or not it carries a mark.')
-    expect(CLAIMS_RULES).toContain('NEVER listed, even when it carries a mark: an instruction to the learner, a question, a heading,')
+    expect(CLAIMS_RULES).toContain('NEVER judged, even when it carries a mark: an instruction to the learner, a question, a heading,')
     expect(CLAIMS_RULES).toContain('a journal entry at its last line')
     expect(prompt(compileClaimsPrompt(claimsInput())).text).toContain('{ "at": "t4", "verdict": "no-source", "sources": [], "note": "" }')
   })
@@ -357,7 +393,7 @@ describe('the academic review', () => {
     expect(r.ok).toBe(true)
     expect(r.result?.areas.map(a => a.area)).toEqual([...ACADEMIC_AREAS])
     expect(r.result?.lowest).toBe(3)
-    expect(r.result?.areas[2]).toEqual({ area: 'assessment', score: 3, findings: [{ where: ['o2'], problem: 'Only one item tests this outcome, and it is the longest.', suggestion: 'Add two quiz questions on what a change in a ratio means.' }] })
+    expect(r.result?.areas[2]).toEqual({ area: 'assessment', score: 3, findings: [{ where: ['o2'], problem: 'Only one item tests this outcome, and it is the longest.', suggestion: 'Add two quiz questions on what a change in a ratio means.' }], more: 0 })
     expect(r.result?.overall).toContain('The second outcome needs more testing before sign-off.')
   })
 
@@ -396,7 +432,10 @@ describe('the academic review', () => {
     expect(check(a => { a.areas[2].findings[0].where = ['l1', 'l2', 'a1'] }).result?.areas[2].findings[0].where).toEqual(['l1', 'l2', 'a1'])
     expect(check(a => { a.areas[2].findings[0].where = [] }).problems).toEqual(['Area 3 (assessment), finding 1: "where" must name one to 3 places.'])
     expect(check(a => { (a.areas[2].findings[0] as Record<string, unknown>).where = 7 }).problems).toEqual(['Area 3 (assessment), finding 1: "where" must name one to 3 places.'])
-    expect(check(a => { a.areas[2].findings[0].suggestion = '' }).problems).toEqual(['Area 3 (assessment), finding 1: needs "problem" and "suggestion".'])
+    expect(check(a => { a.areas[2].findings[0].problem = ' ' }).problems).toEqual(['Area 3 (assessment), finding 1: needs a "problem".'])
+    // NZZZZZZZQ (F): what is missing, dropped or cut is said; only a finding that names no place of this course is refused.
+    expect(check(a => { a.areas[2].findings[0].suggestion = '' }).result?.areas[2].findings[0].suggestion).toBe('The review gave no suggestion.')
+    expect(check(a => { a.areas[2].findings[0].where = ['l1', 'l9'] }).result?.areas[2].findings[0].where).toEqual(['l1'])
   })
 
   // NZZZZZZZO (D): the dearest answer of the platform was refused for a capital letter.
@@ -405,9 +444,12 @@ describe('the academic review', () => {
     expect(one(f => { f.where = ['l1', 'l2', 'a1', 'a2'] })?.where).toEqual(['l1', 'l2', 'a1'])
     expect(one(f => { f.where = ['L1', 'l1', ' Course '] })?.where).toEqual(['l1', 'course'])
     expect(one(f => { f.where = 'l2' })?.where).toEqual(['l2'])
+    for (const text of ['l1 and l2', 'l1; l2', 'lesson l1, lesson l2', 'Lessons L1 & L2', '[l1], (l2)']) expect(one(f => { f.where = text })?.where).toEqual(['l1', 'l2'])
+    expect(one(f => { f.where = ['the whole course'] })?.where).toEqual(['course'])
     expect(one(f => { f.problem = 'x'.repeat(401) })?.problem).toHaveLength(400)
     expect(one(f => { f.rewrite = 'x' })).toEqual({ where: ['o2'], problem: 'Only one item tests this outcome, and it is the longest.', suggestion: 'Add two quiz questions on what a change in a ratio means.' })
-    expect(check(a => { a.areas[2].findings = Array.from({ length: 6 }, () => ({ where: ['course'], problem: 'P.', suggestion: 'S.' })) }).result?.areas[2].findings).toHaveLength(5)
+    expect(check(a => { a.areas[2].findings = Array.from({ length: 6 }, () => ({ where: ['course'], problem: 'P.', suggestion: 'S.' })) }).result?.areas[2]).toMatchObject({ findings: { length: 5 }, more: 1 })
+    expect(one(f => { f.problem = 'x'.repeat(401) })?.problem.endsWith('x…')).toBe(true)
     expect(check(a => { a.areas[0].area = 'Overview'; a.areas[7].area = 'Worked Examples' }).ok).toBe(true)
     for (const score of ['5', '5/5', ' 5 of 5 ']) expect(check(a => { (a.areas[0] as { score: unknown }).score = score }).result?.areas[0].score).toBe(5)
     for (const score of ['4.5', '6', 'good', '', null]) expect(check(a => { (a.areas[0] as { score: unknown }).score = score }).problems).toEqual(['Area 1 (overview): its score must be a whole number from 1 to 5.'])

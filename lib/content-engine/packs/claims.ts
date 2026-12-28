@@ -10,9 +10,9 @@ You did not write this lesson. Your one task is to test what it states as fact a
 
 WHAT YOU LIST:
 - A sentence that states a fact a reader could rely on: a rule, a rate, a threshold, a date, a definition taken from a standard or a law, what a named body requires, a figure about the world.
-- Every other sentence that carries a source mark, unless it is one of those never listed below.
+- Every other sentence that carries a source mark, unless it is one of those never judged, below.
 - A sentence that holds a calculation: a sum, a ratio, a percentage, a journal entry that must balance. A calculation set out over several numbered lines is listed once, at the line that holds its result; a journal entry at its last line.
-- NEVER listed, even when it carries a mark: an instruction to the learner, a question, a heading, the invented facts of the running case (the company, its people and its figures are made up on purpose), a sentence that only links two others.
+- NEVER judged, even when it carries a mark: an instruction to the learner, a question, a heading, the invented facts of the running case (the company, its people and its figures are made up on purpose), a sentence that only links two others. When such a sentence carries a source mark, put its number in "not_facts"; when it carries none, leave it out.
 
 HOW YOU JUDGE:
 - The lesson cites its sources by marks in square brackets: [s1], [s2]. Each mark stands for one entry of SOURCES, and each entry holds the PASSAGE that was kept from that source.
@@ -36,7 +36,7 @@ THE VERDICT ON A CALCULATION:
 
 HOW YOU REPORT:
 - "at" is the sentence's number exactly as it stands in THE LESSON. List the sentences in the lesson's order, each once, but for the one case above.
-- Leave none out because it is supported. An answer that leaves out more than a few of the sentences that carry a source mark is not accepted. If more than ${L.statements} sentences are to be listed, list the ${L.statements} a reader would most rely on: rules, rates, thresholds and dates first.
+- Leave none out because it is supported. LIMITS names the sentences that carry a source mark: each of them stands in your answer, in "statements" with its verdict or, when it holds no fact to judge, in "not_facts". An answer that leaves out more than a few of them is not accepted, and neither is one that judges fewer than half of them. If more than ${L.statements} sentences are to be listed, list the ${L.statements} a reader would most rely on: rules, rates, thresholds and dates first.
 - "sources" is always a list. For "no-source", "calculation-right" and "calculation-wrong" it is the empty list [].
 - A note is one plain sentence of at most ${L.noteChars} characters. It is required for "not-supported" and "calculation-wrong"; for the others it is empty, except where a rule above asks for one.
 - Never name a professional accounting body in a note: say "the body the passage names".`
@@ -46,6 +46,7 @@ export const CLAIMS_OUTPUT = `Return ONLY this JSON object and nothing before or
   "statements": [
     { "at": "t1", "verdict": "supported", "sources": ["s1"], "note": "" },
     { "at": "t4", "verdict": "no-source", "sources": [], "note": "" }
-  ]
+  ],
+  "not_facts": ["t2"]
 }
-The verdict is one of: supported, not-supported, no-source, calculation-right, calculation-wrong.`
+The verdict is one of: supported, not-supported, no-source, calculation-right, calculation-wrong. "not_facts" is the empty list [] when there is none.`
