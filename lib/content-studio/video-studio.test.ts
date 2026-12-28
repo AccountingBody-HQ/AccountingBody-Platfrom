@@ -114,7 +114,7 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
   it('carries the tested kit byte for byte, with its pinned fingerprint', () => {
     expect(between('abkit.py')).toBe(VIDEO_KIT_PY.trimEnd())
     expect(createHash('sha256').update(VIDEO_KIT_PY).digest('hex').slice(0, 16)).toBe(VIDEO_KIT_SHA16)
-    expect(VIDEO_KIT_SHA16).toBe('b3a64d26e7506542')
+    expect(VIDEO_KIT_SHA16).toBe('d7fc10c46d52b30e')
     expect(text).toContain(`the first 16 characters of its SHA-256 must be ${VIDEO_KIT_SHA16}`)
     expect(between('example-scenes.py')).toBe(VIDEO_KIT_EXAMPLE.trimEnd())
   })

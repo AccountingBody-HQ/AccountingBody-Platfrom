@@ -57,12 +57,13 @@ function Prompt({ id, text }: { id: string; text: string }) {
 }
 
 /** What a check found: its counts, what must change, what a person looks at. */
-function Found({ facts, good }: { facts: Facts; good: string }) {
+function Found({ facts, good, look = '' }: { facts: Facts; good: string; /** Said instead while lines are left to look at. */ look?: string }) {
+  const said = facts.look.length + facts.unread > 0 ? look : good
   const line = (l: Line) => `“${l.text}” — ${W.why[l.why] ?? ''}${l.note ? `. ${l.note}` : ''}`
   return (
     <>
       <p className="text-xs mb-3 text-white">{W.factsCounts(facts.yes, facts.bad.length, facts.look.length)}</p>
-      {good !== '' && facts.bad.length === 0 && <p className="text-xs mb-3" style={C.successText}>{good}</p>}
+      {said !== '' && facts.bad.length === 0 && <p className="text-xs mb-3" style={C.successText}>{said}</p>}
       <Lines title={W.factsBad} items={facts.bad.map(line)} style={RED} />
       <Lines title={W.factsLook} items={facts.look.map(line)} style={C.warning} />
       {facts.unread > 0 && <p className="text-xs mb-3" style={C.warningText}>{W.factsUnread(facts.unread)}</p>}
@@ -355,7 +356,7 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
               <section className={CARD} style={C.card} aria-labelledby="nd-facts">
                 <h2 id="nd-facts" className={`${HEADING} mb-1`}>{W.factsTitle}</h2>
                 <p className={HELP} style={C.muted}>{ahead ? W.proposedHelp : W.factsHelp}</p>
-                {ahead && proposal && <div id="nd-found" tabIndex={-1} role="group" aria-label={W.factsTitle} className="mb-4"><Found facts={proposal} good={W.proposedGood} /></div>}
+                {ahead && proposal && <div id="nd-found" tabIndex={-1} role="group" aria-label={W.factsTitle} className="mb-4"><Found facts={proposal} good={W.proposedGood} look={W.proposedLook} /></div>}
                 {!ahead && item.facts && (
                   <div id="nd-found" tabIndex={-1} role="group" aria-label={W.factsTitle} className="mb-4">
                     {!item.factsFresh && <div className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{W.factsOld}</div>}
