@@ -11,6 +11,7 @@ import { holdsWork } from '@/components/content-studio/leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
 import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
+import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { promptTextOf } from './lessons-view'
 import { request } from './planner-view'
 import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, stillReading, titleOf, type ClaimLine, type KeptCheck, type QualityView, type Subject } from './quality-view'
@@ -55,7 +56,8 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
     const got = await send(undefined, `?course=${encodeURIComponent(courseId)}`)
     const found = got && got.ok ? qualityOf(got.body) : null
     if (got && !found) setMessage({ tone: 'danger', text: qualityErrorOf(got.body) })
-    setView(found)
+    // A read that failed leaves the stage, and a pasted answer in it, as they stand.
+    if (found) setView(found)
     setReading(r => stillReading(r, found))
     return found
   }, [send, courseId])
@@ -137,7 +139,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
       const got = await send(request('POST', qualityBodies.prompt(courseId, job)))
       const prompt = got && got.ok ? promptTextOf(got.body) : null
       // The prompt of the same check shown again keeps the answer that stands in its box.
-      if (prompt) { setCopied(null); setOutside({ job, prompt, answer: outside?.job === job ? outside.answer : '' }) }
+      if (prompt) { setCopied(null); setOutside(o => ({ job, prompt, answer: o?.job === job ? o.answer : '' })) }
       else if (got) fail(qualityErrorOf(got.body))
     }
     await load()
@@ -162,7 +164,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
         // The pasted text stays in its box; the prompt now names the problems.
         const again = answer.kind === 'again' ? await send(request('POST', qualityBodies.prompt(courseId, outside.job))) : null
         const prompt = again && again.ok ? promptTextOf(again.body) : null
-        if (prompt) setOutside({ ...outside, prompt })
+        if (prompt) setOutside(o => (o ? { ...o, prompt } : o))
       }
     }
     await load()
@@ -170,12 +172,12 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
   }
 
   /** One small call that changes what is kept: cancel, sign, take the sign-off back. */
-  const change = async (body: unknown, done: string) => {
+  const change = async (body: unknown, done: string, ends = false) => {
     setMessage(null)
     setBusy('working')
     const got = await send(request('POST', body))
     if (got && got.ok) {
-      setProblems([]); setOutside(null)
+      setProblems([]); if (ends) setOutside(null)
       setMessage({ tone: 'success', text: done })
     } else if (got) fail(qualityErrorOf(got.body))
     await load()
@@ -270,7 +272,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                 <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={e => { if ((outside?.answer ?? '').trim() === '') void run(null); else askAct(() => void run(null), e.currentTarget, { text: W.pasteAsk, go: W.pasteGo, stay: W.pasteStay, after: 'cq-status' }, PLACE) }}><Sparkles size={14} />{W.continueCheck}</button>
                 {!view.spent && !making.waits && handCost !== '' && <span className="text-xs" style={C.muted}>{W.upTo(handCost)}</span>}
                 <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void onShowPrompt(null)}>{W.showPrompt}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(qualityBodies.cancel(courseId, making.job), W.cancelled), e.currentTarget, { text: W.cancelAsk, go: W.cancelCheck, stay: W.keepIt, danger: true, after: 'cq-status' }, PLACE)}>{W.cancelCheck}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(qualityBodies.cancel(courseId, making.job), W.cancelled, true), e.currentTarget, { text: W.cancelAsk + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`), go: W.cancelCheck, stay: W.keepIt, danger: true, after: 'cq-status' }, PLACE)}>{W.cancelCheck}</button>
               </div>
             </>
           )}
@@ -337,7 +339,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                 <p className="text-xs text-slate-500 mb-3">{W.panelBy(reading.model, reading.day)}{reading.old ? ` ${W.panelOld}` : ''}</p>
                 {reading.check === 'claims' ? (
                   <>
-                    {reading.look.length === 0 && <p className="mb-3">{W.nothingToLook}</p>}
+                    {reading.look.length === 0 && reading.missed.length === 0 && <p className="mb-3">{W.nothingToLook}</p>}
                     {Array.from(new Set(reading.look.map(l => l.verdict))).map(v => (
                       <div key={v} className="mb-4">
                         <p className="font-bold">{W.verdicts[v]}</p>
@@ -349,6 +351,13 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                       <div className="mb-4">
                         <p className="font-bold mb-1">{W.missedTitle(reading.missed.length)}</p>
                         <ul className="list-disc pl-5">{reading.missed.map(m => <li key={m.at}>{m.text}</li>)}</ul>
+                      </div>
+                    )}
+                    {reading.aside.length > 0 && (
+                      <div className="mb-4">
+                        <p className="font-bold">{W.asideTitle(reading.aside.length)}</p>
+                        <p className="text-xs text-slate-500 mb-2">{W.asideHelp}</p>
+                        <ul className="list-disc pl-5">{reading.aside.map(m => <li key={m.at}>{m.text} <span className="text-xs text-slate-500">{W.asideWhy[m.why] ?? ''}</span></li>)}</ul>
                       </div>
                     )}
                     {reading.fine.length > 0 && <details className="mb-3"><summary className="cursor-pointer">{W.borneOut(reading.fine.length)}</summary><ul className="mt-2">{reading.fine.map(line)}</ul></details>}
@@ -368,12 +377,14 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                       {reading.areas.map(a => (
                         <li key={a.area} className="mb-3">
                           <p className="font-bold">{W.areas[a.area] ?? a.area}: {W.score(a.score)}</p>
+                          {a.score === 5 && a.findings.length > 0 && <p className="text-xs text-slate-600">{W.bestButFinding}</p>}
                           {a.findings.map((f, i) => (
                             <div key={i} className="mt-1">
                               <p>{f.problem} <span className="text-xs text-slate-500">({W.places(f.where)})</span></p>
                               <p className="text-xs text-slate-600"><span className="font-bold">{W.suggestion}: </span>{f.suggestion}</p>
                             </div>
                           ))}
+                          {a.more > 0 && <p className="text-xs text-slate-600 mt-1">{W.moreFindings(a.more)}</p>}
                         </li>
                       ))}
                     </ul>
@@ -409,7 +420,12 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
           )}
         </>
       )}
-      {approved && !view && busy === null && message && <p className="text-xs" style={C.danger}>{message.text}</p>}
+      {approved && !view && busy === null && (
+        <>
+          {message && <p className="text-xs mb-3" style={C.danger}>{message.text}</p>}
+          <button type="button" className={BUTTON} style={C.idle} onClick={() => { setMessage(null); setBusy('loading'); void load().then(() => setBusy(null)) }}>{PW.loadAgain}</button>
+        </>
+      )}
     </div>
   )
 }

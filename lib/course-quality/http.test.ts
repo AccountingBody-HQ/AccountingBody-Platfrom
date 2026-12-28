@@ -136,7 +136,7 @@ describe('the state of the stage', () => {
     expect((await read()).json).toMatchObject({ version: 1, limit: MOST, used: 0, spent: false, ready: false, signoff: null, making: null, review: { state: 'missing', cost: '', why: '' } })
     await writeLesson(1); await writeLesson(2)
     expect((await statesOf()).slice(0, 3)).toEqual(['unchecked', 'unchecked', 'missing'])
-    expect((await paste('claims', 'l1', GOOD)).json).toEqual({ state: 'saved', check: 'claims', key: 'l1', counts: { supported: 1, notSupported: 0, noSource: 1, calculationWrong: 0, missed: 0, look: 1 } })
+    expect((await paste('claims', 'l1', GOOD)).json).toEqual({ state: 'saved', check: 'claims', key: 'l1', counts: { supported: 1, notSupported: 0, noSource: 1, calculationWrong: 0, missed: 0, aside: 0, look: 1 } })
     expect((await statesOf()).slice(0, 2)).toEqual(['fresh', 'unchecked'])
     // The passage a lesson was written from is part of what was checked: another passage, another check.
     table('content_sources')[0].passage = 'Another passage.'
@@ -422,11 +422,11 @@ describe('a kept check is read whole', () => {
 describe('what a check did not judge', () => {
   it('is counted in the row, in the answer and in the summary the signer sees; a sentence with two findings is one to look at', async () => {
     await writeLesson(1)
-    textOf(1).text = 'Fact one holds [s1]. Fact two holds [s1]. Fact three gives 60 days [s1].'
-    const r = await paste('claims', 'l1', JSON.stringify({ statements: [{ at: 't3', verdict: 'not-supported', sources: ['s1'], note: 'It says 61.' }, { at: 't3', verdict: 'calculation-wrong', sources: [], note: 'It gives 61.' }] }))
-    expect(r.json.counts).toEqual({ supported: 0, notSupported: 1, noSource: 0, calculationWrong: 1, missed: 2, look: 3 })
+    textOf(1).text = 'Fact one holds [s1]. Fact two holds [s1]. Fact three gives 60 days [s1]. Is it so [s1]?'
+    const r = await paste('claims', 'l1', JSON.stringify({ statements: [{ at: 't1', verdict: 'supported', sources: ['s1'], note: '' }, { at: 't3', verdict: 'not-supported', sources: ['s1'], note: 'It says 61.' }, { at: 't3', verdict: 'calculation-wrong', sources: [], note: 'It gives 61.' }], not_facts: ['t4'] }))
+    expect(r.json.counts).toEqual({ supported: 1, notSupported: 1, noSource: 0, calculationWrong: 1, missed: 1, aside: 1, look: 2 })
     const s = (await read()).json
-    expect([(s.lessons as LessonView[])[0].counts?.missed, (s.summary as { missed: number }).missed]).toEqual([2, 2])
+    expect([(s.lessons as LessonView[])[0].counts?.missed, (s.summary as { missed: number; aside: number }).missed, (s.summary as { missed: number; aside: number }).aside]).toEqual([1, 1, 1])
   })
 })
 
@@ -443,7 +443,7 @@ describe('the sign-off', () => {
 
   it('keeps the name; the course that changes afterwards no longer counts as signed', async () => {
     const stamp = await ready()
-    expect((await read()).json.summary).toEqual({ notSupported: 0, noSource: TOTAL - 1, calculationWrong: 0, missed: 0, lowestScore: 3, uncited: 1 })
+    expect((await read()).json.summary).toEqual({ notSupported: 0, noSource: TOTAL - 1, calculationWrong: 0, missed: 0, aside: 0, lowestScore: 3, uncited: 1 })
     expect((await post({ action: 'sign', state: stamp, name: '  Alex   Example ' })).status).toBe(201)
     expect((await read()).json.signoff).toMatchObject({ signer: 'Alex Example', current: true })
     textOf(1).text = 'Changed after the sign-off [s1].'

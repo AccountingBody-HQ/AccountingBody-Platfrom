@@ -117,7 +117,7 @@ describe('the rules of the screen, held to its source', () => {
     expect(STAGE).toContain('if (!saved || !all) break')
     expect(STAGE).toContain("disabled={off || making.waits} onClick={e => { if ((outside?.answer ?? '').trim() === '') void write(false); else askAct(() => void write(false), e.currentTarget, { text: PW.pasteAsk, go: PW.pasteGo, stay: PW.pasteStay, after: 'cl-status' }, 'lessons') }}")
     // A pasted answer that is refused stays in its box.
-    expect(STAGE).toContain('if (prompt) setOutside({ ...outside, prompt })')
+    expect(STAGE).toContain('if (prompt) setOutside(o => (o ? { ...o, prompt } : o))')
   })
 
   it('each of the three acts that discard a written lesson asks through the page\'s ONE question first, "Keep them" as the keeping button, with the number', () => {
@@ -190,7 +190,7 @@ describe('M64 part 3: cancelling paid work asks, the stage\'s question is always
   })
 
   it('“Cancel this lesson” and “Cancel this design” ask first, in the page\'s one question', () => {
-    expect(STAGE).toContain("onClick={e => askAct(() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled), e.currentTarget, { text: W.cancelLessonAsk, go: W.cancelLesson, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.cancelLesson}</button>")
+    expect(STAGE).toContain("onClick={e => askAct(() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled, true), e.currentTarget, { text: W.cancelLessonAsk + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`), go: W.cancelLesson, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.cancelLesson}</button>")
     expect(PLANNER).toContain("onClick={e => askAct(() => void onCancelDesign(), e.currentTarget, { text: W.cancelDesignAsk, go: W.cancelDesign, stay: W.keepIt, danger: true, after: 'cp-status' }, 'replace')}>{W.cancelDesign}</button>")
     expect(W.cancelLessonAsk).toBe('Cancel this lesson? What was made of it so far is discarded; what it cost stays in the course’s costs. Every written lesson is kept.')
     // No cancel of a making runs straight from a press.

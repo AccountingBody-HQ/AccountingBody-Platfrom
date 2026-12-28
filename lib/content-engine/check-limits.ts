@@ -11,7 +11,7 @@ export const CHECK_LIMITS = {
   passageChars: 4000,
   /** The sentences one answer lists. */
   statements: 250,
-  /** The sentences with a source mark that an answer may leave out: this many, or a fifth of them when that is more. */
+  /** The sentences with a source mark that an answer may leave out in silence: this many, or a fifth of them when that is more. At least half of them must be judged. */
   leftOut: 2,
   noteChars: 400,
   /** The academic review: what it is given, and what it may say. */

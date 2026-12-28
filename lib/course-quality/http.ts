@@ -234,13 +234,14 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
   }
 }
 
-/** What the list says of a kept check: how many sentences of each kind, how many cited ones it did not judge, and how many sentences there are to look at (each once); or the lowest score. */
+/** What the list says of a kept check: how many sentences of each kind, how many cited ones it left out (`missed`) or set aside as no fact or a calculation only (`aside`), and how many sentences there are to look at (each once); or the lowest score. */
 function factsOf(check: CheckKind, result: Row): Row {
   if (check === 'academic') return { lowest: num(result.lowest) }
   const n = isRecord(result.counts) ? result.counts : {}
   const missed = Array.isArray(result.missed) ? result.missed.length : 0
+  const aside = Array.isArray(result.aside) ? result.aside.length : 0
   const look = new Set((Array.isArray(result.statements) ? result.statements : []).filter(isRecord).filter(s => ['not-supported', 'no-source', 'calculation-wrong'].includes(str(s.verdict))).map(s => str(s.at)))
-  return { counts: { supported: num(n.supported), notSupported: num(n['not-supported']), noSource: num(n['no-source']), calculationWrong: num(n['calculation-wrong']), missed, look: look.size + missed } }
+  return { counts: { supported: num(n.supported), notSupported: num(n['not-supported']), noSource: num(n['no-source']), calculationWrong: num(n['calculation-wrong']), missed, aside, look: look.size + missed } }
 }
 
 async function signoffOf(courseId: string, whole: string): Promise<Row | null> {
@@ -248,11 +249,11 @@ async function signoffOf(courseId: string, whole: string): Promise<Row | null> {
   return found ? { id: found.id, signer: str(found.signer), at: str(found.signed_at), current: str(found.state_stamp) === whole } : null
 }
 
-/** The summary the person who signs is shown: the same facts the database keeps with the sign-off. */
+/** The summary the person who signs is shown. The database counts the same facts itself and keeps them with the sign-off, but for `missed` and `aside` (they come with the next migration). */
 function summaryOf(c: Course): Row {
   const kept = c.state.filter(s => s.state === 'fresh').map(s => c.checks.find(k => k.id === s.check)).filter((k): k is KeptCheck => k !== undefined)
   const sum = (field: string) => kept.filter(k => k.kind === 'claims').reduce((n, k) => n + num((factsOf('claims', k.result).counts as Row)[field]), 0)
-  return { notSupported: sum('notSupported'), noSource: sum('noSource'), calculationWrong: sum('calculationWrong'), missed: sum('missed'), lowestScore: num(kept.find(k => k.kind === 'academic')?.result.lowest), uncited: c.state.filter(s => s.state === 'uncited').length }
+  return { notSupported: sum('notSupported'), noSource: sum('noSource'), calculationWrong: sum('calculationWrong'), missed: sum('missed'), aside: sum('aside'), lowestScore: num(kept.find(k => k.kind === 'academic')?.result.lowest), uncited: c.state.filter(s => s.state === 'uncited').length }
 }
 const isReady = (c: Course): boolean => c.state.length > 0 && c.state.every(s => s.state === 'fresh' || s.state === 'uncited' || s.state === 'made')
 

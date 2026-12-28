@@ -226,9 +226,9 @@ describe('the Course Planner screen source', () => {
   // B4: the quality review's sentences stand under the same rule, the ones made by a function too.
   it('the quality review\'s wording: every text is trimmed, names no database or code, and a sentence ends as one', () => {
     const made: Record<string, unknown[]> = {
-      cannotCheck: ['Why.'], waitsDesign: [18], costs: [14], upTo: ['$0.68'], putRight: ['No source'], designSpent: [18], unreadRecords: [2], requestsUsed: [4, 18], staleMaking: ['$0.12'], lessonsTitle: [2, 5], stateFresh: ['1 May 2026'], counts: [{ supported: 4, notSupported: 1, noSource: 1, calculationWrong: 2, missed: 1 }], lowest: [3],
+      cannotCheck: ['Why.'], waitsDesign: [18], costs: [14], upTo: ['$0.68'], putRight: ['No source'], designSpent: [18], unreadRecords: [2], requestsUsed: [4, 18], staleMaking: ['$0.12'], lessonsTitle: [2, 5], stateFresh: ['1 May 2026'], counts: [{ supported: 4, notSupported: 1, noSource: 1, calculationWrong: 2, missed: 1, aside: 1 }], asideTitle: [2], moreFindings: [2], lowest: [3],
       checkOf: ['T'], againOf: ['T'], againAsk: ['T'], readOf: ['T'], showPromptOf: ['T'], inHand: ['T'], working: ['T'], savedClaims: ['T', 2, 1], savedReview: [3], panelTitle: ['T'], panelBy: ['m', '1 May 2026'], missedTitle: [2], unlisted: [2], borneOut: [2], sources: [['s1', 's2']], sourceLine: ['s1', 'T', 'P'], score: [3], places: [['l1', 'course']],
-      openLesson: ['2', 'T'], openItem: ['a1', 'T'], signSummary: [{ notSupported: 1, noSource: 2, calculationWrong: 0, missed: 1, lowestScore: 3, uncited: 1 }], signAsk: ['A Person'], signedBy: ['A Person', '1 May 2026'],
+      openLesson: ['2', 'T'], openItem: ['a1', 'T'], signSummary: [{ notSupported: 1, noSource: 2, calculationWrong: 0, missed: 1, aside: 1, lowestScore: 3, uncited: 1 }], signAsk: ['A Person'], signedBy: ['A Person', '1 May 2026'],
     }
     const texts: [string, string][] = []
     for (const [key, value] of Object.entries(QUALITY_WORDING)) {
@@ -240,7 +240,7 @@ describe('the Course Planner screen source', () => {
     for (const [key, text] of texts) {
       expect([key, /\b(RPC|SQL|JSON|uuid|CS00[0-9]|production_jobs|question_sets|Supabase|sha|fingerprint|stamp|undefined|null|NaN)\b/.test(text), text.trim() === text]).toEqual([key, false, true])
       // What stands inside a row, or names an input, is no sentence.
-      if (text.split(' ').length > 8 && !['counts', 'stateUncited', 'missedTitle', 'lessonsTitle', 'borneOut'].includes(key)) expect([key, /[.?:…]$/.test(text)]).toEqual([key, true])
+      if (text.split(' ').length > 8 && !['counts', 'stateUncited', 'missedTitle', 'asideTitle', 'lessonsTitle', 'borneOut'].includes(key)) expect([key, /[.?:…]$/.test(text)]).toEqual([key, true])
     }
   })
 
