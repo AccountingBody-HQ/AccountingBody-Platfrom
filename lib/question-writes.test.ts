@@ -1947,3 +1947,24 @@ describe('migration 0066', () => {
     expect(readFileSync(join(process.cwd(), 'migrations/README.md'), 'utf8')).toContain('| `0066_course_quality.sql` |')
   })
 })
+
+// ── A planned course goes live under its sign-off (migration 0067, release B5) ──
+describe('migration 0067', () => {
+  const sql = () => readFileSync(join(process.cwd(), 'migrations/0067_course_publish.sql'), 'utf8')
+  it('is the file that was proven: its fingerprint, its guards, and no write of a row', () => {
+    expect(createHash('sha256').update(sql()).digest('hex')).toBe('782d017d9c2ce1ec54a622b3d9a9804650f7b23285ef399dd6d6b319bb921f64')
+    expect((sql().match(/c67_stop:/g) ?? []).length).toBe(9)
+    expect((sql().match(/c67_check_failed:/g) ?? []).length).toBe(15)
+    expect((sql().match(/^SECURITY INVOKER$/gm) ?? []).length).toBe(7)
+    expect((sql().match(/^CREATE FUNCTION /gm) ?? []).length).toBe(4)
+    expect((sql().match(/^CREATE OR REPLACE FUNCTION /gm) ?? []).length).toBe(3)
+    const outside = sql().replace(/\$fn\$[\s\S]*?\$fn\$;/g, '').replace(/^--.*$/gm, '').replace(/'[^']*'/g, "''").replace(/BEFORE INSERT OR UPDATE OR DELETE/g, '')
+    expect(/\b(INSERT INTO|UPDATE|DELETE FROM)\b/.test(outside)).toBe(false)
+    expect(readFileSync(join(process.cwd(), 'migrations/README.md'), 'utf8')).toContain('| `0067_course_publish.sql` |')
+  })
+  it('a planned course is live exactly when it names its sign-off, and a course\'s sets never join the practice library', () => {
+    expect(sql()).toContain("CHECK (CASE WHEN kind IS NULL THEN published_signoff IS NULL ELSE (status IS NOT DISTINCT FROM 'published') = (published_signoff IS NOT NULL) END)")
+    expect(sql()).not.toMatch(/UPDATE public\.question_sets/)
+    expect(sql()).toContain("s.withdrawn_at IS NULL AND s.design_version = p_version AND s.state_stamp = now_state AND s.findings IS NOT NULL")
+  })
+})
