@@ -228,7 +228,9 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   const choices = note ? choicesOf(note, level, count, validAsAt) : null
   const choiceNow = choices ? JSON.stringify(choices) : ''
   /** The kept steps belong to these choices AND to this text of the note. */
-  const keptKey = `${choiceNow}|${prompt?.basis ?? ''}`
+  const nowKey = `${choiceNow}|${prompt?.basis ?? ''}`
+  // MW7: a WHOLE set made from an earlier text of the note still waits for its check: it is checked as it is (the page then says that the text moved), never paid for again.
+  const keptKey = prompt && paid.of(nowKey) === undefined ? paid.keyOf((key, steps) => key.startsWith(`${choiceNow}|`) && steps.length === prompt.steps) ?? nowKey : nowKey
   const keptSteps = paid.of(keptKey)?.length ?? 0
   const makeOpen = canMake(note)
   const state = { note, busy: busy !== null, answer, result, checked }
@@ -341,6 +343,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     setResult(null)
     setChecked(null)
     setDropped(null)
+    setOpinion(null)
     setBusy('generating')
     // Only what is missing is asked for: the steps already made from these same choices and this same text are not paid for twice.
     const got: string[] = [...(paid.of(keptKey) ?? [])]
@@ -360,7 +363,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
       }
       setProgress(null)
       setBusy('checking')
-      await runCheck(bodies.checkGenerate(choices, got, prompt.basis), { door: 'generate', parts: got })
+      await runCheck(bodies.checkGenerate(choices, got, keptKey.slice(choiceNow.length + 1)), { door: 'generate', parts: got })
     } catch {
       setMessage(got.length < prompt.steps ? WORDING.aiFailed : WORDING.checkNotMade)
     } finally {
@@ -393,12 +396,13 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   /** `made`: the opinion was made here. It is let go once it was read, or when the server refuses that very text. */
   const readNotes = async (raw: string, made = false) => {
     const res = await adminFetch(`${apiBase}/check`, jsonPost(bodies.reviewCheck(raw)))
-    if (made && (res.ok || afterFailedCheck(res, 'generate') === 'drop')) setOpinion(null)
-    if (!res.ok) {
+    // Read whole before it is let go: a reply that breaks off leaves the opinion where it is.
+    const body = res.ok ? (await res.json()) as { ok: boolean; notes?: { where: string; problem: string; suggestion: string }[]; error?: string } : null
+    if (made && (body !== null || afterFailedCheck(res, 'generate') === 'drop')) setOpinion(null)
+    if (body === null) {
       if (!res.signedOut) setReviewError(made && afterFailedCheck(res, 'generate') === 'keep' ? WORDING.opinionNotRead : await failure(res))
       return
     }
-    const body = (await res.json()) as { ok: boolean; notes?: { where: string; problem: string; suggestion: string }[]; error?: string }
     if (body.ok && body.notes) setReviewNotes(body.notes)
     else setReviewError(body.error ?? WORDING.somethingWrong)
   }
@@ -462,6 +466,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
       setAnswer('')
       setResult(null)
       setChecked(null)
+      setOpinion(null)
       void loadPlan()
       if (search) void runSearch(search.q, 0)
     } catch {
@@ -485,7 +490,9 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   const askOf = (part: string): Ask => (run, from, words) => askPart(part, run, from, words ?? partWords(part))
   const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (makeHeld) askOf('make')(run, from); else run() }
   /** ML1: a press that would throw away a result the AI made here asks first. */
-  const orAskMade = (run: () => void, from: HTMLElement) => { if (madeHere(checked)) askOf('make')(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
+  const orAskMade = (run: () => void, from: HTMLElement) => { if (opinion !== null) askOf('make')(run, from, { text: WORDING.replaceOpinion, go: WORDING.replaceMadeGo }); else if (madeHere(checked)) askOf('make')(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
+  /** MW7: an unread second opinion goes with the set it speaks of; the press that ends the set asks first. */
+  const orAskOpinion = (run: () => void, from: HTMLElement) => { if (opinion !== null) askAct(run, from, { text: WORDING.replaceOpinion, go: WORDING.replaceMadeGo }); else run() }
 
   const startFromPlan = (row: PlanRow, from: HTMLElement) => orAskMake(() => {
     setTab('make')
@@ -805,7 +812,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
               {note && (
                 <div className="flex items-center gap-3 flex-wrap">
                   <p className="text-xs text-white">{WORDING.publishTitle(note.title)}</p>
-                  <button type="button" className={BUTTON} style={C.success} disabled={stale || !canPublish(state)} onClick={() => void onPublish()}>
+                  <button type="button" className={BUTTON} style={C.success} disabled={stale || !canPublish(state)} onClick={e => orAskOpinion(() => void onPublish(), e.currentTarget)}>
                     {busy === 'publishing' ? WORDING.publishing : WORDING.publish}
                   </button>
                 </div>

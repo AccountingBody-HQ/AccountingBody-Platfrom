@@ -1,11 +1,11 @@
 // What a planned course says about itself to its visitors (release B5). Each sentence was read against the legal
-// rules: it promises no qualification, names no professional body, says how the course was made, and that it is
+// rules, and against what is done for EVERY planned course (MW6): it promises no qualification, names no professional body, says how the course was made, and that it is
 // education and not advice.
 export const PLANNED_WORDING = {
   outcomesTitle: 'What you will be able to do',
   audienceTitle: 'Who it is for',
   neededTitle: 'What you need first',
-  neededNothing: 'Nothing: it starts at the beginning.',
+  neededNothing: 'No earlier course or knowledge is asked for.',
   time: (words: string) => `About ${words}`,
   testsTitle: 'Test yourself',
   testKind: { quiz: 'Quiz', case: 'Case with questions', exercise: 'Written exercise' } as Record<string, string>,
@@ -17,8 +17,9 @@ export const PLANNED_WORDING = {
   backToLesson: 'Back to the lesson',
   toCourse: 'To the course',
   sourcesTitle: 'Sources used',
-  sourcesHelp: 'What this lesson states as fact was written from these sources and checked against them.',
+  sourcesHelp: 'This lesson cites these sources. What it says with one of them was checked against it before the course was signed off.',
+  noSources: 'This lesson cites no source: it teaches general knowledge of the subject.',
   source: (publisher: string, day: string) => `${publisher}${day ? `${publisher ? ', read' : 'Read'} on ${day}` : ''}`,
   asAt: (day: string) => `Rates, limits and dates in this lesson are as they stood on ${day}. Check the current ones before you rely on them.`,
-  made: 'Written with AI from the sources listed in each lesson, checked against them, and signed off by a person before publishing. It is education, not professional advice. Always free.',
+  made: 'Written with AI. What a lesson says with a source was checked against that source, and a person read the course and signed it off before it was published. It is education, not professional advice. Always free.',
 } as const

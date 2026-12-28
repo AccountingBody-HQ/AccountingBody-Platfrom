@@ -218,6 +218,8 @@ export interface Brief {
   earlier?: EarlierLesson[]
   /** course-lesson: the kept sources the lesson may rely on and cite, ids s1, s2, …; course-design: the research pack the course is planned with (never cited). */
   sources?: KeptSource[]
+  /** course-lesson only: a published note of our own that this lesson is adapted from. It is no source: it is never cited, and what it states of a rule needs a source of its own. */
+  ownNote?: { title: string; text: string }
   /** course-design only: who the course is for and what it is for, in the words of the person who asked for it. */
   courseBrief?: { audience: string; aim: string }
   /** course-assessment only (B3b), and always with it: the item of the approved design, and the kept lessons it is set on. */

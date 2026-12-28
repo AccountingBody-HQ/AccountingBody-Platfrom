@@ -44,6 +44,8 @@ export interface LessonMaking {
   date: string | null
   /** The kept sources' ids in the order of their marks: sources[0] is s1. */
   sources: string[]
+  /** The content ID of the note of our own that the lesson is adapted from, when there is one. */
+  note?: string
   requests: number
   /** ML1: how many of `requests` were never answered. A record written before ML1 has no such field: none. */
   failed?: number
@@ -68,8 +70,8 @@ export function said(problems: readonly string[]): string[] {
   return problems.slice(0, LESSON_MAKING_LIMITS.problems).map(p => p.replace(/\s+/g, ' ').trim().slice(0, LESSON_MAKING_LIMITS.problemChars)).filter(Boolean)
 }
 
-export function newLessonMaking(key: string, version: number, brief: string, date: string | null, sources: readonly string[]): LessonMaking {
-  return { kind: 'lesson', key, version, brief, date, sources: [...sources], requests: 0, inputTokens: 0, outputTokens: 0, tries: 0, cut: 0, outside: 0, problems: [] }
+export function newLessonMaking(key: string, version: number, brief: string, date: string | null, sources: readonly string[], note: string | null = null): LessonMaking {
+  return { kind: 'lesson', key, version, brief, date, sources: [...sources], ...(note ? { note } : {}), requests: 0, inputTokens: 0, outputTokens: 0, tries: 0, cut: 0, outside: 0, problems: [] }
 }
 
 /** The making a job record keeps (its "steps" hold exactly one), or null when the record is not one. Never throws. */
@@ -81,6 +83,7 @@ export function readLessonMaking(steps: unknown): LessonMaking | null {
   if (!Array.isArray(m.sources) || !m.sources.every(s => typeof s === 'string')) return null
   if (!count(m.requests) || !count(m.inputTokens) || !count(m.outputTokens) || !count(m.tries) || !count(m.cut) || !count(m.outside)) return null
   if (!Array.isArray(m.problems) || !m.problems.every(p => typeof p === 'string')) return null
+  if (m.note !== undefined && (typeof m.note !== 'string' || !/^AB-ART-[0-9]{1,10}$/.test(m.note))) return null
   if (m.failed !== undefined && !count(m.failed)) return null
   if (m.pasted !== undefined && typeof m.pasted !== 'boolean') return null
   if (m.unpaid !== undefined && !count(m.unpaid)) return null

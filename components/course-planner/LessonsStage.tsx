@@ -31,6 +31,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
   const [outside, setOutside] = useState<{ job: string; prompt: string; answer: string } | null>(null)
   const [copied, setCopied] = useState<null | 'yes' | 'no'>(null)
   const [reading, setReading] = useState<LessonText | null>(null)
+  const [noteId, setNote] = useState('')
   const pause = useRef(false)
 
   const fail = (text: string) => setMessage({ tone: 'danger', text })
@@ -58,7 +59,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
   }, [send, courseId])
 
   useEffect(() => {
-    setView(null); setMessage(null); setProblems([]); setWarnings([]); setOutside(null); setReading(null)
+    setView(null); setMessage(null); setProblems([]); setWarnings([]); setOutside(null); setReading(null); setNote('')
     if (!approved) return
     setBusy('loading')
     void load().then(() => setBusy(null))
@@ -79,19 +80,21 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
     setMessage(null); setProblems([]); setWarnings([]); setOutside(null)
     setBusy('writing')
     pause.current = false
-    let redo = again
+    let redo = again, note = noteId
     for (;;) {
       const now = await load()
-      if (!now) break
+      if (!now) { fail(PW.nothingStarted); break }
       let job = redo ? null : now.making?.job ?? null
       let key = redo ? null : now.making?.key ?? null
       if (!job) {
         const target = redo ? lastWritten(now) : nextLesson(now)
         if (!target) { setMessage({ tone: 'success', text: W.allWritten }); break }
-        const started = await send(request('POST', lessonBodies.start(courseId, target.key, redo)))
+        const started = await send(request('POST', lessonBodies.start(courseId, target.key, redo, redo ? '' : note)))
         const id = started && started.ok && typeof (started.body as { job?: unknown }).job === 'string' ? (started.body as { job: string }).job : null
         if (!id) { if (started) fail(lessonErrorOf(started.body)); break }
         job = id; key = target.key
+        // The note counts for one lesson; the ones after it are written without it.
+        if (!redo) { note = ''; setNote('') }
       }
       redo = false
       const at = now.lessons.findIndex(l => l.key === key)
@@ -136,9 +139,10 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
     let job = view.making?.job ?? null
     if (!job) {
       const target = nextLesson(view)
-      const started = target ? await send(request('POST', lessonBodies.start(courseId, target.key))) : null
+      const started = target ? await send(request('POST', lessonBodies.start(courseId, target.key, false, noteId))) : null
       job = started && started.ok && typeof (started.body as { job?: unknown }).job === 'string' ? (started.body as { job: string }).job : null
-      if (!job && started) fail(lessonErrorOf(started.body))
+      if (job) setNote('')
+      else if (started) fail(lessonErrorOf(started.body))
     }
     if (job) {
       const got = await send(request('POST', lessonBodies.prompt(courseId, job)))
@@ -214,7 +218,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
   const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
   const makingTitle = making && view ? view.lessons.find(l => l.key === making.key)?.title ?? '' : ''
 
-  const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => { setBusy('loading'); void load().then(() => setBusy(null)) }}>{PW.loadAgain}</button>
+  const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null && busy !== 'loading'} onClick={() => { if (busy !== null) return; setBusy('loading'); void load().then(found => { setBusy(null); if (found) document.getElementById('cl-status')?.focus() }) }}>{PW.loadAgain}</button>
 
   return (
     <div className={CARD} style={C.card}>
@@ -234,7 +238,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
           {view.undated && <p className="text-xs mb-3" style={C.warning}>{W.noDatedSourceNote}</p>}
           {view.date !== '' && (making || next) && <p className="text-xs mb-3" style={C.muted}>{W.taxDate(view.date, making !== null)}</p>}
           {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
-          {unread && busy === null && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
+          {unread && (busy === null || busy === 'loading') && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
           <div aria-live="polite" id="cl-status" tabIndex={-1}>
             {message && (
               <p className="rounded-xl p-3 mb-3 text-xs flex items-start gap-2" style={message.tone === 'success' ? C.success : C.danger}>
@@ -245,7 +249,16 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
             {busy === 'writing' && progress && <p className="text-xs mb-3 text-white">{W.working(progress.n, progress.total, progress.title)}</p>}
           </div>
           {making && busy !== 'writing' && <p className="text-xs mb-3" style={C.warning}>{W.lessonWaiting(makingTitle)}</p>}
+          {making && making.note !== '' && <p className="text-xs mb-3" style={C.muted}>{W.noteUsed(making.note)}</p>}
           {making && making.waits && making.why !== '' && message?.text !== making.why && busy !== 'writing' && <p className="text-xs mb-3" style={C.warning}>{making.why}</p>}
+
+          {!making && next && busy !== 'writing' && (
+            <div className="mb-4">
+              <label htmlFor="cl-note" className={`${HEADING} block mb-1`}>{W.noteTitle}</label>
+              <p id="cl-note-help" className="text-xs mb-2" style={C.muted}>{W.noteHelp(view.estimates.note)}</p>
+              <input id="cl-note" aria-label={W.noteLabel} aria-describedby="cl-note-help" className={`${FIELD} max-w-xs`} style={C.input} maxLength={20} value={noteId} disabled={off} onChange={e => setNote(e.target.value)} />
+            </div>
+          )}
 
           <div className="flex items-center gap-2 flex-wrap">
             {making && (
@@ -358,7 +371,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
       )}
       {approved && !view && busy === null && (
         <>
-          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread}</p>}
+          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread === PW.notReadAgain ? PW.notReadFirst : unread}</p>}
           {again}
         </>
       )}

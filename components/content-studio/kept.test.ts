@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
-import { withKept, withoutKept } from './kept'
+import { withKept, withoutKept, keptKeyOf } from './kept'
 
 const read = (file: string) => readFileSync(join(process.cwd(), 'components/content-studio', file), 'utf8')
 /** Both stand in the text, the first before the second. */
@@ -36,5 +36,13 @@ describe('what was paid for and is not checked yet', () => {
     }
     // An upgrade belongs to one version of its note.
     expect(read('UpgradeMaker.tsx')).toContain("const keptKey = `${choiceNow}|${prompt?.version ?? ''}`")
+  })
+})
+
+describe('MW7: a kept answer found by what it is', () => {
+  it('gives the key of the first one that fits, or none', () => {
+    const all = { 'a|1': ['x'], 'a|2': ['x', 'y'], 'b|1': ['x', 'y'] }
+    expect(keptKeyOf(all, (key, v) => key.startsWith('a|') && v.length === 2)).toBe('a|2')
+    expect(keptKeyOf(all, () => false)).toBeUndefined()
   })
 })

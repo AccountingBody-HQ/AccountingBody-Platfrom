@@ -223,7 +223,7 @@ describe('the screen itself', () => {
     expect(STAGE).toContain('{message?.at === PUBLISH && said(message)}')
     expect(STAGE).toContain('forget([PLACE, PUBLISH])')
     expect(W.publishHelp).toContain('the name of that person is not shown')
-    expect(W.publishHelp).toContain('written with AI, checked against its sources and signed off by a person')
+    expect(W.publishHelp).toContain('that it was written with AI, that what its lessons say with a source was checked against that source, and that a person signed it off')
   })
 
   it('a pasted answer is never lost without a question, in any of the three stages', () => {

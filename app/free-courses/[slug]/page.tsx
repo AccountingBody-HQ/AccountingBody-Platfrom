@@ -215,7 +215,9 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
               </div>
               <div>
                 <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-0.5">Developed by</p>
-                <p className="font-display text-navy-950 text-lg">{`${name} Editorial Team`}</p>
+                {planned
+                  ? <p className="font-display text-navy-950 text-lg">{name}</p>
+                  : <p className="font-display text-navy-950 text-lg">{`${name} Editorial Team`}</p>}
                 {planned
                   ? <p className="text-sm text-slate-600 mt-0.5">{PLANNED_WORDING.made}</p>
                   : <p className="text-sm text-slate-500 mt-0.5">Written and reviewed by qualified accountants. Always free.</p>}

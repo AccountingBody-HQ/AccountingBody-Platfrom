@@ -119,7 +119,7 @@ export function needsDate(choices: PlanChoices, subjects: readonly Subject[]): b
  * the approved design; the terms the earlier lessons introduce; what the earlier lessons said, as written; the kept
  * sources with their marks; and, for a tax course, the date its figures are stated as at (the newest "read on" date of the sources: `taxDateOf`).
  */
-export function lessonBriefOf(choices: PlanChoices, subjects: readonly Subject[], design: ApprovedDesign, key: string, earlier: readonly EarlierLesson[], sources: readonly KeptSource[], validAsAt: string | null): Made<{ brief: Brief }> {
+export function lessonBriefOf(choices: PlanChoices, subjects: readonly Subject[], design: ApprovedDesign, key: string, earlier: readonly EarlierLesson[], sources: readonly KeptSource[], validAsAt: string | null, ownNote: { title: string; text: string } | null = null): Made<{ brief: Brief }> {
   const n = lessonNumber(design, key)
   const known = (SUBJECT_KEYS as readonly string[]).includes(choices.subject)
   if (n === 0 || (!known && !isAddedSubject(choices.subject, subjects))) return { ok: false }
@@ -152,6 +152,7 @@ export function lessonBriefOf(choices: PlanChoices, subjects: readonly Subject[]
     earlier: earlier.map(e => ({ lesson: e.lesson, title: e.title, summary: e.summary })),
     ...(sources.length ? { sources: sources.map(s => ({ id: s.id, title: s.title, publisher: s.publisher, readOn: s.readOn, passage: s.passage })) } : {}),
     ...(validAsAt ? { validAsAt } : {}),
+    ...(ownNote ? { ownNote } : {}),
   }
   const checked = validateBrief(brief)
   return checked.brief ? { ok: true, brief: checked.brief } : { ok: false }

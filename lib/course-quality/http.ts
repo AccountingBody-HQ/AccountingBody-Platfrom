@@ -236,15 +236,16 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
 }
 
 /** What the list says of a kept check: how many sentences of each kind, how many cited ones it left out (`missed`) or set aside as no fact or a calculation only (`aside`), and how many sentences there are to look at (each once; those set aside too, when they are more than those judged); or the lowest score. */
-function factsOf(check: CheckKind, result: Row): Row {
+export function factsOf(check: CheckKind, result: Row): Row {
   if (check === 'academic') return { lowest: num(result.lowest) }
   const n = isRecord(result.counts) ? result.counts : {}
   const missed = Array.isArray(result.missed) ? result.missed.length : 0
   const aside = Array.isArray(result.aside) ? result.aside.length : 0
-  const look = new Set((Array.isArray(result.statements) ? result.statements : []).filter(isRecord).filter(s => ['not-supported', 'no-source', 'calculation-wrong'].includes(str(s.verdict))).map(s => str(s.at)))
-  // Set aside more often than judged: whether that is right is for a person to see.
-  const mostAside = aside > num(n.supported) + num(n['not-supported']) ? aside : 0
-  return { counts: { supported: num(n.supported), notSupported: num(n['not-supported']), noSource: num(n['no-source']), calculationWrong: num(n['calculation-wrong']), missed, aside, look: look.size + missed + mostAside } }
+  const said = (Array.isArray(result.statements) ? result.statements : []).filter(isRecord), places = (list: unknown): string[] => (Array.isArray(list) ? list.filter(isRecord).map(t => str(t.at)) : [])
+  // Set aside more often than judged, among the sentences that carry a mark: whether that is right is for a person to see.
+  const judged = new Set(said.filter(s => Array.isArray(s.cites) && s.cites.length > 0 && ['supported', 'not-supported'].includes(str(s.verdict))).map(s => str(s.at)))
+  const look = new Set([...said.filter(s => ['not-supported', 'no-source', 'calculation-wrong'].includes(str(s.verdict))).map(s => str(s.at)), ...places(result.missed), ...(aside > judged.size ? places(result.aside) : [])])
+  return { counts: { supported: num(n.supported), notSupported: num(n['not-supported']), noSource: num(n['no-source']), calculationWrong: num(n['calculation-wrong']), missed, aside, look: look.size } }
 }
 
 async function signoffOf(courseId: string, whole: string): Promise<Row | null> {

@@ -17,6 +17,7 @@ export function PlannedLessonBody({ content, facts }: { content: string; facts: 
         <HtmlRenderer html={plannedLessonHtml(content, facts.sources)} stripLeadingH1 className={MARK} />
         {day && <p className="text-sm text-slate-600 leading-relaxed mt-8 pt-5 border-t border-slate-200">{W.asAt(day)}</p>}
       </div>
+      {facts.sources.length === 0 && <p className="text-sm text-slate-600 mt-4 px-5 sm:px-8">{W.noSources}</p>}
       {facts.sources.length > 0 && (
         <section aria-labelledby="sources-used" className="bg-white rounded-2xl px-5 py-6 sm:px-8 mt-4" style={{ boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
           <h2 id="sources-used" className="font-display text-navy-950 text-lg mb-1">{W.sourcesTitle}</h2>
