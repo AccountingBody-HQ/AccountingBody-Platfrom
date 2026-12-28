@@ -51,6 +51,7 @@ vi.mock('@/lib/supabase-server', () => {
   }
   return { getServerSupabase: () => ({ from }) }
 })
+vi.mock('./feeds', () => ({ readLeads: async () => ({ leads: [{ title: 'A title' }], silent: [] }) }))
 import { briefOf, factsOf, handleNewsDesk, headText } from './http'
 import { DESK_WORDING as W } from './wording'
 
@@ -59,13 +60,21 @@ const F = NEWS_BRIEF_FIXTURE
 const ITEM = { kind: 'news-brief', event: F.news!.event, day: F.news!.happenedOn, audience: F.news!.audience, subject: 'financial-accounting', readOn: '', sources: F.sources!.map((s, i) => ({ kind: F.news!.kinds[i], title: s.title, publisher: s.publisher, address: `https://example.org/${i}`, passage: s.passage })) }
 const compiled = (): CompiledPrompt => { const c = compilePrompt(briefOf(ITEM).brief); if (!isCompiled(c)) throw new Error('not compiled'); return c }
 const ANSWER = () => JSON.stringify(newsOutput(compiled()))
-const send = async (body: Row | null, query = '') => { const r = await handleNewsDesk(body ? new NextRequest('https://x.test/n', { method: 'POST', body: JSON.stringify(body) }) : new NextRequest(`https://x.test/n${query}`)); return { status: r.status, json: (await r.json()) as Row } }
+/** A check's answer in these tests names its prompt as "@": before it is sent, the prompt is asked for and its id put there, as a person who copies the whole prompt gets it. */
+const PROMPT_OF: Record<string, string> = { 'facts-save': 'facts-prompt', 'proposed-check': 'proposed-prompt', correct: 'proposed-prompt' }
+const promptId = (text: unknown): string => /"prompt": "([^"]+)"/.exec(String(text))?.[1] ?? ''
+const send = async (given: Row | null, query = '') => {
+  let body = given && String(given.action) in PROMPT_OF ? { of: '', ...given, door: given.door ?? 'copy' } : given
+  if (body && String(body.answer ?? '').includes('"prompt":"@"')) { const id = promptId((await post({ action: PROMPT_OF[String(body.action)], id: body.id, mark: body.mark, ...('texts' in body ? { title: body.title, summary: body.summary, texts: body.texts } : {}) })).json.prompt); body = { ...body, answer: String(body.answer).replace('"@"', `"${id || 'none'}"`) } }
+  return post(body, query)
+}
+const post = async (body: Row | null, query = '') => { const r = await handleNewsDesk(body ? new NextRequest('https://x.test/n', { method: 'POST', body: JSON.stringify(body) }) : new NextRequest(`https://x.test/n${query}`)); return { status: r.status, json: (await r.json()) as Row } }
 const item = async (id: string) => (await send(null, `?id=${id}`)).json.item as Row
 async function draft(): Promise<string> { const r = await send({ action: 'save', item: ITEM, answer: ANSWER(), door: 'copy' }); expect(r).toMatchObject({ status: 201 }); return r.json.id as string }
 /** A check that bears out every cited sentence, but those named. */
 const check = (row: Row, bad: string[] = []) => {
   const sections = [{ id: 'head', title: 'Title and summary', text: headText(row.title as string, row.summary as string, row.sections) }, ...(row.sections as { id: string; blocks: { text: string }[] }[]).filter(s => s.id !== 'sources-used').map(s => ({ id: s.id, title: s.id, text: s.blocks.map(b => b.text).join('\n') }))]
-  return JSON.stringify({ statements: sentencesOf(sections).filter(t => t.cites.length > 0).map(t => ({ at: t.at, verdict: bad.includes(t.at) ? 'not-supported' : 'supported', sources: t.cites, note: bad.includes(t.at) ? 'The passage gives another figure.' : '' })), not_facts: [] })
+  return JSON.stringify({ statements: sentencesOf(sections).filter(t => t.cites.length > 0).map(t => ({ at: t.at, verdict: bad.includes(t.at) ? 'not-supported' : 'supported', sources: t.cites, note: bad.includes(t.at) ? 'The passage gives another figure.' : '' })), not_facts: [], prompt: '@' })
 }
 async function checkedDraft(): Promise<string> { const id = await draft(), i = await item(id); expect(await send({ action: 'facts-save', id, mark: i.mark, answer: check(D.rows[0]), door: 'copy' })).toMatchObject({ status: 200 }); return id }
 /** What a press on "Publish" sends: the item and the check that the screen shows. */
@@ -111,14 +120,14 @@ describe('the facts', () => {
   it('the check reads the item without its list of sources, by the checking model, and is kept for this text', async () => {
     const id = await draft(), i = await item(id)
     expect([i.facts, i.factsFresh, String(i.factsCost).startsWith('$')]).toEqual([null, false, true])
-    const p = await send({ action: 'facts-prompt', id, mark: i.mark }); expect(p.json.prompt).toContain('t1:'); expect(p.json.prompt).not.toContain('The correction, its cause')
+    const p = await send({ action: 'facts-prompt', id, mark: i.mark }); expect(p.json.prompt).toContain('t1:'); expect(p.json.prompt).toContain('Add one more field to the JSON object: "prompt": "'); expect(p.json.prompt).not.toContain('The correction, its cause')
     D.answer = { ok: true, text: check(D.rows[0]), stopReason: 'end_turn' }; const raw = (await send({ action: 'facts-generate', id, mark: i.mark })).json.raw
     expect((D.ai[0] as unknown[])[2]).toBe('claude-opus-5-6'); expect(D.rows[0].facts_check).toBeNull()
     await send({ action: 'facts-save', id, mark: i.mark, answer: raw, door: 'generate' }); const after = await item(id)
     expect([after.factsFresh, (after.facts as { bad: Row[] }).bad]).toEqual([true, []])
   })
   it('an answer that cannot be read keeps nothing and says why', async () => {
-    const id = await draft(), i = await item(id), r = await send({ action: 'facts-save', id, mark: i.mark, answer: '{"statements": []}', door: 'copy' })
+    const id = await draft(), i = await item(id), r = await send({ action: 'facts-save', id, mark: i.mark, answer: '{"statements": [], "prompt":"@"}', door: 'copy' })
     expect([r.status, r.json.error, (r.json.problems as string[]).length > 0, D.rows[0].facts_check]).toEqual([409, W.factsRefused, true, null])
   })
   it('what the check found is sorted: to be mended, and to be looked at', () => {
@@ -148,7 +157,7 @@ describe('sign, publish and after', () => {
   it('a published item is corrected with a check of the new words, a reason and a name, all in one write; the correction stands with today\'s date', async () => {
     const id = await published(), i = await item(id), good = check(D.rows[0]), send1 = (also: Row, more: Row = NEW_TITLE) => send(propose(i, more, 'correct', { answer: good, door: 'copy', reason: WHY, name: 'A Person', ...also }))
     expect((await send(edited(i, NEW_TITLE))).json.error).toBe(W.refusedByRule)
-    for (const [also, error] of [[{ reason: 'short' }, W.needsReason], [{ name: '' }, W.needsName], [{ answer: ' ' }, W.pasteFirst], [{ answer: '{"statements": []}' }, W.factsRefused], [{ answer: check(D.rows[0], ['t1']) }, W.needsMending]] as const) expect([error, (await send1(also)).json.error]).toEqual([error, error])
+    for (const [also, error] of [[{ reason: 'short' }, W.needsReason], [{ name: '' }, W.needsName], [{ answer: ' ' }, W.pasteFirst], [{ answer: '{"statements": [], "prompt":"@"}' }, W.factsRefused], [{ answer: check(D.rows[0], ['t1']) }, W.needsMending]] as const) expect([error, (await send1(also)).json.error]).toEqual([error, error])
     expect((await send1({}, {})).json.error).toBe(W.nothingNew); expect((await send1({}, { title: 'Harrow Lane Stores misled the market' })).json.error).toBe(W.refused)
     // Not one of these refusals reached the database: the insert, the check and the publishing are the only writes so far.
     expect([D.rows[0].corrections, D.tags, D.writes.length]).toEqual([[], ['news'], 3])
@@ -158,7 +167,7 @@ describe('sign, publish and after', () => {
   it('the check of proposed words reads the new words, keeps nothing, and is not asked for of a draft', async () => {
     const id = await published(), i = await item(id), texts = (i.texts as Row[]).map((t, n) => ({ at: t.at, text: n === 1 ? String(t.text).replace('are due on', 'are expected on') : t.text })), before = JSON.stringify(D.rows)
     const p = await send(propose(i, { texts }, 'proposed-prompt')); expect(p.status).toBe(200); expect(p.json.prompt).toContain('are expected on 14 April 2027'); expect(p.json.prompt).not.toContain('are due on 14 April 2027')
-    D.answer = { ok: true, text: 'RAW', stopReason: 'end_turn' }; expect((await send(propose(i, { texts }, 'proposed-generate'))).json).toEqual({ raw: 'RAW' }); expect((D.ai[0] as unknown[])[2]).toBe('claude-opus-5-6')
+    D.answer = { ok: true, text: 'RAW', stopReason: 'end_turn' }; expect((await send(propose(i, { texts }, 'proposed-generate'))).json).toEqual({ raw: 'RAW', of: promptId(p.json.prompt) }); expect((D.ai[0] as unknown[])[2]).toBe('claude-opus-5-6')
     const shown = await send(propose(i, { texts }, 'proposed-check', { answer: check(D.rows[0], ['t2']) })); expect((shown.json.facts as { bad: Row[] }).bad).toHaveLength(1); expect(JSON.stringify(D.rows)).toBe(before)
     D.rows = []; const second = await draft(); expect((await send(propose(await item(second), NEW_TITLE, 'proposed-prompt'))).json.error).toBe(W.refusedByRule)
   })
@@ -218,6 +227,28 @@ describe('the mends of the first reading (ND2)', () => {
     const f = factsOf({ statements: [s(['s2'], ['s1']), s(['s1'], ['s1', 's2']), s(['s1'], [])], missed: [], aside: [], unlisted: 4 })!
     expect([f.yes, f.look.map(l => l.why), f.unread]).toEqual([3, ['elsewhere'], 4])
   })
+  it('a title that the press alone bears out is shown to the person who signs', async () => {
+    const id = await draft(), i = await item(id), a = JSON.parse(check(D.rows[0])) as { statements: Row[] }; const look = async () => ((await item(id)).facts as { look: Row[] }).look
+    await send({ action: 'facts-save', id, mark: i.mark, answer: JSON.stringify(a), door: 'copy' }); expect(await look()).toEqual([])
+    a.statements[0].sources = ['s2']; await send({ action: 'facts-save', id, mark: i.mark, answer: JSON.stringify(a), door: 'copy' }); expect(await look()).toEqual([{ text: i.title, why: 'press', note: '' }])
+  })
+  it('a check belongs to the words it was asked about: another one, or one that names none, is refused, and nothing is kept', async () => {
+    const id = await draft(), i = await item(id), good = check(D.rows[0]), save = (answer: string, more: Row = {}) => send({ action: 'facts-save', id, mark: i.mark, answer, door: 'copy', ...more })
+    expect(await save(good.replace('"@"', '"another"'))).toMatchObject({ status: 409, json: { error: W.checkOfOther } }); expect(await save(good.replace(',"prompt":"@"', ''))).toMatchObject({ status: 409, json: { error: W.checkOfNothing } }); expect(D.rows[0].facts_check).toBeNull()
+    // A paid answer may leave the field out: the page keeps beside it which prompt it was asked with; a pasted one cannot borrow that.
+    const own = promptId((await send({ action: 'facts-prompt', id, mark: i.mark })).json.prompt), bare = good.replace(',"prompt":"@"', '')
+    expect(await save(bare, { of: own })).toMatchObject({ status: 409 }); expect(await save(bare, { door: 'generate', of: 'another' })).toMatchObject({ status: 409, json: { error: W.checkOfOther } }); expect(await save(bare, { door: 'generate', of: own })).toMatchObject({ status: 200 })
+  })
+  it('the check of one proposed figure does not pass for another: the correction is refused', async () => {
+    const id = await published(), i = await item(id), words = (to: string) => (i.texts as Row[]).map(t => ({ at: t.at, text: String(t.text).replace('14 April 2027', to) }))
+    const seen = await send(propose(i, { texts: words('15 April 2027') }, 'proposed-prompt')), answer = check(D.rows[0]).replace('"@"', JSON.stringify(promptId(seen.json.prompt)))
+    const correct = (to: string) => send(propose(i, { texts: words(to) }, 'correct', { answer, door: 'copy', reason: WHY, name: 'A Person' }))
+    expect(await correct('16 April 2027')).toMatchObject({ status: 409, json: { error: W.checkOfOther } }); expect(D.rows[0].corrections).toEqual([]); expect(await correct('15 April 2027')).toMatchObject({ status: 200 })
+  })
+  it('nobody signs an item anew while its own check says that something is wrong', async () => {
+    const id = await published(), i = await item(id); await send({ action: 'facts-save', id, mark: i.mark, answer: check(D.rows[0], ['t2']), door: 'copy' })
+    expect((await send({ action: 'declare', id, mark: i.mark, interest: 'The company holds shares.', reason: 'An interest was not declared.', name: 'B Person' })).json.error).toBe(W.needsMending); expect(D.rows[0].interest).toBe('none')
+  })
   it('an item whose brief no rule reads any more is opened, withdrawn or deleted; nothing else, and no error page', async () => {
     const id = await published(), other = structuredClone(D.rows[0]); (D.rows[0].brief as { brief: Row }).brief.contentType = 'gone'
     const i = await item(id); expect([i.stale, i.title, i.factsCost]).toEqual([true, other.title, '']); expect(String(i.html)).toContain('What happened')
@@ -262,8 +293,13 @@ describe('the mends of the first reading (ND2)', () => {
     const j = await item(id); expect(await send(edited(j, { texts: (j.texts as Row[]).map(x => ({ at: x.at, text: ['Profit before tax', 'Another entry [s1].'].includes(x.text as string) ? '' : x.text })) }))).toMatchObject({ status: 200 }); expect((D.rows[0].sections as { blocks: Row[] }[])[0].blocks).toHaveLength(2)
     ;(D.rows[0].sections as { blocks: Row[] }[])[0].blocks.push({ type: 'definition', term: 'Cut-off', text: 'The day a period ends for the count [s1].' }); const d = await item(id)
     expect(await send(edited(d, { texts: (d.texts as Row[]).map(x => ({ at: x.at, text: x.text === 'Cut-off' ? 'Cut-off day' : x.text })) }))).toMatchObject({ status: 200 }); expect((D.rows[0].sections as { blocks: Row[] }[])[0].blocks[2]).toMatchObject({ term: 'Cut-off day', text: 'The day a period ends for the count [s1].' })
+    // A heading left with nothing under it goes; one that had nothing under it before is left alone. A row emptied whole goes.
+    ;(D.rows[0].sections as { blocks: Row[] }[])[0].blocks.splice(2, 1, { type: 'heading', level: 3, text: 'Dates' }, { type: 'paragraph', text: 'The office was open [s1].' }, { type: 'heading', level: 3, text: 'Amounts' }, { type: 'table', caption: 'Profit', columns: ['Item', 'Amount [s1]'], rows: [['Before', '£18.6 million'], ['After', '£14.4 million'], ['Third', '£4.2 million']] }, { type: 'heading', level: 3, text: 'Last' }); const h = await item(id)
+    expect(await send(edited(h, { texts: (h.texts as Row[]).map(x => ({ at: x.at, text: ['The office was open [s1].', 'Third', '£4.2 million'].includes(x.text as string) ? '' : x.text })) }))).toMatchObject({ status: 200 })
+    const left = (D.rows[0].sections as { blocks: Row[] }[])[0].blocks; expect(left.map(b => b.type)).toEqual(['paragraph', 'paragraph', 'heading', 'table', 'heading']) ; expect((left[3].rows as unknown[]).length).toBe(2)
     const k = await item(id); expect(await send(edited(k, { texts: (k.texts as Row[]).map(x => ({ at: x.at, text: String(x.at).startsWith('what-happened') ? '' : x.text })) }))).toMatchObject({ status: 409, json: { error: W.refused } })
   })
+  it('the desk is given what the official sources published, and asks the database for nothing', async () => { D.fail = '57014'; expect(await send(null, '?leads=1')).toEqual({ status: 200, json: { leads: [{ title: 'A title' }], silent: [] } }) })
   it('a change that is kept but not yet shown says so', async () => {
     const id = await checkedDraft(); D.failTag = true; expect((await send(await sign(id))).json).toEqual({ success: true, late: W.late }); expect((D.reports[0] as unknown[])[0]).toBe('admin news cache refresh failed')
   })

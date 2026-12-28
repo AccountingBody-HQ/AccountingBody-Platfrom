@@ -9,7 +9,7 @@ vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: vi.fn() }))
 vi.mock('@/lib/news-public', async o => ({ ...(await o<typeof import('@/lib/news-public')>()), readNews: async () => (N.wait ? new Promise(() => {}) : { list: N.list, ok: N.ok }) }))
 import LatestFront from '@/components/home/LatestFront'
 import type { FeaturedArticle } from '@/lib/featured-articles'
-import { NEWS_FOUND_MOST, NEWS_WAIT_MS, findNews, withNews } from './news-beside'
+import { NEWS_FOUND_MOST, NEWS_WAIT_MS, findNews, newsInTime, withNews } from './news-beside'
 import type { NewsEntry } from './news-public'
 
 const NOW = new Date('2026-12-12T22:30:00Z')
@@ -26,7 +26,7 @@ describe('news in the site search', () => {
   })
   it('finds nothing, and says so in time, when the list does not come or could not be read', async () => {
     N.ok = false; expect(await findNews(['stock'])).toEqual([])
-    vi.useFakeTimers(); N.wait = true; const found = findNews(['stock']); await vi.advanceTimersByTimeAsync(NEWS_WAIT_MS); expect(await found).toEqual([])
+    vi.useFakeTimers(); N.wait = true; const found = findNews(['stock']), home = newsInTime(); await vi.advanceTimersByTimeAsync(NEWS_WAIT_MS); expect([await found, await home]).toEqual([[], []])
   })
   it('the search asks for it on Accounting Body only, and the page gives it its address, its name and a pill of its own', () => {
     const route = readFileSync('app/api/search/route.ts', 'utf8'), page = readFileSync('app/search/SearchClient.tsx', 'utf8')
@@ -47,8 +47,8 @@ describe('news on the home page', () => {
   })
   it('each item leads to its own address and says what it is; the links under it lead to the News pages', () => {
     const f = withNews(FRONT, [news(1), news(2, { kind: 'analysis' })], NOW), html = renderToStaticMarkup(<LatestFront {...f} isEthioTax={false} now={NOW} />)
-    expect(html).toContain('href="/news/item-1"'); expect(html).toContain('href="/news/item-2"'); expect(html).toContain('>Analysis<'); expect(html).toContain('All news and analysis'); expect(html.split('href="/news"')).toHaveLength(3); expect(html).not.toContain('href="/articles"'); expect(html).toContain('/study/financial-accounting/note-0')
+    expect(html).toContain('href="/news/item-1"'); expect(html).toContain('href="/news/item-2"'); expect(html).toContain('>Analysis<'); expect(html).toContain('All news and analysis'); expect(html.split('href="/news"')).toHaveLength(2); expect(html.split('href="/articles"')).toHaveLength(2); expect(html).toContain('All study notes'); expect(html).toContain('/study/financial-accounting/note-0')
     const before = renderToStaticMarkup(<LatestFront {...withNews(FRONT, [], NOW)} isEthioTax={false} now={NOW} />); expect(before).toContain('New study notes'); expect(before.split('href="/articles"')).toHaveLength(3); expect(before).not.toContain('/news')
   })
-  it('the home page asks for it on Accounting Body only', () => { expect(readFileSync('app/page.tsx', 'utf8')).toContain("isEthioTax ? { ...articlesFront, newsPages: false } : withNews(articlesFront, (await readNews('ab')).list, now)") })
+  it('the home page asks for it on Accounting Body only', () => { expect(readFileSync('app/page.tsx', 'utf8')).toContain("isEthioTax ? { ...articlesFront, newsPages: false } : withNews(articlesFront, await newsInTime(), now)") })
 })

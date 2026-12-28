@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { compilePrompt, isCompiled } from './compiler'
 import { NEWS_BRIEF_FIXTURE, newsOutput } from './fixtures/news'
 import { runGate } from './gate'
+import { newsDay } from './news-gate'
 import type { Brief, CompiledPrompt, NewsOutput, ParagraphBlock } from './types'
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
@@ -107,7 +108,7 @@ describe('after the first reading of the desk (ND2)', () => {
     none('news.advice')('The inventory was overvalued by £4.2 million [s1].'); none('news.advice')('Shareholders should receive the payment on 14 April 2027 [s1].')
     expect(of('news.advice', 'The company must sell its shares in the subsidiary by 14 April 2027 [s1].')).toBe('warning')
   })
-  it.each(['The shares are undervalued by 20%.', 'The group is overvalued.', 'Shares in the property group are undervalued.', 'Shareholders should be wary.', 'Investors must sell their shares.', 'The company must sell its stake, and you should sell your shares.', 'The share price has further to rise.', 'Anyone who sells now will regret it.', 'The dividend alone makes this a share to own.'])('is still, or is now, advice: %s', s => { expect(of('news.advice', s)).toBe('error') })
+  it.each(['The shares are undervalued by 20%.', 'The group is overvalued.', 'Shares in the property group are undervalued.', 'With such assets the shares are undervalued.', 'Shareholders should be wary.', 'Investors must sell their shares.', 'The company must sell its stake, and you should sell your shares.', 'The share price has further to rise.', 'Anyone who sells now will regret it.', 'The dividend alone makes this a share to own.'])('is still, or is now, advice: %s', s => { expect(of('news.advice', s)).toBe('error') })
   it('a new penalty for an offence accuses nobody, in the title too; a penalty that was paid does', () => {
     expect(after(o => { o.title = 'HMRC sets out new penalties for tax fraud' }).some(x => x.startsWith('error news.fairness'))).toBe(false)
     expect(after(o => { o.title = 'The group paid penalties for tax fraud' }).some(x => x.startsWith('error news.fairness'))).toBe(true)
@@ -157,7 +158,31 @@ describe('after the first reading of the desk (ND2)', () => {
     const c = compiled(b => { b.sources!.push({ id: 's3', title: 'Note', publisher: 'The Exchange', readOn: '2026-12-04', passage: 'It would be wrong to say that the accounts are complete at this point. The loss was a surprise to all of us. The recovery was expected by nobody else.' }); b.news!.kinds.push('official') })
     const cite = (text: string) => after(o => { para(o, 1).text += ` ${text}`; o.news.sourcesCited.push('s3'); o.news.sections[2].blocks.push({ type: 'paragraph', text: '[s3] The rule on counting.' }) }, c).filter(x => x.includes('news.quotes'))
     expect(cite('It said "the accounts are complete at this point" [s3].')[0]).toContain('may turn its meaning round'); expect(cite('It said "The loss was \u2026 expected by nobody else" [s3].')[0]).toContain('joins words of more than one sentence')
-    expect(cite('It said "The loss was a surprise to [everyone]" [s3].')).toEqual([]); expect(cite('It said "The recovery was expected by nobody" [s3].')).toEqual([])
+    expect(cite('It said "The loss was a surprise to [everyone]" [s3].')).toEqual([expect.stringContaining('warning news.quotes: "everyone" was put into')]); expect(cite('It said "The loss was [not] a surprise to all of us" [s3].')[0]).toContain('error news.quotes: The word "not" in square brackets'); expect(cite('It said "The loss was [a shock] expected by nobody else" [s3].').join()).toContain('joins words of more than one sentence'); expect(cite('It said "The recovery was expected by nobody" [s3].')).toEqual([])
+  })
+})
+
+describe('after the second reading of the desk (D1E)', () => {
+  it.each(['Shareholders should return their proxy forms by 14 April 2027 [s1].', 'Employees must hold the shares for three years [s1].', 'The trustees must sell the shares by 14 April 2027 [s1].'])('is no advice: %s', s => { expect(of('news.advice', s)).not.toBe('error') })
+  it.each(['The property group is undervalued.', 'The land developer is overvalued.', 'The contracts business is undervalued.'])('is advice: %s', s => { expect(of('news.advice', s)).toBe('error') })
+  it('what somebody suffered accuses nobody, in the title too', () => {
+    for (const t of ['Retailers lost £2.2 billion to theft', 'Data breach cost the group £4 million', 'Bank cuts losses from card scams']) expect([t, after(o => { o.title = t }).some(x => x.startsWith('error news.fairness'))]).toEqual([t, false])
+    expect(after(o => { o.title = 'The group lost its licence and misled the market' }).some(x => x.startsWith('error news.fairness'))).toBe(true)
+  })
+  it.each(['The group inflated its profits to win the loan [s1].', 'It dressed up its sales [s1].', 'The directors made up the orders [s1].', 'It is not disputed that the group misled the market [s1].'])('needs an official source that says so: %s', s => { expect(of('news.fairness', s)).toBe('error') })
+  it('women made up the board: words that only look like a charge stand', () => { expect(of('news.fairness', 'Women made up 40% of the board [s1].')).toBe(''); expect(of('news.fairness', 'Costs were inflated by the rise in rents [s1].')).toBe('') })
+  it('a habit of a weekday stands; a weekday that the date did not have is refused', () => {
+    for (const s of ['The bill extends Sunday trading hours [s1].', 'Wages are paid every Friday [s1].', 'The vote was held on Thursday 3 December 2026 [s1].']) expect([s, of('news.dates', s)]).toEqual([s, ''])
+    expect(after(o => { para(o, 1).text += ' The vote was held on Friday 3 December 2026 [s1].' }).some(x => x.includes('error news.dates: 3 December 2026 was a Thursday, not a Friday.'))).toBe(true)
+    // Against the calendar itself: leap years, the turn of a century, January and February.
+    for (const iso of ['2028-02-29', '2027-01-01', '2026-02-28', '2000-02-29', '2100-03-01', '2026-12-31']) { const d = new Date(`${iso}T00:00:00Z`), say = (n: number) => `${new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(d.getTime() + n * 86400000))} ${newsDay(iso)}`; expect([iso, ...[0, 1].map(n => after(o => { para(o, 1).text += ` It was ${say(n)} [s1].` }).some(x => x.includes('error news.dates') && x.includes(' was a ')))]).toEqual([iso, false, true]) }
+  })
+  it('an opinion in the title is shown', () => { expect(after(o => { o.title = 'Good news for savers' }).some(x => x.startsWith('warning news.reading: The title or the summary'))).toBe(true) })
+  it('health and family life in other words, in the sentence after the name, and of somebody nobody listed', () => {
+    const holt = (text: string) => after(o => { para(o, 0, 1).text = para(o, 0, 1).text.replace('The finance director, Mara Holt, said the group', text) }).filter(x => x.startsWith('error news.persons'))
+    for (const s of ['The finance director, Mara Holt, resigned for health reasons. The group', 'Mara Holt, the finance director, left to spend more time with her children. The group', 'The finance director, Mara Holt, resigned. She was on sick leave. The group']) expect([s, holt(s).length]).toEqual([s, 1])
+    expect(holt('The finance director, Mara Holt, said maternity pay cost £2 million more. The group')).toEqual([])
+    expect(of('news.persons', 'Ada Brook led the audit until her cancer returned [s1].', C, 0)).toBe('warning'); expect(of('news.persons', 'Ada Brook runs the cancer charity [s1].', C, 0)).toBe('')
   })
 })
 
