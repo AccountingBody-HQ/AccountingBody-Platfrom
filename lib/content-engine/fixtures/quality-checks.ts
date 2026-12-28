@@ -40,12 +40,15 @@ export function academicInput(): AcademicInput {
   return {
     courseTitle: 'Working capital for a small trader',
     audience: 'Owners of small trading businesses who keep their own books.',
+    level: 'Introductory',
+    prerequisites: ['Read a simple balance sheet.'],
+    runningCase: 'Harbour Tiles: a shop that sells tiles to builders on credit.',
     outcomes: [{ id: 'o1', text: 'Work out the three working capital ratios from a set of accounts.' }, { id: 'o2', text: 'Explain what a change in each ratio means for cash.' }],
     lessons: [
       { key: 'l1', title: 'Cash and profit are not the same', text: 'Profit is earned when a sale is made; cash arrives when the customer pays. Harbour Tiles sold 4,870 of tiles on credit in March and was paid in May.' },
       { key: 'l2', title: 'Inventory days', text: 'Inventory days measure how long stock is held. Practice: work out the inventory days of a trader with inventory of 12,460 and cost of sales of 98,300.' },
     ],
-    items: [{ key: 'a1', kind: 'quiz', title: 'The three ratios', outcomes: ['o1'], questions: ['Which figure is divided by the cost of sales to find inventory days?'] }, { key: 'a2', kind: 'exercise', title: 'Work out the ratios for Harbour Tiles', outcomes: ['o1', 'o2'], questions: [] }],
+    items: [{ key: 'a1', kind: 'quiz', title: 'The three ratios', outcomes: ['o1'], questions: ['Which figure is divided by the cost of sales to find inventory days?\nA. Inventory\nB. Revenue\nC. Receivables\nD. Payables\nAnswer: A. Inventory days divide inventory by the cost of sales.'] }, { key: 'a2', kind: 'exercise', title: 'Work out the ratios for Harbour Tiles', outcomes: ['o1', 'o2'], questions: ['Work out the three ratios of Harbour Tiles.\nModel answer: inventory days 60, receivable days 45, payable days 30.\nMarks: one for each ratio.'] }],
   }
 }
 

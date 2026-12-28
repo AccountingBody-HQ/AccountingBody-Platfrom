@@ -1,7 +1,7 @@
 // A small in-memory stand-in for the database, for the Course Planner's
 // handler tests only. It honours the filters a query names (eq, neq, in), so
 // a test proves what a handler asked for; and it plays the course system's
-// functions of migrations/0062, 0063, 0064 and 0065 the way the real ones answer (all
+// functions of migrations/0062 to 0066 the way the real ones answer (all
 // but `course_design_keep`, which no code calls yet), and the one rule of 0064
 // that a table holds: ONE running record of a lesson's making, and ONE of a
 // design's, for each course.
@@ -66,9 +66,9 @@ class Query implements PromiseLike<{ data: Row[] | null; error: DbError | null }
     this.db.onWrite?.(this.mode, this.table)
     this.db.writes.push(`${this.mode}:${this.table}`)
     if (this.mode === 'insert') {
-      // Migration 0064's partial unique index, with the assessments' kind of migration 0065.
+      // Migration 0064's partial unique index, with the kinds of migrations 0065 and 0066.
       const rows = Array.isArray(this.payload) ? this.payload : [this.payload as Row]
-      const running = (r: Row) => (r.kind === 'course-lesson' || r.kind === 'course-design' || r.kind === 'course-assessment') && r.subject_kind === 'course' && r.state === 'running'
+      const running = (r: Row) => ['course-lesson', 'course-design', 'course-assessment', 'course-check'].indexOf(String(r.kind)) >= 0 && r.subject_kind === 'course' && r.state === 'running'
       if (this.table === 'production_jobs' && rows.some(r => running(r) && all.some(o => running(o) && o.subject_id === r.subject_id && o.kind === r.kind))) return { data: null, error: { message: 'duplicate key value violates unique constraint', code: '23505' } }
       const made = (Array.isArray(this.payload) ? this.payload : [this.payload as Row]).map(r => ({ id: newId(this.db), ...(this.table === 'production_jobs' ? { cost_micros: 0 } : {}), created_at: `2026-12-25T10:00:${String(this.db.ids).padStart(2, '0')}Z`, ...r }))
       all.push(...made)
@@ -92,6 +92,45 @@ class Query implements PromiseLike<{ data: Row[] | null; error: DbError | null }
     return data && data.length === 1 ? { data: data[0], error: null } : { data: null, error: FAILED }
   }
 }
+
+/** A fingerprint in the shape of the database's (32 hex digits), of any value; equal values give equal ones. */
+export function stampOf(value: unknown): string {
+  const text = JSON.stringify(value) ?? ''
+  let out = ''
+  for (let seed = 1; seed <= 4; seed++) {
+    let h = seed * 2654435761 % 4294967296
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0
+    out += h.toString(16).padStart(8, '0')
+  }
+  return out
+}
+
+/** migrations/0066: everything the sign-off of a course rests on, as course_quality_state answers it. */
+function qualityState(db: PlannerDb, course: Row): Row[] {
+  const approved = rowsOf(db, 'course_designs').find(d => d.course_id === course.id && d.state === 'approved')
+  const cd = approved && typeof approved.design === 'object' && approved.design !== null ? (approved.design as Row).courseDesign as Row : null
+  if (!approved || !cd) return []
+  const checkOf = (kind: string, key: unknown) => rowsOf(db, 'course_checks').find(k => k.course_id === course.id && k.kind === kind && k.subject_key === key)
+  const itemOf = (key: unknown) => {
+    const row = rowsOf(db, 'course_lessons').find(l => l.course_id === course.id && l.lesson_key === key)
+    const link = row && rowsOf(db, 'course_lesson_articles').find(x => x.lesson_id === row.id)
+    return link && rowsOf(db, 'articles').find(x => x.id === link.article_id)
+  }
+  const usesOf = (item: Row) => rowsOf(db, 'content_source_uses').filter(u => u.article_id === item.id)
+  const lessons = (cd.lessons as Row[]).map((l, i) => {
+    const item = itemOf(l.id)
+    const stamp = item ? stampOf([item.title, item.content_blocks, usesOf(item).map(u => { const s = rowsOf(db, 'content_sources').find(x => x.id === u.source_id); return [u.used_for, s?.id, s?.title, s?.publisher, s?.read_on, s?.passage] })]) : null
+    const kept = checkOf('claims', l.id)
+    return { kind: 'claims', key: l.id, place: i + 1, state: !item ? 'missing' : !usesOf(item).length ? 'uncited' : !kept ? 'unchecked' : kept.stamp !== stamp ? 'old' : 'fresh', stamp, check_id: kept?.id ?? null }
+  })
+  const sets = rowsOf(db, 'question_sets').filter(q => q.course_id === course.id && q.design_version === approved.version)
+  const items = (cd.assessment as Row[]).map((a, i) => ({ kind: 'item', key: a.id, place: i + 1, state: sets.some(q => q.item_key === a.id) ? 'made' : 'missing', stamp: null, check_id: null }))
+  const whole = lessons.every(l => l.stamp !== null)
+    ? stampOf([course.title, approved.version, cd, (cd.lessons as Row[]).map(l => { const t = itemOf(l.id); return [t?.title, t?.content_blocks] }), sets.map(q => [q.item_key, q.title, rowsOf(db, 'questions').filter(x => x.set_id === q.id)])]) : null
+  const kept = checkOf('academic', 'course')
+  return [...lessons, ...items, { kind: 'academic', key: 'course', place: 1, state: whole === null ? 'missing' : !kept ? 'unchecked' : kept.stamp !== whole ? 'old' : 'fresh', stamp: whole, check_id: kept?.id ?? null }]
+}
+const wholeStamp = (db: PlannerDb, course: Row): string => stampOf(qualityState(db, course).map(q => [q.kind, q.key, q.state, q.stamp, q.check_id, rowsOf(db, 'course_checks').find(k => k.id === q.check_id)?.checked_at ?? null]))
 
 const refused = (code: string) => ({ data: null, error: { message: 'refused', code } })
 
@@ -123,7 +162,7 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
   if (fn === 'course_requests') {
     const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
     const lines = new Map<string, Row>()
-    for (const j of rowsOf(db, 'production_jobs').filter(x => x.subject_kind === 'course' && x.subject_id === a.p_course && ['course-lesson', 'course-design', 'course-assessment'].indexOf(String(x.kind)) >= 0)) {
+    for (const j of rowsOf(db, 'production_jobs').filter(x => x.subject_kind === 'course' && x.subject_id === a.p_course && ['course-lesson', 'course-design', 'course-assessment', 'course-check'].indexOf(String(x.kind)) >= 0)) {
       const m = Array.isArray(j.steps) && typeof j.steps[0] === 'object' && j.steps[0] !== null ? j.steps[0] as Row : {}
       const version = j.kind !== 'course-design' && whole(m.version) ? m.version : null
       const prompt = j.kind === 'course-design' && typeof m.promptSha === 'string' ? m.promptSha : null
@@ -138,6 +177,9 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     return { data: Array.from(lines.values()), error: null }
   }
   const course = planned(a.p_course)
+  // ── migrations/0066: the two reading functions answer nothing for a course they do not know ──
+  if (fn === 'course_quality_state') return { data: course ? qualityState(db, course) : [], error: null }
+  if (fn === 'course_state_stamp') return { data: course && qualityState(db, course).length ? wholeStamp(db, course) : null, error: null }
   if (!course) return refused('CS003')
   const chapters = () => rowsOf(db, 'course_chapters').filter(c => c.course_id === a.p_course)
   if (fn === 'course_plan_update') {
@@ -153,7 +195,7 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     if (rowsOf(db, 'course_chapters').some(c => c.course_id === a.p_course) || rowsOf(db, 'course_lessons').some(l => l.course_id === a.p_course)) return refused('CS003')
     // 0065: a question set tied to the course RESTRICTS its delete.
     if (rowsOf(db, 'question_sets').some(q => q.course_id === a.p_course)) return refused('23503')
-    for (const [table, column] of [['course_sources', 'course_id'], ['course_designs', 'course_id'], ['course_plans', 'course_id'], ['production_jobs', 'subject_id'], ['courses', 'id']] as const) {
+    for (const [table, column] of [['course_signoffs', 'course_id'], ['course_checks', 'course_id'], ['course_sources', 'course_id'], ['course_designs', 'course_id'], ['course_plans', 'course_id'], ['production_jobs', 'subject_id'], ['courses', 'id']] as const) {
       db.tables[table] = rowsOf(db, table).filter(r => r[column] !== a.p_course)
     }
     sweep(db)
@@ -300,6 +342,8 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     const sets = rowsOf(db, 'question_sets')
     let kept = sets.find(x => x.course_id === a.p_course && x.design_version === a.p_version && x.item_key === a.p_key)
     if (kept && (kept.status !== 'draft' || rowsOf(db, 'question_explainers').some(e => e.set_id === kept?.id))) return refused('CS003')
+    // 0066: a lesson the item is set on, written again after the caller read it.
+    if (typeof set.lessons_at === 'string' && planLessons.some(l => proven.some(o => serves(l, o)) && lessonRows().some(r => r.lesson_key === l.id && String(rowsOf(db, 'articles').find(x => x.id === linkOf(r)?.article_id)?.updated_at) > String(set.lessons_at)))) return refused('CS003')
     const job = rowsOf(db, 'production_jobs').find(j => j.id === a.p_job && j.kind === 'course-assessment' && j.subject_id === a.p_course && j.state === 'running' && j.error_code === a.p_claim)
     if (!job) return refused('CS003')
     const fields = { title: set.title.trim(), excerpt: set.excerpt ?? null, difficulty: set.difficulty ?? null, topic: set.topic ?? null, question_type: qtype, prompt_id: set.prompt_id ?? null, prompt_version: set.prompt_version ?? null, model: set.model ?? null, quality_score: set.quality_score ?? null, updated_at: now }
@@ -322,6 +366,37 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     Object.assign(job, { state: 'done', finished_at: now, error_code: null, steps: a.p_steps })
     course.updated_at = now
     return { data: kept.id, error: null }
+  }
+  // ── migrations/0066: a check is kept, a course is signed, a sign-off is taken back ──
+  const isApproved = () => designs.some(d => d.course_id === a.p_course && d.state === 'approved' && d.version === a.p_version)
+  if (fn === 'course_check_store') {
+    const row = qualityState(db, course).find(q => q.kind === a.p_kind && q.key === a.p_key && q.state !== 'missing' && q.state !== 'uncited')
+    const check = a.p_check as Row | null
+    if (!isApproved() || !row || row.stamp !== a.p_stamp || !check || typeof check.result !== 'object' || check.result === null || Array.isArray(check.result)) return refused('CS003')
+    if (!/^[0-9a-f]{16}$/.test(String(check.prompt_id))) return refused('23514')
+    const job = rowsOf(db, 'production_jobs').find(j => j.id === a.p_job && j.kind === 'course-check' && j.subject_id === a.p_course && j.state === 'running' && j.error_code === a.p_claim)
+    if (!job) return refused('CS003')
+    const checks = rowsOf(db, 'course_checks')
+    let kept = checks.find(k => k.course_id === a.p_course && k.kind === a.p_kind && k.subject_key === a.p_key)
+    if (!kept) { kept = { id: newId(db), course_id: a.p_course, kind: a.p_kind, subject_key: a.p_key }; checks.push(kept) } else db.ids += 1
+    Object.assign(kept, { design_version: a.p_version, stamp: row.stamp, prompt_id: check.prompt_id, prompt_version: check.prompt_version, model: check.model, result: check.result, checked_at: `2026-12-26T10:00:${String(db.ids % 60).padStart(2, '0')}Z` })
+    Object.assign(job, { state: 'done', finished_at: now, error_code: null, steps: a.p_steps })
+    return { data: kept.id, error: null }
+  }
+  if (fn === 'course_sign') {
+    const all = qualityState(db, course)
+    const name = typeof a.p_signer === 'string' ? a.p_signer.trim() : ''
+    if (!isApproved() || !all.length || all.some(q => ['fresh', 'uncited', 'made'].indexOf(String(q.state)) < 0) || a.p_state !== wholeStamp(db, course) || name.length < 2 || name.length > 120) return refused('CS003')
+    for (const s of rowsOf(db, 'course_signoffs')) if (s.course_id === a.p_course && s.withdrawn_at === null) s.withdrawn_at = now
+    const id = newId(db)
+    rowsOf(db, 'course_signoffs').push({ id, course_id: a.p_course, design_version: a.p_version, signer: name, state_stamp: a.p_state, summary: {}, signed_at: now, withdrawn_at: null })
+    return { data: id, error: null }
+  }
+  if (fn === 'course_sign_withdraw') {
+    const kept = rowsOf(db, 'course_signoffs').find(s => s.id === a.p_signoff && s.course_id === a.p_course && s.withdrawn_at === null)
+    if (!kept) return refused('CS003')
+    kept.withdrawn_at = now
+    return { data: null, error: null }
   }
   return refused('XX000')
 }

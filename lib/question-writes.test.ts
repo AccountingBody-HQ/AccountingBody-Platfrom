@@ -1929,3 +1929,21 @@ describe('migration 0065', () => {
     expect(readFileSync(join(process.cwd(), 'migrations/README.md'), 'utf8')).toContain('| `0065_course_assessments.sql` |')
   })
 })
+
+// ── The checks and the sign-off of a planned course (migration 0066, release B4) ──
+describe('migration 0066', () => {
+  it('is the file that was proven: its fingerprint, its guards, and no write of a row', () => {
+    const sql = readFileSync(join(process.cwd(), 'migrations/0066_course_quality.sql'), 'utf8')
+    expect(createHash('sha256').update(sql).digest('hex')).toBe('bcfcf6f75f428bdfd045ae25fe20e997333497b2be3eceaeb98132ed856b9b41')
+    expect(sql).toContain("CREATE UNIQUE INDEX production_jobs_one_course_making ON public.production_jobs (subject_id, kind) WHERE kind IN ('course-lesson', 'course-design', 'course-assessment', 'course-check') AND subject_kind = 'course' AND state = 'running';")
+    expect(sql).toContain('CREATE UNIQUE INDEX course_signoffs_one_in_force ON public.course_signoffs (course_id) WHERE withdrawn_at IS NULL;')
+    expect((sql.match(/c66_stop:/g) ?? []).length).toBe(9)
+    expect((sql.match(/c66_check_failed:/g) ?? []).length).toBe(21)
+    expect((sql.match(/^SECURITY INVOKER$/gm) ?? []).length).toBe(10)
+    expect((sql.match(/^CREATE FUNCTION /gm) ?? []).length).toBe(7)
+    expect((sql.match(/^CREATE OR REPLACE FUNCTION /gm) ?? []).length).toBe(3)
+    const outside = sql.replace(/\$fn\$[\s\S]*?\$fn\$;/g, '').replace(/^--.*$/gm, '').replace(/'[^']*'/g, "''")
+    expect(/\b(INSERT INTO|UPDATE|DELETE FROM)\b/.test(outside)).toBe(false)
+    expect(readFileSync(join(process.cwd(), 'migrations/README.md'), 'utf8')).toContain('| `0066_course_quality.sql` |')
+  })
+})

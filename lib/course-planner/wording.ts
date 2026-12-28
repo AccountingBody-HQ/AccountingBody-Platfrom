@@ -78,7 +78,7 @@ export const PLANNER_WORDING = {
   // ── The screen ─────────────────────────────────────────────────────────────
   menuLabel: 'Course Planner',
   pageTitle: 'Course Planner',
-  pageIntro: 'Plan a course in four stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, then have its lessons written from the approved design. Nothing here is shown to visitors.',
+  pageIntro: 'Plan a course in six stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, have its lessons written from it, have its assessments made, then have everything checked and sign it off. Nothing here is shown to visitors.',
   listTitle: 'Planned courses',
   listLoading: 'Loading the planned courses…',
   listEmpty: 'No course is planned yet.',

@@ -13,6 +13,8 @@ export const C = {
   muted: { color: ADMIN_COLORS.textMuted },
   // A short confirmation such as "Copied": green text, no box.
   successText: { color: ADMIN_COLORS.success },
+  // B4: a state line that asks for a look: amber text, no box.
+  warningText: { color: ADMIN_COLORS.warning },
   gold: { color: ADMIN_COLORS.gold },
   // P-1: a Plan tab row, a subject summary card and a small subject label.
   row: { background: ADMIN_COLORS.card, border: `1px solid ${ADMIN_COLORS.border}`, borderRadius: 12 },

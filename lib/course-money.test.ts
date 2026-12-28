@@ -14,8 +14,8 @@ describe('costAdded', () => {
   afterEach(() => { vi.restoreAllMocks() })
   const logged = () => (console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls
 
-  it('names the three course tools', () => {
-    expect(COURSE_TOOLS).toEqual(['course planner', 'course lessons', 'course assessments'])
+  it('names the four course tools', () => {
+    expect(COURSE_TOOLS).toEqual(['course planner', 'course lessons', 'course assessments', 'course checks'])
   })
 
   it('adds nothing and asks nothing for a request that cost nothing', async () => {

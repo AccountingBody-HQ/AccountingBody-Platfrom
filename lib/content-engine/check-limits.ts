@@ -19,6 +19,8 @@ export const CHECK_LIMITS = {
   items: 12,
   itemQuestions: 20,
   questionChars: 6000,
+  /** Every item's questions together. */
+  itemsChars: 600000,
   outcomes: 12,
   /** The course's title and any other title. */
   titleChars: 300,
