@@ -608,7 +608,7 @@ export default function ProviderMapPage() {
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))', gap: 20, alignItems: 'start' }}>
           {/* LEFT — raw JSON tree */}
           <div style={sectionStyle}>
             <div style={sectionTitleStyle}>Raw sample payload</div>
@@ -693,7 +693,7 @@ export default function ProviderMapPage() {
               {previewError ?? 'No preview yet.'}
             </p>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 20rem), 1fr))', gap: 20 }}>
               {/* verdict + relevance + totals */}
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>

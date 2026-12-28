@@ -163,10 +163,10 @@ export default async function QuestionsLibraryPage({
   }
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <AutoRefresh />
 
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-8 flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: 'rgba(212,160,23,0.12)' }}>
@@ -174,7 +174,7 @@ export default async function QuestionsLibraryPage({
           </div>
           <div>
             <h1 className="text-2xl font-bold text-white">Practice Questions</h1>
-            <p className="text-sm" style={{ color: '#475569' }}>Generate and publish exam-standard question sets</p>
+            <p className="text-sm" style={{ color: '#8a98b3' }}>Generate and publish exam-standard question sets</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -192,7 +192,7 @@ export default async function QuestionsLibraryPage({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-5 gap-4 mb-8">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
         {[
           { label: 'Question Sets',   value: total,         color: '#C9982A', bg: 'rgba(212,160,23,0.08)',  border: 'rgba(212,160,23,0.2)',  icon: BookOpen   },
           { label: 'Total Questions', value: totalQs,       color: '#3b82f6', bg: 'rgba(59,130,246,0.08)',  border: 'rgba(59,130,246,0.2)',  icon: CheckCircle2 },
@@ -214,7 +214,7 @@ export default async function QuestionsLibraryPage({
           className="text-xs font-bold px-2.5 py-1.5 rounded-lg"
           style={!safeLetter
             ? { background: '#C9982A', color: '#0C1A3D' }
-            : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#475569' }}>
+            : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#8a98b3' }}>
           All
         </Link>
         {ALPHABET.map(l => (
@@ -222,7 +222,7 @@ export default async function QuestionsLibraryPage({
             className="text-xs font-bold px-2.5 py-1.5 rounded-lg"
             style={safeLetter === l
               ? { background: '#C9982A', color: '#0C1A3D' }
-              : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#475569' }}>
+              : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#8a98b3' }}>
             {l}
           </Link>
         ))}
@@ -234,7 +234,7 @@ export default async function QuestionsLibraryPage({
         <form method="GET" className="flex items-center gap-3 flex-wrap flex-1">
           <div className="flex items-center gap-2 flex-1 min-w-48 rounded-xl px-3 py-2"
             style={{ background: '#111827', border: '1px solid #1f2937' }}>
-            <Search size={13} style={{ color: '#475569' }} />
+            <Search size={13} style={{ color: '#8a98b3' }} />
             <input name="search" defaultValue={safeSearch} placeholder="Search by title..."
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
@@ -245,18 +245,18 @@ export default async function QuestionsLibraryPage({
             Search
           </button>
           {(safeSearch || safeLetter) && (
-            <Link href="/roodber8/questions" className="text-xs font-semibold" style={{ color: '#475569' }}>Clear</Link>
+            <Link href="/roodber8/questions" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</Link>
           )}
         </form>
       </div>
 
       {/* Question sets list */}
       <div className="rounded-2xl border overflow-hidden" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
-        <div className="px-6 py-4 border-b flex items-center justify-between" style={{ borderColor: '#1a2238' }}>
+        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3" style={{ borderColor: '#1a2238' }}>
           <h2 className="text-white font-bold text-sm">
             {safeLetter ? `Sets starting with '${safeLetter}'` : safeSearch ? `Search results for '${safeSearch}'` : 'Recently Generated'}
           </h2>
-          <span className="text-xs font-semibold" style={{ color: '#475569' }}>
+          <span className="text-xs font-semibold" style={{ color: '#8a98b3' }}>
             {isFiltered ? `Showing ${posts.length} of ${filteredCount}` : `${filteredCount} sets`}
           </span>
         </div>
@@ -265,7 +265,7 @@ export default async function QuestionsLibraryPage({
           <div className="px-6 py-20 text-center">
             <BookOpen size={32} style={{ color: '#1a2238' }} className="mx-auto mb-4" />
             <p className="text-white font-semibold mb-2">No question sets yet</p>
-            <p className="text-sm mb-6" style={{ color: '#334155' }}>Make your first set in the Content Studio.</p>
+            <p className="text-sm mb-6" style={{ color: '#7c8aa5' }}>Make your first set in the Content Studio.</p>
             <Link href="/roodber8/content-studio"
               className="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
               style={{ background: '#C9982A', color: '#0C1A3D' }}>
@@ -280,14 +280,14 @@ export default async function QuestionsLibraryPage({
               const slug  = post.slug ?? ''
               const examBody = post.exam_body?.[0] ?? ''
               return (
-                <div key={post.id} className="px-6 py-4 flex items-center gap-4 hover:bg-white/[0.02] transition-colors">
-                  <div className="flex-1 min-w-0">
+                <div key={post.id} className="px-6 py-4 flex items-center gap-4 hover:bg-white/[0.02] transition-colors flex-wrap sm:flex-nowrap">
+                  <div className="flex-1 min-w-[11rem] sm:min-w-0">
                     <p className="text-white text-sm font-semibold truncate">{post.title ?? 'Untitled'}</p>
                     {post.content_id && (
                       <span style={{
                         background: 'rgba(255,255,255,0.04)',
                         border: '1px solid #1f2937',
-                        color: '#475569',
+                        color: '#8a98b3',
                         fontFamily: 'monospace',
                         fontSize: '10px',
                         padding: '2px 6px',
@@ -299,7 +299,7 @@ export default async function QuestionsLibraryPage({
                       </span>
                     )}
                     <div className="flex items-center gap-3 mt-1 flex-wrap">
-                      {post.topic && <span className="text-xs" style={{ color: '#475569' }}>{post.topic}</span>}
+                      {post.topic && <span className="text-xs" style={{ color: '#8a98b3' }}>{post.topic}</span>}
                       {examBody && (
                         <span className="text-xs font-bold uppercase px-2 py-0.5 rounded"
                           style={{ background: 'rgba(212,160,23,0.1)', color: '#C9982A' }}>
@@ -308,7 +308,7 @@ export default async function QuestionsLibraryPage({
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-3 flex-wrap sm:shrink-0">
                     <span className="text-xs font-semibold px-2.5 py-1 rounded-lg"
                       style={{ background: 'rgba(139,92,246,0.1)', color: '#8b5cf6', border: '1px solid rgba(139,92,246,0.2)' }}>
                       {qtype}
@@ -334,7 +334,7 @@ export default async function QuestionsLibraryPage({
                         View <ExternalLink size={10} />
                       </a>
                     )}
-                    <span className="text-xs" style={{ color: '#334155' }}>
+                    <span className="text-xs" style={{ color: '#7c8aa5' }}>
                       {post.created_at ? new Date(post.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
                     </span>
                   </div>
@@ -345,20 +345,20 @@ export default async function QuestionsLibraryPage({
         )}
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4 border-t" style={{ borderColor: '#1a2238' }}>
-            <span className="text-xs" style={{ color: '#475569' }}>
+          <div className="flex items-center justify-between px-6 py-4 border-t flex-wrap gap-3" style={{ borderColor: '#1a2238' }}>
+            <span className="text-xs" style={{ color: '#8a98b3' }}>
               Page {page} of {totalPages} · {filteredCount} sets
             </span>
             <div className="flex items-center gap-2">
               {prevPage ? (
                 <Link href={pageHref(prevPage)}
                   className="text-xs font-semibold px-4 py-2 rounded-xl"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' }}>
+                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' }}>
                   Prev
                 </Link>
               ) : (
                 <span className="text-xs font-semibold px-4 py-2 rounded-xl opacity-40 cursor-default"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' }}>
+                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' }}>
                   Prev
                 </span>
               )}
@@ -366,13 +366,13 @@ export default async function QuestionsLibraryPage({
               <div className="flex items-center gap-1.5">
                 {pageNumbers().map((p, i) =>
                   p === '…' ? (
-                    <span key={`gap-${i}`} className="text-xs" style={{ color: '#334155' }}>…</span>
+                    <span key={`gap-${i}`} className="text-xs" style={{ color: '#7c8aa5' }}>…</span>
                   ) : (
                     <Link key={p} href={pageHref(p)}
                       className="text-xs font-semibold w-8 h-8 rounded-lg flex items-center justify-center"
                       style={p === page
                         ? { background: '#C9982A', color: '#0C1A3D' }
-                        : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#475569' }}>
+                        : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#8a98b3' }}>
                       {p}
                     </Link>
                   )

@@ -42,7 +42,7 @@ const C = {
   card:    { background: '#0d1424', border: '1px solid #1a2238', borderRadius: 16 },
   input:   { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
-  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' },
+  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
   danger:  { background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10b981' },
   warning: { background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', color: '#f59e0b' },
@@ -71,7 +71,7 @@ function FieldInput({
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#475569' }}>{label}</p>
+        <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>{label}</p>
         {status}
       </div>
       {multiline ? (
@@ -114,7 +114,7 @@ function ConfirmModal({
           </div>
           <h3 className="text-white font-bold text-base">{title}</h3>
         </div>
-        <p className="text-sm mb-6" style={{ color: '#64748b' }}>{message}</p>
+        <p className="text-sm mb-6" style={{ color: '#94a3b8' }}>{message}</p>
         <div className="flex gap-3 justify-end">
           <button onClick={onCancel} disabled={loading}
             className="px-5 py-2 rounded-xl text-sm font-semibold"
@@ -164,7 +164,7 @@ function ArticleSearchPanel({ onSelect }: { onSelect: (article: ArticleSearchRes
   return (
     <div className="mt-3">
       <div className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: '#111827', border: '1px solid #1f2937' }}>
-        <Search size={13} style={{ color: '#475569' }} />
+        <Search size={13} style={{ color: '#8a98b3' }} />
         <input
           value={query}
           onChange={e => setQuery(e.target.value)}
@@ -175,7 +175,7 @@ function ArticleSearchPanel({ onSelect }: { onSelect: (article: ArticleSearchRes
       </div>
 
       {query.trim() && !searching && results.length === 0 && (
-        <p className="text-xs mt-2 px-1" style={{ color: '#475569' }}>{searchError || 'No results.'}</p>
+        <p className="text-xs mt-2 px-1" style={{ color: '#8a98b3' }}>{searchError || 'No results.'}</p>
       )}
 
       {results.length > 0 && (
@@ -189,7 +189,7 @@ function ArticleSearchPanel({ onSelect }: { onSelect: (article: ArticleSearchRes
             >
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-white truncate">{a.title}</p>
-                <p className="text-xs truncate" style={{ color: '#475569' }}>
+                <p className="text-xs truncate" style={{ color: '#8a98b3' }}>
                   {a.category_title ?? ''}{a.category_title && a.read_time ? ' · ' : ''}{a.read_time ? `${a.read_time} min` : ''}
                 </p>
               </div>
@@ -289,11 +289,11 @@ function ChapterCard({
           style={C.input}
         />
         <button onClick={() => onMoveChapter(-1)} disabled={index === 0}
-          className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#475569' }}>
+          className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
           <ArrowUp size={14} />
         </button>
         <button onClick={() => onMoveChapter(1)} disabled={index === totalChapters - 1}
-          className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#475569' }}>
+          className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
           <ArrowDown size={14} />
         </button>
         <button onClick={() => setConfirmDelete(true)} className="p-1 transition-colors" style={{ color: '#ef4444' }}>
@@ -304,14 +304,14 @@ function ChapterCard({
       {/* Lessons */}
       <div className="divide-y" style={{ borderColor: '#1a2238' }}>
         {chapter.lessons.length === 0 ? (
-          <p className="text-xs px-4 py-3 italic" style={{ color: '#475569' }}>No lessons yet.</p>
+          <p className="text-xs px-4 py-3 italic" style={{ color: '#8a98b3' }}>No lessons yet.</p>
         ) : (
           chapter.lessons.map((lesson, li) => {
             const expanded = expandedLessons.has(lesson.id)
             return (
               <div key={lesson.id} className="px-4 py-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs w-5 shrink-0" style={{ color: '#475569' }}>{li + 1}.</span>
+                  <span className="text-xs w-5 shrink-0" style={{ color: '#8a98b3' }}>{li + 1}.</span>
                   <input
                     type="text"
                     value={lesson.title}
@@ -325,17 +325,17 @@ function ChapterCard({
                     {lesson.articles.length} article{lesson.articles.length !== 1 ? 's' : ''}
                   </span>
                   <button onClick={() => onMoveLesson(lesson.id, -1)} disabled={li === 0}
-                    className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#475569' }}>
+                    className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
                     <ArrowUp size={13} />
                   </button>
                   <button onClick={() => onMoveLesson(lesson.id, 1)} disabled={li === chapter.lessons.length - 1}
-                    className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#475569' }}>
+                    className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
                     <ArrowDown size={13} />
                   </button>
                   <button onClick={() => setConfirmDeleteLesson(lesson.id)} className="p-1 transition-colors" style={{ color: '#ef4444' }}>
                     <X size={14} />
                   </button>
-                  <button onClick={() => toggleExpanded(lesson.id)} className="p-1 transition-colors" style={{ color: '#475569' }}>
+                  <button onClick={() => toggleExpanded(lesson.id)} className="p-1 transition-colors" style={{ color: '#8a98b3' }}>
                     {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                   </button>
                 </div>
@@ -343,21 +343,21 @@ function ChapterCard({
                 {expanded && (
                   <div className="pl-7 mt-2">
                     {lesson.articles.length === 0 ? (
-                      <p className="text-xs italic" style={{ color: '#475569' }}>No articles — search below to add</p>
+                      <p className="text-xs italic" style={{ color: '#8a98b3' }}>No articles — search below to add</p>
                     ) : (
                       <div className="space-y-1.5">
                         {lesson.articles.map((article, ai) => (
                           <div key={article.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg" style={{ background: 'rgba(255,255,255,0.02)' }}>
                             <span className="text-xs flex-1 truncate text-white">{article.title}</span>
                             {article.read_time != null && (
-                              <span className="text-xs shrink-0" style={{ color: '#475569' }}>{article.read_time} min</span>
+                              <span className="text-xs shrink-0" style={{ color: '#8a98b3' }}>{article.read_time} min</span>
                             )}
                             <button onClick={() => onMoveArticle(lesson.id, article.id, -1)} disabled={ai === 0}
-                              className="p-0.5 disabled:opacity-20 transition-colors shrink-0" style={{ color: '#475569' }}>
+                              className="p-0.5 disabled:opacity-20 transition-colors shrink-0" style={{ color: '#8a98b3' }}>
                               <ArrowUp size={12} />
                             </button>
                             <button onClick={() => onMoveArticle(lesson.id, article.id, 1)} disabled={ai === lesson.articles.length - 1}
-                              className="p-0.5 disabled:opacity-20 transition-colors shrink-0" style={{ color: '#475569' }}>
+                              className="p-0.5 disabled:opacity-20 transition-colors shrink-0" style={{ color: '#8a98b3' }}>
                               <ArrowDown size={12} />
                             </button>
                             <button onClick={() => onRemoveArticle(lesson.id, article.id)}
@@ -661,7 +661,7 @@ export default function CourseEditorPage() {
   // ── Loading / error states ─────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-64">
+      <div className="p-4 sm:p-8 flex items-center justify-center min-h-64">
         <Loader2 size={28} className="animate-spin" style={{ color: '#C9982A' }} />
       </div>
     )
@@ -669,10 +669,10 @@ export default function CourseEditorPage() {
 
   if (loadError || !course) {
     return (
-      <div className="p-8">
+      <div className="p-4 sm:p-8">
         <Link href="/roodber8/courses"
           className="flex items-center gap-2 text-sm font-semibold mb-6"
-          style={{ color: '#475569' }}>
+          style={{ color: '#8a98b3' }}>
           <ArrowLeft size={15} /> Back to Courses
         </Link>
         <div className="rounded-2xl p-6" style={C.danger}>
@@ -697,7 +697,7 @@ export default function CourseEditorPage() {
   const issueCount = checks.filter(c => !c.pass).length
 
   return (
-    <div className="p-8 max-w-6xl">
+    <div className="p-4 sm:p-8 max-w-6xl">
 
       {confirmDeleteCourse && (
         <ConfirmModal
@@ -711,7 +711,7 @@ export default function CourseEditorPage() {
 
       <Link href="/roodber8/courses"
         className="flex items-center gap-2 text-sm font-semibold mb-6 w-fit"
-        style={{ color: '#475569' }}>
+        style={{ color: '#8a98b3' }}>
         <ArrowLeft size={15} /> Back to Courses
       </Link>
 
@@ -719,10 +719,10 @@ export default function CourseEditorPage() {
         <div className="rounded-xl px-4 py-3 mb-4 text-sm" style={C.danger}>{actionError}</div>
       )}
 
-      <div className="flex gap-6 items-start">
+      <div className="flex flex-col lg:flex-row gap-6 lg:items-start">
 
         {/* ── Left panel ── */}
-        <div className="flex-1 min-w-0 space-y-6">
+        <div className="w-full lg:w-auto lg:flex-1 min-w-0 space-y-6">
 
           {/* Metadata editor */}
           <div className="rounded-2xl border p-6 space-y-4" style={C.card}>
@@ -747,7 +747,7 @@ export default function CourseEditorPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#475569' }}>Level</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>Level</p>
                 <SaveStatus saving={metaSaving.level} saved={metaSaved.level} error={metaError.level} />
               </div>
               <div className="flex gap-2">
@@ -763,7 +763,7 @@ export default function CourseEditorPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#475569' }}>Status</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>Status</p>
                 <SaveStatus saving={metaSaving.status} saved={metaSaved.status} error={metaError.status} />
               </div>
               <div className="flex gap-2">
@@ -786,13 +786,13 @@ export default function CourseEditorPage() {
                 onChange={e => updateCourseField({ is_featured: e.target.checked }, 'is_featured')}
                 className="w-4 h-4 rounded"
               />
-              <span className="text-sm" style={{ color: '#64748b' }}>Feature this course on the homepage</span>
+              <span className="text-sm" style={{ color: '#94a3b8' }}>Feature this course on the homepage</span>
               <SaveStatus saving={metaSaving.is_featured} saved={metaSaved.is_featured} error={metaError.is_featured} />
             </label>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#475569' }}>Show On Sites</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>Show On Sites</p>
                 <SaveStatus saving={metaSaving.show_on_sites} saved={metaSaved.show_on_sites} error={metaError.show_on_sites} />
               </div>
               <div className="flex gap-2">
@@ -814,7 +814,7 @@ export default function CourseEditorPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#475569' }}>Canonical Owner</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>Canonical Owner</p>
                 <SaveStatus saving={metaSaving.canonical_owner} saved={metaSaved.canonical_owner} error={metaError.canonical_owner} />
               </div>
               <div className="flex gap-2">
@@ -848,7 +848,7 @@ export default function CourseEditorPage() {
               <div className="rounded-2xl border p-10 text-center" style={C.card}>
                 <BookOpen size={28} className="mx-auto mb-3" style={{ color: '#1a2238' }} />
                 <p className="text-white font-semibold mb-1">No chapters yet</p>
-                <p className="text-sm" style={{ color: '#334155' }}>Add your first chapter to start building this course.</p>
+                <p className="text-sm" style={{ color: '#7c8aa5' }}>Add your first chapter to start building this course.</p>
               </div>
             ) : (
               chapters.map((chapter, ci) => (
@@ -876,15 +876,15 @@ export default function CourseEditorPage() {
         </div>
 
         {/* ── Right panel ── */}
-        <div className="w-80 shrink-0 space-y-4" style={{ position: 'sticky', top: '1.5rem' }}>
+        <div className="w-full lg:w-80 shrink-0 space-y-4 lg:sticky lg:top-6">
 
           {/* Summary */}
           <div className="rounded-2xl border p-5 space-y-3" style={C.card}>
             <h3 className="text-white font-bold text-sm">Course Summary</h3>
             <div className="space-y-1.5 text-sm">
-              <p style={{ color: '#64748b' }}>Total chapters: <span className="text-white font-semibold">{chapters.length}</span></p>
-              <p style={{ color: '#64748b' }}>Total lessons: <span className="text-white font-semibold">{totalLessons}</span></p>
-              <p style={{ color: '#64748b' }}>Total articles: <span className="text-white font-semibold">{totalArticles}</span></p>
+              <p style={{ color: '#94a3b8' }}>Total chapters: <span className="text-white font-semibold">{chapters.length}</span></p>
+              <p style={{ color: '#94a3b8' }}>Total lessons: <span className="text-white font-semibold">{totalLessons}</span></p>
+              <p style={{ color: '#94a3b8' }}>Total articles: <span className="text-white font-semibold">{totalArticles}</span></p>
             </div>
             <span className="inline-block text-xs font-semibold px-2.5 py-1 rounded-lg capitalize"
               style={course.status === 'published' ? C.success : course.status === 'draft' ? C.active : C.idle}>

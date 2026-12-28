@@ -73,7 +73,7 @@ export default function StudioTools({ base, current, onTab, unsaved = false, ask
       <nav aria-label={WORDING.toolsLabel} data-asks-itself="" className={`flex items-center gap-2 mb-6 flex-wrap${inStudio ? '' : ' mt-4'}`}>
         {entries.filter(e => e.own).map(e => e.entry)}
         {/* The course tools stand apart from the Studio's own six, and wrap to the next line together. */}
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-2 flex-wrap">
           <span aria-hidden="true" className="self-stretch w-px mx-1" style={{ background: ADMIN_COLORS.borderLight }} />
           {entries.filter(e => !e.own).map(e => e.entry)}
         </span>

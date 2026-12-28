@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 const C = {
   card:    { background: '#0d1424', border: '1px solid #1a2238', borderRadius: 16 },
-  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' },
+  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10b981' },
 }
 
@@ -140,11 +140,11 @@ export default async function CourseLibraryPage() {
   ]
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <AutoRefresh />
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-8 flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: 'rgba(212,160,23,0.12)' }}>
@@ -152,7 +152,7 @@ export default async function CourseLibraryPage() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-white">Courses</h1>
-            <p className="text-sm" style={{ color: '#475569' }}>All structured courses — manage, edit, publish</p>
+            <p className="text-sm" style={{ color: '#8a98b3' }}>All structured courses — manage, edit, publish</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -171,7 +171,7 @@ export default async function CourseLibraryPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-5 gap-4 mb-8">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
         {STATS.map(s => (
           <div key={s.label} className="rounded-2xl border p-5"
             style={{ background: s.bg, borderColor: s.border }}>
@@ -183,9 +183,9 @@ export default async function CourseLibraryPage() {
 
       {/* Course list */}
       <div className="rounded-2xl border overflow-hidden" style={C.card}>
-        <div className="px-6 py-4 border-b flex items-center justify-between" style={{ borderColor: '#1a2238' }}>
+        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3" style={{ borderColor: '#1a2238' }}>
           <h2 className="text-white font-bold text-sm">All Courses</h2>
-          <span className="text-xs font-semibold" style={{ color: '#475569' }}>
+          <span className="text-xs font-semibold" style={{ color: '#8a98b3' }}>
             {courses.length} courses
           </span>
         </div>
@@ -194,7 +194,7 @@ export default async function CourseLibraryPage() {
           <div className="px-6 py-20 text-center">
             <BookOpen size={32} style={{ color: '#1a2238' }} className="mx-auto mb-4" />
             <p className="text-white font-semibold mb-2">No courses yet</p>
-            <p className="text-sm mb-6" style={{ color: '#334155' }}>Plan your first course in the Course Planner, or build one from existing articles with New Course.</p>
+            <p className="text-sm mb-6" style={{ color: '#7c8aa5' }}>Plan your first course in the Course Planner, or build one from existing articles with New Course.</p>
             <Link href="/roodber8/course-factory"
               className="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
               style={{ background: '#C9982A', color: '#0C1A3D' }}>
@@ -212,8 +212,8 @@ export default async function CourseLibraryPage() {
                   ? { background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', color: '#f59e0b' }
                   : C.idle
               return (
-                <div key={course.id} className="px-6 py-4 flex items-center gap-4 hover:bg-white/[0.02] transition-colors">
-                  <div className="flex-1 min-w-0">
+                <div key={course.id} className="px-6 py-4 flex items-center gap-4 hover:bg-white/[0.02] transition-colors flex-wrap sm:flex-nowrap">
+                  <div className="flex-1 min-w-[11rem] sm:min-w-0">
                     <p className="text-white text-sm font-semibold truncate">{course.title || 'Untitled'}</p>
                     <div className="flex items-center gap-3 mt-1 flex-wrap">
                       {diff && (
@@ -222,17 +222,17 @@ export default async function CourseLibraryPage() {
                           {course.level}
                         </span>
                       )}
-                      <span className="text-xs" style={{ color: '#475569' }}>{course.chapterCount} chapters</span>
-                      <span className="text-xs" style={{ color: '#475569' }}>{course.lessonCount} lessons</span>
-                      <span className="text-xs" style={{ color: '#475569' }}>{course.articleCount} articles</span>
-                      <span className="text-xs" style={{ color: '#334155' }}>
+                      <span className="text-xs" style={{ color: '#8a98b3' }}>{course.chapterCount} chapters</span>
+                      <span className="text-xs" style={{ color: '#8a98b3' }}>{course.lessonCount} lessons</span>
+                      <span className="text-xs" style={{ color: '#8a98b3' }}>{course.articleCount} articles</span>
+                      <span className="text-xs" style={{ color: '#7c8aa5' }}>
                         {course.created_at
                           ? new Date(course.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
                           : '—'}
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-3 flex-wrap sm:shrink-0">
                     {course.kind === 'planned' && (
                       <span className="text-xs font-semibold px-2.5 py-1 rounded-lg" style={C.idle}>Planned</span>
                     )}

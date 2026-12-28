@@ -135,18 +135,18 @@ export default async function AdminJobsPage({
   ]
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <AutoRefresh />
 
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-xs mb-4">
-        <Link href="/roodber8" style={{ color: '#475569' }}>Command Centre</Link>
+        <Link href="/roodber8" style={{ color: '#8a98b3' }}>Command Centre</Link>
         <ChevronRight size={12} style={{ color: '#1e293b' }} />
-        <span style={{ color: '#64748b' }}>Jobs</span>
+        <span style={{ color: '#94a3b8' }}>Jobs</span>
       </div>
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-8 flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: 'rgba(96,165,250,0.12)' }}>
@@ -154,7 +154,7 @@ export default async function AdminJobsPage({
           </div>
           <div>
             <h1 className="text-2xl font-bold text-white">Jobs</h1>
-            <p className="text-sm" style={{ color: '#475569' }}>{total} total listings across all sources and statuses</p>
+            <p className="text-sm" style={{ color: '#8a98b3' }}>{total} total listings across all sources and statuses</p>
           </div>
         </div>
         <a href="/jobs/post-a-job" target="_blank" rel="noopener noreferrer"
@@ -165,7 +165,7 @@ export default async function AdminJobsPage({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
         {STATS.map(s => (
           <div key={s.label} className="rounded-2xl border p-5" style={{ background: s.bg, borderColor: s.border }}>
             <p className="text-3xl font-black mb-1" style={{ color: s.color }}>{s.value}</p>
@@ -180,7 +180,7 @@ export default async function AdminJobsPage({
         <form method="GET" className="flex items-center gap-3 flex-wrap flex-1">
           <div className="flex items-center gap-2 flex-1 min-w-48 rounded-xl px-3 py-2"
             style={{ background: '#111827', border: '1px solid #1f2937' }}>
-            <Search size={13} style={{ color: '#475569' }} />
+            <Search size={13} style={{ color: '#8a98b3' }} />
             <input name="search" defaultValue={safeSearch} placeholder="Search title or company..."
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
@@ -212,16 +212,16 @@ export default async function AdminJobsPage({
             Filter
           </button>
           {(safeSearch || status || source) && (
-            <Link href="/roodber8/jobs" className="text-xs font-semibold" style={{ color: '#475569' }}>Clear</Link>
+            <Link href="/roodber8/jobs" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</Link>
           )}
         </form>
       </div>
 
       {/* Job list */}
       <div className="rounded-2xl border overflow-hidden" style={C.card}>
-        <div className="px-6 py-4 border-b flex items-center justify-between" style={{ borderColor: '#1a2238' }}>
+        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3" style={{ borderColor: '#1a2238' }}>
           <h2 className="text-white font-bold text-sm">Listings</h2>
-          <span className="text-xs font-semibold" style={{ color: '#475569' }}>
+          <span className="text-xs font-semibold" style={{ color: '#8a98b3' }}>
             Page {page} of {totalPages} · {total} listings
           </span>
         </div>
@@ -230,7 +230,7 @@ export default async function AdminJobsPage({
           <div className="px-6 py-20 text-center">
             <Briefcase size={32} style={{ color: '#1a2238' }} className="mx-auto mb-4" />
             <p className="text-white font-semibold mb-2">No jobs match these filters</p>
-            <p className="text-sm" style={{ color: '#334155' }}>Try clearing your search or filters.</p>
+            <p className="text-sm" style={{ color: '#7c8aa5' }}>Try clearing your search or filters.</p>
           </div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
@@ -243,7 +243,7 @@ export default async function AdminJobsPage({
               return (
                 <div key={job.id} className="px-6 py-4 hover:bg-white/[0.01] transition-colors">
                   <div className="flex items-start justify-between gap-4 flex-wrap">
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-[11rem] sm:min-w-0">
                       <div className="flex items-center gap-2 mb-2 flex-wrap">
                         <p className="text-white font-bold text-sm">{job.title}</p>
                         <span className="text-xs" style={{ color: '#94a3b8' }}>{job.company_name}</span>
@@ -266,7 +266,7 @@ export default async function AdminJobsPage({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-4 text-xs flex-wrap mb-2" style={{ color: '#475569' }}>
+                      <div className="flex items-center gap-4 text-xs flex-wrap mb-2" style={{ color: '#8a98b3' }}>
                         <span>{job.location_text}</span>
                         <span>Posted {formatDate(job.created_at)}</span>
                         <span style={{ color: expiringSoon ? '#f87171' : '#475569' }}>
@@ -282,13 +282,13 @@ export default async function AdminJobsPage({
                             background: qualityColor(job.quality_score),
                           }} />
                         </div>
-                        <span className="text-xs" style={{ color: '#334155' }}>{job.quality_score.toFixed(2)}</span>
+                        <span className="text-xs" style={{ color: '#7c8aa5' }}>{job.quality_score.toFixed(2)}</span>
                       </div>
 
                       <NotesToggleButton id={job.id} initialNotes={job.admin_notes} />
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                       {job.status === 'pending_approval' && (
                         <>
                           <ApproveJobButton id={job.id} />
@@ -313,17 +313,17 @@ export default async function AdminJobsPage({
         )}
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4 border-t" style={{ borderColor: '#1a2238' }}>
-            <span className="text-xs" style={{ color: '#475569' }}>Page {page} of {totalPages}</span>
+          <div className="flex items-center justify-between px-6 py-4 border-t flex-wrap gap-3" style={{ borderColor: '#1a2238' }}>
+            <span className="text-xs" style={{ color: '#8a98b3' }}>Page {page} of {totalPages}</span>
             <div className="flex items-center gap-2">
               {page > 1 ? (
                 <Link href={pageHref(page - 1)} className="text-xs font-semibold px-4 py-2 rounded-xl"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' }}>
+                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' }}>
                   Prev
                 </Link>
               ) : (
                 <span className="text-xs font-semibold px-4 py-2 rounded-xl opacity-40"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' }}>
+                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' }}>
                   Prev
                 </span>
               )}

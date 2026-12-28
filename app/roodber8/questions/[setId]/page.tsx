@@ -61,7 +61,7 @@ const C = {
   card:    { background: '#0d1424', border: '1px solid #1a2238', borderRadius: 16 },
   input:   { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
-  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' },
+  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
   danger:  { background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10b981' },
 }
@@ -90,7 +90,7 @@ function FieldInput({
 }) {
   return (
     <div>
-      <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>{label}</p>
+      <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>{label}</p>
       {multiline ? (
         <textarea
           rows={rows}
@@ -131,7 +131,7 @@ function ConfirmModal({
           </div>
           <h3 className="text-white font-bold text-base">{title}</h3>
         </div>
-        <p className="text-sm mb-6" style={{ color: '#64748b' }}>{message}</p>
+        <p className="text-sm mb-6" style={{ color: '#94a3b8' }}>{message}</p>
         <div className="flex gap-3 justify-end">
           <button onClick={onCancel} disabled={loading}
             className="px-5 py-2 rounded-xl text-sm font-semibold"
@@ -263,13 +263,13 @@ function QuestionRow({
           </span>
 
           {/* Stem preview */}
-          <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setExpanded(v => !v)}>
+          <div className="flex-1 min-w-[11rem] sm:min-w-0 cursor-pointer" onClick={() => setExpanded(v => !v)}>
             <p className="text-white text-sm font-medium leading-relaxed">
               {expanded ? draft.question_text : (draft.question_text?.slice(0, 140) + (draft.question_text?.length > 140 ? '…' : ''))}
             </p>
             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
               {draft.primary_topic && (
-                <span className="text-xs" style={{ color: '#475569' }}>{draft.primary_topic}</span>
+                <span className="text-xs" style={{ color: '#8a98b3' }}>{draft.primary_topic}</span>
               )}
               <span className="text-xs font-semibold px-2 py-0.5 rounded capitalize"
                 style={{ background: diff.bg, color: diff.color, border: `1px solid ${diff.border}` }}>
@@ -285,10 +285,10 @@ function QuestionRow({
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
             <button onClick={() => setExpanded(v => !v)}
               className="p-1.5 rounded-lg transition-colors"
-              style={{ color: '#475569' }}>
+              style={{ color: '#8a98b3' }}>
               {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             </button>
             <button
@@ -321,14 +321,14 @@ function QuestionRow({
                       <div key={oi} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs"
                         style={oi === draft.correct_index
                           ? { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10b981' }
-                          : { background: 'rgba(255,255,255,0.02)', border: '1px solid #1f2937', color: '#475569' }}>
+                          : { background: 'rgba(255,255,255,0.02)', border: '1px solid #1f2937', color: '#8a98b3' }}>
                         <span className="w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0"
                           style={oi === draft.correct_index
                             ? { background: '#10b981', color: '#fff' }
-                            : { background: 'rgba(255,255,255,0.06)', color: '#334155' }}>
+                            : { background: 'rgba(255,255,255,0.06)', color: '#7c8aa5' }}>
                           {oi === draft.correct_index ? '✓' : OPTION_LABELS[oi]}
                         </span>
-                        {opt || <span style={{ color: '#334155' }}>—</span>}
+                        {opt || <span style={{ color: '#7c8aa5' }}>—</span>}
                       </div>
                     ))}
                   </div>
@@ -347,13 +347,13 @@ function QuestionRow({
                   <div>
                     <button onClick={() => setShowExpl(v => !v)}
                       className="flex items-center gap-1.5 text-xs font-semibold py-1"
-                      style={{ color: '#475569' }}>
+                      style={{ color: '#8a98b3' }}>
                       {showExpl ? <EyeOff size={12} /> : <Eye size={12} />}
                       {showExpl ? 'Hide' : 'Show'} explanation
                     </button>
                     {showExpl && (
                       <p className="text-xs leading-relaxed mt-2 whitespace-pre-line"
-                        style={{ color: '#334155' }}>
+                        style={{ color: '#7c8aa5' }}>
                         {draft.explanation}
                       </p>
                     )}
@@ -374,7 +374,7 @@ function QuestionRow({
 
                 {isMCQ && (
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#475569' }}>
+                    <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#8a98b3' }}>
                       Options — click letter to mark correct
                     </p>
                     <div className="space-y-2">
@@ -385,7 +385,7 @@ function QuestionRow({
                             className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-all"
                             style={oi === draft.correct_index
                               ? { background: '#10b981', color: '#fff' }
-                              : { background: 'rgba(255,255,255,0.06)', color: '#475569', border: '1px solid #1f2937' }}>
+                              : { background: 'rgba(255,255,255,0.06)', color: '#8a98b3', border: '1px solid #1f2937' }}>
                             {oi === draft.correct_index ? '✓' : OPTION_LABELS[oi]}
                           </button>
                           <input
@@ -429,9 +429,9 @@ function QuestionRow({
                   </>
                 )}
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Difficulty</p>
+                    <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
                     <div className="flex gap-2">
                       {DIFFICULTIES.map(d => (
                         <button key={d} onClick={() => setDraft(prev => ({ ...prev, difficulty: d }))}
@@ -526,7 +526,7 @@ function AddQuestionForm({
     <div className="rounded-2xl border mt-4" style={C.card}>
       <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: '#1a2238' }}>
         <p className="text-white font-bold text-sm">Add Question Manually</p>
-        <button onClick={onClose} style={{ color: '#475569' }}><X size={16} /></button>
+        <button onClick={onClose} style={{ color: '#8a98b3' }}><X size={16} /></button>
       </div>
       <div className="p-5 space-y-4">
         {error && (
@@ -535,7 +535,7 @@ function AddQuestionForm({
 
         {/* Type */}
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#475569' }}>Question Type</p>
+          <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#8a98b3' }}>Question Type</p>
           <div className="flex gap-2">
             {QUESTION_TYPES.map(t => (
               <button key={t.value} onClick={() => setType(t.value)}
@@ -551,7 +551,7 @@ function AddQuestionForm({
 
         {isMCQ && (
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#475569' }}>
+            <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#8a98b3' }}>
               Options — click letter to mark correct
             </p>
             <div className="space-y-2">
@@ -566,7 +566,7 @@ function AddQuestionForm({
                     className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
                     style={correctIndex === idx
                       ? { background: '#10b981', color: '#fff' }
-                      : { background: 'rgba(255,255,255,0.06)', color: '#475569', border: '1px solid #1f2937' }}>
+                      : { background: 'rgba(255,255,255,0.06)', color: '#8a98b3', border: '1px solid #1f2937' }}>
                     {correctIndex === idx ? '✓' : key}
                   </button>
                   <input type="text" value={val} onChange={e => set(e.target.value)}
@@ -592,9 +592,9 @@ function AddQuestionForm({
           </>
         )}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Difficulty</p>
+            <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
             <div className="flex gap-2">
               {DIFFICULTIES.map(d => (
                 <button key={d} onClick={() => setDiff(d)}
@@ -671,7 +671,7 @@ function SetMetadataEditor({
     <div className="rounded-2xl border mb-6" style={C.card}>
       <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: '#1a2238' }}>
         <p className="text-white font-bold text-sm">Edit Set Metadata</p>
-        <button onClick={onClose} style={{ color: '#475569' }}><X size={16} /></button>
+        <button onClick={onClose} style={{ color: '#8a98b3' }}><X size={16} /></button>
       </div>
       <div className="p-5 space-y-4">
         {error && (
@@ -684,9 +684,9 @@ function SetMetadataEditor({
             title={title} excerpt={`${topic} ${excerpt}`} max={TOPIC_LIMITS.setTopics} C={C} />
         )}
         <FieldInput label="Excerpt" value={excerpt} onChange={setExcerpt} multiline rows={3} />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Difficulty</p>
+            <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
             <div className="flex gap-2">
               {DIFFICULTIES.map(d => (
                 <button key={d} onClick={() => setDiff(d)}
@@ -698,7 +698,7 @@ function SetMetadataEditor({
             </div>
           </div>
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Status</p>
+            <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Status</p>
             <div className="flex gap-2">
               {['published', 'draft'].map(s => (
                 <button key={s} onClick={() => setStatus(s)}
@@ -807,7 +807,7 @@ export default function QuestionSetManagerPage() {
   // ── Loading ──
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center min-h-64">
+      <div className="p-4 sm:p-8 flex items-center justify-center min-h-64">
         <Loader2 size={28} className="animate-spin" style={{ color: '#C9982A' }} />
       </div>
     )
@@ -816,10 +816,10 @@ export default function QuestionSetManagerPage() {
   // ── Error ──
   if (error || !set) {
     return (
-      <div className="p-8">
+      <div className="p-4 sm:p-8">
         <Link href="/roodber8/questions"
           className="flex items-center gap-2 text-sm font-semibold mb-6"
-          style={{ color: '#475569' }}>
+          style={{ color: '#8a98b3' }}>
           <ArrowLeft size={15} /> Back to Questions
         </Link>
         <div className="rounded-2xl p-6" style={C.danger}>
@@ -831,7 +831,7 @@ export default function QuestionSetManagerPage() {
   }
 
   return (
-    <div className="p-8 max-w-5xl">
+    <div className="p-4 sm:p-8 max-w-5xl">
 
       {/* Delete set modal */}
       {confirmDelSet && (
@@ -847,15 +847,15 @@ export default function QuestionSetManagerPage() {
       {/* ── Back link ── */}
       <Link href="/roodber8/questions"
         className="flex items-center gap-2 text-sm font-semibold mb-6 w-fit"
-        style={{ color: '#475569' }}>
+        style={{ color: '#8a98b3' }}>
         <ArrowLeft size={15} /> Back to Questions
       </Link>
 
       {/* ── Set header ── */}
       {!editingMeta && (
         <div className="rounded-2xl border p-6 mb-6" style={C.card}>
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div className="flex-1 min-w-[11rem] sm:min-w-0">
               <div className="flex items-center gap-3 mb-2 flex-wrap">
                 <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                   style={{ background: 'rgba(212,160,23,0.12)' }}>
@@ -865,7 +865,7 @@ export default function QuestionSetManagerPage() {
               </div>
               <div className="flex items-center gap-3 flex-wrap mt-1">
                 {set.topic && (
-                  <span className="text-sm" style={{ color: '#475569' }}>{set.topic}</span>
+                  <span className="text-sm" style={{ color: '#8a98b3' }}>{set.topic}</span>
                 )}
                 {set.difficulty && (
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-lg capitalize"
@@ -883,17 +883,17 @@ export default function QuestionSetManagerPage() {
                   style={set.status === 'published' ? C.success : C.idle}>
                   {set.status ?? 'published'}
                 </span>
-                <span className="text-xs" style={{ color: '#334155' }}>
+                <span className="text-xs" style={{ color: '#7c8aa5' }}>
                   {questions.length} question{questions.length !== 1 ? 's' : ''}
                 </span>
               </div>
               {set.excerpt && (
-                <p className="text-sm mt-3 leading-relaxed" style={{ color: '#475569' }}>{set.excerpt}</p>
+                <p className="text-sm mt-3 leading-relaxed" style={{ color: '#8a98b3' }}>{set.excerpt}</p>
               )}
             </div>
 
             {/* Header actions */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
               <button onClick={() => setEditingMeta(true)}
                 className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl"
                 style={{ background: 'rgba(37,99,235,0.1)', color: '#3b82f6', border: '1px solid rgba(37,99,235,0.2)' }}>
@@ -927,7 +927,7 @@ export default function QuestionSetManagerPage() {
           style={{ borderColor: '#1a2238' }}>
           <p className="text-white font-bold text-sm">
             Questions
-            <span className="ml-2 text-xs font-normal" style={{ color: '#475569' }}>
+            <span className="ml-2 text-xs font-normal" style={{ color: '#8a98b3' }}>
               {questions.length} total
             </span>
           </p>
@@ -944,7 +944,7 @@ export default function QuestionSetManagerPage() {
           <div className="px-6 py-16 text-center">
             <BookOpen size={28} className="mx-auto mb-3" style={{ color: '#1a2238' }} />
             <p className="text-white font-semibold mb-1">No questions yet</p>
-            <p className="text-sm" style={{ color: '#334155' }}>Add questions manually or regenerate this set.</p>
+            <p className="text-sm" style={{ color: '#7c8aa5' }}>Add questions manually or regenerate this set.</p>
           </div>
         ) : (
           <div>

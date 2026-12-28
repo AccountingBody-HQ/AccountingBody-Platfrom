@@ -184,7 +184,7 @@ export default function PersonalDataPage() {
   const labelOf = (table: string) => found?.sources.find((s) => s.table === table)?.label ?? (table === 'admin_recycle_bin' ? 'Recycle bin copies' : table)
 
   return (
-    <div className="p-8 max-w-5xl" style={C.page}>
+    <div className="p-4 sm:p-8 max-w-5xl" style={C.page}>
       <div className="flex items-center gap-3 mb-8">
         <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: ADMIN_COLORS.warningBg }}>
           <UserSearch size={20} style={{ color: ADMIN_COLORS.gold }} />
@@ -249,7 +249,7 @@ export default function PersonalDataPage() {
               </h2>
               {s.note && s.count > 0 && <p className="text-xs mt-1" style={C.muted}>{s.note}</p>}
               {s.count > 0 && (
-                <table className="w-full text-sm mt-3">
+                <div className="overflow-x-auto"><table className="w-full text-sm mt-3">
                   <thead>
                     <tr className="text-left" style={C.muted}>
                       <th className="py-1 pr-4 font-medium">Date</th>
@@ -269,7 +269,7 @@ export default function PersonalDataPage() {
                       )
                     })}
                   </tbody>
-                </table>
+                </table></div>
               )}
             </section>
           ))}

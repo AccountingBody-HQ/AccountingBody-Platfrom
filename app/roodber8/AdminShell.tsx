@@ -1,12 +1,12 @@
 'use client'
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard, Inbox, Users, Briefcase, Building2,
   Settings, LogOut, ExternalLink,
-  ChevronRight, BookOpen, FileText, Server, ArchiveRestore, UserSearch, Layers, Library, GraduationCap
+  ChevronRight, Menu, X, BookOpen, FileText, Server, ArchiveRestore, UserSearch, Layers, Library, GraduationCap
 } from 'lucide-react'
 
 // Sanity Studio nav entry removed — Sanity CMS is fully decommissioned (replaced by Supabase).
@@ -90,6 +90,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter()
   const crumb = getBreadcrumb(pathname)
   const [logoutFailed, setLogoutFailed] = useState(false)
+  // On a phone the menu is a drawer (from lg up it stands beside the page, and this state changes nothing).
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement | null>(null)
+  const closeButton = useRef<HTMLButtonElement | null>(null)
+  const closeMenu = () => { setMenuOpen(false); menuButton.current?.focus() }
+
+  // Another page: the drawer closes by itself.
+  useEffect(() => { setMenuOpen(false) }, [pathname])
+  // Open: the focus goes into the drawer, and Escape closes it.
+  useEffect(() => {
+    if (!menuOpen) return
+    closeButton.current?.focus()
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeMenu() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   async function handleLogout() {
     setLogoutFailed(false)
@@ -105,7 +121,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen flex" style={{ background: '#080d1a' }}>
 
       {/* SIDEBAR */}
-      <aside className="w-64 shrink-0 flex flex-col border-r" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
+      {menuOpen && <div aria-hidden="true" className="fixed inset-0 z-40 lg:hidden" style={{ background: 'rgba(0,0,0,0.6)' }} onClick={closeMenu} />}
+      <aside id="admin-menu" className={`${menuOpen ? 'flex fixed inset-y-0 left-0 z-50 max-w-[85vw]' : 'hidden'} lg:flex lg:static lg:z-auto lg:max-w-none w-64 shrink-0 flex-col border-r`} style={{ background: '#0d1424', borderColor: '#1a2238' }}>
 
         {/* Logo */}
         <div className="px-5 py-5 border-b" style={{ borderColor: '#1a2238' }}>
@@ -121,6 +138,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <p className="text-xs font-semibold" style={{ color: '#34d399' }}>Admin Console</p>
               </div>
             </div>
+            <button ref={closeButton} type="button" aria-label="Close the menu" onClick={closeMenu}
+              className="lg:hidden ml-auto w-10 h-10 rounded-xl flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              style={{ color: '#94a3b8' }}>
+              <X size={18} aria-hidden="true" />
+            </button>
           </div>
         </div>
 
@@ -145,10 +167,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   <item.icon size={15} style={{ color: active ? '#ffffff' : '#475569' }} />
                 </div>
                 <div className="relative">
-                  <p className="text-sm font-semibold" style={{ color: active ? '#ffffff' : '#64748b' }}>
+                  <p className="text-sm font-semibold" style={{ color: active ? '#ffffff' : '#94a3b8' }}>
                     {item.label}
                   </p>
-                  <p className="text-xs" style={{ color: active ? 'rgba(255,255,255,0.45)' : '#334155' }}>
+                  <p className="text-xs" style={{ color: active ? 'rgba(255,255,255,0.7)' : '#7c8aa5' }}>
                     {item.sub}
                   </p>
                 </div>
@@ -165,7 +187,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             style={{ background: 'rgba(255,255,255,0.02)' }}>
             <div className="flex items-center gap-2">
               <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span className="text-xs font-semibold" style={{ color: '#475569' }}>View Live Platform</span>
+              <span className="text-xs font-semibold" style={{ color: '#94a3b8' }}>View Live Platform</span>
             </div>
             <ExternalLink size={11} style={{ color: '#1e293b' }} />
           </a>
@@ -187,12 +209,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="flex-1 flex flex-col min-w-0">
 
         {/* Topbar */}
-        <header className="h-12 shrink-0 flex items-center px-6 border-b"
+        <header className="h-12 shrink-0 flex items-center gap-3 px-4 sm:px-6 border-b"
           style={{ background: '#0d1424', borderColor: '#1a2238' }}>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-semibold" style={{ color: '#334155' }}>Admin</span>
+          <button ref={menuButton} type="button" aria-label="Open the menu" aria-expanded={menuOpen} aria-controls="admin-menu" onClick={() => setMenuOpen(true)}
+            className="lg:hidden w-10 h-10 -ml-2 rounded-xl flex items-center justify-center shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            style={{ color: '#94a3b8' }}>
+            <Menu size={18} aria-hidden="true" />
+          </button>
+          <div className="flex items-center gap-2 text-xs min-w-0">
+            <span className="font-semibold" style={{ color: '#7c8aa5' }}>Admin</span>
             <ChevronRight size={12} style={{ color: '#1e293b' }} />
-            <span className="font-semibold" style={{ color: '#64748b' }}>{crumb}</span>
+            <span className="font-semibold truncate" style={{ color: '#94a3b8' }}>{crumb}</span>
           </div>
           <div className="ml-auto flex items-center gap-3">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full"
@@ -206,10 +233,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Page content */}
         <main className="flex-1 overflow-auto">
           <Suspense fallback={
-            <div className="p-8 space-y-4 animate-pulse">
+            <div className="p-4 sm:p-8 space-y-4 animate-pulse">
               <div className="h-8 w-64 rounded-xl" style={{ background: '#0d1424' }} />
               <div className="h-4 w-96 rounded-lg" style={{ background: '#0d1424' }} />
-              <div className="grid grid-cols-4 gap-4 mt-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
                 {[...Array(4)].map((_,i) => (
                   <div key={i} className="h-28 rounded-2xl" style={{ background: '#0d1424' }} />
                 ))}

@@ -60,7 +60,7 @@ const C = {
   card:    { background: '#0d1424', border: '1px solid #1a2238', borderRadius: 16 },
   input:   { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
-  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' },
+  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
   danger:  { background: 'rgba(239,68,68,0.08)',  border: '1px solid rgba(239,68,68,0.25)',   color: '#ef4444' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)',  color: '#10b981' },
   warning: { background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)',  color: '#f59e0b' },
@@ -235,12 +235,12 @@ export default function ImportArticlePage() {
   const previewContent = showFullContent ? content : content.slice(0, 500)
 
   return (
-    <div className="p-8 max-w-5xl">
+    <div className="p-4 sm:p-8 max-w-5xl">
 
       {/* ── Header ── */}
       <Link href="/roodber8/articles"
         className="flex items-center gap-2 text-sm font-semibold mb-6 w-fit"
-        style={{ color: '#475569' }}>
+        style={{ color: '#8a98b3' }}>
         <ArrowLeft size={15} /> Back to Articles
       </Link>
 
@@ -251,7 +251,7 @@ export default function ImportArticlePage() {
         </div>
         <div>
           <h1 className="text-2xl font-bold text-white">Import Article</h1>
-          <p className="text-sm" style={{ color: '#475569' }}>
+          <p className="text-sm" style={{ color: '#8a98b3' }}>
             Paste JSON from any source — AI-generated, exported, or hand-written
           </p>
         </div>
@@ -266,13 +266,13 @@ export default function ImportArticlePage() {
                 ? { background: '#0C1A3D', color: '#fff', border: '1px solid #C9982A' }
                 : i < step
                   ? { background: 'rgba(16,185,129,0.12)', color: '#10b981' }
-                  : { background: 'rgba(255,255,255,0.03)', color: '#334155' }}>
+                  : { background: 'rgba(255,255,255,0.03)', color: '#7c8aa5' }}>
               <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
                 style={i < step
                   ? { background: '#10b981', color: '#fff' }
                   : i === Math.min(step, 2)
                     ? { background: '#C9982A', color: '#0C1A3D' }
-                    : { background: 'rgba(255,255,255,0.04)', color: '#334155' }}>
+                    : { background: 'rgba(255,255,255,0.04)', color: '#7c8aa5' }}>
                 {i < step ? '✓' : i + 1}
               </span>
               <span className="text-sm font-semibold">{s}</span>
@@ -321,10 +321,10 @@ export default function ImportArticlePage() {
               style={{ ...C.input, minHeight: 360, lineHeight: 1.6 }}
             />
             <div className="flex items-center justify-between mt-3">
-              <p className="text-xs" style={{ color: '#334155' }}>
+              <p className="text-xs" style={{ color: '#7c8aa5' }}>
                 {rawJson.length > 0 ? `${rawJson.length.toLocaleString()} characters` : 'No content yet'}
               </p>
-              <p className="text-xs" style={{ color: '#334155' }}>
+              <p className="text-xs" style={{ color: '#7c8aa5' }}>
                 Markdown code fences are stripped automatically
               </p>
             </div>
@@ -359,7 +359,7 @@ export default function ImportArticlePage() {
         <div className="space-y-5">
 
           {/* Stats row */}
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatPill label="Word Count"  value={words}                                        color="#C9982A" bg="rgba(212,160,23,0.08)" />
             <StatPill label="Read Time"   value={result.article.read_time ?? 'estimated'}       color="#10b981" bg="rgba(16,185,129,0.08)" />
             <StatPill label="Qualifications" value={result.article.exam_body.join(', ') || 'None'} color="#3b82f6" bg="rgba(59,130,246,0.08)" />
@@ -378,7 +378,7 @@ export default function ImportArticlePage() {
                   </p>
                   <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
                     {result.changes.map((c, i) => (
-                      <p key={i} className="text-xs font-mono" style={{ color: '#334155' }}>• {c}</p>
+                      <p key={i} className="text-xs font-mono" style={{ color: '#7c8aa5' }}>• {c}</p>
                     ))}
                   </div>
                 </div>
@@ -415,18 +415,18 @@ export default function ImportArticlePage() {
           {/* Metadata editor */}
           <div className="rounded-2xl border p-5 space-y-4" style={C.card}>
             <p className="text-white font-bold text-sm">Article Metadata</p>
-            <p className="text-xs" style={{ color: '#475569' }}>
+            <p className="text-xs" style={{ color: '#8a98b3' }}>
               Pre-filled from your JSON. Edit before publishing.
             </p>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Title</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Title</p>
               <input type="text" value={metaTitle} onChange={e => setMetaTitle(e.target.value)}
                 className="w-full px-3 py-2 text-sm focus:outline-none" style={C.input} />
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Slug</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Slug</p>
               <input type="text" value={metaSlug} onChange={e => setMetaSlug(e.target.value)}
                 className="w-full px-3 py-2 text-sm focus:outline-none" style={C.input} />
               {metaSlug !== originalSlug && (
@@ -437,19 +437,19 @@ export default function ImportArticlePage() {
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Excerpt</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Excerpt</p>
               <textarea rows={3} value={metaExcerpt} onChange={e => setMetaExcerpt(e.target.value)}
                 className="w-full px-3 py-2 text-sm resize-none focus:outline-none" style={C.input} />
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Author</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Author</p>
               <input type="text" value={metaAuthor} onChange={e => setMetaAuthor(e.target.value)}
                 className="w-full px-3 py-2 text-sm focus:outline-none" style={C.input} />
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Category</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Category</p>
               <div className="grid grid-cols-3 gap-2">
                 {choices.map(cat => (
                   <button key={cat.slug} onClick={() => setMetaCategory(cat.slug)}
@@ -461,9 +461,9 @@ export default function ImportArticlePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Status</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Status</p>
                 <div className="flex gap-2">
                   {['published', 'draft'].map(s => (
                     <button key={s} onClick={() => setMetaStatus(s)}
@@ -475,7 +475,7 @@ export default function ImportArticlePage() {
                 </div>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Difficulty</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
                 <div className="flex gap-2 flex-wrap">
                   {DIFFICULTIES.map(d => {
                     const diff = DIFF_STYLE[d]
@@ -499,7 +499,7 @@ export default function ImportArticlePage() {
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Qualification</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Qualification</p>
               <div className="flex gap-2 flex-wrap">
                 {examBodyChoices(subjects, metaExamBody).map(({ slug: b, label }) => (
                   <button key={b}
@@ -512,9 +512,9 @@ export default function ImportArticlePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Show On Sites</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Show On Sites</p>
                 <div className="flex gap-2">
                   {SITES.map(site => (
                     <button key={site}
@@ -529,7 +529,7 @@ export default function ImportArticlePage() {
                 </div>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Canonical Owner</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Canonical Owner</p>
                 <div className="flex gap-2">
                   {SITES.map(site => (
                     <button key={site} onClick={() => setCanonical(site)}
@@ -546,7 +546,7 @@ export default function ImportArticlePage() {
 
             {/* LF-1 (D499): labels — where else this item appears (off by default). */}
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Also Show In</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Also Show In</p>
               <div className="flex gap-2 flex-wrap">
                 {ARTICLE_LABELS.map(l => {
                   const active = labels.includes(l.value)
@@ -561,12 +561,12 @@ export default function ImportArticlePage() {
                   )
                 })}
               </div>
-              <p className="text-xs mt-1.5" style={{ color: '#64748b' }}>{ARTICLE_LABELS[0].hint}. Its subject and qualifications stay as they are.</p>
+              <p className="text-xs mt-1.5" style={{ color: '#94a3b8' }}>{ARTICLE_LABELS[0].hint}. Its subject and qualifications stay as they are.</p>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#475569' }}>SEO Title</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>SEO Title</p>
                 <p className="text-xs" style={{ color: metaSeoTitle.length > 60 ? '#f59e0b' : '#334155' }}>
                   {metaSeoTitle.length} / 60
                 </p>
@@ -580,7 +580,7 @@ export default function ImportArticlePage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#475569' }}>SEO Description</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>SEO Description</p>
                 <p className="text-xs" style={{ color: metaSeoDesc.length > 160 ? '#f59e0b' : '#334155' }}>
                   {metaSeoDesc.length} / 160
                 </p>
@@ -600,7 +600,7 @@ export default function ImportArticlePage() {
               className="w-full px-5 py-4 border-b flex items-center justify-between"
               style={{ borderColor: '#1a2238' }}>
               <p className="text-white font-bold text-sm">Content Preview</p>
-              {contentCollapsed ? <ChevronDown size={15} style={{ color: '#475569' }} /> : <ChevronUp size={15} style={{ color: '#475569' }} />}
+              {contentCollapsed ? <ChevronDown size={15} style={{ color: '#8a98b3' }} /> : <ChevronUp size={15} style={{ color: '#8a98b3' }} />}
             </button>
             {!contentCollapsed && (
               <div className="p-5">

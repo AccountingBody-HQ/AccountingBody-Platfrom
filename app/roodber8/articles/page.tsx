@@ -28,7 +28,7 @@ interface ArticleRow {
 
 const C = {
   card:    { background: '#0d1424', border: '1px solid #1a2238', borderRadius: 16 },
-  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' },
+  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10b981' },
 }
 
@@ -209,11 +209,11 @@ export default async function ArticlesLibraryPage({
   }
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-8">
       <AutoRefresh />
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-8 flex-wrap gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: 'rgba(212,160,23,0.12)' }}>
@@ -221,7 +221,7 @@ export default async function ArticlesLibraryPage({
           </div>
           <div>
             <h1 className="text-2xl font-bold text-white">Articles</h1>
-            <p className="text-sm" style={{ color: '#475569' }}>Manage, edit, and import study content</p>
+            <p className="text-sm" style={{ color: '#8a98b3' }}>Manage, edit, and import study content</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -239,7 +239,7 @@ export default async function ArticlesLibraryPage({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-7 gap-4 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 mb-6">
         {STATS.map(s => (
           <div key={s.label} className="rounded-2xl border p-5"
             style={{ background: s.bg, borderColor: s.border }}>
@@ -255,7 +255,7 @@ export default async function ArticlesLibraryPage({
           className="text-xs font-bold px-2.5 py-1.5 rounded-lg"
           style={!safeLetter
             ? { background: '#C9982A', color: '#0C1A3D' }
-            : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#475569' }}>
+            : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#8a98b3' }}>
           All
         </Link>
         {ALPHABET.map(l => (
@@ -263,7 +263,7 @@ export default async function ArticlesLibraryPage({
             className="text-xs font-bold px-2.5 py-1.5 rounded-lg"
             style={safeLetter === l
               ? { background: '#C9982A', color: '#0C1A3D' }
-              : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#475569' }}>
+              : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#8a98b3' }}>
             {l}
           </Link>
         ))}
@@ -275,21 +275,21 @@ export default async function ArticlesLibraryPage({
           className="text-xs font-bold px-2.5 py-1.5 rounded-lg"
           style={pqFilter === 'all'
             ? { background: '#C9982A', color: '#0C1A3D' }
-            : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#475569' }}>
+            : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#8a98b3' }}>
           All Articles
         </Link>
         <Link href={pqFilterHref('with_pq')}
           className="text-xs font-bold px-2.5 py-1.5 rounded-lg"
           style={pqFilter === 'with_pq'
             ? { background: '#C9982A', color: '#0C1A3D' }
-            : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#475569' }}>
+            : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#8a98b3' }}>
           PQ Linked ✓
         </Link>
         <Link href={pqFilterHref('without_pq')}
           className="text-xs font-bold px-2.5 py-1.5 rounded-lg"
           style={pqFilter === 'without_pq'
             ? { background: '#C9982A', color: '#0C1A3D' }
-            : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#475569' }}>
+            : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#8a98b3' }}>
           No PQ
         </Link>
       </div>
@@ -300,7 +300,7 @@ export default async function ArticlesLibraryPage({
         <form method="GET" className="flex items-center gap-3 flex-wrap flex-1">
           <div className="flex items-center gap-2 flex-1 min-w-48 rounded-xl px-3 py-2"
             style={{ background: '#111827', border: '1px solid #1f2937' }}>
-            <Search size={13} style={{ color: '#475569' }} />
+            <Search size={13} style={{ color: '#8a98b3' }} />
             <input name="search" defaultValue={safeSearch} placeholder="Search by title..."
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
@@ -311,18 +311,18 @@ export default async function ArticlesLibraryPage({
             Search
           </button>
           {(safeSearch || safeLetter) && (
-            <Link href="/roodber8/articles" className="text-xs font-semibold" style={{ color: '#475569' }}>Clear</Link>
+            <Link href="/roodber8/articles" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</Link>
           )}
         </form>
       </div>
 
       {/* Article list */}
       <div className="rounded-2xl border overflow-hidden" style={C.card}>
-        <div className="px-6 py-4 border-b flex items-center justify-between" style={{ borderColor: '#1a2238' }}>
+        <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap gap-3" style={{ borderColor: '#1a2238' }}>
           <h2 className="text-white font-bold text-sm">
             {safeLetter ? `Articles starting with '${safeLetter}'` : safeSearch ? `Search results for '${safeSearch}'` : 'All Articles'}
           </h2>
-          <span className="text-xs font-semibold" style={{ color: '#475569' }}>
+          <span className="text-xs font-semibold" style={{ color: '#8a98b3' }}>
             {isFiltered ? `Showing ${articles.length} of ${filteredCount}` : `${filteredCount} articles`}
           </span>
         </div>
@@ -331,7 +331,7 @@ export default async function ArticlesLibraryPage({
           <div className="px-6 py-20 text-center">
             <FileText size={32} style={{ color: '#1a2238' }} className="mx-auto mb-4" />
             <p className="text-white font-semibold mb-2">No articles yet</p>
-            <p className="text-sm mb-6" style={{ color: '#334155' }}>
+            <p className="text-sm mb-6" style={{ color: '#7c8aa5' }}>
               {(safeSearch || safeLetter) ? 'No articles match your search.' : 'Import your first article using the button above.'}
             </p>
             <Link href="/roodber8/articles/import"
@@ -347,21 +347,21 @@ export default async function ArticlesLibraryPage({
               const examBody = article.exam_body?.[0] ?? ''
               const isPqLinked = article.slug ? linkedArticleSlugs.has(article.slug) : false
               return (
-                <div key={article.id} className="px-6 py-4 flex items-center gap-4 hover:bg-white/[0.02] transition-colors">
-                  <div className="flex-1 min-w-0">
+                <div key={article.id} className="px-6 py-4 flex items-center gap-4 hover:bg-white/[0.02] transition-colors flex-wrap sm:flex-nowrap">
+                  <div className="flex-1 min-w-[11rem] sm:min-w-0">
                     <p className="text-white text-sm font-semibold truncate">{article.title || 'Untitled'}</p>
                     <div className="flex items-center gap-3 mt-1 flex-wrap">
                       {(article.category_title || article.category) && (
-                        <span className="text-xs" style={{ color: '#475569' }}>
+                        <span className="text-xs" style={{ color: '#8a98b3' }}>
                           {article.category_title || article.category}
                         </span>
                       )}
                       {article.author_name && (
-                        <span className="text-xs" style={{ color: '#475569' }}>{article.author_name}</span>
+                        <span className="text-xs" style={{ color: '#8a98b3' }}>{article.author_name}</span>
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-3 flex-wrap sm:shrink-0">
                     <span className="text-xs font-semibold px-2.5 py-1 rounded-lg capitalize"
                       style={article.status === 'published' ? C.success : C.idle}>
                       {article.status ?? 'draft'}
@@ -379,11 +379,11 @@ export default async function ArticlesLibraryPage({
                       </span>
                     )}
                     {article.read_time != null && (
-                      <span className="text-xs" style={{ color: '#475569' }}>{article.read_time} min read</span>
+                      <span className="text-xs" style={{ color: '#8a98b3' }}>{article.read_time} min read</span>
                     )}
                     {article.content_id && (
                       <span
-                        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid #1f2937', color: '#475569', fontFamily: 'monospace', fontSize: '10px', padding: '2px 6px', borderRadius: 6 }}>
+                        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid #1f2937', color: '#8a98b3', fontFamily: 'monospace', fontSize: '10px', padding: '2px 6px', borderRadius: 6 }}>
                         {article.content_id}
                       </span>
                     )}
@@ -414,7 +414,7 @@ export default async function ArticlesLibraryPage({
                         View <ExternalLink size={10} />
                       </a>
                     )}
-                    <span className="text-xs" style={{ color: '#334155' }}>
+                    <span className="text-xs" style={{ color: '#7c8aa5' }}>
                       {article.created_at
                         ? new Date(article.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
                         : '—'}
@@ -427,20 +427,20 @@ export default async function ArticlesLibraryPage({
         )}
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4 border-t" style={{ borderColor: '#1a2238' }}>
-            <span className="text-xs" style={{ color: '#475569' }}>
+          <div className="flex items-center justify-between px-6 py-4 border-t flex-wrap gap-3" style={{ borderColor: '#1a2238' }}>
+            <span className="text-xs" style={{ color: '#8a98b3' }}>
               Page {page} of {totalPages} · {filteredCount} articles
             </span>
             <div className="flex items-center gap-2">
               {prevPage ? (
                 <Link href={pageHref(prevPage)}
                   className="text-xs font-semibold px-4 py-2 rounded-xl"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' }}>
+                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' }}>
                   Prev
                 </Link>
               ) : (
                 <span className="text-xs font-semibold px-4 py-2 rounded-xl opacity-40 cursor-default"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' }}>
+                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' }}>
                   Prev
                 </span>
               )}
@@ -448,13 +448,13 @@ export default async function ArticlesLibraryPage({
               <div className="flex items-center gap-1.5">
                 {pageNumbers().map((p, i) =>
                   p === '…' ? (
-                    <span key={`gap-${i}`} className="text-xs" style={{ color: '#334155' }}>…</span>
+                    <span key={`gap-${i}`} className="text-xs" style={{ color: '#7c8aa5' }}>…</span>
                   ) : (
                     <Link key={p} href={pageHref(p)}
                       className="text-xs font-semibold w-8 h-8 rounded-lg flex items-center justify-center"
                       style={p === page
                         ? { background: '#C9982A', color: '#0C1A3D' }
-                        : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#475569' }}>
+                        : { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#8a98b3' }}>
                       {p}
                     </Link>
                   )

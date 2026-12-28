@@ -86,11 +86,11 @@ export default async function SettingsPage() {
                 ? <CheckCircle size={16} style={{ color: "#10b981" }} />
                 : item.manual
                   ? <HelpCircle size={16} style={{ color: "#f59e0b" }} />
-                  : <Circle size={16} style={{ color: "#334155" }} />}
+                  : <Circle size={16} style={{ color: "#7c8aa5" }} />}
               <span style={{ fontSize: "14px", color: item.done ? "#10b981" : item.manual ? "#f59e0b" : "#94a3b8" }}>
                 {item.label}
                 {item.manual && !item.done && (
-                  <span style={{ marginLeft: "8px", fontSize: "12px", color: "#64748b" }}>(Verify manually)</span>
+                  <span style={{ marginLeft: "8px", fontSize: "12px", color: "#94a3b8" }}>(Verify manually)</span>
                 )}
               </span>
             </div>
@@ -105,7 +105,7 @@ export default async function SettingsPage() {
           <h2 style={{ fontSize: "16px", fontWeight: "600", color: "#ffffff", margin: 0 }}>Environment Variables</h2>
         </div>
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <div className="overflow-x-auto"><table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>
                 <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "12px", fontWeight: "600", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid #1a2238" }}>Variable</th>
@@ -136,7 +136,7 @@ export default async function SettingsPage() {
                 )
               })}
             </tbody>
-          </table>
+          </table></div>
         </div>
       </div>
 

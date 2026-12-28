@@ -60,7 +60,7 @@ const C = {
   card:    { background: '#0d1424', border: '1px solid #1a2238', borderRadius: 16 },
   input:   { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
-  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#64748b' },
+  idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
   danger:  { background: 'rgba(239,68,68,0.08)',  border: '1px solid rgba(239,68,68,0.25)',   color: '#ef4444' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)',  color: '#10b981' },
   warning: { background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)',  color: '#f59e0b' },
@@ -89,7 +89,7 @@ function QuestionPreview({ q, index }: { q: NormalisedQuestion; index: number })
   return (
     <div className="border-b last:border-b-0" style={{ borderColor: '#1a2238' }}>
       <div
-        className="px-5 py-4 flex items-start gap-3 cursor-pointer hover:bg-white/[0.02] transition-colors"
+        className="px-5 py-4 flex items-start gap-3 cursor-pointer hover:bg-white/[0.02] transition-colors flex-wrap sm:flex-nowrap"
         onClick={() => setExpanded(v => !v)}
       >
         <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 mt-0.5"
@@ -97,7 +97,7 @@ function QuestionPreview({ q, index }: { q: NormalisedQuestion; index: number })
           {index + 1}
         </span>
 
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-[11rem] sm:min-w-0">
           <p className="text-white text-sm font-medium leading-relaxed">
             {expanded
               ? q.questionText
@@ -105,7 +105,7 @@ function QuestionPreview({ q, index }: { q: NormalisedQuestion; index: number })
           </p>
           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
             {q.primaryTopic && (
-              <span className="text-xs" style={{ color: '#475569' }}>{q.primaryTopic}</span>
+              <span className="text-xs" style={{ color: '#8a98b3' }}>{q.primaryTopic}</span>
             )}
             <span className="text-xs font-semibold px-2 py-0.5 rounded capitalize"
               style={{ background: diff.bg, color: diff.color, border: `1px solid ${diff.border}` }}>
@@ -124,7 +124,7 @@ function QuestionPreview({ q, index }: { q: NormalisedQuestion; index: number })
           </div>
         </div>
 
-        <div className="shrink-0 mt-1" style={{ color: '#475569' }}>
+        <div className="shrink-0 mt-1" style={{ color: '#8a98b3' }}>
           {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </div>
       </div>
@@ -137,14 +137,14 @@ function QuestionPreview({ q, index }: { q: NormalisedQuestion; index: number })
                 <div key={oi} className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs"
                   style={oi === q.correctIndex
                     ? { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10b981' }
-                    : { background: 'rgba(255,255,255,0.02)', border: '1px solid #1f2937', color: '#475569' }}>
+                    : { background: 'rgba(255,255,255,0.02)', border: '1px solid #1f2937', color: '#8a98b3' }}>
                   <span className="w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0"
                     style={oi === q.correctIndex
                       ? { background: '#10b981', color: '#fff' }
-                      : { background: 'rgba(255,255,255,0.06)', color: '#334155' }}>
+                      : { background: 'rgba(255,255,255,0.06)', color: '#7c8aa5' }}>
                     {oi === q.correctIndex ? '✓' : OPTION_LABELS[oi]}
                   </span>
-                  {opt || <span style={{ color: '#334155' }}>—</span>}
+                  {opt || <span style={{ color: '#7c8aa5' }}>—</span>}
                 </div>
               ))}
             </div>
@@ -167,13 +167,13 @@ function QuestionPreview({ q, index }: { q: NormalisedQuestion; index: number })
             <div>
               <button onClick={e => { e.stopPropagation(); setShowExpl(v => !v) }}
                 className="flex items-center gap-1.5 text-xs font-semibold py-1"
-                style={{ color: '#475569' }}>
+                style={{ color: '#8a98b3' }}>
                 <Eye size={12} />
                 {showExpl ? 'Hide' : 'Show'} explanation
               </button>
               {showExpl && (
                 <p className="text-xs leading-relaxed mt-2 whitespace-pre-line"
-                  style={{ color: '#334155' }}>
+                  style={{ color: '#7c8aa5' }}>
                   {q.explanation}
                 </p>
               )}
@@ -332,12 +332,12 @@ export default function ImportQuestionsPage() {
   const SITES       = ['accountingbody', 'ethiotax']
 
   return (
-    <div className="p-8 max-w-5xl">
+    <div className="p-4 sm:p-8 max-w-5xl">
 
       {/* ── Header ── */}
       <Link href="/roodber8/questions"
         className="flex items-center gap-2 text-sm font-semibold mb-6 w-fit"
-        style={{ color: '#475569' }}>
+        style={{ color: '#8a98b3' }}>
         <ArrowLeft size={15} /> Back to Questions
       </Link>
 
@@ -348,7 +348,7 @@ export default function ImportQuestionsPage() {
         </div>
         <div>
           <h1 className="text-2xl font-bold text-white">Import Questions</h1>
-          <p className="text-sm" style={{ color: '#475569' }}>
+          <p className="text-sm" style={{ color: '#8a98b3' }}>
             Paste JSON from any source — AI-generated or hand-written
           </p>
         </div>
@@ -363,13 +363,13 @@ export default function ImportQuestionsPage() {
                 ? { background: '#0C1A3D', color: '#fff', border: '1px solid #C9982A' }
                 : i < step
                   ? { background: 'rgba(16,185,129,0.12)', color: '#10b981' }
-                  : { background: 'rgba(255,255,255,0.03)', color: '#334155' }}>
+                  : { background: 'rgba(255,255,255,0.03)', color: '#7c8aa5' }}>
               <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
                 style={i < step
                   ? { background: '#10b981', color: '#fff' }
                   : i === Math.min(step, 2)
                     ? { background: '#C9982A', color: '#0C1A3D' }
-                    : { background: 'rgba(255,255,255,0.04)', color: '#334155' }}>
+                    : { background: 'rgba(255,255,255,0.04)', color: '#7c8aa5' }}>
                 {i < step ? '✓' : i + 1}
               </span>
               <span className="text-sm font-semibold">{s}</span>
@@ -419,10 +419,10 @@ export default function ImportQuestionsPage() {
               style={{ ...C.input, minHeight: 360, lineHeight: 1.6 }}
             />
             <div className="flex items-center justify-between mt-3">
-              <p className="text-xs" style={{ color: '#334155' }}>
+              <p className="text-xs" style={{ color: '#7c8aa5' }}>
                 {rawJson.length > 0 ? `${rawJson.length.toLocaleString()} characters` : 'No content yet'}
               </p>
-              <p className="text-xs" style={{ color: '#334155' }}>
+              <p className="text-xs" style={{ color: '#7c8aa5' }}>
                 Markdown code fences are stripped automatically
               </p>
             </div>
@@ -457,7 +457,7 @@ export default function ImportQuestionsPage() {
         <div className="space-y-5">
 
           {/* Stats row */}
-          <div className="grid grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <StatPill label="Total"    value={result.stats.total}    color="#C9982A" bg="rgba(212,160,23,0.08)" />
             <StatPill label="MCQ"      value={result.stats.mcq}      color="#10b981" bg="rgba(16,185,129,0.08)" />
             <StatPill label="Scenario" value={result.stats.scenario} color="#8b5cf6" bg="rgba(139,92,246,0.08)" />
@@ -477,7 +477,7 @@ export default function ImportQuestionsPage() {
                   </p>
                   <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
                     {result.changes.map((c, i) => (
-                      <p key={i} className="text-xs font-mono" style={{ color: '#334155' }}>• {c}</p>
+                      <p key={i} className="text-xs font-mono" style={{ color: '#7c8aa5' }}>• {c}</p>
                     ))}
                   </div>
                 </div>
@@ -514,31 +514,31 @@ export default function ImportQuestionsPage() {
           {/* Metadata editor */}
           <div className="rounded-2xl border p-5 space-y-4" style={C.card}>
             <p className="text-white font-bold text-sm">Set Metadata</p>
-            <p className="text-xs" style={{ color: '#475569' }}>
+            <p className="text-xs" style={{ color: '#8a98b3' }}>
               Pre-filled from your JSON. Edit before publishing.
             </p>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Title</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Title</p>
               <input type="text" value={metaTitle} onChange={e => setMetaTitle(e.target.value)}
                 className="w-full px-3 py-2 text-sm focus:outline-none" style={C.input} />
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Topic</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Topic</p>
               <input type="text" value={metaTopic} onChange={e => setMetaTopic(e.target.value)}
                 className="w-full px-3 py-2 text-sm focus:outline-none" style={C.input} />
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Excerpt</p>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Excerpt</p>
               <textarea rows={2} value={metaExcerpt} onChange={e => setMetaExcerpt(e.target.value)}
                 className="w-full px-3 py-2 text-sm resize-none focus:outline-none" style={C.input} />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Difficulty</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
                 <div className="flex gap-2">
                   {DIFFICULTIES.map(d => (
                     <button key={d} onClick={() => setMetaDiff(d)}
@@ -550,7 +550,7 @@ export default function ImportQuestionsPage() {
                 </div>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Qualification</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Qualification</p>
                 <div className="flex gap-2 flex-wrap">
                   {examBodyChoices(subjects, [metaExamBody]).map(({ slug: b, label }) => (
                     <button key={b} onClick={() => setMetaExamBody(b)}
@@ -563,9 +563,9 @@ export default function ImportQuestionsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Show On Sites</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Show On Sites</p>
                 <div className="flex gap-2">
                   {SITES.map(site => (
                     <button key={site}
@@ -584,7 +584,7 @@ export default function ImportQuestionsPage() {
                 </div>
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>Canonical Owner</p>
+                <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Canonical Owner</p>
                 <div className="flex gap-2">
                   {SITES.map(site => (
                     <button key={site} onClick={() => setCanonical(site)}
@@ -600,8 +600,8 @@ export default function ImportQuestionsPage() {
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>
-                Linked Article ID <span style={{ color: '#334155', fontWeight: 400 }}>(optional — paste the Article ID to link this PQ set to an article)</span>
+              <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>
+                Linked Article ID <span style={{ color: '#7c8aa5', fontWeight: 400 }}>(optional — paste the Article ID to link this PQ set to an article)</span>
               </p>
               <input
                 type="text"
@@ -613,7 +613,7 @@ export default function ImportQuestionsPage() {
                 style={C.input}
               />
               {articleFetchStatus === 'loading' && (
-                <p className="text-xs mt-1.5 flex items-center gap-1.5" style={{ color: '#475569' }}>
+                <p className="text-xs mt-1.5 flex items-center gap-1.5" style={{ color: '#8a98b3' }}>
                   <Loader2 size={11} className="animate-spin" /> Looking up article…
                 </p>
               )}
@@ -632,7 +632,7 @@ export default function ImportQuestionsPage() {
               style={{ borderColor: '#1a2238' }}>
               <p className="text-white font-bold text-sm">
                 Question Preview
-                <span className="ml-2 text-xs font-normal" style={{ color: '#475569' }}>
+                <span className="ml-2 text-xs font-normal" style={{ color: '#8a98b3' }}>
                   Click any row to expand
                 </span>
               </p>
