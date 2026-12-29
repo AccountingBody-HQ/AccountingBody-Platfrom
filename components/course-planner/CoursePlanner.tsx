@@ -55,6 +55,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   // B3b: stage 5 holds work of its own, and is told when stage 4 changed a lesson (its items wait for lessons).
   const [assessmentsHeld, setAssessmentsHeld] = useState(false)
   const [lessonsTick, setLessonsTick] = useState(0)
+  /** CS5: a lesson was corrected in stage 6: stage 4 reads its lessons again, and stage 5 what they allow. */
+  const [correctedTick, setCorrectedTick] = useState(0)
   // B4: stage 6 holds work of its own, and is told when stage 4 or stage 5 changed something it checks.
   const [qualityHeld, setQualityHeld] = useState(false)
   const [itemsTick, setItemsTick] = useState(0)
@@ -774,15 +776,15 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       )}
 
       {detail && stages && (
-        <LessonsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id); setLessonsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        <LessonsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={correctedTick} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id); setLessonsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
       )}
 
       {detail && stages && (
-        <AssessmentsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        <AssessmentsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + correctedTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
       )}
 
       {detail && stages && (
-        <QualityStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        <QualityStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onCorrected={() => setCorrectedTick(t => t + 1)} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />
       )}
     </div>
   )

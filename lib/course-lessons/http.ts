@@ -9,8 +9,9 @@
 // making's record. Each call asks the AI at most once.
 import type { NextRequest, NextResponse } from 'next/server'
 import { compilePrompt, isCompiled, runGate } from '@/lib/content-engine'
-import type { CompiledPrompt, EarlierLesson, KeptSource, LessonOutput } from '@/lib/content-engine'
+import type { Block, CompiledPrompt, EarlierLesson, KeptSource, LessonOutput } from '@/lib/content-engine'
 import { LESSON_LIMITS } from '@/lib/content-engine/blueprints/course-lesson'
+import { isRecord } from '@/lib/content-engine/blocks'
 import { citedSources } from '@/lib/content-engine/lesson-gate'
 import { sourceFromHtml } from '@/lib/content-engine/source'
 import { CUT_BEFORE_A_WORD, because, cutProblem } from '@/lib/ai-why'
@@ -27,7 +28,8 @@ import {
   type SourceView,
 } from '@/lib/course-planner/http'
 import { PLAN_LIMITS } from '@/lib/course-planner/plan'
-import { briefSha, earlierSummaryOf, lessonBriefOf, lessonItemOf, lessonNumber, lessonPreview, lessonWords, londonDay, needsDate, notAfter, readDesign, taxDateOf, type ApprovedDesign } from './brief'
+import { SHORT_SUMMARY, answerOf, blockAt, faultOf, fieldsOf, marksInWords, marksMoved, newFindings, samePlaces, withBlock, withWords } from './correct'
+import { briefSha, earlierSummaryOf, lessonBriefOf, lessonItemOf, lessonNumber, lessonTextFields, lessonPreview, lessonWords, londonDay, needsDate, notAfter, readDesign, taxDateOf, type ApprovedDesign } from './brief'
 import { CUT_OFF_PROBLEM, LESSON_MAKING_LIMITS, answered, counted, requestsCounted, cutOff, isCurrentLesson, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, unanswered, unpaid, uncounted, type LessonMaking, type LessonSpent } from './making'
 import { LESSONS_WORDING as W } from './wording'
 
@@ -37,7 +39,7 @@ const JOB_KIND = 'course-lesson'
 const JOB_COLUMNS = 'id, state, steps, error_code, cost_micros'
 type Row = Record<string, unknown>
 
-interface Written { key: string; rowId: string; item: string; title: string; words: number; score: number; summary: string; blocks: unknown; updatedAt: string }
+interface Written { key: string; rowId: string; item: string; title: string; words: number; score: number; summary: string; blocks: unknown; updatedAt: string; terms: string[]; asAt: string | null }
 interface Job { id: string; state: string; making: LessonMaking; marker: string; cost: number }
 interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; written: Written[] }
 
@@ -62,14 +64,14 @@ async function readCourse(courseId: string): Promise<Course> {
   const written: Written[] = []
   if (lessonRows.length) {
     const links = await rows(supabase.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessonRows.map(l => l.id)), 'links')
-    const items = links.length ? await rows(supabase.from('articles').select('id, title, content_blocks, ai_summary, quality_score, updated_at').in('id', links.map(l => l.article_id)), 'lesson items') : []
+    const items = links.length ? await rows(supabase.from('articles').select('id, title, content_blocks, ai_summary, ai_key_terms, valid_as_at, quality_score, updated_at').in('id', links.map(l => l.article_id)), 'lesson items') : []
     for (const l of design.lessons) {
       const row = lessonRows.find(r => r.lesson_key === l.key)
       const link = row ? links.find(x => x.lesson_id === row.id) : undefined
       const item = link ? items.find(a => a.id === link.article_id) : undefined
       if (!row || !item) break
       const sections = typeof item.content_blocks === 'object' && item.content_blocks !== null ? (item.content_blocks as Row).sections : null
-      written.push({ key: l.key, rowId: String(row.id), item: String(item.id), title: l.title, words: lessonWords(sections), score: typeof item.quality_score === 'number' ? item.quality_score : 0, summary: typeof item.ai_summary === 'string' ? item.ai_summary : '', blocks: item.content_blocks, updatedAt: String(item.updated_at ?? '') })
+      written.push({ key: l.key, rowId: String(row.id), item: String(item.id), title: l.title, words: lessonWords(sections), score: typeof item.quality_score === 'number' ? item.quality_score : 0, summary: typeof item.ai_summary === 'string' ? item.ai_summary : '', blocks: item.content_blocks, updatedAt: String(item.updated_at ?? ''), terms: Array.isArray(item.ai_key_terms) ? item.ai_key_terms.filter((t): t is string => typeof t === 'string') : [], asAt: typeof item.valid_as_at === 'string' ? item.valid_as_at : null })
     }
   }
   return { planned, design, written }
@@ -123,6 +125,60 @@ async function compiledLesson(c: Course, key: string, fixed: { date: string | nu
   const { validAsAt: _date, ...tie } = made.brief
   void _date
   return { compiled, sha: briefSha(tie as typeof made.brief), date, sources: (sources as SourceView[]).map(s => s.id) }
+}
+
+/** CS5: the prompt a written lesson answers to today: its own date, and the sources it cites at the marks it cites them by. A mark between them that it does not cite holds its place only; that a correction cites no other source is checked by itself (marksMoved). null when it cannot be made. */
+async function compiledWritten(c: Course, w: Written): Promise<CompiledPrompt | null> {
+  const subjects = await readSubjects()
+  const uses = await rows(db().from('content_source_uses').select('source_id, article_id, used_for').eq('article_id', w.item).limit(100), 'cited sources')
+  const places: KeptSource[] = []
+  for (const u of uses) {
+    const n = /^s([1-9][0-9]?)$/.exec(String(u.used_for))
+    const source = c.planned.sources.find(s => s.id === u.source_id)
+    if (n && source) places[Number(n[1]) - 1] = { ...keptOf([source])[0], id: String(u.used_for) }
+  }
+  const sources = Array.from(places, (s, i): KeptSource => s ?? { id: `s${i + 1}`, title: 'Not cited', publisher: 'Not cited', readOn: '2026-01-01', passage: 'Not cited.' })
+  const earlier: EarlierLesson[] = c.written.slice(0, lessonNumber(c.design, w.key) - 1).map(e => ({ lesson: e.key, title: e.title, summary: earlierSummaryOf(e.blocks, e.summary) }))
+  const made = lessonBriefOf(usable(c.planned).choices, subjects, c.design, w.key, earlier, sources, w.asAt)
+  const compiled = made.ok ? compilePrompt(made.brief) : null
+  return compiled && isCompiled(compiled) ? compiled : null
+}
+
+/** CS5: other words in the places of ONE block of a written lesson (or in its short summary), by a person. The ONE gate reads the whole lesson again: what it finds that it did not find before refuses the correction. The platform's AI is not asked. */
+async function correct(courseId: string, c: Course, body: Row): Promise<NextResponse> {
+  const w = c.written.find(x => x.key === body.key)
+  if (!w) throw new Refusal(404, W.lessonNotFound)
+  if (typeof body.section !== 'string' || typeof body.block !== 'number' || !Number.isInteger(body.block)) throw bad()
+  // A lesson in hand was told what this one says: it is finished or cancelled first, so that no paid answer is lost.
+  const hand = jobOf((await jobsOf(courseId)).find(j => j.state === 'running'))
+  const madeNow = hand ? await compiledLesson(c, hand.making.key, hand.making) : null
+  if (hand && madeNow && isCurrentLesson(hand.making, c.design.version, madeNow.sha)) throw new Refusal(409, W.correctWaits)
+  const sections = isRecord(w.blocks) ? w.blocks.sections : null
+  const whole = body.section === SHORT_SUMMARY
+  const block: Block | null = whole ? { type: 'paragraph', text: w.summary } : blockAt(sections, body.section, body.block)
+  if (!block) throw new Refusal(409, W.correctChanged)
+  const fields = fieldsOf(block)
+  if (!samePlaces(body.was, fields) || !samePlaces(body.now, fields)) throw new Refusal(409, W.correctChanged)
+  const was = body.was
+  if (fields.some(f => was[f.path] !== f.value)) throw new Refusal(409, W.correctChanged)
+  const made = withWords(block, body.now)
+  if (!made.ok) throw new Refusal(422, made.why === 'amount' ? W.correctAmount : W.correctEmpty)
+  if (JSON.stringify(made.block) === JSON.stringify(block)) throw new Refusal(422, W.correctSame)
+  const fault = faultOf(made.block)
+  if (fault !== null) throw new Refusal(422, { markup: W.correctMarkup, long: W.correctLong, balance: W.correctBalance }[fault])
+  const after = whole ? sections : withBlock(sections, body.section, body.block, made.block)
+  const summary = whole && made.block.type === 'paragraph' ? made.block.text : w.summary
+  const compiled = await compiledWritten(c, w)
+  if (!after || !compiled) throw new Refusal(409, W.correctUnread)
+  const moved = marksMoved(sections, after)
+  if (moved.gone.length || moved.added.length) throw new Refusal(422, moved.added.length ? W.correctAdds(marksInWords(moved.added)) : W.correctDrops(marksInWords(moved.gone)))
+  const before = runGate(answerOf(compiled, sections, w.summary, w.terms), compiled)
+  const output = answerOf(compiled, after, summary, w.terms)
+  const card = runGate(output, compiled)
+  const problems = newFindings(before.findings, card.findings, 'error')
+  if (problems.length) return reply({ error: W.correctRefused, problems: problems.slice(0, 20) }, 422)
+  await call('course_lesson_correct', { p_course: courseId, p_key: w.key, p_was: w.blocks, p_was_summary: w.summary, p_item: { ...lessonTextFields(output as unknown as LessonOutput), quality_score: Math.max(0, Math.min(100, Math.round(card.score))) } }, 'correct a lesson', W.correctLost)
+  return reply({ state: 'corrected', key: w.key, warnings: newFindings(before.findings, card.findings, 'warning').slice(0, 20) })
 }
 
 /** ML1: true when this is a tax course with no source to take its lessons' date from. */
@@ -336,6 +392,11 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       }
       // M64: at the course's ceiling the making is still opened — an outside AI's answer can be pasted into it — and the reply says so.
       return reply({ job: (inserted.data as Row).id, key, number: n, total: c.design.lessons.length, spent: (await requestsOf(courseId, c.design.version)) >= c.design.lessons.length * LESSON_MAKING_LIMITS.requestsEachLesson }, 201)
+    }
+
+    if (action === 'correct') {
+      onlyFields(body, ['courseId', 'action', 'key', 'section', 'block', 'was', 'now'])
+      return correct(courseId, c, body)
     }
 
     if (action === 'remove') {

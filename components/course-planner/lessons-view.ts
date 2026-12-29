@@ -29,7 +29,7 @@ export interface LessonsView {
   date: string
   estimates: { one: string; all: string; most: string; note: string }
 }
-export interface LessonText { key: string; title: string; sections: { title: string; blocks: Block[] }[] }
+export interface LessonText { key: string; title: string; summary: string; sections: { id: string; title: string; blocks: Block[] }[] }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -96,7 +96,7 @@ export function lessonAnswerOf(ok: boolean, body: unknown): LessonAnswer {
 
 export function lessonTextOf(body: unknown): LessonText | null {
   if (!isRecord(body) || !Array.isArray(body.sections) || text(body.key) === '') return null
-  return { key: text(body.key), title: text(body.title), sections: records(body.sections).map(s => ({ title: text(s.title), blocks: (Array.isArray(s.blocks) ? s.blocks : []) as Block[] })) }
+  return { key: text(body.key), title: text(body.title), summary: text(body.summary), sections: records(body.sections).map(s => ({ id: text(s.id), title: text(s.title), blocks: (Array.isArray(s.blocks) ? s.blocks : []) as Block[] })) }
 }
 
 export function promptTextOf(body: unknown): string | null {

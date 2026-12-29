@@ -5,8 +5,8 @@
 /** How a waiting check goes on: the same words after each cause. */
 const WAITS = ' Nothing is lost: every check already kept stays. Press “Show the prompt”, run it in an outside AI and paste its answer, which costs nothing here; or cancel this check.'
 
-/** How a written lesson is corrected (CS4: said where it is asked for). */
-const CORRECT = ' A lesson is corrected in stage 4: take away the lessons after it, then write it again.'
+/** How a written lesson is corrected (said where it is asked for; CS5: a person puts the sentence right). */
+const CORRECT = ' Press “Correct” below the sentence.'
 
 export const QUALITY_WORDING = {
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
@@ -107,9 +107,9 @@ export const QUALITY_WORDING = {
   close: 'Close',
   verdicts: { 'not-supported': 'The source does not say it', 'calculation-wrong': 'Wrong calculation', 'no-source': 'No source', supported: 'The source says it', 'calculation-right': 'Right calculation' } as Record<string, string>,
   verdictHelp: {
-    'not-supported': 'The passages kept from the sources do not say this, or say something else. Correct the lesson, or keep a source that says it (stage 2).' + CORRECT,
-    'calculation-wrong': 'The figures give another result. Correct the lesson.' + CORRECT,
-    'no-source': 'The sentence cites nothing and no kept passage says it. It may be common knowledge: decide whether it needs a source.',
+    'not-supported': 'The passages kept from the sources do not say this, or say something else. Put the sentence right, or keep a source that says it (stage 2).' + CORRECT,
+    'calculation-wrong': 'The figures give another result. Put it right.' + CORRECT,
+    'no-source': 'The sentence cites nothing and no kept passage says it. It may be common knowledge: decide whether it needs a source. To change or shorten it, press “Correct” below the sentence.',
   } as Record<string, string>,
   nothingToLook: 'Nothing to look at: every fact the check listed is said by a source it was written from.',
   missedTitle: (n: number) => `${n} sentence${n === 1 ? '' : 's'} that cite${n === 1 ? 's' : ''} a source, and that the check did not judge`,

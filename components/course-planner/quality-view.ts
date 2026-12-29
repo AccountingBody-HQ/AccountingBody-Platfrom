@@ -29,10 +29,10 @@ export interface QualityView {
   /** Stage 7: whether visitors can read the course, and where. */
   live: { on: boolean; address: string }
 }
-export interface ClaimLine { at: string; text: string; verdict: string; sources: string[]; note: string; /** The check's own word, when the platform read it as another. */ said: string }
+export interface ClaimLine { at: string; /** The section of the lesson the sentence stands in (CS5: it is corrected there). */ section: string; text: string; verdict: string; sources: string[]; note: string; /** The check's own word, when the platform read it as another. */ said: string }
 export interface AreaLine { area: string; score: number; findings: { where: string[]; problem: string; suggestion: string }[]; /** Findings over the limit, not kept. */ more: number }
 export type KeptCheck =
-  | { check: 'claims'; key: string; title: string; model: string; day: string; old: boolean; look: ClaimLine[]; fine: ClaimLine[]; missed: { at: string; text: string }[]; aside: { at: string; text: string; why: string }[]; unlisted: number; sources: { id: string; title: string; publisher: string }[] }
+  | { check: 'claims'; key: string; title: string; model: string; day: string; old: boolean; look: ClaimLine[]; fine: ClaimLine[]; missed: { at: string; section: string; text: string }[]; aside: { at: string; section: string; text: string; why: string }[]; unlisted: number; sources: { id: string; title: string; publisher: string }[] }
   | { check: 'academic'; key: string; title: string; model: string; day: string; old: boolean; areas: AreaLine[]; overall: string }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -152,12 +152,12 @@ export function keptOf(body: unknown): KeptCheck | null {
         .sort((a, b) => a.score - b.score || b.findings.length - a.findings.length),
     }
   }
-  const lines = records(r.statements).map(s => ({ at: text(s.at), text: text(s.text), verdict: text(s.verdict), sources: texts(s.sources), note: text(s.note), said: text(s.said) }))
+  const lines = records(r.statements).map(s => ({ at: text(s.at), section: text(s.section), text: text(s.text), verdict: text(s.verdict), sources: texts(s.sources), note: text(s.note), said: text(s.said) }))
   return {
     ...base, check: 'claims', title: text(body.title), unlisted: whole(r.unlisted),
     look: LOOK.flatMap(v => lines.filter(l => l.verdict === v)), fine: lines.filter(l => !LOOK.includes(l.verdict)),
-    missed: records(r.missed).map(m => ({ at: text(m.at), text: text(m.text) })),
-    aside: records(r.aside).map(m => ({ at: text(m.at), text: text(m.text), why: text(m.why) })),
+    missed: records(r.missed).map(m => ({ at: text(m.at), section: text(m.section), text: text(m.text) })),
+    aside: records(r.aside).map(m => ({ at: text(m.at), section: text(m.section), text: text(m.text), why: text(m.why) })),
     sources: records(body.sources).map(s => ({ id: text(s.id), title: text(s.title), publisher: text(s.publisher) })),
   }
 }

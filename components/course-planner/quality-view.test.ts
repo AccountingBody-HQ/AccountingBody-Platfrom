@@ -126,14 +126,14 @@ describe('a kept check as the screen reads it', () => {
   it('the facts: what needs a look comes first, the wrong ones before the ones without a source', () => {
     const kept = keptOf({
       check: 'claims', key: 'l1', title: 'Days', model: 'outside-ai', at: '2026-12-28T09:10:00Z', old: false, sources: [{ id: 's1', title: 'A guide', publisher: 'A body' }, 'x'],
-      result: { statements: [s('t1', 'supported'), s('t2', 'no-source'), s('t3', 'not-supported'), s('t4', 'calculation-right'), s('t5', 'calculation-wrong')], missed: [{ at: 't6', text: 'Left out.' }], unlisted: 4 },
+      result: { statements: [s('t1', 'supported'), s('t2', 'no-source'), s('t3', 'not-supported'), s('t4', 'calculation-right'), s('t5', 'calculation-wrong')], missed: [{ at: 't6', section: 'practice', text: 'Left out.' }], unlisted: 4 },
     }) as KeptCheck & { check: 'claims' }
     expect(kept.look.map(l => l.at)).toEqual(['t3', 't5', 't2'])
     expect(kept.fine.map(l => l.at)).toEqual(['t1', 't4'])
-    expect(kept.look[0]).toEqual({ at: 't3', text: 'Sentence t3.', verdict: 'not-supported', sources: ['s1'], note: 'N.', said: '' })
+    expect(kept.look[0]).toEqual({ at: 't3', section: 'x', text: 'Sentence t3.', verdict: 'not-supported', sources: ['s1'], note: 'N.', said: '' })
     // The check's own word, where the platform put the verdict right.
     expect(keptOf({ check: 'claims', key: 'l1', result: { statements: [{ ...s('t3', 'not-supported'), said: 'no-source' }] } })).toMatchObject({ look: [{ said: 'no-source' }] })
-    expect([kept.missed, kept.unlisted, kept.title, kept.model, kept.day, kept.old, kept.sources]).toEqual([[{ at: 't6', text: 'Left out.' }], 4, 'Days', 'outside-ai', '28 December 2026', false, [{ id: 's1', title: 'A guide', publisher: 'A body' }]])
+    expect([kept.missed, kept.unlisted, kept.title, kept.model, kept.day, kept.old, kept.sources]).toEqual([[{ at: 't6', section: 'practice', text: 'Left out.' }], 4, 'Days', 'outside-ai', '28 December 2026', false, [{ id: 's1', title: 'A guide', publisher: 'A body' }]])
   })
 
   it('the review: the lowest area first, each finding with its places and what to do', () => {
@@ -217,8 +217,8 @@ describe('the screen itself', () => {
     expect(STAGE).toContain('view.ready && view.signoff?.current ? (')
     expect(STAGE).toContain("onClick={e => askAct(() => void change(qualityBodies.publish(courseId, view.state), W.published, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.publishAsk, go: W.publish, stay: W.notYet, after: 'cq-publish' }, PUBLISH)}")
     expect(STAGE).toContain("onClick={e => askAct(() => void change(qualityBodies.unpublish(courseId), W.unpublished, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.unpublishAsk, go: W.unpublish, stay: W.keepIt, danger: true, after: 'cq-publish' }, PUBLISH)}")
-    expect(STAGE).toContain('const off = locked || busy !== null || live')
-    expect(STAGE).toContain('disabled={keepLocked || busy !== null} aria-label={W.readOf(s.title)}')
+    expect(STAGE).toContain('const off = locked || busy !== null || live || typed')
+    expect(STAGE).toContain('disabled={keepLocked || busy !== null || typed} aria-label={W.readOf(s.title)}')
     expect(STAGE).toContain('{message && message.at !== PUBLISH && said(message)}')
     expect(STAGE).toContain('{message?.at === PUBLISH && said(message)}')
     expect(STAGE).toContain('forget([PLACE, PUBLISH])')

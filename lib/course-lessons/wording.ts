@@ -6,6 +6,15 @@
 /** How a waiting lesson goes on: the same words after each cause. */
 const WAITS = ' Nothing is lost: every lesson already written is kept. Press “Show the prompt for this lesson”, run it in an outside AI and paste its answer, which costs nothing here; or cancel this lesson.'
 
+/** CS5: the label of each text of a part that is being corrected; `n` counts its steps, lines or rows, `m` a row's columns. */
+const FIELD: Record<string, (n: number, m: number) => string> = {
+  text: () => 'The text', term: () => 'The term', title: () => 'The title', scenario: () => 'The case', answer: () => 'The answer', question: () => 'The question',
+  step: n => `Step ${n}`, label: n => `Step ${n}: what is worked out`, working: n => `Step ${n}: the working`, result: n => `Step ${n}: the result`,
+  account: n => `Line ${n}: the account`, debit: n => `Line ${n}: debit`, credit: n => `Line ${n}: credit`, narrative: () => 'The words below the entry',
+  caption: () => 'The title of the table', column: n => `Column ${n}: its heading`, cell: (n, m) => `Row ${n}, column ${m}`,
+  mistake: () => 'The mistake', correction: () => 'What is right', point: n => `Point ${n}`, item: n => `Entry ${n}`,
+}
+
 export const LESSONS_WORDING = {
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
   noDesign: 'Lessons are written from an approved design. Approve a design first (stage 3).',
@@ -38,6 +47,43 @@ export const LESSONS_WORDING = {
   notLast: 'Only the last written lesson can be taken away or written again: the lessons after it were written from it. Nothing was changed.',
   clearCount: 'The number of written lessons changed since this page was loaded. Nothing was taken away. Reload the page and try again.',
   lessonNotFound: 'That lesson is not written yet.',
+
+  // ── CS5: a person puts a sentence right ──────────────────────────────────
+  correctWaits: 'A lesson is part made, and it was told what the lessons before it say. Nothing was changed. Finish that lesson or cancel it first (stage 4), then correct this one.',
+  correctCheckWaits: 'A check is started and not finished. Finish it or cancel it first; then its sentences can be corrected here.',
+  correctChanged: 'This part of the lesson was changed after it was opened here. Nothing was saved. Copy your words, close this box and open it again.',
+  correctUnread: 'This lesson cannot be corrected as it stands: its plan, its design or its text can no longer be read in full. Nothing was changed.',
+  correctAmount: 'A debit or a credit is a number, for example 1,200 or 1200.50, or is left empty. Nothing was saved.',
+  correctEmpty: 'A text cannot be left empty. Nothing was saved. Write what should stand there.',
+  correctMarkup: 'A text cannot hold the signs < or >. Nothing was saved. Write “less than” or “more than” in words.',
+  correctLong: 'One text is at most 1,200 characters long. Nothing was saved. Make it shorter.',
+  correctBalance: 'The debits and the credits of the entry are not equal, or a line has both a debit and a credit, or neither. Nothing was saved. Correct both sides at once.',
+  correctSame: 'Nothing was changed in this text, so nothing was saved.',
+  correctDrops: (marks: string) => `The lesson would no longer cite ${marks}, and its list of sources names it. Nothing was saved. Leave the mark beside a sentence that this source says.`,
+  correctAdds: (marks: string) => `This lesson does not cite ${marks} anywhere else, and its list of sources does not name it. Nothing was saved. Use only the marks that stand in this lesson.`,
+  correctRefused: 'The corrected lesson did not pass its checks, so nothing was saved. Your words are still in the box. What to mend:',
+  correctGone: 'This sentence no longer stands in the lesson as the check read it: it was changed since. To change it again, read the lesson in stage 4.',
+  correctUnsure: 'No answer came, so it is not known whether this correction was saved. Your words are still in the box. Copy them, close this box and open it again: it then shows what is saved.',
+  correctOpen: 'Correct the text',
+  correctDone: 'Finish correcting',
+  correctModeHelp: 'Press “Correct” below the part you want to put right. Nothing else of the lesson changes, and no AI is asked.',
+  correctPart: 'Correct',
+  correctPartNamed: (section: string, n: number) => `Correct part ${n} of “${section}”`,
+  correctSentenceNamed: (sentence: string) => `Correct this sentence: “${sentence}”`,
+  correctSummaryTitle: 'The short summary (shown in search results)',
+  correctSummaryNamed: 'Correct the short summary',
+  correctTitle: 'Put this part right',
+  correctHelp: 'Change what is wrong and leave the rest as it is. A mark such as [s1] names a source: keep it beside the sentence that the source says. The whole lesson is checked again before it is saved.',
+  correctSummaryHelp: 'This text is shown in search results, not on the page of the lesson. It should have 120 to 200 characters.',
+  correctReading: 'Reading the lesson as it is saved…',
+  correctField: (name: string, n = 1, m = 1) => (FIELD[name] ?? FIELD.text)(n, m),
+  correctSave: 'Save the correction',
+  correctClose: 'Close',
+  correctCloseTyped: 'Close without saving',
+  correctFirst: 'Your words are not saved yet. Save them, or close this box, before you go on.',
+  correctSaved: 'Corrected and saved. The check of this lesson and the review of the course (stage 6) are now of the earlier text: when you have put everything right, check again.',
+  correctNotes: 'It is saved. This deserves a look:',
+  correctLost: 'The correction was not saved: the lesson was changed, taken away or published while it was being checked. Copy your words, close this box and open it again.',
   // ML1: the date a tax lesson states is the newest "read on" date of the course's sources, never the day of the press.
   noDatedSource: 'This is a tax course, and each of its lessons states the date its rates and rules were read on: the newest “read on” date of the course’s sources. The course has no source with a note whose “read on” date is today or earlier to take that date from. Nothing was started and nothing was spent. Add a source with a note (stage 2), then write the lesson.',
 

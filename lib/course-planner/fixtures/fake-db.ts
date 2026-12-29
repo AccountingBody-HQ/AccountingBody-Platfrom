@@ -17,6 +17,8 @@ export interface PlannerDb {
   rpcs: { fn: string; args: Row }[]
   writes: string[]
   ids: number
+  /** CS5: called before a function is played (a test changes a row between a handler's read and its call). */
+  beforeRpc?: (fn: string) => void
   /** MM1: called before each write is applied (a test changes a row between a handler's read and its write). */
   onWrite?: (mode: 'update' | 'delete' | 'insert', table: string) => void
 }
@@ -300,6 +302,18 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     course.updated_at = now
     return { data: id, error: null }
   }
+  // ── migrations/0075: other words in a written lesson, when the text they were made from still stands ──
+  if (fn === 'course_lesson_correct') {
+    const row = lessonRows().find(l => l.lesson_key === a.p_key)
+    const kept = row ? rowsOf(db, 'articles').find(x => x.id === linkOf(row)?.article_id) : undefined
+    const item = a.p_item as Row | null
+    if (!kept || kept.status !== 'lesson-draft' || !item || typeof item.content !== 'string' || item.content === '' || typeof item.excerpt !== 'string' || item.excerpt.trim() === '') return refused('CS003')
+    if (JSON.stringify(kept.content_blocks) !== JSON.stringify(a.p_was) || kept.ai_summary !== a.p_was_summary) return refused('CS003')
+    for (const f of ['content', 'content_blocks', 'excerpt', 'ai_summary', 'read_time', 'quality_score']) kept[f] = item[f]
+    Object.assign(kept, { updated_at: now })
+    course.updated_at = now
+    return { data: 'stamp', error: null }
+  }
   if (fn === 'course_lesson_remove') {
     const done = written()
     if (done === 0 || a.p_key !== `l${done}`) return refused('CS003')
@@ -427,6 +441,7 @@ export function plannerClient(db: PlannerDb) {
     },
     async rpc(fn: string, args: Row): Promise<{ data: unknown; error: DbError | null }> {
       db.rpcs.push({ fn, args })
+      db.beforeRpc?.(fn)
       const code = db.rpcErrors[fn]
       return code ? refused(code) : play(db, fn, args)
     },
