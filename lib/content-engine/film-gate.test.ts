@@ -8,7 +8,7 @@ import { FILM_BRIEF, FILM_MATERIALS, NEWS_FILM_BRIEF, filmOutput } from './fixtu
 import { mustCompile } from './fixtures/invalid'
 import { NOT_CHECKED_FILM, runGate } from './gate'
 import { INSIGHT_DENSITY } from './packs/house-style'
-import type { Brief, FilmOutput, FilmScene } from './types'
+import type { Brief, CompiledPrompt, FilmOutput, FilmScene } from './types'
 
 const DOC = mustCompile(FILM_BRIEF), NEWS = mustCompile(NEWS_FILM_BRIEF)
 const run = (change: (o: FilmOutput) => void = () => {}, compiled = DOC) => {
@@ -330,11 +330,46 @@ describe('what a change of these rules would let through (VF3)', () => {
   it('beside the film: a year written short, a day in words', () => { expect(title('The cash gap of FY2027')).toMatch(/The title: gives FY2027, a time/); expect(title('What happened on the ninth of May')).toMatch(/gives 9 May/) })
   it('on a scene that teaches: a miscount and a comparison are pointed out; on evidence a wrong year is refused', () => {
     expect(head('Why 9 banks said no', with_('Two banks had said no. [s1]')).warnings.join()).toMatch(/shows 9 \(bank\), and the material counts two/); expect(head('The bill that tripled').warnings.join()).toMatch(/says "tripled", a comparison/)
+    expect(run(o => { at('key_figure', o, 2).elements[0].title = 'The loan, April 2025' }).errors.join()).toMatch(/gives April 2025, a date that stands nowhere/)
     expect(run(o => { at('key_figure', o).elements[0].title = 'Profit, April 2025' }).errors.join()).toMatch(/gives April 2025, a date that stands nowhere/)
   })
   it('a lie, a judgement dressed as a look, a named question, a word that names nobody, a wrong in another form', () => {
     expect(say('They lie to investors.').errors.join()).toMatch(/uses "lie to"/); expect(say('We see that as a warning.').errors.join()).toMatch(/holds an opinion/)
     expect(run(o => { o.film.question = 'What is fraud at Marlow Vale Bakeries?' }, with_('Fraud is a deception that brings a gain.', 'm2')).errors.join()).toMatch(/stands only inside the film/)
     const c = with_('Harrow Lane Stores misled its lenders and hid its debts. [s1]'); expect(say('They misled their lenders.', c).errors).toEqual([]); expect(say('It hides its debts.', c).errors).toEqual([]); expect(say('It hides its debts.', c).warnings.join()).toMatch(/uses "hides"/)
+  })
+})
+
+// ── P1Z: what the reading of VF3 found ───────────────────────────────────────
+describe('what could still mislead, and honest scripts still refused (P1Z)', () => {
+  const with_ = (text: string, id = 'm3') => mustCompile({ ...FILM_BRIEF, film: { format: 'documentary', materials: FILM_MATERIALS.map(m => (m.id === id ? { ...m, text: `${m.text}\n${text}` } : m)) } })
+  const ask = (q: string, k: CompiledPrompt) => run(o => { o.film.question = q }, k), title = (text: string, k: CompiledPrompt) => run(o => { o.title = text }, k), say = (text: string, k: CompiledPrompt) => run(o => { at('bar_chart', o).narration[1] = text }, k)
+  it('a company of one word is a name in a title that accuses; a question that names nobody still stands', () => {
+    const c = with_('Fraud is a deception that brings a gain. Auditors look for it.', 'm2')
+    for (const q of ['Did Northwind commit fraud?', 'Northwind: was it fraud?']) expect([q, ask(q, c).errors.join()]).toEqual([q, expect.stringMatching(/stands only inside the film/)])
+    expect(title('Fraud Explained', c).errors).toEqual([])
+    for (const q of ['What is fraud?', 'What Is Fraud?', 'How do auditors look for fraud?']) expect([q, ask(q, c).errors]).toEqual([q, []])
+  })
+  it('a loss shown as a profit is refused beside the film and on the screen', () => {
+    const c = with_('It made a loss of £7 million on the site. [s1]')
+    expect(title('A £7 million profit on one site', c).errors.join()).toMatch(/The title: gives £7 million as a profit, and the material tells it as a loss/); expect(title('A £7 million loss on one site', c).errors).toEqual([])
+    const show = (name: string) => run(o => { Object.assign(at('key_figure', o).elements[0], { title: name, text: '£7 million' }) }, c).errors.join(); expect(show('Profit on the site')).toMatch(/shows £7 million as a profit/); expect(show('Loss on the site')).toBe(''); expect(show('The site')).toBe('')
+  })
+  it('"about £4 million" stands for £4.2 million beside the film; without "about" it does not', () => { expect(title('About £4 million, and no cash', DOC).errors).toEqual([]); expect(title('£4 million, and no cash', DOC).errors.join()).toMatch(/gives £4 million, which stands nowhere/) })
+  it('words of ruin need words of the same family', () => {
+    const c = with_('Profit went up. It went back to the bank. It had liquidity. [s1]'); for (const x of ['How the bakery went under', 'How the bakery went bust', 'The bakery liquidated']) expect([x, title(x, c).errors.join()]).toEqual([x, expect.stringMatching(/a word its texts do not use/)])
+    const own = with_('The company went under, and was liquidated. [s1]'); for (const x of ['How the bakery went under', 'How the bakery went bust', 'Why was it in liquidation']) expect([x, title(x, own).errors]).toEqual([x, []])
+  })
+  it('a promise is not cut before what it hangs on; a report of the past may be', () => {
+    const c = with_('The chair wrote: "We will pay every supplier in full once the sale goes through". [s1] The chair wrote: "We opened the shop when the lease began". [s1]'), quote = (text: string) => run(o => { Object.assign(at('quotation', o).elements[0], { title: 'The chair', text }) }, c).errors
+    expect(quote('We will pay every supplier in full').join()).toMatch(/leaves out "once the sale goes through"/); expect(quote('We opened the shop')).toEqual([])
+  })
+  it('who misled whom: people named by their part are no company, and the one behind "by" is held to the texts', () => {
+    const c = with_('Harrow Lane Stores misled the market. The board hid the losses. [s1]')
+    expect(say('Investors were misled.', c).errors).toEqual([]); expect(say('Directors hid the losses.', c).errors).toEqual([]); expect(say('Lenders were misled by Northwind.', c).errors.join()).toMatch(/uses "misled" of Northwind/); expect(say('Lenders were misled by Harrow Lane Stores.', c).errors).toEqual([])
+  })
+  it('prices foretold in other words are refused; goods on a shelf are not shares', () => {
+    for (const x of ['The shares look set to soar.', 'The shares could rise further.', 'The share price will hit ten pounds.', 'Stocks will fall by spring.']) expect([x, say(x, DOC).errors.join()]).toEqual([x, expect.stringMatching(/foretells a price/)])
+    for (const x of ['As goods are sold, stocks will fall.', 'The shares were sold to pay the loan.']) expect([x, say(x, DOC).errors]).toEqual([x, []])
   })
 })

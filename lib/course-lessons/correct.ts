@@ -4,7 +4,7 @@
 import type { Block, CompiledPrompt, Finding } from '@/lib/content-engine'
 import { blocksToText, isRecord, validateBlocks } from '@/lib/content-engine/blocks'
 import { LESSON_LIMITS as L } from '@/lib/content-engine/blueprints/course-lesson'
-import { citedSources, copiedShare, copiesRun } from '@/lib/content-engine/lesson-gate'
+import { citedSources, copiedPlaces, copiedShare, copiesRun } from '@/lib/content-engine/lesson-gate'
 import { ENGINE_NAME } from '@/lib/content-engine/version'
 
 /** The place of the short summary of a lesson (what a search engine and the site's search show of it), beside its sections. */
@@ -135,19 +135,29 @@ export function answerOf(compiled: CompiledPrompt, sections: unknown, summary: s
 export const wholeText = (sections: unknown, summary: string): string => [summary, ...(Array.isArray(sections) ? sections.filter(isRecord).map(s => blocksToText(validateBlocks(s.blocks, 'lesson').blocks)) : [])].join('\n')
 
 const wordsIn = (text: string): number => (text.match(/[A-Za-z0-9]+/g) ?? []).length
-/** CS7: the text the correction copies from: a long run of its words, or its pieces, that the lesson did not hold before. Every source the course keeps is asked, cited here or not, and the note of ours the lesson was adapted from. The bars are the gate's own. null when it copies none. */
+/** How many words of a text stand in a passage in runs of at least `run` words. */
+export function copiedWords(text: string, passage: string, run: number): number {
+  const w = (text.toLowerCase().match(/[a-z0-9]+/g) ?? []), p = ` ${(passage.toLowerCase().match(/[a-z0-9]+/g) ?? []).join(' ')} `, held = new Set<number>()
+  for (let i = 0; i + run <= w.length; i++) if (p.includes(` ${w.slice(i, i + run).join(' ')} `)) for (let k = 0; k < run; k++) held.add(i + k)
+  return held.size
+}
+/** CS7: the text the correction copies from: a long run of its words, or its pieces. Every source the course keeps with a passage is asked, cited here or not, and the note of ours the lesson was adapted from. The bars are those of the gate for a source (P1Z: also between 40 and 80 words, where the pieces come from two places). A text the lesson copied before may stay as it is, and may not grow. null when it copies none. */
 export function copiedAnew(before: string, after: string, from: readonly { title: string; passage: string }[]): string | null {
   for (const { title, passage } of from) {
     const n = wordsIn(passage)
     if (n < L.copiedRunFloor) continue
-    const copies = (text: string) => copiesRun(text, passage, Math.min(L.copiedRunWords, n)) || (n >= L.sharePassageWords && copiedShare(text, passage, L.shareRunWords) > L.shareLimit)
-    if (copies(after) && !copies(before)) return title
+    const pieces = (text: string) => n >= L.sharePassageFloor && copiedShare(text, passage, L.shareRunWords) > L.shareLimit && (n >= L.sharePassageWords || copiedPlaces(text, passage, L.shareRunWords) >= 2)
+    const copies = (text: string) => copiesRun(text, passage, Math.min(L.copiedRunWords, n)) || pieces(text)
+    if (copies(after) && (!copies(before) || copiedWords(after, passage, L.shareRunWords) > copiedWords(before, passage, L.shareRunWords))) return title
   }
   return null
 }
+/** P1Z: the kept source of which the corrected lesson repeats a long run (short of copying) that it did not repeat before: pointed out, as the gate does for a cited one. */
+export const nearlyCopied = (before: string, after: string, from: readonly { title: string; passage: string }[]): string | null =>
+  from.find(({ passage }) => copiesRun(after, passage, L.flaggedRunWords) && !copiesRun(before, passage, L.flaggedRunWords))?.title ?? null
 
-/** CS7: the short summary stands in search results: a mark of a source means nothing there. */
-export const holdsMark = (text: string): boolean => /[[(]\s*s\s?[0-9]{1,2}\b/i.test(text)
+/** CS7: the short summary stands in search results: a mark of a source means nothing there. "(s 19 TMA 1970)" is a section of an Act, and no mark (P1Z). */
+export const holdsMark = (text: string): boolean => /\[\s*s\s?[0-9]{1,2}\b|\(\s*s\s?[0-9]{1,2}\s*(?:[),;]|and\b)/i.test(text)
 
 /** What the gate says of the corrected lesson and did not say of it before: a fault it had already (the same words, whatever their numbers) is not laid at the correction's door; another fault of the same kind is. */
 export function newFindings(before: readonly Finding[], after: readonly Finding[], severity: Finding['severity']): string[] {

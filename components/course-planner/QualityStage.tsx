@@ -442,6 +442,11 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
           {view.ready && !(view.signoff?.current) && (
             <div className="flex flex-col gap-3 max-w-md">
               <p className="text-xs" style={C.muted}>{W.signSummary(view.summary)}</p>
+              <section aria-labelledby="cq-short" className="px-4 py-3" style={C.row}>
+                <h4 id="cq-short" className={`${HEADING} mb-1`}>{W.signShortTitle}</h4>
+                <p className="text-xs mb-2" style={C.muted}>{W.signShortHelp}</p>
+                <ul className="flex flex-col gap-2">{view.short.map((l, i) => <li key={i} className="text-xs break-words"><span className="font-bold text-white">{l.title}</span><br /><span style={C.muted}>{l.summary || W.signShortNone}</span></li>)}</ul>
+              </section>
               <div>
                 <label htmlFor="cq-name" className={`${HEADING} block mb-1`}>{W.signName}</label>
                 <input id="cq-name" type="text" autoComplete="off" maxLength={120} className={FIELD} style={C.input} value={name} onChange={e => setName(e.target.value)} />

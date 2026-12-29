@@ -12,7 +12,7 @@ import { AB_URL, ET_URL, ownerUrl } from '@/lib/canonical'
 import { brandName } from '@/lib/brand'
 import { durationOf, paragraphsOf } from '@/lib/media-video'
 import type { PublicVideo } from '@/lib/media-public'
-import { PODCAST_FEED, PODCAST_HUB, spanOf } from '@/lib/podcast/episode'
+import { FEED_URL, PODCAST_HUB, spanOf } from '@/lib/podcast/episode'
 import { PODCAST_WORDING } from '@/lib/podcast/wording'
 
 const CONTEXT = 'https://schema.org'
@@ -83,7 +83,7 @@ export function newsArticleSchema({ title, description, url, published, modified
 
 /** The podcast (C4): the show, by its page and its feed. */
 export function podcastSchema() {
-  return { '@context': CONTEXT, '@type': 'PodcastSeries', name: PODCAST_WORDING.show, description: PODCAST_WORDING.intro, url: ownerUrl('accountingbody', PODCAST_HUB), webFeed: ownerUrl('accountingbody', PODCAST_FEED), inLanguage: 'en-GB', publisher: organisation(false) }
+  return { '@context': CONTEXT, '@type': 'PodcastSeries', name: PODCAST_WORDING.show, description: PODCAST_WORDING.intro, url: ownerUrl('accountingbody', PODCAST_HUB), webFeed: FEED_URL, inLanguage: 'en-GB', publisher: organisation(false) }
 }
 export function episodeSchema({ title, description, url, sound, seconds, published }: { title: string; description: string; url: string; sound: string; seconds: number; published: string }) {
   return {

@@ -26,10 +26,12 @@ describe('the part a press means', () => {
   })
   it('CS7: what is said after a correction: the assessments and the later lessons that did not follow; of the short summary neither', () => {
     const body = { warnings: ['w', 1], items: ['Quiz', 2], later: true }
-    expect([savedOf(body, false), savedOf(body, true), savedOf(null, false)]).toEqual([{ warnings: ['w'], whole: false, items: ['Quiz'], later: true }, { warnings: ['w'], whole: true, items: [], later: false }, { warnings: [], whole: false, items: [], later: false }])
+    expect([savedOf(body, false), savedOf(body, true), savedOf(null, false)]).toEqual([{ warnings: ['w'], whole: false, items: ['Quiz'], unread: false, later: true }, { warnings: ['w'], whole: true, items: [], unread: false, later: false }, { warnings: [], whole: false, items: [], unread: false, later: false }])
+    // P1Z: a look-up that failed is said, and not told as none.
+    expect([savedOf({ items: null }, false).unread, savedOf({ items: null }, true).unread]).toEqual([true, false])
     expect([W.correctItems('“Quiz”', true), W.correctItems('“A”, “B”', false).startsWith('Assessments were made from this lesson and did not change: “A”, “B”.')]).toEqual(['An assessment was made from this lesson and did not change: “Quiz”. If the correction changes what is right, make it again (stage 5).', true])
     expect([W.correctEnds(true, false), W.correctEnds(false, true), W.correctEnds(true, true)].map(s => s.split('.')[0])).toEqual(['A check is started and not finished', 'An assessment is started and not finished', 'An assessment and a check are started and not finished'])
-    expect(W.correctSavedSummary).toContain('sign the course again')
+    expect(W.correctSavedSummary).toContain('Only the sign-off has to be made again')
   })
   it('sends every text of the part, as it was and as it is now, and knows when something was typed', () => {
     const open = openedOf(LESSON, { section: 'teaching', block: 1 })

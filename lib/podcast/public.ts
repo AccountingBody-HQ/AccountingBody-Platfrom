@@ -29,6 +29,12 @@ export async function fetchEpisodes(): Promise<Episode[]> {
   if (error || !Array.isArray(data)) throw failed(error)
   return (data as unknown as Row[]).map(episodeFromRow).filter((e): e is Episode => e !== null)
 }
+/** Whether an episode ever stood: a show that apps follow keeps its feed, also when its only episode is taken off (P1Z). */
+export async function fetchEver(): Promise<boolean> {
+  const { data, error } = await table().select('id').eq('kind', 'episode').limit(1)
+  if (error || !Array.isArray(data)) throw failed(error)
+  return data.length > 0
+}
 /** The transcript of one episode that stands in the list; one that cannot be read is a failure. */
 export async function fetchTranscript(id: string): Promise<string> {
   const { data, error } = await table().select('transcript').eq('id', id).eq('state', 'published').limit(1).maybeSingle()

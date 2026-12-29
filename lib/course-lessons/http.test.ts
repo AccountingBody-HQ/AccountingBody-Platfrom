@@ -997,6 +997,13 @@ describe('a correction', () => {
     makingOf(jobs().find(j => j.state === 'done') as Row).note = 'AB-ART-00042'
     expect((await say(`${was} ${long('u')}.`, was)).json).toEqual({ error: W.correctCopied('Our own note') })
     expect(item().content_blocks).toEqual(before.content_blocks)
+    // P1Z: a note that can no longer be read is said, and so is a long run of a source the lesson does not cite.
+    makingOf(jobs().find(j => j.state === 'done') as Row).note = 'AB-ART-00999'
+    const near = await say(`${was} ${long('o').split(' ').slice(0, 24).join(' ')}.`, was); expect(near.status).toBe(200); expect(near.json.warnings).toEqual(expect.arrayContaining([W.correctNear('Never cited here'), W.correctNoteLost]))
+  })
+  it('P1Z: assessments that could not be looked up are said, never told as none', async () => {
+    await approve(); await write('l1'); const was = await teaching(); db.failing.add('question_sets')
+    const s = await say(`${was} Indeed.`, was); expect([s.status, s.json.items]).toEqual([200, null])
   })
   it('CS7: names the assessments made from the lesson, and says which other makings a correction would end', async () => {
     await approve(); await write('l1')

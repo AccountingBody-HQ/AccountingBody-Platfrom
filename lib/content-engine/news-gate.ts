@@ -154,21 +154,30 @@ const TERMS_BROKEN = /\bbreach(?:ed|es)?\b(?=[^.!?]{0,40}\b(?:covenants?|loan|ag
 /** Two or more words with capitals, as a company or a person is named. */
 const PROPER = new RegExp("\\p{Lu}[\\p{L}\u2019']+(?:\\s+(?:(?:of|and|the|&)\\s+)?\\p{Lu}[\\p{L}\u2019']+)+", 'gu')
 /** The names in a text, without an article or a small word that only opens the sentence. */
-export const properNames = (text: string): string[] => Array.from(new Set(Array.from(text.matchAll(PROPER), m => m[0].replace(/^(?:The|A|An|In|On|At|By|For|From|When|But|And|So|Then|If|As|Of|To|With|After|Before|Is|Was|Did|Why|How|What)\s+/, '')).filter(n => /\s/.test(n))))
+export const properNames = (text: string): string[] => Array.from(new Set(Array.from(text.matchAll(PROPER), m => m[0].replace(/^(?:(?:The|A|An|In|On|At|By|For|From|When|But|And|So|Then|If|As|Of|To|With|After|Before|Is|Was|Did|Why|How|What)\s+)+/, '')).filter(n => /\s/.test(n))))
 /** Where a sentence of a film stands: `ours`, a scene of our reading; `head`, a text people meet without the film (its title, its question, its thumbnail), where a word for wrongdoing never stands when the film is made from news; `story`, a scene that teaches or tells an example, where "next month" is a time inside the story. */
 export interface FilmPlace { ours?: boolean; head?: boolean; news?: boolean; story?: boolean; /** The text of the sources the scene names: an accusation rests on them, not on another chosen text. */ own?: string; /** The study notes among the texts: what they teach may be asked about in general ("What is fraud?"). */ taught?: string }
 /** A price said to rise or fall in days to come: nobody knows it, and a viewer may act on it. */
-const FORECAST = /\b(?:shares|share prices?|stocks|stock prices?|bonds|gilts|bitcoin|crypto(?:currenc(?:y|ies))?|coins|tokens|house prices|property prices|the (?:stock )?market|gold)\s+(?:will|is going to|are going to|is set to|are set to|is bound to|are bound to|could soon|should soon)\s+(?:\w+ly\s+|soon\s+|probably\s+)?(?:rise|fall(?!\s+due)|double|treble|triple|halve|soar|crash|collapse|climb|drop|jump|recover|rebound|go (?:up|down)|keep (?:rising|falling)|be worth)\b/i
+const FORECAST = /\b(?:shares|share prices?|stocks|stock prices?|bonds|gilts|bitcoin|crypto(?:currenc(?:y|ies))?|coins|tokens|house prices|property prices|the (?:stock )?market|gold)\s+(?:(?:could|may|might)\s+(?:rise|fall|climb|drop|go (?:up|down))\s+(?:further|again|sharply|soon)\b|(?:will|is going to|are going to|(?:(?:is|are|looks?|seems?|appears?)\s+)(?:set|bound|ready|about) to|could soon|should soon)\s+(?:\w+ly\s+|soon\s+|probably\s+)?(?:hit|reach|rise|fall(?!\s+due)|double|treble|triple|halve|soar|crash|collapse|climb|drop|jump|recover|rebound|go (?:up|down)|keep (?:rising|falling)|be worth)\b)/i
+/** "As goods are sold, stocks will fall": goods on a shelf. */
+const GOODS = /\b(?:goods|inventor(?:y|ies)|warehouses?|shel(?:f|ves)|raw materials?|finished|unsold|stock ?(?:count|room|taking))\b/i
 /** A year told from the day of the telling: a film is watched for years. "The last year of the lease" is none. */
 const RELATIVE_YEAR = /(?<!\b(?:the|its|their|his|her|that|every|each)\s)\b(?:last|this) year\b(?!\s+(?:of|before|when|in which)\b)|\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|twenty|a few|several|some|many) years? ago\b/i
 /** "Here we see why profit is not cash" shows; "we see this as a warning" judges. */
 const SHOWN_NOT_JUDGED = /\bwe see(?=\s+(?:why|how|what|that|where|when|in|from|here|it in|two|three|the (?:same|difference|effect|result))\b)(?![^.!?]{0,60}\bas\s+(?:an?|the)\b)/gi
 /** Words for the end or the disgrace of a company, which a headline takes lightly. */
+/** The words of a text that belong to one family: "went under" is not borne out by "went up". */
+const RUIN_KIN: readonly (readonly [RegExp, RegExp])[] = [[/bust|under/i, /\b(?:went|gone|goes|go|going) (?:bust|under)\b/i], [/liquidat/i, /\bliquidat(?:e|ed|es|ing|ion|ors?)\b/i], [/wiped/i, /\bwip(?:ed|es|ing) out\b/i], [/ruin/i, /\bruin/i], [/collaps/i, /\bcollaps/i], [/bankrupt/i, /\bbankrupt/i], [/insolven/i, /\binsolven/i], [/scandal/i, /\bscandal/i], [/catastroph/i, /\bcatastroph/i], [/disast/i, /\bdisast/i], [/doomed/i, /\bdoomed\b/i], [/meltdown/i, /\bmeltdown/i]]
+/** The words of a title that are written with a capital and name nobody. */
+const TITLE_WORDS = /^(?:What|Why|How|When|Where|Who|Which|Is|Are|Was|Were|Did|Does|Do|Can|Could|Should|The|An?|Of|In|And|Or|For|To|On|At|By|From|With|Not|That|This|It|You|Your|Our|Explained|Explains?|Guide|Meaning|Means|Basics|Examples?|Accounting|Accountants?|Company|Companies|Business(?:es)?|Auditors?|Audits?|Tax|Law|Rules?|Case|Cases)$/
+/** Whether a text names somebody by ONE word: a word with a capital that its texts never write small ("Did Northwind commit fraud?"). */
+const namesOne = (text: string, texts: string): boolean => Array.from(text.matchAll(new RegExp("\\p{Lu}[\\p{L}]{2,}", 'gu')), m => m[0]).some(w => !TITLE_WORDS.test(w) && !new RegExp(WRONG.source, 'i').test(w) && !new RegExp(`(?<![\\p{L}])${w.toLowerCase()}(?![\\p{L}])`, 'u').test(texts))
 const RUIN = /\b(collaps(?:e|es|ed|ing)|bankrupt(?:cy|ed)?|insolven(?:t|cy)|liquidat(?:ed|ion|ors?)|went (?:bust|under)|goes (?:bust|under)|scandals?|catastroph(?:e|ic)|disast(?:er|rous)|ruin(?:ed|s|ous)?|doomed|meltdown|wiped out)\b/i
 /** The words for wrongdoing of one family have one key: "hides", "hid" and "hidden" are one. */
 const wrongKey = (word: string): string => (/^hid/i.test(word) ? 'hid' : /^(?:lie|lying)/i.test(word) ? 'lie' : /^st[eo]l|^steal/i.test(word) ? 'steal' : word.toLowerCase().slice(0, 5))
 /** The name in front of a word for wrongdoing when it is one word only: "Tesco misled its lenders", "Later Barings misled". */
-const ONE_NAME = new RegExp("(?:^|[^\\p{L}.!?]\\s*|[.!?]\\s+)(\\p{Lu}[\\p{L}'\u2019]{2,})\\s+(?:(?:had|has|have|was|were|is|are|also|then|later|once)\\s+){0,2}$", 'u'), NO_NAME = /^(?:The|This|That|These|Those|They|She|You|Who|Nobody|Everybody|Someone|Somebody|Nothing|Some|Many|Most|Others?|Both|Each|All|One|What|Which|And|But|When|While|After|Before|Because|January|February|March|April|May|June|July|August|September|October|November|December)$/
+const ONE_NAME = new RegExp("(?:^|[^\\p{L}.!?]\\s*|[.!?]\\s+)(\\p{Lu}[\\p{L}'\u2019]{2,})\\s+(?:(?:had|has|have|was|were|is|are|also|then|later|once)\\s+){0,2}$", 'u'), NO_NAME = /^(?:The|This|That|These|Those|They|She|You|Who|Nobody|Everybody|Someone|Somebody|Nothing|Some|Many|Most|Others?|Lenders|Investors|Shareholders|Directors|Managers|Executives|Officials|Customers|Buyers|Suppliers|Sellers|Creditors|Traders|Savers|Auditors|Accountants|Regulators|Banks|Companies|Staff|Workers|Employees|People|Both|Each|All|One|What|Which|And|But|When|While|After|Before|Because|January|February|March|April|May|June|July|August|September|October|November|December)$/
+const BY_ONE = new RegExp("^\\s+by\\s+(\\p{Lu}[\\p{L}'\u2019]{2,})", 'u')
 /** One spoken or written sentence of a film (C6, D2), held to the rules a news item is held to where no citation stands in the sentence itself: `material` is the published text it was made from. */
 export function sentenceRisks(raw: string, material: string, { ours = false, head = false, news = false, story = false, own: named, taught = '' }: FilmPlace): { check: CheckId; severity: Severity; message: string }[] {
   const text = raw.replace(HARMLESS_DUTY, '$1 $2')
@@ -176,12 +185,12 @@ export function sentenceRisks(raw: string, material: string, { ours = false, hea
   const own = OWN_DUTY.test(text) ? text.replace(OWN_DUTY, ' ') : text, asked = BOOKED.test(own) && !INVESTMENT.test(own) ? own.replace(VALUED, ' ') : own
   const advice = ADVICE.map(p => p.exec(asked)).find(Boolean)
   if (advice) out.push({ check: 'news.advice', severity: 'error', message: `reads as investment advice ("${advice[0].trim().slice(0, 60)}"); say what it means for the accounts and the risks instead` })
-  else if (FORECAST.test(text.replace(QUOTED, ' '))) out.push({ check: 'news.advice', severity: 'error', message: `foretells a price ("${(FORECAST.exec(text)?.[0] ?? '').slice(0, 60)}"); nobody knows it, and a viewer may act on it: leave it out` })
+  else if (FORECAST.test(text.replace(QUOTED, ' ')) && !(/^stocks\b/i.test(FORECAST.exec(text.replace(QUOTED, ' '))?.[0] ?? '') && GOODS.test(text))) out.push({ check: 'news.advice', severity: 'error', message: `foretells a price ("${(FORECAST.exec(text)?.[0] ?? '').slice(0, 60)}"); nobody knows it, and a viewer may act on it: leave it out` })
   const plain = text.replace(WRONG_NAME, ' '), at = (m: RegExpMatchArray) => m.index ?? 0
   const accused = Array.from(plain.matchAll(WRONG)).filter(m => !GENERAL_BEFORE.test(plain.slice(0, at(m))) && !suffered(plain.slice(0, at(m)), m[0]) && !GENERAL_AFTER.test(plain.slice(at(m))))
   const says = (t: string, stem: string) => Array.from(t.replace(WRONG_NAME, ' ').matchAll(WRONG)).some(m => wrongKey(m[0]) === stem)
   // "What is fraud?" asks what a study note teaches, and speaks of nobody.
-  const general = accused.length > 0 && head && properNames(plain).length === 0 && !/\b(?:this|its|his|her|their|the (?:company|group|bank|firm|board|directors?))\b/i.test(plain) && accused.every(m => says(taught, wrongKey(m[0])))
+  const general = accused.length > 0 && head && !properNames(plain).some(n => !n.split(/\s+/).every(w => TITLE_WORDS.test(w) || new RegExp(WRONG.source, 'i').test(w))) && !namesOne(plain, `${material}\n${taught}`) && !/\b(?:this|its|his|her|their|the (?:company|group|bank|firm|board|directors?))\b/i.test(plain) && accused.every(m => says(taught, wrongKey(m[0])))
   if (accused.length > 0 && head && news && general) out.push({ check: 'news.fairness', severity: 'warning', message: `uses "${accused[0][0]}", which a study note teaches; check that nobody in the film is meant by it` })
   else if (accused.length > 0 && head && news) out.push({ check: 'news.fairness', severity: 'error', message: `uses "${accused[0][0]}"; a word for wrongdoing stands only inside the film, beside its source` })
   else if (accused.length > 0 && accused.every(m => NOTHING_WAS.test(plain.slice(0, at(m))) || denied(plain.slice(0, at(m))))) out.push({ check: 'news.fairness', severity: 'warning', message: `denies "${accused[0][0]}"; check that the published text says the same, and that the denial does not plant the charge: "${shown}"` })
@@ -190,7 +199,8 @@ export function sentenceRisks(raw: string, material: string, { ours = false, hea
     const word = accused[0][0], stem = wrongKey(word)
     // Of whom the texts say it: the sentence itself and the one before it, which may give the name.
     const told = sentencesOf(material), around = told.map((s, i) => (says(s, stem) ? `${told[i - 1] ?? ''} ${s}` : '')).join(' ')
-    const one = ONE_NAME.exec(plain.slice(0, at(accused[0])))?.[1] ?? '', names = properNames(plain).length > 0 ? properNames(plain) : one !== '' && !NO_NAME.test(one) ? [one] : [], stranger = names.length > 0 && !names.some(n => designKey(around).includes(designKey(n))) ? names[0] : null
+    // "Lenders were misled by Northwind": the one it is said of stands behind it.
+    const after = BY_ONE.exec(plain.slice(at(accused[0]) + word.length))?.[1] ?? '', one = after || (ONE_NAME.exec(plain.slice(0, at(accused[0])))?.[1] ?? ''), names = properNames(plain).length > 0 ? properNames(plain) : one !== '' && !NO_NAME.test(one) ? [one] : [], stranger = names.length > 0 && !names.some(n => designKey(around).includes(designKey(n))) ? names[0] : null
     const whom = names.length === 0 ? properNames(told.filter(s => says(s, stem)).join(' '))[0] ?? properNames(around)[0] : undefined
     if (!says(material, stem)) out.push({ check: 'news.fairness', severity: 'error', message: `uses "${word}", which its published text does not: "${shown}"` })
     else if (stranger !== null) out.push({ check: 'news.fairness', severity: 'error', message: `uses "${word}" of ${stranger.slice(0, 60)}, of whom its published text does not say it: "${shown}"` })
@@ -207,7 +217,7 @@ export function sentenceRisks(raw: string, material: string, { ours = false, hea
   const year = relative ? null : RELATIVE_YEAR.exec(text)
   if (year) out.push(story ? { check: 'news.dates', severity: 'warning', message: `says "${year[0]}"; that is right inside an example, and wrong when it counts from the day of watching` } : { check: 'news.dates', severity: 'error', message: `says "${year[0]}", which will be wrong when the film is watched later; give the year` })
   const ruin = RUIN.exec(text.replace(QUOTED, ' '))
-  if (ruin && !` ${designKey(material)}`.includes(` ${ruin[0].toLowerCase().slice(0, 6)}`)) out.push({ check: 'news.fairness', severity: head ? 'error' : 'warning', message: `says "${ruin[0]}", a word its texts do not use${head ? '; say what happened in their words' : '; check that it says no more than they do'}` })
+  if (ruin && !(RUIN_KIN.find(([is]) => is.test(ruin[0]))?.[1] ?? RUIN).test(material)) out.push({ check: 'news.fairness', severity: head ? 'error' : 'warning', message: `says "${ruin[0]}", a word its texts do not use${head ? '; say what happened in their words' : '; check that it says no more than they do'}` })
   const opinion = ours ? null : OPINION.exec(text.replace(QUOTED, ' ').replace(SHOWN_NOT_JUDGED, ' '))
   if (opinion && /\bnews$/i.test(opinion[0])) out.push({ check: 'news.reading', severity: 'warning', message: `says "${opinion[0]}"; check that it tells what happened and is no judgement of ours` })
   else if (opinion) out.push({ check: 'news.reading', severity: 'error', message: `holds an opinion ("${opinion[0]}"); an opinion stands only in a scene of our reading` })
@@ -221,7 +231,9 @@ export function quotes(text: string, words: string): boolean {
 /** The quotations of a text, without their marks. */
 export const quotationsOf = (text: string): string[] => Array.from(text.matchAll(QUOTED), m => m[1].replace(CITE, ' ').trim())
 /** What follows a shown part and may turn it round: "the last loan we need | unless sales fall". */
-const TURNED_AFTER = /\b(?:unless|if|but|except|until|provided|however|although|though|yet|not|only|subject to|as long as)\b/
+const TURNED_AFTER = /\b(?:unless|if|but|except|until|provided|however|although|though|yet|not|only|subject to|as long as|assuming|providing)\b/
+/** The same behind a promise: "We will pay every supplier | once the sale goes through". */
+const PROMISED = /\b(?:will|would|shall|can|could|may|might|going to)\b/, HANGS_ON = /\b(?:once|when|after|as soon as|before)\b/
 /** Words of a text as a pattern: whatever parts them, in either case. */
 const wordsPattern = (words: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${designKey(words).split(' ').join('[^\\p{L}\\p{N}]+')}(?![\\p{L}\\p{N}])`, 'iu')
 /** The words of the same sentence of a longer quotation that were left out before or after the part that is shown, when they may turn it round; null otherwise, and when the part also stands whole somewhere. */
@@ -233,7 +245,7 @@ export function cutQuotation(text: string, words: string): string | null {
     if (!at) continue
     const before = designKey(q.slice(0, at.index).split(/[.!?;]\s/).pop() ?? '').split(' ').slice(-8).join(' '), after = designKey(q.slice(at.index + at[0].length).split(/[.!?;](?:\s|$)/)[0]).split(' ').slice(0, 10).join(' ')
     if (TURNED.test(before)) cut = before
-    else if (TURNED_AFTER.test(after)) cut = after
+    else if (TURNED_AFTER.test(after) || (PROMISED.test(designKey(at[0])) && HANGS_ON.test(after))) cut = after
     else return null
   }
   return cut

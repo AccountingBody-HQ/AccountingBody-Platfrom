@@ -31,13 +31,14 @@ describe('function region', () => {
 
   it('the headers are unchanged', () => {
     expect(config.headers).toHaveLength(1)
-    expect(sha256(JSON.stringify(config.headers))).toBe('81302011d6ff727e1f90c57d723a16ab082bb7574171ba733236c60264601787')
+    // P1Z: the header lets a page play the podcast's sound from our store (lib/podcast/pages.test.tsx); re-pinned on purpose.
+    expect(sha256(JSON.stringify(config.headers))).toBe('3e473cb58eddb3f4aece2ee1c6994765cb7f1e8ff735ee126de2e8d45f8453c9')
   })
 
   it('without the region line the file is byte-identical to the one before', () => {
     const lines = text.split('\n')
     const line = '  "regions": ["dub1"],'
     expect(lines.filter((x) => x === line)).toHaveLength(1)
-    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('9d0f92ab31cb6912b00c7183e4ff11ad6dad34d058e213e9a4b7515abed36a68')
+    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('d7803e8de796700353a5d38a36aeaa4a25a542ac4a0f38a4f312465f1700b974')
   })
 })

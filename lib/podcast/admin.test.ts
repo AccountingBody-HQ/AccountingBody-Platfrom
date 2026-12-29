@@ -6,6 +6,7 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TEST_ADMIN_PATH, TEST_ADMIN_SECRET, TEST_SESSION_SECRET, signTestSession } from '../admin-session-fixtures'
 import { ADMIN_SESSION_COOKIE, getAdminPath } from '../middleware-logic'
+import { fetchEver } from './public'
 import { DESK_WORDING as W } from './wording'
 
 vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
@@ -22,7 +23,9 @@ const NOTES = 'Two sellers talk about accruals.\n\nRead the free study note: htt
 const frame = (() => { const f = new Uint8Array(313); f.set([0xff, 0xfb, 0x70, 0xc0]); return f })()
 const SOUND = new Uint8Array(Array.from({ length: 400 }, () => Array.from(frame)).flat())
 let db: { media_items: Row[]; articles: Row[] }, store: Map<string, Uint8Array>, asked: string[], made: number
-let world: { asset: Row | null; sound: Uint8Array; put: number; del: number; publicOk: boolean; insert: null | 'refused' | 'unanswered'; fail: string }
+let world: { asset: Row | null; sound: Uint8Array; put: number; del: number; publicOk: boolean; shut?: boolean; insert: null | 'refused' | 'unanswered'; fail: string }
+/** The sound files in the store; the feed and its cover stand beside them. */
+const sounds = () => Array.from(store.keys()).filter(k => k.endsWith('.mp3')).length, feed = () => new TextDecoder().decode(store.get('podcast/feed.xml') ?? new Uint8Array(0))
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 const fits = (r: Row, q: URLSearchParams) => Array.from(q).every(([k, v]) => {
@@ -45,7 +48,8 @@ const network: typeof fetch = async (input, init) => {
     if (world.del === 204) store.delete(key)
     return new Response(null, { status: world.del })
   }
-  if (url.host === 'media.accountingbody.com') { const s = store.get(url.pathname.slice(1)); return world.publicOk && s ? new Response(null, { headers: { 'content-length': String(s.length), 'content-type': 'audio/mpeg' } }) : new Response(null, { status: 404 }) }
+  if (url.host === 'media.accountingbody.com' && world.shut) return new Response('no', { status: 403 })
+  if (url.host === 'media.accountingbody.com') { const s = store.get(url.pathname.slice(1)); return world.publicOk && s ? new Response(method === 'HEAD' ? null : (s as unknown as BodyInit), { headers: { 'content-length': String(s.length), 'content-type': 'audio/mpeg' } }) : new Response(null, { status: 404 }) }
   const table = url.pathname.replace('/rest/v1/', '') as keyof typeof db
   if (world.fail === `${method} ${table}`) return json({ code: 'XX000', message: 'database words' }, 500)
   const one = (new Headers(init?.headers).get('accept') ?? '').includes('pgrst.object'), back = (list: Row[]) => (one ? (list.length === 1 ? json(list[0]) : json({ code: 'PGRST116', details: 'Results contain 0 rows', message: '' }, 406)) : json(list))
@@ -85,21 +89,25 @@ describe('publishing an episode', () => {
     expect(key).toMatch(/^podcast\/accruals-explained-[0-9a-f]{8}\.mp3$/)
     expect(row).toMatchObject({ kind: 'episode', state: 'published', slug: 'accruals-explained', notes: NOTES, transcript: SAID, seconds: Math.round((400 * 1152) / 44100), bytes: SOUND.length, public_address: `https://media.accountingbody.com/${key}`, made_from: NOTE, made_from_stamp: '2026-12-01T00:00:00Z' })
     expect([store.get(key)?.length, tags.list]).toEqual([SOUND.length, ['podcast']])
-    const order = asked.filter(a => !a.startsWith('GET')); expect(order.map(a => a.split(' ')[0])).toEqual(['PUT', 'HEAD', 'POST'])
+    const order = asked.filter(a => !a.startsWith('GET')); expect(order.map(a => a.split(' ')[0])).toEqual(['PUT', 'PUT', 'HEAD', 'POST', 'PUT'])
+    // P1Z: the feed stands in the store, with its cover, written after the record.
+    expect(asked.filter(a => a.startsWith('PUT')).map(a => a.replace(/^.*accountingbody-media\//, '').replace(/-[0-9a-f]{8}/, ''))).toEqual(['podcast/cover.jpg', 'podcast/accruals-explained.mp3', 'podcast/feed.xml'])
+    expect(feed()).toContain(`<enclosure url="https://media.accountingbody.com/${key}"`); expect(store.get('podcast/cover.jpg')?.length).toBe(readFileSync('public/podcast-cover.jpg').length)
+    expect((await call('GET')).json.feed).toBe('right')
   })
   it('asks for a session first', async () => {
     expect([(await call('GET', undefined, 'x')).status, (await call('POST', { action: 'take-off' }, 'x')).status, asked]).toEqual([401, 401, []])
   })
   it.each<[string, Row, string]>([['title', { title: 'x' }, W.badTitle], ['notes', { notes: 'short' }, W.badNotes], ['transcript', { transcript: 'Host: no' }, W.badTranscript], ['file', { file: '77' }, W.noFile]])('a wrong %s is said before anything is asked for', async (_name, over, said) => {
-    expect((await publish(over)).json).toEqual({ error: said }); expect([asked, store.size, db.media_items]).toEqual([[], 0, []])
+    expect((await publish(over)).json).toEqual({ error: said }); expect([asked, sounds(), db.media_items]).toEqual([[], 0, []])
   })
   it('without the store’s key nothing is tried; the list says so', async () => {
     vi.stubEnv('AB_R2_SECRET', ''); expect((await publish()).json).toEqual({ error: W.off }); expect(asked).toEqual([])
-    expect((await call('GET')).json).toEqual({ on: false, episodes: [] })
+    expect((await call('GET')).json).toEqual({ on: false, episodes: [], feed: 'right' })
   })
   it('an address that stands, or ever stood, is given to no other episode', async () => {
     db.media_items.push({ id: 'x', kind: 'episode', state: 'withdrawn', slug: 'accruals-explained', file_key: null })
-    expect((await publish()).json).toEqual({ error: W.sameTitle }); expect(store.size).toBe(0)
+    expect((await publish()).json).toEqual({ error: W.sameTitle }); expect(sounds()).toBe(0)
     // Said before the sound is fetched and stored.
     expect(asked.filter(a => !a.includes('example.supabase.co'))).toEqual([])
   })
@@ -108,19 +116,19 @@ describe('publishing an episode', () => {
     for (const change of [() => { world.asset = null }, () => { world.asset = { name: 'a.mp3', size: 61_000_000 } }, () => { world.asset = { name: 'a.mp4', size: SOUND.length } }, () => { world.asset = { name: 'a.mp3', size: SOUND.length + 1 } }, () => { world.sound = SOUND.slice(0, 1000); world.asset = { name: 'a.mp3', size: 1000 } }]) { change(); answers.push((await publish()).json.error) }
     // A file that is too large is never fetched: the second try asked only about it.
     expect(asked.filter(a => a.includes('api.github.com'))).toHaveLength(1 + 1 + 1 + 2 + 2)
-    expect(answers).toEqual([W.noFile, W.noFile, W.noFile, W.noFile, W.notSound]); expect([store.size, db.media_items]).toEqual([0, []])
+    expect(answers).toEqual([W.noFile, W.noFile, W.noFile, W.noFile, W.notSound]); expect([sounds(), db.media_items]).toEqual([0, []])
   })
   it('when the store refuses, or its public address does not give the file, nothing is published and nothing is left behind', async () => {
     world.put = 403; expect((await publish()).json).toEqual({ error: W.notStored })
     world.put = 200; world.publicOk = false; expect((await publish()).json).toEqual({ error: W.notReached })
-    expect([store.size, db.media_items, tags.list]).toEqual([0, [], []])
+    expect([sounds(), db.media_items, tags.list]).toEqual([0, [], []])
   })
   it('a record the database refuses takes its file away again; one it never answered for keeps it, because the record may stand', async () => {
-    world.insert = 'refused'; expect(await publish()).toEqual({ status: 500, json: { error: W.somethingWrong } }); expect(store.size).toBe(0)
-    world.insert = 'unanswered'; expect((await publish()).json).toEqual({ error: W.somethingWrong }); expect([store.size, db.media_items.length]).toEqual([1, 1])
+    world.insert = 'refused'; expect(await publish()).toEqual({ status: 500, json: { error: W.somethingWrong } }); expect(sounds()).toBe(0)
+    world.insert = 'unanswered'; expect((await publish()).json).toEqual({ error: W.somethingWrong }); expect([sounds(), db.media_items.length]).toEqual([1, 1])
   })
   it.each(['GET media_items', 'GET articles'])('a read that fails (%s) publishes nothing', async (what) => {
-    world.fail = what; expect((await publish()).json).toEqual({ error: W.somethingWrong }); expect([store.size, db.media_items]).toEqual([0, []])
+    world.fail = what; expect((await publish()).json).toEqual({ error: W.somethingWrong }); expect([sounds(), db.media_items]).toEqual([0, []])
   })
 })
 
@@ -140,13 +148,46 @@ describe('the episodes that stand', () => {
     expect((await call('POST', { action: 'edit', id: only(), title: 'Another title', notes: 'x', transcript: SAID })).json).toEqual({ error: W.badNotes })
     db.media_items[0].state = 'withdrawn'; expect((await call('POST', { action: 'edit', id: only(), title: 'Again', notes: NOTES, transcript: SAID })).json).toEqual({ error: W.gone })
   })
+  // P1Z: a press whose answer was lost may have done its work: what visitors and the feed see is read anew all the same.
+  it.each([['edit', (id: string) => ({ action: 'edit', id, title: 'Another title', notes: NOTES, transcript: SAID })], ['take-off', (id: string) => ({ action: 'take-off', id })]])('%s without a clear answer renews the visitors\' copy, and says that it is not known', async (_name, body) => {
+    await publish(); tags.list = []; world.fail = 'PATCH media_items'
+    expect((await call('POST', body(only()))).json).toEqual({ error: W.somethingWrong }); expect(tags.list).toEqual(['podcast'])
+  })
+  it('the feed follows every change; one the store did not take is shown as old, and is written again by a press', async () => {
+    expect((await call('GET')).json.feed).toBe('right') // no episode ever: no feed is missed
+    await publish(); await call('POST', { action: 'edit', id: only(), title: 'Another title', notes: NOTES, transcript: SAID }); expect(feed()).toContain('<title>Another title</title>')
+    world.put = 500; expect((await call('POST', { action: 'edit', id: only(), title: 'A third title', notes: NOTES, transcript: SAID })).json).toEqual({ success: true })
+    expect([(await call('GET')).json.feed, (await call('POST', { action: 'feed' })).json]).toEqual(['old', { error: W.feedNotWritten }])
+    world.put = 200; expect((await call('POST', { action: 'feed' })).json).toEqual({ success: true }); expect((await call('GET')).json.feed).toBe('right'); expect(feed()).toContain('<title>A third title</title>')
+    world.publicOk = false; expect((await call('GET')).json.feed).toBe('old')
+    world.shut = true; expect((await call('GET')).json.feed).toBe('unread'); world.shut = false // turned away there: it is not known
+    world.publicOk = true; await call('POST', { action: 'take-off', id: only() }); expect([feed().includes('<item>'), feed().includes('<channel>'), (await call('GET')).json.feed]).toEqual([false, true, 'right'])
+    // A list that cannot be read is never written as an empty show.
+    const before = feed(); world.fail = 'GET media_items'; expect((await call('POST', { action: 'feed' })).json).toEqual({ error: W.feedNotWritten }); expect(feed()).toBe(before)
+  })
+  it('whether an episode ever stood is asked of every state, and a failed read is no answer', async () => {
+    expect(await fetchEver()).toBe(false); await publish(); db.media_items[0].state = 'withdrawn'; expect(await fetchEver()).toBe(true)
+    world.fail = 'GET media_items'; await expect(fetchEver()).rejects.toThrow('the podcast could not be read')
+  })
+  it('the second press for an episode that is off renews the copy, too; so does a publishing that was never answered', async () => {
+    await publish(); db.media_items[0].state = 'withdrawn'; tags.list = []
+    expect((await call('POST', { action: 'take-off', id: only() })).json).toEqual({ success: true, left: false }); expect(tags.list).toEqual(['podcast'])
+    db.media_items = []; tags.list = []; world.insert = 'unanswered'; await publish(); expect(tags.list).toEqual(['podcast'])
+  })
+  it('an episode whose note changed is noted as still right, and the warning goes; nothing else of it changes', async () => {
+    await publish(); const before = { ...db.media_items[0] }; db.articles[0].updated_at = '2027-01-01T00:00:00Z'
+    expect((await call('POST', { action: 'confirm', id: only() })).json).toEqual({ success: true }); expect(((await call('GET')).json.episodes as Row[])[0].outOfDate).toBe(false)
+    db.articles[0].updated_at = '2027-01-05T00:00:00Z'; expect(((await call('GET')).json.episodes as Row[])[0].outOfDate).toBe(true) // the next change is said again
+    expect({ ...db.media_items[0], made_from_stamp: 0 }).toEqual({ ...before, made_from_stamp: 0 })
+    db.media_items[0].made_from = null; expect((await call('POST', { action: 'confirm', id: only() })).json).toEqual({ error: W.gone })
+  })
   it('come off the site first, then the sound goes; a file that could not be deleted is told, and pressed again it goes', async () => {
     await publish(); tags.list = []; world.del = 500
     expect((await call('POST', { action: 'take-off', id: only() })).json).toEqual({ success: true, left: true })
     db.articles[0].updated_at = '2027-01-01T00:00:00Z'; expect(((await call('GET')).json.episodes as Row[])[0].outOfDate).toBe(false)
-    expect([db.media_items[0].state, store.size, tags.list, ((await call('GET')).json.episodes as Row[])[0].off]).toEqual(['withdrawn', 1, ['podcast'], true])
+    expect([db.media_items[0].state, sounds(), tags.list, ((await call('GET')).json.episodes as Row[])[0].off]).toEqual(['withdrawn', 1, ['podcast'], true])
     world.del = 204; expect((await call('POST', { action: 'take-off', id: only() })).json).toEqual({ success: true, left: false })
-    expect([store.size, db.media_items[0].file_key, (await call('GET')).json.episodes]).toEqual([0, null, []])
+    expect(tags.list).toEqual(['podcast', 'podcast']); expect([sounds(), db.media_items[0].file_key, (await call('GET')).json.episodes]).toEqual([0, null, []])
     expect((await call('POST', { action: 'take-off', id: only() })).json).toEqual({ error: W.gone })
   })
   it('a request of another form is refused', async () => {
@@ -160,6 +201,9 @@ describe('the desk on the screen', () => {
   it('publishing and taking off ask through the page’s one question; words that are not saved hold the page', () => {
     expect(desk).toContain('askAct(() => void onPublish(), e.currentTarget, { text: W.ask, go: W.yes, stay: W.stay })')
     expect(desk).toContain('askAct(takeOff, e.currentTarget, { text: W.takeOffAsk(episode.title), go: W.takeOffYes, danger: true })')
+    // P1Z: an episode taken off leaves the list with its row: what was done is said above the list, in the region that is read out.
+    expect(desk).toContain('onGone(W.takenOff)'); expect(desk.indexOf('{gone}</p>')).toBeGreaterThan(desk.indexOf('<div aria-live="polite">')); expect(desk.indexOf('{gone}</p>')).toBeLessThan(desk.indexOf('<ul className="flex flex-col gap-3">'))
+    expect(desk).toContain("act({ action: 'confirm', id: episode.id }")
     expect(file('VideoTab.tsx')).toContain('held.note || held.film || podcast')
     expect(file('VideoMaker.tsx').match(/onHeld=\{holdPodcast\}/g)).toHaveLength(2)
   })

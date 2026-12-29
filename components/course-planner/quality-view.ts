@@ -24,6 +24,8 @@ export interface QualityView {
   ready: boolean
   /** The fingerprint of the course as this page shows it: a signature is given for exactly this. */
   state: string
+  /** P1Z: the short summary of each lesson, as search results show it. */
+  short: { title: string; summary: string }[]
   summary: { notSupported: number; noSource: number; calculationWrong: number; missed: number; aside: number; lowestScore: number; uncited: number }
   signoff: { id: string; signer: string; day: string; current: boolean } | null
   /** Stage 7: whether visitors can read the course, and where. */
@@ -82,6 +84,7 @@ export function qualityOf(body: unknown): QualityView | null {
     spent: body.spent === true, limit: whole(body.limit), used: whole(body.used), unread: whole(body.unread), costMissing: body.costMissing === true, stale: body.stale === true, staleCost: text(body.staleCost),
     ready: body.ready === true, state: text(body.state),
     summary: { notSupported: whole(summary.notSupported), noSource: whole(summary.noSource), calculationWrong: whole(summary.calculationWrong), missed: whole(summary.missed), aside: whole(summary.aside), lowestScore: whole(summary.lowestScore), uncited: whole(summary.uncited) },
+    short: records(body.short).map(l => ({ title: text(l.title), summary: text(l.summary) })),
     signoff: s ? { id: text(s.id), signer: text(s.signer), day: day(s.at), current: s.current === true } : null,
     live: { on: isRecord(body.live) && body.live.on === true, address: isRecord(body.live) && /^\/free-courses\/[a-z0-9-]+$/.test(text(body.live.address)) ? text(body.live.address) : '' },
   }

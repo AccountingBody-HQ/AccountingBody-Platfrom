@@ -7,7 +7,7 @@ import { EpisodeList, OwnApp } from '@/components/podcast/Podcast'
 import StructuredData from '@/components/StructuredData'
 import { getRequestBrand } from '@/lib/brand-server'
 import { ownerCanonical, ownerUrl } from '@/lib/canonical'
-import { PODCAST_FEED, PODCAST_HUB } from '@/lib/podcast/episode'
+import { FEED_URL, PODCAST_HUB } from '@/lib/podcast/episode'
 import { readEpisodes } from '@/lib/podcast/public'
 import { PODCAST_WORDING as W } from '@/lib/podcast/wording'
 import { breadcrumbSchema, podcastSchema } from '@/lib/structured-data'
@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata(): Promise<Metadata> {
   if ((await getRequestBrand()).isEthioTax) return {}
   const own = ownerCanonical('accountingbody', PODCAST_HUB)
-  return { title: W.hub, description: W.intro, ...own, alternates: { ...own.alternates, types: { 'application/rss+xml': ownerUrl('accountingbody', PODCAST_FEED) } } }
+  return { title: W.hub, description: W.intro, ...own, alternates: { ...own.alternates, types: { 'application/rss+xml': FEED_URL } } }
 }
 
 export default async function PodcastPage() {

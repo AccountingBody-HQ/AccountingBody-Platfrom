@@ -29,7 +29,7 @@ import {
 } from '@/lib/course-planner/http'
 import { PLAN_LIMITS } from '@/lib/course-planner/plan'
 import { readItems, servingKeys } from '@/lib/course-assessments/brief'
-import { SHORT_SUMMARY, answerOf, blockAt, copiedAnew, faultOf, fieldsOf, holdsMark, marksInWords, marksMoved, newFindings, samePlaces, wholeText, withBlock, withWords } from './correct'
+import { SHORT_SUMMARY, answerOf, blockAt, copiedAnew, nearlyCopied, faultOf, fieldsOf, holdsMark, marksInWords, marksMoved, newFindings, samePlaces, wholeText, withBlock, withWords } from './correct'
 import { briefSha, earlierSummaryOf, lessonBriefOf, lessonItemOf, lessonNumber, lessonTextFields, lessonPreview, lessonWords, londonDay, needsDate, notAfter, readDesign, taxDateOf, type ApprovedDesign } from './brief'
 import { CUT_OFF_PROBLEM, LESSON_MAKING_LIMITS, answered, counted, requestsCounted, cutOff, isCurrentLesson, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, unanswered, unpaid, uncounted, type LessonMaking, type LessonSpent } from './making'
 import { LESSONS_WORDING as W } from './wording'
@@ -160,10 +160,10 @@ async function compiledWritten(c: Course, w: Written): Promise<CompiledPrompt | 
   return compiled && isCompiled(compiled) ? compiled : null
 }
 
-/** CS7: the note of ours a written lesson was adapted from, as its making remembers it. null when there is none, or when it can no longer be read. */
-async function adaptedFrom(jobs: readonly Row[], key: string): Promise<{ title: string; text: string } | null> {
+/** CS7: the note of ours a written lesson was adapted from, as its making remembers it. null when there is none; 'lost' when it can no longer be read (taken off the site, or grown too long), which is said (P1Z). */
+async function adaptedFrom(jobs: readonly Row[], key: string): Promise<{ title: string; text: string } | null | 'lost'> {
   const made = jobs.filter(j => j.state === 'done').map(j => readLessonMaking(j.steps)).find(m => m !== null && m.key === key)
-  return made?.note ? keptNoteOf(made.note) : null
+  return made?.note ? (await keptNoteOf(made.note)) ?? 'lost' : null
 }
 
 /** CS7: what else stands on the words of this lesson and does not follow them: the assessments made from it, and whether a lesson after it is written. */
@@ -210,8 +210,9 @@ async function correct(courseId: string, c: Course, body: Row): Promise<NextResp
   const moved = marksMoved(sections, after)
   if (moved.gone.length || moved.added.length) throw new Refusal(422, moved.added.length ? W.correctAdds(marksInWords(moved.added)) : W.correctDrops(marksInWords(moved.gone)))
   // CS7: the gate below reads the passages of the cited sources only. Every kept source is asked here, and the note the lesson was adapted from.
-  const note = await adaptedFrom(jobs, w.key)
-  const copied = copiedAnew(wholeText(sections, w.summary), wholeText(after, summary), [...marked(c.planned.sources).map(s => ({ title: s.title, passage: s.note as string })), ...(note ? [{ title: note.title, passage: note.text }] : [])])
+  const from = await adaptedFrom(jobs, w.key), note = from === 'lost' ? null : from
+  const kept = [...marked(c.planned.sources).map(s => ({ title: s.title, passage: s.note as string })), ...(note ? [{ title: note.title, passage: note.text }] : [])], textBefore = wholeText(sections, w.summary), textAfter = wholeText(after, summary)
+  const copied = copiedAnew(textBefore, textAfter, kept), near = nearlyCopied(textBefore, textAfter, kept)
   if (copied !== null) throw new Refusal(422, W.correctCopied(copied))
   const before = runGate(answerOf(compiled, sections, w.summary, w.terms), compiled)
   const output = answerOf(compiled, after, summary, w.terms)
@@ -219,7 +220,7 @@ async function correct(courseId: string, c: Course, body: Row): Promise<NextResp
   const problems = newFindings(before.findings, card.findings, 'error')
   if (problems.length) return reply({ error: W.correctRefused, problems: problems.slice(0, 20) }, 422)
   await call('course_lesson_correct', { p_course: courseId, p_key: w.key, p_was: w.blocks, p_was_summary: w.summary, p_item: { ...lessonTextFields(output as unknown as LessonOutput), quality_score: Math.max(0, Math.min(100, Math.round(card.score))) } }, 'correct a lesson', W.correctLost)
-  return reply({ state: 'corrected', key: w.key, ...(await standsOn(courseId, c, w.key).catch(() => ({ items: [], later: false }))), warnings: newFindings(before.findings, card.findings, 'warning').slice(0, 20) })
+  return reply({ state: 'corrected', key: w.key, ...(await standsOn(courseId, c, w.key).catch(() => ({ items: null, later: false }))), warnings: [...(near !== null && !card.findings.some(f => f.severity === 'warning' && f.check === 'lesson.own-words') ? [W.correctNear(near)] : []), ...(from === 'lost' ? [W.correctNoteLost] : []), ...newFindings(before.findings, card.findings, 'warning')].slice(0, 20) })
 }
 
 /** ML1: true when this is a tax course with no source to take its lessons' date from. */
