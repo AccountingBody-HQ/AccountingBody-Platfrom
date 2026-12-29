@@ -99,7 +99,7 @@ describe('the maker\'s file', () => {
     // The sources with their addresses, our own texts with a tag that says where a visit came from, and the honest line.
     expect(file.pack.sources).toEqual(['Marlow Vale Bakeries plc, Annual report 2025 https://example.org/report', 'Register of Company Notices, Notice of 14 April 2026 https://example.org/notice'])
     expect(file.pack.youtube.read).toContain(`${ONE.title}: https://accountingbody.com/study/financial-accounting/`); expect(file.pack.youtube.read).toContain('https://accountingbody.com/news/marlow-vale-reports?utm_source=youtube&utm_medium=video&utm_campaign=marlow-vale-reports')
-    expect(file.pack.podcast.read).toContain('utm_source=podcast'); expect(file.pack.youtube.honest).toBe('This film is narrated by an AI voice. It is written from texts of Accounting Body written or reviewed by a qualified accountant.')
+    expect(file.pack.podcast.read).toContain('utm_source=podcast'); expect(file.pack.youtube.honest).toBe('This film is written from texts of Accounting Body written or reviewed by a qualified accountant.\n\nEducation and analysis, not investment, tax or legal advice.')
   })
   it('names only the texts the film used', async () => {
     const made = await prepared(), output = filmOutput(made.compiled) as FilmOutput

@@ -19,9 +19,9 @@ describe('nothing says that it was produced with AI', () => {
     const files = execSync('git ls-files app components lib public', { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter(f => /\.(tsx?|mjs|js|html|txt|xml|json|svg|vtt|css)$/.test(f) && !/\.test\.tsx?$/.test(f))
     expect(files.length).toBeGreaterThan(500)
     const says = /\b(written|made|produced|created|generated|drafted|powered)\s+(with|by|using)\s+(the\s+help\s+of\s+)?(an?\s+)?(AI|artificial intelligence|ChatGPT|Claude)\b/i
-    // The rule itself names what it forbids; and a video says that its VOICE is synthetic (D419), which is no word about its text.
-    const RULE = ['lib/content-engine/packs/house-style.ts', 'lib/content-engine/packs/made-with-ai.ts'], voice = (l: string) => /^\s*(?:video|podcast): 'This (?:lesson|episode) is narrated by an AI voice\./.test(l)
-    expect(files.filter(f => !RULE.includes(f)).flatMap(f => readFileSync(join(process.cwd(), f), 'utf8').split('\n').filter(l => (says.test(l) || saysMadeWithAi(l)) && !(f === 'lib/content-studio/video.ts' && voice(l))).map(l => `${f}: ${l.trim().slice(0, 120)}`))).toEqual([])
+    // The rule itself names what it forbids. Nothing is said of a film's or an episode's voice either (the owner, 29 December 2026: D1235).
+    const RULE = ['lib/content-engine/packs/house-style.ts', 'lib/content-engine/packs/made-with-ai.ts'], voice = /\bAI[ -](?:generated )?voices?\b|\b(?:voice|voices|narrator|narrated)\b[^.\n]{0,40}\b(?:AI|synthetic|computer)\b/i
+    expect(files.filter(f => !RULE.includes(f)).flatMap(f => readFileSync(join(process.cwd(), f), 'utf8').split('\n').filter(l => says.test(l) || saysMadeWithAi(l) || voice.test(l)).map(l => `${f}: ${l.trim().slice(0, 120)}`))).toEqual([])
     expect(JSON.stringify(PLANNED_WORDING)).not.toMatch(/\bAI\b|artificial/i)
   })
   it('every prompt forbids it, and the gate knows the sentence when a model writes it all the same', () => {

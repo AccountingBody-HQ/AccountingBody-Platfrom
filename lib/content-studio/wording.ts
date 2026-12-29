@@ -371,7 +371,7 @@ export const WORDING = {
   narrationLabel: 'Narration',
   endCardNote: 'The site adds the same end card to every video: accountingbody.com · Free study notes and practice questions on this topic.',
   endCardUpright: 'The site adds the same end card to every short: accountingbody.com · The full study note is free.',
-  endCardEpisode: 'The site adds the same closing words to every episode: that the voices are AI voices, where the text comes from, and accountingbody.com.',
+  endCardEpisode: 'The site adds the same closing words to every episode: where the text comes from, and accountingbody.com.',
   episodePart: 'Conversation', host: 'Host', guest: 'Guest', voiceHelpEpisode: 'The host’s voice. The guest gets another one by itself.',
   makerTitle: 'Make the video',
   makerHelp: 'This one file holds all that the video maker needs: the script, the voice and the texts to paste. The maker records the voice, listens to every line, draws and checks every scene (an episode has none), and writes the captions and the texts by itself.',

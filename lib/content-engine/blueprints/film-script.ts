@@ -40,7 +40,7 @@ export const FILM_FORMATS = ['documentary', 'news-brief', 'news-analysis'] as co
 
 export const FILM_LIMITS = {
   titleChars: 70, thumbnailWords: 4, questionWords: 18, kickerWords: 4, headingWords: 9, subheadingWords: 16, elementTitleWords: 6, elementTextWords: 14,
-  quoteWords: 24, lineWords: 25, lineAverage: { min: 6, max: 15 }, tags: { min: 8, max: 15 }, tagChars: 30, tagsTotalChars: 450,
+  quoteWords: 24, quotesFromOne: 2, lineWords: 25, lineAverage: { min: 6, max: 15 }, tags: { min: 8, max: 15 }, tagChars: 30, tagsTotalChars: 450,
   materialChars: 60_000, materialTitleChars: 300, sourceLineChars: 400, sources: 60,
 } as const
 
@@ -65,7 +65,7 @@ WHAT THE FILM NEVER DOES: adds a fact, figure, date, name or motive that its mat
 
 const EVIDENCE_RULES: readonly string[] = [
   'EVIDENCE. Every scene has a "sources" list: the ids of the texts it stands on, exactly as MATERIAL names them ("s1" is a published source, "m1" one of our own study notes). A scene that shows a figure, a date or a quotation names at least one. The site prints the source under the picture; never write a source, an id or a citation in any text.',
-  'Every figure and every date on the screen stands in the material of a source that its scene names, unchanged, with its unit. Never compute, round or compare to a new figure on the screen; where the material works a figure out itself, you may use it.',
+  'Every figure and every date on the screen stands in the material of a source that its scene names, unchanged, in digits and with its unit; behind a published item, that is a sentence which cites the source. The title, the question, the thumbnail text, the description, the tags and the summary give no figure and no date that the material does not hold, and no word for wrongdoing. Never compute, round or compare to a new figure on the screen; where the material works a figure out itself, you may use it.',
   'key_figure: one to three figures worth remembering. "text" is the figure exactly as the material gives it ("£4.2 million", "17%"); "title" says in up to six words what it counts and when.',
   'bar_chart: two to six figures of ONE kind and ONE unit, side by side; line_chart: three to eight figures of one kind over time, the earliest first. "title" is the label or the period ("2024"), "text" is the figure and nothing else ("£1.8 billion", "12.5%", "640"), written with the same currency sign and the same unit in every element, never below zero. The heading says what is measured, the subheading in what unit and for whom. The site draws the shape from the figures: draw a chart only where the shape says something.',
   'timeline: three to six dated events in their order. "title" is the date or the year as the material gives it, "text" says in a few words what happened.',
@@ -79,7 +79,7 @@ const CRAFT_RULES: readonly string[] = [
   `On-screen text is short and exact: kicker up to ${FILM_LIMITS.kickerWords} words, heading up to ${FILM_LIMITS.headingWords} words, subheading up to ${FILM_LIMITS.subheadingWords} words (or an empty text), element title up to ${FILM_LIMITS.elementTitleWords} words and element text up to ${FILM_LIMITS.elementTextWords} words. The spoken line is a full natural sentence around it, never the label word for word.`,
   'Vary the pictures: never the same layout three times in a row, and choose each layout for what its scene says. title_card and act_card have no elements.',
   'Say figures the way a person would. Every number, sum, date and symbol in the narration is written in words, with no digits and no symbols such as £, $, %, & or /. Where the exact figure stands on the screen at that moment, say it naturally ("just over four million pounds"); otherwise say it in full.',
-  'Write abbreviations in capitals with no dots (IFRS, VAT, EU). Write the site as "accounting body dot com". Dates are absolute ("in March twenty twenty-seven"), never "yesterday", "this week" or "last month": the film is watched for years.',
+  'Write abbreviations in capitals with no dots (IFRS, VAT, EU). Write the site as "accounting body dot com". Dates are absolute ("in March twenty twenty-seven"), never "yesterday", "this week" or "last month": the film is watched for years. Inside a worked example "next month" may stand, where it is a time of the story.',
   'OUR OWN READING. A scene in which we say what we make of the facts has "reading": true, and the site writes OUR READING on it; its first line says that it is our reading. Every other scene has "reading": false and holds facts only. What a news item gives under "Our reading" is opinion and goes only into such a scene. Give the strongest point against our reading too.',
   'Keep every caveat of the material that matters, said naturally. What the material says is not known is said not to be known.',
   'Never use asterisks, < or >, quotation marks around a whole line, stage directions, or any other marks in any text.',
@@ -138,12 +138,12 @@ export function filmSelfCheck(format: FilmFormat): string {
 - Scene 1 is the only title_card; the last scene is a checklist${format === 'documentary' ? `; there are ${S.acts.min} to ${S.acts.max} act cards, the first of them scene 2 or 3, each followed by at least two scenes of its act` : '; there is no act_card; at least one scene has "reading": true'}.
 - At least ${S.evidence} ${S.evidence === 1 ? 'scene is' : 'scenes are'} evidence (${EVIDENCE.join(', ')}); no layout stands three times in a row; each layout holds its number of elements.
 - Every scene has exactly its fields; "sources" lists only ids that MATERIAL gives; every scene of evidence names at least one.
-- Every figure on the screen stands in the material of a source that its scene names. The figures of a chart are of one unit and not below zero.
-- A quotation stands in the material inside quotation marks, word for word.
+- Every figure and date on the screen stands in the material of a source that its scene names, counts the same thing there (pounds, per cent, days) and is written in digits. The title, the question, the thumbnail text, the description, the tags and the summary are held to the material too. The figures of a chart are of one unit and not below zero.
+- A quotation stands in the material inside quotation marks, word for word; at most ${L.quotesFromOne} scenes quote one source, and the narrator reads out no longer passage.
 - Every element has exactly cue, title and text; cues rise from 1 and each is below the scene's number of narration lines.
 - Every on-screen text is inside its word limit; every narration line has 1 to ${L.lineWords} words (lines average ${L.lineAverage.min} to ${L.lineAverage.max}), with no digits, no symbols and no dotted abbreviations.
 - No line says "as you can see", "on screen", "this slide" or "in this video"; none says "yesterday", "this week" or "last month".
-- An opinion outside a scene of our reading, advice on an investment, and a word for wrongdoing that the material does not use are refused.
+- An opinion outside a scene of our reading, advice on an investment, and a word for wrongdoing that the material does not use of that very company are refused; so is a word on a person\'s health or family.
 - The description is ${S.descriptionWords.min} to ${S.descriptionWords.max} words with no links; tags are ${L.tags.min} to ${L.tags.max} phrases of at most ${L.tagChars} characters.
 - No text contains asterisks, < or >, a web link or an internal path. No professional body name appears anywhere. No forbidden phrase appears.
 - validAsAt is exactly as the RULES say. sourceSectionsCovered is an empty list.`
