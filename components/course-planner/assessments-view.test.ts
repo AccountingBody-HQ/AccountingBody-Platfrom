@@ -83,7 +83,7 @@ describe('the stage\'s state as the server gave it', () => {
     expect(STAGE).toContain("disabled={off || view.spent || item.blocked !== ''} onClick={e => askAct(() => void make(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title)")
     // A kept item is made again by a paste only after the same question as by the platform's AI.
     expect(STAGE).toContain("disabled={off || item.blocked !== ''} aria-label={W.showPromptOf(item.title)} onClick={e => askAct(() => void onShowPrompt(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title), go: W.showPrompt, stay: W.keepIt, after: 'ca-status' }, PLACE)}>{W.showPrompt}</button>")
-    expect(STAGE).toContain('{!making && offWhy(view, item) !== \'\' && <span className="text-xs w-full" style={C.warning}>{offWhy(view, item)}</span>}')
+    expect(STAGE).toContain('{!making && offWhy(view, item) !== \'\' && <span className="text-xs w-full" style={C.warningText}>{offWhy(view, item)}</span>}')
     expect(STAGE).toContain("{W.stateOld(item.state === 'made' && item.blocked === '')}")
     expect(STAGE).toContain("      const item = target ?? nextItem(view)\n      const started = item ? await send(request('POST', assessmentBodies.start(courseId, item.key, again))) : null\n")
     expect(STAGE).not.toContain('item.missing.length > 0')
@@ -96,7 +96,7 @@ describe('the stage\'s state as the server gave it', () => {
     expect(STAGE).toContain("  useEffect(() => { if (outsideJob && boxShown) document.getElementById('ca-prompt')?.focus() }, [outsideJob, boxShown])\n")
     expect(STAGE).not.toContain('{(making || next) && (')
     // The requests-used sentence stands once above the list, whether items are left to make or not.
-    expect(STAGE).toContain('{view.spent && <p className="text-xs mb-3" style={C.warning}>{view.made < view.items.length ? W.designSpent(view.limit) : W.spentAll(view.limit)}</p>}')
+    expect(STAGE).toContain('{view.spent && <p className={`${NOTE} mb-3`} style={C.warning}>{view.made < view.items.length ? W.designSpent(view.limit) : W.spentAll(view.limit)}</p>}')
     // The owner's picture (19:14, 27 Dec 2026): a long 'waits for' line squeezed an item's title into a narrow column. The title keeps a width of its own; the line goes below it.
     expect(STAGE).toContain('<span className="text-xs text-white break-words w-full sm:w-auto sm:flex-1 sm:min-w-[20rem]">{item.title}</span>')
     expect(STAGE).not.toContain('min-w-0 sm:w-auto sm:flex-1">{item.title}')

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, BadgeCheck, CheckCircle2, Globe, Sparkles } from 'lucide-react'
 import type { AskAct } from '@/components/content-studio/useAsk'
 import { holdsWork } from '@/components/content-studio/leave'
-import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
+import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
 import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
@@ -238,7 +238,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
   )
   const line = (l: ClaimLine) => (
     <li key={`${l.at}-${l.verdict}`} className="mb-3">
-      <p className="mb-1">{l.text}</p>
+      <p className="text-inherit mb-1">{l.text}</p>
       {l.sources.length > 0 && <p className="text-xs text-slate-500">{W.sources(l.sources)}</p>}
       {l.note !== '' && <p className="text-xs text-slate-600">{l.note}</p>}
       {l.said !== '' && l.said !== l.verdict && <p className="text-xs text-slate-500">{W.putRight(W.verdicts[l.said] ?? l.said)}</p>}
@@ -266,11 +266,11 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
         <>
           <p className={HELP} style={C.muted}>{W.stageHelp}</p>
           {!view.spent && <p className="text-xs mb-3" style={C.muted}>{W.costs(Math.max(0, view.limit - view.used))}</p>}
-          {view.spent && <p className="text-xs mb-3" style={C.warning}>{W.designSpent(view.limit)}</p>}
+          {view.spent && <p className={`${NOTE} mb-3`} style={C.warning}>{W.designSpent(view.limit)}</p>}
           {view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}
-          {view.unread > 0 && <p className="text-xs mb-3" style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
-          {view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
-          {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
+          {view.unread > 0 && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
+          {view.costMissing && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.costMissing}</p>}
+          {view.stale && <p className={`${NOTE} mb-3`} style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
           {unread && (busy === null || busy === 'loading') && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
           <div aria-live="polite" id="cq-status" tabIndex={-1}>
             {message && message.at !== PUBLISH && said(message)}
@@ -278,8 +278,8 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
           </div>
           {making && busy !== 'checking' && (
             <>
-              <p className="text-xs mb-3" style={C.warning}>{W.inHand(makingTitle)}</p>
-              {making.waits && making.why !== '' && message?.text !== making.why && <p className="text-xs mb-3" style={C.warning}>{making.why}</p>}
+              <p className={`${NOTE} mb-3`} style={C.warning}>{W.inHand(makingTitle)}</p>
+              {making.waits && making.why !== '' && message?.text !== making.why && <p className={`${NOTE} mb-3`} style={C.warning}>{making.why}</p>}
               <div className="flex items-center gap-2 flex-wrap mb-3">
                 <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={e => { if ((outside?.answer ?? '').trim() === '') void run(null); else askAct(() => void run(null), e.currentTarget, { text: W.pasteAsk, go: W.pasteGo, stay: W.pasteStay, after: 'cq-status' }, PLACE) }}><Sparkles size={14} />{W.continueCheck}</button>
                 {!view.spent && !making.waits && handCost !== '' && <span className="text-xs" style={C.muted}>{W.upTo(handCost)}</span>}
@@ -291,7 +291,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
           {questionAt(PLACE) && <div className="mt-3 mb-3">{questionAt(PLACE)}</div>}
           {shown.length > 0 && (
             <div className="rounded-xl p-3 mb-3" style={C.danger}>
-              <p className="text-xs font-bold mb-1">{W.problemsTitle}</p>
+              <p className="text-inherit text-xs font-bold mb-1">{W.problemsTitle}</p>
               <ul className="list-disc pl-5">{shown.map((p, i) => <li key={i} className="text-xs break-words">{p}</li>)}</ul>
             </div>
           )}
@@ -314,7 +314,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                   <textarea id="cq-answer" className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.answer} onChange={e => setOutside({ ...outside, answer: e.target.value })} />
                 </div>
                 <div>
-                  {dead && <p className="text-xs mb-3" style={C.warning}>{W.pasteDead}</p>}
+                  {dead && <p className={`${NOTE} mb-3`} style={C.warning}>{W.pasteDead}</p>}
                   {dead
                     ? <button type="button" className={BUTTON} style={C.idle} onClick={() => setOutside(null)}>{W.pasteClose}</button>
                     : <button type="button" className={BUTTON} style={C.active} disabled={off || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.pasteButton}</button>}
@@ -351,23 +351,23 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                 <p className="text-xs text-slate-500 mb-3">{W.panelBy(reading.model, reading.day)}{reading.old ? ` ${W.panelOld}` : ''}</p>
                 {reading.check === 'claims' ? (
                   <>
-                    {reading.look.length === 0 && reading.missed.length === 0 && reading.aside.length === 0 && <p className="mb-3">{W.nothingToLook}</p>}
+                    {reading.look.length === 0 && reading.missed.length === 0 && reading.aside.length === 0 && <p className="text-inherit mb-3">{W.nothingToLook}</p>}
                     {Array.from(new Set(reading.look.map(l => l.verdict))).map(v => (
                       <div key={v} className="mb-4">
-                        <p className="font-bold">{W.verdicts[v]}</p>
+                        <p className="text-inherit font-bold">{W.verdicts[v]}</p>
                         <p className="text-xs text-slate-500 mb-2">{W.verdictHelp[v]}</p>
                         <ul>{reading.look.filter(l => l.verdict === v).map(line)}</ul>
                       </div>
                     ))}
                     {reading.missed.length > 0 && (
                       <div className="mb-4">
-                        <p className="font-bold mb-1">{W.missedTitle(reading.missed.length)}</p>
+                        <p className="text-inherit font-bold mb-1">{W.missedTitle(reading.missed.length)}</p>
                         <ul className="list-disc pl-5">{reading.missed.map(m => <li key={m.at}>{m.text}</li>)}</ul>
                       </div>
                     )}
                     {reading.aside.length > 0 && (
                       <div className="mb-4">
-                        <p className="font-bold">{W.asideTitle(reading.aside.length)}</p>
+                        <p className="text-inherit font-bold">{W.asideTitle(reading.aside.length)}</p>
                         <p className="text-xs text-slate-500 mb-2">{W.asideHelp}</p>
                         <ul className="list-disc pl-5">{reading.aside.map(m => <li key={m.at}>{m.text} <span className="text-xs text-slate-500">{W.asideWhy[m.why] ?? ''}</span></li>)}</ul>
                       </div>
@@ -375,7 +375,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                     {reading.fine.length > 0 && <details className="mb-3"><summary className="cursor-pointer">{W.borneOut(reading.fine.length)}</summary><ul className="mt-2">{reading.fine.map(line)}</ul></details>}
                     {reading.sources.length > 0 && (
                       <div className="mb-3 text-xs text-slate-600">
-                        <p className="font-bold">{W.sourceList}</p>
+                        <p className="text-inherit font-bold">{W.sourceList}</p>
                         <ul>{reading.sources.map(s => <li key={s.id}>{W.sourceLine(s.id, s.title, s.publisher)}</li>)}</ul>
                       </div>
                     )}
@@ -383,16 +383,16 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
                   </>
                 ) : (
                   <>
-                    <p className="font-bold mb-1">{W.overall}</p>
-                    <p className="mb-4 whitespace-pre-line">{reading.overall}</p>
+                    <p className="text-inherit font-bold mb-1">{W.overall}</p>
+                    <p className="text-inherit mb-4 whitespace-pre-line">{reading.overall}</p>
                     <ul>
                       {reading.areas.map(a => (
                         <li key={a.area} className="mb-3">
-                          <p className="font-bold">{W.areas[a.area] ?? a.area}: {W.score(a.score)}</p>
+                          <p className="text-inherit font-bold">{W.areas[a.area] ?? a.area}: {W.score(a.score)}</p>
                           {a.score === 5 && a.findings.length > 0 && <p className="text-xs text-slate-600">{W.bestButFinding}</p>}
                           {a.findings.map((f, i) => (
                             <div key={i} className="mt-1">
-                              <p>{f.problem} <span className="text-xs text-slate-500">({W.places(f.where)})</span></p>
+                              <p className="text-inherit">{f.problem} <span className="text-xs text-slate-500">({W.places(f.where)})</span></p>
                               <p className="text-xs text-slate-600"><span className="font-bold">{W.suggestion}: </span>{f.suggestion}</p>
                             </div>
                           ))}
@@ -434,7 +434,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
       )}
       {approved && !view && busy === null && (
         <>
-          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread === PW.notReadAgain ? PW.notReadFirst : unread}</p>}
+          {unread && <p className={`${NOTE} mb-3`} style={C.danger} role="status">{unread === PW.notReadAgain || unread === PW.somethingWrong ? PW.notReadFirst : unread}</p>}
           {again}
         </>
       )}

@@ -16,7 +16,7 @@ import QualityStage from './QualityStage'
 import LessonsStage from './LessonsStage'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
-import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
+import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from '@/components/content-studio/styles'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import { LESSONS_WORDING as LW } from '@/lib/course-lessons/wording'
 import {
@@ -101,7 +101,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
     setDetail(null)
     setBusy('loading')
     const found = await loadDetail(courseId)
-    if (!found) { setSelected(null); setForm(EMPTY_FORM) }
+    // Opening reads only: the general words ("Nothing was saved") would say something of a save. A course that is not there keeps its own.
+    if (!found) { setSelected(null); setForm(EMPTY_FORM); setMessage(m => (m === null || m.text === W.somethingWrong ? { tone: 'danger', text: W.courseNotRead } : m)) }
     setBusy(null)
   }, [loadDetail])
 
@@ -396,7 +397,10 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   // ML1: proposals the platform's search found were paid for, so taking them off the page asks first.
   const paidShown = proposalsPaid && proposals !== null && proposals.length > 0
   const orAskPaid = (run: () => void, from: HTMLElement) => { if (paidShown) askAct(run, from, { text: W.proposalsAsk, go: W.proposalsDrop, stay: W.keepIt }, 'proposals'); else run() }
-  const locked = busy !== null
+  // A published course stands still: its texts can be read, and nothing is pressed until it is taken back (stage 7).
+  const live = detail?.live === true
+  const waiting = busy !== null
+  const locked = waiting || live
   const view = detail?.design?.view ?? null
 
   const field = (id: string, label: string, help: string, control: React.ReactNode) => (
@@ -434,7 +438,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       {(selected === 'new' || detail) && (
         <div className={CARD} style={C.card}>
           <h2 className={`${HEADING} mb-4`}>{W.stage1Title}</h2>
-          {detail?.frozen && <p className="text-xs mb-4" style={C.warning}>{LW.frozenNote}</p>}
+          {live ? <p className={`${NOTE} mb-4`} style={C.warning}>{W.liveNote}</p> : detail?.frozen && <p className={`${NOTE} mb-4`} style={C.warning}>{LW.frozenNote}</p>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             {field('cp-title', W.titleLabel, W.titleHelp,
               <input id="cp-title" aria-describedby="cp-title-help" className={FIELD} style={C.input} maxLength={120} value={form.title} onChange={e => set({ title: e.target.value })} />)}
@@ -475,9 +479,9 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
               <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={e => askAct(() => void onDelete(), e.currentTarget, { text: W.deleteHelp, go: W.deleteConfirm, stay: W.keepIt, danger: true, after: 'cp-status' }, 'delete')}>{W.deleteCourse}</button>
             )}
           </div>
-          {unsaved && <p className="text-xs mt-2" style={C.warning}>{W.planUnsaved}</p>}
-          {detail?.unusable && <p className="text-xs mt-2" style={C.danger}>{W.planBroken}</p>}
-          {unsaved && detail?.design?.state === 'approved' && <p className="text-xs mt-2" style={C.warning}>{W.planApprovedNote}</p>}
+          {unsaved && <p className={`${NOTE} mt-2`} style={C.warning}>{W.planUnsaved}</p>}
+          {detail?.unusable && <p className={`${NOTE} mt-2`} style={C.danger}>{W.planBroken}</p>}
+          {unsaved && detail?.design?.state === 'approved' && <p className={`${NOTE} mt-2`} style={C.warning}>{W.planApprovedNote}</p>}
           {questionAt('delete') && <div className="mt-3">{questionAt('delete')}</div>}
         </div>
       )}
@@ -502,7 +506,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
               ))}
             </ul>
           )}
-          {detail.frozen && detail.sources.length > 0 && <p className="text-xs mb-4" style={C.warning}>{W.sourcesFrozenNote}</p>}
+          {detail.frozen && !live && detail.sources.length > 0 && <p className={`${NOTE} mb-4`} style={C.warning}>{W.sourcesFrozenNote}</p>}
 
           <h3 className={`${HEADING} mb-1`}>{W.findTitle}</h3>
           <p className={HELP} style={C.muted}>{W.findHelp(detail.estimates.research)}</p>
@@ -545,7 +549,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
                 ? <p className="text-xs" style={C.muted}>{W.proposalsEmpty}</p>
                 : (
                   <>
-                    <p className={HELP} style={C.warning}>{W.proposalsCheck}</p>
+                    <p className={`${NOTE} mb-3`} style={C.warning}>{W.proposalsCheck}</p>
                     <ul className="flex flex-col gap-2">
                       {proposals.map(p => (
                         <li key={p.address} className="flex items-start gap-3 flex-wrap px-4 py-3" style={C.row}>
@@ -589,10 +593,10 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
           <h2 className={`${HEADING} mb-1`}>{W.stage3Title}</h2>
           <p className={HELP} style={C.muted}>{W.designHelp(detail.estimates.design, detail.estimates.designMost)}</p>
           {detail.making && busy !== 'designing' && (
-            <p className="text-xs mb-3" style={C.warning}>{detail.making.total !== null ? W.designWaiting(detail.making.done, detail.making.total) : W.designWaitingFrame}</p>
+            <p className={`${NOTE} mb-3`} style={C.warning}>{detail.making.total !== null ? W.designWaiting(detail.making.done, detail.making.total) : W.designWaitingFrame}</p>
           )}
-          {detail.making?.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
-          {detail.stale && !detail.making && busy !== 'designing' && <p className="text-xs mb-3" style={C.warning}>{W.designStale}</p>}
+          {detail.making?.costMissing && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.costMissing}</p>}
+          {detail.stale && !detail.making && busy !== 'designing' && <p className={`${NOTE} mb-3`} style={C.warning}>{W.designStale}</p>}
           <div className="flex items-center gap-2 flex-wrap">
             {detail.making && (
               <button type="button" className={BUTTON} style={C.active} disabled={locked || blocked} onClick={() => void onDesign(true)}>
@@ -609,7 +613,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
               <button type="button" className={BUTTON} style={C.idle} onClick={() => { pause.current = true }}>{W.pauseDesign}</button>
             )}
           </div>
-          {detail.frozen && <p className="text-xs mt-2" style={C.warning}>{W.newDesignFrozenNote}</p>}
+          {detail.frozen && !live && <p className={`${NOTE} mt-2`} style={C.warning}>{W.newDesignFrozenNote}</p>}
           {questionAt('replace') && <div className="mt-3">{questionAt('replace')}</div>}
           <div className="mt-4 px-4 py-3" style={C.row}>
             <h4 className={`${HEADING} mb-1`}>{W.outsideTitle}</h4>
@@ -617,7 +621,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
             <button type="button" className={BUTTON} style={C.idle} disabled={locked || blocked} onClick={() => void onShowStepPrompt()}>{W.showStepPrompt}</button>
             {outside && (
               <div className="mt-3 flex flex-col gap-3">
-                {detail.making && <p className="text-xs" style={C.warning}>{W.stepDue(detail.making.done + 1, detail.making.total)}</p>}
+                {detail.making && <p className={NOTE} style={C.warning}>{W.stepDue(detail.making.done + 1, detail.making.total)}</p>}
                 {field('cp-step-prompt', W.promptLabel, '',
                   <textarea id="cp-step-prompt" readOnly className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.prompt} />)}
                 <div className="flex items-center gap-2 flex-wrap">
@@ -636,7 +640,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
             {busy === 'designing' && progress && <p className="text-xs mt-3 text-white">{workingLine(progress.done, progress.total)}</p>}
             {problems.length > 0 && (
               <div className="rounded-xl p-3 mt-3" style={busy === 'designing' ? C.warning : C.danger}>
-                <p className="text-xs font-bold mb-1">{busy === 'designing' ? W.retryNote : W.problemsTitle}</p>
+                <p className="text-inherit text-xs font-bold mb-1">{busy === 'designing' ? W.retryNote : W.problemsTitle}</p>
                 <ul className="list-disc pl-5">
                   {problems.map((p, i) => <li key={i} className="text-xs break-words">{p}</li>)}
                 </ul>
@@ -645,8 +649,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
           </div>
           {warnings.length > 0 && (
             <div className="rounded-xl p-3 mt-3" style={C.warning}>
-              <p className="text-xs font-bold mb-1">{W.warningsTitle}</p>
-              <p className="text-xs mb-1">{W.warningsHelp}</p>
+              <p className="text-inherit text-xs font-bold mb-1">{W.warningsTitle}</p>
+              <p className="text-inherit text-xs mb-1">{W.warningsHelp}</p>
               <ul className="list-disc pl-5">
                 {warnings.map((n, i) => <li key={i} className="text-xs break-words">{n.message}</li>)}
               </ul>
@@ -743,15 +747,15 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       )}
 
       {detail && !detail.unusable && (
-        <LessonsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id); setLessonsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        <LessonsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id); setLessonsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
       )}
 
       {detail && !detail.unusable && (
-        <AssessmentsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} tick={lessonsTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        <AssessmentsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} tick={lessonsTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
       )}
 
       {detail && !detail.unusable && (
-        <QualityStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        <QualityStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />
       )}
     </div>
   )

@@ -13,7 +13,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
 import { copyText } from './view'
-import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
+import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from './styles'
 
 const FACEBOOK_PAGE = 'https://www.facebook.com/profile.php?id=1221866157684247'
 const LINKEDIN = 'https://www.linkedin.com'
@@ -157,12 +157,12 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
           )}
         </div>
         {chosen && <p className="text-xs" style={C.successText}>{chosen}</p>}
-        {finder.message && <p className="text-xs" style={C.danger}>{finder.message}</p>}
+        {finder.message && <p className={NOTE} style={C.danger}>{finder.message}</p>}
         {finder.matches && (
           <MatchList matches={finder.matches} more={finder.more} disabled={finder.searching}
             onPick={m => choose(m.contentId, m.title)} />
         )}
-        {idError && <p className="text-xs" style={C.danger}>{idError}</p>}
+        {idError && <p className={NOTE} style={C.danger}>{idError}</p>}
         <p className="text-xs" style={C.muted}>{WORDING.socialIdHint}</p>
       </div>
 
@@ -235,12 +235,12 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
           <div className="flex flex-col gap-2">
             <div className="rounded-xl p-3 flex items-center gap-2" style={C.success}>
               <Check size={14} />
-              <p className="text-sm font-bold">{WORDING.socialPosted(postId)}</p>
+              <p className="text-inherit text-sm font-bold">{WORDING.socialPosted(postId)}</p>
             </div>
             {!includeLink && (
               <div className="rounded-xl p-3 flex items-center gap-2" style={C.warning}>
                 <AlertTriangle size={13} className="shrink-0" />
-                <p className="text-xs">{WORDING.socialLinkReminder}</p>
+                <p className="text-inherit text-xs">{WORDING.socialLinkReminder}</p>
               </div>
             )}
             <a href={FACEBOOK_PAGE} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold flex items-center gap-1 w-fit" style={{ color: '#1877F2' }}>
@@ -255,7 +255,7 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
         {error && (
           <div className="rounded-xl p-3 mt-2 flex items-center gap-2" style={C.danger}>
             <AlertTriangle size={13} className="shrink-0" />
-            <p className="text-xs">{error}</p>
+            <p className="text-inherit text-xs">{error}</p>
           </div>
         )}
       </div>

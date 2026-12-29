@@ -36,7 +36,7 @@ import {
 } from './notes-view'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
-import { BUTTON, C, CARD, FIELD, FOCUS, HEADING } from './styles'
+import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, NOTE } from './styles'
 import { cardLines, copyText, failure, afterFailedCheck, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 
 type Busy = null | 'checking' | 'generating' | 'shortening' | 'publishing'
@@ -277,7 +277,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
             <input id="cs-n-topic" aria-describedby="cs-n-topic-help" className={FIELD} style={C.input} value={form.topic} maxLength={200}
               disabled={running} onChange={e => change({ topic: e.target.value })} />
             <p id="cs-n-topic-help" className="text-xs mt-1" style={C.muted}>{WORDING.topicHelp}</p>
-            {form.topic.trim() !== '' && !ready && <p className="text-xs mt-1" style={C.warning}>{WORDING.topicNeeded}</p>}
+            {form.topic.trim() !== '' && !ready && <p className={`${NOTE} mt-1`} style={C.warning}>{WORDING.topicNeeded}</p>}
           </div>
           <div>
             <label htmlFor="cs-n-subject" className={`${HEADING} block mb-1`}>{WORDING.subjectLabel}</label>
@@ -320,7 +320,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
             </div>
             <p id="cs-n-source-help" className="text-xs mt-1" style={C.muted}>{WORDING.sourceHelp}</p>
             {chosen && <p className="text-xs mt-1" style={C.successText}>{chosen}</p>}
-            {finder.message && <p className="text-xs mt-1" style={C.danger}>{finder.message}</p>}
+            {finder.message && <p className={`${NOTE} mt-1`} style={C.danger}>{finder.message}</p>}
             {finder.matches && (
               <MatchList matches={finder.matches} more={finder.more} disabled={running || finder.searching}
                 onPick={m => choose(m.contentId, m.title)} />
@@ -360,7 +360,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
         {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
         {copyState === 'failed' && prompt && (
           <>
-            <p id="cs-n-copy-failed" className="text-xs mt-2" style={C.warning}>{WORDING.copyFailed}</p>
+            <p id="cs-n-copy-failed" className={`${NOTE} mt-2`} style={C.warning}>{WORDING.copyFailed}</p>
             <textarea readOnly aria-labelledby="cs-n-copy-failed" className={`${FIELD} font-mono mt-2`} rows={6} style={C.input} value={prompt.text} />
           </>
         )}
@@ -383,7 +383,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
       {result && lines && (
         <div className={CARD} style={C.card}>
           <div className="flex items-center gap-2 mb-2">
-            {result.ready ? <CheckCircle2 size={16} style={C.success} /> : <AlertTriangle size={16} style={C.warning} />}
+            {result.ready ? <CheckCircle2 size={16} style={C.successText} /> : <AlertTriangle size={16} style={C.warningText} />}
             <h2 className={HEADING}>{lines.score}</h2>
           </div>
           <p className="rounded-xl p-3 mb-4 text-xs" style={result.card.ok ? C.success : C.warning}>{lines.verdict}</p>

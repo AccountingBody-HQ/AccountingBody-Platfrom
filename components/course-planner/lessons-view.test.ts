@@ -48,10 +48,10 @@ describe('ML1: the sentences about cost and limits say what is true', () => {
 
   it('the screen: the reason beside "Continue", the last problems after a reload, the paid buttons off at the ceiling, no cost line when all is written', () => {
     // Found by the walk: right after the press that made it wait, the message already holds that sentence — it is not said twice.
-    expect(STAGE).toContain('{making && making.waits && making.why !== \'\' && message?.text !== making.why && busy !== \'writing\' && <p className="text-xs mb-3" style={C.warning}>{making.why}</p>}')
+    expect(STAGE).toContain('{making && making.waits && making.why !== \'\' && message?.text !== making.why && busy !== \'writing\' && <p className={`${NOTE} mb-3`} style={C.warning}>{making.why}</p>}')
     expect(STAGE).toContain("const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []")
     expect(STAGE).toContain('{next && !view.spent && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most, view.limit)}</p>}')
-    expect(STAGE).toContain('{next && view.spent && <p className="text-xs mb-3" style={C.warning}>{W.courseSpent(view.limit)}</p>}')
+    expect(STAGE).toContain('{next && view.spent && <p className={`${NOTE} mb-3`} style={C.warning}>{W.courseSpent(view.limit)}</p>}')
     expect(STAGE).toContain('disabled={off || view.spent || view.undated} onClick={() => void write(false)}><Sparkles size={14} />{W.writeNext(next.title)}</button>')
     expect(STAGE).toContain('disabled={off || view.spent || view.undated} onClick={() => void write(true)}><Sparkles size={14} />{W.writeAll(left)}</button>')
   })
@@ -103,13 +103,13 @@ describe('the rules of the screen, held to its source', () => {
     expect(STAGE).toContain('useEffect(() => { onHeld(held) }, [held, onHeld])')
     expect(STAGE).toContain('useEffect(() => () => onHeld(false), [onHeld])')
     expect(PLANNER).toContain(" || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld\n")
-    expect(PLANNER).toContain("<LessonsStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={locked || blocked} onHeld={setLessonsHeld}")
-    expect(PLANNER).toContain('{detail?.frozen && <p className="text-xs mb-4" style={C.warning}>{LW.frozenNote}</p>}')
+    expect(PLANNER).toContain("<LessonsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} onHeld={setLessonsHeld}")
+    expect(PLANNER).toContain('detail?.frozen && <p className={`${NOTE} mb-4`} style={C.warning}>{LW.frozenNote}</p>}')
     // ML1: while lessons stand the screen turns off what the server would refuse, and says why at the spot.
     expect(PLANNER).toContain('disabled={locked || detail.frozen} onClick={() => void onRemoveSource(s.id)}>{W.removeSource}</button>')
-    expect(PLANNER).toContain('{detail.frozen && detail.sources.length > 0 && <p className="text-xs mb-4" style={C.warning}>{W.sourcesFrozenNote}</p>}')
+    expect(PLANNER).toContain('{detail.frozen && !live && detail.sources.length > 0 && <p className={`${NOTE} mb-4`} style={C.warning}>{W.sourcesFrozenNote}</p>}')
     expect(PLANNER).toContain("disabled={locked || blocked || detail.frozen} onClick={e => { if (detail.making) askAct(() => void onDesign(false), e.currentTarget, { text: W.replaceHelp, go: W.replaceConfirm, stay: W.keepIt, danger: true, after: 'cp-status' }, 'replace'); else void onDesign(false) }}>")
-    expect(PLANNER).toContain('{detail.frozen && <p className="text-xs mt-2" style={C.warning}>{W.newDesignFrozenNote}</p>}')
+    expect(PLANNER).toContain('{detail.frozen && !live && <p className={`${NOTE} mt-2`} style={C.warning}>{W.newDesignFrozenNote}</p>}')
   })
 
   it('the loop asks again only on "again", stops on anything else, and "Continue" is off while the lesson waits for a paste', () => {
@@ -147,10 +147,10 @@ describe('R2: the admin screens that list and count notes leave a lesson item ou
     const plain = lessonsOf({ version: 1, lessons: [], chapters: [], written: 0 })
     expect([plain?.stale, plain?.staleCost, plain?.undated]).toEqual([false, '', false])
     // A making that can no longer be continued is SAID, with what it cost, before the press that closes it.
-    expect(STAGE).toContain('{view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}')
+    expect(STAGE).toContain('{view.stale && <p className={`${NOTE} mb-3`} style={C.warning}>{W.staleMaking(view.staleCost)}</p>}')
     expect(W.staleMaking('$0.21')).toContain('It is closed when you next write a lesson; no written lesson is changed. What it has cost so far ($0.21) stays in the course’s costs.')
     // A tax course with no source to date its lessons by: said, and every way to start a lesson is off.
-    expect(STAGE).toContain('{view.undated && <p className="text-xs mb-3" style={C.warning}>{W.noDatedSourceNote}</p>}')
+    expect(STAGE).toContain('{view.undated && <p className={`${NOTE} mb-3`} style={C.warning}>{W.noDatedSourceNote}</p>}')
     expect((STAGE.match(/disabled=\{off \|\| view\.spent \|\| view\.undated\}/g) ?? []).length).toBe(2)
     expect(STAGE).toContain('disabled={off || view.undated} onClick={() => void onShowPrompt()}>')
     // Why the three discarding buttons are not there while a lesson is part made.
@@ -228,12 +228,12 @@ describe('MM1 part 1: the stage says how many requests are used and when a cost 
     // NZZZZZZZH (5): the records are of the course, of any design; the sentence says so and names no place on the screen.
     expect(W.unreadRecords(1)).toBe('1 record of a lesson’s making for this course could not be read, so its requests are not in the count of requests used.')
     expect(W.unreadRecords(2)).toBe('2 records of a lesson’s making for this course could not be read, so their requests are not in the count of requests used.')
-    expect(STAGE).toContain('{view.unread > 0 && <p className="text-xs mb-3" style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}')
+    expect(STAGE).toContain('{view.unread > 0 && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}')
     expect(lessonsOf({ ...STATE, unread: 2 })?.unread).toBe(2)
     expect(lessonsOf({ ...STATE, unread: -1 })?.unread).toBe(0)
     expect(lessonsOf(STATE)?.unread).toBe(0)
     expect(STAGE).toContain('{view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}')
-    expect(STAGE).toContain('{view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}')
+    expect(STAGE).toContain('{view.costMissing && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.costMissing}</p>}')
   })
 })
 

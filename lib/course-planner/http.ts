@@ -171,9 +171,11 @@ export function usable(p: Planned): Usable {
   return p as Usable
 }
 
+const isLive = (p: { course: Body }): boolean => p.course.status === 'published'
+
 /** A published course stands still. The database refuses its changes too; asked here first, nothing is spent on an answer that could not be kept. */
 export function changeable(p: Planned): void {
-  if (p.course.status === 'published') throw new Refusal(409, W.standsStill)
+  if (isLive(p)) throw new Refusal(409, W.standsStill)
 }
 
 export async function readPlanned(courseId: string): Promise<Planned> {
@@ -264,7 +266,7 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
         // The plan can no longer be used: the course still opens, so that it can be changed or deleted (L871).
         return reply({
           course: { id: p.course.id, title: p.course.title, slug: p.course.slug, updatedAt: p.course.updated_at },
-          choices: savedChoices(p), unusable: true, sources: p.sources, designs: designs.versions, design: designs.newest, making: null, stale: false, estimates: { design: '', designMost: '', research: '' },
+          choices: savedChoices(p), unusable: true, live: isLive(p), sources: p.sources, designs: designs.versions, design: designs.newest, making: null, stale: false, estimates: { design: '', designMost: '', research: '' },
         })
       }
       const running = await runningJob(String(p.course.id))
@@ -272,6 +274,8 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
         course: { id: p.course.id, title: p.course.title, slug: p.course.slug, updatedAt: p.course.updated_at },
         choices: p.choices,
         unusable: false,
+        // True while the course is published: nothing of it can be changed until it is taken back (stage 7).
+        live: isLive(p),
         sources: p.sources,
         designs: designs.versions,
         design: designs.newest,

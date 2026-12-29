@@ -55,9 +55,9 @@ const LEVELS = ['beginner', 'intermediate', 'advanced']
 const STATUSES = ['draft', 'published', 'archived']
 // One press shows the course to every visitor or takes it away, so it is asked first.
 const STATUS_ASKS: Record<string, string> = {
-  published: 'Publish this course? Visitors see it at once.',
-  draft: 'Set this course to draft? If it is published, visitors no longer see it.',
-  archived: 'Archive this course? If it is published, visitors no longer see it.',
+  published: 'Publish this course? Visitors see it within a minute.',
+  draft: 'Set this course to draft? If it is published, it leaves the site within a minute.',
+  archived: 'Archive this course? If it is published, it leaves the site within a minute.',
 }
 const STATUS_GO: Record<string, string> = { published: 'Yes, publish it', draft: 'Yes, set it to draft', archived: 'Yes, archive it' }
 const SHOW_ON_SITES_OPTIONS = [{ code: 'ab', label: 'AccountingBody' }, { code: 'et', label: 'EthioTax' }]
@@ -728,8 +728,8 @@ export default function CourseEditorPage() {
           <ArrowLeft size={15} /> Back to Courses
         </Link>
         <div className="rounded-2xl p-6" style={C.danger}>
-          <p className="font-bold mb-1">Failed to load course</p>
-          <p className="text-sm">{loadError || 'Course not found'}</p>
+          <p className="text-inherit font-bold mb-1">Failed to load course</p>
+          <p className="text-inherit text-sm">{loadError || 'Course not found'}</p>
         </div>
       </div>
     )

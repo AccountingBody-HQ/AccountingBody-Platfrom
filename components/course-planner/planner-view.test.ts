@@ -223,8 +223,26 @@ describe('a saved design as lines to show', () => {
     expect(W.joinRefused).toContain(`“${W.cancelDesign}”`)
   })
 
-  it('ML1: the page says it has six stages, and a delete says that the lessons\' cost record goes too', () => {
-    expect(W.pageIntro).toBe('Plan a course in six stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, have its lessons written from it, have its assessments made, then have everything checked and sign it off. Nothing here is shown to visitors.')
+  it('CS2: a published course stands still on the screen: one note says so, nothing that changes it can be pressed, its texts can be read', () => {
+    const read = (f: string) => readFileSync(join(process.cwd(), 'components/course-planner', f), 'utf8')
+    expect(PLANNER_SOURCE).toContain('const live = detail?.live === true\n  const waiting = busy !== null\n  const locked = waiting || live\n')
+    expect(PLANNER_SOURCE).toContain('{live ? <p className={`${NOTE} mb-4`} style={C.warning}>{W.liveNote}</p> : detail?.frozen && ')
+    expect(PLANNER_SOURCE.match(/detail\.frozen && !live && /g)).toHaveLength(2)
+    // The stages get the waiting alone (their "Read" stays) and are told that the course is live.
+    expect(PLANNER_SOURCE.match(/locked=\{waiting \|\| blocked\}/g)).toHaveLength(3)
+    expect(read('LessonsStage.tsx')).toContain('{last && !making && !live && (')
+    expect(read('LessonsStage.tsx')).toContain('{view.written > 0 && !live && <p')
+    for (const part of ["{item.state === 'made' && !making && !live && (", "{item.state === 'ready' && !making && !live && (", '{view.drafts > 0 && !making && !live && (']) expect(read('AssessmentsStage.tsx')).toContain(part)
+    const course = { id: ID, title: 'A', slug: 'a', updatedAt: '2026-12-25T10:00:00Z' }
+    expect([true, false, 'yes', undefined].map(live => detailOf({ course, choices: {}, sources: [], designs: [], live })?.live)).toEqual([true, false, false, false])
+    // A stage that could not be read says that, not that nothing was saved.
+    for (const stage of ['LessonsStage.tsx', 'AssessmentsStage.tsx', 'QualityStage.tsx']) expect(read(stage)).toContain('{unread === PW.notReadAgain || unread === PW.somethingWrong ? PW.notReadFirst : unread}')
+    const http = readFileSync(join(process.cwd(), 'lib/course-planner/http.ts'), 'utf8')
+    expect(http.match(/live: isLive\(p\)/g)).toHaveLength(2)
+    expect(http).toContain("if (isLive(p)) throw new Refusal(409, W.standsStill)")
+  })
+  it('ML1: the page says it has seven stages (publishing is the last), and a delete says that the lessons\' cost record goes too', () => {
+    expect(W.pageIntro).toBe('Plan a course in seven stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, have its lessons written from it, have its assessments made, then have everything checked, sign it off, and publish it. Visitors see nothing of a course before you publish it.')
     expect(W.deleteHelp).toBe('This deletes the plan, its designs, its sources (a source another course also keeps stays) and the record of what its designs and its lessons cost. It cannot be undone.')
   })
 })
@@ -237,7 +255,7 @@ describe('MM1 part 2: the planner says a missing cost and sends the job of the p
     expect(PLANNER_SOURCE).toContain("bodies.start(detail.id, detail.making !== null, detail.making?.job)")
   })
   it('a making whose cost could not be added says so on the page', () => {
-    expect(PLANNER_SOURCE).toContain('{detail.making?.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}')
+    expect(PLANNER_SOURCE).toContain('{detail.making?.costMissing && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.costMissing}</p>}')
   })
 })
 

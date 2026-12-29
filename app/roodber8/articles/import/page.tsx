@@ -316,7 +316,7 @@ export default function ImportArticlePage() {
               value={rawJson}
               onChange={e => setRawJson(e.target.value)}
               rows={18}
-              placeholder={`Paste your JSON here. Example accepted shape:\n\n{\n  "title": "Lease Accounting Under IFRS 16",\n  "content": "<p>Full HTML article body...</p>",\n  "excerpt": "A deep dive into lease accounting.",\n  "category": "Financial Accounting",\n  "qualification": "ACCA",\n  "author": "Jane Smith"\n}`}
+              placeholder={`Paste your JSON here. Example accepted shape:\n\n{\n  "title": "Lease Accounting Under IFRS 16",\n  "content": "<p className="text-inherit">Full HTML article body...</p>",\n  "excerpt": "A deep dive into lease accounting.",\n  "category": "Financial Accounting",\n  "qualification": "ACCA",\n  "author": "Jane Smith"\n}`}
               className="w-full text-sm font-mono resize-none focus:outline-none placeholder-slate-700"
               style={{ ...C.input, minHeight: 360, lineHeight: 1.6 }}
             />
@@ -334,8 +334,8 @@ export default function ImportArticlePage() {
             <div className="rounded-2xl p-4 flex gap-3" style={C.danger}>
               <AlertTriangle size={16} className="shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-bold mb-0.5">Could not parse JSON</p>
-                <p className="text-sm">{parseError}</p>
+                <p className="text-inherit text-sm font-bold mb-0.5">Could not parse JSON</p>
+                <p className="text-inherit text-sm">{parseError}</p>
               </div>
             </div>
           )}
@@ -622,7 +622,7 @@ export default function ImportArticlePage() {
           {publishError && (
             <div className="rounded-2xl p-4 flex gap-3" style={C.danger}>
               <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-              <p className="text-sm">{publishError}</p>
+              <p className="text-inherit text-sm">{publishError}</p>
             </div>
           )}
 
