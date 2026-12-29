@@ -6,6 +6,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AddNotes, { type Place } from '@/components/courses/AddNotes'
+import { keepTyped, NO_ANSWER, NoAnswer, NOTES_NO_ANSWER, refusalOf, titlesOf, typedTitles } from '@/components/courses/editor-view'
 import StudioTools from '@/components/content-studio/StudioTools'
 import { useAsk } from '@/components/content-studio/useAsk'
 import {
@@ -19,6 +20,7 @@ import {
 interface ArticleLink {
   id: string; title: string; slug: string
   excerpt?: string; read_time?: number; article_order: number
+  published?: boolean
 }
 interface LessonRow {
   id: string; title: string; slug: string; lesson_order: number
@@ -367,6 +369,7 @@ function ChapterCard({
                         {lesson.articles.map((article, ai) => (
                           <div key={article.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg" style={{ background: 'rgba(255,255,255,0.02)' }}>
                             <span className="text-xs flex-1 truncate text-white">{article.title}</span>
+                            {article.published === false && <span className="text-xs shrink-0" style={{ color: '#f59e0b' }}>Not published</span>}
                             {article.read_time != null && (
                               <span className="text-xs shrink-0" style={{ color: '#8a98b3' }}>{article.read_time} min</span>
                             )}
@@ -458,13 +461,18 @@ export default function CourseEditorPage() {
   const [notesHeld, setNotesHeld] = useState(false)
   const [savedLevel, setSavedLevel] = useState('')
   // The titles of chapters and lessons as they are saved: leaving a box without a change saves nothing.
-  const savedTitles = useRef(new Map<string, string>())
-  const holds = notesHeld || (course !== null && (titleDraft.trim() !== course.title.trim() || descDraft.trim() !== course.description.trim()))
+  const [savedTitles, setSavedTitles] = useState(() => new Map<string, string>())
+  const titlesNow = useRef(savedTitles)
+  const keepTitles = useCallback((titles: Map<string, string>) => { titlesNow.current = titles; setSavedTitles(titles) }, [])
+  const titleSaved = (id: string, title: string) => keepTitles(new Map(titlesNow.current).set(id, title))
+  // One change after the other, in the order of the presses: an older choice never lands on a newer one.
+  const line = useRef<Promise<unknown>>(Promise.resolve())
+  const holds = notesHeld || typedTitles(chapters, savedTitles).size > 0 || (course !== null && (titleDraft.trim() !== course.title.trim() || descDraft.trim() !== course.description.trim()))
   const { askLeave, askAct, question, questionAt } = useAsk(holds)
 
   // The page as it is saved: read again after many notes were added, and after a change that failed, so that it never shows
-  // what was not saved. Quietly: the page stays, and a failed read is said above it.
-  const fetchCourse = useCallback(async (quiet = false) => {
+  // what was not saved. Quietly: the page stays, and a failed read is said above it. "back" names a title that was refused.
+  const fetchCourse = useCallback(async (quiet = false, back?: string) => {
     if (!quiet) setLoading(true)
     setLoadError('')
     try {
@@ -474,9 +482,10 @@ export default function CourseEditorPage() {
       setCourse(data.course)
       // A level that is none of the three (a qualification's own) stays on offer after another is chosen.
       if (!quiet) setSavedLevel(data.course.level)
-      setChapters(data.chapters ?? [])
-      savedTitles.current = new Map((data.chapters as ChapterRow[] ?? []).flatMap(ch => [[ch.id, ch.chapter_title] as const, ...ch.lessons.map(l => [l.id, l.title] as const)]))
-      // What is being typed is kept when the page is only read again.
+      // What is being typed is kept when the page is only read again: the titles of chapters and lessons, the course's own title and its description.
+      const read = (data.chapters ?? []) as ChapterRow[], before = titlesNow.current
+      setChapters(shown => quiet ? keepTyped(shown, read, before, back) : read)
+      keepTitles(titlesOf(read))
       if (!quiet) { setTitleDraft(data.course.title); setDescDraft(data.course.description ?? '') }
     } catch (e: any) {
       if (quiet) setActionError('The course could not be read again. Reload the page before you go on.')
@@ -484,26 +493,30 @@ export default function CourseEditorPage() {
     } finally {
       setLoading(false)
     }
-  }, [courseId])
+  }, [courseId, keepTitles])
 
   useEffect(() => { fetchCourse() }, [fetchCourse])
 
   /** A change that failed: it is said, and the page shows again what is saved. */
-  async function changeFailed(e: unknown) {
-    await fetchCourse(true)
+  async function changeFailed(e: unknown, title?: string) {
+    // A title that was refused goes back to the saved one; one whose answer never came stays in its box.
+    await fetchCourse(true, e instanceof NoAnswer ? undefined : title)
     setActionError(e instanceof Error ? e.message : 'The change could not be saved.')
   }
 
-  async function patchAction(action: string, extra: Record<string, unknown> = {}) {
+  function patchAction(action: string, extra: Record<string, unknown> = {}) {
     setActionError('')
-    const res = await adminFetch(`/api/roodber8/courses/${courseId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, ...extra }),
+    const sent = line.current.then(async () => {
+      const res = await adminFetch(`/api/roodber8/courses/${courseId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...extra }),
+      }).catch(() => { throw new NoAnswer(NO_ANSWER) })
+      if (!res.ok) throw refusalOf(res)
+      return res.json()
     })
-    const data = await res.json()
-    if (!res.ok) throw new Error(data.error || 'Request failed')
-    return data
+    line.current = sent.catch(() => {})
+    return sent
   }
 
   // ── Metadata save ──────────────────────────────────────────────────────
@@ -519,6 +532,8 @@ export default function CourseEditorPage() {
       // Not saved: the choice goes back to what is saved. A typed text stays in its box.
       const old = Object.fromEntries(Object.keys(patch).map(k => [k, before[k as keyof CourseData]])) as Partial<CourseData>
       setCourse(c => c ? { ...c, ...old } : c)
+      // Whether it was saved is not known: the course is read again and shown as it is.
+      if (e instanceof NoAnswer) await fetchCourse(true)
     } finally {
       setMetaSaving(s => ({ ...s, [fieldKey]: false }))
     }
@@ -535,6 +550,7 @@ export default function CourseEditorPage() {
     setAddingChapter(true)
     try {
       const data = await patchAction('add_chapter')
+      titleSaved(data.chapter.id, data.chapter.chapter_title)
       setChapters(prev => [...prev, { ...data.chapter, lessons: [] }])
     } catch (e: any) {
       await changeFailed(e)
@@ -548,12 +564,14 @@ export default function CourseEditorPage() {
   }
 
   async function saveChapterTitle(chapterId: string, title: string) {
-    if (savedTitles.current.get(chapterId) === title) return
+    if (titlesNow.current.get(chapterId) === title) return
     try {
       await patchAction('update_chapter', { chapterId, chapter_title: title })
-      savedTitles.current.set(chapterId, title)
+      const saved = title.trim()
+      titleSaved(chapterId, saved)
+      setChapters(prev => prev.map(ch => ch.id === chapterId && ch.chapter_title === title ? { ...ch, chapter_title: saved } : ch))
     } catch (e: any) {
-      await changeFailed(e)
+      await changeFailed(e, chapterId)
     }
   }
 
@@ -587,17 +605,20 @@ export default function CourseEditorPage() {
   }
 
   async function saveLessonTitle(lessonId: string, title: string) {
-    if (savedTitles.current.get(lessonId) === title) return
+    if (titlesNow.current.get(lessonId) === title) return
     try {
       await patchAction('update_lesson', { lessonId, title })
-      savedTitles.current.set(lessonId, title)
+      const saved = title.trim()
+      titleSaved(lessonId, saved)
+      setChapters(prev => prev.map(ch => ({ ...ch, lessons: ch.lessons.map(l => l.id === lessonId && l.title === title ? { ...l, title: saved } : l) })))
     } catch (e: any) {
-      await changeFailed(e)
+      await changeFailed(e, lessonId)
     }
   }
 
   async function handleAddLesson(chapterId: string, title: string) {
     const data = await patchAction('add_lesson', { chapterId, title }).catch(async (e: unknown) => { await changeFailed(e); throw e })
+    titleSaved(data.lesson.id, data.lesson.title)
     setChapters(prev => prev.map(ch => ch.id === chapterId
       ? { ...ch, lessons: [...ch.lessons, { ...data.lesson, articles: [] }] }
       : ch))
@@ -688,7 +709,9 @@ export default function CourseEditorPage() {
     try {
       await patchAction('add_notes', { articleIds, place })
     } catch (e: unknown) {
-      return e instanceof Error ? e.message : 'The notes could not be added. Please try again.'
+      // Read again after every answer, also after none: the notes may stand there, and a second press would add them twice.
+      await fetchCourse(true)
+      return e instanceof NoAnswer ? NOTES_NO_ANSWER : e instanceof Error ? e.message : 'The notes could not be added. Please try again.'
     }
     await fetchCourse(true)
     return null
@@ -873,7 +896,7 @@ export default function CourseEditorPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>Main site for search engines</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>The site that search engines show</p>
                 <SaveStatus saving={metaSaving.canonical_owner} saved={metaSaved.canonical_owner} error={metaError.canonical_owner} />
               </div>
               <div className="flex gap-2">

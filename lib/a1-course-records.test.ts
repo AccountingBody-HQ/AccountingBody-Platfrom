@@ -198,7 +198,7 @@ const ACTIONS: Row[] = [
   { action: 'delete_chapter', chapterId: CHAPTER },
   { action: 'reorder_chapters', orderedIds: [CHAPTER] },
   { action: 'update_lesson', lessonId: LESSON, title: 'Renamed' },
-  { action: 'add_lesson', chapterId: CHAPTER },
+  { action: 'add_lesson', chapterId: CHAPTER, title: 'New lesson' },
   { action: 'delete_lesson', lessonId: LESSON },
   { action: 'reorder_lessons', chapterId: CHAPTER, orderedIds: [LESSON] },
   { action: 'add_article', lessonId: LESSON, articleId: ARTICLE },
@@ -223,7 +223,9 @@ describe('the course editor and a planned course', () => {
   })
 
   it.each(ACTIONS)('goes on with $action on a course as before', async (body) => {
-    network.rows = { ...courseRows(null), articles: [{ id: ARTICLE, title: 'Note', status: 'published' }] }
+    // A draft: the last note of a published course is not taken out (CS3, lib/course-build.test.ts).
+    const rows = courseRows(null)
+    network.rows = { ...rows, courses: rows.courses.map((c) => ({ ...c, status: 'draft' })), articles: [{ id: ARTICLE, title: 'Note', status: 'published' }] }
     const res = await edit(body)()
     expect(res.status).toBe(200)
     expect(lines()[0]).toBe('GET courses')
