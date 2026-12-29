@@ -159,8 +159,8 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
   const [formRef, focusFirstInvalid] = useFocusFirstInvalid<HTMLFormElement>()
   const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success')
   const fe = (field: string) => invalidProps(fieldErrors[field], ids.errId(field))
+  const [serverSentence, setServerSentence] = useState('')
   const personCheck = useRef<PersonCheckHandle>(null)
-  const [personCheckToken, setPersonCheckToken] = useState('')
 
   const scrollToForm = () => {
     // No-op: form stays in place between steps to avoid jarring page jumps
@@ -206,6 +206,7 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
     e.preventDefault()
     const errors = validateStep(4)
     if (Object.keys(errors).length > 0) { setFieldErrors(errors); setErrorAttempt(n => n + 1); focusFirstInvalid(); return }
+    setServerSentence('')
     setStatus('loading')
     const payload = {
       full_name:         form.full_name.trim(),
@@ -224,7 +225,7 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
       platform:          isEthioTax ? 'et' : 'ab',
       pathway:           FREELANCING_PATHWAY,
       _h:                form._h,
-      'cf-turnstile-response': personCheckToken,
+      'cf-turnstile-response': await personCheck.current?.token() ?? '',
     }
     try {
       const res = await fetch('/api/recruitment/job-seeker-apply', {
@@ -233,7 +234,10 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
         body: JSON.stringify(payload),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'Something went wrong')
+      if (!res.ok) {
+        if (typeof json.error === 'string') setServerSentence(json.error)
+        throw new Error('not sent')
+      }
       setStatus('success')
     } catch (err) {
       console.error(err)
@@ -454,9 +458,9 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
               </div>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8">
-              {status === 'error' && <p role="alert" className="text-red-700 text-sm mb-4">Something went wrong. Please try again or contact us directly.</p>}
+              {status === 'error' && <p role="alert" className="text-red-700 text-sm mb-4">{serverSentence || 'Something went wrong. Please try again or contact us directly.'}</p>}
               <input type="text" value={form._h} onChange={e => setForm({...form, _h: e.target.value})} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
-              <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
+              <PersonCheck ref={personCheck} isEthioTax={isEthioTax} />
               <div className="flex items-center justify-between">
                 <button type="button" onClick={handleBack}
                   className="flex items-center gap-2 text-sm font-semibold h-11 px-6 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors">

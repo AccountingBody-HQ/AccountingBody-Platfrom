@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changedFields } from './changed-fields'
-import {
+import { BRIEF_LINK_ENDED_TEXT, PROFILE_LINK_ENDED_TEXT,
   CONFIRMATION_EMAIL_FAILED_TEXT,
   LINK_RETRY_HEADING,
   MANAGE_LINK_RETRY_TEXT,
@@ -675,7 +675,7 @@ const updateRoutes = [
     listed: 'phone, biography',
     subject: '[AB] Candidate profile updated - AB-C-0001',
     closedStatus: 'pending_review',
-    send: (body: unknown) => run(() => updateCandidate(post('/api/recruitment/update-candidate', body))),
+    send: (body: unknown) => run(() => updateCandidate(post('/api/recruitment/update-candidate', { 'cf-turnstile-response': 'token', ...(body as object) }))),
     raw: (text: string) =>
       run(() =>
         updateCandidate(
@@ -687,6 +687,7 @@ const updateRoutes = [
         ),
       ),
     notification: 'update-candidate notification',
+    ended: PROFILE_LINK_ENDED_TEXT,
   },
   {
     name: 'hiring brief update',
@@ -698,7 +699,7 @@ const updateRoutes = [
     listed: 'contact_phone, nice_to_haves',
     subject: '[AB] Employer brief updated - AB-E-0001',
     closedStatus: 'pending_confirmation',
-    send: (body: unknown) => run(() => updateEmployer(post('/api/recruitment/update-employer', body))),
+    send: (body: unknown) => run(() => updateEmployer(post('/api/recruitment/update-employer', { 'cf-turnstile-response': 'token', ...(body as object) }))),
     raw: (text: string) =>
       run(() =>
         updateEmployer(
@@ -710,6 +711,7 @@ const updateRoutes = [
         ),
       ),
     notification: 'update-employer notification',
+    ended: BRIEF_LINK_ENDED_TEXT,
   },
 ]
 
@@ -746,7 +748,7 @@ describe.each(updateRoutes)('$name', (route) => {
     expect(await route.send({ ...route.change, token: 'unknown' })).toEqual({
       status: 404,
       location: null,
-      body: invalidLink,
+      body: { error: route.ended },
     })
     expect(writes()).toEqual([])
     expect(mail.sent).toEqual([])
@@ -757,7 +759,7 @@ describe.each(updateRoutes)('$name', (route) => {
     expect(await route.send({ ...route.change, token: 'update-token' })).toEqual({
       status: 404,
       location: null,
-      body: invalidLink,
+      body: { error: route.ended },
     })
     expect(writes()).toEqual([])
     expect(mail.sent).toEqual([])
@@ -784,7 +786,7 @@ describe.each(updateRoutes)('$name', (route) => {
   it('keeps its answer and sends nothing when the update cannot be saved', async () => {
     db.rules = [{ method: 'PATCH', table: route.table, answer: 'error' }]
     const result = await route.send({ ...route.change, token: 'update-token' })
-    expect(result).toEqual({ status: 500, location: null, body: { error: 'Update failed' } })
+    expect(result).toEqual({ status: 500, location: null, body: { error: SERVER_PROBLEM_TEXT } })
     expectNothingRevealed(result.body)
     expect(mail.sent).toEqual([])
   })

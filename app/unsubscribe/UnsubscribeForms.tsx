@@ -25,7 +25,6 @@ export default function UnsubscribeForms({
   const [linkState, setLinkState] = useState<State>('idle')
   const [requestState, setRequestState] = useState<State>('idle')
   const [requestError, setRequestError] = useState('')
-  const [personCheckToken, setPersonCheckToken] = useState('')
   const personCheck = useRef<PersonCheckHandle>(null)
   const doneLine = useFocusOnShow<HTMLParagraphElement>(linkState === 'done')
   const sentLine = useFocusOnShow<HTMLParagraphElement>(requestState === 'done')
@@ -58,7 +57,7 @@ export default function UnsubscribeForms({
       const res = await fetch('/api/unsubscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, 'cf-turnstile-response': personCheckToken }),
+        body: JSON.stringify({ email, 'cf-turnstile-response': await personCheck.current?.token() ?? '' }),
       })
       const data = await res.json()
       if (!res.ok || !data.success) throw new Error(data.error || undefined)
@@ -132,7 +131,7 @@ export default function UnsubscribeForms({
                         <p className="text-sm text-red-700">{requestError}</p>
                       </div>
                     )}
-                    <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
+                    <PersonCheck ref={personCheck} isEthioTax={isEthioTax} />
                     <button type="submit" disabled={requestState === 'loading'}
                       className="w-full h-12 rounded-lg bg-navy-950 text-white text-sm font-semibold hover:bg-navy-900 disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 shadow-sm">
                       Send me the link

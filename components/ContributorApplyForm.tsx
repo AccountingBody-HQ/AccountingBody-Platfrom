@@ -42,7 +42,6 @@ export default function ContributorApplyForm() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [errorText, setErrorText] = useState('')
   const [linkState, setLinkState] = useState<ConfirmLinkState>('idle')
-  const [token, setToken] = useState('')
   const personCheck = useRef<PersonCheckHandle>(null)
   const ids = useFormIds()
   const [formRef, focusFirstInvalid] = useFocusFirstInvalid<HTMLFormElement>()
@@ -106,7 +105,7 @@ export default function ContributorApplyForm() {
       }),
       adult: true,
       _h: form._h,
-      'cf-turnstile-response': token,
+      'cf-turnstile-response': await personCheck.current?.token() ?? '',
     }
     try {
       const res = await fetch('/api/firms-application', {
@@ -309,7 +308,7 @@ export default function ContributorApplyForm() {
         {/* Honeypot — hidden from real users, bots fill it */}
         <input type="text" value={form._h} onChange={e => setForm(prev => ({ ...prev, _h: e.target.value }))}
           style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
-        <PersonCheck ref={personCheck} onToken={setToken} isEthioTax={false} />
+        <PersonCheck ref={personCheck} isEthioTax={false} />
         <button type="submit" disabled={status === 'loading'}
           className="w-full bg-navy-950 hover:bg-navy-900 text-white font-semibold h-12 px-6 rounded-lg flex items-center justify-center gap-2 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-950 focus-visible:ring-offset-2">
           {status === 'loading' ? 'Sending…' : 'Send my application'}

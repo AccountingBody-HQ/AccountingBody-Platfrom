@@ -5,7 +5,9 @@ import { escapeHtml, withoutLineBreaks } from "@/lib/html-escape"
 import { changedFields as listChangedFields } from "@/lib/changed-fields"
 import { checkRead } from "@/lib/db-check"
 import { checkEmailSend } from "@/lib/email-check"
-import { SERVER_PROBLEM_TEXT } from "@/lib/message-rules"
+import { PROFILE_LINK_ENDED_TEXT, HUMAN_CHECK_FAILED_TEXT, SERVER_PROBLEM_TEXT } from "@/lib/message-rules"
+import { isEthioTaxHeader } from "@/lib/brand"
+import { verifyHumanCheck } from "@/lib/turnstile-verify"
 import { reportServerError } from "@/lib/report-error"
 import { getAdminPath } from "@/lib/middleware-logic"
 import { goldOn } from '@/lib/email-colours'
@@ -18,6 +20,11 @@ export async function POST(req: NextRequest) {
     const { token } = body
 
     if (!token) return NextResponse.json({ error: "Missing token" }, { status: 400 })
+
+    // Person check (Cloudflare Turnstile), verified on the server before anything is read or saved.
+    const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for") ?? ""
+    const humanCheck = await verifyHumanCheck(body["cf-turnstile-response"] ?? "", ip, isEthioTaxHeader(req.headers), "candidate profile update")
+    if (!humanCheck.ok) return NextResponse.json({ error: HUMAN_CHECK_FAILED_TEXT }, { status: 400 })
 
     // Also reads the editable details, so the changes can be listed from the
     // saved values before they are overwritten.
@@ -38,7 +45,7 @@ export async function POST(req: NextRequest) {
     const existing = lookup.data
 
     if (!existing) {
-      return NextResponse.json({ error: "Invalid or expired link" }, { status: 404 })
+      return NextResponse.json({ error: PROFILE_LINK_ENDED_TEXT }, { status: 404 })
     }
 
     const isET = existing.platform === "et"
@@ -74,7 +81,7 @@ export async function POST(req: NextRequest) {
 
     if (updateError) {
       console.error("Update error:", updateError.code || "no-code")
-      return NextResponse.json({ error: "Update failed" }, { status: 500 })
+      return NextResponse.json({ error: SERVER_PROBLEM_TEXT }, { status: 500 })
     }
 
     const footer = "<div style=\"background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;\"><p style=\"color:#64748b;font-size:12px;margin:0;\">" + platformName + " - Expert accounting and finance recruitment. <a href=\"" + baseUrl + "\" style=\"color:#64748b;\">" + baseDomain + "</a></p></div>"

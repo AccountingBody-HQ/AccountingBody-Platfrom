@@ -162,7 +162,6 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const personCheck = useRef<PersonCheckHandle>(null)
-  const [personCheckToken, setPersonCheckToken] = useState('')
   const ids = useFormIds()
   const [cardRef, focusFirstInvalid] = useFocusFirstInvalid<HTMLDivElement>()
   // The one step message is tied to the field it is about while it is shown.
@@ -261,7 +260,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
       employer_email: form.employerEmail.trim(),
       employer_company: form.companyName.trim(),
       employer_phone: form.employerPhone.trim() || undefined,
-      'cf-turnstile-response': personCheckToken,
+      'cf-turnstile-response': await personCheck.current?.token() ?? '',
     }
 
     try {
@@ -453,7 +452,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                 </div>
 
                 <div className="mb-6">
-                  <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
+                  <PersonCheck ref={personCheck} isEthioTax={isEthioTax} />
                 </div>
 
                 {submitError && (

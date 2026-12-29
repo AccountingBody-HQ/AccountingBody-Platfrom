@@ -10,15 +10,6 @@ import { LINK_RETRY_HEADING, VERIFY_LINK_RETRY_TEXT, verifyLinkStatus } from '@/
 import { invalidProps, useFocusFirstInvalid, useFocusOnShow, useFormIds } from '@/lib/form-a11y'
 import FormErrorSummary from '@/components/FormErrorSummary'
 
-declare global {
-  interface Window {
-    turnstile: {
-      render: (container: string | HTMLElement, options: Record<string, unknown>) => string
-      reset: (widgetId: string) => void
-    }
-  }
-}
-
 const roleOptions = ['Accountant','Tax Adviser','Bookkeeper','Finance Manager','CFO / Finance Director','Payroll Specialist','Auditor','Financial Planner','Management Accountant','IT Professional','Other']
 const qualificationOptions = ['ACA / ICAEW','ACCA','CIMA','AAT','ETICPA / CPA','CPA (US)','CA','Degree (Accounting/Finance)','Other']
 const experienceOptions = ['Under 1 year','1-3 years','3-5 years','5-10 years','10+ years']
@@ -161,8 +152,8 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
   const [formRef, focusFirstInvalid] = useFocusFirstInvalid<HTMLFormElement>(true)
   const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success')
   const fe = (field: string) => invalidProps(fieldErrors[field], ids.errId(field))
+  const [serverSentence, setServerSentence] = useState('')
   const personCheck = useRef<PersonCheckHandle>(null)
-  const [personCheckToken, setPersonCheckToken] = useState('')
   const topRef = useRef<HTMLDivElement>(null)
 
   const toggleMulti = (value: string, current: string[], setter: (v: string[]) => void) => {
@@ -212,8 +203,9 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
     const errors = validateStep(5)
     if (Object.keys(errors).length > 0) { setFieldErrors(errors); setErrorAttempt(n => n + 1); focusFirstInvalid(); return }
     setFieldErrors({})
+    setServerSentence('')
     setStatus('loading')
-    const token = personCheckToken
+    const token = await personCheck.current?.token() ?? ''
     const payload = {
       ...form,
       role_types: roleTypes.join(', '),
@@ -231,7 +223,10 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
         body: JSON.stringify(payload),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'Something went wrong')
+      if (!res.ok) {
+        if (typeof json.error === 'string') setServerSentence(json.error)
+        throw new Error('not sent')
+      }
       setStatus('success')
       personCheck.current?.reset()
     } catch (err) {
@@ -544,9 +539,9 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
                           </div>
                         </div>
                         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8">
-                          {status === 'error' && <p role="alert" className="text-red-700 text-sm mb-4">Something went wrong. Please try again or contact us directly.</p>}
+                          {status === 'error' && <p role="alert" className="text-red-700 text-sm mb-4">{serverSentence || 'Something went wrong. Please try again or contact us directly.'}</p>}
                           <input type="text" value={form._h} onChange={e => setForm({...form, _h: e.target.value})} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
-                          <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
+                          <PersonCheck ref={personCheck} isEthioTax={isEthioTax} />
                           <div className="flex items-center justify-between">
                             <button type="button" onClick={handleBack}
                               className="flex items-center gap-2 text-sm font-semibold h-11 px-6 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors">

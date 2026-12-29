@@ -6,7 +6,7 @@ import { useState, useRef } from 'react'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
-import { useFormIds, useFocusOnShow } from '@/lib/form-a11y'
+import { useFocusOnReturn, useFormIds, useFocusOnShow } from '@/lib/form-a11y'
 import PrivacyNote from '@/components/PrivacyNote'
 import IntroductionConsent from '@/components/IntroductionConsent'
 import { consentFields } from '@/lib/consent-rules'
@@ -24,8 +24,8 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const ids = useFormIds()
   const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success')
+  useFocusOnReturn(status === 'success', ids.id('message'))
   const personCheck = useRef<PersonCheckHandle>(null)
-  const [personCheckToken, setPersonCheckToken] = useState('')
   // The two confirmations asked before an introduction (not asked for our own services).
   const [consentRead, setConsentRead] = useState(false)
   const [consentShare, setConsentShare] = useState(false)
@@ -49,7 +49,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
       const res = await fetch('/api/help-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, ...(delivered ? {} : consentFields(consentRead, consentShare)), 'cf-turnstile-response': personCheckToken }),
+        body: JSON.stringify({ ...form, ...(delivered ? {} : consentFields(consentRead, consentShare)), 'cf-turnstile-response': await personCheck.current?.token() ?? '' }),
       })
       const json = await res.json()
       if (!res.ok) {
@@ -201,7 +201,7 @@ export default function ServicePageClient({ params, isEthioTax = false }: { para
                 </button>
                 {/* Honeypot — hidden from real users, bots fill it */}
                 <input type="text" value={form._h} onChange={(e) => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
-                <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
+                <PersonCheck ref={personCheck} isEthioTax={isEthioTax} />
                 {delivered && (
                   <p className="text-xs text-slate-400 text-center">
                     Delivered by {isEthioTax ? 'EthioTax' : 'Accounting Body'} through our own in-country entity, under a signed agreement. No work starts before you have signed it.

@@ -1,6 +1,6 @@
 'use client'
 import { useState, useRef } from 'react'
-import { useFormIds, useFocusOnShow } from '@/lib/form-a11y'
+import { useFormIds, useFocusOnReturn, useFocusOnShow } from '@/lib/form-a11y'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import PrivacyNote from '@/components/PrivacyNote'
 import IntroductionConsent from '@/components/IntroductionConsent'
@@ -55,8 +55,8 @@ export default function AuditAssurancePage() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const ids = useFormIds()
   const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success')
+  useFocusOnReturn(status === 'success', ids.id('message'))
   const personCheck = useRef<PersonCheckHandle>(null)
-  const [personCheckToken, setPersonCheckToken] = useState('')
   // The two confirmations asked before an introduction.
   const [consentRead, setConsentRead] = useState(false)
   const [consentShare, setConsentShare] = useState(false)
@@ -79,7 +79,7 @@ export default function AuditAssurancePage() {
       const res = await fetch('/api/help-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, ...consentFields(consentRead, consentShare), 'cf-turnstile-response': personCheckToken, service_type: 'Audit & Assurance' }),
+        body: JSON.stringify({ ...form, ...consentFields(consentRead, consentShare), 'cf-turnstile-response': await personCheck.current?.token() ?? '', service_type: 'Audit & Assurance' }),
       })
       if (res.ok) {
         setStatus('success')
@@ -365,11 +365,11 @@ export default function AuditAssurancePage() {
                 {status === 'error' && (
                   <p role="alert" className="text-red-600 text-sm">{serverSentence || 'Something went wrong. Please try again or use WhatsApp to reach us directly.'}</p>
                 )}
+                <PersonCheck ref={personCheck} isEthioTax />
                 <button type="submit" disabled={status === 'loading'}
                   className="w-full h-[52px] rounded-xl bg-[#1A4731] text-white font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50">
                   {status === 'loading' ? 'Submitting...' : 'Submit Enquiry →'}
                 </button>
-                <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax />
                 <input type="text" value={form._h} onChange={e => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-500 text-center">
                   We aim to reply within one working day.

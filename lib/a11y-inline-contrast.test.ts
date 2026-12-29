@@ -213,6 +213,13 @@ describe('inline colour contrast (A11-F3)', () => {
     expect(mock.split('backgroundColor: GOLD, color: ON_GOLD').length - 1).toBe(3)
   })
 
+  it('GH2: words keep their contrast while the pointer is on them', () => {
+    expect(read('app/globals.css')).toContain('.html-content a:hover {\n  color: #88671c;')
+    expect(read('app/get-help/page.tsx')).toContain('hover:text-gold-400 whitespace-nowrap">See Payroll Services')
+    expect(read('app/study/eticpa/page.tsx')).toContain('group-hover:text-[#efc85d] transition-colors">{service.title}')
+    expect(read('lib/provider-alerts.ts')).not.toContain('#ef4444')
+  })
+
   it('CT1: the gold line and the grey foot of our e-mails are readable on both sites', () => {
     expect([goldOn('#0C1A3D'), goldOn('#0c1a3d'), goldOn('#1A4731'), goldOn('#14532d')]).toEqual([GOLD, GOLD, '#e8b030', '#e8b030'])
     for (const ground of ['#0C1A3D', '#1A4731', '#14532d']) {

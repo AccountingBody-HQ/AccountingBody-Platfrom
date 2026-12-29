@@ -10,15 +10,6 @@ import { invalidProps, useFocusFirstInvalid, useFocusOnShow, useFormIds } from '
 import FormErrorSummary from '@/components/FormErrorSummary'
 import PrivacyNote from '@/components/PrivacyNote'
 
-declare global {
-  interface Window {
-    turnstile: {
-      render: (container: string | HTMLElement, options: Record<string, unknown>) => string
-      reset: (widgetId: string) => void
-    }
-  }
-}
-
 const contractTypeOptions = ['Permanent','Contract / Freelance','Temporary','Part-time','Open to both permanent and contract']
 const jurisdictionOptionsAB = [
   'United Kingdom','United States','Canada','Australia','New Zealand',
@@ -164,8 +155,8 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
   }, [])
 
   const topRef = useRef<HTMLDivElement>(null)
+  const [serverSentence, setServerSentence] = useState('')
   const personCheck = useRef<PersonCheckHandle>(null)
-  const [personCheckToken, setPersonCheckToken] = useState('')
 
   const refs = {
     company_name: useRef<HTMLDivElement>(null),
@@ -217,8 +208,9 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
   }
 
   const handleSubmit = async () => {
+    setServerSentence('')
     setStatus('loading')
-    const token = personCheckToken
+    const token = await personCheck.current?.token() ?? ''
     const payload = {
       ...form,
       platform: isEthioTax ? 'et' : 'ab',
@@ -232,7 +224,10 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
         body: JSON.stringify(payload),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'Something went wrong')
+      if (!res.ok) {
+        if (typeof json.error === 'string') setServerSentence(json.error)
+        throw new Error('not sent')
+      }
       setStatus('success')
       personCheck.current?.reset()
     } catch (err) {
@@ -498,9 +493,9 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
                       <div className="bg-slate-50 rounded-lg border border-slate-200 p-4">
                         <p className="text-xs text-slate-500 leading-relaxed">By submitting this brief you confirm that you have authority to engage a recruitment service on behalf of your organisation. We will contact you within 2 working days to discuss your requirement and send a Fee Agreement Letter before any search begins.</p>
                       </div>
-                      {status === 'error' && <p role="alert" className="text-red-700 text-sm">Something went wrong. Please try again or contact us directly.</p>}
+                      {status === 'error' && <p role="alert" className="text-red-700 text-sm">{serverSentence || 'Something went wrong. Please try again or contact us directly.'}</p>}
                       <input type="text" value={form._h} onChange={e => setForm({...form, _h: e.target.value})} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
-                      <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
+                      <PersonCheck ref={personCheck} isEthioTax={isEthioTax} />
                       <div className="flex justify-between pt-2">
                         <button type="button" onClick={handleBack}
                           className="h-11 px-6 rounded-lg font-semibold text-sm border-2 flex items-center gap-2 transition-opacity hover:opacity-80"

@@ -172,7 +172,7 @@ describe('person check on the server', () => {
 
   it('keeps the visitor text free of site names and web addresses', () => {
     expect(HUMAN_CHECK_FAILED_TEXT).toBe(
-      "We couldn't confirm the form was sent by a person. Please refresh the page and try again.",
+      "We couldn't confirm the form was sent by a person. Please wait a moment and press the button again. If this keeps happening, please write to us by email.",
     )
     expect(HUMAN_CHECK_FAILED_TEXT).not.toMatch(/accounting\s*body|ethio\s*tax|\.com\b|\.et\b|https?:|www\./i)
   })

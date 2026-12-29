@@ -225,7 +225,7 @@ describe('(2) where the person signed up', () => {
   }
 
   it('each form sends its own value', () => {
-    expect(read('components/layout/Footer.tsx')).toContain("JSON.stringify({ email, _h: honeypot, 'cf-turnstile-response': turnstileToken.current, source: 'footer' })")
+    expect(read('components/layout/Footer.tsx')).toContain("JSON.stringify({ email, _h: honeypot, 'cf-turnstile-response': await personCheck.current?.token() ?? '', source: 'footer' })")
     expect(read('components/EmailSignupForm.tsx')).toContain("JSON.stringify({ email, _h: honeypot, 'cf-turnstile-response': token, source: 'home' })")
     expect(read('app/contact/ContactForm.tsx')).toContain("JSON.stringify({ email, _h: '', 'cf-turnstile-response': token, source: 'contact_page' })")
   })

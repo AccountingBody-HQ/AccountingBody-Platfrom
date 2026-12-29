@@ -7,7 +7,7 @@ import { notFound, useParams } from 'next/navigation'
 import Link from 'next/link'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import PrivacyNote from '@/components/PrivacyNote'
-import { useFormIds, useFocusOnShow } from '@/lib/form-a11y'
+import { useFocusOnReturn, useFormIds, useFocusOnShow } from '@/lib/form-a11y'
 
 export const dynamic = 'force-dynamic'
 
@@ -133,20 +133,25 @@ export default function GlobalPayrollServicePage() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const ids = useFormIds()
   const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success')
+  useFocusOnReturn(status === 'success', ids.id('message'))
+  const [serverSentence, setServerSentence] = useState('')
   const personCheck = useRef<PersonCheckHandle>(null)
-  const [personCheckToken, setPersonCheckToken] = useState('')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setServerSentence('')
     setStatus('loading')
     try {
       const res = await fetch('/api/help-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, 'cf-turnstile-response': personCheckToken }),
+        body: JSON.stringify({ ...form, 'cf-turnstile-response': await personCheck.current?.token() ?? '' }),
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'Something went wrong')
+      if (!res.ok) {
+        if (typeof json.error === 'string') setServerSentence(json.error)
+        throw new Error('not sent')
+      }
       setStatus('success')
       setForm({ name: '', email: '', phone: '', service_type: service.name, message: '', _h: '' })
       personCheck.current?.reset()
@@ -276,7 +281,7 @@ export default function GlobalPayrollServicePage() {
                     placeholder="Please describe your situation — countries involved, employee headcount, current setup, and any relevant deadlines..." />
                 </div>
                 {status === 'error' && (
-                  <p role="alert" className="text-red-600 text-sm">Something went wrong. Please try again or contact us directly.</p>
+                  <p role="alert" className="text-red-600 text-sm">{serverSentence || 'Something went wrong. Please try again or contact us directly.'}</p>
                 )}
                 <button type="submit" disabled={status === 'loading'}
                   className="w-full h-12 rounded-lg bg-navy-950 text-white font-semibold text-sm hover:bg-navy-900 transition-colors disabled:opacity-50 shadow-sm">
@@ -284,7 +289,7 @@ export default function GlobalPayrollServicePage() {
                 </button>
                 {/* Honeypot — hidden from real users, bots fill it */}
                 {/* Turnstile invisible widget */}
-                <PersonCheck ref={personCheck} onToken={setPersonCheckToken} />
+                <PersonCheck ref={personCheck} />
                 <input type="text" value={form._h} onChange={(e) => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-400 text-center">
                   Delivered by {name} through our own in-country entity, under a signed agreement. No work starts before you have signed it.

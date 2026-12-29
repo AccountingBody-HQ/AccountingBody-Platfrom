@@ -1,7 +1,7 @@
 import { createConfirmationToken } from './newsletter-tokens'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HUMAN_CHECK_FAILED_TEXT } from './message-rules'
+import { HUMAN_CHECK_FAILED_TEXT, MESSAGE_NOT_IN_WORDS_TEXT } from './message-rules'
 
 // Public form and link routes: the person check is verified on the server
 // before anything is saved or sent, and visitor text appears in our emails as
@@ -288,11 +288,10 @@ describe('contact form and the person check', () => {
     for (const form of [
       { ...contactForm, _h: 'x' },
       { ...contactForm, email: 'ada@mailinator.com' },
-      { ...contactForm, message: 'nospacesatallinthismessage' },
     ]) {
       expect(await read(await contact(post('/api/contact', form)))).toEqual({ status: 200, body: { success: true } })
     }
-    expect(check.requests).toHaveLength(3)
+    expect(check.requests).toHaveLength(2)
     expect(writes()).toEqual([])
     expect(mail.sent).toEqual([])
   })
@@ -397,7 +396,7 @@ const formCases: FormCase[] = [
     others: [
       ['the submission is filtered (1)', { _h: 'x' }, ok],
       ['the submission is filtered (2)', { email: 'ada@mailinator.com' }, ok],
-      ['the submission is filtered (3)', { message: 'nospacesatallinthismessage' }, ok],
+      ['the message is not in words', { message: 'nospacesatallinthismessage' }, { status: 400, body: { error: MESSAGE_NOT_IN_WORDS_TEXT } }],
     ],
   },
   {
@@ -418,7 +417,7 @@ const formCases: FormCase[] = [
     others: [
       ['the submission is filtered (1)', { _h: 'x' }, ok],
       ['the submission is filtered (2)', { email: 'ada@mailinator.com' }, ok],
-      ['the submission is filtered (3)', { message: 'nospacesatallinthismessage' }, ok],
+      ['the message is not in words', { message: 'nospacesatallinthismessage' }, { status: 400, body: { error: MESSAGE_NOT_IN_WORDS_TEXT } }],
       ['a required field is empty', { name: '' }, { status: 400, body: { error: 'Name, email, service and message are required.' } }],
     ],
   },
@@ -846,8 +845,8 @@ describe('visitor text appears as plain text in emails', () => {
     db.tables.employer_briefs = [
       { id: 'b1', update_token: 'ut2', status: 'pending', platform: 'ab', company_name: SPECIAL, reference_number: 'AB-E-2026-0000ABCD', must_haves: 'old' },
     ]
-    await updateCandidate(post('/api/recruitment/update-candidate', { token: 'ut1', biography: 'new' }))
-    await updateEmployer(post('/api/recruitment/update-employer', { token: 'ut2', must_haves: 'new' }))
+    await updateCandidate(post('/api/recruitment/update-candidate', { token: 'ut1', biography: 'new', ...turnstile }))
+    await updateEmployer(post('/api/recruitment/update-employer', { token: 'ut2', must_haves: 'new', ...turnstile }))
     expect(mail.sent).toHaveLength(2)
     for (const index of [0, 1]) {
       expect(htmlOf(index)).toContain(`<strong>${SPECIAL_SHOWN}</strong>`)
@@ -855,5 +854,26 @@ describe('visitor text appears as plain text in emails', () => {
     }
     expect(mail.sent[0].subject).toBe('[AB] Candidate profile updated - AB-C-2026-0000ABCD')
     expect(mail.sent[1].subject).toBe('[AB] Employer brief updated - AB-E-2026-0000ABCD')
+  })
+})
+
+// GH2: the two screens reached from a link in our e-mails showed the person check, but their routes never asked for it.
+describe('a change made through a link of our e-mails: the person check decides first', () => {
+  const cases = [
+    ['job_seeker_registrations', () => updateCandidate, '/api/recruitment/update-candidate', { id: 'r1', update_token: 'ut', status: 'active', platform: 'ab', email: 'a@example.com', full_name: 'Ada', reference_number: 'AB-C-1', biography: 'old' }, { biography: 'new' }],
+    ['employer_briefs', () => updateEmployer, '/api/recruitment/update-employer', { id: 'b1', update_token: 'ut', status: 'pending', platform: 'ab', company_name: 'Ada', reference_number: 'AB-E-1', must_haves: 'old' }, { must_haves: 'new' }],
+  ] as const
+  it.each(cases)('%s: nothing is saved or sent without it', async (table, route, path, row, change) => {
+    db.tables[table] = [{ ...row }]
+    expect(await read(await route()(post(path, { token: 'ut', ...change })))).toEqual({ status: 400, body: { error: HUMAN_CHECK_FAILED_TEXT } })
+    check.answer = 'rejected'
+    expect(await read(await route()(post(path, { token: 'ut', ...change, ...turnstile })))).toEqual({ status: 400, body: { error: HUMAN_CHECK_FAILED_TEXT } })
+    expect(writes()).toEqual([]); expect(mail.sent).toEqual([])
+  })
+  it.each(cases)('%s: each site asks with its own secret', async (table, route, path, row, change) => {
+    db.tables[table] = [{ ...row }]
+    await route()(post(path, { token: 'ut', ...change, ...turnstile }, { 'x-et-platform': 'ethiotax' }))
+    expect(check.requests.map((r) => r.secret)).toEqual(['test-secret-et'])
+    expect(writes().length).toBe(1)
   })
 })
