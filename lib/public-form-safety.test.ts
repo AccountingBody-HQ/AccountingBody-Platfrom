@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { createConfirmationToken } from './newsletter-tokens'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -904,13 +906,13 @@ describe('FM1: one odd field in a form', () => {
     ['/api/help-request', helpRequest, { ...helpForm, phone: '0123' }],
     ['/api/subscribe', subscribe, signupForm],
     ['/api/recruitment/employer-brief', employerBrief, { company_name: 'Example Ltd', contact_name: 'Ada Lovelace', contact_email: 'ada@example.com', contact_phone: '1', role_title: 'Accountant', contract_type: 'permanent', location: 'London', salary_budget: '1', start_date: '1', jurisdiction: 'uk', role_description: long20, must_haves: 'x', nice_to_haves: 'x', ...turnstile }],
-    ['/api/recruitment/job-seeker-apply', jobSeekerApply, { full_name: 'Ada Lovelace', email: 'ada@example.com', phone: '1', location_city: 'London', location_country: 'UK', linkedin_url: 'linkedin.com/in/ada', professional_role: 'Accountant', qualification: 'ACCA', years_experience: '5', employment_status: 'employed', salary_expectation: '1', role_types: ['Permanent'], jurisdictions: ['UK'], languages: ['English'], biography: long20, terms_agreed: true, data_consent: true, ...turnstile }],
+    ['/api/recruitment/job-seeker-apply', jobSeekerApply, { full_name: 'Ada Lovelace', email: 'ada@example.com', phone: '1', location_city: 'London', location_country: 'UK', linkedin_url: 'linkedin.com/in/ada', professional_role: 'Accountant', qualification: 'ACCA', years_experience: '5', employment_status: 'employed', salary_expectation: '1', role_types: 'Permanent', jurisdictions: 'UK', languages: 'English', biography: long20, terms_agreed: true, data_consent: true, ...turnstile }],
   ]
   const stored = () => JSON.stringify(db.tables)
   const cases = forms.flatMap(([path, call, form]) => Object.keys(form).filter((f) => f !== 'cf-turnstile-response').map((field) => [path, field, call, form] as const))
 
   it.each(cases)('%s %s', async (path, field, call, form) => {
-    const long = Array.isArray(form[field]) ? [LONG] : LONG // text in the place of a list counts as not sent
+    const long = LONG
     for (const odd of [7, true, null, { a: 1 }, ['a', 1, null], long, 'a\u0000b']) {
       db.tables = {}; db.requests.length = 0; mail.sent.length = 0
       const result = await read(await call(post(path, { ...form, [field]: odd })))
@@ -942,6 +944,29 @@ describe('FM1: one odd field in a form', () => {
       expect(await read(await firmsApplication(new NextRequest(SITE + '/api/firms-application', { method: 'POST', body, headers: { 'content-type': 'application/json' } })))).toEqual({ status: 400, body: { error: 'Invalid request body' } })
     }
     expect(writes()).toEqual([])
+  })
+
+  // FX1: the first version of the check took these three for lists, the page sends one text each, and the answers were lost
+  // without a word. The body is the page's own: its source is read, so that the two can never drift apart again.
+  it('the choices of a registration are stored as the page sends them: one text each', async () => {
+    const [, , , , [path, call, form]] = forms
+    const page = readFileSync(join(process.cwd(), 'app/jobs/find-work/FindWorkClient.tsx'), 'utf8')
+    for (const [field, list] of [['role_types', 'roleTypes'], ['jurisdictions', 'jurisdictions'], ['languages', 'languages']]) expect(page).toContain(`      ${field}: ${list}.join(', '),\n`)
+    const chosen = { role_types: ['Permanent', 'Contract / Freelance'].join(', '), jurisdictions: ['United Kingdom', 'Ethiopia'].join(', '), languages: ['English'].join(', ') }
+    expect((await read(await call(post(path, { ...form, ...chosen })))).status).toBe(200)
+    expect(db.tables.job_seeker_registrations[0]).toMatchObject(chosen)
+    db.tables = {}
+    expect((await read(await call(post(path, { ...form, role_types: '', jurisdictions: '', languages: '' })))).status).toBe(200)
+    expect(db.tables.job_seeker_registrations[0]).toMatchObject({ role_types: null, jurisdictions: null, languages: null })
+  })
+
+  it('the choices of the candidate\'s own edit page, a list each, are stored in the same form', async () => {
+    const page = readFileSync(join(process.cwd(), 'app/jobs/find-work/manage/FindWorkManageClient.tsx'), 'utf8')
+    expect(page).toContain('JSON.stringify({ ...form, role_types: roleTypes, jurisdictions, languages, token,')
+    for (const field of ['role_types', 'jurisdictions', 'languages']) expect(page).toContain(`(choicesOf(data.${field}))`)
+    db.tables.job_seeker_registrations = [{ id: 'r1', update_token: 'ut', status: 'active', platform: 'ab', email: 'a@example.com', full_name: 'Ada', reference_number: 'AB-C-1', role_types: 'Permanent', languages: 'English' }]
+    expect((await read(await updateCandidate(post('/api/recruitment/update-candidate', { token: 'ut', role_types: ['Permanent', 'Remote only'], jurisdictions: [], languages: ['English'], 'cf-turnstile-response': TOKEN })))).status).toBe(200)
+    expect(db.tables.job_seeker_registrations[0]).toMatchObject({ role_types: 'Permanent, Remote only', jurisdictions: null, languages: 'English' })
   })
 
   it('a link is a web address, and never a script', async () => {

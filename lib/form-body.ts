@@ -3,17 +3,20 @@
 // can store: only text where text is expected, no control characters, no over-long answer, an address of the right shape,
 // a web link and never a script. The network application has its own reader (lib/network-form.ts); the words are the same.
 // Pure: no database, no e-mail.
+import { choicesOf } from '@/lib/choices'
 import { isEmailShape } from '@/lib/email-shape'
 import { webAddress } from '@/lib/network-application'
 import { EMAIL_SHAPE_TEXT, TOO_LONG_TEXT, WEB_ADDRESS_TEXT } from '@/lib/network-form'
 
 export const UNREADABLE_BODY_TEXT = 'Invalid request body'
+/** The registration's last step shows this, the field stands on its first: the sentence names it. */
+export const LINKEDIN_TEXT = 'Your LinkedIn address should look like linkedin.com/in/yourname. You can also leave it empty.'
 
 // The same loose type as req.json(): the routes read single fields of it, as before.
 type Loose = Awaited<ReturnType<Request['json']>>
 
-/** text: one line. long: line breaks stay. email, link: one line of that shape, or nothing. list: short texts. */
-export type FieldRule = readonly ['text' | 'long' | 'email' | 'link' | 'list', number]
+/** text: one line. long: line breaks stay. email, link: one line of that shape, or nothing. list: short texts. choices: several short choices, sent as a list or as one text, kept as one text. */
+export type FieldRule = readonly ['text' | 'long' | 'email' | 'link' | 'list' | 'choices', number]
 export type FieldRules = Readonly<Record<string, FieldRule>>
 
 /** Text that is no JSON gives null; any other problem while reading is a fault and is thrown on. */
@@ -41,6 +44,12 @@ export function cleanFields(body: Loose, rules: FieldRules): { ok: true; body: L
   for (const [name, [kind, max]] of Object.entries(rules)) {
     if (!(name in out)) continue
     const sent = out[name]
+    if (kind === 'choices') {
+      const items = choicesOf(sent).map(x => x.replace(CONTROL, ' ').trim()).filter(Boolean)
+      if (items.length > max || items.some(x => x.length > LIST_LONGEST)) return { ok: false, error: TOO_LONG_TEXT }
+      out[name] = items.join(', ')
+      continue
+    }
     if (kind === 'list') {
       const items = Array.isArray(sent) ? sent.filter((x): x is string => typeof x === 'string').map(x => x.replace(CONTROL, ' ').trim()).filter(Boolean) : undefined
       if (items && (items.length > max || items.some(x => x.length > LIST_LONGEST))) return { ok: false, error: TOO_LONG_TEXT }
@@ -53,7 +62,7 @@ export function cleanFields(body: Loose, rules: FieldRules): { ok: true; body: L
     if (kind === 'email' && value && !isEmailShape(value)) return { ok: false, error: EMAIL_SHAPE_TEXT }
     if (kind === 'link' && value) {
       const link = webAddress(value)
-      if (!link) return { ok: false, error: WEB_ADDRESS_TEXT }
+      if (!link) return { ok: false, error: name === 'linkedin_url' ? LINKEDIN_TEXT : WEB_ADDRESS_TEXT }
       out[name] = link
       continue
     }
@@ -72,7 +81,7 @@ export const BRIEF_FIELDS: FieldRules = {
 export const CANDIDATE_FIELDS: FieldRules = {
   full_name: ['text', 200], email: ['email', 320], phone: ['text', 60], location_city: ['text', 100], location_country: ['text', 100], linkedin_url: ['link', 300],
   professional_role: ['text', 200], qualification: ['text', 200], years_experience: ['text', 100], employment_status: ['text', 100], salary_expectation: ['text', 200],
-  role_types: ['list', 30], jurisdictions: ['list', 60], languages: ['list', 60], biography: ['long', 20_000], pathway: ['text', 100],
+  role_types: ['choices', 30], jurisdictions: ['choices', 60], languages: ['choices', 60], biography: ['long', 20_000], pathway: ['text', 100],
 }
 export const EMPLOYER_JOB_FIELDS: FieldRules = {
   title: ['text', 200], company_name: ['text', 200], description: ['long', 30_000], location_text: ['text', 200], employer_email: ['email', 320], employer_name: ['text', 200],

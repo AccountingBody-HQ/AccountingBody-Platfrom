@@ -1,4 +1,5 @@
 'use client'
+import { choicesOf } from '@/lib/choices'
 import { useState, useEffect, useRef } from 'react'
 import { useFocusOnShow, useFormIds } from '@/lib/form-a11y'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
@@ -55,9 +56,9 @@ export default function FindWorkManageClient({ isEthioTax: isEthioTaxProp }: { i
           salary_expectation: data.salary_expectation ?? '',
           biography:          data.biography ?? '',
         })
-        setRoleTypes(Array.isArray(data.role_types) ? data.role_types : [])
-        setJurisdictions(Array.isArray(data.jurisdictions) ? data.jurisdictions : [])
-        setLanguages(Array.isArray(data.languages) ? data.languages : [])
+        setRoleTypes(choicesOf(data.role_types))
+        setJurisdictions(choicesOf(data.jurisdictions))
+        setLanguages(choicesOf(data.languages))
         setLoading(false)
       })
       .catch(() => { setStatus('linkRetry'); setLoading(false) })
@@ -174,7 +175,7 @@ export default function FindWorkManageClient({ isEthioTax: isEthioTaxProp }: { i
                 </div>
                 <div>
                   <label htmlFor={ids.id('linkedin_url')} className="block text-sm font-semibold mb-2" style={{ color: brand }}>LinkedIn URL</label>
-                  <input id={ids.id('linkedin_url')} autoComplete="url" type="url" value={form.linkedin_url} onChange={e => setForm({...form, linkedin_url: e.target.value})}
+                  <input id={ids.id('linkedin_url')} autoComplete="url" type="text" inputMode="url" value={form.linkedin_url} onChange={e => setForm({...form, linkedin_url: e.target.value})}
                     className="w-full border rounded-lg px-4 py-3 text-sm" placeholder="https://linkedin.com/in/..." style={{ borderColor: '#e2e8f0' }} />
                 </div>
                 <div>
