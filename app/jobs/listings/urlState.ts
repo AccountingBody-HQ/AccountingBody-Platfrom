@@ -82,7 +82,9 @@ function parseCommaList(value: string | null): string[] {
 }
 
 /** The qualifications the jobs filter offers (also read by the qualification home, QF-4a). */
-export const JOB_QUALIFICATIONS = ['ACCA', 'CIMA', 'ICAEW', 'CPA', 'AAT', 'CFA'] as const
+export const JOB_QUALIFICATIONS = ['ACCA', 'CIMA', 'ICAEW', 'CPA', 'AAT', 'CFA', 'ATT', 'ETICPA'] as const
+/** EthioTax shows ICAEW as ETICPA and that one choice looks for both words, so ETICPA is not offered a second time there. */
+export const jobQualificationsOn = (isEthioTax: boolean) => JOB_QUALIFICATIONS.filter(q => !isEthioTax || q !== 'ETICPA')
 
 // Accepts anything that exposes .get(key) — a URLSearchParams or Next's
 // ReadonlyURLSearchParams from useSearchParams() both satisfy this, without

@@ -133,7 +133,7 @@ describe('the qualification home (exam bodies)', () => {
 
 describe('the doors and the jobs link rule', () => {
   it('the jobs link uses the jobs filter only for a name it offers', () => {
-    expect(JOB_QUALIFICATIONS).toEqual(['ACCA', 'CIMA', 'ICAEW', 'CPA', 'AAT', 'CFA'])
+    expect(JOB_QUALIFICATIONS).toEqual(['ACCA', 'CIMA', 'ICAEW', 'CPA', 'AAT', 'CFA', 'ATT', 'ETICPA'])
     for (const q of JOB_QUALIFICATIONS) expect(qualificationJobsHref(q.toLowerCase())).toBe(`/jobs/listings?qualifications=${q}`)
     expect(qualificationJobsHref(' cfa ')).toBe('/jobs/listings?qualifications=CFA')
     // QF-4c: a name whose LAST word is the one value the filter offers takes it (US CPA → CPA).
@@ -149,7 +149,7 @@ describe('the doors and the jobs link rule', () => {
   })
   it('the jobs list keeps reading the same list (no second copy)', () => {
     const src = readFileSync('app/jobs/listings/JobListingsClient.tsx', 'utf8')
-    expect(src).toContain('const QUALIFICATIONS = JOB_QUALIFICATIONS')
+    expect(src).toContain('jobQualificationsOn(isEthioTax)')
     expect(src).not.toMatch(/const QUALIFICATIONS = \[/)
   })
   it('the component is safe for both server and browser: no hooks, no storage, no brand read', () => {

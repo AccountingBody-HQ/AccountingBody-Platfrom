@@ -512,7 +512,11 @@ describe('G7 scope and identity', () => {
     // for display); the visible text is unchanged.
     // W0-1 C3, C4: class names of the pager context line (centred) and of a
     // disabled Previous/Next (muted).
-    const NON_VISIBLE = new Set<string>(['en-GB', 'Page {page.toLocaleString(\'en-GB\')}', '${displayTitle} at ${displayCompany}',
+    const NON_VISIBLE = new Set<string>([
+      // WK6: what the salary filter compares, and its two chips without a currency.
+      'Compared in each job&apos;s own currency. Jobs that state no salary are left out.', 'text-xs text-slate-500 mt-2 leading-relaxed',
+      'Min salary ${filters.salaryMin}', 'Max salary ${filters.salaryMax}',
+      'en-GB', 'Page {page.toLocaleString(\'en-GB\')}', '${displayTitle} at ${displayCompany}',
       'mx-auto text-center text-xs text-slate-400 mb-3',
       'aria-disabled:pointer-events-none aria-disabled:border-slate-200 aria-disabled:!bg-slate-50',
       // W2-2 (D466): the listings header's breadcrumb (its current-page label
