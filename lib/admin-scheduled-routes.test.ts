@@ -344,30 +344,6 @@ const scenarios: Scenario[] = [
     stalled: { waits: 1, status: 404, body: { error: 'Provider not found' }, dbRequests: 1 },
   },
   {
-    name: 'course save',
-    context: 'admin',
-    call: async () =>
-      (await api('course-factory/save/route.ts')).POST(
-        request('POST', adminPath('course-factory/save'), {
-          mode: 'create',
-          title: 'Course',
-          slug: 'course',
-          chapters: [{ chapterTitle: 'One', lessonRefs: [{ title: 'Lesson', articleIds: [ID] }] }],
-        }),
-        { params: {} },
-      ),
-    // BP-1: create reads the course address and the lesson addresses, then the
-    // linked articles (the gate release), then inserts (no delete).
-    healthy: { status: 200, body: { success: true, id: ID }, dbRequests: 7 },
-    // The first read gets no answer, so nothing is written.
-    stalled: {
-      waits: 1,
-      status: 500,
-      body: { error: 'Could not read the current course. Nothing was changed.' },
-      dbRequests: 1,
-    },
-  },
-  {
     name: 'question set publish',
     context: 'admin',
     call: async () =>

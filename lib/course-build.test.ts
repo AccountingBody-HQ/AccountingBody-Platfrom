@@ -1,0 +1,295 @@
+// CS1: the Courses screen's own routes and the building of a course from our notes. Real supabase-js clients; only the
+// network is fake: a small table store that answers the reads, writes and deletes these routes make.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { NextRequest } from 'next/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TEST_ADMIN_PATH, TEST_ADMIN_SECRET, TEST_SESSION_SECRET, signTestSession } from './admin-session-fixtures'
+import { ADMIN_SESSION_COOKIE, getAdminPath } from './middleware-logic'
+import { NOTES_AT_ONCE, addressOf, courseFields, noteNames } from './course-build'
+import { COURSE_SYSTEM_MESSAGES } from './course-kinds'
+import { placeOf } from '../components/courses/AddNotes'
+
+vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
+const tags = vi.hoisted(() => ({ list: [] as string[] }))
+vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn, unstable_noStore: () => {}, revalidateTag: (t: string) => { tags.list.push(t) }, revalidatePath: () => {} }))
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }))
+vi.stubEnv('ADMIN_PATH', undefined)
+const ADMIN = getAdminPath()
+vi.unstubAllEnvs()
+
+type Row = Record<string, unknown>
+type Call = { method: string; table: string; params: URLSearchParams; body: unknown }
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const COURSE = uuid(1), CH1 = uuid(11), CH2 = uuid(12), L1 = uuid(21), N1 = uuid(31), N2 = uuid(32), N3 = uuid(33), LESSON_ITEM = uuid(34), OTHER_CH = uuid(19), OTHER_L = uuid(29)
+let db: Record<string, Row[]>, calls: Call[], fail: (c: Call) => boolean, made: number, code: string
+
+const fits = (row: Row, params: URLSearchParams): boolean =>
+  Array.from(params).every(([key, value]) => {
+    if (['select', 'order', 'limit', 'offset', 'columns', 'or'].includes(key)) return true
+    if (value.startsWith('eq.')) return String(row[key]) === value.slice(3)
+    if (value.startsWith('in.(')) return value.slice(4, -1).split(',').map((v) => v.replace(/^"|"$/g, '')).includes(String(row[key]))
+    throw new Error(`the fake store does not know ${key}=${value}`)
+  })
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const fake: typeof fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : String(input))
+  const call: Call = { method: init?.method ?? 'GET', table: url.pathname.replace('/rest/v1/', ''), params: url.searchParams, body: init?.body ? JSON.parse(String(init.body)) : undefined }
+  calls.push(call)
+  if (fail(call)) return json({ code, message: 'database detail', details: null, hint: null }, 500)
+  const rows = (db[call.table] ??= [])
+  const headers = new Headers(init?.headers)
+  const back = (list: Row[]) => (headers.get('accept') ?? '').includes('vnd.pgrst.object') ? (list.length === 1 ? json(list[0]) : json({ code: 'PGRST116', details: `Results contain ${list.length} rows`, hint: null, message: '' }, 406)) : json(list)
+  const here = rows.filter((r) => fits(r, call.params) && (!call.params.get('or') || !String(r.status).startsWith('lesson')))
+  if (call.method === 'GET') {
+    const [by, way] = (call.params.get('order') ?? '').split('.')
+    const sorted = by ? [...here].sort((a, b) => (Number(a[by]) - Number(b[by])) * (way === 'desc' ? -1 : 1)) : here
+    return back(sorted.slice(0, Number(call.params.get('limit') ?? 1000)))
+  }
+  if (call.method === 'POST') {
+    const list = (Array.isArray(call.body) ? call.body : [call.body]).map((r) => ({ id: uuid(100 + made++), ...(r as Row) }))
+    rows.push(...list)
+    // The database gives no promise about the order of the rows it answers with.
+    return (headers.get('prefer') ?? '').includes('return=representation') ? back([...list].reverse()) : new Response(null, { status: 201 })
+  }
+  if (call.method === 'PATCH') { here.forEach((r) => Object.assign(r, call.body)); return new Response(null, { status: 204 }) }
+  const gone = new Set(here.map((r) => r.id))
+  db[call.table] = rows.filter((r) => !gone.has(r.id))
+  if (call.table === 'course_chapters') { const ls = db.course_lessons.filter((l) => gone.has(l.chapter_id)).map((l) => l.id); db.course_lessons = db.course_lessons.filter((l) => !ls.includes(l.id)); db.course_lesson_articles = db.course_lesson_articles.filter((k) => !ls.includes(k.lesson_id as string)) }
+  return new Response(null, { status: 204 })
+}
+
+type Handler = (req: NextRequest, context: { params: unknown }) => Promise<Response>
+const api = (path: string): Promise<Record<string, Handler>> => import(/* @vite-ignore */ join(process.cwd(), `app/api/${ADMIN}/${path}`))
+let session = ''
+const request = (method: string, path: string, body?: unknown) =>
+  new NextRequest(`https://accountingbody.com/api/${TEST_ADMIN_PATH}/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { 'content-type': 'application/json', cookie: `${ADMIN_SESSION_COOKIE}=${session}` } })
+const answer = async (res: Response) => ({ status: res.status, body: (await res.json()) as Row })
+const create = async (body: unknown) => answer(await (await api('courses/route.ts')).POST(request('POST', 'courses', body), { params: {} }))
+const look = async (typed: string) => answer(await (await api('courses/route.ts')).GET(request('GET', `courses?notes=${encodeURIComponent(typed)}`), { params: {} }))
+const context = (id = COURSE) => ({ params: Promise.resolve({ courseId: id }) })
+const edit = async (body: unknown, id = COURSE) => answer(await (await api('courses/[courseId]/route.ts')).PATCH(request('PATCH', `courses/${id}`, body), context(id)))
+const read = async (id = COURSE) => answer(await (await api('courses/[courseId]/route.ts')).GET(request('GET', `courses/${id}`), context(id)))
+const notes = (articleIds: unknown, place: unknown) => edit({ action: 'add_notes', articleIds, place })
+const writes = () => calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.table}`)
+const outline = () => [...db.course_chapters].filter((c) => c.course_id === COURSE).sort((a, b) => Number(a.chapter_order) - Number(b.chapter_order)).map((c) => [c.chapter_title,
+  ...db.course_lessons.filter((l) => l.chapter_id === c.id).sort((a, b) => Number(a.lesson_order) - Number(b.lesson_order)).map((l) => [l.title, ...db.course_lesson_articles.filter((k) => k.lesson_id === l.id).sort((a, b) => Number(a.article_order) - Number(b.article_order)).map((k) => k.article_id)])])
+
+beforeEach(async () => {
+  vi.stubGlobal('fetch', vi.fn(fake))
+  for (const [k, v] of [['NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co'], ['SUPABASE_SECRET_KEY', 'test-key'], ['ADMIN_PATH', TEST_ADMIN_PATH], ['ADMIN_SECRET', TEST_ADMIN_SECRET], ['ADMIN_SESSION_SECRET', TEST_SESSION_SECRET]]) vi.stubEnv(k, v)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  session = await signTestSession()
+  calls = []; fail = () => false; made = 0; code = 'XX000'; tags.list = []
+  db = {
+    courses: [{ id: COURSE, title: 'Tax', slug: 'tax', description: 'Old', level: 'beginner', status: 'draft', is_featured: false, show_on_sites: ['ab'], canonical_owner: 'accountingbody', platform: 'ab', kind: null }],
+    course_chapters: [{ id: CH1, course_id: COURSE, chapter_title: 'One', chapter_order: 1 }, { id: CH2, course_id: COURSE, chapter_title: 'Two', chapter_order: 4 }, { id: OTHER_CH, course_id: uuid(2), chapter_title: 'Not ours', chapter_order: 9 }],
+    course_lessons: [{ id: L1, course_id: COURSE, chapter_id: CH1, title: 'First', slug: 'tax-ch1-l1', lesson_order: 3 }, { id: OTHER_L, course_id: uuid(2), chapter_id: OTHER_CH, title: 'x', slug: 'x', lesson_order: 1 }],
+    course_lesson_articles: [{ id: uuid(41), lesson_id: L1, article_id: N1, article_order: 5 }],
+    articles: [
+      { id: N1, title: 'Accruals', slug: 'accruals', status: 'published', content_id: 'AB-ART-00001', wp_id: 41267, excerpt: null, read_time: 5 },
+      { id: N2, title: 'Trial balance', slug: 'trial-balance', status: 'published', content_id: 'AB-ART-00002', wp_id: null, excerpt: null, read_time: 3 },
+      { id: N3, title: 'Ledgers', slug: 'ledgers', status: 'published', content_id: null, wp_id: 77, excerpt: null, read_time: null },
+      { id: LESSON_ITEM, title: 'Planned', slug: 'planned-lesson', status: 'lesson', content_id: null, wp_id: null, excerpt: null, read_time: null },
+    ],
+  }
+})
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('the names typed for notes', () => {
+  it('are parted by commas, spaces and lines; an address may be whole; none stands twice', () => {
+    expect(noteNames(' 41267, AB-ART-00002\n trial-balance;41267 ')).toEqual(['41267', 'AB-ART-00002', 'trial-balance'])
+    expect(noteNames('https://accountingbody.com/study/audit/accruals/ /articles/ledgers wp-77')).toEqual(['accruals', 'ledgers', '77'])
+    expect(noteNames(' , ')).toEqual([]); expect(noteNames(null)).toEqual([])
+  })
+  it('are found in the order typed, once each; what fits none is named', async () => {
+    expect(await look('77, ab-art-00001, nothing, Trial-Balance, 41267')).toEqual({ status: 200, body: { missing: ['nothing'], found: [
+      { id: N3, title: 'Ledgers', slug: 'ledgers', excerpt: null, read_time: null }, { id: N1, title: 'Accruals', slug: 'accruals', excerpt: null, read_time: 5 }, { id: N2, title: 'Trial balance', slug: 'trial-balance', excerpt: null, read_time: 3 }] } })
+    expect(calls.length).toBe(3)
+  })
+  it('each way of naming a note finds it alone, in small or capital letters', async () => {
+    for (const [typed, id] of [['ab-art-00002', N2], ['LEDGERS', N3], ['wp-41267', N1]]) expect([typed, ((await look(typed)).body.found as Row[]).map((n) => n.id)]).toEqual([typed, [id]])
+  })
+  it('a lesson of a planned course is not found; none and too many are refused; a failed read is told', async () => {
+    expect((await look('planned-lesson')).body).toEqual({ found: [], missing: ['planned-lesson'] })
+    calls = []
+    expect((await look(' ')).status).toBe(400)
+    expect((await look(Array.from({ length: NOTES_AT_ONCE + 1 }, (_, i) => i + 1).join(','))).status).toBe(400)
+    expect(calls).toEqual([])
+    fail = () => true
+    const failed = await look('77')
+    expect([failed.status, JSON.stringify(failed.body).includes('database detail')]).toEqual([500, false])
+  })
+})
+
+describe('a new course built from notes', () => {
+  it('is an empty draft with its address made from the title', async () => {
+    expect(await create({ title: '  Café  accounts: 2026! ', sites: ['et', 'ab', 'x'] })).toEqual({ status: 200, body: { id: uuid(100) } })
+    expect(db.courses[1]).toEqual({ id: uuid(100), title: 'Café accounts: 2026!', slug: 'cafe-accounts-2026', description: '', level: 'beginner', status: 'draft', is_featured: false, show_on_sites: ['ab', 'et'], canonical_owner: 'accountingbody', platform: 'ab' })
+    await create({ title: 'Only there', sites: ['et'] })
+    expect(db.courses[2]).toMatchObject({ show_on_sites: ['et'], canonical_owner: 'ethiotax', platform: 'et' })
+    expect(addressOf(`${'a'.repeat(99)} b`)).toBe('a'.repeat(99))
+  })
+  it.each([[{ sites: ['ab'] }], [{ title: ' ', sites: ['ab'] }], [{ title: 'x'.repeat(201), sites: ['ab'] }], [{ title: 'T', sites: [] }], [{ title: 'T', sites: 'ab' }], [{ title: 'ግብር', sites: ['et'] }], [null]])('refuses %j before the database is asked', async (body) => {
+    expect((await create(body)).status).toBe(400)
+    expect(calls).toEqual([])
+  })
+  it('refuses an address that is used, before and while it is written; a failed read or write is told', async () => {
+    expect((await create({ title: 'TAX', sites: ['ab'] })).status).toBe(409)
+    expect(writes()).toEqual([])
+    fail = (c) => c.method === 'POST'; code = '23505'
+    expect((await create({ title: 'New', sites: ['ab'] })).status).toBe(409)
+    code = 'XX000'
+    expect((await create({ title: 'New', sites: ['ab'] })).status).toBe(500)
+    calls = []; fail = () => true
+    expect((await create({ title: 'New', sites: ['ab'] })).status).toBe(500)
+    expect(writes()).toEqual([])
+  })
+  it('asks for a session first', async () => {
+    session = 'none'
+    expect([(await create({ title: 'T', sites: ['ab'] })).status, (await look('77')).status]).toEqual([401, 401])
+    expect(calls).toEqual([])
+  })
+})
+
+describe('adding many notes at once', () => {
+  it('to a lesson: after those there, in order, and one that is there is not added twice', async () => {
+    expect(await notes([N3, N1, N2], { into: 'lesson', lessonId: L1 })).toEqual({ status: 200, body: { success: true, added: 2 } })
+    expect(outline()[0]).toEqual(['One', ['First', N1, N3, N2]])
+    expect(tags.list).toEqual(['courses'])
+    expect((await notes([N1], { into: 'lesson', lessonId: L1 })).status).toBe(409)
+  })
+  it('as one new lesson at the end of a chapter, named as typed or after the first note', async () => {
+    await notes([N2, N3], { into: 'new-lesson', chapterId: CH1, title: '  Mine ' })
+    await notes([N3], { into: 'new-lesson', chapterId: CH1, title: ' ' })
+    expect(outline()[0]).toEqual(['One', ['First', N1], ['Mine', N2, N3], ['Ledgers', N3]])
+    expect(new Set(db.course_lessons.map((l) => l.slug)).size).toBe(4)
+  })
+  it('as one chapter for each note, after the last chapter, each note in its own', async () => {
+    expect((await notes([N3, N1, N2], { into: 'chapters' })).body.added).toBe(3)
+    expect(outline().slice(2)).toEqual([['Ledgers', ['Ledgers', N3]], ['Accruals', ['Accruals', N1]], ['Trial balance', ['Trial balance', N2]]])
+    expect(db.course_chapters.filter((c) => c.course_id === COURSE).map((c) => c.chapter_order)).toEqual([1, 4, 5, 6, 7])
+  })
+  it.each([[[], { into: 'chapters' }], ['x', { into: 'chapters' }], [['x'], { into: 'chapters' }], [[N1, N1], { into: 'chapters' }], [Array.from({ length: NOTES_AT_ONCE + 1 }, (_, i) => uuid(500 + i)), { into: 'chapters' }], [[N1], null], [[N1], { into: 'lesson' }], [[N1], { into: 'new-lesson', chapterId: 'x' }], [[N1], { into: 'elsewhere' }]])('refuses %j into %j and writes nothing', async (ids, place) => {
+    expect((await notes(ids, place)).status).toBe(400)
+    expect(writes()).toEqual([])
+  })
+  it('refuses a lesson of a planned course, a note that is gone, and a place of another course', async () => {
+    expect(await notes([N1, LESSON_ITEM], { into: 'chapters' })).toEqual({ status: 409, body: { error: COURSE_SYSTEM_MESSAGES.lessonItemLink } })
+    expect((await notes([N1, uuid(99)], { into: 'chapters' })).status).toBe(409)
+    expect((await notes([N2], { into: 'lesson', lessonId: OTHER_L })).status).toBe(404)
+    expect((await notes([N2], { into: 'new-lesson', chapterId: OTHER_CH })).status).toBe(404)
+    expect(writes()).toEqual([])
+  })
+  it('refuses a planned course and one that is gone', async () => {
+    db.courses[0].kind = 'planned'
+    expect(await notes([N2], { into: 'chapters' })).toEqual({ status: 409, body: { error: COURSE_SYSTEM_MESSAGES.plannedCourse } })
+    db.courses = []
+    expect((await notes([N2], { into: 'chapters' })).status).toBe(404)
+    expect(writes()).toEqual([])
+  })
+  const PLACES = [{ into: 'lesson', lessonId: L1 }, { into: 'new-lesson', chapterId: CH1 }, { into: 'chapters' }]
+  it.each(PLACES)('%j: when any one request fails, the course is as it was and the answer says so', async (place) => {
+    await notes([N2, N3], place)
+    const count = calls.length
+    expect(count).toBeGreaterThan(4)
+    for (let at = 0; at < count; at++) {
+      db.course_chapters = db.course_chapters.slice(0, 3); db.course_lessons = db.course_lessons.slice(0, 2); db.course_lesson_articles = db.course_lesson_articles.slice(0, 1)
+      const before = JSON.stringify(outline())
+      let n = 0
+      fail = () => n++ === at
+      const res = await notes([N2, N3], place)
+      expect([at, res.status, JSON.stringify(outline()) === before, String(res.body.error).endsWith('Nothing was changed.'), JSON.stringify(res.body).includes('detail')]).toEqual([at, 500, true, true, false])
+    }
+  })
+  it('says honestly when what was made could not be taken away again', async () => {
+    fail = (c) => c.method === 'DELETE' || (c.method === 'POST' && c.table === 'course_lesson_articles')
+    for (const place of PLACES.slice(1)) expect((await notes([N2], place)).body.error).toContain('only partly added')
+  })
+})
+
+describe('the details of a course', () => {
+  it('are saved one by one, cleaned; the main site sets the platform; the address never changes', async () => {
+    expect((await edit({ action: 'update_metadata', title: ' New ', slug: 'other', is_featured: true, level: 'advanced', canonical_owner: 'ethiotax', show_on_sites: ['ethiotax', 'et', 'ab'] })).status).toBe(200)
+    expect(db.courses[0]).toMatchObject({ title: 'New', slug: 'tax', level: 'advanced', canonical_owner: 'ethiotax', platform: 'et', show_on_sites: ['et', 'ab'], description: 'Old' })
+  })
+  it.each([[{}], [{ slug: 'x' }], [{ title: ' ' }], [{ title: 5 }], [{ title: 'x'.repeat(201) }], [{ description: null }], [{ description: 'x'.repeat(5001) }], [{ level: 'hard' }], [{ status: 'live' }], [{ is_featured: 'yes' }], [{ show_on_sites: [] }], [{ show_on_sites: ['ab', 'zz'] }], [{ show_on_sites: 'ab' }], [{ canonical_owner: 'ab' }]])('refuse %j', async (patch) => {
+    expect(courseFields(patch).ok).toBe(false)
+    expect((await edit({ action: 'update_metadata', ...patch })).status).toBe(400)
+    expect(writes()).toEqual([])
+  })
+  it('a course is published only when a lesson of it holds a note, and not when that cannot be read', async () => {
+    const publish = () => edit({ action: 'update_metadata', status: 'published' })
+    expect((await publish()).status).toBe(200)
+    db.courses[0].status = 'draft'; calls = []
+    fail = (c) => c.table === 'course_lesson_articles'
+    expect((await publish()).status).toBe(500)
+    fail = (c) => c.table === 'course_lessons'
+    expect((await publish()).status).toBe(500)
+    fail = () => false; db.course_lesson_articles = []
+    expect((await publish()).status).toBe(409)
+    db.course_lessons = []
+    expect((await publish()).status).toBe(409)
+    expect([writes(), db.courses[0].status]).toEqual([[], 'draft'])
+    // Every other change of a course without notes is saved.
+    expect((await edit({ action: 'update_metadata', status: 'archived' })).status).toBe(200)
+  })
+  it('the level of a qualification can be put back', async () => {
+    expect((await edit({ action: 'update_metadata', level: 'Level 1' })).status).toBe(200)
+    expect([db.courses[0].level, courseFields({ level: 'Level 10' }).ok, courseFields({ level: 'my level 1' }).ok]).toEqual(['Level 1', false, false])
+  })
+  it('a chapter and a lesson keep a title', async () => {
+    expect((await edit({ action: 'update_chapter', chapterId: CH1, chapter_title: ' ' })).status).toBe(400)
+    expect((await edit({ action: 'update_lesson', lessonId: L1, title: '' })).status).toBe(400)
+    expect(writes()).toEqual([])
+  })
+  it('no failed write of an edit shows the database\'s own words', async () => {
+    fail = (c) => c.method !== 'GET'
+    for (const body of [{ action: 'update_metadata', title: 'x' }, { action: 'update_chapter', chapterId: CH1, chapter_title: 'x' }, { action: 'add_chapter' }, { action: 'reorder_chapters', orderedIds: [CH1] }, { action: 'update_lesson', lessonId: L1, title: 'x' }, { action: 'add_lesson', chapterId: CH1, title: 'x' }, { action: 'reorder_lessons', chapterId: CH1, orderedIds: [L1] }, { action: 'add_article', lessonId: L1, articleId: N2 }, { action: 'reorder_articles', lessonId: L1, orderedIds: [N1] }]) {
+      expect([body.action, await edit(body)]).toEqual([body.action, { status: 500, body: { error: 'The change could not be saved. Please try again.' } }])
+    }
+  })
+})
+
+describe('reading a course for the editor', () => {
+  it('gives the course whole, and says whether it is a planned one', async () => {
+    const { body } = await read()
+    expect((body.course as Row).planned).toBe(false)
+    expect((body.chapters as { lessons: { articles: Row[] }[] }[])[0].lessons[0].articles[0]).toMatchObject({ id: N1, title: 'Accruals' })
+    db.courses[0].kind = 'planned'
+    expect(((await read()).body.course as Row).planned).toBe(true)
+  })
+  it('a read that fails is told, whichever it is, and never looks like an empty course', async () => {
+    await read()
+    const count = calls.length
+    expect(count).toBe(5)
+    for (let at = 0; at < count; at++) {
+      let n = 0
+      fail = () => n++ === at
+      expect([at, (await read()).status]).toEqual([at, 500])
+    }
+  })
+  it('a course that is not there is not found', async () => {
+    expect((await read(uuid(9))).status).toBe(404)
+    calls = []
+    expect((await read('nonsense')).status).toBe(404)
+    expect(calls).toEqual([])
+  })
+})
+
+describe('where the notes go, as chosen on the screen', () => {
+  const chapters = [{ id: CH1, title: 'One', lessons: [{ id: L1, title: 'First' }] }]
+  it('reads the choice, and falls back to new chapters when the place is gone', () => {
+    expect(placeOf('chapters:', chapters, 'T')).toEqual({ into: 'chapters' })
+    expect(placeOf(`new:${CH1}`, chapters, 'T')).toEqual({ into: 'new-lesson', chapterId: CH1, title: 'T' })
+    expect(placeOf(`lesson:${L1}`, chapters, 'T')).toEqual({ into: 'lesson', lessonId: L1 })
+    for (const gone of [`lesson:${CH1}`, `new:${L1}`, `new:${CH2}`]) expect(placeOf(gone, chapters, 'T')).toEqual({ into: 'chapters' })
+  })
+  it('the editor asks before a status changes, sends a planned course to the planner and keeps no browser dialog', () => {
+    const editor = readFileSync(join(process.cwd(), 'app', ADMIN, 'courses', '[courseId]', 'page.tsx'), 'utf8')
+    expect(editor).not.toMatch(/window\.(confirm|alert)/)
+    expect(editor).toContain("askAct(() => updateCourseField({ status: s }, 'status')")
+    expect(editor).toContain('if (course.planned) {')
+    expect(editor).toContain('onAdd={handleAddNotes} onHeld={setNotesHeld}')
+  })
+})

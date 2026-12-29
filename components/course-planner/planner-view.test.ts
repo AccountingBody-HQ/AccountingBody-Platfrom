@@ -7,7 +7,7 @@ import { designOutput } from '@/lib/content-engine/fixtures/course'
 import { parsePlanChoices } from '@/lib/course-planner/plan'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import {
-  EMPTY_FORM, alreadyKeptOf, bodies, promptOfBody, coursesOf, dayOf, detailOf, designView, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, proposalsOf, wasCut, request, stateName, stepOf,
+  EMPTY_FORM, alreadyKeptOf, bodies, promptOfBody, dayOf, detailOf, designView, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, proposalsOf, wasCut, request, stateName, stepOf,
   subjectOptions, withSaved, workingLine, type PlanForm,
 } from './planner-view'
 
@@ -105,9 +105,7 @@ describe('reading the server\'s answers', () => {
     expect(errorOf({ error: 7 })).toBe(W.somethingWrong)
   })
 
-  it('reads the list, and leaves out a row without an id', () => {
-    expect(coursesOf({ courses: [{ id: ID, title: 'A', slug: 'a', updated_at: '2026-12-25T10:00:00Z' }, { title: 'no id' }, 7] })).toEqual([{ id: ID, title: 'A', slug: 'a', updatedAt: '25 Dec 2026' }])
-    expect(coursesOf(null)).toEqual([])
+  it('reads a day, or nothing', () => {
     expect(dayOf('not a date')).toBe('')
     expect(dayOf(7)).toBe('')
   })

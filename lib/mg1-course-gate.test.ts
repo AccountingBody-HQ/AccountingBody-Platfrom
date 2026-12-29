@@ -16,7 +16,7 @@ import { getServerSupabase } from './supabase-server'
 // or to one of its lessons, proven BEFORE the first planned course is saved.
 // - The article editor never changes or deletes a lesson item, never writes a
 //   lesson word, and never deletes an article that a planned course's lesson uses.
-// - The course editor and the Course Factory never link a lesson item.
+// - The course editor never links a lesson item.
 // - A delete clears the course system's rows that named the item.
 // - Every refusal has its honest neighbour: an ordinary article in an ordinary
 //   course is still saved, linked and deleted as before.
@@ -255,7 +255,7 @@ describe('article publish: a lesson item is never made by hand', () => {
   })
 })
 
-// ── The course editor and the Course Factory: linking ───────────────────────
+// ── The course editor: linking ───────────────────────
 
 const add = async () =>
   answer(await (await api('courses/[courseId]/route.ts')).PATCH(
@@ -284,49 +284,12 @@ describe('the course editor never links a lesson item into a course', () => {
   })
 })
 
-const save = async (body: Row) => answer(await (await api('course-factory/save/route.ts')).POST(request('POST', 'course-factory/save', body), { params: {} }))
-const CREATE = { mode: 'create', title: 'New', slug: 'new', chapters: [{ chapterTitle: 'One', lessonRefs: [{ title: 'Lesson', articleIds: [ARTICLE] }] }] }
-const UPDATE = { mode: 'update', courseId: ID, title: 'Tax basics', slug: 'tax', chapters: [{ chapterTitle: 'One', lessonRefs: [{ title: 'Old', lessonId: LESSON, articleIds: [ARTICLE] }] }] }
-
-describe('the Course Factory never links a lesson item into a course', () => {
-  it.each(LESSON_STATUSES)('a new course: refuses a lesson item (%s) before the first write', async (status) => {
-    network.rows = { articles: [article(status)] }
-    expect(await save(CREATE)).toMatchObject({ status: 409, body: { error: COURSE_SYSTEM_MESSAGES.lessonItemLink } })
-    expect(writes()).toEqual([])
-  })
-
-  it.each(LESSON_STATUSES)('a saved course: refuses a lesson item (%s) before the copy and the first write', async (status) => {
-    network.rows = { ...courseRows(null), articles: [article(status)] }
-    expect(await save(UPDATE)).toMatchObject({ status: 409, body: { error: COURSE_SYSTEM_MESSAGES.lessonItemLink } })
-    expect(writes()).toEqual([])
-  })
-
-  it.each([['a new course', CREATE, {}], ['a saved course', UPDATE, courseRows(null)]])('%s: writes nothing when the articles cannot be read', async (_name, body, rows) => {
-    network.rows = { ...rows, articles: [article('published')] }
-    network.fail = failOn('GET', 'articles')
-    expect(await save(body)).toMatchObject({ status: 500, body: { error: COURSE_SYSTEM_MESSAGES.courseCheckFailed } })
-    expect(writes()).toEqual([])
-  })
-
-  it.each([['a new course', CREATE, {}], ['a saved course', UPDATE, courseRows(null)]])('%s: still saves with an ordinary article', async (_name, body, rows) => {
-    network.rows = { ...rows, articles: [article('published')] }
-    expect((await save(body)).status).toBe(200)
-    expect(writes()).toContain('POST course_lesson_articles')
-  })
-
-  it('reads no article when the course links none', async () => {
-    expect((await save({ ...CREATE, chapters: [] })).status).toBe(200)
-    expect(lines()).not.toContain('GET articles')
-  })
-})
-
-// ── The two course deletes: the course system rows that named the course ────
+// ── The course delete: the course system rows that named the course ────
 
 describe('a course delete clears the course system rows that named it', () => {
   const editor = async () => answer(await (await api('courses/[courseId]/route.ts')).DELETE(request('DELETE', `courses/${ID}`), { params: Promise.resolve({ courseId: ID }) }))
-  const factory = async () => answer(await (await api('course-factory/delete-course/route.ts')).DELETE(request('DELETE', 'course-factory/delete-course', { slug: 'tax' }), { params: {} }))
 
-  it.each([['the course editor', editor], ['the Course Factory', factory]])('%s: after the delete, by the course id', async (_name, call) => {
+  it.each([['the course editor', editor]])('%s: after the delete, by the course id', async (_name, call) => {
     network.rows = courseRows(null)
     expect((await call()).status).toBe(200)
     expect(writes().slice(-3)).toEqual(['DELETE courses', ...CLEARED])
@@ -334,7 +297,7 @@ describe('a course delete clears the course system rows that named it', () => {
     expect(cleared).toEqual([`?item_kind=eq.course&item_id=eq.${ID}`, `?subject_kind=eq.course&subject_id=eq.${ID}`])
   })
 
-  it.each([['the course editor', editor], ['the Course Factory', factory]])('%s: clears nothing when the delete is refused or fails', async (_name, call) => {
+  it.each([['the course editor', editor]])('%s: clears nothing when the delete is refused or fails', async (_name, call) => {
     for (const code of ['23503', 'XX000']) {
       network.rows = courseRows(null)
       network.calls = []
@@ -345,7 +308,7 @@ describe('a course delete clears the course system rows that named it', () => {
     }
   })
 
-  it.each([['the course editor', editor], ['the Course Factory', factory]])('%s: answers the same when the clean-up fails', async (_name, call) => {
+  it.each([['the course editor', editor]])('%s: answers the same when the clean-up fails', async (_name, call) => {
     network.rows = courseRows(null)
     network.fail = (c) => CLEARED.includes(`${c.method} ${c.table}`)
     expect((await call()).status).toBe(200)
@@ -542,9 +505,9 @@ describe('lesson items are left out of what the older tools list, link and publi
     expect(JSON.stringify(res.body)).not.toContain('database detail')
   })
 
-  it.each(['AB-ART-00001', 'deferred-tax', '4521'])("the Course Factory's article lookup asks for no lesson item (%s)", async (id) => {
-    network.rows = { articles: [article('published')] }
-    const res = await (await api('course-factory/fetch-article/route.ts')).GET(request('GET', `course-factory/fetch-article?id=${id}`), { params: {} })
+  it.each(['AB-ART-00001', 'deferred-tax', '4521'])("the course editor's note lookup asks for no lesson item (%s)", async (id) => {
+    network.rows = { articles: [] }
+    const res = await (await api('courses/route.ts')).GET(request('GET', `courses?notes=${id}`), { params: {} })
     expect(res.status).toBe(200)
     expect(network.calls[0].query).toContain(FILTER)
   })

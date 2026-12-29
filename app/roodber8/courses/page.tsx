@@ -5,7 +5,8 @@ import { adminListNote, adminReads, readAdminList, type AdminList } from '@/lib/
 import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
-import { BookOpen, Plus, ExternalLink } from 'lucide-react'
+import CoursesTop from '@/components/courses/CoursesTop'
+import { BookOpen, ExternalLink } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
@@ -112,32 +113,7 @@ export default async function CourseLibraryPage() {
     <div className="p-4 sm:p-8">
       <AutoRefresh />
 
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8 flex-wrap lg:flex-nowrap gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: 'rgba(212,160,23,0.12)' }}>
-            <BookOpen size={20} style={{ color: '#C9982A' }} />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-white">Courses</h1>
-            <p className="text-sm" style={{ color: '#8a98b3' }}>All structured courses — manage, edit, publish</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          {/* The hub (D1048) took the planner out of the menu: its plain way in from here. */}
-          <Link href="/roodber8/course-planner"
-            className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl border"
-            style={{ borderColor: '#C9982A', color: '#C9982A' }}>
-            Course Planner
-          </Link>
-          <Link href="/roodber8/course-factory"
-            className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
-            style={{ background: '#C9982A', color: '#0C1A3D' }}>
-            <Plus size={15} /> New Course
-          </Link>
-        </div>
-      </div>
+      <CoursesTop base="/roodber8" apiUrl="/api/roodber8/courses" />
 
       <ListNote notes={[adminListNote(list, 'courses', ''), ...list.cut, reads.note()]} />
 
@@ -157,7 +133,7 @@ export default async function CourseLibraryPage() {
         <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap lg:flex-nowrap gap-3" style={{ borderColor: '#1a2238' }}>
           <h2 className="text-white font-bold text-sm">All Courses</h2>
           <span className="text-xs font-semibold" style={{ color: '#8a98b3' }}>
-            {courses.length} courses
+            {courses.length} {courses.length === 1 ? 'course' : 'courses'}
           </span>
         </div>
 
@@ -165,12 +141,7 @@ export default async function CourseLibraryPage() {
           <div className="px-6 py-20 text-center">
             <BookOpen size={32} style={{ color: '#1a2238' }} className="mx-auto mb-4" />
             <p className="text-white font-semibold mb-2">No courses yet</p>
-            <p className="text-sm mb-6" style={{ color: '#7c8aa5' }}>Plan your first course in the Course Planner, or build one from existing articles with New Course.</p>
-            <Link href="/roodber8/course-factory"
-              className="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
-              style={{ background: '#C9982A', color: '#0C1A3D' }}>
-              <Plus size={14} /> Create your first course
-            </Link>
+            <p className="text-sm" style={{ color: '#7c8aa5' }}>Press “New course” above to plan one, or to build one from our notes.</p>
           </div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
@@ -193,9 +164,9 @@ export default async function CourseLibraryPage() {
                           {course.level}
                         </span>
                       )}
-                      <span className="text-xs" style={{ color: '#8a98b3' }}>{course.chapterCount} chapters</span>
-                      <span className="text-xs" style={{ color: '#8a98b3' }}>{course.lessonCount} lessons</span>
-                      <span className="text-xs" style={{ color: '#8a98b3' }}>{course.articleCount} articles</span>
+                      <span className="text-xs" style={{ color: '#8a98b3' }}>{course.chapterCount} {course.chapterCount === 1 ? 'chapter' : 'chapters'}</span>
+                      <span className="text-xs" style={{ color: '#8a98b3' }}>{course.lessonCount} {course.lessonCount === 1 ? 'lesson' : 'lessons'}</span>
+                      <span className="text-xs" style={{ color: '#8a98b3' }}>{course.articleCount} {course.articleCount === 1 ? 'note' : 'notes'}</span>
                       <span className="text-xs" style={{ color: '#7c8aa5' }}>
                         {course.created_at
                           ? new Date(course.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -220,10 +191,10 @@ export default async function CourseLibraryPage() {
                     <Link href={course.kind === 'planned' ? `/roodber8/course-planner?course=${course.id}` : `/roodber8/courses/${course.id}`}
                       className="text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1"
                       style={{ background: 'rgba(212,160,23,0.1)', color: '#C9982A', border: '1px solid rgba(212,160,23,0.2)' }}>
-                      {course.kind === 'planned' ? 'Open in planner' : 'Manage'}
+                      {course.kind === 'planned' ? 'Open in the planner' : 'Open'}
                     </Link>
                     {course.status === 'published' && course.slug && (
-                      <a href={`/free-courses/${course.slug}`} target="_blank" rel="noopener noreferrer"
+                      <a href={`${sites.includes('ab') ? '' : 'https://ethiotax.com'}/free-courses/${course.slug}`} target="_blank" rel="noopener noreferrer"
                         className="text-xs font-medium flex items-center gap-1" style={{ color: '#60a5fa' }}>
                         View <ExternalLink size={10} />
                       </a>

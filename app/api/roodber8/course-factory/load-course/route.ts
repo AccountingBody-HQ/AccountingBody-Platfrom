@@ -4,7 +4,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { getCourseBySlug } from '@/lib/coursesNew'
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -23,7 +22,7 @@ function shortCode(v: unknown): string {
 
 // GET /api/roodber8/course-factory/load-course
 // ?action=list  → returns all courses (id, title, slug, status, level, chapterCount)
-// ?action=load&slug=xxx → returns full course structure with chapters, lessons, articles
+// Read by AB Press only (a locked tool), at this address: the Course Factory screen itself is gone (CS1).
 
 export async function GET(req: NextRequest) {
   if (!(await isAuthenticated(req))) {
@@ -56,22 +55,6 @@ export async function GET(req: NextRequest) {
     }))
 
     return NextResponse.json({ courses: formatted })
-  }
-
-  if (action === 'load') {
-    const slug = searchParams.get('slug')
-    if (!slug) return NextResponse.json({ error: 'slug required' }, { status: 400 })
-
-    let course
-    try {
-      course = await getCourseBySlug(slug, true)
-    } catch (err: unknown) {
-      console.error('admin course load failed', shortCode(err))
-      return NextResponse.json({ error: 'Course load failed' }, { status: 500 })
-    }
-    if (!course) return NextResponse.json({ error: 'Course not found' }, { status: 404 })
-
-    return NextResponse.json({ course })
   }
 
   return NextResponse.json({ error: 'action required' }, { status: 400 })

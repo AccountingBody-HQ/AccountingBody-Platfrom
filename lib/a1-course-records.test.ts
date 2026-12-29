@@ -185,64 +185,6 @@ describe('the course system words (lib/course-kinds.ts)', () => {
   })
 })
 
-// ── The Course Factory's save ───────────────────────────────────────────────
-
-const save = (body: Record<string, unknown>) => async () =>
-  (await api('course-factory/save/route.ts')).POST(request('POST', 'course-factory/save', body), { params: {} })
-const update = save({
-  mode: 'update',
-  courseId: ID,
-  title: 'Tax basics',
-  slug: 'tax',
-  chapters: [{ chapterTitle: 'One', lessonRefs: [{ title: 'Kept', articleIds: [], lessonId: LESSON }] }],
-})
-
-describe('the Course Factory save and a planned course', () => {
-  it('refuses a planned course with the sentence, before the recycle bin copy and before any write', async () => {
-    network.rows = courseRows('planned')
-    const res = await update()
-    expect(res.status).toBe(409)
-    expect(await res.json()).toEqual(PLANNED)
-    expect(writes()).toEqual([])
-  })
-
-  it('refuses it even when the address sent does not match (the course system check comes first)', async () => {
-    network.rows = courseRows('planned')
-    const res = await save({ mode: 'update', courseId: ID, title: 'T', slug: 'another-address', chapters: [] })()
-    expect(res.status).toBe(409)
-    expect(await res.json()).toEqual(PLANNED)
-    expect(writes()).toEqual([])
-  })
-
-  it.each([
-    ['a row with no kind at all (a database before the column exists)', undefined],
-    ['an empty kind (a course as before)', null],
-  ])('saves %s exactly as before', async (_name, kind) => {
-    network.rows = courseRows(kind)
-    const res = await update()
-    expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({ success: true, id: ID, binId: BIN })
-    expect(writes()[0]).toBe('POST admin_recycle_bin')
-    expect(writes()).toContain('PATCH courses')
-    expect(writes()).toContain('DELETE course_chapters')
-  })
-
-  it('never writes a kind: a course made or saved here stays a course as before', async () => {
-    const courseWrites = () => network.calls.filter((c) => c.table === 'courses' && (c.method === 'POST' || c.method === 'PATCH'))
-    network.rows = courseRows(null)
-    await update()
-    expect(courseWrites().map((c) => c.method)).toEqual(['PATCH'])
-    for (const call of courseWrites()) expect(call.body).not.toHaveProperty('kind')
-    // The create mode on its own: no course has the address yet, so the insert really runs.
-    network.rows = {}
-    network.calls = []
-    const made = await save({ mode: 'create', title: 'New', slug: 'new', chapters: [] })()
-    expect(made.status).toBe(200)
-    expect(courseWrites().map((c) => c.method)).toEqual(['POST'])
-    for (const call of courseWrites()) expect(call.body).not.toHaveProperty('kind')
-  })
-})
-
 // ── The course editor ───────────────────────────────────────────────────────
 
 const edit = (body: Row) => async () =>
@@ -250,6 +192,7 @@ const edit = (body: Row) => async () =>
 
 const ACTIONS: Row[] = [
   { action: 'update_metadata', title: 'New title', status: 'published' },
+  { action: 'add_notes', articleIds: [ARTICLE], place: { into: 'new-lesson', chapterId: CHAPTER } },
   { action: 'update_chapter', chapterId: CHAPTER, chapter_title: 'Renamed' },
   { action: 'add_chapter' },
   { action: 'delete_chapter', chapterId: CHAPTER },
@@ -268,7 +211,7 @@ describe('the course editor and a planned course', () => {
     const source = readFileSync(join(process.cwd(), `app/api/${ADMIN}/courses/[courseId]/route.ts`), 'utf8')
     const inCode = Array.from(source.matchAll(/if \(action === '([a-z_]+)'\)/g), (m) => m[1])
     expect(ACTIONS.map((a) => a.action)).toEqual(inCode)
-    expect(inCode).toHaveLength(12)
+    expect(inCode).toHaveLength(13)
   })
 
   it.each(ACTIONS)('refuses $action on a planned course: one read, the sentence, nothing written', async (body) => {
@@ -280,7 +223,7 @@ describe('the course editor and a planned course', () => {
   })
 
   it.each(ACTIONS)('goes on with $action on a course as before', async (body) => {
-    network.rows = courseRows(null)
+    network.rows = { ...courseRows(null), articles: [{ id: ARTICLE, title: 'Note', status: 'published' }] }
     const res = await edit(body)()
     expect(res.status).toBe(200)
     expect(lines()[0]).toBe('GET courses')
@@ -323,14 +266,6 @@ describe('the course editor and a planned course', () => {
 type DeleteCase = { name: string; call: () => Promise<Response>; rows: Record<string, Row[]>; target: string; sentence: string }
 
 const DELETES: DeleteCase[] = [
-  {
-    name: 'course delete (Course Factory)',
-    call: async () =>
-      (await api('course-factory/delete-course/route.ts')).DELETE(request('DELETE', 'course-factory/delete-course', { slug: 'tax' }), { params: {} }),
-    rows: courseRows(null),
-    target: 'courses',
-    sentence: COURSE_SYSTEM_MESSAGES.courseHasDesign,
-  },
   {
     name: 'course delete (course editor)',
     call: async () => (await api('courses/[courseId]/route.ts')).DELETE(request('DELETE', `courses/${ID}`), { params: Promise.resolve({ courseId: ID }) }),
@@ -395,7 +330,7 @@ describe('a delete that a course system record blocks', () => {
   })
 
   // FINDINGS NZZZZZZN point 1 (the planner release): MG1 left this open — a planned course with no design could be deleted here.
-  it.each([DELETES[0], DELETES[1]])('$name: a planned course is refused before any copy, and nothing is written', async ({ call }) => {
+  it.each([DELETES[0]])('$name: a planned course is refused before any copy, and nothing is written', async ({ call }) => {
     network.rows = courseRows('planned')
     const res = await call()
     expect(res.status).toBe(409)
@@ -403,7 +338,7 @@ describe('a delete that a course system record blocks', () => {
     expect(lines().filter((line) => !line.startsWith('GET'))).toEqual([])
   })
 
-  it.each([DELETES[0], DELETES[1]])('$name: an ordinary course is still deleted, and the course system rows that named it are cleared', async ({ call }) => {
+  it.each([DELETES[0]])('$name: an ordinary course is still deleted, and the course system rows that named it are cleared', async ({ call }) => {
     network.rows = courseRows(null)
     const res = await call()
     expect(res.status).toBe(200)
@@ -412,7 +347,7 @@ describe('a delete that a course system record blocks', () => {
 
   it('the copy of a course holds its kind (the restore function reads it, and refuses a planned one)', async () => {
     network.rows = courseRows(null)
-    await DELETES[1].call()
+    await DELETES[0].call()
     const bin = network.calls.find((c) => c.method === 'POST' && c.table === 'admin_recycle_bin')?.body as Row
     const kept = (bin.payload as Record<string, Row[]>).courses[0]
     expect('kind' in kept).toBe(true)

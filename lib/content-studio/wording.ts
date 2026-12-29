@@ -97,9 +97,8 @@ export const WORDING = {
   // MV-1: the intro names the video lessons too (shown to the owner by picture)
   pageIntro: 'Make practice questions, study notes, guides, question explainers, video lessons and courses. Every output is checked before it is used.',
   tabPlan: 'Plan',
-  // The hub (D1048): the two course tools stand last in the tool row (the owner's order, D1051).
-  tabCoursePlanner: 'Course Planner',
-  tabCourseFactory: 'Course Factory',
+  // The hub (D1048): the course tools stand last in the tool row (the owner's order, D1051); since CS1 they are one entry, Courses.
+  tabCourses: 'Courses',
   tabNewsDesk: 'News desk',
   toolsLabel: 'Content Studio tools',
   // MH2: asked by the tool row before a link leaves a page that holds work in memory only.

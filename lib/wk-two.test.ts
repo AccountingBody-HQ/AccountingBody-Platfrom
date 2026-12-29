@@ -166,7 +166,7 @@ describe('the pages of WK4', () => {
     expect(readFileSync(join(root, 'app/api', admin, 'providers/route.ts'), 'utf8')).toMatch(/Could not read the providers\.' \}, \{ status: 500 \}/)
   })
   it('a press that shows a course or a listing, or takes it away, is asked for first', () => {
-    expect(readFileSync(join(root, 'app', admin, 'courses/[courseId]/page.tsx'), 'utf8')).toContain("if (s !== course.status && window.confirm(STATUS_ASKS[s]")
+    expect(readFileSync(join(root, 'app', admin, 'courses/[courseId]/page.tsx'), 'utf8')).toContain("if (s !== course.status) askAct(() => updateCourseField({ status: s }, 'status'), e.currentTarget, { text: STATUS_ASKS[s]")
     const r = readFileSync(join(root, 'components/scholarships/ScholarshipsReview.tsx'), 'utf8'); expect(r).toContain('if (!window.confirm(W.review.approveAllAsk(ready))) return'); expect(r).toContain("if (window.confirm(W.review.archiveAsk)) void act(c, 'archive')")
     expect(part('JobAdminActions.tsx')).toContain('and the employer is told by e-mail.'); expect(part('AdminActions.tsx')).toContain('or an address that is not confirmed, gets none')
   })

@@ -3,7 +3,7 @@
 //
 // - A course is "planned" when its `kind` column says so; empty means a
 //   course as before. A planned course is built by the course system, so
-//   the Course Factory and the course editor refuse to change it.
+//   the course editor refuses to change it.
 // - A lesson written by the course system is a row of `articles` with a
 //   status word of its own, so no reader of published articles shows it.
 // - No import and no database call: safe on the server and in the browser.

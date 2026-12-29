@@ -194,171 +194,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// ── Course save ─────────────────────────────────────────────────────────────
-
-// BP-1 (D311): a save says whether it creates a course or updates the loaded
-// one (by id). An update keeps the loaded lesson (lessonId).
-const COURSE_READ_FAILED = { error: 'Could not read the current course. Nothing was changed.' }
-const saveBody = (mode: 'create' | 'update', lessonId?: string) => ({
-  mode,
-  ...(mode === 'update' ? { courseId: ID } : {}),
-  title: 'Course',
-  slug: 'course',
-  chapters: [{ chapterTitle: 'One', lessonRefs: [{ title: 'Lesson', articleIds: [ARTICLE], ...(lessonId ? { lessonId } : {}) }] }],
-})
-const saveAs = (mode: 'create' | 'update', lessonId?: string) => async () =>
-  (await api('course-factory/save/route.ts')).POST(request('POST', 'course-factory/save', saveBody(mode, lessonId)), { params: {} })
-const saveCourse = saveAs('update', LESSON)
-const createCourse = saveAs('create')
-const savedCourse = { id: ID, title: 'Course', slug: 'course', status: 'published', show_on_sites: ['ab'] }
-const savedChapter = { id: CHAPTER, course_id: ID, chapter_title: 'Old chapter', chapter_order: 1 }
-const savedLesson = { id: LESSON, chapter_id: CHAPTER, course_id: ID, title: 'Old lesson', slug: 'course-ch1-l1', lesson_order: 1 }
-const savedLink = { lesson_id: LESSON, article_id: ARTICLE, article_order: 1 }
-const existingCourse = () => {
-  network.rows = {
-    courses: [savedCourse],
-    course_chapters: [savedChapter],
-    course_lessons: [savedLesson],
-    course_lesson_articles: [savedLink],
-  }
-}
-const BIN = ['POST admin_recycle_bin', 'DELETE admin_recycle_bin']
-
-describe('course save', () => {
-  it('creates a new course (BP-1: insert, never overwrite; lesson addresses checked first)', async () => {
-    const result = await answer(createCourse)
-    expect(result).toEqual({
-      status: 200,
-      body: { success: true, id: ID },
-      requests: [
-        'GET courses',
-        'GET course_lessons',
-        // the gate release: no linked article is a lesson of a planned course
-        'GET articles',
-        'POST courses',
-        'POST course_chapters',
-        'POST course_lessons',
-        'POST course_lesson_articles',
-      ],
-      elapsed: 0,
-    })
-  })
-
-  it('reads the whole current course and keeps a recycle bin copy before it saves the new version', async () => {
-    existingCourse()
-    const result = await answer(saveCourse)
-    expect(result).toEqual({
-      status: 200,
-      body: { success: true, id: ID, binId: ID },
-      requests: [
-        'GET courses',
-        'GET course_chapters',
-        'GET course_lessons',
-        'GET course_lesson_articles',
-        'GET articles',
-        ...BIN,
-        'PATCH courses',
-        'DELETE course_chapters',
-        'POST course_chapters',
-        'POST course_lessons',
-        'POST course_lesson_articles',
-      ],
-      elapsed: 0,
-    })
-  })
-
-  it('leaves everything unchanged when it cannot read whether the course exists', async () => {
-    for (const save of [saveCourse, createCourse]) {
-      existingCourse()
-      network.calls = []
-      network.fail = failOn('GET', 'courses', 'error')
-      expect(await answer(save)).toEqual({ status: 500, body: COURSE_READ_FAILED, requests: ['GET courses'], elapsed: 0 })
-    }
-  })
-
-  it('leaves everything unchanged when the existence check gets no answer', async () => {
-    existingCourse()
-    network.fail = failOn('GET', 'courses', 'never')
-    expect(await answer(saveCourse)).toEqual({
-      status: 500,
-      body: COURSE_READ_FAILED,
-      requests: ['GET courses'],
-      elapsed: LIMIT_MS,
-    })
-  })
-
-  it.each([
-    ['chapters', 'course_chapters', 2],
-    ['lessons', 'course_lessons', 3],
-    ['lesson articles', 'course_lesson_articles', 4],
-  ] as const)('leaves the course unchanged when it cannot read the current %s', async (_name, table, reads) => {
-    for (const how of ['error', 'never'] as const) {
-      existingCourse()
-      network.calls = []
-      network.fail = failOn('GET', table, how)
-      const result = await answer(saveCourse)
-      expect(result.status).toBe(500)
-      expect(result.body).toEqual(COURSE_READ_FAILED)
-      expect(result.requests).toHaveLength(reads)
-      expect(result.requests.filter(isWrite)).toEqual([])
-      expect(result.elapsed).toBe(how === 'never' ? LIMIT_MS : 0)
-    }
-  })
-
-  it('updates a course with no chapters yet; its new lesson gets a free address', async () => {
-    network.rows = { courses: [savedCourse] }
-    const result = await answer(saveAs('update'))
-    expect(result.status).toBe(200)
-    expect(result.requests).toEqual([
-      'GET courses',
-      'GET course_chapters',
-      'GET course_lessons',
-      'GET articles',
-      ...BIN,
-      'PATCH courses',
-      'DELETE course_chapters',
-      'POST course_chapters',
-      'POST course_lessons',
-      'POST course_lesson_articles',
-    ])
-  })
-
-  it('puts the whole current course back (its row first) when the new version cannot be written', async () => {
-    existingCourse()
-    network.fail = failOn('POST', 'course_chapters', 'error')
-    const result = await answer(saveCourse)
-    expect(result.status).toBe(500)
-    expect(result.body).toEqual({
-      error:
-        'Course update failed — your original content has been restored. Please try again. The copy saved in the recycle bin can also restore it.',
-      binId: ID,
-    })
-    expect(result.requests.slice(-6, -4)).toEqual(['POST course_chapters', 'PATCH courses'])
-    expect(network.calls.at(-5)?.body).toEqual({ title: 'Course', status: 'published', show_on_sites: ['ab'] })
-    expect(result.requests.slice(-4)).toEqual([
-      'DELETE course_chapters',
-      'POST course_chapters',
-      'POST course_lessons',
-      'POST course_lesson_articles',
-    ])
-    expect(network.calls.slice(-3).map((c) => c.body)).toEqual([[savedChapter], [savedLesson], [savedLink]])
-  })
-
-  it('still says plainly when the course could not be put back', async () => {
-    existingCourse()
-    // The new chapter and the restored chapters both fail to insert.
-    network.fail = (call) => (call.method === 'POST' && call.table === 'course_chapters' ? 'error' : undefined)
-    const result = await answer(saveCourse)
-    expect(result.status).toBe(500)
-    expect(result.body).toEqual({
-      error:
-        'Course update failed and automatic restore was unsuccessful. The copy saved in the recycle bin can also restore it: delete this course, then restore the copy on the Recycle bin page.',
-      restoreFailed: true,
-      binId: ID,
-    })
-  })
-})
-
 // ── Provider delete ─────────────────────────────────────────────────────────
 
 const deleteProvider = async () =>
@@ -600,8 +435,11 @@ const completeQuestion: Row = {
 }
 const addQuestion = (body: Row = completeQuestion) => async () =>
   (await api('questions/[setId]/route.ts')).POST(request('POST', `questions/${ID}`, body), { params: Promise.resolve({ setId: ID }) })
-const courseAction = (body: Row) => async () =>
-  (await api('courses/[courseId]/route.ts')).PATCH(request('PATCH', `courses/${ID}`, body), { params: Promise.resolve({ courseId: ID }) })
+// The course itself is there in every case (an action on one that is gone answers 404: lib/course-build.test.ts).
+const courseAction = (body: Row) => async () => {
+  network.rows = { courses: [{ id: ID }], ...network.rows }
+  return (await api('courses/[courseId]/route.ts')).PATCH(request('PATCH', `courses/${ID}`, body), { params: Promise.resolve({ courseId: ID }) })
+}
 
 // Release A1: every course editor action first reads the course row, to
 // refuse a planned course before any other request (lib/course-kinds.ts).
@@ -609,6 +447,7 @@ const KIND_READ = 'GET courses'
 
 const chapterRow = { id: CHAPTER, chapter_order: 2 }
 const lessonRow = { id: LESSON }
+const savedLink = { lesson_id: LESSON, article_id: ARTICLE, article_order: 1 }
 
 type Rows = Record<string, Row[]>
 type NextPositionCase = {

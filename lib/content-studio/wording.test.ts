@@ -14,8 +14,7 @@ const PINNED: Record<string, string> = {
   // MH2 (the owner's yes of 26 Dec 2026, D1070): the menu line and the intro name courses.
   menuSub: 'Plan, make and check content and courses',
   pageTitle: 'Content Studio',
-  tabCoursePlanner: 'Course Planner',
-  tabCourseFactory: 'Course Factory',
+  tabCourses: 'Courses',
   tabNewsDesk: 'News desk',
   toolsLabel: 'Content Studio tools',
   leaveUnsaved: 'Leave this page? Anything here that you have not saved or published will be lost.',

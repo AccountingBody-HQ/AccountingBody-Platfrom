@@ -23,10 +23,7 @@ const ADMIN_APIS = [
   'articles/publish',
   'articles/search',
   'categories',
-  'course-factory/delete-course',
-  'course-factory/fetch-article',
   'course-factory/load-course',
-  'course-factory/save',
   'courses/[courseId]',
   'jobs/[id]',
   'jobs/explain-relevance-sample',
@@ -98,8 +95,9 @@ function creations(path: string, source = readFileSync(join(process.cwd(), path)
 describe('admin, scheduled and import code uses one context per file', () => {
   it('covers every moved file once', () => {
     // E5-1 (D415): 43 → 38 — five removed routes (content-factory publish; studio article-content, daily-articles, references, session).
-    expect(FILES).toHaveLength(38)
-    expect(new Set(FILES.map(([path]) => path)).size).toBe(38)
+    // CS1: 38 → 35 — the Course Factory's three routes.
+    expect(FILES).toHaveLength(35)
+    expect(new Set(FILES.map(([path]) => path)).size).toBe(35)
   })
 
   it.each(FILES)('%s uses only the %s context', (path, context) => {
