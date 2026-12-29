@@ -33,7 +33,7 @@ export default async function CountriesPage() {
   const countries = shownCountries()
   return (
     <div>
-      <StructuredData data={[
+      <StructuredData isEthioTax={isEthioTax} data={[
         webPageSchema({ type: 'CollectionPage', name: 'Country Guide', description: HUB_INTRO, url: ownerCanonical('accountingbody', '/countries').openGraph.url }),
         itemListSchema(countries.map(c => ({ name: c.name, url: ownerCanonical(c.owner, `/countries/${c.slug}`).openGraph.url }))),
       ]} />

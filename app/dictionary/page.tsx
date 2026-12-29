@@ -10,6 +10,7 @@ import { ownerCanonical, ownerUrl, resolveArticlePath } from '@/lib/canonical'
 import StructuredData from '@/components/StructuredData'
 import { PageHeader } from '@/components/page/PageHeader'
 import { getRequestBrand } from '@/lib/brand-server'
+import { siteTexts } from '@/lib/et-wording'
 import { getCachedPublishedArticleCount } from '@/lib/db'
 import { formatCountLabel } from '@/lib/job-format'
 import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
@@ -143,20 +144,20 @@ export default async function DictionaryPage({
   let articles: DictionaryArticle[] = []
   let categoryTitle = ''
 
+  const { name: platformName, isEthioTax } = await getRequestBrand()
   if (activeCategory) {
     const { subjects } = await getStudyLists()
     const known = subjects.some(s => s.slug === activeCategory)
-    articles = await getDictionaryArticlesByCategory(activeCategory, known)
+    articles = siteTexts(await getDictionaryArticlesByCategory(activeCategory, known), isEthioTax)
     categoryTitle = await subjectName(activeCategory)
   } else if (activeLetter) {
-    articles = await getDictionaryArticlesByLetter(activeLetter)
+    articles = siteTexts(await getDictionaryArticlesByLetter(activeLetter), isEthioTax)
   }
 
   const prevLetter = activeLetter ? LETTERS[LETTERS.indexOf(activeLetter) - 1] : null
   const nextLetter = activeLetter ? LETTERS[LETTERS.indexOf(activeLetter) + 1] : null
 
   const isFiltered = activeLetter || activeCategory
-  const { name: platformName, isEthioTax } = await getRequestBrand()
   // The front only: the subjects with their live counts (the same cached
   // per-subject counts /study uses) and the site's note count.
   const front = isFiltered ? null : await getStudyLists()
@@ -169,7 +170,7 @@ export default async function DictionaryPage({
     <>
       {/* Hidden label on a letter page: the heading and each term's title and excerpt as listed. */}
       {activeLetter && articles.length > 0 && (
-        <StructuredData data={definedTermSetSchema({
+        <StructuredData isEthioTax={isEthioTax} data={definedTermSetSchema({
           name: `Terms starting with "${activeLetter}"`,
           url: ownerUrl('accountingbody', '/dictionary'),
           terms: articles.map(a => ({ name: a.title, description: a.excerpt || undefined })),

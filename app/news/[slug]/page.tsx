@@ -36,7 +36,7 @@ export default async function NewsItemPage({ params }: Params) {
   return (
     <div>
       {!item.withdrawn && (
-        <StructuredData data={[
+        <StructuredData isEthioTax={false} data={[
           newsArticleSchema({ title: item.title, description: item.summary, url, published: item.publishedAt, modified: last?.on || item.publishedAt }),
           breadcrumbSchema([{ name: W.hub, url: ownerUrl('accountingbody', NEWS_HUB) }, { name: item.title, url }]),
         ]} />

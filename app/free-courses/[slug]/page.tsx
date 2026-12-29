@@ -16,6 +16,7 @@ import { getPlannedCourse } from '@/lib/course-planned'
 import { timeCode, timeWords } from '@/lib/course-planned-html'
 import { PLANNED_WORDING } from '@/lib/course-planned-wording'
 import { PlannedTests } from '@/components/course/PlannedLesson'
+import { siteTexts } from '@/lib/et-wording'
 
 export async function generateStaticParams() {
   const courses = await getPublishedCourses()
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   // Cached public read (lib/coursesNew.ts): visitors may see an edit up to an
   // hour late; admin tools read the uncached getCourseBySlug.
-  const course = await getPublicCourseBySlug(slug)
+  const course = siteTexts(await getPublicCourseBySlug(slug), (await getRequestBrand()).isEthioTax)
   if (!course) return { title: 'Course Not Found' }
   const { isEthioTax } = await getRequestBrand()
   return {
@@ -42,11 +43,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function FreeCoursesSlugPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const course = await getPublicCourseBySlug(slug)
-  if (!course) notFound()
   const { name, isEthioTax } = await getRequestBrand()
+  const course = siteTexts(await getPublicCourseBySlug(slug), isEthioTax)
+  if (!course) notFound()
   // What a planned course promises, asks and tests (its approved design); null for every other course.
-  const planned = course.kind === COURSE_KIND_PLANNED ? await getPlannedCourse(slug) : null
+  const planned = course.kind === COURSE_KIND_PLANNED ? siteTexts(await getPlannedCourse(slug), isEthioTax) : null
 
   const badge        = levelBadge(course.level)
   const firstLesson  = course.chapters?.[0]?.lessons?.[0]
@@ -61,7 +62,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
 
   return (
     <>
-      <StructuredData data={courseSchema({
+      <StructuredData isEthioTax={isEthioTax} data={courseSchema({
         name: title, description: course.description || undefined, url: canonicalUrl,
         level: course.level ? capitalize(course.level) : undefined, isEthioTax,
         ...(planned ? { planned: { time: timeCode(planned.minutes), teaches: planned.outcomes, needs: planned.prerequisites } } : {}),

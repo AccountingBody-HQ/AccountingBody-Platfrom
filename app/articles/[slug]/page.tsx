@@ -20,6 +20,8 @@ import { toStoredSlug } from '@/lib/slug-param'
 import { notePracticeQuiz } from '@/lib/note-practice'
 import { readSubjects } from '@/lib/subjects'
 import { examBodyTagStyle } from '@/lib/study-styles'
+import { siteTexts } from '@/lib/et-wording'
+import { getRequestBrand } from '@/lib/brand-server'
 
 export const revalidate = 0
 
@@ -27,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   const stored = toStoredSlug(slug)
   if (stored === null) return { title: 'Page Not Found' }
-  const article = await getArticleBySlug(stored)
+  const article = siteTexts(await getArticleBySlug(stored), (await getRequestBrand()).isEthioTax)
   if (!article) return { title: 'Page Not Found' }
   const { alternates, openGraph } = resolveArticleCanonical(article)
   const canonicalUrl = openGraph.url
@@ -49,14 +51,14 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   const stored = toStoredSlug(slug)
   if (stored === null) notFound()
-  const article = await getArticleBySlug(stored)
+  const article = siteTexts(await getArticleBySlug(stored), isEthioTax)
   if (!article) {
     const path = await resolveLegacyRenamedPath(stored)
     if (path) permanentRedirect(path)
     notFound()
   }
   if (!article) return null
-  const notePractice = await notePracticeQuiz(article.mcq_url)
+  const notePractice = siteTexts(await notePracticeQuiz(article.mcq_url), isEthioTax)
   const video = await videoOf(article.id)
 
   const examBodies = brandExamBodies(article.exam_body, isEthioTax)
@@ -79,7 +81,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
   return (
     <div>
-      <StructuredData data={[
+      <StructuredData isEthioTax={isEthioTax} data={[
         articleSchema({ title: article.title, url: canonicalUrl, authorName: article.author_name || undefined, isEthioTax }),
         breadcrumbSchema([
           { name: 'Home', url: ownerUrl(isEthioTax ? 'ethiotax' : 'accountingbody', '/') },

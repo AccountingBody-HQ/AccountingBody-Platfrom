@@ -21,6 +21,7 @@ import { ShareButton } from './ShareButton'
 import { SaveJobButton } from './SaveJobButton'
 import { describeDescription, stripTrailingBoardTag, workModeLabel, type DescriptionItem } from '@/lib/job-display'
 import { PageHeader } from '@/components/page/PageHeader'
+import { siteTexts } from '@/lib/et-wording'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,11 +55,11 @@ async function resolveJob(slug: string): Promise<ResolvedJob | null> {
   // Shown text without a job board's trailing reference tag (RJ-1, D472);
   // the stored row is unchanged.
   return {
-    job: {
+    job: siteTexts({
       ...job,
       description: stripTrailingBoardTag(job.description),
       excerpt: job.excerpt === null ? null : stripTrailingBoardTag(job.excerpt),
-    },
+    }, isEthioTax),
     storedDescriptionLength: job.description.length,
     isEthioTax,
   }

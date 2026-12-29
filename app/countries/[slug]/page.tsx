@@ -276,7 +276,7 @@ export default async function CountryPage({ params }: Params) {
 
   return (
     <div>
-      <StructuredData data={[
+      <StructuredData isEthioTax={isEthioTax} data={[
         webPageSchema({ type: 'WebPage', name: `${country.name} Country Guide`, description: country.intro, url: pageUrl }),
         breadcrumbSchema([
           { name: 'Country Guide', url: ownerCanonical(country.owner, '/countries').openGraph.url },

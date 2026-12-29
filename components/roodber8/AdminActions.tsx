@@ -477,7 +477,7 @@ export function VerificationBlock({ id, value, onChange }: { id: string; value: 
           <div className="mb-3">
             <p className="text-sm font-semibold" style={{ color: '#e2e8f0' }}>{VW.verifiedOn(dayLabel(value.on ?? ''), value.body)}</p>
             {value.evidence && <p className="text-sm mt-0.5" style={{ color: '#94a3b8' }}>{value.evidence}</p>}
-            {due && <p className="text-xs mt-1" style={{ color: state === 'due' ? '#fbbf24' : '#64748b' }}>{VW.recheckDue(dayLabel(due))}</p>}
+            {due && <p className="text-xs mt-1" style={{ color: state === 'due' ? '#fbbf24' : '#8a98b3' }}>{VW.recheckDue(dayLabel(due))}</p>}
           </div>
         )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

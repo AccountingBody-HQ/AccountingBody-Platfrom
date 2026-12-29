@@ -8,7 +8,7 @@ import { ownerCanonical } from '@/lib/canonical'
 import { getCachedActiveJobCountries } from '@/lib/jobs'
 import { getRequestBrand } from '@/lib/brand-server'
 import { shownCountries } from '@/lib/countries'
-import { brandText } from '@/lib/et-wording'
+import { brandText, siteTexts } from '@/lib/et-wording'
 import { loadFirstListingsPage, parseDirectJobsQuery, toListingCard } from '@/app/api/jobs/direct/load'
 import { buildDirectJobsParams, listingsViewKey, parseListingsUrlState, LISTINGS_PAGE_SIZE } from './urlState'
 
@@ -52,7 +52,7 @@ export default async function JobListingsPage({ searchParams }: { searchParams: 
   // JobListingsClient's own derivation (isEthioTax ? 'et' : 'ab') exactly,
   // since the pre-counted country rows are platform-scoped.
   const countryOptions = await getCachedActiveJobCountries(isEthioTax ? 'et' : 'ab')
-  const loaded = await firstPage
+  const loaded = siteTexts(await firstPage, isEthioTax)
   // W4 extras (D664): the country guides a filtered list can point to — Accounting Body only (D652, D653).
   const countryGuides = isEthioTax ? [] : shownCountries().map(c => ({ jobsCountry: c.jobsCountry, slug: c.slug, name: c.name }))
   const initial = loaded

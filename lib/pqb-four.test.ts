@@ -130,7 +130,7 @@ describe('the shared quiz data (lib/quiz-data.ts)', () => {
     const page = read('app/practice-questions/[slug]/page.tsx')
     expect(page).toContain("import { buildQuizJson } from '@/lib/quiz-data'")
     // E4b-3 (D401): the page also passes its explainer links
-    expect(page).toContain('  const quizJson = buildQuizJson(qset.question_type, questions, cases, explainerHrefs(qset.slug, explainerLinks))')
+    expect(page).toContain('  const quizJson = siteTexts(buildQuizJson(qset.question_type, questions, cases, explainerHrefs(qset.slug, explainerLinks)), isEthioTax)')
     expect(page).not.toContain('JSON.stringify')
     expect(page).toContain('<QuizRenderer quizJson={post.quizJson} setSlug={post.slug} setTitle={post.title} />')
   })
@@ -176,7 +176,7 @@ describe('where the block sits', () => {
     const page = read('app/study/[category]/[slug]/page.tsx')
     expect(page).toContain("import { notePracticeQuiz } from '@/lib/note-practice'")
     expect(page).toContain("import QuizRenderer from '@/components/QuizRenderer'")
-    expect(page).toContain('  if (eticpaTarget) permanentRedirect(eticpaTarget)\n  const notePractice = await notePracticeQuiz(article.mcq_url)\n')
+    expect(page).toContain('  if (eticpaTarget) permanentRedirect(eticpaTarget)\n  const notePractice = siteTexts(await notePracticeQuiz(article.mcq_url), isEthioTax)\n')
     expect(page).toContain('              <AuthorBio article={article} />\n              {notePractice && <QuizRenderer {...notePractice} />}\n              <QuestionButtons article={article} />')
     expect(page.split('<QuizRenderer').length - 1).toBe(1)
   })
@@ -185,7 +185,7 @@ describe('where the block sits', () => {
     const page = read('app/articles/[slug]/page.tsx')
     expect(page).toContain("import { notePracticeQuiz } from '@/lib/note-practice'")
     expect(page).toContain("import QuizRenderer from '@/components/QuizRenderer'")
-    expect(page).toContain('  if (!article) return null\n  const notePractice = await notePracticeQuiz(article.mcq_url)\n')
+    expect(page).toContain('  if (!article) return null\n  const notePractice = siteTexts(await notePracticeQuiz(article.mcq_url), isEthioTax)\n')
     // W3-2: the note's HTML now carries its heading ids ("On this page").
     expect(page).toContain("<HtmlRenderer html={contents.html} stripLeadingH1 />\n\n              {notePractice && <QuizRenderer {...notePractice} />}\n\n              {/* Test your knowledge — bottom of article */}")
     expect(page.split('<QuizRenderer').length - 1).toBe(1)

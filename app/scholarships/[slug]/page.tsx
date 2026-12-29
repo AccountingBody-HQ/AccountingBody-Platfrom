@@ -21,6 +21,7 @@ import {
   byRegion, countryName, datesLine, factChips, forBrand, isOpenTo, listingPath, londonToday, longDate, movedListing, readPublishedScholarships,
   regionPath, sortForVisitors,
 } from '@/lib/scholarships-public'
+import { siteTexts } from '@/lib/et-wording'
 
 export const dynamic = 'force-dynamic'
 
@@ -89,7 +90,7 @@ const SECOND = 'inline-flex items-center justify-center gap-2 h-11 px-5 rounded-
 export default async function ScholarshipPage({ params }: Params) {
   const { slug } = await params
   const { isEthioTax } = await getRequestBrand()
-  const s = await findListing(slug)
+  const s = siteTexts(await findListing(slug), isEthioTax)
   if (!s) {
     // SC-5c: an address part that was corrected (the read worked, or findListing would have thrown).
     const moved = movedListing(slug, (await readPublishedScholarships()).list)
@@ -103,7 +104,7 @@ export default async function ScholarshipPage({ params }: Params) {
   const dates = datesLine(s, today)
   const checked = checkedOn(s)
   const pageUrl = ownerUrl('accountingbody', listingPath(s.slug))
-  const { list } = await readPublishedScholarships()
+  const { list } = siteTexts(await readPublishedScholarships(), isEthioTax)
   const more = sortForVisitors(byRegion(forBrand(list, isEthioTax), s.destinationRegion).filter(x => x.slug !== s.slug), today).slice(0, 3)
   const eligibleNames = s.eligibleCountries.map(countryName).sort((a, b) => a.localeCompare(b, 'en-GB'))
   const destinations = s.destinationCountries.map(countryName).sort((a, b) => a.localeCompare(b, 'en-GB'))
@@ -118,7 +119,7 @@ export default async function ScholarshipPage({ params }: Params) {
 
   return (
     <div>
-      <StructuredData data={[
+      <StructuredData isEthioTax={isEthioTax} data={[
         webPageSchema({ type: 'WebPage', name: s.title, description: s.summary, url: pageUrl }),
         breadcrumbSchema([
           { name: 'Scholarships', url: ownerUrl('accountingbody', SCHOLARSHIPS_HUB) },

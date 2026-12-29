@@ -14,6 +14,7 @@ import { itemListSchema } from '@/lib/structured-data'
 import { brandText } from '@/lib/et-wording'
 import { courseTitleFor, countLabel } from '@/lib/course-display'
 import { PageHeader } from '@/components/page/PageHeader'
+import { siteTexts } from '@/lib/et-wording'
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -43,7 +44,7 @@ export default async function FreeCoursesPage({ searchParams }: { searchParams: 
   const query = await searchParams
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
-  const allCourses = await getPublishedCoursesOrThrow('ab')
+  const allCourses = siteTexts(await getPublishedCoursesOrThrow('ab'), isEthioTax)
 
   const activeLevel = query.level
     ? query.level.charAt(0).toUpperCase() + query.level.slice(1)
@@ -58,7 +59,7 @@ export default async function FreeCoursesPage({ searchParams }: { searchParams: 
   return (
     <div>
       {/* Hidden label: the course cards as listed, at each course's canonical address. */}
-      <StructuredData data={itemListSchema(courses.map(c => ({
+      <StructuredData isEthioTax={isEthioTax} data={itemListSchema(courses.map(c => ({
         name: courseTitleFor(c.title, isEthioTax),
         url: ownerUrl(contentOwner({ canonical_owner: c.canonicalOwner, show_on_sites: c.showOnSites }), `/free-courses/${c.slug}`),
       })))} />

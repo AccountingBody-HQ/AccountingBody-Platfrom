@@ -11,6 +11,8 @@ import { quizSchema } from '@/lib/structured-data'
 import { buildQuizJson } from '@/lib/quiz-data'
 import { explainerHrefs, getPublicExplainerLinks } from '@/lib/explainer'
 import { PageHeader } from '@/components/page/PageHeader'
+import { siteTexts } from '@/lib/et-wording'
+import { getRequestBrand } from '@/lib/brand-server'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   // Cached public reads (lib/db.ts): visitors may see an edit up to an hour
   // late; admin tools read the uncached functions.
-  const qset = await getPublicQuestionSetBySlug(slug)
+  const qset = siteTexts(await getPublicQuestionSetBySlug(slug), (await getRequestBrand()).isEthioTax)
   if (!qset) return { title: 'Page Not Found' }
   // A set takes its study note's owner (D396). The note read is the page's own
   // (cached per request); if it fails, the set keeps accountingbody (D272).
@@ -43,7 +45,7 @@ export default async function PracticePostPage({ params }: { params: Promise<{ s
   const { slug } = await params
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
-  const qset = await getPublicQuestionSetBySlug(slug)
+  const qset = siteTexts(await getPublicQuestionSetBySlug(slug), isEthioTax)
   if (!qset) notFound()
   const [questions, cases, relatedArticleData, explainerLinks] = await Promise.all([
     getPublicQuestionsBySetId(qset.id),
@@ -55,7 +57,7 @@ export default async function PracticePostPage({ params }: { params: Promise<{ s
     // The explainer links are secondary too (E4b-3): a failed read is reported and gives none.
     getPublicExplainerLinks(qset.id),
   ])
-  const quizJson = buildQuizJson(qset.question_type, questions, cases, explainerHrefs(qset.slug, explainerLinks))
+  const quizJson = siteTexts(buildQuizJson(qset.question_type, questions, cases, explainerHrefs(qset.slug, explainerLinks)), isEthioTax)
   const post = {
     title: qset.title,
     slug: qset.slug,
@@ -76,7 +78,7 @@ export default async function PracticePostPage({ params }: { params: Promise<{ s
   return (
     <div>
       {/* Hidden label: the set's name and description as shown — never its questions or answers (D350 E). */}
-      <StructuredData data={quizSchema({
+      <StructuredData isEthioTax={isEthioTax} data={quizSchema({
         name: post.title, description: post.excerpt || undefined,
         url: ownerCanonical(questionSetOwner(relatedArticleData), `/practice-questions/${slug}`).openGraph.url, isEthioTax,
       })} />

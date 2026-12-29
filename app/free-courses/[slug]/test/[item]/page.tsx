@@ -14,6 +14,7 @@ import { getPlannedCourse, getPlannedTest } from '@/lib/course-planned'
 import { PLANNED_WORDING as W } from '@/lib/course-planned-wording'
 import { timeWords } from '@/lib/course-planned-html'
 import { getPublicCourseBySlug } from '@/lib/coursesNew'
+import { siteTexts } from '@/lib/et-wording'
 
 type Params = { params: Promise<{ slug: string; item: string }> }
 
@@ -31,9 +32,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function CourseTestPage({ params }: Params) {
   const { slug, item } = await params
-  const [course, planned, test] = await Promise.all([getPublicCourseBySlug(slug), getPlannedCourse(slug), getPlannedTest(slug, item)])
-  if (!course || !planned || !test) notFound()
   const { name, isEthioTax } = await getRequestBrand()
+  const [course, planned, test] = siteTexts(await Promise.all([getPublicCourseBySlug(slug), getPlannedCourse(slug), getPlannedTest(slug, item)]), isEthioTax)
+  if (!course || !planned || !test) notFound()
   const about = planned.items.find(i => i.key === item)
   // The course's final test is the last one that is marked; the certificate of completion is offered there.
   const isFinal = finalTestOf(planned.items)?.key === item
