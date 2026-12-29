@@ -711,8 +711,11 @@ font { display: inline !important; }
   color: #1e3a6e;
   text-decoration: none;
 }
+/* AD1: a very long word or address breaks, and a film is never wider than the page. */
+.html-content { overflow-wrap: break-word; }
+.html-content :is(iframe, video) { max-width: 100%; }
 /* VW1: a link inside a sentence is underlined, because its colour alone (1.1:1 beside the text) does not show it. */
-.html-content :is(p, li, td, dd, blockquote, figcaption) a:not([class*="button"]) {
+.html-content :is(p, li, td, dd, blockquote, figcaption) a:not([class*="button"], [class*="btn"], .lesson-mark, .lesson-mark a) {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
@@ -877,8 +880,8 @@ font { display: inline !important; }
 /* D393: on a phone a wide table scrolls inside its own box instead of pushing the page sideways */
 .html-content .ce-table-wrap, .html-content .ce-calculation, .html-content .ce-journal_entry { overflow-x: auto; }
 /* VW1: the box lib/note-html.ts puts round a table that has none */
-.html-content .note-table-box { overflow-x: auto; margin: 0 0 1.5rem; }
-.html-content .note-table-box > table { margin-bottom: 0; }
+.note-table-box { overflow-x: auto; margin: 0 0 1.5rem; }
+.note-table-box > table { margin-bottom: 0; }
 .html-content .ce-table-wrap { margin: 0 0 1.5rem; }
 .html-content .ce-table-wrap table { margin-bottom: 0; }
 /* D393: EthioTax look of these blocks - navy text and the exam-tip blue use the EthioTax green family (as ET-4);
@@ -939,6 +942,10 @@ html[data-brand="ethiotax"] {
 :where(html[data-brand="ethiotax"]) pre,
 :where(html[data-brand="ethiotax"]) .html-content table th { background-color: #1A4731; }
 /* End of EthioTax brand surfaces */
+/* AD1: the admin's dark ground. Lines between rows take the admin's own line colour (the site's light one stood out as
+   white lines), and the soft grey words of the light pages are lighter here, so they can be read. */
+.admin-shell { --border: #1a2238; background: #080d1a; }
+.admin-shell :is(.text-slate-400, .text-slate-500) { color: #94a3b8; }
 /* ET-4 (Group 3 Part A): the rest of the EthioTax look. Navy text, borders and shades use the EthioTax green
    family: #1A4731 for navy-950/900, and #335f48 for navy-800/700/600/500 (the OKLCH lightness step navy-950 ->
    navy-N at 3/4 applied to #1A4731, capped at 4.6:1 on every light surface incl. the navy-100/200 tints).

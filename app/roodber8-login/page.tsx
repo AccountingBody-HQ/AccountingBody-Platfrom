@@ -67,7 +67,7 @@ export default function AdminLoginPage() {
             />
           </div>
           {error && (
-            <div style={{ backgroundColor: "#ef444420", border: "1px solid #ef4444", borderRadius: "8px", padding: "12px", marginBottom: "16px", fontSize: "13px", color: "#ef4444" }}>
+            <div style={{ backgroundColor: "#ef444420", border: "1px solid #ef4444", borderRadius: "8px", padding: "12px", marginBottom: "16px", fontSize: "13px", color: "#f87171" }}>
               {error}
             </div>
           )}

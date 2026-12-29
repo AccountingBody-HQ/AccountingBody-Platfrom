@@ -141,7 +141,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="min-h-screen flex" style={{ background: '#080d1a' }}>
+    <div className="admin-shell min-h-screen flex">
 
       {/* SIDEBAR */}
       {menuOpen && <div aria-hidden="true" className="fixed inset-0 z-40 lg:hidden" style={{ background: 'rgba(0,0,0,0.6)' }} onClick={closeMenu} />}
@@ -217,8 +217,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <button data-leaves-page="" onClick={handleLogout}
             className="flex items-center gap-2 px-3 py-2.5 rounded-xl transition-all w-full text-left"
             style={{ background: 'transparent' }}>
-            <LogOut size={14} style={{ color: '#ef4444' }} />
-            <span className="text-xs font-semibold" style={{ color: '#ef4444' }}>Log out</span>
+            <LogOut size={14} style={{ color: '#f87171' }} />
+            <span className="text-xs font-semibold" style={{ color: '#f87171' }}>Log out</span>
           </button>
           {logoutFailed && (
             <p role="alert" className="px-3 text-xs" style={{ color: '#f87171' }}>

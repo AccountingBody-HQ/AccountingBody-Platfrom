@@ -221,7 +221,7 @@ export function DeleteButton({ id, table, label = 'Delete', onDeleted }: DeleteB
         </button>
         <button onClick={() => setConfirm(false)}
           className="text-xs px-2 py-1 rounded-lg"
-          style={{ color: '#475569' }}>No</button>
+          style={{ color: '#8a98b3' }}>No</button>
       </div>
     )
   }
@@ -229,7 +229,7 @@ export function DeleteButton({ id, table, label = 'Delete', onDeleted }: DeleteB
   return (
     <button onClick={() => setConfirm(true)}
       className="flex items-center gap-1 text-xs px-2 py-1 rounded-lg transition-colors hover:bg-red-500/10"
-      style={{ color: '#475569' }}>
+      style={{ color: '#8a98b3' }}>
       <Trash2 size={11} />
       {label}
     </button>
@@ -274,7 +274,7 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
   return (
     <div className="mt-3 w-full">
       <div className="flex items-center gap-2 mb-1.5">
-        <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#334155' }}>
+        <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#8a98b3' }}>
           Internal Notes
         </span>
         {saved && <span className="text-xs font-semibold" style={{ color: '#34d399' }}>Saved ✓</span>}
@@ -470,7 +470,7 @@ export function VerificationBlock({ id, value, onChange }: { id: string; value: 
 
   return (
     <div className="pt-3 border-t" style={{ borderColor: '#1a2238' }}>
-      <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#475569' }}>{VW.heading}</p>
+      <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#8a98b3' }}>{VW.heading}</p>
       {state === 'none'
         ? <p className="text-sm mb-3" style={{ color: '#94a3b8' }}>{VW.none}</p>
         : (
@@ -550,7 +550,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
         {/* Avatar */}
         <div className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shrink-0"
           style={{ background: 'rgba(139,92,246,0.15)', color: '#a78bfa', border: '1px solid rgba(139,92,246,0.25)' }}>
-          {(item.firm_name ?? item.contact_name ?? '?')[0].toUpperCase()}
+          {(item.firm_name || item.contact_name || '?')[0].toUpperCase()}
         </div>
 
         {/* Name + badges */}
@@ -585,7 +585,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-3 mt-0.5 text-xs flex-wrap" style={{ color: '#475569' }}>
+          <div className="flex items-center gap-3 mt-0.5 text-xs flex-wrap" style={{ color: '#8a98b3' }}>
             <span style={{ color: '#94a3b8' }}>{item.contact_name ?? '—'}</span>
             {/* A1-3: nobody is written to at an address its owner has not confirmed. */}
             {unconfirmed
@@ -608,7 +608,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
             className="flex items-center justify-center w-7 h-7 rounded-lg transition-colors"
             style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid #1a2238' }}
             aria-label={expanded ? 'Collapse' : 'Expand'}>
-            <ChevronDown size={14} style={{ color: '#475569', transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+            <ChevronDown size={14} style={{ color: '#8a98b3', transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
           </button>
         </div>
       </div>
@@ -621,13 +621,13 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {locationMatch && (
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#475569' }}>Location</p>
+                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#8a98b3' }}>Location</p>
                 <p className="text-sm" style={{ color: '#cbd5e1' }}>{locationMatch[1]}</p>
               </div>
             )}
             {(item.years_of_experience || item.languages) && (
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#475569' }}>Experience / Languages</p>
+                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#8a98b3' }}>Experience / Languages</p>
                 <p className="text-sm" style={{ color: '#cbd5e1' }}>
                   {[item.years_of_experience, item.languages].filter(Boolean).join(' · ')}
                 </p>
@@ -635,13 +635,13 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
             )}
             {details.map(([label, value]) => (
               <div key={label}>
-                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#475569' }}>{label}</p>
+                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#8a98b3' }}>{label}</p>
                 <p className="text-sm" style={{ color: '#cbd5e1' }}>{value}</p>
               </div>
             ))}
             {item.linkedin_url && (
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#475569' }}>LinkedIn</p>
+                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#8a98b3' }}>LinkedIn</p>
                 {isWebAddress(item.linkedin_url)
                   ? <a href={item.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-sm hover:opacity-80" style={{ color: '#60a5fa' }}>{item.linkedin_url}</a>
                   : <p className="text-sm" style={{ color: '#cbd5e1' }}>{item.linkedin_url}</p>}
@@ -649,13 +649,13 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
             )}
             {item.contact_phone && (
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#475569' }}>Phone</p>
+                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#8a98b3' }}>Phone</p>
                 <p className="text-sm" style={{ color: '#cbd5e1' }}>{item.contact_phone}</p>
               </div>
             )}
             {item.website && (
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#475569' }}>Website</p>
+                <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#8a98b3' }}>Website</p>
                 {isWebAddress(item.website)
                   ? (
                     <a href={item.website} target="_blank" rel="noopener noreferrer"
@@ -671,7 +671,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
           {/* Qualifications chips */}
           {quals.length > 0 && (
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#475569' }}>Qualifications</p>
+              <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#8a98b3' }}>Qualifications</p>
               <div className="flex flex-wrap gap-1.5">
                 {quals.map((q: string) => (
                   <span key={q} className="text-xs font-semibold px-2.5 py-1 rounded-lg"
@@ -686,7 +686,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
           {/* Specialisms chips */}
           {specs.length > 0 && (
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#475569' }}>Specialisms</p>
+              <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#8a98b3' }}>Specialisms</p>
               <div className="flex flex-wrap gap-1.5">
                 {specs.map((s: string) => (
                   <span key={s} className="text-xs font-semibold px-2.5 py-1 rounded-lg"
@@ -701,8 +701,8 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
           {/* About */}
           {aboutText && (
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#475569' }}>About</p>
-              <p className="text-sm leading-relaxed" style={{ color: '#64748b' }}>{aboutText}</p>
+              <p className="text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>About</p>
+              <p className="text-sm leading-relaxed" style={{ color: '#8a98b3' }}>{aboutText}</p>
             </div>
           )}
 

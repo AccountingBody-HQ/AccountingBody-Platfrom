@@ -199,7 +199,7 @@ export default function NewsDesk({ apiBase, toolsBase }: { apiBase: string; tool
   const givesReason = <Field id="nd-reason" label={W.reason}><textarea id="nd-reason" rows={2} maxLength={500} className={FIELD} style={C.input} value={reason} onChange={e => setReason(e.target.value)} /></Field>
 
   return (
-    <div>
+    <div className="p-4 sm:p-8 max-w-5xl">
       <StudioTools base={toolsBase} current="news-desk" unsaved={unsaved} ask={askLeave} />
       <h2 className="text-lg font-bold text-white mb-1">{W.title}</h2>
       <p className={HELP} style={C.muted}>{W.intro}</p>

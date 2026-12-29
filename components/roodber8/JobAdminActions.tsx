@@ -103,7 +103,7 @@ export function RejectJobButton({ id }: { id: string }) {
       <button
         onClick={() => { setOpen(false); setReason('') }}
         className="text-xs px-2 py-1.5 rounded-lg"
-        style={{ color: '#475569' }}>
+        style={{ color: '#8a98b3' }}>
         Cancel
       </button>
     </div>
@@ -171,7 +171,7 @@ export function JobNotesField({ id, initialNotes }: { id: string; initialNotes?:
         className="flex-1 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none"
         style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1a2238', color: '#94a3b8' }}
       />
-      {saving && <Loader2 size={11} className="animate-spin" style={{ color: '#475569' }} />}
+      {saving && <Loader2 size={11} className="animate-spin" style={{ color: '#8a98b3' }} />}
       {saved && <span className="text-xs font-semibold" style={{ color: '#34d399' }}>Saved ✓</span>}
     </div>
   )
@@ -231,7 +231,7 @@ export function DeleteJobButton({ id }: { id: string }) {
           style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171' }}>
           {deleting ? <Loader2 size={10} className="animate-spin inline" /> : 'Yes'}
         </button>
-        <button onClick={() => setConfirm(false)} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#475569' }}>
+        <button onClick={() => setConfirm(false)} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#8a98b3' }}>
           No
         </button>
       </div>
@@ -243,7 +243,7 @@ export function DeleteJobButton({ id }: { id: string }) {
       className="flex items-center justify-center w-7 h-7 rounded-lg transition-colors hover:bg-red-500/10"
       style={{ border: '1px solid #1a2238' }}
       title="Close listing">
-      <Trash2 size={12} style={{ color: '#475569' }} />
+      <Trash2 size={12} style={{ color: '#8a98b3' }} />
     </button>
   )
 }

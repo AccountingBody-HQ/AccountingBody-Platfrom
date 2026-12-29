@@ -1,4 +1,5 @@
 'use client'
+import { readableNoteHtml } from '@/lib/note-html'
 import { useState, useEffect, useId, useRef } from 'react'
 import ExplanationRenderer from './ExplanationRenderer'
 
@@ -454,7 +455,7 @@ export default function QuizBankRenderer({ data, onScore }: Props) {
                 {caseMap[q.caseId].exhibitHtml && (
                   <div
                     className={`text-sm leading-relaxed prose max-w-none ${dark ? 'text-white/70' : 'text-slate-700'}`}
-                    dangerouslySetInnerHTML={{ __html: caseMap[q.caseId].exhibitHtml! }}
+                    dangerouslySetInnerHTML={{ __html: readableNoteHtml(caseMap[q.caseId].exhibitHtml!) }}
                   />
                 )}
               </div>

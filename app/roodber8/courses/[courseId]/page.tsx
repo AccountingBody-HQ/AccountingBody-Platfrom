@@ -43,7 +43,7 @@ const C = {
   input:   { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
   idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
-  danger:  { background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444' },
+  danger:  { background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#f87171' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10b981' },
   warning: { background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', color: '#f59e0b' },
 }
@@ -57,7 +57,7 @@ const CANONICAL_OPTIONS = [{ value: 'accountingbody', label: 'AB' }, { value: 'e
 
 function SaveStatus({ saving, saved, error }: { saving?: boolean; saved?: boolean; error?: string }) {
   if (saving) return <Loader2 size={12} className="animate-spin" style={{ color: '#C9982A' }} />
-  if (error) return <span className="text-xs" style={{ color: '#ef4444' }}>{error}</span>
+  if (error) return <span className="text-xs" style={{ color: '#f87171' }}>{error}</span>
   if (saved) return <span className="text-xs font-semibold" style={{ color: '#10b981' }}>✓ Saved</span>
   return null
 }
@@ -76,6 +76,7 @@ function FieldInput({
       </div>
       {multiline ? (
         <textarea
+          aria-label={label}
           rows={rows}
           value={value}
           onChange={e => onChange(e.target.value)}
@@ -85,6 +86,7 @@ function FieldInput({
         />
       ) : (
         <input
+          aria-label={label}
           type="text"
           value={value}
           onChange={e => onChange(e.target.value)}
@@ -110,7 +112,7 @@ function ConfirmModal({
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: 'rgba(239,68,68,0.12)' }}>
-            <AlertTriangle size={18} style={{ color: '#ef4444' }} />
+            <AlertTriangle size={18} style={{ color: '#f87171' }} />
           </div>
           <h3 className="text-white font-bold text-base">{title}</h3>
         </div>
@@ -166,6 +168,7 @@ function ArticleSearchPanel({ onSelect }: { onSelect: (article: ArticleSearchRes
       <div className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: '#111827', border: '1px solid #1f2937' }}>
         <Search size={13} style={{ color: '#8a98b3' }} />
         <input
+          aria-label="Search articles to add"
           value={query}
           onChange={e => setQuery(e.target.value)}
           placeholder="Search articles to add..."
@@ -282,21 +285,22 @@ function ChapterCard({
         </span>
         <input
           type="text"
+          aria-label="Chapter title"
           value={chapter.chapter_title}
           onChange={e => onTitleChange(e.target.value)}
           onBlur={e => onTitleBlurSave(e.target.value)}
           className="flex-1 h-8 px-2 text-sm font-semibold focus:outline-none"
           style={C.input}
         />
-        <button onClick={() => onMoveChapter(-1)} disabled={index === 0}
+        <button aria-label="Move the chapter up" onClick={() => onMoveChapter(-1)} disabled={index === 0}
           className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
           <ArrowUp size={14} />
         </button>
-        <button onClick={() => onMoveChapter(1)} disabled={index === totalChapters - 1}
+        <button aria-label="Move the chapter down" onClick={() => onMoveChapter(1)} disabled={index === totalChapters - 1}
           className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
           <ArrowDown size={14} />
         </button>
-        <button onClick={() => setConfirmDelete(true)} className="p-1 transition-colors" style={{ color: '#ef4444' }}>
+        <button aria-label="Delete the chapter" onClick={() => setConfirmDelete(true)} className="p-1 transition-colors" style={{ color: '#f87171' }}>
           <Trash2 size={14} />
         </button>
       </div>
@@ -314,6 +318,7 @@ function ChapterCard({
                   <span className="text-xs w-5 shrink-0" style={{ color: '#8a98b3' }}>{li + 1}.</span>
                   <input
                     type="text"
+                    aria-label="Lesson title"
                     value={lesson.title}
                     onChange={e => onLessonTitleChange(lesson.id, e.target.value)}
                     onBlur={e => onLessonTitleBlurSave(lesson.id, e.target.value)}
@@ -321,21 +326,21 @@ function ChapterCard({
                     style={C.input}
                   />
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-lg shrink-0"
-                    style={{ background: 'rgba(59,130,246,0.1)', color: '#3b82f6' }}>
+                    style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa' }}>
                     {lesson.articles.length} article{lesson.articles.length !== 1 ? 's' : ''}
                   </span>
-                  <button onClick={() => onMoveLesson(lesson.id, -1)} disabled={li === 0}
+                  <button aria-label="Move the lesson up" onClick={() => onMoveLesson(lesson.id, -1)} disabled={li === 0}
                     className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
                     <ArrowUp size={13} />
                   </button>
-                  <button onClick={() => onMoveLesson(lesson.id, 1)} disabled={li === chapter.lessons.length - 1}
+                  <button aria-label="Move the lesson down" onClick={() => onMoveLesson(lesson.id, 1)} disabled={li === chapter.lessons.length - 1}
                     className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
                     <ArrowDown size={13} />
                   </button>
-                  <button onClick={() => setConfirmDeleteLesson(lesson.id)} className="p-1 transition-colors" style={{ color: '#ef4444' }}>
+                  <button aria-label="Delete the lesson" onClick={() => setConfirmDeleteLesson(lesson.id)} className="p-1 transition-colors" style={{ color: '#f87171' }}>
                     <X size={14} />
                   </button>
-                  <button onClick={() => toggleExpanded(lesson.id)} className="p-1 transition-colors" style={{ color: '#8a98b3' }}>
+                  <button aria-label="Show or hide the notes of the lesson" onClick={() => toggleExpanded(lesson.id)} className="p-1 transition-colors" style={{ color: '#8a98b3' }}>
                     {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                   </button>
                 </div>
@@ -352,16 +357,16 @@ function ChapterCard({
                             {article.read_time != null && (
                               <span className="text-xs shrink-0" style={{ color: '#8a98b3' }}>{article.read_time} min</span>
                             )}
-                            <button onClick={() => onMoveArticle(lesson.id, article.id, -1)} disabled={ai === 0}
+                            <button aria-label="Move the note up" onClick={() => onMoveArticle(lesson.id, article.id, -1)} disabled={ai === 0}
                               className="p-0.5 disabled:opacity-20 transition-colors shrink-0" style={{ color: '#8a98b3' }}>
                               <ArrowUp size={12} />
                             </button>
-                            <button onClick={() => onMoveArticle(lesson.id, article.id, 1)} disabled={ai === lesson.articles.length - 1}
+                            <button aria-label="Move the note down" onClick={() => onMoveArticle(lesson.id, article.id, 1)} disabled={ai === lesson.articles.length - 1}
                               className="p-0.5 disabled:opacity-20 transition-colors shrink-0" style={{ color: '#8a98b3' }}>
                               <ArrowDown size={12} />
                             </button>
-                            <button onClick={() => onRemoveArticle(lesson.id, article.id)}
-                              className="p-0.5 transition-colors shrink-0" style={{ color: '#ef4444' }}>
+                            <button aria-label="Remove the note from the lesson" onClick={() => onRemoveArticle(lesson.id, article.id)}
+                              className="p-0.5 transition-colors shrink-0" style={{ color: '#f87171' }}>
                               <X size={12} />
                             </button>
                           </div>
@@ -893,7 +898,7 @@ export default function CourseEditorPage() {
             <div className="pt-2 space-y-1.5">
               {course.status === 'published' && (
                 <a href={`/free-courses/${course.slug}`} target="_blank" rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: '#2563eb' }}>
+                  className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: '#60a5fa' }}>
                   View live <ExternalLink size={11} />
                 </a>
               )}

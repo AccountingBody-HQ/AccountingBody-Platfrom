@@ -7,7 +7,7 @@ import type { PlannedItem, PlannedLessonFacts } from '@/lib/course-planned'
 import { plannedDay, plannedLessonHtml, sourceNumber } from '@/lib/course-planned-html'
 import { PLANNED_WORDING as W } from '@/lib/course-planned-wording'
 
-const MARK = "[&>h2:first-child]:mt-0 [&_.lesson-mark]:ml-0.5 [&_.lesson-mark]:text-[0.7em] [&_.lesson-mark]:leading-none [&_.lesson-mark+.lesson-mark]:before:content-[',_'] [&_details]:my-4 [&_details]:rounded-xl [&_details]:border [&_details]:border-slate-200 [&_details]:p-4 [&_summary]:cursor-pointer [&_summary]:font-semibold [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
+const MARK = "[&>h2:first-child]:mt-0 [&_.lesson-mark]:ml-0.5 [&_.lesson-mark]:text-[0.7em] [&_.lesson-mark]:leading-none [&_.lesson-mark+.lesson-mark]:before:content-[',_'] [&_details]:my-4 [&_details]:rounded-xl [&_details]:border [&_details]:border-slate-200 [&_details]:p-4 [&_summary]:cursor-pointer [&_summary]:font-semibold"
 
 export function PlannedLessonBody({ content, facts }: { content: string; facts: PlannedLessonFacts }) {
   const day = plannedDay(facts.validAsAt)

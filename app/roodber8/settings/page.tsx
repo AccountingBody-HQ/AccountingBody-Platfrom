@@ -101,11 +101,11 @@ export default async function SettingsPage() {
       {/* Environment Variables */}
       <div style={{ backgroundColor: "#0d1424", border: "1px solid #1a2238", borderRadius: "12px", overflow: "hidden" }}>
         <div style={{ padding: "20px 24px", borderBottom: "1px solid #1a2238", display: "flex", alignItems: "center", gap: "12px" }}>
-          <Server size={18} style={{ color: "#2563eb" }} />
+          <Server size={18} style={{ color: "#60a5fa" }} />
           <h2 style={{ fontSize: "16px", fontWeight: "600", color: "#ffffff", margin: 0 }}>Environment Variables</h2>
         </div>
         <div style={{ overflowX: "auto" }}>
-          <div className="overflow-x-auto"><table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Environment"><table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>
                 <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "12px", fontWeight: "600", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid #1a2238" }}>Variable</th>
@@ -122,7 +122,7 @@ export default async function SettingsPage() {
                     <td style={{ padding: "14px 16px", borderBottom: "1px solid #1a2238" }}>
                       <span style={{
                         backgroundColor: isSet ? "#10b98120" : env.required ? "#ef444420" : "#f59e0b20",
-                        color: isSet ? "#10b981" : env.required ? "#ef4444" : "#f59e0b",
+                        color: isSet ? "#10b981" : env.required ? "#f87171" : "#f59e0b",
                         padding: "2px 8px",
                         borderRadius: "4px",
                         fontSize: "12px",

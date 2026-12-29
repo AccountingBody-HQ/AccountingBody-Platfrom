@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 const DIFF_STYLE: Record<string, { bg: string; color: string; border: string }> = {
   beginner:     { bg: 'rgba(16,185,129,0.08)',  color: '#10b981', border: 'rgba(16,185,129,0.2)'  },
   intermediate: { bg: 'rgba(245,158,11,0.08)',  color: '#f59e0b', border: 'rgba(245,158,11,0.2)'  },
-  advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#ef4444', border: 'rgba(239,68,68,0.2)'   },
+  advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#f87171', border: 'rgba(239,68,68,0.2)'   },
 }
 
 const TYPE_LABEL: Record<string, string> = {
@@ -195,9 +195,9 @@ export default async function QuestionsLibraryPage({
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
         {[
           { label: 'Question Sets',   value: total,         color: '#C9982A', bg: 'rgba(212,160,23,0.08)',  border: 'rgba(212,160,23,0.2)',  icon: BookOpen   },
-          { label: 'Total Questions', value: totalQs,       color: '#3b82f6', bg: 'rgba(59,130,246,0.08)',  border: 'rgba(59,130,246,0.2)',  icon: CheckCircle2 },
+          { label: 'Total Questions', value: totalQs,       color: '#60a5fa', bg: 'rgba(59,130,246,0.08)',  border: 'rgba(59,130,246,0.2)',  icon: CheckCircle2 },
           { label: 'MCQ Sets',        value: mcqCount ?? 0,      color: '#10b981', bg: 'rgba(16,185,129,0.08)',  border: 'rgba(16,185,129,0.2)',  icon: FileText   },
-          { label: 'Scenario Sets',   value: scenarioCount ?? 0, color: '#8b5cf6', bg: 'rgba(139,92,246,0.08)',  border: 'rgba(139,92,246,0.2)',  icon: Layers     },
+          { label: 'Scenario Sets',   value: scenarioCount ?? 0, color: '#a78bfa', bg: 'rgba(139,92,246,0.08)',  border: 'rgba(139,92,246,0.2)',  icon: Layers     },
           { label: 'Writing Sets',    value: writingCount ?? 0,  color: '#ec4899', bg: 'rgba(236,72,153,0.08)',  border: 'rgba(236,72,153,0.2)',  icon: PenLine    },
         ].map(s => (
           <div key={s.label} className="rounded-2xl border p-5"
@@ -310,7 +310,7 @@ export default async function QuestionsLibraryPage({
                   </div>
                   <div className="flex items-center gap-3 flex-wrap sm:shrink-0">
                     <span className="text-xs font-semibold px-2.5 py-1 rounded-lg"
-                      style={{ background: 'rgba(139,92,246,0.1)', color: '#8b5cf6', border: '1px solid rgba(139,92,246,0.2)' }}>
+                      style={{ background: 'rgba(139,92,246,0.1)', color: '#a78bfa', border: '1px solid rgba(139,92,246,0.2)' }}>
                       {qtype}
                     </span>
                     {post.difficulty && (
@@ -330,7 +330,7 @@ export default async function QuestionsLibraryPage({
                     </Link>
                     {slug && (
                       <a href={`/practice-questions/${slug}`} target="_blank" rel="noopener noreferrer"
-                        className="text-xs font-medium flex items-center gap-1" style={{ color: '#2563eb' }}>
+                        className="text-xs font-medium flex items-center gap-1" style={{ color: '#60a5fa' }}>
                         View <ExternalLink size={10} />
                       </a>
                     )}

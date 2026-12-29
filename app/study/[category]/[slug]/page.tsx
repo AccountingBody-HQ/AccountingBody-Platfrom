@@ -187,7 +187,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
       {/* ── Body ──────────────────────────────────────────────────────────── */}
       <section className="section bg-white">
         <div className="container-site">
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-12 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-12 items-start">
 
             {/* Main content */}
             <div>
