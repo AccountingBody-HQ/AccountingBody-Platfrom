@@ -1,3 +1,4 @@
+import { HELP_FIELDS, UNREADABLE_BODY_TEXT, cleanFields, postedBody } from '@/lib/form-body'
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { getServerSupabase } from '@/lib/supabase-server'
@@ -18,7 +19,8 @@ export async function POST(req: NextRequest) {
   const supabase = getServerSupabase('publicWrite')
 
   try {
-    const body = await req.json()
+    const body = await postedBody(req)
+    if (!body) return NextResponse.json({ error: UNREADABLE_BODY_TEXT }, { status: 400 })
 
     // The site is the one the request came through (the brand header),
     // never a value the browser sends.
@@ -27,7 +29,6 @@ export async function POST(req: NextRequest) {
       ? { name: 'EthioTax', domain: 'ethiotax.com', email: 'info@accountingbody.com', color: '#1A4731' }
       : { name: 'Accounting Body', domain: 'accountingbody.com', email: 'info@accountingbody.com', color: '#0C1A3D' }
 
-    const { name, email, phone, service_type, message, _h } = body
     // The EthioTax request forms also ask for a country and a preferred language (VP-2).
     // Only a plain country name and one of the form's own languages are kept.
     const country = cleanCountry(body.country)
@@ -43,7 +44,11 @@ export async function POST(req: NextRequest) {
     }
 
     // Honeypot
-    if (_h) return NextResponse.json({ success: true })
+    if (body._h) return NextResponse.json({ success: true })
+
+    const read = cleanFields(body, HELP_FIELDS)
+    if (!read.ok) return NextResponse.json({ error: read.error }, { status: 400 })
+    const { name, email, phone, service_type, message } = read.body
 
     // Spam filters
     const BLOCKED_DOMAINS = ['hardfer.com', 'mailinator.com', 'guerrillamail.com', 'trashmail.com', 'tempmail.com', 'yopmail.com', 'sharklasers.com', 'dispostable.com', 'maildrop.cc']

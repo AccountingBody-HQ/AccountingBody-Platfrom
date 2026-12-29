@@ -6,7 +6,7 @@ import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import { notFound } from 'next/navigation'
-import { getProvider, type JobProvider, type ProviderRun } from '@/lib/providers'
+import { findProvider, type JobProvider, type ProviderRun } from '@/lib/providers'
 import { ADMIN_COLORS, HEALTH_COLORS, DATA_QUALITY_COLORS, RUN_STATUS_COLORS } from '@/lib/admin-theme'
 import RunNowButton from './RunNowButton'
 import TestConnectionButton from './TestConnectionButton'
@@ -261,7 +261,7 @@ async function getProviderDetail(slug: string): Promise<{
   note: string | null
 } | null> {
   noStore()
-  const provider = await getProvider(slug)
+  const provider = await findProvider(slug) // throws when it could not be read: only a provider that is not there is "not found"
   if (!provider) return null
 
   const supabase = getServerSupabase('admin')

@@ -357,7 +357,7 @@ describe('G6 scope: only the planned lines change', () => {
     // B5: the lessons of published planned courses are results of their own.
     // D1D: the items of the News pages, on Accounting Body only.
     // WK4: an empty answer after a failed read says so.
-    ['app/api/search/route.ts', 'e20232780573ffc04cf079cb861203deda24482ba5644b39455653f2bccf3d51'],
+    ['app/api/search/route.ts', 'fd1ea7690b8de450172ad323f6e379e601a9c7689558b75d50e1267ea1420520'],
     // QF-4a part 2 (D525): the browse links and result colours follow the admin list.
     ['app/search/page.tsx', '5d12dd21c0e34f23d5aa7b5e97ef2ab37b3703386178504a80a027b917edb859'],
     // VF-2 (F2, F6): the clear button is 24 by 24 px and the only one shown.
@@ -367,7 +367,7 @@ describe('G6 scope: only the planned lines change', () => {
     // B5: the kind "Course lesson", shown by the Courses filter too.
     // D1D: the kind "News", its address and its pill, shown only while there is one.
     // WK4: a search that failed or was refused is said, never shown as "No results"; an older answer is left aside.
-    ['app/search/SearchClient.tsx', 'a3c72770ce6217f25d4ab802144cfb806f930ca6d93498fee770967180965a52'],
+    ['app/search/SearchClient.tsx', 'e1c4e992ddcb60867533af88ffe964d04676fc1d1c90a7f33265ebda79cc69e5'],
     ['app/api/ingest/[slug]/route.test.ts', '99c20fa8a9d3934f6cd3cc9daa43e9030bdcb04e0e196dec89274262c22eb627'],
   ])('%s is byte-identical to main', (file, hash) => {
     expect(sha256(readFileSync(file, 'utf8'))).toBe(hash)

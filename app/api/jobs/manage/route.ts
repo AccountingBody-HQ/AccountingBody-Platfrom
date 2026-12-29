@@ -4,6 +4,7 @@ import { getJobByManageToken, closeJobByManageToken, type Job, type JobStatus } 
 import { reportServerError } from '@/lib/report-error'
 import { brandName, compactBrandName, isEthioTaxJobPlatform } from '@/lib/brand'
 import { errorCode } from '@/lib/recycle-bin'
+import { notJson } from '@/lib/form-body'
 import { escapeHtml } from '@/lib/html-escape'
 import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
 
@@ -64,7 +65,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 // same trust model as /api/recruitment/update-employer.
 export async function POST(req: NextRequest) {
   try {
-    const body: unknown = await req.json()
+    const body: unknown = await req.json().catch(notJson)
     if (!isRecord(body) || typeof body.token !== 'string' || !body.token.trim()) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 400 })
     }

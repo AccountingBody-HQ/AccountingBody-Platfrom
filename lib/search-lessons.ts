@@ -46,13 +46,14 @@ async function lessonsFor(words: readonly string[], platform: 'ab' | 'et'): Prom
   }).slice(0, LESSONS_MOST)
 }
 
-/** `words`: already made safe for a pattern by the search. */
-export async function findLessons(words: readonly string[], platform: 'ab' | 'et'): Promise<PlacedLesson[]> {
+/** `words`: already made safe for a pattern by the search. `onFail`: called when the lessons could not be read, or not in time. */
+export async function findLessons(words: readonly string[], platform: 'ab' | 'et', onFail: () => void = () => {}): Promise<PlacedLesson[]> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<null>(done => { timer = setTimeout(() => done(null), LESSONS_WAIT_MS) })
   const found = lessonsFor(words, platform).catch(error => {
     console.error('[search] lesson lookup failed:', errorCode(error))
     reportServerError('search lesson lookup failed', error, { area: 'public' })
+    onFail()
     return [] as PlacedLesson[]
   })
   const first = await Promise.race([found, late])
@@ -60,5 +61,6 @@ export async function findLessons(words: readonly string[], platform: 'ab' | 'et
   if (first !== null) return first
   console.error('[search] lessons timed out')
   reportServerError('search lessons timed out', new Error('lessons not found in time'), { area: 'public' })
+  onFail()
   return []
 }

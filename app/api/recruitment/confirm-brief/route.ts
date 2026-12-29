@@ -58,6 +58,14 @@ export async function GET(req: NextRequest) {
   }
 }
 
+// What another press, a moment earlier, made of this brief: the person is told what is true now, not what was pressed.
+async function becameOf(id: string): Promise<"confirmed" | "cancelled" | "error"> {
+  const now = checkRead(await getServerSupabase("publicWrite").from("employer_briefs").select("id, status").eq("id", id).maybeSingle(), "confirm brief lookup after another press", { noRowsIsEmpty: true })
+  if (!now.ok) return "error"
+  if (!now.data) return "cancelled"
+  return now.data.status === "pending_confirmation" ? "error" : "confirmed"
+}
+
 // The button of that page.
 export async function POST(req: NextRequest) {
   try {
@@ -82,11 +90,12 @@ export async function POST(req: NextRequest) {
     const footer = "<div style=\"background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;\"><p style=\"color:#64748b;font-size:12px;margin:0;\">" + platformName + " - Expert accounting and finance recruitment. <a href=\"" + baseUrl + "\" style=\"color:#64748b;\">" + baseDomain + "</a></p></div>"
 
     if (action === "cancel") {
-      const { error: cancelError } = await supabase.from("employer_briefs").delete().eq("id", data.id).eq("status", "pending_confirmation")
+      const { data: removed, error: cancelError } = await supabase.from("employer_briefs").delete().eq("id", data.id).eq("status", "pending_confirmation").select("id")
       if (cancelError) {
         console.error("confirm brief: cancel failed", cancelError.code || "no-code")
         return go(baseUrl + "/jobs/hire-talent?brief=error")
       }
+      if (!Array.isArray(removed) || removed.length !== 1) return go(baseUrl + "/jobs/hire-talent?brief=" + (await becameOf(data.id)))
       return go(baseUrl + "/jobs/hire-talent?brief=cancelled")
     }
 
@@ -113,8 +122,8 @@ export async function POST(req: NextRequest) {
         console.error("confirm brief: confirm failed", confirmError.code || "no-code")
         return go(baseUrl + "/jobs/hire-talent?brief=error")
       }
-      // Another press of the button confirmed it a moment ago: that one sends the two emails.
-      if (!Array.isArray(changed) || changed.length !== 1) return go(baseUrl + "/jobs/hire-talent?brief=confirmed")
+      // Another press was quicker: one of "confirm" sends the two emails itself, one of "cancel" took the brief away.
+      if (!Array.isArray(changed) || changed.length !== 1) return go(baseUrl + "/jobs/hire-talent?brief=" + (await becameOf(data.id)))
 
       // The brief is confirmed, so the two emails below only acknowledge it;
       // a failed send is logged and the visitor still sees success.

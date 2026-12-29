@@ -8,24 +8,30 @@ import { verifyHumanCheck } from "@/lib/turnstile-verify"
 import { escapeHtml } from "@/lib/html-escape"
 import { reportServerError } from "@/lib/report-error"
 import { goldOn } from '@/lib/email-colours'
+import { BRIEF_FIELDS, UNREADABLE_BODY_TEXT, cleanFields, postedBody } from "@/lib/form-body"
 
 export async function POST(req: NextRequest) {
   try {
     const supabase = getServerSupabase("publicWrite")
     const resend = new Resend(process.env.RESEND_API_KEY)
-    const body = await req.json()
+    const posted = await postedBody(req)
+    if (!posted) return NextResponse.json({ error: UNREADABLE_BODY_TEXT }, { status: 400 })
 
     // Person check (Cloudflare Turnstile), verified on the server first.
     // Nothing is saved or sent unless it passed. The site is the one the
     // request came through, as for the widget's site key.
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for") ?? ""
     const onSecondSite = req.headers.get("x-et-platform") === "ethiotax"
-    const humanCheck = await verifyHumanCheck(body["cf-turnstile-response"], ip, onSecondSite, "hiring brief")
+    const humanCheck = await verifyHumanCheck(posted["cf-turnstile-response"], ip, onSecondSite, "hiring brief")
     if (!humanCheck.ok) {
       return NextResponse.json({ error: HUMAN_CHECK_FAILED_TEXT }, { status: 400 })
     }
 
-    if (body._h) return NextResponse.json({ error: "Invalid submission" }, { status: 400 })
+    if (posted._h) return NextResponse.json({ error: "Invalid submission" }, { status: 400 })
+
+    const read = cleanFields(posted, BRIEF_FIELDS)
+    if (!read.ok) return NextResponse.json({ error: read.error }, { status: 400 })
+    const body = read.body
 
     const required = ["company_name", "contact_name", "contact_email", "role_title", "contract_type", "location", "role_description"]
     for (const field of required) {
@@ -34,8 +40,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const platform = body.platform ?? "ab"
-    const isET = platform === "et"
+    // The site is the one the request came through, never a value the browser sends.
+    const isET = onSecondSite
+    const platform = isET ? "et" : "ab"
     const platformName = isET ? "EthioTax" : "Accounting Body"
     const brandColor = isET ? "#1A4731" : "#0C1A3D"
     const baseUrl = isET ? "https://ethiotax.com" : "https://accountingbody.com"

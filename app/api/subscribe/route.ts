@@ -1,3 +1,5 @@
+import { UNREADABLE_BODY_TEXT, postedBody } from "@/lib/form-body"
+import { isEmailShape } from "@/lib/email-shape"
 import { NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
 import { getServerSupabase } from "@/lib/supabase-server"
@@ -13,8 +15,10 @@ import { reportServerError } from "@/lib/report-error"
 export async function POST(req: NextRequest) {
   const resend = new Resend(process.env.RESEND_API_KEY)
   try {
-    const body = await req.json()
-    const { email, _h } = body
+    const body = await postedBody(req)
+    if (!body) return NextResponse.json({ error: UNREADABLE_BODY_TEXT }, { status: 400 })
+    const { _h } = body
+    const email = typeof body.email === "string" ? body.email.trim() : ""
     const turnstileToken = typeof body["cf-turnstile-response"] === "string" ? body["cf-turnstile-response"] : ""
     const isET = req.headers.get("x-et-platform") === "ethiotax"
 
@@ -39,10 +43,10 @@ export async function POST(req: NextRequest) {
       "tmomail.net", "tmomail.com", "txt.att.net", "mms.att.net",
       "vtext.com", "messaging.sprintpcs.com", "email.uscc.net", "vmobl.com",
     ]
-    const emailDomain = email?.split("@")[1]?.toLowerCase() ?? ""
+    const emailDomain = email.split("@")[1]?.toLowerCase() ?? ""
     if (BLOCKED.includes(emailDomain)) return NextResponse.json({ error: EMAIL_NOT_ACCEPTED_TEXT }, { status: 400 })
 
-    if (!email || !email.includes("@")) return NextResponse.json({ error: "Invalid email." }, { status: 400 })
+    if (!isEmailShape(email)) return NextResponse.json({ error: "Invalid email." }, { status: 400 })
 
     // The shared double opt-in (lib/newsletter-signup.ts): an already
     // subscribed row is never downgraded, a confirmation sent within the hour

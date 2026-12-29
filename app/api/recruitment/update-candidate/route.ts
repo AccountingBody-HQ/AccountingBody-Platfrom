@@ -11,20 +11,26 @@ import { verifyHumanCheck } from "@/lib/turnstile-verify"
 import { reportServerError } from "@/lib/report-error"
 import { getAdminPath } from "@/lib/middleware-logic"
 import { goldOn } from '@/lib/email-colours'
+import { CANDIDATE_FIELDS, UNREADABLE_BODY_TEXT, cleanFields, postedBody } from "@/lib/form-body"
 
 export async function POST(req: NextRequest) {
   try {
     const supabase = getServerSupabase("publicWrite")
     const resend = new Resend(process.env.RESEND_API_KEY)
-    const body = await req.json()
-    const { token } = body
+    const posted = await postedBody(req)
+    if (!posted) return NextResponse.json({ error: UNREADABLE_BODY_TEXT }, { status: 400 })
+    const { token } = posted
 
-    if (!token) return NextResponse.json({ error: "Missing token" }, { status: 400 })
+    if (typeof token !== "string" || !token) return NextResponse.json({ error: "Missing token" }, { status: 400 })
 
     // Person check (Cloudflare Turnstile), verified on the server before anything is read or saved.
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for") ?? ""
-    const humanCheck = await verifyHumanCheck(body["cf-turnstile-response"] ?? "", ip, isEthioTaxHeader(req.headers), "candidate profile update")
+    const humanCheck = await verifyHumanCheck(posted["cf-turnstile-response"] ?? "", ip, isEthioTaxHeader(req.headers), "candidate profile update")
     if (!humanCheck.ok) return NextResponse.json({ error: HUMAN_CHECK_FAILED_TEXT }, { status: 400 })
+
+    const read = cleanFields(posted, CANDIDATE_FIELDS)
+    if (!read.ok) return NextResponse.json({ error: read.error }, { status: 400 })
+    const body = read.body
 
     // Also reads the editable details, so the changes can be listed from the
     // saved values before they are overwritten.

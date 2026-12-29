@@ -2,6 +2,7 @@
 // employer posting). The same fields and rules as the Post a Job form; the
 // caller decides what happens next. Never throws.
 import { employerCountry, employerSalary } from '@/lib/employer-job-details'
+import { EMPLOYER_JOB_FIELDS, cleanFields } from '@/lib/form-body'
 import type { ApplyMethod, EmploymentType, JobInsert, SeniorityLevel } from '@/lib/jobs'
 
 const REQUIRED_FIELDS = [
@@ -23,8 +24,11 @@ const list = (v: unknown): string[] | undefined =>
 
 export type EmployerJobResult = { ok: true; job: JobInsert } | { ok: false; error: string }
 
-export function readEmployerJob(body: unknown, isEthioTax: boolean): EmployerJobResult {
-  if (!isRecord(body)) return { ok: false, error: 'Invalid request body' }
+export function readEmployerJob(sent: unknown, isEthioTax: boolean): EmployerJobResult {
+  if (!isRecord(sent)) return { ok: false, error: 'Invalid request body' }
+  const read = cleanFields(sent, EMPLOYER_JOB_FIELDS)
+  if (!read.ok) return read
+  const body: Record<string, unknown> = read.body
 
   for (const field of REQUIRED_FIELDS) {
     const value = body[field]
