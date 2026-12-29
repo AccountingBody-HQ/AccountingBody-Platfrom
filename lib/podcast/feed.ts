@@ -1,13 +1,14 @@
 // The podcast's feed (release C4): what Spotify, YouTube and every podcast app read. RSS 2.0 with the additions of Apple
 // (itunes) and of the open podcast standard (podcast). Pure: an episode list in, one text out.
 import { ownerUrl } from '@/lib/canonical'
-import { PODCAST_FEED, PODCAST_HUB, clockOf, episodePath, paragraphsOf } from './episode'
+import { COVER_FILE, FEED_URL, MEDIA_URL, PODCAST_HUB, clockOf, episodePath, paragraphsOf } from './episode'
 import type { Episode } from './public'
 import { PODCAST_WORDING as W } from './wording'
 
-export const COVER = '/podcast-cover.jpg'
+/** Beside the feed in the store; its original is public/podcast-cover.jpg. */
+export const COVER = `${MEDIA_URL}/${COVER_FILE}`
 /** The address of the show in the open podcast standard: made once from the feed's address (UUID v5), never changed. */
-export const SHOW_ID = '38a5a60e-78a3-57cf-9fa0-13ec6f8f47df'
+export const SHOW_ID = 'dbbb6482-b927-5e10-9fa5-240e37f54a4f'
 const url = (path: string) => ownerUrl('accountingbody', path)
 /** Signs that XML keeps for itself, and those it cannot hold at all. */
 const xml = (s: string): string => s.replace(new RegExp('[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\uFFFE\\uFFFF]', 'g'), '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -28,7 +29,6 @@ export function feedOf(episodes: readonly Episode[]): string {
       <itunes:duration>${clockOf(e.seconds)}</itunes:duration>
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:explicit>false</itunes:explicit>
-      <podcast:transcript url="${url(episodePath(e.slug))}" type="text/html" language="en-GB"/>
     </item>`).join('')
   // The day of the newest change: a feed that did not change says so.
   const last = episodes.reduce((a, e) => Math.max(a, Date.parse(e.publishedAt), Date.parse(e.changedAt) || 0), 0)
@@ -37,15 +37,15 @@ export function feedOf(episodes: readonly Episode[]): string {
   <channel>
     <title>${xml(W.show)}</title>
     <link>${url(PODCAST_HUB)}</link>
-    <atom:link href="${url(PODCAST_FEED)}" rel="self" type="application/rss+xml"/>
+    <atom:link href="${FEED_URL}" rel="self" type="application/rss+xml"/>
     <description>${xml(W.intro)}</description>
     <language>en-GB</language>
     <copyright>${xml(`© ${new Date(last || Date.now()).getUTCFullYear()} Accounting Body Ltd`)}</copyright>
     ${last ? `<lastBuildDate>${new Date(last).toUTCString()}</lastBuildDate>` : ''}
-    <image><url>${url(COVER)}</url><title>${xml(W.show)}</title><link>${url(PODCAST_HUB)}</link></image>
+    <image><url>${COVER}</url><title>${xml(W.show)}</title><link>${url(PODCAST_HUB)}</link></image>
     <itunes:author>Accounting Body</itunes:author>
     <itunes:owner><itunes:name>Accounting Body</itunes:name><itunes:email>info@accountingbody.com</itunes:email></itunes:owner>
-    <itunes:image href="${url(COVER)}"/>
+    <itunes:image href="${COVER}"/>
     <itunes:category text="Education"><itunes:category text="Courses"/></itunes:category>
     <itunes:category text="Business"><itunes:category text="Careers"/></itunes:category>
     <itunes:explicit>false</itunes:explicit>

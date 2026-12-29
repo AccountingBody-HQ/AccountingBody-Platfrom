@@ -23,6 +23,7 @@ export function CorrectSaid({ saved, id }: { saved: Saved; id?: string }) {
       <div className="rounded-2xl p-3 text-xs" style={C.success}>
         <p className="text-inherit text-xs flex items-start gap-2"><CheckCircle2 size={14} className="shrink-0" aria-hidden="true" /><span>{saved.whole ? W.correctSavedSummary : W.correctSaved}</span></p>
         {saved.items.length > 0 && <p className="text-inherit text-xs mt-2 break-words">{W.correctItems(saved.items.map(t => `“${t}”`).join(', '), saved.items.length === 1)}</p>}
+        {saved.unread && <p className="text-inherit text-xs mt-2">{W.correctItemsUnread}</p>}
         {saved.later && <p className="text-inherit text-xs mt-2">{W.correctLater}</p>}
         {saved.warnings.length > 0 && <><p className="text-inherit text-xs font-bold mt-2">{W.correctNotes}</p><ul className="list-disc pl-5">{saved.warnings.map((w, i) => <li key={i} className="break-words">{w}</li>)}</ul></>}
       </div>

@@ -38,7 +38,7 @@ type SubjectState = 'missing' | 'uncited' | 'unchecked' | 'old' | 'fresh' | 'mad
 interface StateRow { kind: string; key: string; state: SubjectState; stamp: string; check: string }
 interface KeptCheck { id: string; kind: CheckKind; key: string; model: string; at: string; result: Row }
 interface Job { id: string; state: string; making: CheckMaking; marker: string; cost: number }
-interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; plan: DesignItem[]; state: StateRow[]; whole: string; written: WrittenLesson[]; checks: KeptCheck[] }
+interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; plan: DesignItem[]; state: StateRow[]; whole: string; written: WrittenLesson[]; /** P1Z: what search results show of each written lesson. */ short: { title: string; summary: string }[]; checks: KeptCheck[] }
 
 const store = makingStore('course checks', { lost: W.makingLost, pasteLost: W.pasteLost, gone: W.makingGone, busy: W.stepBusy, over: W.makingOver })
 
@@ -84,11 +84,11 @@ async function readCourse(courseId: string): Promise<Course> {
   const lessonRows = (await rows(supabase.from('course_lessons').select('id, lesson_key').eq('course_id', courseId).limit(200), 'lesson rows')).filter(l => typeof l.lesson_key === 'string')
   const links = lessonRows.length ? await rows(supabase.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessonRows.map(l => l.id)), 'links') : []
   const items = links.map(l => l.article_id)
-  const texts = items.length ? await rows(supabase.from('articles').select('id, title, content_blocks').in('id', items), 'lesson items') : []
+  const texts = items.length ? await rows(supabase.from('articles').select('id, title, content_blocks, ai_summary').in('id', items), 'lesson items') : []
   const uses = items.length ? await rows(supabase.from('content_source_uses').select('source_id, article_id, used_for').in('article_id', items).limit(1000), 'cited sources') : []
   const sourceIds = Array.from(new Set(uses.map(u => u.source_id)))
   const sources = sourceIds.length ? await rows(supabase.from('content_sources').select('id, title, publisher, read_on, passage').in('id', sourceIds), 'sources') : []
-  const written: WrittenLesson[] = []
+  const written: WrittenLesson[] = [], short: Course['short'] = []
   for (const l of design.lessons) {
     const row = lessonRows.find(r => r.lesson_key === l.key)
     const item = row ? texts.find(t => t.id === links.find(x => x.lesson_id === row.id)?.article_id) : undefined
@@ -98,10 +98,11 @@ async function readCourse(courseId: string): Promise<Course> {
       return s ? [{ id: str(u.used_for), title: str(s.title), publisher: str(s.publisher), readOn: str(s.read_on), passage: str(s.passage) }] : []
     }).sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))
     written.push({ key: l.key, title: str(item.title).trim() || l.title, sections: checkedSections(isRecord(item.content_blocks) ? item.content_blocks.sections : null), sources: cited })
+    short.push({ title: l.title, summary: str(item.ai_summary) })
   }
   const kept = await rows(supabase.from('course_checks').select('id, kind, subject_key, model, checked_at, result').eq('course_id', courseId).limit(200), 'kept checks')
   const checks: KeptCheck[] = kept.filter(k => isSubject(k.kind, k.subject_key)).map(k => ({ id: str(k.id), kind: k.kind as CheckKind, key: str(k.subject_key), model: str(k.model), at: str(k.checked_at), result: isRecord(k.result) ? k.result : {} }))
-  return { planned, design, plan, state, whole, written, checks }
+  return { planned, design, plan, state, whole, written, short, checks }
 }
 
 /** The kept assessment items of the approved design with their questions, for the review. */
@@ -329,7 +330,9 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
         costMissing: jobs.map(j => readCheckMaking(j.steps)).some(m => m !== null && m.version === c.design.version && (m.unpaid ?? 0) > 0),
         stale: running !== null && !current,
         staleCost: running !== null && !current ? formatUsd(running.cost / 1000000) : '',
-        ready: isReady(c), state: c.whole, summary: summaryOf(c), signoff: await signoffOf(courseId, c.whole),
+        ready: isReady(c), state: c.whole, summary: summaryOf(c),
+        // P1Z: the sign-off stands on the short summaries too (migration 0076): the person who signs reads them first.
+        short: c.short, signoff: await signoffOf(courseId, c.whole),
         live: { on: isLive(c), address: `/free-courses/${str(c.planned.course.slug)}` },
       })
     }

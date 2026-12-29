@@ -354,7 +354,7 @@ describe('a delete the database never answered (CS8)', () => {
   const presses: [string, () => Promise<{ status: number; body: Row }>][] = [['a chapter', () => edit({ action: 'delete_chapter', chapterId: CH1 })], ['a lesson', () => edit({ action: 'delete_lesson', lessonId: L1 })], ['a note', () => edit({ action: 'remove_article', lessonId: L1, articleId: N1 })], ['the course', all]]
   it.each(presses)('%s: is told as unsure and the visitors\' copy is read anew; one it refused is told as refused', async (_what, press) => {
     code = ''; fail = (c) => c.method === 'DELETE'
-    expect(await press()).toEqual({ status: 504, body: { error: 'The database did not answer, so it is not known whether this was deleted.', unsure: true } }); expect(tags.list).toEqual(['courses'])
+    expect(await press()).toEqual({ status: 504, body: { error: 'The database did not answer, so it is not known whether this was deleted. Open the list again and look before you delete it again.', unsure: true } }); expect(tags.list).toEqual(['courses'])
     code = 'XX000'; tags.list = []
     expect(await press()).toEqual({ status: 500, body: { error: 'Delete failed. Nothing was deleted.' } }); expect(tags.list).toEqual([])
   })

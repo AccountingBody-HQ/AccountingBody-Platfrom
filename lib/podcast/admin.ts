@@ -3,6 +3,8 @@
 // address gives it, and only then writes the record that the site and the feed show. Its texts can be changed; its address and
 // its sound cannot. Taking it off hides the record first and then deletes the sound file.
 import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
 import { soundOfMaker } from '@/lib/content-studio/video-line'
@@ -12,8 +14,9 @@ import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { SOUND_MOST_MB, noteSlugOf, notesOf, slugOf, titleOf, transcriptOf } from './episode'
 import { secondsOfMp3 } from './mp3'
-import { PODCAST_CACHE_TAG } from './public'
-import { deleteSound, putSound, soundAddress, standsPublic, storeOn } from './store'
+import { feedOf } from './feed'
+import { PODCAST_CACHE_TAG, fetchEpisodes, fetchEver } from './public'
+import { deleteSound, feedNow, putCover, putFeed, putSound, soundAddress, standsPublic, storeOn } from './store'
 import { DESK_WORDING as W } from './wording'
 
 type Row = Record<string, unknown>
@@ -25,6 +28,7 @@ const MAX_BODY = 260_000
 const db = () => getServerSupabase('admin')
 const COLUMNS = 'id, state, title, slug, notes, transcript, seconds, file_key, published_at, made_from, made_from_stamp'
 
+export type FeedState = 'right' | 'old' | 'unread'
 export interface DeskEpisode { id: string; off: boolean; title: string; slug: string; notes: string; transcript: string; seconds: number; on: string; outOfDate: boolean }
 
 function refresh(): void {
@@ -32,6 +36,22 @@ function refresh(): void {
     console.error('podcast cache refresh failed')
     reportServerError('admin podcast cache refresh failed', error, { area: 'admin' })
   }
+}
+/** The feed that apps read, written from what stands now. false when the list or the store did not answer: the desk then shows it as old. */
+async function writeFeed(): Promise<boolean> {
+  try { return await putFeed(feedOf(await fetchEpisodes())) } catch (error) {
+    reportServerError('admin podcast feed not written', error, { area: 'admin' })
+    return false
+  }
+}
+/** What visitors and apps see, made anew: after every write, also one that was never answered. */
+async function renew(): Promise<void> { refresh(); await writeFeed() }
+/** Whether the feed at its public address holds what stands here. */
+async function feedState(): Promise<FeedState> {
+  const list = await fetchEpisodes()
+  if (list.length === 0 && !(await fetchEver())) return 'right'
+  const now = await feedNow()
+  return now === null ? 'unread' : now === feedOf(list) ? 'right' : 'old'
 }
 function saved(error: unknown, what: string): void {
   if (!error) return
@@ -81,6 +101,8 @@ async function publish(body: Row): Promise<NextResponse> {
   if (!sound) throw new Refusal(409, W.noFile)
   const seconds = secondsOfMp3(sound)
   if (seconds === null || seconds > 14_400) throw new Refusal(422, W.notSound)
+  // The feed names its cover in our store: it stands there before the first episode does.
+  if (!(await putCover(new Uint8Array(await readFile(join(process.cwd(), 'public/podcast-cover.jpg')))))) throw new Refusal(502, W.notStored)
   // A name that nobody can guess before the episode stands, and that no other file ever had.
   const file = `podcast/${slug}-${randomBytes(4).toString('hex')}.mp3`
   if (!(await putSound(file, sound))) throw new Refusal(502, W.notStored)
@@ -90,20 +112,37 @@ async function publish(body: Row): Promise<NextResponse> {
     ...(note?.data ? { made_from: String((note.data as Row).id), made_from_stamp: String((note.data as Row).updated_at) } : {}),
   })
   if (error) {
+    // Without an answer the record may stand: what visitors and the feed see is read anew on every path (P1Z).
+    await renew()
     // Refused by the database: no record names the file, so it goes. Without an answer the record may stand, and a file it names is never taken away.
     if (errorCode(error) !== 'unknown') await deleteSound(file)
     if (errorCode(error) === '23505') throw new Refusal(409, W.sameTitle)
     saved(error, 'publish')
   }
-  refresh()
+  await renew()
   return reply({ slug, title: texts.title }, 201)
 }
 
 async function edit(id: string, body: Row): Promise<NextResponse> {
   const { data, error } = await db().from('media_items').update({ ...textsOf(body), updated_at: new Date().toISOString() }).eq('id', id).eq('kind', 'episode').eq('state', 'published').select('id')
+  await renew()
   saved(error, 'edit')
   if (data?.length !== 1) throw new Refusal(409, W.gone)
-  refresh()
+  return reply({ success: true })
+}
+
+/** P1Z: a person listened again: the episode still says what its study note says now. */
+async function confirm(id: string): Promise<NextResponse> {
+  const read = checkRead(await db().from('media_items').select('made_from').eq('id', id).eq('kind', 'episode').eq('state', 'published').maybeSingle(), 'podcast: episode')
+  if (!read.ok) throw new Refusal(500, W.somethingWrong)
+  const from = (read.data as Row | null)?.made_from
+  if (typeof from !== 'string') throw new Refusal(409, W.gone)
+  const note = checkRead(await db().from('articles').select('updated_at').eq('id', from).maybeSingle(), 'podcast: note')
+  if (!note.ok) throw new Refusal(500, W.somethingWrong)
+  if (!note.data) throw new Refusal(409, W.gone)
+  const { data, error } = await db().from('media_items').update({ made_from_stamp: String((note.data as Row).updated_at) }).eq('id', id).eq('state', 'published').select('id')
+  saved(error, 'confirm')
+  if (data?.length !== 1) throw new Refusal(409, W.gone)
   return reply({ success: true })
 }
 
@@ -115,28 +154,29 @@ async function takeOff(id: string): Promise<NextResponse> {
   if (!row || typeof file !== 'string' || (row.state !== 'published' && row.state !== 'withdrawn')) throw new Refusal(409, W.gone)
   if (row.state === 'published') {
     const off = await db().from('media_items').update({ state: 'withdrawn', updated_at: new Date().toISOString() }).eq('id', id).eq('state', 'published').select('id')
+    await renew()
     saved(off.error, 'take off')
-    refresh()
     if (off.data?.length !== 1) throw new Refusal(409, W.gone)
-  }
+  } else await renew() // the answer of the press before may have been lost
   if (!(await deleteSound(file))) return reply({ success: true, left: true })
   const freed = await db().from('media_items').update({ file_key: null, updated_at: new Date().toISOString() }).eq('id', id).eq('state', 'withdrawn').select('id')
   saved(freed.error, 'free the file')
   return reply({ success: true, left: false })
 }
 
-const FIELDS: Readonly<Record<string, readonly string[]>> = { publish: ['action', 'file', 'title', 'notes', 'transcript'], edit: ['action', 'id', 'title', 'notes', 'transcript'], 'take-off': ['action', 'id'] }
+const FIELDS: Readonly<Record<string, readonly string[]>> = { publish: ['action', 'file', 'title', 'notes', 'transcript'], edit: ['action', 'id', 'title', 'notes', 'transcript'], 'take-off': ['action', 'id'], confirm: ['action', 'id'], feed: ['action'] }
 export async function handlePodcast(req: NextRequest): Promise<Response> {
   try {
-    if (req.method === 'GET') return reply({ on: storeOn(), episodes: await list() })
+    if (req.method === 'GET') { const on = storeOn(); return reply({ on, episodes: await list(), feed: on ? await feedState().catch(() => 'unread') : 'right' }) }
     const raw = await req.text()
     let body: unknown = null
     if (raw.length <= MAX_BODY) try { body = JSON.parse(raw) } catch { body = null }
     const wanted = isRecord(body) && typeof body.action === 'string' && Object.hasOwn(FIELDS, body.action) ? FIELDS[body.action] : null
     if (!isRecord(body) || !wanted || Object.keys(body).sort().join() !== [...wanted].sort().join()) throw new Refusal(400, W.somethingWrong)
     if (body.action === 'publish') return await publish(body)
+    if (body.action === 'feed') { if (await writeFeed()) return reply({ success: true }); throw new Refusal(502, W.feedNotWritten) }
     if (typeof body.id !== 'string' || !UUID.test(body.id)) throw new Refusal(400, W.gone)
-    return body.action === 'edit' ? await edit(body.id, body) : await takeOff(body.id)
+    return body.action === 'edit' ? await edit(body.id, body) : body.action === 'confirm' ? await confirm(body.id) : await takeOff(body.id)
   } catch (error) {
     if (error instanceof Refusal) return reply({ error: error.error }, error.status)
     reportServerError('admin podcast request failed', error, { area: 'admin' })

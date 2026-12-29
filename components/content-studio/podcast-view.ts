@@ -1,10 +1,10 @@
 // Pure helpers of the podcast's desk (release C4). Runs in the browser; nothing here asks the server or keeps anything on the device.
 import type { MadeVideo } from '@/lib/content-studio/video-line'
-import type { DeskEpisode } from '@/lib/podcast/admin'
+import type { DeskEpisode, FeedState } from '@/lib/podcast/admin'
 import { clockOf, notesOf, titleOf, transcriptOf } from '@/lib/podcast/episode'
 
 export interface Texts { title: string; notes: string; transcript: string }
-export interface Desk { on: boolean; episodes: DeskEpisode[] }
+export interface Desk { on: boolean; episodes: DeskEpisode[]; /** Whether the feed apps read holds them (P1Z). */ feed: FeedState }
 
 /** The three files of the maker that an episode is published from; null for anything that is no finished episode. */
 export function episodeFiles(video: MadeVideo): { sound: number; pack: number; transcript: number } | null {

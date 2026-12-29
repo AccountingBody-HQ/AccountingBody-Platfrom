@@ -1,8 +1,11 @@
 // The rules of an episode's texts (release C4). Pure: used by the desk in the browser and by the server.
-export const NOTES_AT_MOST = 4000, TRANSCRIPT_LEAST = 200, TRANSCRIPT_MOST = 200_000, TITLE_MOST = 120
+/** Show notes: Apple takes 4,000 bytes of a description, and the feed adds the signs of its paragraphs and links. */
+export const NOTES_AT_MOST = 3000, TRANSCRIPT_LEAST = 200, TRANSCRIPT_MOST = 200_000, TITLE_MOST = 120
 /** The largest sound file: more than an hour at the maker's own setting. */
 export const SOUND_MOST_MB = 60
 export const PODCAST_HUB = '/podcast', PODCAST_FEED = '/podcast/feed.xml'
+/** The store's public address (Cloudflare). The feed and its cover are read THERE (P1Z): programs, as podcast apps are, are turned away at the site's own address by its protection against bots. */
+export const MEDIA_URL = 'https://media.accountingbody.com', FEED_FILE = 'podcast/feed.xml', COVER_FILE = 'podcast/cover.jpg', FEED_URL = `${MEDIA_URL}/${FEED_FILE}`
 export const episodePath = (slug: string): string => `${PODCAST_HUB}/${slug}`
 
 const MARKUP = /[<>]/
@@ -13,7 +16,7 @@ export function titleOf(raw: unknown): string | null {
 }
 export function notesOf(raw: unknown): string | null {
   const notes = lines(raw)
-  return notes.length >= 40 && notes.length <= NOTES_AT_MOST && !MARKUP.test(notes) ? notes : null
+  return notes.length >= 40 && new TextEncoder().encode(notes).length <= NOTES_AT_MOST && !MARKUP.test(notes) ? notes : null
 }
 export function transcriptOf(raw: unknown): string | null {
   const text = lines(raw)

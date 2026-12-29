@@ -7,7 +7,7 @@ import { NOTES_AT_MOST, clockOf, noteSlugOf, notesOf, packOf, paragraphsOf, slug
 import { feedOf, notesHtml } from './feed'
 import { secondsOfMp3 } from './mp3'
 import { episodeFromRow, type Episode } from './public'
-import { deleteSound, putSound, signed, standsPublic, storeOn } from './store'
+import { deleteSound, feedNow, putCover, putFeed, putSound, signed, standsPublic, storeOn } from './store'
 
 const NOTES = 'Two sellers talk about accruals & deferrals.\n\nChapters:\n0:00 The question\n1:20 An example\n\nRead the free study note: https://accountingbody.com/study/financial-accounting/accruals-concept?utm_source=podcast&utm_medium=audio.'
 
@@ -18,6 +18,8 @@ describe('the texts of an episode', () => {
   })
   it('show notes and a transcript keep their lines and refuse markup, too little and too much', () => {
     expect(notesOf(`${NOTES}\r\n \r\n\r\n\r\nEnd. `)).toBe(`${NOTES}\n\nEnd.`)
+    // P1Z: counted as Apple counts, in bytes.
+    expect([notesOf('é'.repeat(NOTES_AT_MOST / 2 + 1)), notesOf('é'.repeat(NOTES_AT_MOST / 2)) === null]).toEqual([null, false])
     expect([notesOf('Short.'), notesOf('x'.repeat(NOTES_AT_MOST + 1)), notesOf(`${NOTES} <script>`), transcriptOf('Host: Hello.'), transcriptOf(`${'word '.repeat(60)}<i>`)]).toEqual([null, null, null, null, null])
     expect(transcriptOf('Host: Hello there. '.repeat(20))).toHaveLength(379)
   })
@@ -82,6 +84,14 @@ print(hmac.new(k,s.encode(),hashlib.sha256).hexdigest())`]).toString().trim()
     for (const [k, v] of [['AB_R2_SECRET', ''], ['AB_R2_KEY_ID', 'short'], ['AB_R2_ACCOUNT', 'x\r\nHost: evil']] as const) { vi.stubEnv(k, v); expect([storeOn(), await putSound('podcast/a.mp3', new Uint8Array(1)), await deleteSound('podcast/a.mp3')]).toEqual([false, false, false]); vi.stubEnv(k, KEYS[k === 'AB_R2_SECRET' ? 'secret' : k === 'AB_R2_KEY_ID' ? 'id' : 'account']) }
     expect(asked).not.toHaveBeenCalled()
   })
+  it('P1Z: the feed and its cover go under their own two names, may change, and are never deleted; our own requests say who asks', async () => {
+    const asked = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response('<rss/>', { status: 200 })); vi.stubGlobal('fetch', asked)
+    expect([await putFeed('<rss/>'), await putCover(new Uint8Array([1])), await deleteSound('podcast/feed.xml'), await putSound('podcast/feed.xml/x.mp3', new Uint8Array(1))]).toEqual([true, true, false, false])
+    expect(asked.mock.calls.map(([u, i]) => [u.split('accountingbody-media/')[1], (i.headers as Record<string, string>)['content-type'], (i.headers as Record<string, string>)['cache-control']])).toEqual([['podcast/feed.xml', 'application/rss+xml; charset=utf-8', 'public, max-age=300'], ['podcast/cover.jpg', 'image/jpeg', 'public, max-age=300']])
+    asked.mockClear(); expect(await feedNow()).toBe('<rss/>'); await standsPublic('podcast/a.mp3', 1); for (const [, i] of asked.mock.calls) expect((i.headers as Record<string, string>)['User-Agent']).toContain('AccountingBody-Podcast')
+    for (const [status, is] of [[404, ''], [403, null]] as const) { vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status }))); expect(await feedNow()).toBe(is) }
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('timeout') })); expect(await feedNow()).toBeNull()
+  })
   it('puts and deletes at the bucket’s own address, and a refusal or no answer is a no', async () => {
     const asked = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(null, { status: 200 })); vi.stubGlobal('fetch', asked)
     expect([await putSound('podcast/a.mp3', new Uint8Array([1])), await deleteSound('podcast/a.mp3')]).toEqual([true, true])
@@ -104,9 +114,9 @@ describe('the feed', () => {
     const read = JSON.parse(execFileSync('python3', ['-I', '-c', `
 import sys,json,xml.etree.ElementTree as E
 r=E.fromstring(sys.stdin.buffer.read()); c=r.find('channel'); I='{http://www.itunes.com/dtds/podcast-1.0.dtd}'; P='{https://podcastindex.org/namespace/1.0}'
-print(json.dumps(dict(title=c.findtext('title'),email=c.find(I+'owner').findtext(I+'email'),image=c.find(I+'image').get('href'),cat=[x.get('text') for x in c.findall(I+'category')],self=c.find('{http://www.w3.org/2005/Atom}link').get('href'),built=c.findtext('lastBuildDate'),explicit=c.findtext(I+'explicit'),items=[dict(title=i.findtext('title'),guid=i.findtext('guid'),date=i.findtext('pubDate'),url=i.find('enclosure').get('url'),length=i.find('enclosure').get('length'),type=i.find('enclosure').get('type'),duration=i.findtext(I+'duration'),text=i.findtext('description'),said=i.find(P+'transcript').get('url')) for i in c.findall('item')])))`], { input: xml }).toString())
-    expect(read).toMatchObject({ title: 'Accounting Body', email: 'info@accountingbody.com', image: 'https://accountingbody.com/podcast-cover.jpg', cat: ['Education', 'Business'], self: 'https://accountingbody.com/podcast/feed.xml', built: 'Wed, 30 Dec 2026 09:00:00 GMT', explicit: 'false' })
-    expect(read.items[0]).toEqual({ title: EPISODE.title, guid: EPISODE.id, date: 'Tue, 29 Dec 2026 18:00:00 GMT', url: EPISODE.sound, length: '5000000', type: 'audio/mpeg', duration: '7:05', text: notesHtml(NOTES), said: 'https://accountingbody.com/podcast/accruals' })
+print(json.dumps(dict(title=c.findtext('title'),email=c.find(I+'owner').findtext(I+'email'),image=c.find(I+'image').get('href'),cat=[x.get('text') for x in c.findall(I+'category')],self=c.find('{http://www.w3.org/2005/Atom}link').get('href'),built=c.findtext('lastBuildDate'),explicit=c.findtext(I+'explicit'),items=[dict(title=i.findtext('title'),guid=i.findtext('guid'),date=i.findtext('pubDate'),url=i.find('enclosure').get('url'),length=i.find('enclosure').get('length'),type=i.find('enclosure').get('type'),duration=i.findtext(I+'duration'),text=i.findtext('description')) for i in c.findall('item')])))`], { input: xml }).toString())
+    expect(read).toMatchObject({ title: 'Accounting Body', email: 'info@accountingbody.com', image: 'https://media.accountingbody.com/podcast/cover.jpg', cat: ['Education', 'Business'], self: 'https://media.accountingbody.com/podcast/feed.xml', built: 'Wed, 30 Dec 2026 09:00:00 GMT', explicit: 'false' })
+    expect(read.items[0]).toEqual({ title: EPISODE.title, guid: EPISODE.id, date: 'Tue, 29 Dec 2026 18:00:00 GMT', url: EPISODE.sound, length: '5000000', type: 'audio/mpeg', duration: '7:05', text: notesHtml(NOTES) })
     expect(read.items[1].title).toBe('B')
   })
   it('shows the notes in the few signs every app knows, with nothing of them read as markup', () => {

@@ -1,6 +1,6 @@
 // The reader of figures and dates behind the check of a film (VF2).
 import { describe, expect, it } from 'vitest'
-import { comparedAnew, datesInDigits, directionAt, fitOf, miscounted, momentOf, monthsOf, numbersIn, outOfOrder, periodFits, saidBy, spokenAgainst, spokenNumbers, strangeDates, toldOf, turnedRound } from './film-facts'
+import { comparedAnew, datesInDigits, directionAt, fitOf, miscounted, momentOf, monthsOf, nearAbout, numbersIn, outOfOrder, periodFits, saidBy, spokenAgainst, spokenNumbers, strangeDates, toldOf, turnedRound, wrongSide } from './film-facts'
 
 const read = (text: string) => numbersIn(text).numbers.map(n => [n.value, n.unit])
 describe('the numbers of a text', () => {
@@ -15,7 +15,7 @@ describe('the numbers of a text', () => {
   })
   it('says how one fits another: the same thing, a bare number, or another figure', () => {
     const fit = (a: string, b: string) => fitOf(numbersIn(a).numbers[0], numbersIn(b).numbers)
-    expect([fit('£17', '17%'), fit('17%', 'a 17 per cent rise'), fit('£8.1 million', '8.1 million'), fit('8.1 million', '£8.1 million'), fit('17', '17%'), fit('89 days', '89'), fit('5 customers', '£5'), fit('£5', '$5')]).toEqual([null, 'same', 'bare', 'same', null, 'same', null, null])
+    expect([fit('£17', '17%'), fit('17%', 'a 17 per cent rise'), fit('£8.1 million', '8.1 million'), fit('8.1 million', '£8.1 million'), fit('17', '17%'), fit('89 days', '89'), fit('5 customers', '£5'), fit('£5', '$5')]).toEqual([null, 'same', 'bare', 'same', null, 'bare', null, null])
   })
 })
 describe('the numbers a narrator speaks', () => {
@@ -92,4 +92,26 @@ describe('comparisons in words', () => {
     ['In two years the bill had tripled.', 'It was £3 million, after £2 million.', 'tripled'], ['the bill had doubled', 'It rose from £3.0 million to £5.8 million.', null], ['the bill had doubled', 'It was £3.0 million. A year later it was £6.1 million.', null], ['Profits halved', 'It was £3 million.', 'halved'], ['Profits tripled', 'It owed £8.1 million; its profit was £2.7 million.', 'tripled'], ['Profits halved', 'It halved.', null], ['lost a third of its customers', '33% of its customers left.', null], ['lost a third of its customers', 'It lost customers.', 'a third'],
     ['the third act', '', null], ['its largest loss in its history', 'It lost £3 million.', 'its largest loss in its history'], ['the biggest loss ever', 'It was the largest loss ever.', null], ['a record loss', 'It lost £3 million.', 'record loss'], ['Sales had grown by a quarter', '£61.0 million for 2025, after £48.5 million in 2024.', null], ['a quarter of a century', '', null],
   ])('%s', (text, told, want) => { expect(comparedAnew(text, toldOf(told))).toBe(want) })
+})
+
+// ── P1Z: what the reading of VF3 found ──
+describe('two figures of one size that are not one figure (P1Z)', () => {
+  const one = (t: string) => numbersIn(t).numbers[0], fit = (a: string, b: string) => fitOf(one(a), toldOf(b).numbers)
+  it('days are not weeks though both are late, and a word such as "new" counts nothing', () => {
+    expect([fit('90 weeks late', 'paid 90 days late'), fit('18 months later', '18 days later'), fit('30 working weeks', '30 working days'), fit('90 days late', 'paid 90 days late')]).toEqual([null, null, null, 'same'])
+    expect([fit('40 new jobs', '40 new claims'), fit('40 loan offers', '40 loan refusals'), fit('40 new claims', '40 new claims'), fit('640 closures', 'It rose to 640.')]).toEqual(['bare', 'bare', 'same', 'bare'])
+  })
+  it('a loss is no profit, and only where every text tells the other', () => {
+    const w = (a: string, b: string) => wrongSide(one(a), toldOf(b).numbers)
+    expect([w('A £4 million profit', 'a loss of £4 million'), w('A £4 million loss', 'a profit of four million pounds'), w('A £4 million profit', 'a loss of £4 million; a profit of £4 million'), w('£4 million', 'a loss of £4 million'), w('A £4 million profit', 'It owed £4 million'), w('A profit of £4 million, not a loss', 'a loss of £4 million')]).toEqual([true, true, false, false, false, true])
+  })
+  it('a loss that rose is no contradiction of a result that dropped to it', () => { expect(turnedRound(one('The loss rose to £9 million'), toldOf('The result dropped to a loss of £9 million.').numbers)).toBe(false) })
+  it('a rounded number that says so may be near; a share in words is one in digits; 24/7 is no figure', () => {
+    const near = (a: string) => nearAbout(one(a), toldOf('£4.2 million').numbers); expect([near('About £4 million'), near('£4 million'), near('about £5 million'), near('about $4 million')]).toEqual([true, false, false, false])
+    expect([fit('50% of its sales', 'half of its sales'), fit('25% of its sales', 'a quarter of its sales'), fit('75% of its sales', 'three quarters of its sales'), fit('25%', 'a quarter of a century')]).toEqual(['same', 'same', 'same', null]); expect(numbersIn('Open 24/7').numbers).toEqual([])
+  })
+  it.each<[string, string, string | null]>([
+    ['Profits grew fivefold', 'Profits rose.', 'fivefold'], ['Profits grew tenfold', 'from £1 million to £10 million', null], ['a six-fold rise', 'Profits rose.', 'six-fold'],
+    ['its largest loss ever', 'It lost its largest customer.', 'its largest loss ever'], ['its largest loss ever', 'It was the largest annual loss since it began.', null], ['the largest in its history', 'It was the largest sale.', null],
+  ])('comparisons: %s', (text, told, want) => { expect(comparedAnew(text, toldOf(told))).toBe(want) })
 })

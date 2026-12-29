@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { Block, Finding } from '@/lib/content-engine'
 import { BLOCK_FIELDS, blocksToText, validateBlocks } from '@/lib/content-engine/blocks'
 import { ONE_OF_EACH } from '@/lib/content-engine/fixtures/blocks'
-import { amountOf, blockAt, faultOf, fieldsOf, marksInWords, marksMoved, newFindings, copiedAnew, holdsMark, placesOf, wholeText, samePlaces, valuesOf, withBlock, withWords } from './correct'
+import { amountOf, blockAt, copiedWords, faultOf, fieldsOf, marksInWords, marksMoved, nearlyCopied, newFindings, copiedAnew, holdsMark, placesOf, wholeText, samePlaces, valuesOf, withBlock, withWords } from './correct'
 
 const ENTRY: Block = { type: 'journal_entry', title: 'The sale', lines: [{ account: 'Bank', debit: 1200, credit: null }, { account: 'Revenue', debit: null, credit: 1200 }] }
 
@@ -107,9 +107,21 @@ describe('CS7: what a correction may not copy', () => {
     const passage = words(200), pieces = (n: number) => Array.from({ length: n }, (_, i) => words(14, i * 20)).join(' and then ')
     expect([copiedAnew('', pieces(9), [{ title: 'L', passage }]), copiedAnew('', pieces(3), [{ title: 'L', passage }])]).toEqual(['L', null])
   })
+  it('P1Z: a text that copied before may stay, and may not copy more; a passage of forty words is held like the gate holds it', () => {
+    const passage = words(200), from = [{ title: 'L', passage }]
+    expect([copiedAnew(words(30), `${words(30)} ${words(26, 100)}`, from), copiedAnew(words(30), `${words(20)} other words`, from), copiedAnew(words(30), `${words(38)}`, from)]).toEqual(['L', null, 'L'])
+    const small = [{ title: 'S', passage: words(60) }]
+    expect([copiedAnew('', `${words(14)} so ${words(14, 30)}`, small), copiedAnew('', words(22), small), copiedAnew('', `${words(14)} so ${words(14, 20)}`, [{ title: 'S', passage: words(39) }])]).toEqual(['S', null, null])
+    expect([copiedWords(`${words(8)} x ${words(9, 50)}`, passage, 8), copiedWords(words(7), passage, 8)]).toEqual([17, 0])
+  })
+  it('P1Z: a long run that is no copying yet is pointed out, when it was not there before', () => {
+    const from = [{ title: 'L', passage: words(200) }]; expect([nearlyCopied('', words(24), from), nearlyCopied(words(24), `${words(24)} so`, from), nearlyCopied('', words(7), from)]).toEqual(['L', null, null])
+  })
   it('reads the whole lesson and its short summary as one text, and knows a mark', () => {
     expect(wholeText([{ id: 'a', blocks: [{ type: 'paragraph', text: 'One.' }] }, { id: 'b', blocks: [{ type: 'list', style: 'bullet', items: ['Two.', 'Three.'] }] }], 'Short.')).toMatch(/^Short\.\nOne\.\n[\s\S]*Two\.[\s\S]*Three\./)
     expect(['Cash [s1].', 'Cash (S 2)', 'Cash [s1, s2]', 'IFRS S1', 'days (stock)', '[sic]'].map(holdsMark)).toEqual([true, true, true, false, false, false])
+    // P1Z: a section of an Act is no mark.
+    expect(['the time limits (s 19 TMA 1970)', '(s 455 CTA 2010)', 'so (s1, s2)', '(s1; s2)', '(s 3 and s 4)'].map(holdsMark)).toEqual([false, false, true, true, true])
   })
 })
 

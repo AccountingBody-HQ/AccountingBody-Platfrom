@@ -23,12 +23,12 @@ export const correctBody = (courseId: string, key: string, open: Opened, values:
   ({ courseId, action: 'correct', key, section: open.section, block: open.block, was: open.was, now: { ...open.was, ...values } })
 
 /** CS7: what is said after a correction: that it is saved, what no longer is of this text, and what was made from the lesson and did not follow. */
-export interface Saved { warnings: string[]; whole: boolean; items: string[]; later: boolean }
+export interface Saved { warnings: string[]; whole: boolean; items: string[]; /** P1Z: the assessments could not be looked up. */ unread: boolean; later: boolean }
 export function savedOf(body: unknown, whole: boolean): Saved {
   const b = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
   const texts = (list: unknown) => (Array.isArray(list) ? list.filter((t): t is string => typeof t === 'string') : [])
   // The short summary is told to no later lesson and is no matter of a question.
-  return { warnings: texts(b.warnings), whole, items: whole ? [] : texts(b.items), later: !whole && b.later === true }
+  return { warnings: texts(b.warnings), whole, items: whole ? [] : texts(b.items), unread: !whole && b.items === null, later: !whole && b.later === true }
 }
 
 /** How high a box starts: by its text, between one line and ten. */

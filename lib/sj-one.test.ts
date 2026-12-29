@@ -679,7 +679,8 @@ describe('G6 vercel.json', () => {
   })
 
   it('the headers block is exactly as on main (fingerprint pinned at fb4d411)', () => {
-    expect(sha16(JSON.stringify(config().headers))).toBe('81302011d6ff727e')
+    // P1Z: the header lets a page play the podcast's sound from our store (lib/podcast/pages.test.tsx); re-pinned on purpose.
+    expect(sha16(JSON.stringify(config().headers))).toBe('3e473cb58eddb3f4')
   })
 })
 

@@ -8,7 +8,7 @@ import { AlertTriangle, CheckCircle2, ClipboardCopy, Podcast, RefreshCw } from '
 import { adminFetch } from '@/lib/admin-fetch'
 import type { MadeVideo } from '@/lib/content-studio/video-line'
 import type { DeskEpisode } from '@/lib/podcast/admin'
-import { NOTES_AT_MOST, PODCAST_FEED, TITLE_MOST, TRANSCRIPT_MOST, episodePath, packOf } from '@/lib/podcast/episode'
+import { FEED_URL, NOTES_AT_MOST, TITLE_MOST, TRANSCRIPT_MOST, episodePath, packOf } from '@/lib/podcast/episode'
 import { DESK_WORDING as W } from '@/lib/podcast/wording'
 import { fileAddress } from './VideoLine'
 import { changed, episodeFiles, factsOf, lacking, type Desk, type Texts } from './podcast-view'
@@ -129,7 +129,7 @@ export function PublishEpisode({ apiBase, video, on, askAct, onHeld, onDone }: {
   )
 }
 
-function One({ apiBase, episode, askAct, onHeld, onDone }: { apiBase: string; episode: DeskEpisode; askAct: AskAct; onHeld: (id: string, held: boolean) => void; onDone: () => Promise<void> }) {
+function One({ apiBase, episode, askAct, onHeld, onDone, onGone }: { /** Its row leaves the list, so what was done is said above the list. */ onGone: (text: string) => void; apiBase: string; episode: DeskEpisode; askAct: AskAct; onHeld: (id: string, held: boolean) => void; onDone: () => Promise<void> }) {
   const saved: Texts = { title: episode.title, notes: episode.notes, transcript: episode.transcript }
   const [texts, setTexts] = useState<Texts | null>(null)
   const [busy, setBusy] = useState(false)
@@ -145,7 +145,7 @@ function One({ apiBase, episode, askAct, onHeld, onDone }: { apiBase: string; ep
     await onDone()
     setBusy(false)
   }
-  const takeOff = () => void act({ action: 'take-off', id: episode.id }, a => (a.left === true ? { good: false, text: W.leftFile } : { good: true, text: W.takenOff }))
+  const takeOff = () => void act({ action: 'take-off', id: episode.id }, a => { if (a.left === true) return { good: false, text: W.leftFile }; onGone(W.takenOff); return { good: true, text: W.takenOff } })
   return (
     <li className="rounded-xl p-4" style={C.input}>
       <h3 className="text-sm font-bold text-white break-words">{episode.title}</h3>
@@ -156,6 +156,7 @@ function One({ apiBase, episode, askAct, onHeld, onDone }: { apiBase: string; ep
       <div className="flex items-center gap-2 flex-wrap">
         {!episode.off && texts && <button type="button" className={BUTTON} style={C.active} disabled={busy || !held} onClick={() => { const wrong = lacking(texts); if (wrong) { setSaid({ good: false, text: WRONG[wrong] }); document.getElementById(`pe-${episode.id}-${wrong}`)?.focus() } else void act({ action: 'edit', id: episode.id, ...texts }, () => ({ good: true, text: W.saved })) }}>{W.save}</button>}
         {!episode.off && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => { setSaid(null); setTexts(t => (t ? null : saved)) }}>{texts ? (held ? W.close : W.closeSaved) : W.edit}</button>}
+        {episode.outOfDate && !texts && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => void act({ action: 'confirm', id: episode.id }, () => ({ good: true, text: W.confirmed }))}>{W.stillRight}</button>}
         {!episode.off && <a className="underline text-xs py-1" style={C.gold} href={`${SITE}${episodePath(episode.slug)}`} target="_blank" rel="noopener noreferrer">{episodePath(episode.slug)}<span className="sr-only"> {W.newTab}</span></a>}
         {episode.off
           ? <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={takeOff}>{W.deleteFile}</button>
@@ -169,23 +170,34 @@ function One({ apiBase, episode, askAct, onHeld, onDone }: { apiBase: string; ep
 export default function PodcastDesk({ apiBase, state, askAct, onHeld }: { apiBase: string; state: DeskState; askAct: AskAct; onHeld: (id: string, held: boolean) => void }) {
   const { desk, failed, busy, look } = state
   const [copied, setCopied] = useState<Said>(null)
+  const [gone, setGone] = useState('')
+  const [renewed, setRenewed] = useState<Said>(null)
+  const onRenew = async () => {
+    setRenewed(null); const a = await send(apiBase, { action: 'feed' })
+    setRenewed(a.ok ? { good: true, text: W.feedDone } : { good: false, text: a.error }); await look()
+  }
   return (
     <div className={CARD} style={C.card}>
       <div className="flex items-center gap-2 mb-1"><Podcast size={16} style={C.gold} aria-hidden="true" /><h2 className={HEADING}>{W.title}</h2></div>
       <p className={HELP} style={C.muted}>{W.help}</p>
-      <button type="button" className={`${BUTTON} mb-3`} style={C.idle} disabled={busy} onClick={() => void look()}><RefreshCw size={14} aria-hidden="true" />{W.read}</button>
+      <button type="button" className={`${BUTTON} mb-3`} style={C.idle} disabled={busy} onClick={() => { setGone(''); setRenewed(null); void look() }}><RefreshCw size={14} aria-hidden="true" />{W.read}</button>
       <div aria-live="polite">
+        {gone !== '' && <p className={`${NOTE} mb-3`} style={C.success}>{gone}</p>}
         {failed && <p className={`${NOTE} mb-3`} style={C.danger}>{W.readHelp}</p>}
+        {desk && desk.on && desk.feed === 'old' && <p className={`${NOTE} mb-3`} style={C.warning}>{W.feedOld}</p>}
+        {desk && desk.on && desk.feed === 'unread' && <p className={`${NOTE} mb-3`} style={C.warning}>{W.feedUnread}</p>}
+        {renewed && <p className={`${NOTE} mb-3`} style={renewed.good ? C.success : C.danger}>{renewed.text}</p>}
         {desk && !desk.on && <p className={`${NOTE} mb-3`} style={C.warning}>{W.off}</p>}
         {desk && desk.on && desk.episodes.length === 0 && <p className="text-xs" style={C.muted}>{W.none}</p>}
       </div>
+      {desk && desk.on && desk.feed === 'old' && <button type="button" className={`${BUTTON} mb-3`} style={C.active} disabled={busy} onClick={() => void onRenew()}><RefreshCw size={14} aria-hidden="true" />{W.feedAgain}</button>}
       {desk && desk.episodes.length > 0 && (
         <>
           <p className="text-xs" style={C.muted}>{W.feed}</p>
-          <p className="text-xs font-mono text-white break-all select-all mb-2">{`${SITE}${PODCAST_FEED}`}</p>
-          <button type="button" className={`${BUTTON} mb-1`} style={C.idle} onClick={() => void copyText(`${SITE}${PODCAST_FEED}`).then(good => setCopied({ good, text: good ? W.copied : W.copyFailed }))}><ClipboardCopy size={14} aria-hidden="true" />{W.copyFeed}</button>
+          <p className="text-xs font-mono text-white break-all select-all mb-2">{FEED_URL}</p>
+          <button type="button" className={`${BUTTON} mb-1`} style={C.idle} onClick={() => void copyText(FEED_URL).then(good => setCopied({ good, text: good ? W.copied : W.copyFailed }))}><ClipboardCopy size={14} aria-hidden="true" />{W.copyFeed}</button>
           <p role="status" className="text-xs mb-3" style={copied?.good === false ? C.warningText : C.successText}>{copied?.text ?? ''}</p>
-          <ul className="flex flex-col gap-3">{desk.episodes.map(e => <One key={e.id} apiBase={apiBase} episode={e} askAct={askAct} onHeld={onHeld} onDone={look} />)}</ul>
+          <ul className="flex flex-col gap-3">{desk.episodes.map(e => <One key={e.id} apiBase={apiBase} episode={e} askAct={askAct} onHeld={onHeld} onDone={look} onGone={setGone} />)}</ul>
         </>
       )}
     </div>

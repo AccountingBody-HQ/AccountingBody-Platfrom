@@ -1,15 +1,14 @@
-// /podcast/feed.xml — the podcast's feed (release C4; Accounting Body only): what Spotify, YouTube and podcast apps read.
-// While no episode stands there is no feed. A failed read is an error, never an empty show: an app would take every episode off.
+// /podcast/feed.xml — the way to the podcast's feed (release C4; P1Z: the feed itself stands in our store, where the protection
+// against bots of this site does not turn podcast apps away; Accounting Body only). Before the first episode there is none.
 import { getRequestBrand } from '@/lib/brand-server'
-import { feedOf } from '@/lib/podcast/feed'
-import { readEpisodes } from '@/lib/podcast/public'
+import { FEED_URL } from '@/lib/podcast/episode'
+import { fetchEver } from '@/lib/podcast/public'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(): Promise<Response> {
   if ((await getRequestBrand()).isEthioTax) return new Response('Not found', { status: 404 })
-  const { list, ok } = await readEpisodes()
-  if (!ok) return new Response('The feed could not be read. Please try again later.', { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '600' } })
-  if (list.length === 0) return new Response('Not found', { status: 404 })
-  return new Response(feedOf(list), { headers: { 'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=600' } })
+  const ever = await fetchEver().catch(() => null)
+  if (ever === null) return new Response('The feed could not be read. Please try again later.', { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '600' } })
+  return ever ? new Response(null, { status: 307, headers: { Location: FEED_URL, 'Cache-Control': 'no-store' } }) : new Response('Not found', { status: 404 })
 }

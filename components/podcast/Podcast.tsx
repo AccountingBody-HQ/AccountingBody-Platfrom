@@ -2,9 +2,8 @@
 // other apps. No state and no script: everything is made on the server, and the sound is asked for only when somebody plays it.
 import Link from 'next/link'
 import { plannedDay } from '@/lib/course-planned-html'
-import { ownerUrl } from '@/lib/canonical'
 import { londonDay } from '@/lib/news-public'
-import { PODCAST_FEED, clockOf, episodePath, paragraphsOf } from '@/lib/podcast/episode'
+import { FEED_URL, clockOf, episodePath, paragraphsOf } from '@/lib/podcast/episode'
 import type { Episode } from '@/lib/podcast/public'
 import { PLACES, PODCAST_WORDING as W } from '@/lib/podcast/wording'
 
@@ -51,7 +50,7 @@ export function OwnApp() {
       <h2 id="own-app" className="font-display text-lg text-navy-950 mb-2">{W.ownApp}</h2>
       {PLACES.length > 0 && <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm mb-3">{PLACES.map(p => <li key={p.address}><a href={p.address} target="_blank" rel="noopener noreferrer" className={LINK}>{p.name}<span className="sr-only"> (opens in a new tab)</span></a></li>)}</ul>}
       <p className="text-sm text-slate-700">{W.ownAppHelp}</p>
-      <p className="text-sm mt-2 font-mono text-navy-950 break-all select-all">{ownerUrl('accountingbody', PODCAST_FEED)}</p>
+      <p className="text-sm mt-2 font-mono text-navy-950 break-all select-all">{FEED_URL}</p>
     </section>
   )
 }
@@ -62,6 +61,7 @@ export function EpisodeBody({ episode }: { episode: Episode & { transcript: stri
       <div className={`${CARD} p-6`}>
         <Player episode={episode} />
         <p className="text-xs text-slate-600 mt-3">{W.playerNote}</p>
+        <p className="text-sm mt-2"><a href={episode.sound} className={LINK}>{W.file((episode.bytes / 1_000_000).toFixed(1))}</a></p>
       </div>
       <section aria-labelledby="about" className={`${CARD} px-5 py-6 sm:px-8 sm:py-8`}>
         <h2 id="about" className="font-display text-xl text-navy-950 mb-4">{W.about}</h2>

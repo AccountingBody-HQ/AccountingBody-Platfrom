@@ -791,7 +791,8 @@ describe('admin route sources', () => {
     // WK4: 70 → 72 — the small reads of a page (adminReads) and the providers route.
     // CS1: 72 → 71 — the Course Factory's three went with it; the Courses screen's own two came.
     // C4: 71 → 76 — the podcast's desk (its request catch, its write, its cache refresh) and its store (refused, not reached).
-    expect(calls).toHaveLength(76)
+    // P1Z: 76 → 77 — the feed that could not be written into the store reports with its own label.
+    expect(calls).toHaveLength(77)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

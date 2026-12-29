@@ -480,6 +480,14 @@ describe('the sign-off', () => {
   })
 })
 
+describe('P1Z: the short summaries', () => {
+  it('stand in what the person who signs is shown, one for each written lesson, as search results show them', async () => {
+    expect((await read()).json.short).toEqual([]); await writeLesson(1)
+    const short = (await read()).json.short as { title: string; summary: string }[], kept = db.tables.articles.find(a => a.ai_summary)
+    expect(short).toHaveLength(1); expect(short[0].summary).toBe(kept?.ai_summary); expect(short[0].title).not.toBe('')
+  })
+})
+
 describe('publishing', () => {
   const sign = async () => { const stamp = await ready(); expect((await post({ action: 'sign', state: stamp, name: 'Alex Example' })).status).toBe(201); return stamp }
   const courseRow = () => table('courses')[0]

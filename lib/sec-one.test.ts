@@ -328,7 +328,8 @@ describe('G6 nothing else changed', () => {
     // B3 (D325): the function region line (lib/function-region.test.ts).
     // SC-4 (D714): one cron line added (the daily scholarship link check), re-pinned on purpose.
     // C1: the frame rule lets the press-to-play video player in.
-    ['vercel.json', 'b6307f2200039be67be6964433ecf960539585d75fec9fdaf080dd78b1e4c79f'],
+    // P1Z: the header lets a page play the podcast's sound from our store (lib/podcast/pages.test.tsx); re-pinned on purpose.
+    ['vercel.json', '58cdec4ca89a46408d7aee3c72b61fcefffdfe0461511ce784e93a5d6d7c8a4b'],
     // B2 (D320): two redirects for the one course with a new address; Search Console fix (D409): five old practice-set addresses;
     // BM-1 (D699, D700): two build memory settings (lib/bm-one.test.ts).
     ['next.config.mjs', 'db1f76fa432bc256f48f26a8f5fca9b10f7a4325fd7534b3d470e87ff1299553'],

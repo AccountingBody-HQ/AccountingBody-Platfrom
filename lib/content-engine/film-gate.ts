@@ -4,7 +4,7 @@
 // findings and never throws.
 import { EVIDENCE, FILM_ELEMENTS, FILM_LAYOUTS, FILM_LIMITS as L, filmSources, filmSpec, type FilmLayout } from './blueprints/film-script'
 import { countWords, isRecord } from './blocks'
-import { FIGURE_IN_WORDS, comparedAnew, datesInDigits, directionAt, fitOf, miscounted, numbersIn, outOfOrder, periodFits, saidBy, spokenAgainst, spokenAsShown, spokenNumbers, strangeDates, toldOf, turnedRound, wordsOnly, type FilmNumber } from './film-facts'
+import { FIGURE_IN_WORDS, comparedAnew, datesInDigits, directionAt, fitOf, miscounted, nearAbout, numbersIn, outOfOrder, periodFits, saidBy, sideAt, spokenAgainst, spokenAsShown, spokenNumbers, strangeDates, toldOf, turnedRound, wordsOnly, wrongSide, type FilmNumber } from './film-facts'
 import { chartOf } from './film-figures'
 import { copiesRun } from './lesson-gate'
 import { designKey } from './design-gate'
@@ -50,9 +50,10 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
     const read = numbersIn(text)
     for (const n of read.numbers) {
       const other = miscounted(n, all.numbers)
-      if (n.year ? !all.years.has(n.value) : !counts12(n) && !fitOf(n, all.numbers)) error('news.figures', `${label}: gives ${said(n)}, which stands nowhere in the material.`, path)
+      if (n.year ? !all.years.has(n.value) : !counts12(n) && !fitOf(n, all.numbers) && !nearAbout(n, all.numbers)) error('news.figures', `${label}: gives ${said(n)}, which stands nowhere in the material.`, path)
       else if (counts12(n) && other) error('news.figures', `${label}: gives ${n.shown} (${n.things[0]}), and the material counts ${other.shown}.`, path)
       else if (!n.year && !counts12(n) && fitOf(n, all.numbers) === 'bare') warn('news.figures', `${label}: gives ${said(n)}${n.things.length ? ` (${n.things[0]})` : ''}; the text has this number, and may be counting something else. Read the text and check.`, path)
+      else if (wrongSide(n, all.numbers)) error('news.figures', `${label}: gives ${said(n)} as a ${n.side}, and the material tells it as a ${n.side === 'loss' ? 'profit' : 'loss'}.`, path)
       else if (turnedRound(n, all.numbers)) error('news.figures', `${label}: gives ${said(n)} as a ${n.dir > 0 ? 'rise' : 'fall'}, and the material tells it as a ${n.dir > 0 ? 'fall' : 'rise'}.`, path)
     }
     // A figure in words is held to the texts like one in digits; only one that says it is rounded may be near.
@@ -218,6 +219,8 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
         const key = `${n.value}|${n.unit}|${n.things[0] ?? ''}`, way = n.dir === 0 ? wayOf(text) : n.dir
         const other = miscounted(n, (evidence ? theirs : all).numbers)
         if (turnedRound({ ...n, dir: way }, (evidence ? theirs : all).numbers)) error('news.figures', `${label}: shows ${said(n)} as a ${way > 0 ? 'rise' : 'fall'}, and the material tells it as a ${way > 0 ? 'fall' : 'rise'}.`, path)
+        const near = shown.find(x => x.text === text), side = n.side || (near ? sideAt(near.title, near.title.length, near.title.length) : '')
+        if (wrongSide({ ...n, side }, (evidence ? theirs : all).numbers)) error('news.figures', `${label}: shows ${said(n)} as a ${side}, and the material tells it as a ${side === 'loss' ? 'profit' : 'loss'}.`, path)
         if (!evidence && counts12(n) && other) warn('news.figures', `${label}: shows ${n.shown} (${n.things[0]}), and the material counts ${other.shown}. Check it.`, path)
         if (seen.has(key) || (!evidence && counts12(n))) continue
         seen.add(key)

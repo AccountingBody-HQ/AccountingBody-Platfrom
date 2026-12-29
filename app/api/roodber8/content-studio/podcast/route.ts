@@ -5,7 +5,8 @@ import { handlePodcast } from '@/lib/podcast/admin'
 // The podcast's desk (release C4), behind "Your podcast" in the Studio's Video tab. All logic lives in lib/podcast/admin.ts.
 export const runtime = 'nodejs'
 // A sound file passes through here on its way into our store.
-export const maxDuration = 60
+// The file is fetched, the cover, the sound and the feed are stored, the public address is asked: their waits together stay under this.
+export const maxDuration = 300
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
