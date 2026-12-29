@@ -44,12 +44,12 @@ async function getSubmissions(filters: { safeSearch?: string; serviceType?: stri
 // VP-2: the approved network members, read once for the whole screen. All sites on
 // purpose: the network is one, whichever site a member applied through. A failed
 // read is said on the screen itself, never shown as "no member".
-async function getApprovedMembers(): Promise<{ members: MemberRow[]; failed: boolean }> {
+async function getApprovedMembers(): Promise<{ members: MemberRow[]; failed: boolean; cut: string | null }> {
   noStore()
   const supabase = getServerSupabase('admin')
-  const { rows, failed } = await readAdminList<MemberRow>(() => supabase.from('firms_applications')
+  const list = await readAdminList<MemberRow>(() => supabase.from('firms_applications')
     .select('id, firm_name, contact_name, firm_type, message, status, verified_on, confirmed_at, yearly_confirmed_on', { count: 'exact' }).eq('status', 'approved').order('id'))
-  return { members: rows, failed }
+  return { members: list.rows, failed: list.failed, cut: list.failed ? null : adminListNote(list, 'approved members', '') }
 }
 
 const INTRO_LIMIT = 1000
@@ -76,9 +76,9 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outli
 async function getServiceTypes(platform: string = 'ab') {
   noStore()
   const supabase = getServerSupabase('admin')
-  const { rows } = await readAdminList<any>(() => supabase.from('help_requests').select('service_type', { count: 'exact' }).eq('platform', platform).not('service_type', 'is', null).order('id'))
-  const types = Array.from(new Set(rows.map((r: any) => r.service_type).filter(Boolean)))
-  return types as string[]
+  const list = await readAdminList<any>(() => supabase.from('help_requests').select('service_type', { count: 'exact' }).eq('platform', platform).not('service_type', 'is', null).order('id'))
+  const types = Array.from(new Set(list.rows.map((r: any) => r.service_type).filter(Boolean)))
+  return { list, types: types as string[] }
 }
 
 export default async function SubmissionsPage({
@@ -93,7 +93,7 @@ export default async function SubmissionsPage({
   const status      = sp.status ?? ''
   const platform    = sp.platform ?? 'ab'
 
-  const [{ help, contact }, serviceTypes, network, introductions] = await Promise.all([
+  const [{ help, contact }, { list: serviceList, types: serviceTypes }, network, introductions] = await Promise.all([
     getSubmissions({ safeSearch, serviceType, status, platform }),
     getServiceTypes(platform),
     getApprovedMembers(),
@@ -146,7 +146,7 @@ export default async function SubmissionsPage({
         </div>
       </div>
 
-      <ListNote notes={[adminListNote(help, 'help requests'), adminListNote(contact, 'contact messages')]} />
+      <ListNote notes={[adminListNote(help, 'help requests'), adminListNote(contact, 'contact messages'), adminListNote(serviceList, 'choices of service', ''), network.cut]} />
 
       {/* Filter bar */}
       <div className="rounded-2xl border p-4 mb-6 flex items-center gap-3 flex-wrap"

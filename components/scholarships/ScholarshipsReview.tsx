@@ -114,6 +114,7 @@ export default function ScholarshipsReview({ apiUrl, list, onChanged }: Props) {
     if (!fail) onChanged()
   }
   async function approveAll() {
+    if (!window.confirm(W.review.approveAllAsk(ready))) return
     for (const c of cards.filter(x => approvable(x) && !done[x.slug])) await act(c, 'approve')
   }
   async function add(m: MissingCard) {
@@ -221,7 +222,7 @@ export default function ScholarshipsReview({ apiUrl, list, onChanged }: Props) {
                   {done[c.slug] ? <Outcome text={done[c.slug]} ok={W.review.done} /> : (
                     <>
                       {approvable(c) && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => void act(c, 'approve')}>{c.verdict === 'changed' ? W.review.approve : W.review.stillCorrect}</button>}
-                      {c.verdict === 'ended' && c.refused.length === 0 && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => void act(c, 'archive')}>{W.review.archive}</button>}
+                      {c.verdict === 'ended' && c.refused.length === 0 && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => { if (window.confirm(W.review.archiveAsk)) void act(c, 'archive') }}>{W.review.archive}</button>}
                       <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => setDone(d => ({ ...d, [c.slug]: W.review.skip }))}>{W.review.skip}</button>
                     </>
                   )}

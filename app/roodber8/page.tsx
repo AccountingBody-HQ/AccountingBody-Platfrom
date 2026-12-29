@@ -1,4 +1,6 @@
 import { getServerSupabase } from "@/lib/supabase-server"
+import { adminReads } from "@/lib/admin-list"
+import ListNote from "@/components/roodber8/ListNote"
 import { unstable_noStore as noStore } from "next/cache"
 import Link from "next/link"
 import AutoRefresh from "@/components/roodber8/AutoRefresh"
@@ -15,6 +17,7 @@ export const dynamic = "force-dynamic"
 async function getStats() {
   noStore()
   const supabase = getServerSupabase("admin")
+  const reads = adminReads()
 
   const [
     { count: contactCount },
@@ -36,7 +39,7 @@ async function getStats() {
     { count: questionsCount },
     { count: publishedCoursesCount },
     { count: totalCoursesCount },
-  ] = await Promise.all([
+  ] = await reads.all([
     supabase.from("contact_submissions").select("*", { count: "exact", head: true }).eq("platform", "ab"),
     supabase.from("email_subscribers").select("*", { count: "exact", head: true }).eq("platform", "ab").neq("status", "pending"),
     supabase.from("help_requests").select("*", { count: "exact", head: true }).eq("platform", "ab"),
@@ -59,43 +62,48 @@ async function getStats() {
     supabase.from("courses").select("*", { count: "exact", head: true }),
   ])
 
-  const { data: recentSubmissions } = await supabase
-    .from("contact_submissions")
-    .select("id, name, email, subject, created_at")
-    .eq("platform", "ab")
-    .order("created_at", { ascending: false })
-    .limit(5)
+  const [
+    { data: recentSubmissions },
+    { data: recentSubscribers },
+    { data: recentHelpRequests },
+    { data: etRecentHelpRequests },
+    { data: pendingFirms },
+  ] = await reads.all([
+    supabase
+      .from("contact_submissions")
+      .select("id, name, email, subject, created_at")
+      .eq("platform", "ab")
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("email_subscribers")
+      .select("id, email, subscribed_at")
+      .eq("platform", "ab")
+      .neq("status", "pending")
+      .order("subscribed_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("help_requests")
+      .select("id, name, email, service_type, status, created_at")
+      .eq("platform", "ab")
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("help_requests")
+      .select("id, name, email, service_type, status, created_at")
+      .eq("platform", "et")
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("firms_applications")
+      .select("id, firm_name, contact_email, firm_type, status, created_at")
+      .eq("platform", "ab")
+      .in("status", ["pending", "under_review"])
+      .order("created_at", { ascending: false })
+      .limit(5),
+  ])
 
-  const { data: recentSubscribers } = await supabase
-    .from("email_subscribers")
-    .select("id, email, subscribed_at")
-    .eq("platform", "ab")
-    .neq("status", "pending")
-    .order("subscribed_at", { ascending: false })
-    .limit(5)
-
-  const { data: recentHelpRequests } = await supabase
-    .from("help_requests")
-    .select("id, name, email, service_type, status, created_at")
-    .eq("platform", "ab")
-    .order("created_at", { ascending: false })
-    .limit(5)
-
-  const { data: etRecentHelpRequests } = await supabase
-    .from("help_requests")
-    .select("id, name, email, service_type, status, created_at")
-    .eq("platform", "et")
-    .order("created_at", { ascending: false })
-    .limit(5)
-  const { data: pendingFirms } = await supabase
-    .from("firms_applications")
-    .select("id, firm_name, contact_email, firm_type, status, created_at")
-    .eq("platform", "ab")
-    .in("status", ["pending", "under_review"])
-    .order("created_at", { ascending: false })
-    .limit(5)
-
-  const providers = await getAllProviders()
+  const providers = await reads.one(getAllProviders(), [])
   const providerActiveCount = providers.filter(p => p.status === "active").length
   const providerJobsToday = providers.reduce((sum, p) => sum + (p.jobs_today ?? 0), 0)
   const providerDownCount = providers.filter(p => p.health_status === "down").length
@@ -129,6 +137,7 @@ async function getStats() {
     providerJobsToday,
     providerDownCount,
     providerTotalCount: providers.length,
+    note: reads.note(),
   }
 }
 
@@ -264,6 +273,8 @@ export default async function AdminCommandCentre() {
           AB: {stats.subscriberCount} subscribers · {stats.contactCount} contacts · {stats.helpCount} help requests &nbsp;|&nbsp; ET: {stats.etSubscriberCount} subscribers · {stats.etHelpCount} help requests · {stats.etOpenHelpCount} open
         </p>
       </div>
+
+      <ListNote notes={[stats.note]} />
 
       {/* Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

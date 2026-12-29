@@ -398,6 +398,8 @@ export async function GET(req: NextRequest) {
     jobs: jobsResult.jobs,
     jobsTotal: jobsResult.jobsTotal,
     jobsSearchQuery: jobsResult.jobsSearchQuery,
+    // Nothing found and a read that failed are two things: the page says which.
+    ...(results.length === 0 && (articleResults.error || pqResults.error || courseResults.error) ? { failed: true } : {}),
   }, {
     headers: { 'Cache-Control': 'no-store' },
   })

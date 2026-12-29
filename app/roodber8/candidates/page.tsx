@@ -56,6 +56,9 @@ async function getCandidates(filters: { safeSearch?: string; status?: string; pl
   // People who have not confirmed their e-mail address are counted, not listed.
   let waiting = supabase.from('job_seeker_registrations').select('id', { count: 'exact', head: true }).eq('status', 'pending_verification')
   if (filters.platform) waiting = waiting.eq('platform', filters.platform)
+  if (filters.safeSearch) waiting = waiting.or(
+    `full_name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%,professional_role.ilike.%${filters.safeSearch}%`
+  )
   const make = () => {
     let query = supabase
       .from('job_seeker_registrations')

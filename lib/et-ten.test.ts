@@ -87,7 +87,7 @@ describe('G1 the EthioTax wording function', () => {
 // Every class-(b) site of the ET-10 census: the EthioTax view renders the
 // proxy's string, the Accounting Body view keeps its own.
 // QF-4a part 2: the calculator sentences name no qualification any more (they suit every one).
-const CALC_HERO = '24 free instant calculators for accounting and finance students. Results update as you type. No signup required.'
+const CALC_HERO = '24 free instant calculators for accounting and finance students. Results update as you type. No sign-up required.'
 const CALC_NOTE = 'These calculators use standard accounting formulas and are suitable for professional accounting exam preparation. For professional decisions always consult a qualified accountant.'
 const COOKIE_INTRO = 'Cookies are small text files stored on your device. This policy explains every cookie Accounting Body uses and how to control your preferences.'
 const COOKIE_PURPOSE = 'Identifies which platform (Accounting Body or EthioTax) the visitor is using. No personal data stored.'

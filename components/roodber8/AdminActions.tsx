@@ -88,7 +88,7 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
     if (newStatus === status) { setOpen(false); return }
     // These two send the applicant an e-mail at once (a payroll or unconfirmed one gets none, and the notice says so).
     if (table === 'firms_applications' && (newStatus === 'approved' || newStatus === 'rejected')
-      && !window.confirm(`Set this application to ${newStatus}? The applicant is told by e-mail at once.`)) { setOpen(false); return }
+      && !window.confirm(`Set this application to ${newStatus}? The applicant is told by e-mail at once (a payroll specialist, or an address that is not confirmed, gets none).`)) { setOpen(false); return }
     setSaving(true); setOpen(false); setError(false)
     try {
       const res = await adminFetch('/api/roodber8/actions', {

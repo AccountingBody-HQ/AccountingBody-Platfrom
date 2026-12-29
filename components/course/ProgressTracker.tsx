@@ -11,6 +11,11 @@ const CHANGED = 'ab-course-progress'
 const tellPage = (courseSlug: string, marks: { current: string[] }) => {
   setTimeout(() => window.dispatchEvent(new CustomEvent(CHANGED, { detail: { courseSlug, marks: marks.current } })), 0)
 }
+// The courses whose newest marks the device refused: what it holds is older than the page, so it is not read again.
+const refused = new Set<string>()
+const keep = (courseSlug: string, marks: string[]) => {
+  try { localStorage.setItem(getKey(courseSlug), JSON.stringify(marks)); refused.delete(courseSlug) } catch { refused.add(courseSlug) }
+}
 
 const getKey = (courseSlug: string) => `course_progress_${courseSlug}`
 
@@ -23,6 +28,7 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
     // `cleared`: another tab took the marks away. Else an empty store changes nothing here: where the device refuses to keep
     // the marks, those of this page still count.
     const readMarks = (cleared = false) => {
+      if (refused.has(courseSlug)) return
       try {
         const stored = localStorage.getItem(getKey(courseSlug))
         if (!stored && !cleared) return
@@ -59,7 +65,7 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
       if (prev.includes(lessonSlug)) return prev
       const next = [...prev, lessonSlug]
       last.current = next
-      try { localStorage.setItem(getKey(courseSlug), JSON.stringify(next)) } catch { /* silent */ }
+      keep(courseSlug, next)
       return next
     })
     tellPage(courseSlug, last)
@@ -71,7 +77,7 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
     : 0
 
   const resetProgress = useCallback(() => {
-    try { localStorage.removeItem(getKey(courseSlug)) } catch { /* silent */ }
+    try { localStorage.removeItem(getKey(courseSlug)); refused.delete(courseSlug) } catch { refused.add(courseSlug) }
     setCompleted([])
     last.current = []
     tellPage(courseSlug, last)
@@ -81,7 +87,7 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
     setCompleted(prev => {
       const next = prev.filter(s => !chapterLessonSlugs.includes(s))
       last.current = next
-      try { localStorage.setItem(getKey(courseSlug), JSON.stringify(next)) } catch { /* silent */ }
+      keep(courseSlug, next)
       return next
     })
     tellPage(courseSlug, last)
@@ -91,7 +97,7 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
     setCompleted(prev => {
       const next = prev.filter(s => s !== lessonSlug)
       last.current = next
-      try { localStorage.setItem(getKey(courseSlug), JSON.stringify(next)) } catch { /* silent */ }
+      keep(courseSlug, next)
       return next
     })
     tellPage(courseSlug, last)

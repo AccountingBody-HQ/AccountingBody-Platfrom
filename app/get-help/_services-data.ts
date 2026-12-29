@@ -136,7 +136,7 @@ export const services: Record<string, {
       'Identification of all allowable expenses and deductions',
       'Rental income, foreign income, and investment income reporting',
       'Capital gains computation and reporting',
-      'Tax payment planning and cashflow advice',
+      'Tax payment planning and cash flow advice',
       'Tax authority query and penalty appeal handling',
     ],
     whoFor: 'Sole traders, landlords, company directors, freelancers, investors, and anyone required to file a personal tax return — wherever they are in the world.',

@@ -56,6 +56,7 @@ function day(iso: string): string {
 
 export default function RecycleBinPage() {
   const [items, setItems]         = useState<BinItem[]>([])
+  const [total, setTotal]         = useState(0)
   const [loading, setLoading]     = useState(true)
   const [error, setError]         = useState('')
   const [confirming, setConfirming] = useState<BinItem | null>(null)
@@ -71,6 +72,7 @@ export default function RecycleBinPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Could not read the recycle bin.')
       setItems(Array.isArray(data.items) ? data.items : [])
+      setTotal(typeof data.total === 'number' ? data.total : 0)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not read the recycle bin.')
     }
@@ -122,6 +124,8 @@ export default function RecycleBinPage() {
       {message && <p className="text-sm rounded-lg px-3 py-2 mb-4" role="status" style={C.success}>{message}</p>}
       {restoreError && <p className="text-sm rounded-lg px-3 py-2 mb-4" role="alert" style={C.danger}>{restoreError}</p>}
       {error && <p className="text-sm rounded-lg px-3 py-2 mb-4" role="alert" style={C.danger}>{error}</p>}
+
+      {!loading && total > items.length && <p className="text-sm mb-4" role="status" style={C.muted}>The newest {items.length} of {total.toLocaleString('en-GB')} are shown. Older ones stand here again as the newer ones leave.</p>}
 
       {loading ? (
         <p className="flex items-center gap-2 text-sm" style={C.muted}>

@@ -104,6 +104,8 @@ describe('the marks of a course', () => {
     expect(src.match(/      last\.current = next\n/g)).toHaveLength(3)
     expect(src).toContain('detail: { courseSlug, marks: marks.current }')
     expect(src).toContain('window.removeEventListener(CHANGED, here)')
+    // What the device refused to keep is not read again over the page's own marks.
+    expect(src).toContain('if (refused.has(courseSlug)) return'); expect(src.match(/      keep\(courseSlug, next\)\n/g)).toHaveLength(3)
   })
   it('the last lesson does not say that the course is complete', () => {
     const page = readFileSync('app/free-courses/[slug]/learn/[lessonSlug]/page.tsx', 'utf8')

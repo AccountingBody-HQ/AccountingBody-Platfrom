@@ -29,7 +29,7 @@ import { generateMetadata as calculatorsMetadata } from '@/app/calculators/layou
 ;(globalThis as { React?: unknown }).React = ReactModule
 
 // QF-4a part 2: the sentence names no qualification (the calculators suit every one).
-const INTRO = '24 free instant calculators for accounting and finance students. Results update as you type. No signup required.'
+const INTRO = '24 free instant calculators for accounting and finance students. Results update as you type. No sign-up required.'
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 

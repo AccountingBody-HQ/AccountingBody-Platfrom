@@ -90,6 +90,7 @@ async function getJobsAndFirms(filters: { safeSearch?: string; status?: string; 
   const [list, stats] = await Promise.all([readAdminList<any>(makeList), readAdminList<any>(makeStats)])
   return {
     list,
+    stats,
     // If the counts could not be read, count what the list shows (as before VP-2).
     statRows: stats.failed ? list.rows : stats.rows,
   }
@@ -107,7 +108,7 @@ export default async function JobsFirmsPage({
   const platform   = sp.platform ?? ''
   const kind       = sp.kind ?? ''
   const country    = (sp.country ?? '').slice(0, 80)
-  const { list, statRows } = await getJobsAndFirms({ safeSearch, status, platform, kind, country })
+  const { list, stats, statRows } = await getJobsAndFirms({ safeSearch, status, platform, kind, country })
   const firmsApplications = list.rows
   const chosen = { search: safeSearch, status, platform, kind, country }
   const waitingNote = waitingLine(statRows)
@@ -155,7 +156,7 @@ export default async function JobsFirmsPage({
         </a>
       </div>
 
-      <ListNote notes={[adminListNote(list, 'applications')]} />
+      <ListNote notes={[adminListNote(list, 'applications'), adminListNote(stats, 'numbers of the tiles', '')]} />
 
       {/* Firm application stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">

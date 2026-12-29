@@ -288,7 +288,7 @@ describe('similar jobs', () => {
 describe('admin job list', () => {
   it('reports the list and count reads with fixed problems and keeps the empty answer', async () => {
     net.fail = (call) => call.table === 'jobs'
-    expect(await jobs.getAdminJobs({ search: SEED_SEARCH })).toStrictEqual({ jobs: [], total: 0 })
+    expect(await jobs.getAdminJobs({ search: SEED_SEARCH })).toStrictEqual({ jobs: [], total: 0, failed: true })
     expectReports([
       ['admin job list read failed', 'admin', 'getAdminJobs list error:'],
       ['admin job count read failed', 'admin', 'getAdminJobs count error:'],
