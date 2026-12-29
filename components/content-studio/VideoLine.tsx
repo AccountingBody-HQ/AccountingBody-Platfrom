@@ -3,41 +3,92 @@
 // What the video maker made, at the foot of the Studio's Video tab (release C2): watch it, read its checks, take its files. It
 // shows nothing when the site has no key for the maker. State lives in memory only; every word of it is in WORDING.
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { AlertTriangle, CheckCircle2, ClipboardCopy, Clapperboard, Download, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Archive, CheckCircle2, ClipboardCopy, Clapperboard, Download, FileVideo, RefreshCw, Upload } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import type { MadeVideo, VideoLine as Line } from '@/lib/content-studio/video-line'
 import { WORDING } from '@/lib/content-studio/wording'
+import { gigabytes, noteOfMade, roomOf, youtubeAddress } from '@/lib/media-video'
 import { copyText } from './view'
+import { jsonPost } from './view'
 import { playersOf } from './video-view'
+import type { AskAct } from './useAsk'
 import { BUTTON, C, CARD, HEADING, HELP } from './styles'
 
 const dayOf = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) }
 export const fileAddress = (apiBase: string, id: number): string => `${apiBase}/media?file=${id}`
 
-export interface LineState { line: Line | null; error: string | null; busy: boolean; look: () => Promise<void> }
+export interface LineState { line: Line | null; error: string | null; busy: boolean; look: () => Promise<void>; older: () => Promise<void> }
 /** The maker's list, read when the tab opens and when somebody asks for it. */
 export function useVideoLine(apiBase: string): LineState {
   const [line, setLine] = useState<Line | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const look = useCallback(async () => {
+  const [page, setPage] = useState(1)
+  const read = useCallback(async (wanted: number) => {
     setBusy(true); setError(null)
     try {
-      const res = await adminFetch(`${apiBase}/media?made=1`)
+      const res = await adminFetch(`${apiBase}/media?made=1${wanted > 1 ? `&page=${wanted}` : ''}`)
       if (res.signedOut) return
       const body = await res.json() as Line & { error?: string }
-      if (res.ok) setLine(body); else { setError(body.error ?? WORDING.lineNotReached); setLine(l => l ?? { on: true, open: 0, lost: false, videos: [] }) }
+      if (res.ok) {
+        setPage(wanted)
+        // Older ones are put behind those that stand; one that a new release has pushed onto the next page stands once.
+        setLine(l => (wanted === 1 || !l ? body : { ...body, open: l.open, lost: l.lost, videos: [...l.videos, ...body.videos.filter(v => !l.videos.some(x => x.tag === v.tag))], store: body.store && l.store ? { used: body.store.used, whole: [...l.store.whole, ...body.store.whole] } : null }))
+      } else { setError(body.error ?? WORDING.lineNotReached); setLine(l => l ?? { on: true, open: 0, lost: false, videos: [], more: false }) }
     } catch {
       setError(WORDING.lineNotReached)
     } finally {
       setBusy(false)
     }
   }, [apiBase])
+  const look = useCallback(() => read(1), [read]), older = useCallback(() => read(page + 1), [read, page])
   useEffect(() => { void look() }, [look])
-  return { line, error, busy, look }
+  return { line, error, busy, look, older }
 }
 
-function Made({ apiBase, video, publish }: { apiBase: string; video: MadeVideo; publish?: (video: MadeVideo) => ReactNode }) {
+type Said = { good: boolean; text: string } | null
+/** YL1: from here to YouTube, onto the note's page and into our own store: one press each, and each says what became of it. */
+function Ways({ apiBase, video, kept, askAct, look }: { apiBase: string; video: MadeVideo; kept: boolean | null; askAct?: AskAct; look: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState<Said>(null)
+  const [changed, setChanged] = useState(false)
+  const note = noteOfMade(video), film = video.files.some(f => f.kind === 'video')
+  if (!video.good || !film) return null
+  const act = async (action: string, working: string, done: string, again: boolean) => {
+    setBusy(true); setSaid({ good: true, text: working })
+    try {
+      const res = await adminFetch(`${apiBase}/media`, jsonPost({ action, release: video.tag }))
+      if (res.signedOut) return
+      const body = await res.json() as { error?: string; changed?: boolean }
+      setChanged(body.changed === true)
+      setSaid(res.ok ? { good: true, text: done } : { good: false, text: body.error ?? WORDING.lineNotReached })
+      if (res.ok && again) await look()
+    } catch {
+      setSaid({ good: false, text: WORDING.lineNotReached })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const onNote = (still = false) => void act(still ? 'on-note-still-right' : 'on-note', WORDING.videoWorking, WORDING.onNoteDone(note ?? ''), false)
+  return (
+    <div className="mb-3">
+      {video.youtube
+        ? <><p className="text-xs mb-1" style={C.successText}>{WORDING.onYoutube}: <a className="underline" style={C.gold} href={youtubeAddress(video.youtube)} target="_blank" rel="noopener noreferrer">{WORDING.openYoutube}<span className="sr-only">{WORDING.opensNewTab}</span></a></p>
+          <p className="text-xs mb-2" style={C.muted}>{WORDING.studioHelp}</p></>
+        : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {!video.youtube && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => void act('to-youtube', WORDING.videoWorking, WORDING.uploadOrdered, false)}><Upload size={14} aria-hidden="true" />{WORDING.toYoutube}</button>}
+        {video.youtube && note && askAct && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={e => askAct(() => onNote(), e.currentTarget, { text: WORDING.onNoteAsk(note), go: WORDING.onNoteYes })}><FileVideo size={14} aria-hidden="true" />{WORDING.onNote(note)}</button>}
+        {video.youtube && kept === false && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => void act('second-copy', WORDING.copying, WORDING.copyDone, true)}><Archive size={14} aria-hidden="true" />{WORDING.secondCopy}</button>}
+        {kept && <span className="text-xs flex items-center gap-1" style={C.successText}><CheckCircle2 size={12} aria-hidden="true" />{WORDING.copyKept}</span>}
+      </div>
+      {changed && note && <button type="button" className={`${BUTTON} mt-2`} style={C.active} disabled={busy} onClick={() => onNote(true)}>{WORDING.onNoteStill}</button>}
+      <p role="status" className="text-xs mt-2" style={said?.good === false ? C.warningText : C.successText}>{said?.text ?? ''}</p>
+    </div>
+  )
+}
+
+function Made({ apiBase, video, publish, kept, askAct, look }: { apiBase: string; video: MadeVideo; publish?: (video: MadeVideo) => ReactNode; kept: boolean | null; askAct?: AskAct; look: () => Promise<void> }) {
   const [texts, setTexts] = useState<{ good: boolean; text: string } | null>(null)
   const { film, sound } = playersOf(video.files), cover = video.files.find(f => f.kind === 'cover'), pack = video.files.find(f => f.kind === 'texts')
   const onTexts = async () => {
@@ -61,6 +112,7 @@ function Made({ apiBase, video, publish }: { apiBase: string; video: MadeVideo; 
       </p>
       {film && <video className="rounded-xl mb-3 max-w-full" style={{ maxHeight: 520 }} controls preload="none" playsInline aria-label={WORDING.linePlayer(video.title)} src={fileAddress(apiBase, film.id)} {...(cover ? { poster: fileAddress(apiBase, cover.id) } : {})} />}
       {sound && <audio className="mb-3 w-full max-w-md" controls preload="none" aria-label={WORDING.linePlayer(video.title)} src={fileAddress(apiBase, sound.id)} />}
+      <Ways apiBase={apiBase} video={video} kept={kept} askAct={askAct} look={look} />
       {publish?.(video)}
       {pack && (
         <button type="button" className={`${BUTTON} mb-3`} style={C.active} onClick={() => void onTexts()}><ClipboardCopy size={14} aria-hidden="true" />{WORDING.lineTexts}</button>
@@ -80,9 +132,10 @@ function Made({ apiBase, video, publish }: { apiBase: string; video: MadeVideo; 
 }
 
 /** `publish`: what stands beside a video to put it on the site (C4: a podcast episode). */
-export default function VideoLine({ apiBase, state, publish }: { apiBase: string; state: LineState; publish?: (video: MadeVideo) => ReactNode }) {
-  const { line, error, busy, look } = state
+export default function VideoLine({ apiBase, state, publish, askAct }: { apiBase: string; state: LineState; publish?: (video: MadeVideo) => ReactNode; /** Asks about an act whatever is typed. */ askAct?: AskAct }) {
+  const { line, error, busy, look, older } = state
   if (!line?.on) return null
+  const store = line.store ?? null, room = store ? roomOf(store.used) : 'fine'
   return (
     <div className={CARD} style={C.card}>
       <div className="flex items-center gap-2 mb-1"><Clapperboard size={16} style={C.gold} aria-hidden="true" /><h2 className={HEADING}>{WORDING.lineTitle}</h2></div>
@@ -94,7 +147,9 @@ export default function VideoLine({ apiBase, state, publish }: { apiBase: string
         {line.lost && line.open === 0 && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineLost}</p>}
         {!error && line.videos.length === 0 && line.open === 0 && <p className="text-xs" style={C.muted}>{WORDING.lineNone}</p>}
       </div>
-      {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={`${v.name} ${v.on}`} apiBase={apiBase} video={v} publish={publish} />)}</ul>}
+      {store && <p className={room === 'fine' ? 'text-xs mb-3' : 'rounded-xl p-3 mb-3 text-xs'} style={room === 'fine' ? C.muted : C.warning}>{(room === 'fine' ? WORDING.storeUsed : WORDING.storeNearlyFull)(gigabytes(store.used))}</p>}
+      {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={v.tag} apiBase={apiBase} video={v} publish={publish} kept={store ? store.whole.includes(v.tag) : null} askAct={askAct} look={look} />)}</ul>}
+      {line.more && <button type="button" className={`${BUTTON} mt-3`} style={C.idle} disabled={busy} onClick={() => void older()}>{WORDING.videosOlder}</button>}
     </div>
   )
 }

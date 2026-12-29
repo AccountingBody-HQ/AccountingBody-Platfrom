@@ -68,7 +68,7 @@ describe('the store of sound files', () => {
     const other = execFileSync('python3', ['-I', '-c', `
 import hashlib,hmac
 sec='${KEYS.secret}';h=hashlib.sha256(b'sound').hexdigest();host='${KEYS.account}.r2.cloudflarestorage.com';n='cache-control;content-type;host;x-amz-content-sha256;x-amz-date'
-c='PUT\\n/accountingbody-media/podcast/a-1.mp3\\n\\ncache-control:public, max-age=31536000, immutable\\ncontent-type:audio/mpeg\\nhost:'+host+'\\nx-amz-content-sha256:'+h+'\\nx-amz-date:20261229T180000Z\\n\\n'+n+'\\n'+h
+c='PUT\\n/accountingbody-media/podcast/a-1.mp3\\n\\ncache-control:public, max-age=3600\\ncontent-type:audio/mpeg\\nhost:'+host+'\\nx-amz-content-sha256:'+h+'\\nx-amz-date:20261229T180000Z\\n\\n'+n+'\\n'+h
 s='AWS4-HMAC-SHA256\\n20261229T180000Z\\n20261229/auto/s3/aws4_request\\n'+hashlib.sha256(c.encode()).hexdigest()
 k=('AWS4'+sec).encode()
 for p in ('20261229','auto','s3','aws4_request'): k=hmac.new(k,p.encode(),hashlib.sha256).digest()

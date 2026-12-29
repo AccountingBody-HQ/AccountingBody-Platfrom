@@ -32,3 +32,11 @@ export const durationOf = (seconds: number): string => `PT${Math.floor(seconds /
 
 /** A transcript as paragraphs: blank lines part them; nothing of it is ever read as HTML. */
 export const paragraphsOf = (transcript: string): string[] => transcript.split(/\n\s*\n/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean)
+
+// ── YL1: what stands beside a finished video ──
+/** The study note a finished lesson belongs to: the ONE it is made from; a short, an episode and a film belong to none. */
+export const noteOfMade = (v: { name: string; from: readonly string[] }): string | null => (v.from.length === 1 && !/-(?:short|episode|documentary|news)$/.test(v.name) ? v.from[0] : null)
+/** 1234567890 → "1.2"; a little is never told as nothing. */
+export const gigabytes = (bytes: number): string => { const gb = bytes / 1e9; return gb > 0 && gb < 0.1 ? 'less than 0.1' : gb.toFixed(1) }
+/** Whether the free room of our store is running out: the warning comes at eight of the ten free gigabytes (D1251). */
+export const roomOf = (used: number): 'fine' | 'near' => (used >= 8e9 ? 'near' : 'fine')

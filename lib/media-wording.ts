@@ -9,11 +9,11 @@ export const VIDEO_WORDING = {
 } as const
 
 export const MEDIA_WORDING = {
-  cardTitle: 'The video of this note on the site',
-  help: 'When the video is on YouTube, record it here: the note’s page then shows it with its words beneath. Nothing is loaded from YouTube until a visitor presses play.',
-  none: 'This note has no video on the site.',
+  cardTitle: 'Its video on the site',
+  help: 'When the video is on YouTube, record it here: its page then shows it with its words beneath. Nothing is loaded from YouTube until a visitor presses play.',
+  none: 'There is no video of it on the site.',
   shown: (clock: string, day: string) => `On the site since ${day} (${clock}).`,
-  outOfDate: 'The note changed after this video was recorded. See whether the video still says what the note says: then press “Still right”, or make a new video.',
+  outOfDate: 'The text changed after this video was recorded. See whether the video still says what the text says: then press “Still right”, or make a new video.',
   address: 'Address of the video on YouTube',
   addressHelp: 'As YouTube shows it, for example https://youtu.be/… The video must be public or unlisted there.',
   seconds: 'Length (minutes:seconds)',
@@ -25,6 +25,7 @@ export const MEDIA_WORDING = {
   confirm: 'Still right',
   withdraw: 'Take it off the site',
   withdrawAsk: (note: string) => `Take the video of ${note} off the site? The note stays, and the video stays on YouTube. You can record it again.`,
+  thisLesson: 'this lesson',
   keep: 'Keep it',
   recorded: 'The video is on the note’s page.',
   confirmed: 'Noted: the video still says what the note says.',
@@ -32,7 +33,7 @@ export const MEDIA_WORDING = {
   badAddress: 'That is not the address of a YouTube video. Nothing was saved.',
   badSeconds: 'Write the length as minutes and seconds, for example 6:05 (four hours at the most). Nothing was saved.',
   badTranscript: 'Paste what the video says (20 to 200,000 characters). A video without its words is not shown. Nothing was saved.',
-  notFound: 'No published note has that ID. Nothing was saved.',
+  notFound: 'No published note or lesson has that ID. Nothing was saved.',
   gone: 'That video is no longer the one on the site. Reload the page. Nothing was changed.',
   notRead: 'What stands on the site could not be read just now. Find the note again.',
   fromScript: 'Take the words of the script above',

@@ -669,7 +669,8 @@ const REPORTING: Record<string, string[]> = {
   'lib/podcast/admin.ts:saved': ["reportServerError('admin podcast write failed', error, { area: 'admin' })"],
   // C1: the video of a note or a lesson.
   'lib/media-admin.ts:saved': ["reportServerError('admin media write failed', error, { area: 'admin' })"],
-  'lib/media-admin.ts:refreshMediaCaches': ["reportServerError('admin media cache refresh failed', error, { area: 'admin' })"],
+  'lib/media-record.ts:recordVideo': ["reportServerError('admin media record write failed', error, { area: 'admin' })"],
+  'lib/media-record.ts:refreshMediaCaches': ["reportServerError('admin media cache refresh failed', error, { area: 'admin' })"],
   'lib/media-public.ts:videoOf': ["reportServerError('video read failed', error, { area: 'public' })"],
   'lib/indexnow.ts:sendIndexNow': [
     "reportServerError('indexnow notice refused', new Error('indexnow notice refused'), { code: `status-${status}` })",

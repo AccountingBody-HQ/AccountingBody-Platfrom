@@ -39,6 +39,7 @@ const PINNED: Record<string, string> = {
   showMore: 'Show 10 more',
   planFailed: 'Could not read the plan. Please try again.',
   noteBoxTitle: 'Study note',
+  sourceBoxTitle: 'Study note or course lesson',
   noteHelp: "Type the study note's ID (AB-ART-…), its address, or a few words of its title. The questions are written from this note and linked to it.",
   findNote: 'Find note',
   notFound: 'No published study note has that ID.',
@@ -117,7 +118,7 @@ const NEW: Record<string, string> = {
   filmSource: 'Source',
   filmReady: 'Ready: choose a voice and give it to the video maker below.',
   filmEnd: 'The site adds a page with all sources and the end card.',
-  filmOrdered: 'The video maker has it. A news film takes about ten minutes, a documentary up to forty; it then stands under “Your videos”.',
+  filmOrdered: 'The video maker has it. A news film takes about ten minutes. A documentary in one of the warmest voices takes a few hours. It then stands under “Your videos”.',
   validAsAtNeeded: "Please enter the 'Valid as at' date.",
   pasteFirst: "Paste the AI's output first.",
   notPublishable: 'The output passed the checks but could not be made ready to publish.',
@@ -217,7 +218,7 @@ const NEW: Record<string, string> = {
   eticpaCpaWaits: 'CPA: waits for the full CPA syllabus.',
   // MV-1 (D427, approved by picture)
   tabVideo: 'Video and podcast',
-  videoHelp: "Type the study note's ID (AB-ART-…), its address, or a few words of its title. Everything is written from this note only: a lesson (its sound is a podcast too), a short for phones, or a podcast episode of two voices.",
+  videoHelp: "Type a study note's ID (AB-ART-…), its address, or a few words of its title; or the address or the title of a lesson of a published course. Everything is written from this one text only: a lesson (its sound is a podcast too), a short for phones, or a podcast episode of two voices.",
   videoEthioTaxParked: 'Videos for EthioTax notes are not made yet. Choose an Accounting Body note.',
   videoLengthLabel: 'What to make',
   videoLengthHelp: 'A lesson video in three lengths, a short that shows its spoken words, or a conversation for the podcast, with no picture.',
@@ -243,15 +244,47 @@ const NEW: Record<string, string> = {
   makerHelp: 'This one file holds all that the video maker needs: the script, the voice and the texts to paste. The maker records the voice, listens to every line, draws and checks every scene (an episode has none), and writes the captions and the texts by itself.',
   makerFile: 'Download the file for the video maker', makerSaved: 'Your browser is saving the file: look in your downloads before you leave this page.',
   orderNow: 'Make it now', ordering: 'Sending it to the video maker…', ordered: 'The video maker has it. A lesson takes about ten minutes, a short or an episode less; it then stands under “Your videos”.',
-  lineTitle: 'Your videos', lineHelp: 'What the video maker made, the newest first. Nothing here is public: you watch it, or listen to it, once from start to end, and then publish it yourself.',
+  lineTitle: 'Your videos', lineHelp: 'What the video maker made, the newest first. Watch each one, or listen to it, once from start to end before it goes anywhere.',
   lineRefresh: 'Look again', lineNone: 'Nothing has been made yet.',
   lineGood: 'Finished, every check met', lineStopped: 'Stopped: see why below', lineChecks: 'What was checked', lineTexts: 'Copy the texts to paste', lineTextsDone: 'Copied. Paste them when you upload it.',
   lineNotReached: 'The video maker could not be reached just now. Nothing was lost: try again, or download the file.', lineKeyRefused: 'The video maker did not accept the site’s key: it may have run out, or one of its rights is missing. The file can still be downloaded.',
+  // YL1
+  findKindLesson: 'Lesson of a course',
+  lessonNotFound: 'This lesson was not found, or its course is not published. Only a lesson that visitors can open can become a video.',
+  noteChanged: 'The text on our site was changed after this video was made. Watch the video beside the text: does it still say the same? Nothing was changed.',
+  onNoteStill: 'It is still right: show it',
+  toYoutube: 'Upload to YouTube (private)',
+  uploadOrdered: 'Ordered. In a few minutes the video stands on YouTube, where only you can see it. Press “Look again” then.',
+  uploadMaybe: 'It is not known whether the upload was ordered. Press “Look again” in a few minutes before you press this again.',
+  uploadThere: 'This video is on YouTube already. Nothing was uploaded.',
+  uploadNoVideo: 'This is no video, so it cannot go to YouTube.',
+  uploadNotOrdered: 'The upload could not be ordered just now. Nothing was uploaded. Try again.',
+  uploadFirst: 'This video is not on YouTube yet. Upload it first.',
+  onYoutube: 'On YouTube',
+  openYoutube: 'Open it on YouTube',
+  opensNewTab: ' (opens in a new tab)',
+  studioHelp: 'Watch it there once. When it is right, make it public in YouTube Studio; then press the buttons here.',
+  youtubeSilent: 'YouTube did not answer just now. Nothing was changed. Try again.',
+  stillPrivate: 'This video is still private on YouTube. Make it public there first. Nothing was changed.',
+  onNoteYes: 'Yes, show it',
+  noNote: 'This video belongs to no single study note, so it cannot be put on a page here.',
+  secondCopy: 'Keep a second copy',
+  copying: 'Copying. A long film can take a few minutes.',
+  copyDone: 'The second copy is kept in our own store.',
+  copyKept: 'Second copy kept',
+  copyNoFile: 'The video maker did not give the file whole. Press again: what is already copied stays.',
+  copyNotKept: 'Our store did not take the file. Press again: what is already copied stays.',
+  storeOff: 'Our own store is not connected yet.',
+  storeUnread: 'Our own store could not be read just now. Nothing was copied. Try again.',
+  noVideo: 'This video could not be found, or it is not finished. Press “Look again”.',
+  videosOlder: 'Show older ones',
+  videoWorking: 'Working…',
   lineBusy: 'One order is being made and one waits. Order this one when the first is ready.', lineNotOrdered: 'The video maker did not take the script. Nothing was lost: try again, or download the file.', lineMaybeOrdered: 'The video maker took too long to answer and may have the script already. Press “Look again” before you order it a second time.', lineLost: 'The last order ended without a result. Order it again; if that ends the same way, tell the adviser.', lineNoFile: 'That file is not there any more. Press “Look again”.',
   productionTitle: 'Or: the production prompt',
   productionHelp: 'Paste it into a new Claude chat that has a workspace. Claude makes the video, the captions, the thumbnail and the upload pack for YouTube and the podcast.',
   voiceLabel: 'Voice',
-  voiceHelp: 'For the pilot, try more than one voice and choose by ear.',
+  voiceHelp: 'British for every lesson; American only for American exams such as the US CPA.',
+  filmVoiceHelp: 'A documentary takes one of the two warmest voices. They need about 16 minutes for each minute of film, all in the background.',
   copyProduction: 'Copy production prompt',
   listenFirst: 'Before you publish, listen to the whole of it once: a program compares the words, only a person hears how they sound.',
   videoNothingSaved: 'Nothing is saved on the site. The script stays here until you leave the Content Studio or reload the page.',
@@ -280,8 +313,8 @@ const PINNED_FUNCTIONS = [
   'otherTitle', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
-const OPTION_LISTS = ['videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
-const NEW_FUNCTIONS = ['filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
+const OPTION_LISTS = ['filmVoiceOptions', 'videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
+const NEW_FUNCTIONS = ['onNote', 'onNoteAsk', 'onNoteDone', 'storeNearlyFull', 'storeUsed', 'filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
   'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen',
   // QF-4c (D525): under the level, for a qualification added in the Subjects list.
   'noteLevelTagged',
@@ -392,8 +425,8 @@ describe('the Content Studio wording', () => {
     ])
     expect(VIDEO_LENGTH_OPTIONS.map(o => o.id)).toEqual([...VIDEO_LENGTH_IDS, 'episode'])
     expect(VIDEO_VOICE_OPTIONS.map(o => [o.id, o.label])).toEqual([
-      // MV-1b (D428): Heart first and chosen by default
-      ['af_heart', 'American English, female (Heart) · most natural'], ['bf_emma', 'British English, female (Emma)'], ['bm_george', 'British English, male (George)'],
+      // D1250: the voices the owner chose by ear; British first
+      ['bf_isabella', 'British, woman (Isabella)'], ['bm_fable', 'British, man (Fable)'], ['af_heart', 'American, woman (Heart) · for American exams'],
     ])
     expect(VIDEO_VOICE_OPTIONS.map(o => o.id)).toEqual([...VIDEO_VOICE_IDS])
     expect([WORDING.videoLengthOptions, WORDING.videoVoiceOptions]).toEqual([VIDEO_LENGTH_OPTIONS, VIDEO_VOICE_OPTIONS])

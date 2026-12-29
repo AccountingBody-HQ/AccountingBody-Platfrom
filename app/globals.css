@@ -857,7 +857,7 @@ font { display: inline !important; }
 }
 
 /* Blocks of notes made in the Content Studio (E3, D383): only .ce-* classes, so older notes look exactly as before */
-.html-content .ce-label { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9a7420; margin: 0 0 .4rem; }
+.html-content .ce-label { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #88671c; margin: 0 0 .4rem; }
 .html-content .ce-definition, .html-content .ce-worked_example, .html-content .ce-check_understanding, .html-content .ce-calculation, .html-content .ce-journal_entry { border: 1px solid #e2e8f0; border-radius: .75rem; padding: 1rem 1.25rem; margin: 0 0 1.25rem; background: #fff; }
 .html-content .ce-definition dl { margin: 0; }
 .html-content .ce-definition dt { font-weight: 700; color: #0C1A3D; }

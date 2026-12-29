@@ -373,3 +373,22 @@ describe('what could still mislead, and honest scripts still refused (P1Z)', () 
     for (const x of ['As goods are sold, stocks will fall.', 'The shares were sold to pay the loan.']) expect([x, say(x, DOC).errors]).toEqual([x, []])
   })
 })
+
+// ── YL1: what the reading of P1Z found ───────────────────────────────────────
+describe('the last gaps of a film (YL1)', () => {
+  const with_ = (text: string, id = 'm3') => mustCompile({ ...FILM_BRIEF, film: { format: 'documentary', materials: FILM_MATERIALS.map(m => (m.id === id ? { ...m, text: `${m.text}\n${text}` } : m)) } })
+  it('the narrator and a title in words tell no loss as a profit', () => {
+    const c = with_('It made a loss before tax of £7 million on the site. [s1]')
+    expect(run(o => { at('bar_chart', o).narration[1] = 'It made a profit of seven million pounds.' }, c).errors.join()).toMatch(/tells "seven million" as a profit, and the material tells it as a loss/)
+    expect(run(o => { o.title = 'A seven million pound profit on one site' }, c).errors.join()).toMatch(/gives "seven million" as a profit/); expect(run(o => { o.title = 'A seven million pound loss on one site' }, c).errors).toEqual([])
+  })
+  it('a company of two letters, or named by an everyday word, is a name', () => {
+    const c = with_('Fraud is a deception that brings a gain. The next step is to look at who gains from it.', 'm2'), ask = (q: string) => run(o => { o.film.question = q }, c).errors
+    for (const q of ['Did BP commit fraud?', 'Did Next commit fraud?', 'Did EY hide a fraud?']) expect([q, ask(q).join()]).toEqual([q, expect.stringMatching(/stands only inside the film/)])
+    for (const q of ['What is fraud in the UK?', 'What is fraud?', 'Who gains from a fraud?']) expect([q, ask(q)]).toEqual([q, []])
+  })
+  it('the month of May is no promise, and "finished" is no word for goods', () => {
+    const c = with_('The chair wrote: "Sales rose in May after a slow spring". [s1] The chair wrote: "We will open twelve shops before June". [s1]'), quote = (text: string) => run(o => { Object.assign(at('quotation', o).elements[0], { title: 'The chair', text }) }, c).errors
+    expect(quote('Sales rose in May')).toEqual([]); expect(quote('We will open twelve shops')).toEqual([]); expect(run(o => { at('bar_chart', o).narration[1] = 'The sell-off is finished, and stocks will climb.' }).errors.join()).toMatch(/foretells a price/)
+  })
+})

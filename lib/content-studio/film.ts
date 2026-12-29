@@ -10,7 +10,7 @@ import { NEWS_COLUMNS, newsPath } from '@/lib/news-public'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { needsValidAsAt } from './brief'
 import { readStudyNote, type StudyNote } from './note'
-import { fileStemOf, seriesOf, taggedLink, type VideoPreview, type VideoVoice } from './video'
+import { fileStemOf, seriesOf, taggedLink, type VideoPreview, type FilmVoice } from './video'
 import { WORDING } from './wording'
 
 const SITE = 'https://accountingbody.com'
@@ -134,7 +134,7 @@ export const FILM_HONEST_NEWS = 'This film is written from news items published 
 export const namedSources = (scenes: readonly FilmScene[]): string[] => Array.from(new Set(scenes.flatMap(s => s.sources)))
 
 /** The one file the video maker works from: the checked script, the figure behind every piece of a chart, and the sources in words. */
-export function filmFile(output: FilmOutput, made: Extract<FilmMade, { ok: true }>, voice: VideoVoice): { name: string; text: string } {
+export function filmFile(output: FilmOutput, made: Extract<FilmMade, { ok: true }>, voice: FilmVoice): { name: string; text: string } {
   const film = made.compiled.brief.film as NonNullable<Brief['film']>, stem = fileStemOf(output.title).slice(0, 74).replace(/-+$/, '') + (film.format === 'documentary' ? '-documentary' : '-news')
   const lineOf = new Map(filmSources(film.materials).map(s => [s.id, s.line] as const)), named = namedSources(output.film.scenes)
   const scenes = output.film.scenes.map(s => {

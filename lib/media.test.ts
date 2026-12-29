@@ -92,7 +92,7 @@ describe('the record', () => {
     D.fail = 'media_items.insert'
     expect((await record({ address: 'https://youtu.be/THIRDTHIRD0' })).json).toEqual({ error: W.somethingWrong })
     D.fail = ''; expect((await readVideoOf('A1'))?.id).toBe('NEWNEWNEW00')
-    expect(D.reports.map(r => (r as unknown[])[0])).toEqual(['admin media write failed'])
+    expect(D.reports.map(r => (r as unknown[])[0])).toEqual(['admin media record write failed'])
     // The note was taken back between the two looks at it.
     D.fail = 'note.gone'
     expect(await record({ address: 'https://youtu.be/THIRDTHIRD0' })).toEqual({ status: 404, json: { error: W.notFound } })
@@ -162,12 +162,12 @@ describe('the MC2 report, mended (MC3)', () => {
     expect(sql).toContain("OR (state = 'published' AND public_address IS NOT NULL)")
     expect(read('migrations/README.md')).toContain('| `0069_media_video_record.sql` |')
     // The route writes a new record by that function only.
-    expect(read('lib/media-admin.ts')).toContain(".rpc('media_video_record', { p_note: note.id, p_address: youtubeAddress(id), p_seconds: seconds, p_transcript: transcript })")
-    expect(read('lib/media-admin.ts')).not.toContain('.insert(')
+    expect(read('lib/media-record.ts')).toContain(".rpc('media_video_record', { p_note: found.note.id, p_address: youtubeAddress(id), p_seconds: seconds, p_transcript: transcript })")
+    expect(read('lib/media-admin.ts') + read('lib/media-record.ts')).not.toContain('.insert(')
   })
   it('"Take it off the site" asks as an act, whether anything is typed or not, and the focus stays on the card', () => {
     const card = read('components/content-studio/VideoRecord.tsx')
-    expect(card).toContain("onClick={e => askAct(() => void send({ action: 'withdraw', video: video.id }, W.withdrawn), e.currentTarget, { text: W.withdrawAsk(noteId), go: W.withdraw, stay: W.keep, after: 'cs-m-says' })}")
+    expect(card).toContain("onClick={e => askAct(() => void send({ action: 'withdraw', video: video.id }, W.withdrawn), e.currentTarget, { text: W.withdrawAsk(noteId.startsWith('LESSON-') ? W.thisLesson : noteId), go: W.withdraw, stay: W.keep, after: 'cs-m-says' })}")
     expect(card).toContain('id="cs-m-says" tabIndex={-1}')
     expect(read('components/content-studio/ContentStudio.tsx')).toContain("<VideoTab ask={askOf('video')} askAct={askAct} ")
     expect(read('components/content-studio/VideoTab.tsx')).toContain('<VideoMaker ask={ask} askAct={askAct} ')

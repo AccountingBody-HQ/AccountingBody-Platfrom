@@ -21,6 +21,6 @@ describe('the choices of a film', () => {
   })
   it('every body holds only the fields the server takes', () => {
     const c: FilmChoices = { film: 'documentary', topic: 'x', texts: ['a'], validAsAt: '2026-04-06' }, a = { door: 'copy' as const, answer: 'x' }
-    for (const [body, fields] of [[filmBodies.news(), FIELDS.newsFilm], [filmBodies.prompt(c), FIELDS.promptFilm], [filmBodies.check(c, a), FIELDS.checkFilm], [filmBodies.generate(c), FIELDS.generateFilm], [filmBodies.maker(c, 'bf_emma', a), FIELDS.makerFilm], [filmBodies.order(c, 'bf_emma', a), FIELDS.makerFilm]] as const) expect(Object.keys(body).sort()).toEqual([...fields].sort())
+    for (const [body, fields] of [[filmBodies.news(), FIELDS.newsFilm], [filmBodies.prompt(c), FIELDS.promptFilm], [filmBodies.check(c, a), FIELDS.checkFilm], [filmBodies.generate(c), FIELDS.generateFilm], [filmBodies.maker(c, 'bf_isabella', a), FIELDS.makerFilm], [filmBodies.order(c, 'bf_isabella', a), FIELDS.makerFilm]] as const) expect(Object.keys(body).sort()).toEqual([...fields].sort())
   })
 })

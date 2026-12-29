@@ -16,6 +16,8 @@ export interface StudyNote {
   setTitle: string | null
   /** The note's home site; its practice set takes the same owner (D396). */
   home: 'accountingbody.com' | 'ethiotax.com'
+  /** Set when the text is a lesson of a published course (YL1): its course, its page and the course's level. */
+  lesson?: { course: string; path: string; level: string }
 }
 
 export type NoteRead = { kind: 'found'; note: StudyNote } | { kind: 'not-found' } | { kind: 'error' }

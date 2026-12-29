@@ -139,7 +139,7 @@ export function planSearchUrl(apiBase: string, q: string, offset: number): strin
 }
 
 /** P-2 (D434): one item a Content Studio search found. Explain's set list sends contentId and title only. */
-export interface FoundItem { contentId: string; title: string; kind?: 'note' | 'set'; subjectTitle?: string }
+export interface FoundItem { contentId: string; title: string; kind?: 'note' | 'set' | 'lesson'; subjectTitle?: string }
 
 /** P-2: a typed study note ID (AB-ART-<digits>) goes straight to the tab's own Find; anything else is searched first. */
 export function isNoteId(typed: string): boolean {
@@ -147,7 +147,7 @@ export function isNoteId(typed: string): boolean {
 }
 
 /** P-2: the request body of a search. */
-export function searchBody(what: string, kinds: 'notes' | 'notes-and-sets') {
+export function searchBody(what: string, kinds: 'notes' | 'notes-and-sets' | 'notes-and-lessons') {
   return { mode: 'search', what: what.trim(), kinds }
 }
 

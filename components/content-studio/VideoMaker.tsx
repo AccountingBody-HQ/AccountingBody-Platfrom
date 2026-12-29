@@ -28,6 +28,7 @@ import {
   type VideoAnswer,
   type VideoLengthId,
   type VoiceId,
+  voiceFor,
   hasProduction, narrationFor,
 } from './video-view'
 
@@ -67,7 +68,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
   const [result, setResult] = useState<VideoCheck | null>(null)
   const [checked, setChecked] = useState<VideoAnswer | null>(null)
   const [showScript, setShowScript] = useState(false)
-  const [voice, setVoice] = useState<VoiceId>('af_heart')
+  const [picked, setPicked] = useState<VoiceId | null>(null), voice = picked ?? voiceFor(level, subjects)
   const [recordHeld, setRecordHeld] = useState(false)
   const [production, setProduction] = useState<{ text: string; state: 'copied' | 'failed' } | null>(null)
 
@@ -152,7 +153,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
     }
   }
   // P-2 (D434): an ID goes straight to Find; an address or title words are searched first.
-  const finder = useContentSearch(apiBase, 'notes')
+  const finder = useContentSearch(apiBase, 'notes-and-lessons')
   const findOrSearch = async (what: string) => {
     finder.clear()
     if (isNoteId(what)) return find(what)
@@ -322,7 +323,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
   return (
     <>
       <div className={CARD} style={C.card}>
-        <label htmlFor="cs-v-note" className={`${HEADING} block mb-1`}>{WORDING.noteBoxTitle}</label>
+        <label htmlFor="cs-v-note" className={`${HEADING} block mb-1`}>{WORDING.sourceBoxTitle}</label>
         <p id="cs-v-note-help" className={HELP} style={C.muted}>{WORDING.videoHelp}</p>
         <div className="flex items-center gap-2 mb-3 flex-wrap sm:flex-nowrap">
           <input id="cs-v-note" aria-describedby="cs-v-note-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={typed} maxLength={300}
@@ -489,7 +490,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
           <div className="mb-4 max-w-md">
             <label htmlFor="cs-v-voice" className={`${HEADING} block mb-1`}>{WORDING.voiceLabel}</label>
             <select id="cs-v-voice" aria-describedby="cs-v-voice-help" className={FIELD} style={C.input} value={voice} disabled={running}
-              onChange={e => { setVoice(e.target.value as VoiceId); dropMade() }}>
+              onChange={e => { setPicked(e.target.value as VoiceId); dropMade() }}>
               {WORDING.videoVoiceOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
             <p id="cs-v-voice-help" className="text-xs mt-1" style={C.muted}>{videoLength === 'episode' ? WORDING.voiceHelpEpisode : WORDING.voiceHelp}</p>
@@ -529,7 +530,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
 
       {note && usable && <VideoRecord key={note.contentId} apiBase={apiBase} noteId={note.contentId} script={narrationFor(videoLength, result?.preview?.scenes)} onHeld={setRecordHeld} ask={ask} askAct={askAct ?? (run => run())} />}
 
-      <VideoLine apiBase={apiBase} state={made} publish={askAct && (v => <PublishEpisode apiBase={apiBase} video={v} on={podcast.desk?.on === true} askAct={askAct} onHeld={holdPodcast} onDone={() => void podcast.look()} />)} />
+      <VideoLine apiBase={apiBase} state={made} askAct={askAct} publish={askAct && (v => <PublishEpisode apiBase={apiBase} video={v} on={podcast.desk?.on === true} askAct={askAct} onHeld={holdPodcast} onDone={() => void podcast.look()} />)} />
       {askAct && <PodcastDesk apiBase={apiBase} state={podcast} askAct={askAct} onHeld={holdPodcast} />}
     </>
   )

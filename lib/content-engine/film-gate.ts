@@ -59,7 +59,8 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
     // A figure in words is held to the texts like one in digits; only one that says it is rounded may be near.
     for (const n of spokenNumbers(wordsOnly(text))) {
       const far = spokenAgainst(n, all), exact = n.year || n.about || (!n.great && !n.percent && n.value <= 12) || fitOf(spokenAsShown(n), all.numbers) !== null
-      if (far === 'turned') error('news.figures', `${label}: gives "${n.words}" as a ${n.dir > 0 ? 'rise' : 'fall'}, and the material tells it as a ${n.dir > 0 ? 'fall' : 'rise'}.`, path)
+      if (far === 'side') error('news.figures', `${label}: gives "${n.words}" as a ${n.side}, and the material tells it as a ${n.side === 'loss' ? 'profit' : 'loss'}.`, path)
+      else if (far === 'turned') error('news.figures', `${label}: gives "${n.words}" as a ${n.dir > 0 ? 'rise' : 'fall'}, and the material tells it as a ${n.dir > 0 ? 'fall' : 'rise'}.`, path)
       else if (far === 'far' || !exact) error('news.figures', `${label}: gives "${n.words}", which stands nowhere in the material.`, path)
     }
     for (const p of read.periods) if (!periodFits(p, all)) error('news.dates', `${label}: gives ${p.shown}, a time that stands nowhere in the material.`, path)
@@ -268,6 +269,7 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
       for (const n of spokenNumbers(line)) {
         const far = spokenAgainst(n, all)
         if (far === 'far') warn('news.figures', `${lLabel}: says "${n.words}"${n.things.length ? ` (${n.things[0]})` : ''}, and no figure of the material is near it. Check it.`, at)
+        else if (far === 'side') error('news.figures', `${lLabel}: tells "${n.words}" as a ${n.side}, and the material tells it as a ${n.side === 'loss' ? 'profit' : 'loss'}.`, at)
         else if (far === 'turned') warn('news.figures', `${lLabel}: tells "${n.words}" as a ${n.dir > 0 ? 'rise' : 'fall'}, and the material tells it the other way round. Check it.`, at)
       }
       const odd = strangeDates(datesInDigits(line), material), anew = comparedAnew(line, all)

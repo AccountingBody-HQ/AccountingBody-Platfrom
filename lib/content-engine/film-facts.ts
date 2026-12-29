@@ -7,7 +7,7 @@ import { designKey } from './design-gate'
 import { MONTHS, citedIn, daysOf, sentencesOf } from './news-gate'
 
 /** What a number counts: a currency by its sign, '%', 'pp' (percentage points), 'x' (times), 'things' (words follow: "89 days"), or '' when nothing says it. */
-export interface FilmNumber { value: number; /** The number as written, before "million": what a speaker may say alone. */ base: number; unit: string; /** The words that follow, in the singular: what is counted. */ things: string[]; shown: string; year: boolean; /** Told as a rise (1), as a fall (-1), or as neither. */ dir: number; /** Told as a profit, as a loss, or as neither. */ side: '' | 'profit' | 'loss'; /** "about £4 million": rounded, and says so. */ about: boolean }
+export interface FilmNumber { value: number; /** The number as written, before "million": what a speaker may say alone. */ base: number; unit: string; /** The words that follow, in the singular: what is counted. */ things: string[]; shown: string; year: boolean; /** Told as a rise (1), as a fall (-1), or as neither. */ dir: number; /** Told as a profit, as a loss, or as neither. */ side: '' | 'profit' | 'loss'; /** "about £4 million": rounded, and says so. */ about: boolean; /** "more than" (1), "up to" (-1), or neither. */ lean: number }
 
 const SIGN: Readonly<Record<string, string>> = { a$: 'A$', au$: 'A$', c$: 'C$', ca$: 'C$', hk$: 'HK$', nz$: 'NZ$', s$: 'S$', '£': '£', gbp: '£', pound: '£', pounds: '£', '$': '$', us$: '$', usd: '$', dollar: '$', dollars: '$', '€': '€', eur: '€', euro: '€', euros: '€', etb: 'ETB', br: 'ETB', birr: 'ETB', pence: 'p', p: 'p' }
 /** The dollars of other lands: "A$5 million", "5 million Australian dollars". */
@@ -32,7 +32,7 @@ function thingsAfter(after: string): string[] {
   return out
 }
 /** Where a clause ends, so that a word for a rise belongs to its own number: a comma, a stop, "and", "after", "from". */
-const CLAUSE = /[;:!?()\n\u2014]|[.,](?=\s|$)|\s(?:and|but|while|whereas|after|from|compared|against|before)\s/g
+const CLAUSE = /[;:!?()\n\u2014]|[.,](?=\s|$)|\s(?:and|but|while|whereas|from|compared|against)\s|\s(?:before|after)\s(?!(?:tax|interest|exceptional|one-off)\b)/g
 const RISE = /\b(?:r(?:ise|ises|ose|isen|ising)|(?<!\b(?:used|made|set|built|took|taken|end|ended|pay|paid|add|adds|tied?|open|opened|h[eo]ld|giv(?:e|en|ing)|start(?:ed)?|sign(?:ed)?|catch|caught)\s)up(?!\s+to\b)|increas(?:e|es|ed|ing)|gr[eo]w(?:s|n|ing|th)?|gain(?:s|ed)?|higher|climb(?:s|ed)?|jump(?:s|ed)?|soar(?:s|ed)?|surge[sd]?)\b/i
 const FALL = /\b(?:f(?:all|alls|ell|allen|alling)|(?<!\b(?:written|write|set|pay|paid|break|broke|shut|closed?|slow(?:ed)?)\s)down(?!\s+payment\b)|de(?:creas(?:e|es|ed|ing)|clin(?:e|es|ed|ing))|dropp?(?:s|ed|ing)?|lower|shr[aui]nk(?:s|ing)?|plunge[sd]?|slump(?:s|ed)?|sl(?:id|ides?)|tumble[sd]?)\b/i
 /** The clause a number stands in. */
@@ -86,7 +86,7 @@ export function numbersIn(raw: string): FilmNumbers {
     const word = (m[4] ?? '').toLowerCase().replace(/\s/g, ''), things = thingsAfter(after), land = m[1] || word !== '' ? null : LAND_DOLLARS.exec(after)
     const unit = m[1] ? SIGN[m[1].toLowerCase()] ?? m[1] : land ? LANDS[land[1].toLowerCase()] : word === '' ? (things.length > 0 ? 'things' : '') : /^percentagepoint/.test(word) ? 'pp' : /^(?:%|percent)$/.test(word) ? '%' : /^(?:x|times)$/.test(word) ? 'x' : SIGN[word] ?? ''
     const end = start + m[0].length - lead
-    out.numbers.push({ value, base, unit, things: unit === 'things' ? things : [], shown: written, year: plain && whole && base >= 1500 && base <= 2100 && !m[2].includes(','), dir: directionAt(text, start, end), side: sideAt(text, start, end), about: ABOUT.test(before.trimEnd().toLowerCase()) })
+    out.numbers.push({ value, base, unit, things: unit === 'things' ? things : [], shown: written, year: plain && whole && base >= 1500 && base <= 2100 && !m[2].includes(','), dir: directionAt(text, start, end), side: sideAt(text, start, end), about: ABOUT.test(before.trimEnd().toLowerCase()), lean: leanOf(before.trimEnd().toLowerCase()) })
     spots.push({ start, end, scaled: m[3] ? NUMBER_TIMES[m[3].toLowerCase()] : 1 })
   }
   // "10 to 15%", "£4 to £5 million": the first number counts what the second one says.
@@ -137,7 +137,13 @@ export function wrongSide(shown: FilmNumber, told: readonly FilmNumber[]): boole
   return shown.side !== '' && same.length > 0 && same.every(t => t.side !== '' && t.side !== shown.side)
 }
 /** Whether a rounded number that says so ("about £4 million") is near one of the texts. */
-export const nearAbout = (shown: FilmNumber, told: readonly FilmNumber[]): boolean => shown.about && told.some(t => t.unit === shown.unit && Math.abs(t.value - shown.value) <= 0.1 * Math.max(t.value, shown.value))
+export function nearAbout(shown: FilmNumber, told: readonly FilmNumber[]): boolean {
+  const near = told.filter(t => shown.about && t.unit === shown.unit && fits({ ...shown, value: t.value }, t) === 'same' && Math.abs(t.value - shown.value) <= 0.1 * Math.max(t.value, shown.value)
+    // "More than £4 million" is no £3.7 million, and "up to 40 days" are no 42.
+    && (shown.lean === 0 || Math.sign(t.value - shown.value) !== -shown.lean))
+  // The same amount as a loss, or as a fall, is another story.
+  return near.length > 0 && !near.every(t => (t.side !== '' && shown.side !== '' && t.side !== shown.side) || (shown.dir !== 0 && t.dir === -shown.dir))
+}
 /** The number that a text gives for the thing a small number counts, when it gives only others: "Why 9 banks said no", and the text has two. */
 export function miscounted(n: FilmNumber, told: readonly FilmNumber[]): FilmNumber | null {
   if (n.unit !== 'things' || timeOf(n) !== '') return null
@@ -155,6 +161,9 @@ const GREAT: Readonly<Record<string, number>> = { thousand: 1e3, million: 1e6, b
 const ORDINAL = /(?:^(?:first|second|third|fifth|eighth|ninth|twelfth)|th|ieth)$/
 export interface Spoken { value: number; year: boolean; great: boolean; percent: boolean; words: string; unit: string; things: string[]; /** "nearly", "more than": a rounded number that says so. */ about: boolean; dir: number; side: FilmNumber['side'] }
 const ABOUT = /\b(?:about|around|roughly|nearly|almost|just|over|under|more than|less than|close to|some|approximately|up to|at least)$/
+
+/** Which way a rounded number leans: at least so much, or at most. */
+const leanOf = (before: string): number => (/\b(?:over|more than|at least)$/.test(before) ? 1 : /\b(?:under|less than|up to|nearly|almost)$/.test(before) ? -1 : 0)
 
 /** The numbers of a spoken line: "four point two million", "forty-eight and a half", "twenty twenty-six". A day of the month ("the fourteenth") is none. */
 export function spokenNumbers(line: string): Spoken[] {
@@ -205,30 +214,33 @@ export function spokenNumbers(line: string): Spoken[] {
 }
 
 /** A number written in words, as one in digits. */
-const written = (s: Spoken): FilmNumber => ({ value: s.value, base: s.value, unit: s.unit, things: s.things, shown: s.words, year: s.year, dir: s.dir, side: s.side, about: s.about })
+const written = (s: Spoken): FilmNumber => ({ value: s.value, base: s.value, unit: s.unit, things: s.things, shown: s.words, year: s.year, dir: s.dir, side: s.side, about: s.about, lean: 0 })
 /** A text without its figures in digits, so that the "million" of "£4.2 million" is not read as a number in words. */
 export const wordsOnly = (text: string): string => text.replace(NUMBER, ' | ')
 /** What a text tells: its numbers in digits and in words, its years, its quarters and halves. */
 export interface Told { numbers: FilmNumber[]; years: ReadonlySet<number>; parts: ReadonlySet<string>; key: string; text: string }
 /** Shares that a text gives in words, and a film may show in digits. */
-const SHARES: readonly (readonly [RegExp, number])[] = [[/\bhalf (?:of|its|the|their)\b/i, 50], [/\b(?:a|one) quarter of (?!a century)/i, 25], [/\bthree quarters of\b/i, 75]]
+const SHARES: readonly (readonly [RegExp, number])[] = [[/(?<!\b(?:first|second|last|latter|other) )\bhalf (?:of (?!(?:the )?(?:year|month|decade|(?:19|20)[0-9]{2})\b)|its|the|their)\b/i, 50], [/\b(?:a|one) quarter of (?!a century)/i, 25], [/(?<!\bfirst )\bthree quarters of (?!(?:the )?(?:year|(?:19|20)[0-9]{2})\b)/i, 75]]
 export function toldOf(raw: string): Told {
-  const text = raw.replace(/\[s[0-9]+\]/g, ' '), read = numbersIn(text), numbers = [...read.numbers, ...text.split('\n').flatMap(l => spokenNumbers(wordsOnly(l)).map(written)), ...SHARES.filter(([p]) => p.test(text)).map(([, value]): FilmNumber => ({ value, base: value, unit: '%', things: [], shown: `${value}%`, year: false, dir: 0, side: '', about: false }))]
+  const text = raw.replace(/\[s[0-9]+\]/g, ' '), read = numbersIn(text), numbers = [...read.numbers, ...text.split('\n').flatMap(l => spokenNumbers(wordsOnly(l)).map(written)), ...SHARES.filter(([p]) => p.test(text)).map(([, value]): FilmNumber => ({ value, base: value, unit: '%', things: [], shown: `${value}%`, year: false, dir: 0, side: '', about: false, lean: 0 }))]
   return { numbers, years: new Set([...numbers.filter(n => n.year || (n.unit === '' && n.value >= 1500 && n.value <= 2100)).map(n => n.value), ...read.periods.flatMap(p => p.years)]), parts: new Set(PARTS.filter(([, p]) => p.test(text)).map(([name]) => name)), key: ` ${designKey(text)} `, text }
 }
 export const periodFits = (p: Period, told: Told): boolean => (p.years.length + p.part.length > 0 && p.years.every(y => told.years.has(y)) && (p.part === '' || told.parts.has(p.part)))
 /** A number in words beside the film or on its screen, as one to compare. */
 export const spokenAsShown = (s: Spoken): FilmNumber => written(s)
 
-/** How a spoken number stands to the texts: 'far', no figure of what it counts is near it; 'turned', a rise told as a fall; null, nothing to say. A voice rounds ("just over four million"), a year is exact, a small number counts things. */
-export function spokenAgainst(s: Spoken, told: Told): 'far' | 'turned' | null {
+/** How a spoken number stands to the texts: 'far', no figure of what it counts is near it; 'turned', a rise told as a fall; 'side', a loss told as a profit; null, nothing to say. A voice rounds ("just over four million"), a year is exact, a small number counts things. */
+export function spokenAgainst(s: Spoken, told: Told): 'far' | 'turned' | 'side' | null {
   if (s.year) return told.years.has(s.value) ? null : 'far'
   if (!s.great && !s.percent && s.value <= 12 && (s.unit === '' || s.unit === 'things')) return miscounted(written(s), told.numbers) ? 'far' : null
   const near = (n: number) => Math.abs(n - s.value) <= 0.1 * Math.max(Math.abs(n), Math.abs(s.value))
   // Said without its unit, a number may be any; "eight million in one year, almost fifteen in the next": the second is said without its million.
   const close = told.numbers.filter(t => (near(t.value) || (!s.great && near(t.base))) && (s.unit === '' || fits({ ...written(s), value: t.value }, t) !== null))
   if (close.length === 0) return 'far'
-  return s.dir !== 0 && close.every(t => t.dir === -s.dir) ? 'turned' : null
+  // The very figure, when a text gives it, decides before one that is only near.
+  const exact = close.filter(t => t.value === s.value), judged = exact.length > 0 ? exact : close
+  if (s.side !== '' && judged.every(t => t.side !== '' && t.side !== s.side)) return 'side'
+  return s.dir !== 0 && judged.every(t => t.dir === -s.dir) ? 'turned' : null
 }
 
 // ── Comparisons in words ──

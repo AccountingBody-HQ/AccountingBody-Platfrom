@@ -1,9 +1,13 @@
 // The "Video and podcast" tab (MV-1): the exact request bodies and the rule
 // for the production prompt button. No visible text lives here (WORDING).
+import type { Subject } from '@/lib/subjects-rules'
 import type { LevelId, NoteInfo } from './view'
 
 export type VideoLengthId = 'short' | 'standard' | 'deep' | 'upright' | 'episode'
-export type VoiceId = 'bf_emma' | 'bm_george' | 'af_heart'
+export type VoiceId = 'bf_isabella' | 'bm_fable' | 'af_heart'
+export type FilmVoiceId = VoiceId | 'slow_fable' | 'slow_emma'
+/** British for every lesson; the American voice where the level belongs to an exam of the American market (D1250). */
+export const voiceFor = (level: string, subjects: readonly Subject[] | null): VoiceId => (subjects?.some(s => s.slug === level && s.kind === 'exam-body' && s.market === 'us') ? 'af_heart' : 'bf_isabella')
 export interface VideoChoices { noteId: string; level: LevelId; videoLength: VideoLengthId; validAsAt?: string }
 export type VideoAnswer = { door: 'copy' | 'generate'; answer: string }
 
