@@ -4,6 +4,7 @@
 
 import { escapeHtml, withoutLineBreaks } from '@/lib/html-escape'
 import { getAdminPath } from '@/lib/middleware-logic'
+import { goldOn } from '@/lib/email-colours'
 
 export interface FreelancingBrand {
   platformName: string
@@ -27,7 +28,7 @@ function head(b: FreelancingBrand, title: string, width = 560): string {
     '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;">',
     `<div style="max-width:${width}px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">`,
     `<div style="background:${b.brandColor};padding:32px 40px;">`,
-    '<p style="color:#C9982A;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">',
+    `<p style="color:${goldOn(b.brandColor)};font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">`,
     `${b.platformName} — Freelancing Pathways</p>`,
     `<h1 style="color:#fff;font-size:24px;margin:0;line-height:1.3;">${title}</h1></div>`,
   ].join('')
@@ -35,9 +36,9 @@ function head(b: FreelancingBrand, title: string, width = 560): string {
 
 function foot(b: FreelancingBrand): string {
   return [
-    '<div style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;"><p style="color:#94a3b8;font-size:12px;margin:0;">',
+    '<div style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;"><p style="color:#64748b;font-size:12px;margin:0;">',
     `${b.platformName} &mdash; Freelancing Pathways. `,
-    `<a href="${b.baseUrl}" style="color:#94a3b8;">${b.baseUrl.replace('https://', '')}</a></p></div></div></body></html>`,
+    `<a href="${b.baseUrl}" style="color:#64748b;">${b.baseUrl.replace('https://', '')}</a></p></div></div></body></html>`,
   ].join('')
 }
 
@@ -52,7 +53,7 @@ export function freelancingVerifyEmailHtml(b: FreelancingBrand, firstName: strin
     'Registering your interest does not guarantee work or income.</p>',
     `<a href="${verifyUrl}" style="display:inline-block;background:${b.brandColor};color:#fff;font-weight:700;font-size:14px;`,
     'padding:14px 28px;border-radius:8px;text-decoration:none;">Confirm my email address &rarr;</a>',
-    '<p style="color:#94a3b8;font-size:13px;margin-top:32px;">',
+    '<p style="color:#64748b;font-size:13px;margin-top:32px;">',
     `If you did not register with ${b.platformName}, you can safely ignore this email.</p></div>`,
     foot(b),
   ].join('')

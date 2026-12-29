@@ -8,6 +8,7 @@
 
 import { escapeHtml } from '@/lib/html-escape'
 import type { ApplicationKind } from '@/lib/network-application'
+import { goldOn } from '@/lib/email-colours'
 
 export interface NetworkMail {
   from: string
@@ -38,7 +39,7 @@ function top(b: NetworkBrand, title: string): string {
     '<div style="max-width:560px;margin:40px auto;background:#fff;border-radius:12px;',
     'border:1px solid #e2e8f0;overflow:hidden;">',
     `<div style="background:${b.color};padding:32px 40px;">`,
-    '<p style="color:#C9982A;font-size:11px;font-weight:700;letter-spacing:0.15em;',
+    `<p style="color:${goldOn(b.color)};font-size:11px;font-weight:700;letter-spacing:0.15em;`,
     `text-transform:uppercase;margin:0 0 8px;">${b.name}</p>`,
     `<h1 style="color:#fff;font-size:22px;margin:0;line-height:1.3;">${title}</h1></div>`,
     '<div style="padding:32px 40px;">',
@@ -47,11 +48,11 @@ function top(b: NetworkBrand, title: string): string {
 
 function bottom(b: NetworkBrand, area: string, withLink: boolean): string {
   const link = withLink
-    ? ` &middot; <a href="https://${b.domain}" style="color:#94a3b8;">${b.domain}</a>`
+    ? ` &middot; <a href="https://${b.domain}" style="color:#64748b;">${b.domain}</a>`
     : ''
   return [
     '</div><div style="padding:20px 40px;border-top:1px solid #e2e8f0;">',
-    `<p style="margin:0;color:#94a3b8;font-size:12px;">${b.name} &middot; ${area}${link}</p>`,
+    `<p style="margin:0;color:#64748b;font-size:12px;">${b.name} &middot; ${area}${link}</p>`,
     '</div></div></body></html>',
   ].join('')
 }
@@ -135,7 +136,8 @@ const CONFIRM_THANKS: Record<ApplicationKind, (b: NetworkBrand) => string> = {
 export function networkConfirmMail(
   kind: ApplicationKind, b: NetworkBrand, to: string, firstName: string, confirmUrl: string,
 ): NetworkMail {
-  const done = kind === 'payroll' ? 'Your registration is complete only once you do.' : 'Your application is complete only once you do.'
+  const done = kind === 'payroll' ? 'Your registration is complete only once you do. A registration that is not confirmed is deleted after 30 days.'
+    : 'Your application is complete only once you do. An application that is not confirmed is deleted after 30 days.'
   return {
     from: `${b.name} <${DECISION_SENDER}>`,
     to,

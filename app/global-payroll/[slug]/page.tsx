@@ -359,7 +359,7 @@ export default function GlobalPayrollServicePage() {
               <div className="px-7 pt-6 pb-4 border-b" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Why {name}</p>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: 'rgba(201,152,42,0.15)', color: '#C9982A', border: '1px solid rgba(201,152,42,0.3)' }}>Not a job board</span>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ background: 'rgba(201,152,42,0.15)', color: 'var(--brand-gold-text, #C9982A)', border: '1px solid rgba(201,152,42,0.3)' }}>Not a job board</span>
                 </div>
               </div>
               <div className="grid grid-cols-2">

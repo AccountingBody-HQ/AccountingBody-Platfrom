@@ -140,7 +140,7 @@ export default function FindWorkManageClient({ isEthioTax: isEthioTaxProp }: { i
     <>
       <div style={{ background: brand, padding: '32px 24px 48px' }}>
         <div className="max-w-3xl mx-auto">
-          <p style={{ color: '#C9982A', fontSize: 11, fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 8 }}>
+          <p style={{ color: 'var(--brand-gold-text, #C9982A)', fontSize: 11, fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 8 }}>
             {platformName} — Candidate Profile
           </p>
           <h1 style={{ color: '#fff', fontFamily: 'Georgia, serif', fontSize: 28, fontWeight: 700, margin: 0 }}>

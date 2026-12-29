@@ -3,6 +3,7 @@
 // cannot confirm an address. The page stands alone: no site script, no statistics, no outside file, so the
 // token in its address is seen by nothing else. Pure: it returns the whole page as text.
 import { escapeHtml } from '@/lib/html-escape'
+import { goldOn } from '@/lib/email-colours'
 
 export interface ConfirmPageBrand { name: string; color: string }
 
@@ -28,7 +29,7 @@ export function confirmPageHtml(brand: ConfirmPageBrand, opts: { token: string; 
 <body style="margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;">
   <main style="max-width:560px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
     <div style="background:${brand.color};padding:32px 40px;">
-      <p style="color:#C9982A;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${escapeHtml(brand.name)}</p>
+      <p style="color:${goldOn(brand.color)};font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${escapeHtml(brand.name)}</p>
       <h1 style="color:#fff;font-size:22px;margin:0;line-height:1.3;">${w.heading}</h1>
     </div>
     <div style="padding:32px 40px;">

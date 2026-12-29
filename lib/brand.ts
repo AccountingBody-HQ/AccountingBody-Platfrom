@@ -50,8 +50,8 @@ export function brandExamBodies(bodies: unknown, isEthioTax: boolean): string[] 
   return labels.filter((body) => !body.toLowerCase().replace(/[^a-z0-9]/g, '').startsWith('eticpa'))
 }
 
-// For the two client pages that cannot receive the brand from a server
-// parent: the platform cookie the middleware sets on every response
+// For what a browser component decides about the site after it is shown (not
+// its words: those come from the server): the platform cookie the middleware sets on every response
 // (middleware.ts), or the EthioTax host itself. Call it after mount only,
 // so the server render and the first client render match.
 export function isEthioTaxBrowser(cookie: string, hostname: string): boolean {

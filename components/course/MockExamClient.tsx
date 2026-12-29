@@ -205,6 +205,8 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
 
   const GREEN = apiPath === '/api/mock-exam' ? '#0C1A3D' : '#1A4731'
   const GOLD = '#C9982A'
+  // Words on the gold: the green #1A4731 is 4.0:1 there, too weak to read; the dark green is 5.7:1.
+  const ON_GOLD = apiPath === '/api/mock-exam' ? GREEN : '#0f2d1e'
   // The flag mark and tag: the dark gold already used for the topic label (3:1 or better on the tiles and page).
   const FLAG_GOLD = '#88671c'
   const topics = phase === 'results' ? topicScores(questions, answers) : []
@@ -237,7 +239,7 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
           <p className="text-sm text-slate-500 mb-4">{unfinishedAttemptLine(resumable.secondsLeft)}</p>
           <button onClick={continueAttempt} disabled={loading}
             className="w-full h-12 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50"
-            style={{ backgroundColor: GOLD, color: GREEN }}>
+            style={{ backgroundColor: GOLD, color: ON_GOLD }}>
             {CONTINUE_TEXT}
           </button>
           <button onClick={startNewAttempt} disabled={loading}
@@ -248,7 +250,7 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
           </>) : (
           <button onClick={loadExam} disabled={loading}
             className="w-full h-12 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50"
-            style={{ backgroundColor: GOLD, color: GREEN }}>
+            style={{ backgroundColor: GOLD, color: ON_GOLD }}>
             {loading ? 'Preparing your exam…' : 'Start Mock Exam'}
           </button>
           )}
@@ -424,7 +426,7 @@ export default function MockExamClient({ level, module, moduleName, backHref, ap
             className="h-11 px-5 rounded-lg text-sm font-semibold transition-colors" style={{ backgroundColor: GREEN, color: 'white' }}>Next →</button>
         ) : (
           <button onClick={handleSubmit}
-            className="h-11 px-5 rounded-lg text-sm font-semibold transition-colors" style={{ backgroundColor: GOLD, color: GREEN }}>Submit Exam</button>
+            className="h-11 px-5 rounded-lg text-sm font-semibold transition-colors" style={{ backgroundColor: GOLD, color: ON_GOLD }}>Submit Exam</button>
         )}
       </div>
       {/* Always-available submit */}

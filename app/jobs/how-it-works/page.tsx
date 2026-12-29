@@ -80,7 +80,7 @@ export default async function HowItWorksPage() {
               <div key={item.step} className="flex gap-8 relative">
                 <div className="flex flex-col items-center">
                   <div className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 font-black text-sm"
-                    style={{ background: brand, color: '#C9982A', border: '2px solid #C9982A' }}>
+                    style={{ background: brand, color: 'var(--brand-gold-text, #C9982A)', border: '2px solid #C9982A' }}>
                     {item.step}
                   </div>
                   {i < steps.length - 1 && (

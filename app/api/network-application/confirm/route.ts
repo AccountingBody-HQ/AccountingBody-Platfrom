@@ -6,7 +6,7 @@ import { checkEmailSend } from '@/lib/email-check'
 import { reportServerError } from '@/lib/report-error'
 import { errorCode } from '@/lib/recycle-bin'
 import { applicationKindOf, storedMemberKind } from '@/lib/network-application'
-import { CONTRIBUTOR_DOOR, confirmLandingPath } from '@/lib/network-confirm'
+import { confirmLandingPath, doorOf, kindOfDoor } from '@/lib/network-confirm'
 import { confirmPageHtml } from '@/lib/network-confirm-page'
 import { memberReceivedMail, networkReceivedMail } from '@/lib/network-emails'
 import { networkTeamNotice } from '@/lib/network-notice'
@@ -18,8 +18,8 @@ export const runtime = 'nodejs'
 // Pressing the button (POST) marks the address as confirmed; only then is the team told and the
 // acknowledgement sent, and only when this request is the one that changed the row. The token is kept, so
 // a later visit finds the application and says "already confirmed"; nothing is written or sent twice.
-// Every answer lands on the form the application was made on (the link names the contributor form, for a
-// link that is no longer known).
+// Every answer lands on the form the application was made on (the link names the door of a contributor
+// or of a payroll registration, for a link that is no longer known).
 // The row is what the database client returns (untyped), as before A1-3.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ApplicationRecord = Record<string, any>
@@ -27,7 +27,7 @@ type Found =
   | { state: 'go'; to: URL }
   | { state: 'row'; row: ApplicationRecord; site: string; brand: { name: string; domain: string; color: string } }
 
-async function find(req: NextRequest, token: string | null, named: 'student' | null): Promise<Found> {
+async function find(req: NextRequest, token: string | null, named: ReturnType<typeof kindOfDoor>): Promise<Found> {
   const here = (answer: 'invalid' | 'error') => ({ state: 'go' as const, to: new URL(confirmLandingPath(named, answer), req.url) })
   if (!token) return here('invalid')
   const supabase = getServerSupabase('publicWrite')
@@ -48,17 +48,15 @@ async function find(req: NextRequest, token: string | null, named: 'student' | n
   return { state: 'row', row, site, brand }
 }
 
-const namedDoor = (value: unknown): 'student' | null => (value === CONTRIBUTOR_DOOR ? 'student' : null)
-
 export async function GET(req: NextRequest) {
-  const named = namedDoor(req.nextUrl.searchParams.get('door'))
+  const named = kindOfDoor(req.nextUrl.searchParams.get('door'))
   try {
     const token = req.nextUrl.searchParams.get('token')
     const found = await find(req, token, named)
     if (found.state === 'go') return NextResponse.redirect(found.to)
     const page = confirmPageHtml(found.brand, {
       token: token as string,
-      door: named ? CONTRIBUTOR_DOOR : null,
+      door: named ? doorOf(named) : null,
       payroll: storedMemberKind(found.row.member_kind) === 'payroll',
     })
     return new NextResponse(page, {
@@ -78,15 +76,15 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  // The address names the contributor form too, for a body that is no form.
-  let named = namedDoor(req.nextUrl.searchParams.get('door'))
+  // The address names the door too, for a body that is no form.
+  let named = kindOfDoor(req.nextUrl.searchParams.get('door'))
   // 303: the browser fetches the landing page with GET after this POST.
   const go = (to: URL) => NextResponse.redirect(to, 303)
   try {
     // A body that is not a form (or no body) was not sent by the page's button: an invalid link, nothing more.
     const form = await req.formData().catch(() => null)
     if (!form) return go(new URL(confirmLandingPath(named, 'invalid'), req.url))
-    named = namedDoor(form.get('door')) ?? named
+    named = kindOfDoor(form.get('door')) ?? named
     const posted = form.get('token')
     const found = await find(req, typeof posted === 'string' ? posted : null, named)
     if (found.state === 'go') return go(found.to)

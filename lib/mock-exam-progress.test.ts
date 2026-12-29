@@ -132,7 +132,7 @@ const INTRO_TEXT = '<p class="text-slate-500 leading-relaxed mb-8">50 questions 
 const start = (c: string) => `<button class="w-full h-12 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50" style="background-color:#C9982A;color:${c}">Start Mock Exam</button>`
 const TODAY_AB = head('#0C1A3D', 'Test Subject') + INTRO_TEXT + tiles('#0C1A3D') + start('#0C1A3D') + '<a class="inline-block mt-4 text-sm text-slate-500 hover:text-slate-600 transition-colors" href="/mock-exams">← Back to Mock Exams</a></div></div>'
 const TODAY_AB_NOT_OPEN = head('#0C1A3D', 'Test Subject') + '<p class="text-slate-500 leading-relaxed mb-8">This mock exam is not open yet. Questions are being added to this subject.</p><a class="inline-block mt-4 text-sm text-slate-500 hover:text-slate-600 transition-colors" href="/mock-exams">← Back to Mock Exams</a></div></div>'
-const TODAY_ET = head('#1A4731', 'Test Module') + INTRO_TEXT + tiles('#1A4731') + start('#1A4731') + '<a class="inline-block mt-4 text-sm text-slate-500 hover:text-slate-600 transition-colors" href="/study/eticpa/atq/level-1/test-module">← Back to module</a></div></div>'
+const TODAY_ET = head('#1A4731', 'Test Module') + INTRO_TEXT + tiles('#1A4731') + start('#0f2d1e') + '<a class="inline-block mt-4 text-sm text-slate-500 hover:text-slate-600 transition-colors" href="/study/eticpa/atq/level-1/test-module">← Back to module</a></div></div>'
 
 describe('first render (no storage read yet) is exactly today\'s intro', () => {
   const AB = { level: 'ab', module: 'test-subject', moduleName: 'Test Subject', backHref: '/mock-exams', apiPath: '/api/mock-exam' }
@@ -172,7 +172,7 @@ describe('MockExamClient source rules', () => {
   it('intro: the unfinished line and two buttons replace Start, both only when the exam is open', () => {
     expect(intro.indexOf('{notOpen ? (')).toBeLessThan(intro.indexOf('{resumable ? (<>'))
     expect(intro).toContain('<p className="text-sm text-slate-500 mb-4">{unfinishedAttemptLine(resumable.secondsLeft)}</p>')
-    expect(intro).toMatch(/<button onClick=\{continueAttempt\} disabled=\{loading\}\s+className="w-full h-12 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50"\s+style=\{\{ backgroundColor: GOLD, color: GREEN \}\}>\s+\{CONTINUE_TEXT\}/)
+    expect(intro).toMatch(/<button onClick=\{continueAttempt\} disabled=\{loading\}\s+className="w-full h-12 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50"\s+style=\{\{ backgroundColor: GOLD, color: ON_GOLD \}\}>\s+\{CONTINUE_TEXT\}/)
     expect(intro).toMatch(/<button onClick=\{startNewAttempt\} disabled=\{loading\}\s+className="w-full h-12 mt-3 rounded-lg text-sm font-semibold border-2 transition-colors disabled:opacity-50"\s+style=\{\{ borderColor: GREEN, color: GREEN \}\}>\s+\{START_NEW_TEXT\}/)
     expect(intro).toContain("{loading ? 'Preparing your exam…' : 'Start Mock Exam'}")
   })

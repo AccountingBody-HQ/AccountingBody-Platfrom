@@ -9,6 +9,7 @@ import { applicationKindOf, kindGetsDecisionEmail } from '@/lib/network-applicat
 import { isNotYetConfirmed } from '@/lib/network-confirm'
 import { INTRODUCTION_TERMS, MEMBERSHIP_TERMS, termsAddress } from '@/lib/network-terms'
 import { NETWORK_TEAM_ADDRESS, networkDecisionMail } from '@/lib/network-emails'
+import { goldOn } from '@/lib/email-colours'
 
 export const runtime = 'nodejs'
 
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest) {
 <body style="margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;">
   <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
     <div style="background:${brand.color};padding:32px 40px;">
-      <p style="color:#C9982A;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${brand.name}</p>
+      <p style="color:${goldOn(brand.color)};font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${brand.name}</p>
       <h1 style="color:#fff;font-size:22px;margin:0;line-height:1.3;">Application approved.</h1>
     </div>
     <div style="padding:32px 40px;">
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
       <p style="color:#475569;font-size:14px;line-height:1.7;margin:4px 0 0;font-weight:600;">The ${brand.name} Team</p>
     </div>
     <div style="padding:20px 40px;border-top:1px solid #e2e8f0;">
-      <p style="margin:0;color:#94a3b8;font-size:12px;">${brand.name} &middot; Professional Services Network &middot; <a href="https://${brand.domain}" style="color:#94a3b8;">${brand.domain}</a></p>
+      <p style="margin:0;color:#64748b;font-size:12px;">${brand.name} &middot; Professional Services Network &middot; <a href="https://${brand.domain}" style="color:#64748b;">${brand.domain}</a></p>
     </div>
   </div>
 </body>
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
 <body style="margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;">
   <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
     <div style="background:${brand.color};padding:32px 40px;">
-      <p style="color:#C9982A;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${brand.name}</p>
+      <p style="color:${goldOn(brand.color)};font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${brand.name}</p>
       <h1 style="color:#fff;font-size:22px;margin:0;line-height:1.3;">Application update.</h1>
     </div>
     <div style="padding:32px 40px;">
@@ -143,7 +144,7 @@ export async function POST(req: NextRequest) {
       <p style="color:#475569;font-size:14px;line-height:1.7;margin:4px 0 0;font-weight:600;">The ${brand.name} Team</p>
     </div>
     <div style="padding:20px 40px;border-top:1px solid #e2e8f0;">
-      <p style="margin:0;color:#94a3b8;font-size:12px;">${brand.name} &middot; Professional Services Network &middot; <a href="https://${brand.domain}" style="color:#94a3b8;">${brand.domain}</a></p>
+      <p style="margin:0;color:#64748b;font-size:12px;">${brand.name} &middot; Professional Services Network &middot; <a href="https://${brand.domain}" style="color:#64748b;">${brand.domain}</a></p>
     </div>
   </div>
 </body>

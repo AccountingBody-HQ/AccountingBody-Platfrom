@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { goldOn } from './email-colours'
 
 // Inline-style colour contrast guards (A11-F3; owner decision D233: #C9982A stays the brand gold,
 // #88671c is the gold for text on light backgrounds). WCAG 2.2 AA: 4.5:1 normal text, 3:1 large text.
@@ -171,6 +172,63 @@ describe('inline colour contrast (A11-F3)', () => {
     const goldText = (f: string) => (read(f).match(/(?<![\w-])color\s*:\s*'#C9982A'/gi) || []).length
     // The gold text left in these files sits on navy (6.51:1).
     expect(files.map(goldText)).toEqual(PINNED_GOLD_ON_NAVY)
+  })
+
+  it('CT1: on EthioTax gold words on the green are the light gold, and words on the gold are the dark green', () => {
+    // #C9982A on #1A4731 is 4.02:1 either way round. Accounting Body keeps its own values (navy, 6.51:1).
+    const VAR = "color: 'var(--brand-gold-text, #C9982A)'"
+    expect(read('app/globals.css')).toMatch(/html\[data-brand="ethiotax"\] \{[^}]*--brand-gold-text: #e8b030;/)
+    const light: [string, number][] = [
+      ['app/firms-freelancers/page.tsx', 5],
+      ['app/jobs/how-it-works/page.tsx', 1],
+      ['app/freelancing-pathways/FreelancingPathwaysClient.tsx', 2],
+      ['app/get-help/_service-page-client.tsx', 1],
+      ['app/global-payroll/page.tsx', 1],
+      ['app/global-payroll/[slug]/page.tsx', 1],
+      ['app/jobs/hire-talent/manage/HireTalentManageClient.tsx', 1],
+      ['app/jobs/find-work/manage/FindWorkManageClient.tsx', 1],
+      ['app/jobs/manage-listing/ManageListingClient.tsx', 1],
+    ]
+    for (const [f, n] of light) expect(read(f).split(VAR).length - 1, f).toBe(n)
+    expect(read('app/freelancing-pathways/FreelancingPathwaysClient.tsx')).toContain("color: card.dark ? 'var(--brand-gold-text, #C9982A)' : brand")
+    expect(read('app/firms-freelancers/page.tsx')).not.toContain("color: '#C9982A'")
+    // The gold tint of the "Not a job board" chip lifts the ground, so the plain gold is too weak there on EthioTax.
+    const chip = publicTsx.filter((f) => /rgba\(201,152,42,0\.15\)', color: '#C9982A'/.test(read(f)))
+    expect(chip.sort()).toEqual(['app/get-help/page.tsx', 'app/page.tsx']) // both stand on Accounting Body's navy alone
+    // The first band of the EthioTax home page stands on glass and a gold tint; its lightest measured ground is
+    // rgb(55, 85, 50), where the plain gold is 3.2:1 and #e8b030 is under 4.5:1. The site's pale gold holds.
+    const home = read('app/page.tsx')
+    const band = home.slice(home.indexOf("<section className=\"relative overflow-hidden\" style={{ background: 'linear-gradient(135deg, #1A4731 0%, #0d2b1f 100%)' }}>"))
+    const first = band.slice(0, band.indexOf('</section>'))
+    expect(first.split("color: '#efc85d'").length - 1).toBe(5)
+    expect(first).not.toContain("color: '#C9982A'")
+    expect(ratio('#efc85d', '#375532')).toBeGreaterThanOrEqual(4.5)
+    // Words on the gold.
+    const onGold = publicTsx.filter((f) => /background(?:Color)?: (?:GOLD|gold), color: (?:GREEN|green|brand)\b/.test(read(f)))
+    expect(onGold).toEqual([])
+    for (const f of ['app/freelancing-pathways/FreelancingPathwaysClient.tsx', 'app/jobs/post-a-job/PostAJobClient.tsx'])
+      expect(read(f), f).toContain("color: isEthioTax ? '#0f2d1e' : brand }}")
+    const mock = read('components/course/MockExamClient.tsx')
+    expect(mock).toContain("const ON_GOLD = apiPath === '/api/mock-exam' ? GREEN : '#0f2d1e'")
+    expect(mock.split('backgroundColor: GOLD, color: ON_GOLD').length - 1).toBe(3)
+  })
+
+  it('CT1: the gold line and the grey foot of our e-mails are readable on both sites', () => {
+    expect([goldOn('#0C1A3D'), goldOn('#0c1a3d'), goldOn('#1A4731'), goldOn('#14532d')]).toEqual([GOLD, GOLD, '#e8b030', '#e8b030'])
+    for (const ground of ['#0C1A3D', '#1A4731', '#14532d']) {
+      expect(ratio(goldOn(ground), ground), ground).toBeGreaterThanOrEqual(4.5)
+      expect(ratio('#ffffff', ground), ground).toBeGreaterThanOrEqual(4.5)
+    }
+    for (const white of ['#ffffff', '#f8fafc']) expect(ratio('#64748b', white), white).toBeGreaterThanOrEqual(4.5)
+    const ts = (dir: string): string[] => readdirSync(join(root, dir), { withFileTypes: true }).flatMap((d) =>
+      d.isDirectory() ? ts(`${dir}/${d.name}`) : d.name.endsWith('.ts') && !d.name.includes('.test.') ? [`${dir}/${d.name}`] : [])
+    const mails = [...ts('lib'), ...ts('app')].filter((f) => read(f).includes('font-family:Georgia,serif'))
+    expect(mails.length).toBeGreaterThanOrEqual(15)
+    expect(mails.filter((f) => /(?<![-\w])color: ?#94a3b8/.test(read(f)))).toEqual([])
+    expect(read('lib/provider-alerts.ts')).toContain("const ground = isRecovery ? '#14532d' : '#0C1A3D'")
+    // The scholarships reminder goes to Accounting Body's own team, on navy.
+    expect(mails.filter((f) => /(?<![-\w])color: ?#C9982A/i.test(read(f)))).toEqual(['lib/scholarships-reminder.ts'])
+    expect(read('lib/scholarships-reminder.ts')).toContain('background:#0C1A3D;padding:32px 40px;')
   })
 })
 

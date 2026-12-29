@@ -11,7 +11,7 @@ import {
   MEMBER_KINDS, MEMBER_KIND_LABEL, applicationKindOf, applicationLabelOf, storedMemberKind, webAddress,
 } from './network-application'
 import {
-  CONFIRM_WORDS, UNCONFIRMED_DAYS, confirmLandingPath, confirmLinkFor, confirmLinkState, doorOf, isNotYetConfirmed,
+  CONFIRM_WORDS, UNCONFIRMED_DAYS, confirmLandingPath, confirmLinkFor, confirmLinkState, doorOf, isNotYetConfirmed, kindOfDoor,
 } from './network-confirm'
 import { EMAIL_SHAPE_TEXT, FORM_VERSION, REQUIRED_MISSING_TEXT, TOO_LONG_TEXT, WEB_ADDRESS_TEXT, readApplication } from './network-form'
 import { isEmailShape } from './email-shape'
@@ -194,7 +194,7 @@ describe('A1-2 what an application must hold', () => {
   it('the kinds, their labels and their doors', () => {
     expect(MEMBER_KINDS).toStrictEqual(['firm', 'independent', 'payroll', 'student', 'professional', 'freelancer'])
     expect(MEMBER_KINDS.map(k => [MEMBER_KIND_LABEL[k], doorOf(k), applicationKindOf({ member_kind: k })])).toStrictEqual([
-      ['Firm', 'member', 'firm'], ['Independent professional', 'member', 'independent'], ['Payroll specialist', 'member', 'payroll'],
+      ['Firm', 'member', 'firm'], ['Independent professional', 'member', 'independent'], ['Payroll specialist', 'payroll', 'payroll'],
       ['Student contributor', 'contributor', 'student'], ['Contributor (professional)', 'contributor', 'contributor'],
       ['Contributor (freelancer)', 'contributor', 'contributor'],
     ])
@@ -290,10 +290,12 @@ describe('A1-2 the confirmation link: its rules and words', () => {
   it('the link, where it lands and what the form reads back', () => {
     expect(confirmLinkFor(SITE, 'ab c', 'member')).toBe(`${SITE}/api/network-application/confirm?token=ab%20c`)
     expect(confirmLinkFor(SITE, 't', 'contributor')).toBe(`${SITE}/api/network-application/confirm?token=t&door=contributor`)
+    expect(confirmLinkFor(SITE, 't', 'payroll')).toBe(`${SITE}/api/network-application/confirm?token=t&door=payroll`)
+    expect(['contributor', 'payroll', 'member', '', null, 'PAYROLL'].map(kindOfDoor)).toStrictEqual(['student', 'payroll', null, null, null, null])
     expect((['true', 'already', 'invalid', 'error'] as const).map(a => confirmLandingPath('student', a)))
       .toStrictEqual(['/contributors/apply?confirmed=true', '/contributors/apply?confirmed=already', '/contributors/apply?confirmed=invalid', '/contributors/apply?confirmed=error'])
     expect((['true', 'already', 'invalid', 'error'] as const).map(a => confirmLandingPath('payroll', a)))
-      .toStrictEqual(['/firms-freelancers/join?confirmed=true&as=payroll', '/firms-freelancers/join?confirmed=already&as=payroll', '/firms-freelancers/join?confirmed=invalid', '/firms-freelancers/join?confirmed=error'])
+      .toStrictEqual(['/firms-freelancers/join?confirmed=true&as=payroll', '/firms-freelancers/join?confirmed=already&as=payroll', '/firms-freelancers/join?confirmed=invalid&as=payroll', '/firms-freelancers/join?confirmed=error&as=payroll'])
     expect(confirmLandingPath('firm', 'true')).toBe('/firms-freelancers/join?confirmed=true')
     expect(confirmLandingPath(null, 'invalid')).toBe('/firms-freelancers/join?confirmed=invalid')
     expect(['?confirmed=true', '?confirmed=already&as=payroll', '?confirmed=invalid', '?confirmed=error', '', '?confirmed=yes', '?as=payroll'].map(confirmLinkState))
@@ -314,8 +316,8 @@ describe('A1-2 the confirmation link: its rules and words', () => {
     expect(CONFIRM_WORDS).toStrictEqual({
       sent: {
         heading: 'Check Your Email',
-        application: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your application is complete only once you do.',
-        payroll: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your registration is complete only once you do.',
+        application: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your application is complete only once you do. An application that is not confirmed is deleted after 30 days.',
+        payroll: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your registration is complete only once you do. A registration that is not confirmed is deleted after 30 days.',
       },
       confirmed: {
         heading: 'Email Confirmed',
@@ -324,17 +326,17 @@ describe('A1-2 the confirmation link: its rules and words', () => {
         payroll: 'Thank you. Your registration of interest is complete. We read every registration and may contact you.',
       },
       already: { heading: 'Already Confirmed', text: 'Your email address has already been confirmed.' },
-      invalid: { heading: 'Invalid Link', text: 'This link is not valid. Please apply again.' },
+      invalid: { heading: 'Invalid Link', text: 'This link is not valid. Please apply again.', payroll: 'This link is not valid. Please register your interest again.' },
     })
   })
 
   it('the first e-mail, by kind, and the member\'s acknowledgement with the words it had', () => {
     const cases = [
-      ['student', 'Thank you for applying to the Contributor Network', 'Your application is complete only once you do.', 'Contributor Network'],
-      ['contributor', 'Thank you for applying to the Contributor Network', 'Your application is complete only once you do.', 'Contributor Network'],
-      ['payroll', 'Thank you for registering your interest in working with us on payroll', 'Your registration is complete only once you do.', 'Global Payroll'],
-      ['firm', 'Thank you for applying to join the Accounting Body network', 'Your application is complete only once you do.', 'Professional Services Network'],
-      ['independent', 'Thank you for applying to join the Accounting Body network', 'Your application is complete only once you do.', 'Professional Services Network'],
+      ['student', 'Thank you for applying to the Contributor Network', 'Your application is complete only once you do. An application that is not confirmed is deleted after 30 days.', 'Contributor Network'],
+      ['contributor', 'Thank you for applying to the Contributor Network', 'Your application is complete only once you do. An application that is not confirmed is deleted after 30 days.', 'Contributor Network'],
+      ['payroll', 'Thank you for registering your interest in working with us on payroll', 'Your registration is complete only once you do. A registration that is not confirmed is deleted after 30 days.', 'Global Payroll'],
+      ['firm', 'Thank you for applying to join the Accounting Body network', 'Your application is complete only once you do. An application that is not confirmed is deleted after 30 days.', 'Professional Services Network'],
+      ['independent', 'Thank you for applying to join the Accounting Body network', 'Your application is complete only once you do. An application that is not confirmed is deleted after 30 days.', 'Professional Services Network'],
     ] as const
     for (const [kind, thanks, done, area] of cases) {
       const m = networkConfirmMail(kind, AB, 'a@example.com', MARKUP, `${SITE}/api/network-application/confirm?token=t&door=contributor`)
@@ -469,6 +471,9 @@ describe('A1-2 the two routes, run offline', () => {
   it('a link that is not known, or has no token, opens the form it names and changes nothing', async () => {
     expect(landed(await click('?token=nope'))).toBe(`${SITE}/firms-freelancers/join?confirmed=invalid`)
     expect(landed(await click('?token=nope&door=contributor'))).toBe(`${SITE}/contributors/apply?confirmed=invalid`)
+    expect(landed(await click('?token=nope&door=payroll'))).toBe(`${SITE}/firms-freelancers/join?confirmed=invalid&as=payroll`)
+    expect(landed(await openLink('?token=nope&door=payroll'))).toBe(`${SITE}/firms-freelancers/join?confirmed=invalid&as=payroll`)
+    expect(landed(await openLink('?token=nope&door=else'))).toBe(`${SITE}/firms-freelancers/join?confirmed=invalid`)
     expect(landed(await click(''))).toBe(`${SITE}/firms-freelancers/join?confirmed=invalid`)
     expect([mail.sent, db.writes]).toStrictEqual([[], []])
   })
@@ -682,6 +687,12 @@ describe('A1-3 the fix job', () => {
     expect(html).toContain('background:#1A4731')
   })
 
+  it('the page of a payroll registration keeps its door, so a second visit of a link that is gone still speaks of a registration', () => {
+    const src = readFileSync(join(process.cwd(), 'app/api/network-application/confirm/route.ts'), 'utf8')
+    expect(src).toContain('door: named ? doorOf(named) : null,')
+    expect(confirmPageHtml({ name: 'Accounting Body', color: '#0C1A3D' }, { token: 't', door: doorOf('payroll'), payroll: true })).toContain('<input type="hidden" name="door" value="payroll">')
+  })
+
   it('an unknown or missing token never shows the page', async () => {
     for (const q of ['', '?token=nope', '?token=nope&door=contributor']) {
       const res = await openLink(q)
@@ -838,7 +849,10 @@ describe('A1-4 the follow-up to the fix job', () => {
   it('a CSV cell that a spreadsheet would read as a formula is written as text', () => {
     expect(csvCell('=HYPERLINK("http://x","y")')).toBe('"\'=HYPERLINK(""http://x"",""y"")"')
     // Area 1's closing list: a telephone number stays as typed; a line break and the full-width signs count as a sign.
-    expect([csvCell('+44 (0)20 7946-0000'), csvCell('-1'), csvCell('@ada'), csvCell('\tx')]).toStrictEqual(['"+44 (0)20 7946-0000"', '"-1"', '"\'@ada"', '"\'\tx"'])
+    expect(['+44 (0)20 7946 0000', '+44 20 7946 0000', '+1 (212) 555 0100', '-1', '-2.5', '7'].map(csvCell)).toStrictEqual(['"+44 (0)20 7946 0000"', '"+44 20 7946 0000"', '"+1 (212) 555 0100"', '"-1"', '"-2.5"', '"7"'])
+    // CT1: what a spreadsheet would work out as a sum or read as a number is kept as text.
+    expect(['+44-20-7946-0000', '+442079460000', '+44 (0)20 7946-0000', '+1+1', '-2-3', '+44 20 +1', '-1 -1'].map(v => csvCell(v).startsWith('"\''))).toStrictEqual(Array(7).fill(true))
+    expect([csvCell('@ada'), csvCell('\tx')]).toStrictEqual(['"\'@ada"', '"\'\tx"'])
     expect(['\n=1', '\uFF1D1+1', '\uFF0Bcmd', '\uFF0D1', '\uFF20ada', '+cmd', '-2+3|x', '+44 20=1'].map(v => csvCell(v).startsWith('"\'')) ).toStrictEqual(Array(8).fill(true))
     expect([csvCell('Ada, "the first"'), csvCell(''), csvCell(null), csvCell(undefined), csvCell(7), csvCell('a=b'), csvCell('ada@example.com')])
       .toStrictEqual(['"Ada, ""the first"""', '""', '""', '""', '"7"', '"a=b"', '"ada@example.com"'])
@@ -870,5 +884,24 @@ describe('A1-4 the follow-up to the fix job', () => {
       const src = read(...file)
       expect(src).not.toMatch(/(once|until) the link( in the first e-mail)? is clicked/)
     }
+  })
+})
+
+// ---- CT1: the words the member form shows for an invalid payroll link, and the note on financial planning
+describe('CT1 the member form', () => {
+  const page = readFileSync(join(process.cwd(), 'app/firms-freelancers/join/page.tsx'), 'utf8')
+  it('an invalid payroll link asks to register again and leads to Global Payroll', () => {
+    expect(page).toContain("linkState === 'invalid' ? (payroll ? CONFIRM_WORDS.invalid.payroll : CONFIRM_WORDS.invalid.text)")
+    expect(page).toContain("<a href={payroll ? '/global-payroll' : '/firms-freelancers/join'}")
+    expect(page).toContain("{payroll ? 'Go to Global Payroll' : 'Apply to join our network'}")
+  })
+  it('the days in the words are the days of the rule', () => {
+    for (const w of [CONFIRM_WORDS.sent.application, CONFIRM_WORDS.sent.payroll]) expect(w).toContain(`is deleted after ${UNCONFIRMED_DAYS} days.`)
+  })
+  it('the financial roles carry the note as soon as they are chosen, the others do not', () => {
+    const list = (name: string) => (page.match(new RegExp(`const ${name} = \\[([^\\]]*)\\]`))?.[1] ?? '').split(',').map((x) => x.replace(/'/g, ''))
+    expect([...list('firmTypes'), ...list('independentTypes')].filter((t) => t.startsWith('Financial Plan'))).toStrictEqual(['Financial Planning Practice', 'Financial Planner'])
+    expect(page).toContain("{form.practice_type.startsWith('Financial Plan') && <p className=\"text-xs text-slate-500 mt-2\" role=\"status\">{FINANCIAL_PLANNING_NOTE}</p>}")
+    expect(page.split('{FINANCIAL_PLANNING_NOTE}').length - 1).toBe(2)
   })
 })

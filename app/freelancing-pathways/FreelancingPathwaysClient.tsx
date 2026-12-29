@@ -549,13 +549,13 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
           <div className="flex flex-col sm:flex-row items-stretch gap-3">
             <a href="#register" onClick={scrollToRegister}
               className="sm:flex-1 inline-flex items-center justify-center gap-2 h-13 px-7 rounded-lg text-base font-semibold transition-all shadow-gold"
-              style={{ backgroundColor: gold, color: brand }}>
+              style={{ backgroundColor: gold, color: isEthioTax ? '#0f2d1e' : brand }}>
               Register Your Interest
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
             </a>
             <a href="#faq"
               className="sm:flex-1 inline-flex items-center justify-center gap-2 h-13 px-7 rounded-lg text-base font-semibold transition-all hover:opacity-90"
-              style={{ border: `2px solid ${gold}`, color: gold, background: 'transparent' }}>
+              style={{ border: `2px solid ${gold}`, color: 'var(--brand-gold-text, #C9982A)', background: 'transparent' }}>
               How Freelancing Works
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
             </a>
@@ -585,7 +585,7 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
                   ? { background: brand, border: '1px solid transparent' }
                   : { background: 'white', border: `2px solid ${brand}20`, boxShadow: `0 0 0 1px ${brand}10` }}>
                 <p className="text-xs font-bold uppercase tracking-widest mb-3"
-                  style={{ color: card.dark ? gold : brand }}>{card.eyebrow}</p>
+                  style={{ color: card.dark ? 'var(--brand-gold-text, #C9982A)' : brand }}>{card.eyebrow}</p>
                 <h3 className="font-display text-2xl mb-3 leading-snug"
                   style={{ color: card.dark ? 'white' : '#0C1A3D' }}>{card.title}</h3>
                 <p className="text-sm leading-relaxed mb-6 flex-1"
@@ -629,7 +629,7 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
           style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
         <div className="container-site relative z-10">
           <div className="max-w-2xl mx-auto text-center mb-12">
-            <span className="text-xs font-bold uppercase tracking-widest mb-3 block" style={{ color: gold }}>Freelancing Explained</span>
+            <span className="text-xs font-bold uppercase tracking-widest mb-3 block" style={{ color: 'var(--brand-gold-text, #C9982A)' }}>Freelancing Explained</span>
             <h2 className="font-display text-3xl md:text-4xl text-white mb-4">
               Everything you need to know
             </h2>

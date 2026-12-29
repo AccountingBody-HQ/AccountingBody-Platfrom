@@ -465,7 +465,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                   onClick={handleSubmit}
                   disabled={submitting}
                   className="w-full flex items-center justify-center gap-2 h-12 rounded-lg font-semibold text-sm transition-opacity hover:opacity-90 disabled:opacity-50"
-                  style={{ background: gold, color: brand }}>
+                  style={{ background: gold, color: isEthioTax ? '#0f2d1e' : brand }}>
                   {submitting
                     ? <>
                         <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
