@@ -5,8 +5,8 @@
 // qualification reads "ETICPA", exactly as visitors have read it on
 // ethiotax.com so far. Every other word stays the same.
 //
-// Pure and safe in client and server code. Use it for template text only:
-// never for database content, a form or filter value, a query key, a website
+// Pure and safe in client and server code. Use etWording and brandText for
+// template text only (siteTexts, below, is for stored texts): never for database content, a form or filter value, a query key, a website
 // address or an e-mail address (e-mail addresses stay as they are, D274).
 
 // The pairs, applied in this order, every occurrence.

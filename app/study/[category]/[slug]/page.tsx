@@ -129,7 +129,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
   const eticpaTarget = studyEticpaRedirect(isEthioTax, category, article.slug)
   if (eticpaTarget) permanentRedirect(eticpaTarget)
   const notePractice = siteTexts(await notePracticeQuiz(article.mcq_url), isEthioTax)
-  const video = await videoOf(article.id)
+  const video = siteTexts(await videoOf(article.id), isEthioTax)
 
   const examBodies = brandExamBodies(article.exam_body, isEthioTax)
   // QF-4a part 2 (D525): qualification colours and names from the admin list.

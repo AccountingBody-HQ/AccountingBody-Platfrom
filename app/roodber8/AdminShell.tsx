@@ -254,7 +254,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </header>
 
         {/* Page content */}
-        <main className="flex-1 overflow-auto">
+        <div className="flex-1 overflow-auto">
           <Suspense fallback={
             <div className="p-4 sm:p-8 space-y-4 animate-pulse">
               <div className="h-8 w-64 rounded-xl" style={{ background: '#0d1424' }} />
@@ -268,7 +268,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           }>
             {children}
           </Suspense>
-        </main>
+        </div>
       </div>
     </div>
   )

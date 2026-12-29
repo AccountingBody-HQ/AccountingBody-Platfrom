@@ -1,5 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getServerSupabase } from '@/lib/supabase-server'
+import { adminListNote, readAdminList } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
+import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
@@ -12,18 +15,21 @@ async function getSubscribers(filters: { status?: string; source?: string; platf
   noStore()
   const supabase = getServerSupabase('admin')
   const platformFilter = filters.platform || 'ab'
-  let query = supabase.from('email_subscribers').select('*', { count: 'exact' }).eq('platform', platformFilter).neq('status', 'pending').order('subscribed_at', { ascending: false })
-  if (filters.status) query = query.eq('status', filters.status)
-  if (filters.source) query = query.eq('source', filters.source)
-  const { data, count } = await query
-  return { subscribers: (data ?? []) as any[], total: count ?? 0 }
+  const make = () => {
+    let query = supabase.from('email_subscribers').select('*', { count: 'exact' }).eq('platform', platformFilter).neq('status', 'pending').order('subscribed_at', { ascending: false }).order('id')
+    if (filters.status) query = query.eq('status', filters.status)
+    if (filters.source) query = query.eq('source', filters.source)
+    return query
+  }
+  // An address is short: more of them can be read at once than of any other list.
+  return readAdminList<any>(make, 20000)
 }
 
 async function getSources(platform: string = 'ab') {
   noStore()
   const supabase = getServerSupabase('admin')
-  const { data } = await supabase.from('email_subscribers').select('source').eq('platform', platform).not('source', 'is', null)
-  return Array.from(new Set((data ?? []).map((r: any) => r.source).filter(Boolean))) as string[]
+  const { rows } = await readAdminList<any>(() => supabase.from('email_subscribers').select('source', { count: 'exact' }).eq('platform', platform).not('source', 'is', null).order('id'), 20000)
+  return Array.from(new Set(rows.map((r: any) => r.source).filter(Boolean))) as string[]
 }
 
 export default async function SubscribersPage({
@@ -37,15 +43,16 @@ export default async function SubscribersPage({
   const source = sp.source ?? ''
   const platform = sp.platform ?? 'ab'
 
-  const [{ subscribers, total }, sources] = await Promise.all([
+  const [list, sources] = await Promise.all([
     getSubscribers({ status, source, platform }),
     getSources(platform),
   ])
 
+  const { rows: subscribers, total } = list
   const subscribedCount   = subscribers.filter((s: any) => s.status === 'subscribed').length
   const unsubscribedCount = subscribers.filter((s: any) => s.status === 'unsubscribed').length
 
-  const csvRows   = subscribers.map((s: any) => [s.email, s.status ?? 'subscribed', s.source ?? '', s.subscribed_at ?? ''].join(',')).join('\n')
+  const csvRows   = subscribers.map((s: any) => [s.email, s.status ?? 'subscribed', s.source ?? '', s.subscribed_at ?? ''].map(csvCell).join(',')).join('\n')
   const csvContent = 'email,status,source,subscribed_at\n' + csvRows
 
   return (
@@ -63,6 +70,8 @@ export default async function SubscribersPage({
           Export CSV
         </a>
       </div>
+
+      <ListNote notes={[adminListNote(list, 'subscribers')]} />
 
       {/* Stats */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">

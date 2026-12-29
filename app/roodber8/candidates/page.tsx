@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getServerSupabase } from '@/lib/supabase-server'
+import { adminListNote, readAdminList } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
 import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
@@ -51,18 +53,25 @@ function PlatformBadges({ platform }: { platform: unknown }) {
 async function getCandidates(filters: { safeSearch?: string; status?: string; platform?: string }) {
   noStore()
   const supabase = getServerSupabase('admin')
-  let query = supabase
-    .from('job_seeker_registrations')
-    .select('*')
-    .neq('status', 'pending_verification')
-    .order('created_at', { ascending: false })
-  if (filters.status)   query = query.eq('status', filters.status)
-  if (filters.platform) query = query.eq('platform', filters.platform)
-  if (filters.safeSearch) query = query.or(
-    `full_name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%,professional_role.ilike.%${filters.safeSearch}%`
-  )
-  const { data } = await query
-  return (data ?? []) as any[]
+  // People who have not confirmed their e-mail address are counted, not listed.
+  let waiting = supabase.from('job_seeker_registrations').select('id', { count: 'exact', head: true }).eq('status', 'pending_verification')
+  if (filters.platform) waiting = waiting.eq('platform', filters.platform)
+  const make = () => {
+    let query = supabase
+      .from('job_seeker_registrations')
+      .select('*', { count: 'exact' })
+      .neq('status', 'pending_verification')
+      .order('created_at', { ascending: false })
+      .order('id')
+    if (filters.status)   query = query.eq('status', filters.status)
+    if (filters.platform) query = query.eq('platform', filters.platform)
+    if (filters.safeSearch) query = query.or(
+      `full_name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%,professional_role.ilike.%${filters.safeSearch}%`
+    )
+    return query
+  }
+  const [list, { count, error }] = await Promise.all([readAdminList<any>(make), waiting])
+  return { list, unconfirmed: error ? null : count ?? 0 }
 }
 
 export default async function CandidatesPage({
@@ -75,9 +84,9 @@ export default async function CandidatesPage({
   const safeSearch = (sp.search ?? '').replace(/[,()]/g, '')
   const status     = sp.status   ?? ''
   const platform   = sp.platform ?? ''
-  const candidates = await getCandidates({ safeSearch, status, platform })
+  const { list, unconfirmed } = await getCandidates({ safeSearch, status, platform })
+  const candidates = list.rows
 
-  const pendingVerCount = candidates.filter((c: any) => c.status === 'pending_verification').length
   const pendingRevCount = candidates.filter((c: any) => c.status === 'pending_review').length
   const activeCount     = candidates.filter((c: any) => c.status === 'active').length
   const rejectedCount   = candidates.filter((c: any) => c.status === 'rejected').length
@@ -108,10 +117,12 @@ export default async function CandidatesPage({
         </a>
       </div>
 
+      <ListNote notes={[adminListNote(list, 'candidates')]} />
+
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
-          { label: 'Awaiting Verification', value: pendingVerCount, color: '#94a3b8', bg: 'rgba(148,163,184,0.08)',  border: 'rgba(148,163,184,0.2)' },
+          { label: 'Awaiting Verification', value: unconfirmed ?? '—', color: '#94a3b8', bg: 'rgba(148,163,184,0.08)',  border: 'rgba(148,163,184,0.2)' },
           { label: 'Pending Review',        value: pendingRevCount, color: '#fbbf24', bg: 'rgba(245,158,11,0.08)',   border: 'rgba(245,158,11,0.2)' },
           { label: 'Active',                value: activeCount,     color: '#34d399', bg: 'rgba(16,185,129,0.08)',   border: 'rgba(16,185,129,0.2)' },
           { label: 'Rejected',              value: rejectedCount,   color: '#f87171', bg: 'rgba(239,68,68,0.08)',    border: 'rgba(239,68,68,0.2)' },
@@ -149,7 +160,6 @@ export default async function CandidatesPage({
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#8a98b3' }}>
             <option value="">All statuses</option>
-            <option value="pending_verification">Awaiting Verification</option>
             <option value="pending_review">Pending Review</option>
             <option value="active">Active</option>
             <option value="rejected">Rejected</option>

@@ -25,6 +25,7 @@ export function ApproveJobButton({ id }: { id: string }) {
   const router = useRouter()
 
   async function handleApprove() {
+    if (!window.confirm('Approve this listing? It is shown on the site at once.')) return
     setLoading(true)
     setError(false)
     const ok = await postJobAction(id, { action: 'approve' })
@@ -114,12 +115,15 @@ export function RejectJobButton({ id }: { id: string }) {
 
 export function ToggleFeaturedButton({ id, isFeatured }: { id: string; isFeatured: boolean }) {
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
   const router = useRouter()
 
   async function handleToggle() {
     setLoading(true)
+    setFailed(false)
     const ok = await postJobAction(id, { action: 'toggle_featured' })
     if (ok) router.refresh()
+    else setFailed(true)
     setLoading(false)
   }
 
@@ -127,16 +131,17 @@ export function ToggleFeaturedButton({ id, isFeatured }: { id: string; isFeature
     <button
       onClick={handleToggle}
       disabled={loading}
-      title={isFeatured ? 'Remove featured' : 'Mark featured'}
+      title={failed ? 'Not changed: press to try again' : isFeatured ? 'Remove featured' : 'Mark featured'}
       className="flex items-center justify-center w-7 h-7 rounded-lg transition-colors disabled:opacity-50"
       style={{
         background: isFeatured ? 'rgba(212,160,23,0.15)' : 'rgba(255,255,255,0.04)',
-        border: '1px solid ' + (isFeatured ? 'rgba(212,160,23,0.4)' : '#1a2238'),
+        border: '1px solid ' + (failed ? '#f87171' : isFeatured ? 'rgba(212,160,23,0.4)' : '#1a2238'),
       }}>
+      {failed && <span role="alert" className="sr-only">Not changed. Press to try again.</span>}
       {loading ? (
         <Loader2 size={12} className="animate-spin" style={{ color: '#C9982A' }} />
       ) : (
-        <Star size={12} fill={isFeatured ? '#C9982A' : 'none'} style={{ color: '#C9982A' }} />
+        <Star size={12} fill={isFeatured ? '#C9982A' : 'none'} style={{ color: failed ? '#f87171' : '#C9982A' }} />
       )}
     </button>
   )
@@ -148,16 +153,23 @@ export function JobNotesField({ id, initialNotes }: { id: string; initialNotes?:
   const [notes, setNotes] = useState(initialNotes ?? '')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [failed, setFailed] = useState(false)
+  // What the record holds now: after a first save the note can be put back to what it was before.
+  const [stored, setStored] = useState(initialNotes ?? '')
 
   async function handleSave() {
-    if (notes === (initialNotes ?? '')) return
+    if (notes === stored) return
     setSaving(true)
     setSaved(false)
+    setFailed(false)
     const ok = await postJobAction(id, { action: 'update_notes', admin_notes: notes })
     setSaving(false)
     if (ok) {
+      setStored(notes)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
+    } else {
+      setFailed(true)
     }
   }
 
@@ -167,12 +179,14 @@ export function JobNotesField({ id, initialNotes }: { id: string; initialNotes?:
         value={notes}
         onChange={e => setNotes(e.target.value)}
         onBlur={handleSave}
+        aria-label="Internal notes"
         placeholder="Internal notes (saved on blur)…"
         className="flex-1 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none"
         style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1a2238', color: '#94a3b8' }}
       />
       {saving && <Loader2 size={11} className="animate-spin" style={{ color: '#8a98b3' }} />}
       {saved && <span className="text-xs font-semibold" style={{ color: '#34d399' }}>Saved ✓</span>}
+      {failed && <span role="alert" className="text-xs font-semibold" style={{ color: '#f87171' }}>Not saved. Change the note to try again.</span>}
     </div>
   )
 }
@@ -204,34 +218,33 @@ export function NotesToggleButton({ id, initialNotes }: { id: string; initialNot
 export function DeleteJobButton({ id }: { id: string }) {
   const [confirm, setConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [failed, setFailed] = useState(false)
   const router = useRouter()
 
   async function handleDelete() {
     setDeleting(true)
+    setFailed(false)
     try {
       const res = await adminFetch(`/api/roodber8/jobs/${id}`, { method: 'DELETE' })
       if (res.ok) {
         router.refresh()
-      } else {
-        setDeleting(false)
-        setConfirm(false)
+        return
       }
-    } catch {
-      setDeleting(false)
-      setConfirm(false)
-    }
+    } catch { /* told below */ }
+    setDeleting(false)
+    setFailed(true)
   }
 
   if (confirm) {
     return (
       <div className="flex items-center gap-1.5">
-        <span className="text-xs" style={{ color: '#f87171' }}>Close listing?</span>
+        <span role={failed ? 'alert' : undefined} className="text-xs" style={{ color: '#f87171' }}>{failed ? 'Not closed. Try again?' : 'Close listing?'}</span>
         <button onClick={handleDelete} disabled={deleting}
           className="text-xs font-bold px-2 py-1 rounded-lg"
           style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171' }}>
           {deleting ? <Loader2 size={10} className="animate-spin inline" /> : 'Yes'}
         </button>
-        <button onClick={() => setConfirm(false)} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#8a98b3' }}>
+        <button onClick={() => { setConfirm(false); setFailed(false) }} className="text-xs px-2 py-1 rounded-lg" style={{ color: '#8a98b3' }}>
           No
         </button>
       </div>

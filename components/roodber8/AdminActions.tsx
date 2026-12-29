@@ -1,5 +1,5 @@
 'use client'
-import { useState, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Trash2, Loader2, ChevronDown, Globe } from 'lucide-react'
 import {
@@ -65,13 +65,30 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
   function openDropdown() {
     if (btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect()
-      setDropPos({ top: rect.bottom + window.scrollY + 4, left: rect.left + window.scrollX })
+      // The menu is fixed to the window, as the button's own place is: the scrolled distance is not added (it stood far
+      // below its button on a scrolled page). Near the foot of the window it opens upwards.
+      const height = options.length * 32 + 4
+      const below = rect.bottom + 4
+      setDropPos({ top: below + height > window.innerHeight && rect.top - 4 - height > 0 ? rect.top - 4 - height : below, left: rect.left })
     }
     setOpen(o => !o)
   }
 
+  // It does not follow its button, so it closes when the page moves, and with Escape.
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus() } }
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('keydown', key)
+    return () => { window.removeEventListener('scroll', close, true); window.removeEventListener('keydown', key) }
+  }, [open])
+
   async function handleSelect(newStatus: string) {
     if (newStatus === status) { setOpen(false); return }
+    // These two send the applicant an e-mail at once (a payroll or unconfirmed one gets none, and the notice says so).
+    if (table === 'firms_applications' && (newStatus === 'approved' || newStatus === 'rejected')
+      && !window.confirm(`Set this application to ${newStatus}? The applicant is told by e-mail at once.`)) { setOpen(false); return }
     setSaving(true); setOpen(false); setError(false)
     try {
       const res = await adminFetch('/api/roodber8/actions', {
@@ -137,6 +154,7 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
           ref={btnRef}
           onClick={openDropdown}
           disabled={saving}
+          aria-expanded={open}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all"
           style={{ background: style.bg, color: style.color, border: '1px solid ' + style.color + '30' }}>
           {saving ? <Loader2 size={10} className="animate-spin" /> : null}

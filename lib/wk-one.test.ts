@@ -79,6 +79,14 @@ describe('the hidden labels', () => {
 
 describe('every page that prints a stored text prepares it', () => {
   const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)])
+  it('each read of a stored text on a page of both sites goes through siteTexts: a note, its film and its questions, a job, a lesson, a course, a set', () => {
+    // A read for the site map, for the address or for a yes or no prints nothing: those lines stand here by name
+    // (app/[slug] only forwards old addresses; the explainer page prepares its set with its explainer).
+    const quiet = /getPublicQuestionSetBySlug\(setSlug\)|generateStaticParams|getCourseBySlug\(c\.slug\)|\.catch\(\(\) => null\)|&& \(await getPublicLessonData/
+    const read = /await (?:getArticleBySlug|videoOf|notePracticeQuiz|getJobById|getPublicLessonData|getPublicCourseBySlug|getPublicQuestionSetBySlug|getPlannedCourse|findListing)\(/
+    const bare = files('app').filter((f) => f.endsWith('page.tsx') && f !== join('app', '[slug]', 'page.tsx') && !/admin|content/.test(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((l) => read.test(l) && !quiet.test(l) && !l.includes('siteTexts(')).map((l) => `${f}: ${l.trim()}`))
+    expect(bare).toEqual([])
+  })
   it('a page that shows a text through HtmlRenderer or the question player uses siteTexts', () => {
     const pages = files('app').filter((f) => f.endsWith('page.tsx'))
       .filter((f) => /<(HtmlRenderer|QuizRenderer|CourseTestPlayer|PlannedLesson)\b/.test(readFileSync(f, 'utf8')))
@@ -90,8 +98,11 @@ describe('every page that prints a stored text prepares it', () => {
 describe('the marks of a course', () => {
   const src = readFileSync('components/course/ProgressTracker.tsx', 'utf8')
   it('are told to this page after each change, and a reset says that they are gone', () => {
-    expect(src.match(/tellPage\(courseSlug\)\n/g)).toHaveLength(3)
-    expect(src).toContain("setCompleted([])\n    tellPage(courseSlug, true)")
+    // The marks themselves are sent: a device that refuses to keep one does not take it from the page.
+    expect(src.match(/tellPage\(courseSlug, last\)\n/g)).toHaveLength(4)
+    expect(src).toContain('setCompleted([])\n    last.current = []\n    tellPage(courseSlug, last)')
+    expect(src.match(/      last\.current = next\n/g)).toHaveLength(3)
+    expect(src).toContain('detail: { courseSlug, marks: marks.current }')
     expect(src).toContain('window.removeEventListener(CHANGED, here)')
   })
   it('the last lesson does not say that the course is complete', () => {

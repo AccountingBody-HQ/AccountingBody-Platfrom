@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getServerSupabase } from '@/lib/supabase-server'
+import { adminListNote, readAdminList } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
 import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
@@ -21,20 +23,22 @@ async function getSubmissions(filters: { safeSearch?: string; serviceType?: stri
   const supabase = getServerSupabase('admin')
 
   const platformFilter = filters.platform || 'ab'
-  let helpQuery = supabase.from('help_requests').select('*').eq('platform', platformFilter).order('created_at', { ascending: false })
-  if (filters.status)      helpQuery = helpQuery.eq('status', filters.status)
-  if (filters.serviceType) helpQuery = helpQuery.eq('service_type', filters.serviceType)
-  if (filters.safeSearch)  helpQuery = helpQuery.or(`name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%`)
+  const makeHelp = () => {
+    let helpQuery = supabase.from('help_requests').select('*', { count: 'exact' }).eq('platform', platformFilter).order('created_at', { ascending: false }).order('id')
+    if (filters.status)      helpQuery = helpQuery.eq('status', filters.status)
+    if (filters.serviceType) helpQuery = helpQuery.eq('service_type', filters.serviceType)
+    if (filters.safeSearch)  helpQuery = helpQuery.or(`name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%`)
 
-  let contactQuery = supabase.from('contact_submissions').select('*').eq('platform', platformFilter).order('created_at', { ascending: false })
-  if (filters.safeSearch) contactQuery = contactQuery.or(`name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%`)
-
-  const [{ data: helpRequests }, { data: contactSubmissions }] = await Promise.all([helpQuery, contactQuery])
-
-  return {
-    helpRequests:       (helpRequests ?? [])       as any[],
-    contactSubmissions: (contactSubmissions ?? []) as any[],
+    return helpQuery
   }
+  const makeContact = () => {
+    let contactQuery = supabase.from('contact_submissions').select('*', { count: 'exact' }).eq('platform', platformFilter).order('created_at', { ascending: false }).order('id')
+    if (filters.safeSearch) contactQuery = contactQuery.or(`name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%`)
+
+    return contactQuery
+  }
+  const [help, contact] = await Promise.all([readAdminList<any>(makeHelp), readAdminList<any>(makeContact)])
+  return { help, contact }
 }
 
 // VP-2: the approved network members, read once for the whole screen. All sites on
@@ -43,10 +47,9 @@ async function getSubmissions(filters: { safeSearch?: string; serviceType?: stri
 async function getApprovedMembers(): Promise<{ members: MemberRow[]; failed: boolean }> {
   noStore()
   const supabase = getServerSupabase('admin')
-  const { data, error } = await supabase.from('firms_applications')
-    .select('id, firm_name, contact_name, firm_type, message, status, verified_on, confirmed_at, yearly_confirmed_on').eq('status', 'approved').limit(1000)
-  if (error || !Array.isArray(data)) return { members: [], failed: true }
-  return { members: data as MemberRow[], failed: false }
+  const { rows, failed } = await readAdminList<MemberRow>(() => supabase.from('firms_applications')
+    .select('id, firm_name, contact_name, firm_type, message, status, verified_on, confirmed_at, yearly_confirmed_on', { count: 'exact' }).eq('status', 'approved').order('id'))
+  return { members: rows, failed }
 }
 
 const INTRO_LIMIT = 1000
@@ -73,8 +76,8 @@ const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outli
 async function getServiceTypes(platform: string = 'ab') {
   noStore()
   const supabase = getServerSupabase('admin')
-  const { data } = await supabase.from('help_requests').select('service_type').eq('platform', platform).not('service_type', 'is', null)
-  const types = Array.from(new Set((data ?? []).map((r: any) => r.service_type).filter(Boolean)))
+  const { rows } = await readAdminList<any>(() => supabase.from('help_requests').select('service_type', { count: 'exact' }).eq('platform', platform).not('service_type', 'is', null).order('id'))
+  const types = Array.from(new Set(rows.map((r: any) => r.service_type).filter(Boolean)))
   return types as string[]
 }
 
@@ -90,13 +93,14 @@ export default async function SubmissionsPage({
   const status      = sp.status ?? ''
   const platform    = sp.platform ?? 'ab'
 
-  const [{ helpRequests, contactSubmissions }, serviceTypes, network, introductions] = await Promise.all([
+  const [{ help, contact }, serviceTypes, network, introductions] = await Promise.all([
     getSubmissions({ safeSearch, serviceType, status, platform }),
     getServiceTypes(platform),
     getApprovedMembers(),
     getIntroductions(),
   ])
   const today = londonDay()
+  const helpRequests = help.rows, contactSubmissions = contact.rows
 
   const helpCsvRows = helpRequests.map((r: any) => [
     r.name ?? '', r.email ?? '', r.phone ?? '', r.service_type ?? '',
@@ -141,6 +145,8 @@ export default async function SubmissionsPage({
           </a>
         </div>
       </div>
+
+      <ListNote notes={[adminListNote(help, 'help requests'), adminListNote(contact, 'contact messages')]} />
 
       {/* Filter bar */}
       <div className="rounded-2xl border p-4 mb-6 flex items-center gap-3 flex-wrap"

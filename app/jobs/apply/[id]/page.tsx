@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { headers } from 'next/headers'
 import { getJobById } from '@/lib/jobs'
 import { decodeHtmlEntities } from '@/lib/html-entities'
+import { siteTexts } from '@/lib/et-wording'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,9 +28,9 @@ export default async function ApplyToJobPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const job = await getJobById(id)
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
+  const job = siteTexts(await getJobById(id), isEthioTax)
   const brand = isEthioTax ? '#1A4731' : '#0C1A3D'
 
   if (!job || job.status !== 'active') {

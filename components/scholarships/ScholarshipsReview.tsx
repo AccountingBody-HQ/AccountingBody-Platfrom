@@ -8,7 +8,7 @@
 // admin route, which checks every rule again. No API cost, no device storage.
 import { useState } from 'react'
 import { Sparkles } from 'lucide-react'
-import { adminFetch } from '@/lib/admin-fetch'
+import { adminCall } from '@/lib/admin-fetch'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import { ADMIN_COLORS } from '@/lib/admin-theme'
 import { SCHOLARSHIP_REGIONS, isHttpsUrl, type Scholarship, type ScholarshipRegion } from '@/lib/scholarships-rules'
@@ -101,7 +101,7 @@ export default function ScholarshipsReview({ apiUrl, list, onChanged }: Props) {
   }
 
   async function patch(body: Record<string, unknown>): Promise<string | null> {
-    const res = await adminFetch(apiUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const res = await adminCall(apiUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     if (res.ok) return null
     const b = await res.json().catch(() => ({}))
     return [b.error, ...(b.problems ?? [])].filter(Boolean).join(' ') || W.saveFailed
@@ -118,7 +118,7 @@ export default function ScholarshipsReview({ apiUrl, list, onChanged }: Props) {
   }
   async function add(m: MissingCard) {
     setBusy(true)
-    const res = await adminFetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input: m.draft }) })
+    const res = await adminCall(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input: m.draft }) })
     const b = await res.json().catch(() => ({}))
     let fail: string | null = res.ok ? null : [b.error, ...(b.problems ?? [])].filter(Boolean).join(' ') || W.saveFailed
     if (!fail && b.scholarship?.id) fail = await patch({ id: b.scholarship.id, status: 'pending_review' })

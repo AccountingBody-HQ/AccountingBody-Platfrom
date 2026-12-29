@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getServerSupabase } from '@/lib/supabase-server'
+import { adminListNote, readAdminList } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
 import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
@@ -50,18 +52,21 @@ function PlatformBadges({ platform }: { platform: unknown }) {
 async function getEmployerBriefs(filters: { safeSearch?: string; status?: string; platform?: string }) {
   noStore()
   const supabase = getServerSupabase('admin')
-  let query = supabase
-    .from('employer_briefs')
-    .select('*')
-    .neq('status', 'pending_confirmation')
-    .order('created_at', { ascending: false })
-  if (filters.status)   query = query.eq('status', filters.status)
-  if (filters.platform) query = query.eq('platform', filters.platform)
-  if (filters.safeSearch) query = query.or(
-    `company_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%,role_title.ilike.%${filters.safeSearch}%`
-  )
-  const { data } = await query
-  return (data ?? []) as any[]
+  const make = () => {
+    let query = supabase
+      .from('employer_briefs')
+      .select('*', { count: 'exact' })
+      .neq('status', 'pending_confirmation')
+      .order('created_at', { ascending: false })
+      .order('id')
+    if (filters.status)   query = query.eq('status', filters.status)
+    if (filters.platform) query = query.eq('platform', filters.platform)
+    if (filters.safeSearch) query = query.or(
+      `company_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%,role_title.ilike.%${filters.safeSearch}%`
+    )
+    return query
+  }
+  return readAdminList<any>(make)
 }
 
 export default async function EmployersPage({
@@ -74,7 +79,8 @@ export default async function EmployersPage({
   const safeSearch = (sp.search ?? '').replace(/[,()]/g, '')
   const status     = sp.status   ?? ''
   const platform   = sp.platform ?? ''
-  const briefs = await getEmployerBriefs({ safeSearch, status, platform })
+  const list = await getEmployerBriefs({ safeSearch, status, platform })
+  const briefs = list.rows
 
   const pendingCount    = briefs.filter((b: any) => b.status === 'pending').length
   const reviewingCount  = briefs.filter((b: any) => b.status === 'reviewing').length
@@ -105,6 +111,8 @@ export default async function EmployersPage({
           Export CSV
         </a>
       </div>
+
+      <ListNote notes={[adminListNote(list, 'briefs')]} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { unstable_noStore as noStore } from 'next/cache'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { adminListNote, readAdminList, type AdminList } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { BookOpen, Plus, ExternalLink } from 'lucide-react'
@@ -44,71 +46,36 @@ interface RawCourseRow {
   created_at:    string | null
 }
 
-async function getCourses(): Promise<CourseRow[]> {
+async function getCourses(): Promise<AdminList<CourseRow>> {
   noStore()
   const supabase = getServerSupabase('admin')
+  // Flat reads (no embed, Rule 52), each in pages: the counts beside a course are those of the whole library.
+  const LIMIT = 20000
+  const [list, chapters, lessons, links] = await Promise.all([
+    readAdminList<RawCourseRow>(() => supabase.from('courses').select('id, title, slug, level, status, kind, show_on_sites, created_at', { count: 'exact' }).order('created_at', { ascending: false }).order('id')),
+    readAdminList<{ id: string; course_id: string }>(() => supabase.from('course_chapters').select('id, course_id', { count: 'exact' }).order('id'), LIMIT),
+    readAdminList<{ id: string; course_id: string }>(() => supabase.from('course_lessons').select('id, course_id', { count: 'exact' }).order('id'), LIMIT),
+    readAdminList<{ lesson_id: string }>(() => supabase.from('course_lesson_articles').select('lesson_id', { count: 'exact' }).order('id'), LIMIT),
+  ])
+  if ([list, chapters, lessons, links].some((l) => l.failed)) return { rows: [], total: 0, failed: true }
 
-  // Stage 1 — courses (flat, no embed — Rule 52)
-  const { data: coursesData } = await supabase
-    .from('courses')
-    .select('id, title, slug, level, status, kind, show_on_sites, created_at')
-    .order('created_at', { ascending: false })
-    .limit(3000)
-
-  const courses = (coursesData ?? []) as RawCourseRow[]
-  if (courses.length === 0) return []
-
-  const courseIds = courses.map(c => c.id)
-
-  // Stage 2 — chapters (flat)
-  const { data: chaptersData } = await supabase
-    .from('course_chapters')
-    .select('id, course_id')
-    .in('course_id', courseIds)
-
-  const chapters = (chaptersData ?? []) as { id: string; course_id: string }[]
-  const chapterCountByCourseId = new Map<string, number>()
-  for (const ch of chapters) {
-    chapterCountByCourseId.set(ch.course_id, (chapterCountByCourseId.get(ch.course_id) ?? 0) + 1)
+  const count = (ids: (string | undefined)[]) => {
+    const by = new Map<string, number>()
+    for (const id of ids) if (id) by.set(id, (by.get(id) ?? 0) + 1)
+    return by
   }
+  const courseOfLesson = new Map(lessons.rows.map((l) => [l.id, l.course_id]))
+  const chapterCountByCourseId = count(chapters.rows.map((c) => c.course_id))
+  const lessonCountByCourseId = count(lessons.rows.map((l) => l.course_id))
+  const articleCountByCourseId = count(links.rows.map((l) => courseOfLesson.get(l.lesson_id)))
 
-  // Stage 3 — lessons (flat)
-  const { data: lessonsData } = await supabase
-    .from('course_lessons')
-    .select('id, course_id')
-    .in('course_id', courseIds)
-
-  const lessons = (lessonsData ?? []) as { id: string; course_id: string }[]
-  const lessonCountByCourseId = new Map<string, number>()
-  const courseIdByLessonId = new Map<string, string>()
-  for (const l of lessons) {
-    lessonCountByCourseId.set(l.course_id, (lessonCountByCourseId.get(l.course_id) ?? 0) + 1)
-    courseIdByLessonId.set(l.id, l.course_id)
-  }
-
-  // Stage 4 — lesson-article links (flat)
-  const lessonIds = lessons.map(l => l.id)
-  const articleCountByCourseId = new Map<string, number>()
-  if (lessonIds.length > 0) {
-    const { data: linksData } = await supabase
-      .from('course_lesson_articles')
-      .select('lesson_id')
-      .in('lesson_id', lessonIds)
-
-    const links = (linksData ?? []) as { lesson_id: string }[]
-    for (const link of links) {
-      const courseId = courseIdByLessonId.get(link.lesson_id)
-      if (!courseId) continue
-      articleCountByCourseId.set(courseId, (articleCountByCourseId.get(courseId) ?? 0) + 1)
-    }
-  }
-
-  return courses.map(c => ({
+  const rows = list.rows.map(c => ({
     ...c,
     chapterCount: chapterCountByCourseId.get(c.id) ?? 0,
     lessonCount:  lessonCountByCourseId.get(c.id) ?? 0,
     articleCount: articleCountByCourseId.get(c.id) ?? 0,
   }))
+  return { ...list, rows }
 }
 
 export default async function CourseLibraryPage() {
@@ -116,7 +83,7 @@ export default async function CourseLibraryPage() {
   const supabase = getServerSupabase('admin')
 
   const [
-    courses,
+    list,
     { count: totalCourses },
     { count: publishedCount },
     { count: draftCount },
@@ -131,6 +98,7 @@ export default async function CourseLibraryPage() {
     supabase.from('course_lessons').select('*', { count: 'exact', head: true }),
   ])
 
+  const courses = list.rows
   const STATS = [
     { label: 'Total Courses',  value: totalCourses ?? 0,   color: '#C9982A', bg: 'rgba(212,160,23,0.08)', border: 'rgba(212,160,23,0.2)' },
     { label: 'Published',      value: publishedCount ?? 0, color: '#10b981', bg: 'rgba(16,185,129,0.08)', border: 'rgba(16,185,129,0.2)' },
@@ -169,6 +137,8 @@ export default async function CourseLibraryPage() {
           </Link>
         </div>
       </div>
+
+      <ListNote notes={[adminListNote(list, 'courses')]} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
