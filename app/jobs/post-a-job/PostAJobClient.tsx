@@ -5,7 +5,8 @@ import { invalidProps, useFocusFirstInvalid, useFormIds } from '@/lib/form-a11y'
 import PrivacyNote from '@/components/PrivacyNote'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 
-type ApplyMethod = 'platform' | 'external' | 'email'
+/** Where candidates apply. Never "on our site": nothing here takes an application, and an advert must not promise it (FX2). */
+type ApplyMethod = 'external' | 'email'
 
 // EthioTax names ETICPA where Accounting Body names ICAEW, so its list leaves the ICAEW entry out (it would say ETICPA twice).
 const qualificationsFor = (isEthioTax: boolean) => QUALIFICATIONS.filter(q => !isEthioTax || q !== 'ICAEW')
@@ -51,7 +52,6 @@ interface FormState {
   seniorityLevel: string
   category: string
   applyMethod: ApplyMethod
-  applicationInstructions: string
   applicationUrl: string
   applicationEmail: string
   employerName: string
@@ -72,7 +72,6 @@ const INITIAL_STATE: FormState = {
   seniorityLevel: '',
   category: '',
   applyMethod: 'external',
-  applicationInstructions: '',
   applicationUrl: '',
   applicationEmail: '',
   employerName: '',
@@ -154,7 +153,6 @@ const inputClass = 'w-full border border-slate-200 rounded-lg px-4 py-3 text-sm 
 export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) {
   const brand = isEthioTax ? '#1A4731' : '#0C1A3D'
   const gold = '#C9982A'
-  const platformName = isEthioTax ? 'EthioTax' : 'Accounting Body'
 
   const [step, setStep] = useState(1)
   const [form, setForm] = useState<FormState>(INITIAL_STATE)
@@ -195,7 +193,6 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
   function validateStep2(): StepError | null {
     if (form.applyMethod === 'external' && !form.applicationUrl.trim()) return { field: 'applicationUrl', message: 'Please provide your application page URL.' }
     if (form.applyMethod === 'email' && !form.applicationEmail.trim()) return { field: 'applicationEmail', message: 'Please provide an application email address.' }
-    if (form.applyMethod === 'platform' && !form.applicationInstructions.trim()) return { field: 'applicationInstructions', message: 'Please describe how candidates should apply.' }
     return null
   }
 
@@ -230,21 +227,10 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
     setSubmitError(null)
     setSubmitting(true)
 
-    // apply_method='platform' has no dedicated free-text column in the
-    // Phase 1 jobs schema (only application_url / application_email).
-    // Rather than invent a column outside the authorised migration, the
-    // candidate-facing instructions are folded into the stored job
-    // description, clearly separated. Phase 2 should add a dedicated
-    // `application_instructions` column once the in-platform apply flow
-    // (job_applications) is fully built.
-    const description = form.applyMethod === 'platform' && form.applicationInstructions.trim()
-      ? `${form.description.trim()}\n\n---\nHow to apply: ${form.applicationInstructions.trim()}`
-      : form.description.trim()
-
     const payload = {
       title: form.title.trim(),
       company_name: form.companyName.trim(),
-      description,
+      description: form.description.trim(),
       location_text: form.locationRemote ? (form.locationText.trim() || 'Remote') : form.locationText.trim(),
       location_remote: form.locationRemote,
       employment_type: form.employmentType || undefined,
@@ -366,15 +352,6 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                 <Field label="How should candidates apply?" required group="radiogroup">
                   <div className="space-y-3">
                     <label className="flex items-start gap-3 p-4 rounded-lg border border-slate-200 cursor-pointer"
-                      style={form.applyMethod === 'platform' ? { borderColor: gold, background: '#fdf8ee' } : undefined}>
-                      <input type="radio" className="mt-1 accent-gold-500" name="applyMethod" checked={form.applyMethod === 'platform'}
-                        onChange={() => update('applyMethod', 'platform')} />
-                      <span className="text-sm text-navy-950 font-semibold">
-                        Candidates apply on {platformName}
-                        <span className="block text-xs font-normal text-slate-500 mt-0.5">We collect applications directly through this listing.</span>
-                      </span>
-                    </label>
-                    <label className="flex items-start gap-3 p-4 rounded-lg border border-slate-200 cursor-pointer"
                       style={form.applyMethod === 'external' ? { borderColor: gold, background: '#fdf8ee' } : undefined}>
                       <input type="radio" className="mt-1 accent-gold-500" name="applyMethod" checked={form.applyMethod === 'external'}
                         onChange={() => update('applyMethod', 'external')} />
@@ -395,13 +372,6 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                   </div>
                 </Field>
 
-                {form.applyMethod === 'platform' && (
-                  <Field label="Application instructions" required htmlFor={ids.id('instructions')}>
-                    <textarea id={ids.id('instructions')} aria-required="true" {...inv('applicationInstructions')} className={inputClass} rows={4} value={form.applicationInstructions}
-                      onChange={e => update('applicationInstructions', e.target.value)}
-                      placeholder="Tell candidates what to include, e.g. CV and a short cover note." />
-                  </Field>
-                )}
                 {form.applyMethod === 'external' && (
                   <Field label="Application URL" required htmlFor={ids.id('appurl')}>
                     <input id={ids.id('appurl')} aria-required="true" {...inv('applicationUrl')} className={inputClass} type="text" inputMode="url" value={form.applicationUrl}

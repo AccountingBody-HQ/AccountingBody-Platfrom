@@ -10,9 +10,18 @@ const REQUIRED_FIELDS = [
   'employer_email', 'employer_name', 'employer_company',
 ] as const
 
+/** The required fields as the form names them. */
+const FIELD_NAMES: Readonly<Record<(typeof REQUIRED_FIELDS)[number], string>> = {
+  title: 'job title', company_name: 'company name', description: 'job description', location_text: 'location',
+  employer_email: 'your email', employer_name: 'your name', employer_company: 'company name',
+}
+
 const APPLY_METHODS: readonly ApplyMethod[] = ['external', 'email', 'platform']
 const EMPLOYMENT_TYPES: readonly EmploymentType[] = ['permanent', 'contract', 'temporary', 'part_time', 'internship']
 const SENIORITY_LEVELS: readonly SeniorityLevel[] = ['junior', 'mid', 'senior', 'executive', 'director']
+
+export const APPLY_ADDRESS_TEXT = 'Please give the web address of your application page.'
+export const APPLY_EMAIL_TEXT = 'Please give the e-mail address that candidates write to.'
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -32,14 +41,15 @@ export function readEmployerJob(sent: unknown, isEthioTax: boolean): EmployerJob
 
   for (const field of REQUIRED_FIELDS) {
     const value = body[field]
-    if (typeof value !== 'string' || !value.trim()) return { ok: false, error: `Missing required field: ${field}` }
+    if (typeof value !== 'string' || !value.trim()) return { ok: false, error: `Please fill in: ${FIELD_NAMES[field]}.` }
   }
 
   const applyMethod: ApplyMethod = APPLY_METHODS.includes(body.apply_method as ApplyMethod)
     ? (body.apply_method as ApplyMethod)
     : 'external'
-  if (applyMethod === 'platform' && !text(body.application_url) && !text(body.application_email)) {
-    return { ok: false, error: 'application_url or application_email is required for this application method' }
+  // Nothing on our sites takes an application, so an advert always says where candidates apply (FX2).
+  if (applyMethod === 'email' ? !text(body.application_email) : !text(body.application_url)) {
+    return { ok: false, error: applyMethod === 'email' ? APPLY_EMAIL_TEXT : APPLY_ADDRESS_TEXT }
   }
 
   // The form sends the salary and the place as words; the filters compare numbers and a country.

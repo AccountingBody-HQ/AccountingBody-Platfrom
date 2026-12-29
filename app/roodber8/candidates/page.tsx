@@ -230,9 +230,9 @@ export default async function CandidatesPage({
                         <span>{c.location_city}{c.location_country ? ', ' + c.location_country : ''}</span>
                       </div>
                       <div className="flex items-center gap-4 text-xs flex-wrap mb-2" style={{ color: '#7c8aa5' }}>
-                        {c.languages && <span>Languages: {choicesText(c.languages)}</span>}
-                        {c.jurisdictions && <span>Jurisdictions: {choicesText(c.jurisdictions)}</span>}
-                        {c.role_types && <span>Seeking: {choicesText(c.role_types)}</span>}
+                        {choicesText(c.languages) !== '' && <span>Languages: {choicesText(c.languages)}</span>}
+                        {choicesText(c.jurisdictions) !== '' && <span>Jurisdictions: {choicesText(c.jurisdictions)}</span>}
+                        {choicesText(c.role_types) !== '' && <span>Seeking: {choicesText(c.role_types)}</span>}
                         {c.salary_expectation && <span style={{ color: '#34d399' }}>{c.salary_expectation}</span>}
                         <span>{c.created_at ? new Date(c.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
                       </div>

@@ -28,7 +28,7 @@ describe('the country of a place written as words', () => {
 })
 
 describe('the job an employer sends', () => {
-  const body = { title: 'Accountant', company_name: 'X', description: 'y', location_text: 'London, UK', employer_email: 'a@example.com', employer_name: 'A', employer_company: 'X', apply_method: 'external', salary_text: '£40,000 – £50,000 per annum' }
+  const body = { title: 'Accountant', company_name: 'X', description: 'y', location_text: 'London, UK', employer_email: 'a@example.com', employer_name: 'A', employer_company: 'X', application_url: 'https://example.com/apply', apply_method: 'external', salary_text: '£40,000 – £50,000 per annum' }
   it('carries the numbers and the country, and keeps the words', () => {
     const r = readEmployerJob(body, false)
     expect(r.ok && r.job).toMatchObject({ salary_text: body.salary_text, ...s(40000, 50000, 'GBP'), location_text: 'London, UK', location_country: 'United Kingdom' })

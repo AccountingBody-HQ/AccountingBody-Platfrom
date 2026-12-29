@@ -63,7 +63,7 @@ describe('an employer\'s job', () => {
     expect(readEmployerJob({ ...job, employer_email: 'hr' }, false)).toEqual({ ok: false, error: EMAIL_SHAPE_TEXT })
     expect(readEmployerJob({ ...job, application_email: 'x@' }, false)).toEqual({ ok: false, error: EMAIL_SHAPE_TEXT })
     expect(readEmployerJob({ ...job, title: 'x'.repeat(201) }, false)).toEqual({ ok: false, error: TOO_LONG_TEXT })
-    expect(readEmployerJob({ ...job, title: { a: 1 } }, false)).toEqual({ ok: false, error: 'Missing required field: title' })
+    expect(readEmployerJob({ ...job, title: { a: 1 } }, false)).toEqual({ ok: false, error: 'Please fill in: job title.' })
   })
   it('keeps the breaks of its description', () => {
     const r = readEmployerJob({ ...job, description: 'one\n\ntwo' }, false); expect(r.ok && r.job.description).toBe('one\n\ntwo')
@@ -123,7 +123,7 @@ describe('FX1: several choices kept as one text', () => {
     expect(cleanFields({ application_url: 'Ada Lovelace' }, EMPLOYER_JOB_FIELDS)).toEqual({ ok: false, error: WEB_ADDRESS_TEXT })
   })
   // A browser refuses "linkedin.com/in/ada" in a box of type url before anything is sent, though the check here completes it.
-  it('no public form box refuses an address without https', () => {
+  it('the four public pages with a box for a web address do not refuse one without https', () => {
     for (const f of ['jobs/post-a-job/PostAJobClient', 'jobs/find-work/FindWorkClient', 'jobs/find-work/manage/FindWorkManageClient', 'freelancing-pathways/FreelancingPathwaysClient']) {
       const page = readFileSync(join(process.cwd(), `app/${f}.tsx`), 'utf8')
       expect(page).toContain('type="text" inputMode="url"'); expect(page).not.toContain('type="url"')
