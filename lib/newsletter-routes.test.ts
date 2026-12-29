@@ -273,6 +273,15 @@ describe('confirmation link', () => {
     expect(subscriberWrites()).toEqual([])
   })
 
+  it('two presses at once subscribe once and tell the team once; the second is told that it is done', async () => {
+    const token = pending()
+    const both = await Promise.all([confirm(token), confirm(token)])
+    expect(both.map((r) => r.headers.get('location')).sort()).toEqual([SITE + '/?confirmed=already', SITE + '/?confirmed=true'])
+    expect(mail.sent).toHaveLength(1)
+    expect(subscribers()[0]).toMatchObject({ status: 'subscribed', confirmation_token: null })
+    expect(logs).toEqual([])
+  })
+
   it('records footer only when no source was recorded', async () => {
     const token = pending({ source: null })
     await confirm(token)

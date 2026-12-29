@@ -3,6 +3,7 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { createJob, type ApplyMethod, type Job, type JobInsert } from '@/lib/jobs'
 import { reportServerError } from '@/lib/report-error'
 import { errorCode } from '@/lib/recycle-bin'
+import { notJson } from '@/lib/form-body'
 import { verifyHumanCheck } from '@/lib/turnstile-verify'
 import { HUMAN_CHECK_FAILED_TEXT } from '@/lib/message-rules'
 
@@ -102,7 +103,7 @@ export async function POST(req: NextRequest) {
   let createdJobId: string | null = null
 
   try {
-    const body: unknown = await req.json()
+    const body: unknown = await req.json().catch(notJson)
     if (!isRecord(body)) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }

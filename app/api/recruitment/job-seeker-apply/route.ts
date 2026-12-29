@@ -11,6 +11,7 @@ import { contactPlatformValue } from "@/lib/contact-brand"
 import { isFreelancingPathway, storedPathway, verifyLinkFor } from "@/lib/freelancing-pathway"
 import { freelancingVerifyMail } from "@/lib/freelancing-emails"
 import { goldOn } from '@/lib/email-colours'
+import { CANDIDATE_FIELDS, UNREADABLE_BODY_TEXT, cleanFields, postedBody } from "@/lib/form-body"
 
 function generateToken() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -20,19 +21,24 @@ export async function POST(req: NextRequest) {
   try {
     const supabase = getServerSupabase("publicWrite")
     const resend = new Resend(process.env.RESEND_API_KEY)
-    const body = await req.json()
+    const posted = await postedBody(req)
+    if (!posted) return NextResponse.json({ error: UNREADABLE_BODY_TEXT }, { status: 400 })
 
     // Person check (Cloudflare Turnstile), verified on the server first.
     // Nothing is saved or sent unless it passed. The site is the one the
     // request came through, as for the widget's site key.
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for") ?? ""
     const onSecondSite = isEthioTaxHeader(req.headers)
-    const humanCheck = await verifyHumanCheck(body["cf-turnstile-response"], ip, onSecondSite, "job seeker registration")
+    const humanCheck = await verifyHumanCheck(posted["cf-turnstile-response"], ip, onSecondSite, "job seeker registration")
     if (!humanCheck.ok) {
       return NextResponse.json({ error: HUMAN_CHECK_FAILED_TEXT }, { status: 400 })
     }
 
-    if (body._h) return NextResponse.json({ error: "Invalid submission" }, { status: 400 })
+    if (posted._h) return NextResponse.json({ error: "Invalid submission" }, { status: 400 })
+
+    const read = cleanFields(posted, CANDIDATE_FIELDS)
+    if (!read.ok) return NextResponse.json({ error: read.error }, { status: 400 })
+    const body = read.body
 
     const required = ["full_name", "email", "location_city", "professional_role", "qualification", "years_experience", "employment_status", "biography"]
     for (const field of required) {

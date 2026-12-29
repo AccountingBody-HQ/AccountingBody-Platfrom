@@ -596,7 +596,7 @@ describe('visitor text appears as plain text in emails', () => {
     expect(htmlOf(0)).toContain('href="mailto:o&#39;neil@example.com"')
     expect(htmlOf(0)).toContain(`Hello there, ${SPECIAL_SHOWN}<br>second line`)
     expect(htmlOf(1)).toContain(`Dear ${SPECIAL_SHOWN},`)
-    expect(mail.sent[0].subject).toBe(`New Contact Submission — ${SPECIAL}Bcc: someone@example.com`)
+    expect(mail.sent[0].subject).toBe(`New Contact Submission — ${SPECIAL}  Bcc: someone@example.com`)
     expect(mail.sent[0].replyTo).toBe("o'neil@example.com")
   })
 
@@ -656,7 +656,7 @@ describe('visitor text appears as plain text in emails', () => {
     )
     expectPlainTextShown(htmlOf(0))
     expectPlainTextShown(htmlOf(1))
-    expect(htmlOf(1)).toContain(`<strong style="color:#0C1A3D;">${SPECIAL_SHOWN}\r\n</strong>`)
+    expect(htmlOf(1)).toContain(`<strong style="color:#0C1A3D;">${SPECIAL_SHOWN}</strong>`)
     expect(mail.sent[0].subject).toBe(`New Introduction Request — ${SPECIAL}`)
     expect(mail.sent[1].subject).toBe(`We have received your request — ${SPECIAL}`)
   })
@@ -880,5 +880,84 @@ describe('a change made through a link of our e-mails: the person check decides 
     await route()(post(path, { token: 'ut', ...change, ...turnstile }, { 'x-et-platform': 'ethiotax' }))
     expect(check.requests.map((r) => r.secret)).toEqual(['test-secret-et'])
     expect(writes().length).toBe(1)
+  })
+  it.each(cases)('%s: one odd field is refused, a body or a token that is none too; nothing is saved', async (table, route, path, row, change) => {
+    db.tables[table] = [{ ...row }]
+    const send = async (body: Row) => read(await route()(post(path, { token: 'ut', ...body, ...turnstile })))
+    for (const field of Object.keys(change)) expect((await send({ [field]: 'x '.repeat(20_000) })).status).toBe(400)
+    for (const token of [7, ['ut'], { a: 1 }, true]) expect(await send({ ...change, token })).toEqual({ status: 400, body: { error: 'Missing token' } })
+    for (const body of ['', '{', 'null', '[]']) {
+      expect(await read(await route()(new NextRequest(SITE + path, { method: 'POST', body, headers: { 'content-type': 'application/json' } })))).toEqual({ status: 400, body: { error: 'Invalid request body' } })
+    }
+    expect(writes()).toEqual([]); expect(mail.sent).toEqual([])
+    expect((await send(change)).status).toBe(200)
+  })
+})
+
+// FM1: a form's own page sends words of a sensible length; anything can be sent to its address by hand. Whatever ONE
+// field holds, the answer is a plain one (never a fault of ours), and nothing odd is stored or written to.
+describe('FM1: one odd field in a form', () => {
+  const LONG = 'x '.repeat(20_000)
+  const long20 = 'Prepare the monthly management accounts.'
+  const forms: [string, (req: NextRequest) => Promise<Response>, Record<string, unknown>][] = [
+    ['/api/contact', contact, contactForm],
+    ['/api/help-request', helpRequest, { ...helpForm, phone: '0123' }],
+    ['/api/subscribe', subscribe, signupForm],
+    ['/api/recruitment/employer-brief', employerBrief, { company_name: 'Example Ltd', contact_name: 'Ada Lovelace', contact_email: 'ada@example.com', contact_phone: '1', role_title: 'Accountant', contract_type: 'permanent', location: 'London', salary_budget: '1', start_date: '1', jurisdiction: 'uk', role_description: long20, must_haves: 'x', nice_to_haves: 'x', ...turnstile }],
+    ['/api/recruitment/job-seeker-apply', jobSeekerApply, { full_name: 'Ada Lovelace', email: 'ada@example.com', phone: '1', location_city: 'London', location_country: 'UK', linkedin_url: 'linkedin.com/in/ada', professional_role: 'Accountant', qualification: 'ACCA', years_experience: '5', employment_status: 'employed', salary_expectation: '1', role_types: ['Permanent'], jurisdictions: ['UK'], languages: ['English'], biography: long20, terms_agreed: true, data_consent: true, ...turnstile }],
+  ]
+  const stored = () => JSON.stringify(db.tables)
+  const cases = forms.flatMap(([path, call, form]) => Object.keys(form).filter((f) => f !== 'cf-turnstile-response').map((field) => [path, field, call, form] as const))
+
+  it.each(cases)('%s %s', async (path, field, call, form) => {
+    const long = Array.isArray(form[field]) ? [LONG] : LONG // text in the place of a list counts as not sent
+    for (const odd of [7, true, null, { a: 1 }, ['a', 1, null], long, 'a\u0000b']) {
+      db.tables = {}; db.requests.length = 0; mail.sent.length = 0
+      const result = await read(await call(post(path, { ...form, [field]: odd })))
+      const name = `${field}: ${JSON.stringify(odd)?.slice(0, 30)}`
+      expect([200, 400], name).toContain(result.status)
+      if (odd === long) { expect(result.status, name).toBe(400); expect(writes(), name).toEqual([]); expect(mail.sent, name).toEqual([]) }
+      expect(stored(), name).not.toContain('\\u0000')
+      expect(stored(), name).not.toContain(`"${field}":{"a"`)
+      expect(stored(), name).not.toContain(`"${field}":["a",1`)
+      expect(stored(), name).not.toContain(`"${field}":7`)
+    }
+  })
+
+  it.each(forms)('%s: an address that is none, and a body that is none', async (path, call, form) => {
+    const field = 'contact_email' in form ? 'contact_email' : 'email'
+    for (const odd of ['x@', 'ada@example', 'ada', 'ada lovelace@example.com', '<b>@example.com']) {
+      expect((await read(await call(post(path, { ...form, [field]: odd })))).status, odd).toBe(400)
+    }
+    for (const body of ['', '{', 'null', '[]', '"x"']) {
+      const result = await read(await call(new NextRequest(SITE + path, { method: 'POST', body, headers: { 'content-type': 'application/json' } })))
+      expect(result, body).toEqual({ status: 400, body: { error: 'Invalid request body' } })
+    }
+    expect(writes()).toEqual([])
+    expect(mail.sent).toEqual([])
+  })
+
+  it('the network application: a body that is none', async () => {
+    for (const body of ['', '{', 'null', '[]']) {
+      expect(await read(await firmsApplication(new NextRequest(SITE + '/api/firms-application', { method: 'POST', body, headers: { 'content-type': 'application/json' } })))).toEqual({ status: 400, body: { error: 'Invalid request body' } })
+    }
+    expect(writes()).toEqual([])
+  })
+
+  it('a link is a web address, and never a script', async () => {
+    const [, , , , [path, call, form]] = forms
+    expect((await read(await call(post(path, { ...form, linkedin_url: 'javascript:alert(1)' })))).status).toBe(400)
+    expect(writes()).toEqual([])
+    expect((await read(await call(post(path, form)))).status).toBe(200)
+    expect(stored()).toContain('"linkedin_url":"https://linkedin.com/in/ada"')
+  })
+
+  it('the site of a hiring brief is the one it was sent through, not the one it names', async () => {
+    const [, , , [path, call, form]] = forms
+    await call(post(path, { ...form, platform: 'et' }))
+    expect(stored()).toContain('"platform":"ab"')
+    db.tables = {}; db.requests.length = 0
+    await call(post(path, { ...form, platform: 'ab' }, { 'x-et-platform': 'ethiotax' }))
+    expect(stored()).toContain('"platform":"et"')
   })
 })

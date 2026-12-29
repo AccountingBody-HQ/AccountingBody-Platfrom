@@ -7,6 +7,7 @@ import { EMAIL_NOT_ACCEPTED_TEXT, HUMAN_CHECK_FAILED_TEXT, MESSAGE_NOT_IN_WORDS_
 import { verifyHumanCheck } from '@/lib/turnstile-verify'
 import { escapeHtml, withoutLineBreaks } from '@/lib/html-escape'
 import { reportServerError } from '@/lib/report-error'
+import { CONTACT_FIELDS, UNREADABLE_BODY_TEXT, cleanFields, postedBody } from '@/lib/form-body'
 import { errorCode, startNewsletterSignup } from '@/lib/newsletter-signup'
 import { goldOn } from '@/lib/email-colours'
 
@@ -15,8 +16,8 @@ export async function POST(req: NextRequest) {
   const supabase = getServerSupabase('publicWrite')
 
   try {
-    const body = await req.json()
-    const { name, email, subject, message, subscribe, subscribeOnly, _h } = body
+    const body = await postedBody(req)
+    if (!body) return NextResponse.json({ error: UNREADABLE_BODY_TEXT }, { status: 400 })
     const turnstileToken = body['cf-turnstile-response'] ?? ''
 
     // Detect platform from Referer header
@@ -32,7 +33,11 @@ export async function POST(req: NextRequest) {
     }
 
     // Honeypot — bots fill this, real users never do
-    if (_h) return NextResponse.json({ success: true })
+    if (body._h) return NextResponse.json({ success: true })
+
+    const read = cleanFields(body, CONTACT_FIELDS)
+    if (!read.ok) return NextResponse.json({ error: read.error }, { status: 400 })
+    const { name, email, subject, message, subscribe, subscribeOnly } = read.body
 
     // Spam filters
     const BLOCKED_DOMAINS = ['hardfer.com', 'mailinator.com', 'guerrillamail.com', 'trashmail.com', 'tempmail.com', 'yopmail.com', 'sharklasers.com', 'dispostable.com', 'maildrop.cc']

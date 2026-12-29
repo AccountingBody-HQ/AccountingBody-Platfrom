@@ -43,10 +43,12 @@ const EMPLOYMENT_TYPE_VALUES: EmploymentType[] = ['permanent', 'contract', 'temp
 const SORT_BY_VALUES = ['relevance', 'recent', 'salary_high', 'salary_low'] as const
 type SortBy = (typeof SORT_BY_VALUES)[number]
 
-function parseOptionalNumber(value: string | null): number | undefined {
-  if (!value) return undefined
-  const n = Number(value)
-  return Number.isFinite(n) ? n : undefined
+// The database compares whole numbers (integer): a typed 45000.50 or a number with twenty digits made the list fail.
+const MOST_SALARY = 2_000_000_000
+const MOST_DAYS = 3650
+function wholeNumber(value: string | null, most: number): number | undefined {
+  const n = value ? Number(value) : NaN
+  return Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 0), most) : undefined
 }
 
 function parseCommaList(value: string | null): string[] {
@@ -105,9 +107,9 @@ export function parseDirectJobsQuery(searchParams: URLSearchParams): DirectJobsQ
   const employmentTypes = parseEmploymentTypes(searchParams.get('employment_types'))
   const seniorityLevels = parseSeniorityLevels(searchParams.get('seniority'))
   const remoteOnly = searchParams.get('remote') === 'true' ? true : undefined
-  const salaryMin = parseOptionalNumber(searchParams.get('salary_min'))
-  const salaryMax = parseOptionalNumber(searchParams.get('salary_max'))
-  const postedWithin = parseOptionalNumber(searchParams.get('posted_within'))
+  const salaryMin = wholeNumber(searchParams.get('salary_min'), MOST_SALARY)
+  const salaryMax = wholeNumber(searchParams.get('salary_max'), MOST_SALARY)
+  const postedWithin = wholeNumber(searchParams.get('posted_within'), MOST_DAYS)
   const qualificationsList = parseCommaList(searchParams.get('qualifications'))
   const qualifications = qualificationsList.length > 0 ? qualificationsList : undefined
   const sortBy = parseSortBy(searchParams.get('sort_by'))

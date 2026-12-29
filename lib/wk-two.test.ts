@@ -178,7 +178,12 @@ describe('the search of the site', () => {
     expect(client).toContain("if (!res.ok) { if (res.status === 429) why = 'busy'; throw new Error('search failed') }")
     expect(client).toContain('setProblem(why)'); expect(client).toContain("setProblem(data.failed === true ? 'failed' : null)")
     expect(client).toContain(": problem ? 'The search did not work just now' : <>No results for"); expect(client).toContain('onClick={() => setAgain(n => n + 1)}')
-    expect(route).toContain('...(results.length === 0 && (articleResults.error || pqResults.error || courseResults.error) ? { failed: true } : {}),')
+    expect(route).toContain('...(partMissing || articleResults.error || pqResults.error || courseResults.error ? { failed: true } : {}),')
+    // WK7: lessons and jobs that failed or came too late count too, and the page says it beside what was found.
+    expect(route).toContain('findLessons(words, platform, missed),'); expect(route).toContain('fetchJobsForSearch(rawSearch, platform, missed),')
+    expect(client).toContain('Part of the search did not work just now, so some results may be missing.')
+    // A press on a kind of result searches nothing again.
+    expect(client).toContain('}, [query, router, again])')
   })
   it('an answer to older words is left aside', () => {
     expect(client.match(/if \(!current\) return\n/g)).toHaveLength(2); expect(client).toContain('return () => { current = false; clearTimeout(debounceRef.current) }')

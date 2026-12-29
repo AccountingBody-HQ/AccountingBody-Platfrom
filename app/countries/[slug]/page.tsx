@@ -414,7 +414,7 @@ export default async function CountryPage({ params }: Params) {
           <SectionHead id="scholarships" eyebrow="Study abroad" title="Scholarships" intro={scholarshipsIntro(where, studyHere.length > 0, openHere.length > 0)} />
           {studyHere.length === 0 && openHere.length === 0 ? (
             <p className="text-[15px] text-slate-700">
-              No scholarship is listed for {where} yet.{' '}
+              {scholarships.ok ? <>No scholarship is listed for {where} yet.</> : <>The scholarships could not be loaded just now.</>}{' '}
               <Link href={SCHOLARSHIPS_HUB} className="font-semibold text-navy-800 underline underline-offset-2 hover:text-navy-950">See every scholarship →</Link>
             </p>
           ) : (

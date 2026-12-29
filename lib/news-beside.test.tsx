@@ -31,7 +31,7 @@ describe('news in the site search', () => {
   it('the search asks for it on Accounting Body only, and the page gives it its address, its name and a pill of its own', () => {
     const route = readFileSync('app/api/search/route.ts', 'utf8'), page = readFileSync('app/search/SearchClient.tsx', 'utf8')
     expect(route).toContain('isEthioTax ? [] : findNews(words)'); expect(route).toContain('...lessons, ...news, ...pqs]')
-    expect(page).toContain("case 'news':           return `/news/${r.slug}`"); expect(page).toContain("FILTERS.filter(f => f.id !== 'news' || countFor('news') > 0)"); expect(page).toContain("if (activeType === 'news' &&")
+    expect(page).toContain("case 'news':           return `/news/${r.slug}`"); expect(page).toContain("FILTERS.filter(f => f.id !== 'news' || countFor('news') > 0)"); expect(page).toContain("(now === 'news' && !hasNews) ? 'all' : now")
   })
 })
 

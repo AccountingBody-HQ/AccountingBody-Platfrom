@@ -85,8 +85,14 @@ export async function POST(req: NextRequest) {
       source: row.source || "footer",
     })
     .eq("id", row.id)
+    // Two presses at once: only the first still finds its token, saves, and tells the team.
+    .eq("confirmation_token", hashConfirmationToken(token as string))
     .select("id")
 
+  if (!updateError && updated?.length === 0) {
+    const now = await supabase.from("email_subscribers").select("status").eq("id", row.id).maybeSingle()
+    if (!now.error && now.data?.status === "subscribed") return go("https://" + brand.domain + "/?confirmed=already")
+  }
   if (updateError || !updated || updated.length !== 1) {
     console.error("confirm subscription: save failed", updateError ? errorCode(updateError) : "no-row")
     return go("https://" + brand.domain + "/?confirmed=error")

@@ -11,6 +11,7 @@ import { applicationKindOf } from '@/lib/network-application'
 import { confirmLinkFor, doorOf } from '@/lib/network-confirm'
 import { networkConfirmMail } from '@/lib/network-emails'
 import { readApplication } from '@/lib/network-form'
+import { UNREADABLE_BODY_TEXT, postedBody } from '@/lib/form-body'
 
 export const runtime = 'nodejs'
 
@@ -22,7 +23,8 @@ export async function POST(req: NextRequest) {
   const supabase = getServerSupabase('publicWrite')
 
   try {
-    const body = await req.json()
+    const body = await postedBody(req)
+    if (!body) return NextResponse.json({ error: UNREADABLE_BODY_TEXT }, { status: 400 })
 
     // The site is the one the request came through (the brand header), never a value the browser sends.
     const isEthioTax = req.headers.get('x-et-platform') === 'ethiotax'

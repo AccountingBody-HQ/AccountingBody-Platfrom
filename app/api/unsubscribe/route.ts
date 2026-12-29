@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic"
 // handlers. Do not remove.
 export const fetchCache = "force-no-store"
 
+import { postedBody } from "@/lib/form-body"
 import { NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
 import { getServerSupabase } from "@/lib/supabase-server"
@@ -30,8 +31,8 @@ export async function POST(req: NextRequest) {
     let body: Record<string, unknown> = {}
     let token: unknown
     if (contentType.includes("application/json")) {
-      const parsed: unknown = await req.json()
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) body = parsed as Record<string, unknown>
+      // A broken body counts as an empty one: the person check below refuses it.
+      body = (await postedBody(req)) ?? {}
       token = body.token
     } else {
       const form = new URLSearchParams(await req.text())

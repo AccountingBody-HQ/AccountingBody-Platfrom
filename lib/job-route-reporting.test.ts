@@ -752,7 +752,7 @@ describe('search', () => {
     state.failing.set('getActiveDirectJobs', problem)
     const result = await answerOf(await run('management accountant'))
     expect(result.status).toBe(200)
-    expect(result.body).toStrictEqual({ results: [], jobs: [], jobsTotal: 0, jobsSearchQuery: null })
+    expect(result.body).toStrictEqual({ results: [], jobs: [], jobsTotal: 0, jobsSearchQuery: null, failed: true })
     expect(state.reports).toStrictEqual([['search job lookup failed', problem, { area: 'public' }]])
     expect(state.order).toStrictEqual(['console [search] job query failed:', 'report search job lookup failed'])
   })
@@ -764,7 +764,7 @@ describe('search', () => {
     await vi.advanceTimersByTimeAsync(2_500)
     const result = await answerOf(await pending)
     expect(result.status).toBe(200)
-    expect(result.body).toStrictEqual({ results: [], jobs: [], jobsTotal: 0, jobsSearchQuery: null })
+    expect(result.body).toStrictEqual({ results: [], jobs: [], jobsTotal: 0, jobsSearchQuery: null, failed: true })
     expect(state.reports).toHaveLength(1)
     const [label, problem, extra] = state.reports[0] as [string, Error, unknown]
     expect(label).toBe('search job lookup timed out')

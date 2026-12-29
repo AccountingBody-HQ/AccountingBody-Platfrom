@@ -108,7 +108,7 @@ const NO_JOBS: JobsForSearch = { jobs: [], jobsTotal: 0, jobsSearchQuery: null }
 // call, for the winning tier alone. Worst case (falls through to or) is 4
 // total Supabase calls, never more than 2 concurrent at once; the common
 // case (phrase or and wins) is 3 calls, only 1 of them the expensive kind.
-async function fetchJobsForSearch(rawQuery: string, platform: string): Promise<JobsForSearch> {
+async function fetchJobsForSearch(rawQuery: string, platform: string, onFail: () => void): Promise<JobsForSearch> {
   const phraseTerm = buildPhraseQuery(rawQuery)
   const andTerm = buildAndQuery(rawQuery)
   if (!phraseTerm && !andTerm) return NO_JOBS
@@ -148,6 +148,7 @@ async function fetchJobsForSearch(rawQuery: string, platform: string): Promise<J
   } catch (err: unknown) {
     console.error('[search] job query failed:', errorCode(err))
     reportServerError('search job lookup failed', err, { area: 'public' })
+    onFail()
     return NO_JOBS
   }
 }
@@ -205,11 +206,15 @@ export async function GET(req: NextRequest) {
   // Runs alongside the content queries below via the Promise.all further
   // down — started here so it's in flight for the same duration as
   // article/PQ fetching, not after it.
+  // A part that failed or came too late is told to the page: what is missing may be just what the visitor looks for (WK7).
+  let partMissing = false
+  const missed = () => { partMissing = true }
   const jobsPromise = withTimeout(
-    fetchJobsForSearch(rawSearch, platform),
+    fetchJobsForSearch(rawSearch, platform, missed),
     JOB_QUERY_TIMEOUT_MS,
     NO_JOBS,
     () => {
+      missed()
       console.error('[search] job query timed out', { platform, length: rawSearch.length })
       reportServerError('search job lookup timed out', new Error('job lookup took too long'), { area: 'public', code: platform })
     },
@@ -279,7 +284,7 @@ export async function GET(req: NextRequest) {
     courseQuery,
     jobsPromise,
     // The lessons of published planned courses: a query, a limit and a deadline of their own.
-    findLessons(words, platform),
+    findLessons(words, platform, missed),
     // The items of the News pages (Accounting Body only), from their own kept list, with a deadline of their own.
     isEthioTax ? [] : findNews(words),
   ])
@@ -398,8 +403,8 @@ export async function GET(req: NextRequest) {
     jobs: jobsResult.jobs,
     jobsTotal: jobsResult.jobsTotal,
     jobsSearchQuery: jobsResult.jobsSearchQuery,
-    // Nothing found and a read that failed are two things: the page says which.
-    ...(results.length === 0 && (articleResults.error || pqResults.error || courseResults.error) ? { failed: true } : {}),
+    // Nothing found and a read that failed are two things: the page says which, also when other parts found something.
+    ...(partMissing || articleResults.error || pqResults.error || courseResults.error ? { failed: true } : {}),
   }, {
     headers: { 'Cache-Control': 'no-store' },
   })

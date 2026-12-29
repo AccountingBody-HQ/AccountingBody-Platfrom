@@ -223,6 +223,12 @@ describe('unsubscribe API without a link', () => {
     expect(mail.sent).toEqual([])
   })
 
+  it('a body that is none is refused by the person check, never a fault of ours', async () => {
+    personOk = false
+    for (const body of [null, [], 'x']) expect(await answer(await postJson(body))).toMatchObject({ status: 400, body: { code: 'turnstile_failed' } })
+    expect([db.requests, mail.sent]).toEqual([[], []])
+  })
+
   it('an address on the list gets one e-mail with a link that holds no address', async () => {
     setup([row()])
     expect(await answer(await ask('Ada@Example.com'))).toEqual(OK)

@@ -806,9 +806,9 @@ describe.each(updateRoutes)('$name', (route) => {
     expect(logs).toEqual([`email: send failed (${route.notification}) application_error`])
   })
 
-  it('answers with the shared server problem text for a request it cannot read', async () => {
+  it('refuses a body that is no JSON: the sender\'s mistake, not a fault of ours', async () => {
     const result = await route.raw('{not json')
-    expect(result).toEqual({ status: 500, location: null, body: serverProblem })
+    expect(result).toEqual({ status: 400, location: null, body: { error: 'Invalid request body' } })
     expect(db.requests).toEqual([])
   })
 })
@@ -1146,5 +1146,16 @@ describe('LK1: opening a link of an e-mail shows a page with one button and chan
   it('cancelling never deletes a brief that was confirmed a moment ago', async () => {
     await run(async () => (await Promise.all([confirmBrief(get('/api/recruitment/confirm-brief?token=brief-token&action=confirm')), confirmBrief(get('/api/recruitment/confirm-brief?token=brief-token&action=cancel'))]))[1])
     expect(briefs()).toEqual([expect.objectContaining({ status: 'pending' })])
+  })
+
+  it('each of two presses at once is told what became of the brief, whichever was quicker', async () => {
+    const press = (action: string) => confirmBrief(get('/api/recruitment/confirm-brief?token=brief-token&action=' + action))
+    const said = async (first: string, second: string) => { const both: Response[] = []; await run(async () => { both.push(...await Promise.all([press(first), press(second)])); return both[1] }); return both.map((r) => r.headers.get('location')) }
+    expect(await said('confirm', 'cancel')).toEqual([briefState('confirmed'), briefState('confirmed')])
+    db.tables.employer_briefs = [{ ...pendingBrief }]; mail.sent.length = 0
+    expect(await said('cancel', 'confirm')).toEqual([briefState('cancelled'), briefState('cancelled')])
+    expect([briefs(), mail.sent]).toEqual([[], []])
+    db.tables.employer_briefs = [{ ...pendingBrief }]
+    expect(await said('cancel', 'cancel')).toEqual([briefState('cancelled'), briefState('cancelled')])
   })
 })

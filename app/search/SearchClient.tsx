@@ -296,9 +296,10 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
       let why: 'failed' | 'busy' = 'failed'
       try {
         const res  = await fetch(`/api/search?q=${encodeURIComponent(query)}`)
+        // Looked at before the body is read: a refusal need not be JSON.
+        if (!res.ok) { if (res.status === 429) why = 'busy'; throw new Error('search failed') }
         const data = await res.json()
         if (!current) return
-        if (!res.ok) { if (res.status === 429) why = 'busy'; throw new Error('search failed') }
         setProblem(data.failed === true ? 'failed' : null)
         const newJobs: JobResult[] = data.jobs ?? []
         setResults(data.results ?? [])
@@ -309,8 +310,8 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
         // "Jobs 0" pill) — if it was selected and this new search has none,
         // there would be nothing left on screen and no visible pill to
         // recover with. Fall back to "All" rather than leave a blank page.
-        if (activeType === 'jobs' && newJobs.length === 0) setActiveType('all')
-        if (activeType === 'news' && !(data.results ?? []).some((r: SearchResult) => r._type === 'news')) setActiveType('all')
+        const hasNews = (data.results ?? []).some((r: SearchResult) => r._type === 'news')
+        setActiveType(now => (now === 'jobs' && newJobs.length === 0) || (now === 'news' && !hasNews) ? 'all' : now)
       } catch {
         if (!current) return
         setProblem(why)
@@ -318,13 +319,13 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
         setJobs([])
         setJobsTotal(0)
         setJobsSearchQuery(null)
-        if (activeType === 'jobs' || activeType === 'news') setActiveType('all')
+        setActiveType(now => (now === 'jobs' || now === 'news' ? 'all' : now))
       }
       setSearched(true)
       setLoading(false)
     }, 350)
     return () => { current = false; clearTimeout(debounceRef.current) }
-  }, [query, activeType, router, again])
+  }, [query, router, again])
 
   const countFor = (type: ContentType) =>
     results.filter(r => inFilter(r, type)).length
@@ -495,7 +496,7 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
                         </div>
                         <h2 className="font-display text-xl text-navy-950 mb-2">{problem === 'busy' ? 'Too many searches in one minute' : problem ? 'The search did not work just now' : <>No results for &ldquo;{query}&rdquo;</>}</h2>
                         <p className="text-slate-500 text-sm max-w-sm mx-auto mb-6" role={problem ? 'alert' : undefined}>
-                          {problem === 'busy' ? 'Please wait a minute, then try again.' : problem ? 'Something went wrong on our side. Please try again in a moment, or browse by qualification.' : 'Try a shorter term, check your spelling, or browse by qualification.'}
+                          {problem === 'busy' ? 'Please wait a minute, then try again.' : problem ? 'It could not be finished. Please check your connection and try again in a moment, or browse by qualification.' : 'Try a shorter term, check your spelling, or browse by qualification.'}
                         </p>
                         {problem && (
                           <button type="button" onClick={() => setAgain(n => n + 1)} className="h-11 px-5 mb-6 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors">Try again</button>
@@ -518,6 +519,12 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
                           result{displayed.length !== 1 ? 's' : ''} for{' '}
                           <span className="font-semibold text-navy-950">&ldquo;{query}&rdquo;</span>
                         </p>
+                        {problem && (
+                          <p className="text-sm text-slate-700 mb-5" role="alert">
+                            Part of the search did not work just now, so some results may be missing.{' '}
+                            <button type="button" onClick={() => setAgain(n => n + 1)} className="font-semibold text-navy-950 underline underline-offset-2">Try again</button>
+                          </p>
+                        )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                           {displayed.map(r => <ResultCard key={r._id} result={r} qualifications={qualifications} />)}
                         </div>
