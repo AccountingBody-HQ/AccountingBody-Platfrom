@@ -77,8 +77,8 @@ describe('the stage\'s state as the server gave it', () => {
 
   it('a row says its lesson\'s state in the tool\'s words', () => {
     expect(view().lessons.map(lessonWords)).toEqual([
-      'checked 28 December 2026 — 40 borne out by a source, 2 not borne out, 1 without a source, 2 set aside',
-      'changed since it was checked: check it again — 40 borne out by a source, 2 not borne out, 1 without a source, 1 wrong calculation, 4 not judged, 2 set aside',
+      'checked 28 December 2026 — 40 where the source says it, 2 where it does not, 1 without a source, 2 not judged on purpose',
+      'changed since it was checked: check it again — 40 where the source says it, 2 where it does not, 1 without a source, 1 wrong calculation, 4 not judged, 2 not judged on purpose',
       W.stateUncited, W.stateMissing, W.stateUnchecked,
     ])
     expect(lessonWords({ ...(view().lessons[0] as LessonRow), counts: null })).toBe('checked 28 December 2026')
@@ -218,7 +218,7 @@ describe('the screen itself', () => {
     expect(STAGE).toContain("onClick={e => askAct(() => void change(qualityBodies.publish(courseId, view.state), W.published, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.publishAsk, go: W.publish, stay: W.notYet, after: 'cq-publish' }, PUBLISH)}")
     expect(STAGE).toContain("onClick={e => askAct(() => void change(qualityBodies.unpublish(courseId), W.unpublished, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.unpublishAsk, go: W.unpublish, stay: W.keepIt, danger: true, after: 'cq-publish' }, PUBLISH)}")
     expect(STAGE).toContain('const off = locked || busy !== null || live')
-    expect(STAGE).toContain('disabled={locked || busy !== null} aria-label={W.readOf(s.title)}')
+    expect(STAGE).toContain('disabled={keepLocked || busy !== null} aria-label={W.readOf(s.title)}')
     expect(STAGE).toContain('{message && message.at !== PUBLISH && said(message)}')
     expect(STAGE).toContain('{message?.at === PUBLISH && said(message)}')
     expect(STAGE).toContain('forget([PLACE, PUBLISH])')
@@ -251,7 +251,7 @@ describe('the screen itself', () => {
     expect(STAGE).toContain('{W.asideTitle(reading.aside.length)}')
     expect(STAGE).toContain('{a.score === 5 && a.findings.length > 0 && ')
     expect(STAGE).toContain('{a.more > 0 && ')
-    expect(W.counts({ supported: 3, notSupported: 0, noSource: 0, calculationWrong: 0, missed: 0, aside: 2 })).toBe('3 borne out by a source, 0 not borne out, 0 without a source, 2 set aside')
+    expect(W.counts({ supported: 3, notSupported: 0, noSource: 0, calculationWrong: 0, missed: 0, aside: 2 })).toBe('3 where the source says it, 0 where it does not, 0 without a source, 2 not judged on purpose')
     const claims = keptOf({ check: 'claims', key: 'l1', title: 'T', model: 'm', at: '2026-12-28', result: { statements: [], aside: [{ at: 't2', text: 'Is it so [s1]?', why: 'no-fact' }], missed: [] } })
     expect(claims).toMatchObject({ aside: [{ at: 't2', text: 'Is it so [s1]?', why: 'no-fact' }] })
     // A check kept before this release has none: nothing breaks.

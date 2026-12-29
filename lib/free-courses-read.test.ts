@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { getServerSupabase } from './supabase-server'
 import { reportServerError } from './report-error'
 import { resetCacheGuard } from './cache-guard'
-import { getPublishedCourses, getPublishedCoursesOrThrow } from './coursesNew'
+import { getCourseBySlug, getPublishedCourses, getPublishedCoursesOrThrow } from './coursesNew'
 
 vi.mock('./supabase-server', () => ({ getServerSupabase: vi.fn() }))
 vi.mock('./report-error', () => ({ reportServerError: vi.fn() }))
@@ -145,5 +145,26 @@ describe('getPublishedCourses (build-time fallback)', () => {
     use(OK)
     expect(await getPublishedCourses()).toStrictEqual(EXPECTED)
     expect(reportServerError).not.toHaveBeenCalled()
+  })
+})
+
+describe('CS4: what visitors read inside a course', () => {
+  it('asks only for published notes and the lessons of a planned course; the team\'s own reading asks for all', async () => {
+    const asked: unknown[][] = []
+    const rows: Record<string, unknown> = {
+      courses: { ...COURSES[0] }, course_chapters: [{ id: 'h1', chapter_title: 'One', chapter_order: 1 }],
+      course_lessons: [{ id: 'l1', title: 'First', slug: 'first', lesson_order: 1, chapter_id: 'h1' }], course_lesson_articles: [{ lesson_id: 'l1', article_order: 1, article_id: 'a1' }], articles: [],
+    }
+    const client = { from: (table: string) => {
+      const b: Record<string, unknown> = {}
+      for (const m of ['select', 'eq', 'order', 'single']) b[m] = () => b
+      b.in = (column: string, values: unknown) => { if (table === 'articles') asked.push([column, values]); return b }
+      b.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve({ data: rows[table], error: null, status: 200 }).then(res, rej)
+      return b
+    } }
+    vi.mocked(getServerSupabase).mockImplementation((() => client) as unknown as typeof getServerSupabase)
+    expect((await getCourseBySlug('bookkeeping'))?.chapters[0].lessons[0].articles).toEqual([])
+    expect(asked).toEqual([['id', ['a1']], ['status', ['published', 'lesson']]])
+    asked.length = 0; await getCourseBySlug('bookkeeping', true); expect(asked).toEqual([['id', ['a1']]])
   })
 })

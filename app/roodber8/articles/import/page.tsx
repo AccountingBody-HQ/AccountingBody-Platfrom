@@ -316,7 +316,7 @@ export default function ImportArticlePage() {
               value={rawJson}
               onChange={e => setRawJson(e.target.value)}
               rows={18}
-              placeholder={`Paste your JSON here. Example accepted shape:\n\n{\n  "title": "Lease Accounting Under IFRS 16",\n  "content": "<p className="text-inherit">Full HTML article body...</p>",\n  "excerpt": "A deep dive into lease accounting.",\n  "category": "Financial Accounting",\n  "qualification": "ACCA",\n  "author": "Jane Smith"\n}`}
+              placeholder={`Paste your JSON here. Example accepted shape:\n\n{\n  "title": "Lease Accounting Under IFRS 16",\n  "content": "<h2>Overview</h2> ... the whole article as HTML ...",\n  "excerpt": "A deep dive into lease accounting.",\n  "category": "Financial Accounting",\n  "qualification": "ACCA",\n  "author": "Jane Smith"\n}`}
               className="w-full text-sm font-mono resize-none focus:outline-none placeholder-slate-700"
               style={{ ...C.input, minHeight: 360, lineHeight: 1.6 }}
             />

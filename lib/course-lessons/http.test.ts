@@ -530,7 +530,7 @@ describe('ML1: the tax date and a refused paste', () => {
     expect(route).not.toMatch(/needsDate\([^\n]*new Date\(\)/)
     expect(route).toContain('const date = fixed ? fixed.date : needsDate(choices, subjects) ? taxDateOf(now, londonDay()) : null\n  if (!fixed && date === null && needsDate(choices, subjects)) return null\n')
     expect(route).toContain('if (!made) throw new Refusal(409, (await undated(c)) ? W.noDatedSource : W.designUnread)')
-    expect(route).toContain('undated: nextKey !== null && next === null && (await undated(c)),')
+    expect(route).toContain('undated: works && nextKey !== null && next === null && (await undated(c)),')
     expect(W.noDatedSource).toContain('Nothing was started and nothing was spent.')
   })
 
@@ -739,7 +739,7 @@ describe('MM1 part 1: a cost that could not be added is seen, the count is the d
     state.aiAnswers = ['{}']
     await post({ action: 'step', job })
     expect([row.cost_micros, makingOf(row).unpaid, state.reports.length]).toEqual([costMicros(1000, 500), 1, 1])
-    expect(W.costMissing).toBe('What at least one AI request for these lessons cost could not be added to the course’s costs, so the cost shown for this course is too low. It was reported; the request’s tokens are kept in its record.')
+    expect(W.costMissing).toBe('What at least one AI request for these lessons cost could not be added to the course’s costs, so the cost shown for this course is too low. It was reported; the figures needed to work it out are kept in its record.')
     expect(readLessonMaking([{ ...makingOf(row), unpaid: -1 }])).toBe(null)
   })
 
@@ -822,6 +822,18 @@ describe('MM1 part 3: a source dated after today is no source of a lesson', () =
     expect(W.noDatedSourceNote).toContain('The course has no source with a note whose “read on” date is today or earlier to take that date from, so no lesson can be written yet.')
     expect(W.taxDate('30 November 2026', false)).toBe('Tax course: the next lesson will say that its rates and rules are as at 30 November 2026 — the newest “read on” date of the course’s sources (stage 2).')
     expect(W.taxDate('30 November 2026', true)).toBe('Tax course: the lesson being written says that its rates and rules are as at 30 November 2026 — the date fixed when it was started.')
+  })
+})
+
+describe('CS4: lessons of a plan that can no longer be used', () => {
+  it('can still be read and taken away; none is written', async () => {
+    await approve(); await write('l1'); await start('l2')
+    for (const plan of table('course_plans')) (plan.brief as Row).level = 'a-level-that-was-removed'
+    const s = await state_()
+    expect([s.status, s.json.written, s.json.making, s.json.undated, s.json.stale]).toEqual([200, 1, null, false, true])
+    expect((await send(handleLessons, 'GET', undefined, `?course=${courseId}&key=l1`)).status).toBe(200)
+    expect((await post({ action: 'start', key: 'l2' })).json.error).toBe(PW.planBroken)
+    expect((await post({ action: 'clear', written: 1 })).json).toEqual({ removed: 1 })
   })
 })
 

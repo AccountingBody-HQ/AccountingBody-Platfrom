@@ -254,9 +254,11 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       const jobs = await jobsOf(courseId)
       const running = jobOf(jobs.find(j => j.state === 'running'))
       const nextKey = c.written.length < c.design.lessons.length ? c.design.lessons[c.written.length].key : null
-      const madeNow = running ? await compiledLesson(c, running.making.key, running.making) : null
+      // CS4: a plan that can no longer be used writes nothing, and what was written from it can still be read and taken away.
+      const works = c.planned.choices !== null
+      const madeNow = running && works ? await compiledLesson(c, running.making.key, running.making) : null
       const current = running !== null && madeNow !== null && isCurrentLesson(running.making, c.design.version, madeNow.sha)
-      const next = nextKey ? await compiledLesson(c, nextKey, null) : null
+      const next = nextKey && works ? await compiledLesson(c, nextKey, null) : null
       const left = c.design.lessons.length - c.written.length
       // Every later prompt is longer by the earlier lessons' summaries: the estimate allows each its full 400 characters.
       const chars = (next?.compiled.text.length ?? 0) + 2000
@@ -283,7 +285,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
         stale: running !== null && !current,
         // ML1: said on the page before the press that closes it, with what it has cost.
         staleCost: running !== null && !current ? formatUsd(running.cost / 1000000) : '',
-        undated: nextKey !== null && next === null && (await undated(c)),
+        undated: works && nextKey !== null && next === null && (await undated(c)),
         // M64: the date a tax lesson will state (the part-made lesson's own, fixed when it started; else the next lesson's), said on the page before the press.
         date: running && current ? running.making.date : next?.date ?? null,
         estimates: next ? {

@@ -19,6 +19,9 @@ function readProblem(message: string, error: { code?: unknown }): Error & { code
   return failed
 }
 
+/** The words of an article that visitors may read inside a published course: a note's own, and that of a planned course's lesson. */
+export const SHOWN_IN_COURSE = ['published', 'lesson']
+
 export interface CourseArticle {
   id:         string
   title:      string
@@ -318,10 +321,12 @@ export async function getCourseBySlug(slug: string, adminMode = false): Promise<
     let articlesById = new Map<string, RawArticleRow>()
 
     if (linkedArticleIds.length > 0) {
-      const { data: articlesData, error: articlesError } = await supabase
+      // CS4: a draft or an archived note stands in no published course.
+      const named = supabase
         .from('articles')
         .select('id, title, slug, excerpt, read_time, content_id, wp_id')
         .in('id', linkedArticleIds)
+      const { data: articlesData, error: articlesError } = await (adminMode ? named : named.in('status', SHOWN_IN_COURSE))
       if (articlesError) throw readProblem('getCourseBySlug: articles query failed', articlesError)
 
       articlesById = new Map(

@@ -13,7 +13,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { promptTextOf } from './lessons-view'
-import { request } from './planner-view'
+import { numberOf, request } from './planner-view'
 import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, stillReading, titleOf, type ClaimLine, type KeptCheck, type QualityView, type Subject } from './quality-view'
 
 type Busy = null | 'loading' | 'checking' | 'working'
@@ -21,8 +21,8 @@ type Busy = null | 'loading' | 'checking' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string; at?: 'publish' } | null
 const PLACE = 'quality', PUBLISH = 'publish'
 
-export default function QualityStage({ apiBase, courseId, approved, locked, tick, onHeld, onChanged, askAct, forget, questionAt }: {
-  apiBase: string; courseId: string; approved: boolean; locked: boolean
+export default function QualityStage({ apiBase, courseId, approved, locked, keepLocked, tick, onHeld, onChanged, askAct, forget, questionAt }: {
+  apiBase: string; courseId: string; approved: boolean; locked: boolean; /** CS4: for what takes something away: open also while the plan can no longer be used. */ keepLocked: boolean
   /** Changes whenever stage 4 or stage 5 changed something: what is checked is read again. */
   tick: number
   onHeld: (held: boolean) => void; onChanged: () => void
@@ -224,7 +224,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
         </>
       )}
       {(state === 'fresh' || state === 'old') && (
-        <button type="button" className={BUTTON} style={C.idle} disabled={locked || busy !== null} aria-label={W.readOf(s.title)} onClick={e => void onRead(s, e.currentTarget)}>{W.read}</button>
+        <button type="button" className={BUTTON} style={C.idle} disabled={keepLocked || busy !== null} aria-label={W.readOf(s.title)} onClick={e => void onRead(s, e.currentTarget)}>{W.read}</button>
       )}
       {state === 'fresh' && !making && (
         <>
@@ -327,7 +327,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
           <ul className="flex flex-col gap-1">
             {view.lessons.map(l => (
               <li key={l.key} aria-current={reading?.check === 'claims' && reading.key === l.key ? 'true' : undefined} className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.check === 'claims' && reading.key === l.key ? C.active : C.row}>
-                <span className="text-xs font-mono" style={C.gold}>{l.key}</span>
+                <span className="text-xs font-mono" style={C.gold}>{numberOf(l.key)}</span>
                 <span className="text-xs text-white break-words w-full sm:w-auto sm:flex-1 sm:min-w-[20rem]">{l.title}</span>
                 <span className={l.counts ? 'text-xs w-full' : 'text-xs'} style={l.state === 'fresh' ? C.successText : l.state === 'old' ? C.warningText : C.muted}>{lessonWords(l)}</span>
                 {buttons({ check: 'claims', key: l.key, title: l.title }, l.state, l.cost, l.why)}
@@ -453,7 +453,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, tick
             <p className="text-xs mb-3" style={C.successText}>{W.isLive}</p>
             <div className="flex items-center gap-3 flex-wrap">
               {view.live.address !== '' && <a href={view.live.address} target="_blank" rel="noopener noreferrer" className={BUTTON} style={C.idle}>{W.seeIt}<span className="sr-only"> ({W.opensTab})</span></a>}
-              <button type="button" className={BUTTON} style={C.idle} disabled={locked || busy !== null} onClick={e => askAct(() => void change(qualityBodies.unpublish(courseId), W.unpublished, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.unpublishAsk, go: W.unpublish, stay: W.keepIt, danger: true, after: 'cq-publish' }, PUBLISH)}>{W.unpublish}</button>
+              <button type="button" className={BUTTON} style={C.idle} disabled={keepLocked || busy !== null} onClick={e => askAct(() => void change(qualityBodies.unpublish(courseId), W.unpublished, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.unpublishAsk, go: W.unpublish, stay: W.keepIt, danger: true, after: 'cq-publish' }, PUBLISH)}>{W.unpublish}</button>
             </div>
           </>
         ) : view.ready && view.signoff?.current ? (

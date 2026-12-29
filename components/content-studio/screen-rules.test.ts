@@ -289,7 +289,7 @@ describe('the Content Studio screen source', () => {
     const planner = read('components/course-planner/CoursePlanner.tsx')
     for (const [name, text] of [['stage', stage], ['planner', planner]] as const) expect([name, /QuestionBox|LeaveQuestion|role="(alertdialog|group)"|[cC]onfirming|window\.confirm\(W\.(delete|replace|approve)/.test(text)]).toEqual([name, false])
     expect((stage.match(/askAct\(/g) ?? []).length).toBe(5)
-    expect((planner.match(/askAct\(/g) ?? []).length).toBe(5)
+    expect((planner.match(/askAct\(/g) ?? []).length).toBe(6)
     // A question about an act stands whatever the page holds; one about work follows the work.
     expect([stillAsks({ part: null, act: true }, false), stillAsks({ part: null, act: false }, false), stillAsks({ part: null }, false)]).toEqual([true, false, false])
     // The same one question, drawn where the page puts it: under the tool row (no place) or at the act (its place).

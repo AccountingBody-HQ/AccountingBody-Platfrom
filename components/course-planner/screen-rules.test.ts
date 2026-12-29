@@ -205,7 +205,7 @@ describe('the Course Planner screen source', () => {
     const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
     expect(screen).toContain("import AssessmentsStage from './AssessmentsStage'")
     expect(screen.indexOf('<AssessmentsStage ')).toBeGreaterThan(screen.indexOf('<LessonsStage '))
-    expect(screen).toContain("<AssessmentsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} tick={lessonsTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />")
+    expect(screen).toContain("<AssessmentsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />")
     expect(screen).toContain('onChanged={() => { void loadDetail(detail.id); setLessonsTick(t => t + 1) }}')
     expect(screen).toContain("|| busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld")
     const stage = readFileSync(path.join(FOLDER, 'AssessmentsStage.tsx'), 'utf8')
@@ -217,7 +217,7 @@ describe('the Course Planner screen source', () => {
 
   it('stage 5 renders its title and what it waits for before a design is approved, and nothing else', () => {
     const none = () => undefined
-    const html = renderToStaticMarkup(createElement(AssessmentsStage, { live: false, apiBase: '/api/x/course-planner', courseId: 'c', approved: false, locked: false, tick: 0, onHeld: none, onChanged: none, askAct: none, forget: none, questionAt: () => null }))
+    const html = renderToStaticMarkup(createElement(AssessmentsStage, { live: false, apiBase: '/api/x/course-planner', courseId: 'c', approved: false, locked: false, keepLocked: false, tick: 0, onHeld: none, onChanged: none, askAct: none, forget: none, questionAt: () => null }))
     expect(html).toContain(ASSESSMENTS_WORDING.stageTitle)
     expect(html).toContain('Approve a design (stage 3) and write its lessons (stage 4) to make the assessments.')
     expect(html).not.toContain('<button')
@@ -247,7 +247,7 @@ describe('the Course Planner screen source', () => {
   it('stage 6 stands under stage 5, is told when a lesson or an assessment changed, and its unsaved work holds the page', () => {
     const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
     expect(screen.indexOf('<QualityStage ')).toBeGreaterThan(screen.indexOf('<AssessmentsStage '))
-    expect(screen).toContain("<QualityStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />")
+    expect(screen).toContain("<QualityStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />")
     const stage = readFileSync(path.join(FOLDER, 'QualityStage.tsx'), 'utf8')
     expect(stage).toContain('const res = await adminFetch(`${apiBase}/quality${query}`, init)')
     expect(stage).toContain("const held = holdsWork({ answer: outside?.answer, running: busy === 'checking' })")
@@ -257,7 +257,7 @@ describe('the Course Planner screen source', () => {
 
   it('stage 6 renders its title and what it waits for before a design is approved, and nothing else', () => {
     const none = () => undefined
-    const html = renderToStaticMarkup(createElement(QualityStage, { apiBase: '/api/x/course-planner', courseId: 'c', approved: false, locked: false, tick: 0, onHeld: none, onChanged: none, askAct: none, forget: none, questionAt: () => null }))
+    const html = renderToStaticMarkup(createElement(QualityStage, { apiBase: '/api/x/course-planner', courseId: 'c', approved: false, locked: false, keepLocked: false, tick: 0, onHeld: none, onChanged: none, askAct: none, forget: none, questionAt: () => null }))
     expect(html).toContain(QUALITY_WORDING.stageTitle)
     expect(html).toContain(QUALITY_WORDING.waitForDesign)
     expect(html).not.toContain('<button')

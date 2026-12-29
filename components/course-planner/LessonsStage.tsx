@@ -13,13 +13,13 @@ import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from '@/components/conten
 import { adminFetch } from '@/lib/admin-fetch'
 import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
-import { request } from './planner-view'
+import { numberOf, request } from './planner-view'
 import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf, type LessonText, type LessonsView } from './lessons-view'
 
 type Busy = null | 'loading' | 'writing' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
 
-export default function LessonsStage({ live, apiBase, courseId, approved, locked, onHeld, onChanged, askAct, forget, questionAt }: { live: boolean; apiBase: string; courseId: string; approved: boolean; locked: boolean; onHeld: (held: boolean) => void; onChanged: () => void; /** ML1: the page's ONE question asks about this stage's three discarding acts, and is shown here. */ askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode }) {
+export default function LessonsStage({ live, apiBase, courseId, approved, locked, keepLocked, onHeld, onChanged, askAct, forget, questionAt }: { live: boolean; apiBase: string; courseId: string; approved: boolean; locked: boolean; /** CS4: for what takes something away: open also while the plan can no longer be used. */ keepLocked: boolean; onHeld: (held: boolean) => void; onChanged: () => void; /** ML1: the page's ONE question asks about this stage's three discarding acts, and is shown here. */ askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode }) {
   const [view, setView] = useState<LessonsView | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<Message>(null)
@@ -213,7 +213,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
     setBusy(null)
   }
 
-  const off = locked || busy !== null
+  const off = locked || busy !== null, awayOff = keepLocked || busy !== null
   const next = view ? nextLesson(view) : null
   const last = view ? lastWritten(view) : null
   const left = view ? view.lessons.length - view.written : 0
@@ -277,7 +277,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
               <button type="button" className={BUTTON} style={C.idle} disabled={off || view.spent || view.undated} onClick={() => void write(true)}><Sparkles size={14} />{W.writeAll(left)}</button>
             )}
             {making && busy !== 'writing' && (
-              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled, true), e.currentTarget, { text: W.cancelLessonAsk + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`), go: W.cancelLesson, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.cancelLesson}</button>
+              <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(lessonBodies.cancel(courseId, making.job), () => W.lessonCancelled, true), e.currentTarget, { text: W.cancelLessonAsk + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`), go: W.cancelLesson, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.cancelLesson}</button>
             )}
             {busy === 'writing' && <button type="button" className={BUTTON} style={C.idle} onClick={() => { pause.current = true }}>{W.pauseAll}</button>}
           </div>
@@ -335,14 +335,14 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
           <div className="flex flex-col gap-4">
             {view.chapters.map(chapter => (
               <div key={chapter.id}>
-                <p className="text-xs font-bold text-white mb-1"><span className="font-mono mr-2" style={C.gold}>{chapter.id}</span>{chapter.title}</p>
+                <p className="text-xs font-bold text-white mb-1"><span className="font-mono mr-2" style={C.gold}>{PW.chapterNumber(numberOf(chapter.id))}</span>{chapter.title}</p>
                 <ul className="flex flex-col gap-1">
                   {view.lessons.filter(l => l.chapter === chapter.id).map(l => (
                     <li key={l.key} aria-current={reading?.key === l.key ? 'true' : undefined} className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.key === l.key ? C.active : C.row}>
-                      <span className="text-xs font-mono" style={C.gold}>{l.key}</span>
+                      <span className="text-xs font-mono" style={C.gold}>{numberOf(l.key)}</span>
                       <span className="text-xs text-white break-words w-full min-w-0 sm:w-auto sm:flex-1">{l.title}</span>
                       <span className="text-xs" style={l.state === 'written' ? C.successText : C.muted}>{l.state === 'written' ? W.stateWritten(l.words, l.score) : l.state === 'next' ? W.stateNext : W.stateLater}</span>
-                      {l.state === 'written' && <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.readLessonNamed(l.title)} onClick={e => void onRead(l.key, e.currentTarget)}>{W.readLesson}</button>}
+                      {l.state === 'written' && <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} aria-label={W.readLessonNamed(l.title)} onClick={e => void onRead(l.key, e.currentTarget)}>{W.readLesson}</button>}
                     </li>
                   ))}
                 </ul>
@@ -367,8 +367,8 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
             <div className="mt-6 flex flex-col gap-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void write(false, true), e.currentTarget, { text: W.againHelp(last.title), go: W.againConfirm, stay: W.keepThem, after: 'cl-status' }, 'lessons')}>{W.writeAgain}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(lessonBodies.remove(courseId, last.key), () => W.lessonRemoved), e.currentTarget, { text: W.removeHelp(last.title), go: W.removeConfirm, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.removeLast}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(lessonBodies.clear(courseId, view.written), body => W.lessonsCleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.written)), e.currentTarget, { text: W.clearHelp(view.written), go: W.clearConfirm(view.written), stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.clearAll}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(lessonBodies.remove(courseId, last.key), () => W.lessonRemoved), e.currentTarget, { text: W.removeHelp(last.title), go: W.removeConfirm, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.removeLast}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(lessonBodies.clear(courseId, view.written), body => W.lessonsCleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.written)), e.currentTarget, { text: W.clearHelp(view.written), go: W.clearConfirm(view.written), stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.clearAll}</button>
               </div>
               {questionAt('lessons')}
             </div>
