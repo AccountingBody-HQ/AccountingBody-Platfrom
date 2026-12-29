@@ -167,6 +167,14 @@ describe('the token a form holds', () => {
     expect(await p).toBe('')
     box.take('late'); expect(await box.token()).toBe('late')
   })
+  it('counts as given only when a submission took it, so that a visitor who is ticking the box is not started again (VW1)', async () => {
+    const box = tokenBox(); expect(box.wasGiven()).toBe(false)
+    const p = box.token(); vi.advanceTimersByTime(TOKEN_WAIT_MS); await p; expect(box.wasGiven()).toBe(false)
+    box.take('a'); expect(box.wasGiven()).toBe(false)
+    await box.token(); expect(box.wasGiven()).toBe(true)
+    box.renewed(); expect(box.wasGiven()).toBe(false)
+    box.take(''); const q = box.token(); box.take('b'); await q; expect(box.wasGiven()).toBe(true)
+  })
   it('is gone after a reset or an expiry', async () => {
     const box = tokenBox(); box.take('a'); box.take('')
     expect(await settled(box.token())).toBeUndefined()
@@ -200,6 +208,8 @@ describe('person check widget', () => {
   it('drops the token on reset and removes its widget when it goes away', () => {
     const reset = blockAfter(text, text.indexOf('reset() {'))
     expect(reset).toContain("box.take('')")
+    expect(reset.indexOf('if (!box.wasGiven()) return')).toBeLessThan(reset.indexOf('box.renewed()'))
+    expect(reset.indexOf('if (!box.wasGiven()) return')).toBeGreaterThan(-1)
     expect(reset).toContain('window.turnstile.reset(id)')
     const cleanup = blockAfter(text, text.indexOf('return () => {'))
     expect(cleanup).toContain('removeWidget(id)')
@@ -210,4 +220,11 @@ describe('person check widget', () => {
 // A refusal without its reason leaves the visitor with nothing to put right.
 it('every form shows the server\'s own sentence after a refusal', () => {
   for (const { path } of screens) expect(source(path), path).toMatch(/\{(?:serverSentence|errorText|errorMsg|subErrorMsg) \|\| 'Something went wrong/)
+})
+
+it('Post a Job renews the check after a lost answer too, and no enquiry form puts the check after its button', () => {
+  expect(source('app/jobs/post-a-job/PostAJobClient.tsx').split('personCheck.current?.reset()').length - 1).toBe(2)
+  for (const { path } of screens.filter(({ routes }) => routes.includes('/api/help-request'))) {
+    const s = source(path); expect(s.indexOf('<PersonCheck '), path).toBeLessThan(s.indexOf('<button type="submit"'))
+  }
 })

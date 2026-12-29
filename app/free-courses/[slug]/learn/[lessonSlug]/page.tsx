@@ -130,6 +130,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
           {/* Back to course */}
           <Link
             href={`/free-courses/${course.slug}`}
+            aria-label={`Back to the course: ${courseTitle}`}
             className="flex items-center gap-2 pl-4 pr-5 border-r shrink-0 transition-all hover:opacity-75"
             style={{ borderColor: 'rgba(255,255,255,0.06)' }}
           >
@@ -460,7 +461,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
 
           </div>
 
-          <JobsRecruitmentBanner isEthioTax={isEthioTax} />
+          <JobsRecruitmentBanner isEthioTax={isEthioTax} plain />
         </div>
       </div>
 

@@ -208,13 +208,14 @@ export function JobsRecruitmentSection({ isEthioTax = false }: { isEthioTax?: bo
 
 // ── Compact banner — used on individual article and PQ pages ──
 
-export function JobsRecruitmentBanner({ isEthioTax = false }: { isEthioTax?: boolean }) {
+/** `plain`: on a page whose ground is not white (a lesson) the band stands on that ground, not on a white block of its own (VW1). */
+export function JobsRecruitmentBanner({ isEthioTax = false, plain = false }: { isEthioTax?: boolean; plain?: boolean }) {
   const brand    = isEthioTax ? '#1A4731' : '#0C1A3D'
   // Text on the gold uses the darker EthioTax green (#1A4731 on gold is 4.0:1; #0f2d1e is 5.7:1).
   const textOnGold = isEthioTax ? '#0f2d1e' : '#0C1A3D'
 
   return (
-    <section className="border-t border-slate-200 bg-white py-12">
+    <section className={plain ? 'py-12' : 'border-t border-slate-200 bg-white py-12'}>
       <div className="container-site">
         <div className="rounded-2xl overflow-hidden" style={{ background: '#C9982A' }}>
           <div className="relative px-8 py-10 md:px-12 md:py-12">

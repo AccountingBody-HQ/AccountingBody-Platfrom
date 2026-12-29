@@ -1,3 +1,5 @@
+import { readableNoteHtml } from '@/lib/note-html'
+
 interface Props {
   html: string
   className?: string
@@ -14,7 +16,7 @@ export default function HtmlRenderer({ html, className = '', stripLeadingH1 = fa
   return (
     <div
       className={`html-content max-w-none ${className}`}
-      dangerouslySetInnerHTML={{ __html: cleaned }}
+      dangerouslySetInnerHTML={{ __html: readableNoteHtml(cleaned) }}
     />
   )
 }

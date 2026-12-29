@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { createConfirmationToken } from './newsletter-tokens'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CONFIRMATION_EMAIL_FAILED_TEXT, MESSAGE_NOT_IN_WORDS_TEXT, SERVER_PROBLEM_TEXT, messageTooShortText } from './message-rules'
+import { CONFIRMATION_EMAIL_FAILED_TEXT, EMAIL_NOT_ACCEPTED_TEXT, MESSAGE_NOT_IN_WORDS_TEXT, SERVER_PROBLEM_TEXT, messageTooShortText } from './message-rules'
 
 // What visitors see from the public form routes when saving or sending an
 // email fails. A real supabase-js client comes from the factory; only the
@@ -265,7 +265,6 @@ describe('contact form', () => {
   it('keeps its existing answer for filtered submissions', async () => {
     const filtered = [
       { ...contactForm, _h: 'x' },
-      { ...contactForm, email: 'ada@mailinator.com' },
     ]
     for (const form of filtered) {
       const result = await read(await contact(post('/api/contact', form)))
@@ -387,7 +386,6 @@ describe('help request form', () => {
   it('keeps its existing answer for filtered submissions', async () => {
     const filtered = [
       { ...helpForm, _h: 'x' },
-      { ...helpForm, email: 'ada@mailinator.com' },
     ]
     for (const form of filtered) {
       const result = await read(await helpRequest(post('/api/help-request', form)))
@@ -505,7 +503,6 @@ describe('newsletter signup', () => {
   it('keeps its existing answer for filtered submissions', async () => {
     for (const form of [
       { email: 'ada@example.com', _h: 'x', ...turnstile },
-      { email: 'ada@mailinator.com', ...turnstile },
     ]) {
       const result = await read(await subscribe(post('/api/subscribe', form)))
       expect(result).toEqual({ status: 200, location: null, body: { success: true } })
@@ -695,5 +692,18 @@ describe('PRIV-3 S4: the site comes from the request, never the body', () => {
       expect(s).not.toMatch(/get\(["']x-et-platform["']\)/)
     }
     expect(src('app/api/help-request/route.ts')).not.toContain("platform: 'ab'")
+  })
+})
+
+// VW1: a throw-away address was answered with success and nothing was kept, so a person waited for a reply that could not come.
+describe('an address of a throw-away mailbox', () => {
+  it('is refused with the reason, and nothing is kept or sent', async () => {
+    const email = 'ada@mailinator.com', refused = { status: 400, location: null, body: { error: EMAIL_NOT_ACCEPTED_TEXT } }
+    expect(await read(await contact(post('/api/contact', { ...contactForm, email })))).toEqual(refused)
+    expect(await read(await contact(post('/api/contact', { email, subscribeOnly: true, ...turnstile })))).toEqual(refused)
+    expect(await read(await helpRequest(post('/api/help-request', { ...helpForm, email })))).toEqual(refused)
+    expect(await read(await subscribe(post('/api/subscribe', { email, ...turnstile })))).toEqual(refused)
+    expect(db.requests).toEqual([])
+    expect(mail.sent).toEqual([])
   })
 })

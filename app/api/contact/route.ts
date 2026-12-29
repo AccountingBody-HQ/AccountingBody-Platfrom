@@ -3,7 +3,7 @@ import { Resend } from 'resend'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { getContactBrand, contactPlatformValue } from '@/lib/contact-brand'
 import { checkEmailSend } from '@/lib/email-check'
-import { HUMAN_CHECK_FAILED_TEXT, MESSAGE_NOT_IN_WORDS_TEXT, SERVER_PROBLEM_TEXT, isMessageInWords, isMessageTooShort, messageTooShortText } from '@/lib/message-rules'
+import { EMAIL_NOT_ACCEPTED_TEXT, HUMAN_CHECK_FAILED_TEXT, MESSAGE_NOT_IN_WORDS_TEXT, SERVER_PROBLEM_TEXT, isMessageInWords, isMessageTooShort, messageTooShortText } from '@/lib/message-rules'
 import { verifyHumanCheck } from '@/lib/turnstile-verify'
 import { escapeHtml, withoutLineBreaks } from '@/lib/html-escape'
 import { reportServerError } from '@/lib/report-error'
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     // Spam filters
     const BLOCKED_DOMAINS = ['hardfer.com', 'mailinator.com', 'guerrillamail.com', 'trashmail.com', 'tempmail.com', 'yopmail.com', 'sharklasers.com', 'dispostable.com', 'maildrop.cc']
     const emailDomain = email?.split('@')[1]?.toLowerCase() ?? ''
-    if (BLOCKED_DOMAINS.includes(emailDomain)) return NextResponse.json({ success: true })
+    if (BLOCKED_DOMAINS.includes(emailDomain)) return NextResponse.json({ error: EMAIL_NOT_ACCEPTED_TEXT }, { status: 400 })
 
     if (message && isMessageTooShort(message)) {
       return NextResponse.json({ error: messageTooShortText() }, { status: 400 })
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     if (subscribeOnly) {
       const BLOCKED_DOMAINS_SUB = ['hardfer.com', 'mailinator.com', 'guerrillamail.com', 'trashmail.com', 'tempmail.com', 'yopmail.com', 'sharklasers.com', 'dispostable.com', 'maildrop.cc']
       const subEmailDomain = email?.split('@')[1]?.toLowerCase() ?? ''
-      if (BLOCKED_DOMAINS_SUB.includes(subEmailDomain)) return NextResponse.json({ success: true })
+      if (BLOCKED_DOMAINS_SUB.includes(subEmailDomain)) return NextResponse.json({ error: EMAIL_NOT_ACCEPTED_TEXT }, { status: 400 })
       // The shared double opt-in: nothing is recorded as subscribed until the
       // person clicks the link in the confirmation e-mail.
       const signup = await startNewsletterSignup({

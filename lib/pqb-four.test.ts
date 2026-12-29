@@ -150,7 +150,7 @@ describe('QuizRenderer with the note props', () => {
     expect(src).toContain("{moreLabel ?? 'Browse more questions'}")
     expect(src).toContain('<a href="/practice-questions" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}')
     expect(src).toContain('<button onClick={() => { handleRetry(); window.scrollTo({ top: 0, behavior: "smooth" }); }}')
-    expect(src).toContain('<div className="mt-10 pt-10 border-t border-slate-200">')
+    expect(src).toContain('<div className="mt-10 pt-10 border-t border-slate-200 first:mt-0 first:pt-0 first:border-t-0">')
   })
 
   it('under a note (moreHref) "Try a new set" is never offered: the gold button is the link to the whole set (D368)', () => {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
 import { getServerSupabase } from "@/lib/supabase-server"
 import { errorCode, newsletterFormSource, personCheckRefusal, startNewsletterSignup } from "@/lib/newsletter-signup"
-import { CONFIRMATION_EMAIL_FAILED_TEXT, SERVER_PROBLEM_TEXT } from "@/lib/message-rules"
+import { EMAIL_NOT_ACCEPTED_TEXT, CONFIRMATION_EMAIL_FAILED_TEXT, SERVER_PROBLEM_TEXT } from "@/lib/message-rules"
 import { verifyHumanCheck } from "@/lib/turnstile-verify"
 import { reportServerError } from "@/lib/report-error"
 
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       "vtext.com", "messaging.sprintpcs.com", "email.uscc.net", "vmobl.com",
     ]
     const emailDomain = email?.split("@")[1]?.toLowerCase() ?? ""
-    if (BLOCKED.includes(emailDomain)) return NextResponse.json({ success: true })
+    if (BLOCKED.includes(emailDomain)) return NextResponse.json({ error: EMAIL_NOT_ACCEPTED_TEXT }, { status: 400 })
 
     if (!email || !email.includes("@")) return NextResponse.json({ error: "Invalid email." }, { status: 400 })
 

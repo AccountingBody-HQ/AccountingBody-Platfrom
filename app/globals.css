@@ -711,6 +711,12 @@ font { display: inline !important; }
   color: #1e3a6e;
   text-decoration: none;
 }
+/* VW1: a link inside a sentence is underlined, because its colour alone (1.1:1 beside the text) does not show it. */
+.html-content :is(p, li, td, dd, blockquote, figcaption) a:not([class*="button"]) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
 .html-content a:hover {
   color: #88671c;
   text-decoration: underline;
@@ -870,6 +876,9 @@ font { display: inline !important; }
 .html-content .ce-check_understanding details[open] summary { margin-bottom: .4rem; }
 /* D393: on a phone a wide table scrolls inside its own box instead of pushing the page sideways */
 .html-content .ce-table-wrap, .html-content .ce-calculation, .html-content .ce-journal_entry { overflow-x: auto; }
+/* VW1: the box lib/note-html.ts puts round a table that has none */
+.html-content .note-table-box { overflow-x: auto; margin: 0 0 1.5rem; }
+.html-content .note-table-box > table { margin-bottom: 0; }
 .html-content .ce-table-wrap { margin: 0 0 1.5rem; }
 .html-content .ce-table-wrap table { margin-bottom: 0; }
 /* D393: EthioTax look of these blocks - navy text and the exam-tip blue use the EthioTax green family (as ET-4);
