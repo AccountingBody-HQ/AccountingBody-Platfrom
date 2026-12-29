@@ -36,7 +36,7 @@ import { FAR_OVER, FAR_UNDER } from './word-limits'
 
 export const NOT_CHECKED_FACTS = 'Facts and figures are not checked; please review them.'
 /** A film's screen is held to its texts; what the narrator says is held only to its form (C6). */
-export const NOT_CHECKED_FILM = 'The figures on the screen are compared with the chosen texts. What the narrator says is not: read every scene against its source before you order the film.'
+export const NOT_CHECKED_FILM = 'The figures, units and dates on the screen are compared with the chosen texts; the numbers the narrator speaks only roughly. What a figure is said to mean, and everything else the narrator says, is not checked: read every scene against its source before you order the film.'
 export const NOT_CHECKED_ANSWERS = 'Whether each correct answer is right is not checked; please review it.'
 /** Shown (as a warning) when a question set's summary states how many questions it has (D381). */
 export const SUMMARY_COUNT_WARNING = 'The summary says how many questions the set has; leave the number out (the site shows a few questions at a time).'
@@ -458,7 +458,7 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       stats.sections = ep.parts
       stats.blocks = ep.lines
     } else if (payload === 'film' && isRecord(part)) {
-      const f = checkFilm((check, severity, message, path) => r.add(check, severity, message, path), part, compiled, value.title)
+      const f = checkFilm((check, severity, message, path) => r.add(check, severity, message, path), part, compiled, value.title, value.summary)
       texts.push(...f.texts)
       stats.words = f.words
       stats.sections = f.scenes

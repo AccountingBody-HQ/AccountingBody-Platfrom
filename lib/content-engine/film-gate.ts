@@ -1,11 +1,14 @@
 // The gate's checks of a film script (C6, D2): its shape, its acts, what stands on the screen beside its source, what a voice can say,
-// and the rules a news item is held to. Whether a sentence tells its material rightly is for the person who signs. Called by runGate;
-// it only adds findings and never throws.
+// and the rules a news item is held to. Every text people meet is held to them: the title, the question, the thumbnail, the tags and the
+// summary too (VF2). Whether a sentence tells its material rightly is for the person who signs. Called by runGate; it only adds
+// findings and never throws.
 import { EVIDENCE, FILM_ELEMENTS, FILM_LAYOUTS, FILM_LIMITS as L, filmSources, filmSpec, type FilmLayout } from './blueprints/film-script'
 import { countWords, isRecord } from './blocks'
+import { FIGURE_IN_WORDS, fitOf, numbersIn, outOfOrder, saidBy, spokenFits, spokenNumbers, strangeDates, type FilmNumber } from './film-facts'
 import { chartOf } from './film-figures'
-import { amountsOf } from './lesson-gate'
-import { quotes, sentenceRisks } from './news-gate'
+import { copiesRun } from './lesson-gate'
+import { designKey } from './design-gate'
+import { cutQuotation, properNames, quotationsOf, quotes, sentenceRisks, type FilmPlace } from './news-gate'
 import { DIGIT, DOTTED, LINK, MARKS, SYMBOL, visualIn } from './script-gate'
 import type { CheckId, CompiledPrompt, Severity } from './types'
 import { FAR_OVER, FAR_UNDER } from './word-limits'
@@ -17,22 +20,36 @@ const FIELDS = ['question', 'thumbnailText', 'description', 'tags', 'scenes']
 const SCENE_FIELDS = ['id', 'layout', 'reading', 'kicker', 'heading', 'subheading', 'sources', 'elements', 'narration']
 const ELEMENT_FIELDS = ['cue', 'title', 'text']
 const isText = (v: unknown): v is string => typeof v === 'string'
-const YEAR = /\b(1[5-9][0-9]{2}|20[0-9]{2})\b/
+/** A number as a finding names it: a year without a comma, an amount with one. */
+const said = (n: FilmNumber): string => (n.unit === '' || n.unit === 'things' ? n.value.toLocaleString('en-GB', { useGrouping: n.value >= 2100 || n.value < 1500 }) : n.shown)
+/** A small whole number may count things in plain words ("three levers"); never money, a share or a figure of the evidence. */
+const counts12 = (n: FilmNumber): boolean => (n.unit === '' || n.unit === 'things') && n.value >= 0 && n.value <= 12 && Number.isInteger(n.value)
 
-export function checkFilm(add: Add, part: Record<string, unknown>, compiled: CompiledPrompt, title: unknown): FilmResult {
+export function checkFilm(add: Add, part: Record<string, unknown>, compiled: CompiledPrompt, title: unknown, summary?: unknown): FilmResult {
   const result: FilmResult = { texts: [], words: 0, scenes: 0, elements: 0 }
   const film = compiled.brief.film
   if (!film) return result
   const S = filmSpec(compiled.brief), documentary = film.format === 'documentary'
   const known = new Map(filmSources(film.materials).map(s => [s.id, s] as const))
   const material = film.materials.map(m => `${m.title}\n${m.text}`).join('\n')
+  const hasNews = film.materials.some(m => m.kind === 'news'), all = numbersIn(material), allKey = ` ${designKey(material)} `
+  /** What ONE source says: of a published item, the sentences that rest on it. */
+  const byId = new Map(filmSources(film.materials).map(s => [s.id, s.published ? saidBy(s.text, s.id) : s.text] as const))
   const error = (check: CheckId, message: string, path?: string) => add(check, 'error', message, path)
   const warn = (check: CheckId, message: string, path?: string) => add(check, 'warning', message, path)
   const fields = (raw: Record<string, unknown>, names: readonly string[], label: string, path: string) => {
     for (const key of names) if (!(key in raw)) error('script.scenes', `${label}: is missing its "${key}" field.`, path)
     for (const key of Object.keys(raw)) if (names.indexOf(key) < 0) error('script.scenes', `${label}: has an unexpected field "${key.slice(0, 40)}".`, path)
   }
-  const risks = (label: string, text: string, ours: boolean, path: string) => { for (const r of sentenceRisks(text, material, ours)) add(r.check, r.severity, `${label}: ${r.message}.`, path) }
+  const risks = (label: string, text: string, place: FilmPlace, path: string) => { for (const r of sentenceRisks(text, material, place)) add(r.check, r.severity, `${label}: ${r.message}.`, path) }
+  /** The figures and the dates of a text people meet beside the film: each stands somewhere in the texts it is made from. */
+  const beside = (label: string, text: string, path: string) => {
+    risks(label, text, { head: true, news: hasNews }, path)
+    const read = numbersIn(text)
+    for (const n of read.numbers) if (!counts12(n) && !fitOf(n, all.numbers)) error('news.figures', `${label}: gives ${said(n)}, which stands nowhere in the material.`, path)
+    for (const name of [...read.names, ...read.odd]) if (!allKey.includes(` ${designKey(name)} `)) error('news.figures', `${label}: gives "${name.slice(0, 40)}", which stands nowhere in the material.`, path)
+    for (const d of strangeDates(text, material).days) error('news.dates', `${label}: gives ${d}, a date that stands nowhere in the material.`, path)
+  }
   /** A text of the screen; the empty text is allowed unless it is required. */
   const screen = (value: unknown, path: string, label: string, max: number, required: boolean): string => {
     if (!isText(value)) { error('script.scenes', `${label} must be text.`, path); return '' }
@@ -48,17 +65,18 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
   fields(part, FIELDS, 'The film', 'film')
   if (isText(title)) {
     if (title.trim().length > L.titleChars) error('script.upload', `The title is ${title.trim().length} characters; a video's title has at most ${L.titleChars}.`, 'title')
-    risks('The title', title, false, 'title')
+    beside('The title', title, 'title')
   }
+  if (isText(summary)) beside('The summary', summary, 'summary')
   if ('question' in part) {
     const q = part.question
     if (!isText(q) || q.trim() === '' || countWords(q) > L.questionWords || !/\?$/.test(q.trim())) error('script.scenes', `"question" must be one question of at most ${L.questionWords} words that ends with a question mark.`, 'film.question')
-    else { if (MARKS.test(q)) error('script.screen', 'The question contains an asterisk, < or >.', 'film.question'); result.texts.push({ path: 'film.question', text: q }) }
+    else { if (MARKS.test(q)) error('script.screen', 'The question contains an asterisk, < or >.', 'film.question'); beside('The question', q, 'film.question'); result.texts.push({ path: 'film.question', text: q }) }
   }
   if ('thumbnailText' in part) {
     const t = part.thumbnailText
     if (!isText(t) || t.trim() === '' || countWords(t) > L.thumbnailWords || MARKS.test(t)) error('script.upload', `The thumbnail text must be 1 to ${L.thumbnailWords} words without marks.`, 'film.thumbnailText')
-    else result.texts.push({ path: 'film.thumbnailText', text: t })
+    else { beside('The thumbnail text', t, 'film.thumbnailText'); result.texts.push({ path: 'film.thumbnailText', text: t }) }
   }
   if ('description' in part) {
     const d = part.description
@@ -69,7 +87,7 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
       if (LINK.test(d)) error('script.upload', 'The description contains a link; leave links out (the site adds them).', 'film.description')
       if (MARKS.test(d)) error('script.upload', 'The description contains an asterisk, < or >.', 'film.description')
       // That a film has a reading of ours may be announced; what we read may not.
-      risks('The description', d.replace(/\bour (?:own )?reading (?:is (?:marked|said|labelled|kept)|stands|has its own)\b/gi, 'it is marked'), false, 'film.description')
+      beside('The description', d.replace(/\bour (?:own )?reading (?:is (?:marked|said|labelled|kept)|stands|has its own)\b/gi, 'it is marked'), 'film.description')
       result.texts.push({ path: 'film.description', text: d })
     }
   }
@@ -81,6 +99,7 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
       tags.forEach((t: string, i: number) => {
         if (t.trim().length > L.tagChars) error('script.upload', `Tag ${i + 1} has ${t.trim().length} characters; at most ${L.tagChars}.`, `film.tags[${i}]`)
         if (MARKS.test(t) || LINK.test(t)) error('script.upload', `Tag ${i + 1} contains a mark or a link.`, `film.tags[${i}]`)
+        beside(`Tag ${i + 1}`, t, `film.tags[${i}]`)
         result.texts.push({ path: `film.tags[${i}]`, text: t })
       })
       const total = tags.reduce((n: number, t: string) => n + t.trim().length + 1, -1)
@@ -93,7 +112,7 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
   if (!Array.isArray(scenes)) { if ('scenes' in part) error('script.scenes', 'The film needs a list of scenes.', 'film.scenes'); return result }
   result.scenes = scenes.length
   if (scenes.length < S.scenes.min || scenes.length > S.scenes.max) error('script.scenes', `There are ${scenes.length} scenes; this film has ${S.scenes.min} to ${S.scenes.max}.`, 'film.scenes')
-  const layouts: string[] = [], counts: number[] = []
+  const layouts: string[] = [], counts: number[] = [], spoken: string[] = [], quotedFrom = new Map<string, number>()
   let ours = 0
   scenes.forEach((raw, i) => {
     const path = `film.scenes[${i}]`, label = `Scene ${i + 1}`
@@ -149,26 +168,48 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
       const chart = chartOf(shown.map(e => e.text))
       if (!chart.ok) error('news.figures', `${label}, element ${chart.at + 1}: "${(shown[chart.at]?.text ?? '').slice(0, 40)}" ${chart.why}.`, `${path}.elements[${chart.at}].text`)
     }
-    if (layout === 'timeline') {
-      const years = shown.map(e => YEAR.exec(e.title)?.[1]).filter((y): y is string => y !== undefined).map(Number)
-      if (years.some((y, k) => k > 0 && y < years[k - 1])) error('news.dates', `${label}: the events of the timeline do not stand in their order.`, `${path}.elements`)
-      shown.forEach((e, j) => { if (e.title !== '' && !DIGIT.test(e.title)) warn('news.dates', `${label}, element ${j + 1}: "${e.title.slice(0, 40)}" gives no date.`, `${path}.elements[${j}].title`) })
+    if (layout === 'key_figure') shown.forEach((e, j) => { if (e.text.trim() !== '' && !DIGIT.test(e.text)) error('news.figures', `${label}, element ${j + 1}: "${e.text.slice(0, 40)}" holds no figure in digits.`, `${path}.elements[${j}].text`) })
+    if (layout === 'timeline' || layout === 'line_chart') {
+      if (outOfOrder(shown.map(e => e.title)) >= 0) error('news.dates', layout === 'timeline' ? `${label}: the events of the timeline do not stand in their order.` : `${label}: the periods of the line do not stand in their order.`, `${path}.elements`)
+      if (layout === 'timeline') shown.forEach((e, j) => { if (e.title !== '' && !DIGIT.test(e.title)) warn('news.dates', `${label}, element ${j + 1}: "${e.title.slice(0, 40)}" gives no date.`, `${path}.elements[${j}].title`) })
     }
     if (layout === 'quotation' && shown.length === 1) {
       if (cited.length !== 1) error('news.quotes', `${label}: a quotation names exactly the one source it comes from.`, `${path}.sources`)
       if (/["\u201c\u201d]/.test(shown[0].text)) error('news.quotes', `${label}: leave the quotation marks out; the site sets them.`, `${path}.elements[0].text`)
       else if (cited.length > 0 && !cited.some(s => quotes(s.text, shown[0].text))) error('news.quotes', `${label}: these words do not stand inside quotation marks in the material of its source.`, `${path}.elements[0].text`)
+      else {
+        const cut = cited.map(s => cutQuotation(s.text, shown[0].text)).find(Boolean)
+        if (cut) warn('news.quotes', `${label}: the words before this quotation ("${cut.slice(0, 80)}") may turn its meaning round; check it against the whole.`, `${path}.elements[0].text`)
+        // Whose words they are is said in the material's own words.
+        if (cited.length > 0 && !designKey(shown[0].title).split(' ').some(w => w.length > 3 && allKey.includes(` ${w} `))) warn('news.quotes', `${label}: "${shown[0].title.slice(0, 60)}" is said to have spoken, and the material does not name it.`, `${path}.elements[0].title`)
+        for (const id of ids) quotedFrom.set(id, (quotedFrom.get(id) ?? 0) + 1)
+      }
     }
-    // Every figure of the screen stands in the material that the scene names; on a scene of plain teaching small whole numbers may count things.
-    const onScreen = [kicker, heading, under, ...shown.flatMap(e => [e.title, e.text])].join('\n')
-    const theirs = new Set(amountsOf(cited.map(s => s.text).join('\n'))), everywhere = new Set(amountsOf(material))
-    const evidence = layout !== null && EVIDENCE.indexOf(layout) >= 0
-    for (const n of Array.from(new Set(amountsOf(onScreen)))) {
-      if (theirs.has(n) || (!evidence && n >= 0 && n <= 12 && Number.isInteger(n))) continue
-      if (!everywhere.has(n)) error('news.figures', `${label}: shows ${n.toLocaleString('en-GB', { useGrouping: n >= 2100 || n < 1500 })}, which stands nowhere in the material.`, path)
-      else error('news.figures', `${label}: shows ${n.toLocaleString('en-GB', { useGrouping: n >= 2100 || n < 1500 })}, which stands in the material of another source than the scene names.`, `${path}.sources`)
+    // Every figure and every date of the screen stands in the material that the scene names, counting the same thing. On a scene of plain
+    // teaching a small whole number may count things, and a figure of another chosen text is only pointed out.
+    const onScreen = [kicker, heading, under, ...shown.flatMap(e => [e.title, e.text])], evidence = layout !== null && EVIDENCE.indexOf(layout) >= 0
+    const told = cited.map(s => `${s.line}\n${byId.get(s.id) ?? s.text}`).join('\n'), theirs = numbersIn(told), theirKey = ` ${designKey(told)} `, seen = new Set<string>()
+    for (const text of onScreen) {
+      const read = numbersIn(text)
+      for (const n of read.numbers) {
+        const key = `${n.value}|${n.unit}`
+        if (seen.has(key) || (!evidence && counts12(n))) continue
+        seen.add(key)
+        const fit = fitOf(n, theirs.numbers), any = fit ?? fitOf(n, all.numbers)
+        if (fit === 'bare') warn('news.figures', `${label}: shows ${said(n)}; the material gives the number and not what it counts. Check it.`, path)
+        else if (fit === null && any === null) error('news.figures', all.numbers.some(t => t.value === n.value) ? `${label}: shows ${said(n)}, and the material gives ${n.value.toLocaleString('en-GB')} for something else (${all.numbers.find(t => t.value === n.value)?.shown}).` : `${label}: shows ${said(n)}, which stands nowhere in the material.`, path)
+        else if (fit === null && evidence) error('news.figures', `${label}: shows ${said(n)}, which stands in the material of another source than the scene names.`, `${path}.sources`)
+        else if (fit === null && cited.length > 0) warn('news.figures', `${label}: shows ${said(n)}, which stands in another of the chosen texts than the scene names.`, `${path}.sources`)
+      }
+      for (const name of [...read.names, ...read.odd]) if (!(evidence ? theirKey : allKey).includes(` ${designKey(name)} `)) error('news.figures', `${label}: shows "${name.slice(0, 40)}", which stands nowhere in the material${evidence ? ' of its source' : ''}.`, path)
+      if (FIGURE_IN_WORDS.test(text) && layout !== 'quotation') error('news.figures', `${label}: writes a figure in words ("${(FIGURE_IN_WORDS.exec(text)?.[0] ?? '').slice(0, 40)}"); on the screen a figure stands in digits.`, path)
+      const odd = strangeDates(text, evidence ? told : material)
+      for (const d of odd.days) error('news.dates', `${label}: gives ${d}, a date that stands nowhere in the material${evidence ? ' of its source' : ''}.`, path)
+      for (const d of odd.months) warn('news.dates', `${label}: gives ${d}; the material names the month and not together with this year. Check it.`, path)
+      for (const name of properNames(text)) if (!allKey.includes(` ${designKey(name)} `) && layout !== 'title_card' && layout !== 'act_card') warn('news.sources', `${label}: names "${name.slice(0, 60)}", which the material does not. Check it.`, path)
     }
-    for (const [text, where] of [[heading, `${path}.heading`], [under, `${path}.subheading`], ...shown.map((e, j) => [layout === 'quotation' ? '' : `${e.title}. ${e.text}`, `${path}.elements[${j}]`])]) if (text.trim() !== '') risks(label, text, reading, where)
+    const place: FilmPlace = { ours: reading, story: documentary && !evidence }
+    for (const [text, where] of [[kicker, `${path}.kicker`], [heading, `${path}.heading`], [under, `${path}.subheading`], ...shown.map((e, j) => [layout === 'quotation' ? e.title : `${e.title}. ${e.text}`, `${path}.elements[${j}]`])]) if (text.trim() !== '') risks(label, text, place, where)
 
     // The narration
     if (!Array.isArray(raw.narration)) { if ('narration' in raw) error('script.scenes', `${label}: narration must be a list of lines.`, `${path}.narration`); return }
@@ -186,12 +227,19 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
       if (LINK.test(line)) error('script.narration', `${lLabel}: contains a web address; say "accounting body dot com".`, at)
       const visual = visualIn(line.toLowerCase().replace(/[‘’]/g, "'"))
       if (visual) error('script.audio', `${lLabel}: says "${visual}"; the sound of the film is heard without its picture too.`, at)
-      risks(lLabel, line, reading, at)
+      risks(lLabel, line, place, at)
+      // A voice rounds, so a spoken number is held to the texts roughly, and only pointed out.
+      for (const n of spokenNumbers(line)) if (!spokenFits(n, all.numbers)) warn('news.figures', `${lLabel}: says "${n.words}", and no figure of the material is near it. Check it.`, at)
+      spoken.push(line)
       result.texts.push({ path: at, text: line })
     })
   })
 
   // ── The film as a whole ──
+  // Other people's words: a few short quotations from one source, and no longer passage read out.
+  quotedFrom.forEach((n, id) => { if (n > L.quotesFromOne) error('news.quotes', `Source ${id} is quoted in ${n} scenes; at most ${L.quotesFromOne}. Say the rest in our own words.`, 'film.scenes') })
+  const aloud = spoken.join('\n')
+  for (const m of film.materials) for (const q of quotationsOf(m.text)) if (countWords(q) > L.quoteWords && copiesRun(aloud, q, L.quoteWords + 1)) error('news.quotes', `The narrator reads out more than ${L.quoteWords} words of a quotation in "${m.title.slice(0, 60)}"; say it in our own words.`, 'film.scenes')
   if (layouts[0] !== 'title_card') error('script.scenes', 'Scene 1 must be the title card.', 'film.scenes[0]')
   layouts.forEach((l, i) => { if (i > 0 && l === 'title_card') error('script.scenes', `Scene ${i + 1}: only scene 1 is a title card.`, `film.scenes[${i}]`) })
   if (layouts.length > 1 && layouts[layouts.length - 1] !== 'checklist') error('script.scenes', 'The last scene must be a checklist: the answer, and what is worth keeping.', `film.scenes[${layouts.length - 1}]`)

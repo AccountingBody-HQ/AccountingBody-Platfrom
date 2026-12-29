@@ -13,7 +13,7 @@ type Add = (check: CheckId, severity: Severity, message: string, path?: string) 
 
 const FIELDS = ['personsNamed', 'sourcesCited', 'sections']
 const AT = 'news.sections'
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 /** What is invested in. A company's own purchase of its shares is a fact and is only flagged; advice is refused. */
 const STRICT = '(?:shares?|stocks?|bonds?|gilts?|coins?|tokens?|crypto(?:currency|currencies)?|bitcoin|securities|equities)'
 const ASSET = `(?:${STRICT}|funds?|options|futures)`
@@ -28,6 +28,8 @@ const ADVICE: readonly RegExp[] = [
   /\b(?:investors|shareholders|savers|holders)\s+(?:will|can expect to)\s+be\s+(?:\w+\s+)?rewarded\b/i,
   new RegExp(`\\b(?:prices?|${STRICT})\\b[^.!?]{0,30}\\b(?:has|have)\\s+(?:further|more|some way|room)\\s+to\\s+(?:rise|fall|run|go|grow|climb|drop)\\b`, 'i'),
   /\b(?:anyone|anybody|everyone|those|people|investors|shareholders|holders)\s+who\s+(?:buys?|sells?|holds?|waits?|invests?)\b[^.!?]{0,40}\bwill\s+(?:regret|profit|be sorry|be glad|be rewarded|do well|miss out|lose out)\b/i,
+  // The question that asks for it: "Should you buy the shares now?"
+  new RegExp(`\\bshould\\s+(?:you|we|i|one|anyone|anybody|investors|shareholders|savers)\\s+(?:\\w+\\s+)?(?:buy|sell|hold|avoid|invest)\\b[^.!?]{0,60}?(?:\\b(?:${STRICT}|in|into)\\b|\\?)`, 'i'),
   // A plain command.
   new RegExp(`^\\W*(?:buy|sell|hold|avoid|dump|snap up)\\s+(?:\\w+\\s+){0,3}${ASSET}\\b`, 'i'),
 ]
@@ -95,7 +97,7 @@ const UNFINISHED = /(?:\b(?:No|Nos|Mr|Mrs|Ms|Dr|St|vs|Art|Sec|para|approx)|(?:^|
 const BEGINS = /^(?:The|An?|It|Its|In|On|At|This|That|These|Those|They|Their|There|We|Our|He|She|But|For|As|If|When|While|No|Not|One|Every|What)\b/
 const CITE = /\[(s[0-9]+)\]/g
 
-function sentencesOf(text: string): string[] {
+export function sentencesOf(text: string): string[] {
   // A citation belongs to the sentence it follows: "… fell by 4%. [s1]" is read as one sentence.
   const lines = text.replace(/([.!?]["\u201d]?)\s*((?:\[s[0-9]+\])+)/g, '$2$1').split(/\n+/)
   return lines.flatMap(line => line.split(/(?<=[.!?]["\u201d]?)\s+(?=[A-Z0-9"\u201c\u00a3$\u20ac])/).reduce<string[]>((all, piece) => {
@@ -122,7 +124,7 @@ function weekdayOf(year: number, month: number, day: number): string {
 const DAY_FIRST = new RegExp(`(?<![0-9])((?:[0-9]{1,2}(?:st|nd|rd|th)?\\s*(?:,|and|to|\\u2013|-)\\s*)*[0-9]{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTHS.join('|')})\\b`, 'gi')
 const MONTH_FIRST = new RegExp(`\\b(${MONTHS.join('|')})\\s+([0-9]{1,2})(?![0-9])`, 'gi')
 /** The days of the year a text names, as "MM-DD", in the forms a source may write them: "3 December", "3 and 4 December", "December 3", "2026-12-03", "03/12/2026". */
-function daysOf(text: string): string[] {
+export function daysOf(text: string): string[] {
   const key = (m: number, d: number) => (m >= 1 && m <= 12 && d >= 1 && d <= 31 ? [`${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`] : [])
   const month = (name: string) => MONTHS.findIndex(x => x.toLowerCase() === name.toLowerCase()) + 1
   return [
@@ -143,29 +145,66 @@ function holds(text: string, quotation: string): boolean {
   }
   return true
 }
+/** "Investors should read the cash flow statement first" advises nobody to trade. */
+const HARMLESS_DUTY = /\b(investors|shareholders|readers|savers|holders)\s+(?:should|ought to)\s+((?:\w+ly\s+|first\s+|also\s+)?(?:read|check|compare|understand|look at|ask)\b)/gi
+/** "Nothing was hidden from the bank": said of nobody. */
+const NOTHING_WAS = /\b(?:nothing|nobody|no one|none(?: of (?:it|this|that|them))?)\s+(?:was|were|is|had been|has been)\s+$/i
+/** A promise of a loan or a contract that was not kept: no crime, and the same whether the text says "broke" or "breached". */
+const TERMS_BROKEN = /\bbreach(?:ed|es)?\b(?=[^.!?]{0,40}\b(?:covenants?|loan|agreement|contract|limits?|terms|conditions)\b)/i, TERMS_IN_TEXT = /\b(?:br(?:oke|oken|each(?:ed|es)?)|not (?:met|kept))\b[^.!?]{0,40}\b(?:covenants?|loan|agreement|contract|limits?|terms|conditions)\b|\b(?:covenants?|limits?|terms|conditions)\b[^.!?]{0,40}\b(?:br(?:oken|eached)|not (?:met|kept))\b/i
+/** Two or more words with capitals, as a company or a person is named. */
+const PROPER = new RegExp("\\p{Lu}[\\p{L}\u2019']+(?:\\s+(?:(?:of|and|the|&)\\s+)?\\p{Lu}[\\p{L}\u2019']+)+", 'gu')
+/** The names in a text, without an article or a small word that only opens the sentence. */
+export const properNames = (text: string): string[] => Array.from(new Set(Array.from(text.matchAll(PROPER), m => m[0].replace(/^(?:The|A|An|In|On|At|By|For|From|When|But|And|So|Then|If|As|Of|To|With|After|Before|Is|Was|Did|Why|How|What)\s+/, '')).filter(n => /\s/.test(n))))
+/** Where a sentence of a film stands: `ours`, a scene of our reading; `head`, a text people meet without the film (its title, its question, its thumbnail), where a word for wrongdoing never stands when the film is made from news; `story`, a scene that teaches or tells an example, where "next month" is a time inside the story. */
+export interface FilmPlace { ours?: boolean; head?: boolean; news?: boolean; story?: boolean }
 /** One spoken or written sentence of a film (C6, D2), held to the rules a news item is held to where no citation stands in the sentence itself: `material` is the published text it was made from. */
-export function sentenceRisks(text: string, material: string, ours: boolean): { check: CheckId; severity: Severity; message: string }[] {
+export function sentenceRisks(raw: string, material: string, { ours = false, head = false, news = false, story = false }: FilmPlace): { check: CheckId; severity: Severity; message: string }[] {
+  const text = raw.replace(HARMLESS_DUTY, '$1 $2')
   const out: { check: CheckId; severity: Severity; message: string }[] = [], shown = text.slice(0, 100)
   const own = OWN_DUTY.test(text) ? text.replace(OWN_DUTY, ' ') : text, asked = BOOKED.test(own) && !INVESTMENT.test(own) ? own.replace(VALUED, ' ') : own
   const advice = ADVICE.map(p => p.exec(asked)).find(Boolean)
   if (advice) out.push({ check: 'news.advice', severity: 'error', message: `reads as investment advice ("${advice[0].trim().slice(0, 60)}"); say what it means for the accounts and the risks instead` })
   const plain = text.replace(WRONG_NAME, ' '), at = (m: RegExpMatchArray) => m.index ?? 0
   const accused = Array.from(plain.matchAll(WRONG)).filter(m => !GENERAL_BEFORE.test(plain.slice(0, at(m))) && !suffered(plain.slice(0, at(m)), m[0]) && !GENERAL_AFTER.test(plain.slice(at(m))))
-  if (accused.length > 0) {
+  if (accused.length > 0 && head && news) out.push({ check: 'news.fairness', severity: 'error', message: `uses "${accused[0][0]}"; a word for wrongdoing stands only inside the film, beside its source` })
+  else if (accused.length > 0 && accused.every(m => NOTHING_WAS.test(plain.slice(0, at(m))) || denied(plain.slice(0, at(m))))) out.push({ check: 'news.fairness', severity: 'warning', message: `denies "${accused[0][0]}"; check that the published text says the same, and that the denial does not plant the charge: "${shown}"` })
+  else if (accused.length > 0 && accused.every(m => TERMS_BROKEN.test(plain.slice(at(m)))) && TERMS_IN_TEXT.test(material)) out.push({ check: 'news.fairness', severity: 'warning', message: `says that terms were broken; check that it says no more than the published text: "${shown}"` })
+  else if (accused.length > 0) {
     const word = accused[0][0], stem = word.toLowerCase().slice(0, 5)
+    // Of whom the texts say it: the sentence itself and the one before it, which may give the name.
+    const told = sentencesOf(material), around = told.map((s, i) => (Array.from(s.replace(WRONG_NAME, ' ').matchAll(WRONG)).some(m => m[0].toLowerCase().slice(0, 5) === stem) ? `${told[i - 1] ?? ''} ${s}` : '')).join(' ')
+    const names = properNames(plain), stranger = names.length > 0 && !names.some(n => designKey(around).includes(designKey(n))) ? names[0] : null
     if (Array.from(material.replace(WRONG_NAME, ' ').matchAll(WRONG), m => m[0].toLowerCase().slice(0, 5)).indexOf(stem) < 0) out.push({ check: 'news.fairness', severity: 'error', message: `uses "${word}", which its published text does not: "${shown}"` })
+    else if (stranger !== null) out.push({ check: 'news.fairness', severity: 'error', message: `uses "${word}" of ${stranger.slice(0, 60)}, of whom its published text does not say it: "${shown}"` })
     else out.push({ check: 'news.fairness', severity: 'warning', message: `uses "${word}"; check that it says no more than the published text, and tells an allegation from a finding: "${shown}"` })
   }
+  else if (KNEW.test(plain)) out.push({ check: 'news.fairness', severity: 'warning', message: `says what somebody knew; check that the published text says so: "${shown}"` })
+  else if (MISSTATED.test(plain)) out.push({ check: 'news.fairness', severity: 'warning', message: `speaks of a misstatement; check that a mistake does not sound like a wrong: "${shown}"` })
+  const life = SOMEBODY.test(text) ? PRIVATE.exec(text) : null
+  if (life) out.push({ check: 'news.persons', severity: 'error', message: `says "${life[0]}" of a person; a person's health and family life are left out of a film` })
   const relative = RELATIVE.exec(text)
-  if (relative) out.push({ check: 'news.dates', severity: 'error', message: `says "${relative[0]}", which will be wrong when the film is watched later; give the date` })
+  if (relative && story && /^(?:this|last|next)\b/i.test(relative[0])) out.push({ check: 'news.dates', severity: 'warning', message: `says "${relative[0]}"; that is right inside an example, and wrong when it means the month of watching` })
+  else if (relative) out.push({ check: 'news.dates', severity: 'error', message: `says "${relative[0]}", which will be wrong when the film is watched later; give the date` })
   const opinion = ours ? null : OPINION.exec(text.replace(QUOTED, ' '))
-  if (opinion) out.push({ check: 'news.reading', severity: 'error', message: `holds an opinion ("${opinion[0]}"); an opinion stands only in a scene of our reading` })
+  if (opinion && /\bnews$/i.test(opinion[0])) out.push({ check: 'news.reading', severity: 'warning', message: `says "${opinion[0]}"; check that it tells what happened and is no judgement of ours` })
+  else if (opinion) out.push({ check: 'news.reading', severity: 'error', message: `holds an opinion ("${opinion[0]}"); an opinion stands only in a scene of our reading` })
   return out
 }
 /** Whether a text holds these words inside double quotation marks, in whole words. */
 export function quotes(text: string, words: string): boolean {
   const wanted = ` ${designKey(words)} `
   return wanted.trim() !== '' && Array.from(text.matchAll(QUOTED)).some(q => ` ${designKey(q[1].replace(CITE, ' '))} `.indexOf(wanted) >= 0)
+}
+/** The quotations of a text, without their marks. */
+export const quotationsOf = (text: string): string[] => Array.from(text.matchAll(QUOTED), m => m[1].replace(CITE, ' ').trim())
+/** The words of a longer quotation that stand before the part that is shown, when they may turn it round ("we do not believe that | …"); null otherwise. */
+export function cutQuotation(text: string, words: string): string | null {
+  const wanted = designKey(words)
+  for (const q of quotationsOf(text)) {
+    const whole = ` ${designKey(q)} `, at = whole.indexOf(` ${wanted} `)
+    if (at > 0) { const before = whole.slice(0, at).trim().split(' ').slice(-8).join(' '); if (TURNED.test(before)) return before }
+  }
+  return null
 }
 /** The sentence that holds a quotation: a full stop inside the quotation ends nothing. */
 function sentenceRound(text: string, at: number, length: number): string {
@@ -174,7 +213,7 @@ function sentenceRound(text: string, at: number, length: number): string {
   const end = /[.!?](?:\s*\[s[0-9]+\])*(?=\s|$)/.exec(after)
   return text.slice(start, at + length + (end ? end.index + end[0].length : after.length))
 }
-function citedIn(text: string): string[] {
+export function citedIn(text: string): string[] {
   return Array.from(new Set(Array.from(text.matchAll(CITE), m => m[1])))
 }
 /** "2027-03-03" as a person writes it: "3 March 2027". */

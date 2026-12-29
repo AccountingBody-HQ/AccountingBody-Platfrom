@@ -1,5 +1,5 @@
-// The owner's rule of 28 December 2026: no TEXT the platform publishes says of itself that AI made it or helped with it (a video's
-// own line that its VOICE is synthetic stays: D419). A text about AI in the world — a client's tool, an invoice to be tested, a
+// The owner's rule of 28 December 2026: no TEXT the platform publishes says of itself that AI made it or helped with it (and
+// since 29 December nothing is said of a film's voice either: D1235). A text about AI in the world — a client's tool, an invoice to be tested, a
 // chapter on audit software — is no such text. One rule for the engine's gate, the scholarship drafts, the social posts and the test
 // over the source files. It knows forms of words, not meaning: the prompt's line below comes first. Pure: safe in the browser.
 const AI = '(?:AI|A\\.I\\.|artificial intelligence|(?:large )?language model|ChatGPT|GPT(?:-?[0-9][0-9.a-z]*)?|Claude|Gemini|Copilot|OpenAI|Llama|Mistral|DeepSeek|Grok|Perplexity)'
