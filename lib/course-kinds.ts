@@ -51,20 +51,20 @@ export const COURSE_SYSTEM_REFUSED = 'CS003'
 export const COURSE_STANDS_STILL = 'CS004'
 
 export const COURSE_SYSTEM_MESSAGES = {
-  plannedCourse: 'This course is planned in the course system and cannot be changed here. Nothing was changed.',
-  courseHasDesign: 'This course has a course design in the course system, so it cannot be deleted here. Nothing was deleted.',
+  plannedCourse: 'This course is planned in the Course Planner and cannot be changed here. Nothing was changed.',
+  courseHasDesign: 'This course has a design in the Course Planner, so it cannot be deleted here. Nothing was deleted.',
   articleInUse:
-    'This article has a source or a media item in the course system, so it cannot be deleted here. Nothing was deleted.',
+    'A source, a video or a sound record belongs to this article, so it cannot be deleted here. Nothing was deleted.',
   // The gate release (lib/course-guards.ts): what the older tools never do.
-  lessonItem: 'This is a lesson of a course planned in the course system and cannot be changed here. Nothing was changed.',
-  lessonItemDelete: 'This is a lesson of a course planned in the course system and cannot be deleted here. Nothing was deleted.',
+  lessonItem: 'This is a lesson of a course planned in the Course Planner and cannot be changed here. Nothing was changed.',
+  lessonItemDelete: 'This is a lesson of a course planned in the Course Planner and cannot be deleted here. Nothing was deleted.',
   articleInPlannedCourse:
-    'This article is used by a lesson of a course planned in the course system, so it cannot be deleted here. Nothing was deleted.',
-  lessonStatusByHand: 'A lesson status is set by the course system only. Nothing was changed.',
+    'This article is used by a lesson of a course planned in the Course Planner, so it cannot be deleted here. Nothing was deleted.',
+  lessonStatusByHand: 'A lesson status is set by the Course Planner only. Nothing was changed.',
   lessonItemLink: 'A lesson of a planned course cannot be added to another course here. Nothing was changed.',
-  courseCheckFailed: 'Could not check the course system. Nothing was changed.',
+  courseCheckFailed: 'Could not check whether a planned course uses this. Nothing was changed.',
   // The planner release (migrations/0062).
-  plannedCourseDelete: 'This course is planned in the course system and cannot be deleted here. Nothing was deleted.',
-  lessonStatusPublish: 'A lesson status is set by the course system only. Nothing was published.',
-  keptByCourseSystem: 'The course system keeps this record, so it cannot be changed here. Nothing was changed.',
+  plannedCourseDelete: 'This course is planned in the Course Planner and cannot be deleted here. Nothing was deleted.',
+  lessonStatusPublish: 'A lesson status is set by the Course Planner only. Nothing was published.',
+  keptByCourseSystem: 'The Course Planner keeps this record, so it cannot be changed here. Nothing was changed.',
 } as const

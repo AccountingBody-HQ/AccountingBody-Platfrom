@@ -467,7 +467,7 @@ type ListCheckCase = {
   rows: Rows
   table: string
   owned: Row[]
-  forbidden: { error: string }
+  refused: { error: string }
 }
 
 describe.each<NextPositionCase>([
@@ -621,9 +621,10 @@ describe.each<CourseCheckCase>([
     name: 'article reorder',
     body: { action: 'reorder_articles', lessonId: LESSON, orderedIds: [ARTICLE] },
     table: 'course_lessons',
-    rows: { course_lessons: [lessonRow] },
+    rows: { course_lessons: [lessonRow], course_lesson_articles: [savedLink] },
     notFound: { error: 'Lesson not found' },
-    writes: ['PATCH course_lesson_articles'],
+    // CS3: an order names exactly the notes that are there.
+    writes: ['GET course_lesson_articles', 'PATCH course_lesson_articles'],
   },
 ])('$name', ({ body, table, rows, notFound, writes }) => {
   it('goes ahead when the item belongs to the course, as before', async () => {
@@ -654,6 +655,9 @@ describe.each<CourseCheckCase>([
   })
 })
 
+// CS3: an order that does not name exactly the rows that are there comes from an old page, and is refused whole.
+const ORDER_IS_OLD = { error: 'The course has changed since this page read it, so the new order was not saved.' }
+
 describe.each<ListCheckCase>([
   {
     name: 'chapter reorder',
@@ -662,7 +666,7 @@ describe.each<ListCheckCase>([
     rows: {},
     table: 'course_chapters',
     owned: [{ id: CHAPTER }, { id: OTHER_CHAPTER }],
-    forbidden: { error: 'One or more chapters do not belong to this course' },
+    refused: ORDER_IS_OLD,
   },
   {
     name: 'lesson reorder',
@@ -671,9 +675,9 @@ describe.each<ListCheckCase>([
     rows: { course_chapters: [chapterRow] },
     table: 'course_lessons',
     owned: [{ id: LESSON }, { id: OTHER_LESSON }],
-    forbidden: { error: 'One or more lessons do not belong to this chapter' },
+    refused: ORDER_IS_OLD,
   },
-])('$name list check', ({ body, before, rows, table, owned, forbidden }) => {
+])('$name list check', ({ body, before, rows, table, owned, refused }) => {
   it('saves the new order when every item belongs, as before', async () => {
     network.rows = { ...rows, [table]: owned }
     const result = await answer(courseAction(body))
@@ -691,11 +695,11 @@ describe.each<ListCheckCase>([
   it.each([
     ['one item belongs elsewhere', 1],
     ['no item belongs', 0],
-  ])('keeps the forbidden answer when %s', async (_name, kept) => {
+  ])('refuses the order when %s', async (_name, kept) => {
     network.rows = { ...rows, [table]: owned.slice(0, kept) }
     expect(await answer(courseAction(body))).toEqual({
-      status: 403,
-      body: forbidden,
+      status: 409,
+      body: refused,
       requests: [...before, `GET ${table}`],
       elapsed: 0,
     })

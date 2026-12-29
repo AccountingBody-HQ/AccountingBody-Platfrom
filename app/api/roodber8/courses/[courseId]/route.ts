@@ -10,7 +10,7 @@ import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isPlannedCourse } from '@/lib/course-kinds'
 import { clearCourseSystemRows, lessonItemsAmong } from '@/lib/course-guards'
-import { NOTES_AT_ONCE, UUID_RE, addNotes, courseFields, type AddPlace } from '@/lib/course-build'
+import { NOTES_AT_ONCE, UUID_RE, addNotes, courseFields, isWholeOrder, leavesNoNote, rowTitle, type AddPlace } from '@/lib/course-build'
 import {
   DELETE_FAILED,
   dropBinCopy,
@@ -55,6 +55,19 @@ function nextPositionFailed() {
   return NextResponse.json({ error: 'Could not work out the next position. Nothing was added.' }, { status: 500 })
 }
 
+// An order from a page that does not know every row of today is refused whole: rows it lacks would share a place with others.
+function orderIsOld() {
+  return NextResponse.json({ error: 'The course has changed since this page read it, so the new order was not saved.' }, { status: 409 })
+}
+
+// Something another page has deleted in the meantime: never "saved".
+function notThere(what: 'chapter' | 'lesson') {
+  return NextResponse.json({ error: `This ${what} is no longer in the course. Nothing was saved.` }, { status: 404 })
+}
+
+// A published course is not emptied: its last note stays until it is a draft.
+const LAST_NOTE = 'This would take the last note out of a published course, and visitors would find it empty. Set the course to draft first. Nothing was changed.'
+
 // ── Row types ────────────────────────────────────────────────────────────────
 
 interface CourseRow {
@@ -96,6 +109,7 @@ interface ArticleRow {
   slug:      string
   excerpt:   string | null
   read_time: number | null
+  status:    string | null
 }
 
 // ── GET /api/roodber8/courses/[courseId]
@@ -130,7 +144,8 @@ export async function GET(
       .from('course_chapters')
       .select('id, chapter_title, chapter_order')
       .eq('course_id', courseId)
-      .order('chapter_order', { ascending: true }),
+      .order('chapter_order', { ascending: true })
+      .order('id', { ascending: true }),
     'course editor: chapters',
   )
   if (!chaptersRead.ok) return readFailed()
@@ -142,7 +157,8 @@ export async function GET(
       .from('course_lessons')
       .select('id, title, slug, lesson_order, chapter_id')
       .eq('course_id', courseId)
-      .order('lesson_order', { ascending: true }),
+      .order('lesson_order', { ascending: true })
+      .order('id', { ascending: true }),
     'course editor: lessons',
   )
   if (!lessonsRead.ok) return readFailed()
@@ -157,7 +173,8 @@ export async function GET(
         .from('course_lesson_articles')
         .select('lesson_id, article_order, article_id')
         .in('lesson_id', lessonIds)
-        .order('article_order', { ascending: true }),
+        .order('article_order', { ascending: true })
+        .order('article_id', { ascending: true }),
       'course editor: notes of lessons',
     )
     if (!linksRead.ok) return readFailed()
@@ -169,7 +186,7 @@ export async function GET(
   let articlesById = new Map<string, ArticleRow>()
   if (articleIds.length > 0) {
     const articlesRead = checkRead(
-      await supabase.from('articles').select('id, title, slug, excerpt, read_time').in('id', articleIds),
+      await supabase.from('articles').select('id, title, slug, excerpt, read_time, status').in('id', articleIds),
       'course editor: notes',
     )
     if (!articlesRead.ok) return readFailed()
@@ -194,6 +211,7 @@ export async function GET(
               slug:          article.slug,
               excerpt:       article.excerpt ?? undefined,
               read_time:     article.read_time ?? undefined,
+              published:     article.status === 'published',
               article_order: link.article_order,
             }
           })
@@ -266,13 +284,15 @@ export async function PATCH(
   if (!kindRead.data) return NextResponse.json({ error: 'This course no longer exists.' }, { status: 404 })
   if (isPlannedCourse(kindRead.data))
     return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.plannedCourse }, { status: 409 })
+  const published = kindRead.data.status === 'published'
 
   // ── update_metadata ──────────────────────────────────────────────────────
   if (action === 'update_metadata') {
     const checked = courseFields(body)
     if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 })
 
-    // A course without a lesson that holds a note is never shown to visitors.
+    // A course is published only when a lesson of it holds a note, and its last note is not taken out while it is published
+    // (LAST_NOTE, below). Both look once: two people in the same second can still pass each other.
     if (checked.fields.status === 'published') {
       const lessonsRead = checkRead(await supabase.from('course_lessons').select('id').eq('course_id', courseId), 'course lessons before publishing')
       if (!lessonsRead.ok) return courseCheckFailed()
@@ -328,17 +348,18 @@ export async function PATCH(
   // ── update_chapter ───────────────────────────────────────────────────────
   if (action === 'update_chapter') {
     const chapterId = body.chapterId as string
-    const chapterTitle = body.chapter_title as string
-    if (!chapterId || typeof chapterTitle !== 'string' || !chapterTitle.trim())
-      return NextResponse.json({ error: 'The chapter needs a title.' }, { status: 400 })
+    const title = rowTitle(body.chapter_title, 'chapter')
+    if (!chapterId || !title.ok) return NextResponse.json({ error: title.ok ? 'chapterId required' : title.error }, { status: 400 })
 
-    const { error } = await supabase
+    const { data: changed, error } = await supabase
       .from('course_chapters')
-      .update({ chapter_title: chapterTitle })
+      .update({ chapter_title: title.title })
       .eq('id', chapterId)
       .eq('course_id', courseId)
+      .select('id')
 
     if (error) return writeFailed('update_chapter', error)
+    if (!changed || changed.length === 0) return notThere('chapter')
     refreshCourseCaches()
     return NextResponse.json({ success: true })
   }
@@ -390,6 +411,12 @@ export async function PATCH(
 
     if (!chapter) return NextResponse.json({ error: 'Chapter not found' }, { status: 404 })
 
+    if (published) {
+      const last = await leavesNoNote(supabase, courseId, { chapterId })
+      if (last === null) return courseCheckFailed()
+      if (last) return NextResponse.json({ error: LAST_NOTE }, { status: 409 })
+    }
+
     // A copy of the chapter, its lessons and their links goes to the recycle bin first.
     const kept = await keepCopyBeforeDelete(supabase, await snapshotChapter(supabase, chapterId), {
       kind: 'course_chapter',
@@ -420,15 +447,11 @@ export async function PATCH(
       await supabase
         .from('course_chapters')
         .select('id')
-        .eq('course_id', courseId)
-        .in('id', orderedIds),
+        .eq('course_id', courseId),
       'course chapters check',
     )
     if (!ownedRead.ok) return courseCheckFailed()
-    const owned = ownedRead.data
-
-    if (!owned || owned.length !== orderedIds.length)
-      return NextResponse.json({ error: 'One or more chapters do not belong to this course' }, { status: 403 })
+    if (!isWholeOrder(orderedIds, ((ownedRead.data ?? []) as { id: string }[]).map((r) => r.id))) return orderIsOld()
 
     for (let i = 0; i < orderedIds.length; i++) {
       const { error } = await supabase
@@ -445,17 +468,18 @@ export async function PATCH(
   // ── update_lesson ────────────────────────────────────────────────────────
   if (action === 'update_lesson') {
     const lessonId = body.lessonId as string
-    const title = body.title as string
-    if (!lessonId || typeof title !== 'string' || !title.trim())
-      return NextResponse.json({ error: 'The lesson needs a title.' }, { status: 400 })
+    const title = rowTitle(body.title, 'lesson')
+    if (!lessonId || !title.ok) return NextResponse.json({ error: title.ok ? 'lessonId required' : title.error }, { status: 400 })
 
-    const { error } = await supabase
+    const { data: changed, error } = await supabase
       .from('course_lessons')
-      .update({ title })
+      .update({ title: title.title })
       .eq('id', lessonId)
       .eq('course_id', courseId)
+      .select('id')
 
     if (error) return writeFailed('update_lesson', error)
+    if (!changed || changed.length === 0) return notThere('lesson')
     refreshCourseCaches()
     return NextResponse.json({ success: true })
   }
@@ -463,7 +487,9 @@ export async function PATCH(
   // ── add_lesson ───────────────────────────────────────────────────────────
   if (action === 'add_lesson') {
     const chapterId = body.chapterId as string
-    const title = (body.title as string | undefined) ?? 'New Lesson'
+    const named = rowTitle(body.title, 'lesson')
+    if (!named.ok) return NextResponse.json({ error: named.error }, { status: 400 })
+    const title = named.title
     if (!chapterId) return NextResponse.json({ error: 'chapterId required' }, { status: 400 })
 
     const chapterRead = checkRead(
@@ -533,6 +559,12 @@ export async function PATCH(
 
     if (!lesson) return NextResponse.json({ error: 'Lesson not found' }, { status: 404 })
 
+    if (published) {
+      const last = await leavesNoNote(supabase, courseId, { lessonId })
+      if (last === null) return courseCheckFailed()
+      if (last) return NextResponse.json({ error: LAST_NOTE }, { status: 409 })
+    }
+
     // A copy of the lesson and its links goes to the recycle bin first.
     const kept = await keepCopyBeforeDelete(supabase, await snapshotLesson(supabase, lessonId), {
       kind: 'course_lesson',
@@ -579,15 +611,11 @@ export async function PATCH(
       await supabase
         .from('course_lessons')
         .select('id')
-        .eq('chapter_id', chapterId)
-        .in('id', orderedIds),
+        .eq('chapter_id', chapterId),
       'chapter lessons check',
     )
     if (!ownedRead.ok) return courseCheckFailed()
-    const owned = ownedRead.data
-
-    if (!owned || owned.length !== orderedIds.length)
-      return NextResponse.json({ error: 'One or more lessons do not belong to this chapter' }, { status: 403 })
+    if (!isWholeOrder(orderedIds, ((ownedRead.data ?? []) as { id: string }[]).map((r) => r.id))) return orderIsOld()
 
     for (let i = 0; i < orderedIds.length; i++) {
       const { error } = await supabase
@@ -672,6 +700,12 @@ export async function PATCH(
 
     if (!lesson) return NextResponse.json({ error: 'Lesson not found' }, { status: 404 })
 
+    if (published) {
+      const last = await leavesNoNote(supabase, courseId, { lessonId, articleId })
+      if (last === null) return courseCheckFailed()
+      if (last) return NextResponse.json({ error: LAST_NOTE }, { status: 409 })
+    }
+
     // A copy of the link goes to the recycle bin first.
     const kept = await keepCopyBeforeDelete(
       supabase,
@@ -716,6 +750,10 @@ export async function PATCH(
     const lesson = lessonRead.data
 
     if (!lesson) return NextResponse.json({ error: 'Lesson not found' }, { status: 404 })
+
+    const thereRead = checkRead(await supabase.from('course_lesson_articles').select('article_id').eq('lesson_id', lessonId), 'lesson notes check')
+    if (!thereRead.ok) return courseCheckFailed()
+    if (!isWholeOrder(orderedIds, ((thereRead.data ?? []) as { article_id: string }[]).map((r) => r.article_id))) return orderIsOld()
 
     for (let i = 0; i < orderedIds.length; i++) {
       const { error } = await supabase

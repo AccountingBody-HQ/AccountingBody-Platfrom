@@ -326,7 +326,7 @@ export const RESTORE_MESSAGES: Record<string, string> = {
   P0001: 'Cannot restore: this item has already been restored, or it holds something that cannot be restored here.',
   P0002: 'Cannot restore: this item is no longer in the recycle bin.',
   // migrations/0062: the restore function's own code for a copy that belongs to a planned course.
-  CS002: 'Cannot restore: this item belongs to a course planned in the course system, so it is never restored here. Trying again will not work.',
+  CS002: 'Cannot restore: this item belongs to a course planned in the Course Planner, so it is never restored here. Trying again will not work.',
 }
 export const RESTORE_FAILED = 'Restore failed. Nothing was changed.'
 

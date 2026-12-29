@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { BUTTON, C, FIELD, HEADING } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
 
-type Found = { id: string; title: string }
+type Found = { id: string; title: string; published?: boolean }
 export type Place = { into: 'chapters' } | { into: 'new-lesson'; chapterId: string; title: string } | { into: 'lesson'; lessonId: string }
 type Chapter = { id: string; title: string; lessons: { id: string; title: string }[] }
 
@@ -59,14 +59,15 @@ export default function AddNotes({ notesUrl, chapters, onAdd, onHeld }: { notesU
   return (
     <section className="rounded-2xl border p-6 space-y-3" style={C.card} aria-labelledby="add-notes">
       <h2 id="add-notes" className="text-lg font-bold text-white">Add notes to the course</h2>
-      <label htmlFor="notes-typed" className="block text-xs" style={C.muted}>Numbers, content ids or web addresses of study notes, with a comma or a new line between them. For one note you can also open a lesson below and search by its title.</label>
+      <label htmlFor="notes-typed" className="block text-xs" style={C.muted}>Name each note by its ID (AB-ART-…, as Articles shows it), by its web address, or by its number on the old site. Put a comma or a new line between them. For one note you can also open a lesson below and search by its title.</label>
       <textarea id="notes-typed" rows={3} className={FIELD} style={C.input} value={typed} disabled={busy !== null} placeholder="41267, AB-ART-00002, trial-balance"
         onChange={e => { setTyped(e.target.value); setFound([]); setMessage(null); onHeld(e.target.value.trim() !== '') }} />
       <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null || !typed.trim()} onClick={() => void find()}>{busy === 'finding' ? 'Looking…' : 'Find the notes'}</button>
       {found.length > 0 && (
         <div className="space-y-3">
           <p className={HEADING}>{many(found.length)} found</p>
-          <ol className="list-decimal pl-5 text-sm text-white space-y-1">{found.map(n => <li key={n.id} className="break-words">{n.title}</li>)}</ol>
+          <ol className="list-decimal pl-5 text-sm text-white space-y-1">{found.map(n => <li key={n.id} className="break-words">{n.title}{n.published === false && <span style={C.warningText}> (not published)</span>}</li>)}</ol>
+          {found.some(n => n.published === false) && <p className="text-xs" style={C.warningText}>A note that is not published is still shown to visitors inside a published course.</p>}
           <div>
             <label htmlFor="notes-where" className={`${HEADING} block mb-1`}>Where they go</label>
             <select id="notes-where" className={FIELD} style={C.input} value={where} disabled={busy !== null} onChange={e => setWhere(e.target.value)}>

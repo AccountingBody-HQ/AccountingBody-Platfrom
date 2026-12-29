@@ -52,7 +52,7 @@ const fake: typeof fetch = async (input, init) => {
     // The database gives no promise about the order of the rows it answers with.
     return (headers.get('prefer') ?? '').includes('return=representation') ? back([...list].reverse()) : new Response(null, { status: 201 })
   }
-  if (call.method === 'PATCH') { here.forEach((r) => Object.assign(r, call.body)); return new Response(null, { status: 204 }) }
+  if (call.method === 'PATCH') { here.forEach((r) => Object.assign(r, call.body)); return (headers.get('prefer') ?? '').includes('return=representation') ? back(here) : new Response(null, { status: 204 }) }
   const gone = new Set(here.map((r) => r.id))
   db[call.table] = rows.filter((r) => !gone.has(r.id))
   if (call.table === 'course_chapters') { const ls = db.course_lessons.filter((l) => gone.has(l.chapter_id)).map((l) => l.id); db.course_lessons = db.course_lessons.filter((l) => !ls.includes(l.id)); db.course_lesson_articles = db.course_lesson_articles.filter((k) => !ls.includes(k.lesson_id as string)) }
@@ -100,12 +100,17 @@ describe('the names typed for notes', () => {
   it('are parted by commas, spaces and lines; an address may be whole; none stands twice', () => {
     expect(noteNames(' 41267, AB-ART-00002\n trial-balance;41267 ')).toEqual(['41267', 'AB-ART-00002', 'trial-balance'])
     expect(noteNames('https://accountingbody.com/study/audit/accruals/ /articles/ledgers wp-77')).toEqual(['accruals', 'ledgers', '77'])
+    expect(noteNames('https://accountingbody.com/articles/ledgers?utm_source=x#part accruals#a /articles/41267/?p=1')).toEqual(['ledgers', 'accruals', '41267'])
     expect(noteNames(' , ')).toEqual([]); expect(noteNames(null)).toEqual([])
   })
   it('are found in the order typed, once each; what fits none is named', async () => {
     expect(await look('77, ab-art-00001, nothing, Trial-Balance, 41267')).toEqual({ status: 200, body: { missing: ['nothing'], found: [
-      { id: N3, title: 'Ledgers', slug: 'ledgers', excerpt: null, read_time: null }, { id: N1, title: 'Accruals', slug: 'accruals', excerpt: null, read_time: 5 }, { id: N2, title: 'Trial balance', slug: 'trial-balance', excerpt: null, read_time: 3 }] } })
+      { id: N3, title: 'Ledgers', slug: 'ledgers', excerpt: null, read_time: null, published: true }, { id: N1, title: 'Accruals', slug: 'accruals', excerpt: null, read_time: 5, published: true }, { id: N2, title: 'Trial balance', slug: 'trial-balance', excerpt: null, read_time: 3, published: true }] } })
     expect(calls.length).toBe(3)
+  })
+  it('a draft or an archived note is found, and said to be not published', async () => {
+    db.articles[0].status = 'draft'; db.articles[1].status = 'archived'
+    expect(((await look('41267, AB-ART-00002, 77')).body.found as Row[]).map((n) => n.published)).toEqual([false, false, true])
   })
   it('each way of naming a note finds it alone, in small or capital letters', async () => {
     for (const [typed, id] of [['ab-art-00002', N2], ['LEDGERS', N3], ['wp-41267', N1]]) expect([typed, ((await look(typed)).body.found as Row[]).map((n) => n.id)]).toEqual([typed, [id]])
@@ -202,6 +207,11 @@ describe('adding many notes at once', () => {
       expect([at, res.status, JSON.stringify(outline()) === before, String(res.body.error).endsWith('Nothing was changed.'), JSON.stringify(res.body).includes('detail')]).toEqual([at, 500, true, true, false])
     }
   })
+  it.each(PLACES)('%j: a write the database never answered is not said to be undone', async (place) => {
+    code = ''; let first = true
+    fail = (c) => c.method === 'POST' && first && !(first = false)
+    expect((await notes([N2], place)).body.error).toBe('The database did not answer, so the notes may or may not have been added. Look at the course before you add them again.')
+  })
   it('says honestly when what was made could not be taken away again', async () => {
     fail = (c) => c.method === 'DELETE' || (c.method === 'POST' && c.table === 'course_lesson_articles')
     for (const place of PLACES.slice(1)) expect((await notes([N2], place)).body.error).toContain('only partly added')
@@ -243,12 +253,74 @@ describe('the details of a course', () => {
     expect((await edit({ action: 'update_lesson', lessonId: L1, title: '' })).status).toBe(400)
     expect(writes()).toEqual([])
   })
+  it('a title is cleaned and has a longest length; a new lesson needs one, too', async () => {
+    expect((await edit({ action: 'update_chapter', chapterId: CH1, chapter_title: ' Start ' })).status).toBe(200)
+    expect((await edit({ action: 'update_lesson', lessonId: L1, title: ' Books ' })).status).toBe(200)
+    expect([db.course_chapters[0].chapter_title, db.course_lessons[0].title]).toEqual(['Start', 'Books'])
+    calls = []; const long = 'x'.repeat(301)
+    for (const body of [{ action: 'update_chapter', chapterId: CH1, chapter_title: long }, { action: 'update_lesson', lessonId: L1, title: long }, { action: 'add_lesson', chapterId: CH1, title: long }, { action: 'add_lesson', chapterId: CH1, title: ' ' }, { action: 'add_lesson', chapterId: CH1 }]) expect([body.action, (await edit(body)).status]).toEqual([body.action, 400])
+    expect(writes()).toEqual([])
+    expect((await edit({ action: 'update_lesson', lessonId: L1, title: 'x'.repeat(300) })).status).toBe(200)
+  })
+  it('a new title of what another page has deleted is never "saved"', async () => {
+    db.course_chapters = db.course_chapters.slice(1); db.course_lessons = db.course_lessons.slice(1)
+    expect(await edit({ action: 'update_chapter', chapterId: CH1, chapter_title: 'x' })).toEqual({ status: 404, body: { error: 'This chapter is no longer in the course. Nothing was saved.' } })
+    expect(await edit({ action: 'update_lesson', lessonId: L1, title: 'x' })).toEqual({ status: 404, body: { error: 'This lesson is no longer in the course. Nothing was saved.' } })
+    // Nor one of another course.
+    expect([(await edit({ action: 'update_chapter', chapterId: OTHER_CH, chapter_title: 'x' })).status, (await edit({ action: 'update_lesson', lessonId: OTHER_L, title: 'x' })).status]).toEqual([404, 404])
+  })
   it('no failed write of an edit shows the database\'s own words', async () => {
     fail = (c) => c.method !== 'GET'
-    for (const body of [{ action: 'update_metadata', title: 'x' }, { action: 'update_chapter', chapterId: CH1, chapter_title: 'x' }, { action: 'add_chapter' }, { action: 'reorder_chapters', orderedIds: [CH1] }, { action: 'update_lesson', lessonId: L1, title: 'x' }, { action: 'add_lesson', chapterId: CH1, title: 'x' }, { action: 'reorder_lessons', chapterId: CH1, orderedIds: [L1] }, { action: 'add_article', lessonId: L1, articleId: N2 }, { action: 'reorder_articles', lessonId: L1, orderedIds: [N1] }]) {
+    for (const body of [{ action: 'update_metadata', title: 'x' }, { action: 'update_chapter', chapterId: CH1, chapter_title: 'x' }, { action: 'add_chapter' }, { action: 'reorder_chapters', orderedIds: [CH2, CH1] }, { action: 'update_lesson', lessonId: L1, title: 'x' }, { action: 'add_lesson', chapterId: CH1, title: 'x' }, { action: 'reorder_lessons', chapterId: CH1, orderedIds: [L1] }, { action: 'add_article', lessonId: L1, articleId: N2 }, { action: 'reorder_articles', lessonId: L1, orderedIds: [N1] }]) {
       expect([body.action, await edit(body)]).toEqual([body.action, { status: 500, body: { error: 'The change could not be saved. Please try again.' } }])
     }
   })
+})
+
+describe('a new order', () => {
+  const L2 = uuid(22)
+  const ways: [string, () => Row, string[]][] = [
+    ['chapters', () => ({ action: 'reorder_chapters' }), [CH2, CH1]],
+    ['lessons', () => ({ action: 'reorder_lessons', chapterId: CH1 }), [L2, L1]],
+    ['notes', () => ({ action: 'reorder_articles', lessonId: L1 }), [N2, N1]],
+  ]
+  beforeEach(() => { db.course_lessons.push({ id: L2, course_id: COURSE, chapter_id: CH1, title: 'Second', slug: 's2', lesson_order: 4 }); db.course_lesson_articles.push({ id: uuid(42), lesson_id: L1, article_id: N2, article_order: 6 }) })
+  it.each(ways)('of %s is saved when it names each of them once', async (what, body, order) => {
+    expect((await edit({ ...body(), orderedIds: order })).status).toBe(200)
+    const [table, by] = what === 'chapters' ? ['course_chapters', 'chapter_order'] : what === 'lessons' ? ['course_lessons', 'lesson_order'] : ['course_lesson_articles', 'article_order']
+    expect(order.map((id) => db[table].find((r) => r[what === 'notes' ? 'article_id' : 'id'] === id)?.[by])).toEqual([1, 2])
+  })
+  it.each(ways)('of %s from an old page is refused whole: one lacking, one too many, one twice', async (_what, body, [a, b]) => {
+    for (const orderedIds of [[a], [a, b, uuid(99)], [a, a], [a, uuid(99)], []]) {
+      const res = await edit({ ...body(), orderedIds })
+      expect(res).toEqual({ status: 409, body: { error: 'The course has changed since this page read it, so the new order was not saved.' } })
+    }
+    expect(writes()).toEqual([])
+    fail = (c) => c.method === 'GET' && c.table !== 'courses' && c.table !== 'course_lessons' && c.table !== 'course_chapters' || (c.method === 'GET' && !c.params.get('id') && c.table !== 'courses')
+    expect((await edit({ ...body(), orderedIds: [a, b] })).status).toBe(500); expect(writes()).toEqual([])
+  })
+})
+
+describe('the last note of a published course', () => {
+  const ways = [{ action: 'remove_article', lessonId: L1, articleId: N1 }, { action: 'delete_lesson', lessonId: L1 }, { action: 'delete_chapter', chapterId: CH1 }]
+  it.each(ways)('$action: is not taken out while visitors can read the course', async (body) => {
+    db.courses[0].status = 'published'
+    const res = await edit(body)
+    expect([res.status, String(res.body.error)]).toEqual([409, expect.stringContaining('Set the course to draft first. Nothing was changed.')]); expect(writes()).toEqual([])
+    // It cannot be told: nothing is changed either.
+    for (const table of ['course_lessons', 'course_lesson_articles']) { fail = (c) => c.table === table && c.method === 'GET'; expect(await edit(body)).toEqual({ status: 500, body: { error: 'Could not check this course. Nothing was changed.' } }) }
+    expect(writes()).toEqual([]); fail = () => false
+    // With another note elsewhere, or as a draft, it goes.
+    db.course_lessons.push({ id: uuid(22), course_id: COURSE, chapter_id: CH2, title: 'Second', slug: 's2', lesson_order: 1 }); db.course_lesson_articles.push({ id: uuid(42), lesson_id: uuid(22), article_id: N2, article_order: 1 })
+    expect((await edit(body)).status).toBe(200)
+  })
+  it('a second note in the same lesson stays; what holds no note can go', async () => {
+    db.courses[0].status = 'published'; db.course_lesson_articles.push({ id: uuid(42), lesson_id: L1, article_id: N2, article_order: 6 })
+    expect((await edit({ action: 'remove_article', lessonId: L1, articleId: N2 })).status).toBe(200)
+    expect((await edit({ action: 'delete_chapter', chapterId: CH2 })).status).toBe(200)
+    db.course_lesson_articles = []; expect((await edit({ action: 'delete_lesson', lessonId: L1 })).status).toBe(200)
+  })
+  it('of a draft goes without a question', async () => { expect((await edit(ways[1])).status).toBe(200) })
 })
 
 describe('reading a course for the editor', () => {
@@ -256,6 +328,7 @@ describe('reading a course for the editor', () => {
     const { body } = await read()
     expect((body.course as Row).planned).toBe(false)
     expect((body.chapters as { lessons: { articles: Row[] }[] }[])[0].lessons[0].articles[0]).toMatchObject({ id: N1, title: 'Accruals' })
+    db.articles[0].status = 'draft'; expect(((await read()).body.chapters as { lessons: { articles: Row[] }[] }[])[0].lessons[0].articles[0].published).toBe(false)
     db.courses[0].kind = 'planned'
     expect(((await read()).body.course as Row).planned).toBe(true)
   })
@@ -284,6 +357,11 @@ describe('where the notes go, as chosen on the screen', () => {
     expect(placeOf(`new:${CH1}`, chapters, 'T')).toEqual({ into: 'new-lesson', chapterId: CH1, title: 'T' })
     expect(placeOf(`lesson:${L1}`, chapters, 'T')).toEqual({ into: 'lesson', lessonId: L1 })
     for (const gone of [`lesson:${CH1}`, `new:${L1}`, `new:${CH2}`]) expect(placeOf(gone, chapters, 'T')).toEqual({ into: 'chapters' })
+  })
+  it('the editor sends one change after the other, reads the course again after every answer to "Add notes", and keeps a typed title', () => {
+    const editor = readFileSync(join(process.cwd(), 'app', ADMIN, 'courses', '[courseId]', 'page.tsx'), 'utf8')
+    for (const part of ['const sent = line.current.then(async () => {', 'line.current = sent.catch(() => {})', ".catch(() => { throw new NoAnswer(NO_ANSWER) })", 'if (!res.ok) throw refusalOf(res)', 'setChapters(shown => quiet ? keepTyped(shown, read, before, back) : read)', 'await fetchCourse(true, e instanceof NoAnswer ? undefined : title)', 'await changeFailed(e, chapterId)', 'await changeFailed(e, lessonId)', 'if (e instanceof NoAnswer) await fetchCourse(true)', 'typedTitles(chapters, savedTitles).size > 0', 'titleSaved(data.chapter.id, data.chapter.chapter_title)', 'titleSaved(data.lesson.id, data.lesson.title)']) expect([part, editor.includes(part)]).toEqual([part, true])
+    expect(editor).toMatch(/await fetchCourse\(true\)\n\s+return e instanceof NoAnswer \? NOTES_NO_ANSWER/)
   })
   it('the editor asks before a status changes, sends a planned course to the planner and keeps no browser dialog', () => {
     const editor = readFileSync(join(process.cwd(), 'app', ADMIN, 'courses', '[courseId]', 'page.tsx'), 'utf8')

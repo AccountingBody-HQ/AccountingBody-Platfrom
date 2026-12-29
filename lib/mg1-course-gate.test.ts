@@ -250,7 +250,7 @@ describe('article publish: a lesson item is never made by hand', () => {
       { params: {} },
     )
     expect(await answer(res)).toEqual({ status: 400, body: { error: COURSE_SYSTEM_MESSAGES.lessonStatusPublish } })
-    expect(COURSE_SYSTEM_MESSAGES.lessonStatusPublish).toBe('A lesson status is set by the course system only. Nothing was published.')
+    expect(COURSE_SYSTEM_MESSAGES.lessonStatusPublish).toBe('A lesson status is set by the Course Planner only. Nothing was published.')
     expect(lines()).toEqual([])
   })
 })
@@ -473,7 +473,7 @@ describe('migration 0062 (the course planner)', () => {
 
   it('the three codes are the ones the site answers, each with its sentence', () => {
     expect([COURSE_SYSTEM_STOP, RESTORE_PLANNED, COURSE_SYSTEM_REFUSED]).toEqual(['CS001', 'CS002', 'CS003'])
-    expect(restoreMessage('CS002')).toBe('Cannot restore: this item belongs to a course planned in the course system, so it is never restored here. Trying again will not work.')
+    expect(restoreMessage('CS002')).toBe('Cannot restore: this item belongs to a course planned in the Course Planner, so it is never restored here. Trying again will not work.')
     expect(restoreMessage('P0001')).toBe('Cannot restore: this item has already been restored, or it holds something that cannot be restored here.')
     expect(partB.match(/USING ERRCODE = 'CS003'/g)?.length).toBeGreaterThanOrEqual(4)
   })

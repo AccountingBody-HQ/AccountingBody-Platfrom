@@ -1,5 +1,5 @@
 // Building a course from our notes (CS1): the names a person types for notes, the address of a new course, and adding many
-// notes at once. Used by the Courses screen's routes only; a planned course is never touched here (the routes refuse it).
+// notes at once; and what every change of a course's rows is held to (CS3). Used by the Courses screen's routes only; a planned course is never touched here (the routes refuse it).
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { checkRead } from '@/lib/db-check'
 import { NOT_A_LESSON_ITEM } from '@/lib/course-kinds'
@@ -11,12 +11,13 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 /** The most notes one press can find or add. */
 export const NOTES_AT_ONCE = 100
 
-export interface FoundNote { id: string; title: string; slug: string; excerpt: string | null; read_time: number | null }
-type Row = FoundNote & { content_id: string | null; wp_id: number | string | null }
+/** `published` is false for a draft or an archived note: a published course shows it to visitors all the same. */
+export interface FoundNote { id: string; title: string; slug: string; excerpt: string | null; read_time: number | null; published: boolean }
+type Row = Omit<FoundNote, 'published'> & { status: string | null; content_id: string | null; wp_id: number | string | null }
 
 /** What was typed, one name for each note: numbers, content ids (AB-ART-00001) or addresses, parted by commas, spaces or lines; none twice. */
 export function noteNames(typed: string | null | undefined): string[] {
-  const names = (typed ?? '').split(/[\s,;]+/).map((n) => n.trim().replace(/^https?:\/\/[^/]+/i, '').replace(/^\/?(articles|study\/[^/]+)\//i, '').replace(/^wp-(?=\d+$)/i, '').replace(/\/+$/, '')).filter(Boolean)
+  const names = (typed ?? '').split(/[\s,;]+/).map((n) => n.trim().replace(/^https?:\/\/[^/]+/i, '').replace(/^\/?(articles|study\/[^/]+)\//i, '').replace(/[?#].*$/, '').replace(/^wp-(?=\d+$)/i, '').replace(/\/+$/, '')).filter(Boolean)
   return Array.from(new Set(names))
 }
 
@@ -34,7 +35,7 @@ export async function findNotes(supabase: SupabaseClient, names: readonly string
   for (const kind of Object.keys(columns) as NoteKind[]) {
     const wanted = names.filter((n) => noteKind(n) === kind).map((n) => (kind === 'content id' ? n.toUpperCase() : kind === 'address' ? n.toLowerCase() : n))
     if (wanted.length === 0) continue
-    const read = checkRead(await supabase.from('articles').select('id, title, slug, excerpt, read_time, content_id, wp_id').or(NOT_A_LESSON_ITEM).in(columns[kind], wanted), 'course notes lookup')
+    const read = checkRead(await supabase.from('articles').select('id, title, slug, excerpt, read_time, status, content_id, wp_id').or(NOT_A_LESSON_ITEM).in(columns[kind], wanted), 'course notes lookup')
     if (!read.ok) return null
     rows.push(...((read.data ?? []) as Row[]))
   }
@@ -43,7 +44,7 @@ export async function findNotes(supabase: SupabaseClient, names: readonly string
     const kind = noteKind(name)
     const row = rows.find((r) => (kind === 'number' ? String(r.wp_id) === name : kind === 'content id' ? r.content_id === name.toUpperCase() : r.slug === name.toLowerCase()))
     if (!row) missing.push(name)
-    else if (!found.some((f) => f.id === row.id)) found.push({ id: row.id, title: row.title, slug: row.slug, excerpt: row.excerpt, read_time: row.read_time })
+    else if (!found.some((f) => f.id === row.id)) found.push({ id: row.id, title: row.title, slug: row.slug, excerpt: row.excerpt, read_time: row.read_time, published: row.status === 'published' })
   }
   return { found, missing }
 }
@@ -94,18 +95,48 @@ export function courseFields(body: Record<string, unknown>): { ok: true; fields:
   return Object.keys(fields).length === 0 ? no('There is nothing to change.') : { ok: true, fields }
 }
 
+/** The longest title of a chapter or a lesson. */
+export const ROW_TITLE_MOST = 300
+/** The title of a chapter or a lesson, cleaned; or what to say of one that cannot be kept. */
+export function rowTitle(typed: unknown, what: 'chapter' | 'lesson'): { ok: true; title: string } | { ok: false; error: string } {
+  const title = typeof typed === 'string' ? typed.trim() : ''
+  if (title === '') return { ok: false, error: `The ${what} needs a title.` }
+  return title.length > ROW_TITLE_MOST ? { ok: false, error: `The title of the ${what} is too long (at most ${ROW_TITLE_MOST} characters).` } : { ok: true, title }
+}
+
+/** Whether a new order names exactly the rows that are there, each once. */
+export const isWholeOrder = (order: readonly unknown[], there: readonly string[]): boolean =>
+  order.length === there.length && new Set(order).size === order.length && order.every((id) => there.includes(id as string))
+
+/** Whether taking a chapter, a lesson or one note of a lesson out leaves the course without any note, though it has one now. Null when a read failed. */
+export async function leavesNoNote(supabase: SupabaseClient, courseId: string, gone: { chapterId: string } | { lessonId: string; articleId?: string }): Promise<boolean | null> {
+  const read = checkRead(await supabase.from('course_lessons').select('id, chapter_id').eq('course_id', courseId), 'course lessons before a removal')
+  if (!read.ok) return null
+  const lessons = (read.data ?? []) as { id: string; chapter_id: string }[]
+  if (lessons.length === 0) return false
+  const linked = checkRead(await supabase.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessons.map((l) => l.id)), 'course notes before a removal')
+  if (!linked.ok) return null
+  const links = (linked.data ?? []) as { lesson_id: string; article_id: string }[]
+  const goes = (k: { lesson_id: string; article_id: string }) =>
+    'chapterId' in gone ? lessons.some((l) => l.id === k.lesson_id && l.chapter_id === gone.chapterId) : k.lesson_id === gone.lessonId && (gone.articleId === undefined || k.article_id === gone.articleId)
+  return links.length > 0 && links.every(goes)
+}
+
 export type AddPlace = { into: 'lesson'; lessonId: string } | { into: 'new-lesson'; chapterId: string; title: string } | { into: 'chapters' }
 export type AddAnswer = { ok: true; added: number } | { ok: false; error: string; status: number }
 
 const failed = (error: string, status = 500): AddAnswer => ({ ok: false, error, status })
 const NOT_READ = 'Could not check this course. Nothing was changed.'
 const NOT_ADDED = 'The notes could not be added. Nothing was changed.'
+const UNSURE = 'The database did not answer, so the notes may or may not have been added. Look at the course before you add them again.'
+/** A write without the database's own code was not answered: what it asked for may stand there. */
+const notAnswered = (error: { code?: unknown } | null): boolean => typeof error?.code !== 'string' || error.code === ''
 const HALF = 'The notes were only partly added. Open the course again and look at what stands there.'
 
 /**
  * Adds notes to a course in one go: to a lesson, as one new lesson, or as one chapter for each note. `articles` are read
  * by the caller (their titles name the new chapters and lessons). Every read comes before the first write; when a write
- * fails, what this call has made is taken away again.
+ * fails, what this call has made is taken away again, and a write that was not answered is said to be unsure.
  */
 export async function addNotes(supabase: SupabaseClient, courseId: string, articles: readonly { id: string; title: string }[], place: AddPlace): Promise<AddAnswer> {
   const last = async (table: 'course_chapters' | 'course_lessons' | 'course_lesson_articles', order: string, column: string, value: string): Promise<number | null> => {
@@ -127,7 +158,7 @@ export async function addNotes(supabase: SupabaseClient, courseId: string, artic
     const after = await last('course_lesson_articles', 'article_order', 'lesson_id', place.lessonId)
     if (after === null) return failed(NOT_READ)
     const { error } = await link(place.lessonId, fresh, after)
-    if (error) { console.error('course notes: link failed', errorCode(error)); return failed(NOT_ADDED) }
+    if (error) { console.error('course notes: link failed', errorCode(error)); return failed(notAnswered(error) ? UNSURE : NOT_ADDED) }
     return { ok: true, added: fresh.length }
   }
 
@@ -138,7 +169,7 @@ export async function addNotes(supabase: SupabaseClient, courseId: string, artic
     const after = await last('course_lessons', 'lesson_order', 'chapter_id', place.chapterId)
     if (after === null) return failed(NOT_READ)
     const { data, error } = await supabase.from('course_lessons').insert({ chapter_id: place.chapterId, course_id: courseId, title: place.title, slug: address(), lesson_order: after + 1 }).select('id').single()
-    if (error || !data) { console.error('course notes: lesson failed', errorCode(error)); return failed(NOT_ADDED) }
+    if (error || !data) { console.error('course notes: lesson failed', errorCode(error)); return failed(notAnswered(error) ? UNSURE : NOT_ADDED) }
     const linked = await link(data.id, articles)
     if (!linked.error) return { ok: true, added: articles.length }
     console.error('course notes: link failed', errorCode(linked.error))
@@ -149,9 +180,9 @@ export async function addNotes(supabase: SupabaseClient, courseId: string, artic
   const after = await last('course_chapters', 'chapter_order', 'course_id', courseId)
   if (after === null) return failed(NOT_READ)
   const made: string[] = []
-  const undo = async (error: unknown): Promise<AddAnswer> => {
+  const undo = async (error: { code?: unknown } | null): Promise<AddAnswer> => {
     console.error('course notes: chapters failed', errorCode(error))
-    if (made.length === 0) return failed(NOT_ADDED)
+    if (made.length === 0) return failed(notAnswered(error) ? UNSURE : NOT_ADDED)
     const undone = await supabase.from('course_chapters').delete().in('id', made) // its lessons and links go with it
     return failed(undone.error ? HALF : NOT_ADDED)
   }
