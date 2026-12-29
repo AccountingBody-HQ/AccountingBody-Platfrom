@@ -36,7 +36,7 @@ import {
   type SortBy,
   type SortChoice,
   type ListingsUrlState,
-  JOB_QUALIFICATIONS,
+  jobQualificationsOn,
 } from './urlState'
 import { Pagination, PrevNextPagination } from '@/components/Pagination'
 import { useSavedJobs } from '@/app/jobs/saved/useSavedJobs'
@@ -64,7 +64,6 @@ const TABLET_BREAKPOINT_PX = 768
 // plan exists AND the alerts backend is built.
 const JOB_ALERTS_ENABLED = false
 
-const QUALIFICATIONS = JOB_QUALIFICATIONS
 
 const SENIORITY_OPTIONS: { value: SeniorityLevel; label: string }[] = (
   Object.entries(SENIORITY_LABELS) as [SeniorityLevel, string][]
@@ -245,7 +244,7 @@ function FiltersPanel({ filters, onChange, onClear, countryOptions, isEthioTax }
       </FilterSection>
 
       <FilterSection title="Qualification">
-        {QUALIFICATIONS.map(q => (
+        {jobQualificationsOn(isEthioTax).map(q => (
           <CheckboxRow
             key={q}
             label={brandText(isEthioTax, q)}
@@ -299,6 +298,7 @@ function FiltersPanel({ filters, onChange, onClear, countryOptions, isEthioTax }
             className="w-full min-w-0 h-10 px-3 rounded-lg border border-slate-200 text-sm text-navy-950 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-navy-950"
           />
         </div>
+        <p className="text-xs text-slate-500 mt-2 leading-relaxed">Compared in each job&apos;s own currency. Jobs that state no salary are left out.</p>
       </FilterSection>
 
       <FilterSection title="Remote">
@@ -398,8 +398,8 @@ function ActiveFilterChips({ search, filters, sortBy, onRemoveSearch, onRemoveFi
     const label = POSTED_OPTIONS.find(o => o.value === filters.postedWithin)?.label ?? filters.postedWithin
     chips.push({ label, onRemove: () => onRemoveFilter({ ...filters, postedWithin: 'all' }) })
   }
-  if (filters.salaryMin.trim()) chips.push({ label: `Min £${filters.salaryMin}`, onRemove: () => onRemoveFilter({ ...filters, salaryMin: '' }) })
-  if (filters.salaryMax.trim()) chips.push({ label: `Max £${filters.salaryMax}`, onRemove: () => onRemoveFilter({ ...filters, salaryMax: '' }) })
+  if (filters.salaryMin.trim()) chips.push({ label: `Min salary ${filters.salaryMin}`, onRemove: () => onRemoveFilter({ ...filters, salaryMin: '' }) })
+  if (filters.salaryMax.trim()) chips.push({ label: `Max salary ${filters.salaryMax}`, onRemove: () => onRemoveFilter({ ...filters, salaryMax: '' }) })
   if (sortBy !== DEFAULT_SORT) {
     const label = SORT_OPTIONS.find(o => o.value === sortBy)?.label ?? sortBy
     chips.push({ label: `Sort: ${label}`, onRemove: onRemoveSort })

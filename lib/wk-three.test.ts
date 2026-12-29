@@ -17,19 +17,29 @@ import { getActiveDirectJobs, getCachedListingJobs, normaliseListingFilters } fr
 
 beforeEach(() => { calls.length = 0; process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://x.supabase.co'; process.env.SUPABASE_SECRET_KEY = 'k' })
 const ors = () => calls.filter(([n]) => n === 'or').map(([, text]) => String(text)).filter((t) => t.includes('ilike'))
-const ACCA = 'title.ilike.%acca%,description.ilike.%acca%,qualifications_required.cs.{"ACCA"}'
+const ACCA = 'and(title.ilike.%acca%,title.imatch."[[:<:]]acca[[:>:]]"),and(description.ilike.%acca%,description.imatch."[[:<:]]acca[[:>:]]"),qualifications_required.ov.{"ACCA"}'
 
 describe('the plain list and its count', () => {
   it('look at the title, the description and the ticked qualifications', async () => {
     await getCachedListingJobs({ platform: 'ab', qualifications: ['ACCA'], limit: 20, offset: 0 })
     await getActiveDirectJobs({ platform: 'ab', qualifications: ['acca'], countOnly: true })
-    expect(ors()).toEqual([ACCA, ACCA])
+    await getActiveDirectJobs({ platform: 'ab', qualifications: ['icaew'], countOnly: true })
+    // The import stores ACA for ICAEW.
+    expect(ors()).toEqual([ACCA, ACCA, ACCA.replaceAll('acca', 'icaew').replace('"ACCA"', '"ICAEW","ACA"')])
   })
   it('a word that could break out of the filter keeps only its letters', async () => {
     await getActiveDirectJobs({ platform: 'ab', qualifications: ['a"}),x.eq.1'], countOnly: true })
-    expect(ors()[0]).toContain('qualifications_required.cs.{"AXEQ1"}')
+    expect(ors()[0]).toContain('qualifications_required.ov.{"AXEQ1"}')
     calls.length = 0; await getActiveDirectJobs({ platform: 'ab', qualifications: ['"{}'], countOnly: true })
-    expect(ors()[0]).not.toContain('.cs.')
+    expect(ors()).toEqual([])
+  })
+})
+
+describe('posted within', () => {
+  it('compares the day the card shows, in the list and in its number', async () => {
+    await getCachedListingJobs({ platform: 'ab', postedWithin: 7, limit: 20, offset: 0 })
+    await getActiveDirectJobs({ platform: 'ab', postedWithin: 7, countOnly: true })
+    expect(calls.filter(([n]) => n === 'gte').map(([, c]) => c)).toEqual(['published_at', 'published_at'])
   })
 })
 

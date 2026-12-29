@@ -9,7 +9,7 @@ type ApplyMethod = 'platform' | 'external' | 'email'
 
 // EthioTax names ETICPA where Accounting Body names ICAEW, so its list leaves the ICAEW entry out (it would say ETICPA twice).
 const qualificationsFor = (isEthioTax: boolean) => QUALIFICATIONS.filter(q => !isEthioTax || q !== 'ICAEW')
-const QUALIFICATIONS = ['ACCA', 'CIMA', 'ICAEW', 'AAT', 'CPA', 'ETICPA', 'ATT', 'None required']
+const QUALIFICATIONS = ['ACCA', 'CIMA', 'ICAEW', 'AAT', 'CPA', 'CFA', 'ETICPA', 'ATT', 'None required']
 
 const EMPLOYMENT_TYPES: { value: string; label: string }[] = [
   { value: 'permanent', label: 'Permanent' },

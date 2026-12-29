@@ -1,6 +1,7 @@
 // Reads an employer's job listing from a public form body (W2-1, D306: free
 // employer posting). The same fields and rules as the Post a Job form; the
 // caller decides what happens next. Never throws.
+import { employerCountry, employerSalary } from '@/lib/employer-job-details'
 import type { ApplyMethod, EmploymentType, JobInsert, SeniorityLevel } from '@/lib/jobs'
 
 const REQUIRED_FIELDS = [
@@ -37,6 +38,10 @@ export function readEmployerJob(body: unknown, isEthioTax: boolean): EmployerJob
     return { ok: false, error: 'application_url or application_email is required for this application method' }
   }
 
+  // The form sends the salary and the place as words; the filters compare numbers and a country.
+  const salary = typeof body.salary_min === 'number' || typeof body.salary_max === 'number' ? null : employerSalary(text(body.salary_text))
+  const country = text(body.location_country) ?? employerCountry(text(body.location_text), body.location_remote === true) ?? undefined
+
   return {
     ok: true,
     job: {
@@ -49,15 +54,16 @@ export function readEmployerJob(body: unknown, isEthioTax: boolean): EmployerJob
       employer_company: String(body.employer_company).trim(),
       employer_phone: text(body.employer_phone),
       salary_text: text(body.salary_text),
-      salary_min: typeof body.salary_min === 'number' ? body.salary_min : undefined,
-      salary_max: typeof body.salary_max === 'number' ? body.salary_max : undefined,
+      salary_min: typeof body.salary_min === 'number' ? body.salary_min : salary?.salary_min,
+      salary_max: typeof body.salary_max === 'number' ? body.salary_max : salary?.salary_max,
+      salary_currency: salary?.salary_currency,
       employment_type: EMPLOYMENT_TYPES.find(t => t === body.employment_type),
       seniority_level: SENIORITY_LEVELS.find(t => t === body.seniority_level),
       category: text(body.category),
       qualifications_required: list(body.qualifications_required),
       skills_required: list(body.skills_required),
       location_city: text(body.location_city),
-      location_country: text(body.location_country),
+      location_country: country,
       location_remote: typeof body.location_remote === 'boolean' ? body.location_remote : undefined,
       apply_method: applyMethod,
       application_url: text(body.application_url),

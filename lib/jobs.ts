@@ -105,6 +105,7 @@ export interface JobInsert {
   salary_text?: string
   salary_min?: number
   salary_max?: number
+  salary_currency?: string
   employment_type?: EmploymentType
   seniority_level?: SeniorityLevel
   category?: string
@@ -274,21 +275,31 @@ interface GetActiveDirectJobsParams {
   hideCopies?: boolean
 }
 
-// PostgREST's `.or()` syntax uses commas to separate conditions and
-// parentheses for grouping — strip both out of each qualification before
-// interpolating it into the filter string, so a value containing them
-// can't break out of the intended `title/description ILIKE` conditions.
-// A job also counts when its employer ticked the qualification in the form
-// (qualifications_required, stored in capital letters): the ranked search does
-// the same inside the database (migrations/0073).
+// A job is found when its title or description holds the qualification as a
+// word of its own ("ACCA" is not in "baccalaureate"), or when it carries the
+// qualification as a label (qualifications_required, in capital letters: ticked
+// by the employer, or read by the import). The ranked search does the same
+// inside the database (migrations/0073 and 0074). The quick ILIKE stands before
+// the word test, so that the slower test reads only the texts that can match.
+//
+// Only letters, digits, spaces and hyphens of a qualification are kept: nothing
+// a visitor writes in the address can then end a condition of PostgREST's
+// `.or()` or mean something in the word test.
+export function plainQualifications(qualifications: readonly string[]): string[] {
+  return qualifications.map(q => q.replace(/[^A-Za-z0-9 -]/g, '').trim()).filter(Boolean)
+}
 function buildQualificationsOrFilter(qualifications: string[]): string | null {
-  const clauses = qualifications
-    .map(q => q.trim().replace(/[(),]/g, ''))
-    .filter(Boolean)
-    .flatMap(q => {
-      const ticked = q.toUpperCase().replace(/[^A-Z0-9 -]/g, '')
-      return [`title.ilike.%${q}%`, `description.ilike.%${q}%`, ...(ticked ? [`qualifications_required.cs.{"${ticked}"}`] : [])]
-    })
+  const clauses = plainQualifications(qualifications).flatMap(q => {
+    const word = `"[[:<:]]${q}[[:>:]]"`
+    const label = q.toUpperCase()
+    // The import stores the label ACA for "ICAEW" and "chartered accountant".
+    const labels = label === 'ICAEW' ? '"ICAEW","ACA"' : `"${label}"`
+    return [
+      `and(title.ilike.%${q}%,title.imatch.${word})`,
+      `and(description.ilike.%${q}%,description.imatch.${word})`,
+      `qualifications_required.ov.{${labels}}`,
+    ]
+  })
 
   return clauses.length > 0 ? clauses.join(',') : null
 }
@@ -361,7 +372,8 @@ export async function getActiveDirectJobs(params: GetActiveDirectJobsParams): Pr
       countQuery = countQuery.lte('salary_max', salaryMax)
     }
     if (postedWithin != null) {
-      countQuery = countQuery.gte('created_at', new Date(Date.now() - postedWithin * 24 * 60 * 60 * 1000).toISOString())
+      // The day the card shows, not the day the row was made.
+      countQuery = countQuery.gte('published_at', new Date(Date.now() - postedWithin * 24 * 60 * 60 * 1000).toISOString())
     }
     if (qualificationsOrFilter) {
       countQuery = countQuery.or(qualificationsOrFilter)
@@ -421,8 +433,9 @@ export async function getActiveDirectJobs(params: GetActiveDirectJobsParams): Pr
 // unstable_cache keys on JSON.stringify of the arguments, so the listings
 // cache is keyed on a normalised copy of the request: every value that
 // changes the result, and nothing that doesn't. Free text and qualifications
-// are lowercased because every place they reach the database is
-// case-insensitive (websearch_to_tsquery, ILIKE). location_country and
+// are lowercased because every place they reach the database takes capital
+// and small letters alike (websearch_to_tsquery, ILIKE, ~*, and the labels,
+// which are compared in capitals). location_country and
 // platform are NOT lowercased: both are exact, case-sensitive matches.
 // Array filters are de-duplicated and sorted (they're ANY()/IN filters, so
 // order never matters); empty strings, empty arrays, 'all' countries and
@@ -508,8 +521,9 @@ export function normaliseListingFilters(params: ListingQuery): ListingFilters {
 // filter; an employer there ticks and writes ETICPA. So there the one choice
 // looks for both words.
 function qualificationsOnSite(platform: string, qualifications?: string[]): string[] | undefined {
-  if (platform !== 'et' || !qualifications?.some(q => /^icaew$/i.test(q.trim()))) return qualifications
-  return [...qualifications, 'eticpa']
+  const plain = qualifications && plainQualifications(qualifications)
+  if (platform !== 'et' || !plain?.some(q => /^icaew$/i.test(q))) return plain
+  return [...plain, 'eticpa']
 }
 
 // Key and query for one page of rows: the filters plus sort, limit and
@@ -583,7 +597,7 @@ async function getDefaultOrderJobs(page: ListingPage): Promise<ListingJob[]> {
   if (page.salaryMin != null) query = query.gte('salary_min', page.salaryMin)
   if (page.salaryMax != null) query = query.lte('salary_max', page.salaryMax)
   if (page.postedWithin != null) {
-    query = query.gte('created_at', new Date(Date.now() - page.postedWithin * 24 * 60 * 60 * 1000).toISOString())
+    query = query.gte('published_at', new Date(Date.now() - page.postedWithin * 24 * 60 * 60 * 1000).toISOString())
   }
   if (qualificationsOrFilter) query = query.or(qualificationsOrFilter)
 
@@ -1450,6 +1464,8 @@ export async function createJob(data: JobInsert): Promise<Job> {
     salary_text: data.salary_text ?? null,
     salary_min: data.salary_min ?? null,
     salary_max: data.salary_max ?? null,
+    // Left out when unknown: the column has its own default.
+    ...(data.salary_currency ? { salary_currency: data.salary_currency } : {}),
     employment_type: data.employment_type ?? null,
     seniority_level: data.seniority_level ?? null,
     category: data.category ?? null,
