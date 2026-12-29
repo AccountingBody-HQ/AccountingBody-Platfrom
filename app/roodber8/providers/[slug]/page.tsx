@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { adminReads } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import { notFound } from 'next/navigation'
@@ -256,6 +258,7 @@ async function getProviderDetail(slug: string): Promise<{
   runs: ProviderRun[]
   errors: ProviderError[]
   activeJobCount: number
+  note: string | null
 } | null> {
   noStore()
   const provider = await getProvider(slug)
@@ -263,7 +266,8 @@ async function getProviderDetail(slug: string): Promise<{
 
   const supabase = getServerSupabase('admin')
 
-  const [runsResult, errorsResult, activeJobResult] = await Promise.all([
+  const reads = adminReads()
+  const [runsResult, errorsResult, activeJobResult] = await reads.all([
     supabase.from('provider_runs').select('*').eq('provider_slug', slug).order('started_at', { ascending: false }).limit(50),
     supabase.from('provider_errors').select('*').eq('provider_id', provider.id).order('created_at', { ascending: false }).limit(100),
     supabase.from('jobs').select('id', { count: 'exact', head: true }).eq('provider_id', provider.id).eq('status', 'active'),
@@ -274,6 +278,7 @@ async function getProviderDetail(slug: string): Promise<{
     runs: (runsResult.data ?? []) as ProviderRun[],
     errors: (errorsResult.data ?? []) as ProviderError[],
     activeJobCount: activeJobResult.count ?? 0,
+    note: reads.note(),
   }
 }
 
@@ -289,7 +294,7 @@ export default async function ProviderDetailPage({
   const detail = await getProviderDetail(slug)
   if (!detail) notFound()
 
-  const { provider, runs, errors, activeJobCount } = detail
+  const { provider, runs, errors, activeJobCount, note } = detail
 
   const avgInserted = runs.length === 0
     ? null
@@ -360,6 +365,8 @@ export default async function ProviderDetailPage({
           </Link>
         </div>
       </div>
+
+      <ListNote notes={[note]} />
 
       {/* Stat tiles */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">

@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { unstable_noStore as noStore } from 'next/cache'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { adminListNote, adminReads, readAdminList } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import {
@@ -39,7 +41,7 @@ interface QuestionSetRow {
 const ALPHABET = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i))
 const PAGE_SIZE = 50
 
-async function getQuestionSets(safeSearch: string, letter: string, page: number): Promise<{ sets: QuestionSetRow[]; filteredCount: number }> {
+async function getQuestionSets(safeSearch: string, letter: string, page: number): Promise<{ sets: QuestionSetRow[]; filteredCount: number; failed: boolean }> {
   noStore()
   const supabase = getServerSupabase('admin')
 
@@ -67,27 +69,26 @@ async function getQuestionSets(safeSearch: string, letter: string, page: number)
     countQuery = countQuery.ilike('title', `${letter}%`)
   }
 
-  const [{ data: setsData }, { count: filteredCount }] = await Promise.all([
+  const [{ data: setsData, error }, { count: filteredCount, error: countError }] = await Promise.all([
     query,
     countQuery,
   ])
   const sets = (setsData ?? []) as QuestionSetRow[]
+  const failed = Boolean(error || countError)
 
-  if (sets.length === 0) return { sets: [], filteredCount: filteredCount ?? 0 }
+  if (sets.length === 0) return { sets: [], filteredCount: filteredCount ?? 0, failed }
   const setIds = sets.map(s => s.id)
-  const { data: questionsData } = await supabase
-    .from('questions')
-    .select('id, set_id')
-    .in('set_id', setIds)
+  // Fifty sets can hold more questions than one request gives: read in pages, so the number beside a set is whole.
+  const questions = await readAdminList<{ set_id: string }>(() =>
+    supabase.from('questions').select('set_id', { count: 'exact' }).in('set_id', setIds).order('id'), 20000)
 
   const countsBySetId = new Map<string, number>()
-  for (const q of (questionsData ?? []) as { id: string; set_id: string }[]) {
-    countsBySetId.set(q.set_id, (countsBySetId.get(q.set_id) ?? 0) + 1)
-  }
+  for (const q of questions.rows) countsBySetId.set(q.set_id, (countsBySetId.get(q.set_id) ?? 0) + 1)
 
   return {
     sets: sets.map(s => ({ ...s, question_count: countsBySetId.get(s.id) ?? 0 })),
     filteredCount: filteredCount ?? 0,
+    failed: failed || questions.failed,
   }
 }
 
@@ -108,14 +109,15 @@ export default async function QuestionsLibraryPage({
   const page = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam
 
   const supabaseForCount = getServerSupabase('admin')
+  const reads = adminReads()
   const [
-    { sets: posts, filteredCount },
+    { sets: posts, filteredCount, failed },
     { count: totalSets },
     { count: mcqCount },
     { count: scenarioCount },
     { count: writingCount },
     { count: totalQsCount },
-  ] = await Promise.all([
+  ] = await reads.all([
     getQuestionSets(safeSearch, safeLetter, page),
     supabaseForCount.from('question_sets').select('*', { count: 'exact', head: true }).is('course_id', null),
     supabaseForCount.from('question_sets').select('*', { count: 'exact', head: true }).is('course_id', null)
@@ -190,6 +192,8 @@ export default async function QuestionsLibraryPage({
           </Link>
         </div>
       </div>
+
+      <ListNote notes={[failed ? adminListNote({ rows: [], total: 0, failed: true }, 'question sets') : null, reads.note()]} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">

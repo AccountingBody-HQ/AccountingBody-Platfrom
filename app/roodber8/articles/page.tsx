@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { adminListNote, adminReads, readAdminList } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import { NOT_A_LESSON_ITEM } from '@/lib/course-kinds'
 import { FileText, Layers, ExternalLink, FileJson, Search } from 'lucide-react'
@@ -40,21 +42,16 @@ const DIFF_STYLE: Record<string, { bg: string; color: string; border: string }> 
 
 const ALPHABET = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i))
 const PAGE_SIZE = 50
+const LIST_COLUMNS = 'id, title, slug, content_id, category, category_title, exam_body, status, show_on_sites, platform, published_at, created_at, author_name, read_time, difficulty'
 
 async function getArticles(
   safeSearch: string,
   letter: string,
   page: number,
   pqFilter: 'all' | 'with_pq' | 'without_pq',
-  linkedSlugs: string[]
+  linkedSlugs: ReadonlySet<string>
 ) {
   noStore()
-
-  // 'with_pq' with no linked articles at all can never match anything —
-  // short-circuit rather than issuing a query that would return everything.
-  if (pqFilter === 'with_pq' && linkedSlugs.length === 0) {
-    return { articles: [] as ArticleRow[], filteredCount: 0 }
-  }
 
   const supabase = getServerSupabase('admin')
 
@@ -63,7 +60,7 @@ async function getArticles(
 
   let listQuery = supabase
     .from('articles')
-    .select('id, title, slug, content_id, category, category_title, exam_body, status, show_on_sites, platform, published_at, created_at, author_name, read_time, difficulty')
+    .select(LIST_COLUMNS)
     // A lesson of a planned course is not a note: it is read and written in the Course Planner only.
     .or(NOT_A_LESSON_ITEM)
     .order('created_at', { ascending: false })
@@ -83,22 +80,32 @@ async function getArticles(
     countQuery = countQuery.ilike('title', `${letter}%`)
   }
 
-  if (pqFilter === 'with_pq') {
-    listQuery  = listQuery.in('slug', linkedSlugs)
-    countQuery = countQuery.in('slug', linkedSlugs)
-  } else if (pqFilter === 'without_pq' && linkedSlugs.length > 0) {
-    listQuery  = listQuery.notIn('slug', linkedSlugs)
-    countQuery = countQuery.notIn('slug', linkedSlugs)
+  if (pqFilter !== 'all') {
+    // The addresses with a practice set are too many to name in one request: the list of all addresses is read in
+    // pages, the filter is applied here, and only the rows of this page are read in full.
+    const all = await readAdminList<{ id: string; slug: string }>(() => {
+      let q = supabase.from('articles').select('id, slug', { count: 'exact' }).or(NOT_A_LESSON_ITEM).order('created_at', { ascending: false }).order('id')
+      if (safeSearch) q = q.ilike('title', `%${safeSearch}%`)
+      if (letter) q = q.ilike('title', `${letter}%`)
+      return q
+    }, 20000)
+    const fits = all.rows.filter(a => linkedSlugs.has(a.slug) === (pqFilter === 'with_pq'))
+    const ids = fits.slice(from, to + 1).map(a => a.id)
+    if (ids.length === 0) return { articles: [] as ArticleRow[], filteredCount: fits.length, failed: all.failed }
+    const { data, error } = await supabase.from('articles').select(LIST_COLUMNS).in('id', ids).or(NOT_A_LESSON_ITEM)
+    const byId = new Map(((data ?? []) as unknown as ArticleRow[]).map(a => [a.id, a]))
+    return { articles: ids.flatMap(id => byId.get(id) ?? []), filteredCount: fits.length, failed: all.failed || Boolean(error) }
   }
 
-  const [{ data: articles }, { count: filteredCount }] = await Promise.all([
+  const [{ data: articles, error }, { count: filteredCount, error: countError }] = await Promise.all([
     listQuery,
     countQuery,
   ])
 
   return {
-    articles: (articles ?? []) as ArticleRow[],
+    articles: (articles ?? []) as unknown as ArticleRow[],
     filteredCount: filteredCount ?? 0,
+    failed: Boolean(error || countError),
   }
 }
 
@@ -122,25 +129,20 @@ export default async function ArticlesLibraryPage({
 
   const supabase = getServerSupabase('admin')
 
-  const { data: linkedSlugsData } = await supabase
-    .from('question_sets')
-    .select('article_slug')
-    .not('article_slug', 'is', null)
-
-  const linkedArticleSlugs = new Set<string>(
-    (linkedSlugsData ?? []).map(r => r.article_slug as string)
-  )
-  const linkedSlugsArray = Array.from(linkedArticleSlugs)
+  const linked = await readAdminList<{ article_slug: string }>(() =>
+    supabase.from('question_sets').select('article_slug', { count: 'exact' }).not('article_slug', 'is', null).order('id'), 20000)
+  const linkedArticleSlugs = new Set(linked.rows.map(r => r.article_slug))
+  const reads = adminReads()
 
   const [
-    { articles, filteredCount },
+    { articles, filteredCount, failed },
     { count: total },
     { count: publishedCount },
     { count: draftCount },
     { count: abContainsCount },
     { count: bothSitesCount },
-  ] = await Promise.all([
-    getArticles(safeSearch, safeLetter, page, pqFilter, linkedSlugsArray),
+  ] = await reads.all([
+    getArticles(safeSearch, safeLetter, page, pqFilter, linkedArticleSlugs),
     supabase.from('articles').select('*', { count: 'exact', head: true }).or(NOT_A_LESSON_ITEM),
     supabase.from('articles').select('*', { count: 'exact', head: true })
       .eq('status', 'published'),
@@ -237,6 +239,8 @@ export default async function ArticlesLibraryPage({
           </Link>
         </div>
       </div>
+
+      <ListNote notes={[linked.failed || failed ? adminListNote({ rows: [], total: 0, failed: true }, 'articles') : null, reads.note()]} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 mb-6">

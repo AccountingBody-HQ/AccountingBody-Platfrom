@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { unstable_noStore as noStore } from 'next/cache'
 import { requireAdmin } from '@/lib/admin-auth'
 import { getAllProviders, getLatestRunPerProvider, type JobProvider, type ProviderRun } from '@/lib/providers'
+import { adminReads } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
 import { ADMIN_COLORS, HEALTH_COLORS, DATA_QUALITY_COLORS, RUN_STATUS_COLORS } from '@/lib/admin-theme'
 
 export const dynamic = 'force-dynamic'
@@ -86,18 +88,19 @@ function nextRunDisplay(p: JobProvider): { text: string; color: string } {
 
 async function getData() {
   noStore()
+  const reads = adminReads()
   const [providers, latestRuns] = await Promise.all([
-    getAllProviders(),
-    getLatestRunPerProvider(),
+    reads.one(getAllProviders(), []),
+    reads.one(getLatestRunPerProvider(), {}),
   ])
-  return { providers, latestRuns }
+  return { providers, latestRuns, note: reads.note() }
 }
 
 // ── Page ─────────────────────────────────────────────────────────────────
 
 export default async function ProvidersPage() {
   await requireAdmin()
-  const { providers, latestRuns } = await getData()
+  const { providers, latestRuns, note } = await getData()
 
   const totalProviders = providers.length
   const activeCount = providers.filter(p => p.status === 'active').length
@@ -144,6 +147,8 @@ export default async function ProvidersPage() {
           + Add Provider
         </Link>
       </div>
+
+      <ListNote notes={[note]} />
 
       {/* Aggregate stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

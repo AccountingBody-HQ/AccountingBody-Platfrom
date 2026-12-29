@@ -184,7 +184,8 @@ export async function getAllProviders(): Promise<JobProvider[]> {
     .from('job_providers')
     .select('*')
     .order('priority', { ascending: true })
-  if (error || !data) return []
+  // Thrown, never an empty list: the admin must not read a failure as "no providers".
+  if (error || !data) throw readProblem('getAllProviders: providers query failed', error)
   return data as JobProvider[]
 }
 

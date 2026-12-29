@@ -302,7 +302,7 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
           <div className="flex items-center gap-2 flex-wrap">
             <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => void save()}>{W.save}</button>
             {editing.id && STATUS_MOVES[editing.status].map(st => (
-              <button key={st} type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => void save(st)}>{W.moveTo}: {W.status[st]}</button>
+              <button key={st} type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => { if (window.confirm(W.moveAsk(W.status[st]))) void save(st) }}>{W.moveTo}: {W.status[st]}</button>
             ))}
             <span className="flex-1" />
             <span className="text-xs px-2 py-0.5" style={C.pill}>{W.status[editing.status]}</span>

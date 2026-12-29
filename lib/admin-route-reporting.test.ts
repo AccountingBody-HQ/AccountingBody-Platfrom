@@ -789,7 +789,8 @@ describe('admin route sources', () => {
     // D1c: 64 → 66 — the News desk's request catch and its cache refresh each report once with their own label.
     // C2: 66 → 68 — the road to the video maker (lib/content-studio/video-line.ts) brings two calls of this form.
     // WK2: 68 → 70 — the reading of a long admin list (lib/admin-list.ts): a throw and a failed answer.
-    expect(calls).toHaveLength(70)
+    // WK4: 70 → 72 — the small reads of a page (adminReads) and the providers route.
+    expect(calls).toHaveLength(72)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

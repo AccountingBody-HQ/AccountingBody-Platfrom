@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const reports = vi.hoisted(() => [] as unknown[][])
 vi.mock('@/lib/report-error', () => ({ reportServerError: (...a: unknown[]) => { reports.push(a) } }))
-import { ADMIN_LIST_LIMIT, adminListNote, readAdminList } from './admin-list'
+import { ADMIN_LIST_LIMIT, NUMBERS_NOT_READ, adminListNote, adminReads, readAdminList } from './admin-list'
 import { CONNECTION_LOST, adminCall } from './admin-fetch'
 
 const table = (n: number, most = 1000) => {
@@ -29,6 +29,23 @@ describe('readAdminList', () => {
     const t = table(7000); const r = await readAdminList<number>(t.query); expect(t.made()).toBe(5); expect([r.rows.length, r.total, r.failed]).toEqual([ADMIN_LIST_LIMIT, 7000, false])
     const s = await readAdminList<number>(table(7000).query, 1500); expect(s.rows).toHaveLength(1500)
   })
+  it('a row that comes or goes on the way: the list is read again, so none stands twice and none is missing', async () => {
+    for (const change of [1, -1]) {
+      let asked = 0
+      const list = () => Array.from({ length: asked > 1 ? 1500 + change : 1500 }, (_, i) => (asked > 1 && change === 1 ? i - 1 : asked > 1 ? i + 1 : i))
+      const r = await readAdminList<number>(() => ({ range: async (from: number, to: number) => { asked += 1; const all = list(); return { data: all.slice(from, to + 1), error: null, count: all.length } } }))
+      expect(new Set(r.rows).size).toBe(r.rows.length); expect([r.rows.length, r.total, r.failed]).toEqual([1500 + change, 1500 + change, false])
+    }
+  })
+  it('a list that never stands still is given after three readings, not for ever', async () => {
+    let asked = 0
+    const r = await readAdminList(() => ({ range: async (from: number) => { asked += 1; return { data: Array(from === 0 ? 1000 : 1).fill(1), error: null, count: 1500 + asked } } }), 1001)
+    expect(r.failed).toBe(false); expect(asked).toBeLessThanOrEqual(6)
+  })
+  it('a full page without a number is a failure, a short one is whole', async () => {
+    const give = (n: number) => () => ({ range: async () => ({ data: Array(n).fill(1), error: null, count: null }) })
+    expect((await readAdminList(give(1000))).failed).toBe(true); expect(await readAdminList(give(3))).toMatchObject({ total: 3, failed: false })
+  })
   it('ends when the service gives no more rows, whatever number it names', async () => {
     let asked = 0
     const r = await readAdminList(() => ({ range: async () => { if (++asked > 5) throw new Error('goes on for ever'); return { data: [], error: null, count: 9 } } }))
@@ -44,8 +61,7 @@ describe('readAdminList', () => {
     expect((await readAdminList(() => ({ range: async () => ({ data: null, error: null, count: null }) }))).failed).toBe(true)
   })
   it('a list that became shorter while it was read keeps what was read', async () => {
-    let n = 0
-    const r = await readAdminList(() => ({ range: async () => (n++ === 0 ? { data: Array(1000).fill(1), error: null, count: 1001 } : { data: null, error: { code: 'PGRST103' }, count: null }) }))
+    const r = await readAdminList(() => ({ range: async (from: number) => (from === 0 ? { data: Array(1000).fill(1), error: null, count: 1001 } : { data: null, error: { code: 'PGRST103' }, count: null }) }))
     expect([r.rows.length, r.total, r.failed]).toEqual([1000, 1000, false]); expect(reports).toEqual([])
   })
 })
@@ -56,6 +72,19 @@ describe('adminListNote', () => {
     expect(adminListNote({ rows: [], total: 0, failed: false }, 'briefs')).toBeNull()
     expect(adminListNote({ rows: Array(5000), total: 7000, failed: false }, 'briefs')).toContain('Only the newest 5,000 of 7,000 briefs')
     expect(adminListNote({ rows: [], total: 0, failed: true }, 'briefs')).toContain('could not be read')
+  })
+})
+
+describe('adminReads', () => {
+  it('gives the answers as they are, and says once that a read failed', async () => {
+    const reads = adminReads(); const [a, { count }] = await reads.all([Promise.resolve(7), Promise.resolve({ count: 3, error: null })])
+    expect([a, count, reads.note()]).toEqual([7, 3, null])
+    await reads.all([Promise.resolve({ count: null, error: { code: 'x' } }), Promise.resolve({ count: null, error: { code: 'y' } })])
+    expect(reads.note()).toBe(NUMBERS_NOT_READ); expect(reports).toEqual([['admin page number read failed', { code: 'x' }, { area: 'admin' }]])
+  })
+  it('a read that throws gives its stand-in and is said', async () => {
+    const reads = adminReads(); expect(await reads.one(Promise.resolve([1]), [])).toEqual([1]); expect(reads.note()).toBeNull()
+    expect(await reads.one(Promise.reject(new Error('no')), [] as number[])).toEqual([]); expect(reads.note()).toBe(NUMBERS_NOT_READ)
   })
 })
 
@@ -118,5 +147,40 @@ describe('the buttons', () => {
   })
   it('the frame has no second main part inside that of the site', () => {
     expect(readFileSync(join(root, 'app', admin, 'AdminShell.tsx'), 'utf8')).not.toContain('<main')
+  })
+})
+
+describe('the pages of WK4', () => {
+  it('the command centre, jobs, notes, question sets, providers and courses say that a number was not read', () => {
+    for (const n of ['.', 'jobs', 'articles', 'questions', 'providers', 'providers/[slug]', 'courses']) {
+      const s = readFileSync(join(root, 'app', admin, n, 'page.tsx'), 'utf8')
+      expect(s, n).toMatch(/adminReads\(\)/); expect(s, n).toMatch(/reads\.note\(\)/); expect(s, n).toContain('<ListNote notes={[')
+      expect(s, n).not.toMatch(/\{ data: \w+ \} = await/)
+    }
+  })
+  it('the notes with or without practice questions are found here, not by naming every address in one request', () => {
+    const s = page('articles'); expect(s).not.toMatch(/\.(?:in|notIn)\('slug'/); expect(s).toContain("linkedSlugs.has(a.slug) === (pqFilter === 'with_pq')")
+  })
+  it('no provider list is made of a failed read, on the page or in its route', () => {
+    const lib = readFileSync(join(root, 'lib/providers.ts'), 'utf8'); expect(lib).toContain("throw readProblem('getAllProviders: providers query failed', error)")
+    expect(readFileSync(join(root, 'app/api', admin, 'providers/route.ts'), 'utf8')).toMatch(/Could not read the providers\.' \}, \{ status: 500 \}/)
+  })
+  it('a press that shows a course or a listing, or takes it away, is asked for first', () => {
+    expect(readFileSync(join(root, 'app', admin, 'courses/[courseId]/page.tsx'), 'utf8')).toContain("if (s !== course.status && window.confirm(STATUS_ASKS[s]")
+    const r = readFileSync(join(root, 'components/scholarships/ScholarshipsReview.tsx'), 'utf8'); expect(r).toContain('if (!window.confirm(W.review.approveAllAsk(ready))) return'); expect(r).toContain("if (window.confirm(W.review.archiveAsk)) void act(c, 'archive')")
+    expect(part('JobAdminActions.tsx')).toContain('and the employer is told by e-mail.'); expect(part('AdminActions.tsx')).toContain('or an address that is not confirmed, gets none')
+  })
+})
+
+describe('the search of the site', () => {
+  const client = readFileSync(join(root, 'app/search/SearchClient.tsx'), 'utf8'), route = readFileSync(join(root, 'app/api/search/route.ts'), 'utf8')
+  it('a failed or refused search is told, with a way to try again, never as "No results"', () => {
+    expect(client).toContain("if (!res.ok) { if (res.status === 429) why = 'busy'; throw new Error('search failed') }")
+    expect(client).toContain('setProblem(why)'); expect(client).toContain("setProblem(data.failed === true ? 'failed' : null)")
+    expect(client).toContain(": problem ? 'The search did not work just now' : <>No results for"); expect(client).toContain('onClick={() => setAgain(n => n + 1)}')
+    expect(route).toContain('...(results.length === 0 && (articleResults.error || pqResults.error || courseResults.error) ? { failed: true } : {}),')
+  })
+  it('an answer to older words is left aside', () => {
+    expect(client.match(/if \(!current\) return\n/g)).toHaveLength(2); expect(client).toContain('return () => { current = false; clearTimeout(debounceRef.current) }')
   })
 })

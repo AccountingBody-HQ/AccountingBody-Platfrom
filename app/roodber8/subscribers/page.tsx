@@ -28,8 +28,8 @@ async function getSubscribers(filters: { status?: string; source?: string; platf
 async function getSources(platform: string = 'ab') {
   noStore()
   const supabase = getServerSupabase('admin')
-  const { rows } = await readAdminList<any>(() => supabase.from('email_subscribers').select('source', { count: 'exact' }).eq('platform', platform).not('source', 'is', null).order('id'), 20000)
-  return Array.from(new Set(rows.map((r: any) => r.source).filter(Boolean))) as string[]
+  const list = await readAdminList<any>(() => supabase.from('email_subscribers').select('source', { count: 'exact' }).eq('platform', platform).not('source', 'is', null).order('id'), 20000)
+  return { list, names: Array.from(new Set(list.rows.map((r: any) => r.source).filter(Boolean))) as string[] }
 }
 
 export default async function SubscribersPage({
@@ -43,7 +43,7 @@ export default async function SubscribersPage({
   const source = sp.source ?? ''
   const platform = sp.platform ?? 'ab'
 
-  const [list, sources] = await Promise.all([
+  const [list, { list: sourceList, names: sources }] = await Promise.all([
     getSubscribers({ status, source, platform }),
     getSources(platform),
   ])
@@ -71,7 +71,7 @@ export default async function SubscribersPage({
         </a>
       </div>
 
-      <ListNote notes={[adminListNote(list, 'subscribers')]} />
+      <ListNote notes={[adminListNote(list, 'subscribers'), adminListNote(sourceList, 'choices of source', '')]} />
 
       {/* Stats */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">

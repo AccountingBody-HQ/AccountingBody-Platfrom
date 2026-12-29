@@ -113,7 +113,9 @@ describe('SC-5c: an archived listing can be deleted for good, and nothing else c
     expect(screen).toContain('onClick={() => setConfirmDelete(true)}>{W.deleting.button}')
     expect(screen).toContain('onClick={() => void remove()}>{W.deleting.confirm}')
     expect(screen.split("method: 'DELETE'")).toHaveLength(2)
-    expect(screen).not.toContain('confirm(')
+    // WK4: the browser's own question stands before a move of the status, never in the place of the two steps of the delete.
+    expect(screen.split('confirm(')).toHaveLength(2)
+    expect(screen).toContain('if (window.confirm(W.moveAsk(W.status[st]))) void save(st)')
     expect(STATUS_MOVES.archived).toStrictEqual(['draft'])
     expect(W.deleting.question('Alpha Grant')).toBe('Delete "Alpha Grant" permanently?')
     expect(W.deleting.done('Alpha Grant')).toBe('Deleted: Alpha Grant')

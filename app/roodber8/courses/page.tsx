@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { unstable_noStore as noStore } from 'next/cache'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { adminListNote, readAdminList, type AdminList } from '@/lib/admin-list'
+import { adminListNote, adminReads, readAdminList, type AdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
@@ -46,7 +46,7 @@ interface RawCourseRow {
   created_at:    string | null
 }
 
-async function getCourses(): Promise<AdminList<CourseRow>> {
+async function getCourses(): Promise<AdminList<CourseRow> & { cut: (string | null)[] }> {
   noStore()
   const supabase = getServerSupabase('admin')
   // Flat reads (no embed, Rule 52), each in pages: the counts beside a course are those of the whole library.
@@ -57,7 +57,7 @@ async function getCourses(): Promise<AdminList<CourseRow>> {
     readAdminList<{ id: string; course_id: string }>(() => supabase.from('course_lessons').select('id, course_id', { count: 'exact' }).order('id'), LIMIT),
     readAdminList<{ lesson_id: string }>(() => supabase.from('course_lesson_articles').select('lesson_id', { count: 'exact' }).order('id'), LIMIT),
   ])
-  if ([list, chapters, lessons, links].some((l) => l.failed)) return { rows: [], total: 0, failed: true }
+  if ([list, chapters, lessons, links].some((l) => l.failed)) return { rows: [], total: 0, failed: true, cut: [] }
 
   const count = (ids: (string | undefined)[]) => {
     const by = new Map<string, number>()
@@ -75,13 +75,14 @@ async function getCourses(): Promise<AdminList<CourseRow>> {
     lessonCount:  lessonCountByCourseId.get(c.id) ?? 0,
     articleCount: articleCountByCourseId.get(c.id) ?? 0,
   }))
-  return { ...list, rows }
+  return { ...list, rows, cut: [adminListNote(chapters, 'chapters', ''), adminListNote(lessons, 'lessons', ''), adminListNote(links, 'notes of lessons', '')] }
 }
 
 export default async function CourseLibraryPage() {
   await requireAdmin()
   const supabase = getServerSupabase('admin')
 
+  const reads = adminReads()
   const [
     list,
     { count: totalCourses },
@@ -89,7 +90,7 @@ export default async function CourseLibraryPage() {
     { count: draftCount },
     { count: totalChapters },
     { count: totalLessons },
-  ] = await Promise.all([
+  ] = await reads.all([
     getCourses(),
     supabase.from('courses').select('*', { count: 'exact', head: true }),
     supabase.from('courses').select('*', { count: 'exact', head: true }).eq('status', 'published'),
@@ -138,7 +139,7 @@ export default async function CourseLibraryPage() {
         </div>
       </div>
 
-      <ListNote notes={[adminListNote(list, 'courses')]} />
+      <ListNote notes={[adminListNote(list, 'courses', ''), ...list.cut, reads.note()]} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">

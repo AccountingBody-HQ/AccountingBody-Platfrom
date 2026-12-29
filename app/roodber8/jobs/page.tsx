@@ -1,5 +1,7 @@
 import Link from 'next/link'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { adminListNote, adminReads } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
@@ -51,7 +53,7 @@ function getSupabase() {
   return getServerSupabase('admin')
 }
 
-async function getJobStats() {
+async function getJobStats(reads: ReturnType<typeof adminReads>) {
   noStore()
   const supabase = getSupabase()
   const sevenDaysFromNow = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
@@ -62,7 +64,7 @@ async function getJobStats() {
     { count: directEmployer },
     { count: expiringThisWeek },
     { count: totalAllTime },
-  ] = await Promise.all([
+  ] = await reads.all([
     // Every listing waiting for review — free employer listings too (D306), as on the admin home.
     supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('status', 'pending_approval'),
     supabase.from('jobs').select('*', { count: 'exact', head: true }).eq('status', 'active'),
@@ -104,8 +106,9 @@ export default async function AdminJobsPage({
   const pageParam = parseInt(sp.page ?? '1', 10)
   const page = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam
 
-  const [stats, { jobs, total }] = await Promise.all([
-    getJobStats(),
+  const reads = adminReads()
+  const [stats, { jobs, total, failed }] = await Promise.all([
+    getJobStats(reads),
     getAdminJobs({
       status: status || undefined,
       source: source || undefined,
@@ -163,6 +166,8 @@ export default async function AdminJobsPage({
           Post a Job <ExternalLink size={14} />
         </a>
       </div>
+
+      <ListNote notes={[failed ? adminListNote({ rows: [], total: 0, failed: true }, 'listings') : null, reads.note()]} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
@@ -229,8 +234,8 @@ export default async function AdminJobsPage({
         {jobs.length === 0 ? (
           <div className="px-6 py-20 text-center">
             <Briefcase size={32} style={{ color: '#1a2238' }} className="mx-auto mb-4" />
-            <p className="text-white font-semibold mb-2">No jobs match these filters</p>
-            <p className="text-sm" style={{ color: '#7c8aa5' }}>Try clearing your search or filters.</p>
+            <p className="text-white font-semibold mb-2">{failed ? 'The listings could not be read' : 'No jobs match these filters'}</p>
+            <p className="text-sm" style={{ color: '#7c8aa5' }}>{failed ? 'Load the page again.' : 'Try clearing your search or filters.'}</p>
           </div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>

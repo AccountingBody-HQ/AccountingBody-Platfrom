@@ -50,6 +50,12 @@ const C = {
 
 const LEVELS = ['beginner', 'intermediate', 'advanced']
 const STATUSES = ['draft', 'published', 'archived']
+// One press shows the course to every visitor or takes it away, so it is asked first.
+const STATUS_ASKS: Record<string, string> = {
+  published: 'Publish this course? Visitors see it at once.',
+  draft: 'Set this course to draft? If it is published, visitors no longer see it.',
+  archived: 'Archive this course? If it is published, visitors no longer see it.',
+}
 const SHOW_ON_SITES_OPTIONS = [{ code: 'ab', label: 'AB' }, { code: 'et', label: 'ET' }]
 const CANONICAL_OPTIONS = [{ value: 'accountingbody', label: 'AB' }, { value: 'ethiotax', label: 'ET' }]
 
@@ -773,7 +779,7 @@ export default function CourseEditorPage() {
               </div>
               <div className="flex gap-2">
                 {STATUSES.map(s => (
-                  <button key={s} onClick={() => updateCourseField({ status: s }, 'status')}
+                  <button key={s} onClick={() => { if (s !== course.status && window.confirm(STATUS_ASKS[s] ?? `Set this course to ${s}?`)) updateCourseField({ status: s }, 'status') }}
                     className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all"
                     style={course.status === s
                       ? (s === 'published' ? C.success : s === 'draft' ? C.active : C.idle)

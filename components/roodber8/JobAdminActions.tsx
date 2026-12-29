@@ -25,7 +25,7 @@ export function ApproveJobButton({ id }: { id: string }) {
   const router = useRouter()
 
   async function handleApprove() {
-    if (!window.confirm('Approve this listing? It is shown on the site at once.')) return
+    if (!window.confirm('Approve this listing? It is shown on the site at once, and the employer is told by e-mail.')) return
     setLoading(true)
     setError(false)
     const ok = await postJobAction(id, { action: 'approve' })
@@ -186,7 +186,7 @@ export function JobNotesField({ id, initialNotes }: { id: string; initialNotes?:
       />
       {saving && <Loader2 size={11} className="animate-spin" style={{ color: '#8a98b3' }} />}
       {saved && <span className="text-xs font-semibold" style={{ color: '#34d399' }}>Saved ✓</span>}
-      {failed && <span role="alert" className="text-xs font-semibold" style={{ color: '#f87171' }}>Not saved. Change the note to try again.</span>}
+      {failed && <span role="alert" className="text-xs font-semibold" style={{ color: '#f87171' }}>Not saved. Press here and leave the field to try again.</span>}
     </div>
   )
 }

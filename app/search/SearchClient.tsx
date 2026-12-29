@@ -267,6 +267,9 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
   const [jobsSearchQuery, setJobsSearchQuery] = useState<string | null>(null)
   const [loading,    setLoading]    = useState(false)
   const [searched,   setSearched]   = useState(false)
+  // WK4: a search that failed is said, never shown as "No results".
+  const [problem,    setProblem]    = useState<'failed' | 'busy' | null>(null)
+  const [again,      setAgain]      = useState(0)
   const POPULAR_SEARCHES = isEthioTax ? ET_POPULAR_SEARCHES : AB_POPULAR_SEARCHES
   const debounceRef                 = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const inputRef                    = useRef<HTMLInputElement>(null)
@@ -281,15 +284,22 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
       setJobsSearchQuery(null)
       setSearched(false)
       setLoading(false)
+      setProblem(null)
       return
     }
     setLoading(true)
+    // An answer that comes after the next letter was typed belongs to older words and is left aside.
+    let current = true
     clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(async () => {
       router.replace(`/search?q=${encodeURIComponent(query)}`, { scroll: false })
+      let why: 'failed' | 'busy' = 'failed'
       try {
         const res  = await fetch(`/api/search?q=${encodeURIComponent(query)}`)
         const data = await res.json()
+        if (!current) return
+        if (!res.ok) { if (res.status === 429) why = 'busy'; throw new Error('search failed') }
+        setProblem(data.failed === true ? 'failed' : null)
         const newJobs: JobResult[] = data.jobs ?? []
         setResults(data.results ?? [])
         setJobs(newJobs)
@@ -302,6 +312,8 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
         if (activeType === 'jobs' && newJobs.length === 0) setActiveType('all')
         if (activeType === 'news' && !(data.results ?? []).some((r: SearchResult) => r._type === 'news')) setActiveType('all')
       } catch {
+        if (!current) return
+        setProblem(why)
         setResults([])
         setJobs([])
         setJobsTotal(0)
@@ -311,8 +323,8 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
       setSearched(true)
       setLoading(false)
     }, 350)
-    return () => clearTimeout(debounceRef.current)
-  }, [query, activeType, router])
+    return () => { current = false; clearTimeout(debounceRef.current) }
+  }, [query, activeType, router, again])
 
   const countFor = (type: ContentType) =>
     results.filter(r => inFilter(r, type)).length
@@ -481,10 +493,13 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
                             <path strokeLinecap="round" strokeWidth="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
                         </div>
-                        <h2 className="font-display text-xl text-navy-950 mb-2">No results for &ldquo;{query}&rdquo;</h2>
-                        <p className="text-slate-500 text-sm max-w-sm mx-auto mb-6">
-                          Try a shorter term, check your spelling, or browse by qualification.
+                        <h2 className="font-display text-xl text-navy-950 mb-2">{problem === 'busy' ? 'Too many searches in one minute' : problem ? 'The search did not work just now' : <>No results for &ldquo;{query}&rdquo;</>}</h2>
+                        <p className="text-slate-500 text-sm max-w-sm mx-auto mb-6" role={problem ? 'alert' : undefined}>
+                          {problem === 'busy' ? 'Please wait a minute, then try again.' : problem ? 'Something went wrong on our side. Please try again in a moment, or browse by qualification.' : 'Try a shorter term, check your spelling, or browse by qualification.'}
                         </p>
+                        {problem && (
+                          <button type="button" onClick={() => setAgain(n => n + 1)} className="h-11 px-5 mb-6 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors">Try again</button>
+                        )}
                         <div className="flex flex-wrap justify-center gap-2">
                           {qualifications.map(q => (
                             <Link key={q.slug} href={`/study/${q.slug}`}

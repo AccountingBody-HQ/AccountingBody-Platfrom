@@ -19,7 +19,7 @@ import { siteTexts } from '@/lib/et-wording'
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'Free Accounting Courses',
-    description: 'Free online accounting courses for accounting and finance students. Learn lesson by lesson, at your own pace. No signup required.',
+    description: 'Free online accounting courses for accounting and finance students. Learn lesson by lesson, at your own pace. No sign-up required.',
     ...ownerCanonical('accountingbody', '/free-courses'),
   }
 }
@@ -71,7 +71,7 @@ export default async function FreeCoursesPage({ searchParams }: { searchParams: 
         crumbs={[{ label: 'Home', href: '/' }, { label: 'Free Courses' }]}
         eyebrow="Free Courses"
         title="Free accounting courses."
-        accent="No signup. No paywall."
+        accent="No sign-up. No paywall."
         intro="Structured online courses for accounting and finance students. Learn lesson by lesson, at your own pace. Always free."
       >
         <div className="flex flex-wrap items-center gap-3">

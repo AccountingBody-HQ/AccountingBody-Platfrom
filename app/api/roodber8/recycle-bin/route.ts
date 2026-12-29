@@ -46,9 +46,9 @@ export async function GET(req: NextRequest) {
   const supabase = getServerSupabase('admin')
   await purgeExpired(supabase)
 
-  const { data, error } = await supabase
+  const { data, error, count } = await supabase
     .from(BIN_TABLE)
-    .select(LIST_COLUMNS)
+    .select(LIST_COLUMNS, { count: 'exact' })
     .order('deleted_at', { ascending: false })
     .limit(200)
 
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
     expires_at:  row.expires_at,
     restored_at: row.restored_at ?? null,
   }))
-  return NextResponse.json({ items })
+  return NextResponse.json({ items, total: Math.max(count ?? 0, items.length) })
 }
 
 export async function POST(req: NextRequest) {

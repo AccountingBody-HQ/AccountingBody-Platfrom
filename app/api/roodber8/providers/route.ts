@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { getAllProviders, type ProviderRun } from '@/lib/providers'
+import { getAllProviders, getLatestRunPerProvider, type ProviderRun } from '@/lib/providers'
+import { reportServerError } from '@/lib/report-error'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 
 function getSupabase() {
@@ -13,22 +14,13 @@ export async function GET(req: NextRequest) {
     return signedOutResponse()
   }
 
-  const providers = await getAllProviders()
-
-  const runBySlug: Record<string, ProviderRun> = {}
-  if (providers.length > 0) {
-    const supabase = getSupabase()
-    const { data: latestRuns } = await supabase
-      .from('provider_runs')
-      .select('*')
-      .in('provider_slug', providers.map(p => p.slug))
-      .order('started_at', { ascending: false })
-
-    for (const run of (latestRuns ?? []) as ProviderRun[]) {
-      if (!runBySlug[run.provider_slug]) {
-        runBySlug[run.provider_slug] = run
-      }
-    }
+  // A failed read is an error, never "no providers".
+  let providers: Awaited<ReturnType<typeof getAllProviders>>, runBySlug: Record<string, ProviderRun>
+  try {
+    [providers, runBySlug] = await Promise.all([getAllProviders(), getLatestRunPerProvider()])
+  } catch (error) {
+    reportServerError('admin providers read failed', error, { area: 'admin' })
+    return Response.json({ error: 'Could not read the providers.' }, { status: 500 })
   }
 
   const enriched = providers.map(p => ({

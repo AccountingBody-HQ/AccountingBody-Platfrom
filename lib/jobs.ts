@@ -930,7 +930,7 @@ export async function getAdminJobs(params: {
   platform?: string
   search?: string
   page?: number
-}): Promise<{ jobs: Job[]; total: number }> {
+}): Promise<{ jobs: Job[]; total: number; failed: boolean }> {
   const supabase = getSupabase('admin')
   const { status, source, platform, search, page = 1 } = params
 
@@ -979,6 +979,7 @@ export async function getAdminJobs(params: {
   return {
     jobs: (data ?? []) as Job[],
     total: count ?? 0,
+    failed: Boolean(error || countError),
   }
 }
 

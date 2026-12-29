@@ -601,8 +601,9 @@ const scenarios: Scenario[] = [
     name: 'dashboard',
     context: 'admin',
     call: async () => (await page('page.tsx')).default!({}),
+    // WK4: the five short lists are read side by side, no longer one after the other.
     healthy: { status: 'page', dbRequests: 25 },
-    stalled: { waits: 7, status: 'page', dbRequests: 25 },
+    stalled: { waits: 3, status: 'page', dbRequests: 25 },
   },
 ]
 
