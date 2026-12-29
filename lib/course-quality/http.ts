@@ -47,6 +47,15 @@ async function rows(read: PromiseLike<{ data: unknown; error: unknown }>, label:
   if (!got.ok) throw new Refusal(500, W.somethingWrong)
   return ((got.data ?? []) as unknown as Row[])
 }
+/** A change that visitors meet: when no answer came it may stand, so their copy is read anew (CS8). */
+async function visible(change: Promise<unknown>): Promise<void> {
+  try {
+    await change
+  } catch (error) {
+    if (error instanceof Refusal && error.status === 504) refreshCourseCaches()
+    throw error
+  }
+}
 /** A read-only function of the database: its answer, or the tool's own general sentence. */
 async function asked(fn: string, args: Row, label: string): Promise<unknown> {
   try {
@@ -337,7 +346,7 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
     // Taking a course back needs nothing of it but that it is live, so it works whatever else cannot be read.
     if (action === 'unpublish') {
       onlyFields(body, ['courseId', 'action'])
-      await call('course_unpublish', { p_course: courseId }, 'take a course back', W.unpublishRefused)
+      await visible(call('course_unpublish', { p_course: courseId }, 'take a course back', W.unpublishRefused))
       refreshCourseCaches()
       return reply({ success: true })
     }
@@ -346,7 +355,7 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
       onlyFields(body, ['courseId', 'action', 'state'])
       const signed = await signoffOf(courseId, c.whole)
       if (typeof body.state !== 'string' || body.state !== c.whole || isLive(c) || !isReady(c) || !signed?.current) throw new Refusal(409, W.publishRefused)
-      await call('course_publish', { p_course: courseId, p_version: c.design.version, p_state: body.state }, 'publish a course', W.publishRefused)
+      await visible(call('course_publish', { p_course: courseId, p_version: c.design.version, p_state: body.state }, 'publish a course', W.publishRefused))
       refreshCourseCaches()
       return reply({ success: true }, 201)
     }

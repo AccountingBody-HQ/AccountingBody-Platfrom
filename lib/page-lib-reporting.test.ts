@@ -702,6 +702,8 @@ const LOG_ONLY: Record<string, string> = {
   'lib/course-planner/http.ts:handleDesign': 'the making\'s job record could not be started: the admin gets the planner\'s sentence; code only',
   'lib/course-planner/http.ts:handleResearch': 'best-effort note of what a source search cost, after the proposals are made: the proposals are answered either way; code only',
   'lib/course-build.ts:addNotes': 'the admin is told nothing was changed; logged with its code only',
+  'lib/course-build.ts:again': 'the admin is told that it is not known whether the notes were added; logged with its code only',
+  'lib/course-build.ts:complete': 'the admin is told that it is not known whether the notes were added; logged with its code only',
   'lib/course-build.ts:undo': 'the admin is told whether what was made was taken away again; logged with its code only',
   'lib/course-guards.ts:clearCourseSystemRows': 'best-effort removal of the course system\'s rows that named a deleted item; the tables hold no visitor data; code only',
   'lib/recycle-bin.ts:dropBinCopy': 'best-effort removal of a copy kept for a delete the database then refused; it expires by itself otherwise; code only',

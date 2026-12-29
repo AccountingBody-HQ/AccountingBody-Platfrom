@@ -88,7 +88,7 @@ export async function lessonItemsAmong(supabase: SupabaseClient, articleIds: rea
   return articles.some((article) => isLessonStatus(article.status))
 }
 
-export const LAST_NOTE_OF_A_COURSE = 'This is the last note of a published course, and visitors would find the course empty. Put another published note into the course first, or set the course to draft. Nothing was changed.'
+export const LAST_NOTE_OF_A_COURSE = 'This is the last note that visitors can read in a published course. Put another published note into the course first, or set the course to draft. Nothing was changed.'
 // True when a published course (not a planned one: its own system holds it) shows visitors this note and no other (CS6): the
 // note is then neither deleted nor taken off the site.
 export async function lastNoteOfACourse(supabase: SupabaseClient, articleId: string, label: string): Promise<boolean | null> {

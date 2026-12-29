@@ -541,6 +541,10 @@ describe('publishing', () => {
     db.rpcErrors.course_publish = 'XX000'
     expect((await post({ action: 'publish', state: stamp })).status).toBe(500)
     expect(state.tags).toEqual([])
+    // CS8: no answer: it may stand, so the visitors' copy is read anew.
+    db.rpcErrors.course_publish = ''; expect(await post({ action: 'publish', state: stamp })).toMatchObject({ status: 504, json: { error: PW.unsure } }); expect(state.tags).toEqual(['courses'])
+    delete db.rpcErrors.course_publish; await post({ action: 'publish', state: stamp }); state.tags.length = 0
+    for (const [code, renewed] of [['XX000', []], ['', ['courses']]] as const) { db.rpcErrors.course_unpublish = code; expect((await post({ action: 'unpublish' })).status).toBe(code ? 500 : 504); expect(state.tags).toEqual(renewed) }
   })
 })
 

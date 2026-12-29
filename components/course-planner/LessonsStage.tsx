@@ -254,8 +254,10 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
   }
 
   const off = locked || busy !== null || typed, awayOff = keepLocked || busy !== null || typed
-  const next = view ? nextLesson(view) : null
-  const last = view ? lastWritten(view) : null
+  /** CS8: a text in the middle is missing: nothing written now could be kept, so only the way out is offered. */
+  const gap = view !== null && view.held !== null && view.held !== view.written
+  const next = view && !gap ? nextLesson(view) : null
+  const last = view && !gap ? lastWritten(view) : null
   const left = view ? view.lessons.length - view.written : 0
   const making = view?.making ?? null
   /** The box holds an answer whose making is no longer in hand: it cannot be read any more, and says so. */
@@ -324,7 +326,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
           )}
 
           <div className="flex items-center gap-2 flex-wrap">
-            {making && (
+            {making && !gap && (
               <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={e => { if ((outside?.answer ?? '').trim() === '') void write(false); else askAct(() => void write(false), e.currentTarget, { text: PW.pasteAsk, go: PW.pasteGo, stay: PW.pasteStay, after: 'cl-status' }, 'lessons') }}><Sparkles size={14} />{W.continueLesson}</button>
             )}
             {!making && next && (
@@ -342,11 +344,11 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
           {/* M64: the stage's one question is drawn here whenever its own spot (beside the last written lesson) is not on the page. */}
           {!(view.held !== null && !making && !live) && questionAt('lessons') && <div className="mb-3">{questionAt('lessons')}</div>}
 
-          {(making || next || outside) && (
+          {((making && !gap) || next || outside) && (
             <div className="mt-4 px-4 py-3" style={C.row}>
               <h3 className={`${HEADING} mb-1`}>{W.outsideTitle}</h3>
               <p className={HELP} style={C.muted}>{W.outsideHelp}</p>
-              <button type="button" className={BUTTON} style={C.idle} disabled={off || view.undated} onClick={() => void onShowPrompt()}>{W.showPrompt}</button>
+              <button type="button" className={BUTTON} style={C.idle} disabled={off || view.undated || gap} onClick={() => void onShowPrompt()}>{W.showPrompt}</button>
               {outside && (
                 <div className="mt-3 flex flex-col gap-3">
                   <div>
@@ -365,7 +367,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
                     {dead && <p className={`${NOTE} mb-3`} style={C.warning}>{PW.pasteDead}</p>}
                     {dead
                       ? <button type="button" className={BUTTON} style={C.idle} onClick={() => setOutside(null)}>{PW.pasteClose}</button>
-                      : <button type="button" className={BUTTON} style={C.active} disabled={off || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.checkAnswer}</button>}
+                      : <button type="button" className={BUTTON} style={C.active} disabled={off || gap || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.checkAnswer}</button>}
                   </div>
                 </div>
               )}
@@ -434,8 +436,8 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
             </div>
           )}
 
-          {last && making && <p className="text-xs mt-6" style={C.muted}>{W.discardWaits}</p>}
-          {view.held !== null && (view.held !== view.written || view.held === 0) && <p className={`${NOTE} mt-6`} style={C.warning}>{W.notShown}</p>}
+          {(last || gap) && making && <p className="text-xs mt-6" style={C.muted}>{gap ? W.gapWaits : W.discardWaits}</p>}
+          {view.held !== null && (gap || view.held === 0) && <p className={`${NOTE} mt-6`} style={C.warning}>{W.notShown}</p>}
           {view.held !== null && !making && !live && (
             <div className="mt-6 flex flex-col gap-3">
               <div className="flex items-center gap-2 flex-wrap">

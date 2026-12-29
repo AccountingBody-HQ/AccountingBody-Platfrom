@@ -50,6 +50,9 @@ export const RESTORE_PLANNED = 'CS002'
 export const COURSE_SYSTEM_REFUSED = 'CS003'
 export const COURSE_STANDS_STILL = 'CS004'
 
+/** Said of a course that is not there (any more). */
+export const COURSE_GONE = 'It is not in the list of courses any more. It may be in the Recycle bin.'
+
 export const COURSE_SYSTEM_MESSAGES = {
   plannedCourse: 'This course is planned in the Course Planner and cannot be changed here. Nothing was changed.',
   courseHasDesign: 'This course has a design in the Course Planner, so it cannot be deleted here. Open the Course Planner to delete it. Nothing was deleted.',

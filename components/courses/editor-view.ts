@@ -26,8 +26,8 @@ export const ANSWER_WAIT_MS = 65_000
 export class NoAnswer extends Error {}
 /** Our own route looked at the change and said no: nothing of it stands. */
 export class Refused extends Error {}
-export const NO_ANSWER = 'We lost the connection, so it is not known whether this was saved.'
-export const COURSE_MAYBE_DELETED = 'We lost the connection, so it is not known whether the course was deleted. Go back to Courses and look whether it is still in the list.'
+export const NO_ANSWER = 'No answer came, so we do not know whether this was saved.'
+export const COURSE_MAYBE_DELETED = 'No answer came, so we do not know whether the course was deleted. Go back to Courses and look whether it is still in the list.'
 
 /** What a change that was not answered with success throws: our route's own sentence, or that no answer came. */
 export function refusalOf(res: Pick<AdminResponse, 'status' | 'said' | 'signedOut' | 'error'>, lost: string = NO_ANSWER): Error {

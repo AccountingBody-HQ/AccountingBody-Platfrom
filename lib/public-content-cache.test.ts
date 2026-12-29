@@ -99,7 +99,7 @@ function fakeClient() {
       const builder: Record<string, unknown> = {}
       builder.select = () => builder
       builder.order = () => builder
-      for (const m of ['eq', 'in', 'contains']) {
+      for (const m of ['eq', 'in', 'neq', 'contains']) {
         builder[m] = (column: string, value: unknown) => { f[`${m}:${column}`] = value; return builder }
       }
       builder.single = settle

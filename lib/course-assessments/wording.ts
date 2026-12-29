@@ -11,7 +11,7 @@ export const ASSESSMENTS_WORDING = {
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
   noDesign: 'Assessments are made from an approved design and its written lessons. Approve a design first (stage 3).',
   designUnread: 'The approved design of this course can no longer be read, so no assessment can be made from it. Make and approve a new design.',
-  itemsUnread: 'The assessment plan of the approved design can no longer be read, so no assessment can be made from it. Make and approve a new design.',
+  itemsUnread: 'The assessment plan of the approved design can no longer be read, so no assessment can be made from it. Take the lessons away first (stage 4), then make and approve a new design (stage 3).',
   noItem: 'That is not an assessment item of the approved design. Nothing was started.',
   lessonsMissing: (titles: readonly string[]) => `This item is set on lessons that are not written yet: ${titles.join('; ')}. Write them first (stage 4). Nothing was started and nothing was spent.`,
   noDate: 'This is a tax course, and an item states the date its rates and rules are as at: the newest date its own lessons state. None of this item’s lessons states a date, so it cannot be made yet. Write those lessons again (stage 4). Nothing was started and nothing was spent.',

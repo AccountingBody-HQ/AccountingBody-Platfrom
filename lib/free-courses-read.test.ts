@@ -27,7 +27,7 @@ function use(answers: Record<string, Result>) {
     from: (table: string) => {
       tables.push(table)
       const builder: Record<string, unknown> = {}
-      for (const m of ['select', 'eq', 'in', 'order', 'contains']) {
+      for (const m of ['select', 'eq', 'in', 'neq', 'order', 'contains']) {
         builder[m] = () => builder
       }
       const result = answers[table] ?? { data: null, error: { code: 'TEST' }, status: 500 }
@@ -68,7 +68,6 @@ const OK = {
 }
 const EXPECTED = [
   { id: 'c1', title: 'Bookkeeping', slug: 'bookkeeping', description: 'Seed', level: 'Beginner', status: 'published', isFeatured: true, showOnSites: ['ab'], canonicalOwner: 'ab', chapterCount: 1, lessonCount: 2 },
-  { id: 'c2', title: 'Tax', slug: 'tax', description: undefined, level: undefined, status: 'published', isFeatured: false, showOnSites: ['ab'], canonicalOwner: 'ab', chapterCount: 0, lessonCount: 0 },
 ]
 
 beforeEach(() => {
@@ -116,7 +115,7 @@ describe('getPublishedCoursesOrThrow', () => {
     expect((await thrown(getPublishedCoursesOrThrow('ab'))).message).toBe('getPublishedCourses: course_lesson_articles query failed (status 500)')
   })
 
-  it('success returns the course summaries; a lesson that holds nothing, and its chapter, are not counted', async () => {
+  it('success returns the course summaries; a lesson that holds nothing, and its chapter, are not counted; a course without any is not offered (CS8)', async () => {
     const { tables } = use(OK)
     expect(await getPublishedCoursesOrThrow('ab')).toStrictEqual(EXPECTED)
     expect(tables).toEqual(['courses', 'course_chapters', 'course_lessons', 'course_lesson_articles', 'articles'])
@@ -143,13 +142,14 @@ describe('CS4: what visitors read inside a course', () => {
       const b: Record<string, unknown> = {}
       for (const m of ['select', 'eq', 'order', 'single']) b[m] = () => b
       b.in = (column: string, values: unknown) => { if (table === 'articles') asked.push([column, values]); return b }
+      b.neq = (column: string, value: unknown) => { asked.push(['not', column, value]); return b }
       b.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve({ data: rows[table], error: null, status: 200 }).then(res, rej)
       return b
     } }
     vi.mocked(getServerSupabase).mockImplementation((() => client) as unknown as typeof getServerSupabase)
     // Its one note is a draft: the lesson holds nothing for a visitor, and neither it nor its chapter is met (CS6).
     expect((await getCourseBySlug('bookkeeping'))?.chapters).toEqual([])
-    expect(asked).toEqual([['id', ['a1']], ['status', ['published', 'lesson']]])
+    expect(asked).toEqual([['id', ['a1']], ['status', ['published', 'lesson']], ['not', 'content', '']])
     asked.length = 0; expect((await getCourseBySlug('bookkeeping', true))?.chapters[0].lessons[0].articles).toEqual([]); expect(asked).toEqual([['id', ['a1']]])
   })
 })

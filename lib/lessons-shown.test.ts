@@ -12,6 +12,7 @@ function client(rows: Rows, broken = '') {
     const b = {
       select: () => b,
       in: (column: string, values: string[]) => { if (values.length > 100) throw new Error('too many ids'); found = found.filter(r => values.includes(String(r[column]))); return b },
+      neq: (column: string, value: string) => { found = found.filter(r => r[column] === undefined || (r[column] !== null && r[column] !== value)); return b },
       then: (done: (v: unknown) => unknown) => { reads.push(table); return Promise.resolve(table === broken ? { data: null, error: { code: 'XX000' }, status: 500 } : { data: found, error: null, status: 200 }).then(done) },
     }
     return b

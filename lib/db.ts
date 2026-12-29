@@ -229,7 +229,8 @@ async function readSitemapCourses(supabase: ReturnType<typeof getSupabase>): Pro
         .filter(l => l.slug && shown.has(l.id) && l.course_id === id && courseByChapter.get(l.chapter_id) === id)
         .map(l => l.slug as string),
     )),
-  }))
+    // CS8: a course without a lesson to open is not in the list of courses, so it is not named here either.
+  })).filter(c => c.lessonSlugs.length > 0)
 }
 
 export async function getPagesSitemapContent(): Promise<PagesSitemapContent> {

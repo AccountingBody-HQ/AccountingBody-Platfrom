@@ -258,7 +258,9 @@ describe('a saved design as lines to show', () => {
     expect(PLANNER_SOURCE).toContain('{detail && (!detail.unusable || (!live && detail.sources.length > 0)) && (')
     for (const stage of ['LessonsStage.tsx', 'AssessmentsStage.tsx']) expect(read(stage)).toContain('{again}{standing !== null && !live && clearAll(standing)}')
     for (const stage of ['LessonsStage.tsx', 'AssessmentsStage.tsx']) expect(read(stage)).toContain('setStanding(found || !got ? null : heldOf(got.body))')
-    expect(read('LessonsStage.tsx')).toContain('{view.held !== null && (view.held !== view.written || view.held === 0) && <p')
+    expect(read('LessonsStage.tsx')).toContain('{view.held !== null && (gap || view.held === 0) && <p')
+    // CS8: while a text is missing nothing that writes is offered, only the way out.
+    for (const part of ['const gap = view !== null && view.held !== null && view.held !== view.written', 'const next = view && !gap ? nextLesson(view) : null', 'const last = view && !gap ? lastWritten(view) : null', '{making && !gap && (', '{((making && !gap) || next || outside) && (', 'disabled={off || gap || outside.answer.trim()', '{gap ? W.gapWaits : W.discardWaits}']) expect([part, read('LessonsStage.tsx').includes(part)]).toEqual([part, true])
     expect(read('QualityStage.tsx')).toContain('disabled={keepLocked || busy !== null || typed} onClick={e => askAct(() => void change(qualityBodies.cancel(courseId, making.job)')
     expect(read('LessonsStage.tsx')).toContain('{view.written > 0 && !live && <p')
     for (const part of ["{item.state === 'made' && !making && !live && (", "{item.state === 'ready' && !making && !live && (", '{view.drafts > 0 && !making && !live && (']) expect(read('AssessmentsStage.tsx')).toContain(part)

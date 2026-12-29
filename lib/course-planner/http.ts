@@ -21,6 +21,7 @@ import { type ModelPrices, WRITER_PRICES, estimateUsd, formatUsd } from '@/lib/c
 import { COURSE_KIND_PLANNED, COURSE_STANDS_STILL, COURSE_SYSTEM_REFUSED, COURSE_SYSTEM_STOP } from '@/lib/course-kinds'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
+import { notAnswered } from '@/lib/course-build'
 import { costAdded } from '@/lib/course-money'
 import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
@@ -111,6 +112,8 @@ export async function call(fn: string, args: Body, label: string, onRefused?: st
   if (error) {
     const code = errorCode(error)
     console.error(`course planner: ${label} failed`, code)
+    // CS8: no answer is no refusal: what was asked for may stand.
+    if (notAnswered(error)) throw new Refusal(504, W.unsure)
     throw refusedBy(code, onRefused, onTaken)
   }
   return data

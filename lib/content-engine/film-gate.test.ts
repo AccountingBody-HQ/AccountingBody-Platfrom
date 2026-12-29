@@ -72,7 +72,7 @@ describe('the gate of a film', () => {
   one('a figure that stands nowhere', o => { at('key_figure', o).elements[0].text = '£5.2 million' }, /^news\.figures: Scene 2: shows £5\.2 million, which stands nowhere in the material\.$/)
   one('a figure of another source than the one named', o => { at('key_figure', o, 2).sources = ['m2']; at('key_figure', o, 2).elements[0].title = 'The loan' }, /^news\.figures: Scene 21: shows £10 million, which stands in the material of another source than the scene names\.$/)
   it('evidence without a source, an unknown source, a source twice', () => {
-    expect(run(o => { at('quotation', o).sources = [] }).errors.join()).toMatch(/shows evidence and names no source/)
+    expect(run(o => { at('quotation', o).sources = [] }).errors.join()).toMatch(/shows a figure, a date or a quotation, and does not say which text it comes from/)
     expect(run(o => { at('checklist', o, 1).sources = ['s9', 'm1', 's1'] }).errors).toEqual(['news.sources: Scene 24: names the source "s9", which MATERIAL does not give.'])
     expect(run(o => { at('timeline', o).sources = ['s1', 's2', 's1'] }).errors).toEqual(['news.sources: Scene 9: names a source twice.'])
   })
@@ -134,9 +134,9 @@ describe('the gate of a film', () => {
   it('what a voice cannot say and a screen cannot hold', () => {
     const line = (text: string) => run(o => { at('bar_chart', o).narration[1] = text }).errors.join()
     for (const [text, says] of [['It was 8 million.', 'contains a digit'], ['Eight % more.', 'contains a symbol'], ['The U.K. paid.', 'abbreviation with dots'], ['It is *big*.', 'contains an asterisk'], ['See www.example.org for it.', 'contains a web address'], ['As you can see, it grew.', 'says "as you can see"'], [Array(26).fill('word').join(' '), 'has 26 words'], ['', 'must be spoken text']] as const) expect([text, line(text)]).toEqual([text, expect.stringContaining(says)])
-    expect(run(o => { at('bar_chart', o).heading = 'one two three four five six seven eight nine ten' }).errors).toEqual(['script.screen: Scene 11: the heading has 10 words; at most 9 fit on the screen.'])
-    expect(run(o => { at('bar_chart', o).elements[1].cue = 1 }).errors).toEqual([expect.stringMatching(/its cue must be a whole number above 1 and below 6/)])
-    expect(run(o => { at('act_card', o).elements = [{ cue: 1, title: 'x', text: 'y' }] }).errors).toEqual([expect.stringMatching(/has 1 elements; act_card has 0\./)])
+    expect(run(o => { at('bar_chart', o).heading = 'what they owed and what was owed to them by' }).errors).toEqual(['script.screen: Scene 11: the heading has 10 words; at most 9 fit on the screen.'])
+    expect(run(o => { at('bar_chart', o).elements[1].cue = 1 }).errors).toEqual([expect.stringMatching(/it must appear with a spoken line from 2 to 5/)])
+    expect(run(o => { at('act_card', o).elements = [{ cue: 1, title: 'x', text: 'y' }] }).errors).toEqual([expect.stringMatching(/act_card holds only its heading/)])
   })
   it('its shape is exact, and a broken one is never handed on', () => {
     const { errors, card } = run(o => { (o.film as unknown as Record<string, unknown>).music = 1; delete (o.film as Partial<FilmOutput['film']>).tags; (o.film.scenes[1] as unknown as Record<string, unknown>).type = 'x' })
@@ -182,10 +182,10 @@ describe('a figure counts the same thing on the screen as in the text', () => {
     expect(key('$4.2 million').errors.join()).toMatch(/shows \$4\.2 million, and the material gives 4,200,000 for something else/); expect(key('4.2 million customers').errors.join()).toMatch(/for something else/)
   })
   it('a key figure is written in digits, and no figure of the screen in words', () => {
-    const { errors } = key('Nine million pounds'); expect(errors.join()).toMatch(/"Nine million pounds" holds no figure in digits/); expect(errors.join()).toMatch(/writes a figure in words \("Nine million"\)/)
+    const { errors } = key('Nine million pounds'); expect(errors.join()).toMatch(/"Nine million pounds" holds no figure in digits/); expect(errors.join()).toMatch(/writes a figure in words \("nine million"\)/)
     expect(run(o => { at('card_grid', o).heading = 'Half a million lost' }).errors.join()).toMatch(/writes a figure in words/)
   })
-  it('the marks of the sources are no figures', () => { expect(run(o => { at('key_figure', o).elements[0].text = '2 shops' }).errors.join()).toMatch(/shows 2, which stands nowhere/) })
+  it('the marks of the sources are no figures', () => { expect(run(o => { at('key_figure', o).elements[0].text = '2 shops' }).errors.join()).toMatch(/shows 2, which stands in the material of another source/) })
   it('a figure stands beside the source whose sentence gives it, also inside one news item', () => {
     // £10 million is said with [s2]; the same item names s1 for everything else.
     expect(run(o => { at('key_figure', o, 2).sources = ['s1'] }).errors.join('\n')).toMatch(/shows £10 million, which stands in the material of another source than the scene names/)
@@ -196,7 +196,7 @@ describe('a figure counts the same thing on the screen as in the text', () => {
     expect(run(o => { const t = at('timeline', o).elements; [t[2].title, t[3].title] = [t[3].title, t[2].title] }).errors).toEqual(['news.dates: Scene 9: the events of the timeline do not stand in their order.'])
     expect(run(o => { const t = at('line_chart', o).elements; [t[0].title, t[1].title] = [t[1].title, t[0].title] }).errors).toEqual(['news.dates: Scene 10: the periods of the line do not stand in their order.'])
   })
-  it('a chart cannot show a loss, and says what to do', () => { expect(chartOf(['£1 million', '-£2 million'])).toEqual({ ok: false, at: 1, why: expect.stringContaining('below zero; a chart of a film cannot show that') }); expect(chartOf(['12 km', '14 km'])).toMatchObject({ ok: true }) })
+  it('a chart cannot show a loss, and says what to do', () => { expect(chartOf(['£1 million', '-£2 million'])).toEqual({ ok: false, at: 1, why: expect.stringContaining('below zero (a loss, for example), and a chart cannot show it') }); expect(chartOf(['12 km', '14 km'])).toMatchObject({ ok: true }) })
 })
 describe('the texts people meet beside the film', () => {
   const field = (name: 'question' | 'thumbnailText' | 'description', text: string) => run(o => { o.film[name] = text })
@@ -224,7 +224,7 @@ describe('people, other companies and other people’s words', () => {
     expect(say('He wanted to spend time with his family.').errors.join()).toMatch(/news\.persons/)
   })
   it('a wrong that the texts say of one company is not said of another', () => {
-    const c = with_('The court found that Harrow Lane Stores misled its lenders. [s2]')
+    const c = with_('The court found that Harrow Lane Stores misled its lenders. [s1]')
     expect(say('Harrow Lane Stores had misled its lenders.', 'bar_chart', c).errors).toEqual([]); expect(say('Harrow Lane Stores had misled its lenders.', 'bar_chart', c).warnings.join()).toMatch(/uses "misled"; check/)
     expect(say('Marlow Vale Bakeries had misled its lenders.', 'bar_chart', c).errors).toEqual([expect.stringMatching(/uses "misled" of Marlow Vale Bakeries, of whom its published text does not say it/)])
   })
@@ -240,9 +240,9 @@ describe('people, other companies and other people’s words', () => {
     const c = with_(`The chair wrote: "${long}". [s1]`), read = run(o => { const w = long.split(' '); at('bar_chart', o).narration.splice(1, 2, `${w.slice(0, 15).join(' ')},`, `${w.slice(15).join(' ')}.`) }, c)
     expect(read.errors).toEqual([expect.stringMatching(/The narrator reads out more than 24 words of a quotation/)])
   })
-  it('a quotation that was cut in front of "not" is pointed out', () => {
+  it('a quotation that was cut in front of "not" is refused', () => {
     const c = with_('The report says "we do not believe that the loan will be the last one we need". [s1]')
-    expect(run(o => { at('quotation', o).elements[0].text = 'the loan will be the last one we need' }, c).warnings.join()).toMatch(/the words before this quotation \("we do not believe that"\) may turn its meaning round/)
+    expect(run(o => { at('quotation', o).elements[0].text = 'the loan will be the last one we need' }, c).errors.join()).toMatch(/this quotation leaves out "we do not believe that", which may turn its meaning round/)
   })
 })
 describe('a true script is not refused', () => {
@@ -262,5 +262,79 @@ describe('a true script is not refused', () => {
     expect(say('Nearly fifteen million pounds had come in.', 'bar_chart').warnings).toEqual([])
     expect(say('Nine hundred million pounds had come in.', 'bar_chart').warnings).toEqual([expect.stringMatching(/says "nine hundred million", and no figure of the material is near it/)])
     expect(say('It began in twenty eleven.', 'bar_chart').warnings).toEqual([expect.stringMatching(/says "twenty eleven"/)])
+  })
+})
+
+// ── VF3: what the reading of VF2 found ───────────────────────────────────────
+describe('scripts that would mislead', () => {
+  const with_ = (text: string) => mustCompile({ ...FILM_BRIEF, film: { format: 'documentary', materials: FILM_MATERIALS.map(m => (m.id === 'm3' ? { ...m, text: `${m.text}\n${text}` } : m)) } })
+  const more = with_('Its margin fell by 17%. [s1] Two banks had said no. [s1] It opened a shop on 3 March 2025. [s1] The rate is 23 percentage points. [s1] The site cost A$5 million. [s1]')
+  const title = (text: string) => run(o => { o.title = text }, more).errors.join('\n'), screen = (text: string, name = 'The figure') => run(o => { Object.assign(at('key_figure', o).elements[0], { title: name, text }) }, more).errors.join('\n'), say = (text: string, c = more) => run(o => { at('bar_chart', o).narration[1] = text }, c)
+  it('figures in words beside the film are held to the texts', () => {
+    expect(title('How a bakery lost nine million pounds')).toMatch(/The title: gives "nine million", which stands nowhere/); expect(run(o => { o.film.question = 'How does a company lose nine million pounds in one year?' }).errors.join()).toMatch(/The question: gives "nine million"/)
+    expect(title('How a bakery borrowed ten million pounds')).toBe(''); expect(title('More than four million pounds, and no cash')).toBe(''); expect(title('Four million pounds, and no cash')).toMatch(/gives "four million"/); expect(title('Why 9 banks said no')).toMatch(/gives 9 \(bank\), and the material counts two/)
+    expect(run(o => { o.title = 'How 640 shops ran dry' }, with_('It has 640 employees. [s1]')).warnings.join()).toMatch(/The title: gives 640 \(shop\); the text has this number, and may be counting something else/)
+  })
+  it('units, days, dollars and points', () => {
+    expect(screen('89 weeks')).toMatch(/shows 89, and the material gives 89 for something else \(89\)/); expect(screen('89 days')).toBe(''); expect(screen('23%')).toMatch(/23 percentage points/); expect(screen('$5 million')).toMatch(/A\$5 million/); expect(screen('A$5 million')).toBe('')
+    expect(run(o => { at('card_grid', o).heading = 'Forty-eight days without pay' }).errors.join()).toMatch(/shows "forty eight" \(day\), which stands nowhere/)
+  })
+  it('a fall is not shown as a rise, in the figure or above it', () => {
+    expect(screen('Up 17%')).toMatch(/shows .*17% as a rise, and the material tells it as a fall/); expect(screen('+17%')).toMatch(/as a rise/); expect(screen('17%', 'Rise in the margin')).toMatch(/as a rise/); expect(screen('17%', 'Fall in the margin')).toBe(''); expect(title('A margin up 17% in one year')).toMatch(/as a rise/)
+    expect(say('The margin rose by seventeen per cent.').warnings.join()).toMatch(/tells "seventeen" as a rise/); expect(say('The margin fell by seventeen per cent.').warnings).toEqual([])
+  })
+  it('a right month with a wrong year, a spoken day, last year', () => {
+    expect(title('In April 2025 the money ran out')).toMatch(/gives April 2025, a date that stands nowhere/); expect(title('In April 2026 the money ran out')).toBe('')
+    expect(say('It opened on the ninth of May.').warnings.join()).toMatch(/says 9 May, a date/); expect(say('It opened on the third of March.').warnings).toEqual([]); expect(say('Last year the company lost its biggest customer.').errors.join()).toMatch(/says "Last year"/); expect(say('Ten years ago it was small.').errors.join()).toMatch(/says "Ten years ago"/); expect(say('In the last year of the lease it paid.').errors).toEqual([])
+    expect(run(o => { at('worked_example', o).narration[1] = 'She sold as much as last year.' }).errors).toEqual([])
+  })
+  it('a comparison that no text makes', () => {
+    expect(title('The bill that tripled')).toMatch(/says "tripled", a comparison/); expect(say('In two years the bill had tripled.').warnings.join()).toMatch(/says "tripled"/); expect(say('It was the largest loss in its history.').warnings.join()).toMatch(/largest loss in its history/)
+  })
+  it('a quotation keeps its end and its speaker', () => {
+    const c = with_('The chair wrote: "the loan will be the last one we need, unless sales fall. We are sure of it". [s1] An auditor signed the accounts. [s1]'), quote = (text: string, who = 'The chair') => run(o => { Object.assign(at('quotation', o).elements[0], { title: who, text }) }, c)
+    expect(quote('the loan will be the last one we need').errors.join()).toMatch(/leaves out "unless sales fall", which may turn its meaning round/); expect(quote('the loan will be the last one we need, unless sales fall').errors).toEqual([]); expect(quote('We are sure of it').errors).toEqual([])
+    expect(quote('We are sure of it').warnings).toEqual([]); expect(quote('We are sure of it', 'The auditor').warnings.join()).toMatch(/"The auditor" is said to have spoken; the text does not name it beside these words/)
+  })
+  it('ruin in a headline, plain forms of a wrong, a name, a price foretold', () => {
+    expect(title('Why Marlow Vale Bakeries collapsed')).toMatch(/says "collapsed", a word its texts do not use/); expect(run(o => { o.film.thumbnailText = 'Bankrupt' }).errors.join()).toMatch(/says "Bankrupt"/); expect(say('The company collapsed.').warnings.join()).toMatch(/says "collapsed"/)
+    for (const x of ['The directors tried to conceal the losses from the bank.', 'They wanted to hide the losses.', 'It lied to its lenders.', 'It hides its debts.', 'Tesco misled its lenders.']) expect([x, say(x).errors.join()]).toEqual([x, expect.stringMatching(/^news\.fairness/)])
+    expect(say('What the profit hides is time.').errors).toEqual([]); expect(say('Profit can hide a problem for years.').errors).toEqual([]); expect(say('Helen Marsh had already resigned.').warnings.join()).toMatch(/names "Helen Marsh", which the material does not/); expect(say('He never recovered from his heart attack.').errors.join()).toMatch(/says "heart attack" of a person/)
+    expect(say('The shares will double by spring.').errors.join()).toMatch(/foretells a price/); expect(say('The bonds will fall due in March.').errors).toEqual([])
+  })
+  it('an accusation rests on the source the scene names, and names whom the text means', () => {
+    const c = with_('The court found that Harrow Lane Stores misled its lenders. [s2]')
+    expect(say('Harrow Lane Stores had misled its lenders.', c).errors.join()).toMatch(/uses "misled", which stands in another of the chosen texts and not in the source this scene names/)
+    const own = with_('The court found that Harrow Lane Stores misled its lenders. [s1]'); expect(say('The company had misled its lenders.', own).warnings.join()).toMatch(/the text says it near the name Harrow Lane Stores/); expect(say('Tesco misled its lenders.', own).errors.join()).toMatch(/uses "misled" of Tesco/)
+  })
+})
+describe('honest scripts are not refused (VF3)', () => {
+  const with_ = (text: string, id = 'm3') => mustCompile({ ...FILM_BRIEF, film: { format: 'documentary', materials: FILM_MATERIALS.map(m => (m.id === id ? { ...m, text: `${m.text}\n${text}` } : m)) } })
+  it('a figure the text gives in words, a range, a year written short', () => {
+    const c = with_('The company lost ten million pounds in the third quarter of 2025. [s1] The margin was 10% to 15%. [s1]'), show = (text: string, name = 'The loss') => run(o => { Object.assign(at('key_figure', o).elements[0], { title: name, text }) }, c).errors
+    expect([show('£10 million'), show('10 to 15%'), show('£4.2 million', 'Profit, FY2025'), show('£10 million', 'Q3 2025'), show('£4.2 million', '2024/25')]).toEqual([[], [], [], [], []]); expect(show('£4.2 million', 'FY2027').join()).toMatch(/shows FY2027, a time that stands nowhere/)
+  })
+  it('the Great Depression, a stroke of luck, "we see why", "Part 2"', () => {
+    const say = (text: string) => run(o => { at('bar_chart', o).narration[1] = text }).errors
+    for (const x of ['The Bank of Marlow had survived the Great Depression.', 'By a stroke of luck she found the invoice.', 'Here we see why profit is not cash.']) expect([x, say(x)]).toEqual([x, []])
+    expect(say('We see this as a warning.').join()).toMatch(/holds an opinion/); expect(run(o => { at('act_card', o, 1).kicker = 'Part 2' }).errors).toEqual([])
+  })
+  it('"What is fraud?" may be asked where a study note teaches it, and of nobody', () => {
+    const c = with_('Fraud is a deception that brings a gain.', 'm2'), ask = (q: string, k = c) => run(o => { o.film.question = q }, k)
+    expect(ask('What is fraud?').errors).toEqual([]); expect(ask('What is fraud?').warnings.join()).toMatch(/uses "fraud", which a study note teaches/); expect(ask('Was it fraud at the company?').errors.join()).toMatch(/stands only inside the film/); expect(ask('What is fraud?', DOC).errors.join()).toMatch(/stands only inside the film/)
+  })
+})
+describe('what a change of these rules would let through (VF3)', () => {
+  const with_ = (text: string, id = 'm3') => mustCompile({ ...FILM_BRIEF, film: { format: 'documentary', materials: FILM_MATERIALS.map(m => (m.id === id ? { ...m, text: `${m.text}\n${text}` } : m)) } })
+  const title = (text: string, c = DOC) => run(o => { o.title = text }, c).errors.join('\n'), head = (text: string, c = DOC) => run(o => { at('card_grid', o).heading = text }, c), say = (text: string, c = DOC) => run(o => { at('bar_chart', o).narration[1] = text }, c)
+  it('beside the film: a year written short, a day in words', () => { expect(title('The cash gap of FY2027')).toMatch(/The title: gives FY2027, a time/); expect(title('What happened on the ninth of May')).toMatch(/gives 9 May/) })
+  it('on a scene that teaches: a miscount and a comparison are pointed out; on evidence a wrong year is refused', () => {
+    expect(head('Why 9 banks said no', with_('Two banks had said no. [s1]')).warnings.join()).toMatch(/shows 9 \(bank\), and the material counts two/); expect(head('The bill that tripled').warnings.join()).toMatch(/says "tripled", a comparison/)
+    expect(run(o => { at('key_figure', o).elements[0].title = 'Profit, April 2025' }).errors.join()).toMatch(/gives April 2025, a date that stands nowhere/)
+  })
+  it('a lie, a judgement dressed as a look, a named question, a word that names nobody, a wrong in another form', () => {
+    expect(say('They lie to investors.').errors.join()).toMatch(/uses "lie to"/); expect(say('We see that as a warning.').errors.join()).toMatch(/holds an opinion/)
+    expect(run(o => { o.film.question = 'What is fraud at Marlow Vale Bakeries?' }, with_('Fraud is a deception that brings a gain.', 'm2')).errors.join()).toMatch(/stands only inside the film/)
+    const c = with_('Harrow Lane Stores misled its lenders and hid its debts. [s1]'); expect(say('They misled their lenders.', c).errors).toEqual([]); expect(say('It hides its debts.', c).errors).toEqual([]); expect(say('It hides its debts.', c).warnings.join()).toMatch(/uses "hides"/)
   })
 })

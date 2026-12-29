@@ -6,9 +6,9 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TEST_ADMIN_PATH, TEST_ADMIN_SECRET, TEST_SESSION_SECRET, signTestSession } from './admin-session-fixtures'
 import { ADMIN_SESSION_COOKIE, getAdminPath } from './middleware-logic'
-import { NOTES_AT_ONCE, addressOf, courseFields, noteNames } from './course-build'
+import { NOTES_AT_ONCE, UUID_RE, addressOf, courseFields, noteNames, rowKeyOf } from './course-build'
 import { LAST_NOTE_OF_A_COURSE } from './course-guards'
-import { COURSE_SYSTEM_MESSAGES } from './course-kinds'
+import { COURSE_GONE, COURSE_SYSTEM_MESSAGES } from './course-kinds'
 import { placeOf } from '../components/courses/AddNotes'
 
 vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
@@ -29,6 +29,8 @@ const fits = (row: Row, params: URLSearchParams): boolean =>
   Array.from(params).every(([key, value]) => {
     if (['select', 'order', 'limit', 'offset', 'columns', 'or'].includes(key)) return true
     if (value.startsWith('eq.')) return String(row[key]) === value.slice(3)
+    // As the database does: an empty value is equal to nothing, and different from nothing. A row of these tests that names no text holds one.
+    if (value.startsWith('neq.')) return row[key] === undefined || (row[key] !== null && String(row[key]) !== value.slice(4))
     if (value.startsWith('in.(')) return value.slice(4, -1).split(',').map((v) => v.replace(/^"|"$/g, '')).includes(String(row[key]))
     throw new Error(`the fake store does not know ${key}=${value}`)
   })
@@ -225,6 +227,39 @@ describe('adding many notes at once', () => {
     // A key that is none is no key: nothing is refused for it.
     expect((await press('x')).status).toBe(200)
   })
+  // CS8: the first press ended before all of it stood (the server stopped): what is missing is added, and nothing twice.
+  it.each([PLACES[1], PLACES[2]])('%j: the same press again adds what the first one left out, and nothing else', async (place) => {
+    const press = () => edit({ action: 'add_notes', articleIds: [N2, N3], place, press: uuid(700) })
+    await press(); const whole = JSON.stringify(outline()), links = db.course_lesson_articles
+    db.course_lesson_articles = links.filter((k) => k.article_id !== N3)
+    expect((await press()).body).toEqual({ success: true, added: 2 }); expect(JSON.stringify(outline())).toBe(whole)
+    // It stands behind the note that is there, never beside it.
+    for (const l of db.course_lessons.map((x) => x.id)) { const orders = db.course_lesson_articles.filter((k) => k.lesson_id === l).map((k) => k.article_order); expect(new Set(orders).size).toBe(orders.length) }
+    db.course_lesson_articles = links.slice(0, 1)
+    expect((await press()).body).toEqual({ success: true, added: 2 }); expect(JSON.stringify(outline())).toBe(whole)
+    // Its look at what stands is not answered, or the missing link is not: never told as added.
+    db.course_lesson_articles = links.slice(0, 1)
+    for (const f of [(c: Call) => c.method === 'GET' && c.table === 'course_lesson_articles', (c: Call) => c.method === 'POST' && c.table === 'course_lesson_articles']) {
+      fail = f; tags.list = []; const res = await press(); fail = () => false
+      expect([res.status, String(res.body.error).startsWith('The database did not answer'), tags.list]).toEqual([504, true, ['courses']])
+    }
+  })
+  it('the chapters of the same press each get back the lesson they are missing; a chapter taken out since stays out', async () => {
+    const press = (key = uuid(700)) => edit({ action: 'add_notes', articleIds: [N2, N3], place: PLACES[2], press: key })
+    await press(); const whole = outline(), mine = db.course_chapters.slice(3).map((c) => c.id)
+    expect(mine).toEqual([rowKeyOf(uuid(700), 0), rowKeyOf(uuid(700), 1)]); expect(mine[0]).toBe(uuid(700))
+    db.course_lessons = db.course_lessons.filter((l) => l.chapter_id !== mine[1]); db.course_lesson_articles = db.course_lesson_articles.slice(0, 2)
+    expect((await press()).status).toBe(200); expect(outline()).toEqual(whole)
+    db.course_chapters = db.course_chapters.filter((c) => c.id !== mine[1]); db.course_lessons = db.course_lessons.filter((l) => l.chapter_id !== mine[1]); db.course_lesson_articles = db.course_lesson_articles.slice(0, 2)
+    const less = JSON.stringify(outline()); expect((await press()).status).toBe(200); expect(JSON.stringify(outline())).toBe(less)
+    // The key of a row of another course is no press of this one.
+    db.course_chapters.push({ id: uuid(702), course_id: uuid(2), chapter_title: 'x', chapter_order: 1 }); const all = JSON.stringify(db)
+    expect((await press(uuid(702))).status).toBe(504); expect(JSON.stringify(db)).toBe(all)
+  })
+  it('the keys of one press are all different, well formed and always the same', () => {
+    const key = '3f0c2a10-9b7e-4d2a-8c11-0f00fffffffe', keys = Array.from({ length: NOTES_AT_ONCE }, (_, i) => rowKeyOf(key, i))
+    expect(new Set(keys).size).toBe(NOTES_AT_ONCE); expect(keys.every((k) => UUID_RE.test(k) && k.slice(0, 28) === key.slice(0, 28))).toBe(true); expect([keys[0], keys[1]]).toEqual([key, key.slice(0, -1) + 'f'])
+  })
   it('two people add the same note to one lesson in the same moment: the second is told', async () => {
     code = '23505'; fail = (c) => c.method === 'POST'
     expect(await notes([N2], PLACES[0])).toEqual({ status: 409, body: { error: 'Some of these notes were just added to this lesson. Look at the course before you add more.' } })
@@ -309,6 +344,32 @@ describe('one press, one chapter or lesson (CS6)', () => {
     // An order that failed half-way: the visitors' copy is refreshed too.
     code = 'XX000'; let n = 0; fail = (c) => c.method === 'PATCH' && n++ === 1; tags.list = []
     expect((await edit({ action: 'reorder_chapters', orderedIds: [CH2, CH1] })).status).toBe(500); expect(tags.list).toEqual(['courses'])
+  })
+})
+
+describe('a delete the database never answered (CS8)', () => {
+  const route = () => api('courses/[courseId]/route.ts'), at = { params: Promise.resolve({ courseId: COURSE }) }
+  const all = async () => answer(await (await route()).DELETE(request('DELETE', `courses/${COURSE}`), at))
+  beforeEach(() => { db.admin_recycle_bin = []; db.course_lesson_articles.push({ id: uuid(42), lesson_id: L1, article_id: N2, article_order: 6 }) })
+  const presses: [string, () => Promise<{ status: number; body: Row }>][] = [['a chapter', () => edit({ action: 'delete_chapter', chapterId: CH1 })], ['a lesson', () => edit({ action: 'delete_lesson', lessonId: L1 })], ['a note', () => edit({ action: 'remove_article', lessonId: L1, articleId: N1 })], ['the course', all]]
+  it.each(presses)('%s: is told as unsure and the visitors\' copy is read anew; one it refused is told as refused', async (_what, press) => {
+    code = ''; fail = (c) => c.method === 'DELETE'
+    expect(await press()).toEqual({ status: 504, body: { error: 'The database did not answer, so it is not known whether this was deleted.', unsure: true } }); expect(tags.list).toEqual(['courses'])
+    code = 'XX000'; tags.list = []
+    expect(await press()).toEqual({ status: 500, body: { error: 'Delete failed. Nothing was deleted.' } }); expect(tags.list).toEqual([])
+  })
+  it('a course that is gone is said with where to look', async () => {
+    db.courses = []; expect(await answer(await (await route()).GET(request('GET', `courses/${COURSE}`), at))).toEqual({ status: 404, body: { error: COURSE_GONE } }); expect(await all()).toEqual({ status: 404, body: { error: COURSE_GONE } }); expect(COURSE_GONE).toContain('Recycle bin')
+  })
+})
+
+describe('a note without a text (CS8)', () => {
+  it('is nothing to read: it publishes no course, and holds no last note', async () => {
+    for (const nothing of ['', null]) {
+      db.articles[0].content = nothing; db.courses[0].status = 'draft'
+      expect((await edit({ action: 'update_metadata', status: 'published' })).status).toBe(409)
+    }
+    db.articles[0].content = '<p>x</p>'; expect((await edit({ action: 'update_metadata', status: 'published' })).status).toBe(200)
   })
 })
 
@@ -442,6 +503,8 @@ describe('where the notes go, as chosen on the screen', () => {
     const editor = readFileSync(join(process.cwd(), 'app', ADMIN, 'courses', '[courseId]', 'page.tsx'), 'utf8')
     for (const part of ['const sent = line.current.then(async () => {', 'line.current = sent.catch(() => {}).then(() => setWaiting(n => n - 1))', 'const holds = notesHeld || waiting > 0 ||', 'const read = line.current.then(() => fetchCourse(true, back))', 'signal: AbortSignal.timeout(ANSWER_WAIT_MS),', ".catch(() => { throw new NoAnswer(NO_ANSWER) })", 'if (!res.ok) throw refusalOf(res)', 'setChapters(shown => quiet ? keepTyped(shown, read, before, back) : read)', 'setActionError(whatFailed(e, await readAgain(e instanceof Refused ? title : undefined)))', 'await changeFailed(e, chapterId)', 'await changeFailed(e, lessonId)', 'const read = await readAgain()', 'throw refusalOf(res, COURSE_MAYBE_DELETED)', 'typedTitles(chapters, savedTitles).size > 0', 'titleSaved(data.chapter.id, data.chapter.chapter_title)', 'titleSaved(data.lesson.id, data.lesson.title)']) expect([part, editor.includes(part)]).toEqual([part, true])
     expect(editor).toContain('return whatFailed(e, await readAgain())')
+    // CS8: the chapter of a press whose answer was lost is on the page: the next press makes another.
+    expect(editor).toContain('if (read.some(ch => ch.id === chapterPress.current)) chapterPress.current = crypto.randomUUID()')
     // The three presses that add something carry their key, and a new one is made only after an answer or for another choice.
     for (const part of ["patchAction('add_chapter', { press: chapterPress.current })\n      chapterPress.current = crypto.randomUUID()", "patchAction('add_lesson', { chapterId, title, press })", "patchAction('add_notes', { articleIds, place, press })", 'press.current = crypto.randomUUID(); setNewLessonTitle(e.target.value)']) expect([part, editor.includes(part)]).toEqual([part, true])
   })

@@ -154,9 +154,9 @@ describe('R2: the admin screens that list and count notes leave a lesson item ou
     // A tax course with no source to date its lessons by: said, and every way to start a lesson is off.
     expect(STAGE).toContain('{view.undated && <p className={`${NOTE} mb-3`} style={C.warning}>{W.noDatedSourceNote}</p>}')
     expect((STAGE.match(/disabled=\{off \|\| view\.spent \|\| view\.undated\}/g) ?? []).length).toBe(2)
-    expect(STAGE).toContain('disabled={off || view.undated} onClick={() => void onShowPrompt()}>')
+    expect(STAGE).toContain('disabled={off || view.undated || gap} onClick={() => void onShowPrompt()}>')
     // Why the three discarding buttons are not there while a lesson is part made.
-    expect(STAGE).toContain('{last && making && <p className="text-xs mt-6" style={C.muted}>{W.discardWaits}</p>}')
+    expect(STAGE).toContain('{(last || gap) && making && <p className="text-xs mt-6" style={C.muted}>{gap ? W.gapWaits : W.discardWaits}</p>}')
     // Each "Read" names its lesson; the row being read is marked; the panel takes the focus and gives it back.
     expect(STAGE).toContain('aria-label={W.readLessonNamed(l.title)} onClick={e => void onRead(l.key, e.currentTarget)}>{W.readLesson}</button>')
     expect(W.readLessonNamed('Alpha')).toBe('Read the lesson “Alpha”')

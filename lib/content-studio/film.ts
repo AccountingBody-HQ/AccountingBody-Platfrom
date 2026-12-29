@@ -126,6 +126,9 @@ function pageOf(text: FilmText, outlet: 'youtube' | 'podcast'): string {
   return `${text.link}?${outlet === 'youtube' ? 'utm_source=youtube&utm_medium=video' : 'utm_source=podcast&utm_medium=audio'}&utm_campaign=${encodeURIComponent(text.id.slice(5))}`
 }
 export const FILM_HONEST = 'This film is written from texts of Accounting Body written or reviewed by a qualified accountant.'
+/** A film made from news items alone rests on them and on the sources they name. */
+export const FILM_HONEST_MIXED = 'This film is written from Accounting Body study notes written or reviewed by a qualified accountant, and from news items published by Accounting Body.'
+export const FILM_HONEST_NEWS = 'This film is written from news items published by Accounting Body; the sources behind them are named in the film.'
 
 /** The ids that the scenes name, each once, in the order in which the film first shows them. */
 export const namedSources = (scenes: readonly FilmScene[]): string[] => Array.from(new Set(scenes.flatMap(s => s.sources)))
@@ -141,7 +144,7 @@ export function filmFile(output: FilmOutput, made: Extract<FilmMade, { ok: true 
   const used = made.texts.filter((_, i) => named.some(id => made.places.get(id)?.from === i)), pages = used.length > 0 ? used : made.texts
   const read = (outlet: 'youtube' | 'podcast') => `Read ${pages.length === 1 ? 'the text' : 'the texts'} behind this film, free of charge:\n${pages.map(t => `${t.title}: ${pageOf(t, outlet)}`).join('\n')}`
   // A documentary that is made from a news item too carries the news film's line: education, and no advice.
-  const honest = made.texts.some(t => t.kind === 'news') ? `${FILM_HONEST}\n\n${NEWS_CLOSING}` : FILM_HONEST
+  const honest = made.texts.every(t => t.kind === 'news') ? `${FILM_HONEST_NEWS}\n\n${NEWS_CLOSING}` : made.texts.some(t => t.kind === 'news') ? `${FILM_HONEST_MIXED}\n\n${NEWS_CLOSING}` : FILM_HONEST
   const note = made.texts.find(t => t.note !== null)?.note
   return { name: `${stem}.json`, text: JSON.stringify({
     title: output.title, fileStem: stem, format: 'film', film: film.format, question: output.film.question, thumbnailText: output.film.thumbnailText, series: film.format === 'documentary' ? (note ? seriesOf(note.category) : '') : 'News and analysis',

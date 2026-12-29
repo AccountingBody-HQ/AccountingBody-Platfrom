@@ -279,6 +279,7 @@ function fakeSitemapClient(results: Record<string, { data: unknown; error: unkno
         select: (...args: unknown[]) => { query.calls.push({ method: 'select', args }); return builder },
         eq:     (...args: unknown[]) => { query.calls.push({ method: 'eq', args }); return builder },
         contains: (...args: unknown[]) => { query.calls.push({ method: 'contains', args }); return builder },
+        neq:    (...args: unknown[]) => { query.calls.push({ method: 'neq', args }); return builder },
         in:     (...args: unknown[]) => { query.calls.push({ method: 'in', args }); return builder },
         then:   (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
           Promise.resolve(result).then(resolve, reject),
@@ -335,7 +336,7 @@ describe('getPagesSitemapContent', () => {
   it('reads published courses shown on AB only, flat, and each lesson inside a chapter of its own course (VF-2)', async () => {
     const queries = fakeSitemapClient({
       articles: ok([]), question_sets: ok([]), question_explainers: ok([]),
-      courses: ok([{ id: 'c1', ...COURSE }, { id: 'c2', ...COURSE, slug: 'tax' }]),
+      courses: ok([{ id: 'c1', ...COURSE }, { id: 'c2', ...COURSE, slug: 'tax' }, { id: 'c3', ...COURSE, slug: 'nothing-to-open-yet' }]),
       course_chapters: ok([{ id: 'ch1', course_id: 'c1' }, { id: 'ch2', course_id: 'c2' }]),
       course_lessons: ok([
         { id: 'l1', slug: 'intro', course_id: 'c1', chapter_id: 'ch1' },
@@ -366,10 +367,10 @@ describe('getPagesSitemapContent', () => {
           { method: 'contains', args: ['show_on_sites', ['ab']] },
         ],
       },
-      { table: 'course_chapters', calls: [{ method: 'select', args: ['id, course_id'] }, { method: 'in', args: ['course_id', ['c1', 'c2']] }] },
-      { table: 'course_lessons', calls: [{ method: 'select', args: ['id, slug, course_id, chapter_id, video_url, audio_url, external_quiz_url'] }, { method: 'in', args: ['course_id', ['c1', 'c2']] }] },
+      { table: 'course_chapters', calls: [{ method: 'select', args: ['id, course_id'] }, { method: 'in', args: ['course_id', ['c1', 'c2', 'c3']] }] },
+      { table: 'course_lessons', calls: [{ method: 'select', args: ['id, slug, course_id, chapter_id, video_url, audio_url, external_quiz_url'] }, { method: 'in', args: ['course_id', ['c1', 'c2', 'c3']] }] },
       { table: 'course_lesson_articles', calls: [{ method: 'select', args: ['lesson_id, article_id'] }, { method: 'in', args: ['lesson_id', ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8']] }] },
-      { table: 'articles', calls: [{ method: 'select', args: ['id'] }, { method: 'in', args: ['id', ['a1', 'a2']] }, { method: 'in', args: ['status', ['published', 'lesson']] }] },
+      { table: 'articles', calls: [{ method: 'select', args: ['id'] }, { method: 'in', args: ['id', ['a1', 'a2']] }, { method: 'in', args: ['status', ['published', 'lesson']] }, { method: 'neq', args: ['content', ''] }] },
     ])
     expect(reportServerError).not.toHaveBeenCalled()
   })

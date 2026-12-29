@@ -445,7 +445,8 @@ export function plannerClient(db: PlannerDb) {
       db.rpcs.push({ fn, args })
       db.beforeRpc?.(fn)
       const code = db.rpcErrors[fn]
-      return code ? refused(code) : play(db, fn, args)
+      // An empty code is the database that gave no answer.
+      return code !== undefined ? refused(code) : play(db, fn, args)
     },
   }
 }
