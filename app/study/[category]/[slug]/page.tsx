@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { headers } from 'next/headers'
-import { getArticleBySlug, getAllArticleSlugs } from '@/lib/db'
+import { getArticleBySlug } from '@/lib/db'
 import { resolveLegacyRenamedPath } from '@/lib/legacy-renamed-path'
 import type { ArticleFull } from '@/lib/db'
 import HtmlRenderer from '@/components/HtmlRenderer'
@@ -25,15 +25,6 @@ import { readSubjects } from '@/lib/subjects'
 import { examBodyTagStyle } from '@/lib/study-styles'
 import { siteTexts } from '@/lib/et-wording'
 import { getRequestBrand } from '@/lib/brand-server'
-
-export async function generateStaticParams() {
-  const slugs = await getAllArticleSlugs()
-  // getAllArticleSlugs returns slug strings only — use 'acca' as the
-  // default category segment. The category param is not used for DB lookup
-  // (getArticleBySlug uses slug only), so this pre-generates the primary
-  // canonical path. Non-acca paths are served dynamically on first request.
-  return slugs.map(slug => ({ category: 'acca', slug }))
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ category: string; slug: string }> }): Promise<Metadata> {
   const { slug } = await params

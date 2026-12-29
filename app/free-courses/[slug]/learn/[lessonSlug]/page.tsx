@@ -5,7 +5,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { headers } from 'next/headers'
-import { getPublicLessonData, getCourseBySlug, getPublishedCourses } from '@/lib/coursesNew'
+import { getPublicLessonData } from '@/lib/coursesNew'
 import MarkCompleteButton, { CourseProgressBar, ResetLessonButton, ResetChapterInlineButton } from '@/components/course/ProgressTracker'
 import CourseSidebar from '@/components/course/CourseSidebar'
 import MobileNavDrawer from '@/components/course/MobileNavDrawer'
@@ -25,23 +25,6 @@ import { PLANNED_WORDING } from '@/lib/course-planned-wording'
 import { PlannedLessonBody, PlannedTests } from '@/components/course/PlannedLesson'
 import { siteTexts } from '@/lib/et-wording'
 import { getRequestBrand } from '@/lib/brand-server'
-
-export async function generateStaticParams() {
-  const courses = await getPublishedCourses()
-  const params: { slug: string; lessonSlug: string }[] = []
-  for (const c of courses) {
-    // A course whose read fails is skipped, so a slow database never fails
-    // a build; its lessons are then rendered on first request instead.
-    const full = await getCourseBySlug(c.slug).catch(() => null)
-    if (!full) continue
-    for (const chapter of full.chapters ?? []) {
-      for (const lesson of chapter.lessons ?? []) {
-        if (lesson.slug) params.push({ slug: c.slug, lessonSlug: lesson.slug })
-      }
-    }
-  }
-  return params
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; lessonSlug: string }> }): Promise<Metadata> {
   const { slug, lessonSlug } = await params

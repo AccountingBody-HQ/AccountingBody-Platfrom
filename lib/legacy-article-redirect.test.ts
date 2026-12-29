@@ -21,7 +21,6 @@ vi.mock('react', async (importOriginal) => ({
 vi.mock('@/lib/db', () => ({
   getArticleBySlug: vi.fn(async () => null),
   getPublicQuestionSetBySlug: vi.fn(async () => null),
-  getAllArticleSlugs: vi.fn(async () => []),
 }))
 vi.mock('next/headers', () => ({
   headers: async () => ({ get: () => null }),

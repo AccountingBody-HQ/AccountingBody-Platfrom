@@ -61,7 +61,6 @@ const D = vi.hoisted(() => ({
 vi.mock('@/lib/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/db')>()),
   getArticleBySlug: vi.fn(async () => D.article),
-  getAllArticleSlugs: vi.fn(async () => []),
   getPublicQuestionSetBySlug: vi.fn(async () => D.set),
   getPublicQuestionsBySetId: vi.fn(async () => D.questions),
   getPublicCasesBySetId: vi.fn(async () => []),
@@ -76,7 +75,6 @@ vi.mock('@/lib/coursesNew', async (importOriginal) => {
       return { course: D.course, lesson: lessons[0], prevLesson: null, nextLesson: lessons[1] }
     }),
     getPublishedCoursesOrThrow: vi.fn(async () => [{ ...D.course, chapterCount: 1, lessonCount: 2 }]),
-    getPublishedCourses: vi.fn(async () => []),
   }
 })
 vi.mock('@/lib/dictionary-articles', async (importOriginal) => ({

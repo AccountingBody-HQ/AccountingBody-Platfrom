@@ -97,7 +97,6 @@ type Case = [string, () => unknown]
 const publicReads: Case[] = [
   ['getArticleBySlug', () => db.getArticleBySlug('a')],
   ['getArticlesByCategory', () => db.getArticlesByCategory('c')],
-  ['getAllArticleSlugs', () => db.getAllArticleSlugs()],
   ['getCategoryCounts', () => db.getCategoryCounts()],
   ['searchArticles', () => db.searchArticles('q')],
   ['getQuestionSetBySlug', () => db.getQuestionSetBySlug('s')],
@@ -114,7 +113,6 @@ const publicReads: Case[] = [
   ['getActiveJobsCount', () => jobs.getActiveJobsCount('accountingbody')],
   ['getJobSitemapEntries', () => jobs.getJobSitemapEntries('ethiotax')],
   ['getJobSitemapChunk', () => jobs.getJobSitemapChunk('accountingbody', 0)],
-  ['getPublishedCourses', () => courses.getPublishedCourses()],
   ['getCourseBySlug', () => courses.getCourseBySlug('c')],
   ['getLessonData', () => courses.getLessonData('c', 'l')],
   ['listSaved', () => saved.listSaved('v', 'accountingbody')],

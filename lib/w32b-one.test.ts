@@ -33,7 +33,6 @@ const A = vi.hoisted(() => ({ article: {} as Record<string, unknown> }))
 vi.mock('@/lib/db', async (orig) => ({
   ...(await orig<typeof import('@/lib/db')>()),
   getArticleBySlug: vi.fn(async () => A.article),
-  getAllArticleSlugs: vi.fn(async () => []),
 }))
 vi.mock('@/lib/note-practice', () => ({ notePracticeQuiz: vi.fn(async () => null) }))
 vi.mock('@/lib/legacy-renamed-path', () => ({ resolveLegacyRenamedPath: vi.fn(async () => null) }))

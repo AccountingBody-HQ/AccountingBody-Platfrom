@@ -1,7 +1,7 @@
 // app/free-courses/[slug]/page.tsx
 // Serves the course landing page at /free-courses/[slug]
 
-import { getPublicCourseBySlug, getPublishedCourses, levelBadge, capitalize } from '@/lib/coursesNew'
+import { getPublicCourseBySlug, levelBadge, capitalize } from '@/lib/coursesNew'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
@@ -17,11 +17,6 @@ import { timeCode, timeWords } from '@/lib/course-planned-html'
 import { PLANNED_WORDING } from '@/lib/course-planned-wording'
 import { PlannedTests } from '@/components/course/PlannedLesson'
 import { siteTexts } from '@/lib/et-wording'
-
-export async function generateStaticParams() {
-  const courses = await getPublishedCourses()
-  return courses.map(c => ({ slug: c.slug }))
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
