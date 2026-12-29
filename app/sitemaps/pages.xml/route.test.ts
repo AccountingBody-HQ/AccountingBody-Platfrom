@@ -18,6 +18,14 @@ vi.mock('@/lib/study-subjects', async (orig) => ({
   getStudyLists: async () => (await import('@/lib/test-helpers/study-lists')).builtInStudyLists(),
 }))
 
+// The smaller lists of the file (C4): each can be read, or not.
+const S = vi.hoisted(() => ({ subjects: true, papers: true, scholarships: true, news: true, podcast: true, episodes: [] as unknown[] }))
+vi.mock('@/lib/subjects', async (orig) => ({ ...(await orig<typeof import('@/lib/subjects')>()), readSubjectsWithSource: async () => ({ subjects: [], fromTable: S.subjects }) }))
+vi.mock('@/lib/papers', async (orig) => ({ ...(await orig<typeof import('@/lib/papers')>()), getShownPapers: async () => { if (!S.papers) throw new Error('papers'); return [] } }))
+vi.mock('@/lib/scholarships-public', async (orig) => ({ ...(await orig<typeof import('@/lib/scholarships-public')>()), readPublishedScholarships: async () => ({ list: [], ok: S.scholarships }) }))
+vi.mock('@/lib/news-public', async (orig) => ({ ...(await orig<typeof import('@/lib/news-public')>()), readNews: async () => ({ list: [], ok: S.news }) }))
+vi.mock('@/lib/podcast/public', async (orig) => ({ ...(await orig<typeof import('@/lib/podcast/public')>()), readEpisodes: async () => ({ list: S.episodes, ok: S.podcast }) }))
+
 import { GET } from './route'
 import { getPagesSitemapContent } from '@/lib/db'
 import { MOCK_EXAM_SUBJECTS } from '@/lib/mock-exam-subjects'
@@ -28,6 +36,21 @@ afterEach(() => {
 })
 
 describe('/sitemaps/pages.xml GET', () => {
+  it.each(['subjects', 'papers', 'scholarships', 'news', 'podcast'] as const)('C4: when the list of %s cannot be read, the file is given without it and is not kept', async (list) => {
+    vi.mocked(getPagesSitemapContent).mockResolvedValue({ ok: true, articles: [], questionSets: [], explainers: [], courses: [] })
+    S[list] = false
+    try {
+      const res = await GET()
+      expect([res.status, res.headers.get('cache-control'), (await res.text()).includes('<loc>https://accountingbody.com/study</loc>')]).toEqual([200, 'no-store', true])
+    } finally { S[list] = true }
+  })
+  it('C4: names the podcast and its episodes once one stands, and nothing of it before', async () => {
+    vi.mocked(getPagesSitemapContent).mockResolvedValue({ ok: true, articles: [], questionSets: [], explainers: [], courses: [] })
+    const named = async () => Array.from((await (await GET()).text()).matchAll(/<loc>([^<]*podcast[^<]*)</g), m => m[1])
+    expect(await named()).toEqual([])
+    S.episodes = [{ slug: 'accruals-in-plain-words', publishedAt: '2026-12-29T10:00:00Z', changedAt: '' }]
+    try { expect(await named()).toEqual(['https://accountingbody.com/podcast', 'https://accountingbody.com/podcast/accruals-in-plain-words']) } finally { S.episodes = [] }
+  })
   it('answers 500 that is never cached, not a sitemap without articles, when a read fails', async () => {
     vi.mocked(getPagesSitemapContent).mockResolvedValue({ ok: false })
 

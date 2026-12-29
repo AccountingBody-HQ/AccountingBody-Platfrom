@@ -19,6 +19,8 @@ const DB = vi.hoisted(() => ({
   fail: {} as Record<string, boolean>,
   reads: [] as { table: string; in?: unknown[] }[],
 }))
+const S = vi.hoisted(() => ({ read: true }))
+vi.mock('@/lib/scholarships-public', async (orig) => ({ ...(await orig<typeof import('@/lib/scholarships-public')>()), readPublishedScholarships: async () => ({ list: [], ok: S.read }) }))
 vi.mock('@/lib/supabase-server', async (importOriginal) => {
   const client = {
     from: (table: string) => {
@@ -48,6 +50,13 @@ afterEach(() => {
 })
 
 describe('/et-sitemap GET', () => {
+  it('C4: without the list of scholarships the file is given and is not kept', async () => {
+    const { GET } = await import('./route')
+    const jobs = await import('@/lib/jobs')
+    vi.mocked(jobs.getJobSitemapEntries).mockResolvedValue({ ok: true, entries: [] })
+    S.read = false
+    try { const res = await GET(); expect([res.status, res.headers.get('cache-control')]).toEqual([200, 'no-store']) } finally { S.read = true }
+  })
   it('lists ethiotax.com-owned notes and the practice sets of those notes only (D396)', async () => {
     const { GET } = await import('./route')
     const jobs = await import('@/lib/jobs')

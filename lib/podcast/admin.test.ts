@@ -1,0 +1,176 @@
+// The podcast's desk (release C4), through its own route: real handler, real client; only the network is played: the
+// database, the video maker, the store and the public address.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { NextRequest } from 'next/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TEST_ADMIN_PATH, TEST_ADMIN_SECRET, TEST_SESSION_SECRET, signTestSession } from '../admin-session-fixtures'
+import { ADMIN_SESSION_COOKIE, getAdminPath } from '../middleware-logic'
+import { DESK_WORDING as W } from './wording'
+
+vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
+const tags = vi.hoisted(() => ({ list: [] as string[] }))
+vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn, revalidateTag: (t: string) => { tags.list.push(t) } }))
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }))
+vi.stubEnv('ADMIN_PATH', undefined)
+const ADMIN = getAdminPath()
+vi.unstubAllEnvs()
+
+type Row = Record<string, unknown>
+const NOTE = '00000000-0000-4000-8000-00000000000a', FILE = 77
+const NOTES = 'Two sellers talk about accruals.\n\nRead the free study note: https://accountingbody.com/study/financial-accounting/accruals?utm_source=podcast', SAID = 'Host: Hello there. '.repeat(20).trim()
+const frame = (() => { const f = new Uint8Array(313); f.set([0xff, 0xfb, 0x70, 0xc0]); return f })()
+const SOUND = new Uint8Array(Array.from({ length: 400 }, () => Array.from(frame)).flat())
+let db: { media_items: Row[]; articles: Row[] }, store: Map<string, Uint8Array>, asked: string[], made: number
+let world: { asset: Row | null; sound: Uint8Array; put: number; del: number; publicOk: boolean; insert: null | 'refused' | 'unanswered'; fail: string }
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+const fits = (r: Row, q: URLSearchParams) => Array.from(q).every(([k, v]) => {
+  if (['select', 'order', 'limit', 'columns'].includes(k)) return true
+  if (v.startsWith('eq.')) return String(r[k]) === v.slice(3)
+  if (v.startsWith('in.(')) return v.slice(4, -1).split(',').map(x => x.replace(/^"|"$/g, '')).includes(String(r[k]))
+  if (v === 'not.is.null') return r[k] !== null && r[k] !== undefined
+  throw new Error(`unknown filter ${k}=${v}`)
+})
+const network: typeof fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : String(input)), method = init?.method ?? 'GET'
+  asked.push(`${method} ${url.host}${url.pathname}`)
+  if (url.host === 'api.github.com') {
+    if (!url.pathname.endsWith(`/releases/assets/${FILE}`) || !world.asset) return json({}, 404)
+    return new Headers(init?.headers).get('accept') === 'application/octet-stream' ? new Response(world.sound as unknown as BodyInit) : json(world.asset)
+  }
+  if (url.host.endsWith('r2.cloudflarestorage.com')) {
+    const key = url.pathname.replace('/accountingbody-media/', '')
+    if (method === 'PUT') { if (world.put === 200) store.set(key, init?.body as unknown as Uint8Array); return new Response(null, { status: world.put }) }
+    if (world.del === 204) store.delete(key)
+    return new Response(null, { status: world.del })
+  }
+  if (url.host === 'media.accountingbody.com') { const s = store.get(url.pathname.slice(1)); return world.publicOk && s ? new Response(null, { headers: { 'content-length': String(s.length), 'content-type': 'audio/mpeg' } }) : new Response(null, { status: 404 }) }
+  const table = url.pathname.replace('/rest/v1/', '') as keyof typeof db
+  if (world.fail === `${method} ${table}`) return json({ code: 'XX000', message: 'database words' }, 500)
+  const one = (new Headers(init?.headers).get('accept') ?? '').includes('pgrst.object'), back = (list: Row[]) => (one ? (list.length === 1 ? json(list[0]) : json({ code: 'PGRST116', details: 'Results contain 0 rows', message: '' }, 406)) : json(list))
+  if (method === 'POST') {
+    if (world.insert === 'refused') return json({ code: '23514', message: 'database words' }, 400)
+    const row: Row = { id: `00000000-0000-4000-8000-0000000001${String(made++).padStart(2, '0')}`, ...(JSON.parse(String(init?.body)) as Row) }
+    if (db.media_items.some(r => r.slug === row.slug)) return json({ code: '23505', message: 'x' }, 409)
+    db.media_items.push(row)
+    if (world.insert === 'unanswered') throw new TypeError('fetch failed')
+    return new Response(null, { status: 201 })
+  }
+  const here = db[table].filter(r => fits(r, url.searchParams))
+  if (method === 'PATCH') here.forEach(r => Object.assign(r, JSON.parse(String(init?.body))))
+  return back(here)
+}
+
+let session = ''
+const route = (): Promise<Record<'GET' | 'POST', (r: NextRequest) => Promise<Response>>> => import(/* @vite-ignore */ join(process.cwd(), `app/api/${ADMIN}/content-studio/podcast/route.ts`))
+const call = async (method: 'GET' | 'POST', body?: unknown, cookie = session) => {
+  const res = await (await route())[method](new NextRequest(`https://accountingbody.com/api/${TEST_ADMIN_PATH}/content-studio/podcast`, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { cookie: `${ADMIN_SESSION_COOKIE}=${cookie}` } }))
+  return { status: res.status, json: await res.json() as Row }
+}
+const publish = (over: Row = {}) => call('POST', { action: 'publish', file: FILE, title: 'Accruals, explained', notes: NOTES, transcript: SAID, ...over })
+beforeEach(async () => {
+  for (const [k, v] of [['NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co'], ['SUPABASE_SECRET_KEY', 'k'], ['ADMIN_PATH', TEST_ADMIN_PATH], ['ADMIN_SECRET', TEST_ADMIN_SECRET], ['ADMIN_SESSION_SECRET', TEST_SESSION_SECRET], ['AB_VIDEO_KEY', 'github_pat_1234567890abcdef'], ['AB_R2_ACCOUNT', 'a'.repeat(32)], ['AB_R2_KEY_ID', 'b'.repeat(32)], ['AB_R2_SECRET', 'c'.repeat(64)]]) vi.stubEnv(k, v)
+  vi.spyOn(console, 'error').mockImplementation(() => {}); vi.stubGlobal('fetch', vi.fn(network))
+  session = await signTestSession(); tags.list = []; asked = []; store = new Map(); made = 0
+  db = { media_items: [], articles: [{ id: NOTE, slug: 'accruals', status: 'published', updated_at: '2026-12-01T00:00:00Z' }] }
+  world = { asset: { name: 'accruals-explained-episode.mp3', size: SOUND.length }, sound: SOUND, put: 200, del: 204, publicOk: true, insert: null, fail: '' }
+})
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('publishing an episode', () => {
+  it('puts the sound into the store, looks whether the public address gives it, and only then writes the record', async () => {
+    expect(await publish()).toEqual({ status: 201, json: { slug: 'accruals-explained', title: 'Accruals, explained' } })
+    const [row] = db.media_items, key = String(row.file_key)
+    expect(key).toMatch(/^podcast\/accruals-explained-[0-9a-f]{8}\.mp3$/)
+    expect(row).toMatchObject({ kind: 'episode', state: 'published', slug: 'accruals-explained', notes: NOTES, transcript: SAID, seconds: Math.round((400 * 1152) / 44100), bytes: SOUND.length, public_address: `https://media.accountingbody.com/${key}`, made_from: NOTE, made_from_stamp: '2026-12-01T00:00:00Z' })
+    expect([store.get(key)?.length, tags.list]).toEqual([SOUND.length, ['podcast']])
+    const order = asked.filter(a => !a.startsWith('GET')); expect(order.map(a => a.split(' ')[0])).toEqual(['PUT', 'HEAD', 'POST'])
+  })
+  it('asks for a session first', async () => {
+    expect([(await call('GET', undefined, 'x')).status, (await call('POST', { action: 'take-off' }, 'x')).status, asked]).toEqual([401, 401, []])
+  })
+  it.each<[string, Row, string]>([['title', { title: 'x' }, W.badTitle], ['notes', { notes: 'short' }, W.badNotes], ['transcript', { transcript: 'Host: no' }, W.badTranscript], ['file', { file: '77' }, W.noFile]])('a wrong %s is said before anything is asked for', async (_name, over, said) => {
+    expect((await publish(over)).json).toEqual({ error: said }); expect([asked, store.size, db.media_items]).toEqual([[], 0, []])
+  })
+  it('without the store’s key nothing is tried; the list says so', async () => {
+    vi.stubEnv('AB_R2_SECRET', ''); expect((await publish()).json).toEqual({ error: W.off }); expect(asked).toEqual([])
+    expect((await call('GET')).json).toEqual({ on: false, episodes: [] })
+  })
+  it('an address that stands, or ever stood, is given to no other episode', async () => {
+    db.media_items.push({ id: 'x', kind: 'episode', state: 'withdrawn', slug: 'accruals-explained', file_key: null })
+    expect((await publish()).json).toEqual({ error: W.sameTitle }); expect(store.size).toBe(0)
+    // Said before the sound is fetched and stored.
+    expect(asked.filter(a => !a.includes('example.supabase.co'))).toEqual([])
+  })
+  it('a file that is gone, too large, not whole or no sound is no episode', async () => {
+    const answers: unknown[] = []
+    for (const change of [() => { world.asset = null }, () => { world.asset = { name: 'a.mp3', size: 61_000_000 } }, () => { world.asset = { name: 'a.mp4', size: SOUND.length } }, () => { world.asset = { name: 'a.mp3', size: SOUND.length + 1 } }, () => { world.sound = SOUND.slice(0, 1000); world.asset = { name: 'a.mp3', size: 1000 } }]) { change(); answers.push((await publish()).json.error) }
+    // A file that is too large is never fetched: the second try asked only about it.
+    expect(asked.filter(a => a.includes('api.github.com'))).toHaveLength(1 + 1 + 1 + 2 + 2)
+    expect(answers).toEqual([W.noFile, W.noFile, W.noFile, W.noFile, W.notSound]); expect([store.size, db.media_items]).toEqual([0, []])
+  })
+  it('when the store refuses, or its public address does not give the file, nothing is published and nothing is left behind', async () => {
+    world.put = 403; expect((await publish()).json).toEqual({ error: W.notStored })
+    world.put = 200; world.publicOk = false; expect((await publish()).json).toEqual({ error: W.notReached })
+    expect([store.size, db.media_items, tags.list]).toEqual([0, [], []])
+  })
+  it('a record the database refuses takes its file away again; one it never answered for keeps it, because the record may stand', async () => {
+    world.insert = 'refused'; expect(await publish()).toEqual({ status: 500, json: { error: W.somethingWrong } }); expect(store.size).toBe(0)
+    world.insert = 'unanswered'; expect((await publish()).json).toEqual({ error: W.somethingWrong }); expect([store.size, db.media_items.length]).toEqual([1, 1])
+  })
+  it.each(['GET media_items', 'GET articles'])('a read that fails (%s) publishes nothing', async (what) => {
+    world.fail = what; expect((await publish()).json).toEqual({ error: W.somethingWrong }); expect([store.size, db.media_items]).toEqual([0, []])
+  })
+})
+
+describe('the episodes that stand', () => {
+  const only = () => String(db.media_items[0].id)
+  it('are listed with their texts; a note that changed since is said', async () => {
+    await publish()
+    const first = (await call('GET')).json as { on: boolean; episodes: Row[] }
+    expect(first).toMatchObject({ on: true, episodes: [{ title: 'Accruals, explained', off: false, outOfDate: false, notes: NOTES }] })
+    db.articles[0].updated_at = '2027-01-01T00:00:00Z'; expect(((await call('GET')).json.episodes as Row[])[0].outOfDate).toBe(true)
+    world.fail = 'GET articles'; expect((await call('GET')).status).toBe(500)
+  })
+  it('get other texts, never another address or sound', async () => {
+    await publish(); const before = { ...db.media_items[0] }; tags.list = []
+    expect((await call('POST', { action: 'edit', id: only(), title: 'Another title', notes: `${NOTES}\nMore.`, transcript: SAID })).json).toEqual({ success: true })
+    expect(db.media_items[0]).toMatchObject({ title: 'Another title', slug: before.slug, file_key: before.file_key, public_address: before.public_address, published_at: before.published_at }); expect(tags.list).toEqual(['podcast'])
+    expect((await call('POST', { action: 'edit', id: only(), title: 'Another title', notes: 'x', transcript: SAID })).json).toEqual({ error: W.badNotes })
+    db.media_items[0].state = 'withdrawn'; expect((await call('POST', { action: 'edit', id: only(), title: 'Again', notes: NOTES, transcript: SAID })).json).toEqual({ error: W.gone })
+  })
+  it('come off the site first, then the sound goes; a file that could not be deleted is told, and pressed again it goes', async () => {
+    await publish(); tags.list = []; world.del = 500
+    expect((await call('POST', { action: 'take-off', id: only() })).json).toEqual({ success: true, left: true })
+    db.articles[0].updated_at = '2027-01-01T00:00:00Z'; expect(((await call('GET')).json.episodes as Row[])[0].outOfDate).toBe(false)
+    expect([db.media_items[0].state, store.size, tags.list, ((await call('GET')).json.episodes as Row[])[0].off]).toEqual(['withdrawn', 1, ['podcast'], true])
+    world.del = 204; expect((await call('POST', { action: 'take-off', id: only() })).json).toEqual({ success: true, left: false })
+    expect([store.size, db.media_items[0].file_key, (await call('GET')).json.episodes]).toEqual([0, null, []])
+    expect((await call('POST', { action: 'take-off', id: only() })).json).toEqual({ error: W.gone })
+  })
+  it('a request of another form is refused', async () => {
+    for (const body of [{ action: 'publish' }, { action: 'take-off', id: 'x' }, { action: 'constructor' }, { action: 'take-off', id: NOTE, more: 1 }, [], 'x']) expect([body, (await call('POST', body)).status]).toEqual([body, 400])
+    expect(asked).toEqual([])
+  })
+})
+
+describe('the desk on the screen', () => {
+  const file = (f: string) => readFileSync(join(process.cwd(), 'components/content-studio', f), 'utf8'), desk = file('PodcastDesk.tsx')
+  it('publishing and taking off ask through the page’s one question; words that are not saved hold the page', () => {
+    expect(desk).toContain('askAct(() => void onPublish(), e.currentTarget, { text: W.ask, go: W.yes, stay: W.stay })')
+    expect(desk).toContain('askAct(takeOff, e.currentTarget, { text: W.takeOffAsk(episode.title), go: W.takeOffYes, danger: true })')
+    expect(file('VideoTab.tsx')).toContain('held.note || held.film || podcast')
+    expect(file('VideoMaker.tsx').match(/onHeld=\{holdPodcast\}/g)).toHaveLength(2)
+  })
+})
+
+describe('migrations/0077_podcast_episodes.sql', () => {
+  const SQL = readFileSync('migrations/0077_podcast_episodes.sql', 'utf8')
+  it('adds columns that may be empty, one rule and one index; it changes no row and stops on a second run', () => {
+    expect(SQL.match(/^  ADD COLUMN \w+/gm)).toHaveLength(5)
+    expect(SQL).not.toMatch(/^\s*(UPDATE|INSERT|DELETE|DROP|GRANT|REVOKE) /m)
+    expect(SQL).toContain("CREATE UNIQUE INDEX media_items_one_episode ON public.media_items (slug) WHERE kind = 'episode' AND slug IS NOT NULL;")
+    expect(SQL).toContain('(already applied, or not the table this change was designed against)')
+  })
+})

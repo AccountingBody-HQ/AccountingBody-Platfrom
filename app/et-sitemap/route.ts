@@ -164,7 +164,7 @@ export async function GET() {
     .map(j => url(`/jobs/${j.slug}`, 0.7, 'daily', j.lastModified))
 
   // SC-3 (D709 (7)): the EthioTax directory (its own page, canonical ethiotax.com) when it has listings; the listings are accountingbody.com's.
-  const { list: scholarships } = await readPublishedScholarships()
+  const { list: scholarships, ok: scholarshipsRead } = await readPublishedScholarships()
   const scholarshipUrls = scholarships.some(s => isOpenTo(s, ETHIOPIA)) ? [url(SCHOLARSHIPS_HUB, 0.8, 'weekly')] : []
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -176,7 +176,8 @@ ${[...staticUrls, ...scholarshipUrls, ...articleUrls, ...setUrls, ...jobUrls].jo
     status: 200,
     headers: {
       'Content-Type': 'application/xml',
-      'Cache-Control': 'public, max-age=3600, must-revalidate',
+      // C4: without its scholarships address the file is not kept.
+      'Cache-Control': scholarshipsRead ? 'public, max-age=3600, must-revalidate' : 'no-store',
     },
   })
 }

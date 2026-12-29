@@ -18,7 +18,7 @@ vi.mock('react', async (importOriginal) => ({
   cache: <T extends (...args: never[]) => unknown>(fn: T): T => fn,
 }))
 vi.mock('@/lib/brand-server', () => ({ getRequestBrand: async () => { H.brandReads += 1; return { isEthioTax: false, name: 'Accounting Body' } } }))
-vi.mock('@/lib/subjects', () => ({ readSubjects: async () => H.rows }))
+vi.mock('@/lib/subjects', () => ({ readSubjects: async () => H.rows, mustKnowSubjects: async () => {} }))
 vi.mock('@/lib/db', async (orig) => ({
   ...(await orig<typeof import('@/lib/db')>()),
   getArticlesByCategory: async () => Array.from({ length: H.notes }, (_, i) => ({

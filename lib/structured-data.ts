@@ -8,10 +8,12 @@
 // - The organisation is the brand as shown (lib/brand.ts), with its home
 //   address. No logo: the site has no public logo file.
 // - No dates are emitted, and there is no FAQPage helper.
-import { AB_URL, ET_URL } from '@/lib/canonical'
+import { AB_URL, ET_URL, ownerUrl } from '@/lib/canonical'
 import { brandName } from '@/lib/brand'
 import { durationOf, paragraphsOf } from '@/lib/media-video'
 import type { PublicVideo } from '@/lib/media-public'
+import { PODCAST_FEED, PODCAST_HUB, spanOf } from '@/lib/podcast/episode'
+import { PODCAST_WORDING } from '@/lib/podcast/wording'
 
 const CONTEXT = 'https://schema.org'
 
@@ -77,6 +79,17 @@ export function articleSchema({
 /** A news item (D1b): the site is its author and its publisher; no person is named. */
 export function newsArticleSchema({ title, description, url, published, modified }: { title: string; description: string; url: string; published: string; modified: string }) {
   return { ...articleSchema({ title, description, url, isEthioTax: false }), '@type': 'NewsArticle', datePublished: published, dateModified: modified, author: organisation(false) }
+}
+
+/** The podcast (C4): the show, by its page and its feed. */
+export function podcastSchema() {
+  return { '@context': CONTEXT, '@type': 'PodcastSeries', name: PODCAST_WORDING.show, description: PODCAST_WORDING.intro, url: ownerUrl('accountingbody', PODCAST_HUB), webFeed: ownerUrl('accountingbody', PODCAST_FEED), inLanguage: 'en-GB', publisher: organisation(false) }
+}
+export function episodeSchema({ title, description, url, sound, seconds, published }: { title: string; description: string; url: string; sound: string; seconds: number; published: string }) {
+  return {
+    '@context': CONTEXT, '@type': 'PodcastEpisode', name: title, description, url, datePublished: published, duration: spanOf(seconds), inLanguage: 'en-GB',
+    associatedMedia: { '@type': 'MediaObject', contentUrl: sound, encodingFormat: 'audio/mpeg' }, partOfSeries: { '@type': 'PodcastSeries', name: PODCAST_WORDING.show, url: ownerUrl('accountingbody', PODCAST_HUB) }, publisher: organisation(false),
+  }
 }
 
 export function courseSchema({

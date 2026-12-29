@@ -790,7 +790,8 @@ describe('admin route sources', () => {
     // WK2: 68 → 70 — the reading of a long admin list (lib/admin-list.ts): a throw and a failed answer.
     // WK4: 70 → 72 — the small reads of a page (adminReads) and the providers route.
     // CS1: 72 → 71 — the Course Factory's three went with it; the Courses screen's own two came.
-    expect(calls).toHaveLength(71)
+    // C4: 71 → 76 — the podcast's desk (its request catch, its write, its cache refresh) and its store (refused, not reached).
+    expect(calls).toHaveLength(76)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

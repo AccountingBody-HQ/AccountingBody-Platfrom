@@ -146,3 +146,18 @@ export async function orderVideo(file: { name: string; text: string }): Promise<
     return answer({ ordered: stem })
   })
 }
+
+/** The whole sound of one file of the maker (C4): what the podcast's desk puts into its store. null when there is none by this number, or it is too large. */
+export async function soundOfMaker(id: number, mostBytes: number): Promise<Uint8Array | null> {
+  if (!key() || !Number.isSafeInteger(id) || id <= 0) return null
+  try {
+    const about = await ask(`/releases/assets/${id}`), what = about.ok ? await jsonOf(about) : null
+    if (!isRecord(what) || kindOf(text(what.name)) !== 'audio/mpeg' || !(Number(what.size) > 0 && Number(what.size) <= mostBytes)) return null
+    const file = await ask(`/releases/assets/${id}`, { accept: 'application/octet-stream', wait: 30_000 })
+    const bytes = file.ok ? new Uint8Array(await file.arrayBuffer()) : null
+    return bytes && bytes.length === Number(what.size) ? bytes : null
+  } catch (error) {
+    if (!(error instanceof LineError)) reportServerError('admin podcast sound not read', error, { area: 'admin' })
+    return null
+  }
+}

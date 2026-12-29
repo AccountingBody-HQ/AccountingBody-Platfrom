@@ -22,6 +22,7 @@ import RouteProgressBar from '@/components/RouteProgressBar'
 import Script from 'next/script'
 import { forBrand, readPublishedScholarships } from '@/lib/scholarships-public'
 import { newsShown } from '@/lib/news-public'
+import { podcastShown } from '@/lib/podcast/public'
 // The site fonts are served from this site. The two files that render the html tag (this
 // one and app/global-error.tsx) import them, and never by @import in app/globals.css: when an imported
 // stylesheet cannot load, the browser marks the whole importing stylesheet as failed, and React
@@ -113,13 +114,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // corrected this after the footer was found showing the set count
   // (181, "100+") under a "Practice Questions" label that actually claims
   // individual questions.
-  const [jobCount, articleCount, questionCount, examBodies, scholarships, news] = await Promise.all([
+  const [jobCount, articleCount, questionCount, examBodies, scholarships, news, podcast] = await Promise.all([
     getCachedBrowsableJobsCount(platform),
     getCachedPublishedArticleCount(platform),
     getCachedPublishedQuestionCount(),
     getShownExamBodies(),
     readPublishedScholarships(),
     newsShown('ab'),
+    podcastShown(),
   ])
   // QF-4a part 2: only the public fields go to the (client) footer.
   const footerQualifications = publicQualificationRows(examBodies)
@@ -165,6 +167,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             questionCount={questionCount}
             qualifications={footerQualifications}
             newsShown={news && !isEthioTax}
+            podcastShown={podcast && !isEthioTax}
             scholarshipsShown={forBrand(scholarships.list, isEthioTax).length > 0}
           />
           <ScrollToTop />

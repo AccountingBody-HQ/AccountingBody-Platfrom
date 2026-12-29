@@ -15,8 +15,10 @@ const H = vi.hoisted(() => ({
   items: { notes: [] as unknown[], sets: [] as unknown[] },
   subject: null as unknown,
   papersFail: false,
+  unread: false,
 }))
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT_FOUND') } }))
+vi.mock('@/lib/subjects', async (orig) => ({ ...(await orig<typeof import('@/lib/subjects')>()), mustKnowSubjects: async () => { if (H.unread) throw new Error('the subjects list could not be read') } }))
 vi.mock('@/lib/study-subjects', () => ({ findSubject: async () => H.subject }))
 vi.mock('@/lib/papers', async (orig) => {
   const real = await orig<typeof import('@/lib/papers')>()
@@ -102,6 +104,9 @@ describe('TP-3 paper page', () => {
     await expect(render('acca', 'fr')).rejects.toThrow('NOT_FOUND')
     H.subject = { ...(H.subject as object), shown: true, kind: 'subject' }
     await expect(render('acca', 'fr')).rejects.toThrow('NOT_FOUND')
+    // C4: while the list of subjects cannot be read, an added qualification is not "not found".
+    H.unread = true
+    try { await expect(render('added', 'fr')).rejects.toThrow('the subjects list could not be read') } finally { H.unread = false }
   })
   it('the page canonical is the Accounting Body address', async () => {
     const meta = await generateMetadata({ params: Promise.resolve({ category: 'acca', paper: 'fr' }) })
@@ -128,7 +133,11 @@ describe('TP-3 wiring', () => {
   it('the sitemap lists shown papers of listed qualifications, and a failed read never breaks it', () => {
     const src = readFileSync('app/sitemaps/pages.xml/route.ts', 'utf8')
     expect(src).toContain("import { getShownPapers, paperHref } from '@/lib/papers'")
-    expect(src).toContain('(await getShownPapers().catch(() => []))')
+    expect(src).toContain('const papers = await getShownPapers().catch(() => null)')
+    expect(src).toContain('const paperPages = (papers ?? [])')
+    // C4: a file that lacks a list is given and not kept.
+    expect(src).toContain('const whole = subjectsRead && papers !== null && scholarshipsRead && newsRead && podcastRead')
+    expect(src).toContain("whole ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'no-store'")
     expect(src).toContain('listedBodies.has(p.qualificationSlug)')
   })
   it('the paper reads are cached, tagged topics, and the item reads also articles + question-sets', () => {

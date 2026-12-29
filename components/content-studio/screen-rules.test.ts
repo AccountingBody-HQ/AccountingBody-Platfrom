@@ -75,7 +75,7 @@ const SCREEN_FILES_FOR_LEAVE = ['StudioTools.tsx', 'ContentStudio.tsx', 'NotesMa
 
 describe('the Content Studio screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'FilmMaker.tsx', 'KeptLine.tsx', 'LeaveQuestion.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'StudioTools.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'VideoTab.tsx', 'explain-view.ts', 'film-view.ts', 'kept.ts', 'leave.ts', 'notes-view.ts', 'styles.ts', 'tools.ts', 'upgrade-view.ts', 'useAsk.tsx', 'video-view.ts', 'view.ts'])
+    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'FilmMaker.tsx', 'KeptLine.tsx', 'LeaveQuestion.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'PodcastDesk.tsx', 'SocialPoster.tsx', 'StudioTools.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'VideoTab.tsx', 'explain-view.ts', 'film-view.ts', 'kept.ts', 'leave.ts', 'notes-view.ts', 'podcast-view.ts', 'styles.ts', 'tools.ts', 'upgrade-view.ts', 'useAsk.tsx', 'video-view.ts', 'view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -96,12 +96,12 @@ describe('the Content Studio screen source', () => {
   })
 
   it('calls the server only through adminFetch', () => {
-    for (const file of ['ContentSearch.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'SocialPoster.tsx', 'FilmMaker.tsx']) {
+    for (const file of ['ContentSearch.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'SocialPoster.tsx', 'FilmMaker.tsx', 'PodcastDesk.tsx']) {
       const text = readFileSync(path.join(FOLDER, file), 'utf8')
       expect(text, file).toContain("from '@/lib/admin-fetch'")
       expect(text, file).not.toMatch(/(^|[^a-zA-Z])fetch\(/)
     }
-    for (const file of FILES.filter(f => !['ContentSearch.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'SocialPoster.tsx', 'FilmMaker.tsx'].includes(f))) {
+    for (const file of FILES.filter(f => !['ContentSearch.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'SocialPoster.tsx', 'FilmMaker.tsx', 'PodcastDesk.tsx'].includes(f))) {
       expect(readFileSync(path.join(FOLDER, file), 'utf8'), file).not.toMatch(/(^|[^a-zA-Z])fetch\(|adminFetch\(/)
     }
   })
@@ -160,7 +160,7 @@ describe('the Content Studio screen source', () => {
     for (const text of [WORDING.videoFrom, ...WORDING.videoFromOptions.map(o => o.label), WORDING.noteBoxTitle]) expect(html).toContain(text)
     expect(html).not.toContain(WORDING.filmKindLabel)
     const tab = readFileSync(path.join(FOLDER, 'VideoTab.tsx'), 'utf8')
-    for (const part of ["<div hidden={from !== 'note'}><VideoMaker ask={ask} askAct={askAct} ", "{opened && <div hidden={from !== 'film'}><FilmMaker ask={ask} ", 'onUnsaved?.(held.note || held.film)', 'onSays?.(says.note || says.film)']) expect([part, tab.includes(part)]).toEqual([part, true])
+    for (const part of ["<div hidden={from !== 'note'}><VideoMaker ask={ask} askAct={askAct} ", "{opened && <div hidden={from !== 'film'}><FilmMaker ask={ask} ", 'onUnsaved?.(held.note || held.film || podcast)', 'onSays?.(says.note || says.film)']) expect([part, tab.includes(part)]).toEqual([part, true])
     const film = renderToStaticMarkup(createElement(FilmMaker, { apiBase: '/api/test/content-studio' }))
     for (const text of [WORDING.filmKindLabel, ...WORDING.filmKindOptions.map(o => o.label), WORDING.filmTopicLabel, WORDING.filmTextsHelp, WORDING.filmNoteLabel, WORDING.filmNewsLabel]) expect(film).toContain(text)
     // Nothing to copy, paste or make before the film and its texts are chosen.

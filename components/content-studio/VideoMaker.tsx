@@ -14,6 +14,7 @@ import { MatchList, useContentSearch } from './ContentSearch'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
 import type { AskAct } from './useAsk'
+import PodcastDesk, { PublishEpisode, useHolding, usePodcastDesk } from './PodcastDesk'
 import VideoLine, { useVideoLine } from './VideoLine'
 import VideoRecord from '@/components/content-studio/VideoRecord'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from './styles'
@@ -46,7 +47,7 @@ interface VideoCheck { card: CardView; preview: VideoPreview | null; ready: bool
 
 const PROMPT_WAIT_MS = 400
 
-export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays, ask, askAct }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: Ask; askAct?: AskAct }) {
+export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodcast, onSays, ask, askAct }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; /** C4: the podcast's texts hold words that are not saved. */ onPodcast?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: Ask; askAct?: AskAct }) {
   const [typed, setTyped] = useState('')
   const [dropped, setDropped] = useState<Dropped>(null)
   // ML1: the choices the result on the page was made for.
@@ -75,6 +76,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
   const [ordered, setOrdered] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
   const made = useVideoLine(apiBase)
+  const podcast = usePodcastDesk(apiBase)
+  const holdPodcast = useHolding(onPodcast)
   const dropMade = () => { setProduction(null); setSaved(false); setOrdered(false); setOrderError(null) }
 
   const clearMade = () => {
@@ -526,7 +529,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
 
       {note && usable && <VideoRecord key={note.contentId} apiBase={apiBase} noteId={note.contentId} script={narrationFor(videoLength, result?.preview?.scenes)} onHeld={setRecordHeld} ask={ask} askAct={askAct ?? (run => run())} />}
 
-      <VideoLine apiBase={apiBase} state={made} />
+      <VideoLine apiBase={apiBase} state={made} publish={askAct && (v => <PublishEpisode apiBase={apiBase} video={v} on={podcast.desk?.on === true} askAct={askAct} onHeld={holdPodcast} onDone={() => void podcast.look()} />)} />
+      {askAct && <PodcastDesk apiBase={apiBase} state={podcast} askAct={askAct} onHeld={holdPodcast} />}
     </>
   )
 }
