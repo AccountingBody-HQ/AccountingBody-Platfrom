@@ -1,7 +1,7 @@
 'use client'
 
 // The Content Studio screen (D373 E2, E3): the plan of what to make next, the
-// practice-question maker, the notes and guides maker (NotesMaker.tsx) with the upgrade of an old note (UpgradeMaker.tsx), the question explainer (ExplainMaker.tsx), the video script maker (VideoMaker.tsx) and social posting (SocialPoster.tsx, D414). All text comes from WORDING; every content text is
+// practice-question maker, the notes and guides maker (NotesMaker.tsx) with the upgrade of an old note (UpgradeMaker.tsx), the question explainer (ExplainMaker.tsx), the video script maker (VideoTab.tsx) and social posting (SocialPoster.tsx, D414). All text comes from WORDING; every content text is
 // shown as plain React text. State lives in memory only: a reload starts again, on the tab the address names
 // (`?tool=`, the hub, D1048). The tool row at the top is StudioTools.tsx; it asks before a link leaves unsaved work.
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -44,7 +44,7 @@ import ExplainMaker from './ExplainMaker'
 import SocialPoster from './SocialPoster'
 import NotesMaker from './NotesMaker'
 import UpgradeMaker from './UpgradeMaker'
-import VideoMaker from './VideoMaker'
+import VideoTab from './VideoTab'
 import StudioTools, { Mark } from './StudioTools'
 import { markOf, tabMarks, toolLabel, type StudioTab } from './tools'
 import { useKept } from './kept'
@@ -851,7 +851,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
         </div>
       )}
       {seen.includes('explain') && <div hidden={tab !== 'explain'}><ExplainMaker ask={askOf('explain')} apiBase={apiBase} subjects={subjects} onUnsaved={heldExplain} onSays={saysExplain} /></div>}
-      {seen.includes('video') && <div hidden={tab !== 'video'}><VideoMaker ask={askOf('video')} askAct={askAct} apiBase={apiBase} subjects={subjects} onUnsaved={heldVideo} onSays={saysVideo} /></div>}
+      {seen.includes('video') && <div hidden={tab !== 'video'}><VideoTab ask={askOf('video')} askAct={askAct} apiBase={apiBase} subjects={subjects} onUnsaved={heldVideo} onSays={saysVideo} /></div>}
       {seen.includes('social') && <div hidden={tab !== 'social'}><SocialPoster ask={askOf('social')} socialUrl={socialUrl} apiBase={apiBase} onUnsaved={heldSocial} onSays={saysSocial} /></div>}
     </div>
   )

@@ -13,17 +13,17 @@ import {
 const unique = (list: readonly string[]) => new Set(list).size === list.length
 
 describe('engine value lists', () => {
-  it('has the 20 content types (the podcast episode is the last, C4; the news analysis and the news brief stand before it, D1a; the lesson script is the 14th, MV-1; the course design and the course lesson are the 15th and 16th, A2; the course assessment is the 17th, B3b)', () => {
-    expect(CONTENT_TYPES).toHaveLength(20)
-    expect(CONTENT_TYPES.slice(14)).toEqual(['course-design', 'course-lesson', 'course-assessment', 'news-analysis', 'news-brief', 'podcast-episode'])
+  it('has the 22 content types (the two films are the last, C6 and D2; the podcast episode stands before them, C4; the news analysis and the news brief stand before it, D1a; the lesson script is the 14th, MV-1; the course design and the course lesson are the 15th and 16th, A2; the course assessment is the 17th, B3b)', () => {
+    expect(CONTENT_TYPES).toHaveLength(22)
+    expect(CONTENT_TYPES.slice(14)).toEqual(['course-design', 'course-lesson', 'course-assessment', 'news-analysis', 'news-brief', 'podcast-episode', 'documentary-script', 'news-film-script'])
     expect(CONTENT_TYPES[13]).toBe('lesson-script')
     expect(unique(CONTENT_TYPES)).toBe(true)
   })
 
-  it('has the 14 blueprints', () => {
+  it('has the 16 blueprints', () => {
     expect(BLUEPRINT_IDS).toEqual([
       'article', 'study-note', 'exam-technique-guide', 'practice-question-set',
-      'question-explainer', 'subject-overview', 'topic-guide', 'lesson-script', 'course-design', 'course-lesson', 'course-assessment', 'news-analysis', 'news-brief', 'podcast-episode',
+      'question-explainer', 'subject-overview', 'topic-guide', 'lesson-script', 'course-design', 'course-lesson', 'course-assessment', 'news-analysis', 'news-brief', 'podcast-episode', 'documentary-script', 'news-film-script',
     ])
   })
 

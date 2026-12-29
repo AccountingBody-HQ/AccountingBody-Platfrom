@@ -169,7 +169,8 @@ describe('the MC2 report, mended (MC3)', () => {
     const card = read('components/content-studio/VideoRecord.tsx')
     expect(card).toContain("onClick={e => askAct(() => void send({ action: 'withdraw', video: video.id }, W.withdrawn), e.currentTarget, { text: W.withdrawAsk(noteId), go: W.withdraw, stay: W.keep, after: 'cs-m-says' })}")
     expect(card).toContain('id="cs-m-says" tabIndex={-1}')
-    expect(read('components/content-studio/ContentStudio.tsx')).toContain("<VideoMaker ask={askOf('video')} askAct={askAct} ")
+    expect(read('components/content-studio/ContentStudio.tsx')).toContain("<VideoTab ask={askOf('video')} askAct={askAct} ")
+    expect(read('components/content-studio/VideoTab.tsx')).toContain('<VideoMaker ask={ask} askAct={askAct} ')
   })
   it('the notice and the cookie page say all that a press sends, and what "Cookie settings" does not reach', () => {
     expect(V.notice).toBe('The video is on YouTube. Nothing is loaded from there until you press play; then YouTube, a Google service, receives your IP address, details of your browser and the address of this site, and may keep data on this device.')

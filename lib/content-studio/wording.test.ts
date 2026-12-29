@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseReviewerNotes } from '@/lib/content-engine'
 import { REGISTRY_INVALID } from '@/lib/question-registry'
 import { ETICPA_MODULE_OPTIONS, LAYOUT_NAMES, LEVEL_OPTIONS, NO_MODULE_LABEL, OWNER_OPTIONS, SUBJECT_OPTIONS, TYPE_OPTIONS, VIDEO_LENGTH_OPTIONS, VIDEO_VOICE_OPTIONS, WORDING } from './wording'
+import { FILM_LAYOUTS } from '@/lib/content-engine/blueprints/film-script'
 import { SCRIPT_LAYOUTS, VIDEO_LENGTH_IDS } from '@/lib/content-engine'
 import { VIDEO_VOICE_IDS } from './video'
 
@@ -88,6 +89,35 @@ const PINNED: Record<string, string> = {
 }
 
 const NEW: Record<string, string> = {
+  // C6, D2: films from published texts (the adviser's own words, D1037).
+  videoFrom: 'What do you want to make?',
+  filmKindLabel: 'Which film',
+  filmTopicLabel: 'What the documentary is about',
+  filmTopicHelp: 'One sentence, best as a question. Example: why a company can make a profit and still run out of cash.',
+  filmTextsLabel: 'The texts it is made from',
+  filmTextsHelp: 'The film may tell only what these texts say. Choose up to eight: study notes, news items, or both. Together they need about 1,300 words.',
+  filmNoteLabel: 'Add a study note',
+  filmNoteHelp: 'Its ID (AB-ART-…), its address, or a few words of its title.',
+  filmAdd: 'Add',
+  filmNewsLabel: 'Add a news item',
+  filmNewsPick: 'Choose a news item',
+  filmNewsOne: 'The news item',
+  filmNewsNone: 'No news item is published on Accounting Body yet. The News desk makes them.',
+  filmNewsLoading: 'Reading the news items…',
+  filmChosen: 'Chosen',
+  filmRemoveShort: 'Take off',
+  filmAlready: 'This text is chosen already.',
+  filmFull: 'Eight texts are the most.',
+  filmNotRead: 'The texts could not be read just now. Nothing was lost: try again.',
+  filmTryAgain: 'Try again',
+  filmNeedsAnalysis: 'An analysis film is made from a news analysis. Choose one, or make the short news film.',
+  filmTextsUnfit: 'A film cannot be made from these texts as they are. Try other texts, or fewer of them.',
+  filmQuestionLabel: 'The question of the film',
+  filmOurReading: 'Our reading',
+  filmSource: 'Source',
+  filmReady: 'Ready: choose a voice and give it to the video maker below.',
+  filmEnd: 'The site adds a page with all sources and the end card.',
+  filmOrdered: 'The video maker has it. A news film takes about ten minutes, a documentary up to forty; it then stands under “Your videos”.',
   validAsAtNeeded: "Please enter the 'Valid as at' date.",
   pasteFirst: "Paste the AI's output first.",
   notPublishable: 'The output passed the checks but could not be made ready to publish.',
@@ -250,8 +280,8 @@ const PINNED_FUNCTIONS = [
   'otherTitle', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
-const OPTION_LISTS = ['lineFile', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
-const NEW_FUNCTIONS = ['lineOpen', 'linePlayer', 'replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
+const OPTION_LISTS = ['videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
+const NEW_FUNCTIONS = ['filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
   'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen',
   // QF-4c (D525): under the level, for a qualification added in the Subjects list.
   'noteLevelTagged',
@@ -347,6 +377,9 @@ describe('the Content Studio wording', () => {
     expect(WORDING.subjectNotes(1)).toBe('1 study note without a set')
     expect(WORDING.findChosen('AB-ART-00042', 'Accruals')).toBe('Chosen: AB-ART-00042 · Accruals')
     expect(WORDING.noteLevelTagged('US CPA')).toBe('The note is saved tagged US CPA, so it also appears on the US CPA page once that qualification is shown.')
+    expect(WORDING.filmRemove('Accruals')).toBe('Take off: Accruals')
+    expect([WORDING.filmTextGone('AB-ART-00042'), WORDING.filmTextGone('news:x')]).toEqual(['AB-ART-00042 is not published any more. Take it off and choose another one.', 'A chosen news item is not published any more. Take it off and choose another one.'])
+    expect(WORDING.filmTooLittle(420, 1300)).toBe('The chosen texts hold 420 words; this film needs at least 1300, or it would have to be spun out. Add another text.')
     const all = [...Object.keys(PINNED), ...PINNED_FUNCTIONS, ...OPTION_LISTS, ...Object.keys(NEW), ...NEW_FUNCTIONS].sort()
     expect(Object.keys(WORDING).sort()).toEqual(all)
   })
@@ -364,8 +397,9 @@ describe('the Content Studio wording', () => {
     ])
     expect(VIDEO_VOICE_OPTIONS.map(o => o.id)).toEqual([...VIDEO_VOICE_IDS])
     expect([WORDING.videoLengthOptions, WORDING.videoVoiceOptions]).toEqual([VIDEO_LENGTH_OPTIONS, VIDEO_VOICE_OPTIONS])
-    expect(Object.keys(LAYOUT_NAMES)).toEqual([...SCRIPT_LAYOUTS])
-    expect(Object.values(LAYOUT_NAMES)).toEqual(['Title card', 'Diagram', 'Cards', 'Two columns', 'Two sides', 'Numbered steps', 'Checklist', 'Worked example', 'Quick check'])
+    expect(Object.keys(LAYOUT_NAMES)).toEqual([...SCRIPT_LAYOUTS, 'act_card', 'key_figure', 'timeline', 'bar_chart', 'line_chart', 'quotation'])
+    for (const layout of FILM_LAYOUTS) expect(LAYOUT_NAMES[layout]).toBeTruthy()
+    expect(Object.values(LAYOUT_NAMES)).toEqual(['Title card', 'Diagram', 'Cards', 'Two columns', 'Two sides', 'Numbered steps', 'Checklist', 'Worked example', 'Quick check', 'New act', 'Large figure', 'Timeline', 'Bar chart', 'Line chart', 'Quotation'])
   })
 
   it('uses the same texts as the engine and the quality record', () => {

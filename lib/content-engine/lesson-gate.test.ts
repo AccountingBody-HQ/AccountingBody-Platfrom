@@ -40,8 +40,8 @@ describe('MW9: the copy rule of an own note is counted on the lesson too', () =>
 
 describe('course lesson: the lists', () => {
   it('is the 16th content type and the 10th blueprint, with a kind of answer of its own and seven sections', () => {
-    expect(CONTENT_TYPES).toHaveLength(20)
-    expect(BLUEPRINT_IDS).toHaveLength(14)
+    expect(CONTENT_TYPES).toHaveLength(22)
+    expect(BLUEPRINT_IDS).toHaveLength(16)
     expect(CONTENT_TYPES.slice(14, 16)).toEqual(['course-design', 'course-lesson'])
     const choice = blueprintFor('course-lesson')
     expect(choice.blueprint.output).toBe('lesson')

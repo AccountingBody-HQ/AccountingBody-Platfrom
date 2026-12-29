@@ -61,6 +61,7 @@ import { STUDIO_LEVEL_IDS, isStudioLevel } from './qualification-levels'
 import { UPGRADE_COLUMNS, upgradeBrief, upgradeUpdateOf } from './upgrade'
 import { buildPlan, moduleTitleOf, searchPlan, searchWords } from './plan'
 import { publishPayloadOf, type Door } from './publish'
+import { filmFile, filmPreview, parseFilmChoices, prepareFilm, recentNews, type FilmMade } from './film'
 import { orderVideo } from './video-line'
 import { parseVideoChoices, parseVoice, episodeFile, episodePreview, makerFile, type VideoKind, productionPrompt, videoBrief, videoPreview } from './video'
 import { NO_MODULE_LABEL, WORDING } from './wording'
@@ -106,6 +107,12 @@ export const FIELDS = {
   generateVideo: ['kind', 'noteId', 'level', 'videoLength', 'validAsAt'],
   productionVideo: ['mode', 'noteId', 'level', 'videoLength', 'validAsAt', 'voice', 'answer'],
   makerVideo: ['mode', 'noteId', 'level', 'videoLength', 'validAsAt', 'voice', 'answer'],
+  // C6, D2: a film from published texts (nothing is stored)
+  newsFilm: ['mode'],
+  promptFilm: ['mode', 'film', 'topic', 'texts', 'validAsAt'],
+  checkFilm: ['mode', 'film', 'topic', 'texts', 'validAsAt', 'door', 'answer'],
+  generateFilm: ['kind', 'film', 'topic', 'texts', 'validAsAt'],
+  makerFilm: ['mode', 'film', 'topic', 'texts', 'validAsAt', 'voice', 'answer'],
 } as const
 
 // ── Answers ──────────────────────────────────────────────────────────────────
@@ -427,6 +434,24 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
         estimate: formatUsd(estimateUsd([p.compiled.text.length], MAX_OUTPUT_TOKENS_SCRIPT)),
       })
     }
+    if (body.mode === 'film-news') {
+      onlyFields(body, FIELDS.newsFilm)
+      const news = await recentNews()
+      if (!news) throw new Refusal(503, WORDING.filmNotRead)
+      return reply({ news })
+    }
+    if (body.mode === 'film') {
+      onlyFields(body, FIELDS.promptFilm)
+      const { compiled, texts } = await filmFrom(body)
+      return reply({
+        text: compiled.text,
+        promptId: compiled.promptId,
+        promptVersion: compiled.promptVersion,
+        estimate: formatUsd(estimateUsd([compiled.text.length], MAX_OUTPUT_TOKENS_SCRIPT)),
+        texts: texts.map(x => ({ id: x.id, title: x.title, sources: x.sources.length })),
+      })
+    }
+    if (body.mode === 'film-maker' || body.mode === 'film-order') return produceFilm(body, body.mode)
     if (body.mode === 'production' || body.mode === 'maker' || body.mode === 'order') return production(body, body.mode)
     if (body.mode === 'review') {
       onlyFields(body, FIELDS.promptReview)
@@ -453,6 +478,7 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
     if (body.mode === 'explainer') return checkExplainer(body)
     if (body.mode === 'upgrade') return checkUpgrade(body)
     if (body.mode === 'video') return checkVideo(body)
+    if (body.mode === 'film') return checkFilmScript(body)
     if (body.mode !== 'questions') throw bad()
     onlyFields(body, FIELDS.checkQuestions)
     const door = body.door
@@ -540,6 +566,11 @@ export async function handleGenerate(req: NextRequest): Promise<NextResponse> {
       onlyFields(body, FIELDS.generateVideo)
       const p = await prepareVideo(body)
       return given(await askAi(p.compiled.text, MAX_OUTPUT_TOKENS_SCRIPT))
+    }
+    if (body.kind === 'film') {
+      onlyFields(body, FIELDS.generateFilm)
+      const { compiled } = await filmFrom(body)
+      return given(await askAi(compiled.text, MAX_OUTPUT_TOKENS_SCRIPT))
     }
     if (body.kind === 'review') {
       onlyFields(body, FIELDS.generateReview)
@@ -955,4 +986,39 @@ async function production(body: Body, mode: 'production' | 'maker' | 'order'): P
   }
   if (!('script' in output)) throw bad()
   return reply({ text: productionPrompt(output, note, voice, videoLength as VideoLength, subjects) })
+}
+
+// ── Films (C6, D2) ───────────────────────────────────────────────────────────
+
+/** The chosen texts, read again from the database, and the prompt written from them; or a refusal in words. */
+async function filmFrom(body: Body): Promise<Extract<FilmMade, { ok: true }>> {
+  const choices = parseFilmChoices(body)
+  if (!choices) throw bad()
+  const made = await prepareFilm(choices)
+  if (!made.ok) throw new Refusal(made.status, made.message)
+  return made
+}
+
+/** Checks a film's script: the scorecard, and the script as data (never HTML). Stores nothing. */
+async function checkFilmScript(body: Body): Promise<NextResponse> {
+  onlyFields(body, FIELDS.checkFilm)
+  if (body.door !== 'copy' && body.door !== 'generate') throw bad()
+  const answer = answerText(body.answer)
+  const { compiled } = await filmFrom(body)
+  const card = runGate(answer, compiled)
+  const output = card.output && 'film' in card.output ? card.output : null
+  return reply({ card: cardView(card, card.ok && output !== null, []), preview: output ? filmPreview(output, compiled) : null, ready: card.ok && output !== null })
+}
+
+/** The video maker's one file for a film with no problem (it is checked again here): given to the browser, or sent to the maker. */
+async function produceFilm(body: Body, mode: 'film-maker' | 'film-order'): Promise<NextResponse> {
+  onlyFields(body, FIELDS.makerFilm)
+  const voice = parseVoice(body.voice)
+  if (!voice) throw bad()
+  const answer = answerText(body.answer)
+  const made = await filmFrom(body)
+  const card = runGate(answer, made.compiled)
+  if (!card.ok || !card.output || !('film' in card.output)) throw new Refusal(400, WORDING.notReady)
+  const file = filmFile(card.output, made, voice)
+  return mode === 'film-maker' ? reply(file) : await orderVideo(file) as NextResponse
 }

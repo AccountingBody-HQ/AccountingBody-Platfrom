@@ -62,7 +62,7 @@ describe('valid fixtures', () => {
   it('lists what is not checked', () => {
     expect(runGate(documentOutput(ARTICLE), ARTICLE).notChecked).toEqual([NOT_CHECKED_FACTS])
     expect(runGate(questionSetOutput(QUESTIONS), QUESTIONS).notChecked).toEqual([NOT_CHECKED_FACTS, NOT_CHECKED_ANSWERS, NOT_CHECKED_EXPLANATION_PARTS])
-    expect(NOT_CHECKED_FACTS).toBe('Facts and figures are not checked (owner decision D335); please review them.')
+    expect(NOT_CHECKED_FACTS).toBe('Facts and figures are not checked; please review them.')
     expect(NOT_CHECKED_ANSWERS).toBe('Whether each correct answer is right is not checked; please review it.')
   })
 })
