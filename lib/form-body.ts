@@ -1,7 +1,7 @@
 // lib/form-body.ts — what a public form's route takes from the body it was sent (FM1). The browser's own form sends words
 // of a sensible length; anything can be sent to the address by hand. ONE place turns the body into fields that the route
 // can store: only text where text is expected, no control characters, no over-long answer, an address of the right shape,
-// a web link and never a script. The network application has its own reader (lib/network-form.ts); the words are the same.
+// a web link and never a script. The network application has its own reader (lib/network-form.ts); the words are the same, but for a LinkedIn address.
 // Pure: no database, no e-mail.
 import { choicesOf } from '@/lib/choices'
 import { isEmailShape } from '@/lib/email-shape'
@@ -9,7 +9,7 @@ import { webAddress } from '@/lib/network-application'
 import { EMAIL_SHAPE_TEXT, TOO_LONG_TEXT, WEB_ADDRESS_TEXT } from '@/lib/network-form'
 
 export const UNREADABLE_BODY_TEXT = 'Invalid request body'
-/** The registration's last step shows this, the field stands on its first: the sentence names it. */
+/** At Find Work the last step shows this and the field stands on the first, so the sentence names the field. */
 export const LINKEDIN_TEXT = 'Your LinkedIn address should look like linkedin.com/in/yourname. You can also leave it empty.'
 
 // The same loose type as req.json(): the routes read single fields of it, as before.

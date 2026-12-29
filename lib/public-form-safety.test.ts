@@ -947,7 +947,7 @@ describe('FM1: one odd field in a form', () => {
   })
 
   // FX1: the first version of the check took these three for lists, the page sends one text each, and the answers were lost
-  // without a word. The body is the page's own: its source is read, so that the two can never drift apart again.
+  // without a word. The body is built as the page builds it, and those three lines of the page's source are held here.
   it('the choices of a registration are stored as the page sends them: one text each', async () => {
     const [, , , , [path, call, form]] = forms
     const page = readFileSync(join(process.cwd(), 'app/jobs/find-work/FindWorkClient.tsx'), 'utf8')

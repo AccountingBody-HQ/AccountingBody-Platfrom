@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { readEmployerJob } from '@/lib/employer-job'
+import { APPLY_ADDRESS_TEXT, APPLY_EMAIL_TEXT, readEmployerJob } from '@/lib/employer-job'
 
 // W2-1 (D465, building D306): free employer posting. The Post a Job form sends
 // the listing to /api/jobs/employer/submit: person check first, then the
@@ -12,7 +12,7 @@ const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
 
 const GOOD = {
   title: ' Financial Accountant ', company_name: 'Example Ltd', description: 'A role.', location_text: 'London',
-  employer_email: 'Boss@Example.com ', employer_name: 'Sam Boss', employer_company: 'Example Ltd',
+  employer_email: 'Boss@Example.com ', employer_name: 'Sam Boss', employer_company: 'Example Ltd', application_url: 'https://example.com/apply',
 }
 
 describe('readEmployerJob', () => {
@@ -32,9 +32,10 @@ describe('readEmployerJob', () => {
     expect(readEmployerJob(GOOD, true).ok && (readEmployerJob(GOOD, true) as { job: { platform: string[] } }).job.platform).toEqual(['et'])
   })
   it('refuses a missing required field, and anything that is not an object', () => {
-    for (const field of Object.keys(GOOD)) {
+    for (const field of Object.keys(GOOD).filter(k => k !== 'application_url')) {
       const r = readEmployerJob({ ...GOOD, [field]: '  ' }, false)
-      expect(r).toEqual({ ok: false, error: `Missing required field: ${field}` })
+      // Named as the form names it, never by the name of a column.
+      expect(r.ok ? '' : r.error).toMatch(/^Please fill in: (?:job title|company name|job description|location|your email|your name)\.$/)
     }
     expect(readEmployerJob(null, false).ok).toBe(false)
     expect(readEmployerJob([GOOD], false).ok).toBe(false)
@@ -44,7 +45,13 @@ describe('readEmployerJob', () => {
     expect(r.ok && r.job.employment_type).toBeUndefined()
     expect(r.ok && r.job.seniority_level).toBeUndefined()
     expect(r.ok && r.job.apply_method).toBe('external')
-    expect(readEmployerJob({ ...GOOD, apply_method: 'platform' }, false).ok).toBe(false)
+    // FX2: every advert says where candidates apply; nothing on our sites takes an application.
+    const { application_url: _none, ...without } = GOOD; void _none
+    for (const [over, error] of [[{}, APPLY_ADDRESS_TEXT], [{ apply_method: 'external' }, APPLY_ADDRESS_TEXT], [{ apply_method: 'platform' }, APPLY_ADDRESS_TEXT], [{ apply_method: 'email' }, APPLY_EMAIL_TEXT], [{ apply_method: 'email', application_url: 'https://example.com' }, APPLY_EMAIL_TEXT]] as const) expect(readEmployerJob({ ...without, ...over }, false)).toEqual({ ok: false, error })
+    expect(readEmployerJob({ ...without, apply_method: 'email', application_email: 'hr@example.com' }, false).ok).toBe(true)
+    const page = read('app/jobs/post-a-job/PostAJobClient.tsx')
+    for (const gone of ["'platform'", 'Candidates apply on', 'We collect applications']) expect([gone, page.includes(gone)]).toEqual([gone, false])
+    for (const kept of ["update('applyMethod', 'external')", "update('applyMethod', 'email')", 'description: form.description.trim(),']) expect([kept, page.includes(kept)]).toEqual([kept, true])
   })
 })
 
