@@ -14,6 +14,7 @@ import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
 import { LESSONS_WORDING as LW } from '@/lib/course-lessons/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import CorrectBox, { CorrectSaid } from './CorrectBox'
+import type { Saved } from './correct-view'
 import { promptTextOf } from './lessons-view'
 import { numberOf, request } from './planner-view'
 import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, stillReading, titleOf, type ClaimLine, type KeptCheck, type QualityView, type Subject } from './quality-view'
@@ -46,7 +47,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
   const [name, setName] = useState('')
   /** CS5: the sentence whose box is open, those corrected since the check was opened (with what deserves a look), and whether an open box holds words that are not saved. */
   const [part, setPart] = useState<string | null>(null)
-  const [put, setPut] = useState<Record<string, string[]>>({})
+  const [put, setPut] = useState<Record<string, Saved>>({})
   const [typed, setTyped] = useState(false)
 
   const fail = (text: string) => setMessage({ tone: 'danger', text })
@@ -253,8 +254,8 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
   const correct = (l: { at: string; section: string; text: string }, key: string) => {
     if (live || reading?.check !== 'claims') return null
     const id = `cq-correct-${l.at}`
-    if (part === l.at) return <CorrectBox apiBase={apiBase} courseId={courseId} lessonKey={key} wanted={{ section: l.section, sentence: l.text }} off={locked || busy !== null} onTyped={setTyped} onClose={() => { setPart(null); setBackTo(id) }} onSaved={notes => { setPart(null); setPut(p => ({ ...p, [l.at]: notes })); setBackTo(id); onCorrected(); void load().then(onChanged) }} />
-    if (put[l.at]) return <CorrectSaid id={id} warnings={put[l.at]} />
+    if (part === l.at) return <CorrectBox apiBase={apiBase} courseId={courseId} lessonKey={key} wanted={{ section: l.section, sentence: l.text }} place="cq" off={locked || busy !== null} onTyped={setTyped} onClose={() => { setPart(null); setBackTo(id) }} onSaved={saved => { setPart(null); setPut(p => ({ ...p, [l.at]: saved })); setBackTo(id); onCorrected(); void load().then(onChanged) }} />
+    if (put[l.at]) return <CorrectSaid id={id} saved={put[l.at]} />
     return <button type="button" id={id} className={`${BUTTON} mt-1`} style={C.idle} disabled={off || making !== null} aria-label={LW.correctSentenceNamed(l.text)} onClick={() => setPart(l.at)}><Pencil size={14} aria-hidden="true" />{LW.correctPart}</button>
   }
   const line = (l: ClaimLine, key = '') => (

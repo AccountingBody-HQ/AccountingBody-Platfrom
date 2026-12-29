@@ -15,6 +15,7 @@ import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { SHORT_SUMMARY } from '@/lib/course-lessons/correct'
 import CorrectBox, { CorrectSaid } from './CorrectBox'
+import type { Saved } from './correct-view'
 import { numberOf, request } from './planner-view'
 import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, heldOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf, type LessonText, type LessonsView } from './lessons-view'
 
@@ -39,7 +40,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
   /** CS5: whether the lesson that is read shows its “Correct” buttons, the part whose box is open, the part saved last with what deserves a look, and whether an open box holds words that are not saved. */
   const [correcting, setCorrecting] = useState(false)
   const [part, setPart] = useState<{ section: string; block: number } | null>(null)
-  const [put, setPut] = useState<{ section: string; block: number; warnings: string[] } | null>(null)
+  const [put, setPut] = useState<{ section: string; block: number; saved: Saved } | null>(null)
   const [typed, setTyped] = useState(false)
   const pause = useRef(false)
 
@@ -75,12 +76,15 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
     void load().then(() => setBusy(null))
   }, [approved, courseId, load])
 
+  const typedNow = useRef(false)
+  useEffect(() => { typedNow.current = typed }, [typed])
   const seen = useRef(tick)
   useEffect(() => {
     if (seen.current === tick) return
     seen.current = tick
     // CS5: the open lesson may be the one that was corrected: it is closed, and “Read” shows it as it is kept now.
-    setReading(null); setCorrecting(false); setPart(null); setPut(null)
+    // CS7: not while a box of it holds words that are not saved: they stay, and the server compares the part again when they are sent.
+    if (!typedNow.current) { setReading(null); setCorrecting(false); setPart(null); setPut(null) }
     if (approved) void load()
   }, [tick, approved, load])
 
@@ -238,13 +242,13 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
   }
 
   /** CS5: a part was corrected: the lesson is shown as it is kept now, with the words said beside the part. */
-  const onCorrected = async (at: { section: string; block: number }, notes: string[], said: string) => {
+  const onCorrected = async (at: { section: string; block: number }, saved: Saved, said: string) => {
     const key = reading?.key ?? ''
     setPart(null)
     const got = await send(undefined, `?course=${encodeURIComponent(courseId)}&key=${encodeURIComponent(key)}`)
     const found = got && got.ok ? lessonTextOf(got.body) : null
     if (found) setReading(found)
-    setPut({ ...at, warnings: notes }); setBackTo(said)
+    setPut({ ...at, saved }); setBackTo(said)
     await load()
     onChanged()
   }
@@ -265,11 +269,11 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
     if (!reading) return null
     const here = (p: { section: string; block: number } | null) => p !== null && p.section === section && p.block === block
     const id = `cl-correct-${section}-${block}`
-    if (here(part)) return <CorrectBox apiBase={apiBase} courseId={courseId} lessonKey={reading.key} wanted={{ section, block }} off={locked || busy !== null} onTyped={setTyped} onSaved={notes => void onCorrected({ section, block }, notes, `${id}-said`)} onClose={() => { setPart(null); setBackTo(id) }} />
+    if (here(part)) return <CorrectBox apiBase={apiBase} courseId={courseId} lessonKey={reading.key} wanted={{ section, block }} place="cl" off={locked || busy !== null} onTyped={setTyped} onSaved={saved => void onCorrected({ section, block }, saved, `${id}-said`)} onClose={() => { setPart(null); setBackTo(id) }} />
     return (
       <>
         <button type="button" id={id} className={BUTTON} style={C.idle} disabled={off || making !== null} aria-label={name} onClick={() => { setPut(null); setPart({ section, block }) }}><Pencil size={14} aria-hidden="true" />{W.correctPart}</button>
-        <div aria-live="polite">{here(put) && <CorrectSaid id={`${id}-said`} warnings={put?.warnings ?? []} />}</div>
+        <div aria-live="polite">{put && here(put) && <CorrectSaid id={`${id}-said`} saved={put.saved} />}</div>
       </>
     )
   }

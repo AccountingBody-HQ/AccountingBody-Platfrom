@@ -3,7 +3,8 @@
 // The FORM of a lesson never changes here: no block, line or cell is added or taken away. Pure: reads and returns values.
 import type { Block, CompiledPrompt, Finding } from '@/lib/content-engine'
 import { blocksToText, isRecord, validateBlocks } from '@/lib/content-engine/blocks'
-import { citedSources } from '@/lib/content-engine/lesson-gate'
+import { LESSON_LIMITS as L } from '@/lib/content-engine/blueprints/course-lesson'
+import { citedSources, copiedShare, copiesRun } from '@/lib/content-engine/lesson-gate'
 import { ENGINE_NAME } from '@/lib/content-engine/version'
 
 /** The place of the short summary of a lesson (what a search engine and the site's search show of it), beside its sections. */
@@ -77,11 +78,23 @@ export function faultOf(block: Block): 'markup' | 'balance' | 'long' | null {
 
 const flat = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
-/** Where a sentence named by a check stands now: the first block of its section that holds it. null when the lesson no longer says it so. */
-export function placeOf(sections: readonly { id: string; blocks: Block[] }[], section: string, sentence: string): number | null {
+/** True when the sentence stands in the line by itself, not as a piece of a longer one. */
+function standsWhole(line: string, sentence: string): boolean {
+  for (let at = line.indexOf(sentence); at >= 0; at = line.indexOf(sentence, at + 1)) {
+    const before = line.slice(0, at).trimEnd(), after = line.slice(at + sentence.length)
+    if ((before === '' || /[.!?:;)\]"”’]$/.test(before)) && (after === '' || /^[\s\])"”’]/.test(after))) return true
+  }
+  return false
+}
+
+/** Where a sentence named by a check stands now: every block of its section that holds it by itself; without one, those that hold it as a piece. Empty when the lesson no longer says it so. */
+export function placesOf(sections: readonly { id: string; blocks: Block[] }[], section: string, sentence: string): number[] {
   const wanted = flat(sentence)
-  const at = wanted === '' ? -1 : (sections.find(s => s.id === section)?.blocks ?? []).findIndex(b => blocksToText([b]).split('\n').some(line => flat(line).includes(wanted)))
-  return at < 0 ? null : at
+  if (wanted === '') return []
+  const lines = (sections.find(s => s.id === section)?.blocks ?? []).map(b => blocksToText([b]).split('\n').map(flat))
+  const at = (holds: (line: string) => boolean) => lines.flatMap((l, i) => (l.some(holds) ? [i] : []))
+  const whole = at(line => standsWhole(line, wanted))
+  return whole.length ? whole : at(line => line.includes(wanted))
 }
 
 /** The lesson's sections with ONE block in place of another. null when there is no such block. */
@@ -118,9 +131,27 @@ export function answerOf(compiled: CompiledPrompt, sections: unknown, summary: s
   }
 }
 
-/** What the gate says of the corrected lesson and did not say of it before: a fault it had already (the same check at the same place; for a warning, the same words) is not laid at the correction's door. */
+/** Every text of a lesson as one: what is compared with the texts it was written from. */
+export const wholeText = (sections: unknown, summary: string): string => [summary, ...(Array.isArray(sections) ? sections.filter(isRecord).map(s => blocksToText(validateBlocks(s.blocks, 'lesson').blocks)) : [])].join('\n')
+
+const wordsIn = (text: string): number => (text.match(/[A-Za-z0-9]+/g) ?? []).length
+/** CS7: the text the correction copies from: a long run of its words, or its pieces, that the lesson did not hold before. Every source the course keeps is asked, cited here or not, and the note of ours the lesson was adapted from. The bars are the gate's own. null when it copies none. */
+export function copiedAnew(before: string, after: string, from: readonly { title: string; passage: string }[]): string | null {
+  for (const { title, passage } of from) {
+    const n = wordsIn(passage)
+    if (n < L.copiedRunFloor) continue
+    const copies = (text: string) => copiesRun(text, passage, Math.min(L.copiedRunWords, n)) || (n >= L.sharePassageWords && copiedShare(text, passage, L.shareRunWords) > L.shareLimit)
+    if (copies(after) && !copies(before)) return title
+  }
+  return null
+}
+
+/** CS7: the short summary stands in search results: a mark of a source means nothing there. */
+export const holdsMark = (text: string): boolean => /[[(]\s*s\s?[0-9]{1,2}\b/i.test(text)
+
+/** What the gate says of the corrected lesson and did not say of it before: a fault it had already (the same words, whatever their numbers) is not laid at the correction's door; another fault of the same kind is. */
 export function newFindings(before: readonly Finding[], after: readonly Finding[], severity: Finding['severity']): string[] {
-  const key = (f: Finding) => (severity === 'error' ? `${f.check} ${f.path ?? ''}` : f.message)
+  const key = (f: Finding) => (severity === 'error' ? `${f.check} ${f.path ?? ''} ${f.message.replace(/\b[0-9][0-9,.]*/g, '#').replace(/s\b/g, '')}` : f.message)
   const had = before.filter(f => f.severity === severity).map(key)
   return after.filter(f => f.severity === severity && !had.includes(key(f))).map(f => f.message)
 }

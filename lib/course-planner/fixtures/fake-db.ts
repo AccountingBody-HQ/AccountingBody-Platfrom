@@ -132,7 +132,9 @@ function qualityState(db: PlannerDb, course: Row): Row[] {
   const kept = checkOf('academic', 'course')
   return [...lessons, ...items, { kind: 'academic', key: 'course', place: 1, state: whole === null ? 'missing' : !kept ? 'unchecked' : kept.stamp !== whole ? 'old' : 'fresh', stamp: whole, check_id: kept?.id ?? null }]
 }
-const wholeStamp = (db: PlannerDb, course: Row): string => stampOf(qualityState(db, course).map(q => [q.kind, q.key, q.state, q.stamp, q.check_id, rowsOf(db, 'course_checks').find(k => k.id === q.check_id)?.checked_at ?? null]))
+const wholeStamp = (db: PlannerDb, course: Row): string => stampOf([...qualityState(db, course).map(q => [q.kind, q.key, q.state, q.stamp, q.check_id, rowsOf(db, 'course_checks').find(k => k.id === q.check_id)?.checked_at ?? null]),
+  // migrations/0076: the short summary of every lesson.
+  ...rowsOf(db, 'course_lessons').filter(l => l.course_id === course.id).flatMap(l => rowsOf(db, 'course_lesson_articles').filter(k => k.lesson_id === l.id).map(k => rowsOf(db, 'articles').find(a => a.id === k.article_id)).map(a => [l.lesson_key, a?.excerpt ?? null, a?.ai_summary ?? null]))])
 
 const refused = (code: string) => ({ data: null, error: { message: 'refused', code } })
 

@@ -87,7 +87,7 @@ describe('what the screen reads', () => {
   })
 
   it('reads a written lesson and a prompt, and nothing else as one', () => {
-    expect(lessonTextOf({ key: 'l1', title: 'Alpha', summary: 'S.', sections: [{ id: 'where-we-are', title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })).toEqual({ key: 'l1', title: 'Alpha', summary: 'S.', sections: [{ id: 'where-we-are', title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })
+    expect(lessonTextOf({ key: 'l1', title: 'Alpha', summary: 'S.', started: ['course-check'], sections: [{ id: 'where-we-are', title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })).toEqual({ key: 'l1', title: 'Alpha', summary: 'S.', started: ['course-check'], sections: [{ id: 'where-we-are', title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })
     expect([lessonTextOf({ error: W.lessonNotFound }), lessonTextOf({ key: '', sections: [] }), promptTextOf({ prompt: 'P' }), promptTextOf({ prompt: '' }), promptTextOf({ error: 'x' })]).toEqual([null, null, 'P', null, null])
   })
 })
