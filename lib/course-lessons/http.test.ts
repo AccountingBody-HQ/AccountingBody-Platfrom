@@ -890,3 +890,83 @@ describe('a lesson adapted from a note of our own', () => {
     expect((await state_()).json.estimates).toMatchObject({ note: expect.stringMatching(/^\$0\.0[0-9]$/) })
   })
 })
+
+// ── CS5: a person puts a sentence of a written lesson right ──────────────────
+describe('a correction', () => {
+  type Shown = { sections: { id: string; blocks: { type: string; text?: string; points?: string[] }[] }[]; summary: string }
+  const shown = async (key = 'l1') => (await send(handleLessons, 'GET', undefined, `?course=${courseId}&key=${key}`)).json as unknown as Shown
+  const teaching = async (key = 'l1') => ((await shown(key)).sections.find(s => s.id === 'teaching') as Shown['sections'][number]).blocks[0].text as string
+  const say = (now: string, was: string, more: Record<string, unknown> = {}) => post({ action: 'correct', key: 'l1', section: 'teaching', block: 0, was: { text: was }, now: { text: now }, ...more })
+  const item = () => table('articles').find(a => String(a.slug).endsWith('-l1')) as Row
+
+  it('puts other words in the place of a sentence, in the blocks and on the page, and nothing else changes; the AI is not asked', async () => {
+    await approve(); await write('l1'); await write('l2')
+    const was = await teaching(), before = clone(item()), other = clone(table('articles').find(a => String(a.slug).endsWith('-l2')) as Row)
+    const now = was.replace('Goods wait before they are sold', 'Goods wait on the shelf before they are sold')
+    expect(now).not.toBe(was)
+    expect(await say(now, was)).toEqual({ status: 200, json: { state: 'corrected', key: 'l1', warnings: [] } })
+    expect(await teaching()).toBe(now)
+    expect([String(item().content).includes('Goods wait on the shelf before'), String(before.content).includes('on the shelf')]).toEqual([true, false])
+    const same = (r: Row) => { const { content: _c, content_blocks: _b, updated_at: _u, ...rest } = r; void _c; void _b; void _u; return rest }
+    expect(same(item())).toEqual(same(before))
+    expect(table('articles').find(a => String(a.slug).endsWith('-l2'))).toEqual(other)
+    expect([state.aiCalls.length, table('content_source_uses').filter(u => u.article_id === item().id).length]).toEqual([0, 1])
+  })
+  it('puts the short summary right too: what a search shows of the lesson', async () => {
+    await approve(); await write('l1')
+    const was = (await shown()).summary, now = was.replace('How to work out', 'How a trader works out')
+    expect((await say(now, was, { section: 'short-summary' })).status).toBe(200)
+    expect([item().ai_summary, item().excerpt]).toEqual([now, now])
+    expect(await say('Too short.', now, { section: 'short-summary' })).toMatchObject({ status: 200, json: { warnings: [expect.stringContaining('120')] } })
+  })
+  it('refuses, in words and with nothing saved: a source the lesson does not cite, the last mark of one it cites, HTML, an empty text, no change, a copied passage, a changed term', async () => {
+    await approve(); await write('l1')
+    const was = await teaching(), before = clone(item())
+    const answers = []
+    for (const now of [`${was} And more [s2].`, was.replace(' [s1]', ''), `${was} <b>Now</b>`, '  ', was]) { const r = await say(now, was); answers.push([r.status, r.json.error]) }
+    expect(answers).toEqual([[422, W.correctAdds('[s2]')], [422, W.correctDrops('[s1]')], [422, W.correctMarkup], [422, W.correctEmpty], [422, W.correctSame]])
+    const next = (await shown()).sections.find(s => s.id === 'whats-next')?.blocks[0].text as string
+    const copied = await say(`${next} ${PASSAGE}`, next, { section: 'whats-next' })
+    expect(copied).toMatchObject({ status: 422, json: { error: W.correctRefused, problems: [expect.any(String)] } })
+    const d = (await shown()).sections.find(s => s.id === 'teaching')?.blocks[1] as { term?: string; text?: string }
+    const term = await post({ action: 'correct', key: 'l1', section: 'teaching', block: 1, was: { term: d.term, text: d.text }, now: { term: 'Another term', text: d.text } })
+    expect([term.status, term.json.error, (term.json.problems as string[]).length > 0]).toEqual([422, W.correctRefused, true])
+    expect(item()).toEqual(before)
+  })
+  it('refuses when the text changed after the box was opened, names a place that is not there, or is no lesson', async () => {
+    await approve(); await write('l1')
+    const was = await teaching()
+    const rows = []
+    for (const more of [{ was: { text: 'Something else.' } }, { block: 9 }, { section: 'nowhere' }, { was: { text: was, more: 'x' } }, { key: 'l2' }, { block: '0' }]) { const r = await say(`${was} More.`, was, more); rows.push([r.status, r.json.error]) }
+    expect(rows).toEqual([[409, W.correctChanged], [409, W.correctChanged], [409, W.correctChanged], [409, W.correctChanged], [404, W.lessonNotFound], [400, expect.any(String)]])
+    // The text changes in the moment between the reading and the saving: the database refuses.
+    const rpc = db.rpcs.length
+    db.beforeRpc = (fn: string) => { if (fn === 'course_lesson_correct') item().ai_summary = 'Changed.' }
+    expect(await say(`${was} More.`, was)).toMatchObject({ status: 409, json: { error: W.correctLost } })
+    expect(db.rpcs.length).toBeGreaterThan(rpc)
+  })
+  it('waits while a lesson is in hand, and does not wait for one that can no longer be continued', async () => {
+    await approve(); await write('l1')
+    const was = await teaching()
+    await start('l2')
+    expect(await say(`${was} More.`, was)).toMatchObject({ status: 409, json: { error: W.correctWaits } })
+    makingOf(jobs().find(j => j.state === 'running') as Row).brief = 'another'
+    expect((await say(`${was} More.`, was)).status).toBe(200)
+  })
+  it('a published course stands still', async () => {
+    await approve(); await write('l1')
+    const was = await teaching()
+    Object.assign(table('courses').find(x => x.id === courseId) as Row, { status: 'published', published_signoff: 'x' })
+    expect(await say(`${was} More.`, was)).toMatchObject({ status: 409, json: { error: PW.standsStill } })
+  })
+  it('a lesson that cites the second source only is read with its own mark', async () => {
+    await approve(); await write('l1')
+    const use = table('content_source_uses').find(u => u.article_id === item().id) as Row
+    use.used_for = 's2'
+    item().content_blocks = JSON.parse(JSON.stringify(item().content_blocks).split('[s1]').join('[s2]'))
+    const was = await teaching()
+    expect(was).toContain('[s2]')
+    expect((await say(`${was} More.`, was)).status).toBe(200)
+    expect(await say(`${was} More [s1].`, `${was} More.`)).toMatchObject({ status: 422, json: { error: W.correctAdds('[s1]') } })
+  })
+})

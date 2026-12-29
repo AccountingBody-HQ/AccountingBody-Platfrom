@@ -4,22 +4,24 @@
 // approved design; each by the platform's AI or by a paste from an outside AI. Every text comes from the lessons
 // tool's wording; a lesson's text is shown as React elements from its blocks, never as HTML. State lives in memory
 // only: the server keeps every written lesson and the making of the one in hand.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, BookOpen, CheckCircle2, Sparkles } from 'lucide-react'
-import NotePreview from '@/components/content-studio/NotePreview'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { AlertTriangle, BookOpen, CheckCircle2, Pencil, Sparkles } from 'lucide-react'
+import NotePreview, { PreviewBlock, inlineNodes } from '@/components/content-studio/NotePreview'
 import type { AskAct } from '@/components/content-studio/useAsk'
 import { holdsWork } from '@/components/content-studio/leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
 import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
+import { SHORT_SUMMARY } from '@/lib/course-lessons/correct'
+import CorrectBox, { CorrectSaid } from './CorrectBox'
 import { numberOf, request } from './planner-view'
 import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf, type LessonText, type LessonsView } from './lessons-view'
 
 type Busy = null | 'loading' | 'writing' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
 
-export default function LessonsStage({ live, apiBase, courseId, approved, locked, keepLocked, onHeld, onChanged, askAct, forget, questionAt }: { live: boolean; apiBase: string; courseId: string; approved: boolean; locked: boolean; /** CS4: for what takes something away: open also while the plan can no longer be used. */ keepLocked: boolean; onHeld: (held: boolean) => void; onChanged: () => void; /** ML1: the page's ONE question asks about this stage's three discarding acts, and is shown here. */ askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode }) {
+export default function LessonsStage({ live, apiBase, courseId, approved, locked, keepLocked, tick, onHeld, onChanged, askAct, forget, questionAt }: { live: boolean; apiBase: string; courseId: string; approved: boolean; locked: boolean; /** CS4: for what takes something away: open also while the plan can no longer be used. */ keepLocked: boolean; /** CS5: changes whenever stage 6 corrected a lesson: the lessons are read again. */ tick: number; onHeld: (held: boolean) => void; onChanged: () => void; /** ML1: the page's ONE question asks about this stage's three discarding acts, and is shown here. */ askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode }) {
   const [view, setView] = useState<LessonsView | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<Message>(null)
@@ -32,6 +34,11 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
   const [copied, setCopied] = useState<null | 'yes' | 'no'>(null)
   const [reading, setReading] = useState<LessonText | null>(null)
   const [noteId, setNote] = useState('')
+  /** CS5: whether the lesson that is read shows its “Correct” buttons, the part whose box is open, the part saved last with what deserves a look, and whether an open box holds words that are not saved. */
+  const [correcting, setCorrecting] = useState(false)
+  const [part, setPart] = useState<{ section: string; block: number } | null>(null)
+  const [put, setPut] = useState<{ section: string; block: number; warnings: string[] } | null>(null)
+  const [typed, setTyped] = useState(false)
   const pause = useRef(false)
 
   const fail = (text: string) => setMessage({ tone: 'danger', text })
@@ -59,19 +66,33 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
   }, [send, courseId])
 
   useEffect(() => {
-    setView(null); setMessage(null); setProblems([]); setWarnings([]); setOutside(null); setReading(null); setNote('')
+    setView(null); setMessage(null); setProblems([]); setWarnings([]); setOutside(null); setReading(null); setNote(''); setCorrecting(false); setPart(null); setPut(null)
     if (!approved) return
     setBusy('loading')
     void load().then(() => setBusy(null))
   }, [approved, courseId, load])
 
+  const seen = useRef(tick)
+  useEffect(() => {
+    if (seen.current === tick) return
+    seen.current = tick
+    // CS5: the open lesson may be the one that was corrected: it is closed, and “Read” shows it as it is kept now.
+    setReading(null); setCorrecting(false); setPart(null); setPut(null)
+    if (approved) void load()
+  }, [tick, approved, load])
+
   // ML1: a call that starts takes a standing question away (it was asked about the page as it stood before). M64: this stage's own question only — a question of the planner above it stands.
   useEffect(() => { if (busy !== null) forget(['lessons']) }, [busy, forget])
   // ML1: the "Read" button that opened the reading panel; the focus goes back to it when the panel closes.
   const readFrom = useRef<HTMLButtonElement | null>(null)
-  useEffect(() => { if (reading) document.getElementById('cl-panel')?.focus() }, [reading])
+  // CS5: a box that closes gives the focus back to its part: to the button, or to what is said of the correction.
+  const [backTo, setBackTo] = useState('')
+  useEffect(() => { if (backTo !== '') { document.getElementById(backTo)?.focus(); setBackTo('') } }, [backTo])
+  // CS5: only a press of “Read” takes the focus to the panel; a text read again after a correction leaves it where it is.
+  const [opened, setOpened] = useState(0)
+  useEffect(() => { if (opened > 0) document.getElementById('cl-panel')?.focus() }, [opened])
   // MH3's ONE rule: a pasted answer that is not blank, or a lesson that is being written, is work that leaving would lose.
-  const held = holdsWork({ answer: outside?.answer, running: busy === 'writing' })
+  const held = holdsWork({ answer: outside?.answer, running: busy === 'writing', checked: typed })
   useEffect(() => { onHeld(held) }, [held, onHeld])
   useEffect(() => () => onHeld(false), [onHeld])
 
@@ -208,12 +229,24 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
     setBusy('working')
     const got = await send(undefined, `?course=${encodeURIComponent(courseId)}&key=${encodeURIComponent(key)}`)
     const found = got && got.ok ? lessonTextOf(got.body) : null
-    if (found) setReading(found)
+    if (found) { setReading(found); setOpened(n => n + 1); setCorrecting(false); setPart(null); setPut(null) }
     else if (got) fail(lessonErrorOf(got.body))
     setBusy(null)
   }
 
-  const off = locked || busy !== null, awayOff = keepLocked || busy !== null
+  /** CS5: a part was corrected: the lesson is shown as it is kept now, with the words said beside the part. */
+  const onCorrected = async (at: { section: string; block: number }, notes: string[], said: string) => {
+    const key = reading?.key ?? ''
+    setPart(null)
+    const got = await send(undefined, `?course=${encodeURIComponent(courseId)}&key=${encodeURIComponent(key)}`)
+    const found = got && got.ok ? lessonTextOf(got.body) : null
+    if (found) setReading(found)
+    setPut({ ...at, warnings: notes }); setBackTo(said)
+    await load()
+    onChanged()
+  }
+
+  const off = locked || busy !== null || typed, awayOff = keepLocked || busy !== null || typed
   const next = view ? nextLesson(view) : null
   const last = view ? lastWritten(view) : null
   const left = view ? view.lessons.length - view.written : 0
@@ -223,6 +256,20 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
   // ML1: after a reload the problems of the last answer are the server's (the making keeps them); a press since then shows its own.
   const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
   const makingTitle = making && view ? view.lessons.find(l => l.key === making.key)?.title ?? '' : ''
+
+  /** CS5: the button below one part of the lesson, or its open box; and what was said of the part when it was saved. */
+  const correct = (section: string, block: number, name: string) => {
+    if (!reading) return null
+    const here = (p: { section: string; block: number } | null) => p !== null && p.section === section && p.block === block
+    const id = `cl-correct-${section}-${block}`
+    if (here(part)) return <CorrectBox apiBase={apiBase} courseId={courseId} lessonKey={reading.key} wanted={{ section, block }} off={locked || busy !== null} onTyped={setTyped} onSaved={notes => void onCorrected({ section, block }, notes, `${id}-said`)} onClose={() => { setPart(null); setBackTo(id) }} />
+    return (
+      <>
+        <button type="button" id={id} className={BUTTON} style={C.idle} disabled={off || making !== null} aria-label={name} onClick={() => { setPut(null); setPart({ section, block }) }}><Pencil size={14} aria-hidden="true" />{W.correctPart}</button>
+        <div aria-live="polite">{here(put) && <CorrectSaid id={`${id}-said`} warnings={put?.warnings ?? []} />}</div>
+      </>
+    )
+  }
 
   const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null && busy !== 'loading'} onClick={() => { if (busy !== null) return; setBusy('loading'); void load().then(found => { setBusy(null); if (found) document.getElementById('cl-status')?.focus() }) }}>{PW.loadAgain}</button>
 
@@ -354,11 +401,26 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
             <div className="mt-4" id="cl-panel" tabIndex={-1} role="region" aria-labelledby="cl-panel-title">
               <div className="flex items-center justify-between gap-3 flex-wrap mb-2">
                 <h3 id="cl-panel-title" className={HEADING}>{reading.title}</h3>
-                <button type="button" className={BUTTON} style={C.idle} onClick={() => { setReading(null); readFrom.current?.focus() }}>{W.closeLesson}</button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {!live && <button type="button" className={BUTTON} style={C.idle} aria-pressed={correcting} disabled={off || making !== null} onClick={() => { setCorrecting(on => !on); setPart(null); setPut(null) }}>{correcting ? W.correctDone : W.correctOpen}</button>}
+                  <button type="button" className={BUTTON} style={C.idle} disabled={typed} onClick={() => { setReading(null); setCorrecting(false); setPart(null); setPut(null); readFrom.current?.focus() }}>{W.closeLesson}</button>
+                </div>
               </div>
-              <div id="cl-reading" className="html-content bg-white rounded-xl p-6 mb-2">
-                <NotePreview sections={reading.sections} />
-              </div>
+              {!live && making && <p className="text-xs mb-2" style={C.muted}>{W.correctWaits}</p>}
+              {correcting && <p className="text-xs mb-2" style={C.muted}>{W.correctModeHelp}</p>}
+              {!correcting ? <div id="cl-reading" className="html-content bg-white rounded-xl p-6 mb-2"><NotePreview sections={reading.sections} /></div> : (
+                // The page's own look is laid on each part alone: a button and a box below it keep the look of this screen.
+                <div id="cl-reading" className="bg-white rounded-xl p-6 mb-2">
+                  <div className="html-content"><h2>{W.correctSummaryTitle}</h2><p className="ce-paragraph">{inlineNodes(reading.summary)}</p></div>
+                  {correct(SHORT_SUMMARY, 0, W.correctSummaryNamed)}
+                  {reading.sections.map(s => (
+                    <Fragment key={s.id}>
+                      <div className="html-content mt-6"><h2>{s.title}</h2></div>
+                      {s.blocks.map((b, i) => <div key={i} className="mb-4"><div className="html-content"><PreviewBlock block={b} /></div>{correct(s.id, i, W.correctPartNamed(s.title, i + 1))}</div>)}
+                    </Fragment>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

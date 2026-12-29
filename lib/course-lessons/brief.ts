@@ -168,11 +168,22 @@ function asDocument(output: LessonOutput) {
   return { ...output, document: { sections: output.lesson.sections } }
 }
 
+/** What an answer's text becomes in the lesson item: its page, its blocks, its short summary and how long it takes to read. The ONE way for a lesson that is written and for one that is corrected (CS5). */
+export function lessonTextFields(output: LessonOutput): { content: string; excerpt: string; content_blocks: unknown; read_time: number; ai_summary: string } {
+  return {
+    content: renderDocument(asDocument(output), sectionsFor(blueprintFor('course-lesson'))),
+    excerpt: output.summary.trim(),
+    content_blocks: { sections: output.lesson.sections },
+    read_time: Math.max(1, Math.ceil(lessonWords(output.lesson.sections) / 200)),
+    ai_summary: output.summary.trim(),
+  }
+}
+
 /** What the screen shows of a lesson: its blocks as data, in the page's order (never HTML). */
-export function lessonPreview(sections: unknown): { title: string; blocks: Block[] }[] {
+export function lessonPreview(sections: unknown): { id: string; title: string; blocks: Block[] }[] {
   const byId = new Map<string, Block[]>()
   for (const s of Array.isArray(sections) ? sections.filter(isRecord) : []) byId.set(text(s.id), validateBlocks(s.blocks, text(s.id)).blocks)
-  return sectionsFor(blueprintFor('course-lesson')).filter(s => byId.has(s.id)).map(s => ({ title: s.title, blocks: byId.get(s.id) ?? [] }))
+  return sectionsFor(blueprintFor('course-lesson')).filter(s => byId.has(s.id)).map(s => ({ id: s.id, title: s.title, blocks: byId.get(s.id) ?? [] }))
 }
 
 /** How many words a lesson's kept blocks hold. */
@@ -185,15 +196,9 @@ export function lessonWords(sections: unknown): number {
  * fields (the status, the address, no number, not searchable), whatever stands here.
  */
 export function lessonItemOf(output: LessonOutput, compiled: CompiledPrompt, model: string, score: number): Record<string, unknown> {
-  const html = renderDocument(asDocument(output), sectionsFor(blueprintFor('course-lesson')))
-  const words = lessonWords(output.lesson.sections)
   return {
     title: output.title.trim(),
-    content: html,
-    excerpt: output.summary.trim(),
-    content_blocks: { sections: output.lesson.sections },
-    read_time: Math.max(1, Math.ceil(words / 200)),
-    ai_summary: output.summary.trim(),
+    ...lessonTextFields(output),
     ai_key_terms: output.keyTerms,
     blueprint: compiled.blueprintId,
     prompt_id: compiled.promptId,

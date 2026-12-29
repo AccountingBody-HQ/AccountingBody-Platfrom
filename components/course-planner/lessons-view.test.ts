@@ -85,7 +85,7 @@ describe('what the screen reads', () => {
   })
 
   it('reads a written lesson and a prompt, and nothing else as one', () => {
-    expect(lessonTextOf({ key: 'l1', title: 'Alpha', sections: [{ title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })).toEqual({ key: 'l1', title: 'Alpha', sections: [{ title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })
+    expect(lessonTextOf({ key: 'l1', title: 'Alpha', summary: 'S.', sections: [{ id: 'where-we-are', title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })).toEqual({ key: 'l1', title: 'Alpha', summary: 'S.', sections: [{ id: 'where-we-are', title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })
     expect([lessonTextOf({ error: W.lessonNotFound }), lessonTextOf({ key: '', sections: [] }), promptTextOf({ prompt: 'P' }), promptTextOf({ prompt: '' }), promptTextOf({ error: 'x' })]).toEqual([null, null, 'P', null, null])
   })
 })
@@ -99,11 +99,11 @@ describe('the rules of the screen, held to its source', () => {
   })
 
   it('holds work by MH3\'s one rule, and tells the planner; the planner counts it and locks the stage while its plan is unsaved', () => {
-    expect(STAGE).toContain("const held = holdsWork({ answer: outside?.answer, running: busy === 'writing' })")
+    expect(STAGE).toContain("const held = holdsWork({ answer: outside?.answer, running: busy === 'writing', checked: typed })")
     expect(STAGE).toContain('useEffect(() => { onHeld(held) }, [held, onHeld])')
     expect(STAGE).toContain('useEffect(() => () => onHeld(false), [onHeld])')
     expect(PLANNER).toContain(" || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld\n")
-    expect(PLANNER).toContain("<LessonsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} onHeld={setLessonsHeld}")
+    expect(PLANNER).toContain("<LessonsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={correctedTick} onHeld={setLessonsHeld}")
     expect(PLANNER).toContain('detail?.frozen && <p className={`${NOTE} mb-4`} style={C.warning}>{LW.frozenNote}</p>}')
     // ML1: while lessons stand the screen turns off what the server would refuse, and says why at the spot.
     expect(PLANNER).toContain('disabled={locked || detail.frozen} onClick={() => void onRemoveSource(s.id)}>{W.removeSource}</button>')
@@ -159,9 +159,9 @@ describe('R2: the admin screens that list and count notes leave a lesson item ou
     expect(STAGE).toContain('aria-label={W.readLessonNamed(l.title)} onClick={e => void onRead(l.key, e.currentTarget)}>{W.readLesson}</button>')
     expect(W.readLessonNamed('Alpha')).toBe('Read the lesson “Alpha”')
     expect(STAGE).toContain("<li key={l.key} aria-current={reading?.key === l.key ? 'true' : undefined} ")
-    expect(STAGE).toContain("useEffect(() => { if (reading) document.getElementById('cl-panel')?.focus() }, [reading])")
+    expect(STAGE).toContain("useEffect(() => { if (opened > 0) document.getElementById('cl-panel')?.focus() }, [opened])")
     expect(STAGE).toContain('<div className="mt-4" id="cl-panel" tabIndex={-1} role="region" aria-labelledby="cl-panel-title">')
-    expect(STAGE).toContain('onClick={() => { setReading(null); readFrom.current?.focus() }}>{W.closeLesson}</button>')
+    expect(STAGE).toContain('disabled={typed} onClick={() => { setReading(null); setCorrecting(false); setPart(null); setPut(null); readFrom.current?.focus() }}>{W.closeLesson}</button>')
     expect(STAGE).toContain('<div aria-live="polite" id="cl-status" tabIndex={-1}>')
   })
 

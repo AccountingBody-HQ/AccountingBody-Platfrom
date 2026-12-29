@@ -5,13 +5,15 @@
 // one request (the owner's decision D1149), or by a paste from an outside AI. A kept check is shown as React elements
 // from plain text, never as HTML. State lives in memory only: the server keeps every check and the sign-off.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, BadgeCheck, CheckCircle2, Globe, Sparkles } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, CheckCircle2, Globe, Pencil, Sparkles } from 'lucide-react'
 import type { AskAct } from '@/components/content-studio/useAsk'
 import { holdsWork } from '@/components/content-studio/leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
 import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
+import { LESSONS_WORDING as LW } from '@/lib/course-lessons/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
+import CorrectBox, { CorrectSaid } from './CorrectBox'
 import { promptTextOf } from './lessons-view'
 import { numberOf, request } from './planner-view'
 import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, stillReading, titleOf, type ClaimLine, type KeptCheck, type QualityView, type Subject } from './quality-view'
@@ -21,11 +23,13 @@ type Busy = null | 'loading' | 'checking' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string; at?: 'publish' } | null
 const PLACE = 'quality', PUBLISH = 'publish'
 
-export default function QualityStage({ apiBase, courseId, approved, locked, keepLocked, tick, onHeld, onChanged, askAct, forget, questionAt }: {
+export default function QualityStage({ apiBase, courseId, approved, locked, keepLocked, tick, onHeld, onCorrected, onChanged, askAct, forget, questionAt }: {
   apiBase: string; courseId: string; approved: boolean; locked: boolean; /** CS4: for what takes something away: open also while the plan can no longer be used. */ keepLocked: boolean
   /** Changes whenever stage 4 or stage 5 changed something: what is checked is read again. */
   tick: number
-  onHeld: (held: boolean) => void; onChanged: () => void
+  onHeld: (held: boolean) => void
+  /** CS5: a sentence of a lesson was corrected here: the stages above read the lessons again. */
+  onCorrected: () => void; onChanged: () => void
   /** The page's ONE question asks about this stage's acts, and is shown here. */
   askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode
 }) {
@@ -40,6 +44,10 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
   const [copied, setCopied] = useState<null | 'yes' | 'no'>(null)
   const [reading, setReading] = useState<KeptCheck | null>(null)
   const [name, setName] = useState('')
+  /** CS5: the sentence whose box is open, those corrected since the check was opened (with what deserves a look), and whether an open box holds words that are not saved. */
+  const [part, setPart] = useState<string | null>(null)
+  const [put, setPut] = useState<Record<string, string[]>>({})
+  const [typed, setTyped] = useState(false)
 
   const fail = (text: string) => setMessage({ tone: 'danger', text })
 
@@ -67,7 +75,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
   }, [send, courseId])
 
   useEffect(() => {
-    setView(null); setMessage(null); setProblems([]); setOutside(null); setReading(null); setName('')
+    setView(null); setMessage(null); setProblems([]); setOutside(null); setReading(null); setName(''); setPart(null); setPut({})
     if (!approved) return
     setBusy('loading')
     void load().then(() => setBusy(null))
@@ -84,9 +92,14 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
   // A call that starts takes this stage's standing question away (it was asked about the page as it stood before).
   useEffect(() => { if (busy !== null) forget([PLACE, PUBLISH]) }, [busy, forget])
   const readFrom = useRef<HTMLButtonElement | null>(null)
-  useEffect(() => { if (reading) document.getElementById('cq-panel')?.focus() }, [reading])
+  // CS5: a box that closes gives the focus back to its sentence: to the button, or to what is said of the correction.
+  const [backTo, setBackTo] = useState('')
+  useEffect(() => { if (backTo !== '') { document.getElementById(backTo)?.focus(); setBackTo('') } }, [backTo])
+  // CS5: only a press of “Read” takes the focus to the panel; a text read again after a correction leaves it where it is.
+  const [opened, setOpened] = useState(0)
+  useEffect(() => { if (opened > 0) document.getElementById('cq-panel')?.focus() }, [opened])
   // The planner's ONE rule: a pasted answer that is not blank, or a check that is being made, is work that leaving would lose.
-  const held = holdsWork({ answer: outside?.answer, running: busy === 'checking' })
+  const held = holdsWork({ answer: outside?.answer, running: busy === 'checking', checked: typed })
   useEffect(() => { onHeld(held) }, [held, onHeld])
   useEffect(() => () => onHeld(false), [onHeld])
 
@@ -194,14 +207,14 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
     setBusy('working')
     const got = await send(undefined, `?course=${encodeURIComponent(courseId)}&check=${s.check}&key=${encodeURIComponent(s.key)}`)
     const found = got && got.ok ? keptOf(got.body) : null
-    if (found) setReading(found)
+    if (found) { setReading(found); setOpened(n => n + 1); setPart(null); setPut({}) }
     else if (got) fail(qualityErrorOf(got.body))
     setBusy(null)
   }
 
   // A live course stands still: its checks can be read, and nothing else is pressed until it is taken back.
   const live = view?.live.on === true
-  const off = locked || busy !== null || live
+  const off = locked || busy !== null || live || typed
   const making = view?.making ?? null
   const makingTitle = making && view ? titleOf(view, making.check, making.key) : ''
   const outsideJob = outside?.job ?? null
@@ -224,7 +237,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
         </>
       )}
       {(state === 'fresh' || state === 'old') && (
-        <button type="button" className={BUTTON} style={C.idle} disabled={keepLocked || busy !== null} aria-label={W.readOf(s.title)} onClick={e => void onRead(s, e.currentTarget)}>{W.read}</button>
+        <button type="button" className={BUTTON} style={C.idle} disabled={keepLocked || busy !== null || typed} aria-label={W.readOf(s.title)} onClick={e => void onRead(s, e.currentTarget)}>{W.read}</button>
       )}
       {state === 'fresh' && !making && (
         <>
@@ -236,12 +249,21 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
       {why !== '' && !making && <span className="text-xs w-full" style={C.warningText}>{why}</span>}
     </>
   )
-  const line = (l: ClaimLine) => (
+  /** CS5: the button beside a sentence of the check, or its open box; then what was said when it was saved. */
+  const correct = (l: { at: string; section: string; text: string }, key: string) => {
+    if (live || reading?.check !== 'claims') return null
+    const id = `cq-correct-${l.at}`
+    if (part === l.at) return <CorrectBox apiBase={apiBase} courseId={courseId} lessonKey={key} wanted={{ section: l.section, sentence: l.text }} off={locked || busy !== null} onTyped={setTyped} onClose={() => { setPart(null); setBackTo(id) }} onSaved={notes => { setPart(null); setPut(p => ({ ...p, [l.at]: notes })); setBackTo(id); onCorrected(); void load().then(onChanged) }} />
+    if (put[l.at]) return <CorrectSaid id={id} warnings={put[l.at]} />
+    return <button type="button" id={id} className={`${BUTTON} mt-1`} style={C.idle} disabled={off || making !== null} aria-label={LW.correctSentenceNamed(l.text)} onClick={() => setPart(l.at)}><Pencil size={14} aria-hidden="true" />{LW.correctPart}</button>
+  }
+  const line = (l: ClaimLine, key = '') => (
     <li key={`${l.at}-${l.verdict}`} className="mb-3">
       <p className="text-inherit mb-1">{l.text}</p>
       {l.sources.length > 0 && <p className="text-xs text-slate-500">{W.sources(l.sources)}</p>}
       {l.note !== '' && <p className="text-xs text-slate-600">{l.note}</p>}
       {l.said !== '' && l.said !== l.verdict && <p className="text-xs text-slate-500">{W.putRight(W.verdicts[l.said] ?? l.said)}</p>}
+      {key !== '' && correct(l, key)}
     </li>
   )
 
@@ -345,34 +367,35 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
             <div className="mt-4" id="cq-panel" tabIndex={-1} role="region" aria-labelledby="cq-panel-title">
               <div className="flex items-center justify-between gap-3 flex-wrap mb-2">
                 <h3 id="cq-panel-title" className={HEADING}>{W.panelTitle(reading.title)}</h3>
-                <button type="button" className={BUTTON} style={C.idle} onClick={() => { setReading(null); readFrom.current?.focus() }}>{W.close}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={typed} onClick={() => { setReading(null); setPart(null); readFrom.current?.focus() }}>{W.close}</button>
               </div>
               <div className="bg-white rounded-xl p-6 mb-2 text-sm text-slate-800">
                 <p className="text-xs text-slate-500 mb-3">{W.panelBy(reading.model, reading.day)}{reading.old ? ` ${W.panelOld}` : ''}</p>
                 {reading.check === 'claims' ? (
                   <>
+                    {making && !live && <p className="text-xs text-slate-600 mb-3">{LW.correctCheckWaits}</p>}
                     {reading.look.length === 0 && reading.missed.length === 0 && reading.aside.length === 0 && <p className="text-inherit mb-3">{W.nothingToLook}</p>}
                     {Array.from(new Set(reading.look.map(l => l.verdict))).map(v => (
                       <div key={v} className="mb-4">
                         <p className="text-inherit font-bold">{W.verdicts[v]}</p>
                         <p className="text-xs text-slate-500 mb-2">{W.verdictHelp[v]}</p>
-                        <ul>{reading.look.filter(l => l.verdict === v).map(line)}</ul>
+                        <ul>{reading.look.filter(l => l.verdict === v).map(l => line(l, reading.key))}</ul>
                       </div>
                     ))}
                     {reading.missed.length > 0 && (
                       <div className="mb-4">
                         <p className="text-inherit font-bold mb-1">{W.missedTitle(reading.missed.length)}</p>
-                        <ul className="list-disc pl-5">{reading.missed.map(m => <li key={m.at}>{m.text}</li>)}</ul>
+                        <ul className="list-disc pl-5">{reading.missed.map(m => <li key={m.at} className="mb-2">{m.text}{correct(m, reading.key)}</li>)}</ul>
                       </div>
                     )}
                     {reading.aside.length > 0 && (
                       <div className="mb-4">
                         <p className="text-inherit font-bold">{W.asideTitle(reading.aside.length)}</p>
                         <p className="text-xs text-slate-500 mb-2">{W.asideHelp}</p>
-                        <ul className="list-disc pl-5">{reading.aside.map(m => <li key={m.at}>{m.text} <span className="text-xs text-slate-500">{W.asideWhy[m.why] ?? ''}</span></li>)}</ul>
+                        <ul className="list-disc pl-5">{reading.aside.map(m => <li key={m.at}>{m.text} <span className="text-xs text-slate-500">{W.asideWhy[m.why] ?? ''}</span>{correct(m, reading.key)}</li>)}</ul>
                       </div>
                     )}
-                    {reading.fine.length > 0 && <details className="mb-3"><summary className="cursor-pointer">{W.borneOut(reading.fine.length)}</summary><ul className="mt-2">{reading.fine.map(line)}</ul></details>}
+                    {reading.fine.length > 0 && <details className="mb-3"><summary className="cursor-pointer">{W.borneOut(reading.fine.length)}</summary><ul className="mt-2">{reading.fine.map(l => line(l))}</ul></details>}
                     {reading.sources.length > 0 && (
                       <div className="mb-3 text-xs text-slate-600">
                         <p className="text-inherit font-bold">{W.sourceList}</p>
