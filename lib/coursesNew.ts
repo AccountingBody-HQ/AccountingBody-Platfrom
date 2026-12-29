@@ -2,7 +2,6 @@ import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { getServerSupabase, type DbContext } from '@/lib/supabase-server'
 import { guardCachedRead } from '@/lib/cache-guard'
-import { reportServerError } from '@/lib/report-error'
 import { errorCode } from '@/lib/recycle-bin'
 
 // Public pages use the public read limit (the default). getCourseBySlug's
@@ -246,17 +245,6 @@ export const getPublishedCoursesCached = guardCachedRead(PUBLISHED_COURSES_KEY, 
 // list above: visitors may see a change up to an hour late.
 export async function getPublishedCoursesOrThrow(site?: string): Promise<CourseSummary[]> {
   return getPublishedCoursesCached(site)
-}
-
-// For build-time callers (generateStaticParams): a failed read is reported
-// and gives an empty list, so a slow database never fails a build.
-export async function getPublishedCourses(site?: string): Promise<CourseSummary[]> {
-  try {
-    return await readPublishedCourses(site)
-  } catch (error) {
-    reportServerError('free courses read failed', error, { area: 'public' })
-    return []
-  }
 }
 
 // Returns null only when the course does not exist (.single() reports zero

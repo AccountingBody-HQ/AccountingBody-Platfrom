@@ -88,13 +88,6 @@ async function isHiddenEticpaHub(category: string): Promise<boolean> {
   return category.toLowerCase().startsWith('eticpa') && !(await getRequestBrand()).isEthioTax
 }
 
-export const dynamicParams = true
-
-export async function generateStaticParams() {
-  const known = ['acca', 'cima', 'aat', 'icaew']
-  return known.map(category => ({ category }))
-}
-
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ category: string }>; searchParams?: Promise<LetterSearchParams> }): Promise<Metadata> {
   const { category } = await params
   if (await isHiddenEticpaHub(category)) notFound()

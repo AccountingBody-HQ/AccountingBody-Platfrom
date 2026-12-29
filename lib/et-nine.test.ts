@@ -93,7 +93,6 @@ vi.mock('@/lib/coursesNew', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/coursesNew')>()),
   getPublicCourseBySlug: vi.fn(),
   getPublicLessonData: vi.fn(),
-  getPublishedCourses: vi.fn(async () => []),
 }))
 
 import * as ReactModule from 'react'

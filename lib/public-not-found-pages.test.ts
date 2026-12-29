@@ -41,7 +41,6 @@ vi.mock('@/lib/coursesNew', async (importOriginal) => ({
   getLessonData: vi.fn(),
   getPublicCourseBySlug: vi.fn(),
   getPublicLessonData: vi.fn(),
-  getPublishedCourses: vi.fn(async () => []),
 }))
 
 import { notFound } from 'next/navigation'

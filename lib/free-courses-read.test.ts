@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { getServerSupabase } from './supabase-server'
 import { reportServerError } from './report-error'
 import { resetCacheGuard } from './cache-guard'
-import { getCourseBySlug, getPublishedCourses, getPublishedCoursesOrThrow } from './coursesNew'
+import { getCourseBySlug, getPublishedCoursesOrThrow } from './coursesNew'
 
 vi.mock('./supabase-server', () => ({ getServerSupabase: vi.fn() }))
 vi.mock('./report-error', () => ({ reportServerError: vi.fn() }))
@@ -39,7 +39,6 @@ function use(answers: Record<string, Result>) {
   return { tables }
 }
 
-const LABEL = 'free courses read failed'
 const SEED = /seed detail|seed-person/
 const DB_PROBLEM = { code: 'XX000', message: 'seed detail seed-person@example.com', details: 'seed detail', hint: null }
 const FAILED: Result = { data: null, error: DB_PROBLEM, status: 500 }
@@ -120,30 +119,6 @@ describe('getPublishedCoursesOrThrow', () => {
     expect(await getPublishedCoursesOrThrow('ab')).toStrictEqual([])
     use({ courses: { data: null, error: null, status: 204 } })
     expect(await getPublishedCoursesOrThrow()).toStrictEqual([])
-    expect(reportServerError).not.toHaveBeenCalled()
-  })
-})
-
-describe('getPublishedCourses (build-time fallback)', () => {
-  for (const [stage, answers] of [
-    ['courses', { courses: FAILED }],
-    ['course_chapters', { ...OK, course_chapters: FAILED }],
-    ['course_lessons', { ...OK, course_lessons: FAILED }],
-  ] as const) {
-    it(`a ${stage} error gives an empty list and one report with the fixed label`, async () => {
-      use(answers)
-      expect(await getPublishedCourses()).toStrictEqual([])
-      expect(reportServerError).toHaveBeenCalledTimes(1)
-      const [label, error, extra] = vi.mocked(reportServerError).mock.calls[0]
-      expect(label).toBe(LABEL)
-      expect((error as Error).message).toBe(`getPublishedCourses: ${stage} query failed (status 500)`)
-      expect(extra).toEqual({ area: 'public' })
-    })
-  }
-
-  it('success returns the same summaries and reports nothing', async () => {
-    use(OK)
-    expect(await getPublishedCourses()).toStrictEqual(EXPECTED)
     expect(reportServerError).not.toHaveBeenCalled()
   })
 })

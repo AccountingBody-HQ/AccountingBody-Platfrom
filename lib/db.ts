@@ -332,17 +332,6 @@ export async function getArticlesByCategory(categorySlug: string, byExamBody?: b
   return asBefore ? guardedArticlesByCategory(categorySlug) : guardedArticlesByCategory(categorySlug, byExamBody)
 }
 
-export async function getAllArticleSlugs(): Promise<string[]> {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from('articles')
-    .select('slug')
-    .eq('status', 'published')
-    .contains('show_on_sites', ['ab'])
-  if (error || !data) return []
-  return data.map((r: { slug: string }) => r.slug)
-}
-
 // Count functions below all follow the same shape. unstable_cache stores
 // whatever it's given (a fallback 0 would be served for the whole TTL) and
 // nothing when the function throws, so failures, including a missing count

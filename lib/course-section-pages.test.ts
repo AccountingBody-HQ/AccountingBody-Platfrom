@@ -38,16 +38,14 @@ vi.mock('@/lib/coursesNew', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/coursesNew')>()),
   getCourseBySlug: vi.fn(),
   getLessonData: vi.fn(),
-  getPublishedCourses: vi.fn(async () => []),
 }))
 
-import { getCourseBySlug, getPublishedCourses, type Course } from '@/lib/coursesNew'
+import { getCourseBySlug, type Course } from '@/lib/coursesNew'
 import CostAccountingPage from '@/app/study/eticpa/atq/level-1/cost-accounting/page'
 import IntroductionToAccountingPage from '@/app/study/eticpa/atq/level-1/introduction-to-accounting/page'
 import AssuranceControlsEthicsPage from '@/app/study/eticpa/atq/level-2/assurance-controls-ethics/page'
 import FinancialAccountingPage from '@/app/study/eticpa/atq/level-2/financial-accounting/page'
 import ManagementAccountingPage from '@/app/study/eticpa/atq/level-2/management-accounting/page'
-import { generateStaticParams } from '@/app/free-courses/[slug]/learn/[lessonSlug]/page'
 
 vi.stubGlobal('React', React)
 
@@ -107,7 +105,6 @@ const pages: [string, () => Promise<ReactNode>][] = [
 
 beforeEach(() => {
   vi.mocked(getCourseBySlug).mockReset()
-  vi.mocked(getPublishedCourses).mockReset()
 })
 
 describe.each(pages)('ETICPA %s module page', (_name, Page) => {
@@ -128,36 +125,5 @@ describe.each(pages)('ETICPA %s module page', (_name, Page) => {
     const tree = await open(Page)
     expect(tree).toBeTruthy()
     expect(texts(tree)).not.toContain(MARKER)
-  })
-})
-
-describe('lesson pages build-time list', () => {
-  it('lists every lesson of every course that can be read', async () => {
-    vi.mocked(getPublishedCourses).mockResolvedValue([{ slug: 'a' }, { slug: 'b' }] as never)
-    vi.mocked(getCourseBySlug).mockImplementation(async (slug) => course(slug, [`${slug}-1`, `${slug}-2`]))
-    expect(await generateStaticParams()).toEqual([
-      { slug: 'a', lessonSlug: 'a-1' },
-      { slug: 'a', lessonSlug: 'a-2' },
-      { slug: 'b', lessonSlug: 'b-1' },
-      { slug: 'b', lessonSlug: 'b-2' },
-    ])
-  })
-
-  it('skips a course that no longer exists', async () => {
-    vi.mocked(getPublishedCourses).mockResolvedValue([{ slug: 'a' }, { slug: 'b' }] as never)
-    vi.mocked(getCourseBySlug).mockImplementation(async (slug) => (slug === 'a' ? null : course(slug, ['b-1'])))
-    expect(await generateStaticParams()).toEqual([{ slug: 'b', lessonSlug: 'b-1' }])
-  })
-
-  it('skips a course whose read fails and keeps the others', async () => {
-    vi.mocked(getPublishedCourses).mockResolvedValue([{ slug: 'a' }, { slug: 'b' }, { slug: 'c' }] as never)
-    vi.mocked(getCourseBySlug).mockImplementation(async (slug) => {
-      if (slug === 'b') throw new Error('course_lessons query failed')
-      return course(slug, [`${slug}-1`])
-    })
-    expect(await generateStaticParams()).toEqual([
-      { slug: 'a', lessonSlug: 'a-1' },
-      { slug: 'c', lessonSlug: 'c-1' },
-    ])
   })
 })

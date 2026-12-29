@@ -10,7 +10,6 @@ const reads = vi.hoisted(() => ({ lesson: vi.fn() }))
 vi.mock('@/lib/coursesNew', () => ({
   getPublicLessonData: reads.lesson,
   getCourseBySlug: vi.fn(),
-  getPublishedCourses: vi.fn(async () => []),
 }))
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 

@@ -3,7 +3,7 @@ import { getServerSupabase } from './supabase-server'
 import { resetCacheGuard, BACKOFF_MS, HOLD_MS } from './cache-guard'
 import {
   getPublishedCoursesCached, getPublicCourseBySlug, getPublicLessonData,
-  getCourseBySlug, getPublishedCourses,
+  getCourseBySlug,
 } from './coursesNew'
 import { getPublicQuestionSetBySlug, getPublicQuestionsBySetId, getPublicCasesBySetId } from './db'
 
@@ -258,10 +258,4 @@ describe('existing exports stay uncached', () => {
     expect(await getPublicCourseBySlug('draft')).toBeNull()
   })
 
-  it('getPublishedCourses (build-time fallback) never calls unstable_cache', async () => {
-    expect(await getPublishedCourses('ab')).toMatchObject([{ slug: 'list-ab' }])
-    failing.add('courses')
-    expect(await getPublishedCourses('ab')).toEqual([])
-    expect(cacheCalls).toHaveLength(0)
-  })
 })
