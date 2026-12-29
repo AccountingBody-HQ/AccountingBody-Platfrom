@@ -53,15 +53,20 @@ import { POST as firmsApplication } from '@/app/api/firms-application/route'
 import { GET as health } from '@/app/api/health/route'
 import { POST as helpRequest } from '@/app/api/help-request/route'
 import { GET as mockExam } from '@/app/api/mock-exam/route'
-import { GET as confirmBrief } from '@/app/api/recruitment/confirm-brief/route'
+import { POST as confirmBriefPost } from '@/app/api/recruitment/confirm-brief/route'
 import { POST as employerBrief } from '@/app/api/recruitment/employer-brief/route'
 import { GET as fetchBrief } from '@/app/api/recruitment/fetch-brief/route'
 import { GET as getProfile } from '@/app/api/recruitment/get-profile/route'
 import { POST as jobSeekerApply } from '@/app/api/recruitment/job-seeker-apply/route'
 import { POST as updateCandidate } from '@/app/api/recruitment/update-candidate/route'
 import { POST as updateEmployer } from '@/app/api/recruitment/update-employer/route'
-import { GET as verifyEmail } from '@/app/api/recruitment/verify-email/route'
+import { POST as verifyEmailPost } from '@/app/api/recruitment/verify-email/route'
 import { POST as subscribe } from '@/app/api/subscribe/route'
+import { pressed } from './press-link.fixture'
+
+// LK1: the link of the e-mail opens a page; what is tested here is its button.
+const confirmBrief = pressed(confirmBriefPost)
+const verifyEmail = pressed(verifyEmailPost)
 
 const DB_URL = 'https://example.supabase.co'
 const SITE = 'https://accountingbody.com'
@@ -115,8 +120,9 @@ const fakeFetch: typeof fetch = async (input, init) => {
     return new Response(null, { status: 201 })
   }
   if (method === 'PATCH') {
-    for (const row of rows) if (matches(row)) Object.assign(row, body)
-    return new Response(null, { status: 204 })
+    const changed = rows.filter(matches)
+    for (const row of changed) Object.assign(row, body)
+    return (new Headers(init?.headers).get('prefer') ?? '').includes('return=representation') ? json(changed) : new Response(null, { status: 204 })
   }
   if (method === 'DELETE') {
     const removed = rows.filter(matches)
@@ -332,13 +338,14 @@ const ROUTES: Route[] = [
   {
     name: 'recruitment/confirm-brief',
     label: 'hiring brief confirm failed',
+    otherLabels: ['hiring brief page failed'],
     log: 'confirm-brief error:',
     handler: confirmBrief,
     seed: () => { db.tables.employer_briefs = [{ ...brief, confirmation_token: TOKEN, status: 'pending_confirmation' }] },
     healthy: () => get(`/api/recruitment/confirm-brief?token=${TOKEN}&action=confirm`),
-    healthyAnswer: { status: 307, location: `${SITE}/jobs/hire-talent?brief=confirmed` },
+    healthyAnswer: { status: 303, location: `${SITE}/jobs/hire-talent?brief=confirmed` },
     via: 'client',
-    caught: () => ({ status: 307, location: `${SITE}/jobs/hire-talent?brief=invalid` }),
+    caught: () => ({ status: 303, location: `${SITE}/jobs/hire-talent?brief=error` }),
     refusals: [
       ['validation', () => get('/api/recruitment/confirm-brief')],
       ['no row', () => get('/api/recruitment/confirm-brief?token=unknown&action=confirm')],
@@ -440,15 +447,16 @@ const ROUTES: Route[] = [
   {
     name: 'recruitment/verify-email',
     label: 'email verify failed',
+    otherLabels: ['email verify page failed'],
     log: 'Verify email error:',
     handler: verifyEmail,
     seed: () => {
       db.tables.job_seeker_registrations = [{ ...candidate, verification_token: TOKEN, status: 'pending_verification' }]
     },
     healthy: () => get(`/api/recruitment/verify-email?token=${TOKEN}`),
-    healthyAnswer: { status: 307, location: `${SITE}/jobs/find-work?verified=true` },
+    healthyAnswer: { status: 303, location: `${SITE}/jobs/find-work?verified=true` },
     via: 'client',
-    caught: () => ({ status: 307, location: `${SITE}/jobs/find-work?verified=error` }),
+    caught: () => ({ status: 303, location: `${SITE}/jobs/find-work?verified=error` }),
     refusals: [
       ['validation', () => get('/api/recruitment/verify-email')],
       ['no row', () => get('/api/recruitment/verify-email?token=unknown')],

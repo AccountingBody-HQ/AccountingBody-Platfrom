@@ -48,7 +48,7 @@ describe('WB-3c the e-mails of a Freelancing Pathways registration', () => {
     const t = text(html)
     expect(t).toContain(`${b.platformName} — Freelancing Pathways`)
     expect(t).toContain('Thank you for registering your interest in freelancing, &lt;b&gt;O&#39;Neil&lt;/b&gt;.')
-    expect(t).toContain('Please confirm your email address by clicking the button below. Your registration of interest is complete only once you do. We read every registration and may contact you. Registering your interest does not guarantee work or income.')
+    expect(t).toContain('Please confirm your email address: click the button below, then press the button on the page that opens. Your registration of interest is complete only once you do. We read every registration and may contact you. Registering your interest does not guarantee work or income.')
     expect(html).toContain(`<a href="${b.baseUrl}/api/recruitment/verify-email?token=t1&from=freelancing-pathways"`)
     expect(t).toContain(`${b.platformName} &mdash; Freelancing Pathways. ${b.baseUrl.replace('https://', '')}`)
     expect(t).not.toMatch(JOB_SEEKER_WORDS)
@@ -108,7 +108,7 @@ describe('WB-3c the routes, the form and the admin', () => {
     for (const t of ['Your profile is now with our team for review. We aim to complete all reviews within 5 working days.', 'New candidate verified and pending review.', '<td style="padding:10px 12px;color:#64748b;font-weight:600;">Salary Expectation</td>']) expect(verify, t).toContain(t)
   })
   it('the link route lands on the form the registration was made on, in every outcome', () => {
-    expect(verify.split('verifyLandingPath(').length - 1).toBe(7)
+    expect(verify.split('verifyLandingPath(').length - 1).toBe(13) // LK1: the page and its button
     expect(verify).not.toContain('"/jobs/find-work?verified=')
     expect(verify).toContain('const freelancing = isFreelancingPathway(data.pathway)')
     expect(verify).toContain('const freelancingMail = freelancing ? freelancingConfirmedMail(brand, data.email, firstName) : null')
@@ -119,7 +119,7 @@ describe('WB-3c the routes, the form and the admin', () => {
   })
   it('the form shows its own messages and posts the pathway by name', () => {
     const fp = read('app/freelancing-pathways/FreelancingPathwaysClient.tsx')
-    for (const t of ['>Check Your Email</h2>', 'Thank you. We have sent a link to your email address. Please click it to confirm your email. Your registration of interest is complete only once you do.</p>',
+    for (const t of ['>Check Your Email</h2>', 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your registration of interest is complete only once you do.</p>',
       '>Email Confirmed</h2>', 'Your email address has been confirmed and your registration of interest is complete. We read every registration and may contact you. Registering your interest does not guarantee work or income.</p>',
       '>Already Confirmed</h2>', 'Your email address has already been confirmed. Your registration of interest is complete.</p>', '>Invalid Link</h2>', '<a href="/freelancing-pathways#register"', '>register your interest again</a>',
       '{LINK_RETRY_HEADING}', '{VERIFY_LINK_RETRY_TEXT}', '      pathway:           FREELANCING_PATHWAY,\n', 'return freelancingLinkState(window.location.search)',

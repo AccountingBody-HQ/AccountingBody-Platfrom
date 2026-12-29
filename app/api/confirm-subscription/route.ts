@@ -12,6 +12,7 @@ import { getAdminPath } from "@/lib/middleware-logic"
 import { hashConfirmationToken, isConfirmationFresh, isConfirmationTokenShape } from "@/lib/newsletter-tokens"
 import { errorCode, newsletterBrand } from "@/lib/newsletter-signup"
 import { goldOn } from '@/lib/email-colours'
+import { PRESS_WORDS, pressPage, pressedFields } from "@/lib/link-press-page"
 
 type SubscriberRow = {
   id: string
@@ -24,18 +25,17 @@ type SubscriberRow = {
 
 const ROW_COLUMNS = "id, email, platform, status, source, last_confirmation_sent_at"
 
-export async function GET(req: NextRequest) {
-  const resend = new Resend(process.env.RESEND_API_KEY)
-  const supabase = getServerSupabase("publicWrite")
+// 303: the browser fetches the landing page with GET after the button's POST.
+const go = (url: string) => NextResponse.redirect(url, 303)
+const invalid = () => go("https://accountingbody.com/?confirmed=invalid")
 
-  const token = req.nextUrl.searchParams.get("token")
-  const invalid = () => NextResponse.redirect("https://accountingbody.com/?confirmed=invalid")
+type Found = { to: NextResponse } | { row: SubscriberRow; brand: ReturnType<typeof newsletterBrand> }
 
+async function find(token: string | null): Promise<Found> {
   // The link holds a random token; the row holds only its hash. Any other
   // token is invalid at once, with no database read.
-  if (!token || !isConfirmationTokenShape(token)) return invalid()
-
-  const found: { data: SubscriberRow | null; error: unknown } = await supabase
+  if (!token || !isConfirmationTokenShape(token)) return { to: invalid() }
+  const found: { data: SubscriberRow | null; error: unknown } = await getServerSupabase("publicWrite")
     .from("email_subscribers")
     .select(ROW_COLUMNS)
     .eq("confirmation_token", hashConfirmationToken(token))
@@ -43,20 +43,35 @@ export async function GET(req: NextRequest) {
 
   if (found.error) {
     console.error("confirm subscription: lookup failed", errorCode(found.error))
-    return NextResponse.redirect("https://accountingbody.com/?confirmed=error")
+    return { to: go("https://accountingbody.com/?confirmed=error") }
   }
   const row = found.data
-  if (!row) return invalid()
+  if (!row) return { to: invalid() }
 
+  const brand = newsletterBrand(row.platform === "et" ? "et" : "ab")
+  if (row.status === "subscribed") return { to: go("https://" + brand.domain + "/?confirmed=already") }
+  if (!isConfirmationFresh(row.last_confirmation_sent_at, new Date())) return { to: invalid() }
+  return { row, brand }
+}
+
+// LK1: opening the link changes nothing. It shows a page with ONE button: a mail service that opens links by machine
+// can no longer subscribe a person who did not press anything, and the consent is the person's own.
+export async function GET(req: NextRequest) {
+  const token = req.nextUrl.searchParams.get("token")
+  const found = await find(token)
+  if ("to" in found) return found.to
+  return pressPage({ name: found.brand.name, color: found.brand.color }, { ...PRESS_WORDS.newsletter, fields: { token: token as string } })
+}
+
+// The button of that page.
+export async function POST(req: NextRequest) {
+  const resend = new Resend(process.env.RESEND_API_KEY)
+  const supabase = getServerSupabase("publicWrite")
+  const { token } = await pressedFields(req, ["token"])
+  const found = await find(token)
+  if ("to" in found) return found.to
+  const { row, brand } = found
   const platform = row.platform === "et" ? "et" : "ab"
-  const brand = newsletterBrand(platform)
-
-  if (row.status === "subscribed") {
-    return NextResponse.redirect("https://" + brand.domain + "/?confirmed=already")
-  }
-  if (!isConfirmationFresh(row.last_confirmation_sent_at, new Date())) {
-    return invalid()
-  }
 
   // An update of the row that was found: a link can never create a row. The
   // place the person signed up is kept; 'footer' only when none was recorded.
@@ -74,7 +89,7 @@ export async function GET(req: NextRequest) {
 
   if (updateError || !updated || updated.length !== 1) {
     console.error("confirm subscription: save failed", updateError ? errorCode(updateError) : "no-row")
-    return NextResponse.redirect("https://" + brand.domain + "/?confirmed=error")
+    return go("https://" + brand.domain + "/?confirmed=error")
   }
 
   const email = row.email
@@ -93,5 +108,5 @@ export async function GET(req: NextRequest) {
     console.error("Admin notification error:", errorCode(emailError))
   }
 
-  return NextResponse.redirect("https://" + brand.domain + "/?confirmed=true")
+  return go("https://" + brand.domain + "/?confirmed=true")
 }

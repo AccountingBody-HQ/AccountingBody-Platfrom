@@ -130,10 +130,11 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
     const token = params.get('edit')
     if (!token) return
     setEditToken(token)
-    fetch('/api/recruitment/fetch-brief?token=' + token)
-      .then(r => r.json())
-      .then(({ data }) => {
-        if (!data) return
+    fetch('/api/recruitment/fetch-brief?token=' + encodeURIComponent(token))
+      .then(async r => ({ found: r.ok || r.status === 404, data: r.ok ? (await r.json()).data : null }))
+      .then(({ found, data }) => {
+        // An empty form would look like a lost brief: a used link, or a read that failed, is said.
+        if (!data) { setStatus(found ? 'invalid' : 'linkRetry'); return }
         setForm({
           company_name:     data.company_name ?? '',
           contact_name:     data.contact_name ?? '',
@@ -151,7 +152,7 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
           _h: '',
         })
       })
-      .catch(console.error)
+      .catch(() => setStatus('linkRetry'))
   }, [])
 
   const topRef = useRef<HTMLDivElement>(null)
@@ -286,7 +287,7 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
                 </>}
                 {status === 'invalid' && <>
                   <h2 className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>Invalid Link</h2>
-                  <p className="text-slate-500 leading-relaxed mb-4">This link is invalid or has already been used. If you need help, please <a href="/jobs/hire-talent" className="underline" style={{ color: brand }}>submit a new brief</a>.</p>
+                  <p className="text-slate-500 leading-relaxed mb-4">This link is invalid, has already been used, or is older than 7 days. If you need help, please <a href="/jobs/hire-talent" className="underline" style={{ color: brand }}>submit a new brief</a>.</p>
                 </>}
                 {status === 'linkRetry' && <>
                   <h2 className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>{LINK_RETRY_HEADING}</h2>

@@ -2,7 +2,7 @@ import { Resend, type CreateEmailResponse } from 'resend'
 import type { Job } from '@/lib/jobs'
 import { AB_BRAND_NAME, ET_BRAND_NAME, isEthioTaxJobPlatform } from '@/lib/brand'
 import { getAdminPath } from '@/lib/middleware-logic'
-import { escapeHtml } from '@/lib/html-escape'
+import { escapeHtml, withoutLineBreaks } from '@/lib/html-escape'
 import { goldOn } from '@/lib/email-colours'
 
 // Shared transactional email templates for the direct-employer jobs flow.
@@ -117,7 +117,7 @@ export async function sendAdminJobNotificationEmail(job: Job): Promise<void> {
   await getResend().emails.send({
     from: `${brand.name} <noreply@accountingbody.com>`,
     to: adminEmail(),
-    subject: `New job listing pending approval — ${job.title} at ${job.company_name}`,
+    subject: `New job listing pending approval — ${withoutLineBreaks(job.title)} at ${withoutLineBreaks(job.company_name)}`,
     html,
   })
 }

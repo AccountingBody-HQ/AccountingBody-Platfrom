@@ -50,14 +50,19 @@ vi.mock('resend', () => ({
 }))
 vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
 
-import { GET as confirmBrief } from '@/app/api/recruitment/confirm-brief/route'
+import { GET as confirmBriefPage, POST as confirmBriefPost } from '@/app/api/recruitment/confirm-brief/route'
 import { POST as employerBrief } from '@/app/api/recruitment/employer-brief/route'
-import { GET as verifyEmail } from '@/app/api/recruitment/verify-email/route'
+import { GET as verifyEmailPage, POST as verifyEmailPost } from '@/app/api/recruitment/verify-email/route'
 import { GET as fetchBrief } from '@/app/api/recruitment/fetch-brief/route'
 import { GET as getProfile } from '@/app/api/recruitment/get-profile/route'
 import { POST as jobSeekerApply } from '@/app/api/recruitment/job-seeker-apply/route'
 import { POST as updateCandidate } from '@/app/api/recruitment/update-candidate/route'
 import { POST as updateEmployer } from '@/app/api/recruitment/update-employer/route'
+import { pressed } from './press-link.fixture'
+
+// LK1: the link of the e-mail opens a page; what is tested here is its button.
+const confirmBrief = pressed(confirmBriefPost)
+const verifyEmail = pressed(verifyEmailPost)
 
 const DB_URL = 'https://example.supabase.co'
 const SITE = 'https://accountingbody.com'
@@ -137,8 +142,9 @@ const fakeFetch: typeof fetch = async (input, init) => {
     return new Response(null, { status: 201 })
   }
   if (method === 'PATCH') {
-    for (const row of rows) if (matches(row, filters, lists)) Object.assign(row, body)
-    return new Response(null, { status: 204 })
+    const changed = rows.filter((row) => matches(row, filters, lists))
+    for (const row of changed) Object.assign(row, body)
+    return prefer.includes('return=representation') ? json(changed) : new Response(null, { status: 204 })
   }
   if (method === 'DELETE') {
     const removed = rows.filter((row) => matches(row, filters, lists))
@@ -414,7 +420,7 @@ describe('job-seeker verify link', () => {
 
   it('verifies the registration and sends both emails as before', async () => {
     const result = await openVerifyLink()
-    expect(result).toMatchObject({ status: 307, location: verified('true') })
+    expect(result).toMatchObject({ status: 303, location: verified('true') })
     expect(writes()).toHaveLength(1)
     expect(writes()[0]).toMatchObject({
       method: 'PATCH',
@@ -427,9 +433,9 @@ describe('job-seeker verify link', () => {
   })
 
   it('keeps the invalid-link answer for an unknown or missing token', async () => {
-    expect(await openVerifyLink('unknown')).toMatchObject({ status: 307, location: verified('invalid') })
+    expect(await openVerifyLink('unknown')).toMatchObject({ status: 303, location: verified('invalid') })
     expect(await run(() => verifyEmail(get('/api/recruitment/verify-email')))).toMatchObject({
-      status: 307,
+      status: 303,
       location: verified('invalid'),
     })
     expect(writes()).toEqual([])
@@ -438,7 +444,7 @@ describe('job-seeker verify link', () => {
 
   it('keeps the already-verified answer', async () => {
     db.tables.job_seeker_registrations = [{ ...registration, status: 'pending_review' }]
-    expect(await openVerifyLink()).toMatchObject({ status: 307, location: verified('already') })
+    expect(await openVerifyLink()).toMatchObject({ status: 303, location: verified('already') })
     expect(writes()).toEqual([])
     expect(mail.sent).toEqual([])
   })
@@ -446,7 +452,7 @@ describe('job-seeker verify link', () => {
   it('asks the visitor to try the link again and sends no email when verifying cannot be saved', async () => {
     db.rules = [{ method: 'PATCH', table: 'job_seeker_registrations', answer: 'error' }]
     const result = await openVerifyLink()
-    expect(result).toMatchObject({ status: 307, location: verified('error') })
+    expect(result).toMatchObject({ status: 303, location: verified('error') })
     expect(registrations()[0]).toMatchObject({ status: 'pending_verification', verification_token: 'verify-token' })
     expect(mail.sent).toEqual([])
     expect(logs).toEqual(['verify email: update failed XX000'])
@@ -455,14 +461,14 @@ describe('job-seeker verify link', () => {
   it('asks the visitor to try the link again and sends no email when verifying does not answer', async () => {
     db.rules = [{ method: 'PATCH', table: 'job_seeker_registrations', answer: 'never' }]
     const result = await openVerifyLink()
-    expect(result).toMatchObject({ status: 307, location: verified('error') })
+    expect(result).toMatchObject({ status: 303, location: verified('error') })
     expect(mail.sent).toEqual([])
   })
 
   it('still shows success when an acknowledgement email is not sent', async () => {
     mail.fail = failAllSends
     const result = await openVerifyLink()
-    expect(result).toMatchObject({ status: 307, location: verified('true') })
+    expect(result).toMatchObject({ status: 303, location: verified('true') })
     expect(registrations()[0].status).toBe('pending_review')
     expect(mail.sent).toHaveLength(2)
     expect(logs).toEqual([
@@ -497,7 +503,7 @@ describe('hiring brief confirm and cancel links', () => {
 
   it('confirms the brief and sends both emails as before', async () => {
     const result = await openBriefLink('confirm')
-    expect(result).toMatchObject({ status: 307, location: briefState('confirmed') })
+    expect(result).toMatchObject({ status: 303, location: briefState('confirmed') })
     expect(writes().map((r) => `${r.method} ${r.table}`)).toEqual(['PATCH employer_briefs'])
     expect(briefs()[0]).toMatchObject({ status: 'pending', confirmation_token: null })
     expect(mail.sent.map((m) => m.to)).toEqual(['ada@example.com', 'info@accountingbody.com'])
@@ -506,7 +512,7 @@ describe('hiring brief confirm and cancel links', () => {
 
   it('cancels the brief as before', async () => {
     const result = await openBriefLink('cancel')
-    expect(result).toMatchObject({ status: 307, location: briefState('cancelled') })
+    expect(result).toMatchObject({ status: 303, location: briefState('cancelled') })
     expect(writes().map((r) => `${r.method} ${r.table}`)).toEqual(['DELETE employer_briefs'])
     expect(briefs()).toEqual([])
     expect(mail.sent).toEqual([])
@@ -514,7 +520,7 @@ describe('hiring brief confirm and cancel links', () => {
   })
 
   it.each(['confirm', 'cancel'])('keeps the invalid-link answer when no brief matches (%s)', async (action) => {
-    expect(await openBriefLink(action, 'unknown')).toMatchObject({ status: 307, location: briefState('invalid') })
+    expect(await openBriefLink(action, 'unknown')).toMatchObject({ status: 303, location: briefState('invalid') })
     expect(writes()).toEqual([])
     expect(mail.sent).toEqual([])
   })
@@ -536,7 +542,7 @@ describe('hiring brief confirm and cancel links', () => {
     async (action) => {
       db.rules = [{ method: 'GET', table: 'employer_briefs', answer: 'error' }]
       const result = await openBriefLink(action)
-      expect(result).toMatchObject({ status: 307, location: briefState('error') })
+      expect(result).toMatchObject({ status: 303, location: briefState('error') })
       expect(writes()).toEqual([])
       expect(mail.sent).toEqual([])
       expect(briefs()).toEqual([pendingBrief])
@@ -548,7 +554,7 @@ describe('hiring brief confirm and cancel links', () => {
     async (action) => {
       db.rules = [{ method: 'GET', table: 'employer_briefs', answer: 'never' }]
       const result = await openBriefLink(action)
-      expect(result).toMatchObject({ status: 307, location: briefState('error') })
+      expect(result).toMatchObject({ status: 303, location: briefState('error') })
       expect(writes()).toEqual([])
       expect(mail.sent).toEqual([])
     },
@@ -557,7 +563,7 @@ describe('hiring brief confirm and cancel links', () => {
   it('asks the visitor to try again and sends no email when confirming cannot be saved', async () => {
     db.rules = [{ method: 'PATCH', table: 'employer_briefs', answer: 'error' }]
     const result = await openBriefLink('confirm')
-    expect(result).toMatchObject({ status: 307, location: briefState('error') })
+    expect(result).toMatchObject({ status: 303, location: briefState('error') })
     expect(briefs()).toEqual([pendingBrief])
     expect(mail.sent).toEqual([])
     expect(logs).toEqual(['confirm brief: confirm failed XX000'])
@@ -566,7 +572,7 @@ describe('hiring brief confirm and cancel links', () => {
   it('asks the visitor to try again when cancelling cannot be saved', async () => {
     db.rules = [{ method: 'DELETE', table: 'employer_briefs', answer: 'error' }]
     const result = await openBriefLink('cancel')
-    expect(result).toMatchObject({ status: 307, location: briefState('error') })
+    expect(result).toMatchObject({ status: 303, location: briefState('error') })
     expect(briefs()).toEqual([pendingBrief])
     expect(mail.sent).toEqual([])
     expect(logs).toEqual(['confirm brief: cancel failed XX000'])
@@ -576,13 +582,13 @@ describe('hiring brief confirm and cancel links', () => {
     db.tables.employer_briefs = [{ ...pendingBrief, platform: 'et' }]
     db.rules = [{ method: 'PATCH', table: 'employer_briefs', answer: 'error' }]
     const result = await openBriefLink('confirm')
-    expect(result).toMatchObject({ status: 307, location: briefState('error', 'https://ethiotax.com') })
+    expect(result).toMatchObject({ status: 303, location: briefState('error', 'https://ethiotax.com') })
   })
 
   it('still shows the brief as confirmed when an acknowledgement email is not sent', async () => {
     mail.fail = failSendsTo('ada@example.com')
     const result = await openBriefLink('confirm')
-    expect(result).toMatchObject({ status: 307, location: briefState('confirmed') })
+    expect(result).toMatchObject({ status: 303, location: briefState('confirmed') })
     expect(briefs()[0].status).toBe('pending')
     expect(mail.sent).toHaveLength(2)
     expect(logs).toEqual(['email: send failed (hiring brief confirmed acknowledgement) application_error'])
@@ -591,7 +597,7 @@ describe('hiring brief confirm and cancel links', () => {
   it('still shows the brief as confirmed when the team notification is not sent', async () => {
     mail.fail = failSendsTo('info@accountingbody.com')
     const result = await openBriefLink('confirm')
-    expect(result).toMatchObject({ status: 307, location: briefState('confirmed') })
+    expect(result).toMatchObject({ status: 303, location: briefState('confirmed') })
     expect(logs).toEqual(['email: send failed (hiring brief confirmed team notification) application_error'])
   })
 })
@@ -870,7 +876,7 @@ describe('job-seeker verify link lookup', () => {
     async (answer) => {
       db.rules = [{ method: 'GET', table: 'job_seeker_registrations', answer }]
       const result = await openVerifyLink()
-      expect(result).toMatchObject({ status: 307, location: verified('error') })
+      expect(result).toMatchObject({ status: 303, location: verified('error') })
       expect(writes()).toEqual([])
       expect(mail.sent).toEqual([])
       expect(registrations()).toEqual([registration])
@@ -1026,5 +1032,119 @@ describe('recruitment link routes', () => {
     const source = sourceOf(path)
     expect(source).not.toContain('"Server error"')
     expect(source).toContain('return NextResponse.json({ error: SERVER_PROBLEM_TEXT }, { status: 500 })')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// LK1: a link that is only opened changes nothing
+// ---------------------------------------------------------------------------
+
+describe('LK1: opening a link of an e-mail shows a page with one button and changes nothing', () => {
+  beforeEach(() => {
+    db.tables.employer_briefs = [{ ...pendingBrief, role_title: 'Accountant <b>1</b>', admin_notes: 'secret note' }]
+    db.tables.job_seeker_registrations = [{ ...registration }]
+  })
+  const nothingDone = () => {
+    expect(writes()).toEqual([])
+    expect(mail.sent).toEqual([])
+    expect(briefs()).toEqual([expect.objectContaining({ status: 'pending_confirmation' })])
+    expect(registrations()).toEqual([expect.objectContaining({ status: 'pending_verification' })])
+  }
+  const pageOf = async (call: () => Promise<Response>) => {
+    let page: Response | undefined
+    await run(async () => { page = await call(); return page.clone() })
+    expect(page?.status).toBe(200)
+    expect(page?.headers.get('cache-control')).toBe('no-store')
+    expect(page?.headers.get('referrer-policy')).toBe('no-referrer')
+    expect(page?.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+    const html = await (page as Response).text()
+    expect(html.match(/<form method="post"/g)).toHaveLength(1)
+    expect(html.match(/<button type="submit"/g)).toHaveLength(1)
+    expect(html).not.toMatch(/<script|<link|<img|src=/)
+    return html
+  }
+
+  it.each([['confirm', 'Confirm this brief'], ['cancel', 'Cancel and delete this brief']])('a brief link (%s)', async (action, button) => {
+    const html = await pageOf(() => confirmBriefPage(get('/api/recruitment/confirm-brief?token=brief-token&action=' + action)))
+    expect(html).toContain('>' + button + '</button>')
+    expect(html).toContain('<input type="hidden" name="token" value="brief-token">')
+    expect(html).toContain('<input type="hidden" name="action" value="' + action + '">')
+    expect(html).toContain('Accountant &lt;b&gt;1&lt;/b&gt;, Example Ltd')
+    expect(html).not.toContain('secret note')
+    expect(html).toContain('Accounting Body')
+    nothingDone()
+  })
+
+  it('a brief of EthioTax has its name and colour', async () => {
+    db.tables.employer_briefs = [{ ...pendingBrief, platform: 'et' }]
+    const html = await pageOf(() => confirmBriefPage(get('/api/recruitment/confirm-brief?token=brief-token&action=confirm')))
+    expect(html).toContain('EthioTax')
+    expect(html).toContain('background:#1A4731')
+    expect(html).not.toContain('Accounting Body')
+  })
+
+  it('a registration link, with and without its form', async () => {
+    const html = await pageOf(() => verifyEmailPage(get('/api/recruitment/verify-email?token=verify-token')))
+    expect(html).toContain('>Confirm my email address</button>')
+    expect(html).toContain('If you did not register with Accounting Body, you can close this page.')
+    expect(html).not.toContain('name="from"')
+    expect(html).not.toContain('ada@example.com')
+    const named = await pageOf(() => verifyEmailPage(get('/api/recruitment/verify-email?token=verify-token&from=freelancing-pathways')))
+    expect(named).toContain('<input type="hidden" name="from" value="freelancing-pathways">')
+    nothingDone()
+  })
+
+  it('a link that is unknown, used or cannot be read says so at once, as the button does', async () => {
+    const brief = (query: string) => run(() => confirmBriefPage(get('/api/recruitment/confirm-brief?' + query)))
+    const verify = (query: string) => run(() => verifyEmailPage(get('/api/recruitment/verify-email?' + query)))
+    expect(await brief('token=unknown&action=confirm')).toMatchObject({ status: 303, location: briefState('invalid') })
+    expect(await brief('token=brief-token&action=other')).toMatchObject({ status: 303, location: briefState('invalid') })
+    expect(await brief('action=confirm')).toMatchObject({ status: 303, location: briefState('invalid') })
+    expect(await verify('token=unknown')).toMatchObject({ status: 303, location: verified('invalid') })
+    expect(await verify('')).toMatchObject({ status: 303, location: verified('invalid') })
+    nothingDone()
+    db.tables.job_seeker_registrations = [{ ...registration, status: 'pending_review' }]
+    expect(await verify('token=verify-token')).toMatchObject({ status: 303, location: verified('already') })
+    db.rules = [{ method: 'GET', answer: 'error' }]
+    expect(await brief('token=brief-token&action=cancel')).toMatchObject({ status: 303, location: briefState('error') })
+    expect(await verify('token=verify-token')).toMatchObject({ status: 303, location: verified('error') })
+    expect(writes()).toEqual([])
+  })
+
+  it('a POST that no button sent (no form) does nothing', async () => {
+    const bare = (path: string) => new NextRequest(SITE + path, { method: 'POST' })
+    expect(await run(() => confirmBriefPost(bare('/api/recruitment/confirm-brief?token=brief-token&action=cancel')))).toMatchObject({ status: 303, location: briefState('invalid') })
+    expect(await run(() => verifyEmailPost(bare('/api/recruitment/verify-email?token=verify-token')))).toMatchObject({ status: 303, location: verified('invalid') })
+    const half = new FormData()
+    half.append('action', 'cancel')
+    expect(await run(() => confirmBriefPost(new NextRequest(SITE + '/api/recruitment/confirm-brief?token=brief-token', { method: 'POST', body: half })))).toMatchObject({ status: 303, location: briefState('invalid') })
+    nothingDone()
+  })
+
+  it('a brief older than seven days can no longer be confirmed or edited, but still be cancelled', async () => {
+    db.tables.employer_briefs = [{ ...pendingBrief, created_at: '2026-05-25T08:59:00Z' }]
+    const link = '/api/recruitment/confirm-brief?token=brief-token&action='
+    expect(await run(() => confirmBriefPage(get(link + 'confirm')))).toMatchObject({ status: 303, location: briefState('invalid') })
+    expect(await openBriefLink('confirm')).toMatchObject({ status: 303, location: briefState('invalid') })
+    expect(await run(() => fetchBrief(get('/api/recruitment/fetch-brief?token=brief-token')))).toMatchObject({ status: 404 })
+    expect(writes()).toEqual([])
+    expect(mail.sent).toEqual([])
+    expect((await confirmBriefPage(get(link + 'cancel'))).status).toBe(200)
+    expect(await openBriefLink('cancel')).toMatchObject({ location: briefState('cancelled') })
+    expect(briefs()).toEqual([])
+  })
+
+  it('two presses at the same moment confirm once and send the e-mails once', async () => {
+    const twice = (one: () => Promise<Response>) => run(async () => (await Promise.all([one(), one()]))[1])
+    await twice(() => confirmBrief(get('/api/recruitment/confirm-brief?token=brief-token&action=confirm')))
+    expect(mail.sent.map((m) => m.to)).toEqual(['ada@example.com', 'info@accountingbody.com'])
+    mail.sent.length = 0
+    await twice(() => verifyEmail(get('/api/recruitment/verify-email?token=verify-token')))
+    expect(mail.sent.map((m) => m.to)).toEqual(['ada@example.com', 'info@accountingbody.com'])
+  })
+
+  it('cancelling never deletes a brief that was confirmed a moment ago', async () => {
+    await run(async () => (await Promise.all([confirmBrief(get('/api/recruitment/confirm-brief?token=brief-token&action=confirm')), confirmBrief(get('/api/recruitment/confirm-brief?token=brief-token&action=cancel'))]))[1])
+    expect(briefs()).toEqual([expect.objectContaining({ status: 'pending' })])
   })
 })

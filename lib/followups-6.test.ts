@@ -76,6 +76,7 @@ function expectNoFakeText(value: unknown) {
 }
 
 const jobPost = {
+  'cf-turnstile-response': 'token',
   title: 'Management Accountant',
   company_name: 'Example Ltd',
   description: 'Prepare monthly management accounts.',
@@ -132,13 +133,15 @@ describe('createJob insert failure', () => {
     vi.stubEnv('LEMONSQUEEZY_STORE_ID', '1')
     vi.stubEnv('LEMONSQUEEZY_VARIANT_ID_GBP', '2')
     vi.stubEnv('LEMONSQUEEZY_VARIANT_ID_USD', '3')
-    const fetchMock = vi.fn()
+    vi.stubEnv('TURNSTILE_SECRET_KEY_AB', 'test-key')
+    // The person check passes; nothing else is asked of anyone.
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ success: true })))
     vi.stubGlobal('fetch', fetchMock)
     db.insert = { data: null, error: dbProblem('23505') }
     const res = await checkout(new NextRequest('http://localhost/api/jobs/employer/checkout', { method: 'POST', body: JSON.stringify(jobPost) }))
     expect(res.status).toBe(409)
     expect(await res.json()).toStrictEqual({ error: 'A listing for this role and company already exists.' })
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).host)).toEqual(['challenges.cloudflare.com'])
   })
 
   it('any other insert problem still gets the fixed 500 answer from the checkout route', async () => {
@@ -146,7 +149,8 @@ describe('createJob insert failure', () => {
     vi.stubEnv('LEMONSQUEEZY_STORE_ID', '1')
     vi.stubEnv('LEMONSQUEEZY_VARIANT_ID_GBP', '2')
     vi.stubEnv('LEMONSQUEEZY_VARIANT_ID_USD', '3')
-    vi.stubGlobal('fetch', vi.fn())
+    vi.stubEnv('TURNSTILE_SECRET_KEY_AB', 'test-key')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ success: true }))))
     db.insert = { data: null, error: dbProblem('42501') }
     const res = await checkout(new NextRequest('http://localhost/api/jobs/employer/checkout', { method: 'POST', body: JSON.stringify(jobPost) }))
     expect(res.status).toBe(500)

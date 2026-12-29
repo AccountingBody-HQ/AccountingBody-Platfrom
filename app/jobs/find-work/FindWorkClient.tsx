@@ -292,7 +292,7 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
                     </div>
                     {status === 'success' && <>
                       <h2 ref={successHeading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: brand }}>Registration Received</h2>
-                      <p className="text-slate-500 leading-relaxed mb-4">Thank you for registering. We have sent a verification link to your email address. Please click it to confirm your email — your application will not be reviewed until you do.</p>
+                      <p className="text-slate-500 leading-relaxed mb-4">Thank you for registering. We have sent a verification link to your email address. Please open it and press the button on the page to confirm your email. Your application will not be reviewed until you do.</p>
                       <p className="text-xs text-slate-500 text-center">Did not receive the email? Check your spam folder.</p>
                     </>}
                     {status === 'verified' && <>

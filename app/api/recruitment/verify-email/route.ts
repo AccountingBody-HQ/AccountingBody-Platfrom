@@ -10,50 +10,80 @@ import { errorCode } from "@/lib/recycle-bin"
 import { FREELANCING_PATHWAY, isFreelancingPathway, verifyLandingPath } from "@/lib/freelancing-pathway"
 import { freelancingConfirmedMail, freelancingTeamMail } from "@/lib/freelancing-emails"
 import { goldOn } from '@/lib/email-colours'
+import { PRESS_WORDS, pressPage, pressedFields } from "@/lib/link-press-page"
 
+// 303: the browser fetches the landing page with GET after the button's POST.
+const go = (path: string, base: string) => NextResponse.redirect(new URL(path, base), 303)
+
+function findRegistration(token: string) {
+  return getServerSupabase("publicWrite")
+    .from("job_seeker_registrations")
+    .select("*")
+    .eq("verification_token", token)
+    .single()
+}
+
+// LK1: opening the link changes nothing. It shows a page with ONE button, so a mail service that opens links by
+// machine can no longer confirm an address.
 export async function GET(req: NextRequest) {
+  // The link of a Freelancing Pathways registration names its form; once the
+  // registration is read, the registration itself decides.
+  const from = req.nextUrl.searchParams.get("from")
+  const named = from === FREELANCING_PATHWAY
+  try {
+    const token = req.nextUrl.searchParams.get("token")
+    if (!token) return go(verifyLandingPath(named, "invalid"), req.url)
+    const lookup = checkRead(await findRegistration(token), "verify email lookup", { noRowsIsEmpty: true })
+    // Not looked up: the visitor is asked to try the same link again.
+    if (!lookup.ok) return go(verifyLandingPath(named, "error"), req.url)
+    const data = lookup.data
+    if (!data) return go(verifyLandingPath(named, "invalid"), req.url)
+    if (data.status !== "pending_verification") return go(verifyLandingPath(isFreelancingPathway(data.pathway), "already"), req.url)
+    const isET = data.platform === "et"
+    const brand = { name: isET ? "EthioTax" : "Accounting Body", color: isET ? "#1A4731" : "#0C1A3D" }
+    return pressPage(brand, { ...PRESS_WORDS.register, note: PRESS_WORDS.register.note(brand.name), fields: { token, ...(named ? { from: FREELANCING_PATHWAY } : {}) } })
+  } catch (err) {
+    console.error("Verify email page error:", errorCode(err))
+    reportServerError("email verify page failed", err, { area: "public" })
+    return go(verifyLandingPath(named, "error"), req.url)
+  }
+}
+
+// The button of that page.
+export async function POST(req: NextRequest) {
+  const pressed = await pressedFields(req, ["token", "from"])
+  const named = (pressed.from ?? req.nextUrl.searchParams.get("from")) === FREELANCING_PATHWAY
   try {
     const supabase = getServerSupabase("publicWrite")
     const resend = new Resend(process.env.RESEND_API_KEY)
 
-    // The link of a Freelancing Pathways registration names its form; once the
-    // registration is read, the registration itself decides.
-    const named = req.nextUrl.searchParams.get("from") === FREELANCING_PATHWAY
+    const token = pressed.token
+    if (!token) return go(verifyLandingPath(named, "invalid"), req.url)
 
-    const token = req.nextUrl.searchParams.get("token")
-    if (!token) return NextResponse.redirect(new URL(verifyLandingPath(named, "invalid"), req.url))
-
-    const lookup = checkRead(
-      await supabase
-        .from("job_seeker_registrations")
-        .select("*")
-        .eq("verification_token", token)
-        .single(),
-      "verify email lookup",
-      { noRowsIsEmpty: true },
-    )
-
-    // Not looked up: the visitor is asked to try the same link again.
-    if (!lookup.ok) return NextResponse.redirect(new URL(verifyLandingPath(named, "error"), req.url))
+    const lookup = checkRead(await findRegistration(token), "verify email lookup", { noRowsIsEmpty: true })
+    if (!lookup.ok) return go(verifyLandingPath(named, "error"), req.url)
     const data = lookup.data
-
-    if (!data) return NextResponse.redirect(new URL(verifyLandingPath(named, "invalid"), req.url))
+    if (!data) return go(verifyLandingPath(named, "invalid"), req.url)
     const freelancing = isFreelancingPathway(data.pathway)
-    if (data.status !== "pending_verification") return NextResponse.redirect(new URL(verifyLandingPath(freelancing, "already"), req.url))
+    if (data.status !== "pending_verification") return go(verifyLandingPath(freelancing, "already"), req.url)
 
-    const { error: updateError } = await supabase
+    const { data: changed, error: updateError } = await supabase
       .from("job_seeker_registrations")
       // A1-1: the link token is kept, so a second click finds the registration
       // and says "already confirmed" instead of "invalid link".
       .update({ status: "pending_review", verified_at: new Date().toISOString() })
       .eq("id", data.id)
+      .eq("status", "pending_verification")
+      .select("id")
 
     // Not saved: the token still works, so the visitor is asked to try the
     // same link again, and no "confirmed" email goes out.
     if (updateError) {
       console.error("verify email: update failed", updateError.code || "no-code")
-      return NextResponse.redirect(new URL(verifyLandingPath(freelancing, "error"), req.url))
+      return go(verifyLandingPath(freelancing, "error"), req.url)
     }
+    // Another press of the button confirmed it a moment ago: that one sends the two emails.
+    if (!Array.isArray(changed) || changed.length !== 1) return go(verifyLandingPath(freelancing, "already"), req.url)
 
     const isET = data.platform === "et"
     const platformName = isET ? "EthioTax" : "Accounting Body"
@@ -89,11 +119,11 @@ export async function GET(req: NextRequest) {
     })
     checkEmailSend(teamResult, "job seeker verified team notification")
 
-    return NextResponse.redirect(new URL(verifyLandingPath(freelancing, "true"), baseUrl))
+    return go(verifyLandingPath(freelancing, "true"), baseUrl)
 
   } catch (err) {
     console.error("Verify email error:", errorCode(err))
     reportServerError("email verify failed", err, { area: "public" })
-    return NextResponse.redirect(new URL(verifyLandingPath(req.nextUrl.searchParams.get("from") === FREELANCING_PATHWAY, "error"), req.url))
+    return go(verifyLandingPath(named, "error"), req.url)
   }
 }

@@ -278,7 +278,7 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
         </div>
         {status === 'success' && <>
           <h2 ref={successHeading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: brand }}>Check Your Email</h2>
-          <p className="text-slate-500 leading-relaxed mb-4">Thank you. We have sent a link to your email address. Please click it to confirm your email. Your registration of interest is complete only once you do.</p>
+          <p className="text-slate-500 leading-relaxed mb-4">Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your registration of interest is complete only once you do.</p>
           <p className="text-xs text-slate-500">Did not receive the email? Check your spam folder.</p>
         </>}
         {status === 'confirmed' && <>

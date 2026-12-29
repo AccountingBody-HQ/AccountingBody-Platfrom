@@ -6,6 +6,7 @@ import { Resend } from 'resend'
 import { reportServerError } from '@/lib/report-error'
 import { brandName, isEthioTaxJobPlatform } from '@/lib/brand'
 import { errorCode } from '@/lib/recycle-bin'
+import { escapeHtml } from '@/lib/html-escape'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -146,7 +147,7 @@ export async function POST(req: NextRequest) {
               from: `${brandName(isEthioTaxJobPlatform(job.platform))} <noreply@accountingbody.com>`,
               to: job.employer_email,
               subject: 'Your job listing has been refunded',
-              html: `<p>Dear ${job.employer_name.split(' ')[0]},</p><p>Your payment for the listing "${job.title}" at ${job.company_name} has been refunded, and the listing has been closed.</p><p>If you believe this is an error, please contact us.</p>`,
+              html: `<p>Dear ${escapeHtml(job.employer_name.split(' ')[0])},</p><p>Your payment for the listing "${escapeHtml(job.title)}" at ${escapeHtml(job.company_name)} has been refunded, and the listing has been closed.</p><p>If you believe this is an error, please contact us.</p>`,
             })
           } catch (emailErr: unknown) {
             console.error('jobs/employer/webhook: refund email failed (non-fatal):', errorCode(emailErr))

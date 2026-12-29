@@ -32,21 +32,27 @@ vi.mock('next/cache', () => ({
   unstable_cache: (fn: (...args: unknown[]) => Promise<unknown>) => (...args: unknown[]) => fn(...args),
 }))
 
-import { GET as confirmSubscription } from '@/app/api/confirm-subscription/route'
+import { POST as confirmSubscriptionPost } from '@/app/api/confirm-subscription/route'
 import { POST as contact } from '@/app/api/contact/route'
 import { POST as firmsApplication } from '@/app/api/firms-application/route'
 import { POST as helpRequest } from '@/app/api/help-request/route'
 import { POST as checkout } from '@/app/api/jobs/employer/checkout/route'
 import { POST as webhook } from '@/app/api/jobs/employer/webhook/route'
-import { GET as confirmBrief } from '@/app/api/recruitment/confirm-brief/route'
+import { POST as confirmBriefPost } from '@/app/api/recruitment/confirm-brief/route'
 import { POST as employerBrief } from '@/app/api/recruitment/employer-brief/route'
 import { GET as fetchBrief } from '@/app/api/recruitment/fetch-brief/route'
 import { GET as getProfile } from '@/app/api/recruitment/get-profile/route'
 import { POST as jobSeekerApply } from '@/app/api/recruitment/job-seeker-apply/route'
 import { POST as updateCandidate } from '@/app/api/recruitment/update-candidate/route'
 import { POST as updateEmployer } from '@/app/api/recruitment/update-employer/route'
-import { GET as verifyEmail } from '@/app/api/recruitment/verify-email/route'
+import { POST as verifyEmailPost } from '@/app/api/recruitment/verify-email/route'
 import { POST as subscribe } from '@/app/api/subscribe/route'
+import { pressed } from './press-link.fixture'
+
+// LK1: the link of the e-mail opens a page; what is tested here is its button.
+const confirmSubscription = pressed(confirmSubscriptionPost)
+const confirmBrief = pressed(confirmBriefPost)
+const verifyEmail = pressed(verifyEmailPost)
 
 const DB_URL = 'https://example.supabase.co'
 const SITE = 'https://accountingbody.com'
@@ -215,9 +221,9 @@ const scenarios: Scenario[] = [
     context: 'publicWrite',
     row: { email: 'ada@example.com', status: 'pending', last_confirmation_sent_at: new Date().toISOString() },
     call: async () => confirmSubscription(get('/api/confirm-subscription?token=' + confirmationToken())),
-    healthy: { status: 307, location: SITE + '/?confirmed=true', emails: 1, dbRequests: 2 },
+    healthy: { status: 303, location: SITE + '/?confirmed=true', emails: 1, dbRequests: 2 },
     // PRIV-1: a lookup that gets no answer stops the link at once.
-    never: { status: 307, location: SITE + '/?confirmed=error', emails: 0, dbRequests: 1 },
+    never: { status: 303, location: SITE + '/?confirmed=error', emails: 0, dbRequests: 1 },
   },
   {
     name: 'contact form',
@@ -296,14 +302,16 @@ const scenarios: Scenario[] = [
           employer_email: 'hr@example.com',
           employer_name: 'Ada Lovelace',
           employer_company: 'Example Ltd',
+          ...turnstile,
         }),
       ),
-    healthy: { status: 200, body: { checkoutUrl: 'https://checkout.example/session' }, dbRequests: 1, payments: 1 },
+    healthy: { status: 200, body: { checkoutUrl: 'https://checkout.example/session' }, dbRequests: 1, payments: 1, turnstile: 1 },
     never: {
       status: 500,
       body: { error: 'Could not start checkout. Please try again.' },
       dbRequests: 1,
       payments: 0,
+      turnstile: 1,
     },
   },
   {
@@ -327,16 +335,16 @@ const scenarios: Scenario[] = [
     context: 'publicWrite',
     row: brief,
     call: async () => confirmBrief(get('/api/recruitment/confirm-brief?token=t&action=confirm')),
-    healthy: { status: 307, location: SITE + '/jobs/hire-talent?brief=confirmed', emails: 2, dbRequests: 2 },
-    never: { status: 307, location: SITE + '/jobs/hire-talent?brief=error', emails: 0, dbRequests: 1 },
+    healthy: { status: 303, location: SITE + '/jobs/hire-talent?brief=confirmed', emails: 2, dbRequests: 2 },
+    never: { status: 303, location: SITE + '/jobs/hire-talent?brief=error', emails: 0, dbRequests: 1 },
   },
   {
     name: 'hiring brief cancellation link',
     context: 'publicWrite',
     row: brief,
     call: async () => confirmBrief(get('/api/recruitment/confirm-brief?token=t&action=cancel')),
-    healthy: { status: 307, location: SITE + '/jobs/hire-talent?brief=cancelled', emails: 0, dbRequests: 2 },
-    never: { status: 307, location: SITE + '/jobs/hire-talent?brief=error', emails: 0, dbRequests: 1 },
+    healthy: { status: 303, location: SITE + '/jobs/hire-talent?brief=cancelled', emails: 0, dbRequests: 2 },
+    never: { status: 303, location: SITE + '/jobs/hire-talent?brief=error', emails: 0, dbRequests: 1 },
   },
   ...[undefined, 'previous'].map(
     (editToken): Scenario => ({
@@ -432,8 +440,8 @@ const scenarios: Scenario[] = [
       languages: ['English'],
     },
     call: async () => verifyEmail(get('/api/recruitment/verify-email?token=t')),
-    healthy: { status: 307, location: SITE + '/jobs/find-work?verified=true', emails: 2, dbRequests: 2 },
-    never: { status: 307, location: SITE + '/jobs/find-work?verified=error', emails: 0, dbRequests: 1 },
+    healthy: { status: 303, location: SITE + '/jobs/find-work?verified=true', emails: 2, dbRequests: 2 },
+    never: { status: 303, location: SITE + '/jobs/find-work?verified=error', emails: 0, dbRequests: 1 },
   },
   {
     name: 'newsletter signup',
