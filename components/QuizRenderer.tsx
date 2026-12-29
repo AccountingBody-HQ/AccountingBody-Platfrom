@@ -306,7 +306,7 @@ export default function QuizRenderer({ quizJson, setSlug, setTitle, heading, int
   }
 
   return (
-    <div className="mt-10 pt-10 border-t border-slate-200">
+    <div className="mt-10 pt-10 border-t border-slate-200 first:mt-0 first:pt-0 first:border-t-0">
       <div className="flex items-center justify-between mb-6">
         <h2 className="font-display text-2xl text-navy-950">{heading ?? 'Practice Questions'}</h2>
         {qtype !== 'scenario' && (

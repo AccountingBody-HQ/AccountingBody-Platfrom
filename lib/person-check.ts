@@ -19,6 +19,7 @@ export const TOKEN_WAIT_MS = 8000
  *  `take('')` empties it (an expired check, a fault, a reset); a waiting submission goes on waiting. */
 export function tokenBox(waitMs: number = TOKEN_WAIT_MS) {
   let current = ''
+  let given = false
   let waiting: Array<(token: string) => void> = []
   return {
     take(token: string) {
@@ -26,10 +27,20 @@ export function tokenBox(waitMs: number = TOKEN_WAIT_MS) {
       if (!token) return
       const all = waiting
       waiting = []
+      if (all.length > 0) given = true
       for (const give of all) give(token)
     },
+    /** Whether a token went out with a submission since the last reset. Without one there is nothing to renew, and the
+     *  widget may be waiting for the visitor's tick, which a reset would take away (VW1). */
+    wasGiven: () => given,
+    renewed() {
+      given = false
+    },
     token(): Promise<string> {
-      if (current) return Promise.resolve(current)
+      if (current) {
+        given = true
+        return Promise.resolve(current)
+      }
       return new Promise<string>((resolve) => {
         const give = (token: string) => {
           clearTimeout(timer)

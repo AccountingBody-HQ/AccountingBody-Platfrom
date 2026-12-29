@@ -281,6 +281,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
     } catch {
       setSubmitError('Could not reach the server. Please check your connection and try again.')
       setSubmitting(false)
+      personCheck.current?.reset()
     }
   }
 

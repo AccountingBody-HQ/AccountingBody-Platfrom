@@ -1,7 +1,7 @@
 import { createConfirmationToken } from './newsletter-tokens'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HUMAN_CHECK_FAILED_TEXT, MESSAGE_NOT_IN_WORDS_TEXT } from './message-rules'
+import { EMAIL_NOT_ACCEPTED_TEXT, HUMAN_CHECK_FAILED_TEXT, MESSAGE_NOT_IN_WORDS_TEXT } from './message-rules'
 
 // Public form and link routes: the person check is verified on the server
 // before anything is saved or sent, and visitor text appears in our emails as
@@ -287,11 +287,10 @@ describe('contact form and the person check', () => {
   it('keeps its existing answer for filtered submissions that pass the person check', async () => {
     for (const form of [
       { ...contactForm, _h: 'x' },
-      { ...contactForm, email: 'ada@mailinator.com' },
     ]) {
       expect(await read(await contact(post('/api/contact', form)))).toEqual({ status: 200, body: { success: true } })
     }
-    expect(check.requests).toHaveLength(2)
+    expect(check.requests).toHaveLength(1)
     expect(writes()).toEqual([])
     expect(mail.sent).toEqual([])
   })
@@ -395,7 +394,7 @@ const formCases: FormCase[] = [
     form: contactForm,
     others: [
       ['the submission is filtered (1)', { _h: 'x' }, ok],
-      ['the submission is filtered (2)', { email: 'ada@mailinator.com' }, ok],
+      ['the address is not accepted', { email: 'ada@mailinator.com' }, { status: 400, body: { error: EMAIL_NOT_ACCEPTED_TEXT } }],
       ['the message is not in words', { message: 'nospacesatallinthismessage' }, { status: 400, body: { error: MESSAGE_NOT_IN_WORDS_TEXT } }],
     ],
   },
@@ -416,7 +415,7 @@ const formCases: FormCase[] = [
     form: helpForm,
     others: [
       ['the submission is filtered (1)', { _h: 'x' }, ok],
-      ['the submission is filtered (2)', { email: 'ada@mailinator.com' }, ok],
+      ['the address is not accepted', { email: 'ada@mailinator.com' }, { status: 400, body: { error: EMAIL_NOT_ACCEPTED_TEXT } }],
       ['the message is not in words', { message: 'nospacesatallinthismessage' }, { status: 400, body: { error: MESSAGE_NOT_IN_WORDS_TEXT } }],
       ['a required field is empty', { name: '' }, { status: 400, body: { error: 'Name, email, service and message are required.' } }],
     ],
@@ -540,10 +539,10 @@ describe('newsletter sign-up and the person check', () => {
   })
 
   it('keeps its existing answer for filtered sign-ups that pass the person check', async () => {
-    for (const extra of [{ _h: 'x' }, { email: 'ada@mailinator.com' }]) {
+    for (const extra of [{ _h: 'x' }]) {
       expect(await read(await subscribe(post('/api/subscribe', { ...signupForm, ...extra })))).toEqual(ok)
     }
-    expect(check.requests).toHaveLength(2)
+    expect(check.requests).toHaveLength(1)
     expect(writes()).toEqual([])
     expect(mail.sent).toEqual([])
   })

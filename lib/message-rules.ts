@@ -13,7 +13,7 @@ export const CONFIRMATION_EMAIL_FAILED_TEXT =
   "We couldn't send the confirmation email. Please try again in a few minutes."
 
 export const HUMAN_CHECK_FAILED_TEXT =
-  "We couldn't confirm the form was sent by a person. Please wait a moment and press the button again. If this keeps happening, please write to us by email."
+  "We couldn't confirm the form was sent by a person. Please wait a moment, tick the box if one is shown, and press the button again. If this keeps happening, please write to us by email."
 
 export const MESSAGE_MIN_LENGTH = 20
 
@@ -21,6 +21,10 @@ export const MESSAGE_MIN_LENGTH = 20
 export function isMessageTooShort(message: string): boolean {
   return message.trim().length < MESSAGE_MIN_LENGTH
 }
+
+// Addresses of throw-away mailboxes are not accepted. The visitor is told, and never reads that a message arrived
+// which was not kept (VW1).
+export const EMAIL_NOT_ACCEPTED_TEXT = 'We cannot accept this email address. Please use another one.'
 
 // A message without a single space, line break or Ethiopic word mark is not
 // written in words: machines send such texts. The visitor is told, so that a

@@ -78,6 +78,8 @@ const PersonCheck = forwardRef<PersonCheckHandle, Props>(function PersonCheck({ 
       return box.token()
     },
     reset() {
+      if (!box.wasGiven()) return
+      box.renewed()
       box.take('')
       const id = widgetId.current
       if (!id || !window.turnstile) {

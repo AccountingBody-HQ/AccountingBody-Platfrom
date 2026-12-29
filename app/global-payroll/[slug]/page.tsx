@@ -283,13 +283,12 @@ export default function GlobalPayrollServicePage() {
                 {status === 'error' && (
                   <p role="alert" className="text-red-600 text-sm">{serverSentence || 'Something went wrong. Please try again or contact us directly.'}</p>
                 )}
+                <PersonCheck ref={personCheck} />
                 <button type="submit" disabled={status === 'loading'}
                   className="w-full h-12 rounded-lg bg-navy-950 text-white font-semibold text-sm hover:bg-navy-900 transition-colors disabled:opacity-50 shadow-sm">
                   {status === 'loading' ? 'Submitting...' : 'Submit Service Brief →'}
                 </button>
                 {/* Honeypot — hidden from real users, bots fill it */}
-                {/* Turnstile invisible widget */}
-                <PersonCheck ref={personCheck} />
                 <input type="text" value={form._h} onChange={(e) => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-400 text-center">
                   Delivered by {name} through our own in-country entity, under a signed agreement. No work starts before you have signed it.
