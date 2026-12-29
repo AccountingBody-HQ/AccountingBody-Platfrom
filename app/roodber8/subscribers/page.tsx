@@ -59,7 +59,7 @@ export default async function SubscribersPage({
         </div>
         <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent)} download="subscribers.csv"
           className="flex items-center gap-2 text-sm font-bold px-4 py-2.5 rounded-xl"
-          style={{ background: '#059669', color: '#ffffff' }}>
+          style={{ background: '#047857', color: '#ffffff' }}>
           Export CSV
         </a>
       </div>
@@ -82,20 +82,20 @@ export default async function SubscribersPage({
       <div className="rounded-2xl border p-4 mb-6 flex items-center gap-3 flex-wrap"
         style={{ background: '#0d1424', borderColor: '#1a2238' }}>
         <form method="GET" className="flex items-center gap-3 flex-wrap">
-          <select name="platform" defaultValue={platform}
+          <select name="platform" aria-label="Site" defaultValue={platform}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: '#ffffff' }}>
             <option value="ab">AccountingBody</option>
             <option value="et">EthioTax</option>
           </select>
-          <select name="status" defaultValue={status}
+          <select name="status" aria-label="Status" defaultValue={status}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#8a98b3' }}>
             <option value="">All statuses</option>
             <option value="subscribed">Subscribed</option>
             <option value="unsubscribed">Unsubscribed</option>
           </select>
-          <select name="source" defaultValue={source}
+          <select name="source" aria-label="Source" defaultValue={source}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: source ? '#ffffff' : '#8a98b3' }}>
             <option value="">All sources</option>

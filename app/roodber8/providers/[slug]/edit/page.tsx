@@ -337,7 +337,7 @@ export default function EditProviderPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label style={labelStyle}>Name</label>
-                <input
+                <input aria-label="Name"
                   type="text"
                   required
                   value={formData.name}
@@ -350,7 +350,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Source Name</label>
-                <input
+                <input aria-label="Source Name"
                   type="text"
                   value={formData.source_name}
                   onChange={e => setFormData({ ...formData, source_name: e.target.value })}
@@ -361,7 +361,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Provider Type</label>
-                <select
+                <select aria-label="Provider Type"
                   value={formData.provider_type}
                   onChange={e => setFormData({ ...formData, provider_type: e.target.value })}
                   style={inputStyle}
@@ -375,7 +375,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Status</label>
-                <select
+                <select aria-label="Status"
                   value={formData.status}
                   onChange={e => setFormData({ ...formData, status: e.target.value })}
                   style={inputStyle}
@@ -387,7 +387,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Priority</label>
-                <input
+                <input aria-label="Priority"
                   type="number"
                   min={1}
                   max={100}
@@ -400,7 +400,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Commercial Terms</label>
-                <select
+                <select aria-label="Commercial Terms"
                   value={formData.commercial_terms}
                   onChange={e => setFormData({ ...formData, commercial_terms: e.target.value })}
                   style={inputStyle}
@@ -420,7 +420,7 @@ export default function EditProviderPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label style={labelStyle}>Adapter</label>
-                <select
+                <select aria-label="Adapter"
                   value={formData.adapter_key}
                   onChange={e => setFormData({ ...formData, adapter_key: e.target.value })}
                   style={inputStyle}
@@ -433,7 +433,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Auth Type</label>
-                <select
+                <select aria-label="Auth Type"
                   value={formData.auth_type}
                   onChange={e => setFormData({ ...formData, auth_type: e.target.value })}
                   style={inputStyle}
@@ -451,7 +451,7 @@ export default function EditProviderPage() {
 
               <div className="sm:col-span-2">
                 <label style={labelStyle}>Base URL</label>
-                <input
+                <input aria-label="Base URL"
                   type="text"
                   required
                   value={formData.base_url}
@@ -464,7 +464,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Response Path</label>
-                <input
+                <input aria-label="Response Path"
                   type="text"
                   value={formData.response_path}
                   onChange={e => setFormData({ ...formData, response_path: e.target.value })}
@@ -475,7 +475,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Pagination Style</label>
-                <select
+                <select aria-label="Pagination Style"
                   value={formData.pagination_style}
                   onChange={e => setFormData({ ...formData, pagination_style: e.target.value })}
                   style={inputStyle}
@@ -493,7 +493,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Max Pages/Run</label>
-                <input
+                <input aria-label="Max Pages/Run"
                   type="number"
                   min={1}
                   max={20}
@@ -505,7 +505,7 @@ export default function EditProviderPage() {
 
               <div className="sm:col-span-2">
                 <label style={labelStyle}>Request Config</label>
-                <textarea
+                <textarea aria-label="Request Config"
                   rows={4}
                   value={formData.request_config}
                   onChange={e => setFormData({ ...formData, request_config: e.target.value })}
@@ -518,7 +518,7 @@ export default function EditProviderPage() {
 
               <div className="sm:col-span-2">
                 <label style={labelStyle}>Auth Config</label>
-                <textarea
+                <textarea aria-label="Auth Config"
                   rows={4}
                   value={formData.auth_config}
                   onChange={e => setFormData({ ...formData, auth_config: e.target.value })}
@@ -557,7 +557,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Rate Limit (req/min)</label>
-                <input
+                <input aria-label="Rate Limit (req/min)"
                   type="number"
                   min={1}
                   value={formData.rate_limit_rpm ?? ''}
@@ -569,7 +569,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Rate Limit (req/day)</label>
-                <input
+                <input aria-label="Rate Limit (req/day)"
                   type="number"
                   min={1}
                   value={formData.rate_limit_daily ?? ''}
@@ -581,7 +581,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Data Ownership</label>
-                <input
+                <input aria-label="Data Ownership"
                   type="text"
                   value={formData.data_ownership}
                   onChange={e => setFormData({ ...formData, data_ownership: e.target.value })}
@@ -634,7 +634,7 @@ export default function EditProviderPage() {
             <h2 style={sectionTitleStyle}>Field Mapping</h2>
             <div>
               <label style={labelStyle}>Field Mapping</label>
-              <textarea
+              <textarea aria-label="Field Mapping"
                 rows={8}
                 value={formData.field_mapping}
                 onChange={e => setFormData({ ...formData, field_mapping: e.target.value })}
@@ -663,7 +663,7 @@ export default function EditProviderPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label style={labelStyle}>Platform Tags</label>
-                <input
+                <input aria-label="Platform Tags"
                   type="text"
                   value={formData.platform_tags}
                   onChange={e => setFormData({ ...formData, platform_tags: e.target.value })}
@@ -674,7 +674,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Country Codes</label>
-                <input
+                <input aria-label="Country Codes"
                   type="text"
                   value={formData.country_codes}
                   onChange={e => setFormData({ ...formData, country_codes: e.target.value })}
@@ -685,7 +685,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Regions</label>
-                <input
+                <input aria-label="Regions"
                   type="text"
                   value={formData.regions}
                   onChange={e => setFormData({ ...formData, regions: e.target.value })}
@@ -696,7 +696,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Fetch Interval</label>
-                <input
+                <input aria-label="Fetch Interval"
                   type="number"
                   min={60}
                   value={formData.fetch_interval_minutes}
@@ -708,7 +708,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Fetch Offset Minutes</label>
-                <input
+                <input aria-label="Fetch Offset Minutes"
                   type="number"
                   min={0}
                   max={59}
@@ -721,7 +721,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Source Score</label>
-                <input
+                <input aria-label="Source Score"
                   type="number"
                   min={0}
                   max={1}
@@ -735,7 +735,7 @@ export default function EditProviderPage() {
 
               <div>
                 <label style={labelStyle}>Keywords</label>
-                <input
+                <input aria-label="Keywords"
                   type="text"
                   value={formData.keywords}
                   onChange={e => setFormData({ ...formData, keywords: e.target.value })}
@@ -751,7 +751,7 @@ export default function EditProviderPage() {
             <h2 style={sectionTitleStyle}>Notes</h2>
             <div>
               <label style={labelStyle}>Notes</label>
-              <textarea
+              <textarea aria-label="Notes"
                 rows={3}
                 value={formData.notes}
                 onChange={e => setFormData({ ...formData, notes: e.target.value })}

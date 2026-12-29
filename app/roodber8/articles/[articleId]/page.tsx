@@ -76,7 +76,7 @@ const C = {
   input:   { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
   idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
-  danger:  { background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444' },
+  danger:  { background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#f87171' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10b981' },
   warning: { background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', color: '#f59e0b' },
 }
@@ -84,7 +84,7 @@ const C = {
 const DIFF_STYLE: Record<string, { bg: string; color: string; border: string }> = {
   beginner:     { bg: 'rgba(16,185,129,0.08)',  color: '#10b981', border: 'rgba(16,185,129,0.2)'  },
   intermediate: { bg: 'rgba(245,158,11,0.08)',  color: '#f59e0b', border: 'rgba(245,158,11,0.2)'  },
-  advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#ef4444', border: 'rgba(239,68,68,0.2)'   },
+  advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#f87171', border: 'rgba(239,68,68,0.2)'   },
 }
 
 // The category buttons follow the admin Subjects list (S-1c): today's ten as
@@ -152,7 +152,7 @@ function ConfirmModal({
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: 'rgba(239,68,68,0.12)' }}>
-            <AlertTriangle size={18} style={{ color: '#ef4444' }} />
+            <AlertTriangle size={18} style={{ color: '#f87171' }} />
           </div>
           <h3 className="text-white font-bold text-base">{title}</h3>
         </div>
@@ -362,7 +362,7 @@ export default function ArticleEditorPage() {
               )}
               {article.status === 'published' && article.slug && (
                 <a href={`/articles/${article.slug}`} target="_blank" rel="noopener noreferrer"
-                  className="text-xs font-semibold mt-3 flex items-center gap-1 w-fit" style={{ color: '#2563eb' }}>
+                  className="text-xs font-semibold mt-3 flex items-center gap-1 w-fit" style={{ color: '#60a5fa' }}>
                   View live <ExternalLink size={11} />
                 </a>
               )}
@@ -372,12 +372,12 @@ export default function ArticleEditorPage() {
             <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
               <button onClick={() => setEditing(true)}
                 className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl"
-                style={{ background: 'rgba(37,99,235,0.1)', color: '#3b82f6', border: '1px solid rgba(37,99,235,0.2)' }}>
+                style={{ background: 'rgba(37,99,235,0.1)', color: '#60a5fa', border: '1px solid rgba(37,99,235,0.2)' }}>
                 <Edit3 size={12} /> Edit
               </button>
               <button onClick={() => setConfirmDel(true)}
                 className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl"
-                style={{ background: 'rgba(239,68,68,0.08)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.2)' }}>
+                style={{ background: 'rgba(239,68,68,0.08)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
                 <Trash2 size={12} /> Delete
               </button>
             </div>
@@ -589,7 +589,7 @@ export default function ArticleEditorPage() {
             <div className="flex items-center gap-3 pt-1">
               <button onClick={handleSave} disabled={saving}
                 className="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold"
-                style={{ background: '#059669', color: '#fff' }}>
+                style={{ background: '#047857', color: '#fff' }}>
                 {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
                 Save Changes
               </button>

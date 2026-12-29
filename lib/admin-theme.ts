@@ -5,24 +5,24 @@ export const ADMIN_COLORS = {
   borderLight: '#243044',
   text: '#ffffff',
   textMuted: '#94a3b8',
-  textDim: '#64748b',
+  textDim: '#8a98b3',
   gold: '#C9982A',
   goldMuted: '#b8860b',
-  danger: '#ef4444',
+  danger: '#f87171',
   dangerBg: 'rgba(239,68,68,0.1)',
   success: '#22c55e',
   successBg: 'rgba(34,197,94,0.1)',
   warning: '#f59e0b',
   warningBg: 'rgba(245,158,11,0.1)',
-  info: '#3b82f6',
+  info: '#60a5fa',
   infoBg: 'rgba(59,130,246,0.1)',
 } as const
 
 export const HEALTH_COLORS: Record<string, { color: string; bg: string; label: string }> = {
   healthy:  { color: '#22c55e', bg: 'rgba(34,197,94,0.1)',   label: 'Healthy'  },
   degraded: { color: '#f59e0b', bg: 'rgba(245,158,11,0.1)',  label: 'Degraded' },
-  down:     { color: '#ef4444', bg: 'rgba(239,68,68,0.1)',   label: 'Down'     },
-  unknown:  { color: '#64748b', bg: 'rgba(100,116,139,0.1)', label: 'Unknown'  },
+  down:     { color: '#f87171', bg: 'rgba(239,68,68,0.1)',   label: 'Down'     },
+  unknown:  { color: '#8a98b3', bg: 'rgba(100,116,139,0.1)', label: 'Unknown'  },
 }
 
 // Sourced from ADMIN_COLORS tokens (Rule 92) — unlike HEALTH_COLORS above,
@@ -36,7 +36,7 @@ export const DATA_QUALITY_COLORS: Record<string, { color: string; bg: string; la
 
 export const RUN_STATUS_COLORS: Record<string, { color: string; label: string }> = {
   completed: { color: '#22c55e', label: 'Completed' },
-  failed:    { color: '#ef4444', label: 'Failed'    },
-  running:   { color: '#3b82f6', label: 'Running'   },
+  failed:    { color: '#f87171', label: 'Failed'    },
+  running:   { color: '#60a5fa', label: 'Running'   },
   timeout:   { color: '#f59e0b', label: 'Timeout'   },
 }

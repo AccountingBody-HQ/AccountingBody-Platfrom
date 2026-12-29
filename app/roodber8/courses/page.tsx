@@ -16,7 +16,7 @@ const C = {
 const DIFF_STYLE: Record<string, { bg: string; color: string; border: string }> = {
   beginner:     { bg: 'rgba(16,185,129,0.08)',  color: '#10b981', border: 'rgba(16,185,129,0.2)'  },
   intermediate: { bg: 'rgba(245,158,11,0.08)',  color: '#f59e0b', border: 'rgba(245,158,11,0.2)'  },
-  advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#ef4444', border: 'rgba(239,68,68,0.2)'   },
+  advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#f87171', border: 'rgba(239,68,68,0.2)'   },
 }
 
 interface CourseRow {
@@ -135,8 +135,8 @@ export default async function CourseLibraryPage() {
     { label: 'Total Courses',  value: totalCourses ?? 0,   color: '#C9982A', bg: 'rgba(212,160,23,0.08)', border: 'rgba(212,160,23,0.2)' },
     { label: 'Published',      value: publishedCount ?? 0, color: '#10b981', bg: 'rgba(16,185,129,0.08)', border: 'rgba(16,185,129,0.2)' },
     { label: 'Draft',          value: draftCount ?? 0,     color: '#f59e0b', bg: 'rgba(245,158,11,0.08)', border: 'rgba(245,158,11,0.2)' },
-    { label: 'Total Chapters', value: totalChapters ?? 0,  color: '#3b82f6', bg: 'rgba(59,130,246,0.08)', border: 'rgba(59,130,246,0.2)' },
-    { label: 'Total Lessons',  value: totalLessons ?? 0,   color: '#8b5cf6', bg: 'rgba(139,92,246,0.08)', border: 'rgba(139,92,246,0.2)' },
+    { label: 'Total Chapters', value: totalChapters ?? 0,  color: '#60a5fa', bg: 'rgba(59,130,246,0.08)', border: 'rgba(59,130,246,0.2)' },
+    { label: 'Total Lessons',  value: totalLessons ?? 0,   color: '#a78bfa', bg: 'rgba(139,92,246,0.08)', border: 'rgba(139,92,246,0.2)' },
   ]
 
   return (
@@ -253,7 +253,7 @@ export default async function CourseLibraryPage() {
                     </Link>
                     {course.status === 'published' && course.slug && (
                       <a href={`/free-courses/${course.slug}`} target="_blank" rel="noopener noreferrer"
-                        className="text-xs font-medium flex items-center gap-1" style={{ color: '#2563eb' }}>
+                        className="text-xs font-medium flex items-center gap-1" style={{ color: '#60a5fa' }}>
                         View <ExternalLink size={10} />
                       </a>
                     )}

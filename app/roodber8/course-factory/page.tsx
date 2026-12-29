@@ -22,7 +22,7 @@ const C = {
   select:  { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
   idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
-  danger:  { background: 'rgba(239,68,68,0.08)',  border: '1px solid rgba(239,68,68,0.25)',   color: '#ef4444' },
+  danger:  { background: 'rgba(239,68,68,0.08)',  border: '1px solid rgba(239,68,68,0.25)',   color: '#f87171' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)',  color: '#10b981' },
   warning: { background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)',  color: '#f59e0b' },
 }
@@ -541,7 +541,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                 <p className="text-sm px-4 py-6 text-center" style={{ color: '#8a98b3' }}>Loading courses...</p>
               )}
               {loadError && (
-                <p className="text-sm px-4 py-3" style={{ color: '#ef4444' }}>{loadError}</p>
+                <p className="text-sm px-4 py-3" style={{ color: '#f87171' }}>{loadError}</p>
               )}
               {!loadingList && courseList.length === 0 && (
                 <p className="text-sm px-4 py-6 text-center" style={{ color: '#8a98b3' }}>No courses found.</p>
@@ -587,8 +587,8 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
           </h2>
 
           <div>
-            <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Course Title <span style={{ color: '#ef4444' }}>*</span></label>
-            <input
+            <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Course Title <span style={{ color: '#f87171' }}>*</span></label>
+            <input aria-label="Course Title"
               type="text"
               value={title}
               onChange={e => setTitle(e.target.value)}
@@ -600,7 +600,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
 
           <div>
             <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Description</label>
-            <textarea
+            <textarea aria-label="Description"
               value={description}
               onChange={e => setDescription(e.target.value)}
               placeholder="Brief course overview shown on the catalogue page..."
@@ -613,7 +613,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Level</label>
-              <select
+              <select aria-label="Level"
                 value={level}
                 onChange={e => setLevel(e.target.value)}
                 className="w-full h-10 px-3 text-sm focus:outline-none"
@@ -626,7 +626,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
             </div>
             <div>
               <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Status</label>
-              <select
+              <select aria-label="Status"
                 value={status}
                 onChange={e => setStatus(e.target.value)}
                 className="w-full h-10 px-3 text-sm focus:outline-none"
@@ -742,7 +742,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t" style={{ borderColor: 'rgba(16,185,129,0.2)' }}>
                 <div>
                   <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Add to Chapter</label>
-                  <select
+                  <select aria-label="Add to Chapter"
                     value={targetChapter}
                     onChange={e => { setTargetChapter(e.target.value); setTargetLesson('new') }}
                     className="w-full h-9 px-2 text-sm focus:outline-none"
@@ -755,7 +755,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1" style={{ color: '#8a98b3' }}>Add to Lesson</label>
-                  <select
+                  <select aria-label="Add to Lesson"
                     value={targetLesson}
                     onChange={e => setTargetLesson(e.target.value)}
                     className="w-full h-9 px-2 text-sm focus:outline-none"
@@ -803,6 +803,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                   </span>
                   <input
                     type="text"
+                    aria-label="Chapter title"
                     value={chapter.title}
                     onChange={e => updateChapterTitle(ci, e.target.value)}
                     className="flex-1 h-8 px-2 text-sm font-semibold focus:outline-none"
@@ -831,22 +832,23 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                           <span className="text-xs w-5 shrink-0" style={{ color: '#8a98b3' }}>{li + 1}.</span>
                           <input
                             type="text"
+                            aria-label="Lesson title"
                             value={lesson.title}
                             onChange={e => updateLessonTitle(ci, li, e.target.value)}
                             className="flex-1 h-8 px-2 text-sm focus:outline-none"
                             style={C.input}
                           />
-                          <button onClick={() => moveLessonUp(ci, li)} disabled={li === 0} className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
+                          <button aria-label="Move the lesson up" onClick={() => moveLessonUp(ci, li)} disabled={li === 0} className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeWidth="2" d="M5 15l7-7 7 7" />
                             </svg>
                           </button>
-                          <button onClick={() => moveLessonDown(ci, li)} disabled={li === chapter.lessons.length - 1} className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
+                          <button aria-label="Move the lesson down" onClick={() => moveLessonDown(ci, li)} disabled={li === chapter.lessons.length - 1} className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                             </svg>
                           </button>
-                          <button onClick={() => removeLesson(ci, li)} className="p-1 transition-colors" style={{ color: '#8a98b3' }}>
+                          <button aria-label="Remove the lesson" onClick={() => removeLesson(ci, li)} className="p-1 transition-colors" style={{ color: '#8a98b3' }}>
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -859,7 +861,7 @@ This will delete the course and all its chapters and lessons. A copy is kept in 
                               <path strokeLinecap="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
                             <span className="text-xs flex-1 truncate" style={{ color: '#94a3b8' }}>{article.title}</span>
-                            <button onClick={() => removeArticle(ci, li, ai)} className="p-0.5 transition-colors shrink-0" style={{ color: '#7c8aa5' }}>
+                            <button aria-label="Remove the note from the lesson" onClick={() => removeArticle(ci, li, ai)} className="p-0.5 transition-colors shrink-0" style={{ color: '#7c8aa5' }}>
                               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
                               </svg>

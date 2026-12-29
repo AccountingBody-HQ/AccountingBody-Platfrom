@@ -34,8 +34,8 @@ function platformHref(basePath: string, current: { search?: string; status?: str
 }
 
 // ── Per-row platform badge — never hides a record's platform, shows "—" if unknown ──
-const AB_BADGE_STYLE = { background: 'rgba(12,26,61,0.12)', border: '1px solid rgba(12,26,61,0.4)', color: '#0C1A3D', fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4, letterSpacing: '0.05em' }
-const ET_BADGE_STYLE = { background: 'rgba(26,71,49,0.12)', border: '1px solid rgba(26,71,49,0.4)', color: '#1A4731', fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4, letterSpacing: '0.05em' }
+const AB_BADGE_STYLE = { background: 'rgba(96,165,250,0.12)', border: '1px solid rgba(96,165,250,0.4)', color: '#93c5fd', fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4, letterSpacing: '0.05em' }
+const ET_BADGE_STYLE = { background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.4)', color: '#4ade80', fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4, letterSpacing: '0.05em' }
 
 function PlatformBadges({ platform }: { platform: unknown }) {
   const values = Array.isArray(platform) ? platform : (platform ? [platform] : [])
@@ -128,7 +128,7 @@ export default async function JobsFirmsPage({
       <AutoRefresh />
 
       <div className="rounded-xl px-4 py-3 mb-6 text-sm"
-        style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)', color: '#3b82f6' }}>
+        style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)', color: '#60a5fa' }}>
         Job listings have moved to the new Jobs admin →{' '}
         <Link href="/roodber8/jobs" className="font-bold" style={{ color: '#C9982A' }}>Manage Jobs</Link>
       </div>
@@ -142,7 +142,7 @@ export default async function JobsFirmsPage({
         </div>
         <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(firmsCsvContent)} download="firms-applications.csv"
           className="flex items-center gap-2 text-sm font-bold px-4 py-2.5 rounded-xl"
-          style={{ background: '#059669', color: '#ffffff' }}>
+          style={{ background: '#047857', color: '#ffffff' }}>
           Export Applications
         </a>
       </div>
@@ -204,7 +204,7 @@ export default async function JobsFirmsPage({
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
           </div>
-          <select name="status" defaultValue={status}
+          <select name="status" aria-label="Status" defaultValue={status}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#8a98b3' }}>
             <option value="">All statuses</option>
@@ -229,7 +229,7 @@ export default async function JobsFirmsPage({
       {/* Firm Applications */}
       <div className="rounded-2xl border overflow-hidden mb-6" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
         <div className="px-6 py-4 border-b flex items-center gap-3" style={{ borderColor: '#1a2238' }}>
-          <Building2 size={16} style={{ color: '#8b5cf6' }} />
+          <Building2 size={16} style={{ color: '#a78bfa' }} />
           <h2 className="text-white font-bold text-sm">Firm & Freelancer Applications</h2>
           <span className="text-xs px-2 py-0.5 rounded-full font-semibold ml-auto"
             style={{ background: 'rgba(139,92,246,0.12)', color: '#a78bfa' }}>

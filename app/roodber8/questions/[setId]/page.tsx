@@ -62,14 +62,14 @@ const C = {
   input:   { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
   idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
-  danger:  { background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444' },
+  danger:  { background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#f87171' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)', color: '#10b981' },
 }
 
 const DIFF_STYLE: Record<string, { bg: string; color: string; border: string }> = {
   beginner:     { bg: 'rgba(16,185,129,0.08)',  color: '#10b981', border: 'rgba(16,185,129,0.2)'  },
   intermediate: { bg: 'rgba(245,158,11,0.08)',  color: '#f59e0b', border: 'rgba(245,158,11,0.2)'  },
-  advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#ef4444', border: 'rgba(239,68,68,0.2)'   },
+  advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#f87171', border: 'rgba(239,68,68,0.2)'   },
 }
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D']
@@ -93,6 +93,7 @@ function FieldInput({
       <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>{label}</p>
       {multiline ? (
         <textarea
+          aria-label={label}
           rows={rows}
           value={value}
           onChange={e => onChange(e.target.value)}
@@ -101,6 +102,7 @@ function FieldInput({
         />
       ) : (
         <input
+          aria-label={label}
           type="text"
           value={value}
           onChange={e => onChange(e.target.value)}
@@ -127,7 +129,7 @@ function ConfirmModal({
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: 'rgba(239,68,68,0.12)' }}>
-            <AlertTriangle size={18} style={{ color: '#ef4444' }} />
+            <AlertTriangle size={18} style={{ color: '#f87171' }} />
           </div>
           <h3 className="text-white font-bold text-base">{title}</h3>
         </div>
@@ -286,7 +288,7 @@ function QuestionRow({
 
           {/* Actions */}
           <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
-            <button onClick={() => setExpanded(v => !v)}
+            <button aria-label="Show or hide the whole question" onClick={() => setExpanded(v => !v)}
               className="p-1.5 rounded-lg transition-colors"
               style={{ color: '#8a98b3' }}>
               {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -294,12 +296,12 @@ function QuestionRow({
             <button
               onClick={() => { setExpanded(true); setEditing(true) }}
               className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg"
-              style={{ background: 'rgba(37,99,235,0.1)', color: '#3b82f6', border: '1px solid rgba(37,99,235,0.2)' }}>
+              style={{ background: 'rgba(37,99,235,0.1)', color: '#60a5fa', border: '1px solid rgba(37,99,235,0.2)' }}>
               <Edit3 size={11} /> Edit
             </button>
-            <button onClick={() => setConfirmDel(true)}
+            <button aria-label="Delete the question" onClick={() => setConfirmDel(true)}
               className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg"
-              style={{ background: 'rgba(239,68,68,0.08)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.2)' }}>
+              style={{ background: 'rgba(239,68,68,0.08)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
               <Trash2 size={11} />
             </button>
           </div>
@@ -452,7 +454,7 @@ function QuestionRow({
                 <div className="flex items-center gap-3 pt-1">
                   <button onClick={handleSave} disabled={saving}
                     className="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold"
-                    style={{ background: '#059669', color: '#fff' }}>
+                    style={{ background: '#047857', color: '#fff' }}>
                     {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
                     Save Changes
                   </button>
@@ -526,7 +528,7 @@ function AddQuestionForm({
     <div className="rounded-2xl border mt-4" style={C.card}>
       <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: '#1a2238' }}>
         <p className="text-white font-bold text-sm">Add Question Manually</p>
-        <button onClick={onClose} style={{ color: '#8a98b3' }}><X size={16} /></button>
+        <button aria-label="Close" onClick={onClose} style={{ color: '#8a98b3' }}><X size={16} /></button>
       </div>
       <div className="p-5 space-y-4">
         {error && (
@@ -671,7 +673,7 @@ function SetMetadataEditor({
     <div className="rounded-2xl border mb-6" style={C.card}>
       <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: '#1a2238' }}>
         <p className="text-white font-bold text-sm">Edit Set Metadata</p>
-        <button onClick={onClose} style={{ color: '#8a98b3' }}><X size={16} /></button>
+        <button aria-label="Close" onClick={onClose} style={{ color: '#8a98b3' }}><X size={16} /></button>
       </div>
       <div className="p-5 space-y-4">
         {error && (
@@ -715,7 +717,7 @@ function SetMetadataEditor({
         <div className="flex items-center gap-3 pt-1">
           <button onClick={handleSave} disabled={saving}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold"
-            style={{ background: '#059669', color: '#fff' }}>
+            style={{ background: '#047857', color: '#fff' }}>
             {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
             Save Metadata
           </button>
@@ -896,12 +898,12 @@ export default function QuestionSetManagerPage() {
             <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
               <button onClick={() => setEditingMeta(true)}
                 className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl"
-                style={{ background: 'rgba(37,99,235,0.1)', color: '#3b82f6', border: '1px solid rgba(37,99,235,0.2)' }}>
+                style={{ background: 'rgba(37,99,235,0.1)', color: '#60a5fa', border: '1px solid rgba(37,99,235,0.2)' }}>
                 <Edit3 size={12} /> Edit Metadata
               </button>
               <button onClick={() => setConfirmDelSet(true)}
                 className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl"
-                style={{ background: 'rgba(239,68,68,0.08)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.2)' }}>
+                style={{ background: 'rgba(239,68,68,0.08)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
                 <Trash2 size={12} /> Delete Set
               </button>
             </div>

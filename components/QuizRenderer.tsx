@@ -1,4 +1,5 @@
 'use client'
+import { readableNoteHtml } from '@/lib/note-html'
 import { useState, useEffect, useRef, useCallback, useId } from 'react'
 import QuizProgress from './QuizProgress'
 import ExplanationRenderer from './ExplanationRenderer'
@@ -415,7 +416,7 @@ export default function QuizRenderer({ quizJson, setSlug, setTitle, heading, int
               {caseObj?.exhibit_html && (
                 <div className="bg-navy-50 border-b border-slate-200 px-6 py-5">
                   <p className="text-xs font-semibold text-navy-500 uppercase tracking-widest mb-3">Case Exhibit</p>
-                  <div className="text-sm text-slate-700 leading-relaxed prose max-w-none" dangerouslySetInnerHTML={{ __html: caseObj.exhibit_html }} />
+                  <div className="text-sm text-slate-700 leading-relaxed prose max-w-none" dangerouslySetInnerHTML={{ __html: readableNoteHtml(caseObj.exhibit_html) }} />
                 </div>
               )}
               <div className="divide-y divide-slate-100">
@@ -579,13 +580,13 @@ function QuestionItem({ entry, index, submitted, answers, writing, revealed, set
               {q.writing?.model_answer_html && (
                 <div className="p-4 rounded-lg bg-teal-50 border border-teal-200">
                   <p className="text-xs font-semibold text-teal-600 uppercase tracking-widest mb-2">Model Answer</p>
-                  <div className="text-sm text-teal-800 leading-relaxed prose max-w-none" dangerouslySetInnerHTML={{ __html: q.writing.model_answer_html }} />
+                  <div className="text-sm text-teal-800 leading-relaxed prose max-w-none" dangerouslySetInnerHTML={{ __html: readableNoteHtml(q.writing.model_answer_html) }} />
                 </div>
               )}
               {q.writing?.explanation_html && (
                 <div className="p-4 rounded-lg bg-navy-50 border border-navy-200">
                   <p className="text-xs font-semibold text-navy-500 uppercase tracking-widest mb-2">Explanation</p>
-                  <div className="text-sm text-navy-800 leading-relaxed prose max-w-none" dangerouslySetInnerHTML={{ __html: q.writing.explanation_html }} />
+                  <div className="text-sm text-navy-800 leading-relaxed prose max-w-none" dangerouslySetInnerHTML={{ __html: readableNoteHtml(q.writing.explanation_html) }} />
                 </div>
               )}
             </div>

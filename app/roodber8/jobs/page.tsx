@@ -185,7 +185,7 @@ export default async function AdminJobsPage({
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
           </div>
-          <select name="status" defaultValue={status}
+          <select name="status" aria-label="Status" defaultValue={status}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#8a98b3' }}>
             <option value="">All statuses</option>
@@ -196,7 +196,7 @@ export default async function AdminJobsPage({
             <option value="closed">Closed</option>
             <option value="rejected">Rejected</option>
           </select>
-          <select name="source" defaultValue={source}
+          <select name="source" aria-label="Source" defaultValue={source}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: source ? '#ffffff' : '#8a98b3' }}>
             <option value="">All sources</option>

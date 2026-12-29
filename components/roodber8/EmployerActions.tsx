@@ -56,6 +56,7 @@ export function EmployerStatusButtons({ id, currentStatus }: EmployerStatusButto
         </span>
       )}
       <select
+        aria-label="Status of the brief"
         value={status}
         onChange={e => updateStatus(e.target.value)}
         disabled={loading}

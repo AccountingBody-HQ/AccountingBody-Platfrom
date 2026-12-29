@@ -141,7 +141,7 @@ export default async function AdminCommandCentre() {
       label: "Contact Submissions",
       value: stats.contactCount,
       sub: "from contact form",
-      color: "#3b82f6",
+      color: "#60a5fa",
       bg: "rgba(59,130,246,0.08)",
       border: "rgba(59,130,246,0.2)",
       icon: Mail,
@@ -171,7 +171,7 @@ export default async function AdminCommandCentre() {
       label: "Firm Applications",
       value: stats.firmsCount,
       sub: stats.pendingFirmsCount + " pending review",
-      color: "#8b5cf6",
+      color: "#a78bfa",
       bg: "rgba(139,92,246,0.08)",
       border: "rgba(139,92,246,0.2)",
       icon: Building2,
@@ -242,9 +242,9 @@ export default async function AdminCommandCentre() {
   const QUICK_ACTIONS = [
     { label: "Provider Pipeline",  sub: "Manage job data sources",  href: "/roodber8/providers",       icon: Server,      color: "#60a5fa" },
     { label: "Content Studio",     sub: "Plan, make and check content and courses", href: "/roodber8/content-studio", icon: Layers, color: "#C9982A" },
-    { label: "View Submissions",   sub: "Help & contact forms",     href: "/roodber8/submissions",     icon: Inbox,       color: "#3b82f6" },
+    { label: "View Submissions",   sub: "Help & contact forms",     href: "/roodber8/submissions",     icon: Inbox,       color: "#60a5fa" },
     { label: "Manage Subscribers", sub: "Email list & CSV export",  href: "/roodber8/subscribers",     icon: Users,       color: "#10b981" },
-    { label: "Jobs & Firms",       sub: "Listings & applications",  href: "/roodber8/jobs-firms",      icon: Briefcase,   color: "#8b5cf6" },
+    { label: "Jobs & Firms",       sub: "Listings & applications",  href: "/roodber8/jobs-firms",      icon: Briefcase,   color: "#a78bfa" },
     { label: "Manage Jobs",        sub: "Approve, reject & feature listings", href: "/roodber8/jobs",  icon: Briefcase,   color: "#60a5fa" },
     { label: "Post a Job",         sub: "Public employer posting form", href: "/jobs/post-a-job",      icon: Briefcase,   color: "#C9982A", external: true },
     { label: "Questions",          sub: "Manage and publish question sets", href: "/roodber8/questions",       icon: HelpCircle,  color: "#C9982A" },
@@ -299,7 +299,7 @@ export default async function AdminCommandCentre() {
           <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap lg:flex-nowrap gap-3"
             style={{ borderColor: "#1a2238" }}>
             <div className="flex items-center gap-2">
-              <Inbox size={15} style={{ color: "#3b82f6" }} />
+              <Inbox size={15} style={{ color: "#60a5fa" }} />
               <h2 className="text-white font-bold text-sm">Recent Contact Submissions</h2>
             </div>
             <Link href="/roodber8/submissions"
@@ -429,7 +429,7 @@ export default async function AdminCommandCentre() {
           <div className="px-6 py-4 border-b flex items-center justify-between flex-wrap lg:flex-nowrap gap-3"
             style={{ borderColor: "#1a2238" }}>
             <div className="flex items-center gap-2">
-              <Building2 size={15} style={{ color: "#8b5cf6" }} />
+              <Building2 size={15} style={{ color: "#a78bfa" }} />
               <h2 className="text-white font-bold text-sm">Pending Applications</h2>
             </div>
             <div className="flex items-center gap-3">
@@ -534,7 +534,7 @@ export default async function AdminCommandCentre() {
       <div className="rounded-2xl border overflow-hidden"
         style={{ background: "#0d1424", borderColor: "#1a2238" }}>
         <div className="px-6 py-4 border-b flex items-center gap-2" style={{ borderColor: "#1a2238" }}>
-          <TrendingUp size={14} style={{ color: "#2563eb" }} />
+          <TrendingUp size={14} style={{ color: "#60a5fa" }} />
           <h2 className="text-white font-bold text-sm">Quick Actions</h2>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 divide-x" style={{ borderColor: "#1a2238" }}>

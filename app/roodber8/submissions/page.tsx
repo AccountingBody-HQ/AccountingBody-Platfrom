@@ -136,7 +136,7 @@ export default async function SubmissionsPage({
           </a>
           <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(contactCsvContent)} download="contact-submissions.csv"
             className="flex items-center gap-2 text-sm font-bold px-4 py-2.5 rounded-xl"
-            style={{ background: '#059669', color: '#ffffff' }}>
+            style={{ background: '#047857', color: '#ffffff' }}>
             Export Contact
           </a>
         </div>
@@ -153,13 +153,13 @@ export default async function SubmissionsPage({
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
           </div>
-          <select name="service" defaultValue={serviceType}
+          <select name="service" aria-label="Service" defaultValue={serviceType}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: serviceType ? '#ffffff' : '#8a98b3' }}>
             <option value="">All services</option>
             {serviceTypes.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
-          <select name="status" defaultValue={status}
+          <select name="status" aria-label="Status" defaultValue={status}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#8a98b3' }}>
             <option value="">All statuses</option>
@@ -168,7 +168,7 @@ export default async function SubmissionsPage({
             <option value="resolved">Resolved</option>
             <option value="closed">Closed</option>
           </select>
-          <select name="platform" defaultValue={platform}
+          <select name="platform" aria-label="Site" defaultValue={platform}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: platform ? '#ffffff' : '#8a98b3' }}>
             <option value="ab">AccountingBody</option>
@@ -298,7 +298,7 @@ export default async function SubmissionsPage({
       {/* Contact Submissions */}
       <div className="rounded-2xl border overflow-hidden" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
         <div className="px-6 py-4 border-b flex items-center gap-3" style={{ borderColor: '#1a2238' }}>
-          <Mail size={16} style={{ color: '#3b82f6' }} />
+          <Mail size={16} style={{ color: '#60a5fa' }} />
           <h2 className="text-white font-bold text-sm">Contact Form Submissions</h2>
           <span className="text-xs px-2 py-0.5 rounded-full font-semibold ml-auto"
             style={{ background: 'rgba(59,130,246,0.12)', color: '#60a5fa' }}>

@@ -29,8 +29,8 @@ function platformHref(basePath: string, current: { search?: string; status?: str
 }
 
 // ── Per-row platform badge — never hides a record's platform, shows "—" if unknown ──
-const AB_BADGE_STYLE = { background: 'rgba(12,26,61,0.12)', border: '1px solid rgba(12,26,61,0.4)', color: '#0C1A3D', fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4, letterSpacing: '0.05em' }
-const ET_BADGE_STYLE = { background: 'rgba(26,71,49,0.12)', border: '1px solid rgba(26,71,49,0.4)', color: '#1A4731', fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4, letterSpacing: '0.05em' }
+const AB_BADGE_STYLE = { background: 'rgba(96,165,250,0.12)', border: '1px solid rgba(96,165,250,0.4)', color: '#93c5fd', fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4, letterSpacing: '0.05em' }
+const ET_BADGE_STYLE = { background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.4)', color: '#4ade80', fontSize: '0.65rem', fontWeight: 600, padding: '1px 6px', borderRadius: 4, letterSpacing: '0.05em' }
 
 function PlatformBadges({ platform }: { platform: unknown }) {
   const values = Array.isArray(platform) ? platform : (platform ? [platform] : [])
@@ -101,7 +101,7 @@ export default async function EmployersPage({
         </div>
         <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent)} download="employer-briefs.csv"
           className="flex items-center gap-2 text-sm font-bold px-4 py-2.5 rounded-xl"
-          style={{ background: '#059669', color: '#ffffff' }}>
+          style={{ background: '#047857', color: '#ffffff' }}>
           Export CSV
         </a>
       </div>
@@ -143,7 +143,7 @@ export default async function EmployersPage({
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
           </div>
-          <select name="status" defaultValue={status}
+          <select name="status" aria-label="Status" defaultValue={status}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#8a98b3' }}>
             <option value="">All statuses</option>

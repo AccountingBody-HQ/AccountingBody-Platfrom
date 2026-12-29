@@ -6,7 +6,7 @@ import { newsPath, type NewsCorrection, type NewsEntry, type NewsItem } from '@/
 import { plannedDay, sourceNumber } from '@/lib/course-planned-html'
 import { NEWS_WORDING as W } from '@/lib/news-wording'
 
-const MARK = "[&>h2:first-child]:mt-0 [&_.lesson-mark]:ml-0.5 [&_.lesson-mark]:text-[0.7em] [&_.lesson-mark]:leading-none [&_.lesson-mark+.lesson-mark]:before:content-[',_'] [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
+const MARK = "[&>h2:first-child]:mt-0 [&_.lesson-mark]:ml-0.5 [&_.lesson-mark]:text-[0.7em] [&_.lesson-mark]:leading-none [&_.lesson-mark+.lesson-mark]:before:content-[',_']"
 const CARD = 'bg-white border border-slate-200 rounded-2xl shadow-sm'
 
 /** `under`: the list stands under a heading of its own, so its titles are one level lower. */

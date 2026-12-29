@@ -61,16 +61,16 @@ const C = {
   input:   { background: '#111827', border: '1px solid #1f2937', borderRadius: 10, color: '#fff' },
   active:  { background: 'rgba(212,160,23,0.12)', border: '1px solid #C9982A', color: '#fff' },
   idle:    { background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' },
-  danger:  { background: 'rgba(239,68,68,0.08)',  border: '1px solid rgba(239,68,68,0.25)',   color: '#ef4444' },
+  danger:  { background: 'rgba(239,68,68,0.08)',  border: '1px solid rgba(239,68,68,0.25)',   color: '#f87171' },
   success: { background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.25)',  color: '#10b981' },
   warning: { background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)',  color: '#f59e0b' },
-  info:    { background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)',  color: '#3b82f6' },
+  info:    { background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)',  color: '#60a5fa' },
 }
 
 const DIFF_STYLE: Record<string, { bg: string; color: string; border: string }> = {
   beginner:     { bg: 'rgba(16,185,129,0.08)',  color: '#10b981', border: 'rgba(16,185,129,0.2)'  },
   intermediate: { bg: 'rgba(245,158,11,0.08)',  color: '#f59e0b', border: 'rgba(245,158,11,0.2)'  },
-  advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#ef4444', border: 'rgba(239,68,68,0.2)'   },
+  advanced:     { bg: 'rgba(239,68,68,0.08)',   color: '#f87171', border: 'rgba(239,68,68,0.2)'   },
 }
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D']
@@ -112,7 +112,7 @@ function QuestionPreview({ q, index }: { q: NormalisedQuestion; index: number })
               {q.difficulty}
             </span>
             <span className="text-xs font-semibold px-2 py-0.5 rounded"
-              style={{ background: 'rgba(139,92,246,0.1)', color: '#8b5cf6' }}>
+              style={{ background: 'rgba(139,92,246,0.1)', color: '#a78bfa' }}>
               {q.type === 'multiple-choice' ? 'MCQ' : q.type === 'scenario' ? 'Scenario' : 'Writing'}
             </span>
             {isMCQ && (
@@ -389,7 +389,7 @@ export default function ImportQuestionsPage() {
           <div className="rounded-2xl p-4 flex gap-3" style={C.info}>
             <Info size={16} className="shrink-0 mt-0.5" />
             <div className="text-sm space-y-1">
-              <p className="font-bold">Accepted formats</p>
+              <p className="font-bold" style={{ color: 'inherit' }}>Accepted formats</p>
               <p style={{ color: '#93c5fd' }}>
                 Any JSON from any source — AI-generated or hand-written.
                 Supports MCQ, Scenario, and Writing questions. The system automatically
@@ -498,12 +498,12 @@ export default function ImportQuestionsPage() {
 
               {result.validationErrors.length > 0 && (
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#ef4444' }}>
+                  <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#f87171' }}>
                     ✗ {result.validationErrors.length} validation error{result.validationErrors.length !== 1 ? 's' : ''} — fix before publishing
                   </p>
                   <div className="space-y-1">
                     {result.validationErrors.map((e, i) => (
-                      <p key={i} className="text-xs" style={{ color: '#ef4444' }}>• {e}</p>
+                      <p key={i} className="text-xs" style={{ color: '#f87171' }}>• {e}</p>
                     ))}
                   </div>
                 </div>
@@ -621,7 +621,7 @@ export default function ImportQuestionsPage() {
                 <p className="text-xs mt-1.5" style={{ color: '#10b981' }}>✓ Article found — title, topic and excerpt pre-filled</p>
               )}
               {articleFetchStatus === 'not_found' && (
-                <p className="text-xs mt-1.5" style={{ color: '#ef4444' }}>✗ Article ID not found — check and try again</p>
+                <p className="text-xs mt-1.5" style={{ color: '#f87171' }}>✗ Article ID not found — check and try again</p>
               )}
             </div>
           </div>
@@ -665,7 +665,7 @@ export default function ImportQuestionsPage() {
               onClick={handlePublish}
               disabled={publishing || !result.ready || !metaTitle.trim()}
               className="flex items-center gap-2 text-sm font-bold px-6 py-2.5 rounded-xl disabled:opacity-40"
-              style={{ background: '#059669', color: '#fff' }}>
+              style={{ background: '#047857', color: '#fff' }}>
               {publishing
                 ? <><Loader2 size={14} className="animate-spin" /> Publishing…</>
                 : <><Send size={14} /> Publish {result.bundle.questions.length} Questions to Supabase</>}
@@ -673,7 +673,7 @@ export default function ImportQuestionsPage() {
           </div>
 
           {!result.ready && result.validationErrors.length > 0 && (
-            <p className="text-xs text-center" style={{ color: '#ef4444' }}>
+            <p className="text-xs text-center" style={{ color: '#f87171' }}>
               Fix the validation errors above before publishing
             </p>
           )}
@@ -686,7 +686,7 @@ export default function ImportQuestionsPage() {
       {step === 3 && (
         <div className="rounded-2xl p-12 text-center" style={C.success}>
           <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6"
-            style={{ background: '#059669' }}>
+            style={{ background: '#047857' }}>
             <CheckCircle2 size={30} className="text-white" />
           </div>
           <h2 className="text-2xl font-black text-white mb-2">Import Successful</h2>
