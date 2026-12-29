@@ -4,7 +4,9 @@
 //   import StructuredData  from '@/components/StructuredData'
 //   import { articleSchema } from '@/lib/structured-data'
 //
-//   <StructuredData data={articleSchema({ title, url, isEthioTax })} />
+//   <StructuredData isEthioTax={isEthioTax} data={articleSchema({ title, url, isEthioTax })} />
+
+import { siteTexts } from '@/lib/et-wording'
 
 type JSONLDObject = Record<string, unknown>
 
@@ -20,17 +22,22 @@ export function structuredDataJson(data: JSONLDObject | JSONLDObject[]): string 
 // and fail on a list.
 export default function StructuredData({
   data,
+  isEthioTax,
 }: {
   data: JSONLDObject | JSONLDObject[]
+  isEthioTax: boolean
 }) {
   const labels = Array.isArray(data) ? data : [data]
+  // A long label carries its length, so on EthioTax it leaves with the Worker's own words (lib/et-wording.ts);
+  // the Worker still gives them to a short one.
+  const text = (label: JSONLDObject) => siteTexts(structuredDataJson(label), isEthioTax && structuredDataJson(label).length > 900)
   return (
     <>
       {labels.map((label, i) => (
         <script
           key={i}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: structuredDataJson(label) }}
+          dangerouslySetInnerHTML={{ __html: text(label) }}
         />
       ))}
     </>

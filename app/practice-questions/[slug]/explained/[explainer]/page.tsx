@@ -9,6 +9,7 @@ import HtmlRenderer from '@/components/HtmlRenderer'
 import StructuredData from '@/components/StructuredData'
 import { breadcrumbSchema, explainerSchema } from '@/lib/structured-data'
 import { PageHeader } from '@/components/page/PageHeader'
+import { siteTexts } from '@/lib/et-wording'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,7 +26,7 @@ async function readPage(setSlug: string, rawSlug: string) {
   if (!set) return null
   const explainer = await getPublicExplainer(set.id, slug)
   if (!explainer) return null
-  return { set, explainer }
+  return siteTexts({ set, explainer }, (await getRequestBrand()).isEthioTax)
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -49,7 +50,7 @@ export default async function QuestionExplainerPage({ params }: Params) {
   const { set, explainer } = found
   const { isEthioTax } = await getRequestBrand()
   const [questions, note] = await Promise.all([
-    getPublicQuestionsBySetId(set.id),
+    getPublicQuestionsBySetId(set.id).then((rows) => siteTexts(rows, isEthioTax)),
     // The study note decides the home site and the "Read the study note" link;
     // a failed read (already logged) keeps accountingbody and hides the link.
     set.article_slug ? getArticleBySlug(set.article_slug).catch(() => null) : Promise.resolve(null),
@@ -68,7 +69,7 @@ export default async function QuestionExplainerPage({ params }: Params) {
   return (
     <div>
       {/* Hidden labels: the explainer's title and summary only — never the question or its answer (D350 E). */}
-      <StructuredData data={[
+      <StructuredData isEthioTax={isEthioTax} data={[
         explainerSchema({ name: explainer.title, description: explainer.summary, url: pageUrl, set: { name: set.title, url: setUrl }, isEthioTax }),
         breadcrumbSchema([
           { name: 'Practice Questions', url: ownerCanonical(owner, '/practice-questions').openGraph.url },

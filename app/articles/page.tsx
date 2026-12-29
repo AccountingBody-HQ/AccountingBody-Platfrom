@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/page/EmptyState'
 import { reportServerError } from '@/lib/report-error'
 import { ArticlesPagination } from './ArticlesPagination'
 import { articlesPageHref, parseArticlesPage } from './pageUrl'
+import { siteTexts } from '@/lib/et-wording'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,7 +35,7 @@ export async function generateMetadata({ searchParams }: { searchParams?: Promis
 export default async function ArticlesPage({ searchParams }: { searchParams?: Promise<ArticlesSearchParams> }) {
   const { isEthioTax, siteCode } = await readSite()
   const page = parseArticlesPage((await searchParams)?.page)
-  const list = await getPublishedArticlesForSite(siteCode, page)
+  const list = siteTexts(await getPublishedArticlesForSite(siteCode, page), isEthioTax)
   if (!list) notFound()
   const { articles, total, totalPages } = list
   const countLine = `${total.toLocaleString('en-GB')} study notes${totalPages > 1 ? ` · Page ${page} of ${totalPages}` : ''}`
@@ -44,7 +45,7 @@ export default async function ArticlesPage({ searchParams }: { searchParams?: Pr
   // list without them (the page must keep working); it is reported, not thrown.
   let latest: ArticleSummary[] = []
   if (page === 1) {
-    try { latest = await getLatestForSite(siteCode) } catch (error) { reportServerError('articles page latest read failed', error, { area: 'public' }) }
+    try { latest = siteTexts(await getLatestForSite(siteCode), isEthioTax) } catch (error) { reportServerError('articles page latest read failed', error, { area: 'public' }) }
   }
 
   return (

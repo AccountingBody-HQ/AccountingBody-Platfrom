@@ -26,6 +26,10 @@ describe('AD1 the admin', () => {
   it('no word takes one of the colours that were too weak', () => {
     const weak = /(?<![\w-])color:\s*(?:[^,;}\n]*\?\s*)?['"`]#(?:64748b|475569|334155|2563eb|8b5cf6|3b82f6|ef4444|1A4731)/i
     expect(where(all.filter((f) => weak.test(read(f))))).toEqual([])
+    // The second half of a choice too, and the shared part that stands on the note and question set pages.
+    const second = /(?<![\w-])color:[^,;}\n]*\?[^,;}\n]*:\s*['"`]#(?:64748b|475569|334155)/i
+    expect(where(all.filter((f) => second.test(read(f))))).toEqual([])
+    expect(read('components/subjects/TopicPicker.tsx')).not.toMatch(/#(?:64748b|475569|334155)/i)
     expect(where(all.filter((f) => read(f).includes("background: '#059669'")))).toEqual([])
   })
   it('the site badges can be told apart and read', () => {
@@ -35,8 +39,11 @@ describe('AD1 the admin', () => {
   })
   it('the frame gives the lines and the soft greys the admin\'s own colours', () => {
     expect(read('app/globals.css')).toContain('.admin-shell { --border: #1a2238; background: #080d1a; }')
-    expect(read('app/globals.css')).toContain('.admin-shell :is(.text-slate-400, .text-slate-500) { color: #94a3b8; }')
+    expect(read('app/globals.css')).toContain('.admin-shell :is(.text-slate-400, .text-slate-500):not(.bg-white, .bg-white *) { color: #94a3b8; }')
     expect(all.filter((f) => read(f).includes('<div className="admin-shell min-h-screen flex">')).length).toBe(1)
+  })
+  it('no name for a screen reader is a scrap of code', () => {
+    expect(where(all.filter((f) => /aria-label="[^"]*[<>{}][^"]*"/.test(read(f))))).toEqual([])
   })
   it('every list to choose from has a name', () => {
     const nameless = (s: string) => Array.from(s.matchAll(/<select\b([\s\S]*?)(?:onChange|defaultValue|className|style)=/g)).filter((m) => !/aria-label|aria-labelledby|\bid=/.test(m[1]))

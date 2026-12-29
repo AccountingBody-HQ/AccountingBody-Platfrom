@@ -15,6 +15,7 @@ import { buildPracticeQuestionsUrl } from './buildUrl'
 import { ownerCanonical } from '@/lib/canonical'
 import { PageHeader } from '@/components/page/PageHeader'
 import { EmptyState } from '@/components/page/EmptyState'
+import { siteTexts } from '@/lib/et-wording'
 
 export const dynamic = 'force-dynamic'
 
@@ -74,7 +75,7 @@ export default async function PracticeQuestionsPage({
 
   // The letter filter takes priority over text search: a letter matches
   // titles that start with it; a search matches titles that contain it.
-  const { sets: posts, total } = await getPublicQuestionSets({
+  const { sets: posts, total } = siteTexts(await getPublicQuestionSets({
     difficulty: difficulty || undefined,
     search:     letter ? undefined : (search || undefined),
     startsWith: letter || undefined,
@@ -83,7 +84,7 @@ export default async function PracticeQuestionsPage({
     page,
     perPage:    PER_PAGE,
     sortBy:     sort,
-  })
+  }), isEthioTax)
   const filters: { difficulties: string[]; categories: { slug: string; title: string }[] } = {
     difficulties: visibleDifficulties(QUESTION_SET_DIFFICULTIES, facts?.difficultyCounts ?? null),
     categories:   facts ? visibleSubjects(mockSubjects, facts.subjectSetIds) : [],

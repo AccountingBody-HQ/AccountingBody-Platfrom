@@ -23,6 +23,8 @@ import { studyEticpaRedirect } from '@/lib/study-eticpa-redirect'
 import { notePracticeQuiz } from '@/lib/note-practice'
 import { readSubjects } from '@/lib/subjects'
 import { examBodyTagStyle } from '@/lib/study-styles'
+import { siteTexts } from '@/lib/et-wording'
+import { getRequestBrand } from '@/lib/brand-server'
 
 export async function generateStaticParams() {
   const slugs = await getAllArticleSlugs()
@@ -37,7 +39,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
   const { slug } = await params
   const stored = toStoredSlug(slug)
   if (stored === null) return { title: 'Page Not Found' }
-  const article = await getArticleBySlug(stored)
+  const article = siteTexts(await getArticleBySlug(stored), (await getRequestBrand()).isEthioTax)
   if (!article) return { title: 'Page Not Found' }
   const { alternates, openGraph } = resolveArticleCanonical(article)
   return {
@@ -118,7 +120,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   const stored = toStoredSlug(slug)
   if (stored === null) notFound()
-  const article = await getArticleBySlug(stored)
+  const article = siteTexts(await getArticleBySlug(stored), isEthioTax)
   if (!article) {
     const path = await resolveLegacyRenamedPath(stored)
     if (path) permanentRedirect(path)
@@ -126,7 +128,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
   }
   const eticpaTarget = studyEticpaRedirect(isEthioTax, category, article.slug)
   if (eticpaTarget) permanentRedirect(eticpaTarget)
-  const notePractice = await notePracticeQuiz(article.mcq_url)
+  const notePractice = siteTexts(await notePracticeQuiz(article.mcq_url), isEthioTax)
   const video = await videoOf(article.id)
 
   const examBodies = brandExamBodies(article.exam_body, isEthioTax)
@@ -156,7 +158,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ catego
 
   return (
     <div>
-      <StructuredData data={[
+      <StructuredData isEthioTax={isEthioTax} data={[
         articleSchema({ title: article.title, description: article.excerpt || undefined, url: canonicalUrl, authorName: article.author_name || undefined, isEthioTax }),
         breadcrumbSchema([
           { name: 'Home', url: ownerUrl(isEthioTax ? 'ethiotax' : 'accountingbody', '/') },

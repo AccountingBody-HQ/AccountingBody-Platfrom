@@ -16,6 +16,7 @@ import {
   REGION_IN_SENTENCE, REGION_LABEL, SCHOLARSHIPS_HUB, applyHubFilters, byRegion, forBrand, isRegion, londonToday, parseHubFilters,
   parsePage, readPublishedScholarships, regionPath, sortForVisitors,
 } from '@/lib/scholarships-public'
+import { siteTexts } from '@/lib/et-wording'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,7 +39,7 @@ export default async function DestinationPage({ params, searchParams }: Props) {
   if (!isRegion(region)) notFound()
   const { isEthioTax } = await getRequestBrand()
   const sp = await searchParams
-  const { list, ok } = await readPublishedScholarships()
+  const { list, ok } = siteTexts(await readPublishedScholarships(), isEthioTax)
   const today = londonToday()
   const brandList = forBrand(list, isEthioTax)
   const all = sortForVisitors(byRegion(brandList, region), today)
@@ -54,7 +55,7 @@ export default async function DestinationPage({ params, searchParams }: Props) {
 
   return (
     <div>
-      <StructuredData data={[
+      <StructuredData isEthioTax={isEthioTax} data={[
         webPageSchema({ type: 'CollectionPage', name: title, description: intro(where), url: pageUrl }),
         breadcrumbSchema([
           { name: 'Scholarships', url: ownerUrl('accountingbody', SCHOLARSHIPS_HUB) },

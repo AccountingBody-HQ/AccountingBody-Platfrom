@@ -35,7 +35,7 @@ const SALARY_CLASS = [
 // line, Save button, trailing board tag; 362 lines, 17,106 bytes with SJ-3's addition).
 // Re-pinned from '4fe1214cf06ef438' by RJ-2 (D476: description headings, lists and
 // bold lead labels; 383 lines, 18,084 bytes with SJ-3's addition).
-const BEFORE_SHA16 = 'c9de445a3305c9fa'
+const BEFORE_SHA16 = '54bf27059791c73e'
 
 function similarBlock(src: string): string {
   const start = src.indexOf('Similar current roles')

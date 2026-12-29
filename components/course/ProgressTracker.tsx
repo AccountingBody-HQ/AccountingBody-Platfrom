@@ -4,6 +4,13 @@
 import { useEffect, useState, useCallback } from 'react'
 import { currentLessonSlugs } from '@/lib/course-display'
 
+// WK1: the page shows the marks in several places (the bar, the list, the button), each with its own reading, and the
+// browser tells only OTHER tabs of a change. So a change made here is told to this page too, once it is stored.
+const CHANGED = 'ab-course-progress'
+const tellPage = (courseSlug: string, cleared = false) => {
+  setTimeout(() => window.dispatchEvent(new CustomEvent(CHANGED, { detail: { courseSlug, cleared } })), 0)
+}
+
 const getKey = (courseSlug: string) => `course_progress_${courseSlug}`
 
 export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
@@ -28,11 +35,17 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
     const other = (e: StorageEvent) => { if (e.key === null || e.key === getKey(courseSlug)) readMarks(true) }
     const shown = () => { if (document.visibilityState === 'visible') readMarks() }
     const back = () => readMarks()
+    const here = (e: Event) => {
+      const about = (e as CustomEvent<{ courseSlug: string; cleared: boolean }>).detail
+      if (about.courseSlug === courseSlug) readMarks(about.cleared)
+    }
     window.addEventListener('storage', other)
+    window.addEventListener(CHANGED, here)
     window.addEventListener('pageshow', back)
     document.addEventListener('visibilitychange', shown)
     return () => {
       window.removeEventListener('storage', other)
+      window.removeEventListener(CHANGED, here)
       window.removeEventListener('pageshow', back)
       document.removeEventListener('visibilitychange', shown)
     }
@@ -45,6 +58,7 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
       try { localStorage.setItem(getKey(courseSlug), JSON.stringify(next)) } catch { /* silent */ }
       return next
     })
+    tellPage(courseSlug)
   }, [courseSlug])
 
   const isComplete  = useCallback((s: string) => completed.includes(s), [completed])
@@ -55,6 +69,7 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
   const resetProgress = useCallback(() => {
     try { localStorage.removeItem(getKey(courseSlug)) } catch { /* silent */ }
     setCompleted([])
+    tellPage(courseSlug, true)
   }, [courseSlug])
 
   const resetChapter = useCallback((chapterLessonSlugs: string[]) => {
@@ -63,6 +78,7 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
       try { localStorage.setItem(getKey(courseSlug), JSON.stringify(next)) } catch { /* silent */ }
       return next
     })
+    tellPage(courseSlug)
   }, [courseSlug])
 
   const resetLesson = useCallback((lessonSlug: string) => {
@@ -71,6 +87,7 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
       try { localStorage.setItem(getKey(courseSlug), JSON.stringify(next)) } catch { /* silent */ }
       return next
     })
+    tellPage(courseSlug)
   }, [courseSlug])
 
   return { completed, markComplete, isComplete, progressPct, mounted, resetProgress, resetChapter, resetLesson }

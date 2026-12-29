@@ -23,6 +23,8 @@ import VideoPlayer from '@/components/course/VideoPlayer'
 import { videoOf } from '@/lib/media-public'
 import { PLANNED_WORDING } from '@/lib/course-planned-wording'
 import { PlannedLessonBody, PlannedTests } from '@/components/course/PlannedLesson'
+import { siteTexts } from '@/lib/et-wording'
+import { getRequestBrand } from '@/lib/brand-server'
 
 export async function generateStaticParams() {
   const courses = await getPublishedCourses()
@@ -45,7 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug, lessonSlug } = await params
   // Cached public read (lib/coursesNew.ts): visitors may see an edit up to an
   // hour late; admin tools read the uncached functions.
-  const data = await getPublicLessonData(slug, lessonSlug)
+  const data = siteTexts(await getPublicLessonData(slug, lessonSlug), (await getRequestBrand()).isEthioTax)
   if (!data) return { title: 'Lesson Not Found' }
   const isEthioTax = (await headers()).get('x-et-platform') === 'ethiotax'
   return {
@@ -68,7 +70,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
   const brandDark = isEthioTax ? '#163d28' : '#0e2048'
   const brandAlpha = isEthioTax ? 'rgba(26,71,49,0.08)' : 'rgba(12,26,61,0.08)'
 
-  const data = await getPublicLessonData(slug, lessonSlug)
+  const data = siteTexts(await getPublicLessonData(slug, lessonSlug), isEthioTax)
   if (!data) {
     // W3-5b (D575): a renamed lesson's old address forwards permanently (308) to its new one.
     // Only when the new address really is a lesson, so a mistyped old address is still a plain 404.
@@ -82,7 +84,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
   // A planned course (the course system): its lesson is one item of its own, shown whole with its sources, not a study note with an address.
   const isPlanned = course.kind === COURSE_KIND_PLANNED
   const [plannedCourse, plannedFacts, plannedVideo] = isPlanned
-    ? await Promise.all([getPlannedCourse(slug), getPlannedLesson(lesson.articles[0]?.id ?? ''), videoOf(lesson.articles[0]?.id)])
+    ? siteTexts(await Promise.all([getPlannedCourse(slug), getPlannedLesson(lesson.articles[0]?.id ?? ''), videoOf(lesson.articles[0]?.id)]), isEthioTax)
     : [null, null, null]
   const testsHere = plannedCourse?.items.filter(i => i.after === lessonSlug) ?? []
 
@@ -118,7 +120,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
 
   return (
     <div className="flex flex-col" style={{ minHeight: '100vh', background: '#EDE9E3' }}>
-      <StructuredData data={lessonSchema({ name: lesson.title, url: lessonUrl, course: { name: courseTitle, url: courseUrl }, isEthioTax })} />
+      <StructuredData isEthioTax={isEthioTax} data={lessonSchema({ name: lesson.title, url: lessonUrl, course: { name: courseTitle, url: courseUrl }, isEthioTax })} />
 
       {/* TOP BAR */}
       <header
@@ -442,7 +444,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
                     </svg>
                   </div>
                   <div>
-                    <p className="text-sm font-black" style={{ color: '#08665e' }}>Course Complete!</p>
+                    <p className="text-sm font-black" style={{ color: '#08665e' }}>This is the last lesson</p>
                     <p className="text-xs font-medium" style={{ color: '#08665e' }}>View course overview</p>
                   </div>
                 </Link>

@@ -64,7 +64,7 @@ describe('the code that uses them', () => {
     expect(page).toContain("import { notFound, permanentRedirect } from 'next/navigation'")
     expect(page).toContain("import { courseTitleFor, movedLessonSlug } from '@/lib/course-display'")
     expect(page).toContain([
-      '  const data = await getPublicLessonData(slug, lessonSlug)',
+      '  const data = siteTexts(await getPublicLessonData(slug, lessonSlug), isEthioTax)',
       '  if (!data) {',
       "    // W3-5b (D575): a renamed lesson's old address forwards permanently (308) to its new one.",
       '    // Only when the new address really is a lesson, so a mistyped old address is still a plain 404.',

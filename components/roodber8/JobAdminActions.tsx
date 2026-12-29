@@ -192,7 +192,7 @@ export function NotesToggleButton({ id, initialNotes }: { id: string; initialNot
           border: '1px solid ' + (initialNotes ? 'rgba(96,165,250,0.3)' : '#1a2238'),
         }}
         title="Internal notes">
-        <StickyNote size={12} style={{ color: initialNotes ? '#60a5fa' : '#475569' }} />
+        <StickyNote size={12} style={{ color: initialNotes ? '#60a5fa' : '#7c8aa5' }} />
       </button>
       {open && <JobNotesField id={id} initialNotes={initialNotes} />}
     </div>

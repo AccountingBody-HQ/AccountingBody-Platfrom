@@ -187,7 +187,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 )}
                 <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-all"
                   style={{ background: active ? '#2563eb' : 'rgba(255,255,255,0.04)' }}>
-                  <item.icon size={15} style={{ color: active ? '#ffffff' : '#475569' }} />
+                  <item.icon size={15} style={{ color: active ? '#ffffff' : '#7c8aa5' }} />
                 </div>
                 <div className="relative">
                   <p className="text-sm font-semibold" style={{ color: active ? '#ffffff' : '#94a3b8' }}>

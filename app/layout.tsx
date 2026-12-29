@@ -133,7 +133,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </>
           )}
           {/* GTM and the ads script are loaded by CookieConsent only after the visitor accepts */}
-          <StructuredData data={[organizationSchema(isEthioTax), websiteSchema(isEthioTax)]} />
+          <StructuredData isEthioTax={isEthioTax} data={[organizationSchema(isEthioTax), websiteSchema(isEthioTax)]} />
         </head>
         <body className="antialiased bg-surface text-slate-900 min-h-screen flex flex-col">
           <a

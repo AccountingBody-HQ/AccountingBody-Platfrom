@@ -1,6 +1,8 @@
 import type { Job, EmploymentType } from '@/lib/jobs'
 import { realCountry } from '@/lib/job-country'
 import { decodeHtmlEntities } from '@/lib/html-entities'
+import { ET_BRAND_NAME } from '@/lib/brand'
+import { workerWords } from '@/lib/et-wording'
 
 // schema.org/JobPosting field mapping, kept to Google's documented
 // required + recommended properties
@@ -112,7 +114,8 @@ export function JobPostingStructuredData({ job, brandName }: { job: Job; brandNa
   // Escaping '<' prevents a literal `</script>` inside employer-submitted
   // description text from closing this tag early — JSON.parse/consumers see
   // the identical string either way, so this doesn't change the data.
-  const json = JSON.stringify(schema).replace(/</g, '\\u003c')
+  const plain = JSON.stringify(schema).replace(/</g, '\\u003c')
+  const json = brandName === ET_BRAND_NAME ? workerWords(plain) : plain
 
   return (
     <script

@@ -202,7 +202,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
                             <div className={`w-1.5 h-1.5 rounded-full mt-2 shrink-0 ${meta.accent}`} />
                             <div className="min-w-0">
                               <Link href={href}><h2 className="text-sm font-semibold text-navy-950 leading-snug group-hover:text-navy-700 transition-colors">{article.title}</h2></Link>
-                              {article.excerpt && <p className="text-xs text-slate-500 mt-0.5 line-clamp-1 leading-relaxed">{article.excerpt}</p>}
+                              {article.excerpt && <p className="text-xs text-slate-500 mt-0.5 line-clamp-1 leading-relaxed">{/* One line is shown; a text of 1,024 letters or more would travel with its length (lib/et-wording.ts). */ article.excerpt.slice(0, 400)}</p>}
                             </div>
                           </div>
                           <div className="flex items-center gap-4 shrink-0 text-xs text-slate-500">

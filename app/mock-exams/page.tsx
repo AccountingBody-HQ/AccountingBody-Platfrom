@@ -58,7 +58,7 @@ export default async function MockExamsPage(props: { searchParams?: Promise<{ qu
   return (
     <div>
       {/* Hidden labels: the eyebrow, intro and breadcrumb as shown (Accounting Body only; EthioTax redirects above). */}
-      <StructuredData data={[
+      <StructuredData isEthioTax={isEthioTax} data={[
         webPageSchema({
           type: 'CollectionPage', name: 'Mock Exams',
           description: 'Free timed mock exams organised by subject. Every attempt draws 50 fresh questions from the live question bank. Unlimited attempts.',

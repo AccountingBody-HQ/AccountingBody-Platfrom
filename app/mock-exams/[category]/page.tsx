@@ -52,7 +52,7 @@ export default async function CategoryMockExamPage({
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <StructuredData data={[
+      <StructuredData isEthioTax={isEthioTax} data={[
         webPageSchema({ type: 'WebPage', name: cat.title, url: pageUrl }),
         breadcrumbSchema([
           { name: 'Home', url: ownerUrl('accountingbody', '/') },

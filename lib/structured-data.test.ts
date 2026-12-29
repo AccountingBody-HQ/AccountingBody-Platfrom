@@ -181,14 +181,14 @@ describe('components/StructuredData escapes <', () => {
     const json = structuredDataJson(data)
     expect(json).not.toContain('<')
     expect(JSON.parse(json)).toEqual(data)
-    const html = renderToStaticMarkup(createElement(StructuredData, { data }))
+    const html = renderToStaticMarkup(createElement(StructuredData, { data, isEthioTax: false }))
     expect(html).toBe(`<script type="application/ld+json">${json}</script>`)
     expect(html.match(/<\/script>/g)).toHaveLength(1)
   })
 
   it('a list of labels renders as one script per label, each a single object with its @context', () => {
     const labels = [SD.organizationSchema(false), SD.websiteSchema(false)]
-    const html = renderToStaticMarkup(createElement(StructuredData, { data: labels }))
+    const html = renderToStaticMarkup(createElement(StructuredData, { data: labels, isEthioTax: false }))
     const scripts = Array.from(html.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)).map(m => JSON.parse(m[1]))
     expect(scripts).toEqual(labels)
     for (const s of scripts) {

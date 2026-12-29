@@ -662,7 +662,7 @@ export default function ProviderMapPage() {
                       {field}
                       {isRequired && <span style={{ color: ADMIN_COLORS.gold }}> *</span>}
                     </label>
-                    <input aria-label="}> }"
+                    <input aria-label={field}
                       type="text"
                       value={mapping[field]}
                       placeholder="(unmapped)"

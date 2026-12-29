@@ -30,7 +30,7 @@ export default async function NewsPage() {
   const url = ownerUrl('accountingbody', NEWS_HUB)
   return (
     <div>
-      <StructuredData data={[webPageSchema({ type: 'CollectionPage', name: W.hub, description: W.intro, url }), breadcrumbSchema([{ name: 'Home', url: ownerUrl('accountingbody', '/') }, { name: W.hub, url }])]} />
+      <StructuredData isEthioTax={false} data={[webPageSchema({ type: 'CollectionPage', name: W.hub, description: W.intro, url }), breadcrumbSchema([{ name: 'Home', url: ownerUrl('accountingbody', '/') }, { name: W.hub, url }])]} />
       <PageHeader kind="hub" crumbs={[{ label: 'Home', href: '/' }, { label: W.hub }]} eyebrow={W.eyebrow} title={W.hub} intro={W.intro} />
       <section className="section bg-surface">
         <div className="container-site">

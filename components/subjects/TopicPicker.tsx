@@ -6,8 +6,8 @@ import { useMemo, useState } from 'react'
 import { suggestTopics, type SuggestTopic } from '@/lib/topic-suggest'
 import { TOPICS_WORDING as W } from '@/lib/topics-wording'
 
-const LABEL = { color: '#475569' }
-const MUTED = { color: '#64748b' }
+const LABEL = { color: '#8a98b3' }
+const MUTED = { color: '#8a98b3' }
 
 export default function TopicPicker({ value, onChange, topics, subjects, title, excerpt, headings, subjectSlug, max, C }: {
   value: readonly string[]; onChange: (next: string[]) => void

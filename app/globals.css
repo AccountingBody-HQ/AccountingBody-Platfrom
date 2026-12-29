@@ -945,7 +945,8 @@ html[data-brand="ethiotax"] {
 /* AD1: the admin's dark ground. Lines between rows take the admin's own line colour (the site's light one stood out as
    white lines), and the soft grey words of the light pages are lighter here, so they can be read. */
 .admin-shell { --border: #1a2238; background: #080d1a; }
-.admin-shell :is(.text-slate-400, .text-slate-500) { color: #94a3b8; }
+/* Not on the white reading panels of the course planner, where the site's own greys are the readable ones. */
+.admin-shell :is(.text-slate-400, .text-slate-500):not(.bg-white, .bg-white *) { color: #94a3b8; }
 /* ET-4 (Group 3 Part A): the rest of the EthioTax look. Navy text, borders and shades use the EthioTax green
    family: #1A4731 for navy-950/900, and #335f48 for navy-800/700/600/500 (the OKLCH lightness step navy-950 ->
    navy-N at 3/4 applied to #1A4731, capped at 4.6:1 on every light surface incl. the navy-100/200 tints).

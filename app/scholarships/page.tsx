@@ -17,6 +17,7 @@ import {
   SCHOLARSHIPS_HUB, applyHubFilters, byRegion, forBrand, listHref, londonToday, parseHubFilters, parsePage, readPublishedScholarships,
   regionPath, sortForVisitors,
 } from '@/lib/scholarships-public'
+import { siteTexts } from '@/lib/et-wording'
 
 export const dynamic = 'force-dynamic'
 
@@ -45,7 +46,7 @@ export default async function ScholarshipsPage({ searchParams }: Props) {
   // SC-5c: a destination is chosen with the pills, and its list lives at its own
   // address. An older ?destination= link goes there, keeping the other filters.
   if (filters.destination) permanentRedirect(listHref(regionPath(filters.destination), filters))
-  const { list, ok } = await readPublishedScholarships()
+  const { list, ok } = siteTexts(await readPublishedScholarships(), isEthioTax)
   const today = londonToday()
   const all = sortForVisitors(forBrand(list, isEthioTax), today)
   const shown = applyHubFilters(all, filters)
@@ -55,7 +56,7 @@ export default async function ScholarshipsPage({ searchParams }: Props) {
 
   return (
     <div>
-      <StructuredData data={[
+      <StructuredData isEthioTax={isEthioTax} data={[
         webPageSchema({ type: 'CollectionPage', name: title, description: isEthioTax ? ET_INTRO : AB_INTRO, url: pageUrl }),
         breadcrumbSchema([
           { name: 'Home', url: ownerUrl(isEthioTax ? 'ethiotax' : 'accountingbody', '/') },

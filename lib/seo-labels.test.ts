@@ -272,7 +272,7 @@ describe('layout: Organization + WebSite once, by brand', () => {
   it('the root layout renders both labels once, with the request brand', () => {
     const src = read('app/layout.tsx')
     expect(src.split('<StructuredData ').length - 1).toBe(1)
-    expect(src).toContain('<StructuredData data={[organizationSchema(isEthioTax), websiteSchema(isEthioTax)]} />')
+    expect(src).toContain('<StructuredData isEthioTax={isEthioTax} data={[organizationSchema(isEthioTax), websiteSchema(isEthioTax)]} />')
   })
 
   it('no page passes FAQ data, and no page reads the database for a label', () => {

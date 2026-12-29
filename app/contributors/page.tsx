@@ -43,7 +43,7 @@ export default async function ContributorsPage() {
   const p = CONTRIBUTOR_PAGE
   return (
     <div>
-      <StructuredData data={[webPageSchema({ type: 'WebPage', name: p.title, description: p.intro, url: ownerCanonical('accountingbody', '/contributors').openGraph.url })]} />
+      <StructuredData isEthioTax={isEthioTax} data={[webPageSchema({ type: 'WebPage', name: p.title, description: p.intro, url: ownerCanonical('accountingbody', '/contributors').openGraph.url })]} />
 
       <PageHeader
         kind="hub"
