@@ -161,7 +161,7 @@ export function confirmationEmailHtml(brand: ContactBrand, confirmUrl: string): 
     brand,
     heading: 'Confirm your subscription.',
     textHtml:
-      'One last step - click below to confirm your subscription. No spam. You can unsubscribe at any time at <a href="https://' +
+      'One last step - click below, then press the button on the page that opens to confirm your subscription. No spam. You can unsubscribe at any time at <a href="https://' +
       brand.domain + '/unsubscribe">' + brand.domain + '/unsubscribe</a>.',
     buttonLabel: 'Confirm subscription',
     buttonUrl: confirmUrl,

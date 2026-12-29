@@ -36,21 +36,27 @@ vi.mock('next/cache', () => ({
   unstable_cache: (fn: (...args: unknown[]) => Promise<unknown>) => (...args: unknown[]) => fn(...args),
 }))
 
-import { GET as confirmSubscription } from '@/app/api/confirm-subscription/route'
+import { POST as confirmSubscriptionPost } from '@/app/api/confirm-subscription/route'
 import { POST as contact } from '@/app/api/contact/route'
 import { POST as firmsApplication } from '@/app/api/firms-application/route'
 import { POST as helpRequest } from '@/app/api/help-request/route'
 import { POST as checkout } from '@/app/api/jobs/employer/checkout/route'
 import { POST as webhook } from '@/app/api/jobs/employer/webhook/route'
-import { GET as confirmBrief } from '@/app/api/recruitment/confirm-brief/route'
+import { POST as confirmBriefPost } from '@/app/api/recruitment/confirm-brief/route'
 import { POST as employerBrief } from '@/app/api/recruitment/employer-brief/route'
 import { GET as fetchBrief } from '@/app/api/recruitment/fetch-brief/route'
 import { GET as getProfile } from '@/app/api/recruitment/get-profile/route'
 import { POST as jobSeekerApply } from '@/app/api/recruitment/job-seeker-apply/route'
 import { POST as updateCandidate } from '@/app/api/recruitment/update-candidate/route'
 import { POST as updateEmployer } from '@/app/api/recruitment/update-employer/route'
-import { GET as verifyEmail } from '@/app/api/recruitment/verify-email/route'
+import { POST as verifyEmailPost } from '@/app/api/recruitment/verify-email/route'
 import { POST as subscribe } from '@/app/api/subscribe/route'
+import { pressed } from './press-link.fixture'
+
+// LK1: the link of the e-mail opens a page; what is tested here is its button.
+const confirmSubscription = pressed(confirmSubscriptionPost)
+const confirmBrief = pressed(confirmBriefPost)
+const verifyEmail = pressed(verifyEmailPost)
 
 const DB_URL = 'https://example.supabase.co'
 const SITE = 'https://accountingbody.com'
@@ -117,6 +123,7 @@ function webhookRequest(event: string) {
 
 const turnstile = { 'cf-turnstile-response': 'token' }
 const jobPost = {
+  'cf-turnstile-response': 'token',
   title: 'Accountant',
   company_name: 'Example Ltd',
   description: 'Prepare monthly management accounts.',

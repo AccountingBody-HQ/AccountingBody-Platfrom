@@ -48,7 +48,7 @@ export function freelancingVerifyEmailHtml(b: FreelancingBrand, firstName: strin
     head(b, 'Confirm your email address.'),
     '<div style="padding:32px 40px;">',
     `<p style="${P}margin:0 0 16px;">Thank you for registering your interest in freelancing, ${escapeHtml(firstName)}.</p>`,
-    `<p style="${P}margin:0 0 28px;">Please confirm your email address by clicking the button below. `,
+    `<p style="${P}margin:0 0 28px;">Please confirm your email address: click the button below, then press the button on the page that opens. `,
     'Your registration of interest is complete only once you do. We read every registration and may contact you. ',
     'Registering your interest does not guarantee work or income.</p>',
     `<a href="${verifyUrl}" style="display:inline-block;background:${b.brandColor};color:#fff;font-weight:700;font-size:14px;`,

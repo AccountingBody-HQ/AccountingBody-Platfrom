@@ -4,6 +4,7 @@ import { getJobByManageToken, closeJobByManageToken, type Job, type JobStatus } 
 import { reportServerError } from '@/lib/report-error'
 import { brandName, compactBrandName, isEthioTaxJobPlatform } from '@/lib/brand'
 import { errorCode } from '@/lib/recycle-bin'
+import { escapeHtml } from '@/lib/html-escape'
 import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
 
 export const dynamic = 'force-dynamic'
@@ -97,7 +98,7 @@ export async function POST(req: NextRequest) {
         from: `${name} <noreply@accountingbody.com>`,
         to: job.employer_email,
         subject: `Your job listing has been withdrawn — ${compactName}`,
-        html: `<p>Your listing for ${job.title} at ${job.company_name} has been withdrawn from ${compactName}.</p><p>If this was a mistake, please contact us at info@accountingbody.com.</p>`,
+        html: `<p>Your listing for ${escapeHtml(job.title)} at ${escapeHtml(job.company_name)} has been withdrawn from ${compactName}.</p><p>If this was a mistake, please contact us at info@accountingbody.com.</p>`,
       })
     } catch (emailErr: unknown) {
       console.error('jobs/manage POST: withdrawal email failed (non-fatal):', errorCode(emailErr))

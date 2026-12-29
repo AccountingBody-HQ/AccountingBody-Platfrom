@@ -248,6 +248,7 @@ const provider = {
 }
 
 const jobPost = {
+  'cf-turnstile-response': 'token',
   title: 'Management Accountant',
   company_name: 'Example Ltd',
   description: 'Prepare monthly management accounts.',
@@ -405,7 +406,8 @@ const ROUTES: Route[] = [
     caught: (problem) => checkout(unreadable(request('/api/jobs/employer/checkout', { method: 'POST', body: '{}' }), problem)),
     caughtAnswer: { status: 500, body: { error: 'Could not start checkout. Please try again.' } },
     refusals: [
-      ['validation', () => checkout(request('/api/jobs/employer/checkout', { method: 'POST', body: JSON.stringify({ title: 'x' }) })), 400],
+      ['validation', () => checkout(request('/api/jobs/employer/checkout', { method: 'POST', body: JSON.stringify({ title: 'x', 'cf-turnstile-response': 'token' }) })), 400],
+      ['no person check', () => { state.personOk = false; return checkout(request('/api/jobs/employer/checkout', { method: 'POST', body: JSON.stringify(jobPost) })) }, 400],
       [
         'duplicate listing',
         () => {

@@ -9,6 +9,7 @@ import { reportServerError } from "@/lib/report-error"
 import { getAdminPath } from "@/lib/middleware-logic"
 import { errorCode } from "@/lib/recycle-bin"
 import { goldOn } from '@/lib/email-colours'
+import { PRESS_WORDS, briefLinkFresh, pressPage, pressedFields } from "@/lib/link-press-page"
 
 // Every answer depends on the link's token, so this route must never be
 // pre-built: a build without the e-mail key would otherwise freeze the
@@ -18,39 +19,60 @@ export const dynamic = "force-dynamic"
 // handlers (Data Cache, up to 1 year, survives deploys). Do not remove.
 export const fetchCache = "force-no-store"
 
+type Action = "confirm" | "cancel"
+const actionOf = (value: string | null): Action | null => (value === "confirm" || value === "cancel" ? value : null)
+// 303: the browser fetches the landing page with GET after the button's POST.
+const go = (url: string) => NextResponse.redirect(url, 303)
+const HOME = "https://accountingbody.com/jobs/hire-talent"
+
+// No matching brief is an invalid or used link. A lookup that did not
+// work is a temporary problem: the same link can be tried again.
+function findBrief(token: string) {
+  return getServerSupabase("publicWrite")
+    .from("employer_briefs")
+    .select("*")
+    .eq("confirmation_token", token)
+    .eq("status", "pending_confirmation")
+    .single()
+}
+
+// LK1: opening the link changes nothing. It shows the brief's name and ONE button: a mail service that opens
+// links by machine can no longer confirm a brief, or cancel and delete it.
 export async function GET(req: NextRequest) {
+  try {
+    const token = req.nextUrl.searchParams.get("token")
+    const action = actionOf(req.nextUrl.searchParams.get("action"))
+    if (!token || !action) return go(HOME + "?brief=invalid")
+    const lookup = checkRead(await findBrief(token), "confirm brief lookup", { noRowsIsEmpty: true })
+    if (!lookup.ok) return go(HOME + "?brief=error")
+    if (!lookup.data || (action === "confirm" && !briefLinkFresh(lookup.data.created_at))) return go(HOME + "?brief=invalid")
+    const isET = lookup.data.platform === "et"
+    return pressPage(
+      { name: isET ? "EthioTax" : "Accounting Body", color: isET ? "#1A4731" : "#0C1A3D" },
+      { ...PRESS_WORDS.brief[action], about: [lookup.data.role_title, lookup.data.company_name].filter(Boolean).join(", "), fields: { token, action } },
+    )
+  } catch (err) {
+    console.error("confirm-brief page error:", errorCode(err))
+    reportServerError("hiring brief page failed", err, { area: "public" })
+    return go(HOME + "?brief=error")
+  }
+}
+
+// The button of that page.
+export async function POST(req: NextRequest) {
   try {
     const supabase = getServerSupabase("publicWrite")
     const resend = new Resend(process.env.RESEND_API_KEY)
 
-    const token = req.nextUrl.searchParams.get("token")
-    const action = req.nextUrl.searchParams.get("action")
+    const pressed = await pressedFields(req, ["token", "action"])
+    const token = pressed.token
+    const action = actionOf(pressed.action)
+    if (!token || !action) return go(HOME + "?brief=invalid")
 
-    if (!token || !action) {
-      return NextResponse.redirect("https://accountingbody.com/jobs/hire-talent?brief=invalid")
-    }
-
-    // No matching brief is an invalid or used link. A lookup that did not
-    // work is a temporary problem: the same link can be tried again.
-    const lookup = checkRead(
-      await supabase
-        .from("employer_briefs")
-        .select("*")
-        .eq("confirmation_token", token)
-        .eq("status", "pending_confirmation")
-        .single(),
-      "confirm brief lookup",
-      { noRowsIsEmpty: true },
-    )
-
-    if (!lookup.ok) {
-      return NextResponse.redirect("https://accountingbody.com/jobs/hire-talent?brief=error")
-    }
-
+    const lookup = checkRead(await findBrief(token), "confirm brief lookup", { noRowsIsEmpty: true })
+    if (!lookup.ok) return go(HOME + "?brief=error")
     const data = lookup.data
-    if (!data) {
-      return NextResponse.redirect("https://accountingbody.com/jobs/hire-talent?brief=invalid")
-    }
+    if (!data || (action === "confirm" && !briefLinkFresh(data.created_at))) return go(HOME + "?brief=invalid")
 
     const isET = data.platform === "et"
     const platformName = isET ? "EthioTax" : "Accounting Body"
@@ -60,19 +82,19 @@ export async function GET(req: NextRequest) {
     const footer = "<div style=\"background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;\"><p style=\"color:#64748b;font-size:12px;margin:0;\">" + platformName + " - Expert accounting and finance recruitment. <a href=\"" + baseUrl + "\" style=\"color:#64748b;\">" + baseDomain + "</a></p></div>"
 
     if (action === "cancel") {
-      const { error: cancelError } = await supabase.from("employer_briefs").delete().eq("id", data.id)
+      const { error: cancelError } = await supabase.from("employer_briefs").delete().eq("id", data.id).eq("status", "pending_confirmation")
       if (cancelError) {
         console.error("confirm brief: cancel failed", cancelError.code || "no-code")
-        return NextResponse.redirect(baseUrl + "/jobs/hire-talent?brief=error")
+        return go(baseUrl + "/jobs/hire-talent?brief=error")
       }
-      return NextResponse.redirect(baseUrl + "/jobs/hire-talent?brief=cancelled")
+      return go(baseUrl + "/jobs/hire-talent?brief=cancelled")
     }
 
     if (action === "confirm") {
       const referenceNumber = generateReferenceNumber(data.platform, "E")
       const profileToken = generateProfileToken()
 
-      const { error: confirmError } = await supabase
+      const { data: changed, error: confirmError } = await supabase
         .from("employer_briefs")
         .update({
           status: "pending",
@@ -82,13 +104,17 @@ export async function GET(req: NextRequest) {
           reviewed_at: new Date().toISOString()
         })
         .eq("id", data.id)
+        .eq("status", "pending_confirmation")
+        .select("id")
 
       // Not saved: the brief is still unconfirmed and the link still works,
       // so no "confirmed" email goes out and the visitor is asked to retry.
       if (confirmError) {
         console.error("confirm brief: confirm failed", confirmError.code || "no-code")
-        return NextResponse.redirect(baseUrl + "/jobs/hire-talent?brief=error")
+        return go(baseUrl + "/jobs/hire-talent?brief=error")
       }
+      // Another press of the button confirmed it a moment ago: that one sends the two emails.
+      if (!Array.isArray(changed) || changed.length !== 1) return go(baseUrl + "/jobs/hire-talent?brief=confirmed")
 
       // The brief is confirmed, so the two emails below only acknowledge it;
       // a failed send is logged and the visitor still sees success.
@@ -111,14 +137,14 @@ export async function GET(req: NextRequest) {
       })
       checkEmailSend(teamResult, "hiring brief confirmed team notification")
 
-      return NextResponse.redirect(baseUrl + "/jobs/hire-talent?brief=confirmed")
+      return go(baseUrl + "/jobs/hire-talent?brief=confirmed")
     }
 
-    return NextResponse.redirect(baseUrl + "/jobs/hire-talent?brief=invalid")
+    return go(baseUrl + "/jobs/hire-talent?brief=invalid")
 
   } catch (err) {
     console.error("confirm-brief error:", errorCode(err))
     reportServerError("hiring brief confirm failed", err, { area: "public" })
-    return NextResponse.redirect("https://accountingbody.com/jobs/hire-talent?brief=invalid")
+    return go(HOME + "?brief=error")
   }
 }

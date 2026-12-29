@@ -25,11 +25,15 @@ vi.mock('resend', () => ({
 }))
 vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
 
-import { GET as confirmSubscription } from '@/app/api/confirm-subscription/route'
+import { GET as confirmSubscriptionPage, POST as confirmSubscriptionPost } from '@/app/api/confirm-subscription/route'
 import { POST as contact } from '@/app/api/contact/route'
 import { POST as subscribe } from '@/app/api/subscribe/route'
 import { fakeTables, type FakeTables, type Row } from './test-helpers/fake-rest-tables'
 import { CONFIRMATION_TOKEN_LIFE_MS, createConfirmationToken } from './newsletter-tokens'
+import { pressed } from './press-link.fixture'
+
+// LK1: the link of the e-mail opens a page; what is tested here is its button.
+const confirmSubscription = pressed(confirmSubscriptionPost)
 
 const DB_URL = 'https://example.supabase.co'
 const SITE = 'https://accountingbody.com'
@@ -253,6 +257,22 @@ describe('confirmation link', () => {
     expect(logs).toEqual([])
   })
 
+  it('LK1: opening the link subscribes nobody: it shows one button', async () => {
+    const token = pending()
+    const page = await confirmSubscriptionPage(new NextRequest(SITE + '/api/confirm-subscription?token=' + token))
+    expect(page.status).toBe(200)
+    const html = await page.text()
+    expect(html).toContain('>Confirm my subscription</button>')
+    expect(html).toContain('<input type="hidden" name="token" value="' + token + '">')
+    expect(html).not.toContain('ada@example.com')
+    expect(subscribers()[0]).toMatchObject({ status: 'pending', subscribed_at: null })
+    expect(subscriberWrites()).toEqual([])
+    expect(mail.sent).toEqual([])
+    const bare = await confirmSubscriptionPost(new NextRequest(SITE + '/api/confirm-subscription?token=' + token, { method: 'POST' }))
+    expect(bare.headers.get('location')).toBe(SITE + '/?confirmed=invalid')
+    expect(subscriberWrites()).toEqual([])
+  })
+
   it('records footer only when no source was recorded', async () => {
     const token = pending({ source: null })
     await confirm(token)
@@ -367,6 +387,6 @@ describe('confirmation link', () => {
     expect(source).not.toContain('jwtVerify')
     expect(source).not.toContain('JWT_SECRET')
     expect(source).not.toMatch(/\.eq\(["']email["']/)
-    expect(source).toContain('if (!token || !isConfirmationTokenShape(token)) return invalid()')
+    expect(source).toContain('if (!token || !isConfirmationTokenShape(token)) return { to: invalid() }')
   })
 })

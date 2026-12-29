@@ -58,7 +58,7 @@ describe('PRIV-1 wording', () => {
   it.each(SITES)('%s: confirmation e-mail sentence', (platform, _name, domain) => {
     const html = confirmationEmailHtml(newsletterBrand(platform), 'https://' + domain + '/api/confirm-subscription?token=x')
     expect(text(html)).toContain(
-      `One last step - click below to confirm your subscription. No spam. You can unsubscribe at any time at ${domain}/unsubscribe.`,
+      `One last step - click below, then press the button on the page that opens to confirm your subscription. No spam. You can unsubscribe at any time at ${domain}/unsubscribe.`,
     )
     expect(html).not.toContain('Unsubscribe any time.')
   })

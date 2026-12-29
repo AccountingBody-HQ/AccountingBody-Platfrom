@@ -38,12 +38,16 @@ vi.mock('resend', () => ({
 }))
 vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
 
-import { GET as confirmSubscription } from '@/app/api/confirm-subscription/route'
+import { POST as confirmSubscriptionPost } from '@/app/api/confirm-subscription/route'
 import { POST as contact } from '@/app/api/contact/route'
 import { POST as firmsApplication } from '@/app/api/firms-application/route'
 import { POST as helpRequest } from '@/app/api/help-request/route'
 import { POST as jobSeekerApply } from '@/app/api/recruitment/job-seeker-apply/route'
 import { POST as subscribe } from '@/app/api/subscribe/route'
+import { pressed } from './press-link.fixture'
+
+// LK1: the link of the e-mail opens a page; what is tested here is its button.
+const confirmSubscription = pressed(confirmSubscriptionPost)
 
 const DB_URL = 'https://example.supabase.co'
 const SITE = 'https://accountingbody.com'
@@ -539,7 +543,7 @@ describe('subscription confirmation link', () => {
     db.tables.email_subscribers = [pendingRow()]
     mail.fail = () => true
     const result = await read(await link())
-    expect(result).toEqual({ status: 307, location: SITE + '/?confirmed=true', body: '' })
+    expect(result).toEqual({ status: 303, location: SITE + '/?confirmed=true', body: '' })
     expect(db.tables.email_subscribers[0].status).toBe('subscribed')
     expect(logs).toEqual(['email: send failed (subscription team notification) application_error'])
   })

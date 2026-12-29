@@ -3,6 +3,8 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { createJob, type ApplyMethod, type Job, type JobInsert } from '@/lib/jobs'
 import { reportServerError } from '@/lib/report-error'
 import { errorCode } from '@/lib/recycle-bin'
+import { verifyHumanCheck } from '@/lib/turnstile-verify'
+import { HUMAN_CHECK_FAILED_TEXT } from '@/lib/message-rules'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -104,6 +106,11 @@ export async function POST(req: NextRequest) {
     if (!isRecord(body)) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
+
+    // LK1: the paid posting is not offered on any page today (D306), but its address answers: like the free one, it
+    // saves nothing and asks for no payment page before the person check has passed.
+    const humanCheck = await verifyHumanCheck(body['cf-turnstile-response'], req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for') ?? '', req.headers.get('x-et-platform') === 'ethiotax', 'job listing')
+    if (!humanCheck.ok) return NextResponse.json({ error: HUMAN_CHECK_FAILED_TEXT }, { status: 400 })
 
     for (const field of REQUIRED_FIELDS) {
       const value = body[field]

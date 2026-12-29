@@ -32,19 +32,25 @@ vi.mock('resend', () => ({
 }))
 vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
 
-import { GET as confirmSubscription } from '@/app/api/confirm-subscription/route'
+import { POST as confirmSubscriptionPost } from '@/app/api/confirm-subscription/route'
 import { POST as contact } from '@/app/api/contact/route'
 import { POST as firmsApplication } from '@/app/api/firms-application/route'
 import { POST as confirmApplication } from '@/app/api/network-application/confirm/route'
 import { pressConfirm } from '@/lib/test-helpers/confirm-press'
 import { POST as helpRequest } from '@/app/api/help-request/route'
-import { GET as confirmBrief } from '@/app/api/recruitment/confirm-brief/route'
+import { POST as confirmBriefPost } from '@/app/api/recruitment/confirm-brief/route'
 import { POST as employerBrief } from '@/app/api/recruitment/employer-brief/route'
 import { POST as jobSeekerApply } from '@/app/api/recruitment/job-seeker-apply/route'
 import { POST as updateCandidate } from '@/app/api/recruitment/update-candidate/route'
 import { POST as updateEmployer } from '@/app/api/recruitment/update-employer/route'
-import { GET as verifyEmail } from '@/app/api/recruitment/verify-email/route'
+import { POST as verifyEmailPost } from '@/app/api/recruitment/verify-email/route'
 import { POST as subscribe } from '@/app/api/subscribe/route'
+import { pressed } from './press-link.fixture'
+
+// LK1: the link of the e-mail opens a page; what is tested here is its button.
+const confirmSubscription = pressed(confirmSubscriptionPost)
+const confirmBrief = pressed(confirmBriefPost)
+const verifyEmail = pressed(verifyEmailPost)
 
 const DB_URL = 'https://example.supabase.co'
 const SITE = 'https://accountingbody.com'

@@ -174,3 +174,19 @@ describe('refund e-mail', () => {
     })
   }
 })
+
+describe('LK1: what an employer wrote is text in the e-mail, never code', () => {
+  it('in the withdrawal and in the refund', async () => {
+    state.job = { ...withPlatform('accountingbody'), title: 'Head <b>of</b> Tax', company_name: 'A & B <i>Ltd</i>', employer_name: '<u>Sam</u> Example' }
+    await withdraw()
+    await refund()
+    const html = state.emails.map((m) => String((m as { html: string }).html))
+    expect(html).toHaveLength(2)
+    for (const h of html) {
+      expect(h).toContain('Head &lt;b&gt;of&lt;/b&gt; Tax')
+      expect(h).toContain('A &amp; B &lt;i&gt;Ltd&lt;/i&gt;')
+      expect(h).not.toMatch(/<b>|<i>|<u>/)
+    }
+    expect(html[1]).toContain('Dear &lt;u&gt;Sam&lt;/u&gt;,')
+  })
+})
