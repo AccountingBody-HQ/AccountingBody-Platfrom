@@ -82,9 +82,11 @@ export const PLANNER_WORDING = {
   // ── The screen ─────────────────────────────────────────────────────────────
   menuLabel: 'Course Planner',
   pageTitle: 'Course Planner',
-  pageIntro: 'Plan a course in six stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, have its lessons written from it, have its assessments made, then have everything checked and sign it off. Nothing here is shown to visitors.',
+  pageIntro: 'Plan a course in seven stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, have its lessons written from it, have its assessments made, then have everything checked, sign it off, and publish it. Visitors see nothing of a course before you publish it.',
+  liveNote: 'This course is published, so nothing of it can be changed here. To change it, take the course back first (stage 7, at the end of this page).',
   backToCourses: 'All courses',
   loadingCourse: 'Loading the course…',
+  courseNotRead: 'This course could not be read just now. Nothing of it is lost. Reload the page in a minute.',
 
   stage1Title: '1. What the course is for',
   titleLabel: 'Course title',

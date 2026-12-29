@@ -432,8 +432,8 @@ export default function ImportQuestionsPage() {
             <div className="rounded-2xl p-4 flex gap-3" style={C.danger}>
               <AlertTriangle size={16} className="shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-bold mb-0.5">Could not parse JSON</p>
-                <p className="text-sm">{parseError}</p>
+                <p className="text-inherit text-sm font-bold mb-0.5">Could not parse JSON</p>
+                <p className="text-inherit text-sm">{parseError}</p>
               </div>
             </div>
           )}
@@ -651,7 +651,7 @@ export default function ImportQuestionsPage() {
           {publishError && (
             <div className="rounded-2xl p-4 flex gap-3" style={C.danger}>
               <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-              <p className="text-sm">{publishError}</p>
+              <p className="text-inherit text-sm">{publishError}</p>
             </div>
           )}
 

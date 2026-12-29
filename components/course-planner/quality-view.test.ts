@@ -247,7 +247,7 @@ describe('the screen itself', () => {
 
   // NZZZZZZZQ (C), (F), (G)
   it('nothing the check left open is hidden behind a good line', () => {
-    expect(STAGE).toContain('{reading.look.length === 0 && reading.missed.length === 0 && reading.aside.length === 0 && <p className="mb-3">{W.nothingToLook}</p>}')
+    expect(STAGE).toContain('{reading.look.length === 0 && reading.missed.length === 0 && reading.aside.length === 0 && <p className="text-inherit mb-3">{W.nothingToLook}</p>}')
     expect(STAGE).toContain('{W.asideTitle(reading.aside.length)}')
     expect(STAGE).toContain('{a.score === 5 && a.findings.length > 0 && ')
     expect(STAGE).toContain('{a.more > 0 && ')

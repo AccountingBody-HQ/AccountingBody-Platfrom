@@ -29,7 +29,7 @@ import {
 } from './explain-view'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
-import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
+import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP, NOTE } from './styles'
 import { cardLines, copyText, failure, afterFailedCheck, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 import type { Subject } from '@/lib/subjects-rules'
 
@@ -380,7 +380,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
           {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
           {copyState === 'failed' && prompt && (
             <>
-              <p id="cs-x-copy-failed" className="text-xs mt-2" style={C.warning}>{WORDING.copyFailed}</p>
+              <p id="cs-x-copy-failed" className={`${NOTE} mt-2`} style={C.warning}>{WORDING.copyFailed}</p>
               <textarea readOnly aria-labelledby="cs-x-copy-failed" className={`${FIELD} font-mono mt-2`} rows={6} style={C.input} value={prompt.text} />
             </>
           )}
@@ -405,7 +405,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
       {set && question && result && lines && (
         <div className={CARD} style={C.card}>
           <div className="flex items-center gap-2 mb-2">
-            {result.ready ? <CheckCircle2 size={16} style={C.success} /> : <AlertTriangle size={16} style={C.warning} />}
+            {result.ready ? <CheckCircle2 size={16} style={C.successText} /> : <AlertTriangle size={16} style={C.warningText} />}
             <h2 className={HEADING}>{lines.score}</h2>
           </div>
           <p className="rounded-xl p-3 mb-4 text-xs" style={result.card.ok ? C.success : C.warning}>{lines.verdict}</p>

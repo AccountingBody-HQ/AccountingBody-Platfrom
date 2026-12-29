@@ -49,7 +49,7 @@ import StudioTools, { Mark } from './StudioTools'
 import { markOf, tabMarks, toolLabel, type StudioTab } from './tools'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
-import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP } from './styles'
+import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP, NOTE } from './styles'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'review' | 'publishing'
 
@@ -651,8 +651,8 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                   onClick={e => orAskMake(() => { finder.clear(); setNoteInput(''); clear(); setNote(null); setNoteError(null) }, e.currentTarget)}>{WORDING.planSearchClear}</button>
               )}
             </div>
-            {noteError && <p className="text-xs" style={C.danger}>{noteError}</p>}
-            {finder.message && <p className="text-xs" style={C.danger}>{finder.message}</p>}
+            {noteError && <p className={NOTE} style={C.danger}>{noteError}</p>}
+            {finder.message && <p className={NOTE} style={C.danger}>{finder.message}</p>}
             {finder.matches && (
               <MatchList matches={finder.matches} more={finder.more} disabled={busy !== null}
                 onPick={(m, from) => orAskMake(() => { finder.clear(); setNoteInput(m.contentId); void find(m.contentId) }, from)} />
@@ -700,7 +700,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                   {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
                   {copyState === 'failed' && prompt && (
                     <>
-                      <p id="cs-copy-failed" className="text-xs mt-2" style={C.warning}>{WORDING.copyFailed}</p>
+                      <p id="cs-copy-failed" className={`${NOTE} mt-2`} style={C.warning}>{WORDING.copyFailed}</p>
                       <textarea readOnly aria-labelledby="cs-copy-failed" className={`${FIELD} font-mono mt-2`} rows={6} style={C.input} value={prompt.text} />
                     </>
                   )}
@@ -731,7 +731,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
           {result && lines && (
             <div className={CARD} style={C.card}>
               <div className="flex items-center gap-2 mb-2">
-                {result.card.ok ? <CheckCircle2 size={16} style={C.success} /> : <AlertTriangle size={16} style={C.warning} />}
+                {result.card.ok ? <CheckCircle2 size={16} style={C.successText} /> : <AlertTriangle size={16} style={C.warningText} />}
                 <h2 className={HEADING}>{lines.score}</h2>
               </div>
               <p className="text-xs mb-4" style={result.card.ok ? C.success : C.warning}>{lines.verdict}</p>
@@ -754,7 +754,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                         <ul className="flex flex-col gap-1 mb-2">
                           {q.options.map((o, j) => (
                             <li key={j} className="text-xs text-white">
-                              {o}{j === q.correctIndex && <span className="ml-2 font-bold" style={C.success}>{WORDING.correctAnswer}</span>}
+                              {o}{j === q.correctIndex && <span className="ml-2 font-bold" style={C.successText}>{WORDING.correctAnswer}</span>}
                             </li>
                           ))}
                         </ul>
@@ -780,7 +780,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                   {reviewCopy === 'copied' && <p className="text-xs mb-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
                   {reviewCopy === 'failed' && reviewText && (
                     <>
-                      <p id="cs-review-copy-failed" className="text-xs mb-2" style={C.warning}>{WORDING.copyFailed}</p>
+                      <p id="cs-review-copy-failed" className={`${NOTE} mb-2`} style={C.warning}>{WORDING.copyFailed}</p>
                       <textarea readOnly aria-labelledby="cs-review-copy-failed" className={`${FIELD} font-mono mb-2`} rows={6} style={C.input} value={reviewText} />
                     </>
                   )}
@@ -790,21 +790,21 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                   <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => void onReviewPasted()}>
                     {WORDING.checkAnswer}
                   </button>
-                  {reviewError && <p className="text-xs mt-2" style={C.danger}>{reviewError}</p>}
+                  {reviewError && <p className={`${NOTE} mt-2`} style={C.danger}>{reviewError}</p>}
                   {opinion !== null && busy === null && <p className="rounded-xl p-3 mt-2 text-xs" style={C.warning}>{WORDING.opinionKept}</p>}
                   {reviewNotes && (
                     <div className="mt-3">
                       {reviewNotes.length === 0 ? (
-                        <p className="text-xs" style={C.success}>{WORDING.checkerNothing}</p>
+                        <p className="text-xs" style={C.successText}>{WORDING.checkerNothing}</p>
                       ) : (
                         <>
                           <h4 className={`${HEADING} mb-2`}>{WORDING.checkerNotes(reviewNotes.length)}</h4>
                           <ul className="flex flex-col gap-2">
                             {reviewNotes.map((n, i) => (
                               <li key={i} className="text-xs text-white">
-                                <p><span style={C.muted}>{WORDING.noteWhere}</span> {n.where}</p>
-                                <p><span style={C.muted}>{WORDING.noteProblem}</span> {n.problem}</p>
-                                <p><span style={C.muted}>{WORDING.noteSuggestion}</span> {n.suggestion}</p>
+                                <p className="text-inherit"><span style={C.muted}>{WORDING.noteWhere}</span> {n.where}</p>
+                                <p className="text-inherit"><span style={C.muted}>{WORDING.noteProblem}</span> {n.problem}</p>
+                                <p className="text-inherit"><span style={C.muted}>{WORDING.noteSuggestion}</span> {n.suggestion}</p>
                               </li>
                             ))}
                           </ul>
@@ -829,7 +829,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
           {message && !makeOpen && <p className="rounded-xl p-3 text-xs" style={C.danger}>{message}</p>}
           {published && (
             <div className="rounded-xl p-4 text-xs" style={C.success}>
-              {published.map((line, i) => <p key={i}>{line}</p>)}
+              {published.map((line, i) => <p className="text-inherit" key={i}>{line}</p>)}
             </div>
           )}
         </>

@@ -156,5 +156,5 @@ export const QUALITY_WORDING = {
   opensTab: 'opens in a new tab',
   unpublish: 'Take the course back',
   unpublishAsk: 'Take this course back? Its pages leave the public site, and a visitor who follows a link to them finds nothing there. The sign-off stays.',
-  unpublished: 'The course was taken back. It is no longer on the public site, and it can be changed again.',
+  unpublished: 'The course was taken back. Its pages leave the public site within a minute, and it can be changed again.',
 } as const

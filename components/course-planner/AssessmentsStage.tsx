@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Sparkles } from 'lucide-react'
 import type { AskAct } from '@/components/content-studio/useAsk'
 import { holdsWork } from '@/components/content-studio/leave'
-import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
+import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
 import { ASSESSMENTS_WORDING as W } from '@/lib/course-assessments/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
@@ -20,8 +20,8 @@ type Busy = null | 'loading' | 'making' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
 const PLACE = 'assessments'
 
-export default function AssessmentsStage({ apiBase, courseId, approved, locked, tick, onHeld, onChanged, askAct, forget, questionAt }: {
-  apiBase: string; courseId: string; approved: boolean; locked: boolean
+export default function AssessmentsStage({ live, apiBase, courseId, approved, locked, tick, onHeld, onChanged, askAct, forget, questionAt }: {
+  live: boolean; apiBase: string; courseId: string; approved: boolean; locked: boolean
   /** Changes whenever stage 4 wrote, took away or cleared a lesson: the items' states are read again. */
   tick: number
   onHeld: (held: boolean) => void; onChanged: () => void
@@ -235,13 +235,13 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
       {approved && view && (
         <>
           {!view.spent && view.estimates.one !== '' && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.most, Math.max(0, view.limit - view.used))}</p>}
-          {view.spent && <p className="text-xs mb-3" style={C.warning}>{view.made < view.items.length ? W.designSpent(view.limit) : W.spentAll(view.limit)}</p>}
+          {view.spent && <p className={`${NOTE} mb-3`} style={C.warning}>{view.made < view.items.length ? W.designSpent(view.limit) : W.spentAll(view.limit)}</p>}
           {view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}
-          {view.unread > 0 && <p className="text-xs mb-3" style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
-          {view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
-          {view.earlier > 0 && <p className="text-xs mb-3" style={C.warning}>{W.otherVersions(view.earlier)}</p>}
+          {view.unread > 0 && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
+          {view.costMissing && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.costMissing}</p>}
+          {view.earlier > 0 && <p className={`${NOTE} mb-3`} style={C.warning}>{W.otherVersions(view.earlier)}</p>}
           {view.date !== '' && (making || next) && <p className="text-xs mb-3" style={C.muted}>{W.taxDate(view.date)}</p>}
-          {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
+          {view.stale && <p className={`${NOTE} mb-3`} style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
           {view.made === view.items.length && !making && <p className="text-xs mb-3" style={C.muted}>{W.allMade}</p>}
           {unread && (busy === null || busy === 'loading') && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
           <div aria-live="polite" id="ca-status" tabIndex={-1}>
@@ -253,8 +253,8 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
             )}
             {busy === 'making' && progress !== null && <p className="text-xs mb-3 text-white">{W.working(progress)}</p>}
           </div>
-          {making && busy !== 'making' && <p className="text-xs mb-3" style={C.warning}>{W.itemWaiting(makingTitle)}</p>}
-          {making && making.waits && making.why !== '' && message?.text !== making.why && busy !== 'making' && <p className="text-xs mb-3" style={C.warning}>{making.why}</p>}
+          {making && busy !== 'making' && <p className={`${NOTE} mb-3`} style={C.warning}>{W.itemWaiting(makingTitle)}</p>}
+          {making && making.waits && making.why !== '' && message?.text !== making.why && busy !== 'making' && <p className={`${NOTE} mb-3`} style={C.warning}>{making.why}</p>}
 
           {making && (
             <div className="flex items-center gap-2 flex-wrap">
@@ -286,7 +286,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
                     <textarea id="ca-answer" className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.answer} onChange={e => setOutside({ ...outside, answer: e.target.value })} />
                   </div>
                   <div>
-                    {dead && <p className="text-xs mb-3" style={C.warning}>{PW.pasteDead}</p>}
+                    {dead && <p className={`${NOTE} mb-3`} style={C.warning}>{PW.pasteDead}</p>}
                     {dead
                       ? <button type="button" className={BUTTON} style={C.idle} onClick={() => setOutside(null)}>{PW.pasteClose}</button>
                       : <button type="button" className={BUTTON} style={C.active} disabled={off || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.pasteButton}</button>}
@@ -299,15 +299,15 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
           <div aria-live="polite">
             {shown.length > 0 && (
               <div className="rounded-xl p-3 mt-3" style={busy === 'making' ? C.warning : C.danger}>
-                <p className="text-xs font-bold mb-1">{busy === 'making' ? W.retryNote : W.problemsTitle}</p>
+                <p className="text-inherit text-xs font-bold mb-1">{busy === 'making' ? W.retryNote : W.problemsTitle}</p>
                 <ul className="list-disc pl-5">{shown.map((p, i) => <li key={i} className="text-xs break-words">{p}</li>)}</ul>
               </div>
             )}
           </div>
           {warnings.length > 0 && (
             <div className="rounded-xl p-3 mt-3" style={C.warning}>
-              <p className="text-xs font-bold mb-1">{W.warningsTitle}</p>
-              <p className="text-xs mb-1">{W.warningsHelp}</p>
+              <p className="text-inherit text-xs font-bold mb-1">{W.warningsTitle}</p>
+              <p className="text-inherit text-xs mb-1">{W.warningsHelp}</p>
               <ul className="list-disc pl-5">{warnings.map((n, i) => <li key={i} className="text-xs break-words">{n}</li>)}</ul>
             </div>
           )}
@@ -319,10 +319,10 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
                 <span className="text-xs font-mono" style={C.gold}>{item.key}</span>
                 <span className="text-xs" style={C.muted}>{W.kind[item.kind] ?? item.kind}</span>
                 <span className="text-xs text-white break-words w-full sm:w-auto sm:flex-1 sm:min-w-[20rem]">{item.title}</span>
-                <span className="text-xs" style={item.state === 'made' || item.state === 'published' ? C.success : C.muted}>{rowWords(item)}</span>
-                {item.old && <span className="text-xs w-full" style={C.warning}>{W.stateOld(item.state === 'made' && item.blocked === '')}</span>}
-                {!making && offWhy(view, item) !== '' && <span className="text-xs w-full" style={C.warning}>{offWhy(view, item)}</span>}
-                {item.state === 'ready' && !making && (
+                <span className="text-xs" style={item.state === 'made' || item.state === 'published' ? C.successText : C.muted}>{rowWords(item)}</span>
+                {item.old && <span className="text-xs w-full" style={C.warningText}>{W.stateOld(item.state === 'made' && item.blocked === '')}</span>}
+                {!making && offWhy(view, item) !== '' && <span className="text-xs w-full" style={C.warningText}>{offWhy(view, item)}</span>}
+                {item.state === 'ready' && !making && !live && (
                   <>
                     <button type="button" className={BUTTON} style={C.active} disabled={off || view.spent || item.blocked !== ''} onClick={() => void make(item)}><Sparkles size={14} />{W.makeItem(item.title)}</button>
                     <button type="button" className={BUTTON} style={C.idle} disabled={off || item.blocked !== ''} aria-label={W.showPromptOf(item.title)} onClick={() => void onShowPrompt(item)}>{W.showPrompt}</button>
@@ -331,7 +331,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
                 {(item.state === 'made' || item.state === 'published') && (
                   <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.readItem(item.title)} onClick={e => void onRead(item.key, e.currentTarget)}>{W.read}</button>
                 )}
-                {item.state === 'made' && !making && (
+                {item.state === 'made' && !making && !live && (
                   <>
                     <button type="button" className={BUTTON} style={C.idle} disabled={off || view.spent || item.blocked !== ''} onClick={e => askAct(() => void make(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title), go: W.makeAgain(item.title), stay: W.keepIt, after: 'ca-status' }, PLACE)}>{W.makeAgain(item.title)}</button>
                     <button type="button" className={BUTTON} style={C.idle} disabled={off || item.blocked !== ''} aria-label={W.showPromptOf(item.title)} onClick={e => askAct(() => void onShowPrompt(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title), go: W.showPrompt, stay: W.keepIt, after: 'ca-status' }, PLACE)}>{W.showPrompt}</button>
@@ -351,25 +351,25 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
               <div className="bg-white rounded-xl p-6 mb-2 text-sm text-slate-800">
                 {reading.exhibit && (
                   <div className="mb-4">
-                    <p className="font-bold mb-1">{W.exhibit}: {reading.exhibit.title}</p>
-                    {reading.exhibit.paragraphs.map((p, i) => <p key={i} className="mb-2 whitespace-pre-line">{p}</p>)}
+                    <p className="text-inherit font-bold mb-1">{W.exhibit}: {reading.exhibit.title}</p>
+                    {reading.exhibit.paragraphs.map((p, i) => <p key={i} className="text-inherit mb-2 whitespace-pre-line">{p}</p>)}
                   </div>
                 )}
                 <ol className="flex flex-col gap-4">
                   {reading.questions.map((q, n) => (
                     <li key={n}>
-                      <p className="font-bold mb-1">{W.question(n + 1)} <span className="font-normal text-slate-500">({W.marks(q.points)}; {W.tests(q.lesson, q.outcome)})</span></p>
-                      <p className="mb-2 whitespace-pre-line">{q.text}</p>
+                      <p className="text-inherit font-bold mb-1">{W.question(n + 1)} <span className="font-normal text-slate-500">({W.marks(q.points)}; {W.tests(q.lesson, q.outcome)})</span></p>
+                      <p className="text-inherit mb-2 whitespace-pre-line">{q.text}</p>
                       {q.options.length > 0 && (
                         <ul className="mb-2">
                           {q.options.map((o, i) => <li key={i} className={i === q.correct ? 'font-bold' : ''}>{optionLetter(i)}. {o}{i === q.correct ? ` (${W.correct})` : ''}</li>)}
                         </ul>
                       )}
-                      {q.explanation !== '' && <p className="mb-2 whitespace-pre-line"><span className="font-bold">{W.explanation}: </span>{q.explanation}</p>}
-                      {q.modelAnswer !== '' && <p className="mb-2 whitespace-pre-line"><span className="font-bold">{W.modelAnswer}: </span>{q.modelAnswer}</p>}
+                      {q.explanation !== '' && <p className="text-inherit mb-2 whitespace-pre-line"><span className="font-bold">{W.explanation}: </span>{q.explanation}</p>}
+                      {q.modelAnswer !== '' && <p className="text-inherit mb-2 whitespace-pre-line"><span className="font-bold">{W.modelAnswer}: </span>{q.modelAnswer}</p>}
                       {q.markingPoints.length > 0 && (
                         <>
-                          <p className="font-bold mb-1">{W.markingPoints}</p>
+                          <p className="text-inherit font-bold mb-1">{W.markingPoints}</p>
                           <ul className="list-disc pl-5">{q.markingPoints.map((m, i) => <li key={i}>{m}</li>)}</ul>
                         </>
                       )}
@@ -380,7 +380,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
             </div>
           )}
 
-          {view.drafts > 0 && !making && (
+          {view.drafts > 0 && !making && !live && (
             <div className="mt-6">
               <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(assessmentBodies.clear(courseId, view.drafts), body => W.cleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.drafts)), e.currentTarget, { text: W.clearAsk(view.drafts), go: W.clearAll, stay: W.keepThem, danger: true, after: 'ca-status' }, PLACE)}>{W.clearAll}</button>
             </div>
@@ -389,7 +389,7 @@ export default function AssessmentsStage({ apiBase, courseId, approved, locked, 
       )}
       {approved && !view && busy === null && (
         <>
-          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread === PW.notReadAgain ? PW.notReadFirst : unread}</p>}
+          {unread && <p className={`${NOTE} mb-3`} style={C.danger} role="status">{unread === PW.notReadAgain || unread === PW.somethingWrong ? PW.notReadFirst : unread}</p>}
           {again}
         </>
       )}

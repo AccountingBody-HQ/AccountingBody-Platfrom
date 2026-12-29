@@ -43,6 +43,8 @@ export interface CourseDetail {
   unusable: boolean
   /** True while the course holds written lessons: its plan and its approved design stand still (migration 0063). */
   frozen: boolean
+  /** Published: it stands still whole, and its buttons are off until it is taken back. */
+  live: boolean
   estimates: { design: string; designMost: string; research: string }
 }
 
@@ -161,6 +163,7 @@ export function detailOf(body: unknown): CourseDetail | null {
     stale: body.stale === true,
     unusable: body.unusable === true,
     frozen: body.frozen === true,
+    live: body.live === true,
     estimates: { design: text(estimates.design), designMost: text(estimates.designMost), research: text(estimates.research) },
   }
 }

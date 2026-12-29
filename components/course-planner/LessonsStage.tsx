@@ -9,7 +9,7 @@ import { AlertTriangle, BookOpen, CheckCircle2, Sparkles } from 'lucide-react'
 import NotePreview from '@/components/content-studio/NotePreview'
 import type { AskAct } from '@/components/content-studio/useAsk'
 import { holdsWork } from '@/components/content-studio/leave'
-import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
+import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
 import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
@@ -19,7 +19,7 @@ import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf,
 type Busy = null | 'loading' | 'writing' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
 
-export default function LessonsStage({ apiBase, courseId, approved, locked, onHeld, onChanged, askAct, forget, questionAt }: { apiBase: string; courseId: string; approved: boolean; locked: boolean; onHeld: (held: boolean) => void; onChanged: () => void; /** ML1: the page's ONE question asks about this stage's three discarding acts, and is shown here. */ askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode }) {
+export default function LessonsStage({ live, apiBase, courseId, approved, locked, onHeld, onChanged, askAct, forget, questionAt }: { live: boolean; apiBase: string; courseId: string; approved: boolean; locked: boolean; onHeld: (held: boolean) => void; onChanged: () => void; /** ML1: the page's ONE question asks about this stage's three discarding acts, and is shown here. */ askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode }) {
   const [view, setView] = useState<LessonsView | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<Message>(null)
@@ -236,14 +236,14 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
       {approved && view && (
         <>
           {next && !view.spent && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most, view.limit)}</p>}
-          {next && view.spent && <p className="text-xs mb-3" style={C.warning}>{W.courseSpent(view.limit)}</p>}
-          {view.unread > 0 && <p className="text-xs mb-3" style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
+          {next && view.spent && <p className={`${NOTE} mb-3`} style={C.warning}>{W.courseSpent(view.limit)}</p>}
+          {view.unread > 0 && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
           {view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}
-          {view.costMissing && <p className="text-xs mb-3" style={C.warning} role="status">{W.costMissing}</p>}
-          {view.written > 0 && <p className="text-xs mb-3" style={C.warning}>{W.frozenNote}</p>}
-          {view.undated && <p className="text-xs mb-3" style={C.warning}>{W.noDatedSourceNote}</p>}
+          {view.costMissing && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.costMissing}</p>}
+          {view.written > 0 && !live && <p className={`${NOTE} mb-3`} style={C.warning}>{W.frozenNote}</p>}
+          {view.undated && <p className={`${NOTE} mb-3`} style={C.warning}>{W.noDatedSourceNote}</p>}
           {view.date !== '' && (making || next) && <p className="text-xs mb-3" style={C.muted}>{W.taxDate(view.date, making !== null)}</p>}
-          {view.stale && <p className="text-xs mb-3" style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
+          {view.stale && <p className={`${NOTE} mb-3`} style={C.warning}>{W.staleMaking(view.staleCost)}</p>}
           {unread && (busy === null || busy === 'loading') && <div className="rounded-xl p-3 mb-3 text-xs flex items-center gap-3 flex-wrap" style={C.warning} role="status"><span>{unread === PW.notReadAgain ? unread : `${unread} ${PW.notReadAgain}`}</span>{again}</div>}
           <div aria-live="polite" id="cl-status" tabIndex={-1}>
             {message && (
@@ -255,8 +255,8 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
             {busy === 'writing' && progress && <p className="text-xs mb-3 text-white">{W.working(progress.n, progress.total, progress.title)}</p>}
             {making && making.note !== '' && <p className="text-xs mb-3" style={C.muted}>{W.noteUsed(making.note)}</p>}
           </div>
-          {making && busy !== 'writing' && <p className="text-xs mb-3" style={C.warning}>{W.lessonWaiting(makingTitle)}</p>}
-          {making && making.waits && making.why !== '' && message?.text !== making.why && busy !== 'writing' && <p className="text-xs mb-3" style={C.warning}>{making.why}</p>}
+          {making && busy !== 'writing' && <p className={`${NOTE} mb-3`} style={C.warning}>{W.lessonWaiting(makingTitle)}</p>}
+          {making && making.waits && making.why !== '' && message?.text !== making.why && busy !== 'writing' && <p className={`${NOTE} mb-3`} style={C.warning}>{making.why}</p>}
 
           {!making && next && busy !== 'writing' && (
             <div className="mb-4">
@@ -305,7 +305,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
                     <textarea id="cl-answer" className={`${FIELD} font-mono`} style={C.input} rows={8} value={outside.answer} onChange={e => setOutside({ ...outside, answer: e.target.value })} />
                   </div>
                   <div>
-                    {dead && <p className="text-xs mb-3" style={C.warning}>{PW.pasteDead}</p>}
+                    {dead && <p className={`${NOTE} mb-3`} style={C.warning}>{PW.pasteDead}</p>}
                     {dead
                       ? <button type="button" className={BUTTON} style={C.idle} onClick={() => setOutside(null)}>{PW.pasteClose}</button>
                       : <button type="button" className={BUTTON} style={C.active} disabled={off || outside.answer.trim() === ''} onClick={() => void onCheckAnswer()}>{W.checkAnswer}</button>}
@@ -318,15 +318,15 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
           <div aria-live="polite">
             {shown.length > 0 && (
               <div className="rounded-xl p-3 mt-3" style={busy === 'writing' ? C.warning : C.danger}>
-                <p className="text-xs font-bold mb-1">{busy === 'writing' ? W.retryNote : W.problemsTitle}</p>
+                <p className="text-inherit text-xs font-bold mb-1">{busy === 'writing' ? W.retryNote : W.problemsTitle}</p>
                 <ul className="list-disc pl-5">{shown.map((p, i) => <li key={i} className="text-xs break-words">{p}</li>)}</ul>
               </div>
             )}
           </div>
           {warnings.length > 0 && (
             <div className="rounded-xl p-3 mt-3" style={C.warning}>
-              <p className="text-xs font-bold mb-1">{W.warningsTitle}</p>
-              <p className="text-xs mb-1">{W.warningsHelp}</p>
+              <p className="text-inherit text-xs font-bold mb-1">{W.warningsTitle}</p>
+              <p className="text-inherit text-xs mb-1">{W.warningsHelp}</p>
               <ul className="list-disc pl-5">{warnings.map((n, i) => <li key={i} className="text-xs break-words">{n}</li>)}</ul>
             </div>
           )}
@@ -341,7 +341,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
                     <li key={l.key} aria-current={reading?.key === l.key ? 'true' : undefined} className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.key === l.key ? C.active : C.row}>
                       <span className="text-xs font-mono" style={C.gold}>{l.key}</span>
                       <span className="text-xs text-white break-words w-full min-w-0 sm:w-auto sm:flex-1">{l.title}</span>
-                      <span className="text-xs" style={l.state === 'written' ? C.success : C.muted}>{l.state === 'written' ? W.stateWritten(l.words, l.score) : l.state === 'next' ? W.stateNext : W.stateLater}</span>
+                      <span className="text-xs" style={l.state === 'written' ? C.successText : C.muted}>{l.state === 'written' ? W.stateWritten(l.words, l.score) : l.state === 'next' ? W.stateNext : W.stateLater}</span>
                       {l.state === 'written' && <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.readLessonNamed(l.title)} onClick={e => void onRead(l.key, e.currentTarget)}>{W.readLesson}</button>}
                     </li>
                   ))}
@@ -363,7 +363,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
           )}
 
           {last && making && <p className="text-xs mt-6" style={C.muted}>{W.discardWaits}</p>}
-          {last && !making && (
+          {last && !making && !live && (
             <div className="mt-6 flex flex-col gap-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void write(false, true), e.currentTarget, { text: W.againHelp(last.title), go: W.againConfirm, stay: W.keepThem, after: 'cl-status' }, 'lessons')}>{W.writeAgain}</button>
@@ -377,7 +377,7 @@ export default function LessonsStage({ apiBase, courseId, approved, locked, onHe
       )}
       {approved && !view && busy === null && (
         <>
-          {unread && <p className="text-xs mb-3" style={C.danger} role="status">{unread === PW.notReadAgain ? PW.notReadFirst : unread}</p>}
+          {unread && <p className={`${NOTE} mb-3`} style={C.danger} role="status">{unread === PW.notReadAgain || unread === PW.somethingWrong ? PW.notReadFirst : unread}</p>}
           {again}
         </>
       )}

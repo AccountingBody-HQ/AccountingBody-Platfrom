@@ -226,7 +226,7 @@ export default function PersonalDataPage() {
 
       {result && (
         <div className="rounded-2xl p-5 mb-6 space-y-2" role="status" style={result.ok ? C.success : C.danger}>
-          <p className="font-semibold">{result.ok ? 'Erased.' : result.error}</p>
+          <p className="text-inherit font-semibold">{result.ok ? 'Erased.' : result.error}</p>
           <ul className="text-sm space-y-1">
             {Object.entries(result.deleted).filter(([, n]) => n > 0).map(([table, n]) => (
               <li key={table}>{labelOf(table)}: {n} deleted</li>

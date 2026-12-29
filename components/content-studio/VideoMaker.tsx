@@ -16,7 +16,7 @@ import KeptLine from './KeptLine'
 import type { AskAct } from './useAsk'
 import VideoLine, { useVideoLine } from './VideoLine'
 import VideoRecord from '@/components/content-studio/VideoRecord'
-import { BUTTON, C, CARD, FIELD, HEADING, HELP } from './styles'
+import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from './styles'
 import { bodies, cardLines, copyText, failure, afterFailedCheck, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
 import type { Subject } from '@/lib/subjects-rules'
 import {
@@ -387,7 +387,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
             {copyState === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
             {copyState === 'failed' && prompt && (
               <>
-                <p id="cs-v-copy-failed" className="text-xs mt-2" style={C.warning}>{WORDING.copyFailed}</p>
+                <p id="cs-v-copy-failed" className={`${NOTE} mt-2`} style={C.warning}>{WORDING.copyFailed}</p>
                 <textarea readOnly aria-labelledby="cs-v-copy-failed" className={`${FIELD} font-mono mt-2`} rows={6} style={C.input} value={prompt.text} />
               </>
             )}
@@ -413,7 +413,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
       {note && usable && result && lines && (
         <div className={CARD} style={C.card}>
           <div className="flex items-center gap-2 mb-2">
-            {result.ready ? <CheckCircle2 size={16} style={C.success} /> : <AlertTriangle size={16} style={C.warning} />}
+            {result.ready ? <CheckCircle2 size={16} style={C.successText} /> : <AlertTriangle size={16} style={C.warningText} />}
             <h2 className={HEADING}>{lines.score}</h2>
           </div>
           <p className="rounded-xl p-3 mb-4 text-xs" style={result.ready ? C.success : C.warning}>{result.ready ? WORDING.scriptReady : WORDING.notReady}</p>
@@ -515,7 +515,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onSays
           {production?.state === 'copied' && <p className="text-xs mt-2 flex items-center gap-1" style={C.successText}><Check size={12} aria-hidden="true" />{WORDING.copied}</p>}
           {production?.state === 'failed' && (
             <>
-              <p id="cs-v-production-failed" className="text-xs mt-2" style={C.warning}>{WORDING.copyFailed}</p>
+              <p id="cs-v-production-failed" className={`${NOTE} mt-2`} style={C.warning}>{WORDING.copyFailed}</p>
               <textarea readOnly aria-labelledby="cs-v-production-failed" className={`${FIELD} font-mono mt-2`} rows={6} style={C.input} value={production.text} />
             </>
           )}

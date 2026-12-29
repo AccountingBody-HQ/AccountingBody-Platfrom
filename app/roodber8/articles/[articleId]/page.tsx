@@ -282,8 +282,8 @@ export default function ArticleEditorPage() {
           <ArrowLeft size={15} /> Back to Articles
         </Link>
         <div className="rounded-2xl p-6" style={C.danger}>
-          <p className="font-bold mb-1">Failed to load article</p>
-          <p className="text-sm">{error || 'Article not found'}</p>
+          <p className="text-inherit font-bold mb-1">Failed to load article</p>
+          <p className="text-inherit text-sm">{error || 'Article not found'}</p>
         </div>
       </div>
     )
@@ -581,7 +581,7 @@ export default function ArticleEditorPage() {
             <div>
               <div className="rounded-xl px-4 py-3 mb-3 flex gap-2" style={C.warning}>
                 <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-                <p className="text-xs">You are editing raw HTML. Be careful not to break the document structure.</p>
+                <p className="text-inherit text-xs">You are editing raw HTML. Be careful not to break the document structure.</p>
               </div>
               <FieldInput label="Content (raw HTML)" value={draft.content} onChange={v => setDraft(d => d && ({ ...d, content: v }))} multiline rows={20} />
             </div>

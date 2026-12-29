@@ -243,7 +243,7 @@ export default function ScholarshipsReview({ apiUrl, list, onChanged }: Props) {
                 <li key={key} className="px-4 py-3" style={C.row}>
                   <p className="text-sm font-semibold text-white">{m.draft.title || m.draft.slug}</p>
                   <p className="text-xs mt-1" style={C.muted}>{[m.draft.provider, m.draft.destinationRegion ? W.regions[m.draft.destinationRegion] : '', m.draft.funding ? W.funding[m.draft.funding] : ''].filter(Boolean).join(' · ')}</p>
-                  <p className="text-xs mt-1 break-words">{isHttpsUrl(m.draft.officialUrl) ? <a href={m.draft.officialUrl} target="_blank" rel="noopener noreferrer" style={C.gold}>{m.draft.officialUrl}</a> : <span className="text-white">{m.draft.officialUrl}</span>}</p>
+                  <p className="text-inherit text-xs mt-1 break-words">{isHttpsUrl(m.draft.officialUrl) ? <a href={m.draft.officialUrl} target="_blank" rel="noopener noreferrer" style={C.gold}>{m.draft.officialUrl}</a> : <span className="text-white">{m.draft.officialUrl}</span>}</p>
                   {m.duplicateOf && <p className="text-xs px-3 py-2 rounded-lg mt-2" style={C.warning}>{W.review.duplicate(m.duplicateOf)}</p>}
                   {m.dropped > 0 && <p className={`${HELP} mt-1`} style={C.muted}>{W.review.sourcesDropped(m.dropped)}</p>}
                   {m.problems.length > 0 && (

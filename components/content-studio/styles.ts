@@ -24,6 +24,8 @@ export const C = {
 export const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-white'
 export const BUTTON = `flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-xl disabled:opacity-50 ${FOCUS}`
 export const FIELD = `w-full text-sm rounded-xl px-3 py-2.5 ${FOCUS}`
+/** A note in a coloured box: room round the words, corners as every box. */
+export const NOTE = 'rounded-xl p-3 text-xs'
 export const CARD = 'rounded-2xl border p-6 mb-6'
 export const HEADING = 'text-white font-bold text-sm'
 export const HELP = 'text-xs mb-3'

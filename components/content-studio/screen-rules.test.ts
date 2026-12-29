@@ -24,7 +24,7 @@ const FOLDER = path.join(process.cwd(), 'components', 'content-studio')
 const FILES = readdirSync(FOLDER).filter(f => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
 
 /** Constants that hold class names and styles only. */
-const STYLE_CONSTANTS = ['C', 'FOCUS', 'BUTTON', 'FIELD', 'CARD', 'HEADING', 'HELP']
+const STYLE_CONSTANTS = ['C', 'FOCUS', 'BUTTON', 'FIELD', 'CARD', 'HEADING', 'HELP', 'NOTE']
 /** Attributes whose values are class names, styles or a link's rel (never shown). */
 const STYLE_ATTRIBUTES = ['className', 'style', 'rel']
 
@@ -226,7 +226,7 @@ describe('the Content Studio screen source', () => {
     for (const file of ['NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx']) expect([file, readFileSync(path.join(FOLDER, file), 'utf8').includes('const holdsPaid = held || paid.any\n  useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])')]).toEqual([file, true])
     expect(readFileSync(path.join(FOLDER, 'SocialPoster.tsx'), 'utf8')).toContain('useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])')
     const planner = readFileSync(path.join(process.cwd(), 'components', 'course-planner', 'CoursePlanner.tsx'), 'utf8')
-    for (const part of ['unsaved={holds} ask={askLeave} />\n      {question}\n', 'const holds = unsaved || ', "(detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== ''))", 'disabled={locked} onClick={e => orAskPaid(() => setProposals(null), e.currentTarget)}>{W.proposalsDismiss}</button>', " || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld\n", 'if (!found) { setSelected(null); setForm(EMPTY_FORM) }', 'const { askLeave, askAct, forget, question, questionAt } = useAsk(holds)\n', "Object.values(source).some(v => v.trim() !== '')", "named.trim() !== ''", 'proposals.length > 0', "outside.answer.trim() !== ''", "findOutside.answer.trim() !== ''"]) expect([part, planner.includes(part)]).toEqual([part, true])
+    for (const part of ['unsaved={holds} ask={askLeave} />\n      {question}\n', 'const holds = unsaved || ', "(detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== ''))", 'disabled={locked} onClick={e => orAskPaid(() => setProposals(null), e.currentTarget)}>{W.proposalsDismiss}</button>', " || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld\n", 'if (!found) { setSelected(null); setForm(EMPTY_FORM); setMessage(', 'const { askLeave, askAct, forget, question, questionAt } = useAsk(holds)\n', "Object.values(source).some(v => v.trim() !== '')", "named.trim() !== ''", 'proposals.length > 0', "outside.answer.trim() !== ''", "findOutside.answer.trim() !== ''"]) expect([part, planner.includes(part)]).toEqual([part, true])
   })
 
   it('keeps the tool row in ONE place: the screens name no tool list of their own', () => {

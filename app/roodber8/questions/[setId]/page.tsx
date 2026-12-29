@@ -825,8 +825,8 @@ export default function QuestionSetManagerPage() {
           <ArrowLeft size={15} /> Back to Questions
         </Link>
         <div className="rounded-2xl p-6" style={C.danger}>
-          <p className="font-bold mb-1">Failed to load question set</p>
-          <p className="text-sm">{error || 'Set not found'}</p>
+          <p className="text-inherit font-bold mb-1">Failed to load question set</p>
+          <p className="text-inherit text-sm">{error || 'Set not found'}</p>
         </div>
       </div>
     )

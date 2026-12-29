@@ -6,7 +6,7 @@ export default function ListNote({ notes }: { notes: readonly (string | null)[] 
   if (shown.length === 0) return null
   return (
     <div role="status" className="rounded-xl px-4 py-3 mb-6 text-sm font-semibold" style={{ background: ADMIN_COLORS.warningBg, border: `1px solid ${ADMIN_COLORS.warning}`, color: ADMIN_COLORS.warning }}>
-      {shown.map((n) => <p key={n}>{n}</p>)}
+      {shown.map((n) => <p className="text-inherit" key={n}>{n}</p>)}
     </div>
   )
 }
