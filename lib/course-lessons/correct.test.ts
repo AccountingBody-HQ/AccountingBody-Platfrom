@@ -1,11 +1,12 @@
 // The pure parts of a correction (release CS5): the texts of every kind of block and their places, other words in the
 // same places, a sentence's place, and migrations/0075, which saves a correction.
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Block, Finding } from '@/lib/content-engine'
 import { BLOCK_FIELDS, blocksToText, validateBlocks } from '@/lib/content-engine/blocks'
 import { ONE_OF_EACH } from '@/lib/content-engine/fixtures/blocks'
-import { amountOf, blockAt, faultOf, fieldsOf, marksInWords, marksMoved, newFindings, placeOf, samePlaces, valuesOf, withBlock, withWords } from './correct'
+import { amountOf, blockAt, faultOf, fieldsOf, marksInWords, marksMoved, newFindings, copiedAnew, holdsMark, placesOf, wholeText, samePlaces, valuesOf, withBlock, withWords } from './correct'
 
 const ENTRY: Block = { type: 'journal_entry', title: 'The sale', lines: [{ account: 'Bank', debit: 1200, credit: null }, { account: 'Revenue', debit: null, credit: 1200 }] }
 
@@ -62,8 +63,16 @@ describe('where a sentence stands, and the lesson with one block in place of ano
   const p = (text: string): Block => ({ type: 'paragraph', text })
   const sections = [{ id: 'teaching', blocks: [p('Goods wait. They tie up cash [s1]. Then they go.'), p('They tie up  cash [s1].')] }, { id: 'practice', blocks: [p('They tie up cash [s1].')] }]
   it('finds the first block of the section that holds the sentence, spaces aside, and says when none does', () => {
-    expect([placeOf(sections, 'teaching', 'They tie up cash [s1].'), placeOf(sections, 'teaching', 'Then they go.'), placeOf(sections, 'practice', 'Goods wait.'), placeOf(sections, 'nowhere', 'Goods wait.'), placeOf(sections, 'teaching', ' ')]).toEqual([0, 0, null, null, null])
-    expect(placeOf([{ id: 'teaching', blocks: [p('Other.'), p('They  tie up cash [s1].')] }], 'teaching', 'They tie up cash [s1].')).toBe(1)
+    expect([placesOf(sections, 'teaching', 'They tie up cash [s1].'), placesOf(sections, 'teaching', 'Then they go.'), placesOf(sections, 'practice', 'Goods wait.'), placesOf(sections, 'nowhere', 'Goods wait.'), placesOf(sections, 'teaching', ' ')]).toEqual([[0, 1], [0], [], [], []])
+    expect(placesOf([{ id: 'teaching', blocks: [p('Other.'), p('They  tie up cash [s1].')] }], 'teaching', 'They tie up cash [s1].')).toEqual([1])
+  })
+  it('CS7: a sentence that is a piece of a longer one is not taken for it, unless it stands nowhere by itself', () => {
+    const long = p('Stores say that goods wait. Later on, goods wait for weeks.'), own = p('First this: “Goods wait.” Goods wait.')
+    expect(placesOf([{ id: 't', blocks: [long, own] }], 't', 'Goods wait.')).toEqual([1])
+    expect(placesOf([{ id: 't', blocks: [p('In most shops Goods wait.'), own] }], 't', 'Goods wait.')).toEqual([1])
+    expect(placesOf([{ id: 't', blocks: [p('Goods waiting cost money.'), p('Goods wait')] }], 't', 'Goods wait')).toEqual([1])
+    expect(placesOf([{ id: 't', blocks: [long, p('Nothing.')] }], 't', 'goods wait')).toEqual([0])
+    expect(placesOf([{ id: 't', blocks: [p('x (Goods wait.) y'), p('Ongoods wait.')] }], 't', 'Goods wait.')).toEqual([0])
   })
   it('puts ONE block in the place of another and leaves the rest', () => {
     const after = withBlock(sections, 'teaching', 1, p('New.'))
@@ -79,7 +88,40 @@ describe('where a sentence stands, and the lesson with one block in place of ano
   it('does not lay at the correction’s door what the lesson had before it', () => {
     const f = (check: string, message: string, path: string, severity = 'error') => ({ check, message, path, severity }) as Finding
     expect(newFindings([f('a', '1 word too many', 'x')], [f('a', '2 words too many', 'x'), f('a', 'New', 'y'), f('b', 'Other', 'x', 'warning')], 'error')).toEqual(['New'])
+    // CS7: one old fault of a kind opens the door to no other of it.
+    expect(newFindings([f('t', 'The term "cash" is missing [s1].', 'x')], [f('t', 'The term "cash" is missing [s1].', 'x'), f('t', 'The term "stock" is missing [s1].', 'x'), f('t', 'The term "cash" is missing [s2].', 'x')], 'error')).toHaveLength(2)
     expect(newFindings([f('b', 'Old', 'x', 'warning')], [f('b', 'Old', 'x', 'warning'), f('b', 'Other', 'x', 'warning')], 'warning')).toEqual(['Other'])
+  })
+})
+
+describe('CS7: what a correction may not copy', () => {
+  const words = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `word${from + i}`).join(' ')
+  it('a long run, or the whole of a short passage, of any text given, that was not there before; the name of the text comes back', () => {
+    const from = [{ title: 'Short', passage: words(12, 500) }, { title: 'Tiny', passage: words(11, 700) }, { title: 'Long', passage: words(200) }]
+    expect(copiedAnew('', `Before ${words(25)} after`, from)).toBe('Long'); expect(copiedAnew('', words(24), from)).toBeNull()
+    expect(copiedAnew('', words(12, 500), from)).toBe('Short'); expect(copiedAnew('', words(11, 700), from)).toBeNull()
+    // It stood there before: not laid at the correction's door.
+    expect(copiedAnew(words(30), `${words(30)} more`, from)).toBeNull(); expect(copiedAnew(words(30), `${words(30)} ${words(12, 500)}`, from)).toBe('Short')
+  })
+  it('more than a quarter of a long passage in pieces', () => {
+    const passage = words(200), pieces = (n: number) => Array.from({ length: n }, (_, i) => words(14, i * 20)).join(' and then ')
+    expect([copiedAnew('', pieces(9), [{ title: 'L', passage }]), copiedAnew('', pieces(3), [{ title: 'L', passage }])]).toEqual(['L', null])
+  })
+  it('reads the whole lesson and its short summary as one text, and knows a mark', () => {
+    expect(wholeText([{ id: 'a', blocks: [{ type: 'paragraph', text: 'One.' }] }, { id: 'b', blocks: [{ type: 'list', style: 'bullet', items: ['Two.', 'Three.'] }] }], 'Short.')).toMatch(/^Short\.\nOne\.\n[\s\S]*Two\.[\s\S]*Three\./)
+    expect(['Cash [s1].', 'Cash (S 2)', 'Cash [s1, s2]', 'IFRS S1', 'days (stock)', '[sic]'].map(holdsMark)).toEqual([true, true, true, false, false, false])
+  })
+})
+
+describe('migrations/0076_course_summary_signed.sql', () => {
+  const SQL = readFileSync('migrations/0076_course_summary_signed.sql', 'utf8')
+  it('replaces one function, changes no row by itself, and stops on a second run or on another shape', () => {
+    expect(SQL.match(/^CREATE [^(]*/gm)).toEqual(['CREATE OR REPLACE FUNCTION public.course_state_stamp'])
+    expect(SQL.replace(/\$fn\$[\s\S]*?\$fn\$/, '')).not.toMatch(/^\s*(UPDATE|INSERT|DELETE|DROP|ALTER|GRANT|REVOKE) /m)
+    expect(SQL).toContain("IS DISTINCT FROM '7c7a1999f837bfd5e3af18d49cebb903' THEN RAISE EXCEPTION 'c76_stop:")
+    expect(SQL).toContain('jsonb_build_array(cl.lesson_key, a.excerpt, a.ai_summary)')
+    const body = (/\$fn\$([\s\S]*?)\$fn\$/.exec(SQL) as RegExpExecArray)[1]
+    expect(SQL).toContain(`IS DISTINCT FROM '${createHash('md5').update(body).digest('hex')}' THEN RAISE EXCEPTION 'c76_check_failed: the function is not as designed'`)
   })
 })
 

@@ -31,7 +31,7 @@ export interface LessonsView {
   date: string
   estimates: { one: string; all: string; most: string; note: string }
 }
-export interface LessonText { key: string; title: string; summary: string; sections: { id: string; title: string; blocks: Block[] }[] }
+export interface LessonText { key: string; title: string; summary: string; /** CS7: the kinds of other makings a correction would end. */ started: string[]; sections: { id: string; title: string; blocks: Block[] }[] }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -101,7 +101,7 @@ export function lessonAnswerOf(ok: boolean, body: unknown): LessonAnswer {
 
 export function lessonTextOf(body: unknown): LessonText | null {
   if (!isRecord(body) || !Array.isArray(body.sections) || text(body.key) === '') return null
-  return { key: text(body.key), title: text(body.title), summary: text(body.summary), sections: records(body.sections).map(s => ({ id: text(s.id), title: text(s.title), blocks: (Array.isArray(s.blocks) ? s.blocks : []) as Block[] })) }
+  return { key: text(body.key), title: text(body.title), summary: text(body.summary), started: texts(body.started), sections: records(body.sections).map(s => ({ id: text(s.id), title: text(s.title), blocks: (Array.isArray(s.blocks) ? s.blocks : []) as Block[] })) }
 }
 
 export function promptTextOf(body: unknown): string | null {

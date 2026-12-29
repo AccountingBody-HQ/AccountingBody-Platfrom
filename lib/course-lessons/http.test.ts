@@ -931,7 +931,7 @@ describe('a correction', () => {
     const was = await teaching(), before = clone(item()), other = clone(table('articles').find(a => String(a.slug).endsWith('-l2')) as Row)
     const now = was.replace('Goods wait before they are sold', 'Goods wait on the shelf before they are sold')
     expect(now).not.toBe(was)
-    expect(await say(now, was)).toEqual({ status: 200, json: { state: 'corrected', key: 'l1', warnings: [] } })
+    expect(await say(now, was)).toEqual({ status: 200, json: { state: 'corrected', key: 'l1', items: [], later: true, warnings: [] } })
     expect(await teaching()).toBe(now)
     expect([String(item().content).includes('Goods wait on the shelf before'), String(before.content).includes('on the shelf')]).toEqual([true, false])
     const same = (r: Row) => { const { content: _c, content_blocks: _b, updated_at: _u, ...rest } = r; void _c; void _b; void _u; return rest }
@@ -954,7 +954,7 @@ describe('a correction', () => {
     expect(answers).toEqual([[422, W.correctAdds('[s2]')], [422, W.correctDrops('[s1]')], [422, W.correctMarkup], [422, W.correctEmpty], [422, W.correctSame]])
     const next = (await shown()).sections.find(s => s.id === 'whats-next')?.blocks[0].text as string
     const copied = await say(`${next} ${PASSAGE}`, next, { section: 'whats-next' })
-    expect(copied).toMatchObject({ status: 422, json: { error: W.correctRefused, problems: [expect.any(String)] } })
+    expect(copied).toMatchObject({ status: 422, json: { error: expect.stringMatching(/^The corrected lesson would repeat a passage of “.+” word for word\. Nothing was saved\./) } })
     const d = (await shown()).sections.find(s => s.id === 'teaching')?.blocks[1] as { term?: string; text?: string }
     const term = await post({ action: 'correct', key: 'l1', section: 'teaching', block: 1, was: { term: d.term, text: d.text }, now: { term: 'Another term', text: d.text } })
     expect([term.status, term.json.error, (term.json.problems as string[]).length > 0]).toEqual([422, W.correctRefused, true])
@@ -971,6 +971,30 @@ describe('a correction', () => {
     db.beforeRpc = (fn: string) => { if (fn === 'course_lesson_correct') item().ai_summary = 'Changed.' }
     expect(await say(`${was} More.`, was)).toMatchObject({ status: 409, json: { error: W.correctLost } })
     expect(db.rpcs.length).toBeGreaterThan(rpc)
+  })
+  it('CS7: copies from no kept source, cited here or not, and from no note it was adapted from; the short summary holds no mark and no copy either', async () => {
+    await approve(); await write('l1')
+    const long = (name: string) => Array.from({ length: 26 }, (_, i) => `${name}${i}`).join(' '), was = await teaching(), before = clone(item()), sum = (await shown()).summary
+    const source = table('content_sources')[0], id = 'c0000000-0000-4000-8000-0000000000c7'
+    table('content_sources').push({ ...source, id, title: 'Never cited here', passage: long('o') }); table('course_sources').push({ ...table('course_sources')[0], source_id: id, added_at: '2027-01-01T00:00:00Z' })
+    expect((await say(`${was} ${long('o')}.`, was)).json).toEqual({ error: W.correctCopied('Never cited here') })
+    expect((await say(long('o'), sum, { section: 'short-summary' })).json).toEqual({ error: W.correctCopied('Never cited here') })
+    expect((await say(`${sum} [s1]`, sum, { section: 'short-summary' })).json).toEqual({ error: W.correctSummaryMark })
+    ;(db.tables.articles ??= []).push({ id: 'n1', content_id: 'AB-ART-00042', title: 'Our own note', slug: 'our-own-note', category: 'accounting', status: 'published', content: `<p>${long('u')}</p>` })
+    expect((await say(`${was} ${long('u')}.`, was)).status).toBe(200); expect((await say(was, `${was} ${long('u')}.`)).status).toBe(200)
+    makingOf(jobs().find(j => j.state === 'done') as Row).note = 'AB-ART-00042'
+    expect((await say(`${was} ${long('u')}.`, was)).json).toEqual({ error: W.correctCopied('Our own note') })
+    expect(item().content_blocks).toEqual(before.content_blocks)
+  })
+  it('CS7: names the assessments made from the lesson, and says which other makings a correction would end', async () => {
+    await approve(); await write('l1')
+    const design = (table('course_designs')[0].design as { courseDesign: { assessment: { id: string; outcomes: string[] }[]; lessons: { id: string; outcomes: string[] }[] } }).courseDesign
+    const mine = design.assessment.filter(a => a.outcomes.some(o => design.lessons[0].outcomes.includes(o))).map(a => a.id)
+    expect(mine.length).toBeGreaterThan(0)
+    ;(db.tables.question_sets ??= []).push(...design.assessment.map(a => ({ id: `q-${a.id}`, course_id: courseId, design_version: 1, item_key: a.id, title: `Set ${a.id}`, status: 'draft' })), { id: 'old', course_id: courseId, design_version: 0, item_key: mine[0], title: 'An older design', status: 'draft' })
+    const was = await teaching(); expect((await say(`${was} More.`, was)).json).toMatchObject({ items: mine.map(m => `Set ${m}`), later: false })
+    for (const [kind, state] of [['course-check', 'running'], ['course-assessment', 'cancelled'], ['course-assessment', 'running']]) table('production_jobs').push({ id: `j-${kind}-${state}`, kind, state, subject_kind: 'course', subject_id: courseId, steps: [], created_at: '2026-12-29T00:00:00Z' })
+    expect(((await shown()) as unknown as { started: string[] }).started).toEqual(['course-check', 'course-assessment'])
   })
   it('waits while a lesson is in hand, and does not wait for one that can no longer be continued', async () => {
     await approve(); await write('l1')
