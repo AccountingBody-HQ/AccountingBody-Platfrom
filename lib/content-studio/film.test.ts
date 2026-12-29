@@ -91,9 +91,9 @@ describe('the maker\'s file', () => {
   it('holds the checked script with the source of every scene in words and the value behind every figure of a chart', async () => {
     const made = await prepared(), output = filmOutput(made.compiled), card = runGate(JSON.stringify(output), made.compiled)
     expect(card.findings).toEqual([])
-    const { name, text } = filmFile(output, made, 'bm_george'), file = JSON.parse(text)
+    const { name, text } = filmFile(output, made, 'bm_fable'), file = JSON.parse(text)
     expect(name).toBe('why-a-company-can-make-a-profit-and-run-out-of-cash-documentary.json')
-    expect(file).toMatchObject({ format: 'film', film: 'documentary', voice: 'bm_george', question: output.film.question, series: 'Financial Accounting', madeFrom: 'AB-ART-00101, AB-ART-00102, news:marlow-vale-reports', credits: ['Marlow Vale Bakeries plc, Annual report 2025', `Accounting Body study note: ${ONE.title}`, 'Register of Company Notices, Notice of 14 April 2026', `Accounting Body study note: ${TWO.title}`] })
+    expect(file).toMatchObject({ format: 'film', film: 'documentary', voice: 'bm_fable', question: output.film.question, series: 'Financial Accounting', madeFrom: 'AB-ART-00101, AB-ART-00102, news:marlow-vale-reports', credits: ['Marlow Vale Bakeries plc, Annual report 2025', `Accounting Body study note: ${ONE.title}`, 'Register of Company Notices, Notice of 14 April 2026', `Accounting Body study note: ${TWO.title}`] })
     const line = file.script.scenes.find((s: { layout: string }) => s.layout === 'line_chart'); expect(line.elements.map((e: { value: number }) => e.value)).toEqual([39.2e6, 48.5e6, 61e6]); expect(line.sourceLine).toEqual(['Marlow Vale Bakeries plc, Annual report 2025'])
     expect(file.script.scenes.find((s: { layout: string }) => s.layout === 'timeline').elements[0].value).toBeUndefined()
     // The sources with their addresses, our own texts with a tag that says where a visit came from, and the honest line.
@@ -102,19 +102,19 @@ describe('the maker\'s file', () => {
     expect(file.pack.podcast.read).toContain('utm_source=podcast'); expect(file.pack.youtube.honest).toBe('This film is written from Accounting Body study notes written or reviewed by a qualified accountant, and from news items published by Accounting Body.\n\nEducation and analysis, not investment, tax or legal advice.')
   })
   it('a film made from a news item alone says so, and claims no more (VF3)', async () => {
-    const made = await prepared(SHORT), { pack } = JSON.parse(filmFile(filmOutput(made.compiled) as FilmOutput, made, 'bm_george').text)
+    const made = await prepared(SHORT), { pack } = JSON.parse(filmFile(filmOutput(made.compiled) as FilmOutput, made, 'bm_fable').text)
     expect(pack.youtube.honest).toBe('This film is written from news items published by Accounting Body; the sources behind them are named in the film.\n\nEducation and analysis, not investment, tax or legal advice.')
     const notes = await prepared({ ...DOC, texts: ['AB-ART-00101', 'AB-ART-00102'] }).catch(() => null)
-    if (notes) expect(JSON.parse(filmFile(filmOutput(notes.compiled) as FilmOutput, notes, 'bm_george').text).pack.youtube.honest).toBe('This film is written from texts of Accounting Body written or reviewed by a qualified accountant.')
+    if (notes) expect(JSON.parse(filmFile(filmOutput(notes.compiled) as FilmOutput, notes, 'bm_fable').text).pack.youtube.honest).toBe('This film is written from texts of Accounting Body written or reviewed by a qualified accountant.')
   })
   it('names only the texts the film used', async () => {
     const made = await prepared(), output = filmOutput(made.compiled) as FilmOutput
     for (const s of output.film.scenes) s.sources = s.sources.filter(id => id === 'm2')
-    expect(namedSources(output.film.scenes)).toEqual(['m2']); const file = JSON.parse(filmFile(output, made, 'bf_emma').text)
+    expect(namedSources(output.film.scenes)).toEqual(['m2']); const file = JSON.parse(filmFile(output, made, 'bf_isabella').text)
     expect(file.pack.youtube.read).toMatch(/^Read the text behind this film, free of charge:\n.*cash conversion cycle[^\n]*$/i); expect(file.pack.sources).toEqual([])
   })
   it('a news film says that it is no advice', async () => {
-    const made = await prepared(SHORT), file = JSON.parse(filmFile(filmOutput(made.compiled), made, 'bf_emma').text)
+    const made = await prepared(SHORT), file = JSON.parse(filmFile(filmOutput(made.compiled), made, 'bf_isabella').text)
     expect(file).toMatchObject({ film: 'news-brief', series: 'News and analysis' }); expect(file.fileStem).toMatch(/-news$/); expect(file.pack.youtube.honest).toMatch(/Education and analysis, not investment, tax or legal advice\.$/)
   })
   it('the preview gives every scene its source and an honest length', async () => {
@@ -134,16 +134,16 @@ describe('the requests', () => {
   it('checks, makes the file, orders it, and stores nothing', async () => {
     const good = await answer(), check = await call(handleCheck, { mode: 'film', ...DOC, door: 'copy', answer: good })
     expect(check.json).toMatchObject({ ready: true, preview: { question: expect.stringMatching(/\?$/) } })
-    const file = await call(handlePrompt, { mode: 'film-maker', ...DOC, voice: 'bm_george', answer: good }); expect(file.json.name).toMatch(/-documentary\.json$/)
-    const order = await call(handlePrompt, { mode: 'film-order', ...DOC, voice: 'bm_george', answer: good }); expect(order.json).toEqual({ ordered: file.json.name }); expect(state.ordered[0].text).toBe(file.json.text)
+    const file = await call(handlePrompt, { mode: 'film-maker', ...DOC, voice: 'bm_fable', answer: good }); expect(file.json.name).toMatch(/-documentary\.json$/)
+    const order = await call(handlePrompt, { mode: 'film-order', ...DOC, voice: 'bm_fable', answer: good }); expect(order.json).toEqual({ ordered: file.json.name }); expect(state.ordered[0].text).toBe(file.json.text)
     expect([db.inserts, db.updates]).toEqual([[], []])
   })
   it('a script with a problem is shown and never made', async () => {
     const o = filmOutput((await prepared()).compiled); o.film.scenes[1].elements[0].text = '£5.2 million'; const bad = JSON.stringify(o)
     expect((await call(handleCheck, { mode: 'film', ...DOC, door: 'copy', answer: bad })).json).toMatchObject({ ready: false, preview: expect.any(Object) })
-    for (const mode of ['film-maker', 'film-order']) expect(await call(handlePrompt, { mode, ...DOC, voice: 'bm_george', answer: bad })).toEqual({ status: 400, json: { error: WORDING.notReady } })
+    for (const mode of ['film-maker', 'film-order']) expect(await call(handlePrompt, { mode, ...DOC, voice: 'bm_fable', answer: bad })).toEqual({ status: 400, json: { error: WORDING.notReady } })
     // An answer to other choices is no answer to these.
-    expect((await call(handlePrompt, { mode: 'film-maker', ...DOC, topic: 'Another film', voice: 'bm_george', answer: await answer() })).status).toBe(400)
+    expect((await call(handlePrompt, { mode: 'film-maker', ...DOC, topic: 'Another film', voice: 'bm_fable', answer: await answer() })).status).toBe(400)
     expect(state.ordered).toEqual([])
   })
   it('the AI is asked with the same prompt, once', async () => {
@@ -155,7 +155,7 @@ describe('the requests', () => {
     // A good script with one field too many is refused as a whole, at the check and at the maker.
     const good = await answer()
     expect((await call(handleCheck, { mode: 'film', ...DOC, door: 'copy', answer: good, more: 1 })).status).toBe(400)
-    for (const mode of ['film-maker', 'film-order']) expect((await call(handlePrompt, { mode, ...DOC, voice: 'bm_george', answer: good, more: 1 })).status).toBe(400)
+    for (const mode of ['film-maker', 'film-order']) expect((await call(handlePrompt, { mode, ...DOC, voice: 'bm_fable', answer: good, more: 1 })).status).toBe(400)
     expect(state.ordered).toEqual([])
     db.failing = new Set(['news_items']); expect(await call(handlePrompt, { mode: 'film-news' })).toEqual({ status: 503, json: { error: WORDING.filmNotRead } })
     state.signedIn = false; for (const [h, body] of [[handlePrompt, { mode: 'film', ...DOC }], [handlePrompt, { mode: 'film-news' }], [handleCheck, { mode: 'film', ...DOC, door: 'copy', answer: 'x' }], [handleGenerate, { kind: 'film', ...SHORT }]] as const) expect((await call(h, body)).status).toBe(401)

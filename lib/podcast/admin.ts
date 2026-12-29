@@ -29,7 +29,7 @@ const db = () => getServerSupabase('admin')
 const COLUMNS = 'id, state, title, slug, notes, transcript, seconds, file_key, published_at, made_from, made_from_stamp'
 
 export type FeedState = 'right' | 'old' | 'unread'
-export interface DeskEpisode { id: string; off: boolean; title: string; slug: string; notes: string; transcript: string; seconds: number; on: string; outOfDate: boolean }
+export interface DeskEpisode { id: string; off: boolean; title: string; slug: string; notes: string; transcript: string; seconds: number; on: string; outOfDate: boolean; /** The state of the note as this list shows it: "Still right" is said of that one. */ noteAt: string }
 
 function refresh(): void {
   try { revalidateTag(PODCAST_CACHE_TAG) } catch (error) {
@@ -74,6 +74,7 @@ async function list(): Promise<DeskEpisode[]> {
   return found.map(r => ({
     id: String(r.id), off: r.state !== 'published', title: String(r.title), slug: String(r.slug), notes: String(r.notes), transcript: String(r.transcript), seconds: Number(r.seconds) || 0, on: String(r.published_at),
     outOfDate: r.state === 'published' && typeof r.made_from === 'string' && Date.parse(changed.get(r.made_from) ?? '') > Date.parse(String(r.made_from_stamp)),
+    noteAt: typeof r.made_from === 'string' ? changed.get(r.made_from) ?? '' : '',
   }))
 }
 
@@ -86,6 +87,9 @@ function textsOf(body: Row): { title: string; notes: string; transcript: string 
   return { title, notes, transcript }
 }
 
+/** The state of the note the sound was made from: a note that changed since then is pointed out at once. */
+const stampOf = (changed: string, made: string): string => (Date.parse(made) < Date.parse(changed) ? new Date(made).toISOString() : changed)
+
 async function publish(body: Row): Promise<NextResponse> {
   if (!storeOn()) throw new Refusal(409, W.off)
   const texts = textsOf(body), slug = slugOf(texts.title)
@@ -97,8 +101,9 @@ async function publish(body: Row): Promise<NextResponse> {
   const from = noteSlugOf(texts.notes)
   const note = from ? checkRead(await db().from('articles').select('id, updated_at').eq('slug', from).eq('status', 'published').limit(1).maybeSingle(), 'podcast: note') : null
   if (note && !note.ok) throw new Refusal(500, W.somethingWrong)
-  const sound = await soundOfMaker(body.file, SOUND_MOST_MB * 1_000_000)
-  if (!sound) throw new Refusal(409, W.noFile)
+  const found = await soundOfMaker(body.file, SOUND_MOST_MB * 1_000_000)
+  if (!found) throw new Refusal(409, W.noFile)
+  const { sound, made } = found
   const seconds = secondsOfMp3(sound)
   if (seconds === null || seconds > 14_400) throw new Refusal(422, W.notSound)
   // The feed names its cover in our store: it stands there before the first episode does.
@@ -109,7 +114,7 @@ async function publish(body: Row): Promise<NextResponse> {
   if (!(await standsPublic(file, sound.length))) { await deleteSound(file); throw new Refusal(502, W.notReached) }
   const { error } = await db().from('media_items').insert({
     kind: 'episode', state: 'published', ...texts, slug, seconds: Math.round(seconds), bytes: sound.length, file_key: file, public_address: soundAddress(file), published_at: new Date().toISOString(),
-    ...(note?.data ? { made_from: String((note.data as Row).id), made_from_stamp: String((note.data as Row).updated_at) } : {}),
+    ...(note?.data ? { made_from: String((note.data as Row).id), made_from_stamp: stampOf(String((note.data as Row).updated_at), made) } : {}),
   })
   if (error) {
     // Without an answer the record may stand: what visitors and the feed see is read anew on every path (P1Z).
@@ -132,7 +137,7 @@ async function edit(id: string, body: Row): Promise<NextResponse> {
 }
 
 /** P1Z: a person listened again: the episode still says what its study note says now. */
-async function confirm(id: string): Promise<NextResponse> {
+async function confirm(id: string, seen: unknown): Promise<NextResponse> {
   const read = checkRead(await db().from('media_items').select('made_from').eq('id', id).eq('kind', 'episode').eq('state', 'published').maybeSingle(), 'podcast: episode')
   if (!read.ok) throw new Refusal(500, W.somethingWrong)
   const from = (read.data as Row | null)?.made_from
@@ -140,6 +145,8 @@ async function confirm(id: string): Promise<NextResponse> {
   const note = checkRead(await db().from('articles').select('updated_at').eq('id', from).maybeSingle(), 'podcast: note')
   if (!note.ok) throw new Refusal(500, W.somethingWrong)
   if (!note.data) throw new Refusal(409, W.gone)
+  // Changed again since the desk showed it: nobody has listened against that text yet.
+  if (typeof seen !== 'string' || Date.parse(String((note.data as Row).updated_at)) !== Date.parse(seen)) throw new Refusal(409, W.changedAgain)
   const { data, error } = await db().from('media_items').update({ made_from_stamp: String((note.data as Row).updated_at) }).eq('id', id).eq('state', 'published').select('id')
   saved(error, 'confirm')
   if (data?.length !== 1) throw new Refusal(409, W.gone)
@@ -164,7 +171,7 @@ async function takeOff(id: string): Promise<NextResponse> {
   return reply({ success: true, left: false })
 }
 
-const FIELDS: Readonly<Record<string, readonly string[]>> = { publish: ['action', 'file', 'title', 'notes', 'transcript'], edit: ['action', 'id', 'title', 'notes', 'transcript'], 'take-off': ['action', 'id'], confirm: ['action', 'id'], feed: ['action'] }
+const FIELDS: Readonly<Record<string, readonly string[]>> = { publish: ['action', 'file', 'title', 'notes', 'transcript'], edit: ['action', 'id', 'title', 'notes', 'transcript'], 'take-off': ['action', 'id'], confirm: ['action', 'id', 'noteAt'], feed: ['action'] }
 export async function handlePodcast(req: NextRequest): Promise<Response> {
   try {
     if (req.method === 'GET') { const on = storeOn(); return reply({ on, episodes: await list(), feed: on ? await feedState().catch(() => 'unread') : 'right' }) }
@@ -176,7 +183,7 @@ export async function handlePodcast(req: NextRequest): Promise<Response> {
     if (body.action === 'publish') return await publish(body)
     if (body.action === 'feed') { if (await writeFeed()) return reply({ success: true }); throw new Refusal(502, W.feedNotWritten) }
     if (typeof body.id !== 'string' || !UUID.test(body.id)) throw new Refusal(400, W.gone)
-    return body.action === 'edit' ? await edit(body.id, body) : body.action === 'confirm' ? await confirm(body.id) : await takeOff(body.id)
+    return body.action === 'edit' ? await edit(body.id, body) : body.action === 'confirm' ? await confirm(body.id, body.noteAt) : await takeOff(body.id)
   } catch (error) {
     if (error instanceof Refusal) return reply({ error: error.error }, error.status)
     reportServerError('admin podcast request failed', error, { area: 'admin' })

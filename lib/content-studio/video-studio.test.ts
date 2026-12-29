@@ -80,7 +80,7 @@ describe('the video choices and brief', () => {
     expect(parseVideoChoices({ level: 'acca', videoLength: 'long' })).toBeNull()
     expect(parseVideoChoices({ level: 'x', videoLength: 'short' })).toBeNull()
     expect(parseVideoChoices({ level: 'acca', videoLength: 'short', validAsAt: 7 })).toBeNull()
-    expect(parseVoice('bm_george')).toBe('bm_george')
+    expect(parseVoice('bm_fable')).toBe('bm_fable')
     expect(parseVoice('am_adam')).toBeNull()
   })
 
@@ -111,7 +111,7 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
     expect(text).toContain('Title: How to record and reverse an accrual')
     expect(text).toContain('Written from the published study note "Accruals at a small manufacturer": https://accountingbody.com/study/financial-accounting/invented-accruals-note')
     expect(text).toContain(`Length: about 4 to 7 minutes. ${SCRIPT_SCENES.length} scenes, then the fixed end card.`)
-    expect(text).toContain('Voice: American English, female (Heart) · most natural (Kokoro voice "af_heart").')
+    expect(text).toContain('Voice: American, woman (Heart) · for American exams (Kokoro voice "af_heart").')
     expect(text).toContain('- python3 abkit.py voice script.json af_heart')
     expect(text).toContain('DELIVERABLES: give me how-to-record-and-reverse-an-accrual.mp4, how-to-record-and-reverse-an-accrual.srt, how-to-record-and-reverse-an-accrual-thumbnail.png and how-to-record-and-reverse-an-accrual-upload-pack.txt.')
   })
@@ -304,7 +304,7 @@ describe('the video requests', () => {
     bad.script.scenes[4].narration[1] = 'The amount is £2,317.'
     const r = await call(handleCheck, { mode: 'video', ...BASE, door: 'copy', answer: JSON.stringify(bad) })
     expect(r.json.ready).toBe(false)
-    const p = await call(handlePrompt, { mode: 'production', ...BASE, voice: 'bf_emma', answer: JSON.stringify(bad) })
+    const p = await call(handlePrompt, { mode: 'production', ...BASE, voice: 'bf_isabella', answer: JSON.stringify(bad) })
     expect(p).toEqual({ status: 400, json: { error: WORDING.notReady } })
   })
 
@@ -315,12 +315,12 @@ describe('the video requests', () => {
   })
 
   it('the production prompt is made on the server from the checked script and the chosen voice', async () => {
-    const r = await call(handlePrompt, { mode: 'production', ...BASE, voice: 'bm_george', answer: answer() })
+    const r = await call(handlePrompt, { mode: 'production', ...BASE, voice: 'bm_fable', answer: answer() })
     expect(r.status).toBe(200)
-    expect(r.json).toEqual({ text: productionPrompt(scriptOutput(compiledFor()), NOTE, 'bm_george', 'standard') })
+    expect(r.json).toEqual({ text: productionPrompt(scriptOutput(compiledFor()), NOTE, 'bm_fable', 'standard') })
     expect((await call(handlePrompt, { mode: 'production', ...BASE, voice: 'nobody', answer: answer() })).status).toBe(400)
-    expect((await call(handlePrompt, { mode: 'production', ...BASE, voice: 'bf_emma', answer: '  ' })).json).toEqual({ error: WORDING.pasteFirst })
-    expect((await call(handlePrompt, { mode: 'production', ...BASE, voice: 'bf_emma', door: 'copy', answer: answer() })).status).toBe(400)
+    expect((await call(handlePrompt, { mode: 'production', ...BASE, voice: 'bf_isabella', answer: '  ' })).json).toEqual({ error: WORDING.pasteFirst })
+    expect((await call(handlePrompt, { mode: 'production', ...BASE, voice: 'bf_isabella', door: 'copy', answer: answer() })).status).toBe(400)
     expect([db.inserts, db.updates]).toEqual([[], []])
   })
 
@@ -355,11 +355,11 @@ describe('the video requests', () => {
     const out = episodeOutput(compiled), text = JSON.stringify(out), r = await call(handleCheck, { mode: 'video', ...ASK, door: 'copy', answer: text })
     expect(r.json.ready).toBe(true); expect(r.json.preview).toEqual(JSON.parse(JSON.stringify(episodePreview(out))))
     const view = episodePreview(out); expect([view.thumbnailText, view.scenes.length, view.scenes[0].layout, view.scenes[0].narration.slice(1, 3), view.minutes]).toEqual(['', 7, 'Conversation', ['Host: It is the last day of the year, and a small pottery has used electricity all month.', 'Guest: And the bill for it has not arrived yet.'], 4.5])
-    const f = await call(handlePrompt, { mode: 'maker', ...ASK, voice: 'bm_george', answer: text }); expect(f.json).toEqual(episodeFile(out, NOTE, 'bm_george'))
+    const f = await call(handlePrompt, { mode: 'maker', ...ASK, voice: 'bm_fable', answer: text }); expect(f.json).toEqual(episodeFile(out, NOTE, 'bm_fable'))
     const file = JSON.parse(f.json.text as string) as { format: string; voices: object; script: { parts: { title: string; lines: string[][] }[] }; pack: { podcast: { honest: string } }; fileStem: string }
-    expect([f.json.name, file.fileStem, file.format, file.voices, file.script.parts[0].lines[2], file.pack.podcast.honest]).toEqual(['no-bill-yet-is-it-a-cost-this-year-episode.json', 'no-bill-yet-is-it-a-cost-this-year-episode', 'podcast', { A: 'bm_george', B: 'af_heart' }, ['B', 'And the bill for it has not arrived yet.'], HONEST_LINE.episode])
+    expect([f.json.name, file.fileStem, file.format, file.voices, file.script.parts[0].lines[2], file.pack.podcast.honest]).toEqual(['no-bill-yet-is-it-a-cost-this-year-episode.json', 'no-bill-yet-is-it-a-cost-this-year-episode', 'podcast', { A: 'bm_fable', B: 'bf_isabella' }, ['B', 'And the bill for it has not arrived yet.'], HONEST_LINE.episode])
     expect(episodeFile({ ...out, title: `${'Very '.repeat(18)}long?` }, NOTE, 'af_heart').name).toMatch(/^.{1,72}-episode\.json$/); expect(f.json.text as string).toContain('utm_source=podcast&utm_medium=audio')
-    expect([guestOf('af_heart'), guestOf('bf_emma')]).toEqual(['bm_george', 'bm_george'])
+    expect([guestOf('af_heart'), guestOf('bf_isabella')]).toEqual(['bm_fable', 'bm_fable'])
     expect((await call(handlePrompt, { mode: 'production', ...ASK, voice: 'af_heart', answer: text })).json).toEqual({ error: WORDING.somethingWrong })
     // A lesson's answer is no episode's.
     expect((await call(handleCheck, { mode: 'video', ...ASK, door: 'copy', answer: answer() })).json.ready).toBe(false)
@@ -373,8 +373,8 @@ describe('the video requests', () => {
     expect(await call(handlePrompt, { mode: 'order', ...BASE, voice: 'af_heart', answer: answer() })).toEqual({ status: 400, json: { error: WORDING.lineNotReached } })
     vi.stubEnv('AB_VIDEO_KEY', 'invented_key_for_these_tests'); const sent: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => { if (init.method === 'PUT') sent.push(url, Buffer.from((JSON.parse(String(init.body)) as { content: string }).content, 'base64').toString('utf8')); return new Response('{}', { status: url.includes('/contents/') && init.method !== 'PUT' ? 404 : 200 }) }))
-    expect((await call(handlePrompt, { mode: 'order', ...BASE, voice: 'bf_emma', answer: answer() })).json).toEqual({ ordered: 'how-to-record-and-reverse-an-accrual' })
-    expect(sent[0]).toMatch(/\/contents\/video\/how-to-record-and-reverse-an-accrual\/script\.json$/); expect((JSON.parse(sent[1]) as { voice: string }).voice).toBe('bf_emma')
+    expect((await call(handlePrompt, { mode: 'order', ...BASE, voice: 'bf_isabella', answer: answer() })).json).toEqual({ ordered: 'how-to-record-and-reverse-an-accrual' })
+    expect(sent[0]).toMatch(/\/contents\/video\/how-to-record-and-reverse-an-accrual\/script\.json$/); expect((JSON.parse(sent[1]) as { voice: string }).voice).toBe('bf_isabella')
     vi.unstubAllGlobals(); vi.unstubAllEnvs()
   })
 

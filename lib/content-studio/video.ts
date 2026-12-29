@@ -17,16 +17,19 @@ import { WORDING } from './wording'
 
 type Made<T> = ({ ok: true } & T) | { ok: false; message: string }
 
-/** The Kokoro voices offered for the pilot (D419 (6): the owner picks by ear). */
-/** af_heart first (MV-1b, D428): the voice of the video the owner judged human (L661). */
-export const VIDEO_VOICE_IDS = ['af_heart', 'bf_emma', 'bm_george'] as const
+/** The voices the owner chose by ear (29 December 2026, D1250): British, and an American one for the American exams. */
+export const VIDEO_VOICE_IDS = ['bf_isabella', 'bm_fable', 'af_heart'] as const
+/** Two warmer voices for films only: they take about sixteen times their length to speak. */
+export const FILM_VOICE_IDS = ['slow_fable', 'slow_emma', ...VIDEO_VOICE_IDS] as const
 export type VideoVoice = (typeof VIDEO_VOICE_IDS)[number]
+export type FilmVoice = (typeof FILM_VOICE_IDS)[number]
 
 /** What the tab makes: a video of one of the lengths, or a podcast episode of two voices (C4). */
 export type VideoKind = VideoLength | 'episode'
 export interface VideoChoices { level: StudioLevel; videoLength: VideoKind; validAsAt?: string }
 
 const SITE = 'https://accountingbody.com'
+type Source = Pick<StudyNote, 'title' | 'slug' | 'category' | 'contentId' | 'lesson'>
 /** The kit's calm pace (MV-1b): about 150 spoken words a minute, pauses by meaning (about 0.7 s), 0.8 s lead, 1.6 s tail. */
 const WORDS_PER_MINUTE = 150
 const LEAD_IN_S = 0.8
@@ -46,6 +49,11 @@ export const END_CARD = {
 } as const
 
 /** Where the text comes from: the line in every description and show notes. Nothing is said of the voice (the owner, 29 December 2026: D1235), and nothing false is put in that place. */
+/** The same for a lesson of a course (YL1): a person signs each course before it is published. */
+export const LESSON_LINE = {
+  video: 'This video is written from a lesson of a free Accounting Body course written or reviewed by a qualified accountant.',
+  episode: 'This episode is written from a lesson of a free Accounting Body course written or reviewed by a qualified accountant.',
+} as const
 export const HONEST_LINE = {
   video: 'This lesson is written from an Accounting Body study note written or reviewed by a qualified accountant.',
   short: 'This short is written from an Accounting Body study note written or reviewed by a qualified accountant.',
@@ -71,6 +79,7 @@ export function parseVideoChoices(body: unknown, subjects: readonly Subject[] = 
 export function parseVoice(value: unknown): VideoVoice | null {
   return typeof value === 'string' && (VIDEO_VOICE_IDS as readonly string[]).includes(value) ? (value as VideoVoice) : null
 }
+export const parseFilmVoice = (value: unknown): FilmVoice | null => (typeof value === 'string' && (FILM_VOICE_IDS as readonly string[]).includes(value) ? (value as FilmVoice) : null)
 
 /**
  * The engine's brief: a lesson script on the note's own topic, subject and
@@ -117,8 +126,10 @@ export function aboutMinutes(scenes: ScriptScene[]): number {
 }
 
 /** The note's page on its home site, with a tag naming where the visit came from (D423). */
-export function taggedLink(note: Pick<StudyNote, 'slug' | 'category' | 'contentId'>, outlet: 'youtube' | 'podcast'): string {
-  const path = resolveArticlePath({ slug: note.slug, category: note.category })
+/** The invitation beside every film and episode: the note, or the lesson with its course. */
+const readLine = (note: Source, outlet: 'youtube' | 'podcast'): string => `${note.lesson ? `Take the free course “${note.lesson.course}”` : 'Read the free study note'}: ${taggedLink(note, outlet)}`
+export function taggedLink(note: Pick<StudyNote, 'slug' | 'category' | 'contentId' | 'lesson'>, outlet: 'youtube' | 'podcast'): string {
+  const path = note.lesson?.path ?? resolveArticlePath({ slug: note.slug, category: note.category })
   const tag = outlet === 'youtube' ? 'utm_source=youtube&utm_medium=video' : 'utm_source=podcast&utm_medium=audio'
   return `${SITE}${path}?${tag}&utm_campaign=${encodeURIComponent(note.contentId.toLowerCase())}`
 }
@@ -174,27 +185,27 @@ export function kitScript(output: ScriptOutput, series = ''): string {
  * The one file the video maker works from (A3, C3): the script in the kit's own shape, the voice, and every text of the
  * upload pack, filled in here so that no person and no AI copies them. The maker adds the chapters, whose times it measures.
  */
-export function makerFile(output: ScriptOutput, note: Pick<StudyNote, 'title' | 'slug' | 'category' | 'contentId'>, voice: VideoVoice, videoLength: VideoLength, subjects: readonly Subject[] = []): { name: string; text: string } {
+export function makerFile(output: ScriptOutput, note: Source, voice: VideoVoice, videoLength: VideoLength, subjects: readonly Subject[] = []): { name: string; text: string } {
   const upright = videoLength === 'upright', stem = fileStemOf(output.title).slice(0, 74).replace(/-+$/, '') + (upright ? '-short' : '')
   const kit = JSON.parse(kitScript(output, seriesOf(note.category, subjects))) as Record<string, unknown>
   const pack = {
     description: output.script.description,
     tags: output.script.tags,
-    youtube: { read: `Read the free study note: ${taggedLink(note, 'youtube')}`, honest: upright ? HONEST_LINE.short : HONEST_LINE.video },
-    ...(upright ? {} : { podcast: { read: `Read the free study note: ${taggedLink(note, 'podcast')}`, honest: HONEST_LINE.podcast } }),
+    youtube: { read: readLine(note, 'youtube'), honest: note.lesson ? LESSON_LINE.video : upright ? HONEST_LINE.short : HONEST_LINE.video },
+    ...(upright ? {} : { podcast: { read: readLine(note, 'podcast'), honest: note.lesson ? LESSON_LINE.episode : HONEST_LINE.podcast } }),
   }
-  return { name: `${stem}.json`, text: JSON.stringify({ ...kit, fileStem: stem, ...(upright ? { format: 'short' } : {}), voice, madeFrom: note.contentId, pack }, null, 1) }
+  return { name: `${stem}.json`, text: JSON.stringify({ ...kit, fileStem: stem, ...(upright ? { format: 'short' } : {}), voice, madeFrom: note.contentId, ...(note.lesson ? { fromLesson: true } : {}), pack }, null, 1) }
 }
 
 /** The guest's voice beside the chosen host: always another person, and one of the voices heard and approved. */
-export const guestOf = (host: VideoVoice): VideoVoice => (host === 'bm_george' ? 'af_heart' : 'bm_george')
+export const guestOf = (host: VideoVoice): VideoVoice => (host === 'bm_fable' ? 'bf_isabella' : 'bm_fable')
 /** The maker's file of a podcast episode (C4): the conversation, its two voices and the show notes. */
-export function episodeFile(output: EpisodeOutput, note: Pick<StudyNote, 'title' | 'slug' | 'category' | 'contentId'>, voice: VideoVoice): { name: string; text: string } {
+export function episodeFile(output: EpisodeOutput, note: Source, voice: VideoVoice): { name: string; text: string } {
   const stem = fileStemOf(output.title).slice(0, 72).replace(/-+$/, '') + '-episode', { description, tags, parts } = output.episode
   return { name: `${stem}.json`, text: JSON.stringify({
     title: output.title, fileStem: stem, format: 'podcast', voices: { A: voice, B: guestOf(voice) }, names: { A: 'Host', B: 'Guest' },
     script: { parts: parts.map(p => ({ title: p.title, lines: p.lines.map(l => [l.who === 'host' ? 'A' : 'B', l.text]) })) },
-    madeFrom: note.contentId, pack: { description, tags, podcast: { read: `Read the free study note: ${taggedLink(note, 'podcast')}`, honest: HONEST_LINE.episode } },
+    madeFrom: note.contentId, ...(note.lesson ? { fromLesson: true } : {}), pack: { description, tags, podcast: { read: readLine(note, 'podcast'), honest: note.lesson ? LESSON_LINE.episode : HONEST_LINE.episode } },
   }, null, 1) }
 }
 
@@ -205,15 +216,13 @@ export function episodeFile(output: EpisodeOutput, note: Pick<StudyNote, 'title'
  * hand for its content, previews, renders and writes the upload pack. Every
  * fixed line is the same in every video.
  */
-export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'title' | 'slug' | 'category' | 'contentId'>, voice: VideoVoice, videoLength: VideoLength, subjects: readonly Subject[] = []): string {
+export function productionPrompt(output: ScriptOutput, note: Source, voice: VideoVoice, videoLength: VideoLength, subjects: readonly Subject[] = []): string {
   const scenes = output.script.scenes
   const n = scenes.length
   const length = VIDEO_LENGTHS[videoLength]
   const stem = fileStemOf(output.title)
   const voiceLabel = WORDING.videoVoiceOptions.find(v => v.id === voice)?.label ?? voice
-  const youtube = taggedLink(note, 'youtube')
-  const podcast = taggedLink(note, 'podcast')
-  const notePage = `${SITE}${resolveArticlePath({ slug: note.slug, category: note.category })}`
+  const notePage = `${SITE}${note.lesson?.path ?? resolveArticlePath({ slug: note.slug, category: note.category })}`
   const series = seriesOf(note.category, subjects)
 
   return [
@@ -221,7 +230,7 @@ export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'ti
     '',
     'THE LESSON',
     `Title: ${output.title}`,
-    `Written from the published study note "${note.title}": ${notePage}`,
+    note.lesson ? `Written from the lesson "${note.title}" of the published course "${note.lesson.course}": ${notePage}` : `Written from the published study note "${note.title}": ${notePage}`,
     `Length: about ${length.minutes.min} to ${length.minutes.max} minutes. ${n} scenes, then the fixed end card.`,
     `Voice: ${voiceLabel} (Kokoro voice "${voice}").`,
     '',
@@ -276,7 +285,7 @@ export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'ti
     'Chapters:',
     `<the lines of ${stem}-chapters.txt>`,
     '',
-    `Read the free study note: ${youtube}`,
+    readLine(note, 'youtube'),
     '',
     HONEST_LINE.video,
     '',
@@ -289,7 +298,7 @@ export function productionPrompt(output: ScriptOutput, note: Pick<StudyNote, 'ti
     'PODCAST SHOW NOTES',
     output.script.description,
     '',
-    `Read the free study note: ${podcast}`,
+    readLine(note, 'podcast'),
     '',
     HONEST_LINE.podcast,
     '',

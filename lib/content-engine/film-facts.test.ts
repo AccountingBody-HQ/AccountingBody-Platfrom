@@ -115,3 +115,22 @@ describe('two figures of one size that are not one figure (P1Z)', () => {
     ['its largest loss ever', 'It lost its largest customer.', 'its largest loss ever'], ['its largest loss ever', 'It was the largest annual loss since it began.', null], ['the largest in its history', 'It was the largest sale.', null],
   ])('comparisons: %s', (text, told, want) => { expect(comparedAnew(text, toldOf(told))).toBe(want) })
 })
+
+// ── YL1: what the reading of P1Z found ──
+describe('profit, loss and what "about" may round (YL1)', () => {
+  const one = (t: string) => numbersIn(t).numbers[0], near = (a: string, b: string) => nearAbout(one(a), toldOf(b).numbers)
+  it('"before tax" and "after tax" belong to the profit or the loss', () => {
+    expect([one('a loss before tax of £9 million').side, one('Profit after tax was £9 million').side, one('It fell to £9 million before the loss').side]).toEqual(['loss', 'profit', ''])
+    expect(wrongSide(one('A £9 million profit'), toldOf('a loss before tax of £9 million').numbers)).toBe(true)
+  })
+  it('a spoken profit is held to a written loss', () => {
+    const say = (line: string, told: string) => spokenNumbers(line).map(s => spokenAgainst(s, toldOf(told)))[0]
+    expect([say('It made a profit of seven million pounds.', 'It made a loss of £7 million.'), say('It made a loss of seven million pounds.', 'It made a loss of £7 million.'), say('It made a profit of seven million pounds.', 'a loss of £7 million; a profit of £7 million'), say('It made seven million pounds.', 'It made a loss of £7 million.')]).toEqual(['side', null, null, null])
+  })
+  it('"about" looks at what is counted, which way it leans, and at the side', () => {
+    expect([near('About 40 shops', '42 days'), near('About 40 shops', '42 shops'), near('More than £4 million', '£3.7 million'), near('More than £4 million', '£4.2 million'), near('Up to £4 million', '£4.2 million'), near('Nearly £4 million', '£3.9 million'), near('A profit of about £4 million', 'a loss of £4.2 million'), near('A loss of about £4 million', 'a loss of £4.2 million')]).toEqual([false, true, false, true, false, true, false, true])
+  })
+  it('half a year is no share', () => {
+    const has = (t: string) => toldOf(t).numbers.some(n => n.unit === '%'); expect(['in the first half of 2026', 'the second half of the year', 'the first three quarters of 2026', 'half of 2026', 'the second half of its history', 'the first three quarters of the plan', 'half of its sales', 'three quarters of its shops'].map(has)).toEqual([false, false, false, false, false, false, true, true])
+  })
+})

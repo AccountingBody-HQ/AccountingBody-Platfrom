@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ONE_OF_EACH } from './fixtures/blocks'
 import { RENDER_LABELS, RENDER_TAGS, escapeHtml, formatAmount, inline, renderBlocks, renderDocument, sameHeading, sectionBlocks } from './render'
@@ -254,4 +255,8 @@ describe('a section that starts by repeating its own title (D391)', () => {
     sectionBlocks('Topic overview', blocks)
     expect(JSON.stringify(output)).toBe(before)
   })
+})
+
+it('the small label over a block is in the gold that can be read on white and on every box (YL1)', () => {
+  expect(/\.html-content \.ce-label \{[^}]*color: (#[0-9a-f]{6})/.exec(readFileSync('app/globals.css', 'utf8'))?.[1]).toBe('#88671c')
 })

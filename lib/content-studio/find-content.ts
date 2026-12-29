@@ -23,8 +23,8 @@ export const FIND_MATCHES_MAX = 10
 export interface ContentMatch {
   contentId: string
   title: string
-  /** 'note' for a study note, 'set' for a practice set. */
-  kind: 'note' | 'set'
+  /** 'note' for a study note, 'set' for a practice set, 'lesson' for a lesson of a published course (lesson-source.ts). */
+  kind: 'note' | 'set' | 'lesson'
   /** The note's subject, or '' (sets carry none). */
   subjectTitle: string
 }

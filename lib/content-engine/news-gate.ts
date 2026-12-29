@@ -160,7 +160,7 @@ export interface FilmPlace { ours?: boolean; head?: boolean; news?: boolean; sto
 /** A price said to rise or fall in days to come: nobody knows it, and a viewer may act on it. */
 const FORECAST = /\b(?:shares|share prices?|stocks|stock prices?|bonds|gilts|bitcoin|crypto(?:currenc(?:y|ies))?|coins|tokens|house prices|property prices|the (?:stock )?market|gold)\s+(?:(?:could|may|might)\s+(?:rise|fall|climb|drop|go (?:up|down))\s+(?:further|again|sharply|soon)\b|(?:will|is going to|are going to|(?:(?:is|are|looks?|seems?|appears?)\s+)(?:set|bound|ready|about) to|could soon|should soon)\s+(?:\w+ly\s+|soon\s+|probably\s+)?(?:hit|reach|rise|fall(?!\s+due)|double|treble|triple|halve|soar|crash|collapse|climb|drop|jump|recover|rebound|go (?:up|down)|keep (?:rising|falling)|be worth)\b)/i
 /** "As goods are sold, stocks will fall": goods on a shelf. */
-const GOODS = /\b(?:goods|inventor(?:y|ies)|warehouses?|shel(?:f|ves)|raw materials?|finished|unsold|stock ?(?:count|room|taking))\b/i
+const GOODS = /\b(?:goods|inventor(?:y|ies)|warehouses?|shel(?:f|ves)|raw materials?|finished goods|unsold|stock ?(?:count|room|taking))\b/i
 /** A year told from the day of the telling: a film is watched for years. "The last year of the lease" is none. */
 const RELATIVE_YEAR = /(?<!\b(?:the|its|their|his|her|that|every|each)\s)\b(?:last|this) year\b(?!\s+(?:of|before|when|in which)\b)|\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|twenty|a few|several|some|many) years? ago\b/i
 /** "Here we see why profit is not cash" shows; "we see this as a warning" judges. */
@@ -170,8 +170,16 @@ const SHOWN_NOT_JUDGED = /\bwe see(?=\s+(?:why|how|what|that|where|when|in|from|
 const RUIN_KIN: readonly (readonly [RegExp, RegExp])[] = [[/bust|under/i, /\b(?:went|gone|goes|go|going) (?:bust|under)\b/i], [/liquidat/i, /\bliquidat(?:e|ed|es|ing|ion|ors?)\b/i], [/wiped/i, /\bwip(?:ed|es|ing) out\b/i], [/ruin/i, /\bruin/i], [/collaps/i, /\bcollaps/i], [/bankrupt/i, /\bbankrupt/i], [/insolven/i, /\binsolven/i], [/scandal/i, /\bscandal/i], [/catastroph/i, /\bcatastroph/i], [/disast/i, /\bdisast/i], [/doomed/i, /\bdoomed\b/i], [/meltdown/i, /\bmeltdown/i]]
 /** The words of a title that are written with a capital and name nobody. */
 const TITLE_WORDS = /^(?:What|Why|How|When|Where|Who|Which|Is|Are|Was|Were|Did|Does|Do|Can|Could|Should|The|An?|Of|In|And|Or|For|To|On|At|By|From|With|Not|That|This|It|You|Your|Our|Explained|Explains?|Guide|Meaning|Means|Basics|Examples?|Accounting|Accountants?|Company|Companies|Business(?:es)?|Auditors?|Audits?|Tax|Law|Rules?|Case|Cases)$/
+/** Short forms that stand for no company. */
+const SHORT_FORMS = /^(?:UK|US|USA|EU|AI|IT|HR|VAT|HMRC|FCA|PRA|SEC|FRC|IFRS|IAS|ISA|GAAP|FRS|CEO|CFO|PAYE|NIC|AML|KYC|ACCA|CIMA|ICAEW|AAT|CPA|GDPR)$/
 /** Whether a text names somebody by ONE word: a word with a capital that its texts never write small ("Did Northwind commit fraud?"). */
-const namesOne = (text: string, texts: string): boolean => Array.from(text.matchAll(new RegExp("\\p{Lu}[\\p{L}]{2,}", 'gu')), m => m[0]).some(w => !TITLE_WORDS.test(w) && !new RegExp(WRONG.source, 'i').test(w) && !new RegExp(`(?<![\\p{L}])${w.toLowerCase()}(?![\\p{L}])`, 'u').test(texts))
+function namesOne(text: string, texts: string): boolean {
+  const words = Array.from(text.matchAll(new RegExp("[\\p{L}][\\p{L}&]*", 'gu')), m => m[0]), rest = words.slice(1).filter(w => w.length > 3)
+  // In an ordinary sentence a word with a capital is a name, also one that is an everyday word ("Did Next commit fraud?"); where every word has one, only a word that the texts never write small.
+  const ordinary = rest.length > 0 && rest.filter(w => w[0] === w[0].toLowerCase()).length * 2 > rest.length
+  return words.some((w, i) => w[0] !== w[0].toLowerCase() && w.length > 1 && !TITLE_WORDS.test(w) && !SHORT_FORMS.test(w) && !new RegExp(WRONG.source, 'i').test(w)
+    && ((ordinary && i > 0) || !new RegExp(`(?<![\\p{L}])${w.toLowerCase()}(?![\\p{L}])`, 'u').test(texts)))
+}
 const RUIN = /\b(collaps(?:e|es|ed|ing)|bankrupt(?:cy|ed)?|insolven(?:t|cy)|liquidat(?:ed|ion|ors?)|went (?:bust|under)|goes (?:bust|under)|scandals?|catastroph(?:e|ic)|disast(?:er|rous)|ruin(?:ed|s|ous)?|doomed|meltdown|wiped out)\b/i
 /** The words for wrongdoing of one family have one key: "hides", "hid" and "hidden" are one. */
 const wrongKey = (word: string): string => (/^hid/i.test(word) ? 'hid' : /^(?:lie|lying)/i.test(word) ? 'lie' : /^st[eo]l|^steal/i.test(word) ? 'steal' : word.toLowerCase().slice(0, 5))
@@ -233,7 +241,7 @@ export const quotationsOf = (text: string): string[] => Array.from(text.matchAll
 /** What follows a shown part and may turn it round: "the last loan we need | unless sales fall". */
 const TURNED_AFTER = /\b(?:unless|if|but|except|until|provided|however|although|though|yet|not|only|subject to|as long as|assuming|providing)\b/
 /** The same behind a promise: "We will pay every supplier | once the sale goes through". */
-const PROMISED = /\b(?:will|would|shall|can|could|may|might|going to)\b/, HANGS_ON = /\b(?:once|when|after|as soon as|before)\b/
+const PROMISED = /\b(?:[Ww]ill|[Ww]ould|[Ss]hall|[Cc]an|[Cc]ould|may|[Mm]ight|going to)\b/, HANGS_ON = /\b(?:once|when|after|as soon as)\b/
 /** Words of a text as a pattern: whatever parts them, in either case. */
 const wordsPattern = (words: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${designKey(words).split(' ').join('[^\\p{L}\\p{N}]+')}(?![\\p{L}\\p{N}])`, 'iu')
 /** The words of the same sentence of a longer quotation that were left out before or after the part that is shown, when they may turn it round; null otherwise, and when the part also stands whole somewhere. */
@@ -245,7 +253,7 @@ export function cutQuotation(text: string, words: string): string | null {
     if (!at) continue
     const before = designKey(q.slice(0, at.index).split(/[.!?;]\s/).pop() ?? '').split(' ').slice(-8).join(' '), after = designKey(q.slice(at.index + at[0].length).split(/[.!?;](?:\s|$)/)[0]).split(' ').slice(0, 10).join(' ')
     if (TURNED.test(before)) cut = before
-    else if (TURNED_AFTER.test(after) || (PROMISED.test(designKey(at[0])) && HANGS_ON.test(after))) cut = after
+    else if (TURNED_AFTER.test(after) || (PROMISED.test(at[0]) && HANGS_ON.test(after))) cut = after
     else return null
   }
   return cut

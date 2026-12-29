@@ -1,7 +1,7 @@
 // MV-1: the video tab sends exactly the bodies the server reads, and copies a
 // production prompt only for the script that was checked and is still in the box.
 import { describe, expect, it } from 'vitest'
-import { canMakeProduction, canMakeVideo, hasProduction, narrationFor, playersOf, videoBodies, videoChoicesOf } from './video-view'
+import { canMakeProduction, canMakeVideo, hasProduction, narrationFor, playersOf, videoBodies, videoChoicesOf, voiceFor } from './video-view'
 import type { NoteInfo } from './view'
 
 const NOTE: NoteInfo = {
@@ -24,7 +24,7 @@ describe('the video bodies', () => {
     expect(videoBodies.prompt(c)).toEqual({ mode: 'video', ...c })
     expect(videoBodies.check(c, { door: 'copy', answer: 'A' })).toEqual({ mode: 'video', ...c, door: 'copy', answer: 'A' })
     expect(videoBodies.generate(c)).toEqual({ kind: 'video', ...c })
-    expect(videoBodies.production(c, 'bm_george', { door: 'generate', answer: 'RAW' })).toEqual({ mode: 'production', ...c, voice: 'bm_george', answer: 'RAW' })
+    expect(videoBodies.production(c, 'bm_fable', { door: 'generate', answer: 'RAW' })).toEqual({ mode: 'production', ...c, voice: 'bm_fable', answer: 'RAW' })
   })
 
   it('copies a production prompt only for the checked, ready script still in the box', () => {
@@ -47,5 +47,11 @@ describe('what an episode is, and is not (C4)', () => {
   it('the film is played where there is one, else the sound', () => {
     const film = { kind: 'video', id: 1 }, sound = { kind: 'sound', id: 2 }, cover = { kind: 'cover', id: 3 }
     expect([playersOf([sound, film, cover]), playersOf([cover, sound]), playersOf([cover])]).toEqual([{ film }, { sound }, {}])
+  })
+})
+describe('the voice of a level (D1250)', () => {
+  it('is British, and American only for an exam of the American market', () => {
+    const subjects = [{ slug: 'us-cpa', kind: 'exam-body', market: 'us' }, { slug: 'cpa-australia', kind: 'exam-body', market: 'australia-nz' }] as unknown as Parameters<typeof voiceFor>[1]
+    expect([voiceFor('acca', subjects), voiceFor('us-cpa', subjects), voiceFor('cpa-australia', subjects), voiceFor('us-cpa', null)]).toEqual(['bf_isabella', 'af_heart', 'bf_isabella', 'bf_isabella'])
   })
 })

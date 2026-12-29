@@ -1,6 +1,6 @@
 // The film maker's choices and request bodies (C6, D2). Pure.
 import type { FoundItem } from './view'
-import type { VideoAnswer, VoiceId } from './video-view'
+import type { FilmVoiceId, VideoAnswer } from './video-view'
 
 export type FilmKind = 'documentary' | 'news-brief' | 'news-analysis'
 export interface FilmNews { id: string; title: string; kind: 'analysis' | 'brief'; publishedOn: string }
@@ -26,6 +26,6 @@ export const filmBodies = {
   prompt: (c: FilmChoices) => ({ mode: 'film', ...c }),
   generate: (c: FilmChoices) => ({ kind: 'film', ...c }),
   check: (c: FilmChoices, a: VideoAnswer) => ({ mode: 'film', ...c, door: a.door, answer: a.answer }),
-  maker: (c: FilmChoices, voice: VoiceId, a: VideoAnswer) => ({ mode: 'film-maker', ...c, voice, answer: a.answer }),
-  order: (c: FilmChoices, voice: VoiceId, a: VideoAnswer) => ({ mode: 'film-order', ...c, voice, answer: a.answer }),
+  maker: (c: FilmChoices, voice: FilmVoiceId, a: VideoAnswer) => ({ mode: 'film-maker', ...c, voice, answer: a.answer }),
+  order: (c: FilmChoices, voice: FilmVoiceId, a: VideoAnswer) => ({ mode: 'film-order', ...c, voice, answer: a.answer }),
 }

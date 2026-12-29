@@ -10,7 +10,7 @@ import { WORDING } from '@/lib/content-studio/wording'
 import { jsonPost, searchBody, type FoundItem } from './view'
 import { BUTTON, C } from './styles'
 
-export function useContentSearch(apiBase: string, kinds: 'notes' | 'notes-and-sets') {
+export function useContentSearch(apiBase: string, kinds: 'notes' | 'notes-and-sets' | 'notes-and-lessons') {
   const [matches, setMatches] = useState<FoundItem[] | null>(null)
   const [more, setMore] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -76,6 +76,7 @@ export function MatchList({ matches, more, disabled, onPick, intro }: {
               <p className="text-sm font-semibold text-white break-words">{m.title}</p>
               <div className="flex items-center gap-2 flex-wrap mt-1">
                 {m.kind === 'set' && <span className="text-xs px-2 py-0.5" style={C.pill}>{WORDING.findKindSet}</span>}
+                {m.kind === 'lesson' && <span className="text-xs px-2 py-0.5" style={C.pill}>{WORDING.findKindLesson}</span>}
                 {m.kind !== 'set' && m.subjectTitle && <span className="text-xs px-2 py-0.5" style={C.pill}>{m.subjectTitle}</span>}
                 <span className="text-xs font-mono" style={C.muted}>{m.contentId}</span>
               </div>

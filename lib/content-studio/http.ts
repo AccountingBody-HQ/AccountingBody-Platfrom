@@ -56,6 +56,7 @@ import { documentBrief, documentPreview, noteOwnerOf, noteRowOf, parseDocumentCh
 import { findExplainSet, setLookupOf } from './explain-set'
 import { contentLookupOf, findContent } from './find-content'
 import { explainerBrief, explainerRowOf, readExplainerTarget, type ExplainerTarget } from './explainer'
+import { findLessons, lessonAddressOf, lessonIdOf, readLessonSource } from './lesson-source'
 import { normaliseNoteId, readStudyNote, type StudyNote } from './note'
 import { STUDIO_LEVEL_IDS, isStudioLevel } from './qualification-levels'
 import { UPGRADE_COLUMNS, upgradeBrief, upgradeUpdateOf } from './upgrade'
@@ -63,7 +64,7 @@ import { buildPlan, moduleTitleOf, searchPlan, searchWords } from './plan'
 import { publishPayloadOf, type Door } from './publish'
 import { filmFile, filmPreview, parseFilmChoices, prepareFilm, recentNews, type FilmMade } from './film'
 import { orderVideo } from './video-line'
-import { parseVideoChoices, parseVoice, episodeFile, episodePreview, makerFile, type VideoKind, productionPrompt, videoBrief, videoPreview } from './video'
+import { parseVideoChoices, parseFilmVoice, parseVoice, episodeFile, episodePreview, makerFile, type VideoKind, productionPrompt, videoBrief, videoPreview } from './video'
 import { NO_MODULE_LABEL, WORDING } from './wording'
 
 export const MAX_BODY_CHARS = 2000000
@@ -189,6 +190,16 @@ async function noteFor(rawId: unknown): Promise<StudyNote> {
   const read = await readStudyNote(id)
   if (read.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
   if (read.kind === 'not-found') throw new Refusal(404, WORDING.notFound)
+  return read.note
+}
+
+/** A study note, or a lesson of a published course (YL1): what a video, a short or an episode is written from. */
+async function sourceFor(rawId: unknown): Promise<StudyNote> {
+  const lesson = lessonIdOf(rawId)
+  if (!lesson) return noteFor(rawId)
+  const read = await readLessonSource(lesson)
+  if (read.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
+  if (read.kind === 'not-found') throw new Refusal(404, WORDING.lessonNotFound)
   return read.note
 }
 
@@ -344,14 +355,14 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
     const body = await readBody(req)
     if (body.mode === 'find') {
       onlyFields(body, FIELDS.promptFind)
-      const note = await noteFor(body.noteId)
+      const note = await sourceFor(body.noteId)
       return reply({
         note: {
           contentId: note.contentId,
           title: note.title,
-          subjectTitle: note.categoryTitle || note.category,
+          subjectTitle: note.lesson ? note.lesson.course : note.categoryTitle || note.category,
           moduleLabel: moduleTitleOf(note.eticpaLevel, note.eticpaModule) ?? NO_MODULE_LABEL,
-          defaultLevel: defaultLevelOf(note),
+          defaultLevel: note.lesson && isStudioLevel(note.lesson.level, await levelSubjects(note.lesson.level)) ? note.lesson.level : defaultLevelOf(note),
           needsValidAsAt: needsValidAsAt(note),
           setTitle: note.setTitle,
           setMessage: note.setTitle ? alreadyHasSetMessage(note.setTitle) : null,
@@ -386,12 +397,15 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
     if (body.mode === 'search') {
       // P-2 (D434): one search for every box that asks for an ID; reads only.
       onlyFields(body, FIELDS.promptSearch)
-      if ((body.kinds !== 'notes' && body.kinds !== 'notes-and-sets') || typeof body.what !== 'string') throw bad()
-      const lookup = contentLookupOf(body.what, body.kinds)
-      if (!lookup) return reply({ matches: [], more: false })
-      const found = await findContent(lookup, body.kinds)
-      if (found.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
-      return reply({ matches: found.matches, more: found.more })
+      if ((body.kinds !== 'notes' && body.kinds !== 'notes-and-sets' && body.kinds !== 'notes-and-lessons') || typeof body.what !== 'string') throw bad()
+      const lessons = body.kinds === 'notes-and-lessons', address = lessons ? lessonAddressOf(body.what) : null, kinds = body.kinds === 'notes-and-sets' ? body.kinds : 'notes'
+      const lookup = address ? null : contentLookupOf(body.what, kinds)
+      if (!lookup && !address) return reply({ matches: [], more: false })
+      const found = lookup ? await findContent(lookup, kinds) : { kind: 'matches' as const, matches: [], more: false }
+      // Lessons of published courses stand behind the notes (YL1).
+      const also = address ? await findLessons({ address }) : lessons && lookup?.kind === 'words' ? await findLessons({ words: lookup.words }) : { kind: 'matches' as const, matches: [], more: false }
+      if (found.kind === 'error' || also.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
+      return reply({ matches: [...found.matches, ...also.matches], more: found.more || also.more })
     }
     if (body.mode === 'find-set') {
       onlyFields(body, FIELDS.promptFindSet)
@@ -939,7 +953,7 @@ export async function handlePublishUpgrade(req: NextRequest): Promise<NextRespon
 async function prepareVideo(body: Body): Promise<{ note: StudyNote; compiled: CompiledPrompt; videoLength: VideoKind; subjects: Subject[] }> {
   const choices = parseVideoChoices(body, await levelSubjects(body.level))
   if (!choices) throw bad()
-  const note = await noteFor(body.noteId)
+  const note = await sourceFor(body.noteId)
   const subjects = await readSubjects()
   const made = videoBrief(note, choices, subjects)
   if (!made.ok) throw new Refusal(400, made.message)
@@ -1013,7 +1027,7 @@ async function checkFilmScript(body: Body): Promise<NextResponse> {
 /** The video maker's one file for a film with no problem (it is checked again here): given to the browser, or sent to the maker. */
 async function produceFilm(body: Body, mode: 'film-maker' | 'film-order'): Promise<NextResponse> {
   onlyFields(body, FIELDS.makerFilm)
-  const voice = parseVoice(body.voice)
+  const voice = parseFilmVoice(body.voice)
   if (!voice) throw bad()
   const answer = answerText(body.answer)
   const made = await filmFrom(body)

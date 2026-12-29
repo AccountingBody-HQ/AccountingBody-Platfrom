@@ -23,26 +23,28 @@ export const storeOn = (): boolean => keys() !== null
 const sha = (data: string | Uint8Array): string => createHash('sha256').update(data).digest('hex')
 const mac = (key: string | Buffer, data: string): Buffer => createHmac('sha256', key).update(data).digest()
 
-/** A sound never changes under its name; the feed and the cover do. */
-const KEPT_FOR_EVER = 'public, max-age=31536000, immutable', KEPT_SHORT = 'public, max-age=300'
+/** The network and the apps keep a sound for an hour: one that is taken off is then gone everywhere (P1Z's reading). The feed and its cover change under their names. */
+const KEPT_AN_HOUR = 'public, max-age=3600', KEPT_SHORT = 'public, max-age=300'
 /** The headers of one signed request. `at`: the moment, as 20261229T180000Z. A key of a file holds only letters, digits, "-", "." and "/", so nothing of it is escaped. */
-export function signed(k: Keys, method: 'PUT' | 'DELETE', file: string, body: Uint8Array, type: string | null, at: string, keep = KEPT_FOR_EVER): Record<string, string> {
+export function signed(k: Keys, method: 'PUT' | 'DELETE' | 'GET', file: string, body: Uint8Array, type: string | null, at: string, keep = KEPT_AN_HOUR, query = ''): Record<string, string> {
   const host = `${k.account}.r2.cloudflarestorage.com`, day = at.slice(0, 8), hash = sha(body), scope = `${day}/auto/s3/aws4_request`
   const headers: [string, string][] = [...(type ? [['cache-control', keep], ['content-type', type]] as [string, string][] : []), ['host', host], ['x-amz-content-sha256', hash], ['x-amz-date', at]]
   const names = headers.map(h => h[0]).join(';')
-  const asked = [method, `/${BUCKET}/${file}`, '', ...headers.map(([n, v]) => `${n}:${v}`), '', names, hash].join('\n')
+  const asked = [method, `/${BUCKET}${file ? `/${file}` : ''}`, query, ...headers.map(([n, v]) => `${n}:${v}`), '', names, hash].join('\n')
   const key = ['auto', 's3', 'aws4_request'].reduce<Buffer>((a, part) => mac(a, part), mac(`AWS4${k.secret}`, day))
   const signature = createHmac('sha256', key).update(['AWS4-HMAC-SHA256', at, scope, sha(asked)].join('\n')).digest('hex')
   return { ...Object.fromEntries(headers.filter(([n]) => n !== 'host')), Authorization: `AWS4-HMAC-SHA256 Credential=${k.id}/${scope}, SignedHeaders=${names}, Signature=${signature}` }
 }
 
 const FILE = /^podcast\/[a-z0-9][a-z0-9-]*\.mp3$/
+/** A file of a published video: its second copy (YL1). */
+const COPY = /^video\/[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*\.(?:mp4|srt|png|txt|json)$/, COPY_WAIT_MS = 200_000
 /** One signed request; true when the store took it. The error service gets a fixed name and the store's number, never a header. */
-async function send(method: 'PUT' | 'DELETE', file: string, body: Uint8Array, type: string | null, keep = KEPT_FOR_EVER): Promise<boolean> {
+async function send(method: 'PUT' | 'DELETE', file: string, body: Uint8Array, type: string | null, keep = KEPT_AN_HOUR): Promise<boolean> {
   const k = keys()
-  if (!k || !(FILE.test(file) || (method === 'PUT' && (file === FEED_FILE || file === COVER_FILE)))) return false
+  if (!k || !(FILE.test(file) || (method === 'PUT' && (COPY.test(file) || file === FEED_FILE || file === COVER_FILE)))) return false
   try {
-    const res = await fetch(`https://${k.account}.r2.cloudflarestorage.com/${BUCKET}/${file}`, { method, headers: signed(k, method, file, body, type, new Date().toISOString().replace(/[-:]|\.\d{3}/g, ''), keep), ...(method === 'PUT' ? { body: body as unknown as BodyInit } : {}), cache: 'no-store', signal: AbortSignal.timeout(method === 'PUT' ? PUT_WAIT_MS : SHORT_WAIT_MS) })
+    const res = await fetch(`https://${k.account}.r2.cloudflarestorage.com/${BUCKET}/${file}`, { method, headers: signed(k, method, file, body, type, new Date().toISOString().replace(/[-:]|\.\d{3}/g, ''), keep), ...(method === 'PUT' ? { body: body as unknown as BodyInit } : {}), cache: 'no-store', signal: AbortSignal.timeout(COPY.test(file) ? COPY_WAIT_MS : method === 'PUT' ? PUT_WAIT_MS : SHORT_WAIT_MS) })
     if (res.ok) return true
     reportServerError('admin podcast store refused', new Error('an unexpected answer'), { area: 'admin', code: String(res.status) })
   } catch (error) {
@@ -62,6 +64,28 @@ export async function feedNow(): Promise<string | null> {
   } catch {
     return null
   }
+}
+export const putCopy = (file: string, bytes: Uint8Array, type: string): Promise<boolean> => send('PUT', file, bytes, type)
+/** What stands in the store: each file with its size. null when the whole list could not be read, so that nothing is said of the room that is left. */
+export async function filesKept(): Promise<Map<string, number> | null> {
+  const k = keys(), out = new Map<string, number>()
+  if (!k) return null
+  try {
+    for (let next = '', pages = 0; pages < 20; pages++) {
+      // The parts of the question stand in the order of the alphabet, as the signature asks.
+      const query = `${next ? `continuation-token=${encodeURIComponent(next)}&` : ''}list-type=2`
+      const res = await fetch(`https://${k.account}.r2.cloudflarestorage.com/${BUCKET}?${query}`, { method: 'GET', headers: signed(k, 'GET', '', new Uint8Array(0), null, new Date().toISOString().replace(/[-:]|\.\d{3}/g, ''), '', query), cache: 'no-store', signal: AbortSignal.timeout(SHORT_WAIT_MS) })
+      if (!res.ok) { reportServerError('admin store list refused', new Error('an unexpected answer'), { area: 'admin', code: String(res.status) }); return null }
+      const xml = await res.text()
+      for (const m of Array.from(xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g))) { const key = /<Key>([^<]+)<\/Key>/.exec(m[1])?.[1], size = Number(/<Size>(\d+)<\/Size>/.exec(m[1])?.[1]); if (key && Number.isFinite(size)) out.set(key, size) }
+      const more = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml)?.[1]
+      if (!more) return /<ListBucketResult/.test(xml) ? out : null
+      next = more
+    }
+  } catch (error) {
+    reportServerError('admin store list not reached', error, { area: 'admin' })
+  }
+  return null
 }
 export const deleteSound = (file: string): Promise<boolean> => send('DELETE', file, new Uint8Array(0), null)
 

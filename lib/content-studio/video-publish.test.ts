@@ -1,0 +1,125 @@
+// From the maker to YouTube, onto the note and into our own store (release YL1), through the Studio's own address. Only the
+// network and the database are played; every key is invented.
+import { NextRequest } from 'next/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('next/cache', () => ({ unstable_cache: (f: unknown) => f, revalidateTag: () => {} }))
+vi.mock('@/lib/report-error', () => ({ reportServerError: () => {} }))
+const DB = vi.hoisted(() => ({ calls: [] as unknown[], note: true, at: '', asked: [] as string[], error: null as unknown }))
+vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => {
+  const q: Record<string, unknown> = {}
+  for (const k of ['select', 'limit']) q[k] = () => q
+  q.eq = (k: string, v: unknown) => { DB.asked.push(`${k}=${String(v)}`); return q }
+  q.maybeSingle = async () => ({ data: DB.note ? { id: 'n1', updated_at: DB.at } : null, error: null })
+  return { from: () => q, rpc: async (name: string, a: unknown) => { DB.calls.push([name, a]); return { error: DB.error } } }
+} }))
+import { handleMedia } from '@/lib/media-admin'
+import { gigabytes, noteOfMade, roomOf } from '@/lib/media-video'
+import { MEDIA_WORDING } from '@/lib/media-wording'
+import { wordsOf } from './video-publish'
+import { WORDING as W } from './wording'
+
+const YT = 'dQw4w9WgXcQ', TAG = 'video-an-accrual-7', SRT = '1\r\n00:00:00,800 --> 00:00:03,000\r\nThe power is used, but no bill\r\nhas come.\r\n\r\n2\r\n00:00:03,500 --> 00:00:05,000\r\nIs it a cost this month? Yes, it is.\r\n'
+const FILES: Record<number, [string, string]> = { 1: ['an-accrual.mp4', 'film-bytes'], 2: ['an-accrual.srt', SRT], 3: ['an-accrual-thumbnail.png', 'png'], 4: ['an-accrual-upload-pack.txt', 'texts'], 5: ['an-accrual-chapters.txt', 'x'] }
+let world: { body: string; tag: string; open: number | 'silent'; put: number; before: number; kept: Map<string, string>; storePut: number; list: number; short: boolean; sound: boolean }, asked: { method: string; url: string; body: string }[]
+const release = () => ({ tag_name: world.tag, published_at: '2026-12-29T22:00:00Z', body: world.body, assets: Object.entries(FILES).filter(([, [name]]) => !world.sound || !name.endsWith('.mp4')).map(([id, [name]]) => ({ id: Number(id), name, state: 'uploaded' })) })
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
+const network = vi.fn(async (input: string, init: RequestInit = {}) => {
+  const url = new URL(input), method = init.method ?? 'GET', h = new Headers(init.headers); asked.push({ method, url: input, body: typeof init.body === 'string' ? init.body : '' })
+  if (url.host === 'www.youtube.com') { if (world.open === 'silent') throw new Error('no answer'); return new Response('{}', { status: world.open }) }
+  if (url.host.endsWith('r2.cloudflarestorage.com')) {
+    if (method === 'PUT') { if (world.storePut === 200) world.kept.set(url.pathname.replace('/accountingbody-media/', ''), new TextDecoder().decode(init.body as unknown as Uint8Array)); return new Response(null, { status: world.storePut }) }
+    // Two pages of the list, so that the second is asked for.
+    const all = Array.from(world.kept.entries()), second = url.searchParams.get('continuation-token') === 'a+b/c=', part = second ? all.slice(1) : all.slice(0, 1)
+    return new Response(`<ListBucketResult>${part.map(([k, v]) => `<Contents><Key>${k}</Key><Size>${v.length}</Size></Contents>`).join('')}${!second && all.length > 1 ? '<NextContinuationToken>a+b/c=</NextContinuationToken>' : ''}</ListBucketResult>`, { status: world.list })
+  }
+  const p = url.pathname.split('/ab-post')[1], asset = /^\/releases\/assets\/(\d+)$/.exec(p)
+  if (asset) { const [name, text] = FILES[Number(asset[1])]; return h.get('accept') === 'application/octet-stream' ? new Response(world.short ? text.slice(1) : text) : json({ name, size: text.length }) }
+  if (p === `/releases/tags/${world.tag}`) return json(release())
+  if (p === '/releases') return json(url.searchParams.get('page') === '2' ? [] : [release(), ...Array.from({ length: 19 }, (_, i) => ({ tag_name: `v${i}` }))])
+  if (p.startsWith('/actions/')) return json({ workflow_runs: [] })
+  if (p === '/contents/publish/an-accrual.json') return method === 'PUT' ? json({}, world.put) : json({ sha: 'old-sha' }, world.before)
+  return json({}, 404)
+})
+const act = async (action: string, rest: object = { release: TAG }) => { const r = await handleMedia(new NextRequest('http://localhost/x/media', { method: 'POST', body: JSON.stringify({ action, ...rest }) })); return [r.status, await r.json()] }
+const made = (extra: string) => `VIDEO: What is an accrual? | 8 scenes\n${extra}length 5:21 | 18.7 MB | made in 8 min\nDONE\n`
+beforeEach(() => {
+  for (const [k, v] of [['AB_VIDEO_KEY', 'invented_key_for_these_tests'], ['AB_R2_ACCOUNT', 'a'.repeat(32)], ['AB_R2_KEY_ID', 'b'.repeat(32)], ['AB_R2_SECRET', 'c'.repeat(64)]]) vi.stubEnv(k, v)
+  vi.stubGlobal('fetch', network); asked = []; DB.calls = []; DB.note = true; DB.error = null; DB.at = '2026-12-01T00:00:00Z'; DB.asked = []
+  world = { body: made(`FROM: AB-ART-02016\nYOUTUBE: ${YT}\n`), tag: TAG, open: 200, put: 200, before: 404, kept: new Map(), storePut: 200, list: 200, short: false, sound: false }
+})
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
+
+describe('the list of finished videos', () => {
+  const list = async (q = 'made=1') => (await handleMedia(new NextRequest(`http://localhost/x/media?${q}`))).json() as Promise<{ videos: Record<string, unknown>[]; more: boolean; store: unknown }>
+  it('tells of each what it is made from, where it stands on YouTube and how long it is, and says none of it twice', async () => {
+    world.kept.set('podcast/feed.xml', 'x'.repeat(10)); world.kept.set('podcast/a.mp3', 'y'.repeat(5))
+    const l = await list(); expect(l.videos[0]).toMatchObject({ tag: TAG, name: 'an-accrual', from: ['AB-ART-02016'], youtube: YT, clock: '5:21' }); expect(l.videos[0].says).toEqual(['length 5:21 | 18.7 MB | made in 8 min'])
+    expect([l.more, l.store]).toEqual([true, { used: 15, whole: [] }]); expect((await list('made=1&page=2')).more).toBe(false)
+  })
+  it('says nothing of the room when the store cannot be read, and nothing of YouTube when the number is none', async () => {
+    world.list = 500; world.body = made('YOUTUBE: not a number\nFROM: AB-ART-1, something else\n'); const l = await list(); expect([l.store, l.videos[0].youtube, l.videos[0].from]).toEqual([null, null, ['AB-ART-1']])
+  })
+})
+describe('to YouTube', () => {
+  it('orders ONE upload for this release, always by the post box, and leaves the question about its making open for a person', async () => {
+    world.body = made('FROM: AB-ART-02016\n'); expect(await act('to-youtube')).toEqual([200, { success: true }])
+    const put = asked.find(a => a.method === 'PUT')!, sent = JSON.parse(put.body) as { content: string; branch: string; sha?: string }
+    expect(put.url).toBe('https://api.github.com/repos/AccountingBody-HQ/ab-post/contents/publish/an-accrual.json'); expect(JSON.parse(Buffer.from(sent.content, 'base64').toString())).toMatchObject({ release: TAG, playlist: '', synthetic: '' }); expect(sent.sha).toBeUndefined()
+    world.before = 200; asked = []; await act('to-youtube'); expect(JSON.parse(asked.find(a => a.method === 'PUT')!.body)).toMatchObject({ sha: 'old-sha' })
+  })
+  it('never a second time, never an unfinished video, never another tag; a refusal is said', async () => {
+    expect(await act('to-youtube')).toEqual([409, { error: W.uploadThere }]); expect(asked.some(a => a.method === 'PUT')).toBe(false)
+    world.body = 'VIDEO: A | 8 scenes\nSTOPPED: x'; expect(await act('to-youtube')).toEqual([404, { error: W.noVideo }]); expect(await act('to-youtube', { release: '../x' })).toEqual([404, { error: W.noVideo }])
+    world.body = made(''); world.put = 422; expect(await act('to-youtube')).toEqual([502, { error: W.uploadNotOrdered }]); world.put = 401; expect(await act('to-youtube')).toEqual([502, { error: W.lineKeyRefused }])
+    expect((await act('to-youtube', { release: TAG, more: 1 }))[0]).toBe(400)
+    world.put = 200; world.sound = true; expect(await act('to-youtube')).toEqual([409, { error: W.uploadNoVideo }])
+  })
+  it('a tag of another form is never asked for', async () => { asked = []; for (const release of ['v1.0', 'video-x', '../../x', 7]) expect((await act('to-youtube', { release }))[0]).toBe(404); expect(asked).toEqual([])
+  })
+})
+describe('onto its study note', () => {
+  it('with its address, its length and its words, by the one step of the database', async () => {
+    expect(await act('on-note')).toEqual([200, { success: true, note: 'AB-ART-02016' }])
+    expect(DB.calls).toEqual([['media_video_record', { p_note: 'n1', p_address: `https://www.youtube.com/watch?v=${YT}`, p_seconds: 321, p_transcript: 'The power is used, but no bill has come. Is it a cost this month? Yes, it is.' }]])
+  })
+  it('only once everybody can open it on YouTube; when YouTube is silent nothing is changed', async () => {
+    for (const [open, said, status] of [[401, W.stillPrivate, 409], [404, W.stillPrivate, 409], [500, W.youtubeSilent, 502], [429, W.youtubeSilent, 502], ['silent', W.youtubeSilent, 502]] as const) { world.open = open; expect(await act('on-note')).toEqual([status, { error: said }]) }
+    world.body = made('FROM: AB-ART-02016\n'); expect(await act('on-note')).toEqual([409, { error: W.uploadFirst }]); expect(DB.calls).toEqual([])
+  })
+  it('a note that changed after the film was made is asked about first; a person may say that the film is still right', async () => {
+    DB.at = '2026-12-30T00:00:00Z'; expect(await act('on-note')).toEqual([409, { error: W.noteChanged, changed: true }]); expect(DB.calls).toEqual([]); expect((await act('on-note-still-right'))[0]).toBe(200); expect(DB.calls).toHaveLength(1)
+  })
+  it('a lesson of a course is found by its own record, and only while visitors can open it', async () => {
+    const id = '12345678-1234-4234-8234-123456789012'; world.body = made(`FROM: LESSON-${id}\nYOUTUBE: ${YT}\n`); expect((await act('on-note'))[0]).toBe(200); expect(DB.asked.join()).toContain(`id=${id}`); expect(DB.asked.join()).toContain('status=lesson')
+  })
+  it('never a short, a film or a video of two notes; a note that is gone and a database that fails are said', async () => {
+    world.body = made(`FROM: AB-ART-1, AB-ART-2\nYOUTUBE: ${YT}\n`); expect(await act('on-note')).toEqual([409, { error: W.noNote }])
+    world.body = made(`FROM: AB-ART-02016\nYOUTUBE: ${YT}\n`); world.tag = 'video-an-accrual-short-7'; expect(await act('on-note', { release: world.tag })).toEqual([409, { error: W.noNote }]); world.tag = TAG
+    DB.note = false; expect(await act('on-note')).toEqual([404, { error: MEDIA_WORDING.notFound }]); DB.note = true; DB.error = { code: 'XX000' }; expect(await act('on-note')).toEqual([500, { error: MEDIA_WORDING.somethingWrong }])
+    expect([noteOfMade({ name: 'a-documentary', from: ['AB-ART-1'] }), noteOfMade({ name: 'a-lesson', from: ['AB-ART-1'] }), noteOfMade({ name: 'a-lesson', from: [] })]).toEqual([null, 'AB-ART-1', null])
+  })
+})
+describe('the second copy', () => {
+  it('keeps the film, its captions, its picture and its texts, and the list then says so; pressed again it copies nothing', async () => {
+    expect(await act('second-copy')).toEqual([200, { success: true }])
+    expect(Array.from(world.kept.keys())).toEqual(['an-accrual.mp4', 'an-accrual.srt', 'an-accrual-thumbnail.png', 'an-accrual-upload-pack.txt'].map(n => `video/${TAG}/${n}`)); expect(world.kept.get(`video/${TAG}/an-accrual.mp4`)).toBe('film-bytes')
+    const l = await (await handleMedia(new NextRequest('http://localhost/x/media?made=1'))).json() as { store: { whole: string[] } }; expect(l.store.whole).toEqual([TAG])
+    asked = []; expect(await act('second-copy')).toEqual([200, { success: true }]); expect(asked.some(a => a.method === 'PUT')).toBe(false)
+    // A copy with a file missing is not whole; the next press brings that one file.
+    world.kept.delete(`video/${TAG}/an-accrual.srt`); const half = await (await handleMedia(new NextRequest('http://localhost/x/media?made=1'))).json() as { store: { whole: string[] } }; expect(half.store.whole).toEqual([])
+    asked = []; await act('second-copy'); expect(asked.filter(a => a.method === 'PUT').map(a => a.url.split('/').pop())).toEqual(['an-accrual.srt'])
+  })
+  it('never of a private video, because everybody can read our store; a file that did not come whole, a store that refuses or cannot be read are said', async () => {
+    world.open = 401; expect(await act('second-copy')).toEqual([409, { error: W.stillPrivate }]); world.open = 200
+    world.short = true; expect(await act('second-copy')).toEqual([502, { error: W.copyNoFile }]); world.short = false
+    world.storePut = 500; expect(await act('second-copy')).toEqual([502, { error: W.copyNotKept }]); world.list = 500; expect(await act('second-copy')).toEqual([502, { error: W.storeUnread }]); expect(world.kept.size).toBe(0)
+    vi.stubEnv('AB_R2_SECRET', ''); expect(await act('second-copy')).toEqual([409, { error: W.storeOff }])
+  })
+})
+describe('small things beside it', () => {
+  it('the words of the captions as paragraphs, and the room in plain numbers', () => {
+    expect(wordsOf(Array.from({ length: 7 }, (_, i) => `${i + 1}\n00:00:0${i},000 --> 00:00:0${i},900\nSentence ${'abcdefg'[i]}.`).join('\n\n')).split('\n\n')).toEqual(['Sentence a. Sentence b. Sentence c. Sentence d. Sentence e.', 'Sentence f. Sentence g.'])
+    expect([gigabytes(0), gigabytes(5e7), gigabytes(1.26e9), roomOf(7.9e9), roomOf(8e9)]).toEqual(['0.0', 'less than 0.1', '1.3', 'fine', 'near'])
+    expect([W.onNote('X'), W.onNoteDone('X'), W.storeUsed('1.2'), W.storeNearlyFull('8.1')].every(t => /X|1\.2|8\.1/.test(t))).toBe(true)
+  })
+})

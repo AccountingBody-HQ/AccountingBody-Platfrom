@@ -165,6 +165,9 @@ describe('the episodes that stand', () => {
     // A list that cannot be read is never written as an empty show.
     const before = feed(); world.fail = 'GET media_items'; expect((await call('POST', { action: 'feed' })).json).toEqual({ error: W.feedNotWritten }); expect(feed()).toBe(before)
   })
+  it('a note that changed after its episode was made is pointed out as soon as the episode stands', async () => {
+    world.asset = { ...world.asset, created_at: '2026-11-30T00:00:00Z' }; await publish(); expect(((await call('GET')).json.episodes as Row[])[0]).toMatchObject({ outOfDate: true, noteAt: '2026-12-01T00:00:00Z' })
+  })
   it('whether an episode ever stood is asked of every state, and a failed read is no answer', async () => {
     expect(await fetchEver()).toBe(false); await publish(); db.media_items[0].state = 'withdrawn'; expect(await fetchEver()).toBe(true)
     world.fail = 'GET media_items'; await expect(fetchEver()).rejects.toThrow('the podcast could not be read')
@@ -176,10 +179,11 @@ describe('the episodes that stand', () => {
   })
   it('an episode whose note changed is noted as still right, and the warning goes; nothing else of it changes', async () => {
     await publish(); const before = { ...db.media_items[0] }; db.articles[0].updated_at = '2027-01-01T00:00:00Z'
-    expect((await call('POST', { action: 'confirm', id: only() })).json).toEqual({ success: true }); expect(((await call('GET')).json.episodes as Row[])[0].outOfDate).toBe(false)
+    expect((await call('POST', { action: 'confirm', id: only(), noteAt: db.articles[0].updated_at })).json).toEqual({ success: true }); expect(((await call('GET')).json.episodes as Row[])[0].outOfDate).toBe(false)
     db.articles[0].updated_at = '2027-01-05T00:00:00Z'; expect(((await call('GET')).json.episodes as Row[])[0].outOfDate).toBe(true) // the next change is said again
     expect({ ...db.media_items[0], made_from_stamp: 0 }).toEqual({ ...before, made_from_stamp: 0 })
-    db.media_items[0].made_from = null; expect((await call('POST', { action: 'confirm', id: only() })).json).toEqual({ error: W.gone })
+    expect((await call('POST', { action: 'confirm', id: only(), noteAt: '2027-01-01T00:00:00Z' })).json).toEqual({ error: W.changedAgain })
+    db.media_items[0].made_from = null; expect((await call('POST', { action: 'confirm', id: only(), noteAt: db.articles[0].updated_at })).json).toEqual({ error: W.gone })
   })
   it('come off the site first, then the sound goes; a file that could not be deleted is told, and pressed again it goes', async () => {
     await publish(); tags.list = []; world.del = 500
@@ -203,7 +207,7 @@ describe('the desk on the screen', () => {
     expect(desk).toContain('askAct(takeOff, e.currentTarget, { text: W.takeOffAsk(episode.title), go: W.takeOffYes, danger: true })')
     // P1Z: an episode taken off leaves the list with its row: what was done is said above the list, in the region that is read out.
     expect(desk).toContain('onGone(W.takenOff)'); expect(desk.indexOf('{gone}</p>')).toBeGreaterThan(desk.indexOf('<div aria-live="polite">')); expect(desk.indexOf('{gone}</p>')).toBeLessThan(desk.indexOf('<ul className="flex flex-col gap-3">'))
-    expect(desk).toContain("act({ action: 'confirm', id: episode.id }")
+    expect(desk).toContain("act({ action: 'confirm', id: episode.id, noteAt: episode.noteAt }")
     expect(file('VideoTab.tsx')).toContain('held.note || held.film || podcast')
     expect(file('VideoMaker.tsx').match(/onHeld=\{holdPodcast\}/g)).toHaveLength(2)
   })

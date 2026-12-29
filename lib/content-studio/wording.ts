@@ -62,11 +62,19 @@ export const VIDEO_LENGTH_OPTIONS = [
   { id: 'episode', label: 'Podcast episode · two voices, about 4 to 8 minutes' },
 ] as const
 
-/** MV-1: the voices for the pilot (D419 (6)); MV-1b (D428): Heart first and chosen by default, the voice judged most natural. */
+/** What a finished video belongs to, in words. */
+const placeOf = (id: string): string => (id.startsWith('LESSON-') ? 'its course lesson' : `study note ${id}`)
+/** The voices the owner chose by ear (D1250). */
 export const VIDEO_VOICE_OPTIONS = [
-  { id: 'af_heart', label: 'American English, female (Heart) · most natural' },
-  { id: 'bf_emma', label: 'British English, female (Emma)' },
-  { id: 'bm_george', label: 'British English, male (George)' },
+  { id: 'bf_isabella', label: 'British, woman (Isabella)' },
+  { id: 'bm_fable', label: 'British, man (Fable)' },
+  { id: 'af_heart', label: 'American, woman (Heart) · for American exams' },
+] as const
+/** Films may take the two warmer voices, which need hours to speak a long film. */
+export const FILM_VOICE_OPTIONS = [
+  { id: 'slow_fable', label: 'British, man · warmest, takes hours' },
+  { id: 'slow_emma', label: 'British, woman · warmest, takes hours' },
+  ...VIDEO_VOICE_OPTIONS,
 ] as const
 
 /** MV-1: the scene layouts in plain words, for the script preview. */
@@ -155,9 +163,9 @@ export const WORDING = {
   queue1Title: (n: number) => `Study notes for the empty subjects, taken in turn (${n})`,
   subjectQuestions: (n: number) => `${n} of 50 questions`,
   subjectNotes: (m: number) => `${m} study ${m === 1 ? 'note' : 'notes'} without a set`,
-  noteBoxTitle: 'Study note',
+  noteBoxTitle: 'Study note', sourceBoxTitle: 'Study note or course lesson',
   noteHelp: "Type the study note's ID (AB-ART-…), its address, or a few words of its title. The questions are written from this note and linked to it.",
-  findNote: 'Find note',
+  findNote: 'Find note', findKindLesson: 'Lesson of a course', lessonNotFound: 'This lesson was not found, or its course is not published. Only a lesson that visitors can open can become a video.',
   found: (title: string, subject: string, module: string) => `Found: ${title} · ${subject} · ${module}`,
   notFound: 'No published study note has that ID.',
   count10: '10 questions',
@@ -351,7 +359,7 @@ export const WORDING = {
   socialLinkedInWait: 'Generate a post first — the caption will be available here.',
   // MV-1 (D419): the "Video and podcast" tab (shown to the owner by picture)
   tabVideo: 'Video and podcast',
-  videoHelp: "Type the study note's ID (AB-ART-…), its address, or a few words of its title. Everything is written from this note only: a lesson (its sound is a podcast too), a short for phones, or a podcast episode of two voices.",
+  videoHelp: "Type a study note's ID (AB-ART-…), its address, or a few words of its title; or the address or the title of a lesson of a published course. Everything is written from this one text only: a lesson (its sound is a podcast too), a short for phones, or a podcast episode of two voices.",
   videoEthioTaxParked: 'Videos for EthioTax notes are not made yet. Choose an Accounting Body note.',
   videoLengthLabel: 'What to make',
   videoLengthOptions: VIDEO_LENGTH_OPTIONS,
@@ -378,22 +386,31 @@ export const WORDING = {
   makerFile: 'Download the file for the video maker', makerSaved: 'Your browser is saving the file: look in your downloads before you leave this page.',
   orderNow: 'Make it now', ordering: 'Sending it to the video maker…', ordered: 'The video maker has it. A lesson takes about ten minutes, a short or an episode less; it then stands under “Your videos”.',
   // C2: the videos the maker made
-  lineTitle: 'Your videos', lineHelp: 'What the video maker made, the newest first. Nothing here is public: you watch it, or listen to it, once from start to end, and then publish it yourself.',
+  lineTitle: 'Your videos', lineHelp: 'What the video maker made, the newest first. Watch each one, or listen to it, once from start to end before it goes anywhere.',
   lineOpen: (n: number) => (n === 1 ? 'One order is being made now.' : `${n} orders are being made or wait their turn.`), lineRefresh: 'Look again', lineNone: 'Nothing has been made yet.',
   lineGood: 'Finished, every check met', lineStopped: 'Stopped: see why below', lineChecks: 'What was checked', lineTexts: 'Copy the texts to paste', lineTextsDone: 'Copied. Paste them when you upload it.',
   lineFile: { video: 'Video', sound: 'Sound', cover: 'Cover picture', texts: 'Texts to paste', captions: 'Captions', other: 'All scenes, chapters and result' }, linePlayer: (title: string) => `Play: ${title}`,
   lineNotReached: 'The video maker could not be reached just now. Nothing was lost: try again, or download the file.', lineKeyRefused: 'The video maker did not accept the site’s key: it may have run out, or one of its rights is missing. The file can still be downloaded.',
+  // YL1: YouTube, the note's page, the second copy
+  toYoutube: 'Upload to YouTube (private)', uploadOrdered: 'Ordered. In a few minutes the video stands on YouTube, where only you can see it. Press “Look again” then.', uploadMaybe: 'It is not known whether the upload was ordered. Press “Look again” in a few minutes before you press this again.',
+  uploadThere: 'This video is on YouTube already. Nothing was uploaded.', uploadNoVideo: 'This is no video, so it cannot go to YouTube.', uploadNotOrdered: 'The upload could not be ordered just now. Nothing was uploaded. Try again.', uploadFirst: 'This video is not on YouTube yet. Upload it first.',
+  onYoutube: 'On YouTube', openYoutube: 'Open it on YouTube', opensNewTab: ' (opens in a new tab)', studioHelp: 'Watch it there once. When it is right, make it public in YouTube Studio; then press the buttons here.', youtubeSilent: 'YouTube did not answer just now. Nothing was changed. Try again.', stillPrivate: 'This video is still private on YouTube. Make it public there first. Nothing was changed.',
+  onNote: (id: string) => `Show it on ${placeOf(id)}`, onNoteAsk: (id: string) => `Show this video on the page of ${placeOf(id)}? A video that stands there now is replaced; its record is kept.`, onNoteYes: 'Yes, show it', noteChanged: 'The text on our site was changed after this video was made. Watch the video beside the text: does it still say the same? Nothing was changed.', onNoteStill: 'It is still right: show it', onNoteDone: (id: string) => `The video is on the page of ${placeOf(id)}, with its words beneath it.`, noNote: 'This video belongs to no single study note, so it cannot be put on a page here.',
+  secondCopy: 'Keep a second copy', copying: 'Copying. A long film can take a few minutes.', copyDone: 'The second copy is kept in our own store.', copyKept: 'Second copy kept', copyNoFile: 'The video maker did not give the file whole. Press again: what is already copied stays.', copyNotKept: 'Our store did not take the file. Press again: what is already copied stays.',
+  storeOff: 'Our own store is not connected yet.', storeUnread: 'Our own store could not be read just now. Nothing was copied. Try again.', storeUsed: (gb: string) => `Our own store holds ${gb} GB. The first 10 GB are free.`, storeNearlyFull: (gb: string) => `Our own store holds ${gb} GB, and only the first 10 GB are free. After that each GB costs about 2 cents a month.`,
+  noVideo: 'This video could not be found, or it is not finished. Press “Look again”.', videosOlder: 'Show older ones', videoWorking: 'Working…',
   lineBusy: 'One order is being made and one waits. Order this one when the first is ready.', lineNotOrdered: 'The video maker did not take the script. Nothing was lost: try again, or download the file.', lineMaybeOrdered: 'The video maker took too long to answer and may have the script already. Press “Look again” before you order it a second time.', lineLost: 'The last order ended without a result. Order it again; if that ends the same way, tell the adviser.', lineNoFile: 'That file is not there any more. Press “Look again”.',
   productionTitle: 'Or: the production prompt',
   productionHelp: 'Paste it into a new Claude chat that has a workspace. Claude makes the video, the captions, the thumbnail and the upload pack for YouTube and the podcast.',
   voiceLabel: 'Voice',
-  videoVoiceOptions: VIDEO_VOICE_OPTIONS,
-  voiceHelp: 'For the pilot, try more than one voice and choose by ear.',
+  videoVoiceOptions: VIDEO_VOICE_OPTIONS, filmVoiceOptions: FILM_VOICE_OPTIONS,
+  voiceHelp: 'British for every lesson; American only for American exams such as the US CPA.',
+  filmVoiceHelp: 'A documentary takes one of the two warmest voices. They need about 16 minutes for each minute of film, all in the background.',
   copyProduction: 'Copy production prompt',
   listenFirst: 'Before you publish, listen to the whole of it once: a program compares the words, only a person hears how they sound.',
   // C6, D2: films made from published texts
   videoFrom: 'What do you want to make?',
-  videoFromOptions: [{ id: 'note', label: 'A lesson, a short or a podcast episode · from one study note' }, { id: 'film', label: 'A documentary or a news film · from published texts' }],
+  videoFromOptions: [{ id: 'note', label: 'A lesson, a short or a podcast episode · from one study note or course lesson' }, { id: 'film', label: 'A documentary or a news film · from published texts' }],
   filmKindLabel: 'Which film',
   filmKindOptions: [{ id: 'documentary', label: 'Documentary · about 12 to 25 minutes' }, { id: 'news-brief', label: 'News film · about 2 to 4 minutes' }, { id: 'news-analysis', label: 'News analysis film · about 6 to 12 minutes' }],
   filmKindHelp: { documentary: 'Follows one question through several acts, with charts, dates and quotations and their sources on the screen.', 'news-brief': 'One news item: what happened, and why it matters.', 'news-analysis': 'One news analysis: what happened, the point most reports leave out, our reading, and what to watch.' },
@@ -406,7 +423,7 @@ export const WORDING = {
   filmNeedsAnalysis: 'An analysis film is made from a news analysis. Choose one, or make the short news film.',
   filmTooLittle: (words: number, least: number) => `The chosen texts hold ${words} words; this film needs at least ${least}, or it would have to be spun out. Add another text.`,
   filmTextsUnfit: 'A film cannot be made from these texts as they are. Try other texts, or fewer of them.',
-  filmQuestionLabel: 'The question of the film', filmOurReading: 'Our reading', filmSource: 'Source', filmReady: 'Ready: choose a voice and give it to the video maker below.', filmEnd: 'The site adds a page with all sources and the end card.', filmOrdered: 'The video maker has it. A news film takes about ten minutes, a documentary up to forty; it then stands under “Your videos”.',
+  filmQuestionLabel: 'The question of the film', filmOurReading: 'Our reading', filmSource: 'Source', filmReady: 'Ready: choose a voice and give it to the video maker below.', filmEnd: 'The site adds a page with all sources and the end card.', filmOrdered: 'The video maker has it. A news film takes about ten minutes. A documentary in one of the warmest voices takes a few hours. It then stands under “Your videos”.',
   videoNothingSaved: 'Nothing is saved on the site. The script stays here until you leave the Content Studio or reload the page.',
 } as const
 

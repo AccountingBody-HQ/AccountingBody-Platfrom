@@ -156,7 +156,7 @@ function One({ apiBase, episode, askAct, onHeld, onDone, onGone }: { /** Its row
       <div className="flex items-center gap-2 flex-wrap">
         {!episode.off && texts && <button type="button" className={BUTTON} style={C.active} disabled={busy || !held} onClick={() => { const wrong = lacking(texts); if (wrong) { setSaid({ good: false, text: WRONG[wrong] }); document.getElementById(`pe-${episode.id}-${wrong}`)?.focus() } else void act({ action: 'edit', id: episode.id, ...texts }, () => ({ good: true, text: W.saved })) }}>{W.save}</button>}
         {!episode.off && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => { setSaid(null); setTexts(t => (t ? null : saved)) }}>{texts ? (held ? W.close : W.closeSaved) : W.edit}</button>}
-        {episode.outOfDate && !texts && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => void act({ action: 'confirm', id: episode.id }, () => ({ good: true, text: W.confirmed }))}>{W.stillRight}</button>}
+        {episode.outOfDate && !texts && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => void act({ action: 'confirm', id: episode.id, noteAt: episode.noteAt }, () => ({ good: true, text: W.confirmed }))}>{W.stillRight}</button>}
         {!episode.off && <a className="underline text-xs py-1" style={C.gold} href={`${SITE}${episodePath(episode.slug)}`} target="_blank" rel="noopener noreferrer">{episodePath(episode.slug)}<span className="sr-only"> {W.newTab}</span></a>}
         {episode.off
           ? <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={takeOff}>{W.deleteFile}</button>
@@ -172,9 +172,10 @@ export default function PodcastDesk({ apiBase, state, askAct, onHeld }: { apiBas
   const [copied, setCopied] = useState<Said>(null)
   const [gone, setGone] = useState('')
   const [renewed, setRenewed] = useState<Said>(null)
+  const [writing, setWriting] = useState(false)
   const onRenew = async () => {
-    setRenewed(null); const a = await send(apiBase, { action: 'feed' })
-    setRenewed(a.ok ? { good: true, text: W.feedDone } : { good: false, text: a.error }); await look()
+    setRenewed(null); setWriting(true); const a = await send(apiBase, { action: 'feed' })
+    setRenewed(a.ok ? { good: true, text: W.feedDone } : { good: false, text: a.error }); await look(); setWriting(false)
   }
   return (
     <div className={CARD} style={C.card}>
@@ -190,7 +191,7 @@ export default function PodcastDesk({ apiBase, state, askAct, onHeld }: { apiBas
         {desk && !desk.on && <p className={`${NOTE} mb-3`} style={C.warning}>{W.off}</p>}
         {desk && desk.on && desk.episodes.length === 0 && <p className="text-xs" style={C.muted}>{W.none}</p>}
       </div>
-      {desk && desk.on && desk.feed === 'old' && <button type="button" className={`${BUTTON} mb-3`} style={C.active} disabled={busy} onClick={() => void onRenew()}><RefreshCw size={14} aria-hidden="true" />{W.feedAgain}</button>}
+      {desk && desk.on && desk.feed !== 'right' && <button type="button" className={`${BUTTON} mb-3`} style={C.active} disabled={busy || writing} onClick={() => void onRenew()}><RefreshCw size={14} aria-hidden="true" />{W.feedAgain}</button>}
       {desk && desk.episodes.length > 0 && (
         <>
           <p className="text-xs" style={C.muted}>{W.feed}</p>

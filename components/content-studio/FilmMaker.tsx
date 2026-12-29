@@ -15,7 +15,7 @@ import KeptLine from './KeptLine'
 import { holdsWork, isRunning, madeHere, type Ask } from './leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from './styles'
 import VideoLine, { useVideoLine } from './VideoLine'
-import type { VideoAnswer, VoiceId } from './video-view'
+import type { FilmVoiceId, VideoAnswer } from './video-view'
 import { afterFailedCheck, cardLines, copyText, failure, generateFailure, jsonPost, londonToday, type CardView } from './view'
 
 type Busy = null | 'checking' | 'generating' | 'production' | 'ordering'
@@ -46,7 +46,8 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
   const [checked, setChecked] = useState<VideoAnswer | null>(null)
   const [madeFor, setMadeFor] = useState('')
   const [showScript, setShowScript] = useState(false)
-  const [voice, setVoice] = useState<VoiceId>('bm_george')
+  // The owner's choice (D1250): a warm voice for a documentary, a quick one for a news film; what a person picks stays.
+  const [chosenVoice, setChosenVoice] = useState<FilmVoiceId | null>(null), voice: FilmVoiceId = chosenVoice ?? (film === 'documentary' ? 'slow_fable' : 'bm_fable')
   const [given, setGiven] = useState<null | 'saved' | 'ordered'>(null)
   const [orderError, setOrderError] = useState<string | null>(null)
   const line = useVideoLine(apiBase)
@@ -317,9 +318,10 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
           <p className={HELP} style={C.muted}>{WORDING.makerHelp}</p>
           <div className="mb-4 max-w-md">
             <label htmlFor="cs-f-voice" className={`${HEADING} block mb-1`}>{WORDING.voiceLabel}</label>
-            <select id="cs-f-voice" className={FIELD} style={C.input} value={voice} disabled={running} onChange={e => { setVoice(e.target.value as VoiceId); dropGiven() }}>
-              {WORDING.videoVoiceOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            <select id="cs-f-voice" aria-describedby="cs-f-voice-help" className={FIELD} style={C.input} value={voice} disabled={running} onChange={e => { setChosenVoice(e.target.value as FilmVoiceId); dropGiven() }}>
+              {WORDING.filmVoiceOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
+            <p id="cs-f-voice-help" className="text-xs mt-1" style={C.muted}>{WORDING.filmVoiceHelp}</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             {line.line?.on && <button type="button" className={BUTTON} style={C.success} disabled={!usable || given === 'ordered'} onClick={() => void onOrder()}><Clapperboard size={14} />{busy === 'ordering' ? WORDING.ordering : WORDING.orderNow}</button>}
