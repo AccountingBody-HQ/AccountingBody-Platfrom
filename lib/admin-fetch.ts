@@ -116,3 +116,15 @@ export async function adminFetch(
   }
   return failed(res.status, failureMessage(res.status, contentType, text, body), false, body)
 }
+
+export const CONNECTION_LOST = 'The connection was lost before an answer came. It may still have been done: look at the list before you try again.'
+
+// The same, for a screen that has no catch of its own: a network failure is a failed answer with a sentence, not a throw
+// (WK2: without it the buttons stayed switched off and nothing was said).
+export async function adminCall(input: string, init?: RequestInit): Promise<AdminResponse> {
+  try {
+    return await adminFetch(input, init)
+  } catch {
+    return failed(0, CONNECTION_LOST, false)
+  }
+}

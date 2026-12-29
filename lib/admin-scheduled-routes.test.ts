@@ -577,6 +577,7 @@ const scenarios: Scenario[] = [
     stalled: { waits: 1, status: 503, body: { ok: false, error: 'Provider could not be read' }, dbRequests: 1 },
   },
   {
+    // WK2: each of the two lists is read until it is whole; the stand-in says 3 rows and gives one at a time.
     name: 'subscribers page',
     context: 'admin',
     rows: {
@@ -585,7 +586,7 @@ const scenarios: Scenario[] = [
       ],
     },
     call: async () => (await page('subscribers/page.tsx')).default!({ searchParams: Promise.resolve({}) }),
-    healthy: { status: 'page', dbRequests: 2 },
+    healthy: { status: 'page', dbRequests: 6 },
     stalled: { waits: 1, status: 'page', dbRequests: 2 },
   },
   {

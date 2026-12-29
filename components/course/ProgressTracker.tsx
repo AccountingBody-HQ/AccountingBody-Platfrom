@@ -1,14 +1,15 @@
 // components/course/ProgressTracker.tsx
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { currentLessonSlugs } from '@/lib/course-display'
 
 // WK1: the page shows the marks in several places (the bar, the list, the button), each with its own reading, and the
-// browser tells only OTHER tabs of a change. So a change made here is told to this page too, once it is stored.
+// browser tells only OTHER tabs of a change. So a change made here is told to this page too: the marks themselves are
+// sent, not read again, so that a mark the device refuses to keep still counts on this page (WK2).
 const CHANGED = 'ab-course-progress'
-const tellPage = (courseSlug: string, cleared = false) => {
-  setTimeout(() => window.dispatchEvent(new CustomEvent(CHANGED, { detail: { courseSlug, cleared } })), 0)
+const tellPage = (courseSlug: string, marks: { current: string[] }) => {
+  setTimeout(() => window.dispatchEvent(new CustomEvent(CHANGED, { detail: { courseSlug, marks: marks.current } })), 0)
 }
 
 const getKey = (courseSlug: string) => `course_progress_${courseSlug}`
@@ -16,6 +17,7 @@ const getKey = (courseSlug: string) => `course_progress_${courseSlug}`
 export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
   const [completed, setCompleted] = useState<string[]>([])
   const [mounted, setMounted]     = useState(false)
+  const last = useRef<string[]>([]) // the marks after the newest change made here
 
   useEffect(() => {
     // `cleared`: another tab took the marks away. Else an empty store changes nothing here: where the device refuses to keep
@@ -36,8 +38,8 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
     const shown = () => { if (document.visibilityState === 'visible') readMarks() }
     const back = () => readMarks()
     const here = (e: Event) => {
-      const about = (e as CustomEvent<{ courseSlug: string; cleared: boolean }>).detail
-      if (about.courseSlug === courseSlug) readMarks(about.cleared)
+      const { courseSlug: about, marks } = (e as CustomEvent<{ courseSlug: string; marks: string[] }>).detail
+      if (about === courseSlug) setCompleted(before => (before.length === marks.length && before.every(s => marks.includes(s)) ? before : marks))
     }
     window.addEventListener('storage', other)
     window.addEventListener(CHANGED, here)
@@ -53,12 +55,14 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
 
   const markComplete = useCallback((lessonSlug: string) => {
     setCompleted(prev => {
+      last.current = prev
       if (prev.includes(lessonSlug)) return prev
       const next = [...prev, lessonSlug]
+      last.current = next
       try { localStorage.setItem(getKey(courseSlug), JSON.stringify(next)) } catch { /* silent */ }
       return next
     })
-    tellPage(courseSlug)
+    tellPage(courseSlug, last)
   }, [courseSlug])
 
   const isComplete  = useCallback((s: string) => completed.includes(s), [completed])
@@ -69,25 +73,28 @@ export function useProgress(courseSlug: string, allLessonSlugs: string[]) {
   const resetProgress = useCallback(() => {
     try { localStorage.removeItem(getKey(courseSlug)) } catch { /* silent */ }
     setCompleted([])
-    tellPage(courseSlug, true)
+    last.current = []
+    tellPage(courseSlug, last)
   }, [courseSlug])
 
   const resetChapter = useCallback((chapterLessonSlugs: string[]) => {
     setCompleted(prev => {
       const next = prev.filter(s => !chapterLessonSlugs.includes(s))
+      last.current = next
       try { localStorage.setItem(getKey(courseSlug), JSON.stringify(next)) } catch { /* silent */ }
       return next
     })
-    tellPage(courseSlug)
+    tellPage(courseSlug, last)
   }, [courseSlug])
 
   const resetLesson = useCallback((lessonSlug: string) => {
     setCompleted(prev => {
       const next = prev.filter(s => s !== lessonSlug)
+      last.current = next
       try { localStorage.setItem(getKey(courseSlug), JSON.stringify(next)) } catch { /* silent */ }
       return next
     })
-    tellPage(courseSlug)
+    tellPage(courseSlug, last)
   }, [courseSlug])
 
   return { completed, markComplete, isComplete, progressPct, mounted, resetProgress, resetChapter, resetLesson }

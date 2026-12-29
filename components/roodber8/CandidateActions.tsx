@@ -20,6 +20,12 @@ export function CandidateActionButtons({ id, currentStatus, email, name, platfor
 
   const updateStatus = async (newStatus: string) => {
     if (newStatus === status) return
+    // One press sends an e-mail that cannot be called back, so it is asked first.
+    const who = name || email
+    const ask = isFreelancingPathway(pathway)
+      ? `${newStatus === 'active' ? 'Approve' : 'Reject'} ${who}? No e-mail is sent.`
+      : `${newStatus === 'active' ? 'Approve' : 'Reject'} ${who}? An e-mail tells them at once.`
+    if (!window.confirm(ask)) return
     setLoading(true)
     setToast(null)
     try {

@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from 'next/link'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { adminListNote, readAdminList } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
 import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
@@ -63,28 +65,33 @@ function filterHref(current: Record<string, string>, key: string, value: string)
 async function getJobsAndFirms(filters: { safeSearch?: string; status?: string; platform?: string; kind?: string; country?: string }) {
   noStore()
   const supabase = getServerSupabase('admin')
-  let firmsQuery = supabase.from('firms_applications').select('*').order('created_at', { ascending: false })
-  // VP-1: "Approved, not verified" = who still needs a check.
-  if (filters.status === 'approved_unverified') firmsQuery = firmsQuery.eq('status', 'approved').is('verified_on', null)
-  else if (filters.status) firmsQuery = firmsQuery.eq('status', filters.status)
-  if (filters.safeSearch) firmsQuery = firmsQuery.or(`firm_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%`)
-  if (filters.platform) firmsQuery = firmsQuery.eq('platform', filters.platform)
-  // A1-2: the kind and the country have columns of their own.
-  if (filters.kind === EARLIER_KIND) firmsQuery = firmsQuery.is('member_kind', null)
-  else if (filters.kind) firmsQuery = firmsQuery.eq('member_kind', filters.kind)
-  if (filters.country) firmsQuery = firmsQuery.eq('country', filters.country)
+  const makeList = () => {
+    let firmsQuery = supabase.from('firms_applications').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id')
+    // VP-1: "Approved, not verified" = who still needs a check.
+    if (filters.status === 'approved_unverified') firmsQuery = firmsQuery.eq('status', 'approved').is('verified_on', null)
+    else if (filters.status) firmsQuery = firmsQuery.eq('status', filters.status)
+    if (filters.safeSearch) firmsQuery = firmsQuery.or(`firm_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%`)
+    if (filters.platform) firmsQuery = firmsQuery.eq('platform', filters.platform)
+    // A1-2: the kind and the country have columns of their own.
+    if (filters.kind === EARLIER_KIND) firmsQuery = firmsQuery.is('member_kind', null)
+    else if (filters.kind) firmsQuery = firmsQuery.eq('member_kind', filters.kind)
+    if (filters.country) firmsQuery = firmsQuery.eq('country', filters.country)
+    return firmsQuery
+  }
   // VP-2: the tiles count the whole list for this search and site, whatever status is chosen,
   // so "Verified" still means something under "Approved, not verified".
-  let statsQuery = supabase.from('firms_applications')
-    .select('status, verified_on, member_kind, country, created_at, confirm_token, confirmed_at')
-  if (filters.safeSearch) statsQuery = statsQuery.or(`firm_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%`)
-  if (filters.platform) statsQuery = statsQuery.eq('platform', filters.platform)
-  const [{ data: firmsApplications }, { data: statRows, error: statsError }] = await Promise.all([firmsQuery, statsQuery])
-  const list = (firmsApplications ?? []) as any[]
+  const makeStats = () => {
+    let statsQuery = supabase.from('firms_applications')
+      .select('status, verified_on, member_kind, country, created_at, confirm_token, confirmed_at', { count: 'exact' }).order('created_at', { ascending: false }).order('id')
+    if (filters.safeSearch) statsQuery = statsQuery.or(`firm_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%`)
+    if (filters.platform) statsQuery = statsQuery.eq('platform', filters.platform)
+    return statsQuery
+  }
+  const [list, stats] = await Promise.all([readAdminList<any>(makeList), readAdminList<any>(makeStats)])
   return {
-    firmsApplications: list,
+    list,
     // If the counts could not be read, count what the list shows (as before VP-2).
-    statRows: (statsError || !Array.isArray(statRows) ? list : statRows) as any[],
+    statRows: stats.failed ? list.rows : stats.rows,
   }
 }
 
@@ -100,7 +107,8 @@ export default async function JobsFirmsPage({
   const platform   = sp.platform ?? ''
   const kind       = sp.kind ?? ''
   const country    = (sp.country ?? '').slice(0, 80)
-  const { firmsApplications, statRows } = await getJobsAndFirms({ safeSearch, status, platform, kind, country })
+  const { list, statRows } = await getJobsAndFirms({ safeSearch, status, platform, kind, country })
+  const firmsApplications = list.rows
   const chosen = { search: safeSearch, status, platform, kind, country }
   const waitingNote = waitingLine(statRows)
   const unconfirmed = notConfirmedCount(statRows)
@@ -146,6 +154,8 @@ export default async function JobsFirmsPage({
           Export Applications
         </a>
       </div>
+
+      <ListNote notes={[adminListNote(list, 'applications')]} />
 
       {/* Firm application stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">

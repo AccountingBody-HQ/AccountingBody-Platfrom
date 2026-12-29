@@ -6,7 +6,7 @@
 // after a confirm step (SC-5c, D746). Words: lib/scholarships-wording.ts.
 import { useCallback, useEffect, useState } from 'react'
 import { GraduationCap, Plus } from 'lucide-react'
-import { adminFetch } from '@/lib/admin-fetch'
+import { adminCall } from '@/lib/admin-fetch'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
 import {
   SCHOLARSHIP_FIELDS, SCHOLARSHIP_FUNDING, SCHOLARSHIP_KINDS, SCHOLARSHIP_LEVELS, SCHOLARSHIP_REGIONS, SCHOLARSHIP_STATUSES, STATUS_MOVES,
@@ -45,7 +45,7 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
   const [listNote, setListNote] = useState('')
 
   const load = useCallback(async () => {
-    const res = await adminFetch(apiUrl)
+    const res = await adminCall(apiUrl)
     const body = await res.json()
     if (!res.ok) { setError(body.error ?? W.loadFailed); return }
     setList(body.scholarships as Scholarship[])
@@ -61,11 +61,11 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
 
   async function draft(mode: 'ai' | 'paste' | 'prompt') {
     setBusy(true); setProblems([]); setNote(mode === 'ai' ? W.drafting : '')
-    const res = await adminFetch(`${apiUrl}?part=draft`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, mode, answer: pasted }) })
+    const res = await adminCall(`${apiUrl}?part=draft`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, mode, answer: pasted }) })
     const body = await res.json()
     setBusy(false); setNote('')
     if (!res.ok) { setProblems([body.error]); return }
-    if (mode === 'prompt') { await navigator.clipboard.writeText(body.prompt); setNote(W.copied); return }
+    if (mode === 'prompt') { try { await navigator.clipboard.writeText(body.prompt); setNote(W.copied) } catch { setProblems(['The browser did not allow the copy. Press the button again.']) } return }
     set({ ...(body.draft as ScholarshipInput), slug: editing?.published ? editing.input.slug : (body.draft as ScholarshipInput).slug })
     setProblems(body.problems ?? [])
     if (body.dropped > 0) setNote(W.dropped(body.dropped))
@@ -76,8 +76,8 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
     setBusy(true); setProblems([]); setNote('')
     const input = { ...editing.input, officialUrl: editing.input.officialUrl || url }
     const res = editing.id
-      ? await adminFetch(apiUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, input, status, ...(checked ? { checked: true } : {}) }) })
-      : await adminFetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input }) })
+      ? await adminCall(apiUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, input, status, ...(checked ? { checked: true } : {}) }) })
+      : await adminCall(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input }) })
     const body = await res.json()
     setBusy(false)
     if (!res.ok) { setProblems([body.error, ...(body.problems ?? [])]); return }
@@ -91,7 +91,7 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
   async function remove() {
     if (!editing?.id || editing.status !== 'archived') return
     setBusy(true); setProblems([]); setNote('')
-    const res = await adminFetch(apiUrl, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id }) })
+    const res = await adminCall(apiUrl, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id }) })
     const body = await res.json()
     setBusy(false)
     if (!res.ok) { setConfirmDelete(false); setProblems([body.error]); return }
