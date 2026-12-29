@@ -161,7 +161,7 @@ describe('"Generate here" for a note', () => {
   it('every kind of "Generate here" answers through that ONE rule', () => {
     const source = readFileSync(join(process.cwd(), 'lib/content-studio/http.ts'), 'utf8')
     const count = (part: string) => source.split(part).length - 1
-    expect([count('await askAi('), count('return given(await askAi('), count('raw: answer.text')]).toEqual([7, 7, 1])
+    expect([count('await askAi('), count('return given(await askAi('), count('raw: answer.text')]).toEqual([8, 8, 1])
   })
 
   it('never asks the AI for a wrong request or signed out', async () => {

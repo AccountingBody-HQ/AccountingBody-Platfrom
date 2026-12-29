@@ -15,6 +15,8 @@ import StudioTools, { asksBeforeLeaving } from './StudioTools'
 import ExplainMaker from './ExplainMaker'
 import NotesMaker from './NotesMaker'
 import SocialPoster from './SocialPoster'
+import FilmMaker from './FilmMaker'
+import VideoTab from './VideoTab'
 import VideoMaker from './VideoMaker'
 
 // As components/AdminSignedOutNotice.test.ts does: the test build uses the classic JSX form.
@@ -69,11 +71,11 @@ function strayTexts(file: ts.SourceFile): string[] {
   return found
 }
 
-const SCREEN_FILES_FOR_LEAVE = ['StudioTools.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx']
+const SCREEN_FILES_FOR_LEAVE = ['StudioTools.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx', 'FilmMaker.tsx', 'VideoTab.tsx', 'SocialPoster.tsx']
 
 describe('the Content Studio screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'KeptLine.tsx', 'LeaveQuestion.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'StudioTools.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'explain-view.ts', 'kept.ts', 'leave.ts', 'notes-view.ts', 'styles.ts', 'tools.ts', 'upgrade-view.ts', 'useAsk.tsx', 'video-view.ts', 'view.ts'])
+    expect(FILES.sort()).toEqual(['ContentSearch.tsx', 'ContentStudio.tsx', 'ExplainMaker.tsx', 'FilmMaker.tsx', 'KeptLine.tsx', 'LeaveQuestion.tsx', 'NotePreview.tsx', 'NotesMaker.tsx', 'SocialPoster.tsx', 'StudioTools.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'VideoTab.tsx', 'explain-view.ts', 'film-view.ts', 'kept.ts', 'leave.ts', 'notes-view.ts', 'styles.ts', 'tools.ts', 'upgrade-view.ts', 'useAsk.tsx', 'video-view.ts', 'view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -94,12 +96,12 @@ describe('the Content Studio screen source', () => {
   })
 
   it('calls the server only through adminFetch', () => {
-    for (const file of ['ContentSearch.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'SocialPoster.tsx']) {
+    for (const file of ['ContentSearch.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'SocialPoster.tsx', 'FilmMaker.tsx']) {
       const text = readFileSync(path.join(FOLDER, file), 'utf8')
       expect(text, file).toContain("from '@/lib/admin-fetch'")
       expect(text, file).not.toMatch(/(^|[^a-zA-Z])fetch\(/)
     }
-    for (const file of FILES.filter(f => !['ContentSearch.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'SocialPoster.tsx'].includes(f))) {
+    for (const file of FILES.filter(f => !['ContentSearch.tsx', 'ContentStudio.tsx', 'NotesMaker.tsx', 'ExplainMaker.tsx', 'UpgradeMaker.tsx', 'VideoLine.tsx', 'VideoMaker.tsx', 'VideoRecord.tsx', 'SocialPoster.tsx', 'FilmMaker.tsx'].includes(f))) {
       expect(readFileSync(path.join(FOLDER, file), 'utf8'), file).not.toMatch(/(^|[^a-zA-Z])fetch\(|adminFetch\(/)
     }
   })
@@ -151,6 +153,23 @@ describe('the Content Studio screen source', () => {
     for (const text of [WORDING.videoLengthLabel, WORDING.copyPrompt, WORDING.pasteLabel, WORDING.checkAnswer, WORDING.productionTitle, WORDING.copyProduction]) {
       expect(html).not.toContain(`>${text.replace(/'/g, '&#x27;')}<`)
     }
+  })
+
+  it('the video tab begins with one question: from a study note, or a film from published texts; both stay once opened (C6, D2)', () => {
+    const html = renderToStaticMarkup(createElement(VideoTab, { apiBase: '/api/test/content-studio' }))
+    for (const text of [WORDING.videoFrom, ...WORDING.videoFromOptions.map(o => o.label), WORDING.noteBoxTitle]) expect(html).toContain(text)
+    expect(html).not.toContain(WORDING.filmKindLabel)
+    const tab = readFileSync(path.join(FOLDER, 'VideoTab.tsx'), 'utf8')
+    for (const part of ["<div hidden={from !== 'note'}><VideoMaker ask={ask} askAct={askAct} ", "{opened && <div hidden={from !== 'film'}><FilmMaker ask={ask} ", 'onUnsaved?.(held.note || held.film)', 'onSays?.(says.note || says.film)']) expect([part, tab.includes(part)]).toEqual([part, true])
+    const film = renderToStaticMarkup(createElement(FilmMaker, { apiBase: '/api/test/content-studio' }))
+    for (const text of [WORDING.filmKindLabel, ...WORDING.filmKindOptions.map(o => o.label), WORDING.filmTopicLabel, WORDING.filmTextsHelp, WORDING.filmNoteLabel, WORDING.filmNewsLabel]) expect(film).toContain(text)
+    // Nothing to copy, paste or make before the film and its texts are chosen.
+    for (const text of [WORDING.copyPrompt, WORDING.pasteLabel, WORDING.checkAnswer, WORDING.makerTitle]) expect(film).not.toContain(text)
+  })
+  it('a film made for other choices than the ones now chosen is never given to the maker, and one the AI made here is asked about', () => {
+    const film = readFileSync(path.join(FOLDER, 'FilmMaker.tsx'), 'utf8')
+    for (const part of ['stale = checked !== null && madeFor !== key', "const usable = !running && busy === null && result?.ready === true && checked !== null && choices !== null && !stale", 'onClick={e => orAsk(() => void onGenerate(), e.currentTarget)}', "else orAsk(() => void onCheckPasted(), e.currentTarget)", 'if (live) setPrompt({ ...made, key })']) expect([part, film.includes(part)]).toEqual([part, true])
+    expect((film.match(/if \(!usable \|\| !choices \|\| !checked\) return/g) ?? []).length).toBe(2)
   })
 
   // The hub (D1048, D1051): ONE tool row, in the owner's order, on the Studio and on each course tool's page.
@@ -221,9 +240,9 @@ describe('the Content Studio screen source', () => {
     expect(studio).toContain('const makeHeld = holdsWork({ answer, checked: checked !== null, running: isRunning(busy) })\n  const partHeld = paid.any || opinion !== null\n  const unsaved = makeHeld || partHeld || Object.values(held).some(Boolean)\n')
     expect(studio).toContain('unsaved={unsaved} ask={askLeave} marks={marks} />\n      {question}\n')
     // MH3: the makers stay on the page once opened, and each reports what it holds.
-    for (const part of ["{seen.includes('explain') && <div hidden={tab !== 'explain'}><ExplainMaker", "{seen.includes('video') && <div hidden={tab !== 'video'}><VideoMaker", "{seen.includes('social') && <div hidden={tab !== 'social'}><SocialPoster", "{seen.includes('notes') && (", "<div hidden={notesMode !== 'new'}><NotesMaker", "{seen.includes('notes:upgrade') && <div hidden={notesMode !== 'upgrade'}><UpgradeMaker", 'if (!held.notes) setNotesPreset(']) expect([part, studio.includes(part)]).toEqual([part, true])
+    for (const part of ["{seen.includes('explain') && <div hidden={tab !== 'explain'}><ExplainMaker", "{seen.includes('video') && <div hidden={tab !== 'video'}><VideoTab", "{seen.includes('social') && <div hidden={tab !== 'social'}><SocialPoster", "{seen.includes('notes') && (", "<div hidden={notesMode !== 'new'}><NotesMaker", "{seen.includes('notes:upgrade') && <div hidden={notesMode !== 'upgrade'}><UpgradeMaker", 'if (!held.notes) setNotesPreset(']) expect([part, studio.includes(part)]).toEqual([part, true])
     expect(studio).not.toMatch(/\{tab === '(notes|explain|video|social)' && /)
-    for (const file of ['NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx']) expect([file, readFileSync(path.join(FOLDER, file), 'utf8').includes('const holdsPaid = held || paid.any\n  useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])')]).toEqual([file, true])
+    for (const file of ['NotesMaker.tsx', 'UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx', 'FilmMaker.tsx']) expect([file, readFileSync(path.join(FOLDER, file), 'utf8').includes('const holdsPaid = held || paid.any\n  useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])')]).toEqual([file, true])
     expect(readFileSync(path.join(FOLDER, 'SocialPoster.tsx'), 'utf8')).toContain('useEffect(() => { onUnsaved?.(held) }, [held, onUnsaved])')
     const planner = readFileSync(path.join(process.cwd(), 'components', 'course-planner', 'CoursePlanner.tsx'), 'utf8')
     for (const part of ['unsaved={holds} ask={askLeave} />\n      {question}\n', 'const holds = unsaved || ', "(detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== ''))", 'disabled={locked} onClick={e => orAskPaid(() => setProposals(null), e.currentTarget)}>{W.proposalsDismiss}</button>', " || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld\n", 'if (!found) { setSelected(null); setForm(EMPTY_FORM); setMessage(', 'const { askLeave, askAct, forget, question, questionAt } = useAsk(holds)\n', "Object.values(source).some(v => v.trim() !== '')", "named.trim() !== ''", 'proposals.length > 0', "outside.answer.trim() !== ''", "findOutside.answer.trim() !== ''"]) expect([part, planner.includes(part)]).toEqual([part, true])
@@ -318,7 +337,7 @@ describe('the Content Studio screen source', () => {
     expect(studio).toContain('const startFromPlan = (row: PlanRow, from: HTMLElement) => orAskMake(() => {')
     expect(studio).toContain("const orAskMake = (run: () => void, from?: HTMLElement | null) => { if (opinion !== null && from) askAct(run, from, answer.trim() === '' ? opinionWords() : { text: `${partWords('make').text} ${WORDING.opinionGoesToo}`, go: WORDING.replaceGo }); else if (makeHeld) askOf('make')(run, from); else run() }")
     expect(studio).toContain("useAsk(unsaved, part => (part === 'make' ? makeHeld : held[part] === true))")
-    for (const [tag, part] of [['ExplainMaker', 'explain'], ['VideoMaker', 'video'], ['SocialPoster', 'social'], ['UpgradeMaker', 'upgrade']]) expect([tag, studio.includes(`<${tag} ask={askOf('${part}')} `)]).toEqual([tag, true])
+    for (const [tag, part] of [['ExplainMaker', 'explain'], ['VideoTab', 'video'], ['SocialPoster', 'social'], ['UpgradeMaker', 'upgrade']]) expect([tag, studio.includes(`<${tag} ask={askOf('${part}')} `)]).toEqual([tag, true])
     for (const file of ['UpgradeMaker.tsx', 'ExplainMaker.tsx', 'VideoMaker.tsx', 'SocialPoster.tsx']) expect([file, read(file).includes('const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }')]).toEqual([file, true])
     // Social: one keystroke in the ID box, "Clear" and "Regenerate" ask before a caption goes.
     const social = read('SocialPoster.tsx')

@@ -45,6 +45,11 @@ export type {
   ScriptElement,
   ScriptOutput,
   EpisodeOutput,
+  FilmBrief,
+  FilmFormat,
+  FilmMaterial,
+  FilmOutput,
+  FilmScene,
   ScriptScene,
   Finding,
   Jurisdiction,
@@ -67,6 +72,8 @@ export { BLUEPRINTS, blueprintFor, sectionsFor } from './blueprints/index'
 export { SCRIPT_ELEMENT_TYPES, SCRIPT_LAYOUTS, SCRIPT_LIMITS, SCRIPT_PURPOSES, VIDEO_LENGTHS, VIDEO_LENGTH_IDS, videoLengthOf } from './blueprints/lesson-script'
 export type { VideoLength, VideoLengthSpec } from './blueprints/lesson-script'
 export { VISUAL_PHRASES } from './script-gate'
+export { FILMS, FILM_FORMATS, filmSources } from './blueprints/film-script'
+export { chartOf } from './film-figures'
 export { ASSESSMENT_KINDS, COURSE_SIZES, COURSE_SIZE_IDS, DESIGN_LIMITS, OUTCOME_WEAK_VERBS, courseSizeOf, weakOutcomeVerb } from './blueprints/course-design'
 export type { CourseSize, CourseSizeSpec } from './blueprints/course-design'
 export { designKey, twinKey } from './design-gate'

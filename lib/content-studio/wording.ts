@@ -80,6 +80,12 @@ export const LAYOUT_NAMES: Readonly<Record<string, string>> = {
   checklist: 'Checklist',
   worked_example: 'Worked example',
   quick_check: 'Quick check',
+  act_card: 'New act',
+  key_figure: 'Large figure',
+  timeline: 'Timeline',
+  bar_chart: 'Bar chart',
+  line_chart: 'Line chart',
+  quotation: 'Quotation',
 }
 
 /** The two canonical owners (D272, D394): the site Google treats as an item's home. */
@@ -385,6 +391,22 @@ export const WORDING = {
   voiceHelp: 'For the pilot, try more than one voice and choose by ear.',
   copyProduction: 'Copy production prompt',
   listenFirst: 'Before you publish, listen to the whole of it once: a program compares the words, only a person hears how they sound.',
+  // C6, D2: films made from published texts
+  videoFrom: 'What do you want to make?',
+  videoFromOptions: [{ id: 'note', label: 'A lesson, a short or a podcast episode · from one study note' }, { id: 'film', label: 'A documentary or a news film · from published texts' }],
+  filmKindLabel: 'Which film',
+  filmKindOptions: [{ id: 'documentary', label: 'Documentary · about 12 to 25 minutes' }, { id: 'news-brief', label: 'News film · about 2 to 4 minutes' }, { id: 'news-analysis', label: 'News analysis film · about 6 to 12 minutes' }],
+  filmKindHelp: { documentary: 'Follows one question through several acts, with charts, dates and quotations and their sources on the screen.', 'news-brief': 'One news item: what happened, and why it matters.', 'news-analysis': 'One news analysis: what happened, the point most reports leave out, our reading, and what to watch.' },
+  filmTopicLabel: 'What the documentary is about', filmTopicHelp: 'One sentence, best as a question. Example: why a company can make a profit and still run out of cash.',
+  filmTextsLabel: 'The texts it is made from', filmTextsHelp: 'The film may tell only what these texts say. Choose up to eight: study notes, news items, or both. Together they need about 1,300 words.',
+  filmNoteLabel: 'Add a study note', filmNoteHelp: 'Its ID (AB-ART-…), its address, or a few words of its title.', filmAdd: 'Add', filmNewsLabel: 'Add a news item', filmNewsPick: 'Choose a news item', filmNewsOne: 'The news item', filmNewsNone: 'No news item is published on Accounting Body yet. The News desk makes them.',
+  filmNewsLoading: 'Reading the news items…', filmNewsKind: { analysis: 'analysis', brief: 'brief' }, filmChosen: 'Chosen', filmRemove: (title: string) => `Take off: ${title}`, filmRemoveShort: 'Take off', filmAlready: 'This text is chosen already.', filmFull: 'Eight texts are the most.',
+  filmNotRead: 'The texts could not be read just now. Nothing was lost: try again.', filmTryAgain: 'Try again',
+  filmTextGone: (id: string) => `${id.startsWith('news:') ? 'A chosen news item' : id} is not published any more. Take it off and choose another one.`,
+  filmNeedsAnalysis: 'An analysis film is made from a news analysis. Choose one, or make the short news film.',
+  filmTooLittle: (words: number, least: number) => `The chosen texts hold ${words} words; this film needs at least ${least}, or it would have to be spun out. Add another text.`,
+  filmTextsUnfit: 'A film cannot be made from these texts as they are. Try other texts, or fewer of them.',
+  filmQuestionLabel: 'The question of the film', filmOurReading: 'Our reading', filmSource: 'Source', filmReady: 'Ready: choose a voice and give it to the video maker below.', filmEnd: 'The site adds a page with all sources and the end card.', filmOrdered: 'The video maker has it. A news film takes about ten minutes, a documentary up to forty; it then stands under “Your videos”.',
   videoNothingSaved: 'Nothing is saved on the site. The script stays here until you leave the Content Studio or reload the page.',
 } as const
 

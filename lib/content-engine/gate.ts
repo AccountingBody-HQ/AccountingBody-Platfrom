@@ -14,6 +14,7 @@ import { findBodyNames } from './packs/body-names'
 import { checkDesign, designKey, namesCase } from './design-gate'
 import { checkLesson } from './lesson-gate'
 import { checkEpisode } from './episode-gate'
+import { checkFilm } from './film-gate'
 import { checkScript } from './script-gate'
 import { FORBIDDEN_PHRASE_LIST, saysMadeWithAi } from './packs/house-style'
 import { extractJson } from './parse'
@@ -33,7 +34,9 @@ import { checkNews } from './news-gate'
 import { ENGINE_NAME } from './version'
 import { FAR_OVER, FAR_UNDER } from './word-limits'
 
-export const NOT_CHECKED_FACTS = 'Facts and figures are not checked (owner decision D335); please review them.'
+export const NOT_CHECKED_FACTS = 'Facts and figures are not checked; please review them.'
+/** A film's screen is held to its texts; what the narrator says is held only to its form (C6). */
+export const NOT_CHECKED_FILM = 'The figures on the screen are compared with the chosen texts. What the narrator says is not: read every scene against its source before you order the film.'
 export const NOT_CHECKED_ANSWERS = 'Whether each correct answer is right is not checked; please review it.'
 /** Shown (as a warning) when a question set's summary states how many questions it has (D381). */
 export const SUMMARY_COUNT_WARNING = 'The summary says how many questions the set has; leave the number out (the site shows a few questions at a time).'
@@ -56,7 +59,7 @@ export function topicsOfOutput(output: { topics?: unknown }, brief: { topicChoic
 }
 
 const ENVELOPE_FIELDS = ['engine', 'promptId', 'promptVersion', 'blueprint', 'contentType', 'title', 'summary', 'keyTerms', 'validAsAt', 'sourceSectionsCovered']
-const PAYLOADS = ['document', 'questionSet', 'explainer', 'script', 'courseDesign', 'lesson', 'assessment', 'news', 'episode'] as const
+const PAYLOADS = ['document', 'questionSet', 'explainer', 'script', 'courseDesign', 'lesson', 'assessment', 'news', 'episode', 'film'] as const
 const QUESTION_FIELDS = [
   'id', 'type', 'questionText', 'options', 'correctIndex', 'explanation', 'writingModelAnswer',
   'writingExplanation', 'caseId', 'primaryTopic', 'difficulty', 'timeTargetMinutes', 'points', 'sourceSection',
@@ -397,7 +400,7 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
   const isAssessment = choice?.blueprint.output === 'assessment'
   const notChecked = isQuestions ? [NOT_CHECKED_FACTS, NOT_CHECKED_ANSWERS, NOT_CHECKED_EXPLANATION_PARTS]
     : isAssessment ? [NOT_CHECKED_FACTS, compiled.brief.assessment?.item.kind === 'exercise' ? NOT_CHECKED_MODEL_ANSWERS : NOT_CHECKED_ANSWERS, NOT_CHECKED_TAUGHT]
-      : [NOT_CHECKED_FACTS]
+      : choice?.blueprint.output === 'film' ? [NOT_CHECKED_FILM] : [NOT_CHECKED_FACTS]
   try {
     if (!choice) return emptyScorecard([{ check: 'parse.json', severity: 'error', message: 'The prompt for this answer could not be read.' }], notChecked)
     const r = new Report()
@@ -454,6 +457,12 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       stats.words = ep.words
       stats.sections = ep.parts
       stats.blocks = ep.lines
+    } else if (payload === 'film' && isRecord(part)) {
+      const f = checkFilm((check, severity, message, path) => r.add(check, severity, message, path), part, compiled, value.title)
+      texts.push(...f.texts)
+      stats.words = f.words
+      stats.sections = f.scenes
+      stats.blocks = f.elements
     } else if (payload === 'lesson' && isRecord(part)) {
       // The seven sections are checked like a note's (ids, order, blocks, word ranges); the lesson's own checks follow.
       const d = checkDocument(r, { sections: part.sections }, compiled, 'lesson')
@@ -513,7 +522,7 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
       questionSources = q.sourceSections
     }
 
-    checkTexts(r, texts, compiled, payload === 'courseDesign' || payload === 'lesson' || payload === 'assessment' || payload === 'news')
+    checkTexts(r, texts, compiled, payload === 'courseDesign' || payload === 'lesson' || payload === 'assessment' || payload === 'news' || payload === 'film')
 
     // validAsAt
     const brief = compiled.brief

@@ -143,6 +143,30 @@ function holds(text: string, quotation: string): boolean {
   }
   return true
 }
+/** One spoken or written sentence of a film (C6, D2), held to the rules a news item is held to where no citation stands in the sentence itself: `material` is the published text it was made from. */
+export function sentenceRisks(text: string, material: string, ours: boolean): { check: CheckId; severity: Severity; message: string }[] {
+  const out: { check: CheckId; severity: Severity; message: string }[] = [], shown = text.slice(0, 100)
+  const own = OWN_DUTY.test(text) ? text.replace(OWN_DUTY, ' ') : text, asked = BOOKED.test(own) && !INVESTMENT.test(own) ? own.replace(VALUED, ' ') : own
+  const advice = ADVICE.map(p => p.exec(asked)).find(Boolean)
+  if (advice) out.push({ check: 'news.advice', severity: 'error', message: `reads as investment advice ("${advice[0].trim().slice(0, 60)}"); say what it means for the accounts and the risks instead` })
+  const plain = text.replace(WRONG_NAME, ' '), at = (m: RegExpMatchArray) => m.index ?? 0
+  const accused = Array.from(plain.matchAll(WRONG)).filter(m => !GENERAL_BEFORE.test(plain.slice(0, at(m))) && !suffered(plain.slice(0, at(m)), m[0]) && !GENERAL_AFTER.test(plain.slice(at(m))))
+  if (accused.length > 0) {
+    const word = accused[0][0], stem = word.toLowerCase().slice(0, 5)
+    if (Array.from(material.replace(WRONG_NAME, ' ').matchAll(WRONG), m => m[0].toLowerCase().slice(0, 5)).indexOf(stem) < 0) out.push({ check: 'news.fairness', severity: 'error', message: `uses "${word}", which its published text does not: "${shown}"` })
+    else out.push({ check: 'news.fairness', severity: 'warning', message: `uses "${word}"; check that it says no more than the published text, and tells an allegation from a finding: "${shown}"` })
+  }
+  const relative = RELATIVE.exec(text)
+  if (relative) out.push({ check: 'news.dates', severity: 'error', message: `says "${relative[0]}", which will be wrong when the film is watched later; give the date` })
+  const opinion = ours ? null : OPINION.exec(text.replace(QUOTED, ' '))
+  if (opinion) out.push({ check: 'news.reading', severity: 'error', message: `holds an opinion ("${opinion[0]}"); an opinion stands only in a scene of our reading` })
+  return out
+}
+/** Whether a text holds these words inside double quotation marks, in whole words. */
+export function quotes(text: string, words: string): boolean {
+  const wanted = ` ${designKey(words)} `
+  return wanted.trim() !== '' && Array.from(text.matchAll(QUOTED)).some(q => ` ${designKey(q[1].replace(CITE, ' '))} `.indexOf(wanted) >= 0)
+}
 /** The sentence that holds a quotation: a full stop inside the quotation ends nothing. */
 function sentenceRound(text: string, at: number, length: number): string {
   const before = text.slice(0, at), after = text.slice(at + length)

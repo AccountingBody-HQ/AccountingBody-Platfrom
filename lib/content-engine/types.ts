@@ -22,6 +22,8 @@ export const CONTENT_TYPES = [
   'news-analysis',
   'news-brief',
   'podcast-episode',
+  'documentary-script',
+  'news-film-script',
 ] as const
 export type ContentType = (typeof CONTENT_TYPES)[number]
 
@@ -40,6 +42,8 @@ export const BLUEPRINT_IDS = [
   'news-analysis',
   'news-brief',
   'podcast-episode',
+  'documentary-script',
+  'news-film-script',
 ] as const
 export type BlueprintId = (typeof BLUEPRINT_IDS)[number]
 
@@ -240,6 +244,8 @@ export interface Brief {
   courseBrief?: { audience: string; aim: string }
   /** news-analysis and news-brief only (D1a), and always with them, beside `sources`. */
   news?: NewsBrief
+  /** documentary-script and news-film-script only (C6, D2), and always with them: which film, and the published texts it is made from. */
+  film?: FilmBrief
   /** course-assessment only (B3b), and always with it: the item of the approved design, and the kept lessons it is set on. */
   assessment?: AssessmentBrief
   /**
@@ -287,6 +293,11 @@ export interface TaughtTerm { term: string; lesson: string }
 export interface EarlierLesson { lesson: string; title: string; summary: string }
 export interface KeptSource { id: string; title: string; publisher: string; readOn: string; passage: string }
 /** What a source of a news item is: the authority or the company itself, or the press. Only the first carries a fact alone. */
+export type FilmFormat = 'documentary' | 'news-brief' | 'news-analysis'
+/** A published text a film is made from: a study note (cited by its own id, m1) or a news item (its kept sources are cited, s1 …; their marks stand in its text). */
+export interface FilmMaterial { id: string; kind: 'note' | 'news'; title: string; text: string; sources: { id: string; line: string }[] }
+export interface FilmBrief { format: FilmFormat; materials: FilmMaterial[] }
+
 export type NewsSourceKind = 'official' | 'press'
 /** The event a news item reports: in the words of the person who chose it, its day, for whom it is written, and the kind of each source, in the order of `sources`. */
 export interface NewsBrief { event: string; happenedOn: string; audience: string; kinds: NewsSourceKind[] }
@@ -313,7 +324,7 @@ export interface SourceNote { title: string; sections: SourceSection[]; words: n
 
 // ── Blueprints ───────────────────────────────────────────────────────────────
 
-export type BlueprintOutput = 'document' | 'questionSet' | 'explainer' | 'script' | 'courseDesign' | 'lesson' | 'assessment' | 'news' | 'episode'
+export type BlueprintOutput = 'document' | 'questionSet' | 'explainer' | 'script' | 'courseDesign' | 'lesson' | 'assessment' | 'news' | 'episode' | 'film'
 
 export interface BlueprintSection {
   id: string
@@ -419,6 +430,13 @@ export interface EpisodeLine { who: 'host' | 'guest'; text: string }
 export interface EpisodePart { title: string; lines: EpisodeLine[] }
 export interface EpisodeOutput extends EngineOutputBase { episode: { description: string; tags: string[]; parts: EpisodePart[] } }
 
+/** A film (C6, D2): scenes of evidence, each beside its sources; `reading` marks what is our own reading. */
+export interface FilmElement { cue: number; title: string; text: string }
+export interface FilmScene { id: number; layout: string; reading: boolean; kicker: string; heading: string; subheading: string; sources: string[]; elements: FilmElement[]; narration: string[] }
+export interface FilmOutput extends EngineOutputBase {
+  film: { question: string; thumbnailText: string; description: string; tags: string[]; scenes: FilmScene[] }
+}
+
 /** The design of a course (the course system, A2): structured data, checked by rule. */
 export interface DesignOutcome { id: string; text: string }
 export interface DesignAssessmentItem { id: string; kind: string; title: string; outcomes: string[] }
@@ -481,7 +499,7 @@ export interface AssessmentOutput extends EngineOutputBase {
   assessment: { item: string; kind: 'quiz' | 'exercise' | 'case'; case: AssessmentCase | null; questions: AssessmentQuestion[] }
 }
 
-export type EngineOutput = DocumentOutput | QuestionSetOutput | ExplainerOutput | ScriptOutput | CourseDesignOutput | LessonOutput | AssessmentOutput | NewsOutput | EpisodeOutput
+export type EngineOutput = DocumentOutput | QuestionSetOutput | ExplainerOutput | ScriptOutput | CourseDesignOutput | LessonOutput | AssessmentOutput | NewsOutput | EpisodeOutput | FilmOutput
 
 // ── Scorecard ────────────────────────────────────────────────────────────────
 

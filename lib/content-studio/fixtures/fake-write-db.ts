@@ -37,6 +37,10 @@ class Read {
     this.filters.push(row => row[column] === value)
     return this
   }
+  contains(column: string, values: unknown[]): this {
+    this.filters.push(row => Array.isArray(row[column]) && values.every(v => (row[column] as unknown[]).includes(v)))
+    return this
+  }
   like(column: string, pattern: string): this {
     const prefix = pattern.replace(/%$/, '')
     this.filters.push(row => typeof row[column] === 'string' && (row[column] as string).startsWith(prefix))

@@ -1,12 +1,13 @@
 // Strict check of a brief. The compiler refuses any brief with an error and
 // returns the findings instead; nothing here throws.
 import { blueprintFor } from './blueprints/index'
-import { isRecord } from './blocks'
+import { countWords, isRecord } from './blocks'
 import { ASSESSMENT_BRIEF_LIMITS } from './blueprints/course-assessment'
 import { ASSESSMENT_KINDS, COURSE_SIZE_IDS, DESIGN_LIMITS } from './blueprints/course-design'
 import { LESSON_LIMITS } from './blueprints/course-lesson'
 import { NEWS_LIMITS } from './blueprints/news'
 import { designKey } from './design-gate'
+import { FILM_FORMATS, FILM_LIMITS, filmSpec } from './blueprints/film-script'
 import { VIDEO_LENGTH_IDS } from './blueprints/lesson-script'
 import { ETICPA_LEVELS, ETICPA_MODULES } from './packs/jurisdictions'
 import {
@@ -21,7 +22,7 @@ import {
 
 const BRIEF_FIELDS = [
   'contentType', 'topic', 'level', 'subject', 'jurisdiction', 'difficulty', 'eticpa', 'source',
-  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources', 'ownNote', 'courseBrief', 'assessment', 'news',
+  'relatedNotes', 'avoidTitles', 'validAsAt', 'questionCount', 'question', 'videoLength', 'subjectRules', 'qualificationRules', 'topicChoices', 'courseSize', 'course', 'taught', 'earlier', 'sources', 'ownNote', 'courseBrief', 'assessment', 'news', 'film',
 ]
 
 // S-1d: the admin Subjects list's limits (lib/subjects-rules.ts SUBJECT_LIMITS; a test keeps them the same).
@@ -236,6 +237,29 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
     else if (good && s.some(x => String((x as { readOn: string }).readOn) < String(n.happenedOn))) fail('news', 'A source was read before the day of the event; check both dates.')
     if ('source' in value) fail('source', 'A news item takes no source note: it is written from its kept sources.')
     if ('relatedNotes' in value) fail('relatedNotes', 'A news item takes no related notes: the site adds its links.')
+  }
+  // Films (C6, D2): made from published texts only; a news film from one news item, a documentary from several texts.
+  const isFilm = value.contentType === 'documentary-script' || value.contentType === 'news-film-script'
+  if ('film' in value && !isFilm) fail('film', 'Only a film takes "film".')
+  if (isFilm) {
+    const f = value.film, W = FILM_LIMITS
+    const shape = exact(f, 'format,materials') && oneOf(FILM_FORMATS, f.format) && (f.format === 'documentary') === (value.contentType === 'documentary-script') && Array.isArray(f.materials)
+    if (!shape) fail('film', 'A film needs exactly its format and the published texts it is made from.')
+    else {
+      const spec = filmSpec({ film: f as unknown as Brief['film'] }), all = f.materials as unknown[]
+      let next = 0
+      const good = all.every((m, i) => exact(m, 'id,kind,sources,text,title') && m.id === `m${i + 1}` && (m.kind === 'news' || (m.kind === 'note' && f.format === 'documentary')) &&
+        isText(m.title, W.materialTitleChars) && isText(m.text, W.materialChars) && Array.isArray(m.sources) && (m.kind === 'news' ? m.sources.length >= 1 : m.sources.length === 0) &&
+        m.sources.every(s => { next += 1; return exact(s, 'id,line') && s.id === `s${next}` && isText(s.line, W.sourceLineChars) }))
+      if (!good || next > W.sources) fail('film', 'Each text of a film needs exactly its id (m1, m2, … in order), its kind, a title, its text and its sources (s1, s2, … counted on through all texts; a study note has none, a news item at least one).')
+      else if (all.length < 1 || all.length > spec.materials) fail('film', `This film is made from ${spec.materials === 1 ? 'one published text' : `1 to ${spec.materials} published texts`}.`)
+      else {
+        const words = (all as { text: string }[]).reduce((n, m) => n + countWords(m.text), 0)
+        if (words < spec.materialWords) fail('film', `The texts hold ${words} words together; this film needs at least ${spec.materialWords}, or it would have to be spun out.`)
+      }
+    }
+    if ('source' in value) fail('source', 'A film takes no source note: it is written from its published texts.')
+    if ('relatedNotes' in value) fail('relatedNotes', 'A film takes no related notes: the site adds its links.')
   }
   if ('courseBrief' in value) {
     const b = value.courseBrief
