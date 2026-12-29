@@ -852,6 +852,8 @@ describe('A1-4 the follow-up to the fix job', () => {
     expect(['+44 (0)20 7946 0000', '+44 20 7946 0000', '+1 (212) 555 0100', '-1', '-2.5', '7'].map(csvCell)).toStrictEqual(['"+44 (0)20 7946 0000"', '"+44 20 7946 0000"', '"+1 (212) 555 0100"', '"-1"', '"-2.5"', '"7"'])
     // CT1: what a spreadsheet would work out as a sum or read as a number is kept as text.
     expect(['+44-20-7946-0000', '+442079460000', '+44 (0)20 7946-0000', '+1+1', '-2-3', '+44 20 +1', '-1 -1'].map(v => csvCell(v).startsWith('"\''))).toStrictEqual(Array(7).fill(true))
+    expect(['02079460000', '447946000000000000', '00'].map(v => csvCell(v).startsWith('"\''))).toStrictEqual([true, true, true])
+    expect(['0', '0.5', '20794600000'].map(csvCell)).toStrictEqual(['"0"', '"0.5"', '"20794600000"'])
     expect([csvCell('@ada'), csvCell('\tx')]).toStrictEqual(['"\'@ada"', '"\'\tx"'])
     expect(['\n=1', '\uFF1D1+1', '\uFF0Bcmd', '\uFF0D1', '\uFF20ada', '+cmd', '-2+3|x', '+44 20=1'].map(v => csvCell(v).startsWith('"\'')) ).toStrictEqual(Array(8).fill(true))
     expect([csvCell('Ada, "the first"'), csvCell(''), csvCell(null), csvCell(undefined), csvCell(7), csvCell('a=b'), csvCell('ada@example.com')])

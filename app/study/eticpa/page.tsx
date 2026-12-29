@@ -514,7 +514,7 @@ export default async function ETICPAStudyPage() {
                 <Link key={service.href} href={service.href}
                   className="group rounded-xl p-5 border transition-all"
                   style={{ backgroundColor: 'rgba(255,255,255,0.07)', borderColor: 'rgba(255,255,255,0.15)' }}>
-                  <h3 className="font-display text-white text-sm mb-2 group-hover:text-[#C9982A] transition-colors">{service.title}</h3>
+                  <h3 className="font-display text-white text-sm mb-2 group-hover:text-[#efc85d] transition-colors">{service.title}</h3>
                   <p className="text-white/70 text-xs leading-relaxed">{service.desc}</p>
                 </Link>
               ))}

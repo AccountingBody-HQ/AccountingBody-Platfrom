@@ -449,8 +449,8 @@ describe('recruitment logs', () => {
   const TOKEN = 'update-token-1'
 
   it.each([
-    ['update-candidate', 'job_seeker_registrations', () => updateCandidate(request('/api/recruitment/update-candidate', { method: 'POST', body: { token: TOKEN, phone: '0123' } }))],
-    ['update-employer', 'employer_briefs', () => updateEmployer(request('/api/recruitment/update-employer', { method: 'POST', body: { token: TOKEN, contact_phone: '0123' } }))],
+    ['update-candidate', 'job_seeker_registrations', () => updateCandidate(request('/api/recruitment/update-candidate', { method: 'POST', body: { token: TOKEN, phone: '0123', 'cf-turnstile-response': 'token' } }))],
+    ['update-employer', 'employer_briefs', () => updateEmployer(request('/api/recruitment/update-employer', { method: 'POST', body: { token: TOKEN, contact_phone: '0123', 'cf-turnstile-response': 'token' } }))],
   ])('%s logs the short code of a failed update', async (_name, table, run) => {
     net.tables[table] = [{ id: 'row-1', update_token: TOKEN, status: 'active', platform: 'ab', reference_number: 'R-1', full_name: 'A', company_name: 'C', email: 'a@example.com' }]
     net.failMethod = 'PATCH'

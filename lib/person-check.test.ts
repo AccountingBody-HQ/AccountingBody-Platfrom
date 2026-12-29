@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { personCheckSiteKey } from './person-check'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TOKEN_WAIT_MS, personCheckSiteKey, tokenBox } from './person-check'
 
 // The person-check widget: which site key it uses, and how every public form
 // screen sends its token and gets a fresh one. The screens are checked by
@@ -83,23 +83,23 @@ const screens: Screen[] = [
   { path: 'app/jobs/hire-talent/manage/HireTalentManageClient.tsx', routes: ['/api/recruitment/update-employer'] },
 ]
 
-const rendersWidget = (text: string) => text.includes('<PersonCheck ') || text.includes('turnstile.render(')
-const resetCall = /(personCheck\.current\?\.reset\(\)|turnstile\??\.reset\(|resetWidgetInPlace\()/
+const resetCall = /(?:personCheck|contactCheck|subscribeCheck)\.current\?\.reset\(\)/
 
 describe.each(screens)('$path', ({ path, routes }) => {
   const text = source(path)
 
   it('shows the person check', () => {
-    expect(rendersWidget(text)).toBe(true)
+    expect(text).toContain('<PersonCheck ')
   })
 
   it.each(routes)('sends the person check with the request to %s', (route) => {
     const handler = submitHandler(text, route)
     expect(handler).toMatch(/'cf-turnstile-response':\s*\S/)
-    if (text.includes('<PersonCheck ')) {
-      expect(text).toContain('onToken={setPersonCheckToken}')
-      expect(handler).toMatch(/'cf-turnstile-response': *personCheckToken|const token = personCheckToken[\s\S]*'cf-turnstile-response': *token\b/)
-    }
+    // It waits for the check: the token is asked for in the handler, after the form is marked as sending.
+    expect(handler).toMatch(/'cf-turnstile-response': *await \w+\.current\?\.token\(\) \?\? ''|const token = await \w+\.current\?\.token\(\) \?\? ''[\s\S]*'cf-turnstile-response': *token\b/)
+    const sending = handler.search(/set(?:Status|FormState|SubState)\('loading'\)|setSubmitting\(true\)/)
+    expect(sending).toBeGreaterThan(-1)
+    expect(handler.indexOf('.token()')).toBeGreaterThan(sending)
   })
 
   it.each(routes)('asks for a fresh person check after any answer other than success from %s', (route) => {
@@ -134,12 +134,43 @@ describe('person check script', () => {
   })
 })
 
-// A widget made by hand on a page kept its number after the form was sent and never came back for a second enquiry, and two forms
-// never renewed a used check: every form but these three (which wait for the script in their own way) uses the shared component.
-it('only the contact form and the two newsletter forms make the widget themselves', () => {
-  const byHand = screens.map(({ path }) => path).filter((path) => source(path).includes('turnstile.render('))
-  expect(byHand).toEqual(['app/contact/ContactForm.tsx', 'components/EmailSignupForm.tsx', 'components/layout/Footer.tsx'])
-  expect(screens.filter(({ path }) => /cf-turnstile-response"\]/.test(source(path))).map(({ path }) => path)).toEqual(['components/EmailSignupForm.tsx'])
+// A widget made by hand on a page kept its number after the form was sent and never came back for a second enquiry, and one form
+// took the first token of the whole page, which could be another form's.
+it('no form makes the widget itself or reads a token from the page', () => {
+  for (const { path } of screens) {
+    expect(source(path), path).not.toContain('turnstile.render(')
+    expect(source(path), path).not.toMatch(/querySelector\([^)]*cf-turnstile|namedItem\('cf-turnstile/)
+  }
+})
+
+describe('the token a form holds', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+  const settled = async (p: Promise<string>) => { let v: string | undefined; void p.then((x) => { v = x }); await Promise.resolve(); await Promise.resolve(); return v }
+
+  it('is given at once when it is there', async () => {
+    const box = tokenBox(); box.take('a')
+    expect(await settled(box.token())).toBe('a')
+  })
+  it('is waited for by a visitor who is quicker than the check', async () => {
+    const box = tokenBox(), first = box.token(), second = box.token()
+    expect(await settled(first)).toBeUndefined()
+    vi.advanceTimersByTime(TOKEN_WAIT_MS - 1); box.take('') // a fault on the way changes nothing
+    expect(await settled(first)).toBeUndefined()
+    box.take('b')
+    expect([await first, await second]).toEqual(['b', 'b'])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+  it('is empty when no answer came in time, and a later answer serves the next try', async () => {
+    const box = tokenBox(), p = box.token()
+    vi.advanceTimersByTime(TOKEN_WAIT_MS)
+    expect(await p).toBe('')
+    box.take('late'); expect(await box.token()).toBe('late')
+  })
+  it('is gone after a reset or an expiry', async () => {
+    const box = tokenBox(); box.take('a'); box.take('')
+    expect(await settled(box.token())).toBeUndefined()
+  })
 })
 
 describe('person check widget', () => {
@@ -163,15 +194,20 @@ describe('person check widget', () => {
   it('renders into a plain container with the site key and token callbacks only', () => {
     expect(text).toContain('return <div ref={container} />')
     const options = blockAfter(text, text.indexOf('window.turnstile.render(container.current,'))
-    expect(options.match(/^ {8}[\w'-]+:/gm)?.map((line) => line.trim())).toEqual(['sitekey:', 'callback:', "'expired-callback':"])
+    expect(options.match(/^ {8}[\w'-]+:/gm)?.map((line) => line.trim())).toEqual(['sitekey:', 'callback:', "'expired-callback':", "'error-callback':"])
   })
 
   it('drops the token on reset and removes its widget when it goes away', () => {
     const reset = blockAfter(text, text.indexOf('reset() {'))
-    expect(reset.indexOf("onTokenRef.current('')")).toBeGreaterThan(-1)
+    expect(reset).toContain("box.take('')")
     expect(reset).toContain('window.turnstile.reset(id)')
     const cleanup = blockAfter(text, text.indexOf('return () => {'))
     expect(cleanup).toContain('removeWidget(id)')
-    expect(cleanup).toContain("onTokenRef.current('')")
+    expect(cleanup).toContain("box.take('')")
   })
+})
+
+// A refusal without its reason leaves the visitor with nothing to put right.
+it('every form shows the server\'s own sentence after a refusal', () => {
+  for (const { path } of screens) expect(source(path), path).toMatch(/\{(?:serverSentence|errorText|errorMsg|subErrorMsg) \|\| 'Something went wrong/)
 })

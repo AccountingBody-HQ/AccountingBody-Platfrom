@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import { useFormIds } from '@/lib/form-a11y'
+import { useFocusOnShow, useFormIds } from '@/lib/form-a11y'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { LINK_RETRY_HEADING, MANAGE_LINK_RETRY_TEXT, manageLinkStatus } from '@/lib/message-rules'
 
@@ -21,8 +21,9 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
     contact_phone: '', salary_budget: '', start_date: '',
     jurisdiction: '', role_description: '', must_haves: '', nice_to_haves: '',
   })
+  const [serverSentence, setServerSentence] = useState('')
+  const heading = useFocusOnShow<HTMLHeadingElement>(status === 'success' || (!loading && (status === 'invalid' || status === 'linkRetry')))
   const personCheck = useRef<PersonCheckHandle>(null)
-  const [personCheckToken, setPersonCheckToken] = useState('')
   const ids = useFormIds()
 
   useEffect(() => {
@@ -61,19 +62,22 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!token) return
+    setServerSentence('')
     setStatus('loading')
     try {
       const res = await fetch('/api/recruitment/update-employer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, token, 'cf-turnstile-response': personCheckToken }),
+        body: JSON.stringify({ ...form, token, 'cf-turnstile-response': await personCheck.current?.token() ?? '' }),
       })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.error ?? 'Update failed')
+      // The status decides; the server's own sentence says why a change was not saved.
+      if (!res.ok) {
+        const answer = await res.json().catch(() => null)
+        if (answer && typeof answer.error === 'string') setServerSentence(answer.error)
+        throw new Error('not saved')
+      }
       setStatus('success')
-      personCheck.current?.reset()
     } catch {
-      // One check is good for one try: the next try gets a fresh one.
       setStatus('error')
       personCheck.current?.reset()
     }
@@ -91,7 +95,7 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: '#fee2e2' }}>
           <svg className="w-8 h-8" fill="none" stroke="#ef4444" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
         </div>
-        <h2 className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>Invalid Link</h2>
+        <h2 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>Invalid Link</h2>
         <p className="text-slate-500">This link is invalid or your brief is no longer open for updates. Please contact us if you need help.</p>
       </div>
     </div>
@@ -103,7 +107,7 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: '#fee2e2' }}>
           <svg className="w-8 h-8" fill="none" stroke="#ef4444" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
         </div>
-        <h2 className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>{LINK_RETRY_HEADING}</h2>
+        <h2 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>{LINK_RETRY_HEADING}</h2>
         <p className="text-slate-500">{MANAGE_LINK_RETRY_TEXT}</p>
       </div>
     </div>
@@ -115,7 +119,7 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: '#f0fdf4' }}>
           <svg className="w-8 h-8" fill="none" stroke="#16a34a" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
         </div>
-        <h2 className="font-display text-2xl mb-3" style={{ color: brand }}>Brief Updated</h2>
+        <h2 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: brand }}>Brief Updated</h2>
         <p className="text-slate-500 text-center">Your hiring brief has been updated successfully. We will be in touch shortly.</p>
       </div>
     </div>
@@ -202,10 +206,10 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
             </div>
 
             <div className="flex justify-center">
-              <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax={isEthioTax} />
+              <PersonCheck ref={personCheck} isEthioTax={isEthioTax} />
             </div>
 
-            {status === 'error' && <p role="alert" className="text-center text-sm font-semibold" style={{ color: '#dc2626' }}>Something went wrong. Please try again.</p>}
+            {status === 'error' && <p role="alert" className="text-center text-sm font-semibold" style={{ color: '#dc2626' }}>{serverSentence || 'Something went wrong. Please try again.'}</p>}
 
             <button type="submit" disabled={status === 'loading'}
               className="w-full py-4 rounded-xl text-white font-bold text-base disabled:opacity-50"

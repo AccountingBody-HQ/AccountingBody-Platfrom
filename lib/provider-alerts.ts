@@ -75,7 +75,7 @@ function buildAlertEmail(
   ]
 
   if (justAutoPaused) {
-    rows.push(`<tr><td style="padding:6px 12px;color:#64748b;">Auto-paused</td><td style="padding:6px 12px;color:#ef4444;font-weight:700;">Yes — status set to 'paused', will not run again until manually reactivated</td></tr>`)
+    rows.push(`<tr><td style="padding:6px 12px;color:#64748b;">Auto-paused</td><td style="padding:6px 12px;color:#b91c1c;font-weight:700;">Yes — status set to 'paused', will not run again until manually reactivated</td></tr>`)
   }
 
   // The relevant numbers per state — JobProvider carries no direct
@@ -93,12 +93,12 @@ function buildAlertEmail(
     // health_status becomes 'degraded' only when a run fetched exactly
     // zero jobs (see updateProviderHealth) — so "0 jobs" is implied by
     // this branch being reached, not a fabricated number.
-    rows.push(`<tr><td style="padding:6px 12px;color:#64748b;">Fetched</td><td style="padding:6px 12px;color:#ef4444;font-weight:700;">0 jobs</td></tr>`)
+    rows.push(`<tr><td style="padding:6px 12px;color:#64748b;">Fetched</td><td style="padding:6px 12px;color:#b91c1c;font-weight:700;">0 jobs</td></tr>`)
     rows.push(`<tr><td style="padding:6px 12px;color:#64748b;">Health status</td><td style="padding:6px 12px;color:#1e293b;">${provider.health_status}</td></tr>`)
   } else if (newState === 'poor_quality') {
-    rows.push(`<tr><td style="padding:6px 12px;color:#64748b;">Relevance rate</td><td style="padding:6px 12px;color:#ef4444;font-weight:700;">${provider.last_relevance_rate === null ? 'Not measured' : `${provider.last_relevance_rate}%`}</td></tr>`)
+    rows.push(`<tr><td style="padding:6px 12px;color:#64748b;">Relevance rate</td><td style="padding:6px 12px;color:#b91c1c;font-weight:700;">${provider.last_relevance_rate === null ? 'Not measured' : `${provider.last_relevance_rate}%`}</td></tr>`)
   } else if (newState === 'failing') {
-    rows.push(`<tr><td style="padding:6px 12px;color:#64748b;">Consecutive failures</td><td style="padding:6px 12px;color:#ef4444;font-weight:700;">${consecutiveFailures}</td></tr>`)
+    rows.push(`<tr><td style="padding:6px 12px;color:#64748b;">Consecutive failures</td><td style="padding:6px 12px;color:#b91c1c;font-weight:700;">${consecutiveFailures}</td></tr>`)
     if (provider.last_error_message) {
       rows.push(`<tr><td style="padding:6px 12px;color:#64748b;">Last error</td><td style="padding:6px 12px;color:#1e293b;">${provider.last_error_message}</td></tr>`)
     }

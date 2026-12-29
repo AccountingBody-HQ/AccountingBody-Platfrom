@@ -3,20 +3,12 @@
 // Saves contact submissions and email subscribers to Supabase via /api/contact
 // No third-party email service required.
 
-import { useState, useRef, useEffect } from 'react'
-import { useFocusOnShow } from '@/lib/form-a11y'
+import { useState, useRef } from 'react'
+import { useFocusOnReturn, useFocusOnShow } from '@/lib/form-a11y'
 import { safeUserFacingErrorMessage } from '@/lib/turnstile-error'
 import { isMessageTooShort, messageTooShortText } from '@/lib/message-rules'
+import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import PrivacyNote from '@/components/PrivacyNote'
-
-declare global {
-  interface Window {
-    turnstile: {
-      render: (container: string | HTMLElement, options: Record<string, unknown>) => string
-      reset: (widgetId: string) => void
-    }
-  }
-}
 
 type FormState = 'idle' | 'loading' | 'success' | 'error'
 
@@ -34,176 +26,20 @@ const subjects = [
 export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boolean } = {}) {
   const [formState, setFormState]     = useState<FormState>('idle')
   const successHeading = useFocusOnShow<HTMLHeadingElement>(formState === 'success')
+  useFocusOnReturn(formState === 'success', 'message')
   const [errorMsg, setErrorMsg]       = useState('')
   const [newsletterCheckInbox, setNewsletterCheckInbox] = useState(false)
   const [subscribeState, setSubState] = useState<FormState>('idle')
   const [subAlreadySent, setSubAlreadySent] = useState(false)
   const [subErrorMsg, setSubErrorMsg] = useState('')
-  const contactContainer              = useRef<HTMLDivElement | null>(null)
-  const contactWidgetId               = useRef<string | null>(null)
-  const subscribeContainer            = useRef<HTMLDivElement | null>(null)
-  const subscribeWidgetId             = useRef<string | null>(null)
-
-  function sitekeyForThisPlatform(): string {
-    return (typeof document !== 'undefined' && document.cookie.includes('x-et-platform=ethiotax'))
-      ? (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '')
-      : (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY_AB ?? '')
-  }
-
-  // Renders into `container` only if `widgetId` is currently empty — the
-  // same one-shot guard the old single mount-effect used, just factored
-  // out so it can be re-armed later (see the second pair of effects
-  // below), not just run once for the component's whole lifetime. Never
-  // throws: a render() failure (window.turnstile not ready yet, or a
-  // genuine Cloudflare error) is logged and left for the next
-  // opportunity to retry — never surfaced to the visitor.
-  function renderWidgetIfNeeded(
-    containerRef: React.RefObject<HTMLDivElement | null>,
-    widgetIdRef: React.MutableRefObject<string | null>,
-  ) {
-    if (widgetIdRef.current !== null) return
-    if (!containerRef.current || !window.turnstile) return
-    try {
-      widgetIdRef.current = window.turnstile.render(containerRef.current, {
-        sitekey: sitekeyForThisPlatform(),
-      })
-    } catch (err) {
-      console.warn('[turnstile] render failed:', err)
-    }
-  }
-
-  // A submit that succeeds swaps the container out for a "success" view —
-  // the widget is being thrown away, not reused, so there is nothing to
-  // reset in place. Best-effort remove() (Cloudflare's own cleanup once
-  // the container node is gone), then clear the id so the container's
-  // next appearance (e.g. "Send another message") renders a fresh widget
-  // via the formState-keyed effect below.
-  function discardWidget(widgetIdRef: React.MutableRefObject<string | null>) {
-    const id = widgetIdRef.current
-    widgetIdRef.current = null
-    if (id && window.turnstile && 'remove' in window.turnstile) {
-      try {
-        (window.turnstile as unknown as { remove: (id: string) => void }).remove(id)
-      } catch (err) {
-        console.warn('[turnstile] remove failed (non-fatal):', err)
-      }
-    }
-  }
-
-  // A submit that fails keeps the same container mounted (the form stays
-  // visible) — reset it in place for a fresh token. If reset() itself
-  // throws (the exact "Nothing to reset found for provided container"
-  // failure this fixes — e.g. a stale id left over from an earlier
-  // discard), fall back to rendering a brand-new widget into the
-  // still-mounted container immediately, rather than leaving the form
-  // without a working widget until some later, unrelated re-render.
-  function resetWidgetInPlace(
-    widgetIdRef: React.MutableRefObject<string | null>,
-    containerRef: React.RefObject<HTMLDivElement | null>,
-  ) {
-    const id = widgetIdRef.current
-    if (!id || !window.turnstile) {
-      widgetIdRef.current = null
-      renderWidgetIfNeeded(containerRef, widgetIdRef)
-      return
-    }
-    try {
-      window.turnstile.reset(id)
-    } catch (err) {
-      console.warn('[turnstile] reset failed; re-rendering:', err)
-      widgetIdRef.current = null
-      renderWidgetIfNeeded(containerRef, widgetIdRef)
-    }
-  }
-
-  // Retries on a short interval only until window.turnstile becomes
-  // available (the sitewide script tag in app/layout.tsx loads
-  // asynchronously), giving up after ~10s. Runs once per mount; true
-  // unmount is the only time the widget is actually removed here.
-  useEffect(() => {
-    let attempts = 0
-    let timeoutId: ReturnType<typeof setTimeout> | undefined
-    let cancelled = false
-
-    const tryRender = () => {
-      if (cancelled) return
-      if (contactWidgetId.current !== null) return
-      if (contactContainer.current && window.turnstile) {
-        renderWidgetIfNeeded(contactContainer, contactWidgetId)
-        return
-      }
-      attempts += 1
-      if (attempts < 100) timeoutId = setTimeout(tryRender, 100)
-    }
-    tryRender()
-
-    return () => {
-      cancelled = true
-      if (timeoutId) clearTimeout(timeoutId)
-      if (contactWidgetId.current && window.turnstile && 'remove' in window.turnstile) {
-        try {
-          (window.turnstile as unknown as { remove: (id: string) => void }).remove(contactWidgetId.current)
-        } catch (err) {
-          console.warn('[turnstile] remove on unmount failed:', err)
-        }
-      }
-      contactWidgetId.current = null
-    }
-  }, [])
-
-  useEffect(() => {
-    let attempts = 0
-    let timeoutId: ReturnType<typeof setTimeout> | undefined
-    let cancelled = false
-
-    const tryRender = () => {
-      if (cancelled) return
-      if (subscribeWidgetId.current !== null) return
-      if (subscribeContainer.current && window.turnstile) {
-        renderWidgetIfNeeded(subscribeContainer, subscribeWidgetId)
-        return
-      }
-      attempts += 1
-      if (attempts < 100) timeoutId = setTimeout(tryRender, 100)
-    }
-    tryRender()
-
-    return () => {
-      cancelled = true
-      if (timeoutId) clearTimeout(timeoutId)
-      if (subscribeWidgetId.current && window.turnstile && 'remove' in window.turnstile) {
-        try {
-          (window.turnstile as unknown as { remove: (id: string) => void }).remove(subscribeWidgetId.current)
-        } catch (err) {
-          console.warn('[turnstile] remove on unmount failed:', err)
-        }
-      }
-      subscribeWidgetId.current = null
-    }
-  }, [])
-
-  // Re-arms rendering whenever this state changes — a no-op unless the
-  // widget id was cleared (by discardWidget/resetWidgetInPlace above) AND
-  // the container is currently mounted with nothing rendered into it yet.
-  // This is what lets "Send another message" (formState success -> idle,
-  // a fresh container) end up with a working widget/token again without a
-  // page reload.
-  useEffect(() => {
-    renderWidgetIfNeeded(contactContainer, contactWidgetId)
-  }, [formState])
-
-  useEffect(() => {
-    renderWidgetIfNeeded(subscribeContainer, subscribeWidgetId)
-  }, [subscribeState])
+  const contactCheck = useRef<PersonCheckHandle>(null)
+  const subscribeCheck = useRef<PersonCheckHandle>(null)
 
   async function handleContactSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setFormState('loading')
     setErrorMsg('')
     const form = e.currentTarget
-
-    // Get Turnstile token
-    const token = (form.elements.namedItem('cf-turnstile-response') as HTMLInputElement)?.value ?? ''
 
     const data = {
       name:      (form.elements.namedItem('name')    as HTMLInputElement).value.trim(),
@@ -212,7 +48,6 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
       message:   (form.elements.namedItem('message') as HTMLTextAreaElement).value.trim(),
       subscribe: (form.elements.namedItem('subscribe') as HTMLInputElement).checked,
       _h:        (form.elements.namedItem('_h') as HTMLInputElement).value,
-      'cf-turnstile-response': token,
     }
     // Same minimum as the server, so the visitor is told before sending.
     if (isMessageTooShort(data.message)) {
@@ -222,19 +57,18 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
     }
     try {
       const res  = await fetch('/api/contact', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...data, 'cf-turnstile-response': await contactCheck.current?.token() ?? '' }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error ?? 'Something went wrong')
       setNewsletterCheckInbox(json.newsletter === 'check-inbox')
       setFormState('success')
       form.reset()
-      discardWidget(contactWidgetId)
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : undefined
       setFormState('error')
       setErrorMsg(safeUserFacingErrorMessage(message))
-      resetWidgetInPlace(contactWidgetId, contactContainer)
+      contactCheck.current?.reset()
     }
   }
 
@@ -243,7 +77,7 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
     setSubState('loading')
     const form  = e.currentTarget
     const email = (form.elements.namedItem('sub-email') as HTMLInputElement).value.trim()
-    const token = (form.elements.namedItem('cf-turnstile-response') as HTMLInputElement)?.value ?? ''
+    const token = await subscribeCheck.current?.token() ?? ''
     try {
       const res = await fetch('/api/subscribe', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -254,21 +88,15 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
       setSubAlreadySent(Boolean(data.alreadySent))
       setSubState('success')
       form.reset()
-      discardWidget(subscribeWidgetId)
     } catch (err) {
       setSubState('error')
       setSubErrorMsg(safeUserFacingErrorMessage(err instanceof Error ? err.message : undefined))
-      resetWidgetInPlace(subscribeWidgetId, subscribeContainer)
+      subscribeCheck.current?.reset()
     }
   }
 
   return (
     <>
-      {/* No <Script> tag here — app/layout.tsx already loads the Turnstile
-          API script once, globally, for every page (id="cf-turnstile-script").
-          This component used to load its own second, undeduplicated copy;
-          see the P8 report and components/EmailSignupForm.tsx for the same
-          fix applied there. */}
       <div className="space-y-10">
 
         {/* CONTACT FORM */}
@@ -351,13 +179,7 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
               )}
               {/* Honeypot */}
               <input type="text" name="_h" defaultValue="" style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
-              {/* Turnstile invisible widget — explicit render only (see the
-                  useEffect above); no className="cf-turnstile"/data-sitekey
-                  here, since that would make api.js's own implicit
-                  auto-render race the explicit render() call below against
-                  the same container, which throws Cloudflare error 400020
-                  on the second attempt regardless of any external script. */}
-              <div ref={contactContainer} />
+              <PersonCheck ref={contactCheck} isEthioTax={isEthioTax} />
               <button type="submit" disabled={formState === 'loading'}
                 className="w-full h-12 rounded-lg bg-navy-950 text-white text-sm font-semibold hover:bg-navy-900 disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 shadow-sm">
                 {formState === 'loading' ? (
@@ -394,7 +216,7 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
                 <svg className="w-5 h-5 text-gold-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeWidth="2" d="M5 13l4 4L19 7" />
                 </svg>
-                <p className="text-white text-sm font-medium">
+                <p role="status" className="text-white text-sm font-medium">
                   {subAlreadySent
                     ? "We already sent you a confirmation link. Check your inbox and your spam folder. If it hasn't arrived, try again in an hour."
                     : 'Check your inbox to confirm'}
@@ -405,7 +227,7 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
                 <input name="sub-email" type="email" required aria-label="Email address" placeholder="your@email.com"
                   className={`flex-1 w-full h-12 px-4 rounded-lg text-sm bg-white/10 border ${isEthioTax ? 'border-white/50' : 'border-white/20'} text-white placeholder:text-white/70 focus:outline-none focus:ring-2 focus:ring-gold-500 focus:border-transparent`} />
                 {/* Turnstile invisible widget for subscribe */}
-                <div ref={subscribeContainer} />
+                <PersonCheck ref={subscribeCheck} isEthioTax={isEthioTax} />
                 <button type="submit" disabled={subscribeState === 'loading'}
                   className="h-12 px-6 rounded-lg text-sm font-semibold bg-gold-500 text-navy-950 hover:bg-gold-400 disabled:opacity-60 transition-colors whitespace-nowrap">
                   {subscribeState === 'loading' ? 'Subscribing…' : 'Subscribe free'}

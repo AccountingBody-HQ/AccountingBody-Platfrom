@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { createConfirmationToken } from './newsletter-tokens'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CONFIRMATION_EMAIL_FAILED_TEXT, SERVER_PROBLEM_TEXT, messageTooShortText } from './message-rules'
+import { CONFIRMATION_EMAIL_FAILED_TEXT, MESSAGE_NOT_IN_WORDS_TEXT, SERVER_PROBLEM_TEXT, messageTooShortText } from './message-rules'
 
 // What visitors see from the public form routes when saving or sending an
 // email fails. A real supabase-js client comes from the factory; only the
@@ -265,8 +265,6 @@ describe('contact form', () => {
   it('keeps its existing answer for filtered submissions', async () => {
     const filtered = [
       { ...contactForm, _h: 'x' },
-      { ...contactForm, message: 'Helpme' },
-      { ...contactForm, message: 'a'.repeat(40) },
       { ...contactForm, email: 'ada@mailinator.com' },
     ]
     for (const form of filtered) {
@@ -275,6 +273,18 @@ describe('contact form', () => {
     }
     expect(db.requests).toEqual([])
     expect(mail.sent).toEqual([])
+  })
+
+  it('tells the visitor when a message is too short or not in words, and never answers success for one it does not keep (GH2)', async () => {
+    for (const [message, error] of [['Helpme', messageTooShortText()], ['a'.repeat(40), MESSAGE_NOT_IN_WORDS_TEXT]] as const) {
+      expect(await read(await contact(post('/api/contact', { ...contactForm, message })))).toEqual({ status: 400, location: null, body: { error } })
+    }
+    expect(db.requests).toEqual([])
+    // Words parted by line breaks, or by the Ethiopic word mark, are words.
+    for (const message of ['Payroll\nfor\nthree\npeople\nplease', '\u12F0\u1218\u12C8\u12DD\u1361\u12DD\u130D\u1305\u1275\u1361\u12A5\u1348\u120D\u130B\u1208\u1201\u1361\u12A5\u1263\u12AD\u12CE']) {
+      expect((await read(await contact(post('/api/contact', { ...contactForm, message })))).body).toEqual({ success: true })
+    }
+    expect(writes().length).toBeGreaterThanOrEqual(2)
   })
 
   it('shows a friendly message when the message cannot be saved, and sends nothing', async () => {
@@ -377,8 +387,6 @@ describe('help request form', () => {
   it('keeps its existing answer for filtered submissions', async () => {
     const filtered = [
       { ...helpForm, _h: 'x' },
-      { ...helpForm, message: 'Helpme' },
-      { ...helpForm, message: 'a'.repeat(40) },
       { ...helpForm, email: 'ada@mailinator.com' },
     ]
     for (const form of filtered) {
@@ -387,6 +395,18 @@ describe('help request form', () => {
     }
     expect(db.requests).toEqual([])
     expect(mail.sent).toEqual([])
+  })
+
+  it('tells the visitor when a message is too short or not in words, and never answers success for one it does not keep (GH2)', async () => {
+    for (const [message, error] of [['Helpme', messageTooShortText()], ['a'.repeat(40), MESSAGE_NOT_IN_WORDS_TEXT]] as const) {
+      expect(await read(await helpRequest(post('/api/help-request', { ...helpForm, message })))).toEqual({ status: 400, location: null, body: { error } })
+    }
+    expect(db.requests).toEqual([])
+    // Words parted by line breaks, or by the Ethiopic word mark, are words.
+    for (const message of ['Payroll\nfor\nthree\npeople\nplease', '\u12F0\u1218\u12C8\u12DD\u1361\u12DD\u130D\u1305\u1275\u1361\u12A5\u1348\u120D\u130B\u1208\u1201\u1361\u12A5\u1263\u12AD\u12CE']) {
+      expect((await read(await helpRequest(post('/api/help-request', { ...helpForm, message })))).body).toEqual({ success: true })
+    }
+    expect(writes().length).toBeGreaterThanOrEqual(2)
   })
 
   it('shows a friendly message when the request cannot be saved', async () => {

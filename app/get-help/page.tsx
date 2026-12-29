@@ -187,7 +187,7 @@ export default async function GetHelpPage() {
               </p>
               <p className="text-green-100 text-xl max-w-3xl mb-10">
                 <strong className="font-semibold text-white">Payroll, Employer of Record and Company Formation</strong> are our own services: we run them in Ethiopia, through our own entity there.{' '}
-                <a href="/get-help/payroll-services" className="text-white underline underline-offset-4 decoration-[#C9982A] hover:text-[#C9982A] whitespace-nowrap">See Payroll Services →</a>
+                <a href="/get-help/payroll-services" className="text-white underline underline-offset-4 decoration-[#C9982A] hover:text-gold-400 whitespace-nowrap">See Payroll Services →</a>
               </p>
               <div className="flex flex-col sm:flex-row items-stretch gap-3">
                 <a href="/wa" target="_blank" rel="noopener noreferrer"

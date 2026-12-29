@@ -3,7 +3,7 @@ import { Resend } from 'resend'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { getContactBrand, contactPlatformValue } from '@/lib/contact-brand'
 import { checkEmailSend } from '@/lib/email-check'
-import { HUMAN_CHECK_FAILED_TEXT, SERVER_PROBLEM_TEXT, isMessageTooShort, messageTooShortText } from '@/lib/message-rules'
+import { HUMAN_CHECK_FAILED_TEXT, MESSAGE_NOT_IN_WORDS_TEXT, SERVER_PROBLEM_TEXT, isMessageInWords, isMessageTooShort, messageTooShortText } from '@/lib/message-rules'
 import { verifyHumanCheck } from '@/lib/turnstile-verify'
 import { escapeHtml, withoutLineBreaks } from '@/lib/html-escape'
 import { reportServerError } from '@/lib/report-error'
@@ -38,10 +38,12 @@ export async function POST(req: NextRequest) {
     const BLOCKED_DOMAINS = ['hardfer.com', 'mailinator.com', 'guerrillamail.com', 'trashmail.com', 'tempmail.com', 'yopmail.com', 'sharklasers.com', 'dispostable.com', 'maildrop.cc']
     const emailDomain = email?.split('@')[1]?.toLowerCase() ?? ''
     if (BLOCKED_DOMAINS.includes(emailDomain)) return NextResponse.json({ success: true })
-    if (message && !message.trim().includes(' ')) return NextResponse.json({ success: true })
 
     if (message && isMessageTooShort(message)) {
       return NextResponse.json({ error: messageTooShortText() }, { status: 400 })
+    }
+    if (message && !isMessageInWords(message)) {
+      return NextResponse.json({ error: MESSAGE_NOT_IN_WORDS_TEXT }, { status: 400 })
     }
 
     if (!email) {

@@ -13,13 +13,22 @@ export const CONFIRMATION_EMAIL_FAILED_TEXT =
   "We couldn't send the confirmation email. Please try again in a few minutes."
 
 export const HUMAN_CHECK_FAILED_TEXT =
-  "We couldn't confirm the form was sent by a person. Please refresh the page and try again."
+  "We couldn't confirm the form was sent by a person. Please wait a moment and press the button again. If this keeps happening, please write to us by email."
 
 export const MESSAGE_MIN_LENGTH = 20
 
 // Counts the message without leading or trailing spaces, as the routes do.
 export function isMessageTooShort(message: string): boolean {
   return message.trim().length < MESSAGE_MIN_LENGTH
+}
+
+// A message without a single space, line break or Ethiopic word mark is not
+// written in words: machines send such texts. The visitor is told, so that a
+// person never believes that a message arrived which was not kept (GH2).
+export const MESSAGE_NOT_IN_WORDS_TEXT = 'Please write your message in a few words, with spaces between them, so we can help.'
+
+export function isMessageInWords(message: string): boolean {
+  return /[\s\u1361]/.test(message.trim())
 }
 
 export function messageTooShortText(minLength: number = MESSAGE_MIN_LENGTH): string {
@@ -67,6 +76,12 @@ export function briefLinkStatus(value: string | null): BriefLinkStatus {
 
 export const MANAGE_LINK_RETRY_TEXT =
   "We couldn't load your details just now. Please try the link again in a few minutes."
+
+// The answers of the two routes that save a change made through such a link.
+// The link stops working while the screen is open when the profile is no longer
+// active, or when the brief has moved on.
+export const PROFILE_LINK_ENDED_TEXT = 'This link can no longer be used to change your profile. Please contact us and we will make the change for you.'
+export const BRIEF_LINK_ENDED_TEXT = 'This brief can no longer be changed through this link. Please contact us and we will make the change for you.'
 
 export type ManageLinkStatus = 'ok' | 'invalid' | 'retry'
 

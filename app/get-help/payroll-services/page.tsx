@@ -1,6 +1,6 @@
 'use client'
 import { useState, useRef } from 'react'
-import { useFormIds, useFocusOnShow } from '@/lib/form-a11y'
+import { useFormIds, useFocusOnReturn, useFocusOnShow } from '@/lib/form-a11y'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import PrivacyNote from '@/components/PrivacyNote'
 
@@ -53,8 +53,8 @@ export default function PayrollServicesPage() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const ids = useFormIds()
   const successHeading = useFocusOnShow<HTMLHeadingElement>(status === 'success')
+  useFocusOnReturn(status === 'success', ids.id('message'))
   const personCheck = useRef<PersonCheckHandle>(null)
-  const [personCheckToken, setPersonCheckToken] = useState('')
   const [serverSentence, setServerSentence] = useState('')
 
   async function handleSubmit(e: React.FormEvent) {
@@ -66,7 +66,7 @@ export default function PayrollServicesPage() {
       const res = await fetch('/api/help-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, 'cf-turnstile-response': personCheckToken, service_type: 'Payroll Services' }),
+        body: JSON.stringify({ ...form, 'cf-turnstile-response': await personCheck.current?.token() ?? '', service_type: 'Payroll Services' }),
       })
       if (res.ok) {
         setStatus('success')
@@ -348,11 +348,11 @@ export default function PayrollServicesPage() {
                 {status === 'error' && (
                   <p role="alert" className="text-red-600 text-sm">{serverSentence || 'Something went wrong. Please try again or use WhatsApp to reach us directly.'}</p>
                 )}
+                <PersonCheck ref={personCheck} isEthioTax />
                 <button type="submit" disabled={status === 'loading'}
                   className="w-full h-[52px] rounded-xl bg-[#1A4731] text-white font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50">
                   {status === 'loading' ? 'Submitting...' : 'Submit Enquiry →'}
                 </button>
-                <PersonCheck ref={personCheck} onToken={setPersonCheckToken} isEthioTax />
                 <input type="text" value={form._h} onChange={e => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                 <p className="text-xs text-slate-500 text-center">
                   We aim to reply within one working day. No work starts without a signed agreement.

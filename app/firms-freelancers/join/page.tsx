@@ -15,15 +15,6 @@ import { FORM_VERSION } from '@/lib/network-form'
 import { isEmailShape } from '@/lib/email-shape'
 import { MEMBERSHIP_TERMS, INTRODUCTION_TERMS, termsAddress } from '@/lib/network-terms'
 
-declare global {
-  interface Window {
-    turnstile: {
-      render: (container: string | HTMLElement, options: Record<string, unknown>) => string
-      reset: (widgetId: string) => void
-    }
-  }
-}
-
 // Said under the specialisms, and beside the role or practice type as soon as one with that name is chosen (CT1).
 const FINANCIAL_PLANNING_NOTE = 'Financial planning here means budgets, cash-flow forecasts and business funding plans. It does not cover investment, pension, insurance, mortgage or credit advice.'
 const firmTypes = ['Accounting Firm','Audit Firm','Tax Consultancy','Bookkeeping Practice','Payroll Bureau','Financial Planning Practice','Business Advisory Practice','Other']
@@ -84,7 +75,6 @@ export default function JoinNetworkPage() {
   const locationRef = useRef<HTMLDivElement>(null)
   const cityRef = useRef<HTMLDivElement>(null)
   const personCheck = useRef<PersonCheckHandle>(null)
-  const [personCheckToken, setPersonCheckToken] = useState('')
   // Brand name for the wording (owner decision D248). The layout reads it on the server, so the HTML and the
   // browser hold the same words (EthioTax's own HTML is changed on its way; a word set later would not match).
   const isEthioTaxBrand = useIsEthioTaxView()
@@ -144,7 +134,7 @@ export default function JoinNetworkPage() {
     }
     setFieldErrors({})
     setStatus('loading')
-    const token = personCheckToken
+    const token = await personCheck.current?.token() ?? ''
     const payload = {
       ...form,
       about: `[${applicantType === 'firm' ? 'FIRM' : 'INDEPENDENT'}] ${networkInviteLine(invite)}Qualifications: ${qualifications.join(', ')}. ${form.about}${form.open_to_employment ? ` | Open to employment: ${form.open_to_employment}` : ''}${form.currently_hiring ? ` | Currently hiring: ${form.currently_hiring}` : ''}`,
@@ -622,7 +612,7 @@ export default function JoinNetworkPage() {
                     {/* Honeypot — hidden from real users, bots fill it */}
                     <input type="text" value={form._h} onChange={(e) => setForm({ ...form, _h: e.target.value })} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
                     {/* Turnstile invisible widget */}
-                    <PersonCheck ref={personCheck} onToken={setPersonCheckToken} />
+                    <PersonCheck ref={personCheck} />
                     <button type="submit" disabled={status === 'loading'}
                       className="w-full bg-navy-950 hover:bg-navy-900 text-white font-semibold h-12 px-6 rounded-lg flex items-center justify-center gap-2 transition-colors disabled:opacity-50">
                       {status === 'loading' ? 'Submitting...' : payroll ? 'Register my interest' : 'Submit Application'}

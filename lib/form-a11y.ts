@@ -50,3 +50,13 @@ export function useFocusOnShow<T extends HTMLElement = HTMLElement>(shown: boole
   }, [shown])
   return ref
 }
+
+/** When a success view gives way to the form again ("Submit another enquiry"), the button that was pressed is gone:
+ *  the field with this id takes the focus, so a keyboard user does not start again at the top of the page (GH2). */
+export function useFocusOnReturn(shown: boolean, fieldId: string): void {
+  const wasShown = useRef(false)
+  useEffect(() => {
+    if (!shown && wasShown.current) document.getElementById(fieldId)?.focus()
+    wasShown.current = shown
+  }, [shown, fieldId])
+}
