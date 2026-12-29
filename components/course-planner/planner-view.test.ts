@@ -7,7 +7,7 @@ import { designOutput } from '@/lib/content-engine/fixtures/course'
 import { parsePlanChoices } from '@/lib/course-planner/plan'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import {
-  EMPTY_FORM, alreadyKeptOf, bodies, promptOfBody, dayOf, detailOf, designView, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, proposalsOf, wasCut, request, stateName, stepOf,
+  EMPTY_FORM, alreadyKeptOf, bodies, promptOfBody, dayOf, detailOf, designView, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, proposalsOf, wasCut, request, stagesShown, stateName, stepOf,
   subjectOptions, withSaved, workingLine, type PlanForm,
 } from './planner-view'
 
@@ -198,7 +198,11 @@ describe('a saved design as lines to show', () => {
   it('writes a lesson\'s lines from the wording, and leaves out an empty one', () => {
     const first = FULL.courseDesign.lessons[0]
     const lines = view?.chapters[0].lessons[0].lines ?? []
-    expect(lines).toContain(W.lessonServes(first.outcomes.join(', ')))
+    // CS4: numbers as they stand on the page, never the design's own ids.
+    expect(lines).toContain(W.lessonServes(first.outcomes.map(id => FULL.courseDesign.outcomes.findIndex(o => o.id === id) + 1).join(', ')))
+    expect(JSON.stringify([view?.chapters.flatMap(c => c.lessons.flatMap(l => l.lines)), view?.assessment.map(a => a.line)])).not.toMatch(/\b[ol]\d+\b/)
+    const all = view?.chapters.flatMap(c => c.lessons) ?? [], builds = FULL.courseDesign.lessons.find(l => l.buildsOn.length > 0), at = all.findIndex(l => l.id === builds?.id)
+    expect(all[at].lines).toContain(W.lessonBuildsOn((builds?.buildsOn ?? []).map(id => all.findIndex(l => l.id === id) + 1).sort((a, b) => a - b).join(', ')))
     expect(lines).toContain(W.lessonExample(first.example))
     expect(lines.some(l => l.indexOf('Builds on') === 0)).toBe(first.buildsOn.length > 0)
   })
@@ -223,10 +227,27 @@ describe('a saved design as lines to show', () => {
     expect(W.joinRefused).toContain(`“${W.cancelDesign}”`)
   })
 
+  it('CS4: no state of a course holds a person fast', () => {
+    const read = (f: string) => readFileSync(join(process.cwd(), 'components/course-planner', f), 'utf8')
+    const at = (unusable: boolean, frozen: boolean, live: boolean) => stagesShown({ unusable, frozen, live })
+    expect([at(false, false, false), at(true, false, false), at(true, true, false), at(true, false, true), at(true, true, true)]).toEqual([true, false, true, true, true])
+    expect(PLANNER_SOURCE.match(/\{detail && stages && \(/g)).toHaveLength(3)
+    // A published plan is read and not typed into, and the course can be taken back at the top of the page, whatever else cannot be read.
+    expect(PLANNER_SOURCE).toMatch(/<fieldset disabled=\{live\}[\s\S]*id="cp-title"[\s\S]*id="cp-description"[\s\S]*<\/fieldset>/)
+    expect(PLANNER_SOURCE).toContain("disabled={waiting} onClick={e => askAct(() => void onTakeBack(), e.currentTarget, { text: QW.unpublishAsk, go: QW.unpublish, stay: W.keepIt, danger: true, after: 'cp-status' }, 'takeback')}")
+    expect(PLANNER_SOURCE).toContain("await adminFetch(`${apiBase}/quality`, request('POST', qualityBodies.unpublish(detail.id)))")
+    expect(PLANNER_SOURCE).toContain('{detail?.unusable && !live && <p className={`${NOTE} mt-2`} style={C.danger}>{detail.frozen ? W.planBrokenHeld : W.planBroken}</p>}')
+    // What takes something away stays open while the plan can no longer be used; what makes something does not.
+    expect(PLANNER_SOURCE.match(/keepLocked=\{waiting \|\| unsaved\}/g)).toHaveLength(3)
+    for (const act of ['cancel', 'remove', 'clear']) expect(read('LessonsStage.tsx')).toContain(`disabled={awayOff} onClick={e => askAct(() => void change(lessonBodies.${act}`)
+    expect(read('AssessmentsStage.tsx')).toContain('disabled={awayOff} onClick={e => askAct(() => void change(assessmentBodies.clear')
+    expect(read('QualityStage.tsx')).toContain('disabled={keepLocked || busy !== null} onClick={e => askAct(() => void change(qualityBodies.unpublish')
+    expect(read('LessonsStage.tsx')).toContain('disabled={off} onClick={e => askAct(() => void write(false, true)')
+  })
   it('CS2: a published course stands still on the screen: one note says so, nothing that changes it can be pressed, its texts can be read', () => {
     const read = (f: string) => readFileSync(join(process.cwd(), 'components/course-planner', f), 'utf8')
-    expect(PLANNER_SOURCE).toContain('const live = detail?.live === true\n  const waiting = busy !== null\n  const locked = waiting || live\n')
-    expect(PLANNER_SOURCE).toContain('{live ? <p className={`${NOTE} mb-4`} style={C.warning}>{W.liveNote}</p> : detail?.frozen && ')
+    expect(PLANNER_SOURCE).toContain('const live = detail?.live === true\n  const stages = detail !== null && stagesShown(detail)\n  const waiting = busy !== null\n  const locked = waiting || live\n')
+    expect(PLANNER_SOURCE).toContain('{detail?.unusable ? W.planBrokenLive : W.liveNote}')
     expect(PLANNER_SOURCE.match(/detail\.frozen && !live && /g)).toHaveLength(2)
     // The stages get the waiting alone (their "Read" stays) and are told that the course is live.
     expect(PLANNER_SOURCE.match(/locked=\{waiting \|\| blocked\}/g)).toHaveLength(3)

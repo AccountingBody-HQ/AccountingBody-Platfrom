@@ -100,7 +100,7 @@ function oldSet(c: Course, item: DesignItem, set: Kept): boolean {
 }
 
 type Subjects = Awaited<ReturnType<typeof readSubjects>>
-type Compiled = { ok: true; compiled: CompiledPrompt; sha: string; date: string | null; lessonsAt: string } | { ok: false; why: 'item' | 'lessons' | 'date' | 'unread'; missing: string[] }
+type Compiled = { ok: true; compiled: CompiledPrompt; sha: string; date: string | null; lessonsAt: string } | { ok: false; why: 'item' | 'lessons' | 'date' | 'unread' | 'plan'; missing: string[] }
 
 /** The prompt of item `key` as it would be made now (or with the date a making fixed). Not made while a lesson it is set on is not written. */
 async function compiledItem(c: Course, key: unknown, fixed: { date: string | null } | null, known?: Subjects): Promise<Compiled> {
@@ -126,7 +126,7 @@ async function compiledItem(c: Course, key: unknown, fixed: { date: string | nul
   return { ok: true, compiled, sha: assessmentSha(tie as typeof made.brief), date, lessonsAt: kept.reduce((newest, k) => (k.updatedAt > newest ? k.updatedAt : newest), '') }
 }
 /** What stops an item, as the list says it before a press. */
-const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)
+const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'plan' ? PW.planBrokenHeld : made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)
 const whyNot = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'item' ? W.noItem : made.why === 'lessons' ? W.lessonsMissing(made.missing) : made.why === 'date' ? W.noDate : W.designUnread)
 
 function jobOf(row: Row | null | undefined): Job | null {
@@ -281,7 +281,9 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
       if (key !== null) return preview(c, key)
       const jobs = await recentJobs(courseId)
       const running = jobOf(jobs.find(j => j.state === 'running'))
-      const madeNow = running ? await compiledItem(c, running.making.key, running.making) : null
+      // CS4: a plan that can no longer be used makes nothing, and what was made from it can still be read and taken away.
+      const works = c.planned.choices !== null
+      const madeNow = running && works ? await compiledItem(c, running.making.key, running.making) : null
       const current = running !== null && madeNow !== null && madeNow.ok && isCurrentAssessment(running.making, c.design.version, madeNow.sha)
       const { used, unread } = await usedOf(courseId, c.design.version)
       const most = mostOf(c)
@@ -294,7 +296,7 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
         const missing = missingOf(c, item)
         const state = set ? (set.status === 'published' ? 'published' : 'made') : missing.length ? 'waiting' : 'ready'
         // Whether a press would start it, known BEFORE the press: a tax item none of whose lessons states a date, a kept item whose lesson was taken away.
-        const now = state === 'ready' || state === 'made' ? await compiledItem(c, item.key, null, subjects) : null
+        const now = state === 'ready' || state === 'made' ? works ? await compiledItem(c, item.key, null, subjects) : { ok: false as const, why: 'plan' as const, missing: [] } : null
         if (now) compiledNow.set(item.key, now)
         items.push({
           key: item.key, kind: item.kind, title: item.title, outcomes: item.outcomes.length,

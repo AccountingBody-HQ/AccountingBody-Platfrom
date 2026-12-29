@@ -103,7 +103,7 @@ describe('the rules of the screen, held to its source', () => {
     expect(STAGE).toContain('useEffect(() => { onHeld(held) }, [held, onHeld])')
     expect(STAGE).toContain('useEffect(() => () => onHeld(false), [onHeld])')
     expect(PLANNER).toContain(" || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld\n")
-    expect(PLANNER).toContain("<LessonsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} onHeld={setLessonsHeld}")
+    expect(PLANNER).toContain("<LessonsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} onHeld={setLessonsHeld}")
     expect(PLANNER).toContain('detail?.frozen && <p className={`${NOTE} mb-4`} style={C.warning}>{LW.frozenNote}</p>}')
     // ML1: while lessons stand the screen turns off what the server would refuse, and says why at the spot.
     expect(PLANNER).toContain('disabled={locked || detail.frozen} onClick={() => void onRemoveSource(s.id)}>{W.removeSource}</button>')

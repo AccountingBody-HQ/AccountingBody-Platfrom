@@ -10,7 +10,7 @@ import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isPlannedCourse } from '@/lib/course-kinds'
 import { clearCourseSystemRows, lessonItemsAmong } from '@/lib/course-guards'
-import { NOTES_AT_ONCE, UUID_RE, addNotes, courseFields, isWholeOrder, leavesNoNote, rowTitle, type AddPlace } from '@/lib/course-build'
+import { NOTES_AT_ONCE, UUID_RE, addNotes, courseFields, isWholeOrder, leavesNoNote, rowTitle, shownNotes, type AddPlace } from '@/lib/course-build'
 import {
   DELETE_FAILED,
   dropBinCopy,
@@ -291,16 +291,13 @@ export async function PATCH(
     const checked = courseFields(body)
     if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 })
 
-    // A course is published only when a lesson of it holds a note, and its last note is not taken out while it is published
+    // A course is published only when a lesson of it holds a published note, and the last of these is not taken out while it is published
     // (LAST_NOTE, below). Both look once: two people in the same second can still pass each other.
     if (checked.fields.status === 'published') {
-      const lessonsRead = checkRead(await supabase.from('course_lessons').select('id').eq('course_id', courseId), 'course lessons before publishing')
-      if (!lessonsRead.ok) return courseCheckFailed()
-      const lessonIds = ((lessonsRead.data ?? []) as { id: string }[]).map((l) => l.id)
-      const linkRead = lessonIds.length === 0 ? null : checkRead(await supabase.from('course_lesson_articles').select('lesson_id').in('lesson_id', lessonIds).limit(1), 'course notes before publishing')
-      if (linkRead && !linkRead.ok) return courseCheckFailed()
-      if (!linkRead || (linkRead.data ?? []).length === 0)
-        return NextResponse.json({ error: 'This course has no lesson with a note yet, so it cannot be published.' }, { status: 409 })
+      const notes = await shownNotes(supabase, courseId)
+      if (notes === null) return courseCheckFailed()
+      if (notes.length === 0)
+        return NextResponse.json({ error: 'This course has no lesson with a published note yet, so it cannot be published.' }, { status: 409 })
     }
 
     const { error } = await supabase

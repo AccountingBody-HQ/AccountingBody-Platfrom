@@ -67,7 +67,7 @@ export default function AddNotes({ notesUrl, chapters, onAdd, onHeld }: { notesU
         <div className="space-y-3">
           <p className={HEADING}>{many(found.length)} found</p>
           <ol className="list-decimal pl-5 text-sm text-white space-y-1">{found.map(n => <li key={n.id} className="break-words">{n.title}{n.published === false && <span style={C.warningText}> (not published)</span>}</li>)}</ol>
-          {found.some(n => n.published === false) && <p className="text-xs" style={C.warningText}>A note that is not published is still shown to visitors inside a published course.</p>}
+          {found.some(n => n.published === false) && <p className="text-xs" style={C.warningText}>Visitors do not see a note that is not published, also not inside a published course. You can publish it in Articles.</p>}
           <div>
             <label htmlFor="notes-where" className={`${HEADING} block mb-1`}>Where they go</label>
             <select id="notes-where" className={FIELD} style={C.input} value={where} disabled={busy !== null} onChange={e => setWhere(e.target.value)}>

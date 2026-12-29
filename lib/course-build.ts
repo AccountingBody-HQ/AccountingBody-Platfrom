@@ -11,7 +11,7 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 /** The most notes one press can find or add. */
 export const NOTES_AT_ONCE = 100
 
-/** `published` is false for a draft or an archived note: a published course shows it to visitors all the same. */
+/** `published` is false for a draft or an archived note: visitors do not see it, not even inside a published course. */
 export interface FoundNote { id: string; title: string; slug: string; excerpt: string | null; read_time: number | null; published: boolean }
 type Row = Omit<FoundNote, 'published'> & { status: string | null; content_id: string | null; wp_id: number | string | null }
 
@@ -108,17 +108,29 @@ export function rowTitle(typed: unknown, what: 'chapter' | 'lesson'): { ok: true
 export const isWholeOrder = (order: readonly unknown[], there: readonly string[]): boolean =>
   order.length === there.length && new Set(order).size === order.length && order.every((id) => there.includes(id as string))
 
-/** Whether taking a chapter, a lesson or one note of a lesson out leaves the course without any note, though it has one now. Null when a read failed. */
-export async function leavesNoNote(supabase: SupabaseClient, courseId: string, gone: { chapterId: string } | { lessonId: string; articleId?: string }): Promise<boolean | null> {
-  const read = checkRead(await supabase.from('course_lessons').select('id, chapter_id').eq('course_id', courseId), 'course lessons before a removal')
+type NoteLink = { lesson_id: string; article_id: string; chapter_id: string }
+/** The notes of a course that visitors can read (a draft or an archived note is left out of the public page), each with its lesson and chapter. Null when a read failed. */
+export async function shownNotes(supabase: SupabaseClient, courseId: string): Promise<NoteLink[] | null> {
+  const read = checkRead(await supabase.from('course_lessons').select('id, chapter_id').eq('course_id', courseId), 'course lessons')
   if (!read.ok) return null
   const lessons = (read.data ?? []) as { id: string; chapter_id: string }[]
-  if (lessons.length === 0) return false
-  const linked = checkRead(await supabase.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessons.map((l) => l.id)), 'course notes before a removal')
+  if (lessons.length === 0) return []
+  const linked = checkRead(await supabase.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessons.map((l) => l.id)), 'course notes')
   if (!linked.ok) return null
   const links = (linked.data ?? []) as { lesson_id: string; article_id: string }[]
-  const goes = (k: { lesson_id: string; article_id: string }) =>
-    'chapterId' in gone ? lessons.some((l) => l.id === k.lesson_id && l.chapter_id === gone.chapterId) : k.lesson_id === gone.lessonId && (gone.articleId === undefined || k.article_id === gone.articleId)
+  if (links.length === 0) return []
+  const notes = checkRead(await supabase.from('articles').select('id').eq('status', 'published').in('id', Array.from(new Set(links.map((k) => k.article_id)))), 'published notes of a course')
+  if (!notes.ok) return null
+  const shown = new Set(((notes.data ?? []) as { id: string }[]).map((n) => n.id))
+  return links.filter((k) => shown.has(k.article_id)).map((k) => ({ ...k, chapter_id: lessons.find((l) => l.id === k.lesson_id)?.chapter_id ?? '' }))
+}
+
+/** Whether taking a chapter, a lesson or one note of a lesson out leaves visitors a course without any note, though it has one now. Null when a read failed. */
+export async function leavesNoNote(supabase: SupabaseClient, courseId: string, gone: { chapterId: string } | { lessonId: string; articleId?: string }): Promise<boolean | null> {
+  const links = await shownNotes(supabase, courseId)
+  if (links === null) return null
+  const goes = (k: NoteLink) =>
+    'chapterId' in gone ? k.chapter_id === gone.chapterId : k.lesson_id === gone.lessonId && (gone.articleId === undefined || k.article_id === gone.articleId)
   return links.length > 0 && links.every(goes)
 }
 

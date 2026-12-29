@@ -12,7 +12,7 @@ import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from '@/components/conten
 import { adminFetch } from '@/lib/admin-fetch'
 import { ASSESSMENTS_WORDING as W } from '@/lib/course-assessments/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
-import { request } from './planner-view'
+import { numberOf, request } from './planner-view'
 import { promptTextOf } from './lessons-view'
 import { assessmentAnswerOf, assessmentBodies, assessmentErrorOf, assessmentsOf, itemTextOf, nextItem, offWhy, optionLetter, rowWords, type AssessmentsView, type ItemRow, type ItemText } from './assessments-view'
 
@@ -20,8 +20,8 @@ type Busy = null | 'loading' | 'making' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
 const PLACE = 'assessments'
 
-export default function AssessmentsStage({ live, apiBase, courseId, approved, locked, tick, onHeld, onChanged, askAct, forget, questionAt }: {
-  live: boolean; apiBase: string; courseId: string; approved: boolean; locked: boolean
+export default function AssessmentsStage({ live, apiBase, courseId, approved, locked, keepLocked, tick, onHeld, onChanged, askAct, forget, questionAt }: {
+  live: boolean; apiBase: string; courseId: string; approved: boolean; locked: boolean; /** CS4: for what takes something away: open also while the plan can no longer be used. */ keepLocked: boolean
   /** Changes whenever stage 4 wrote, took away or cleared a lesson: the items' states are read again. */
   tick: number
   onHeld: (held: boolean) => void; onChanged: () => void
@@ -209,7 +209,7 @@ export default function AssessmentsStage({ live, apiBase, courseId, approved, lo
     setBusy(null)
   }
 
-  const off = locked || busy !== null
+  const off = locked || busy !== null, awayOff = keepLocked || busy !== null
   const next = view ? nextItem(view) : null
   const making = view?.making ?? null
   /** The box holds an answer whose making is no longer in hand: it cannot be read any more, and says so. */
@@ -260,7 +260,7 @@ export default function AssessmentsStage({ live, apiBase, courseId, approved, lo
             <div className="flex items-center gap-2 flex-wrap">
               <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={e => { if ((outside?.answer ?? '').trim() === '') void make(null); else askAct(() => void make(null), e.currentTarget, { text: PW.pasteAsk, go: PW.pasteGo, stay: PW.pasteStay, after: 'ca-status' }, PLACE) }}><Sparkles size={14} />{W.continueItem}</button>
               {busy !== 'making' && (
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(assessmentBodies.cancel(courseId, making.job), () => W.itemCancelled, true), e.currentTarget, { text: W.cancelItemAsk + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`), go: W.cancelItem, stay: W.keepThem, danger: true, after: 'ca-status' }, PLACE)}>{W.cancelItem}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(assessmentBodies.cancel(courseId, making.job), () => W.itemCancelled, true), e.currentTarget, { text: W.cancelItemAsk + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`), go: W.cancelItem, stay: W.keepThem, danger: true, after: 'ca-status' }, PLACE)}>{W.cancelItem}</button>
               )}
             </div>
           )}
@@ -316,7 +316,7 @@ export default function AssessmentsStage({ live, apiBase, courseId, approved, lo
           <ul className="flex flex-col gap-1">
             {view.items.map(item => (
               <li key={item.key} aria-current={reading?.key === item.key ? 'true' : undefined} className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.key === item.key ? C.active : C.row}>
-                <span className="text-xs font-mono" style={C.gold}>{item.key}</span>
+                <span className="text-xs font-mono" style={C.gold}>{numberOf(item.key)}</span>
                 <span className="text-xs" style={C.muted}>{W.kind[item.kind] ?? item.kind}</span>
                 <span className="text-xs text-white break-words w-full sm:w-auto sm:flex-1 sm:min-w-[20rem]">{item.title}</span>
                 <span className="text-xs" style={item.state === 'made' || item.state === 'published' ? C.successText : C.muted}>{rowWords(item)}</span>
@@ -329,13 +329,13 @@ export default function AssessmentsStage({ live, apiBase, courseId, approved, lo
                   </>
                 )}
                 {(item.state === 'made' || item.state === 'published') && (
-                  <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.readItem(item.title)} onClick={e => void onRead(item.key, e.currentTarget)}>{W.read}</button>
+                  <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} aria-label={W.readItem(item.title)} onClick={e => void onRead(item.key, e.currentTarget)}>{W.read}</button>
                 )}
                 {item.state === 'made' && !making && !live && (
                   <>
                     <button type="button" className={BUTTON} style={C.idle} disabled={off || view.spent || item.blocked !== ''} onClick={e => askAct(() => void make(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title), go: W.makeAgain(item.title), stay: W.keepIt, after: 'ca-status' }, PLACE)}>{W.makeAgain(item.title)}</button>
                     <button type="button" className={BUTTON} style={C.idle} disabled={off || item.blocked !== ''} aria-label={W.showPromptOf(item.title)} onClick={e => askAct(() => void onShowPrompt(item, true), e.currentTarget, { text: W.makeAgainAsk(item.title), go: W.showPrompt, stay: W.keepIt, after: 'ca-status' }, PLACE)}>{W.showPrompt}</button>
-                    <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(assessmentBodies.remove(courseId, item.key), () => W.itemRemoved(item.title)), e.currentTarget, { text: W.takeAwayAsk(item.title), go: W.takeAway(item.title), stay: W.keepIt, danger: true, after: 'ca-status' }, PLACE)}>{W.takeAway(item.title)}</button>
+                    <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(assessmentBodies.remove(courseId, item.key), () => W.itemRemoved(item.title)), e.currentTarget, { text: W.takeAwayAsk(item.title), go: W.takeAway(item.title), stay: W.keepIt, danger: true, after: 'ca-status' }, PLACE)}>{W.takeAway(item.title)}</button>
                   </>
                 )}
               </li>
@@ -382,7 +382,7 @@ export default function AssessmentsStage({ live, apiBase, courseId, approved, lo
 
           {view.drafts > 0 && !making && !live && (
             <div className="mt-6">
-              <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(assessmentBodies.clear(courseId, view.drafts), body => W.cleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.drafts)), e.currentTarget, { text: W.clearAsk(view.drafts), go: W.clearAll, stay: W.keepThem, danger: true, after: 'ca-status' }, PLACE)}>{W.clearAll}</button>
+              <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(assessmentBodies.clear(courseId, view.drafts), body => W.cleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.drafts)), e.currentTarget, { text: W.clearAsk(view.drafts), go: W.clearAll, stay: W.keepThem, danger: true, after: 'ca-status' }, PLACE)}>{W.clearAll}</button>
             </div>
           )}
         </>

@@ -267,6 +267,14 @@ describe('a saved plan that can no longer be used still opens, changes and delet
     expect((await send(handleDesign, 'POST', { courseId, action: 'start' })).status).toBe(201)
   })
 
+  it('CS4: says whether lessons stand, so that the page keeps the stages where they are taken away', async () => {
+    breakPlan()
+    const frozen = async () => (await send(handleCourses, 'GET', undefined, `?id=${courseId}`)).json.frozen
+    expect(await frozen()).toBe(false)
+    db.tables.course_chapters = [{ id: 'ch', course_id: courseId, chapter_title: 'One', chapter_order: 1 }]
+    expect(await frozen()).toBe(true)
+  })
+
   it('can be deleted', async () => {
     breakPlan()
     expect((await send(handleCourses, 'DELETE', { courseId })).json).toEqual({ success: true })
@@ -1247,7 +1255,7 @@ describe('MM1 part 2: the design\'s money and its one making', () => {
     const detail = (await send(handleCourses, 'GET', undefined, `?id=${courseId}`)).json
     expect((detail.making as Row).costMissing).toBe(true)
     expect(readMaking([{ ...makingOf(rowOf(job)), unpaid: -1 }])).toBe(null)
-    expect(W.costMissing).toBe('What at least one AI request for this design cost could not be added to its record, so the cost kept for this course is too low. It was reported; the request’s tokens are kept in the record.')
+    expect(W.costMissing).toBe('What at least one AI request for this design cost could not be added to its record, so the cost kept for this course is too low. It was reported; the figures needed to work it out are kept in the record.')
   })
 
   it('the designs of ONE plan share a ceiling over all their makings: cancel-and-start-again cannot ask without end', async () => {

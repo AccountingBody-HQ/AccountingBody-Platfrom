@@ -109,8 +109,8 @@ describe('the stage\'s state as the server gave it', () => {
 
   it('a row says its item\'s state in the tool\'s words', () => {
     expect(rowWords(row())).toBe(W.stateReady)
-    expect(rowWords(row({ state: 'made', questions: 9, score: 92 }))).toBe('made: 9 questions, score 92')
-    expect(rowWords(row({ state: 'made', questions: 1, score: 80 }))).toBe('made: 1 question, score 80')
+    expect(rowWords(row({ state: 'made', questions: 9, score: 92 }))).toBe('made: 9 questions, quality score 92 of 100')
+    expect(rowWords(row({ state: 'made', questions: 1, score: 80 }))).toBe('made: 1 question, quality score 80 of 100')
     expect(rowWords(row({ state: 'published', questions: 9 }))).toBe(W.statePublished)
     expect(rowWords(row({ state: 'waiting', missing: ['Lesson 3: Inventory days'] }))).toBe('waits for the lesson: Lesson 3: Inventory days.')
     expect(rowWords(row({ state: 'waiting', missing: ['Lesson 3: A', 'Lesson 4: B'] }))).toBe('waits for the lessons: Lesson 3: A; Lesson 4: B.')

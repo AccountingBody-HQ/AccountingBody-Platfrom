@@ -467,7 +467,7 @@ describe('the handler: one item at a time, and what is kept stays kept', () => {
     setsOf()[0].status = 'published'
     expect((await itemsOf())[2]).toMatchObject({ state: 'published', blocked: '' })
     const handler = readFileSync(join(process.cwd(), 'lib/course-assessments/http.ts'), 'utf8')
-    expect(handler).toContain("const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)")
+    expect(handler).toContain("const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'plan' ? PW.planBrokenHeld : made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)")
     // The item the outside way starts by itself is the first one that CAN be made.
     expect(handler).toContain("const nextItem = items.find(i => i.state === 'ready' && i.blocked === '')")
   })
@@ -478,7 +478,7 @@ describe('the handler: one item at a time, and what is kept stays kept', () => {
     expect(handler).toContain('async function compiledItem(c: Course, key: unknown, fixed: { date: string | null } | null, known?: Subjects): Promise<Compiled> {')
     expect(handler).toContain('  const subjects = known ?? await readSubjects()\n')
     expect(handler).toContain('      const subjects = await readSubjects()\n      for (const item of c.items) {')
-    expect(handler).toContain("? await compiledItem(c, item.key, null, subjects) : null")
+    expect(handler).toContain("works ? await compiledItem(c, item.key, null, subjects) : ")
     expect(handler).toContain('a design holds at most 12 items of at most 20 questions: 240 rows')
   })
 
@@ -515,6 +515,15 @@ describe('the handler: one item at a time, and what is kept stays kept', () => {
     const r = await post({ action: 'clear', drafts: 3 })
     expect([r.status, r.json, setsOf().map(x => [x.item_key, x.status]), table('question_sets').some(x => x.id === 'other-course'), jobs().find(j => j.id === running)?.state]).toEqual([200, { removed: 3 }, [['a2', 'published']], true, 'cancelled'])
     expect((await post({ action: 'clear', drafts: 0 })).json).toEqual({ error: W.clearCount })
+  })
+
+  it('CS4: made from a plan that can no longer be used, they can still be read and taken away, and none is made', async () => {
+    await make('a1'); await start('a2'); for (const plan of table('course_plans')) (plan.brief as Row).level = 'a-level-that-was-removed'
+    const s = await read()
+    expect([s.status, s.json.drafts, s.json.making, (s.json.items as { state: string; blocked: string }[]).map(i => [i.state, i.blocked])]).toEqual([200, 1, null, [['made', PW.planBrokenHeld], ['ready', PW.planBrokenHeld], ['ready', PW.planBrokenHeld]]])
+    expect((await read('&key=a1')).status).toBe(200)
+    expect((await post({ action: 'start', key: 'a3' })).json.error).toBe(PW.planBroken)
+    expect((await post({ action: 'clear', drafts: 1 })).json).toEqual({ removed: 1 })
   })
 
   it('a course that still holds assessments is not deleted, and the planner says where to take them away', async () => {

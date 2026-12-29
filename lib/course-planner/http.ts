@@ -266,7 +266,7 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
         // The plan can no longer be used: the course still opens, so that it can be changed or deleted (L871).
         return reply({
           course: { id: p.course.id, title: p.course.title, slug: p.course.slug, updatedAt: p.course.updated_at },
-          choices: savedChoices(p), unusable: true, live: isLive(p), sources: p.sources, designs: designs.versions, design: designs.newest, making: null, stale: false, estimates: { design: '', designMost: '', research: '' },
+          choices: savedChoices(p), unusable: true, frozen: await holdsLessons(String(p.course.id)), live: isLive(p), sources: p.sources, designs: designs.versions, design: designs.newest, making: null, stale: false, estimates: { design: '', designMost: '', research: '' },
         })
       }
       const running = await runningJob(String(p.course.id))

@@ -12,7 +12,7 @@ export const LESSONS_WORDING = {
   designUnread: 'The approved design of this course can no longer be read, so no lesson can be written from it. Make and approve a new design.',
   // A lesson adapted from a note of our own.
   noteTitle: 'Adapt one of our notes (optional)',
-  noteHelp: (more: string) => `Type the content ID of a published study note, for example AB-ART-00042. The next lesson is then written anew from that note, for this course and its running case; the note itself stays as it is and is not cited. It counts for the next lesson only, by either way of writing it, and adds up to about ${more} to each request to the platform’s AI.`,
+  noteHelp: (more: string) => `Type the content ID of a published study note, for example AB-ART-00042. The next lesson is then written anew from that note, for this course and the example business it uses; the note itself stays as it is and is not cited. It counts for the next lesson only, by either way of writing it, and adds up to about ${more} to each request to the platform’s AI.`,
   noteUsed: (id: string) => `This lesson is being adapted from the note ${id}.`,
   noteId: 'That is not the ID of a study note. It looks like AB-ART-00042. Nothing was started.',
   noteNotFound: 'No published study note with text has that ID. Nothing was started.',
@@ -46,10 +46,10 @@ export const LESSONS_WORDING = {
   stageHelp: (one: string, all: string, left: number, most: string, requests: number) => `Each lesson is written from the approved design, in order, and is told what the lessons before it taught. A lesson is checked before it is saved, and a saved lesson is kept if you close this page. One lesson usually costs no more than about ${one}${left > 1 ? `; the ${left} still to write about ${all}` : ''}. If the AI has to repeat a lesson it costs more. Two limits hold the cost: one try of a lesson stops after three answers that fail the checks, and the lessons of this design together ask the platform’s AI at most ${requests} times — at the very most about ${most} more for the whole course.`,
   // ML1: shown in the cost line's place when the design's lessons have no request left; the paid buttons are off.
   courseSpent: (most: number) => `The lessons of this design have used their ${most} requests to the platform’s AI, so it will not be asked for another lesson. Every lesson already written is kept. To write the rest, press “Show the prompt for this lesson”, run it in an outside AI and paste its answer, which costs nothing here.`,
-  frozenNote: 'While this course holds written lessons, its plan and its approved design stand still. To change either, take the lessons away first.',
+  frozenNote: 'While this course holds written lessons, its plan and its approved design cannot be changed. To change either, take the lessons away first.',
   waitForDesign: 'Approve a design (stage 3) to write the lessons.',
   // MM1: a paid answer whose cost could not be added to the record (reported to the error service too).
-  costMissing: 'What at least one AI request for these lessons cost could not be added to the course’s costs, so the cost shown for this course is too low. It was reported; the request’s tokens are kept in its record.',
+  costMissing: 'What at least one AI request for these lessons cost could not be added to the course’s costs, so the cost shown for this course is too low. It was reported; the figures needed to work it out are kept in its record.',
   unreadRecords: (n: number) => `${n} record${n === 1 ? '' : 's'} of a lesson’s making for this course could not be read, so ${n === 1 ? 'its' : 'their'} requests are not in the count of requests used.`,
   requestsUsed: (used: number, most: number) => `Requests to the platform’s AI used for the lessons of this design: ${used} of ${most}.`,
   // MM1: a PASTED answer came back to a record that was closed meanwhile.
@@ -62,7 +62,7 @@ export const LESSONS_WORDING = {
   discardWaits: 'While a lesson is part made, a written lesson cannot be taken away or written again. Continue that lesson or cancel it first.',
   readLessonNamed: (title: string) => `Read the lesson “${title}”`,
   listTitle: (written: number, total: number) => `${written} of ${total} lessons are written`,
-  stateWritten: (words: number, score: number) => `written: ${words} words, score ${score}`,
+  stateWritten: (words: number, score: number) => `written: ${words} words, quality score ${score} of 100`,
   stateNext: 'next to write',
   stateLater: 'not written yet',
   writeNext: (title: string) => `Write the next lesson: ${title}`,
@@ -84,7 +84,7 @@ export const LESSONS_WORDING = {
   warningsTitle: 'Notes on the lesson just saved',
   warningsHelp: 'These did not stop the lesson, but each deserves a look when you read it.',
   outsideTitle: 'Or use an outside AI',
-  outsideHelp: 'Show the prompt of the lesson, copy it into another AI tool such as Claude or ChatGPT, and paste its whole answer here. A pasted answer goes through the same checks as the platform’s own and costs nothing on this platform; when it passes, the lesson is saved at once.',
+  outsideHelp: 'Show the prompt of the lesson (the text you give to the other AI), copy it into another AI tool such as Claude or ChatGPT, and paste its whole answer here. A pasted answer goes through the same checks as the platform’s own and costs nothing on this platform; when it passes, the lesson is saved at once.',
   showPrompt: 'Show the prompt for this lesson',
   promptLabel: 'The prompt to copy',
   copyPrompt: 'Copy the prompt',

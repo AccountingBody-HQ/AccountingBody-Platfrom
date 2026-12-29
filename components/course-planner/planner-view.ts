@@ -77,6 +77,12 @@ export function withSaved(options: readonly { id: string; label: string }[], val
   return options.some(o => o.id === value) ? [...options] : [{ id: value, label: W.notOffered }, ...options]
 }
 
+/** "l3" → "3": the design's own mark of a chapter, a lesson or an assessment, as a person reads it. */
+export const numberOf = (key: string): string => key.replace(/^[a-z]+(?=\d+$)/, '')
+
+/** The stages after the design stay on the page while there is something in them to take away or take back, also when the plan can no longer be used (CS4). */
+export const stagesShown = (d: Pick<CourseDetail, 'unusable' | 'frozen' | 'live'>): boolean => !d.unusable || d.frozen || d.live
+
 /** True when the form can be sent: the three texts are inside their limits (the server checks again). */
 export function formReady(form: PlanForm): boolean {
   const length = (value: string) => value.trim().replace(/\s+/g, ' ').length
@@ -236,14 +242,18 @@ export function designView(value: unknown): DesignView | null {
   if (!d) return null
   const runningCase = isRecord(d.runningCase) ? d.runningCase : {}
   const lessons = records(d.lessons)
+  // CS4: the design names its aims and lessons by ids of its own ("o1", "l3"); a person reads their numbers, as they stand on the page.
+  const chapterIds = records(d.chapters).map(c => c.id), inOrder = chapterIds.flatMap(c => lessons.filter(l => l.chapter === c))
+  const numbered = (ids: string[], list: Record<string, unknown>[]) => ids.map(id => list.findIndex(x => x.id === id) + 1).filter(n => n > 0).sort((a, b) => a - b).join(', ')
+  const aims = (ids: string[]) => numbered(ids, records(d.outcomes))
   const lessonOf = (l: Record<string, unknown>) => ({
     id: text(l.id),
     title: text(l.title),
     aim: text(l.aim),
     lines: [
-      texts(l.outcomes).length ? W.lessonServes(texts(l.outcomes).join(', ')) : '',
+      aims(texts(l.outcomes)) !== '' ? W.lessonServes(aims(texts(l.outcomes))) : '',
       texts(l.introduces).length ? W.lessonTerms(texts(l.introduces).join('; ')) : '',
-      texts(l.buildsOn).length ? W.lessonBuildsOn(texts(l.buildsOn).join(', ')) : '',
+      numbered(texts(l.buildsOn), inOrder) !== '' ? W.lessonBuildsOn(numbered(texts(l.buildsOn), inOrder)) : '',
       text(l.example) !== '' ? W.lessonExample(text(l.example)) : '',
     ].filter(Boolean),
   })
@@ -255,7 +265,7 @@ export function designView(value: unknown): DesignView | null {
     caseAbout: text(runningCase.about),
     figures: records(runningCase.figures).map(f => ({ label: text(f.label), value: text(f.value) })),
     chapters: records(d.chapters).map(c => ({ id: text(c.id), title: text(c.title), aim: text(c.aim), lessons: lessons.filter(l => l.chapter === c.id).map(lessonOf) })),
-    assessment: records(d.assessment).map(a => ({ id: text(a.id), line: [text(a.title), text(a.kind), texts(a.outcomes).length ? W.assessmentProves(texts(a.outcomes).join(', ')) : ''].filter(Boolean).join(' · ') })),
+    assessment: records(d.assessment).map(a => ({ id: text(a.id), line: [text(a.title), text(a.kind), aims(texts(a.outcomes)) !== '' ? W.assessmentProves(aims(texts(a.outcomes))) : ''].filter(Boolean).join(' · ') })),
     completion: text(d.completion),
     media: text(d.media),
     lessonCount: lessons.length,

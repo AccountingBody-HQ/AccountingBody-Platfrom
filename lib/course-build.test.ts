@@ -301,6 +301,18 @@ describe('a new order', () => {
   })
 })
 
+describe('a note that is not published', () => {
+  it('is no note to a visitor: a course with nothing else is not published, and the last published one is not taken out', async () => {
+    db.articles[0].status = 'draft'
+    expect((await edit({ action: 'update_metadata', status: 'published' })).body.error).toBe('This course has no lesson with a published note yet, so it cannot be published.')
+    db.articles[0].status = 'published'; db.articles[1].status = 'archived'; db.courses[0].status = 'published'
+    db.course_lesson_articles.push({ id: uuid(42), lesson_id: L1, article_id: N2, article_order: 6 })
+    expect((await edit({ action: 'remove_article', lessonId: L1, articleId: N1 })).status).toBe(409)
+    expect((await edit({ action: 'remove_article', lessonId: L1, articleId: N2 })).status).toBe(200)
+    fail = (c) => c.table === 'articles'; expect((await edit({ action: 'remove_article', lessonId: L1, articleId: N1 })).body.error).toBe('Could not check this course. Nothing was changed.')
+  })
+})
+
 describe('the last note of a published course', () => {
   const ways = [{ action: 'remove_article', lessonId: L1, articleId: N1 }, { action: 'delete_lesson', lessonId: L1 }, { action: 'delete_chapter', chapterId: CH1 }]
   it.each(ways)('$action: is not taken out while visitors can read the course', async (body) => {
