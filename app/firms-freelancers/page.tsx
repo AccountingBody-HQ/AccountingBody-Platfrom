@@ -128,7 +128,7 @@ export default async function FirmsFreelancersPage() {
               </Link>
               <Link href="/get-help"
                 className="sm:flex-1 inline-flex items-center justify-center gap-2 h-13 px-7 rounded-lg text-base font-semibold transition-all hover:opacity-90"
-                style={{ border: '2px solid #C9982A', color: '#C9982A', background: 'transparent' }}>
+                style={{ border: '2px solid #C9982A', color: 'var(--brand-gold-text, #C9982A)', background: 'transparent' }}>
                 I Need a Professional
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
               </Link>
@@ -182,7 +182,7 @@ export default async function FirmsFreelancersPage() {
                   <path strokeLinecap="round" strokeWidth="1.75" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
               </div>
-              <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#C9982A' }}>For Firms</p>
+              <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--brand-gold-text, #C9982A)' }}>For Firms</p>
               <h3 className="font-display text-2xl text-white mb-3 leading-snug">Accounting Firms</h3>
               <p className="text-white/70 text-sm leading-relaxed mb-6 flex-1">Established practices that would like introductions to new customers. You stay independent and deal with each customer directly, under your own name.</p>
               <ul className="space-y-3 mb-8">
@@ -210,7 +210,7 @@ export default async function FirmsFreelancersPage() {
                   <path strokeLinecap="round" strokeWidth="1.75" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
               </div>
-              <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#C9982A' }}>For Independents</p>
+              <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--brand-gold-text, #C9982A)' }}>For Independents</p>
               <h3 className="font-display text-2xl text-white mb-3 leading-snug">Independent Professionals</h3>
               <p className="text-white/70 text-sm leading-relaxed mb-6 flex-1">Qualified independent accountants, bookkeepers, tax advisers and finance professionals who would like introductions to customers through the {platformName} network.</p>
               <ul className="space-y-3 mb-8">
@@ -225,7 +225,7 @@ export default async function FirmsFreelancersPage() {
               </ul>
               <Link href="/firms-freelancers/join"
                 className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg text-sm font-semibold transition-colors w-full border"
-                style={{ background: 'transparent', color: '#C9982A', borderColor: '#C9982A' }}>
+                style={{ background: 'transparent', color: 'var(--brand-gold-text, #C9982A)', borderColor: '#C9982A' }}>
                 Apply as an Independent
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
               </Link>
@@ -240,7 +240,7 @@ export default async function FirmsFreelancersPage() {
                       <path strokeLinecap="round" strokeWidth="1.75" d="M13 10V3L4 14h7v7l9-11h-7z" />
                     </svg>
                   </div>
-                  <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#C9982A' }}>New to Freelancing</p>
+                  <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: 'var(--brand-gold-text, #C9982A)' }}>New to Freelancing</p>
                   <h3 className="font-display text-2xl text-white mb-3 leading-snug">
                     {isEthioTax ? 'Not yet freelancing? Explore how it works.' : 'Thinking about freelancing? Start here.'}
                   </h3>

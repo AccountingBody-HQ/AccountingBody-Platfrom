@@ -216,7 +216,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-8"
         style={{ background: 'rgba(201,152,42,0.15)', border: '1px solid rgba(201,152,42,0.3)' }}
       >
-        <span className="text-xs font-semibold uppercase tracking-widest leading-tight" style={{ color: '#C9982A' }}>
+        <span className="text-xs font-semibold uppercase tracking-widest leading-tight" style={{ color: '#efc85d' }}>
           <span aria-hidden="true">· </span>
           <span className="sm:hidden">Get Help · Study · Jobs</span>
           <span className="hidden sm:inline">Get Help · Study · Jobs · አማርኛ · Afaan Oromoo</span>
@@ -312,7 +312,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <Link
           href="/jobs/post-a-job"
           className="inline-flex items-center justify-center gap-2 h-10 w-full rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
-          style={{ border: '1.5px solid rgba(201,152,42,0.5)', color: '#C9982A', background: 'transparent' }}
+          style={{ border: '1.5px solid rgba(201,152,42,0.5)', color: '#efc85d', background: 'transparent' }}
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
@@ -337,7 +337,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}
         >
           <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>Get Help</p>
+            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#efc85d' }}>Get Help</p>
             <h2 className="font-display text-white text-lg mt-1 leading-snug">Free introductions, and our own services in Ethiopia</h2>
           </div>
 
@@ -376,7 +376,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           style={{ background: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.12)' }}
         >
           <div className="px-6 pt-6 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#C9982A' }}>{showScholarships ? 'Study, Practice Questions and Scholarships' : 'Practice Questions and Study Notes'}</p>
+            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: '#efc85d' }}>{showScholarships ? 'Study, Practice Questions and Scholarships' : 'Practice Questions and Study Notes'}</p>
             <h2 className="font-display text-white text-lg mt-1 leading-snug">Exam-standard questions</h2>
           </div>
 
@@ -389,7 +389,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <Link
               href="/study"
               className="w-full inline-flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90"
-              style={{ border: '1.5px solid rgba(201,152,42,0.5)', color: '#C9982A', background: 'transparent' }}
+              style={{ border: '1.5px solid rgba(201,152,42,0.5)', color: '#efc85d', background: 'transparent' }}
             >
               Start studying and practising free →
             </Link>

@@ -8,6 +8,7 @@ import { verifyHumanCheck } from '@/lib/turnstile-verify'
 import { escapeHtml, withoutLineBreaks } from '@/lib/html-escape'
 import { reportServerError } from '@/lib/report-error'
 import { errorCode, startNewsletterSignup } from '@/lib/newsletter-signup'
+import { goldOn } from '@/lib/email-colours'
 
 export async function POST(req: NextRequest) {
   const resend = new Resend(process.env.RESEND_API_KEY)
@@ -112,14 +113,14 @@ export async function POST(req: NextRequest) {
         <body style="margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;">
           <div style="max-width:600px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
             <div style="background:${brand.color};padding:32px 40px;">
-              <p style="color:#C9982A;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${brand.name}</p>
+              <p style="color:${goldOn(brand.color)};font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${brand.name}</p>
               <h1 style="color:#fff;font-size:22px;margin:0;line-height:1.3;">New Contact Submission</h1>
             </div>
             <div style="padding:32px 40px;">
               <table style="width:100%;border-collapse:collapse;">
                 <tr>
                   <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;width:35%;">
-                    <span style="color:#94a3b8;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Name</span>
+                    <span style="color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Name</span>
                   </td>
                   <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
                     <span style="color:#0C1A3D;font-size:14px;">${escapeHtml(name)}</span>
@@ -127,7 +128,7 @@ export async function POST(req: NextRequest) {
                 </tr>
                 <tr>
                   <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
-                    <span style="color:#94a3b8;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Email</span>
+                    <span style="color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Email</span>
                   </td>
                   <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
                     <a href="mailto:${escapeHtml(email)}" style="color:#0C1A3D;font-size:14px;">${escapeHtml(email)}</a>
@@ -135,7 +136,7 @@ export async function POST(req: NextRequest) {
                 </tr>
                 <tr>
                   <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
-                    <span style="color:#94a3b8;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Subject</span>
+                    <span style="color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Subject</span>
                   </td>
                   <td style="padding:10px 0;border-bottom:1px solid #f1f5f9;">
                     <span style="color:#0C1A3D;font-size:14px;">${escapeHtml(subject ?? 'General Enquiry')}</span>
@@ -143,7 +144,7 @@ export async function POST(req: NextRequest) {
                 </tr>
                 <tr>
                   <td style="padding:10px 0;vertical-align:top;">
-                    <span style="color:#94a3b8;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Message</span>
+                    <span style="color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Message</span>
                   </td>
                   <td style="padding:10px 0;">
                     <span style="color:#0C1A3D;font-size:14px;line-height:1.6;">${escapeHtml(message).split('\n').join('<br>')}</span>
@@ -173,7 +174,7 @@ export async function POST(req: NextRequest) {
         <body style="margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;">
           <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
             <div style="background:${brand.color};padding:32px 40px;">
-              <p style="color:#C9982A;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${brand.name}</p>
+              <p style="color:${goldOn(brand.color)};font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${brand.name}</p>
               <h1 style="color:#fff;font-size:22px;margin:0;line-height:1.3;">We have received your message.</h1>
             </div>
             <div style="padding:32px 40px;">
@@ -190,7 +191,7 @@ export async function POST(req: NextRequest) {
               </a>
             </div>
             <div style="padding:20px 40px;border-top:1px solid #e2e8f0;">
-              <p style="margin:0;color:#94a3b8;font-size:12px;">${brand.name} \u00b7 Professional Services Network</p>
+              <p style="margin:0;color:#64748b;font-size:12px;">${brand.name} \u00b7 Professional Services Network</p>
             </div>
           </div>
         </body>

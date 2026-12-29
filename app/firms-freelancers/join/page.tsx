@@ -24,6 +24,8 @@ declare global {
   }
 }
 
+// Said under the specialisms, and beside the role or practice type as soon as one with that name is chosen (CT1).
+const FINANCIAL_PLANNING_NOTE = 'Financial planning here means budgets, cash-flow forecasts and business funding plans. It does not cover investment, pension, insurance, mortgage or credit advice.'
 const firmTypes = ['Accounting Firm','Audit Firm','Tax Consultancy','Bookkeeping Practice','Payroll Bureau','Financial Planning Practice','Business Advisory Practice','Other']
 const independentTypes = ['Chartered Accountant','Certified Accountant','Bookkeeper','Tax Adviser','Payroll Specialist','Financial Planner','Auditor','Management Accountant','Other']
 const specialismOptions = ['Tax Advice','Bookkeeping','Payroll','Financial Planning','Audit & Assurance','Business Advisory','Company Formation','VAT & Sales Tax','Self Assessment','Management Accounting','Financial Reporting','Forensic Accounting']
@@ -88,7 +90,7 @@ export default function JoinNetworkPage() {
   const isEthioTaxBrand = useIsEthioTaxView()
   // W4-1 (D643): an invitation from a country page (?interest=…&country=…) is
   // named on the form, pre-fills the location and is added to the
-  // application text; read after mount, like the brand above.
+  // application text; read after mount.
   const [invite, setInvite] = useState<{ label: string; country: string } | null>(null)
   // CN-1 (D673, D675): the student pointer is Accounting Body's only; added after
   // mount once the browser check says so, so the first HTML never holds it.
@@ -233,12 +235,12 @@ export default function JoinNetworkPage() {
                 {status === 'success' ? (payroll ? CONFIRM_WORDS.sent.payroll : CONFIRM_WORDS.sent.application)
                   : linkState === 'confirmed' ? (payroll ? CONFIRM_WORDS.confirmed.payroll : CONFIRM_WORDS.confirmed.member)
                   : linkState === 'already' ? CONFIRM_WORDS.already.text
-                  : linkState === 'invalid' ? CONFIRM_WORDS.invalid.text
+                  : linkState === 'invalid' ? (payroll ? CONFIRM_WORDS.invalid.payroll : CONFIRM_WORDS.invalid.text)
                   : 'Something went wrong on our side. Please press the button in our email again in a few minutes.'}
               </p>
               {linkState === 'invalid' && (
-                <a href="/firms-freelancers/join" className="inline-block mt-6 text-sm font-medium text-navy-700 hover:text-gold-600 transition-colors">
-                  Apply to join our network
+                <a href={payroll ? '/global-payroll' : '/firms-freelancers/join'} className="inline-block mt-6 text-sm font-medium text-navy-700 hover:text-gold-600 transition-colors">
+                  {payroll ? 'Go to Global Payroll' : 'Apply to join our network'}
                 </a>
               )}
             </div>
@@ -341,6 +343,7 @@ export default function JoinNetworkPage() {
                           <option value="">Select</option>
                           {(applicantType === 'firm' ? firmTypes : independentTypes).map((t) => <option key={t} value={t}>{t}</option>)}
                         </select>
+                        {form.practice_type.startsWith('Financial Plan') && <p className="text-xs text-slate-500 mt-2" role="status">{FINANCIAL_PLANNING_NOTE}</p>}
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -466,7 +469,7 @@ export default function JoinNetworkPage() {
                         </label>
                       ))}
                     </div>
-                    <p className="text-xs text-slate-500">Financial planning here means budgets, cash-flow forecasts and business funding plans. It does not cover investment, pension, insurance, mortgage or credit advice.</p>
+                    <p className="text-xs text-slate-500">{FINANCIAL_PLANNING_NOTE}</p>
                   </div>
 
                   {/* EMPLOYMENT QUESTIONS */}

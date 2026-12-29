@@ -7,26 +7,31 @@
 // Pure and browser-safe.
 import type { MemberKind } from '@/lib/network-application'
 
-/** The two doors: the contributor form, and the member form (a firm, an independent professional, a payroll registration). */
-export type ApplicationDoor = 'contributor' | 'member'
+/** The doors: the contributor form, and the member form, which a payroll registration uses with its own words. */
+export type ApplicationDoor = 'contributor' | 'payroll' | 'member'
 
 export function doorOf(kind: MemberKind | null): ApplicationDoor {
-  return kind === 'student' || kind === 'professional' || kind === 'freelancer' ? 'contributor' : 'member'
+  return kind === 'student' || kind === 'professional' || kind === 'freelancer' ? 'contributor' : kind === 'payroll' ? 'payroll' : 'member'
 }
 
 /** An application whose address is never confirmed is deleted after this many days (the owner's rule, D953). */
 export const UNCONFIRMED_DAYS = 30
 
-/** The value that names the contributor form in a link. */
+/** The values that name a door in a link. */
 export const CONTRIBUTOR_DOOR = 'contributor'
+export const PAYROLL_DOOR = 'payroll'
+
+/** The kind of the door named in a link, for a link that is no longer known; null for the member form or any other value. */
+export const kindOfDoor = (value: unknown): 'student' | 'payroll' | null =>
+  value === CONTRIBUTOR_DOOR ? 'student' : value === PAYROLL_DOOR ? 'payroll' : null
 
 /**
- * The link in the first e-mail: the token, and for the contributor form its name (not personal data), so
- * that a link that is no longer known still opens the form it was made on.
+ * The link in the first e-mail: the token, and for a contributor or a payroll registration the name of its door
+ * (not personal data), so that a link that is no longer known still opens the right form with the right words.
  */
 export function confirmLinkFor(baseUrl: string, token: string, door: ApplicationDoor): string {
   const link = `${baseUrl}/api/network-application/confirm?token=${encodeURIComponent(token)}`
-  return door === 'contributor' ? `${link}&door=${CONTRIBUTOR_DOOR}` : link
+  return door === 'member' ? link : `${link}&door=${door}`
 }
 
 export type ConfirmAnswer = 'true' | 'already' | 'invalid' | 'error'
@@ -34,7 +39,7 @@ export type ConfirmAnswer = 'true' | 'already' | 'invalid' | 'error'
 /** Where the link lands: the form the application was made on. A payroll registration is named, for its own words. */
 export function confirmLandingPath(kind: MemberKind | null, answer: ConfirmAnswer): string {
   if (doorOf(kind) === 'contributor') return `/contributors/apply?confirmed=${answer}`
-  const named = kind === 'payroll' && (answer === 'true' || answer === 'already') ? '&as=payroll' : ''
+  const named = kind === 'payroll' ? '&as=payroll' : ''
   return `/firms-freelancers/join?confirmed=${answer}${named}`
 }
 
@@ -61,8 +66,8 @@ export function isNotYetConfirmed(row: { confirm_token?: unknown; confirmed_at?:
 export const CONFIRM_WORDS = {
   sent: {
     heading: 'Check Your Email',
-    application: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your application is complete only once you do.',
-    payroll: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your registration is complete only once you do.',
+    application: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your application is complete only once you do. An application that is not confirmed is deleted after 30 days.',
+    payroll: 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your registration is complete only once you do. A registration that is not confirmed is deleted after 30 days.',
   },
   confirmed: {
     heading: 'Email Confirmed',
@@ -71,5 +76,5 @@ export const CONFIRM_WORDS = {
     payroll: 'Thank you. Your registration of interest is complete. We read every registration and may contact you.',
   },
   already: { heading: 'Already Confirmed', text: 'Your email address has already been confirmed.' },
-  invalid: { heading: 'Invalid Link', text: 'This link is not valid. Please apply again.' },
+  invalid: { heading: 'Invalid Link', text: 'This link is not valid. Please apply again.', payroll: 'This link is not valid. Please register your interest again.' },
 } as const

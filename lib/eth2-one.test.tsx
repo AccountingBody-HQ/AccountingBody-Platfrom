@@ -39,7 +39,9 @@ describe('ET-H2 the EthioTax hero card and hero line', () => {
     const et = card(await home('ethiotax'))
     const ab = card(await home(''))
     const strip = (s: string) => s.replace(/<ul[\s\S]*?<\/ul>/, '<ul/>')
-    expect(strip(et)).toBe(strip(ab))
+    // CT1: only the gold of the words differs; the plain gold cannot be read on EthioTax's lighter ground.
+    expect(et.split('color:#efc85d').length - 1).toBe(1)
+    expect(strip(et).replaceAll('color:#efc85d', 'color:#C9982A')).toBe(strip(ab))
     expect(et).toContain('>Exam-standard questions</h2>')
     expect(et).toContain('No account needed.</p>')
     expect(et).toContain('href="/study">Start studying and practising free →</a>')

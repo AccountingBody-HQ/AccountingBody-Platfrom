@@ -4,8 +4,7 @@ import { getRequestBrand } from '@/lib/brand-server'
 import { EthioTaxViewProvider } from '@/components/EthioTaxViewContext'
 
 // page.tsx here is 'use client' and cannot export generateMetadata itself —
-// this layout exists solely to supply canonical/og:url for that page. It
-// changes nothing about how the page renders. No nested routes exist under
+// this layout supplies canonical/og:url for that page and tells it which site it is shown on. No nested routes exist under
 // this segment, so this layout's metadata governs this one page only.
 export async function generateMetadata(): Promise<Metadata> {
   return { ...(await canonicalMetadata('/firms-freelancers/join')) }

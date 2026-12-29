@@ -4,6 +4,7 @@
 import { escapeHtml, withoutLineBreaks } from '@/lib/html-escape'
 import { applicationLabelOf, isWebAddress } from '@/lib/network-application'
 import { NETWORK_TEAM_ADDRESS, type NetworkBrand, type NetworkMail } from '@/lib/network-emails'
+import { goldOn } from '@/lib/email-colours'
 
 export interface StoredApplication {
   firm_name?: string | null
@@ -26,7 +27,7 @@ export interface StoredApplication {
   availability?: string | null
 }
 
-const LABEL = 'color:#94a3b8;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;'
+const LABEL = 'color:#64748b;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;'
 const VALUE = 'color:#0C1A3D;font-size:14px;'
 const CELL = 'padding:10px 0;border-bottom:1px solid #f1f5f9;vertical-align:top;'
 
@@ -81,7 +82,7 @@ export function networkTeamNotice(b: NetworkBrand, a: StoredApplication): Networ
       '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;">',
       '<div style="max-width:600px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">',
       `<div style="background:${b.color};padding:32px 40px;">`,
-      '<p style="color:#C9982A;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">',
+      `<p style="color:${goldOn(b.color)};font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">`,
       `${b.name}</p><h1 style="color:#fff;font-size:22px;margin:0;line-height:1.3;">New Network Application</h1></div>`,
       `<div style="padding:32px 40px;"><table style="width:100%;border-collapse:collapse;">${table}</table>`,
       '<div style="margin-top:32px;padding:16px;background:#f8fafc;border-radius:8px;border-left:3px solid #C9982A;">',

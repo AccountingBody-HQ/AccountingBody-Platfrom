@@ -223,4 +223,10 @@ describe('rendered labels', () => {
     const job = (et: boolean) => renderToStaticMarkup(createElement(PostAJobClient, { isEthioTax: et })); expect([job(true).includes('ICAEW'), job(true).includes('ETICPA'), job(false).includes('ICAEW')]).toEqual([false, true, true])
   })
   it('the join form says what financial planning covers', () => { expect(read('app/firms-freelancers/join/page.tsx')).toContain('It does not cover investment, pension, insurance, mortgage or credit advice.') })
+  it('the chip of a chosen qualification reads like its tick', () => {
+    const src = read('app/jobs/listings/JobListingsClient.tsx')
+    expect(src).toContain('    label: brandText(isEthioTax, q),')
+    expect(src).toContain('            label={brandText(isEthioTax, q)}')
+    expect(src).toContain('<ActiveFilterChips isEthioTax={isEthioTax}')
+  })
 })

@@ -144,7 +144,7 @@ describe('the company\'s own services ask for nothing and keep nothing', () => {
     const m = receipt()!
     expect(m.subject).toBe('We have received your enquiry — Payroll Services')
     expect(m.html).toContain('We have received your brief for <strong style="color:#0C1A3D;">Payroll Services</strong>. We aim to reply within one working day. Nothing starts without a signed agreement.')
-    expect(m.html).toContain('<p style="margin:0;color:#94a3b8;font-size:12px;">Accounting Body</p>')
+    expect(m.html).toContain('<p style="margin:0;color:#64748b;font-size:12px;">Accounting Body</p>')
     expect(m.html).not.toContain('What you confirmed')
     expect(m.html).not.toContain('Professional Services Network')
     expect(m.html).not.toContain('will be in contact with you shortly')

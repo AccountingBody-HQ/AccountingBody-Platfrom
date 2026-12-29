@@ -358,7 +358,7 @@ function displaySearchTerm(raw: string): string {
   return raw.replace(/^"+|"+$/g, '')
 }
 
-function ActiveFilterChips({ search, filters, sortBy, onRemoveSearch, onRemoveFilter, onRemoveSort, countryOptions }: {
+function ActiveFilterChips({ search, filters, sortBy, onRemoveSearch, onRemoveFilter, onRemoveSort, countryOptions, isEthioTax }: {
   search: string
   filters: Filters
   sortBy: SortChoice
@@ -366,6 +366,7 @@ function ActiveFilterChips({ search, filters, sortBy, onRemoveSearch, onRemoveFi
   onRemoveFilter: (next: Filters) => void
   onRemoveSort: () => void
   countryOptions: CountryOption[]
+  isEthioTax: boolean
 }) {
   const chips: { label: string; onRemove: () => void }[] = []
 
@@ -377,7 +378,7 @@ function ActiveFilterChips({ search, filters, sortBy, onRemoveSearch, onRemoveFi
     chips.push({ label, onRemove: () => onRemoveFilter({ ...filters, locationCountry: 'all' }) })
   }
   filters.qualifications.forEach(q => chips.push({
-    label: q,
+    label: brandText(isEthioTax, q),
     onRemove: () => onRemoveFilter({ ...filters, qualifications: filters.qualifications.filter(x => x !== q) }),
   }))
   filters.seniority.forEach(s => {
@@ -1088,7 +1089,7 @@ export default function JobListingsClient({ isEthioTax, countryOptions: derivedC
                     )}
                   </div>
 
-                  <ActiveFilterChips
+                  <ActiveFilterChips isEthioTax={isEthioTax}
                     search={activeSearch}
                     filters={filters}
                     sortBy={sortBy}

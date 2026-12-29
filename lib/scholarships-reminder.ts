@@ -58,7 +58,7 @@ export function reminderEmail(list: readonly Scholarship[], today: string): Remi
     <p style="margin:0;color:#475569;">${escapeHtml(W.reminder.how)}</p>
   </div>
   <div style="padding:20px 40px;border-top:1px solid #e2e8f0;">
-    <p style="margin:0;color:#94a3b8;font-size:12px;">${AB_BRAND_NAME} &middot; ${escapeHtml(W.reminder.footer)}</p>
+    <p style="margin:0;color:#64748b;font-size:12px;">${AB_BRAND_NAME} &middot; ${escapeHtml(W.reminder.footer)}</p>
   </div>
 </div>
 </body></html>`

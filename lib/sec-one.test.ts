@@ -227,7 +227,8 @@ describe('G3 rendered staff e-mails', () => {
     expect(html).toContain(`<a href="${host}/${TEST_ADMIN_PATH}/jobs?status=pending_approval" `)
     expect(html.split(TEST_ADMIN_PATH).length - 1).toBe(1)
     expect(holdsName(html)).toBe(false)
-    expect(sha256(html)).toBe(today)
+    // CT1 made the grey of the foot and, on EthioTax, the gold of the top line readable; nothing else moved.
+    expect(sha256(html.replaceAll('color:#64748b;font-size:12px', 'color:#94a3b8;font-size:12px').replaceAll('style="color:#64748b;"', 'style="color:#94a3b8;"').replace('color:#e8b030;font-size:11px', 'color:#C9982A;font-size:11px'))).toBe(today)
   })
 
   it.each([

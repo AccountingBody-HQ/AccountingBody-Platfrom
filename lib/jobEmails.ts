@@ -3,6 +3,7 @@ import type { Job } from '@/lib/jobs'
 import { AB_BRAND_NAME, ET_BRAND_NAME, isEthioTaxJobPlatform } from '@/lib/brand'
 import { getAdminPath } from '@/lib/middleware-logic'
 import { escapeHtml } from '@/lib/html-escape'
+import { goldOn } from '@/lib/email-colours'
 
 // Shared transactional email templates for the direct-employer jobs flow.
 //
@@ -45,12 +46,12 @@ function wrapEmail(brand: Brand, eyebrow: string, heading: string, bodyHtml: str
   return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;">
 <div style="max-width:600px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
   <div style="background:${brand.color};padding:32px 40px;">
-    <p style="color:#C9982A;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${eyebrow}</p>
+    <p style="color:${goldOn(brand.color)};font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">${eyebrow}</p>
     <h1 style="color:#fff;font-size:22px;margin:0;line-height:1.3;">${heading}</h1>
   </div>
   <div style="padding:32px 40px;">${bodyHtml}</div>
   <div style="padding:20px 40px;border-top:1px solid #e2e8f0;">
-    <p style="margin:0;color:#94a3b8;font-size:12px;">${brand.name} &middot; <a href="${siteUrl(brand)}" style="color:#94a3b8;">${brand.domain}</a></p>
+    <p style="margin:0;color:#64748b;font-size:12px;">${brand.name} &middot; <a href="${siteUrl(brand)}" style="color:#64748b;">${brand.domain}</a></p>
   </div>
 </div>
 </body></html>`
@@ -60,7 +61,7 @@ function manageListingButton(brand: Brand, manageToken: string): string {
   if (!manageToken) return ''
   const manageUrl = `${siteUrl(brand)}/jobs/manage-listing?token=${manageToken}`
   return `<a href="${manageUrl}" style="display:inline-block;background:${brand.color};color:#fff;font-weight:700;font-size:14px;padding:14px 28px;border-radius:8px;text-decoration:none;margin-bottom:12px;">Manage your listing &rarr;</a>
-     <p style="color:#94a3b8;font-size:13px;line-height:1.6;margin:0 0 24px;">Use this link to view or withdraw your listing at any time. Keep this email safe — the link is unique to your listing.</p>`
+     <p style="color:#64748b;font-size:13px;line-height:1.6;margin:0 0 24px;">Use this link to view or withdraw your listing at any time. Keep this email safe — the link is unique to your listing.</p>`
 }
 
 function jobSummaryTable(job: Pick<Job, 'title' | 'company_name' | 'location_text' | 'employment_type'>): string {

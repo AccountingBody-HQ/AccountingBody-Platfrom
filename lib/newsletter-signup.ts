@@ -22,6 +22,7 @@ import { getContactBrand, type ContactBrand } from './contact-brand'
 import { createConfirmationToken, type NewsletterPlatform } from './newsletter-tokens'
 import type { getServerSupabase } from './supabase-server'
 import type { HumanCheckReason } from './turnstile-verify'
+import { goldOn } from '@/lib/email-colours'
 
 // Where the person signed up: one of the three newsletter forms, or the tick
 // box on the contact form.
@@ -152,7 +153,7 @@ export function newsletterEmailHtml(parts: {
   small: string
 }): string {
   const { brand } = parts
-  return "<!DOCTYPE html><html><body style=\"margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;\"><div style=\"max-width:560px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;\"><div style=\"background:" + brand.color + ";padding:32px 40px;\"><p style=\"color:#C9982A;font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;\">" + brand.name + "</p><h1 style=\"color:#fff;font-size:24px;margin:0;line-height:1.3;\">" + parts.heading + "</h1></div><div style=\"padding:32px 40px;\"><p style=\"color:#475569;font-size:15px;line-height:1.7;margin:0 0 28px;\">" + parts.textHtml + "</p><a href=\"" + parts.buttonUrl + "\" style=\"display:inline-block;background:#C9982A;color:#0a0f2e;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;\">" + parts.buttonLabel + "</a><p style=\"color:#94a3b8;font-size:13px;margin-top:32px;\">" + parts.small + "</p></div><div style=\"background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;\"><p style=\"color:#94a3b8;font-size:12px;margin:0;\">" + brand.name + " - Expert accounting and finance services. <a href=\"https://" + brand.domain + "\" style=\"color:#94a3b8;\">" + brand.domain + "</a></p></div></div></body></html>"
+  return "<!DOCTYPE html><html><body style=\"margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;\"><div style=\"max-width:560px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;\"><div style=\"background:" + brand.color + ";padding:32px 40px;\"><p style=\"color:" + goldOn(brand.color) + ";font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;\">" + brand.name + "</p><h1 style=\"color:#fff;font-size:24px;margin:0;line-height:1.3;\">" + parts.heading + "</h1></div><div style=\"padding:32px 40px;\"><p style=\"color:#475569;font-size:15px;line-height:1.7;margin:0 0 28px;\">" + parts.textHtml + "</p><a href=\"" + parts.buttonUrl + "\" style=\"display:inline-block;background:#C9982A;color:#0a0f2e;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;\">" + parts.buttonLabel + "</a><p style=\"color:#64748b;font-size:13px;margin-top:32px;\">" + parts.small + "</p></div><div style=\"background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;\"><p style=\"color:#64748b;font-size:12px;margin:0;\">" + brand.name + " - Expert accounting and finance services. <a href=\"https://" + brand.domain + "\" style=\"color:#64748b;\">" + brand.domain + "</a></p></div></div></body></html>"
 }
 
 export function confirmationEmailHtml(brand: ContactBrand, confirmUrl: string): string {
