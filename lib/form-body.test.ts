@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { BRIEF_FIELDS, CANDIDATE_FIELDS, cleanFields, notJson, postedBody, type FieldRules } from './form-body'
+import { BRIEF_FIELDS, CANDIDATE_FIELDS, EMPLOYER_JOB_FIELDS, LINKEDIN_TEXT, cleanFields, notJson, postedBody, type FieldRules } from './form-body'
+import { choicesOf, choicesText } from './choices'
 import { readEmployerJob } from './employer-job'
 import { parseDirectJobsQuery } from '@/app/api/jobs/direct/load'
 import { EMAIL_SHAPE_TEXT, TOO_LONG_TEXT, WEB_ADDRESS_TEXT } from './network-form'
@@ -100,5 +101,35 @@ describe('WK7: a country page and a provider page tell a failed read', () => {
   it('no scholarship is listed, or none could be loaded', () => {
     const s = read('app/countries/[slug]/page.tsx')
     expect(s).toContain('{scholarships.ok ? <>No scholarship is listed for {where} yet.</> : <>The scholarships could not be loaded just now.</>}')
+  })
+})
+
+describe('FX1: several choices kept as one text', () => {
+  it('reads a list, a text, and the list that was once stored as text', () => {
+    for (const value of [['Permanent', ' Remote only ', 'Permanent', 7, ''], 'Permanent, Remote only', ' Permanent ,, Remote only,', '["Permanent","Remote only"]']) expect(choicesOf(value)).toEqual(['Permanent', 'Remote only'])
+    for (const none of ['', '  ', '[]', null, undefined, 7, {}, [null]]) expect([choicesOf(none), choicesText(none)]).toEqual([[], ''])
+    expect(choicesOf('[not a list')).toEqual(['[not a list'])
+    expect(choicesText(['A', 'B'])).toBe('A, B')
+  })
+  it('a field of choices takes both forms, and refuses too many or an endless one', () => {
+    const rules: FieldRules = { c: ['choices', 2] }
+    for (const c of [['A', 'B\u0000'], 'A, B', '["A","B"]']) expect(cleanFields({ c }, rules)).toEqual({ ok: true, body: { c: 'A, B' } })
+    for (const c of ['A,B,C', ['A', 'B', 'C'], 'x'.repeat(201)]) expect(cleanFields({ c }, rules)).toEqual({ ok: false, error: TOO_LONG_TEXT })
+    for (const c of [7, null, { a: 1 }, '']) expect(cleanFields({ c }, rules)).toEqual({ ok: true, body: { c: '' } })
+  })
+  it('a LinkedIn answer that is no address is named in the refusal', () => {
+    for (const linkedin_url of ['Ada Lovelace', '@ada']) expect(cleanFields({ linkedin_url }, CANDIDATE_FIELDS)).toEqual({ ok: false, error: LINKEDIN_TEXT })
+    expect(cleanFields({ linkedin_url: 'linkedin.com/in/ada' }, CANDIDATE_FIELDS)).toEqual({ ok: true, body: { linkedin_url: 'https://linkedin.com/in/ada' } })
+    expect(cleanFields({ application_url: 'Ada Lovelace' }, EMPLOYER_JOB_FIELDS)).toEqual({ ok: false, error: WEB_ADDRESS_TEXT })
+  })
+  // A browser refuses "linkedin.com/in/ada" in a box of type url before anything is sent, though the check here completes it.
+  it('no public form box refuses an address without https', () => {
+    for (const f of ['jobs/post-a-job/PostAJobClient', 'jobs/find-work/FindWorkClient', 'jobs/find-work/manage/FindWorkManageClient', 'freelancing-pathways/FreelancingPathwaysClient']) {
+      const page = readFileSync(join(process.cwd(), `app/${f}.tsx`), 'utf8')
+      expect(page).toContain('type="text" inputMode="url"'); expect(page).not.toContain('type="url"')
+    }
+  })
+  it('is the rule of the three questions of a registration', () => {
+    for (const f of ['role_types', 'jurisdictions', 'languages']) expect(CANDIDATE_FIELDS[f][0]).toBe('choices')
   })
 })

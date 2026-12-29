@@ -404,7 +404,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                 )}
                 {form.applyMethod === 'external' && (
                   <Field label="Application URL" required htmlFor={ids.id('appurl')}>
-                    <input id={ids.id('appurl')} aria-required="true" {...inv('applicationUrl')} className={inputClass} type="url" value={form.applicationUrl}
+                    <input id={ids.id('appurl')} aria-required="true" {...inv('applicationUrl')} className={inputClass} type="text" inputMode="url" value={form.applicationUrl}
                       onChange={e => update('applicationUrl', e.target.value)}
                       placeholder="https://yourcompany.com/careers/role" />
                   </Field>

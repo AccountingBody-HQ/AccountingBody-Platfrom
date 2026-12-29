@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { choicesText } from '@/lib/choices'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { adminListNote, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
@@ -229,9 +230,9 @@ export default async function CandidatesPage({
                         <span>{c.location_city}{c.location_country ? ', ' + c.location_country : ''}</span>
                       </div>
                       <div className="flex items-center gap-4 text-xs flex-wrap mb-2" style={{ color: '#7c8aa5' }}>
-                        {c.languages && <span>Languages: {Array.isArray(c.languages) ? c.languages.join(', ') : c.languages}</span>}
-                        {c.jurisdictions && <span>Jurisdictions: {Array.isArray(c.jurisdictions) ? c.jurisdictions.join(', ') : c.jurisdictions}</span>}
-                        {c.role_types && <span>Seeking: {Array.isArray(c.role_types) ? c.role_types.join(', ') : c.role_types}</span>}
+                        {c.languages && <span>Languages: {choicesText(c.languages)}</span>}
+                        {c.jurisdictions && <span>Jurisdictions: {choicesText(c.jurisdictions)}</span>}
+                        {c.role_types && <span>Seeking: {choicesText(c.role_types)}</span>}
                         {c.salary_expectation && <span style={{ color: '#34d399' }}>{c.salary_expectation}</span>}
                         <span>{c.created_at ? new Date(c.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
                       </div>

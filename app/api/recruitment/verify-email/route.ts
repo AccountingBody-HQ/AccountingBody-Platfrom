@@ -1,3 +1,4 @@
+import { choicesText } from "@/lib/choices"
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSupabase } from "@/lib/supabase-server"
 import { Resend } from "resend"
@@ -95,9 +96,9 @@ export async function POST(req: NextRequest) {
     const freelancingMail = freelancing ? freelancingConfirmedMail(brand, data.email, firstName) : null
     const freelancingNotice = freelancing ? freelancingTeamMail(brand, data) : null
 
-    const roleTypes = Array.isArray(data.role_types) ? data.role_types.join(", ") : (data.role_types ?? "Not specified")
-    const jurisdictions = Array.isArray(data.jurisdictions) ? data.jurisdictions.join(", ") : (data.jurisdictions ?? "Not specified")
-    const languages = Array.isArray(data.languages) ? data.languages.join(", ") : (data.languages ?? "Not specified")
+    const roleTypes = choicesText(data.role_types) || "Not specified"
+    const jurisdictions = choicesText(data.jurisdictions) || "Not specified"
+    const languages = choicesText(data.languages) || "Not specified"
 
     // The registration is verified, so the two emails below only acknowledge
     // it; a failed send is logged and the visitor still sees success.

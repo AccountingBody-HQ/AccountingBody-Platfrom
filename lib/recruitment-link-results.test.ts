@@ -403,9 +403,9 @@ const registration: Row = {
   professional_role: 'Accountant',
   status: 'pending_verification',
   verification_token: 'verify-token',
-  role_types: ['Permanent'],
-  jurisdictions: ['UK'],
-  languages: ['English'],
+  role_types: 'Permanent',
+  jurisdictions: 'UK',
+  languages: 'English',
   created_at: '2026-06-01T08:00:00Z',
 }
 const registrations = () => db.tables.job_seeker_registrations ?? []
@@ -416,6 +416,12 @@ const verified = (value: string) => SITE + '/jobs/find-work?verified=' + value
 describe('job-seeker verify link', () => {
   beforeEach(() => {
     db.tables.job_seeker_registrations = [{ ...registration }]
+  })
+
+  it('tells the team the three answers, however they were stored', async () => {
+    db.tables.job_seeker_registrations = [{ ...registration, role_types: '["Permanent","Remote only"]', jurisdictions: 'Ethiopia, Canada', languages: 'French' }]
+    await openVerifyLink()
+    for (const words of ['Permanent, Remote only', 'Ethiopia, Canada', 'French']) expect(mail.html[1]).toContain(words)
   })
 
   it('verifies the registration and sends both emails as before', async () => {
@@ -625,9 +631,9 @@ const savedCandidate: Row = {
   linkedin_url: null,
   employment_status: 'Employed',
   salary_expectation: null,
-  role_types: ['Permanent'],
-  jurisdictions: ['United Kingdom'],
-  languages: ['English'],
+  role_types: 'Permanent',
+  jurisdictions: 'United Kingdom',
+  languages: 'English',
   biography: 'Management accountant.',
 }
 // What the manage screen sends back for the saved details: '' for empty text.
@@ -638,9 +644,9 @@ const candidateForm = {
   linkedin_url: '',
   employment_status: 'Employed',
   salary_expectation: '',
-  role_types: ['Permanent'],
-  jurisdictions: ['United Kingdom'],
-  languages: ['English'],
+  role_types: 'Permanent',
+  jurisdictions: 'United Kingdom',
+  languages: 'English',
   biography: 'Management accountant.',
 }
 const savedBrief: Row = {

@@ -359,7 +359,7 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
                           </div>
                           <div>
                             <label htmlFor={ids.id('linkedin_url')} className="block text-sm font-semibold text-navy-950 mb-2">LinkedIn Profile URL</label>
-                            <input id={ids.id('linkedin_url')} autoComplete="url" type="url" value={form.linkedin_url} onChange={e => setForm({...form, linkedin_url: e.target.value})}
+                            <input id={ids.id('linkedin_url')} autoComplete="url" type="text" inputMode="url" value={form.linkedin_url} onChange={e => setForm({...form, linkedin_url: e.target.value})}
                               className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                               placeholder="https://linkedin.com/in/yourprofile" />
                             <p className="text-xs text-slate-500 mt-1">Strongly recommended — helps us match you faster</p>
