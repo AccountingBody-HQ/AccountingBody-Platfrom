@@ -278,11 +278,17 @@ interface GetActiveDirectJobsParams {
 // parentheses for grouping — strip both out of each qualification before
 // interpolating it into the filter string, so a value containing them
 // can't break out of the intended `title/description ILIKE` conditions.
+// A job also counts when its employer ticked the qualification in the form
+// (qualifications_required, stored in capital letters): the ranked search does
+// the same inside the database (migrations/0073).
 function buildQualificationsOrFilter(qualifications: string[]): string | null {
   const clauses = qualifications
     .map(q => q.trim().replace(/[(),]/g, ''))
     .filter(Boolean)
-    .flatMap(q => [`title.ilike.%${q}%`, `description.ilike.%${q}%`])
+    .flatMap(q => {
+      const ticked = q.toUpperCase().replace(/[^A-Z0-9 -]/g, '')
+      return [`title.ilike.%${q}%`, `description.ilike.%${q}%`, ...(ticked ? [`qualifications_required.cs.{"${ticked}"}`] : [])]
+    })
 
   return clauses.length > 0 ? clauses.join(',') : null
 }
@@ -493,9 +499,17 @@ export function normaliseListingFilters(params: ListingQuery): ListingFilters {
     salaryMin:       normaliseNumber(params.salaryMin),
     salaryMax:       normaliseNumber(params.salaryMax),
     postedWithin:    normaliseNumber(params.postedWithin),
-    qualifications:  normaliseList(params.qualifications, true),
+    qualifications:  normaliseList(qualificationsOnSite(params.platform, params.qualifications), true),
     sources:         normaliseList(params.sources),
   }
+}
+
+// EthioTax shows ICAEW as ETICPA (lib/et-wording.ts), also as the name of this
+// filter; an employer there ticks and writes ETICPA. So there the one choice
+// looks for both words.
+function qualificationsOnSite(platform: string, qualifications?: string[]): string[] | undefined {
+  if (platform !== 'et' || !qualifications?.some(q => /^icaew$/i.test(q.trim()))) return qualifications
+  return [...qualifications, 'eticpa']
 }
 
 // Key and query for one page of rows: the filters plus sort, limit and
