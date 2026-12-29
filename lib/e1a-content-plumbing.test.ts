@@ -390,8 +390,8 @@ describe('course writes refresh the course pages', () => {
   it('a course delete that worked refreshes them; one that failed does not', async () => {
     db.tables.courses = [{ id: NEW_ID, slug: 'ifrs-basics', title: 'IFRS basics' }]
     const call = async () =>
-      (await api('course-factory/delete-course/route.ts')).DELETE(request('DELETE', 'course-factory/delete-course', { slug: 'ifrs-basics' }), {
-        params: {},
+      (await api('courses/[courseId]/route.ts')).DELETE(request('DELETE', `courses/${NEW_ID}`), {
+        params: Promise.resolve({ courseId: NEW_ID }),
       })
     db.fail = failOn('DELETE', 'courses')
     expect((await call()).status).toBe(500)
@@ -401,19 +401,13 @@ describe('course writes refresh the course pages', () => {
     expect(state.tags).toEqual(['courses'])
   })
 
-  it('course save refreshes only after a save that worked', () => {
-    const text = source('app/api/<admin>/course-factory/save/route.ts')
-    expect(text).toContain("import { refreshCourseCaches } from '@/lib/course-cache'")
-    expect(text).toContain('    if (saved.ok) refreshCourseCaches()\n    return saved\n')
-  })
-
   it('every successful course edit or delete refreshes them first', () => {
     const text = source('app/api/<admin>/courses/[courseId]/route.ts')
     const writes = text.slice(text.indexOf('export async function PATCH('))
     const successes = writes.match(/\n {4}return NextResponse\.json\(\{ success: true/g) ?? []
     const refreshed = writes.match(/\n {4}refreshCourseCaches\(\)\n {4}return NextResponse\.json\(\{ success: true/g) ?? []
-    expect(successes).toHaveLength(13)
-    expect(refreshed).toHaveLength(13)
+    expect(successes).toHaveLength(14)
+    expect(refreshed).toHaveLength(14)
     expect(text.slice(0, text.indexOf('export async function PATCH('))).not.toContain('refreshCourseCaches()\n')
   })
 })

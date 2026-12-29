@@ -116,7 +116,7 @@ export default function RecycleBinPage() {
         <div>
           <h1 className="text-2xl font-bold text-white">Recycle bin</h1>
           <p className="text-sm" style={C.muted}>
-            Anything deleted in the admin area, or replaced by a Course Factory save, is kept here for 90 days.
+            Anything deleted in the admin area is kept here for 90 days.
           </p>
         </div>
       </div>

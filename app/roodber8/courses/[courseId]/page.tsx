@@ -1,10 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import AddNotes, { type Place } from '@/components/courses/AddNotes'
+import StudioTools from '@/components/content-studio/StudioTools'
+import { useAsk } from '@/components/content-studio/useAsk'
 import {
   ArrowLeft, Trash2, Plus, ChevronDown, ChevronUp,
   ArrowUp, ArrowDown, AlertTriangle, Loader2, BookOpen,
@@ -28,7 +31,7 @@ interface ChapterRow {
 interface CourseData {
   id: string; title: string; slug: string; description: string
   level: string; status: string; is_featured: boolean
-  show_on_sites: string[]; canonical_owner: string
+  show_on_sites: string[]; canonical_owner: string; planned?: boolean
 }
 
 interface ArticleSearchResult {
@@ -56,8 +59,9 @@ const STATUS_ASKS: Record<string, string> = {
   draft: 'Set this course to draft? If it is published, visitors no longer see it.',
   archived: 'Archive this course? If it is published, visitors no longer see it.',
 }
-const SHOW_ON_SITES_OPTIONS = [{ code: 'ab', label: 'AB' }, { code: 'et', label: 'ET' }]
-const CANONICAL_OPTIONS = [{ value: 'accountingbody', label: 'AB' }, { value: 'ethiotax', label: 'ET' }]
+const STATUS_GO: Record<string, string> = { published: 'Yes, publish it', draft: 'Yes, set it to draft', archived: 'Yes, archive it' }
+const SHOW_ON_SITES_OPTIONS = [{ code: 'ab', label: 'AccountingBody' }, { code: 'et', label: 'EthioTax' }]
+const CANONICAL_OPTIONS = [{ value: 'accountingbody', label: 'AccountingBody' }, { value: 'ethiotax', label: 'EthioTax' }]
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
@@ -112,7 +116,7 @@ function ConfirmModal({
   onConfirm: () => void; onCancel: () => void; loading?: boolean
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center"
+    <div className="fixed inset-0 z-50 flex items-center justify-center" role="dialog" aria-modal="true" aria-label={title} onKeyDown={e => { if (e.key === 'Escape' && !loading) onCancel() }}
       style={{ background: 'rgba(0,0,0,0.7)' }}>
       <div className="rounded-2xl p-6 max-w-md w-full mx-4" style={C.card}>
         <div className="flex items-center gap-3 mb-4">
@@ -124,7 +128,7 @@ function ConfirmModal({
         </div>
         <p className="text-sm mb-6" style={{ color: '#94a3b8' }}>{message}</p>
         <div className="flex gap-3 justify-end">
-          <button onClick={onCancel} disabled={loading}
+          <button autoFocus onClick={onCancel} disabled={loading}
             className="px-5 py-2 rounded-xl text-sm font-semibold"
             style={C.idle}>
             Cancel
@@ -174,10 +178,10 @@ function ArticleSearchPanel({ onSelect }: { onSelect: (article: ArticleSearchRes
       <div className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: '#111827', border: '1px solid #1f2937' }}>
         <Search size={13} style={{ color: '#8a98b3' }} />
         <input
-          aria-label="Search articles to add"
+          aria-label="Search notes to add"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Search articles to add..."
+          placeholder="Search notes by title"
           className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
         />
         {searching && <Loader2 size={13} className="animate-spin" style={{ color: '#C9982A' }} />}
@@ -258,7 +262,7 @@ function ChapterCard({
       setNewLessonTitle('')
       setAddLessonOpen(false)
     } catch {
-      // error surfaced via parent's actionError banner
+      // Already said above the course; the typed title stays in its box.
     } finally {
       setAddingLesson(false)
     }
@@ -277,14 +281,14 @@ function ChapterCard({
       {confirmDeleteLesson && (
         <ConfirmModal
           title="Delete this lesson?"
-          message="This lesson and its article links will be deleted. A copy is kept in the Recycle bin for 90 days."
+          message="This lesson and its links to notes will be deleted. A copy is kept in the Recycle bin for 90 days."
           onConfirm={() => { onDeleteLesson(confirmDeleteLesson); setConfirmDeleteLesson(null) }}
           onCancel={() => setConfirmDeleteLesson(null)}
         />
       )}
 
       {/* Chapter header */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b" style={{ background: '#111827', borderColor: '#1a2238' }}>
+      <div className="flex items-center gap-1 sm:gap-3 px-4 py-3 border-b" style={{ background: '#111827', borderColor: '#1a2238' }}>
         <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
           style={{ background: '#C9982A', color: '#0C1A3D' }}>
           {index + 1}
@@ -295,18 +299,18 @@ function ChapterCard({
           value={chapter.chapter_title}
           onChange={e => onTitleChange(e.target.value)}
           onBlur={e => onTitleBlurSave(e.target.value)}
-          className="flex-1 h-8 px-2 text-sm font-semibold focus:outline-none"
+          className="flex-1 min-w-0 h-8 px-2 text-sm font-semibold focus:outline-none"
           style={C.input}
         />
         <button aria-label="Move the chapter up" onClick={() => onMoveChapter(-1)} disabled={index === 0}
-          className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
+          className="p-1.5 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
           <ArrowUp size={14} />
         </button>
         <button aria-label="Move the chapter down" onClick={() => onMoveChapter(1)} disabled={index === totalChapters - 1}
-          className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
+          className="p-1.5 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
           <ArrowDown size={14} />
         </button>
-        <button aria-label="Delete the chapter" onClick={() => setConfirmDelete(true)} className="p-1 transition-colors" style={{ color: '#f87171' }}>
+        <button aria-label="Delete the chapter" onClick={() => setConfirmDelete(true)} className="p-1.5 transition-colors" style={{ color: '#f87171' }}>
           <Trash2 size={14} />
         </button>
       </div>
@@ -320,7 +324,8 @@ function ChapterCard({
             const expanded = expandedLessons.has(lesson.id)
             return (
               <div key={lesson.id} className="px-4 py-3">
-                <div className="flex items-center gap-2">
+                {/* On a phone the title has a line of its own and the controls stand under it: none is cut off. */}
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                   <span className="text-xs w-5 shrink-0" style={{ color: '#8a98b3' }}>{li + 1}.</span>
                   <input
                     type="text"
@@ -328,33 +333,35 @@ function ChapterCard({
                     value={lesson.title}
                     onChange={e => onLessonTitleChange(lesson.id, e.target.value)}
                     onBlur={e => onLessonTitleBlurSave(lesson.id, e.target.value)}
-                    className="flex-1 h-8 px-2 text-sm focus:outline-none"
+                    className="flex-1 min-w-[11rem] sm:min-w-0 h-8 px-2 text-sm focus:outline-none"
                     style={C.input}
                   />
+                  <div className="flex items-center gap-1 shrink-0 ml-7 sm:ml-0">
                   <span className="text-xs font-semibold px-2 py-0.5 rounded-lg shrink-0"
                     style={{ background: 'rgba(59,130,246,0.1)', color: '#60a5fa' }}>
-                    {lesson.articles.length} article{lesson.articles.length !== 1 ? 's' : ''}
+                    {lesson.articles.length} note{lesson.articles.length !== 1 ? 's' : ''}
                   </span>
                   <button aria-label="Move the lesson up" onClick={() => onMoveLesson(lesson.id, -1)} disabled={li === 0}
-                    className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
+                    className="p-1.5 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
                     <ArrowUp size={13} />
                   </button>
                   <button aria-label="Move the lesson down" onClick={() => onMoveLesson(lesson.id, 1)} disabled={li === chapter.lessons.length - 1}
-                    className="p-1 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
+                    className="p-1.5 disabled:opacity-20 transition-colors" style={{ color: '#8a98b3' }}>
                     <ArrowDown size={13} />
                   </button>
-                  <button aria-label="Delete the lesson" onClick={() => setConfirmDeleteLesson(lesson.id)} className="p-1 transition-colors" style={{ color: '#f87171' }}>
+                  <button aria-label="Delete the lesson" onClick={() => setConfirmDeleteLesson(lesson.id)} className="p-1.5 transition-colors" style={{ color: '#f87171' }}>
                     <X size={14} />
                   </button>
-                  <button aria-label="Show or hide the notes of the lesson" onClick={() => toggleExpanded(lesson.id)} className="p-1 transition-colors" style={{ color: '#8a98b3' }}>
+                  <button aria-label="Show or hide the notes of the lesson" aria-expanded={expanded} onClick={() => toggleExpanded(lesson.id)} className="p-1.5 transition-colors" style={{ color: '#8a98b3' }}>
                     {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                   </button>
+                  </div>
                 </div>
 
                 {expanded && (
                   <div className="pl-7 mt-2">
                     {lesson.articles.length === 0 ? (
-                      <p className="text-xs italic" style={{ color: '#8a98b3' }}>No articles — search below to add</p>
+                      <p className="text-xs italic" style={{ color: '#8a98b3' }}>No notes yet. Search below to add one.</p>
                     ) : (
                       <div className="space-y-1.5">
                         {lesson.articles.map((article, ai) => (
@@ -364,15 +371,15 @@ function ChapterCard({
                               <span className="text-xs shrink-0" style={{ color: '#8a98b3' }}>{article.read_time} min</span>
                             )}
                             <button aria-label="Move the note up" onClick={() => onMoveArticle(lesson.id, article.id, -1)} disabled={ai === 0}
-                              className="p-0.5 disabled:opacity-20 transition-colors shrink-0" style={{ color: '#8a98b3' }}>
+                              className="p-1.5 disabled:opacity-20 transition-colors shrink-0" style={{ color: '#8a98b3' }}>
                               <ArrowUp size={12} />
                             </button>
                             <button aria-label="Move the note down" onClick={() => onMoveArticle(lesson.id, article.id, 1)} disabled={ai === lesson.articles.length - 1}
-                              className="p-0.5 disabled:opacity-20 transition-colors shrink-0" style={{ color: '#8a98b3' }}>
+                              className="p-1.5 disabled:opacity-20 transition-colors shrink-0" style={{ color: '#8a98b3' }}>
                               <ArrowDown size={12} />
                             </button>
                             <button aria-label="Remove the note from the lesson" onClick={() => onRemoveArticle(lesson.id, article.id)}
-                              className="p-0.5 transition-colors shrink-0" style={{ color: '#f87171' }}>
+                              className="p-1.5 transition-colors shrink-0" style={{ color: '#f87171' }}>
                               <X size={12} />
                             </button>
                           </div>
@@ -396,8 +403,9 @@ function ChapterCard({
               type="text"
               value={newLessonTitle}
               onChange={e => setNewLessonTitle(e.target.value)}
-              placeholder="Lesson title..."
-              className="flex-1 h-9 px-3 text-sm focus:outline-none"
+              aria-label="Title of the new lesson"
+              placeholder="Lesson title"
+              className="flex-1 min-w-0 h-9 px-3 text-sm focus:outline-none"
               style={C.input}
               autoFocus
             />
@@ -447,19 +455,32 @@ export default function CourseEditorPage() {
   const [confirmDeleteCourse, setConfirmDeleteCourse] = useState(false)
   const [deletingCourse, setDeletingCourse] = useState(false)
   const [deleteCourseError, setDeleteCourseError] = useState('')
+  const [notesHeld, setNotesHeld] = useState(false)
+  const [savedLevel, setSavedLevel] = useState('')
+  // The titles of chapters and lessons as they are saved: leaving a box without a change saves nothing.
+  const savedTitles = useRef(new Map<string, string>())
+  const holds = notesHeld || (course !== null && (titleDraft.trim() !== course.title.trim() || descDraft.trim() !== course.description.trim()))
+  const { askLeave, askAct, question, questionAt } = useAsk(holds)
 
-  const fetchCourse = useCallback(async () => {
-    setLoading(true); setLoadError('')
+  // The page as it is saved: read again after many notes were added, and after a change that failed, so that it never shows
+  // what was not saved. Quietly: the page stays, and a failed read is said above it.
+  const fetchCourse = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true)
+    setLoadError('')
     try {
       const res = await adminFetch(`/api/roodber8/courses/${courseId}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to load')
       setCourse(data.course)
+      // A level that is none of the three (a qualification's own) stays on offer after another is chosen.
+      if (!quiet) setSavedLevel(data.course.level)
       setChapters(data.chapters ?? [])
-      setTitleDraft(data.course.title)
-      setDescDraft(data.course.description ?? '')
+      savedTitles.current = new Map((data.chapters as ChapterRow[] ?? []).flatMap(ch => [[ch.id, ch.chapter_title] as const, ...ch.lessons.map(l => [l.id, l.title] as const)]))
+      // What is being typed is kept when the page is only read again.
+      if (!quiet) { setTitleDraft(data.course.title); setDescDraft(data.course.description ?? '') }
     } catch (e: any) {
-      setLoadError(e.message)
+      if (quiet) setActionError('The course could not be read again. Reload the page before you go on.')
+      else setLoadError(e.message)
     } finally {
       setLoading(false)
     }
@@ -467,14 +488,14 @@ export default function CourseEditorPage() {
 
   useEffect(() => { fetchCourse() }, [fetchCourse])
 
-  useEffect(() => {
-    if (actionError) {
-      const t = setTimeout(() => setActionError(''), 5000)
-      return () => clearTimeout(t)
-    }
-  }, [actionError])
+  /** A change that failed: it is said, and the page shows again what is saved. */
+  async function changeFailed(e: unknown) {
+    await fetchCourse(true)
+    setActionError(e instanceof Error ? e.message : 'The change could not be saved.')
+  }
 
   async function patchAction(action: string, extra: Record<string, unknown> = {}) {
+    setActionError('')
     const res = await adminFetch(`/api/roodber8/courses/${courseId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -486,7 +507,7 @@ export default function CourseEditorPage() {
   }
 
   // ── Metadata save ──────────────────────────────────────────────────────
-  async function saveMetadata(fieldKey: string, patch: Record<string, unknown>) {
+  async function saveMetadata(fieldKey: string, patch: Partial<CourseData>, before: CourseData) {
     setMetaSaving(s => ({ ...s, [fieldKey]: true }))
     setMetaError(e => ({ ...e, [fieldKey]: '' }))
     try {
@@ -495,14 +516,18 @@ export default function CourseEditorPage() {
       setTimeout(() => setMetaSaved(s => ({ ...s, [fieldKey]: false })), 2000)
     } catch (e: any) {
       setMetaError(err => ({ ...err, [fieldKey]: e.message }))
+      // Not saved: the choice goes back to what is saved. A typed text stays in its box.
+      const old = Object.fromEntries(Object.keys(patch).map(k => [k, before[k as keyof CourseData]])) as Partial<CourseData>
+      setCourse(c => c ? { ...c, ...old } : c)
     } finally {
       setMetaSaving(s => ({ ...s, [fieldKey]: false }))
     }
   }
 
   function updateCourseField(patch: Partial<CourseData>, fieldKey: string) {
-    setCourse(c => c ? { ...c, ...patch } : c)
-    saveMetadata(fieldKey, patch)
+    if (!course || Object.entries(patch).every(([k, v]) => JSON.stringify(course[k as keyof CourseData]) === JSON.stringify(v))) return
+    setCourse({ ...course, ...patch })
+    void saveMetadata(fieldKey, patch, course)
   }
 
   // ── Chapter handlers ───────────────────────────────────────────────────
@@ -512,7 +537,7 @@ export default function CourseEditorPage() {
       const data = await patchAction('add_chapter')
       setChapters(prev => [...prev, { ...data.chapter, lessons: [] }])
     } catch (e: any) {
-      setActionError(e.message)
+      await changeFailed(e)
     } finally {
       setAddingChapter(false)
     }
@@ -523,10 +548,12 @@ export default function CourseEditorPage() {
   }
 
   async function saveChapterTitle(chapterId: string, title: string) {
+    if (savedTitles.current.get(chapterId) === title) return
     try {
       await patchAction('update_chapter', { chapterId, chapter_title: title })
+      savedTitles.current.set(chapterId, title)
     } catch (e: any) {
-      setActionError(e.message)
+      await changeFailed(e)
     }
   }
 
@@ -539,7 +566,7 @@ export default function CourseEditorPage() {
     try {
       await patchAction('reorder_chapters', { orderedIds: reordered.map(ch => ch.id) })
     } catch (e: any) {
-      setActionError(e.message)
+      await changeFailed(e)
     }
   }
 
@@ -548,7 +575,7 @@ export default function CourseEditorPage() {
       await patchAction('delete_chapter', { chapterId })
       setChapters(prev => prev.filter(ch => ch.id !== chapterId))
     } catch (e: any) {
-      setActionError(e.message)
+      await changeFailed(e)
     }
   }
 
@@ -560,15 +587,17 @@ export default function CourseEditorPage() {
   }
 
   async function saveLessonTitle(lessonId: string, title: string) {
+    if (savedTitles.current.get(lessonId) === title) return
     try {
       await patchAction('update_lesson', { lessonId, title })
+      savedTitles.current.set(lessonId, title)
     } catch (e: any) {
-      setActionError(e.message)
+      await changeFailed(e)
     }
   }
 
   async function handleAddLesson(chapterId: string, title: string) {
-    const data = await patchAction('add_lesson', { chapterId, title })
+    const data = await patchAction('add_lesson', { chapterId, title }).catch(async (e: unknown) => { await changeFailed(e); throw e })
     setChapters(prev => prev.map(ch => ch.id === chapterId
       ? { ...ch, lessons: [...ch.lessons, { ...data.lesson, articles: [] }] }
       : ch))
@@ -581,7 +610,7 @@ export default function CourseEditorPage() {
         ? { ...ch, lessons: ch.lessons.filter(l => l.id !== lessonId) }
         : ch))
     } catch (e: any) {
-      setActionError(e.message)
+      await changeFailed(e)
     }
   }
 
@@ -597,7 +626,7 @@ export default function CourseEditorPage() {
     try {
       await patchAction('reorder_lessons', { chapterId, orderedIds: lessons.map(l => l.id) })
     } catch (e: any) {
-      setActionError(e.message)
+      await changeFailed(e)
     }
   }
 
@@ -617,7 +646,7 @@ export default function CourseEditorPage() {
         }),
       }))
     } catch (e: any) {
-      setActionError(e.message)
+      await changeFailed(e)
     }
   }
 
@@ -629,7 +658,7 @@ export default function CourseEditorPage() {
         lessons: ch.lessons.map(l => l.id !== lessonId ? l : { ...l, articles: l.articles.filter(a => a.id !== articleId) }),
       }))
     } catch (e: any) {
-      setActionError(e.message)
+      await changeFailed(e)
     }
   }
 
@@ -649,8 +678,20 @@ export default function CourseEditorPage() {
     try {
       await patchAction('reorder_articles', { lessonId, orderedIds: articles.map(a => a.id) })
     } catch (e: any) {
-      setActionError(e.message)
+      await changeFailed(e)
     }
+  }
+
+  // ── Many notes at once ──
+  /** Null when the notes were added; else what to say in the panel. */
+  async function handleAddNotes(articleIds: string[], place: Place): Promise<string | null> {
+    try {
+      await patchAction('add_notes', { articleIds, place })
+    } catch (e: unknown) {
+      return e instanceof Error ? e.message : 'The notes could not be added. Please try again.'
+    }
+    await fetchCourse(true)
+    return null
   }
 
   // ── Delete course ──────────────────────────────────────────────────────
@@ -694,6 +735,19 @@ export default function CourseEditorPage() {
     )
   }
 
+  if (course.planned) {
+    return (
+      <div className="p-4 sm:p-8">
+        <h1 className="text-xl font-bold text-white mb-2 break-words">{course.title}</h1>
+        <p className="text-sm mb-4" style={{ color: '#94a3b8' }}>This course is planned in the Course Planner, and is changed there.</p>
+        <div className="flex gap-4 flex-wrap text-sm font-semibold">
+          <Link href={`/roodber8/course-planner?course=${course.id}`} style={{ color: '#C9982A' }}>Open it in the planner</Link>
+          <Link href="/roodber8/courses" style={{ color: '#94a3b8' }}>Back to Courses</Link>
+        </div>
+      </div>
+    )
+  }
+
   // ── Derived values ─────────────────────────────────────────────────────
   const totalLessons = chapters.reduce((sum, ch) => sum + ch.lessons.length, 0)
   const totalArticles = chapters.reduce((sum, ch) => sum + ch.lessons.reduce((s, l) => s + l.articles.length, 0), 0)
@@ -702,13 +756,14 @@ export default function CourseEditorPage() {
     { label: 'Has title', pass: !!course.title.trim() },
     { label: 'At least 1 chapter', pass: chapters.length > 0 },
     { label: 'All chapters have at least 1 lesson', pass: chapters.length > 0 && chapters.every(ch => ch.lessons.length > 0) },
-    { label: 'All lessons have at least 1 article', pass: chapters.length > 0 && chapters.every(ch => ch.lessons.length > 0 && ch.lessons.every(l => l.articles.length > 0)) },
-    { label: 'Status is published', pass: course.status === 'published' },
+    { label: 'All lessons have at least 1 note', pass: chapters.length > 0 && chapters.every(ch => ch.lessons.length > 0 && ch.lessons.every(l => l.articles.length > 0)) },
   ]
   const issueCount = checks.filter(c => !c.pass).length
 
   return (
     <div className="p-4 sm:p-8 max-w-6xl">
+      <StudioTools base="/roodber8" current="courses" unsaved={holds} ask={askLeave} />
+      {question}
 
       {confirmDeleteCourse && (
         <ConfirmModal
@@ -726,9 +781,11 @@ export default function CourseEditorPage() {
         <ArrowLeft size={15} /> Back to Courses
       </Link>
 
-      {actionError && (
-        <div className="rounded-xl px-4 py-3 mb-4 text-sm" style={C.danger}>{actionError}</div>
-      )}
+      <h2 className="text-xl font-bold text-white mb-4 break-words">{course.title}</h2>
+
+      <div role="alert">
+        {actionError && <p className="rounded-xl px-4 py-3 mb-4 text-sm" style={C.danger}>{actionError}</p>}
+      </div>
 
       <div className="flex flex-col lg:flex-row gap-6 lg:items-start">
 
@@ -743,7 +800,7 @@ export default function CourseEditorPage() {
               label="Title"
               value={titleDraft}
               onChange={setTitleDraft}
-              onBlur={() => updateCourseField({ title: titleDraft }, 'title')}
+              onBlur={() => { if (titleDraft.trim() === course.title.trim()) setMetaError(e => ({ ...e, title: '' })); else if (titleDraft.trim()) updateCourseField({ title: titleDraft.trim() }, 'title'); else setMetaError(e => ({ ...e, title: 'The course needs a title.' })) }}
               status={<SaveStatus saving={metaSaving.title} saved={metaSaved.title} error={metaError.title} />}
             />
 
@@ -751,7 +808,7 @@ export default function CourseEditorPage() {
               label="Description"
               value={descDraft}
               onChange={setDescDraft}
-              onBlur={() => updateCourseField({ description: descDraft }, 'description')}
+              onBlur={() => { if (descDraft.trim() !== course.description.trim()) updateCourseField({ description: descDraft.trim() }, 'description') }}
               multiline rows={3}
               status={<SaveStatus saving={metaSaving.description} saved={metaSaved.description} error={metaError.description} />}
             />
@@ -762,10 +819,10 @@ export default function CourseEditorPage() {
                 <SaveStatus saving={metaSaving.level} saved={metaSaved.level} error={metaError.level} />
               </div>
               <div className="flex gap-2">
-                {LEVELS.map(l => (
-                  <button key={l} onClick={() => updateCourseField({ level: l }, 'level')}
+                {[...LEVELS, ...(savedLevel && !LEVELS.includes(savedLevel.toLowerCase()) ? [savedLevel] : [])].map(l => (
+                  <button key={l} aria-pressed={course.level.toLowerCase() === l.toLowerCase()} onClick={() => updateCourseField({ level: l }, 'level')}
                     className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all"
-                    style={course.level === l ? C.active : C.idle}>
+                    style={course.level.toLowerCase() === l.toLowerCase() ? C.active : C.idle}>
                     {l}
                   </button>
                 ))}
@@ -779,7 +836,7 @@ export default function CourseEditorPage() {
               </div>
               <div className="flex gap-2">
                 {STATUSES.map(s => (
-                  <button key={s} onClick={() => { if (s !== course.status && window.confirm(STATUS_ASKS[s] ?? `Set this course to ${s}?`)) updateCourseField({ status: s }, 'status') }}
+                  <button key={s} aria-pressed={course.status === s} onClick={e => { if (s !== course.status) askAct(() => updateCourseField({ status: s }, 'status'), e.currentTarget, { text: STATUS_ASKS[s], go: STATUS_GO[s], stay: 'Leave it as it is' }, 'status') }}
                     className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all"
                     style={course.status === s
                       ? (s === 'published' ? C.success : s === 'draft' ? C.active : C.idle)
@@ -788,27 +845,18 @@ export default function CourseEditorPage() {
                   </button>
                 ))}
               </div>
+              {questionAt('status') && <div className="mt-3">{questionAt('status')}</div>}
             </div>
 
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={course.is_featured}
-                onChange={e => updateCourseField({ is_featured: e.target.checked }, 'is_featured')}
-                className="w-4 h-4 rounded"
-              />
-              <span className="text-sm" style={{ color: '#94a3b8' }}>Feature this course on the homepage</span>
-              <SaveStatus saving={metaSaving.is_featured} saved={metaSaved.is_featured} error={metaError.is_featured} />
-            </label>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>Show On Sites</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>Show it on</p>
                 <SaveStatus saving={metaSaving.show_on_sites} saved={metaSaved.show_on_sites} error={metaError.show_on_sites} />
               </div>
               <div className="flex gap-2">
                 {SHOW_ON_SITES_OPTIONS.map(site => (
-                  <button key={site.code}
+                  <button key={site.code} aria-pressed={course.show_on_sites.includes(site.code)}
                     onClick={() => {
                       const next = course.show_on_sites.includes(site.code)
                         ? course.show_on_sites.filter(s => s !== site.code)
@@ -825,12 +873,12 @@ export default function CourseEditorPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>Canonical Owner</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>Main site for search engines</p>
                 <SaveStatus saving={metaSaving.canonical_owner} saved={metaSaved.canonical_owner} error={metaError.canonical_owner} />
               </div>
               <div className="flex gap-2">
                 {CANONICAL_OPTIONS.map(opt => (
-                  <button key={opt.value}
+                  <button key={opt.value} aria-pressed={course.canonical_owner === opt.value}
                     onClick={() => updateCourseField({ canonical_owner: opt.value }, 'canonical_owner')}
                     className="px-4 py-1.5 rounded-lg text-xs font-semibold transition-all"
                     style={course.canonical_owner === opt.value
@@ -842,6 +890,8 @@ export default function CourseEditorPage() {
               </div>
             </div>
           </div>
+
+          <AddNotes notesUrl="/api/roodber8/courses" chapters={chapters.map(ch => ({ id: ch.id, title: ch.chapter_title, lessons: ch.lessons }))} onAdd={handleAddNotes} onHeld={setNotesHeld} />
 
           {/* Course structure */}
           <div className="space-y-4">
@@ -895,7 +945,7 @@ export default function CourseEditorPage() {
             <div className="space-y-1.5 text-sm">
               <p style={{ color: '#94a3b8' }}>Total chapters: <span className="text-white font-semibold">{chapters.length}</span></p>
               <p style={{ color: '#94a3b8' }}>Total lessons: <span className="text-white font-semibold">{totalLessons}</span></p>
-              <p style={{ color: '#94a3b8' }}>Total articles: <span className="text-white font-semibold">{totalArticles}</span></p>
+              <p style={{ color: '#94a3b8' }}>Total notes: <span className="text-white font-semibold">{totalArticles}</span></p>
             </div>
             <span className="inline-block text-xs font-semibold px-2.5 py-1 rounded-lg capitalize"
               style={course.status === 'published' ? C.success : course.status === 'draft' ? C.active : C.idle}>
@@ -903,15 +953,11 @@ export default function CourseEditorPage() {
             </span>
             <div className="pt-2 space-y-1.5">
               {course.status === 'published' && (
-                <a href={`/free-courses/${course.slug}`} target="_blank" rel="noopener noreferrer"
+                <a href={`${course.show_on_sites.includes('ab') ? '' : 'https://ethiotax.com'}/free-courses/${course.slug}`} target="_blank" rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: '#60a5fa' }}>
                   View live <ExternalLink size={11} />
                 </a>
               )}
-              <Link href="/roodber8/course-factory"
-                className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: '#C9982A' }}>
-                Open in Course Factory
-              </Link>
             </div>
           </div>
 
@@ -930,14 +976,14 @@ export default function CourseEditorPage() {
             </div>
             <div className="rounded-lg px-3 py-2 text-xs font-bold text-center"
               style={issueCount === 0 ? C.success : C.warning}>
-              {issueCount === 0 ? 'Ready to publish' : `${issueCount} issue${issueCount !== 1 ? 's' : ''} to resolve`}
+              {issueCount === 0 ? 'Nothing is missing' : `${issueCount} issue${issueCount !== 1 ? 's' : ''} to resolve`}
             </div>
           </div>
 
           {/* Delete course */}
           <div>
             {deleteCourseError && (
-              <div className="rounded-xl px-4 py-3 mb-2 text-sm" style={C.danger}>{deleteCourseError}</div>
+              <div role="alert" className="rounded-xl px-4 py-3 mb-2 text-sm" style={C.danger}>{deleteCourseError}</div>
             )}
             <button onClick={() => setConfirmDeleteCourse(true)}
               className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold"

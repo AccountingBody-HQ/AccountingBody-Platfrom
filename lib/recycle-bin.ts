@@ -1,5 +1,5 @@
 // Admin recycle bin (migrations/0027): a full copy of anything the admin area
-// deletes, or a Course Factory save replaces, kept for 90 days.
+// deletes, or an earlier Course Factory save replaced, kept for 90 days.
 //
 // - Server only. Every helper takes the route's own client
 //   (getServerSupabase('admin')); none creates one.

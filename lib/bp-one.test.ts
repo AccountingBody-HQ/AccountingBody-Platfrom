@@ -66,14 +66,4 @@ describe('BP-1 admin screens', () => {
     const files = execFileSync('git', ['ls-files', `app/${ADMIN}`, `components/${ADMIN}`], { encoding: 'utf8' }).split('\n').filter((f) => /\.tsx?$/.test(f))
     for (const file of files) expect([file, /cannot be undone|permanently/i.test(text(file))]).toEqual([file, false])
   })
-
-  it('Course Factory sends the save mode, the loaded course id and each loaded lesson id', () => {
-    const page = text(`app/${ADMIN}/course-factory/page.tsx`)
-    expect(page).toContain("mode:        loadedCourseId ? 'update' : 'create'")
-    expect(page).toContain('courseId: loadedCourseId')
-    expect(page).toContain('lessonId: l.dbId')
-    expect(page).toContain("dbId:     typeof l.id === 'string' ? l.id : undefined")
-    expect(page).toContain('setShowOnSites(siteNamesFromCodes(c.showOnSites))')
-    expect(page).toContain('Start a new course')
-  })
 })

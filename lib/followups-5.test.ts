@@ -358,36 +358,6 @@ describe('job write and read problems', () => {
   })
 })
 
-// ── K4: admin course load ───────────────────────────────────────────────────
-
-describe('admin course load', () => {
-  const call = async (slug = 'course') =>
-    (await handler('/course-factory/load-course', 'GET'))(admin(`/api/${folder}/course-factory/load-course?action=load&slug=${slug}`))
-
-  it('a load problem answers "Course load failed" with a code-only log line and no report', async () => {
-    state.db.courses = failedRead()
-    expect(await answerOf(await call())).toStrictEqual({ status: 500, body: { error: 'Course load failed' } })
-    expect(state.logs.at(-1)).toStrictEqual(['admin course load failed', 'XX000'])
-    expect(state.logs.filter((line) => line[0] === 'admin course load failed')).toHaveLength(1)
-    expect(state.reports).toStrictEqual([])
-    expect(String(state.logs.map((line) => line.map(String)))).not.toMatch(SEED)
-  })
-
-  it('a missing course still answers "Course not found"', async () => {
-    state.db.courses = { data: null, error: { message: 'seed', code: 'PGRST116' }, status: 406 }
-    expect(await answerOf(await call())).toStrictEqual({ status: 404, body: { error: 'Course not found' } })
-    expect(state.logs).toStrictEqual([])
-  })
-
-  it('a signed-out call answers 401 and logs nothing', async () => {
-    state.db.courses = failedRead()
-    session = 'not-a-session'
-    expect((await call()).status).toBe(401)
-    expect(state.logs).toStrictEqual([])
-    expect(state.reports).toStrictEqual([])
-  })
-})
-
 // ── K5: admin job update with bad input ─────────────────────────────────────
 
 describe('admin job update with bad input', () => {

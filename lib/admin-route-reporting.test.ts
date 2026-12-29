@@ -358,29 +358,6 @@ const ROUTES: Route[] = [
     ['healthy list', { method: 'GET' }, 200, () => { db.tables.articles = [{ category: 'audit', category_title: 'Audit', status: 'published', platform: 'ab' }] }],
     ['empty list', { method: 'GET' }, 200],
   ]),
-  route('course factory delete', '/course-factory/delete-course', 'DELETE', () => undefined, [
-    { label: 'admin course factory delete failed', log: null, run: bodyProblem('/course-factory/delete-course', 'DELETE'), answer: { status: 500, body: error(PROBLEM) } },
-  ], [
-    ['missing slug', { method: 'DELETE', body: {} }, 400],
-    ['no such course', { method: 'DELETE', body: { slug: 'missing' } }, 404],
-    ['healthy delete', { method: 'DELETE', body: { slug: 'course-a' } }, 200, () => { db.tables.courses = [{ id: COURSE_ID, slug: 'course-a', course_chapters: [] }] }],
-  ]),
-  route('course save', '/course-factory/save', 'POST', () => undefined, [
-    { label: 'admin course save request unreadable', log: null, run: bodyProblem('/course-factory/save', 'POST'), answer: { status: 400, body: error('Invalid JSON') } },
-    {
-      label: 'admin course save failed',
-      log: null,
-      run: (load, problem) => {
-        state.clientFails = problem
-        return call('/course-factory/save', 'POST')(load, request({ method: 'POST', body: { mode: 'create', title: 'Course', slug: 'course-a', chapters: [] } }))
-      },
-      answer: { status: 500, body: error(PROBLEM) },
-    },
-  ], [
-    ['missing title', { method: 'POST', body: {} }, 400],
-    // BP-1: a save names its mode and sends its chapters.
-    ['database error', { method: 'POST', body: { mode: 'create', title: 'Course', slug: 'course-a', chapters: [] } }, 500, () => { db.failing = true }],
-  ]),
   route('course update', '/courses/[courseId]', 'PATCH', () => ({ params: Promise.resolve({ courseId: COURSE_ID }) }), [
     {
       label: 'admin course update request unreadable',
@@ -389,8 +366,31 @@ const ROUTES: Route[] = [
       answer: { status: 400, body: error('Invalid JSON') },
     },
   ], [
-    ['unknown action', { method: 'PATCH', body: { action: 'unknown' } }, 400],
+    ['unknown action', { method: 'PATCH', body: { action: 'unknown' } }, 400, () => { db.tables.courses = [{ id: COURSE_ID, title: 'Course' }] }],
+    ['a course that is gone', { method: 'PATCH', body: { action: 'add_chapter' } }, 404],
   ]),
+  route('course notes lookup', '/courses', 'GET', () => undefined, [
+    {
+      label: 'admin course notes lookup failed',
+      log: null,
+      run: (load, problem) => {
+        state.clientFails = problem
+        return call('/courses', 'GET')(load, request({ path: '/api/admin-tool?notes=1', method: 'GET' }))
+      },
+      answer: { status: 500, body: error('The notes could not be read just now. Please try again.') },
+    },
+  ], [['nothing typed', { method: 'GET' }, 400]]),
+  route('course create', '/courses', 'POST', () => undefined, [
+    {
+      label: 'admin course create failed',
+      log: null,
+      run: (load, problem) => {
+        state.clientFails = problem
+        return call('/courses', 'POST')(load, request({ method: 'POST', body: { title: 'Course', sites: ['ab'] } }))
+      },
+      answer: { status: 500, body: error('The course could not be created. Please look at the list before you try again.') },
+    },
+  ], [['no title', { method: 'POST', body: {} }, 400]]),
   route('course delete', '/courses/[courseId]', 'DELETE', () => ({ params: Promise.resolve({ courseId: COURSE_ID }) }), [
     {
       label: 'admin course delete failed',
@@ -399,7 +399,7 @@ const ROUTES: Route[] = [
         state.brokenClient = problem
         return call('/courses/[courseId]', 'DELETE', { params: Promise.resolve({ courseId: COURSE_ID }) })(load, request({ method: 'DELETE' }))
       },
-      answer: { status: 500, body: error(PROBLEM) },
+      answer: { status: 500, body: error('The course could not be deleted. Please look at the list before you try again.') },
     },
   ], [
     // BP-1: the course is copied to the recycle bin first, so it must exist.
@@ -719,8 +719,7 @@ const SOURCES: [string, (string | null)[]][] = [
   ['/articles/publish', ['admin article publish failed']],
   ['/articles/search', ['admin article search failed']],
   ['/categories', ['admin category list failed']],
-  ['/course-factory/delete-course', ['admin course factory delete failed']],
-  ['/course-factory/save', ['admin course save request unreadable', 'admin course save failed']],
+  ['/courses', ['admin course notes lookup failed', 'admin course create failed']],
   ['/courses/[courseId]', ['admin course update request unreadable', 'admin course delete failed']],
   ['/jobs/[id]', ['admin job update failed']],
   ['/notify-candidate', ['admin candidate email failed']],
@@ -790,7 +789,8 @@ describe('admin route sources', () => {
     // C2: 66 → 68 — the road to the video maker (lib/content-studio/video-line.ts) brings two calls of this form.
     // WK2: 68 → 70 — the reading of a long admin list (lib/admin-list.ts): a throw and a failed answer.
     // WK4: 70 → 72 — the small reads of a page (adminReads) and the providers route.
-    expect(calls).toHaveLength(72)
+    // CS1: 72 → 71 — the Course Factory's three went with it; the Courses screen's own two came.
+    expect(calls).toHaveLength(71)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

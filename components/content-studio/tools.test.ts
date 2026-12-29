@@ -3,7 +3,7 @@ import { WORDING } from '@/lib/content-studio/wording'
 import { markOf, STUDIO_TABS, studioTabOf, studioTools, tabMarks, toolLabel } from './tools'
 
 // The hub (D1048) in the owner's order (D1051): Plan, Make practice questions, Make notes and guides,
-// Explain a question, Video and podcast, Social posting, Course Planner, Course Factory; then the News desk (D1c).
+// Explain a question, Video and podcast, Social posting, Courses (CS1: one entry in the place of two); then the News desk (D1c).
 describe('the Content Studio\'s tools', () => {
   it('stand in the owner\'s order, the course tools and the News desk last, each with its label and its address', () => {
     expect(studioTools('/base').map(t => [t.id, t.label, t.href, t.tab])).toEqual([
@@ -13,11 +13,10 @@ describe('the Content Studio\'s tools', () => {
       ['explain', 'Explain a question', '/base/content-studio?tool=explain', 'explain'],
       ['video', 'Video and podcast', '/base/content-studio?tool=video', 'video'],
       ['social', 'Social posting', '/base/content-studio?tool=social', 'social'],
-      ['course-planner', 'Course Planner', '/base/course-planner', null],
-      ['course-factory', 'Course Factory', '/base/course-factory', null],
+      ['courses', 'Courses', '/base/courses', null],
       ['news-desk', 'News desk', '/base/news-desk', null],
     ])
-    expect(studioTools('/base').map(t => t.label)).toEqual([WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.tabCoursePlanner, WORDING.tabCourseFactory, WORDING.tabNewsDesk])
+    expect(studioTools('/base').map(t => t.label)).toEqual([WORDING.tabPlan, WORDING.tabMake, WORDING.tabNotes, WORDING.tabExplain, WORDING.tabVideo, WORDING.tabSocial, WORDING.tabCourses, WORDING.tabNewsDesk])
     expect(STUDIO_TABS).toEqual(['plan', 'make', 'notes', 'explain', 'video', 'social'])
   })
 
@@ -40,6 +39,6 @@ describe('the Content Studio\'s tools', () => {
     // ML1 (the MH4 report, point 17): a call that FAILED over held work is not the same mark as work alone.
     expect([markOf(true, true), markOf(true, false), markOf(false, true), markOf(false, false), markOf(undefined, undefined)]).toEqual(['both', 'work', 'message', undefined, undefined])
     expect(STUDIO_TABS.map(toolLabel)).toEqual(studioTools('/x').slice(0, 6).map(t => t.label))
-    expect(tabMarks('course-planner', { social: true }, {})).toEqual({ social: 'work' })
+    expect(tabMarks('courses', { social: true }, {})).toEqual({ social: 'work' })
   })
 })

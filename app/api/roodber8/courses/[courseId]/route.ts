@@ -5,12 +5,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { SITE_CODE_MAP } from '@/lib/site-codes'
 import { checkRead } from '@/lib/db-check'
 import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isPlannedCourse } from '@/lib/course-kinds'
 import { clearCourseSystemRows, lessonItemsAmong } from '@/lib/course-guards'
+import { NOTES_AT_ONCE, UUID_RE, addNotes, courseFields, type AddPlace } from '@/lib/course-build'
 import {
   DELETE_FAILED,
   dropBinCopy,
@@ -40,6 +40,17 @@ function deleteFailed(action: string, error: unknown) {
   return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
 }
 
+// A course that could not be read is said so: it is never shown as a course without chapters.
+function readFailed() {
+  return NextResponse.json({ error: 'This course could not be read just now. Please try again.' }, { status: 500 })
+}
+
+// A write that failed: code in the log only, never the database's own words.
+function writeFailed(action: string, error: unknown) {
+  console.error(`courses/[courseId] ${action} failed`, errorCode(error))
+  return NextResponse.json({ error: 'The change could not be saved. Please try again.' }, { status: 500 })
+}
+
 function nextPositionFailed() {
   return NextResponse.json({ error: 'Could not work out the next position. Nothing was added.' }, { status: 500 })
 }
@@ -56,6 +67,7 @@ interface CourseRow {
   is_featured:     boolean
   show_on_sites:   string[]
   canonical_owner: string
+  kind?:           string | null
 }
 
 interface ChapterRow {
@@ -98,56 +110,70 @@ export async function GET(
   const supabase = getClient()
 
   // Query 1 — course
-  const { data: courseData, error: courseError } = await supabase
-    .from('courses')
-    .select('id, title, slug, description, level, status, is_featured, show_on_sites, canonical_owner')
-    .eq('id', courseId)
-    .single()
+  if (!UUID_RE.test(courseId)) return NextResponse.json({ error: 'Course not found' }, { status: 404 })
+  const courseRead = checkRead(
+    await supabase
+      .from('courses')
+      .select('id, title, slug, description, level, status, is_featured, show_on_sites, canonical_owner, kind')
+      .eq('id', courseId)
+      .maybeSingle(),
+    'course editor: course',
+  )
+  if (!courseRead.ok) return readFailed()
+  if (!courseRead.data) return NextResponse.json({ error: 'Course not found' }, { status: 404 })
 
-  if (courseError || !courseData)
-    return NextResponse.json({ error: 'Course not found' }, { status: 404 })
-
-  const course = courseData as CourseRow
+  const course = courseRead.data as unknown as CourseRow
 
   // Query 2 — chapters (flat)
-  const { data: chaptersData } = await supabase
-    .from('course_chapters')
-    .select('id, chapter_title, chapter_order')
-    .eq('course_id', courseId)
-    .order('chapter_order', { ascending: true })
-
-  const chapters = (chaptersData ?? []) as ChapterRow[]
+  const chaptersRead = checkRead(
+    await supabase
+      .from('course_chapters')
+      .select('id, chapter_title, chapter_order')
+      .eq('course_id', courseId)
+      .order('chapter_order', { ascending: true }),
+    'course editor: chapters',
+  )
+  if (!chaptersRead.ok) return readFailed()
+  const chapters = (chaptersRead.data ?? []) as ChapterRow[]
 
   // Query 3 — lessons (flat)
-  const { data: lessonsData } = await supabase
-    .from('course_lessons')
-    .select('id, title, slug, lesson_order, chapter_id')
-    .eq('course_id', courseId)
-    .order('lesson_order', { ascending: true })
-
-  const lessons = (lessonsData ?? []) as LessonRow[]
+  const lessonsRead = checkRead(
+    await supabase
+      .from('course_lessons')
+      .select('id, title, slug, lesson_order, chapter_id')
+      .eq('course_id', courseId)
+      .order('lesson_order', { ascending: true }),
+    'course editor: lessons',
+  )
+  if (!lessonsRead.ok) return readFailed()
+  const lessons = (lessonsRead.data ?? []) as LessonRow[]
   const lessonIds = lessons.map(l => l.id)
 
   // Query 4a — lesson-article links (flat, no embed — Rule 52)
   let links: LessonArticleLinkRow[] = []
   if (lessonIds.length > 0) {
-    const { data: linksData } = await supabase
-      .from('course_lesson_articles')
-      .select('lesson_id, article_order, article_id')
-      .in('lesson_id', lessonIds)
-      .order('article_order', { ascending: true })
-    links = (linksData ?? []) as LessonArticleLinkRow[]
+    const linksRead = checkRead(
+      await supabase
+        .from('course_lesson_articles')
+        .select('lesson_id, article_order, article_id')
+        .in('lesson_id', lessonIds)
+        .order('article_order', { ascending: true }),
+      'course editor: notes of lessons',
+    )
+    if (!linksRead.ok) return readFailed()
+    links = (linksRead.data ?? []) as LessonArticleLinkRow[]
   }
 
   // Query 4b — articles by id (flat)
   const articleIds = Array.from(new Set(links.map(l => l.article_id)))
   let articlesById = new Map<string, ArticleRow>()
   if (articleIds.length > 0) {
-    const { data: articlesData } = await supabase
-      .from('articles')
-      .select('id, title, slug, excerpt, read_time')
-      .in('id', articleIds)
-    articlesById = new Map(((articlesData ?? []) as ArticleRow[]).map(a => [a.id, a]))
+    const articlesRead = checkRead(
+      await supabase.from('articles').select('id, title, slug, excerpt, read_time').in('id', articleIds),
+      'course editor: notes',
+    )
+    if (!articlesRead.ok) return readFailed()
+    articlesById = new Map(((articlesRead.data ?? []) as ArticleRow[]).map(a => [a.id, a]))
   }
 
   // Assemble
@@ -201,6 +227,7 @@ export async function GET(
       is_featured:     course.is_featured,
       show_on_sites:   course.show_on_sites,
       canonical_owner: course.canonical_owner,
+      planned:         isPlannedCourse(course),
     },
     chapters: resultChapters,
   })
@@ -236,42 +263,74 @@ export async function PATCH(
     'course kind check',
   )
   if (!kindRead.ok) return courseCheckFailed()
+  if (!kindRead.data) return NextResponse.json({ error: 'This course no longer exists.' }, { status: 404 })
   if (isPlannedCourse(kindRead.data))
     return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.plannedCourse }, { status: 409 })
 
   // ── update_metadata ──────────────────────────────────────────────────────
   if (action === 'update_metadata') {
-    const fields = body as Record<string, unknown>
-    const ALLOWED = [
-      'title', 'slug', 'description', 'level', 'status',
-      'is_featured', 'show_on_sites', 'canonical_owner',
-    ]
-    const sanitised: Record<string, unknown> = {}
-    for (const key of ALLOWED) {
-      if (key in fields) sanitised[key] = fields[key]
+    const checked = courseFields(body)
+    if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 })
+
+    // A course without a lesson that holds a note is never shown to visitors.
+    if (checked.fields.status === 'published') {
+      const lessonsRead = checkRead(await supabase.from('course_lessons').select('id').eq('course_id', courseId), 'course lessons before publishing')
+      if (!lessonsRead.ok) return courseCheckFailed()
+      const lessonIds = ((lessonsRead.data ?? []) as { id: string }[]).map((l) => l.id)
+      const linkRead = lessonIds.length === 0 ? null : checkRead(await supabase.from('course_lesson_articles').select('lesson_id').in('lesson_id', lessonIds).limit(1), 'course notes before publishing')
+      if (linkRead && !linkRead.ok) return courseCheckFailed()
+      if (!linkRead || (linkRead.data ?? []).length === 0)
+        return NextResponse.json({ error: 'This course has no lesson with a note yet, so it cannot be published.' }, { status: 409 })
     }
-    if (Array.isArray(sanitised.show_on_sites)) {
-      sanitised.show_on_sites = (sanitised.show_on_sites as string[])
-        .map(s => SITE_CODE_MAP[s] ?? s)
-    }
-    sanitised.updated_at = new Date().toISOString()
 
     const { error } = await supabase
       .from('courses')
-      .update(sanitised)
+      .update({ ...checked.fields, updated_at: new Date().toISOString() })
       .eq('id', courseId)
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return writeFailed('update_metadata', error)
     refreshCourseCaches()
     return NextResponse.json({ success: true })
+  }
+
+  // ── add_notes: many notes in one go (lib/course-build.ts) ──
+  if (action === 'add_notes') {
+    const ids = body.articleIds
+    const place = body.place as Partial<Record<'into' | 'lessonId' | 'chapterId' | 'title', unknown>> | null | undefined
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > NOTES_AT_ONCE || !ids.every((id) => typeof id === 'string' && UUID_RE.test(id)) || new Set(ids).size !== ids.length)
+      return NextResponse.json({ error: `Choose between 1 and ${NOTES_AT_ONCE} notes.` }, { status: 400 })
+    const isId = (v: unknown): v is string => typeof v === 'string' && UUID_RE.test(v)
+    const lessonTitle = typeof place?.title === 'string' ? place.title.trim().slice(0, 300) : ''
+    const to: AddPlace | null =
+      place?.into === 'chapters' ? { into: 'chapters' }
+      : place?.into === 'lesson' && isId(place.lessonId) ? { into: 'lesson', lessonId: place.lessonId }
+      : place?.into === 'new-lesson' && isId(place.chapterId) ? { into: 'new-lesson', chapterId: place.chapterId, title: lessonTitle }
+      : null
+    if (!to) return NextResponse.json({ error: 'Choose where the notes go.' }, { status: 400 })
+
+    // A lesson written by the course system belongs to its planned course only.
+    const lessonItem = await lessonItemsAmong(supabase, ids, 'courses/[courseId]: article kinds before add')
+    if (lessonItem === null) return courseCheckFailed()
+    if (lessonItem) return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.lessonItemLink }, { status: 409 })
+    const notesRead = checkRead(await supabase.from('articles').select('id, title').in('id', ids), 'course notes before add')
+    if (!notesRead.ok) return courseCheckFailed()
+    const titles = new Map(((notesRead.data ?? []) as { id: string; title: string }[]).map((n) => [n.id, n.title]))
+    const notes = (ids as string[]).flatMap((id) => (titles.has(id) ? [{ id, title: titles.get(id) as string }] : []))
+    if (notes.length !== ids.length) return NextResponse.json({ error: 'One of these notes no longer exists. Find them again.' }, { status: 409 })
+
+    if (to.into === 'new-lesson' && to.title === '') to.title = notes[0].title
+    const done = await addNotes(supabase, courseId, notes, to)
+    if (!done.ok) return NextResponse.json({ error: done.error }, { status: done.status })
+    refreshCourseCaches()
+    return NextResponse.json({ success: true, added: done.added })
   }
 
   // ── update_chapter ───────────────────────────────────────────────────────
   if (action === 'update_chapter') {
     const chapterId = body.chapterId as string
     const chapterTitle = body.chapter_title as string
-    if (!chapterId || typeof chapterTitle !== 'string')
-      return NextResponse.json({ error: 'chapterId and chapter_title required' }, { status: 400 })
+    if (!chapterId || typeof chapterTitle !== 'string' || !chapterTitle.trim())
+      return NextResponse.json({ error: 'The chapter needs a title.' }, { status: 400 })
 
     const { error } = await supabase
       .from('course_chapters')
@@ -279,7 +338,7 @@ export async function PATCH(
       .eq('id', chapterId)
       .eq('course_id', courseId)
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return writeFailed('update_chapter', error)
     refreshCourseCaches()
     return NextResponse.json({ success: true })
   }
@@ -307,7 +366,7 @@ export async function PATCH(
       .select('id, chapter_title, chapter_order')
       .single()
 
-    if (error || !inserted) return NextResponse.json({ error: error?.message ?? 'Insert failed' }, { status: 500 })
+    if (error || !inserted) return writeFailed('add_chapter', error)
     refreshCourseCaches()
     return NextResponse.json({ success: true, chapter: inserted })
   }
@@ -377,7 +436,7 @@ export async function PATCH(
         .update({ chapter_order: i + 1 })
         .eq('id', orderedIds[i])
         .eq('course_id', courseId)
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return writeFailed('reorder_chapters', error)
     }
     refreshCourseCaches()
     return NextResponse.json({ success: true })
@@ -387,8 +446,8 @@ export async function PATCH(
   if (action === 'update_lesson') {
     const lessonId = body.lessonId as string
     const title = body.title as string
-    if (!lessonId || typeof title !== 'string')
-      return NextResponse.json({ error: 'lessonId and title required' }, { status: 400 })
+    if (!lessonId || typeof title !== 'string' || !title.trim())
+      return NextResponse.json({ error: 'The lesson needs a title.' }, { status: 400 })
 
     const { error } = await supabase
       .from('course_lessons')
@@ -396,7 +455,7 @@ export async function PATCH(
       .eq('id', lessonId)
       .eq('course_id', courseId)
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return writeFailed('update_lesson', error)
     refreshCourseCaches()
     return NextResponse.json({ success: true })
   }
@@ -450,7 +509,7 @@ export async function PATCH(
       .select('id, title, slug, lesson_order')
       .single()
 
-    if (error || !inserted) return NextResponse.json({ error: error?.message ?? 'Insert failed' }, { status: 500 })
+    if (error || !inserted) return writeFailed('add_lesson', error)
     refreshCourseCaches()
     return NextResponse.json({ success: true, lesson: inserted })
   }
@@ -536,7 +595,7 @@ export async function PATCH(
         .update({ lesson_order: i + 1 })
         .eq('id', orderedIds[i])
         .eq('chapter_id', chapterId)
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return writeFailed('reorder_lessons', error)
     }
     refreshCourseCaches()
     return NextResponse.json({ success: true })
@@ -587,7 +646,7 @@ export async function PATCH(
       .from('course_lesson_articles')
       .insert({ lesson_id: lessonId, article_id: articleId, article_order: nextOrder })
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return writeFailed('add_article', error)
     refreshCourseCaches()
     return NextResponse.json({ success: true })
   }
@@ -664,7 +723,7 @@ export async function PATCH(
         .update({ article_order: i + 1 })
         .eq('lesson_id', lessonId)
         .eq('article_id', orderedIds[i])
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+      if (error) return writeFailed('reorder_articles', error)
     }
     refreshCourseCaches()
     return NextResponse.json({ success: true })
@@ -719,7 +778,6 @@ export async function DELETE(
     return NextResponse.json({ success: true, binId: kept.binId })
   } catch (err: unknown) {
     reportServerError('admin course delete failed', err, { area: 'admin' })
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: 'The course could not be deleted. Please look at the list before you try again.' }, { status: 500 })
   }
 }

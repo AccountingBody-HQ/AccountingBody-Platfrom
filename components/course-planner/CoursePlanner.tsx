@@ -1,13 +1,14 @@
 'use client'
 
-// The Course Planner screen (the planner release, B2): the planned courses,
-// the plan of one course, its sources, its design and (stage 4, LessonsStage.tsx)
+// The Course Planner screen (the planner release, B2), opened from the Courses
+// screen for one course or a new one (CS1): the plan of one course, its sources, its design and (stage 4, LessonsStage.tsx)
 // its lessons. All text comes from the
 // planner's wording; every text of a course, a source or a design is shown as
 // plain React text, never as HTML. State lives in memory only: the server
 // keeps the plan, the sources and every step of a design that is being made.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Compass, Sparkles } from 'lucide-react'
+import Link from 'next/link'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Compass, Sparkles } from 'lucide-react'
 import StudioTools from '@/components/content-studio/StudioTools'
 import { useAsk } from '@/components/content-studio/useAsk'
 import AssessmentsStage from './AssessmentsStage'
@@ -19,8 +20,8 @@ import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-stud
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import { LESSONS_WORDING as LW } from '@/lib/course-lessons/wording'
 import {
-  EMPTY_FORM, alreadyKeptOf, bodies, coursesOf, detailOf, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, promptOfBody, proposalsOf, request, stateName, stepOf, subjectOptions, wasCut,
-  withSaved, workingLine, type CourseDetail, type CourseRow, type Note, type PlanForm, type Proposal,
+  EMPTY_FORM, alreadyKeptOf, bodies, detailOf, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, pasteStays, promptOfBody, proposalsOf, request, stateName, stepOf, subjectOptions, wasCut,
+  withSaved, workingLine, type CourseDetail, type Note, type PlanForm, type Proposal,
 } from './planner-view'
 
 type Busy = null | 'loading' | 'saving' | 'deleting' | 'adding' | 'finding' | 'designing' | 'approving'
@@ -29,8 +30,7 @@ const EMPTY_SOURCE = { title: '', publisher: '', address: '', note: '' }
 
 export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initialCourse }: { apiBase: string; subjectsUrl: string; toolsBase: string; initialCourse?: string }) {
   const subjects = useSubjectsList(subjectsUrl)
-  const [courses, setCourses] = useState<CourseRow[] | null>(null)
-  const [selected, setSelected] = useState<string | null>(initialCourse ?? null)
+  const [selected, setSelected] = useState<string | null>(initialCourse ?? 'new')
   const [detail, setDetail] = useState<CourseDetail | null>(null)
   const [form, setForm] = useState<PlanForm>(EMPTY_FORM)
   const [busy, setBusy] = useState<Busy>(null)
@@ -73,11 +73,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
     }
   }, [apiBase])
 
-  const loadCourses = useCallback(async () => {
-    const body = await send('courses')
-    if (body !== null) setCourses(coursesOf(body))
-  }, [send])
-
   const loadDetail = useCallback(async (courseId: string): Promise<CourseDetail | null> => {
     const found = detailOf(await send(`courses?id=${encodeURIComponent(courseId)}`))
     if (found) {
@@ -86,8 +81,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
     }
     return found
   }, [send])
-
-  useEffect(() => { void loadCourses() }, [loadCourses])
 
   const clearWork = () => {
     setOutside(null)
@@ -114,14 +107,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
 
   useEffect(() => { if (initialCourse) void open(initialCourse) }, [initialCourse, open])
 
-  const startNew = () => {
-    setMessage(null)
-    clearWork()
-    setSelected('new')
-    setDetail(null)
-    setForm(EMPTY_FORM)
-  }
-
   /** Asks first when a change would discard the kept steps of a part-made design; true when the change may go on. */
   const mayDiscard = (done: number): boolean => done === 0 || window.confirm(W.discardMaking(done))
 
@@ -137,10 +122,11 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       const id = typeof (made as { id?: unknown } | null)?.id === 'string' ? (made as { id: string }).id : null
       if (id) {
         setSelected(id)
+        // A reload opens this course again, not an empty plan.
+        window.history.replaceState(null, '', `?course=${encodeURIComponent(id)}`)
         if (await loadDetail(id)) setMessage({ tone: 'success', text: W.planSaved })
       }
     }
-    await loadCourses()
     setBusy(null)
   }
 
@@ -155,7 +141,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
       setDetail(null)
       setForm(EMPTY_FORM)
       setMessage({ tone: 'success', text: W.courseDeleted })
-      await loadCourses()
     }
     setBusy(null)
   }
@@ -403,7 +388,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   // A new plan counts only while its form is on the page; a sources search that is running is paid for.
   const holds = unsaved || (detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== '')) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '') || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld
   // MH4: ONE question at a time for the whole page (the tool row's and the in-page one); forgotten when nothing is held any more.
-  const { orAsk, askLeave, askAct, forget, question, questionAt } = useAsk(holds)
+  const { askLeave, askAct, forget, question, questionAt } = useAsk(holds)
   // ML1: a call that starts takes a standing question about an act away (it was asked about the page as it stood before).
   useEffect(() => { if (busy !== null) forget() }, [busy, forget])
   // … and so does opening another course or a new plan (the act would otherwise be done to a course that is no longer shown).
@@ -424,8 +409,9 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
 
   return (
     <div className="p-4 sm:p-8 max-w-5xl">
-      <StudioTools base={toolsBase} current="course-planner" unsaved={holds} ask={askLeave} />
+      <StudioTools base={toolsBase} current="courses" unsaved={holds} ask={askLeave} />
       {question}
+      <Link href={`${toolsBase}/courses`} className={`${BUTTON} w-fit mb-4`} style={C.idle}><ArrowLeft size={14} aria-hidden="true" />{W.backToCourses}</Link>
       <div className="flex items-center gap-3 mb-2">
         <Compass size={20} style={C.gold} />
         <h2 className="text-xl font-bold text-white">{W.pageTitle}</h2>
@@ -438,28 +424,6 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
             {message.tone === 'success' ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
             <span>{message.text}</span>
           </p>
-        )}
-      </div>
-
-      <div className={CARD} style={C.card}>
-        <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-          <h2 className={HEADING}>{W.listTitle}</h2>
-          <button type="button" className={BUTTON} style={C.active} disabled={locked} onClick={e => orAsk(startNew, e.currentTarget)}>{W.newCourse}</button>
-        </div>
-        {courses === null && <p className="text-xs" style={C.muted}>{W.listLoading}</p>}
-        {courses !== null && courses.length === 0 && <p className="text-xs" style={C.muted}>{W.listEmpty}</p>}
-        {courses !== null && courses.length > 0 && (
-          <ul className="flex flex-col gap-2">
-            {courses.map(course => (
-              <li key={course.id} className="flex items-center gap-3 flex-wrap px-4 py-3" style={course.id === selected ? C.active : C.row}>
-                <div className="w-full min-w-0 sm:w-auto sm:flex-1">
-                  <p className="text-sm font-semibold text-white break-words">{course.title}</p>
-                  <p className="text-xs mt-1" style={C.muted}>{course.updatedAt !== '' ? W.changedOn(course.updatedAt) : course.slug}</p>
-                </div>
-                <button type="button" className={BUTTON} style={C.idle} disabled={locked || course.id === selected} onClick={e => orAsk(() => void open(course.id), e.currentTarget)}>{W.openCourse}</button>
-              </li>
-            ))}
-          </ul>
         )}
       </div>
 

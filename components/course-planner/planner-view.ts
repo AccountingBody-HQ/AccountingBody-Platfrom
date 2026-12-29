@@ -22,7 +22,6 @@ export interface PlanForm {
 
 export const EMPTY_FORM: PlanForm = { title: '', slug: '', description: '', audience: '', aim: '', size: 'standard', level: 'acca', subject: 'general', difficulty: 'intermediate' }
 
-export interface CourseRow { id: string; title: string; slug: string; updatedAt: string }
 export interface SourceRow { id: string; title: string; publisher: string | null; address: string | null; readOn: string; note: string | null }
 export interface Proposal { title: string; publisher: string; address: string; note: string }
 export interface VersionRow { version: number; state: string; createdAt: string }
@@ -129,11 +128,6 @@ export function request(method: 'POST' | 'PATCH' | 'DELETE', body: unknown): Req
 export function errorOf(body: unknown): string {
   const message = isRecord(body) ? text(body.error) : ''
   return message === '' || /^Request failed/.test(message) ? W.somethingWrong : message
-}
-
-export function coursesOf(body: unknown): CourseRow[] {
-  return records(isRecord(body) ? body.courses : null).filter(c => text(c.id) !== '')
-    .map(c => ({ id: text(c.id), title: text(c.title), slug: text(c.slug), updatedAt: dayOf(c.updated_at) }))
 }
 
 const notesOf = (value: unknown): Note[] => records(value).map(n => ({ message: text(n.message) })).filter(n => n.message !== '')
