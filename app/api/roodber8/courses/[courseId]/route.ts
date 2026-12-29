@@ -10,7 +10,7 @@ import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isPlannedCourse } from '@/lib/course-kinds'
 import { clearCourseSystemRows, lessonItemsAmong } from '@/lib/course-guards'
-import { NOTES_AT_ONCE, UUID_RE, addNotes, courseFields, isWholeOrder, leavesNoNote, rowTitle, shownNotes, type AddPlace } from '@/lib/course-build'
+import { NOTES_AT_ONCE, UUID_RE, addNotes, courseFields, isWholeOrder, leavesNoNote, notAnswered, pressOf, rowTitle, shownNotes, type AddPlace } from '@/lib/course-build'
 import {
   DELETE_FAILED,
   dropBinCopy,
@@ -45,9 +45,12 @@ function readFailed() {
   return NextResponse.json({ error: 'This course could not be read just now. Please try again.' }, { status: 500 })
 }
 
-// A write that failed: code in the log only, never the database's own words.
+// A write that failed: code in the log only, never the database's own words. An order is written row by row and may have
+// failed half-way, and a write that was not answered may stand: the visitors' copy is refreshed all the same.
 function writeFailed(action: string, error: unknown) {
   console.error(`courses/[courseId] ${action} failed`, errorCode(error))
+  refreshCourseCaches()
+  if (notAnswered(error as { code?: unknown } | null)) return NextResponse.json({ error: 'The database did not answer, so it is not known whether this was saved.', unsure: true }, { status: 504 })
   return NextResponse.json({ error: 'The change could not be saved. Please try again.' }, { status: 500 })
 }
 
@@ -336,7 +339,7 @@ export async function PATCH(
     if (notes.length !== ids.length) return NextResponse.json({ error: 'One of these notes no longer exists. Find them again.' }, { status: 409 })
 
     if (to.into === 'new-lesson' && to.title === '') to.title = notes[0].title
-    const done = await addNotes(supabase, courseId, notes, to)
+    const done = await addNotes(supabase, courseId, notes, to, pressOf(body.press))
     if (!done.ok) return NextResponse.json({ error: done.error }, { status: done.status })
     refreshCourseCaches()
     return NextResponse.json({ success: true, added: done.added })
@@ -377,13 +380,19 @@ export async function PATCH(
     const maxRow = maxRead.data
 
     const nextOrder = ((maxRow?.chapter_order as number) ?? 0) + 1
+    const press = pressOf(body.press)
 
     const { data: inserted, error } = await supabase
       .from('course_chapters')
-      .insert({ course_id: courseId, chapter_title: 'New Chapter', chapter_order: nextOrder })
+      .insert({ ...(press ? { id: press } : {}), course_id: courseId, chapter_title: 'New Chapter', chapter_order: nextOrder })
       .select('id, chapter_title, chapter_order')
       .single()
 
+    // The same press again (its first answer was lost): the chapter it made is the answer.
+    if (press && errorCode(error) === '23505') {
+      const made = checkRead(await supabase.from('course_chapters').select('id, chapter_title, chapter_order').eq('id', press).eq('course_id', courseId).maybeSingle(), 'chapter of the same press')
+      if (made.ok && made.data) return NextResponse.json({ success: true, chapter: made.data })
+    }
     if (error || !inserted) return writeFailed('add_chapter', error)
     refreshCourseCaches()
     return NextResponse.json({ success: true, chapter: inserted })
@@ -406,7 +415,7 @@ export async function PATCH(
     if (!chapterRead.ok) return courseCheckFailed()
     const chapter = chapterRead.data
 
-    if (!chapter) return NextResponse.json({ error: 'Chapter not found' }, { status: 404 })
+    if (!chapter) return NextResponse.json({ error: 'This chapter is no longer in the course.' }, { status: 404 })
 
     if (published) {
       const last = await leavesNoNote(supabase, courseId, { chapterId })
@@ -420,7 +429,7 @@ export async function PATCH(
       sourceTable: 'course_chapters',
       sourceId: chapterId,
       label: (row) => row.chapter_title,
-      notFound: 'Chapter not found',
+      notFound: 'This chapter is no longer in the course.',
     })
     if (!kept.ok) return NextResponse.json({ error: kept.error }, { status: kept.status })
 
@@ -501,7 +510,7 @@ export async function PATCH(
     if (!chapterRead.ok) return courseCheckFailed()
     const chapter = chapterRead.data
 
-    if (!chapter) return NextResponse.json({ error: 'Chapter not found' }, { status: 404 })
+    if (!chapter) return NextResponse.json({ error: 'This chapter is no longer in the course.' }, { status: 404 })
 
     const maxRead = checkRead(
       await supabase
@@ -517,12 +526,14 @@ export async function PATCH(
     const maxRow = maxRead.data
 
     const nextOrder = ((maxRow?.lesson_order as number) ?? 0) + 1
+    const press = pressOf(body.press)
     const randomSuffix = Math.random().toString(36).slice(2, 6)
     const slug = `${courseId}-ch${chapter.chapter_order}-l${nextOrder}-${randomSuffix}`
 
     const { data: inserted, error } = await supabase
       .from('course_lessons')
       .insert({
+        ...(press ? { id: press } : {}),
         chapter_id:   chapterId,
         course_id:    courseId,
         title,
@@ -532,6 +543,11 @@ export async function PATCH(
       .select('id, title, slug, lesson_order')
       .single()
 
+    // The same press again (its first answer was lost): the lesson it made is the answer.
+    if (press && errorCode(error) === '23505') {
+      const made = checkRead(await supabase.from('course_lessons').select('id, title, slug, lesson_order').eq('id', press).eq('course_id', courseId).maybeSingle(), 'lesson of the same press')
+      if (made.ok && made.data) return NextResponse.json({ success: true, lesson: made.data })
+    }
     if (error || !inserted) return writeFailed('add_lesson', error)
     refreshCourseCaches()
     return NextResponse.json({ success: true, lesson: inserted })
@@ -554,7 +570,7 @@ export async function PATCH(
     if (!lessonRead.ok) return courseCheckFailed()
     const lesson = lessonRead.data
 
-    if (!lesson) return NextResponse.json({ error: 'Lesson not found' }, { status: 404 })
+    if (!lesson) return NextResponse.json({ error: 'This lesson is no longer in the course.' }, { status: 404 })
 
     if (published) {
       const last = await leavesNoNote(supabase, courseId, { lessonId })
@@ -568,7 +584,7 @@ export async function PATCH(
       sourceTable: 'course_lessons',
       sourceId: lessonId,
       label: (row) => row.title,
-      notFound: 'Lesson not found',
+      notFound: 'This lesson is no longer in the course.',
     })
     if (!kept.ok) return NextResponse.json({ error: kept.error }, { status: kept.status })
 
@@ -602,7 +618,7 @@ export async function PATCH(
     if (!chapterRead.ok) return courseCheckFailed()
     const chapter = chapterRead.data
 
-    if (!chapter) return NextResponse.json({ error: 'Chapter not found' }, { status: 404 })
+    if (!chapter) return NextResponse.json({ error: 'This chapter is no longer in the course.' }, { status: 404 })
 
     const ownedRead = checkRead(
       await supabase
@@ -645,7 +661,7 @@ export async function PATCH(
     if (!lessonRead.ok) return courseCheckFailed()
     const lesson = lessonRead.data
 
-    if (!lesson) return NextResponse.json({ error: 'Lesson not found' }, { status: 404 })
+    if (!lesson) return NextResponse.json({ error: 'This lesson is no longer in the course.' }, { status: 404 })
 
     const maxRead = checkRead(
       await supabase
@@ -695,7 +711,7 @@ export async function PATCH(
     if (!lessonRead.ok) return courseCheckFailed()
     const lesson = lessonRead.data
 
-    if (!lesson) return NextResponse.json({ error: 'Lesson not found' }, { status: 404 })
+    if (!lesson) return NextResponse.json({ error: 'This lesson is no longer in the course.' }, { status: 404 })
 
     if (published) {
       const last = await leavesNoNote(supabase, courseId, { lessonId, articleId })
@@ -746,7 +762,7 @@ export async function PATCH(
     if (!lessonRead.ok) return courseCheckFailed()
     const lesson = lessonRead.data
 
-    if (!lesson) return NextResponse.json({ error: 'Lesson not found' }, { status: 404 })
+    if (!lesson) return NextResponse.json({ error: 'This lesson is no longer in the course.' }, { status: 404 })
 
     const thereRead = checkRead(await supabase.from('course_lesson_articles').select('article_id').eq('lesson_id', lessonId), 'lesson notes check')
     if (!thereRead.ok) return courseCheckFailed()

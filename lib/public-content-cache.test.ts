@@ -64,6 +64,7 @@ function healthy(table: string, f: Filters): Result {
       }
       return rows((f['in:chapter_id'] as string[]).map(id => ({ id: `ls-${id}`, chapter_id: id })))
     case 'course_lesson_articles':
+      if ((f['in:lesson_id'] as string[]).some(id => id.startsWith('ls-'))) return rows((f['in:lesson_id'] as string[]).map(id => ({ lesson_id: id, article_id: 'a1' })))
       return rows([{ lesson_id: 'l1', article_order: 1, article_id: 'a1' }, { lesson_id: 'l2', article_order: 1, article_id: 'a2' }])
     case 'articles':
       return rows((f['in:id'] as string[]).map(id => ({ id, title: `Article ${id}`, slug: `article-${id}`, excerpt: null, content: `<p>${id}</p>`, category: null, read_time: null, content_id: null, wp_id: null })))

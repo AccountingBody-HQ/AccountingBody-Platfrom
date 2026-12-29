@@ -51,6 +51,10 @@ async function rows(read: PromiseLike<{ data: unknown; error: unknown }>, label:
 }
 const str = (value: unknown): string => (typeof value === 'string' ? value : '')
 
+/** How many draft sets stand, read without the design. */
+const draftsHeld = async (courseId: string): Promise<number> => (await rows(db().from('question_sets').select('id').eq('course_id', courseId).eq('status', 'draft').limit(500), 'draft sets')).length
+const stands = (held: number) => (held ? { stands: true, held } : {})
+
 /** The course, its ONE approved design with its assessment plan, its written lessons in order and every question set tied to it. 409 when there is nothing to make items from. */
 async function readCourse(courseId: string): Promise<Course> {
   const planned = await readPlanned(courseId)
@@ -58,9 +62,13 @@ async function readCourse(courseId: string): Promise<Course> {
   const approved = await rows(supabase.from('course_designs').select('version, state, design').eq('course_id', courseId).eq('state', 'approved').limit(1), 'approved design')
   if (approved.length === 0) throw new Refusal(409, W.noDesign)
   const design = readDesign(approved[0].version, approved[0].design)
-  if (!design) throw new Refusal(409, W.designUnread)
+  // CS6: said with the number of drafts that stand: they can be taken away without the design.
+  if (!design) {
+    const held = await draftsHeld(courseId)
+    throw new Refusal(409, held ? W.designUnreadHeld : W.designUnread, stands(held))
+  }
   const items = readItems(approved[0].design)
-  if (!items) throw new Refusal(409, W.itemsUnread)
+  if (!items) throw new Refusal(409, W.itemsUnread, stands(await draftsHeld(courseId)))
   const lessonRows = (await rows(supabase.from('course_lessons').select('id, lesson_key').eq('course_id', courseId).limit(200), 'lesson rows')).filter(l => typeof l.lesson_key === 'string')
   const written: Written[] = []
   if (lessonRows.length) {
@@ -126,7 +134,7 @@ async function compiledItem(c: Course, key: unknown, fixed: { date: string | nul
   return { ok: true, compiled, sha: assessmentSha(tie as typeof made.brief), date, lessonsAt: kept.reduce((newest, k) => (k.updatedAt > newest ? k.updatedAt : newest), '') }
 }
 /** What stops an item, as the list says it before a press. */
-const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'plan' ? PW.planBrokenHeld : made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)
+const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'plan' ? W.blockedPlan : made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)
 const whyNot = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'item' ? W.noItem : made.why === 'lessons' ? W.lessonsMissing(made.missing) : made.why === 'date' ? W.noDate : W.designUnread)
 
 function jobOf(row: Row | null | undefined): Job | null {
@@ -335,6 +343,15 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
     const body = await readBody(req, MAX_ANSWER_BODY_CHARS)
     const courseId = courseIdOf(body.courseId)
     const action = body.action
+    if (action === 'clear') {
+      changeable(await readPlanned(courseId))
+      onlyFields(body, ['courseId', 'action', 'drafts'])
+      // The screen asked first, with this number: when it no longer holds, nothing is taken away. CS6: the design is not read: the items go also when it can no longer be.
+      const held = await draftsHeld(courseId)
+      if (body.drafts !== held || held === 0) throw new Refusal(409, W.clearCount)
+      for (const row of (await recentJobs(courseId)).filter(j => j.state === 'running')) await store.cancel(String(row.id))
+      return reply({ removed: await deleteDrafts(courseId, null) })
+    }
     const c = await readCourse(courseId)
     // Only an answer that still waits can be ended on a published course.
     if (action !== 'cancel') changeable(c.planned)
@@ -379,15 +396,6 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
       for (const row of (await recentJobs(courseId)).filter(j => j.state === 'running')) if (jobOf(row)?.making.key === set.key) await store.cancel(String(row.id))
       if ((await deleteDrafts(courseId, { version: c.design.version, key: set.key })) !== 1) throw new Refusal(409, W.notMade)
       return reply({ removed: 1 })
-    }
-
-    if (action === 'clear') {
-      onlyFields(body, ['courseId', 'action', 'drafts'])
-      // The screen asked first, with this number: when it no longer holds, nothing is taken away.
-      const drafts = c.sets.filter(s => s.status === 'draft').length
-      if (body.drafts !== drafts || drafts === 0) throw new Refusal(409, W.clearCount)
-      for (const row of (await recentJobs(courseId)).filter(j => j.state === 'running')) await store.cancel(String(row.id))
-      return reply({ removed: await deleteDrafts(courseId, null) })
     }
 
     if (action === 'answer') {

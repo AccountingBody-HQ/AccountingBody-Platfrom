@@ -54,17 +54,21 @@ const CHAPTERS = [
 ]
 const LESSONS = [
   { id: 'l1', chapter_id: 'h1' },
-  { id: 'l2', chapter_id: 'h1' },
-  { id: 'l3', chapter_id: 'h2' },
+  { id: 'l2', chapter_id: 'h1', video_url: 'https://example.org/v' },
+  { id: 'l3', chapter_id: 'h1' },
+  { id: 'l4', chapter_id: 'h2' },
 ]
 const OK = {
   courses:         { data: COURSES, error: null, status: 200 },
   course_chapters: { data: CHAPTERS, error: null, status: 200 },
   course_lessons:  { data: LESSONS, error: null, status: 200 },
+  // l2 holds no note, but a video of its own; l3 holds a note that is a draft, l4 nothing.
+  course_lesson_articles: { data: [{ lesson_id: 'l1', article_id: 'a1' }, { lesson_id: 'l1', article_id: 'a2' }, { lesson_id: 'l3', article_id: 'a9' }], error: null, status: 200 },
+  articles: { data: [{ id: 'a1' }, { id: 'a2' }], error: null, status: 200 },
 }
 const EXPECTED = [
-  { id: 'c1', title: 'Bookkeeping', slug: 'bookkeeping', description: 'Seed', level: 'Beginner', status: 'published', isFeatured: true, showOnSites: ['ab'], canonicalOwner: 'ab', chapterCount: 2, lessonCount: 3 },
-  { id: 'c2', title: 'Tax', slug: 'tax', description: undefined, level: undefined, status: 'published', isFeatured: false, showOnSites: ['ab'], canonicalOwner: 'ab', chapterCount: 1, lessonCount: 0 },
+  { id: 'c1', title: 'Bookkeeping', slug: 'bookkeeping', description: 'Seed', level: 'Beginner', status: 'published', isFeatured: true, showOnSites: ['ab'], canonicalOwner: 'ab', chapterCount: 1, lessonCount: 2 },
+  { id: 'c2', title: 'Tax', slug: 'tax', description: undefined, level: undefined, status: 'published', isFeatured: false, showOnSites: ['ab'], canonicalOwner: 'ab', chapterCount: 0, lessonCount: 0 },
 ]
 
 beforeEach(() => {
@@ -107,10 +111,15 @@ describe('getPublishedCoursesOrThrow', () => {
     expect(e.message).not.toMatch(SEED)
   })
 
-  it('success returns the course summaries with chapter and lesson counts', async () => {
+  it('a course_lesson_articles error throws', async () => {
+    use({ ...OK, course_lesson_articles: FAILED })
+    expect((await thrown(getPublishedCoursesOrThrow('ab'))).message).toBe('getPublishedCourses: course_lesson_articles query failed (status 500)')
+  })
+
+  it('success returns the course summaries; a lesson that holds nothing, and its chapter, are not counted', async () => {
     const { tables } = use(OK)
     expect(await getPublishedCoursesOrThrow('ab')).toStrictEqual(EXPECTED)
-    expect(tables).toEqual(['courses', 'course_chapters', 'course_lessons'])
+    expect(tables).toEqual(['courses', 'course_chapters', 'course_lessons', 'course_lesson_articles', 'articles'])
     expect(reportServerError).not.toHaveBeenCalled()
   })
 
@@ -138,8 +147,9 @@ describe('CS4: what visitors read inside a course', () => {
       return b
     } }
     vi.mocked(getServerSupabase).mockImplementation((() => client) as unknown as typeof getServerSupabase)
-    expect((await getCourseBySlug('bookkeeping'))?.chapters[0].lessons[0].articles).toEqual([])
+    // Its one note is a draft: the lesson holds nothing for a visitor, and neither it nor its chapter is met (CS6).
+    expect((await getCourseBySlug('bookkeeping'))?.chapters).toEqual([])
     expect(asked).toEqual([['id', ['a1']], ['status', ['published', 'lesson']]])
-    asked.length = 0; await getCourseBySlug('bookkeeping', true); expect(asked).toEqual([['id', ['a1']]])
+    asked.length = 0; expect((await getCourseBySlug('bookkeeping', true))?.chapters[0].lessons[0].articles).toEqual([]); expect(asked).toEqual([['id', ['a1']]])
   })
 })

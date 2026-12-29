@@ -13,6 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { COURSE_KIND_PLANNED, isLessonStatus } from './course-kinds'
 import { checkRead } from './db-check'
 import { errorCode } from './recycle-bin'
+import { shownNotes } from './course-build'
 
 type Row = Record<string, unknown>
 
@@ -85,6 +86,26 @@ export async function lessonItemsAmong(supabase: SupabaseClient, articleIds: rea
   const articles = await readIn(supabase, 'articles', 'id, status', 'id', ids, label)
   if (!articles) return null
   return articles.some((article) => isLessonStatus(article.status))
+}
+
+export const LAST_NOTE_OF_A_COURSE = 'This is the last note of a published course, and visitors would find the course empty. Put another published note into the course first, or set the course to draft. Nothing was changed.'
+// True when a published course (not a planned one: its own system holds it) shows visitors this note and no other (CS6): the
+// note is then neither deleted nor taken off the site.
+export async function lastNoteOfACourse(supabase: SupabaseClient, articleId: string, label: string): Promise<boolean | null> {
+  if (!UUID_RE.test(articleId)) return false
+  const links = checkRead(await supabase.from('course_lesson_articles').select('lesson_id').eq('article_id', articleId), `${label}: lesson links`)
+  if (!links.ok) return null
+  const lessonIds = idsIn(links.data, 'lesson_id')
+  if (lessonIds.length === 0) return false
+  const lessons = await readIn(supabase, 'course_lessons', 'id, course_id', 'id', lessonIds, `${label}: lessons`)
+  const courses = lessons && await readIn(supabase, 'courses', 'id, kind, status', 'id', idsIn(lessons, 'course_id'), `${label}: courses`)
+  if (!courses) return null
+  for (const course of courses.filter((c) => c.status === 'published' && c.kind !== COURSE_KIND_PLANNED)) {
+    const shown = await shownNotes(supabase, String(course.id))
+    if (shown === null) return null
+    if (shown.length > 0 && shown.every((n) => n.article_id === articleId)) return true
+  }
+  return false
 }
 
 // After a course, an article or a media item is deleted: the course system's

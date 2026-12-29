@@ -8,6 +8,9 @@ const WAITS = ' Nothing is lost: the steps already made are kept. Press “Show 
 /** How a making that ended at its first step goes on. */
 const ENDED = ' No design was saved, and no step had been made yet. Every answer of the platform’s AI has been paid for; pasted answers cost nothing. Start the design again, or show the prompt for this step and use an outside AI; if the same problems come back, change the plan or its sources first.'
 
+/** "aim 2", "aims 1 and 3", "lessons 1, 2 and 4": the numbers come as "1, 2, 4". */
+const many = (numbers: string, one: string): string => (numbers.includes(',') ? `${one}s ${numbers.replace(/, ([^,]+)$/, ' and $1')}` : `${one} ${numbers}`)
+
 export const PLANNER_WORDING = {
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
   notFound: 'That planned course was not found.',
@@ -45,13 +48,15 @@ export const PLANNER_WORDING = {
   designRefused: 'The whole design did not pass its checks, so it was not saved. The steps already made are kept, but making its lessons again cannot mend these problems. Make a new design, which discards the steps already made; if the same problems come back, change the plan or its sources first.',
   notDraft: 'Only the newest draft can be approved. Reload the page.',
   planUnusable: 'A course cannot be designed from these choices. Change the subject or the level. Nothing was saved.',
-  planBroken: 'This course’s plan can no longer be used: its subject or level is no longer offered, or the plan is incomplete. Choose them again and save the plan; if it still cannot be used, delete the course.',
+  planBroken: 'This course’s plan can no longer be used: its subject or level is no longer offered, the plan is incomplete, or one of its sources cannot be read. Choose the subject and the level again and save the plan. If that does not help, take away the source you added last (stage 2), or delete the course.',
   // CS4: the same plan while lessons or assessments stand: neither saving nor deleting is open until they are taken away.
-  planBrokenHeld: 'This course’s plan can no longer be used: its subject or level is no longer offered, or the plan is incomplete. Its lessons were written from it, so take the assessments and the lessons away first (stages 5 and 4). Then choose the subject and the level again and save the plan, or delete the course.',
+  planBrokenHeld: 'This course’s plan can no longer be used: its subject or level is no longer offered, or the plan is incomplete. Its lessons were written from it, so do this in order. 1: take the assessments away (stage 5). 2: take the lessons away (stage 4). 3: choose the subject and the level again and save the plan, or delete the course.',
+  /** The lessons are gone, and assessments still stand: the sentence after planBroken. */
+  planBrokenSets: 'Assessments made from this plan still stand. Before you delete the course, take them away (stage 5).',
   planBrokenLive: 'This course’s plan can no longer be used: its subject or level is no longer offered, or the plan is incomplete. Visitors can still read the course as it was signed off. To change it, take it back first.',
   // The making of a design (kept on the server step by step).
   makingOver: 'This design is no longer being made: it was finished, cancelled or replaced. Reload the page to see what is saved before you start again.',
-  planChanged: 'This design can no longer be continued: the plan, its sources, the writing rules of its subject or level, or the platform itself changed after it was started. The making was stopped and nothing was saved. Start the design again.',
+  planChanged: 'Something this design was built on has changed since it was started, so it cannot be finished. It was stopped and nothing was saved. Start the design again.',
   // Each sentence says the ONE cause (the server knows it), what is kept and what to press.
   gaveUp: 'The making was stopped at its first step, the outline of the course: the platform’s AI answered it three times and no answer passed its checks.' + ENDED,
   gaveUpRequests: 'The making was stopped at its first step, the outline of the course: this design has used its 30 requests to the platform’s AI.' + ENDED,
@@ -124,7 +129,9 @@ export const PLANNER_WORDING = {
   savePlan: 'Save the plan',
   saving: 'Saving…',
   planSaved: 'The plan is saved.',
-  planUnsaved: 'You have changed the plan. Save it before you gather sources or make the design.',
+  planUnsaved: 'You have changed the plan. Save it, or undo your changes, before you go on.',
+  undoPlan: 'Undo my changes',
+  planUndone: 'Your changes are undone. The plan is shown as it is saved.',
   deleteCourse: 'Delete this planned course',
   deleteHelp: 'This deletes the plan, its designs, its sources (a source another course also keeps stays) and the record of what its designs and its lessons cost. It cannot be undone.',
   deleteConfirm: 'Yes, delete it for good',
@@ -177,7 +184,7 @@ export const PLANNER_WORDING = {
   designCancelled: 'The design was cancelled. Nothing was saved.',
   designSaved: (version: number) => `Design version ${version} is saved as a draft. Read it below, then approve it or make a new one.`,
   problemsTitle: 'The problems',
-  warningsTitle: 'Notes to settle before you approve',
+  warningsTitle: 'Things to look at before you approve',
   warningsHelp: 'These did not stop the design, but each deserves a look. Where two terms are nearly the same, decide whether they are one term or two.',
   noDesign: 'No design is made yet.',
   designHeading: (version: number, state: string) => `Design version ${version}: ${state}`,
@@ -192,11 +199,11 @@ export const PLANNER_WORDING = {
   designAssessment: 'How it is assessed',
   designCompletion: 'What completing the course means',
   designMedia: 'Media',
-  lessonServes: (numbers: string) => `Works towards aim ${numbers}`,
+  lessonServes: (numbers: string) => `Works towards ${many(numbers, 'aim')}`,
   lessonTerms: (terms: string) => `New terms: ${terms}`,
-  lessonBuildsOn: (numbers: string) => `Builds on lesson ${numbers}`,
+  lessonBuildsOn: (numbers: string) => `Builds on ${many(numbers, 'lesson')}`,
   lessonExample: (text: string) => `Example: ${text}`,
-  assessmentProves: (numbers: string) => `shows aim ${numbers}`,
+  assessmentProves: (numbers: string) => `shows ${many(numbers, 'aim')}`,
   // CS4: what the letters before an aim stand for.
   aimNumber: (n: number) => `Aim ${n}`,
   chapterNumber: (n: string) => `Chapter ${n}`,
@@ -232,7 +239,7 @@ export const PLANNER_WORDING = {
   replaceHelp: 'A design is already part made. Starting again discards the steps already made.',
   replaceConfirm: 'Yes, discard them and start again',
   designWaitingFrame: 'A design was started; its first step is not made yet.',
-  designStale: 'A design was started and can no longer be continued: the plan, its sources, the writing rules of its subject or level, or the platform itself changed after it was started. Making the design starts a new one; the record of what the old one cost is kept.',
+  designStale: 'A design was started, and something it was built on has changed since, so it cannot be finished. “Make the design” starts a new one; the record of what the old one cost is kept.',
   planApprovedNote: 'A design of this course is approved. If you change the plan, the approved design no longer matches it: make and approve a new design afterwards.',
   sourceAddressHelp: 'It must start with https://',
   approveDesign: 'Approve this design',

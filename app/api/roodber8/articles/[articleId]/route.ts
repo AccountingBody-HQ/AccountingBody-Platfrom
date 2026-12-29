@@ -5,10 +5,9 @@ import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { DELETE_FAILED, dropBinCopy, errorCode, keepCopyBeforeDelete, snapshotArticle } from '@/lib/recycle-bin'
 import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isLessonStatus, isOrdinaryArticleStatus } from '@/lib/course-kinds'
-import { articleInPlannedCourse, clearCourseSystemRows } from '@/lib/course-guards'
+import { LAST_NOTE_OF_A_COURSE, lastNoteOfACourse, articleInPlannedCourse, clearCourseSystemRows } from '@/lib/course-guards'
 import { checkRead } from '@/lib/db-check'
 import { refreshArticleCaches } from '@/lib/article-cache'
-import { refreshCourseCaches } from '@/lib/course-cache'
 import { checkItemTopics } from '@/lib/topics-http'
 import { TOPIC_LIMITS } from '@/lib/topics-rules'
 import {
@@ -126,6 +125,13 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   if (statusGiven && sanitised.status !== null && sanitised.status !== old.status && !isOrdinaryArticleStatus(sanitised.status))
     return NextResponse.json({ error: STATUS_UNKNOWN }, { status: 400 })
 
+  // The last note of a published course is not taken off the site (CS6).
+  if (statusGiven && old.status === 'published' && sanitised.status !== 'published') {
+    const last = await lastNoteOfACourse(supabase, articleId, 'articles/[articleId]: last note before a change of status')
+    if (last === null) return NextResponse.json({ error: NOTE_CHECK_FAILED }, { status: 500 })
+    if (last) return NextResponse.json({ error: LAST_NOTE_OF_A_COURSE }, { status: 409 })
+  }
+
   // A published note's address never changes, and nor does the address of a
   // note that a practice set links to (lib/note-guards.ts).
   if ('slug' in sanitised && sanitised.slug !== old.slug) {
@@ -189,6 +195,10 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const planned = await articleInPlannedCourse(supabase, articleId, 'articles/[articleId]: planned course before delete')
   if (planned === null) return NextResponse.json({ error: NOTE_DELETE_CHECK_FAILED }, { status: 500 })
   if (planned) return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.articleInPlannedCourse }, { status: 409 })
+  // Nor the last note of a published course (CS6): its links go with it, and visitors would find the course empty.
+  const last = await lastNoteOfACourse(supabase, articleId, 'articles/[articleId]: last note before delete')
+  if (last === null) return NextResponse.json({ error: NOTE_DELETE_CHECK_FAILED }, { status: 500 })
+  if (last) return NextResponse.json({ error: LAST_NOTE_OF_A_COURSE }, { status: 409 })
 
   // A copy of the article and its course links goes to the recycle bin first.
   const kept = await keepCopyBeforeDelete(supabase, await snapshotArticle(supabase, articleId), {
@@ -221,7 +231,6 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
   // Its course lesson links went with it, so the course pages are refreshed too.
   refreshArticleCaches({ slugs: [slug] })
-  refreshCourseCaches()
 
   return NextResponse.json({ success: true, binId: kept.binId })
 }

@@ -466,8 +466,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
               {questionAt('takeback') && <div className="mt-3">{questionAt('takeback')}</div>}
             </div>
           ) : detail?.frozen && <p className={`${NOTE} mb-4`} style={C.warning}>{LW.frozenNote}</p>}
-          {/* A published plan is read, not typed into: one letter would count as an unsaved change and turn every stage off. */}
-          <fieldset disabled={live} className="min-w-0 grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          {/* A plan that cannot be saved (published, or lessons stand) is read, not typed into: one letter would count as an unsaved change and turn every stage off, the way out too. */}
+          <fieldset disabled={live || detail?.frozen === true} className="min-w-0 grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <legend className="sr-only">{W.stage1Title}</legend>
             {field('cp-title', W.titleLabel, W.titleHelp,
               <input id="cp-title" aria-describedby="cp-title-help" className={FIELD} style={C.input} maxLength={120} value={form.title} onChange={e => set({ title: e.target.value })} />)}
@@ -504,18 +504,20 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
             <button type="button" className={BUTTON} style={C.active} disabled={locked || !formReady(form) || (detail !== null && !unsaved)} onClick={() => void onSavePlan()}>
               {busy === 'saving' ? W.saving : detail ? W.savePlan : W.makeCourse}
             </button>
+            {detail && unsaved && <button type="button" className={BUTTON} style={C.idle} disabled={waiting} onClick={() => { setForm(detail.form); setMessage({ tone: 'success', text: W.planUndone }); document.getElementById('cp-status')?.focus() }}>{W.undoPlan}</button>}
             {detail && (
               <button type="button" className={BUTTON} style={C.idle} disabled={locked} onClick={e => askAct(() => void onDelete(), e.currentTarget, { text: W.deleteHelp, go: W.deleteConfirm, stay: W.keepIt, danger: true, after: 'cp-status' }, 'delete')}>{W.deleteCourse}</button>
             )}
           </div>
           {unsaved && <p className={`${NOTE} mt-2`} style={C.warning}>{W.planUnsaved}</p>}
-          {detail?.unusable && !live && <p className={`${NOTE} mt-2`} style={C.danger}>{detail.frozen ? W.planBrokenHeld : W.planBroken}</p>}
+          {detail?.unusable && !live && <p className={`${NOTE} mt-2`} style={C.danger}>{detail.frozen ? W.planBrokenHeld : detail.assessments ? `${W.planBroken} ${W.planBrokenSets}` : W.planBroken}</p>}
           {unsaved && detail?.design?.state === 'approved' && <p className={`${NOTE} mt-2`} style={C.warning}>{W.planApprovedNote}</p>}
           {questionAt('delete') && <div className="mt-3">{questionAt('delete')}</div>}
         </div>
       )}
 
-      {detail && !detail.unusable && (
+      {/* CS6: the sources of a plan that can no longer be used stay in sight: one of them may be the reason, and it can be taken away. */}
+      {detail && (!detail.unusable || (!live && detail.sources.length > 0)) && (
         <div className={CARD} style={C.card}>
           <h2 className={`${HEADING} mb-1`}>{W.stage2Title}</h2>
           <p className={HELP} style={C.muted}>{W.sourcesHelp}</p>
@@ -537,6 +539,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
           )}
           {detail.frozen && !live && detail.sources.length > 0 && <p className={`${NOTE} mb-4`} style={C.warning}>{W.sourcesFrozenNote}</p>}
 
+          {!detail.unusable && <>
           <h3 className={`${HEADING} mb-1`}>{W.findTitle}</h3>
           <p className={HELP} style={C.muted}>{W.findHelp(detail.estimates.research)}</p>
           {field('cp-named', W.namedLabel, W.namedHelp,
@@ -614,6 +617,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
           </div>
           <button type="button" className={BUTTON} style={C.idle}
             disabled={locked || source.title.trim() === '' || source.publisher.trim() === '' || source.note.trim() === ''} onClick={() => void onAddSource()}>{W.addSource}</button>
+          </>}
         </div>
       )}
 

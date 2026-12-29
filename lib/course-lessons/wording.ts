@@ -45,6 +45,7 @@ export const LESSONS_WORDING = {
   answerRefused: 'The answer did not pass the checks and was not kept. The problems are listed below; the prompt now names them. Run it again and paste the new answer.',
   saveRefused: 'The lesson passed its checks but could not be saved, because the course changed while it was being written. Nothing was saved. Reload the page and write the lesson again.',
   notLast: 'Only the last written lesson can be taken away or written again: the lessons after it were written from it. Nothing was changed.',
+  designUnreadHeld: 'The approved design of this course can no longer be read, so its lessons cannot be shown or continued. Take all the lessons away; then a new design can be made and approved.',
   clearCount: 'The number of written lessons changed since this page was loaded. Nothing was taken away. Reload the page and try again.',
   lessonNotFound: 'That lesson is not written yet.',
 
@@ -144,9 +145,11 @@ export const LESSONS_WORDING = {
   removeHelp: (title: string) => `This deletes the written lesson “${title}” for good. The lessons before it are kept.`,
   removeConfirm: 'Yes, take it away',
   lessonRemoved: 'The lesson was taken away.',
+  /** A text that should stand is gone: the list stops before it. */
+  notShown: 'The text of a lesson is missing, so the lessons after it cannot be shown. “Take all the lessons away” takes them away too, and the lessons can be written again.',
   clearAll: 'Take all the lessons away',
-  clearHelp: (written: number) => `This deletes all ${written} written ${written === 1 ? 'lesson' : 'lessons'} of this course for good. The plan, the design, the sources and the record of what the lessons cost are kept; afterwards the plan and the design can be changed again.`,
-  clearConfirm: (written: number) => `Yes, take all ${written} away`,
+  clearHelp: (written: number) => `${written === 0 ? 'This clears the places of the lessons, which stand without a text.' : `This deletes all ${written} written ${written === 1 ? 'lesson' : 'lessons'} of this course for good.`} The plan, the design, the sources and the record of what the lessons cost are kept; afterwards the plan and the design can be changed again.`,
+  clearConfirm: (written: number) => (written === 0 ? 'Yes, clear them' : `Yes, take all ${written} away`),
   lessonsCleared: (n: number) => `${n} written ${n === 1 ? 'lesson was' : 'lessons were'} taken away. The plan and the design can be changed again.`,
   keepThem: 'Keep them',
   againHelp: (title: string) => `Writing “${title}” again replaces its text when the new answer passes its checks; until then the written lesson stays as it is.`,

@@ -20,13 +20,25 @@ export function keepTyped<T extends TitledChapter>(shown: readonly T[], read: re
   return read.map(ch => ({ ...ch, chapter_title: typed.get(ch.id) ?? ch.chapter_title, lessons: ch.lessons.map(l => ({ ...l, title: typed.get(l.id) ?? l.title })) }))
 }
 
-/** No answer came, or not from our own route: the change may stand in the database all the same. */
+/** How long a press waits for its answer: a little longer than the route may work (60 seconds). */
+export const ANSWER_WAIT_MS = 65_000
+/** No answer came, or not from our own route, or the database gave none: the change may stand there all the same. */
 export class NoAnswer extends Error {}
-export const NO_ANSWER = 'The answer did not come back, so this may or may not be saved. The page now shows what is saved.'
-export const NOTES_NO_ANSWER = 'The answer did not come back. The page now shows what is saved: look whether the notes are in the course before you add them again.'
+/** Our own route looked at the change and said no: nothing of it stands. */
+export class Refused extends Error {}
+export const NO_ANSWER = 'We lost the connection, so it is not known whether this was saved.'
+export const COURSE_MAYBE_DELETED = 'We lost the connection, so it is not known whether the course was deleted. Go back to Courses and look whether it is still in the list.'
 
 /** What a change that was not answered with success throws: our route's own sentence, or that no answer came. */
-export function refusalOf(res: Pick<AdminResponse, 'status' | 'said' | 'signedOut' | 'error'>): Error {
+export function refusalOf(res: Pick<AdminResponse, 'status' | 'said' | 'signedOut' | 'error'>, lost: string = NO_ANSWER): Error {
   if (res.signedOut) return new Error('You are signed out. Sign in again: nothing was saved.')
-  return res.said ? new Error(res.error ?? '') : new NoAnswer(NO_ANSWER)
+  if (!res.said || res.status === 504) return new NoAnswer(lost)
+  return res.status < 500 ? new Refused(res.error ?? '') : new Error(res.error ?? '')
+}
+
+/** What is said of a change that failed. That the page shows what is saved is said only when the course could be read again. */
+export function whatFailed(e: unknown, read: boolean): string {
+  const said = e instanceof Error && e.message !== '' ? e.message : 'The change could not be saved.'
+  if (!read) return `${said} The course could not be read again either: reload the page before you go on.`
+  return e instanceof NoAnswer ? `${said} The page now shows what is saved: if the change is there, do not make it again.` : said
 }

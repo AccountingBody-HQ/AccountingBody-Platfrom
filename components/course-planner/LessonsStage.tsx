@@ -16,13 +16,15 @@ import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { SHORT_SUMMARY } from '@/lib/course-lessons/correct'
 import CorrectBox, { CorrectSaid } from './CorrectBox'
 import { numberOf, request } from './planner-view'
-import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf, type LessonText, type LessonsView } from './lessons-view'
+import { lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, heldOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf, type LessonText, type LessonsView } from './lessons-view'
 
 type Busy = null | 'loading' | 'writing' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
 
 export default function LessonsStage({ live, apiBase, courseId, approved, locked, keepLocked, tick, onHeld, onChanged, askAct, forget, questionAt }: { live: boolean; apiBase: string; courseId: string; approved: boolean; locked: boolean; /** CS4: for what takes something away: open also while the plan can no longer be used. */ keepLocked: boolean; /** CS5: changes whenever stage 6 corrected a lesson: the lessons are read again. */ tick: number; onHeld: (held: boolean) => void; onChanged: () => void; /** ML1: the page's ONE question asks about this stage's three discarding acts, and is shown here. */ askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode }) {
   const [view, setView] = useState<LessonsView | null>(null)
+  /** CS6: how many lessons stand while the stage itself cannot be read (its design is unreadable). */
+  const [standing, setStanding] = useState<number | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<Message>(null)
   const [progress, setProgress] = useState<{ n: number; total: number; title: string } | null>(null)
@@ -60,6 +62,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
     const found = got && got.ok ? lessonsOf(got.body) : null
     // A read that failed leaves the stage, and a pasted answer in it, as they stand.
     if (found) setView(found)
+    setStanding(found || !got ? null : heldOf(got.body))
     // Said in a line of its own: the message of the press before it (what was saved, what it cost) stays true and stays.
     setUnread(found ? null : got ? lessonErrorOf(got.body) : PW.notReadAgain)
     return found
@@ -271,6 +274,9 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
     )
   }
 
+  /** CS6: every lesson that stands goes, also those that cannot be shown. */
+  const clearAll = (n: number) => <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(lessonBodies.clear(courseId, n), body => W.lessonsCleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : n)), e.currentTarget, { text: W.clearHelp(n), go: W.clearConfirm(n), stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.clearAll}</button>
+
   const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null && busy !== 'loading'} onClick={() => { if (busy !== null) return; setBusy('loading'); void load().then(found => { setBusy(null); if (found) document.getElementById('cl-status')?.focus() }) }}>{PW.loadAgain}</button>
 
   return (
@@ -282,7 +288,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
       {!approved && <p className="text-xs" style={C.muted}>{W.waitForDesign}</p>}
       {approved && view && (
         <>
-          {next && !view.spent && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most, view.limit)}</p>}
+          {next && !view.spent && view.estimates.one !== '' && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most, view.limit)}</p>}
           {next && view.spent && <p className={`${NOTE} mb-3`} style={C.warning}>{W.courseSpent(view.limit)}</p>}
           {view.unread > 0 && <p className={`${NOTE} mb-3`} style={C.warning} role="status">{W.unreadRecords(view.unread)}</p>}
           {view.limit > 0 && <p className="text-xs mb-3" style={C.muted}>{W.requestsUsed(view.used, view.limit)}</p>}
@@ -330,7 +336,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
           </div>
 
           {/* M64: the stage's one question is drawn here whenever its own spot (beside the last written lesson) is not on the page. */}
-          {!(last && !making) && questionAt('lessons') && <div className="mb-3">{questionAt('lessons')}</div>}
+          {!(view.held !== null && !making && !live) && questionAt('lessons') && <div className="mb-3">{questionAt('lessons')}</div>}
 
           {(making || next || outside) && (
             <div className="mt-4 px-4 py-3" style={C.row}>
@@ -425,22 +431,27 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
           )}
 
           {last && making && <p className="text-xs mt-6" style={C.muted}>{W.discardWaits}</p>}
-          {last && !making && !live && (
+          {view.held !== null && (view.held !== view.written || view.held === 0) && <p className={`${NOTE} mt-6`} style={C.warning}>{W.notShown}</p>}
+          {view.held !== null && !making && !live && (
             <div className="mt-6 flex flex-col gap-3">
               <div className="flex items-center gap-2 flex-wrap">
+                {last && <>
                 <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void write(false, true), e.currentTarget, { text: W.againHelp(last.title), go: W.againConfirm, stay: W.keepThem, after: 'cl-status' }, 'lessons')}>{W.writeAgain}</button>
                 <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(lessonBodies.remove(courseId, last.key), () => W.lessonRemoved), e.currentTarget, { text: W.removeHelp(last.title), go: W.removeConfirm, stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.removeLast}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(lessonBodies.clear(courseId, view.written), body => W.lessonsCleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.written)), e.currentTarget, { text: W.clearHelp(view.written), go: W.clearConfirm(view.written), stay: W.keepThem, danger: true, after: 'cl-status' }, 'lessons')}>{W.clearAll}</button>
+                </>}
+                {clearAll(view.held)}
               </div>
               {questionAt('lessons')}
             </div>
           )}
         </>
       )}
-      {approved && !view && busy === null && (
+      {approved && !view && busy !== 'loading' && (
         <>
+          <div aria-live="polite" id="cl-status" tabIndex={-1}>{message && <p className="rounded-xl p-3 mb-3 text-xs" style={message.tone === 'success' ? C.success : C.danger}>{message.text}</p>}</div>
           {unread && <p className={`${NOTE} mb-3`} style={C.danger} role="status">{unread === PW.notReadAgain || unread === PW.somethingWrong ? PW.notReadFirst : unread}</p>}
-          {again}
+          <div className="flex items-center gap-2 flex-wrap mb-3">{again}{standing !== null && !live && clearAll(standing)}</div>
+          {questionAt('lessons')}
         </>
       )}
     </div>

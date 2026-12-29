@@ -41,7 +41,7 @@ type Row = Record<string, unknown>
 
 interface Written { key: string; rowId: string; item: string; title: string; words: number; score: number; summary: string; blocks: unknown; updatedAt: string; terms: string[]; asAt: string | null }
 interface Job { id: string; state: string; making: LessonMaking; marker: string; cost: number }
-interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; written: Written[] }
+interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; written: Written[]; /** CS6: how many texts stand, whether the design's order reaches them or not. */ stands: Stands }
 
 /** B3b: a making's record is cancelled, paid for, kept, held and claimed by the ONE shared store, with the lessons' own sentences. */
 const store = makingStore('course lessons', { lost: W.makingLost, pasteLost: W.pasteLost, gone: W.makingGone, busy: W.stepBusy, over: W.makingOver })
@@ -52,6 +52,12 @@ async function rows(read: PromiseLike<{ data: unknown; error: unknown }>, label:
   return ((got.data ?? []) as unknown as Row[])
 }
 
+/** CS6: what "Take all the lessons away" would take: null when nothing stands (the lessons' places are made with the first text and go with the last). */
+type Stands = { stands: true; held: number } | null
+const lessonRowsOf = async (courseId: string): Promise<Row[]> => (await rows(db().from('course_lessons').select('id, lesson_key').eq('course_id', courseId).limit(200), 'lesson rows')).filter(l => typeof l.lesson_key === 'string')
+const linksOf = async (lessonRows: readonly Row[]): Promise<Row[]> => (lessonRows.length ? rows(db().from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessonRows.map(l => l.id)), 'links') : [])
+const standsOf = (lessonRows: readonly Row[], links: readonly Row[]): Stands => (lessonRows.length ? { stands: true, held: links.length } : null)
+
 /** The course, its ONE approved design and its written lessons in order. 409 when there is no approved design to write from. */
 async function readCourse(courseId: string): Promise<Course> {
   const planned = await readPlanned(courseId)
@@ -59,11 +65,15 @@ async function readCourse(courseId: string): Promise<Course> {
   const approved = await rows(supabase.from('course_designs').select('version, state, design').eq('course_id', courseId).eq('state', 'approved').limit(1), 'approved design')
   if (approved.length === 0) throw new Refusal(409, W.noDesign)
   const design = readDesign(approved[0].version, approved[0].design)
-  if (!design) throw new Refusal(409, W.designUnread)
-  const lessonRows = (await rows(supabase.from('course_lessons').select('id, lesson_key').eq('course_id', courseId).limit(200), 'lesson rows')).filter(l => typeof l.lesson_key === 'string')
+  // CS6: said with the number of texts that stand: they can be taken away without the design, and nothing else leads on.
+  if (!design) {
+    const left = await lessonRowsOf(courseId), stands = standsOf(left, await linksOf(left))
+    throw new Refusal(409, stands ? W.designUnreadHeld : W.designUnread, stands ?? {})
+  }
+  const lessonRows = await lessonRowsOf(courseId)
   const written: Written[] = []
+  const links = await linksOf(lessonRows)
   if (lessonRows.length) {
-    const links = await rows(supabase.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessonRows.map(l => l.id)), 'links')
     const items = links.length ? await rows(supabase.from('articles').select('id, title, content_blocks, ai_summary, ai_key_terms, valid_as_at, quality_score, updated_at').in('id', links.map(l => l.article_id)), 'lesson items') : []
     for (const l of design.lessons) {
       const row = lessonRows.find(r => r.lesson_key === l.key)
@@ -74,7 +84,7 @@ async function readCourse(courseId: string): Promise<Course> {
       written.push({ key: l.key, rowId: String(row.id), item: String(item.id), title: l.title, words: lessonWords(sections), score: typeof item.quality_score === 'number' ? item.quality_score : 0, summary: typeof item.ai_summary === 'string' ? item.ai_summary : '', blocks: item.content_blocks, updatedAt: String(item.updated_at ?? ''), terms: Array.isArray(item.ai_key_terms) ? item.ai_key_terms.filter((t): t is string => typeof t === 'string') : [], asAt: typeof item.valid_as_at === 'string' ? item.valid_as_at : null })
     }
   }
-  return { planned, design, written }
+  return { planned, design, written, stands: standsOf(lessonRows, links) }
 }
 
 /** The kept sources that carry a note, in the order they were added: the place of each is its mark (s1, s2, …). MM1: a source dated after today is none of them. */
@@ -329,6 +339,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
           return { key: l.key, chapter: l.chapter, title: l.title, state: w ? 'written' : i === c.written.length ? 'next' : 'later', words: w?.words ?? 0, score: w?.score ?? 0 }
         }),
         written: c.written.length,
+        ...(c.stands ?? {}),
         // ML1: after a reload the page can say WHY "Continue" is off (`why`), and that the course has no request left (`spent`).
         making: running && current ? { job: running.id, key: running.making.key, note: running.making.note ?? '', problems: running.making.problems, waits: spentCause(running.making, used, c.design.lessons.length) !== null, why: whyOf(spentCause(running.making, used, c.design.lessons.length), most) } : null,
         spent: used >= most,
@@ -357,6 +368,16 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
     const body = await readBody(req, MAX_ANSWER_BODY_CHARS)
     const courseId = courseIdOf(body.courseId)
     const action = body.action
+    if (action === 'clear') {
+      changeable(await readPlanned(courseId))
+      onlyFields(body, ['courseId', 'action', 'written'])
+      // The screen asked first, with this number: when it no longer holds, nothing is taken away. CS6: the design is not read: the lessons go also when it can no longer be.
+      const there = await lessonRowsOf(courseId), stands = standsOf(there, await linksOf(there))
+      if (!stands || body.written !== stands.held) throw new Refusal(409, W.clearCount)
+      const removed = await call('course_lessons_clear', { p_course: courseId }, 'take the lessons away', W.clearCount)
+      for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await store.cancel(String(row.id))
+      return reply({ removed })
+    }
     const c = await readCourse(courseId)
     // Only an answer that still waits can be ended on a published course.
     if (action !== 'cancel') changeable(c.planned)
@@ -406,15 +427,6 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       const left = await call('course_lesson_remove', { p_course: courseId, p_key: body.key }, 'take a lesson away', W.notLast)
       for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await store.cancel(String(row.id))
       return reply({ written: left })
-    }
-
-    if (action === 'clear') {
-      onlyFields(body, ['courseId', 'action', 'written'])
-      // The screen asked first, with this number: when it no longer holds, nothing is taken away.
-      if (body.written !== c.written.length || c.written.length === 0) throw new Refusal(409, W.clearCount)
-      const removed = await call('course_lessons_clear', { p_course: courseId }, 'take the lessons away', W.clearCount)
-      for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await store.cancel(String(row.id))
-      return reply({ removed })
     }
 
     if (action === 'answer') {

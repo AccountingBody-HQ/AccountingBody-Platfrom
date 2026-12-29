@@ -88,10 +88,10 @@ const healthyCourse: Record<string, Result> = {
   course_chapters: { data: [{ id: 'ch1', chapter_title: 'Basics', chapter_order: 1 }], error: null, status: 200 },
   course_lessons: {
     data: [
-      lessonRow('l1', 'Before', 'before-lesson', 1),
+      { ...lessonRow('l1', 'Before', 'before-lesson', 1), video_url: 'https://example.org/v' },
       lessonRow('l2', 'Costs', LESSON_SLUG, 2),
-      lessonRow('l3', 'After', 'after-lesson', 3),
-      lessonRow('l4', 'Empty', 'empty-lesson', 4),
+      { ...lessonRow('l3', 'After', 'after-lesson', 3), video_url: 'https://example.org/v' },
+      { ...lessonRow('l4', 'Empty', 'empty-lesson', 4), video_url: 'https://example.org/v' },
     ],
     error: null,
     status: 200,

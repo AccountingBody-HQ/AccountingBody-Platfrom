@@ -43,6 +43,8 @@ export interface CourseDetail {
   unusable: boolean
   /** True while the course holds written lessons: its plan and its approved design stand still (migration 0063). */
   frozen: boolean
+  /** CS6: true when the plan can no longer be used and assessments made from it still stand. */
+  assessments: boolean
   /** Published: it stands still whole, and its buttons are off until it is taken back. */
   live: boolean
   estimates: { design: string; designMost: string; research: string }
@@ -81,7 +83,7 @@ export function withSaved(options: readonly { id: string; label: string }[], val
 export const numberOf = (key: string): string => key.replace(/^[a-z]+(?=\d+$)/, '')
 
 /** The stages after the design stay on the page while there is something in them to take away or take back, also when the plan can no longer be used (CS4). */
-export const stagesShown = (d: Pick<CourseDetail, 'unusable' | 'frozen' | 'live'>): boolean => !d.unusable || d.frozen || d.live
+export const stagesShown = (d: Pick<CourseDetail, 'unusable' | 'frozen' | 'assessments' | 'live'>): boolean => !d.unusable || d.frozen || d.assessments || d.live
 
 /** True when the form can be sent: the three texts are inside their limits (the server checks again). */
 export function formReady(form: PlanForm): boolean {
@@ -169,6 +171,7 @@ export function detailOf(body: unknown): CourseDetail | null {
     stale: body.stale === true,
     unusable: body.unusable === true,
     frozen: body.frozen === true,
+    assessments: body.assessments === true,
     live: body.live === true,
     estimates: { design: text(estimates.design), designMost: text(estimates.designMost), research: text(estimates.research) },
   }

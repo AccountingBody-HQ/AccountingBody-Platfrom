@@ -3,7 +3,8 @@
 // lib/featured-articles.ts). Call it only after the write.
 //
 // The broad tag is always refreshed: 'articles' covers every cached note, the
-// category lists, the home lists and the article counts. Known slugs are
+// category lists, the home lists and the article counts; 'courses' covers the
+// free courses, whose pages show notes. Known slugs are
 // refreshed as well. When a change can alter a practice set's page or the
 // practice list (a note's status or sites), pass practiceSets: the broad
 // 'question-sets' tag covers every cached set and the list.
@@ -17,7 +18,8 @@ import { reportServerError } from './report-error'
 type Names = readonly (string | null | undefined)[]
 
 export function refreshArticleCaches(known: { slugs?: Names; practiceSets?: boolean } = {}): void {
-  const tags = new Set(['articles'])
+  // CS6: a free course shows the notes of its lessons, whole, from copies of its own.
+  const tags = new Set(['articles', 'courses'])
   for (const slug of known.slugs ?? []) if (slug) tags.add(`article:${slug}`)
   if (known.practiceSets) tags.add('question-sets')
   try {

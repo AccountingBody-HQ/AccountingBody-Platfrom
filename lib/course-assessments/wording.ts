@@ -32,6 +32,7 @@ export const ASSESSMENTS_WORDING = {
   answerNeeded: 'Paste the whole answer of the outside AI (at most 300,000 characters). Nothing was checked or kept.',
   saveRefused: 'The item passed its checks but could not be saved as it was made: the course, its design or its lessons may have changed meanwhile, or the answer is set out in a way that cannot be kept. Reload the page: if the item is not shown as made, nothing was saved — make it again.',
   notMade: 'That item is not made, or it is published. Nothing was taken away.',
+  designUnreadHeld: 'The approved design of this course can no longer be read, so its assessments cannot be shown or continued. Take all the assessments away; then a new design can be made and approved.',
   clearCount: 'The number of items made changed since this page was loaded. Nothing was taken away. Reload the page and try again.',
   itemNotFound: 'That item is not made yet.',
 
@@ -56,6 +57,7 @@ export const ASSESSMENTS_WORDING = {
   // What stops an item, said in the list BEFORE a press (the press says its own sentence).
   blockedLessons: (titles: readonly string[]) => `It cannot be made again until these lessons are written (stage 4): ${titles.join('; ')}.`,
   blockedDate: 'It cannot be made yet: this is a tax course, and none of this item’s lessons states the date its rates and rules are as at. Write those lessons again (stage 4).',
+  blockedPlan: 'It cannot be made again: the plan of this course can no longer be used (see the note in stage 1).',
   blockedUnread: 'It cannot be made: its prompt cannot be built from the approved design as it stands. Make and approve a new design (stage 3).',
   stateBlocked: 'cannot be made yet',
   stateBlockedFor: 'cannot be made',

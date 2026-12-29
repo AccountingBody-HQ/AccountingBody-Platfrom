@@ -9,6 +9,7 @@ import { findMockExamSubject, readMockExamSubjects } from '@/lib/mock-exam-subje
 import { noteSuitsMarket } from '@/lib/article-regions'
 import { MARKETS } from '@/lib/subjects-rules'
 import { errorCode } from '@/lib/recycle-bin'
+import { LESSON_MEDIA, lessonsShown, type LessonToShow } from '@/lib/lessons-shown'
 import { withOneRetry } from '@/lib/read-retry'
 import type { SitemapExplainer } from '@/lib/explainer'
 
@@ -216,14 +217,16 @@ async function readSitemapCourses(supabase: ReturnType<typeof getSupabase>): Pro
 
   const lessons = readOrThrow(await supabase
     .from('course_lessons')
-    .select('slug, course_id, chapter_id')
-    .in('course_id', courseIds)) as { slug: string | null; course_id: string; chapter_id: string }[]
+    .select(`id, slug, course_id, chapter_id, ${LESSON_MEDIA}`)
+    .in('course_id', courseIds)) as unknown as (LessonToShow & { slug: string | null; course_id: string; chapter_id: string })[]
+  // CS6: a lesson that holds nothing for a visitor answers 404, so it is not named.
+  const shown = await lessonsShown(supabase, lessons, (_table, _status, problem) => readProblem('sitemap pages read failed', problem))
 
   return rows.map(({ id, ...course }) => ({
     ...course,
     lessonSlugs: Array.from(new Set(
       lessons
-        .filter(l => l.slug && l.course_id === id && courseByChapter.get(l.chapter_id) === id)
+        .filter(l => l.slug && shown.has(l.id) && l.course_id === id && courseByChapter.get(l.chapter_id) === id)
         .map(l => l.slug as string),
     )),
   }))

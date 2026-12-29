@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getAdminPath } from '@/lib/middleware-logic'
 import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
-import { dayWords, lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf } from './lessons-view'
+import { heldOf, dayWords, lastWritten, lessonAnswerOf, lessonBodies, lessonErrorOf, lessonTextOf, lessonsOf, nextLesson, promptTextOf } from './lessons-view'
 
 const file = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 const STAGE = file('components/course-planner/LessonsStage.tsx')
@@ -50,7 +50,7 @@ describe('ML1: the sentences about cost and limits say what is true', () => {
     // Found by the walk: right after the press that made it wait, the message already holds that sentence — it is not said twice.
     expect(STAGE).toContain('{making && making.waits && making.why !== \'\' && message?.text !== making.why && busy !== \'writing\' && <p className={`${NOTE} mb-3`} style={C.warning}>{making.why}</p>}')
     expect(STAGE).toContain("const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []")
-    expect(STAGE).toContain('{next && !view.spent && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most, view.limit)}</p>}')
+    expect(STAGE).toContain('{next && !view.spent && view.estimates.one !== \'\' && <p className={HELP} style={C.muted}>{W.stageHelp(view.estimates.one, view.estimates.all, left, view.estimates.most, view.limit)}</p>}')
     expect(STAGE).toContain('{next && view.spent && <p className={`${NOTE} mb-3`} style={C.warning}>{W.courseSpent(view.limit)}</p>}')
     expect(STAGE).toContain('disabled={off || view.spent || view.undated} onClick={() => void write(false)}><Sparkles size={14} />{W.writeNext(next.title)}</button>')
     expect(STAGE).toContain('disabled={off || view.spent || view.undated} onClick={() => void write(true)}><Sparkles size={14} />{W.writeAll(left)}</button>')
@@ -63,6 +63,8 @@ describe('what the screen reads', () => {
     expect(v).toMatchObject({ version: 2, written: 1, making: { job: 'j1', key: 'l2', problems: ['p'], waits: true }, estimates: { one: '$0.15', all: '$0.31', most: '$1.20' } })
     expect(v?.lessons.map(l => l.state)).toEqual(['written', 'next', 'later'])
     expect([nextLesson(v!)?.key, lastWritten(v!)?.key]).toEqual(['l2', 'l1'])
+    // CS6: how many texts stand is told only when something stands.
+    expect([heldOf({ held: 3 }), heldOf({ stands: true, held: 3 }), heldOf({ stands: true, held: 0 }), heldOf(null), lessonsOf({ ...STATE, stands: true, held: 2 })?.held, lessonsOf(STATE)?.held]).toEqual([null, 3, 0, null, 2, null])
     expect([lessonsOf(null), lessonsOf({ error: W.noDesign }), lessonsOf({ lessons: [] }), lessonsOf({ ...STATE, making: { key: 'l2' } })?.making]).toEqual([null, null, null, null])
     const none = lessonsOf({ ...STATE, written: 0, lessons: STATE.lessons.map(l => ({ ...l, state: 'later' })) })
     expect([nextLesson(none!), lastWritten(none!)]).toEqual([null, null])
@@ -121,11 +123,11 @@ describe('the rules of the screen, held to its source', () => {
   })
 
   it('each of the three acts that discard a written lesson asks through the page\'s ONE question first, "Keep them" as the keeping button, with the number', () => {
-    for (const [go, more] of [['W.againConfirm', ''], ['W.removeConfirm', ' danger: true,'], ['W.clearConfirm(view.written)', ' danger: true,']]) expect([go, STAGE.includes(`go: ${go}, stay: W.keepThem,${more} after: 'cl-status' }, 'lessons')}>`)]).toEqual([go, true])
+    for (const [go, more] of [['W.againConfirm', ''], ['W.removeConfirm', ' danger: true,'], ['W.clearConfirm(n)', ' danger: true,']]) expect([go, STAGE.includes(`go: ${go}, stay: W.keepThem,${more} after: 'cl-status' }, 'lessons')}>`)]).toEqual([go, true])
     expect(STAGE).toContain("              {questionAt('lessons')}\n")
     expect(STAGE).toContain("useEffect(() => { if (busy !== null) forget(['lessons']) }, [busy, forget])")
     expect(PLANNER).toContain('askAct={askAct} forget={forget} questionAt={questionAt} />')
-    expect(STAGE).toContain('lessonBodies.clear(courseId, view.written)')
+    expect(STAGE).toContain('lessonBodies.clear(courseId, n)')
     expect([W.clearHelp(1), W.clearConfirm(3)]).toEqual(['This deletes all 1 written lesson of this course for good. The plan, the design, the sources and the record of what the lessons cost are kept; afterwards the plan and the design can be changed again.', 'Yes, take all 3 away'])
   })
 })
@@ -198,8 +200,8 @@ describe('M64 part 3: cancelling paid work asks, the stage\'s question is always
   })
 
   it('the stage\'s question has a spot whatever the stage shows, and the stage clears only its own question', () => {
-    expect((STAGE.match(/questionAt\('lessons'\)/g) ?? []).length).toBe(3)
-    expect(STAGE).toContain("{!(last && !making) && questionAt('lessons') && <div className=\"mb-3\">{questionAt('lessons')}</div>}")
+    expect((STAGE.match(/questionAt\('lessons'\)/g) ?? []).length).toBe(4)
+    expect(STAGE).toContain("{!(view.held !== null && !making && !live) && questionAt('lessons') && <div className=\"mb-3\">{questionAt('lessons')}</div>}")
     expect(STAGE).toContain("useEffect(() => { if (busy !== null) forget(['lessons']) }, [busy, forget])")
     expect(PLANNER).toContain('questionAt={questionAt} />')
     const ask = file('components/content-studio/useAsk.tsx')

@@ -1,7 +1,7 @@
 'use client'
 // Adding many notes to a course at once (CS1; it took over from the Course Factory): type their numbers, content ids or
 // addresses, look at what was found, choose where they go. The course editor saves them in one request (`onAdd`).
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { BUTTON, C, FIELD, HEADING } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
 
@@ -17,7 +17,7 @@ export function placeOf(value: string, chapters: readonly Chapter[], title: stri
   return { into: 'chapters' }
 }
 
-export default function AddNotes({ notesUrl, chapters, onAdd, onHeld }: { notesUrl: string; chapters: Chapter[]; onAdd: (ids: string[], place: Place) => Promise<string | null>; onHeld: (held: boolean) => void }) {
+export default function AddNotes({ notesUrl, chapters, onAdd, onHeld }: { notesUrl: string; chapters: Chapter[]; /** `press`: the key of this press; the same until the notes were added or the choice changed, so that pressing again can never add them twice. */ onAdd: (ids: string[], place: Place, press: string) => Promise<string | null>; onHeld: (held: boolean) => void }) {
   const [typed, setTyped] = useState('')
   const [found, setFound] = useState<Found[]>([])
   const [where, setWhere] = useState('chapters:')
@@ -25,6 +25,7 @@ export default function AddNotes({ notesUrl, chapters, onAdd, onHeld }: { notesU
   const [busy, setBusy] = useState<null | 'finding' | 'adding'>(null)
   const [message, setMessage] = useState<{ good: boolean; text: string } | null>(null)
   const place = placeOf(where, chapters, title)
+  const press = useRef({ of: '', key: '' })
   const many = (n: number) => `${n} note${n === 1 ? '' : 's'}`
 
   const find = async () => {
@@ -48,9 +49,12 @@ export default function AddNotes({ notesUrl, chapters, onAdd, onHeld }: { notesU
   const add = async () => {
     setBusy('adding')
     setMessage(null)
-    const error = await onAdd(found.map(n => n.id), place)
+    const ids = found.map(n => n.id), of = JSON.stringify([ids, place])
+    if (press.current.of !== of) press.current = { of, key: crypto.randomUUID() }
+    const error = await onAdd(ids, place, press.current.key)
     if (error === null) {
       setMessage({ good: true, text: 'The notes are in the course.' })
+      press.current = { of: '', key: '' }
       setFound([]); setTyped(''); setTitle(''); onHeld(false)
     } else if (error !== '') setMessage({ good: false, text: error })
     setBusy(null)
@@ -59,7 +63,7 @@ export default function AddNotes({ notesUrl, chapters, onAdd, onHeld }: { notesU
   return (
     <section className="rounded-2xl border p-6 space-y-3" style={C.card} aria-labelledby="add-notes">
       <h2 id="add-notes" className="text-lg font-bold text-white">Add notes to the course</h2>
-      <label htmlFor="notes-typed" className="block text-xs" style={C.muted}>Name each note by its ID (AB-ART-…, as Articles shows it), by its web address, or by its number on the old site. Put a comma or a new line between them. For one note you can also open a lesson below and search by its title.</label>
+      <label htmlFor="notes-typed" className="block text-xs" style={C.muted}>Name each note by its ID (AB-ART-…, as Articles shows it), by its web address, or by its old WordPress number if you know it. Put a comma or a new line between them. For one note you can also open a lesson below and search by its title.</label>
       <textarea id="notes-typed" rows={3} className={FIELD} style={C.input} value={typed} disabled={busy !== null} placeholder="41267, AB-ART-00002, trial-balance"
         onChange={e => { setTyped(e.target.value); setFound([]); setMessage(null); onHeld(e.target.value.trim() !== '') }} />
       <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null || !typed.trim()} onClick={() => void find()}>{busy === 'finding' ? 'Looking…' : 'Find the notes'}</button>

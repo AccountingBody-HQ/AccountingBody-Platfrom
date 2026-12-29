@@ -151,6 +151,19 @@ describe('the handler: what stands before an item can be made', () => {
     expect([(await read()).status, (await read()).json]).toEqual([409, { error: W.itemsUnread }])
   })
 
+  it('CS6: drafts can always be taken away: a design that cannot be read says how many stand, and the clear needs none', async () => {
+    await approve()
+    const set = (id: string, status: string) => ({ id, course_id: courseId, design_version: 1, item_key: id, title: id, slug: id, status, quality_score: 90, updated_at: '2026-12-26T11:00:00Z' })
+    table('question_sets').push(set('a1', 'draft'), set('a2', 'draft'), set('a3', 'published'))
+    ;((table('course_designs')[0].design as Row).courseDesign as Row).assessment = [{ id: 'a7', kind: 'quiz', title: 'T', outcomes: ['o1'] }]
+    expect((await read()).json).toEqual({ error: W.itemsUnread, stands: true, held: 2 })
+    table('course_designs')[0].design = { of: 'an earlier form' }
+    expect((await read()).json).toEqual({ error: W.designUnreadHeld, stands: true, held: 2 })
+    expect((await post({ action: 'clear', drafts: 3 })).json).toEqual({ error: W.clearCount })
+    expect((await post({ action: 'clear', drafts: 2 })).json).toEqual({ removed: 2 }); expect(table('question_sets').map(s => s.id)).toEqual(['a3'])
+    expect((await read()).json).toEqual({ error: W.designUnread })
+  })
+
   it('shows every item of the plan with the lessons it still waits for, in words; nothing is ready before its lessons are written', async () => {
     await approve()
     const s = (await read()).json
@@ -467,7 +480,7 @@ describe('the handler: one item at a time, and what is kept stays kept', () => {
     setsOf()[0].status = 'published'
     expect((await itemsOf())[2]).toMatchObject({ state: 'published', blocked: '' })
     const handler = readFileSync(join(process.cwd(), 'lib/course-assessments/http.ts'), 'utf8')
-    expect(handler).toContain("const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'plan' ? PW.planBrokenHeld : made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)")
+    expect(handler).toContain("const blockedOf = (made: Extract<Compiled, { ok: false }>): string => (made.why === 'plan' ? W.blockedPlan : made.why === 'lessons' ? W.blockedLessons(made.missing) : made.why === 'date' ? W.blockedDate : W.blockedUnread)")
     // The item the outside way starts by itself is the first one that CAN be made.
     expect(handler).toContain("const nextItem = items.find(i => i.state === 'ready' && i.blocked === '')")
   })
@@ -520,7 +533,7 @@ describe('the handler: one item at a time, and what is kept stays kept', () => {
   it('CS4: made from a plan that can no longer be used, they can still be read and taken away, and none is made', async () => {
     await make('a1'); await start('a2'); for (const plan of table('course_plans')) (plan.brief as Row).level = 'a-level-that-was-removed'
     const s = await read()
-    expect([s.status, s.json.drafts, s.json.making, (s.json.items as { state: string; blocked: string }[]).map(i => [i.state, i.blocked])]).toEqual([200, 1, null, [['made', PW.planBrokenHeld], ['ready', PW.planBrokenHeld], ['ready', PW.planBrokenHeld]]])
+    expect([s.status, s.json.drafts, s.json.making, (s.json.items as { state: string; blocked: string }[]).map(i => [i.state, i.blocked])]).toEqual([200, 1, null, [['made', W.blockedPlan], ['ready', W.blockedPlan], ['ready', W.blockedPlan]]])
     expect((await read('&key=a1')).status).toBe(200)
     expect((await post({ action: 'start', key: 'a3' })).json.error).toBe(PW.planBroken)
     expect((await post({ action: 'clear', drafts: 1 })).json).toEqual({ removed: 1 })
