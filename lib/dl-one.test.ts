@@ -578,6 +578,7 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0074_job_filters_by_word_and_day.sql',
       'migrations/0075_course_lesson_correct.sql',
       'migrations/0076_course_summary_signed.sql',
+      'migrations/0077_podcast_episodes.sql',
     ])
   })
 

@@ -39,6 +39,7 @@ dist/
 .sanity/
 *.xml
 !app/sitemaps/pages.xml/
+!app/podcast/feed.xml/
 scripts/__pycache__/
 .env*
 !.env.example

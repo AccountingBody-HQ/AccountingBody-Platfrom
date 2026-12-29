@@ -5,6 +5,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getArticlesByCategory } from '@/lib/db'
 import { findSubject, isBuiltInSubject } from '@/lib/study-subjects'
+import { mustKnowSubjects } from '@/lib/subjects'
 import { studyStyle } from '@/lib/study-styles'
 import type { Subject } from '@/lib/subjects-rules'
 import { getRequestBrand } from '@/lib/brand-server'
@@ -94,7 +95,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const query      = await searchParams
   const { row, articles } = await readCategory(category)
   const meta       = getCategoryDisplay(category, row)
-  if (articles.length === 0 && !isKnownCategory(category)) notFound()
+  if (articles.length === 0 && !isKnownCategory(category)) { await mustKnowSubjects(); notFound() }
   const available  = groupAlphabetically(articles).map(g => g.letter)
   const defaultKey = available[0] ?? ''
   const chosen     = pickLetter(query?.letter, available)
@@ -112,7 +113,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const query        = await searchParams
   const { row, articles } = await readCategory(category)
   const meta         = getCategoryDisplay(category, row)
-  if (articles.length === 0 && !isKnownCategory(category)) notFound()
+  if (articles.length === 0 && !isKnownCategory(category)) { await mustKnowSubjects(); notFound() }
   const groups       = groupAlphabetically(articles)
   const letters      = groups.map(g => g.letter)
   const defaultKey   = letters[0] ?? ''

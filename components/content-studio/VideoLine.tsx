@@ -2,7 +2,7 @@
 
 // What the video maker made, at the foot of the Studio's Video tab (release C2): watch it, read its checks, take its files. It
 // shows nothing when the site has no key for the maker. State lives in memory only; every word of it is in WORDING.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { AlertTriangle, CheckCircle2, ClipboardCopy, Clapperboard, Download, RefreshCw } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import type { MadeVideo, VideoLine as Line } from '@/lib/content-studio/video-line'
@@ -37,7 +37,7 @@ export function useVideoLine(apiBase: string): LineState {
   return { line, error, busy, look }
 }
 
-function Made({ apiBase, video }: { apiBase: string; video: MadeVideo }) {
+function Made({ apiBase, video, publish }: { apiBase: string; video: MadeVideo; publish?: (video: MadeVideo) => ReactNode }) {
   const [texts, setTexts] = useState<{ good: boolean; text: string } | null>(null)
   const { film, sound } = playersOf(video.files), cover = video.files.find(f => f.kind === 'cover'), pack = video.files.find(f => f.kind === 'texts')
   const onTexts = async () => {
@@ -61,6 +61,7 @@ function Made({ apiBase, video }: { apiBase: string; video: MadeVideo }) {
       </p>
       {film && <video className="rounded-xl mb-3 max-w-full" style={{ maxHeight: 520 }} controls preload="none" playsInline aria-label={WORDING.linePlayer(video.title)} src={fileAddress(apiBase, film.id)} {...(cover ? { poster: fileAddress(apiBase, cover.id) } : {})} />}
       {sound && <audio className="mb-3 w-full max-w-md" controls preload="none" aria-label={WORDING.linePlayer(video.title)} src={fileAddress(apiBase, sound.id)} />}
+      {publish?.(video)}
       {pack && (
         <button type="button" className={`${BUTTON} mb-3`} style={C.active} onClick={() => void onTexts()}><ClipboardCopy size={14} aria-hidden="true" />{WORDING.lineTexts}</button>
       )}
@@ -78,7 +79,8 @@ function Made({ apiBase, video }: { apiBase: string; video: MadeVideo }) {
   )
 }
 
-export default function VideoLine({ apiBase, state }: { apiBase: string; state: LineState }) {
+/** `publish`: what stands beside a video to put it on the site (C4: a podcast episode). */
+export default function VideoLine({ apiBase, state, publish }: { apiBase: string; state: LineState; publish?: (video: MadeVideo) => ReactNode }) {
   const { line, error, busy, look } = state
   if (!line?.on) return null
   return (
@@ -92,7 +94,7 @@ export default function VideoLine({ apiBase, state }: { apiBase: string; state: 
         {line.lost && line.open === 0 && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineLost}</p>}
         {!error && line.videos.length === 0 && line.open === 0 && <p className="text-xs" style={C.muted}>{WORDING.lineNone}</p>}
       </div>
-      {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={`${v.name} ${v.on}`} apiBase={apiBase} video={v} />)}</ul>}
+      {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={`${v.name} ${v.on}`} apiBase={apiBase} video={v} publish={publish} />)}</ul>}
     </div>
   )
 }

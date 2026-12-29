@@ -85,7 +85,8 @@ vi.mock('@/lib/supabase-server', () => ({
   }),
 }))
 
-import { fetchSubjects, readSubjects } from './subjects'
+import { resetCacheGuard } from './cache-guard'
+import { fetchSubjects, mustKnowSubjects, readSubjects } from './subjects'
 import { handleSubjectAdd, handleSubjectEdit, handleSubjectsList } from './subjects-http'
 
 const ROOT = process.cwd()
@@ -233,6 +234,17 @@ describe('readSubjects (for the site, from S-1b)', () => {
     state.failing.clear()
     state.tables.study_subjects = []
     await expect(fetchSubjects()).rejects.toThrow('no usable rows')
+  })
+})
+
+describe('before a page says "not found" (C4)', () => {
+  it('the list was read, or it is an error', async () => {
+    // The guard remembers a failure of another test for half a minute.
+    resetCacheGuard()
+    await expect(mustKnowSubjects()).resolves.toBeUndefined()
+    resetCacheGuard()
+    state.failing.add('study_subjects')
+    await expect(mustKnowSubjects()).rejects.toThrow('the subjects list could not be read')
   })
 })
 

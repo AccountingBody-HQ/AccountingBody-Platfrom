@@ -25,7 +25,9 @@ vi.mock('@/lib/canonical', () => ({
 vi.mock('@/lib/db', () => ({
   getArticlesByCategory: vi.fn(async () => []),
 }))
-const H = vi.hoisted(() => ({ map: new Headers(), reads: 0 }))
+const H = vi.hoisted(() => ({ map: new Headers(), reads: 0, listRead: true }))
+// C4: "not found" is said only when the list of subjects could be read.
+vi.mock('@/lib/subjects', async (orig) => ({ ...(await orig<typeof import('@/lib/subjects')>()), mustKnowSubjects: async () => { if (!H.listRead) throw new Error('the subjects list could not be read') } }))
 vi.mock('next/headers', () => ({ headers: async () => { H.reads += 1; return H.map } }))
 
 import { notFound } from 'next/navigation'
@@ -46,6 +48,7 @@ const callers = [
 ]
 
 beforeEach(() => {
+  H.listRead = true
   vi.mocked(notFound).mockClear()
   reader.mockReset()
   reader.mockResolvedValue([])
@@ -117,5 +120,14 @@ describe.each(callers)('/study/<category> $name', ({ call }) => {
     reader.mockRejectedValue(dbError)
     await expect(call('zz-not-a-category')).rejects.toBe(dbError)
     expect(notFound).not.toHaveBeenCalled()
+  })
+})
+
+describe('C4: a study page while the list of subjects cannot be read', () => {
+  it.each(callers)('$name: an address the list may hold is an error, not "not found"; a known one keeps its page', async ({ call }) => {
+    H.listRead = false
+    await expect(call('zz-added-qualification')).rejects.toThrow('the subjects list could not be read')
+    expect(notFound).not.toHaveBeenCalled()
+    await expect(call('acca')).resolves.toBeDefined()
   })
 })

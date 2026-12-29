@@ -10,6 +10,7 @@ import { ownerCanonical } from '@/lib/canonical'
 import { resolveArticlePath } from '@/lib/article-path'
 import { findSubject } from '@/lib/study-subjects'
 import { getPaperItems, getShownPapers, notesByTopic, paperHref, type PublicPaper } from '@/lib/papers'
+import { mustKnowSubjects } from '@/lib/subjects'
 import { PAPERS_WORDING as W } from '@/lib/papers-wording'
 
 export const dynamicParams = true
@@ -24,7 +25,7 @@ async function findPaper(category: string, short: string): Promise<{ paper: Publ
 export async function generateMetadata({ params }: { params: Promise<{ category: string; paper: string }> }): Promise<Metadata> {
   const { category, paper: short } = await params
   const found = await findPaper(category, short)
-  if (!found) notFound()
+  if (!found) { await mustKnowSubjects(); notFound() }
   const { paper, qualification } = found
   return {
     title: W.seo.title(qualification, paper.code, paper.name),
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
 export default async function PaperPage({ params }: { params: Promise<{ category: string; paper: string }> }) {
   const { category, paper: short } = await params
   const found = await findPaper(category, short)
-  if (!found) notFound()
+  if (!found) { await mustKnowSubjects(); notFound() }
   const { paper, qualification } = found
   const { notes, sets } = await getPaperItems(paper)
   const groups = notesByTopic(paper, notes)

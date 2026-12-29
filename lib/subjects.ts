@@ -48,6 +48,11 @@ export const readSubjectsWithSource = cache(async (): Promise<{ subjects: Subjec
   }
 })
 
+/** Before a page says "not found" because the list does not hold an address: throws when the list itself could not be read, since a row that the team added is missing from the built-in one (C4). */
+export async function mustKnowSubjects(): Promise<void> {
+  if (!(await readSubjectsWithSource()).fromTable) throw new Error('the subjects list could not be read')
+}
+
 /** The subjects list (shown or not), sorted; the built-in list when the table cannot be read. */
 export const readSubjects = cache(async (): Promise<Subject[]> => (await readSubjectsWithSource()).subjects)
 

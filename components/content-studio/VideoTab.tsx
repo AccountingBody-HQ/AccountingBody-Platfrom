@@ -20,7 +20,8 @@ export default function VideoTab({ apiBase, subjects = null, onUnsaved, onSays, 
   const [opened, setOpened] = useState(false)
   const [held, setHeld] = useState(NONE)
   const [says, setSays] = useState(NONE)
-  useEffect(() => { onUnsaved?.(held.note || held.film) }, [held, onUnsaved])
+  const [podcast, setPodcast] = useState(false)
+  useEffect(() => { onUnsaved?.(held.note || held.film || podcast) }, [held, podcast, onUnsaved])
   useEffect(() => { onSays?.(says.note || says.film) }, [says, onSays])
   const heldNote = useCallback((is: boolean) => setHeld(h => ({ ...h, note: is })), []), heldFilm = useCallback((is: boolean) => setHeld(h => ({ ...h, film: is })), [])
   const saysNote = useCallback((is: boolean) => setSays(h => ({ ...h, note: is })), []), saysFilm = useCallback((is: boolean) => setSays(h => ({ ...h, film: is })), [])
@@ -32,7 +33,7 @@ export default function VideoTab({ apiBase, subjects = null, onUnsaved, onSays, 
           {WORDING.videoFromOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
       </div>
-      <div hidden={from !== 'note'}><VideoMaker ask={ask} askAct={askAct} apiBase={apiBase} subjects={subjects} onUnsaved={heldNote} onSays={saysNote} /></div>
+      <div hidden={from !== 'note'}><VideoMaker ask={ask} askAct={askAct} apiBase={apiBase} subjects={subjects} onUnsaved={heldNote} onPodcast={setPodcast} onSays={saysNote} /></div>
       {opened && <div hidden={from !== 'film'}><FilmMaker ask={ask} apiBase={apiBase} onUnsaved={heldFilm} onSays={saysFilm} /></div>}
     </>
   )

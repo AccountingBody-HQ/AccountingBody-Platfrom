@@ -5,6 +5,9 @@ import { buildUrlset, type UrlsetEntry } from '@/lib/sitemap-chunks'
 import { getOpenMockExamSubjects } from '@/lib/mock-exam-subjects'
 import { explainerPath } from '@/lib/explainer'
 import { getStudyLists, MOCK_EXAMS_SLUG } from '@/lib/study-subjects'
+import { readSubjectsWithSource } from '@/lib/subjects'
+import { PODCAST_HUB, episodePath } from '@/lib/podcast/episode'
+import { readEpisodes } from '@/lib/podcast/public'
 import { getShownPapers, paperHref } from '@/lib/papers'
 import { shownCountries } from '@/lib/countries'
 import { SCHOLARSHIP_REGIONS } from '@/lib/scholarships-rules'
@@ -23,7 +26,8 @@ export const fetchCache = 'force-no-store'
 // courses with their lessons. If any of those reads fails, this answers 500
 // and is never cached, instead of a sitemap that leaves those pages out (the
 // reads, their log line and report live in getPagesSitemapContent in
-// lib/db.ts). Jobs live in app/sitemaps/jobs/[file]/route.ts instead.
+// lib/db.ts). When only one of the smaller lists below cannot be read, the file is
+// given without it and is not kept, so the next reader asks again (C4). Jobs live in app/sitemaps/jobs/[file]/route.ts instead.
 export async function GET() {
   const result = await getPagesSitemapContent()
   if (!result.ok) {
@@ -39,21 +43,26 @@ export async function GET() {
   // The study pages of the subjects list (S-1b, D443): each shown exam body and
   // subject the study hub lists (a row added in the admin screen once it has a
   // published note); Mock Exams has its own hub entry below.
+  const { fromTable: subjectsRead } = await readSubjectsWithSource()
   const studyLists = await getStudyLists()
   // TP-3 (D622): each shown exam paper of a listed qualification has its own page.
   const listedBodies = new Set(studyLists.examBodies.map(b => b.slug))
-  const paperPages = (await getShownPapers().catch(() => []))
+  const papers = await getShownPapers().catch(() => null)
+  const paperPages = (papers ?? [])
     .filter(p => listedBodies.has(p.qualificationSlug))
     .map(paperHref)
   // SC-3 (D709 (7)): the directory, each destination with listings, every published listing (accountingbody.com owns them).
-  const { list: scholarships } = await readPublishedScholarships()
+  const { list: scholarships, ok: scholarshipsRead } = await readPublishedScholarships()
   const scholarshipPages = scholarships.length === 0 ? [] : [
     SCHOLARSHIPS_HUB,
     ...SCHOLARSHIP_REGIONS.filter(r => byRegion(scholarships, r).length > 0).map(regionPath),
     ...scholarships.map(s => listingPath(s.slug)),
   ]
   // D1b: News and analysis, once an item is published (a withdrawn one is left out).
-  const news = (await readNews('ab')).list.filter(n => !n.withdrawn)
+  const { list: newsItems, ok: newsRead } = await readNews('ab'), news = newsItems.filter(n => !n.withdrawn)
+  // C4: the podcast, once an episode stands.
+  const { list: episodes, ok: podcastRead } = await readEpisodes()
+  const whole = subjectsRead && papers !== null && scholarshipsRead && newsRead && podcastRead
   const studyPages = [
     ...studyLists.examBodies.map(b => b.slug),
     ...studyLists.subjects.filter(s => s.slug !== MOCK_EXAMS_SLUG).map(s => s.slug),
@@ -86,6 +95,8 @@ export async function GET() {
       priority:        path === SCHOLARSHIPS_HUB ? 0.8 : 0.7,
     })),
     ...(news.length === 0 ? [] : [NEWS_HUB, NEWS_CORRECTIONS]).map(path => ({ url: `${AB_BASE_URL}${path}`, lastModified: new Date(), changeFrequency: 'daily' as const, priority: path === NEWS_HUB ? 0.8 : 0.3 })),
+    ...(episodes.length === 0 ? [] : [{ url: `${AB_BASE_URL}${PODCAST_HUB}`, lastModified: new Date(episodes[0].publishedAt), changeFrequency: 'weekly' as const, priority: 0.7 }]),
+    ...episodes.map(e => ({ url: `${AB_BASE_URL}${episodePath(e.slug)}`, lastModified: new Date(e.changedAt || e.publishedAt), changeFrequency: 'monthly' as const, priority: 0.6 })),
     ...news.map(n => ({ url: `${AB_BASE_URL}${newsPath(n.slug)}`, lastModified: new Date(n.publishedAt), changeFrequency: 'monthly' as const, priority: 0.7 })),
     { url: `${AB_BASE_URL}/contributors`,       lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
     { url: `${AB_BASE_URL}/contributors/apply`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
@@ -171,7 +182,7 @@ export async function GET() {
     status: 200,
     headers: {
       'Content-Type': 'application/xml',
-      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+      'Cache-Control': whole ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'no-store',
     },
   })
 }

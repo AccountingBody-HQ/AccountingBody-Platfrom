@@ -663,6 +663,10 @@ const REPORTING: Record<string, string[]> = {
   // D1c: the News desk's request catch and its cache refresh.
   'lib/news-desk/http.ts:refreshNews': ["reportServerError('admin news cache refresh failed', error, { area: 'admin' })"],
   'lib/news-desk/http.ts:handleNewsDesk': ["reportServerError('admin news desk request failed', error, { area: 'admin' })"],
+  // C4: the podcast: its public reader, its desk.
+  'lib/podcast/public.ts:told': ["reportServerError('podcast read failed', error, { area: 'public' })"],
+  'lib/podcast/admin.ts:refresh': ["reportServerError('admin podcast cache refresh failed', error, { area: 'admin' })"],
+  'lib/podcast/admin.ts:saved': ["reportServerError('admin podcast write failed', error, { area: 'admin' })"],
   // C1: the video of a note or a lesson.
   'lib/media-admin.ts:saved': ["reportServerError('admin media write failed', error, { area: 'admin' })"],
   'lib/media-admin.ts:refreshMediaCaches': ["reportServerError('admin media cache refresh failed', error, { area: 'admin' })"],
