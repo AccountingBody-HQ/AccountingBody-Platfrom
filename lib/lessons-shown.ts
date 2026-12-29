@@ -10,7 +10,7 @@ export interface LessonToShow { id: string; video_url?: string | null; audio_url
 
 /** The columns this needs of `course_lessons`. */
 export const LESSON_MEDIA = 'video_url, audio_url, external_quiz_url'
-/** The words of a note that visitors can read: an ordinary one, and a lesson of a planned course that is published. */
+/** The states of a note that visitors can read (one without a text is none, CS8): an ordinary one, and a lesson of a planned course that is published. */
 export const SHOWN_IN_COURSE = ['published', 'lesson']
 const PART = 100
 const parts = (ids: string[]): string[][] => Array.from({ length: Math.ceil(ids.length / PART) }, (_, i) => ids.slice(i * PART, (i + 1) * PART))
@@ -26,7 +26,7 @@ export async function lessonsShown(supabase: SupabaseClient, lessons: readonly L
   }
   const read = new Set<string>()
   for (const ids of parts(Array.from(new Set(links.map(k => k.article_id))))) {
-    const { data, error, status } = await supabase.from('articles').select('id').in('id', ids).in('status', SHOWN_IN_COURSE)
+    const { data, error, status } = await supabase.from('articles').select('id').in('id', ids).in('status', SHOWN_IN_COURSE).neq('content', '')
     if (error) throw problem('articles', status, error)
     for (const note of (data as { id: string }[] | null) ?? []) read.add(note.id)
   }

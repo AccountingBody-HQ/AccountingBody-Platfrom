@@ -35,6 +35,7 @@ export const BIN_TABLE = 'admin_recycle_bin'
 export const LABEL_MAX = 300
 export const BIN_FAILED = 'Could not keep a copy in the recycle bin. Nothing was deleted.'
 export const DELETE_FAILED = 'Delete failed. Nothing was deleted.'
+export const DELETE_UNSURE = 'The database did not answer, so it is not known whether this was deleted.'
 export const SNAPSHOT_FAILED ='Could not read the item to keep a copy in the recycle bin. Nothing was deleted.'
 
 // The visitor-form tables the actions route may delete from.

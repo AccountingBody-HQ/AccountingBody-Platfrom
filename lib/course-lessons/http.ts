@@ -88,6 +88,11 @@ async function readCourse(courseId: string): Promise<Course> {
   return { planned, design, written, stands: standsOf(lessonRows, links) }
 }
 
+/** CS8: the text of a lesson in the middle is missing: the database would refuse to keep another one, so none is asked for and nothing is paid. */
+function noGap(c: Course): void {
+  if (c.stands && c.stands.held !== c.written.length) throw new Refusal(409, W.notShown)
+}
+
 /** The kept sources that carry a note, in the order they were added: the place of each is its mark (s1, s2, …). MM1: a source dated after today is none of them. */
 const marked = (sources: readonly SourceView[]): SourceView[] => notAfter(sources, londonDay()).filter(s => typeof s.note === 'string' && s.note.trim() !== '').slice(0, PLAN_LIMITS.sources)
 
@@ -411,6 +416,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
     if (action === 'start') {
       onlyFields(body, ['courseId', 'action', 'key'], ['again', 'note'])
       if (body.again !== undefined && typeof body.again !== 'boolean') throw bad()
+      noGap(c)
       const n = lessonNumber(c.design, body.key)
       // In order: the next lesson; or, with the clear word, the last written one again.
       if (n === 0 || !(n === c.written.length + 1 || (n === c.written.length && body.again === true))) throw new Refusal(409, W.notNext)
@@ -458,6 +464,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
     if (action === 'answer') {
       onlyFields(body, ['courseId', 'action', 'job', 'text'])
       if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
+      noGap(c)
       return advance(courseId, c, await readJob(courseId, courseIdOf(body.job)), body.text)
     }
     onlyFields(body, ['courseId', 'action', 'job'])
@@ -467,6 +474,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       await store.cancel(job.id)
       return reply({ success: true })
     }
+    noGap(c)
     if (action === 'prompt') {
       const made = await compiledLesson(c, job.making.key, job.making)
       if (!made || !isCurrentLesson(job.making, c.design.version, made.sha)) {

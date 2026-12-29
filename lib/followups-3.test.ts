@@ -54,7 +54,7 @@ vi.mock('@/lib/supabase-server', async (importOriginal) => {
   const client = {
     from(table: string) {
       const chain: Record<string, unknown> = {}
-      for (const method of ['select', 'eq', 'contains', 'in', 'order', 'update', 'single', 'limit']) chain[method] = () => chain
+      for (const method of ['select', 'eq', 'contains', 'in', 'neq', 'order', 'update', 'single', 'limit']) chain[method] = () => chain
       chain.then = (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
         Promise.resolve(state.db[table] ?? { data: [], error: null, count: 0, status: 200 }).then(resolve, reject)
       return chain

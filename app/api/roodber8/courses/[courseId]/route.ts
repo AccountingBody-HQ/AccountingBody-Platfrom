@@ -8,11 +8,12 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { checkRead } from '@/lib/db-check'
 import { reportServerError } from '@/lib/report-error'
 import { refreshCourseCaches } from '@/lib/course-cache'
-import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isPlannedCourse } from '@/lib/course-kinds'
+import { COURSE_GONE, COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isPlannedCourse } from '@/lib/course-kinds'
 import { clearCourseSystemRows, lessonItemsAmong } from '@/lib/course-guards'
 import { NOTES_AT_ONCE, UUID_RE, addNotes, courseFields, isWholeOrder, leavesNoNote, notAnswered, pressOf, rowTitle, shownNotes, type AddPlace } from '@/lib/course-build'
 import {
   DELETE_FAILED,
+  DELETE_UNSURE,
   dropBinCopy,
   errorCode,
   keepCopyBeforeDelete,
@@ -37,6 +38,11 @@ function courseCheckFailed() {
 // A delete that failed after its recycle bin copy was kept: code in the log only.
 function deleteFailed(action: string, error: unknown) {
   console.error(`courses/[courseId] ${action} failed`, errorCode(error))
+  // CS8: a delete the database did not answer may have been done.
+  if (notAnswered(error as { code?: unknown } | null)) {
+    refreshCourseCaches()
+    return NextResponse.json({ error: DELETE_UNSURE, unsure: true }, { status: 504 })
+  }
   return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
 }
 
@@ -137,7 +143,7 @@ export async function GET(
     'course editor: course',
   )
   if (!courseRead.ok) return readFailed()
-  if (!courseRead.data) return NextResponse.json({ error: 'Course not found' }, { status: 404 })
+  if (!courseRead.data) return NextResponse.json({ error: COURSE_GONE }, { status: 404 })
 
   const course = courseRead.data as unknown as CourseRow
 
@@ -340,7 +346,11 @@ export async function PATCH(
 
     if (to.into === 'new-lesson' && to.title === '') to.title = notes[0].title
     const done = await addNotes(supabase, courseId, notes, to, pressOf(body.press))
-    if (!done.ok) return NextResponse.json({ error: done.error }, { status: done.status })
+    if (!done.ok) {
+      // Unsure or partly done: what stands is shown to visitors (CS8).
+      if (done.status >= 500) refreshCourseCaches()
+      return NextResponse.json({ error: done.error }, { status: done.status })
+    }
     refreshCourseCaches()
     return NextResponse.json({ success: true, added: done.added })
   }
@@ -806,7 +816,7 @@ export async function DELETE(
       sourceTable: 'courses',
       sourceId: courseId,
       label: (row) => row.title,
-      notFound: 'Course not found',
+      notFound: COURSE_GONE,
     })
     if (!kept.ok) return NextResponse.json({ error: kept.error }, { status: kept.status })
 

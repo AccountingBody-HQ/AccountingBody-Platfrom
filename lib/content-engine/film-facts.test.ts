@@ -1,6 +1,6 @@
 // The reader of figures and dates behind the check of a film (VF2).
 import { describe, expect, it } from 'vitest'
-import { fitOf, momentOf, monthsOf, numbersIn, outOfOrder, saidBy, spokenFits, spokenNumbers, strangeDates } from './film-facts'
+import { comparedAnew, datesInDigits, directionAt, fitOf, miscounted, momentOf, monthsOf, numbersIn, outOfOrder, periodFits, saidBy, spokenAgainst, spokenNumbers, strangeDates, toldOf, turnedRound } from './film-facts'
 
 const read = (text: string) => numbersIn(text).numbers.map(n => [n.value, n.unit])
 describe('the numbers of a text', () => {
@@ -10,8 +10,8 @@ describe('the numbers of a text', () => {
   ])('reads %s', (text, want) => { expect(read(text)).toEqual(want) })
   it('keeps names and what it cannot read apart', () => {
     expect(numbersIn('IFRS 16 and Section 172')).toMatchObject({ numbers: [], names: ['IFRS 16', 'Section 172'] })
-    expect(numbersIn('It rose. [s1][s12]')).toEqual({ numbers: [], names: [], odd: [] })
-    expect(numbersIn('FY24, 640zz, COVID-19').odd).toEqual(['FY24', '640zz', 'COVID-19'])
+    expect(numbersIn('It rose. [s1][s12]')).toEqual({ periods: [], numbers: [], names: [], odd: [] })
+    expect(numbersIn('X24, 640zz, COVID-19').odd).toEqual(['X24', '640zz', 'COVID-19'])
   })
   it('says how one fits another: the same thing, a bare number, or another figure', () => {
     const fit = (a: string, b: string) => fitOf(numbersIn(a).numbers[0], numbersIn(b).numbers)
@@ -25,19 +25,71 @@ describe('the numbers a narrator speaks', () => {
     ['two thousand and nine', [2009]], ['on the twenty-fourth of March', []], ['thirty-nine million, then sixty-one', [39e6, 61]], ['one, two, three', [1, 2, 3]], ['nobody noticed', []],
   ])('hears %s', (line, want) => { expect(said(line)).toEqual(want) })
   it('is near a figure of the texts, or not; a year is exact', () => {
-    const told = numbersIn('sales of £39.2 million in 2023; £14.9 million was owed').numbers, near = (line: string) => spokenNumbers(line).map(s => spokenFits(s, told))
+    const told = toldOf('sales of £39.2 million in 2023; £14.9 million was owed'), near = (line: string) => spokenNumbers(line).map(s => spokenAgainst(s, told) === null)
     expect([near('thirty-nine million'), near('almost fifteen'), near('fifty million'), near('twenty twenty-three'), near('twenty twenty-two'), near('three')]).toEqual([[true], [true], [false], [true], [false], [true]])
   })
 })
 describe('dates and sources', () => {
   it('reads months with their year, and finds a day or a month the text does not give', () => {
     expect(monthsOf('In March and April 2026, on 2025-07-01 and 03/12/2024.').sort()).toEqual(['2024-12', '2025-07', '2026-03', '2026-04'])
-    expect(strangeDates('On 3 May 2025', 'It opened on 3 March 2025.')).toEqual({ days: ['3 May', 'May 2025'], months: [] })
-    expect(strangeDates('In March 2024', 'It opened on 3 March 2025.')).toEqual({ days: [], months: ['March 2024'] }); expect(strangeDates('On 3 March 2025', 'on 3 and 4 March 2025')).toEqual({ days: [], months: [] })
+    expect(strangeDates('On 3 May 2025', 'It opened on 3 March 2025.')).toEqual({ days: ['3 May', 'May 2025'], months: [], wrong: [] })
+    expect(strangeDates('In March 2024', 'It opened on 3 March 2025.')).toEqual({ days: [], months: [], wrong: ['March 2024'] }); expect(strangeDates('On 3 March 2025', 'on 3 and 4 March 2025')).toEqual({ days: [], months: [], wrong: [] })
+    // A month that also stands without a year may belong to any.
+    expect(strangeDates('In March 2024', 'It opened on 3 March 2025. The café pays in March.')).toEqual({ days: [], months: ['March 2024'], wrong: [] })
   })
   it('puts labels in their order as far as they say when', () => {
     expect([momentOf('14 April 2026'), momentOf('Q3 2025'), momentOf('2024'), momentOf('later')]).toEqual([[2026, 4, 14], [2025, 7], [2024], []])
     expect([outOfOrder(['2009', '2022', '4 March 2026', '14 April 2026']), outOfOrder(['14 April 2026', '4 March 2026']), outOfOrder(['2026', 'March 2026']), outOfOrder(['Q2 2025', 'Q1 2025']), outOfOrder(['5 March 2026', '4 March 2026'])]).toEqual([-1, 1, -1, 1, 1])
   })
   it('gives a source its own sentences, and those that cite none', () => { expect(saidBy('It rose by 4%. [s1] It borrowed £10 million. [s2] That is much.', 's2')).toBe('It borrowed £10 million[s2].\nThat is much.') })
+})
+
+// ── VF3 ──
+describe('what a number counts, and which way it went', () => {
+  const one = (t: string) => numbersIn(t).numbers[0], fit = (a: string, b: string) => fitOf(one(a), toldOf(b).numbers)
+  it('days are not weeks and no shops; people may be employees; a point is a percentage point', () => {
+    expect([fit('89 days', 'after 89 calendar days'), fit('89 weeks', '89 days'), fit('89 shops', '89 days'), fit('640 people', '640 employees'), fit('23%', '23 percentage points'), fit('23 percentage points', '23%'), fit('23 percentage points', '23 points'), fit('23 points', '23 percentage points'), fit('17%', '17 shops'), fit('23', '23 percentage points')])
+      .toEqual(['same', null, null, 'bare', null, null, 'same', 'same', null, null])
+  })
+  it('the dollars of one land are not those of another', () => {
+    expect([one('A$5 million').unit, one('5 million Canadian dollars').unit, one('US$5').unit, one('HK$5').unit, fit('$5 million', 'A$5 million'), fit('A$5 million', '5 million Australian dollars'), fit('$5 million', 'five million US dollars')]).toEqual(['A$', 'C$', '$', 'HK$', null, 'same', 'same'])
+  })
+  it('a figure that a text gives in words may be shown in digits', () => {
+    expect([fit('£10 million', 'It lost ten million pounds.'), fit('£9 million', 'It lost ten million pounds.'), fit('17%', 'a rise of seventeen per cent'), fit('64', 'sixty-four shops'), fit('$10 million', 'It lost ten million pounds.')]).toEqual(['same', null, 'same', 'same', null])
+    // The "million" behind digits is no number of its own.
+    expect(toldOf('£4.2 million').numbers.map(n => n.value)).toEqual([4_200_000])
+  })
+  it('a range counts one thing', () => {
+    expect(numbersIn('10 to 15%').numbers.map(n => [n.value, n.unit])).toEqual([[10, '%'], [15, '%']]); expect(numbersIn('£4 to £5 million').numbers.map(n => n.value)).toEqual([4e6, 5e6]); expect(numbersIn('between 10 and 15%').numbers.map(n => n.unit)).toEqual(['%', '%'])
+    expect(numbersIn('10 to 15 days').numbers.map(n => n.things[0])).toEqual(['day', 'day']); expect(numbersIn('in 2024 and 15%').numbers.map(n => n.unit)).toEqual(['', '%']); expect(numbersIn('from 2024 to 15%').numbers.map(n => n.unit)).toEqual(['', '%']); expect(numbersIn('10 shops and 15%').numbers.map(n => n.unit)).toEqual(['things', '%'])
+  })
+  it.each<[string, number]>([['Profit up 17%', 1], ['a fall of 17%', -1], ['+17%', 1], ['-17%', -1], ['up to 17%', 0], ['cash used up: 17%', 0], ['a down payment of 17%', 0], ['sales rose, profit was 17%', 0], ['it fell and 17% was lost', 0], ['10-17%', 0], ['it rose or fell 17%', 0], ['17% higher', 1], ['written down by 17%', 0]])('%s goes %d', (text, want) => { const m = /17/.exec(text) as RegExpExecArray; expect(directionAt(text, m.index, m.index + 3)).toBe(want) })
+  it('a rise shown for a fall is found, and only where the texts all tell the fall', () => {
+    const t = (a: string, b: string) => turnedRound(one(a), toldOf(b).numbers)
+    expect([t('up 17%', 'Profit fell by 17%.'), t('up 17%', 'Profit fell by 17%. Sales rose by 17%.'), t('up 17%', 'It was 17%.'), t('17%', 'Profit fell by 17%.'), t('down 17%', 'It rose by 17%.')]).toEqual([true, false, false, false, true])
+  })
+  it('a small number is held to the number the texts give for the same thing', () => {
+    const m = (a: string, b: string) => miscounted(one(a), toldOf(b).numbers)?.shown ?? null
+    expect([m('9 banks', 'Two banks said no.'), m('2 banks', 'Two banks said no.'), m('3 levers', 'Two banks said no.'), m('3 days', 'after 60 days')]).toEqual(['two', null, null, null])
+  })
+  it('a spoken number is held to what it counts; one told the wrong way round is found', () => {
+    const say = (line: string, told: string) => spokenNumbers(line).map(s => spokenAgainst(s, toldOf(told)))[0]
+    expect([say('seventeen per cent', '17 shops'), say('seventeen per cent', 'a rise of 17%'), say('profit rose by seventeen per cent', 'Profit fell by 17%.'), say('nearly ten million', '£9.6 million'), say('eighty-nine weeks', '89 days'), say('nine banks said no', 'Two banks said no.')]).toEqual(['far', null, 'turned', null, 'far', 'far'])
+  })
+})
+describe('times written short', () => {
+  it('fit the years and the quarters a text gives', () => {
+    const f = (a: string, b: string) => numbersIn(a).periods.map(p => periodFits(p, toldOf(b)))
+    expect([f('FY2025', 'in 2025'), f('FY24', 'in 2025'), f('Q3 2025', 'the third quarter of 2025'), f('Q2 2025', 'the third quarter of 2025'), f('2024/25', 'from 2024 to 2025'), f('2024/25', 'in 2024'), f('H1 2026', 'the first half of 2026'), f('Q3', 'the third quarter'), f('Q3 FY25', 'Q3 2025')]).toEqual([[true], [false], [true], [false], [true], [false], [true], [true], [true]])
+    expect([numbersIn('2025-07-01').periods, numbersIn('2024/25').numbers, numbersIn('2024/27').periods]).toEqual([[], [], []]); expect([momentOf('FY2025'), fitOf(numbersIn('2025').numbers[0], numbersIn('2025').numbers)]).toEqual([[2025], 'same'])
+  })
+  it('spoken days and years are read as dates', () => {
+    expect(datesInDigits('On the ninth of May, and in March twenty twenty-six, and April the twenty-first.')).toBe('On 9 May, and in March 2026, and 21 April.'); expect(datesInDigits('In March of twenty twenty-six it may be the first.')).toBe('In March 2026 it may be the first.'); expect(datesInDigits('May two thousand and nine')).toBe('May 2009')
+  })
+})
+describe('comparisons in words', () => {
+  it.each<[string, string, string | null]>([
+    ['In two years the bill had tripled.', 'It was £3 million, after £2 million.', 'tripled'], ['the bill had doubled', 'It rose from £3.0 million to £5.8 million.', null], ['the bill had doubled', 'It was £3.0 million. A year later it was £6.1 million.', null], ['Profits halved', 'It was £3 million.', 'halved'], ['Profits tripled', 'It owed £8.1 million; its profit was £2.7 million.', 'tripled'], ['Profits halved', 'It halved.', null], ['lost a third of its customers', '33% of its customers left.', null], ['lost a third of its customers', 'It lost customers.', 'a third'],
+    ['the third act', '', null], ['its largest loss in its history', 'It lost £3 million.', 'its largest loss in its history'], ['the biggest loss ever', 'It was the largest loss ever.', null], ['a record loss', 'It lost £3 million.', 'record loss'], ['Sales had grown by a quarter', '£61.0 million for 2025, after £48.5 million in 2024.', null], ['a quarter of a century', '', null],
+  ])('%s', (text, told, want) => { expect(comparedAnew(text, toldOf(told))).toBe(want) })
 })

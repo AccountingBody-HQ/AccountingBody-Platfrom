@@ -858,9 +858,21 @@ describe('CS6: lessons can always be taken away', () => {
     expect((await state_()).json).toMatchObject({ written: 0, stands: true, held: 0 })
     expect((await post({ action: 'clear', written: 0 })).json).toEqual({ removed: 0 }); expect(table('course_chapters')).toEqual([])
   })
+  it('CS8: while a text in the middle is missing nothing is started, asked for or checked, so that nothing is paid; the one in hand can be cancelled', async () => {
+    await approve(); await write('l1'); await write('l2'); const going = await start('l3'), asked = state.aiCalls.length
+    const first = table('course_lessons').find(l => l.lesson_key === 'l1')?.id
+    table('course_lesson_articles').splice(0, 9, ...table('course_lesson_articles').filter(k => k.lesson_id !== first))
+    for (const body of [{ action: 'start', key: 'l1' }, { action: 'step', job: going }, { action: 'prompt', job: going }, { action: 'answer', job: going, text: '{}' }]) expect([(await post(body)).status, (await post(body)).json]).toEqual([409, { error: W.notShown }])
+    expect([state.aiCalls.length, (jobs().find(j => j.id === going) as Row).state]).toEqual([asked, 'running'])
+    expect((await post({ action: 'cancel', job: going })).status).toBe(200); expect((await post({ action: 'clear', written: 1 })).json).toEqual({ removed: 1 })
+  })
+  it('CS8: a change the database never answered is not said to be undone', async () => {
+    await approve(); await write('l1'); db.rpcErrors.course_lessons_clear = ''
+    expect(await post({ action: 'clear', written: 1 })).toMatchObject({ status: 504, json: { error: PW.unsure } })
+  })
   it('a course without lessons says that nothing stands; one whose lessons cannot be counted says nothing of them', async () => {
     await approve(); const s = await state_(); expect([s.status, 'stands' in s.json, 'held' in s.json]).toEqual([200, false, false])
-    expect([W.clearHelp(0).startsWith('This clears the places of the lessons'), W.clearConfirm(0)]).toEqual([true, 'Yes, clear them'])
+    expect([W.clearHelp(0).startsWith('The lessons of this course have no text any more.'), W.clearConfirm(0), W.lessonsCleared(0), W.lessonsCleared(2)]).toEqual([true, 'Yes, clear them', 'The empty entries were removed. The plan and the design can be changed again.', '2 written lessons were taken away. The plan and the design can be changed again.'])
   })
 })
 

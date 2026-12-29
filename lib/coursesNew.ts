@@ -227,7 +227,8 @@ async function readPublishedCourses(site?: string): Promise<CourseSummary[]> {
         (sum, ch) => sum + (lessonCountByChapterId.get(ch.id) ?? 0), 0
       ),
     }
-  })
+  // CS8: a course that has nothing for a visitor yet is not offered.
+  }).filter(c => c.lessonCount > 0)
 }
 
 // The published course list, cached for an hour per site (key parts plus the
@@ -244,7 +245,7 @@ export const getPublishedCoursesCached = guardCachedRead(PUBLISHED_COURSES_KEY, 
 
 // For request-time pages: a failed read throws, so the page shows its error
 // page with a 500 instead of an empty or wrong list. Served from the cached
-// list above: visitors may see a change up to an hour late.
+// list above: a change made in the admin is shown within a minute (refreshCourseCaches), one made elsewhere within an hour.
 export async function getPublishedCoursesOrThrow(site?: string): Promise<CourseSummary[]> {
   return getPublishedCoursesCached(site)
 }
@@ -314,12 +315,12 @@ export async function getCourseBySlug(slug: string, adminMode = false): Promise<
     let articlesById = new Map<string, RawArticleRow>()
 
     if (linkedArticleIds.length > 0) {
-      // CS4: a draft or an archived note stands in no published course.
+      // CS4: a draft or an archived note stands in no published course. CS8: nor does one without a text.
       const named = supabase
         .from('articles')
         .select('id, title, slug, excerpt, read_time, content_id, wp_id')
         .in('id', linkedArticleIds)
-      const { data: articlesData, error: articlesError } = await (adminMode ? named : named.in('status', SHOWN_IN_COURSE))
+      const { data: articlesData, error: articlesError } = await (adminMode ? named : named.in('status', SHOWN_IN_COURSE).neq('content', ''))
       if (articlesError) throw readProblem('getCourseBySlug: articles query failed', articlesError)
 
       articlesById = new Map(
@@ -468,7 +469,7 @@ export async function getLessonData(courseSlug: string, lessonSlug: string): Pro
 // getArticleBySlug in lib/db.ts: unstable_cache for an hour across requests,
 // react's cache() on the outside so metadata and the page share one read per
 // render). Public-only on purpose: admin tools call the uncached functions
-// and always see fresh data; visitors may see an edit up to an hour late.
+// and always see fresh data; visitors see an edit made there within a minute.
 // Each entry carries a per-course tag. A failure is thrown and never stored;
 // a genuine not-found (null) is. The second key part is the data version: it changes when stored
 // addresses change (W3-5b, migration 0046), so no entry read before the change is served after it;

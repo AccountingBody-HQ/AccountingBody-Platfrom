@@ -47,7 +47,7 @@ function fakeClient(byTable: Record<string, Result>, secondArticlesRead: Result)
         call.select = columns
         return builder
       }
-      for (const method of ['eq', 'in', 'order', 'contains']) {
+      for (const method of ['eq', 'in', 'neq', 'order', 'contains']) {
         builder[method] = (column: string, value: unknown) => {
           call.filters.push([method, column, value])
           return builder

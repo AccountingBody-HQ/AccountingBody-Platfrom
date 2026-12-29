@@ -113,6 +113,8 @@ export const LESSONS_WORDING = {
   noDatedSourceNote: 'This is a tax course, and each of its lessons states the date its rates and rules were read on: the newest “read on” date of the course’s sources. The course has no source with a note whose “read on” date is today or earlier to take that date from, so no lesson can be written yet. Add a source with a note (stage 2).',
   // ML1: said BEFORE the press that closes it.
   staleMaking: (cost: string) => `A lesson was part made, but it can no longer be continued: the lesson before it, the course’s sources or the approved design changed after it was started. It is closed when you next write a lesson; no written lesson is changed. What it has cost so far (${cost}) stays in the course’s costs.`,
+  /** CS8: the same while the text of a lesson is missing: that lesson cannot be continued. */
+  gapWaits: 'A lesson is part made and cannot be finished. Cancel it first; then the lessons can be taken away.',
   discardWaits: 'While a lesson is part made, a written lesson cannot be taken away or written again. Continue that lesson or cancel it first.',
   readLessonNamed: (title: string) => `Read the lesson “${title}”`,
   listTitle: (written: number, total: number) => `${written} of ${total} lessons are written`,
@@ -153,11 +155,11 @@ export const LESSONS_WORDING = {
   removeConfirm: 'Yes, take it away',
   lessonRemoved: 'The lesson was taken away.',
   /** A text that should stand is gone: the list stops before it. */
-  notShown: 'The text of a lesson is missing, so the lessons after it cannot be shown. “Take all the lessons away” takes them away too, and the lessons can be written again.',
+  notShown: 'The text of a lesson is missing, so the lessons after it cannot be shown, and no lesson can be written until this is put right. “Take all the lessons away” takes them away too, and the lessons can be written again.',
   clearAll: 'Take all the lessons away',
-  clearHelp: (written: number) => `${written === 0 ? 'This clears the places of the lessons, which stand without a text.' : `This deletes all ${written} written ${written === 1 ? 'lesson' : 'lessons'} of this course for good.`} The plan, the design, the sources and the record of what the lessons cost are kept; afterwards the plan and the design can be changed again.`,
+  clearHelp: (written: number) => `${written === 0 ? 'The lessons of this course have no text any more. This removes their empty entries.' : `This deletes all ${written} written ${written === 1 ? 'lesson' : 'lessons'} of this course for good.`} The plan, the design, the sources and the record of what the lessons cost are kept; afterwards the plan and the design can be changed again.`,
   clearConfirm: (written: number) => (written === 0 ? 'Yes, clear them' : `Yes, take all ${written} away`),
-  lessonsCleared: (n: number) => `${n} written ${n === 1 ? 'lesson was' : 'lessons were'} taken away. The plan and the design can be changed again.`,
+  lessonsCleared: (n: number) => `${n === 0 ? 'The empty entries were removed.' : `${n} written ${n === 1 ? 'lesson was' : 'lessons were'} taken away.`} The plan and the design can be changed again.`,
   keepThem: 'Keep them',
   againHelp: (title: string) => `Writing “${title}” again replaces its text when the new answer passes its checks; until then the written lesson stays as it is.`,
   againConfirm: 'Yes, write it again',

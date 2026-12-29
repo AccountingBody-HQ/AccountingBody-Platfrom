@@ -194,16 +194,17 @@ describe('compiled prompts are unchanged by this batch', () => {
   // of the course prompts, the assessment prompts or the news prompt changes (29 texts compared the same way).
   // VF2: the rules of the two film blueprints say more: the fingerprint moves and every id with it; no other character of the 30
   // fixture prompts of the other kinds changes (compared the same way).
+  // VF3: the same two blueprints again: nothing else changes (every brief of the fixtures compared the same way).
   const EXPECTED: Record<string, string> = {
-    'article': '30c623ab5d748de9/f8862fcfd52b2c94',
-    'exam-technique-guide': 'd7b503666ceb9799/74e41d8bd9c3590b',
-    'lesson-script': 'e7e4cfe640f86b0c/503775e66e86129f',
-    'practice-question-set': '20a8cda1efe7bb57/5d00a889cc5b3588',
-    'question-explainer': 'b706449cbedca9e1/3a4bbe60da8bc946',
-    'study-note': 'c71457049ea4f7c4/6108db4b168f6fa4',
-    'subject-overview': '28a5e681b4863fea/524984146ed96142',
-    'topic-guide': '60753279333882de/0aead52d8182a0b5',
-    'topic-guide (tax-guide)': 'c7df83a44bb0a333/3dce17cb95a244d3',
+    'article': 'fbd4ae8b3fbaa5b3/9c48576e391a889e',
+    'exam-technique-guide': '4f9e9d9da71356fb/be91d8d26fc39b35',
+    'lesson-script': '3a11cdabefee6659/947b4128579a29b9',
+    'practice-question-set': '034e800c09ac82b3/99275fe48143ebd1',
+    'question-explainer': '6960f745c0af7584/913aba78f3bd9c2d',
+    'study-note': 'b52cd0e810b79964/68772e11469a15b7',
+    'subject-overview': 'bb54d4fd3e3b966c/04b1fc422796eb71',
+    'topic-guide': 'aec373d70af050e5/479bd8da76fcc11e',
+    'topic-guide (tax-guide)': 'a98b8a7d0778b256/26bd3883625ade2a',
   }
   it('compiles every fixture brief to the same text and id', () => {
     const got: Record<string, string> = {}

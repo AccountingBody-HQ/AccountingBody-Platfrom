@@ -31,7 +31,7 @@ describe('the checking model is not the writer\'s (the owner\'s decision D1150)'
   it('the rules of the two checks are no part of the writer\'s packs: adding them changed no writer\'s prompt', () => {
     const index = readFileSync(join(process.cwd(), 'lib/content-engine/packs/index.ts'), 'utf8')
     expect(index).not.toMatch(/claims|academic/)
-    expect(PACKS_FINGERPRINT).toBe('811517e5e71b67c9')
+    expect(PACKS_FINGERPRINT).toBe('bc7cb57c40263c7d')
   })
 
   it('neither rule text names a professional body', () => {

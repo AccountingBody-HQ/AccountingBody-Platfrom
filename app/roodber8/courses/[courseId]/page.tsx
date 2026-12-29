@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AddNotes, { type Place } from '@/components/courses/AddNotes'
 import { ANSWER_WAIT_MS, COURSE_MAYBE_DELETED, keepTyped, NO_ANSWER, NoAnswer, refusalOf, Refused, titlesOf, typedTitles, whatFailed } from '@/components/courses/editor-view'
+import { COURSE_GONE } from '@/lib/course-kinds'
 import StudioTools from '@/components/content-studio/StudioTools'
 import { useAsk } from '@/components/content-studio/useAsk'
 import {
@@ -497,6 +498,8 @@ export default function CourseEditorPage() {
       const read = (data.chapters ?? []) as ChapterRow[], before = titlesNow.current
       setChapters(shown => quiet ? keepTyped(shown, read, before, back) : read)
       keepTitles(titlesOf(read))
+      // CS8: the chapter of a press whose answer was lost is on the page now: the next press adds another one.
+      if (read.some(ch => ch.id === chapterPress.current)) chapterPress.current = crypto.randomUUID()
       if (!quiet) { setTitleDraft(data.course.title); setDescDraft(data.course.description ?? '') }
       return true
     } catch (e: any) {
@@ -771,7 +774,7 @@ export default function CourseEditorPage() {
         </Link>
         <div className="rounded-2xl p-6" style={C.danger}>
           <p className="text-inherit font-bold mb-1">This course cannot be shown</p>
-          <p className="text-inherit text-sm">{loadError || 'It is not in the list of courses any more. It may be in the Recycle bin.'}</p>
+          <p className="text-inherit text-sm">{loadError || COURSE_GONE}</p>
         </div>
       </div>
     )

@@ -20,8 +20,8 @@ import { siteTexts } from '@/lib/et-wording'
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
-  // Cached public read (lib/coursesNew.ts): visitors may see an edit up to an
-  // hour late; admin tools read the uncached getCourseBySlug.
+  // Cached public read (lib/coursesNew.ts): visitors see an edit made in the
+  // admin within a minute; admin tools read the uncached getCourseBySlug.
   const course = siteTexts(await getPublicCourseBySlug(slug), (await getRequestBrand()).isEthioTax)
   if (!course) return { title: 'Course Not Found' }
   const { isEthioTax } = await getRequestBrand()

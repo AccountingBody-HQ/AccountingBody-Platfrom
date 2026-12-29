@@ -17,6 +17,7 @@ vi.mock('@/lib/supabase-server', () => {
     const q = {
       select: () => q, order: (f: string) => { rows.sort((a, b) => Number(a[f]) - Number(b[f])); return q }, limit: () => q,
       eq: (f: string, v: unknown) => { rows = rows.filter(r => r[f] === v); return q },
+      neq: (f: string, v: unknown) => { rows = rows.filter(r => r[f] === undefined || (r[f] !== null && r[f] !== v)); return q },
       in: (f: string, v: unknown[]) => { rows = rows.filter(r => v.includes(r[f])); return q },
       single: async () => (rows[0] ? { data: rows[0], error: null, status: 200 } : { data: null, error: { code: 'PGRST116' }, status: 406 }),
       then: (done: (r: unknown) => unknown) => Promise.resolve(D.fail === table ? { data: null, error: { code: '57014' }, status: 500 } : { data: rows, error: null, status: 200 }).then(done),

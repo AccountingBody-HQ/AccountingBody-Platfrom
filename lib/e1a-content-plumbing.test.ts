@@ -408,8 +408,8 @@ describe('course writes refresh the course pages', () => {
     const refreshed = writes.match(/\n {4}refreshCourseCaches\(\)\n {4}return NextResponse\.json\(\{ success: true/g) ?? []
     expect(successes).toHaveLength(14)
     expect(refreshed).toHaveLength(14)
-    // Before them, only the answer to a failed write refreshes too (CS6): an order may have failed half-way.
-    expect(text.slice(0, text.indexOf('export async function PATCH(')).match(/refreshCourseCaches\(\)\n/g)).toHaveLength(1)
+    // Before them, only the answers to a failed write (CS6: an order may have failed half-way) and to a delete without an answer (CS8) refresh too.
+    expect(text.slice(0, text.indexOf('export async function PATCH(')).match(/refreshCourseCaches\(\)\n/g)).toHaveLength(2)
   })
 })
 

@@ -13,6 +13,8 @@ const many = (numbers: string, one: string): string => (numbers.includes(',') ? 
 
 export const PLANNER_WORDING = {
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
+  /** CS8: the database gave no answer to a change. */
+  unsure: 'No answer came, so it is not known whether this was done. Reload the page and look before you try again.',
   notFound: 'That planned course was not found.',
   titleNeeded: 'Give the course a title of 3 to 120 characters.',
   audienceNeeded: 'Say who the course is for, in 10 to 600 characters.',
@@ -50,10 +52,10 @@ export const PLANNER_WORDING = {
   planUnusable: 'A course cannot be designed from these choices. Change the subject or the level. Nothing was saved.',
   planBroken: 'This course’s plan can no longer be used: its subject or level is no longer offered, the plan is incomplete, or one of its sources cannot be read. Choose the subject and the level again and save the plan. If that does not help, take away the source you added last (stage 2), or delete the course.',
   // CS4: the same plan while lessons or assessments stand: neither saving nor deleting is open until they are taken away.
-  planBrokenHeld: 'This course’s plan can no longer be used: its subject or level is no longer offered, or the plan is incomplete. Its lessons were written from it, so do this in order. 1: take the assessments away (stage 5). 2: take the lessons away (stage 4). 3: choose the subject and the level again and save the plan, or delete the course.',
+  planBrokenHeld: 'This course’s plan can no longer be used: its subject or level is no longer offered, the plan is incomplete, or one of its sources cannot be read. Its lessons were written from it, so do this in order. 1: take the assessments away (stage 5). 2: take the lessons away (stage 4). 3: choose the subject and the level again and save the plan. If that does not help, take away the source you added last (stage 2), or delete the course.',
   /** The lessons are gone, and assessments still stand: the sentence after planBroken. */
   planBrokenSets: 'Assessments made from this plan still stand. Before you delete the course, take them away (stage 5).',
-  planBrokenLive: 'This course’s plan can no longer be used: its subject or level is no longer offered, or the plan is incomplete. Visitors can still read the course as it was signed off. To change it, take it back first.',
+  planBrokenLive: 'This course’s plan can no longer be used: its subject or level is no longer offered, the plan is incomplete, or one of its sources cannot be read. Visitors can still read the course as it was signed off. To change it, take it back first.',
   // The making of a design (kept on the server step by step).
   makingOver: 'This design is no longer being made: it was finished, cancelled or replaced. Reload the page to see what is saved before you start again.',
   planChanged: 'Something this design was built on has changed since it was started, so it cannot be finished. It was stopped and nothing was saved. Start the design again.',

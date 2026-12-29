@@ -26,7 +26,7 @@ function fakeClient(byTable: Record<string, Result>) {
     from: (table: string) => {
       const answer = () => Promise.resolve(byTable[table] ?? { data: [], error: null, status: 200 })
       const builder: Record<string, unknown> = {}
-      for (const m of ['select', 'eq', 'in', 'order', 'contains']) builder[m] = () => builder
+      for (const m of ['select', 'eq', 'in', 'neq', 'order', 'contains']) builder[m] = () => builder
       builder.single = answer
       builder.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => answer().then(res, rej)
       return builder
