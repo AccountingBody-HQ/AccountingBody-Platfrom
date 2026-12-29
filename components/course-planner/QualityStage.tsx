@@ -306,7 +306,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
                 <button type="button" className={BUTTON} style={C.active} disabled={off || making.waits} onClick={e => { if ((outside?.answer ?? '').trim() === '') void run(null); else askAct(() => void run(null), e.currentTarget, { text: W.pasteAsk, go: W.pasteGo, stay: W.pasteStay, after: 'cq-status' }, PLACE) }}><Sparkles size={14} />{W.continueCheck}</button>
                 {!view.spent && !making.waits && handCost !== '' && <span className="text-xs" style={C.muted}>{W.upTo(handCost)}</span>}
                 <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={() => void onShowPrompt(null)}>{W.showPrompt}</button>
-                <button type="button" className={BUTTON} style={C.idle} disabled={off} onClick={e => askAct(() => void change(qualityBodies.cancel(courseId, making.job), W.cancelled, true), e.currentTarget, { text: W.cancelAsk + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`), go: W.cancelCheck, stay: W.keepIt, danger: true, after: 'cq-status' }, PLACE)}>{W.cancelCheck}</button>
+                <button type="button" className={BUTTON} style={C.idle} disabled={keepLocked || busy !== null || typed} onClick={e => askAct(() => void change(qualityBodies.cancel(courseId, making.job), W.cancelled, true), e.currentTarget, { text: W.cancelAsk + ((outside?.answer ?? '').trim() === '' ? '' : ` ${PW.pasteGoes}`), go: W.cancelCheck, stay: W.keepIt, danger: true, after: 'cq-status' }, PLACE)}>{W.cancelCheck}</button>
               </div>
             </>
           )}

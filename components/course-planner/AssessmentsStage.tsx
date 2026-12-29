@@ -13,7 +13,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { ASSESSMENTS_WORDING as W } from '@/lib/course-assessments/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { numberOf, request } from './planner-view'
-import { promptTextOf } from './lessons-view'
+import { heldOf, promptTextOf } from './lessons-view'
 import { assessmentAnswerOf, assessmentBodies, assessmentErrorOf, assessmentsOf, itemTextOf, nextItem, offWhy, optionLetter, rowWords, type AssessmentsView, type ItemRow, type ItemText } from './assessments-view'
 
 type Busy = null | 'loading' | 'making' | 'working'
@@ -29,6 +29,8 @@ export default function AssessmentsStage({ live, apiBase, courseId, approved, lo
   askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode
 }) {
   const [view, setView] = useState<AssessmentsView | null>(null)
+  /** CS6: how many drafts stand while the stage itself cannot be read (its design is unreadable). */
+  const [standing, setStanding] = useState<number | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
   const [message, setMessage] = useState<Message>(null)
   const [progress, setProgress] = useState<string | null>(null)
@@ -59,6 +61,7 @@ export default function AssessmentsStage({ live, apiBase, courseId, approved, lo
     const found = got && got.ok ? assessmentsOf(got.body) : null
     // A read that failed leaves the stage, and a pasted answer in it, as they stand.
     if (found) setView(found)
+    setStanding(found || !got ? null : heldOf(got.body))
     // Said in a line of its own: the message of the press before it (what was saved, what it cost) stays true and stays.
     setUnread(found ? null : got ? assessmentErrorOf(got.body) : PW.notReadAgain)
     return found
@@ -223,6 +226,9 @@ export default function AssessmentsStage({ live, apiBase, courseId, approved, lo
   const shown = problems.length > 0 ? problems : busy === null && making ? making.problems : []
   const makingTitle = making && view ? view.items.find(i => i.key === making.key)?.title ?? '' : ''
 
+  /** CS6: every draft that stands goes, also when the stage itself cannot be read. */
+  const clearAll = (n: number) => <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(assessmentBodies.clear(courseId, n), body => W.cleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : n)), e.currentTarget, { text: W.clearAsk(n), go: W.clearAll, stay: W.keepThem, danger: true, after: 'ca-status' }, PLACE)}>{W.clearAll}</button>
+
   const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null && busy !== 'loading'} onClick={() => { if (busy !== null) return; setBusy('loading'); void load().then(found => { setBusy(null); if (found) document.getElementById('ca-status')?.focus() }) }}>{PW.loadAgain}</button>
 
   return (
@@ -382,15 +388,17 @@ export default function AssessmentsStage({ live, apiBase, courseId, approved, lo
 
           {view.drafts > 0 && !making && !live && (
             <div className="mt-6">
-              <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} onClick={e => askAct(() => void change(assessmentBodies.clear(courseId, view.drafts), body => W.cleared(typeof (body as { removed?: unknown }).removed === 'number' ? (body as { removed: number }).removed : view.drafts)), e.currentTarget, { text: W.clearAsk(view.drafts), go: W.clearAll, stay: W.keepThem, danger: true, after: 'ca-status' }, PLACE)}>{W.clearAll}</button>
+              {clearAll(view.drafts)}
             </div>
           )}
         </>
       )}
-      {approved && !view && busy === null && (
+      {approved && !view && busy !== 'loading' && (
         <>
+          <div aria-live="polite" id="ca-status" tabIndex={-1}>{message && <p className="rounded-xl p-3 mb-3 text-xs" style={message.tone === 'success' ? C.success : C.danger}>{message.text}</p>}</div>
           {unread && <p className={`${NOTE} mb-3`} style={C.danger} role="status">{unread === PW.notReadAgain || unread === PW.somethingWrong ? PW.notReadFirst : unread}</p>}
-          {again}
+          <div className="flex items-center gap-2 flex-wrap mb-3">{again}{standing !== null && !live && clearAll(standing)}</div>
+          {questionAt(PLACE)}
         </>
       )}
     </div>

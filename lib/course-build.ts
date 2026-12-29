@@ -115,13 +115,19 @@ export async function shownNotes(supabase: SupabaseClient, courseId: string): Pr
   if (!read.ok) return null
   const lessons = (read.data ?? []) as { id: string; chapter_id: string }[]
   if (lessons.length === 0) return []
-  const linked = checkRead(await supabase.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessons.map((l) => l.id)), 'course notes')
-  if (!linked.ok) return null
-  const links = (linked.data ?? []) as { lesson_id: string; article_id: string }[]
-  if (links.length === 0) return []
-  const notes = checkRead(await supabase.from('articles').select('id').eq('status', 'published').in('id', Array.from(new Set(links.map((k) => k.article_id)))), 'published notes of a course')
-  if (!notes.ok) return null
-  const shown = new Set(((notes.data ?? []) as { id: string }[]).map((n) => n.id))
+  // A hundred ids for each question: a long course would make an address that the database refuses.
+  const parts = (ids: string[]) => Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100))
+  const links: { lesson_id: string; article_id: string }[] = [], shown = new Set<string>()
+  for (const some of parts(lessons.map((l) => l.id))) {
+    const linked = checkRead(await supabase.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', some), 'course notes')
+    if (!linked.ok) return null
+    links.push(...((linked.data ?? []) as typeof links))
+  }
+  for (const some of parts(Array.from(new Set(links.map((k) => k.article_id))))) {
+    const notes = checkRead(await supabase.from('articles').select('id').eq('status', 'published').in('id', some), 'published notes of a course')
+    if (!notes.ok) return null
+    for (const n of (notes.data ?? []) as { id: string }[]) shown.add(n.id)
+  }
   return links.filter((k) => shown.has(k.article_id)).map((k) => ({ ...k, chapter_id: lessons.find((l) => l.id === k.lesson_id)?.chapter_id ?? '' }))
 }
 
@@ -134,6 +140,11 @@ export async function leavesNoNote(supabase: SupabaseClient, courseId: string, g
   return links.length > 0 && links.every(goes)
 }
 
+/** The key of one press (CS6): the row a press adds gets this id, so that the same press sent twice can never add it twice. Null when there is none. */
+export const pressOf = (raw: unknown): string | null => (typeof raw === 'string' && UUID_RE.test(raw) ? raw.toLowerCase() : null)
+/** Whether a write was refused because its row is there already. */
+const isThere = (error: { code?: unknown } | null): boolean => error?.code === '23505'
+
 export type AddPlace = { into: 'lesson'; lessonId: string } | { into: 'new-lesson'; chapterId: string; title: string } | { into: 'chapters' }
 export type AddAnswer = { ok: true; added: number } | { ok: false; error: string; status: number }
 
@@ -142,7 +153,7 @@ const NOT_READ = 'Could not check this course. Nothing was changed.'
 const NOT_ADDED = 'The notes could not be added. Nothing was changed.'
 const UNSURE = 'The database did not answer, so the notes may or may not have been added. Look at the course before you add them again.'
 /** A write without the database's own code was not answered: what it asked for may stand there. */
-const notAnswered = (error: { code?: unknown } | null): boolean => typeof error?.code !== 'string' || error.code === ''
+export const notAnswered = (error: { code?: unknown } | null): boolean => typeof error?.code !== 'string' || error.code === ''
 const HALF = 'The notes were only partly added. Open the course again and look at what stands there.'
 
 /**
@@ -150,7 +161,8 @@ const HALF = 'The notes were only partly added. Open the course again and look a
  * by the caller (their titles name the new chapters and lessons). Every read comes before the first write; when a write
  * fails, what this call has made is taken away again, and a write that was not answered is said to be unsure.
  */
-export async function addNotes(supabase: SupabaseClient, courseId: string, articles: readonly { id: string; title: string }[], place: AddPlace): Promise<AddAnswer> {
+export async function addNotes(supabase: SupabaseClient, courseId: string, articles: readonly { id: string; title: string }[], place: AddPlace, press: string | null = null): Promise<AddAnswer> {
+  const own = press ? { id: press } : {}
   const last = async (table: 'course_chapters' | 'course_lessons' | 'course_lesson_articles', order: string, column: string, value: string): Promise<number | null> => {
     const read = checkRead(await supabase.from(table).select(order).eq(column, value).order(order, { ascending: false }).limit(1).maybeSingle(), 'course next position')
     return read.ok ? Number((read.data as Record<string, unknown> | null)?.[order] ?? 0) : null
@@ -170,6 +182,7 @@ export async function addNotes(supabase: SupabaseClient, courseId: string, artic
     const after = await last('course_lesson_articles', 'article_order', 'lesson_id', place.lessonId)
     if (after === null) return failed(NOT_READ)
     const { error } = await link(place.lessonId, fresh, after)
+    if (isThere(error)) return failed('Some of these notes were just added to this lesson. Look at the course before you add more.', 409)
     if (error) { console.error('course notes: link failed', errorCode(error)); return failed(notAnswered(error) ? UNSURE : NOT_ADDED) }
     return { ok: true, added: fresh.length }
   }
@@ -180,7 +193,8 @@ export async function addNotes(supabase: SupabaseClient, courseId: string, artic
     if (!chapter.data) return failed('This chapter is no longer in the course. Open the course again.', 404)
     const after = await last('course_lessons', 'lesson_order', 'chapter_id', place.chapterId)
     if (after === null) return failed(NOT_READ)
-    const { data, error } = await supabase.from('course_lessons').insert({ chapter_id: place.chapterId, course_id: courseId, title: place.title, slug: address(), lesson_order: after + 1 }).select('id').single()
+    const { data, error } = await supabase.from('course_lessons').insert({ ...own, chapter_id: place.chapterId, course_id: courseId, title: place.title, slug: address(), lesson_order: after + 1 }).select('id').single()
+    if (press && isThere(error)) return { ok: true, added: articles.length } // the same press again: its lesson stands
     if (error || !data) { console.error('course notes: lesson failed', errorCode(error)); return failed(notAnswered(error) ? UNSURE : NOT_ADDED) }
     const linked = await link(data.id, articles)
     if (!linked.error) return { ok: true, added: articles.length }
@@ -198,7 +212,9 @@ export async function addNotes(supabase: SupabaseClient, courseId: string, artic
     const undone = await supabase.from('course_chapters').delete().in('id', made) // its lessons and links go with it
     return failed(undone.error ? HALF : NOT_ADDED)
   }
-  const chapters = await supabase.from('course_chapters').insert(articles.map((a, i) => ({ course_id: courseId, chapter_title: a.title, chapter_order: after + i + 1 }))).select('id, chapter_order')
+  // With a key every row names its id: in one insert the database takes a row without one as a row whose id is empty.
+  const chapters = await supabase.from('course_chapters').insert(articles.map((a, i) => ({ ...(press ? { id: i === 0 ? press : crypto.randomUUID() } : {}), course_id: courseId, chapter_title: a.title, chapter_order: after + i + 1 }))).select('id, chapter_order')
+  if (press && isThere(chapters.error)) return { ok: true, added: articles.length } // the same press again: its chapters stand
   if (chapters.error || !chapters.data) return undo(chapters.error)
   const inOrder = [...(chapters.data as { id: string; chapter_order: number }[])].sort((a, b) => a.chapter_order - b.chapter_order)
   made.push(...inOrder.map((c) => c.id))

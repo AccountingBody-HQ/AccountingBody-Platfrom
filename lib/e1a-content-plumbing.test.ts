@@ -151,12 +151,12 @@ afterEach(() => {
 describe('refreshArticleCaches', () => {
   it('always refreshes the broad article tag, which covers lists and counts', () => {
     refreshArticleCaches()
-    expect(state.tags).toEqual(['articles'])
+    expect(state.tags).toEqual(['articles', 'courses'])
   })
 
   it('also refreshes every known note once, and the sets when asked', () => {
     refreshArticleCaches({ slugs: ['old', 'new', 'new', null, undefined, ''], practiceSets: true })
-    expect(state.tags).toEqual(['articles', 'article:old', 'article:new', 'question-sets'])
+    expect(state.tags).toEqual(['articles', 'courses', 'article:old', 'article:new', 'question-sets'])
   })
 
   it('never throws; a failure is reported under its fixed label', () => {
@@ -241,7 +241,7 @@ describe('study note PATCH', () => {
     db.tables.articles = [note()]
     expect(await patch({ title: 'Leases (IFRS 16)', slug: 'leases' })).toEqual({ status: 200, body: { success: true } })
     expect(db.tables.articles[0].title).toBe('Leases (IFRS 16)')
-    expect(state.tags).toEqual(['articles', 'article:leases'])
+    expect(state.tags).toEqual(['articles', 'courses', 'article:leases'])
   })
 
   it('refuses a new address for a published note and writes nothing', async () => {
@@ -263,7 +263,7 @@ describe('study note PATCH', () => {
     db.tables.question_sets = [{ id: 's1', slug: 'other-quiz', article_slug: 'other-note', status: 'published' }]
     expect(await patch({ slug: 'leases-2' })).toEqual({ status: 200, body: { success: true } })
     expect(db.tables.articles[0].slug).toBe('leases-2')
-    expect(state.tags).toEqual(['articles', 'article:leases', 'article:leases-2'])
+    expect(state.tags).toEqual(['articles', 'courses', 'article:leases', 'article:leases-2'])
   })
 
   it('refuses a new address for a draft that a practice set links to (any status)', async () => {
@@ -305,7 +305,7 @@ describe('study note PATCH', () => {
   it.each([[{ status: 'draft' }], [{ show_on_sites: ['ab'] }]])('a change of status or sites also refreshes the practice sets (%j)', async (fields) => {
     db.tables.articles = [note()]
     expect(await patch(fields)).toEqual({ status: 200, body: { success: true } })
-    expect(state.tags).toEqual(['articles', 'article:leases', 'question-sets'])
+    expect(state.tags).toEqual(['articles', 'courses', 'article:leases', 'question-sets'])
   })
 
   it('refreshes nothing when the update fails', async () => {
@@ -335,7 +335,7 @@ describe('study note DELETE', () => {
     expect(result.body.success).toBe(true)
     expect(db.tables.articles).toEqual([])
     expect(writes()).toContain('DELETE articles')
-    expect(state.tags).toEqual(['articles', 'article:leases', 'courses'])
+    expect(state.tags).toEqual(['articles', 'courses', 'article:leases'])
   })
 
   it.each([
@@ -365,7 +365,7 @@ describe('article publish', () => {
     )
     expect(res.status).toBe(200)
     expect(db.tables.articles[0].show_on_sites).toEqual(['ab', 'et'])
-    expect(state.tags).toEqual(['articles', 'article:title'])
+    expect(state.tags).toEqual(['articles', 'courses', 'article:title'])
   })
 
   it('keeps the sites the screen sends', async () => {
@@ -408,7 +408,8 @@ describe('course writes refresh the course pages', () => {
     const refreshed = writes.match(/\n {4}refreshCourseCaches\(\)\n {4}return NextResponse\.json\(\{ success: true/g) ?? []
     expect(successes).toHaveLength(14)
     expect(refreshed).toHaveLength(14)
-    expect(text.slice(0, text.indexOf('export async function PATCH('))).not.toContain('refreshCourseCaches()\n')
+    // Before them, only the answer to a failed write refreshes too (CS6): an order may have failed half-way.
+    expect(text.slice(0, text.indexOf('export async function PATCH(')).match(/refreshCourseCaches\(\)\n/g)).toHaveLength(1)
   })
 })
 

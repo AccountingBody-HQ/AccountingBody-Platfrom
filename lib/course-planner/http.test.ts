@@ -252,6 +252,9 @@ describe('a saved plan that can no longer be used still opens, changes and delet
     breakPlan()
     const opened = await send(handleCourses, 'GET', undefined, `?id=${courseId}`)
     expect(opened.status).toBe(200)
+    // CS6: assessments that still stand are told, so that their stage stays on the page.
+    expect(opened.json.assessments).toBe(false)
+    ;(db.tables.question_sets ??= []).push({ id: 'q1', course_id: courseId, status: 'draft' }); expect((await send(handleCourses, 'GET', undefined, `?id=${courseId}`)).json.assessments).toBe(true); db.tables.question_sets.length = 0
     expect(opened.json).toMatchObject({ unusable: true, making: null, estimates: { design: '', research: '' }, choices: { title: BODY.title, audience: BODY.audience, aim: BODY.aim, size: 'short', level: 'a-level-that-was-removed', subject: 'financial-management', difficulty: 'intermediate' } })
     const started = await send(handleDesign, 'POST', { courseId, action: 'start' })
     expect([started.status, started.json]).toEqual([409, { error: W.planBroken }])
@@ -1092,8 +1095,12 @@ describe('a design: made in steps that the server keeps', () => {
     expect((await send(handleDesign, 'POST', { courseId, action: 'join', job })).json).toMatchObject({ state: 'saved', version: 1 })
   })
 
+  it('CS6: aims and lessons are counted in words: one, two, and more', () => {
+    expect([W.lessonServes('2'), W.lessonServes('1, 3'), W.lessonBuildsOn('1, 2, 4'), W.assessmentProves('1, 2'), W.assessmentProves('12')]).toEqual(['Works towards aim 2', 'Works towards aims 1 and 3', 'Builds on lessons 1, 2 and 4', 'shows aims 1 and 2', 'shows aim 12'])
+  })
+
   it('MH3 and MH4: the sentences name every cause that closes a part-made design, and the two refusals of a whole design share one frame', () => {
-    for (const text of [W.planChanged, W.designStale]) expect(text).toContain('the plan, its sources, the writing rules of its subject or level, or the platform itself changed')
+    for (const text of [W.planChanged, W.designStale]) expect(text).toMatch(/omething (this design|it) was built on has changed since/)
     expect(W.designWaiting(2, 3)).toContain('Subjects tool')
     expect(W.joinRefused).toContain('more than twice')
     expect(W.joinRefused).toContain('The problems shown are the ones found last.')

@@ -267,11 +267,13 @@ describe('getArticleBySlug', () => {
 
 // Fake client for the pages sitemap: each from(table) starts its own query,
 // records its calls, and resolves to that table's result.
-function fakeSitemapClient(results: Record<string, { data: unknown; error: unknown }>) {
+/** `later` answers the second and every further read of a table. */
+function fakeSitemapClient(results: Record<string, { data: unknown; error: unknown }>, later: typeof results = {}) {
   const queries: { table: string; calls: { method: string; args: unknown[] }[] }[] = []
   const client = {
     from: (table: string) => {
       const query = { table, calls: [] as { method: string; args: unknown[] }[] }
+      const result = queries.some(q => q.table === table) ? later[table] ?? results[table] : results[table]
       queries.push(query)
       const builder = {
         select: (...args: unknown[]) => { query.calls.push({ method: 'select', args }); return builder },
@@ -279,7 +281,7 @@ function fakeSitemapClient(results: Record<string, { data: unknown; error: unkno
         contains: (...args: unknown[]) => { query.calls.push({ method: 'contains', args }); return builder },
         in:     (...args: unknown[]) => { query.calls.push({ method: 'in', args }); return builder },
         then:   (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
-          Promise.resolve(results[table]).then(resolve, reject),
+          Promise.resolve(result).then(resolve, reject),
       }
       return builder
     },
@@ -336,18 +338,23 @@ describe('getPagesSitemapContent', () => {
       courses: ok([{ id: 'c1', ...COURSE }, { id: 'c2', ...COURSE, slug: 'tax' }]),
       course_chapters: ok([{ id: 'ch1', course_id: 'c1' }, { id: 'ch2', course_id: 'c2' }]),
       course_lessons: ok([
-        { slug: 'intro', course_id: 'c1', chapter_id: 'ch1' },
-        { slug: 'intro', course_id: 'c1', chapter_id: 'ch1' },
-        { slug: null, course_id: 'c1', chapter_id: 'ch1' },
-        { slug: 'lost', course_id: 'c1', chapter_id: 'ch2' },
-        { slug: 'no-chapter', course_id: 'c1', chapter_id: 'gone' },
-        { slug: 'vat', course_id: 'c2', chapter_id: 'ch2' },
+        { id: 'l1', slug: 'intro', course_id: 'c1', chapter_id: 'ch1' },
+        { id: 'l2', slug: 'intro', course_id: 'c1', chapter_id: 'ch1' },
+        { id: 'l3', slug: null, course_id: 'c1', chapter_id: 'ch1' },
+        { id: 'l4', slug: 'lost', course_id: 'c1', chapter_id: 'ch2' },
+        { id: 'l5', slug: 'no-chapter', course_id: 'c1', chapter_id: 'gone' },
+        { id: 'l6', slug: 'vat', course_id: 'c2', chapter_id: 'ch2' },
+        { id: 'l7', slug: 'nothing-in-it', course_id: 'c2', chapter_id: 'ch2' },
+        { id: 'l8', slug: 'draft-note', course_id: 'c2', chapter_id: 'ch2' },
+        { id: 'l9', slug: 'film', course_id: 'c2', chapter_id: 'ch2', video_url: 'https://example.org/v' },
       ]),
-    })
+      // CS6: a lesson that holds nothing for a visitor is not named: none linked, or only a note that is a draft.
+      course_lesson_articles: ok([...['l1', 'l2', 'l3', 'l4', 'l5', 'l6'].map(lesson_id => ({ lesson_id, article_id: 'a1' })), { lesson_id: 'l8', article_id: 'a2' }]),
+    }, { articles: ok([{ id: 'a1' }]) })
 
     expect(await getPagesSitemapContent()).toStrictEqual({
       ok: true, articles: [], questionSets: [], explainers: [],
-      courses: [{ ...COURSE, lessonSlugs: ['intro'] }, { ...COURSE, slug: 'tax', lessonSlugs: ['vat'] }],
+      courses: [{ ...COURSE, lessonSlugs: ['intro'] }, { ...COURSE, slug: 'tax', lessonSlugs: ['vat', 'film'] }],
     })
     // The status filter is what keeps a draft course (and so its lessons) out of the sitemap.
     expect(queries.slice(3)).toStrictEqual([
@@ -360,7 +367,9 @@ describe('getPagesSitemapContent', () => {
         ],
       },
       { table: 'course_chapters', calls: [{ method: 'select', args: ['id, course_id'] }, { method: 'in', args: ['course_id', ['c1', 'c2']] }] },
-      { table: 'course_lessons', calls: [{ method: 'select', args: ['slug, course_id, chapter_id'] }, { method: 'in', args: ['course_id', ['c1', 'c2']] }] },
+      { table: 'course_lessons', calls: [{ method: 'select', args: ['id, slug, course_id, chapter_id, video_url, audio_url, external_quiz_url'] }, { method: 'in', args: ['course_id', ['c1', 'c2']] }] },
+      { table: 'course_lesson_articles', calls: [{ method: 'select', args: ['lesson_id, article_id'] }, { method: 'in', args: ['lesson_id', ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8']] }] },
+      { table: 'articles', calls: [{ method: 'select', args: ['id'] }, { method: 'in', args: ['id', ['a1', 'a2']] }, { method: 'in', args: ['status', ['published', 'lesson']] }] },
     ])
     expect(reportServerError).not.toHaveBeenCalled()
   })

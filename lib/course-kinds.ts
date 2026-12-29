@@ -52,19 +52,19 @@ export const COURSE_STANDS_STILL = 'CS004'
 
 export const COURSE_SYSTEM_MESSAGES = {
   plannedCourse: 'This course is planned in the Course Planner and cannot be changed here. Nothing was changed.',
-  courseHasDesign: 'This course has a design in the Course Planner, so it cannot be deleted here. Nothing was deleted.',
+  courseHasDesign: 'This course has a design in the Course Planner, so it cannot be deleted here. Open the Course Planner to delete it. Nothing was deleted.',
   articleInUse:
-    'A source, a video or a sound record belongs to this article, so it cannot be deleted here. Nothing was deleted.',
+    'This article is linked to a source, a video or a sound file, so it cannot be deleted here. Nothing was deleted.',
   // The gate release (lib/course-guards.ts): what the older tools never do.
   lessonItem: 'This is a lesson of a course planned in the Course Planner and cannot be changed here. Nothing was changed.',
   lessonItemDelete: 'This is a lesson of a course planned in the Course Planner and cannot be deleted here. Nothing was deleted.',
   articleInPlannedCourse:
     'This article is used by a lesson of a course planned in the Course Planner, so it cannot be deleted here. Nothing was deleted.',
-  lessonStatusByHand: 'A lesson status is set by the Course Planner only. Nothing was changed.',
+  lessonStatusByHand: 'Only the Course Planner can mark something as a lesson. Nothing was changed.',
   lessonItemLink: 'A lesson of a planned course cannot be added to another course here. Nothing was changed.',
   courseCheckFailed: 'Could not check whether a planned course uses this. Nothing was changed.',
   // The planner release (migrations/0062).
   plannedCourseDelete: 'This course is planned in the Course Planner and cannot be deleted here. Nothing was deleted.',
-  lessonStatusPublish: 'A lesson status is set by the Course Planner only. Nothing was published.',
+  lessonStatusPublish: 'Only the Course Planner can mark something as a lesson. Nothing was published.',
   keptByCourseSystem: 'The Course Planner keeps this record, so it cannot be changed here. Nothing was changed.',
 } as const

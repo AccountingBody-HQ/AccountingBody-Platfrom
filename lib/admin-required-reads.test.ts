@@ -571,7 +571,7 @@ describe.each<CourseCheckCase>([
     body: { action: 'delete_chapter', chapterId: CHAPTER },
     table: 'course_chapters',
     rows: { course_chapters: [chapterRow] },
-    notFound: { error: 'Chapter not found' },
+    notFound: { error: 'This chapter is no longer in the course.' },
     // BP-1: the recycle bin copy (chapter, its lessons) is kept before the delete.
     writes: ['GET course_chapters', 'GET course_lessons', 'POST admin_recycle_bin', 'DELETE admin_recycle_bin', 'DELETE course_chapters'],
   },
@@ -580,7 +580,7 @@ describe.each<CourseCheckCase>([
     body: { action: 'add_lesson', chapterId: CHAPTER, title: 'Lesson' },
     table: 'course_chapters',
     rows: { course_chapters: [chapterRow] },
-    notFound: { error: 'Chapter not found' },
+    notFound: { error: 'This chapter is no longer in the course.' },
     writes: ['GET course_lessons', 'POST course_lessons'],
   },
   {
@@ -588,7 +588,7 @@ describe.each<CourseCheckCase>([
     body: { action: 'delete_lesson', lessonId: LESSON },
     table: 'course_lessons',
     rows: { course_lessons: [lessonRow] },
-    notFound: { error: 'Lesson not found' },
+    notFound: { error: 'This lesson is no longer in the course.' },
     // BP-1: the recycle bin copy (lesson, its links) is kept before the delete.
     writes: ['GET course_lessons', 'GET course_lesson_articles', 'POST admin_recycle_bin', 'DELETE admin_recycle_bin', 'DELETE course_lessons'],
   },
@@ -597,7 +597,7 @@ describe.each<CourseCheckCase>([
     body: { action: 'reorder_lessons', chapterId: CHAPTER, orderedIds: [LESSON, OTHER_LESSON] },
     table: 'course_chapters',
     rows: { course_chapters: [chapterRow], course_lessons: [{ id: LESSON }, { id: OTHER_LESSON }] },
-    notFound: { error: 'Chapter not found' },
+    notFound: { error: 'This chapter is no longer in the course.' },
     writes: ['GET course_lessons', 'PATCH course_lessons', 'PATCH course_lessons'],
   },
   {
@@ -605,7 +605,7 @@ describe.each<CourseCheckCase>([
     body: { action: 'add_article', lessonId: LESSON, articleId: ARTICLE },
     table: 'course_lessons',
     rows: { course_lessons: [lessonRow] },
-    notFound: { error: 'Lesson not found' },
+    notFound: { error: 'This lesson is no longer in the course.' },
     writes: ['GET course_lesson_articles', 'GET articles', 'POST course_lesson_articles'],
   },
   {
@@ -613,7 +613,7 @@ describe.each<CourseCheckCase>([
     body: { action: 'remove_article', lessonId: LESSON, articleId: ARTICLE },
     table: 'course_lessons',
     rows: { course_lessons: [lessonRow], course_lesson_articles: [savedLink] },
-    notFound: { error: 'Lesson not found' },
+    notFound: { error: 'This lesson is no longer in the course.' },
     // BP-1: the recycle bin copy (the link) is kept before the delete.
     writes: ['GET course_lesson_articles', 'POST admin_recycle_bin', 'DELETE admin_recycle_bin', 'DELETE course_lesson_articles'],
   },
@@ -622,7 +622,7 @@ describe.each<CourseCheckCase>([
     body: { action: 'reorder_articles', lessonId: LESSON, orderedIds: [ARTICLE] },
     table: 'course_lessons',
     rows: { course_lessons: [lessonRow], course_lesson_articles: [savedLink] },
-    notFound: { error: 'Lesson not found' },
+    notFound: { error: 'This lesson is no longer in the course.' },
     // CS3: an order names exactly the notes that are there.
     writes: ['GET course_lesson_articles', 'PATCH course_lesson_articles'],
   },

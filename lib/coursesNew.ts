@@ -3,6 +3,7 @@ import { unstable_cache } from 'next/cache'
 import { getServerSupabase, type DbContext } from '@/lib/supabase-server'
 import { guardCachedRead } from '@/lib/cache-guard'
 import { errorCode } from '@/lib/recycle-bin'
+import { LESSON_MEDIA, SHOWN_IN_COURSE, lessonsShown, type LessonToShow } from '@/lib/lessons-shown'
 
 // Public pages use the public read limit (the default). getCourseBySlug's
 // admin mode is used only by admin tools, which get the admin limit.
@@ -19,7 +20,7 @@ function readProblem(message: string, error: { code?: unknown }): Error & { code
 }
 
 /** The words of an article that visitors may read inside a published course: a note's own, and that of a planned course's lesson. */
-export const SHOWN_IN_COURSE = ['published', 'lesson']
+export { SHOWN_IN_COURSE }
 
 export interface CourseArticle {
   id:         string
@@ -133,8 +134,7 @@ interface RawLessonStageRow {
   external_quiz_url: string | null
 }
 
-interface RawLessonListRow {
-  id:         string
+interface RawLessonListRow extends LessonToShow {
   chapter_id: string
 }
 
@@ -150,7 +150,7 @@ interface RawLessonArticleLinkRow {
   article_id:    string
 }
 
-// Runs the three stages. Any stage's database error is thrown with fixed
+// Runs the four stages. Any stage's database error is thrown with fixed
 // text and the short code only. No error and no data at stage 1 is a genuine
 // empty list.
 async function readPublishedCourses(site?: string): Promise<CourseSummary[]> {
@@ -197,19 +197,21 @@ async function readPublishedCourses(site?: string): Promise<CourseSummary[]> {
       // Stage 3: fetch lessons (flat, no embed)
       const { data: lessonsData, error: lessonsError, status: lessonsStatus } = await supabase
         .from('course_lessons')
-        .select('id, chapter_id')
+        .select(`id, chapter_id, ${LESSON_MEDIA}`)
         .in('chapter_id', chapterIds)
       if (lessonsError) throw readProblem(`getPublishedCourses: course_lessons query failed (status ${lessonsStatus})`, lessonsError)
 
       const lessons = (lessonsData as unknown as RawLessonListRow[] | null) ?? []
-      for (const l of lessons) {
+      // Stage 4: which lessons hold something for a visitor. The course's page leaves the others out (CS6), so the list does not count them.
+      const holds = await lessonsShown(supabase, lessons, (table, code, problem) => readProblem(`getPublishedCourses: ${table} query failed (status ${code})`, problem))
+      for (const l of lessons.filter(x => holds.has(x.id))) {
         lessonCountByChapterId.set(l.chapter_id, (lessonCountByChapterId.get(l.chapter_id) ?? 0) + 1)
       }
     }
   }
 
   return courses.map(c => {
-    const courseChapters = chaptersByCourseId.get(c.id) ?? []
+    const courseChapters = (chaptersByCourseId.get(c.id) ?? []).filter(ch => lessonCountByChapterId.has(ch.id))
     return {
       id:             c.id,
       title:          c.title,
@@ -275,6 +277,7 @@ export async function getCourseBySlug(slug: string, adminMode = false): Promise<
     .select('id, chapter_title, chapter_order')
     .eq('course_id', course.id)
     .order('chapter_order', { ascending: true })
+    .order('id', { ascending: true })
   if (chaptersError) throw readProblem('getCourseBySlug: course_chapters query failed', chaptersError)
 
   const chapters = (chaptersData as unknown as RawChapterStageRow[] | null) ?? []
@@ -285,6 +288,7 @@ export async function getCourseBySlug(slug: string, adminMode = false): Promise<
     .select('id, title, slug, lesson_order, chapter_id, estimated_time, video_url, audio_url, external_quiz_url')
     .eq('course_id', course.id)
     .order('lesson_order', { ascending: true })
+    .order('id', { ascending: true })
   if (lessonsError) throw readProblem('getCourseBySlug: course_lessons query failed', lessonsError)
 
   const lessons = (lessonsData as unknown as RawLessonStageRow[] | null) ?? []
@@ -300,6 +304,7 @@ export async function getCourseBySlug(slug: string, adminMode = false): Promise<
       .select('lesson_id, article_order, article_id')
       .in('lesson_id', lessonIds)
       .order('article_order', { ascending: true })
+      .order('article_id', { ascending: true })
     if (laLinkError) throw readProblem('getCourseBySlug: course_lesson_articles query failed', laLinkError)
 
     const links = (laLinkData as unknown as RawLessonArticleLinkRow[] | null) ?? []
@@ -363,6 +368,8 @@ export async function getCourseBySlug(slug: string, adminMode = false): Promise<
           articles,
         }
       })
+      // CS6: a lesson that holds nothing yet, and a chapter without a lesson, is work in progress: visitors do not meet it.
+      .filter(l => adminMode || l.articles.length > 0 || l.videoUrl || l.audioUrl || l.externalQuizUrl)
 
     return {
       id:           ch.id,
@@ -370,7 +377,7 @@ export async function getCourseBySlug(slug: string, adminMode = false): Promise<
       chapterOrder: ch.chapter_order,
       lessons:      chapterLessons,
     }
-  })
+  }).filter(ch => adminMode || ch.lessons.length > 0)
 
   return {
     id:              course.id,

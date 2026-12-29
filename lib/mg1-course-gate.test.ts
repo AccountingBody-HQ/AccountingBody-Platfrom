@@ -132,6 +132,8 @@ const courseRows = (kind?: unknown) => ({
   course_lessons: [{ id: LESSON, chapter_id: CHAPTER, course_id: ID, title: 'Old', slug: 'tax-ch1-l1', lesson_order: 1 }],
   course_lesson_articles: [{ id: BIN, lesson_id: LESSON, article_id: ARTICLE, article_order: 1 }],
 })
+/** The same course as a draft: the last note of a published one is not deleted (CS6, tried in lib/course-build.test.ts). */
+const hidden = (rows: ReturnType<typeof courseRows>) => ({ ...rows, courses: rows.courses.map((c) => ({ ...c, status: 'draft' })) })
 const article = (status: unknown) => ({ id: ARTICLE, title: 'Deferred tax', slug: 'deferred-tax', status })
 const failOn = (method: string, table: string) => (call: Call) => call.method === method && call.table === table
 const answer = async (res: Response) => ({ status: res.status, body: (await res.json()) as Row })
@@ -157,8 +159,8 @@ describe('article delete: a lesson of a planned course, and an article one of it
   })
 
   it.each([
-    ['an article in an ordinary course', { ...courseRows(null), articles: [article('published')] }],
-    ['an article in a course read before the kind existed', { ...courseRows(), articles: [article('draft')] }],
+    ['an article in an ordinary course', { ...hidden(courseRows(null)), articles: [article('published')] }],
+    ['an article in a course read before the kind existed', { ...hidden(courseRows()), articles: [article('draft')] }],
     ['an article no course links to', { articles: [article('published')] }],
     ['an article whose link names a lesson that is gone', { course_lesson_articles: courseRows().course_lesson_articles, articles: [article('published')] }],
   ])('still deletes %s, and then clears the course system rows that named it', async (_name, rows) => {
@@ -250,7 +252,7 @@ describe('article publish: a lesson item is never made by hand', () => {
       { params: {} },
     )
     expect(await answer(res)).toEqual({ status: 400, body: { error: COURSE_SYSTEM_MESSAGES.lessonStatusPublish } })
-    expect(COURSE_SYSTEM_MESSAGES.lessonStatusPublish).toBe('A lesson status is set by the Course Planner only. Nothing was published.')
+    expect(COURSE_SYSTEM_MESSAGES.lessonStatusPublish).toBe('Only the Course Planner can mark something as a lesson. Nothing was published.')
     expect(lines()).toEqual([])
   })
 })

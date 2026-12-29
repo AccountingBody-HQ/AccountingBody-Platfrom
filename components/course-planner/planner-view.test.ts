@@ -41,6 +41,7 @@ describe('the planner form', () => {
     expect(detailOf({ course: { id: ID }, choices: {} })?.unusable).toBe(false)
     // Only a clear "true" says the plan stands still under written lessons.
     expect([detailOf({ course: { id: ID }, choices: {}, frozen: true })?.frozen, detailOf({ course: { id: ID }, choices: {}, frozen: 'yes' })?.frozen, detailOf({ course: { id: ID }, choices: {} })?.frozen]).toEqual([true, false, false])
+    expect([detailOf({ course: { id: ID }, choices: {}, assessments: true })?.assessments, detailOf({ course: { id: ID }, choices: {}, assessments: 1 })?.assessments]).toEqual([true, false])
     // FINDINGS NZZZZZZR C1: only the server's own `true` says a part-made design of an earlier plan stands.
     expect(detailOf({ course: { id: ID }, choices: {}, stale: true })?.stale).toBe(true)
     expect([detailOf({ course: { id: ID }, choices: {} })?.stale, detailOf({ course: { id: ID }, choices: {}, stale: 'yes' })?.stale]).toEqual([false, false])
@@ -229,14 +230,14 @@ describe('a saved design as lines to show', () => {
 
   it('CS4: no state of a course holds a person fast', () => {
     const read = (f: string) => readFileSync(join(process.cwd(), 'components/course-planner', f), 'utf8')
-    const at = (unusable: boolean, frozen: boolean, live: boolean) => stagesShown({ unusable, frozen, live })
-    expect([at(false, false, false), at(true, false, false), at(true, true, false), at(true, false, true), at(true, true, true)]).toEqual([true, false, true, true, true])
+    const at = (unusable: boolean, frozen: boolean, live: boolean, assessments = false) => stagesShown({ unusable, frozen, live, assessments })
+    expect([at(false, false, false), at(true, false, false), at(true, true, false), at(true, false, true), at(true, true, true), at(true, false, false, true)]).toEqual([true, false, true, true, true, true])
     expect(PLANNER_SOURCE.match(/\{detail && stages && \(/g)).toHaveLength(3)
     // A published plan is read and not typed into, and the course can be taken back at the top of the page, whatever else cannot be read.
-    expect(PLANNER_SOURCE).toMatch(/<fieldset disabled=\{live\}[\s\S]*id="cp-title"[\s\S]*id="cp-description"[\s\S]*<\/fieldset>/)
+    expect(PLANNER_SOURCE).toMatch(/<fieldset disabled=\{live \|\| detail\?\.frozen === true\}[\s\S]*id="cp-title"[\s\S]*id="cp-description"[\s\S]*<\/fieldset>/)
     expect(PLANNER_SOURCE).toContain("disabled={waiting} onClick={e => askAct(() => void onTakeBack(), e.currentTarget, { text: QW.unpublishAsk, go: QW.unpublish, stay: W.keepIt, danger: true, after: 'cp-status' }, 'takeback')}")
     expect(PLANNER_SOURCE).toContain("await adminFetch(`${apiBase}/quality`, request('POST', qualityBodies.unpublish(detail.id)))")
-    expect(PLANNER_SOURCE).toContain('{detail?.unusable && !live && <p className={`${NOTE} mt-2`} style={C.danger}>{detail.frozen ? W.planBrokenHeld : W.planBroken}</p>}')
+    expect(PLANNER_SOURCE).toContain('{detail?.unusable && !live && <p className={`${NOTE} mt-2`} style={C.danger}>{detail.frozen ? W.planBrokenHeld : detail.assessments ? `${W.planBroken} ${W.planBrokenSets}` : W.planBroken}</p>}')
     // What takes something away stays open while the plan can no longer be used; what makes something does not.
     expect(PLANNER_SOURCE.match(/keepLocked=\{waiting \|\| unsaved\}/g)).toHaveLength(3)
     for (const act of ['cancel', 'remove', 'clear']) expect(read('LessonsStage.tsx')).toContain(`disabled={awayOff} onClick={e => askAct(() => void change(lessonBodies.${act}`)
@@ -251,7 +252,14 @@ describe('a saved design as lines to show', () => {
     expect(PLANNER_SOURCE.match(/detail\.frozen && !live && /g)).toHaveLength(2)
     // The stages get the waiting alone (their "Read" stays) and are told that the course is live.
     expect(PLANNER_SOURCE.match(/locked=\{waiting \|\| blocked\}/g)).toHaveLength(3)
-    expect(read('LessonsStage.tsx')).toContain('{last && !making && !live && (')
+    expect(read('LessonsStage.tsx')).toContain('{view.held !== null && !making && !live && (')
+    // CS6: a change that cannot be saved is undone by one press; the sources of a plan that cannot be used stay in sight; a stage that cannot be read still takes away what stands in it.
+    expect(PLANNER_SOURCE).toContain("{detail && unsaved && <button type=\"button\" className={BUTTON} style={C.idle} disabled={waiting} onClick={() => { setForm(detail.form);")
+    expect(PLANNER_SOURCE).toContain('{detail && (!detail.unusable || (!live && detail.sources.length > 0)) && (')
+    for (const stage of ['LessonsStage.tsx', 'AssessmentsStage.tsx']) expect(read(stage)).toContain('{again}{standing !== null && !live && clearAll(standing)}')
+    for (const stage of ['LessonsStage.tsx', 'AssessmentsStage.tsx']) expect(read(stage)).toContain('setStanding(found || !got ? null : heldOf(got.body))')
+    expect(read('LessonsStage.tsx')).toContain('{view.held !== null && (view.held !== view.written || view.held === 0) && <p')
+    expect(read('QualityStage.tsx')).toContain('disabled={keepLocked || busy !== null || typed} onClick={e => askAct(() => void change(qualityBodies.cancel(courseId, making.job)')
     expect(read('LessonsStage.tsx')).toContain('{view.written > 0 && !live && <p')
     for (const part of ["{item.state === 'made' && !making && !live && (", "{item.state === 'ready' && !making && !live && (", '{view.drafts > 0 && !making && !live && (']) expect(read('AssessmentsStage.tsx')).toContain(part)
     const course = { id: ID, title: 'A', slug: 'a', updatedAt: '2026-12-25T10:00:00Z' }

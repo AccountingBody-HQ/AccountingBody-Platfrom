@@ -377,7 +377,7 @@ const scenarios: Scenario[] = [
       status: 200,
       body: { success: true, documentId: ID, contentId: 'AB-ART-00001', title: 'Title', slug: 'title' },
       dbRequests: 2,
-      revalidated: ['articles', 'article:title'],
+      revalidated: ['articles', 'courses', 'article:title'],
     },
     stalled: {
       waits: 1,

@@ -165,6 +165,13 @@ export async function holdsLessons(courseId: string): Promise<boolean> {
   return ((rows.data ?? []) as Row[]).length > 0
 }
 
+/** CS6: true while a question set is tied to the course: it stops the course's deletion in the database (migration 0065). */
+async function holdsAssessments(courseId: string): Promise<boolean> {
+  const sets = checkRead(await db().from('question_sets').select('id').eq('course_id', courseId).limit(1), 'course planner: assessment sets')
+  if (!sets.ok) throw new Refusal(500, W.somethingWrong)
+  return ((sets.data ?? []) as Row[]).length > 0
+}
+
 /** The course's plan as choices, or 409 with the planner's sentence: the course can still be opened, changed and deleted. */
 export function usable(p: Planned): Usable {
   if (!p.choices) throw new Refusal(409, W.planBroken)
@@ -266,7 +273,7 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
         // The plan can no longer be used: the course still opens, so that it can be changed or deleted (L871).
         return reply({
           course: { id: p.course.id, title: p.course.title, slug: p.course.slug, updatedAt: p.course.updated_at },
-          choices: savedChoices(p), unusable: true, frozen: await holdsLessons(String(p.course.id)), live: isLive(p), sources: p.sources, designs: designs.versions, design: designs.newest, making: null, stale: false, estimates: { design: '', designMost: '', research: '' },
+          choices: savedChoices(p), unusable: true, frozen: await holdsLessons(String(p.course.id)), assessments: await holdsAssessments(String(p.course.id)), live: isLive(p), sources: p.sources, designs: designs.versions, design: designs.newest, making: null, stale: false, estimates: { design: '', designMost: '', research: '' },
         })
       }
       const running = await runningJob(String(p.course.id))
@@ -285,6 +292,8 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
         stale: running !== null && !isCurrent(running.making, compiled),
         // True while the course holds written lessons: the plan and the approved design stand still (migration 0063).
         frozen: await holdsLessons(String(p.course.id)),
+        // A plan that works shows every stage: only one that does not has to ask what still stands.
+        assessments: false,
         estimates: {
           design: formatUsd(designEstimateUsd(compiled.text.length, courseSizeOf(compiled.brief).lessons.max)),
           designMost: formatUsd(designCeilingUsd(compiled.text.length)),
@@ -322,9 +331,7 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
       const courseId = courseIdOf(body.courseId)
       await readPlanned(courseId)
       // B3b: a question set tied to the course stops its delete in the database (migration 0065): said here, before it is tried.
-      const sets = checkRead(await db().from('question_sets').select('id').eq('course_id', courseId).limit(1), 'course planner: assessment sets')
-      if (!sets.ok) throw new Refusal(500, W.somethingWrong)
-      if (((sets.data ?? []) as Row[]).length > 0) throw new Refusal(409, W.holdsAssessments)
+      if (await holdsAssessments(courseId)) throw new Refusal(409, W.holdsAssessments)
       await call('course_plan_delete', { p_course: courseId }, 'delete a planned course', W.holdsLessons)
       return reply({ success: true })
     }

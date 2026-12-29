@@ -837,6 +837,33 @@ describe('CS4: lessons of a plan that can no longer be used', () => {
   })
 })
 
+describe('CS6: lessons can always be taken away', () => {
+  const unreadable = () => { for (const d of table('course_designs')) d.design = { of: 'an earlier form' } }
+  it('also when the approved design can no longer be read: the refused read says how many stand, and the clear needs no design', async () => {
+    await approve(); await write('l1'); await write('l2'); const going = await start('l3'); unreadable()
+    expect([(await state_()).status, (await state_()).json]).toEqual([409, { error: W.designUnreadHeld, stands: true, held: 2 }])
+    expect((await post({ action: 'clear', written: 1 })).json).toEqual({ error: W.clearCount }); expect(table('articles')).toHaveLength(2)
+    expect((await post({ action: 'clear', written: 2 })).json).toEqual({ removed: 2 })
+    expect([table('articles'), table('course_chapters'), table('course_lessons'), (jobs().find(j => j.id === going) as Row).state]).toEqual([[], [], [], 'cancelled'])
+    // Nothing stands any more: the sentence names the next step, and there is nothing to clear.
+    expect((await state_()).json).toEqual({ error: W.designUnread }); expect((await post({ action: 'clear', written: 0 })).json).toEqual({ error: W.clearCount })
+  })
+  it('also when a text is missing: the number of texts that stand is told beside the number that can be shown', async () => {
+    await approve(); await write('l1'); await write('l2')
+    const first = table('course_lessons').find(l => l.lesson_key === 'l1')?.id
+    table('course_lesson_articles').splice(0, 9, ...table('course_lesson_articles').filter(k => k.lesson_id !== first))
+    expect((await state_()).json).toMatchObject({ written: 0, stands: true, held: 1 })
+    expect((await post({ action: 'clear', written: 0 })).json).toEqual({ error: W.clearCount })
+    table('course_lesson_articles').length = 0
+    expect((await state_()).json).toMatchObject({ written: 0, stands: true, held: 0 })
+    expect((await post({ action: 'clear', written: 0 })).json).toEqual({ removed: 0 }); expect(table('course_chapters')).toEqual([])
+  })
+  it('a course without lessons says that nothing stands; one whose lessons cannot be counted says nothing of them', async () => {
+    await approve(); const s = await state_(); expect([s.status, 'stands' in s.json, 'held' in s.json]).toEqual([200, false, false])
+    expect([W.clearHelp(0).startsWith('This clears the places of the lessons'), W.clearConfirm(0)]).toEqual([true, 'Yes, clear them'])
+  })
+})
+
 describe('a published course', () => {
   it('stands still for every press but "Cancel": refused before anything is asked, spent, closed or saved', async () => {
     await approve()

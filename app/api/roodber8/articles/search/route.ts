@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
 
     const { data, error } = await supabase
       .from('articles')
-      .select('id, title, slug, excerpt, category_title, read_time')
+      .select('id, title, slug, excerpt, category_title, read_time, status')
       .ilike('title', `%${safeQ}%`)
       // A lesson of a planned course is never offered for linking (lib/course-kinds.ts).
       .or(NOT_A_LESSON_ITEM)
@@ -38,7 +38,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: SEARCH_FAILED }, { status: 500 })
     }
 
-    return NextResponse.json({ articles: data ?? [] })
+    // A note that visitors do not see is marked where it is offered (CS6).
+    return NextResponse.json({ articles: (data ?? []).map(({ status, ...note }) => ({ ...note, published: status === 'published' })) })
   } catch (err: unknown) {
     reportServerError('admin article search failed', err, { area: 'admin' })
     return NextResponse.json({ error: SEARCH_FAILED }, { status: 500 })

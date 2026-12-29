@@ -6,7 +6,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import AddNotes, { type Place } from '@/components/courses/AddNotes'
-import { keepTyped, NO_ANSWER, NoAnswer, NOTES_NO_ANSWER, refusalOf, titlesOf, typedTitles } from '@/components/courses/editor-view'
+import { ANSWER_WAIT_MS, COURSE_MAYBE_DELETED, keepTyped, NO_ANSWER, NoAnswer, refusalOf, Refused, titlesOf, typedTitles, whatFailed } from '@/components/courses/editor-view'
 import StudioTools from '@/components/content-studio/StudioTools'
 import { useAsk } from '@/components/content-studio/useAsk'
 import {
@@ -38,7 +38,7 @@ interface CourseData {
 
 interface ArticleSearchResult {
   id: string; title: string; slug: string
-  excerpt?: string; category_title?: string; read_time?: number
+  excerpt?: string; category_title?: string; read_time?: number; published?: boolean
 }
 
 // ── Style constants ───────────────────────────────────────────────────────────
@@ -58,10 +58,10 @@ const STATUSES = ['draft', 'published', 'archived']
 // One press shows the course to every visitor or takes it away, so it is asked first.
 const STATUS_ASKS: Record<string, string> = {
   published: 'Publish this course? Visitors see it within a minute.',
-  draft: 'Set this course to draft? If it is published, it leaves the site within a minute.',
-  archived: 'Archive this course? If it is published, it leaves the site within a minute.',
+  draft: 'Hide this course from visitors while you work on it? If it is published, it leaves the site within a minute.',
+  archived: 'Take this course off the site and put it away? You can publish it again later.',
 }
-const STATUS_GO: Record<string, string> = { published: 'Yes, publish it', draft: 'Yes, set it to draft', archived: 'Yes, archive it' }
+const STATUS_GO: Record<string, string> = { published: 'Yes, publish it', draft: 'Yes, hide it', archived: 'Yes, put it away' }
 const SHOW_ON_SITES_OPTIONS = [{ code: 'ab', label: 'AccountingBody' }, { code: 'et', label: 'EthioTax' }]
 const CANONICAL_OPTIONS = [{ value: 'accountingbody', label: 'AccountingBody' }, { value: 'ethiotax', label: 'EthioTax' }]
 
@@ -167,7 +167,7 @@ function ArticleSearchPanel({ onSelect }: { onSelect: (article: ArticleSearchRes
         setResults(data.articles ?? [])
       } catch (e: unknown) {
         setResults([])
-        setSearchError(e instanceof Error ? e.message : 'Search failed')
+        setSearchError(e instanceof Error ? e.message : 'The notes could not be searched just now. Please try again.')
       } finally {
         setSearching(false)
       }
@@ -190,7 +190,7 @@ function ArticleSearchPanel({ onSelect }: { onSelect: (article: ArticleSearchRes
       </div>
 
       {query.trim() && !searching && results.length === 0 && (
-        <p className="text-xs mt-2 px-1" style={{ color: '#8a98b3' }}>{searchError || 'No results.'}</p>
+        <p className="text-xs mt-2 px-1" style={{ color: '#8a98b3' }}>{searchError || 'No note has these words in its title.'}</p>
       )}
 
       {results.length > 0 && (
@@ -203,7 +203,7 @@ function ArticleSearchPanel({ onSelect }: { onSelect: (article: ArticleSearchRes
               style={{ borderColor: '#1f2937' }}
             >
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-white truncate">{a.title}</p>
+                <p className="text-xs font-semibold text-white truncate">{a.title}{a.published === false && <span style={{ color: '#f59e0b' }}> (not published)</span>}</p>
                 <p className="text-xs truncate" style={{ color: '#8a98b3' }}>
                   {a.category_title ?? ''}{a.category_title && a.read_time ? ' · ' : ''}{a.read_time ? `${a.read_time} min` : ''}
                 </p>
@@ -231,7 +231,8 @@ function ChapterCard({
   onDeleteChapter: () => void
   onTitleChange: (title: string) => void
   onTitleBlurSave: (title: string) => void
-  onAddLesson: (title: string) => Promise<void>
+  /** `press`: the key of this press, the same until an answer came. */
+  onAddLesson: (title: string, press: string) => Promise<void>
   onMoveLesson: (lessonId: string, dir: -1 | 1) => void
   onDeleteLesson: (lessonId: string) => void
   onLessonTitleChange: (lessonId: string, title: string) => void
@@ -246,6 +247,8 @@ function ChapterCard({
   const [addLessonOpen, setAddLessonOpen] = useState(false)
   const [newLessonTitle, setNewLessonTitle] = useState('')
   const [addingLesson, setAddingLesson] = useState(false)
+  /** The key of this new lesson: another title, or a lesson that was added, is another press. */
+  const press = useRef('')
 
   function toggleExpanded(lessonId: string) {
     setExpandedLessons(prev => {
@@ -260,7 +263,7 @@ function ChapterCard({
     if (!newLessonTitle.trim()) return
     setAddingLesson(true)
     try {
-      await onAddLesson(newLessonTitle.trim())
+      await onAddLesson(newLessonTitle.trim(), press.current)
       setNewLessonTitle('')
       setAddLessonOpen(false)
     } catch {
@@ -298,6 +301,7 @@ function ChapterCard({
         <input
           type="text"
           aria-label="Chapter title"
+          maxLength={300}
           value={chapter.chapter_title}
           onChange={e => onTitleChange(e.target.value)}
           onBlur={e => onTitleBlurSave(e.target.value)}
@@ -332,6 +336,7 @@ function ChapterCard({
                   <input
                     type="text"
                     aria-label="Lesson title"
+                    maxLength={300}
                     value={lesson.title}
                     onChange={e => onLessonTitleChange(lesson.id, e.target.value)}
                     onBlur={e => onLessonTitleBlurSave(lesson.id, e.target.value)}
@@ -405,7 +410,8 @@ function ChapterCard({
             <input
               type="text"
               value={newLessonTitle}
-              onChange={e => setNewLessonTitle(e.target.value)}
+              maxLength={300}
+              onChange={e => { press.current = crypto.randomUUID(); setNewLessonTitle(e.target.value) }}
               aria-label="Title of the new lesson"
               placeholder="Lesson title"
               className="flex-1 min-w-0 h-9 px-3 text-sm focus:outline-none"
@@ -455,6 +461,9 @@ export default function CourseEditorPage() {
   const [metaError, setMetaError]   = useState<Record<string, string>>({})
 
   const [addingChapter, setAddingChapter] = useState(false)
+  /** The key of the next "Add Chapter": kept until an answer came, so that pressing again can never add it twice. */
+  const chapterPress = useRef('')
+  useEffect(() => { chapterPress.current = crypto.randomUUID() }, [])
   const [confirmDeleteCourse, setConfirmDeleteCourse] = useState(false)
   const [deletingCourse, setDeletingCourse] = useState(false)
   const [deleteCourseError, setDeleteCourseError] = useState('')
@@ -467,18 +476,20 @@ export default function CourseEditorPage() {
   const titleSaved = (id: string, title: string) => keepTitles(new Map(titlesNow.current).set(id, title))
   // One change after the other, in the order of the presses: an older choice never lands on a newer one.
   const line = useRef<Promise<unknown>>(Promise.resolve())
-  const holds = notesHeld || typedTitles(chapters, savedTitles).size > 0 || (course !== null && (titleDraft.trim() !== course.title.trim() || descDraft.trim() !== course.description.trim()))
+  /** Presses whose answer has not come yet: leaving now would lose those behind the first. */
+  const [waiting, setWaiting] = useState(0)
+  const holds = notesHeld || waiting > 0 || typedTitles(chapters, savedTitles).size > 0 || (course !== null && (titleDraft.trim() !== course.title.trim() || descDraft.trim() !== course.description.trim()))
   const { askLeave, askAct, question, questionAt } = useAsk(holds)
 
-  // The page as it is saved: read again after many notes were added, and after a change that failed, so that it never shows
-  // what was not saved. Quietly: the page stays, and a failed read is said above it. "back" names a title that was refused.
-  const fetchCourse = useCallback(async (quiet = false, back?: string) => {
+  // The page as it is saved: read again after many notes were added, and after a change that failed. Quietly: the page stays.
+  // Answers whether it could be read: only then may the page say that it shows what is saved. "back" names a title that was refused.
+  const fetchCourse = useCallback(async (quiet = false, back?: string): Promise<boolean> => {
     if (!quiet) setLoading(true)
     setLoadError('')
     try {
-      const res = await adminFetch(`/api/roodber8/courses/${courseId}`)
+      const res = await adminFetch(`/api/roodber8/courses/${courseId}`, { signal: AbortSignal.timeout(ANSWER_WAIT_MS) })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to load')
+      if (!res.ok) throw new Error(data.error || 'This course could not be read just now. Please try again.')
       setCourse(data.course)
       // A level that is none of the three (a qualification's own) stays on offer after another is chosen.
       if (!quiet) setSavedLevel(data.course.level)
@@ -487,9 +498,10 @@ export default function CourseEditorPage() {
       setChapters(shown => quiet ? keepTyped(shown, read, before, back) : read)
       keepTitles(titlesOf(read))
       if (!quiet) { setTitleDraft(data.course.title); setDescDraft(data.course.description ?? '') }
+      return true
     } catch (e: any) {
-      if (quiet) setActionError('The course could not be read again. Reload the page before you go on.')
-      else setLoadError(e.message)
+      if (!quiet) setLoadError(e.message)
+      return false
     } finally {
       setLoading(false)
     }
@@ -497,25 +509,33 @@ export default function CourseEditorPage() {
 
   useEffect(() => { fetchCourse() }, [fetchCourse])
 
-  /** A change that failed: it is said, and the page shows again what is saved. */
+  /** Reads the course again behind every press that still waits, so that an older state never lands on a newer choice. */
+  function readAgain(back?: string): Promise<boolean> {
+    const read = line.current.then(() => fetchCourse(true, back))
+    line.current = read.catch(() => {})
+    return read
+  }
+
+  /** A change that failed: the page shows again what is saved, and what is said fits what could be read. */
   async function changeFailed(e: unknown, title?: string) {
-    // A title that was refused goes back to the saved one; one whose answer never came stays in its box.
-    await fetchCourse(true, e instanceof NoAnswer ? undefined : title)
-    setActionError(e instanceof Error ? e.message : 'The change could not be saved.')
+    // A title that was refused goes back to the saved one; one that may be saved, or could not be, stays in its box.
+    setActionError(whatFailed(e, await readAgain(e instanceof Refused ? title : undefined)))
   }
 
   function patchAction(action: string, extra: Record<string, unknown> = {}) {
     setActionError('')
+    setWaiting(n => n + 1)
     const sent = line.current.then(async () => {
       const res = await adminFetch(`/api/roodber8/courses/${courseId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, ...extra }),
+        signal: AbortSignal.timeout(ANSWER_WAIT_MS),
       }).catch(() => { throw new NoAnswer(NO_ANSWER) })
       if (!res.ok) throw refusalOf(res)
       return res.json()
     })
-    line.current = sent.catch(() => {})
+    line.current = sent.catch(() => {}).then(() => setWaiting(n => n - 1))
     return sent
   }
 
@@ -528,12 +548,13 @@ export default function CourseEditorPage() {
       setMetaSaved(s => ({ ...s, [fieldKey]: true }))
       setTimeout(() => setMetaSaved(s => ({ ...s, [fieldKey]: false })), 2000)
     } catch (e: any) {
-      setMetaError(err => ({ ...err, [fieldKey]: e.message }))
-      // Not saved: the choice goes back to what is saved. A typed text stays in its box.
-      const old = Object.fromEntries(Object.keys(patch).map(k => [k, before[k as keyof CourseData]])) as Partial<CourseData>
-      setCourse(c => c ? { ...c, ...old } : c)
-      // Whether it was saved is not known: the course is read again and shown as it is.
-      if (e instanceof NoAnswer) await fetchCourse(true)
+      // The choice goes back to what is saved, whatever that is by now: the course is read again. A typed text stays in its box.
+      const read = await readAgain()
+      if (!read) {
+        const old = Object.fromEntries(Object.keys(patch).map(k => [k, before[k as keyof CourseData]])) as Partial<CourseData>
+        setCourse(c => c ? { ...c, ...old } : c)
+      }
+      setMetaError(err => ({ ...err, [fieldKey]: whatFailed(e, read) }))
     } finally {
       setMetaSaving(s => ({ ...s, [fieldKey]: false }))
     }
@@ -549,9 +570,10 @@ export default function CourseEditorPage() {
   async function handleAddChapter() {
     setAddingChapter(true)
     try {
-      const data = await patchAction('add_chapter')
+      const data = await patchAction('add_chapter', { press: chapterPress.current })
+      chapterPress.current = crypto.randomUUID()
       titleSaved(data.chapter.id, data.chapter.chapter_title)
-      setChapters(prev => [...prev, { ...data.chapter, lessons: [] }])
+      setChapters(prev => prev.some(ch => ch.id === data.chapter.id) ? prev : [...prev, { ...data.chapter, lessons: [] }])
     } catch (e: any) {
       await changeFailed(e)
     } finally {
@@ -616,10 +638,10 @@ export default function CourseEditorPage() {
     }
   }
 
-  async function handleAddLesson(chapterId: string, title: string) {
-    const data = await patchAction('add_lesson', { chapterId, title }).catch(async (e: unknown) => { await changeFailed(e); throw e })
+  async function handleAddLesson(chapterId: string, title: string, press: string) {
+    const data = await patchAction('add_lesson', { chapterId, title, press }).catch(async (e: unknown) => { await changeFailed(e); throw e })
     titleSaved(data.lesson.id, data.lesson.title)
-    setChapters(prev => prev.map(ch => ch.id === chapterId
+    setChapters(prev => prev.map(ch => ch.id === chapterId && !ch.lessons.some(l => l.id === data.lesson.id)
       ? { ...ch, lessons: [...ch.lessons, { ...data.lesson, articles: [] }] }
       : ch))
   }
@@ -661,7 +683,7 @@ export default function CourseEditorPage() {
           ...l,
           articles: [...l.articles, {
             id: article.id, title: article.title, slug: article.slug,
-            excerpt: article.excerpt, read_time: article.read_time,
+            excerpt: article.excerpt, read_time: article.read_time, published: article.published,
             article_order: l.articles.length + 1,
           }],
         }),
@@ -705,15 +727,13 @@ export default function CourseEditorPage() {
 
   // ── Many notes at once ──
   /** Null when the notes were added; else what to say in the panel. */
-  async function handleAddNotes(articleIds: string[], place: Place): Promise<string | null> {
+  async function handleAddNotes(articleIds: string[], place: Place, press: string): Promise<string | null> {
     try {
-      await patchAction('add_notes', { articleIds, place })
+      await patchAction('add_notes', { articleIds, place, press })
     } catch (e: unknown) {
-      // Read again after every answer, also after none: the notes may stand there, and a second press would add them twice.
-      await fetchCourse(true)
-      return e instanceof NoAnswer ? NOTES_NO_ANSWER : e instanceof Error ? e.message : 'The notes could not be added. Please try again.'
+      return whatFailed(e, await readAgain())
     }
-    await fetchCourse(true)
+    if (!await readAgain()) setActionError('The notes were added. The course could not be read again: reload the page to see them.')
     return null
   }
 
@@ -721,9 +741,8 @@ export default function CourseEditorPage() {
   async function handleDeleteCourse() {
     setDeletingCourse(true); setDeleteCourseError('')
     try {
-      const res = await adminFetch(`/api/roodber8/courses/${courseId}`, { method: 'DELETE' })
-      const data = await res.json()
-      if (!res.ok || !data.success) throw new Error(data.error || 'Delete failed')
+      const res = await adminFetch(`/api/roodber8/courses/${courseId}`, { method: 'DELETE', signal: AbortSignal.timeout(ANSWER_WAIT_MS) }).catch(() => { throw new NoAnswer(COURSE_MAYBE_DELETED) })
+      if (!res.ok) throw refusalOf(res, COURSE_MAYBE_DELETED)
       router.push('/roodber8/courses')
     } catch (e: any) {
       setDeleteCourseError(e.message)
@@ -751,8 +770,8 @@ export default function CourseEditorPage() {
           <ArrowLeft size={15} /> Back to Courses
         </Link>
         <div className="rounded-2xl p-6" style={C.danger}>
-          <p className="text-inherit font-bold mb-1">Failed to load course</p>
-          <p className="text-inherit text-sm">{loadError || 'Course not found'}</p>
+          <p className="text-inherit font-bold mb-1">This course cannot be shown</p>
+          <p className="text-inherit text-sm">{loadError || 'It is not in the list of courses any more. It may be in the Recycle bin.'}</p>
         </div>
       </div>
     )
@@ -896,7 +915,7 @@ export default function CourseEditorPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>The site that search engines show</p>
+                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#8a98b3' }}>Which site should Google show?</p>
                 <SaveStatus saving={metaSaving.canonical_owner} saved={metaSaved.canonical_owner} error={metaError.canonical_owner} />
               </div>
               <div className="flex gap-2">
@@ -945,7 +964,7 @@ export default function CourseEditorPage() {
                   onDeleteChapter={() => handleDeleteChapter(chapter.id)}
                   onTitleChange={title => updateChapterTitleLocal(chapter.id, title)}
                   onTitleBlurSave={title => saveChapterTitle(chapter.id, title)}
-                  onAddLesson={title => handleAddLesson(chapter.id, title)}
+                  onAddLesson={(title, press) => handleAddLesson(chapter.id, title, press)}
                   onMoveLesson={(lessonId, dir) => handleMoveLesson(chapter.id, lessonId, dir)}
                   onDeleteLesson={lessonId => handleDeleteLesson(chapter.id, lessonId)}
                   onLessonTitleChange={(lessonId, title) => updateLessonTitleLocal(chapter.id, lessonId, title)}
@@ -986,7 +1005,7 @@ export default function CourseEditorPage() {
 
           {/* Validation */}
           <div className="rounded-2xl border p-5 space-y-3" style={C.card}>
-            <h3 className="text-white font-bold text-sm">Course Health</h3>
+            <h3 className="text-white font-bold text-sm">What is still missing</h3>
             <div className="space-y-2">
               {checks.map(c => (
                 <div key={c.label} className="flex items-center gap-2 text-xs">
@@ -999,7 +1018,7 @@ export default function CourseEditorPage() {
             </div>
             <div className="rounded-lg px-3 py-2 text-xs font-bold text-center"
               style={issueCount === 0 ? C.success : C.warning}>
-              {issueCount === 0 ? 'Nothing is missing' : `${issueCount} issue${issueCount !== 1 ? 's' : ''} to resolve`}
+              {issueCount === 0 ? 'Nothing is missing' : `${issueCount} thing${issueCount !== 1 ? 's are' : ' is'} missing`}
             </div>
           </div>
 

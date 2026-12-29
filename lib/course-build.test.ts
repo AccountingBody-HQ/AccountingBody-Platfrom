@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TEST_ADMIN_PATH, TEST_ADMIN_SECRET, TEST_SESSION_SECRET, signTestSession } from './admin-session-fixtures'
 import { ADMIN_SESSION_COOKIE, getAdminPath } from './middleware-logic'
 import { NOTES_AT_ONCE, addressOf, courseFields, noteNames } from './course-build'
+import { LAST_NOTE_OF_A_COURSE } from './course-guards'
 import { COURSE_SYSTEM_MESSAGES } from './course-kinds'
 import { placeOf } from '../components/courses/AddNotes'
 
@@ -39,6 +40,7 @@ const fake: typeof fetch = async (input, init) => {
   if (fail(call)) return json({ code, message: 'database detail', details: null, hint: null }, 500)
   const rows = (db[call.table] ??= [])
   const headers = new Headers(init?.headers)
+  if (call.method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-range': `*/${rows.filter((r) => fits(r, call.params)).length}` } })
   const back = (list: Row[]) => (headers.get('accept') ?? '').includes('vnd.pgrst.object') ? (list.length === 1 ? json(list[0]) : json({ code: 'PGRST116', details: `Results contain ${list.length} rows`, hint: null, message: '' }, 406)) : json(list)
   const here = rows.filter((r) => fits(r, call.params) && (!call.params.get('or') || !String(r.status).startsWith('lesson')))
   if (call.method === 'GET') {
@@ -47,7 +49,10 @@ const fake: typeof fetch = async (input, init) => {
     return back(sorted.slice(0, Number(call.params.get('limit') ?? 1000)))
   }
   if (call.method === 'POST') {
+    // As PostgREST does: a row that lacks a column another row of the same insert names gets an empty one, not the default.
+    if (Array.isArray(call.body) && call.body.some((r) => 'id' in (r as Row)) && !call.body.every((r) => 'id' in (r as Row))) return json({ code: '23502', message: 'null value', details: null, hint: null }, 400)
     const list = (Array.isArray(call.body) ? call.body : [call.body]).map((r) => ({ id: uuid(100 + made++), ...(r as Row) }))
+    if (list.some((r) => rows.some((x) => x.id === r.id))) return json({ code: '23505', message: 'duplicate key', details: null, hint: null }, 409)
     rows.push(...list)
     // The database gives no promise about the order of the rows it answers with.
     return (headers.get('prefer') ?? '').includes('return=representation') ? back([...list].reverse()) : new Response(null, { status: 201 })
@@ -71,7 +76,7 @@ const context = (id = COURSE) => ({ params: Promise.resolve({ courseId: id }) })
 const edit = async (body: unknown, id = COURSE) => answer(await (await api('courses/[courseId]/route.ts')).PATCH(request('PATCH', `courses/${id}`, body), context(id)))
 const read = async (id = COURSE) => answer(await (await api('courses/[courseId]/route.ts')).GET(request('GET', `courses/${id}`), context(id)))
 const notes = (articleIds: unknown, place: unknown) => edit({ action: 'add_notes', articleIds, place })
-const writes = () => calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.table}`)
+const writes = () => calls.filter((c) => c.method !== 'GET' && c.method !== 'HEAD').map((c) => `${c.method} ${c.table}`)
 const outline = () => [...db.course_chapters].filter((c) => c.course_id === COURSE).sort((a, b) => Number(a.chapter_order) - Number(b.chapter_order)).map((c) => [c.chapter_title,
   ...db.course_lessons.filter((l) => l.chapter_id === c.id).sort((a, b) => Number(a.lesson_order) - Number(b.lesson_order)).map((l) => [l.title, ...db.course_lesson_articles.filter((k) => k.lesson_id === l.id).sort((a, b) => Number(a.article_order) - Number(b.article_order)).map((k) => k.article_id)])])
 
@@ -212,6 +217,18 @@ describe('adding many notes at once', () => {
     fail = (c) => c.method === 'POST' && first && !(first = false)
     expect((await notes([N2], place)).body.error).toBe('The database did not answer, so the notes may or may not have been added. Look at the course before you add them again.')
   })
+  it.each([PLACES[1], PLACES[2]])('%j: the same press sent twice adds the notes once, and says so; another press adds them again', async (place) => {
+    const press = (key: string) => edit({ action: 'add_notes', articleIds: [N2, N3], place, press: key }), count = () => db.course_lesson_articles.length
+    expect((await press(uuid(700))).body).toEqual({ success: true, added: 2 }); const once = count(), then = JSON.stringify(outline())
+    expect((await press(uuid(700))).body).toEqual({ success: true, added: 2 }); expect([count(), JSON.stringify(outline())]).toEqual([once, then])
+    await press(uuid(701)); expect(count()).toBe(once + 2)
+    // A key that is none is no key: nothing is refused for it.
+    expect((await press('x')).status).toBe(200)
+  })
+  it('two people add the same note to one lesson in the same moment: the second is told', async () => {
+    code = '23505'; fail = (c) => c.method === 'POST'
+    expect(await notes([N2], PLACES[0])).toEqual({ status: 409, body: { error: 'Some of these notes were just added to this lesson. Look at the course before you add more.' } })
+  })
   it('says honestly when what was made could not be taken away again', async () => {
     fail = (c) => c.method === 'DELETE' || (c.method === 'POST' && c.table === 'course_lesson_articles')
     for (const place of PLACES.slice(1)) expect((await notes([N2], place)).body.error).toContain('only partly added')
@@ -274,6 +291,57 @@ describe('the details of a course', () => {
     for (const body of [{ action: 'update_metadata', title: 'x' }, { action: 'update_chapter', chapterId: CH1, chapter_title: 'x' }, { action: 'add_chapter' }, { action: 'reorder_chapters', orderedIds: [CH2, CH1] }, { action: 'update_lesson', lessonId: L1, title: 'x' }, { action: 'add_lesson', chapterId: CH1, title: 'x' }, { action: 'reorder_lessons', chapterId: CH1, orderedIds: [L1] }, { action: 'add_article', lessonId: L1, articleId: N2 }, { action: 'reorder_articles', lessonId: L1, orderedIds: [N1] }]) {
       expect([body.action, await edit(body)]).toEqual([body.action, { status: 500, body: { error: 'The change could not be saved. Please try again.' } }])
     }
+  })
+})
+
+describe('one press, one chapter or lesson (CS6)', () => {
+  it.each([['add_chapter', {}, 'course_chapters', 'chapter'], ['add_lesson', { chapterId: CH1, title: 'New one' }, 'course_lessons', 'lesson']])('%s: the same press again answers with the row it made', async (action, more, table, what) => {
+    const send = (press?: string) => edit({ action, ...more, ...(press ? { press } : {}) }), rows = db[table].length
+    const first = await send(uuid(800)), again = await send(uuid(800))
+    expect([first.status, again.status, db[table].length]).toEqual([200, 200, rows + 1]); expect((again.body[what] as Row).id).toBe(uuid(800)); expect((first.body[what] as Row).id).toBe(uuid(800))
+    await send(uuid(801)); await send(); expect(db[table].length).toBe(rows + 3)
+  })
+  it('a write the database never answered is told as unsure, and the visitors\' copy is refreshed', async () => {
+    code = ''; fail = (c) => c.method !== 'GET'
+    for (const body of [{ action: 'update_metadata', status: 'draft' }, { action: 'update_chapter', chapterId: CH1, chapter_title: 'X' }, { action: 'add_lesson', chapterId: CH1, title: 'X' }, { action: 'reorder_chapters', orderedIds: [CH2, CH1] }]) {
+      tags.list = []; expect(await edit(body)).toEqual({ status: 504, body: { error: 'The database did not answer, so it is not known whether this was saved.', unsure: true } }); expect(tags.list).toEqual(['courses'])
+    }
+    // An order that failed half-way: the visitors' copy is refreshed too.
+    code = 'XX000'; let n = 0; fail = (c) => c.method === 'PATCH' && n++ === 1; tags.list = []
+    expect((await edit({ action: 'reorder_chapters', orderedIds: [CH2, CH1] })).status).toBe(500); expect(tags.list).toEqual(['courses'])
+  })
+})
+
+describe('a long course (CS6)', () => {
+  it('is asked about in parts of a hundred, and none of its notes is missed', async () => {
+    const many = Array.from({ length: 230 }, (_, i) => i)
+    db.course_lessons = many.map((i) => ({ id: uuid(1000 + i), course_id: COURSE, chapter_id: CH1, title: 'x', slug: `x${i}`, lesson_order: i })); db.course_lesson_articles = many.map((i) => ({ id: uuid(2000 + i), lesson_id: uuid(1000 + i), article_id: uuid(3000 + i), article_order: 1 }))
+    db.articles = many.map((i) => ({ id: uuid(3000 + i), status: i === 229 ? 'published' : 'draft' })); db.courses[0].status = 'published'
+    expect((await edit({ action: 'delete_lesson', lessonId: uuid(1229) })).status).toBe(409); expect((await edit({ action: 'delete_lesson', lessonId: uuid(1000) })).status).toBe(200)
+    for (const c of calls.filter((x) => x.method === 'GET')) for (const v of Array.from(c.params.values())) expect(v.split(',').length).toBeLessThanOrEqual(100)
+  })
+})
+
+describe('the last note of a published course, from the Articles screen (CS6)', () => {
+  const note = async (method: 'DELETE' | 'PATCH', id: string, fields?: unknown) => answer(await (await api('articles/[articleId]/route.ts'))[method](request(method, `articles/${id}`, fields && { fields }), { params: Promise.resolve({ articleId: id }) }))
+  beforeEach(() => { db.courses[0].status = 'published'; db.admin_recycle_bin = [] })
+  it('is neither deleted nor taken off the site; with another note, or in a draft, it is', async () => {
+    const no = { status: 409, body: { error: LAST_NOTE_OF_A_COURSE } }
+    expect(await note('DELETE', N1)).toEqual(no); expect(await note('PATCH', N1, { status: 'draft' })).toEqual(no); expect(await note('PATCH', N1, { status: 'archived' })).toEqual(no); expect(writes()).toEqual([])
+    expect((await note('PATCH', N1, { title: 'Accruals again' })).status).toBe(200)
+    db.course_lesson_articles.push({ id: uuid(42), lesson_id: L1, article_id: N2, article_order: 6 })
+    expect((await note('PATCH', N1, { status: 'draft' })).status).toBe(200)
+    // N1 is hidden now, so N2 is the last one that visitors see.
+    expect(await note('PATCH', N2, { status: 'draft' })).toEqual(no)
+    db.courses[0].status = 'draft'; expect((await note('PATCH', N2, { status: 'draft' })).status).toBe(200)
+  })
+  it.each(['course_lesson_articles', 'course_lessons', 'courses'])('changes nothing when %s cannot be read', async (table) => {
+    fail = (c) => c.method === 'GET' && c.table === table
+    expect((await note('PATCH', N1, { status: 'draft' })).status).toBe(500); expect((await note('DELETE', N1)).status).toBe(500); expect(writes()).toEqual([])
+  })
+  it('changes nothing when it cannot be read which notes visitors see', async () => {
+    fail = (c) => c.method === 'GET' && c.table === 'articles' && c.params.get('status') === 'eq.published'
+    expect((await note('PATCH', N1, { status: 'draft' })).status).toBe(500); expect((await note('DELETE', N1)).status).toBe(500); expect(writes()).toEqual([])
   })
 })
 
@@ -372,8 +440,10 @@ describe('where the notes go, as chosen on the screen', () => {
   })
   it('the editor sends one change after the other, reads the course again after every answer to "Add notes", and keeps a typed title', () => {
     const editor = readFileSync(join(process.cwd(), 'app', ADMIN, 'courses', '[courseId]', 'page.tsx'), 'utf8')
-    for (const part of ['const sent = line.current.then(async () => {', 'line.current = sent.catch(() => {})', ".catch(() => { throw new NoAnswer(NO_ANSWER) })", 'if (!res.ok) throw refusalOf(res)', 'setChapters(shown => quiet ? keepTyped(shown, read, before, back) : read)', 'await fetchCourse(true, e instanceof NoAnswer ? undefined : title)', 'await changeFailed(e, chapterId)', 'await changeFailed(e, lessonId)', 'if (e instanceof NoAnswer) await fetchCourse(true)', 'typedTitles(chapters, savedTitles).size > 0', 'titleSaved(data.chapter.id, data.chapter.chapter_title)', 'titleSaved(data.lesson.id, data.lesson.title)']) expect([part, editor.includes(part)]).toEqual([part, true])
-    expect(editor).toMatch(/await fetchCourse\(true\)\n\s+return e instanceof NoAnswer \? NOTES_NO_ANSWER/)
+    for (const part of ['const sent = line.current.then(async () => {', 'line.current = sent.catch(() => {}).then(() => setWaiting(n => n - 1))', 'const holds = notesHeld || waiting > 0 ||', 'const read = line.current.then(() => fetchCourse(true, back))', 'signal: AbortSignal.timeout(ANSWER_WAIT_MS),', ".catch(() => { throw new NoAnswer(NO_ANSWER) })", 'if (!res.ok) throw refusalOf(res)', 'setChapters(shown => quiet ? keepTyped(shown, read, before, back) : read)', 'setActionError(whatFailed(e, await readAgain(e instanceof Refused ? title : undefined)))', 'await changeFailed(e, chapterId)', 'await changeFailed(e, lessonId)', 'const read = await readAgain()', 'throw refusalOf(res, COURSE_MAYBE_DELETED)', 'typedTitles(chapters, savedTitles).size > 0', 'titleSaved(data.chapter.id, data.chapter.chapter_title)', 'titleSaved(data.lesson.id, data.lesson.title)']) expect([part, editor.includes(part)]).toEqual([part, true])
+    expect(editor).toContain('return whatFailed(e, await readAgain())')
+    // The three presses that add something carry their key, and a new one is made only after an answer or for another choice.
+    for (const part of ["patchAction('add_chapter', { press: chapterPress.current })\n      chapterPress.current = crypto.randomUUID()", "patchAction('add_lesson', { chapterId, title, press })", "patchAction('add_notes', { articleIds, place, press })", 'press.current = crypto.randomUUID(); setNewLessonTitle(e.target.value)']) expect([part, editor.includes(part)]).toEqual([part, true])
   })
   it('the editor asks before a status changes, sends a planned course to the planner and keeps no browser dialog', () => {
     const editor = readFileSync(join(process.cwd(), 'app', ADMIN, 'courses', '[courseId]', 'page.tsx'), 'utf8')
