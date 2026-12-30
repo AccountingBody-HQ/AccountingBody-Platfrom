@@ -27,6 +27,8 @@ vi.mock('@sentry/nextjs', () => ({
     inits.push(options)
   },
   browserTracingIntegration: (options: Options) => ({ name: 'BrowserTracing', options }),
+  // sn1: the browser's file also hands Sentry the start of a move between pages.
+  captureRouterTransitionStart: () => undefined,
 }))
 
 type TransactionEvent = Parameters<typeof filterBrowserTransaction>[0]
@@ -486,12 +488,12 @@ function realAreaName(): string {
 }
 
 describe('the browser filter holds no private names', () => {
-  const BROWSER_FILES = ['lib/sentry-browser-privacy.ts', 'lib/scrub-rules.ts', 'sentry.client.config.ts']
+  const BROWSER_FILES = ['lib/sentry-browser-privacy.ts', 'lib/scrub-rules.ts', 'instrumentation-client.ts']
 
   it('imports only the shared text rules', () => {
     expect(runtimeImports(source('lib/sentry-browser-privacy.ts'))).toEqual(['./scrub-rules'])
     expect(source('lib/scrub-rules.ts')).not.toMatch(/^import\s/m)
-    expect(runtimeImports(source('sentry.client.config.ts'))).toEqual(['@sentry/nextjs', './lib/sentry-browser-privacy'])
+    expect(runtimeImports(source('instrumentation-client.ts'))).toEqual(['@sentry/nextjs', './lib/sentry-browser-privacy'])
     for (const file of ['lib/sentry-browser-privacy.ts', 'lib/scrub-rules.ts']) {
       expect(source(file)).not.toMatch(/\brequire\(|\bimport\(|\bnode:|\bprocess\./)
     }
@@ -606,7 +608,7 @@ describe('trace headers are not sent to outside services', () => {
   })
 
   it('the browser keeps the same-origin-only default and uses all four filters', async () => {
-    const options = await configOptions('../sentry.client.config')
+    const options = await configOptions('../instrumentation-client')
     expect(Object.keys(options)).toEqual(['dsn', 'tracesSampleRate', 'integrations', 'beforeSend', 'beforeBreadcrumb', 'beforeSendTransaction', 'beforeSendSpan'])
     expect(options.tracesSampleRate).toBe(0.1)
     expect(options.integrations).toStrictEqual([{ name: 'BrowserTracing', options: { enableInp: false } }])
@@ -662,7 +664,7 @@ describe('the browser sends a limited number of problem reports', () => {
   })
 
   it('the browser config sends ten filtered reports per page load', async () => {
-    const options = await configOptions('../sentry.client.config')
+    const options = await configOptions('../instrumentation-client')
     const beforeSend = options.beforeSend as (event: ErrorEvent) => ErrorEvent | null
     const results = Array.from({ length: 11 }, () => beforeSend(browserEvent()))
     for (const result of results.slice(0, 10)) expect(result).toStrictEqual(filterBrowserEvent(browserEvent()))
