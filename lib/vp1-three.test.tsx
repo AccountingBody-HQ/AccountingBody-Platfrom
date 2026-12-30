@@ -12,6 +12,7 @@ import { VERIFICATION_WORDS as W } from './network-verification'
 
 ;(globalThis as unknown as { React: typeof React }).React = React
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {} }) }))
 vi.mock('@/lib/admin-fetch', () => ({ adminFetch: async () => { throw new Error('no request is made while rendering') } }))
 
 vi.stubEnv('ADMIN_PATH', undefined)

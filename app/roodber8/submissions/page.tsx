@@ -6,7 +6,9 @@ import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
-import { StatusBadge, DeleteButton, ReplyButton, NotesField } from '@/components/roodber8/AdminActions'
+import { StatusBadge, DeleteButton, NotesField } from '@/components/roodber8/AdminActions'
+import ReplyButton from '@/components/roodber8/ReplyButton'
+import { inboxStatus, londonDate } from '@/lib/admin-records'
 import { HelpCircle, Mail, Search } from 'lucide-react'
 import Link from 'next/link'
 import { ADMIN_COLORS } from '@/lib/admin-theme'
@@ -25,7 +27,7 @@ async function getSubmissions(filters: { safeSearch?: string; serviceType?: stri
   const platformFilter = filters.platform || 'ab'
   const makeHelp = () => {
     let helpQuery = supabase.from('help_requests').select('*', { count: 'exact' }).eq('platform', platformFilter).order('created_at', { ascending: false }).order('id')
-    if (filters.status)      helpQuery = helpQuery.eq('status', filters.status)
+    if (filters.status)      helpQuery = helpQuery.eq('status', inboxStatus('help_requests', filters.status) ?? 'none')
     if (filters.serviceType) helpQuery = helpQuery.eq('service_type', filters.serviceType)
     if (filters.safeSearch)  helpQuery = helpQuery.or(`name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%`)
 
@@ -33,6 +35,7 @@ async function getSubmissions(filters: { safeSearch?: string; serviceType?: stri
   }
   const makeContact = () => {
     let contactQuery = supabase.from('contact_submissions').select('*', { count: 'exact' }).eq('platform', platformFilter).order('created_at', { ascending: false }).order('id')
+    if (filters.status)     contactQuery = contactQuery.eq('status', inboxStatus('contact_submissions', filters.status) ?? 'none')
     if (filters.safeSearch) contactQuery = contactQuery.or(`name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%`)
 
     return contactQuery
@@ -129,7 +132,7 @@ export default async function SubmissionsPage({
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Submissions</h1>
           <p className="text-sm" style={{ color: '#8a98b3' }}>
-            {helpRequests.length} help requests · {contactSubmissions.length} contact submissions
+            {helpRequests.length} help requests · {contactSubmissions.length} contact submissions{safeSearch || serviceType || status ? ' in this choice' : ''}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -169,10 +172,11 @@ export default async function SubmissionsPage({
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: status ? '#ffffff' : '#8a98b3' }}>
             <option value="">All statuses</option>
-            <option value="open">Open</option>
+            <option value="open">New or open</option>
             <option value="in_progress">In Progress</option>
             <option value="resolved">Resolved</option>
-            <option value="closed">Closed</option>
+            <option value="closed">Closed (help requests)</option>
+            <option value="spam">Spam (messages)</option>
           </select>
           <select name="platform" aria-label="Site" defaultValue={platform}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
@@ -186,7 +190,7 @@ export default async function SubmissionsPage({
             Filter
           </button>
           {(safeSearch || serviceType || status) && (
-            <a href="/roodber8/submissions" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</a>
+            <a href={'/roodber8/submissions?platform=' + platform} className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</a>
           )}
         </form>
       </div>
@@ -229,12 +233,12 @@ export default async function SubmissionsPage({
                       <div className="flex items-center gap-4 text-xs mb-3 flex-wrap" style={{ color: '#8a98b3' }}>
                         <a href={'mailto:' + item.email} style={{ color: '#60a5fa' }}>{item.email ?? '—'}</a>
                         {item.phone && <span>{item.phone}</span>}
-                        <span>{item.created_at ? new Date(item.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
+                        <span>{londonDate(item.created_at)}</span>{item.last_reply_at && <span style={{ color: '#34d399' }}>Answered {londonDate(item.last_reply_at, true)}</span>}
                         {asked.country && <span>{MATCH_WORDS.country}: {asked.country}</span>}
                         {asked.language && <span>{MATCH_WORDS.language}: {asked.language}</span>}
                       </div>
                       {asked.text && (
-                        <p className="text-sm leading-relaxed" style={{ color: '#94a3b8' }}>{asked.text}</p>
+                        <p className="text-sm leading-relaxed whitespace-pre-line break-words" style={{ color: '#94a3b8' }}>{asked.text.trim()}</p>
                       )}
                       {/* The consent release: did the customer give both confirmations? (introductions only) */}
                       {consent && (
@@ -277,7 +281,7 @@ export default async function SubmissionsPage({
                       <NotesField id={item.id} table="help_requests" initialNotes={item.notes} />
                     </div>
                     <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
-                      <ReplyButton email={item.email} subject={item.service_type ? 'Re: ' + item.service_type + ' enquiry' : undefined} name={item.name} platform={item.platform} />
+                      <ReplyButton table="help_requests" id={item.id} email={item.email} subject={item.service_type ? 'Re: ' + item.service_type + ' enquiry' : undefined} name={item.name} />
                       <DeleteButton id={item.id} table="help_requests" />
                     </div>
                   </div>
@@ -314,7 +318,7 @@ export default async function SubmissionsPage({
 
         {contactSubmissions.length === 0 ? (
           <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>
-            No contact submissions{safeSearch ? ' matching search' : ' yet'}.
+            No contact submissions{safeSearch || status ? ' matching filters' : ' yet'}.
           </div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
@@ -327,20 +331,20 @@ export default async function SubmissionsPage({
                       {item.subject && (
                         <span className="text-xs" style={{ color: '#8a98b3' }}>{item.subject}</span>
                       )}
-                      <StatusBadge id={item.id} table="contact_submissions" currentStatus={item.status ?? 'open'} />
+                      <StatusBadge id={item.id} table="contact_submissions" currentStatus={item.status ?? 'new'} />
                     </div>
                     <div className="flex items-center gap-4 text-xs mb-3 flex-wrap" style={{ color: '#8a98b3' }}>
                       <a href={'mailto:' + item.email} style={{ color: '#60a5fa' }}>{item.email ?? '—'}</a>
                       {item.organisation && <span>{item.organisation}</span>}
-                      <span>{item.created_at ? new Date(item.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
+                      <span>{londonDate(item.created_at)}</span>{item.last_reply_at && <span style={{ color: '#34d399' }}>Answered {londonDate(item.last_reply_at, true)}</span>}
                     </div>
                     {item.message && (
-                      <p className="text-sm leading-relaxed" style={{ color: '#94a3b8' }}>{item.message}</p>
+                      <p className="text-sm leading-relaxed whitespace-pre-line break-words" style={{ color: '#94a3b8' }}>{item.message}</p>
                     )}
                     <NotesField id={item.id} table="contact_submissions" initialNotes={item.notes} />
                   </div>
                   <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
-                    <ReplyButton email={item.email} subject={item.subject} name={item.name ?? item.full_name} platform={item.platform} />
+                    <ReplyButton table="contact_submissions" id={item.id} email={item.email} subject={item.subject ? 'Re: ' + item.subject : undefined} name={item.name} />
                     <DeleteButton id={item.id} table="contact_submissions" />
                   </div>
                 </div>

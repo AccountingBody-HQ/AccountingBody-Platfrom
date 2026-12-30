@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server'
 import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ADMIN_SESSION_COOKIE, getAdminPath } from './middleware-logic'
+import { RECORD_WORDS, REPLY_WORDS } from './admin-records'
 import { TEST_ADMIN_PATH, TEST_ADMIN_SECRET, TEST_SESSION_SECRET, signTestSession } from './admin-session-fixtures'
 
 // The admin routes report an unexpected problem from their final catch block
@@ -317,9 +318,13 @@ const bodyProblem = (suffix: string, method: string, context: () => unknown = ()
 
 const error = (message: string) => JSON.stringify({ error: message })
 
+const candidate = { id: JOB_ID, status: 'pending_review', email: 'candidate@example.com', full_name: 'Ada', platform: 'ab', pathway: 'direct', reference_number: null, update_token: null, reviewed_at: null }
+const visitor = { id: JOB_ID, status: 'open', email: 'visitor@example.com', name: 'Ada', platform: 'ab' }
+const written = { table: 'help_requests', id: JOB_ID, subject: 'Hello', message: 'Thanks', key: 'key-of-this-reply' }
+
 const ROUTES: Route[] = [
   route('record actions', '/actions', 'POST', () => undefined, [
-    { label: 'admin record action failed', log: 'admin/actions error:', run: bodyProblem('/actions', 'POST'), answer: { status: 500, body: error(PROBLEM) } },
+    { label: 'admin record action failed', log: 'admin/actions error:', run: bodyProblem('/actions', 'POST'), answer: { status: 500, body: error(RECORD_WORDS.notSaved) } },
   ], [
     ['missing fields', { method: 'POST', body: {} }, 400],
   ]),
@@ -422,19 +427,20 @@ const ROUTES: Route[] = [
     ['missing action', { method: 'PATCH', body: {} }, 400, () => { db.tables.jobs = [{ ...job }] }],
   ]),
   route('candidate email', '/notify-candidate', 'POST', () => undefined, [
-    { label: 'admin candidate email failed', log: 'notify-candidate error:', run: bodyProblem('/notify-candidate', 'POST'), answer: { status: 500, body: error('Failed to send email') } },
+    { label: 'admin candidate email failed', log: 'notify-candidate error:', run: bodyProblem('/notify-candidate', 'POST'), answer: { status: 500, body: error(RECORD_WORDS.notSaved) } },
     {
       label: 'admin candidate email failed',
       log: 'notify-candidate error:',
       run: (load, problem) => {
         state.emailFails = problem
-        return call('/notify-candidate', 'POST')(load, request({ method: 'POST', body: { id: JOB_ID, status: 'rejected', email: 'candidate@example.com', name: 'Ada' } }))
+        db.tables.job_seeker_registrations = [{ ...candidate }]
+        return call('/notify-candidate', 'POST')(load, request({ method: 'POST', body: { id: JOB_ID, status: 'rejected' } }))
       },
-      answer: { status: 500, body: error('Failed to send email') },
+      answer: { status: 500, body: error(RECORD_WORDS.notSaved) },
     },
   ], [
-    ['healthy email', { method: 'POST', body: { id: JOB_ID, status: 'rejected', email: 'candidate@example.com', name: 'Ada' } }, 200],
-    ['token save error', { method: 'POST', body: { id: JOB_ID, status: 'active', email: 'candidate@example.com', name: 'Ada' } }, 500, () => { db.failing = true }],
+    ['healthy email', { method: 'POST', body: { id: JOB_ID, status: 'rejected' } }, 200, () => { db.tables.job_seeker_registrations = [{ ...candidate }] }],
+    ['nobody there', { method: 'POST', body: { id: JOB_ID, status: 'rejected' } }, 404],
   ]),
   route('firm email', '/notify-firm', 'POST', () => undefined, [
     { label: 'admin firm email failed', log: 'notify-firm error:', run: bodyProblem('/notify-firm', 'POST'), answer: { status: 500, body: error('Failed to send email') } },
@@ -510,19 +516,21 @@ const ROUTES: Route[] = [
     ['missing bundle', { method: 'POST', body: {} }, 400],
   ]),
   route('reply email', '/reply', 'POST', () => undefined, [
-    { label: 'admin reply email failed', log: 'Reply error:', run: bodyProblem('/reply', 'POST'), answer: { status: 500, body: error('Failed to send reply.') } },
+    { label: 'admin reply email failed', log: 'Reply error:', run: bodyProblem('/reply', 'POST'), answer: { status: 500, body: error(REPLY_WORDS.notSent) } },
     {
       label: 'admin reply email failed',
       log: 'Reply error:',
       run: (load, problem) => {
         state.emailFails = problem
-        return call('/reply', 'POST')(load, request({ method: 'POST', body: { to: 'visitor@example.com', subject: 'Hello', message: 'Thanks', platform: 'ab' } }))
+        db.tables.help_requests = [{ ...visitor }]
+        return call('/reply', 'POST')(load, request({ method: 'POST', body: written }))
       },
-      answer: { status: 500, body: error('Failed to send reply.') },
+      answer: { status: 500, body: error(REPLY_WORDS.notSent) },
     },
   ], [
     ['missing fields', { method: 'POST', body: {} }, 400],
-    ['healthy reply', { method: 'POST', body: { to: 'visitor@example.com', subject: 'Hello', message: 'Thanks', platform: 'ab' } }, 200],
+    ['healthy reply', { method: 'POST', body: written }, 200, () => { db.tables.help_requests = [{ ...visitor }] }],
+    ['nobody there', { method: 'POST', body: written }, 404],
   ]),
 ]
 
@@ -793,7 +801,8 @@ describe('admin route sources', () => {
     // C4: 71 → 76 — the podcast's desk (its request catch, its write, its cache refresh) and its store (refused, not reached).
     // P1Z: 76 → 77 — the feed that could not be written into the store reports with its own label.
     // YL1: 77 → 79 — the record of a video (its own file now) and the store that could not be listed each report with their own label.
-    expect(calls).toHaveLength(79)
+    // PA1: 79 → 82 — a reply, and the decision e-mail of a candidate and of a member, that went out but could not be noted.
+    expect(calls).toHaveLength(82)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

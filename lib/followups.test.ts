@@ -542,29 +542,34 @@ describe('admin sign-in', () => {
 })
 
 describe('admin email sends', () => {
+  const seedCandidate = () => { net.tables.job_seeker_registrations = [{ id: 'row-1', status: 'pending_review', email: 'seed-person@example.com', full_name: 'Seed Person', platform: 'ab', pathway: 'direct', reference_number: null, update_token: null, reviewed_at: null }] }
   const SENDS = [
     {
       name: 'candidate approval',
       suffix: '/notify-candidate',
-      body: { id: 'row-1', status: 'active', email: 'seed-person@example.com', name: 'Seed Person', platform: 'ab' },
-      seed: () => { net.tables.job_seeker_registrations = [{ id: 'row-1' }] },
-      failed: { error: 'Failed to send email' },
+      body: { id: 'row-1', status: 'active' },
+      seed: seedCandidate,
+      // PA1: the decision stands, and the answer says that the person was not told.
+      failed: { status: 200, body: { success: true, status: 'active', emailed: false, emailedAt: null } },
+      sent: { success: true, status: 'active', emailed: true, emailedAt: expect.any(String) },
       label: 'admin candidate approval',
     },
     {
       name: 'candidate decision',
       suffix: '/notify-candidate',
-      body: { id: 'row-1', status: 'rejected', email: 'seed-person@example.com', name: 'Seed Person', platform: 'ab' },
-      seed: () => {},
-      failed: { error: 'Failed to send email' },
+      body: { id: 'row-1', status: 'rejected' },
+      seed: seedCandidate,
+      failed: { status: 200, body: { success: true, status: 'rejected', emailed: false, emailedAt: null } },
+      sent: { success: true, status: 'rejected', emailed: true, emailedAt: expect.any(String) },
       label: 'admin candidate decision',
     },
     {
       name: 'reply',
       suffix: '/reply',
-      body: { to: 'seed-person@example.com', name: 'Seed Person', subject: 'Seed subject', message: 'Seed message text', platform: 'ab' },
-      seed: () => {},
-      failed: { error: 'Failed to send reply.' },
+      body: { table: 'contact_submissions', id: 'row-1', subject: 'Seed subject', message: 'Seed message text', key: 'key-of-this-reply' },
+      seed: () => { net.tables.contact_submissions = [{ id: 'row-1', email: 'seed-person@example.com', name: 'Seed Person', platform: 'ab', status: 'new' }] },
+      failed: { status: 502, body: { error: 'Not sent: the mail service refused it. Your text is still here.' } },
+      sent: { success: true, repliedAt: expect.any(String), status: 'in_progress', noted: true },
       label: 'admin reply',
     },
   ]
@@ -574,7 +579,7 @@ describe('admin email sends', () => {
     state.emailRefused = true
     const { POST } = await loadAdmin(send.suffix)
     const result = await answerOf(await POST(withSession(request('/api/admin-tool', { method: 'POST', body: send.body }))))
-    expect(result).toStrictEqual({ status: 500, headers: JSON_HEADERS, body: send.failed })
+    expect(result).toStrictEqual({ headers: JSON_HEADERS, ...send.failed })
     expect(state.emails).toHaveLength(1)
     expect(state.logs).toStrictEqual([[`email: send failed (${send.label}) validation_error 422`]])
     expect(state.reports).toHaveLength(1)
@@ -582,11 +587,11 @@ describe('admin email sends', () => {
     expect(JSON.stringify([state.logs, state.reports])).not.toMatch(/seed|provider detail/i)
   })
 
-  it.each(SENDS)('keeps the success answer for a sent email ($name)', async (send) => {
+  it.each(SENDS)('says what was done for a sent email ($name)', async (send) => {
     send.seed()
     const { POST } = await loadAdmin(send.suffix)
     const result = await answerOf(await POST(withSession(request('/api/admin-tool', { method: 'POST', body: send.body }))))
-    expect(result).toStrictEqual({ status: 200, headers: JSON_HEADERS, body: { success: true } })
+    expect(result).toStrictEqual({ status: 200, headers: JSON_HEADERS, body: send.sent })
     expect(state.emails).toHaveLength(1)
     expect(state.logs).toStrictEqual([])
     expect(state.reports).toStrictEqual([])

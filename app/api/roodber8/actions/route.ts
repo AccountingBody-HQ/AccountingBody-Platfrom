@@ -7,6 +7,7 @@ import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotRows } from '@/
 import { VERIFICATION_WORDS, londonDay, verificationChange } from '@/lib/network-verification'
 import { isNotYetConfirmed } from '@/lib/network-confirm'
 import { handleIntroAction, isIntroAction } from '@/lib/introductions-admin'
+import { NOTES_MAX, RECORD_WORDS, notesColumn, statusChange } from '@/lib/admin-records'
 import { APPLICATION_STATUSES, LEFT_ONLY_APPROVED_TEXT, LEFT_STATUS, UNCONFIRMED_STATUS_TEXT, UNKNOWN_STATUS_TEXT } from '@/lib/network-application'
 
 export const runtime = 'nodejs'
@@ -74,7 +75,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'status is required in payload' }, { status: 400 })
       }
 
-      const update: Record<string, any> = { status: payload.status }
+      const now = new Date().toISOString()
+      let update: Record<string, string | null> = { status: payload.status }
 
       // A1-3: the rules of an application's status are kept here, not only on the card.
       if (table === 'firms_applications') {
@@ -93,42 +95,33 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: LEFT_ONLY_APPROVED_TEXT }, { status: 409 })
           }
           // The day the member left starts the 12 months (D959); saving it again keeps the first day.
-          if (current.status !== LEFT_STATUS) update.left_at = new Date().toISOString()
+          if (current.status !== LEFT_STATUS) update.left_at = now
         } else if (current.status === LEFT_STATUS) {
           update.left_at = null
         }
+        // A new decision has not been told yet; saving the same one again changes neither its day nor that.
+        if ((payload.status === 'approved' || payload.status === 'rejected') && payload.status !== current.status) { update.reviewed_at = now; update.decision_emailed_at = null }
+      } else {
+        // PA1: the states of the other records, and what each writes, stand in lib/admin-records.ts.
+        const { data: current, error: readError } = await supabase.from(table).select('status').eq('id', id).maybeSingle()
+        if (readError) throw readError
+        if (!current) return NextResponse.json({ error: RECORD_WORDS.gone }, { status: 404 })
+        const change = statusChange(table, (current as { status: string | null }).status, payload.status, now)
+        if (!change.ok) return NextResponse.json({ error: change.error }, { status: change.status })
+        update = change.update
       }
 
-      if (table === 'firms_applications' && (payload.status === 'approved' || payload.status === 'rejected')) {
-        update.reviewed_at = new Date().toISOString()
-      }
-      if (table === 'job_seeker_registrations' && (payload.status === 'active' || payload.status === 'rejected')) {
-        update.reviewed_at = payload.reviewed_at ?? new Date().toISOString()
-      }
-
-      if (table === 'email_subscribers' && payload.status === 'unsubscribed') {
-        update.unsubscribed_at = new Date().toISOString()
-      }
-
-      if (table === 'help_requests' && payload.status === 'resolved') {
-        update.resolved_at = new Date().toISOString()
-      }
-
-      if (table === 'contact_submissions' && payload.status === 'resolved') {
-        update.resolved_at = new Date().toISOString()
-      }
-
-      const { error } = await supabase.from(table).update(update).eq('id', id)
+      const { data, error } = await supabase.from(table).update(update).eq('id', id).select('id')
       if (error) throw error
+      if (!Array.isArray(data) || data.length !== 1) return NextResponse.json({ error: RECORD_WORDS.gone }, { status: 404 })
       return NextResponse.json({ success: true })
     }
 
     if (action === 'update_notes') {
-      const { error } = await supabase
-        .from(table)
-        .update({ notes: payload?.notes ?? null })
-        .eq('id', id)
+      const notes = typeof payload?.notes === 'string' ? payload.notes.slice(0, NOTES_MAX) : null
+      const { data, error } = await supabase.from(table).update({ [notesColumn(table)]: notes }).eq('id', id).select('id')
       if (error) throw error
+      if (!Array.isArray(data) || data.length !== 1) return NextResponse.json({ error: RECORD_WORDS.gone }, { status: 404 })
       return NextResponse.json({ success: true })
     }
 
@@ -152,6 +145,6 @@ export async function POST(req: NextRequest) {
     // The code alone: the database adds the whole refused row to its message, a person's name and address with it.
     console.error('admin/actions error:', errorCode(err))
     reportServerError('admin record action failed', err, { area: 'admin' })
-    return NextResponse.json({ error: err.message ?? 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: RECORD_WORDS.notSaved }, { status: 500 })
   }
 }

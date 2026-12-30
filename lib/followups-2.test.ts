@@ -271,13 +271,13 @@ describe('firm emails are confirmed before success', () => {
     const { POST } = await loadAdmin('/notify-firm')
     return answerOf(await POST(admin('/api/admin-tool', { method: 'POST', body: { id, status } })))
   }
-  const seedFirm = () => {
-    net.tables.firms_applications = [{ id: 'firm-1', contact_name: 'Seed Person', contact_email: 'seed-person@example.com', firm_name: 'Seed Firm', platform: 'ab' }]
+  const seedFirm = (status = 'approved') => {
+    net.tables.firms_applications = [{ id: 'firm-1', contact_name: 'Seed Person', contact_email: 'seed-person@example.com', firm_name: 'Seed Firm', platform: 'ab', status, reviewed_at: null }]
   }
 
   it.each(['approved', 'rejected'])('a sent %s email answers success', async (status) => {
-    seedFirm()
-    expect(await notify(status)).toStrictEqual({ status: 200, headers: JSON_HEADERS, body: { success: true } })
+    seedFirm(status)
+    expect(await notify(status)).toStrictEqual({ status: 200, headers: JSON_HEADERS, body: { success: true, emailedAt: expect.any(String) } })
     expect(state.emails).toHaveLength(1)
     expect(state.logs).toStrictEqual([])
     expect(state.reports).toStrictEqual([])
@@ -287,7 +287,7 @@ describe('firm emails are confirmed before success', () => {
     ['approved', 'admin firm approval'],
     ['rejected', 'admin firm decision'],
   ])('a refused %s email answers a fixed failure and reports once', async (status, label) => {
-    seedFirm()
+    seedFirm(status)
     state.emailMode = 'refused'
     expect(await notify(status)).toStrictEqual({ status: 500, headers: JSON_HEADERS, body: { error: 'Failed to send email' } })
     expect(state.emails).toHaveLength(1)
@@ -330,14 +330,14 @@ describe('firm emails are confirmed before success', () => {
 // ── Candidate token save ────────────────────────────────────────────────────
 
 describe('candidate emails', () => {
-  it('a token save problem answers its fixed text and logs the code only', async () => {
+  it('a save problem answers its fixed text, logs the code only and sends nothing', async () => {
     net.failing = true
     const { POST } = await loadAdmin('/notify-candidate')
     const result = await answerOf(
-      await POST(admin('/api/admin-tool', { method: 'POST', body: { id: 'row-1', status: 'active', email: 'seed-person@example.com', name: 'Seed Person', platform: 'ab' } })),
+      await POST(admin('/api/admin-tool', { method: 'POST', body: { id: 'row-1', status: 'active' } })),
     )
-    expect(result).toStrictEqual({ status: 500, headers: JSON_HEADERS, body: { error: 'Failed to save candidate token — email not sent' } })
-    expect(state.logs).toStrictEqual([['notify-candidate: token update failed:', 'XX000']])
+    expect(result).toStrictEqual({ status: 500, headers: JSON_HEADERS, body: { error: 'Not saved, or no answer came. Load the page again and look before you repeat it.' } })
+    expect(state.logs).toStrictEqual([['notify-candidate error:', 'XX000']])
     expect(state.emails).toStrictEqual([])
     expectPlainLogs()
   })

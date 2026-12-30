@@ -6,7 +6,9 @@ import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
-import { DeleteButton, ReplyButton } from '@/components/roodber8/AdminActions'
+import { DeleteButton, NotesField } from '@/components/roodber8/AdminActions'
+import ReplyButton from '@/components/roodber8/ReplyButton'
+import { RECORD_STATUSES, countStatuses, londonDate } from '@/lib/admin-records'
 import { EmployerStatusButtons } from '@/components/roodber8/EmployerActions'
 import { Building2, Search } from 'lucide-react'
 
@@ -66,7 +68,17 @@ async function getEmployerBriefs(filters: { safeSearch?: string; status?: string
     )
     return query
   }
-  return readAdminList<any>(make)
+  // The numbers count every state, whatever state is chosen; a brief whose address is not confirmed is counted, not listed.
+  const countOf = (state: string) => {
+    let query = supabase.from('employer_briefs').select('id', { count: 'exact', head: true }).eq('status', state)
+    if (filters.platform) query = query.eq('platform', filters.platform)
+    if (filters.safeSearch) query = query.or(
+      `company_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%,role_title.ilike.%${filters.safeSearch}%`
+    )
+    return query
+  }
+  const [list, counts] = await Promise.all([readAdminList<any>(make), countStatuses(['pending_confirmation', ...RECORD_STATUSES.employer_briefs], countOf)])
+  return { list, counts }
 }
 
 export default async function EmployersPage({
@@ -79,13 +91,8 @@ export default async function EmployersPage({
   const safeSearch = (sp.search ?? '').replace(/[,()]/g, '')
   const status     = sp.status   ?? ''
   const platform   = sp.platform ?? ''
-  const list = await getEmployerBriefs({ safeSearch, status, platform })
+  const { list, counts } = await getEmployerBriefs({ safeSearch, status, platform })
   const briefs = list.rows
-
-  const pendingCount    = briefs.filter((b: any) => b.status === 'pending').length
-  const reviewingCount  = briefs.filter((b: any) => b.status === 'reviewing').length
-  const placedCount     = briefs.filter((b: any) => b.status === 'placed').length
-  const closedCount     = briefs.filter((b: any) => b.status === 'closed').length
 
   const csvRows = briefs.map((r: any) => [
     r.company_name ?? '', r.contact_name ?? '', r.contact_email ?? '',
@@ -102,7 +109,7 @@ export default async function EmployersPage({
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Employer Briefs</h1>
           <p className="text-sm" style={{ color: '#8a98b3' }}>
-            {briefs.length} total briefs received
+            {briefs.length} {briefs.length === 1 ? 'brief' : 'briefs'}{safeSearch || status || platform ? ' in this choice' : ''}{counts.pending_confirmation ? ` · ${counts.pending_confirmation} more wait for the employer to confirm the e-mail address` : ''}
           </p>
         </div>
         <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent)} download="employer-briefs.csv"
@@ -117,10 +124,10 @@ export default async function EmployersPage({
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
-          { label: 'Pending Review',  value: pendingCount,   color: '#fbbf24', bg: 'rgba(245,158,11,0.08)',  border: 'rgba(245,158,11,0.2)'  },
-          { label: 'Reviewing',       value: reviewingCount, color: '#60a5fa', bg: 'rgba(37,99,235,0.08)',   border: 'rgba(37,99,235,0.2)'   },
-          { label: 'Placed',          value: placedCount,    color: '#34d399', bg: 'rgba(16,185,129,0.08)',  border: 'rgba(16,185,129,0.2)'  },
-          { label: 'Closed',          value: closedCount,    color: '#94a3b8', bg: 'rgba(148,163,184,0.08)', border: 'rgba(148,163,184,0.2)' },
+          { label: 'Pending Review',  value: counts.pending ?? '—',   color: '#fbbf24', bg: 'rgba(245,158,11,0.08)',  border: 'rgba(245,158,11,0.2)'  },
+          { label: 'Reviewing',       value: counts.reviewing ?? '—', color: '#60a5fa', bg: 'rgba(37,99,235,0.08)',   border: 'rgba(37,99,235,0.2)'   },
+          { label: 'Placed',          value: counts.placed ?? '—',    color: '#34d399', bg: 'rgba(16,185,129,0.08)',  border: 'rgba(16,185,129,0.2)'  },
+          { label: 'Closed',          value: counts.closed ?? '—',    color: '#94a3b8', bg: 'rgba(148,163,184,0.08)', border: 'rgba(148,163,184,0.2)' },
         ].map(s => (
           <div key={s.label} className="rounded-2xl border p-4"
             style={{ background: s.bg, borderColor: s.border }}>
@@ -217,18 +224,23 @@ export default async function EmployersPage({
                         <span>{b.contact_name}</span>
                         <a href={'mailto:' + b.contact_email} style={{ color: '#60a5fa' }}>{b.contact_email}</a>
                         {b.contact_phone && <span>{b.contact_phone}</span>}
-                        <span>{b.created_at ? new Date(b.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</span>
+                        <span>{londonDate(b.created_at)}</span>
+                        {b.last_reply_at && <span style={{ color: '#34d399' }}>Answered {londonDate(b.last_reply_at, true)}</span>}
                       </div>
                       {b.role_description && (
-                        <p className="text-xs mt-1 line-clamp-2" style={{ color: '#8a98b3' }}>{b.role_description}</p>
+                        <p className="text-xs mt-1 whitespace-pre-line break-words" style={{ color: '#8a98b3' }}>{b.role_description}</p>
                       )}
                       {b.must_haves && (
-                        <p className="text-xs mt-1" style={{ color: '#7c8aa5' }}>Must-haves: {b.must_haves}</p>
+                        <p className="text-xs mt-1 whitespace-pre-line break-words" style={{ color: '#7c8aa5' }}>Must-haves: {b.must_haves}</p>
                       )}
+                      {b.nice_to_haves && (
+                        <p className="text-xs mt-1 whitespace-pre-line break-words" style={{ color: '#7c8aa5' }}>Nice to have: {b.nice_to_haves}</p>
+                      )}
+                      <NotesField id={b.id} table="employer_briefs" initialNotes={b.admin_notes} />
                     </div>
                     <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                       <EmployerStatusButtons id={b.id} currentStatus={b.status} />
-                      <ReplyButton email={b.contact_email} subject={'Re: Hiring Brief — ' + b.role_title + ' at ' + b.company_name} platform={b.platform} />
+                      <ReplyButton table="employer_briefs" id={b.id} email={b.contact_email} subject={'Re: Hiring Brief — ' + b.role_title + ' at ' + b.company_name} name={b.contact_name} />
                       <DeleteButton id={b.id} table="employer_briefs" />
                     </div>
                   </div>

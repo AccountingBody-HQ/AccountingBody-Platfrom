@@ -119,7 +119,7 @@ describe('the lists', () => {
     }
   })
   it('the tile of the people who have not confirmed is counted, and no choice that can only give nothing is offered', () => {
-    expect(page('candidates')).toContain(".eq('status', 'pending_verification')"); expect(page('candidates')).not.toContain('<option value="pending_verification">')
+    expect(page('candidates')).toContain("countStatuses(['pending_verification',"); expect(page('candidates')).not.toContain('<option value="pending_verification">')
   })
   it('the cells of the subscribers\' file are made safe like those of the others', () => { expect(page('subscribers')).toContain('].map(csvCell).join(') })
 })

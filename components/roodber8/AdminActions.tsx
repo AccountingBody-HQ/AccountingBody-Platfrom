@@ -1,12 +1,16 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { adminFetch } from '@/lib/admin-fetch'
 import { Trash2, Loader2, ChevronDown, Globe } from 'lucide-react'
 import {
   LEFT_STATUS, LEFT_STATUS_LABEL, leftLine, PAYROLL_NO_EMAIL_NOTE, UNCONFIRMED_NO_EMAIL_NOTE, applicationLabelOf, isWebAddress,
+  applicationKindOf, kindGetsDecisionEmail,
 } from '@/lib/network-application'
 import { isNotYetConfirmed } from '@/lib/network-confirm'
+import { DECISION_WORDS, NOTES_MAX, RECORD_STATUSES, londonDate } from '@/lib/admin-records'
 import { YearlyConfirmation } from './Introductions'
+import ReplyButton from './ReplyButton'
 import { NOT_CONFIRMED_LABEL, applicationReplySubject } from '@/lib/network-admin'
 import {
   VERIFICATION_WORDS as VW, VERIFIED_BODY_MAX, VERIFIED_EVIDENCE_MAX, dayLabel, londonDay, recheckDay, verificationState,
@@ -14,14 +18,16 @@ import {
 
 // ── Status Update Dropdown ────────────────────────────────────────────────────
 const STATUS_OPTIONS: Record<string, string[]> = {
-  help_requests:       ['open', 'in_progress', 'resolved', 'closed'],
-  contact_submissions: ['open', 'in_progress', 'resolved', 'closed'],
+  help_requests:       [...RECORD_STATUSES.help_requests],
+  contact_submissions: [...RECORD_STATUSES.contact_submissions],
   firms_applications:  ['pending', 'under_review', 'approved', 'rejected', LEFT_STATUS],
-  email_subscribers:   ['subscribed', 'unsubscribed'],
+  email_subscribers:   [...RECORD_STATUSES.email_subscribers], // never back to subscribed: that is the person's own yes
 }
 
 const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   open:         { bg: 'rgba(59,130,246,0.12)',  color: '#60a5fa' },
+  new:          { bg: 'rgba(59,130,246,0.12)',  color: '#60a5fa' },
+  spam:         { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8' },
   in_progress:  { bg: 'rgba(245,158,11,0.12)',  color: '#fbbf24' },
   resolved:     { bg: 'rgba(16,185,129,0.12)',  color: '#34d399' },
   closed:       { bg: 'rgba(100,116,139,0.12)', color: '#94a3b8' },
@@ -49,6 +55,7 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = false }: StatusBadgeProps) {
+  const router = useRouter()
   const [status, setStatus]   = useState(currentStatus ?? 'open')
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState(false)
@@ -56,6 +63,8 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
   const [toast, setToast]     = useState<{ msg: string; ok: boolean } | null>(null)
   const [dropPos, setDropPos] = useState({ top: 0, left: 0 })
   const btnRef = useRef<HTMLButtonElement>(null)
+  // The page reads the record again (a reply moves it on): the badge follows.
+  useEffect(() => { setStatus(currentStatus ?? 'open') }, [currentStatus])
   const options = (STATUS_OPTIONS[table] ?? [])
     .filter(o => !unconfirmed || o === 'pending' || o === 'rejected')
     // A1-3: only an approved member can leave the network.
@@ -86,6 +95,7 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
 
   async function handleSelect(newStatus: string) {
     if (newStatus === status) { setOpen(false); return }
+    if (table === 'email_subscribers' && !window.confirm('Take this address off the list? Only the person can subscribe again.')) { setOpen(false); return }
     // These two send the applicant an e-mail at once (a payroll or unconfirmed one gets none, and the notice says so).
     if (table === 'firms_applications' && (newStatus === 'approved' || newStatus === 'rejected')
       && !window.confirm(`Set this application to ${newStatus}? The applicant is told by e-mail at once (a payroll specialist, or an address that is not confirmed, gets none).`)) { setOpen(false); return }
@@ -98,7 +108,7 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
       })
       if (!res.ok) {
         // A1-3: a refused status says why (the route's own sentence).
-        const refused = res.status === 409 ? await res.json().catch(() => null) : null
+        const refused = res.status < 500 ? await res.json().catch(() => null) : null
         if (typeof refused?.error === 'string') {
           setToast({ msg: refused.error, ok: false })
           setTimeout(() => setToast(null), 6000)
@@ -128,6 +138,7 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
             setToast({ msg: '⚠ Status updated but email failed to send', ok: false })
           }
           setTimeout(() => setToast(null), 4000)
+          router.refresh() // whether the applicant was told stands on the card
         }
       }
     } catch {
@@ -153,13 +164,13 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
         <button
           ref={btnRef}
           onClick={openDropdown}
-          disabled={saving}
+          disabled={saving || !options.some(o => o !== status)}
           aria-expanded={open}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all"
           style={{ background: style.bg, color: style.color, border: '1px solid ' + style.color + '30' }}>
           {saving ? <Loader2 size={10} className="animate-spin" /> : null}
           {error ? 'failed — retry' : statusName(status)}
-          {!saving && <span style={{ opacity: 0.6 }}>▾</span>}
+          {!saving && options.some(o => o !== status) && <span style={{ opacity: 0.6 }}>▾</span>}
         </button>
         {open && (
           <>
@@ -263,12 +274,22 @@ interface NotesFieldProps {
 
 export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
   const [notes, setNotes]   = useState(initialNotes ?? '')
+  // What the server holds: a note is saved when it differs from that, not from what the page was opened with.
+  const [held, setHeld]     = useState(initialNotes ?? '')
+  const notesRef = useRef(notes); notesRef.current = notes
+  const heldRef = useRef(held); heldRef.current = held
+  // The page read the record again: a field nobody has changed shows the new words; words being written stay.
+  useEffect(() => {
+    const now = initialNotes ?? ''
+    if (notesRef.current === heldRef.current) setNotes(now)
+    setHeld(now)
+  }, [initialNotes])
   const [saving, setSaving] = useState(false)
   const [saved, setSaved]   = useState(false)
   const [error, setError]   = useState(false)
 
   async function handleSave() {
-    if (notes === (initialNotes ?? '')) return
+    if (saving || notes === held) return
     setSaving(true); setSaved(false); setError(false)
     try {
       const res = await adminFetch('/api/roodber8/actions', {
@@ -280,6 +301,7 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
         setError(true)
         setTimeout(() => setError(false), 3000)
       } else {
+        setHeld(notes)
         setSaved(true)
         setTimeout(() => setSaved(false), 2000)
       }
@@ -300,10 +322,12 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
       </div>
       <div className="flex gap-2 items-start">
         <textarea
+          aria-label="Internal notes"
+          maxLength={NOTES_MAX}
           value={notes}
           onChange={e => setNotes(e.target.value)}
           onBlur={handleSave}
-          placeholder="Add internal notes (saved on blur)…"
+          placeholder="Notes for the team only, saved when you leave the field…"
           rows={2}
           className="flex-1 rounded-xl px-3 py-2 text-xs resize-none focus:outline-none"
           style={{
@@ -325,82 +349,30 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
   )
 }
 
-// ── Reply Button ──────────────────────────────────────────────────────────────
-interface ReplyButtonProps {
-  email: string
-  subject?: string
-  name?: string
-  platform?: string
-}
-export function ReplyButton({ email, subject, name, platform }: ReplyButtonProps) {
-  const [open, setOpen] = useState(false)
-  const [message, setMessage] = useState('')
-  const [status, setStatus] = useState<'idle' | 'loading' | 'sent' | 'error'>('idle')
-  if (!email) return null
-  const defaultSubject = subject || 'Re: Your enquiry'
-
-  const handleSend = async () => {
-    if (!message.trim()) return
-    setStatus('loading')
+// ── Was the applicant told? (PA1) ────────────────────────────────────────────
+// A failed e-mail was said for four seconds and then forgotten: it stands here for as long as it is true, with its button.
+function DecisionTold({ id, status, emailedAt }: { id: string; status: string; emailedAt: string | null }) {
+  const router = useRouter()
+  const [told, setTold] = useState(emailedAt)
+  const [state, setState] = useState<'' | 'sending' | 'failed'>('')
+  useEffect(() => { setTold(emailedAt) }, [emailedAt])
+  if (told) return <span className="text-xs" style={{ color: '#8a98b3' }}>{DECISION_WORDS.told} on {londonDate(told)}</span>
+  const send = async () => {
+    if (state === 'sending' || !window.confirm(`Tell the applicant by e-mail that the application is ${status}?`)) return
+    setState('sending')
     try {
-      const res = await adminFetch('/api/roodber8/reply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: email, name, subject: defaultSubject, message, platform: platform ?? 'ab' }),
-      })
-      if (!res.ok) throw new Error('Failed')
-      setStatus('sent')
-      setTimeout(() => { setOpen(false); setStatus('idle'); setMessage('') }, 2000)
-    } catch {
-      setStatus('error')
-    }
+      const res = await adminFetch('/api/roodber8/notify-firm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }) })
+      const body = await res.json().catch(() => null) as { emailedAt?: string } | null
+      if (!res.ok || !body?.emailedAt) { setState('failed'); return }
+      setTold(body.emailedAt); setState(''); router.refresh()
+    } catch { setState('failed') }
   }
-
   return (
-    <>
-      <button
-        onClick={() => setOpen(true)}
-        className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors"
-        style={{ background: 'rgba(37,99,235,0.1)', color: '#60a5fa', border: '1px solid rgba(37,99,235,0.2)' }}>
-        ✉ Reply
-      </button>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)' }}>
-          <div className="w-full max-w-lg rounded-2xl p-6 space-y-4" style={{ background: '#0d1424', border: '1px solid #1a2238' }}>
-            <div className="flex items-center justify-between">
-              <p className="text-white font-bold text-sm">Reply to {name || email}</p>
-              <button onClick={() => { setOpen(false); setStatus('idle'); setMessage('') }} className="text-slate-400 hover:text-white text-lg leading-none">×</button>
-            </div>
-            <div className="rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(255,255,255,0.04)', color: '#94a3b8' }}>
-              <span className="font-semibold">To:</span> {email}<br/>
-              <span className="font-semibold">Subject:</span> {defaultSubject}
-            </div>
-            <textarea
-              rows={7}
-              value={message}
-              onChange={e => setMessage(e.target.value)}
-              placeholder="Type your reply here..."
-              className="w-full rounded-lg px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              style={{ background: 'rgba(255,255,255,0.06)', color: '#e2e8f0', border: '1px solid #1a2238' }}
-            />
-            {status === 'error' && <p className="text-red-400 text-xs">Failed to send. Please try again.</p>}
-            {status === 'sent' && <p className="text-green-400 text-xs">✓ Reply sent successfully.</p>}
-            <div className="flex justify-end gap-2">
-              <button onClick={() => { setOpen(false); setStatus('idle'); setMessage('') }}
-                className="text-xs font-semibold px-4 py-2 rounded-lg"
-                style={{ background: 'rgba(255,255,255,0.06)', color: '#94a3b8' }}>
-                Cancel
-              </button>
-              <button onClick={handleSend} disabled={status === 'loading' || !message.trim()}
-                className="text-xs font-semibold px-4 py-2 rounded-lg disabled:opacity-50"
-                style={{ background: '#2563eb', color: '#fff' }}>
-                {status === 'loading' ? 'Sending...' : 'Send Reply'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+    <span className="flex items-center gap-2 flex-wrap">
+      <span role="status" className="text-xs" style={{ color: state === 'failed' ? '#f87171' : '#fbbf24' }}>{state === 'failed' ? DECISION_WORDS.notTold : DECISION_WORDS.noneNoted}</span>
+      <button onClick={send} disabled={state === 'sending'} className="text-xs font-bold px-2.5 py-1 rounded-lg disabled:opacity-50"
+        style={{ background: 'rgba(37,99,235,0.1)', color: '#60a5fa', border: '1px solid rgba(37,99,235,0.2)' }}>{state === 'sending' ? '…' : DECISION_WORDS.again}</button>
+    </span>
   )
 }
 
@@ -435,6 +407,8 @@ interface FirmApplicationCardProps {
     availability?: string | null
     confirm_token?: string | null
     confirmed_at?: string | null
+    decision_emailed_at?: string | null
+    last_reply_at?: string | null
     yearly_confirmed_on?: string | null
   }
 }
@@ -610,7 +584,11 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
               ? <span data-address-not-confirmed>{item.contact_email ?? '—'}</span>
               : <a href={'mailto:' + item.contact_email} style={{ color: '#60a5fa' }}>{item.contact_email ?? '—'}</a>}
             {locationMatch && <span>{locationMatch[1]}</span>}
-            <span>{item.created_at ? new Date(item.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
+            <span>{londonDate(item.created_at)}</span>
+            {item.last_reply_at && <span style={{ color: '#34d399' }}>Answered {londonDate(item.last_reply_at, true)}</span>}
+            {(status === 'approved' || status === 'rejected') && !unconfirmed && kindGetsDecisionEmail(applicationKindOf({ member_kind: item.member_kind, message: item.message ?? null })) && (
+              <DecisionTold key={status} id={item.id} status={status} emailedAt={status === item.status ? item.decision_emailed_at ?? null : null} />
+            )}
           </div>
           {status === LEFT_STATUS && (
             <p className="text-xs mt-1" data-left-line style={{ color: '#94a3b8' }}>{leftLine(item.status === LEFT_STATUS && !touched ? item.left_at : null)}</p>
@@ -619,7 +597,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
 
         {/* Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          {!unconfirmed && <ReplyButton email={item.contact_email ?? ''} name={item.contact_name} subject={applicationReplySubject(item)} platform={item.platform} />}
+          {!unconfirmed && <ReplyButton table="firms_applications" id={item.id} email={item.contact_email ?? ''} name={item.contact_name} subject={applicationReplySubject(item)} />}
           <DeleteButton id={item.id} table="firms_applications" />
           <button
             onClick={() => setExpanded(e => !e)}

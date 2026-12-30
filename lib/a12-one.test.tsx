@@ -514,17 +514,18 @@ describe('A1-2 the admin', () => {
     db.rows = [{ id: 'a1', contact_name: 'Ada', contact_email: 'ada@example.com', firm_name: 'Ada', platform: 'ab', message: '[FIRM] x', member_kind: 'firm', confirm_token: 't', confirmed_at: null }]
     const { POST } = await load('/notify-firm')
     for (const status of ['approved', 'rejected']) {
+      db.rows[0].status = status
       const res: Response = await POST(adminPost('/notify-firm', { id: 'a1', status }))
       expect([res.status, await res.json()]).toStrictEqual([200, { success: true, emailed: false, reason: 'unconfirmed' }])
     }
     expect(mail.sent).toStrictEqual([])
-    db.rows[0].confirmed_at = '2026-12-24T10:00:00Z'
+    Object.assign(db.rows[0], { confirmed_at: '2026-12-24T10:00:00Z', status: 'approved' })
     await POST(adminPost('/notify-firm', { id: 'a1', status: 'approved' }))
     expect(mail.sent.map(m => m.subject)).toStrictEqual(['Your application has been approved — Accounting Body'])
   })
 
   it('the kind comes from its column: a stored contributor gets the Contributor Network\'s decision whatever the text says', async () => {
-    db.rows = [{ id: 'a1', contact_name: 'Ada', contact_email: 'ada@example.com', firm_name: 'Ada', platform: 'ab', message: '[FIRM] x', member_kind: 'freelancer' }]
+    db.rows = [{ id: 'a1', contact_name: 'Ada', contact_email: 'ada@example.com', firm_name: 'Ada', platform: 'ab', message: '[FIRM] x', member_kind: 'freelancer', status: 'approved' }]
     const { POST } = await load('/notify-firm')
     await POST(adminPost('/notify-firm', { id: 'a1', status: 'approved' }))
     expect(mail.sent.map(m => m.subject)).toStrictEqual(['Your application has been accepted — Accounting Body'])

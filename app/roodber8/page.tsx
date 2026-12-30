@@ -7,12 +7,17 @@ import AutoRefresh from "@/components/roodber8/AutoRefresh"
 import { getAllProviders } from "@/lib/providers"
 import { requireAdmin } from "@/lib/admin-auth"
 import { NOT_A_LESSON_ITEM } from "@/lib/course-kinds"
+import { waitingItems } from "@/lib/admin-waiting"
+import { FIRST_STATUS, londonDate } from "@/lib/admin-records"
 import {
   Mail, Users, HelpCircle, Building2, Briefcase,
   ArrowRight, TrendingUp, Inbox, BookOpen, FileText, Layers, Server
 } from "lucide-react"
 
 export const dynamic = "force-dynamic"
+
+// An application whose e-mail address is not confirmed waits for its sender, not for us.
+const CONFIRMED_ONLY = "confirm_token.is.null,confirmed_at.not.is.null"
 
 async function getStats() {
   noStore()
@@ -43,13 +48,13 @@ async function getStats() {
     supabase.from("contact_submissions").select("*", { count: "exact", head: true }).eq("platform", "ab"),
     supabase.from("email_subscribers").select("*", { count: "exact", head: true }).eq("platform", "ab").neq("status", "pending"),
     supabase.from("help_requests").select("*", { count: "exact", head: true }).eq("platform", "ab"),
-    supabase.from("firms_applications").select("*", { count: "exact", head: true }).eq("platform", "ab"),
+    supabase.from("firms_applications").select("*", { count: "exact", head: true }).or(CONFIRMED_ONLY),
     supabase.from("jobs").select("*", { count: "exact", head: true }).eq("source", "employer").eq("status", "active").contains("platform", ["ab"]),
     supabase.from("jobs").select("*", { count: "exact", head: true }).eq("status", "pending_approval"),
     supabase.from("jobs").select("*", { count: "exact", head: true }).eq("status", "pending_approval").contains("platform", ["ab"]),
     supabase.from("jobs").select("*", { count: "exact", head: true }).eq("status", "pending_approval").contains("platform", ["et"]),
     supabase.from("help_requests").select("*", { count: "exact", head: true }).eq("platform", "ab").eq("status", "open"),
-    supabase.from("firms_applications").select("*", { count: "exact", head: true }).eq("platform", "ab").in("status", ["pending", "under_review"]),
+    supabase.from("firms_applications").select("*", { count: "exact", head: true }).in("status", ["pending", "under_review"]).or(CONFIRMED_ONLY),
     // EthioTax stats
     supabase.from("help_requests").select("*", { count: "exact", head: true }).eq("platform", "et"),
     supabase.from("email_subscribers").select("*", { count: "exact", head: true }).eq("platform", "et").neq("status", "pending"),
@@ -65,9 +70,9 @@ async function getStats() {
   const [
     { data: recentSubmissions },
     { data: recentSubscribers },
-    { data: recentHelpRequests },
-    { data: etRecentHelpRequests },
+    { data: openHelpRequests },
     { data: pendingFirms },
+    openContactAb, openContactEt, newBriefs, newCandidates, newFirms, reviewFirms, newScholarships,
   ] = await reads.all([
     supabase
       .from("contact_submissions")
@@ -82,31 +87,35 @@ async function getStats() {
       .neq("status", "pending")
       .order("subscribed_at", { ascending: false })
       .limit(5),
+    // PA1: what is still open, of both sites, the longest waiting first.
     supabase
       .from("help_requests")
-      .select("id, name, email, service_type, status, created_at")
-      .eq("platform", "ab")
-      .order("created_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("help_requests")
-      .select("id, name, email, service_type, status, created_at")
-      .eq("platform", "et")
-      .order("created_at", { ascending: false })
+      .select("id, name, platform, service_type, created_at")
+      .in("platform", ["ab", "et"])
+      .eq("status", "open")
+      .order("created_at", { ascending: true })
       .limit(5),
     supabase
       .from("firms_applications")
-      .select("id, firm_name, contact_email, firm_type, status, created_at")
-      .eq("platform", "ab")
+      .select("id, firm_name, platform, firm_type, status, created_at")
       .in("status", ["pending", "under_review"])
-      .order("created_at", { ascending: false })
+      .or(CONFIRMED_ONLY)
+      .order("created_at", { ascending: true })
       .limit(5),
+    // The numbers of "Waiting for you", read beside the lists.
+    supabase.from("contact_submissions").select("*", { count: "exact", head: true }).eq("platform", "ab").eq("status", FIRST_STATUS.contact_submissions),
+    supabase.from("contact_submissions").select("*", { count: "exact", head: true }).eq("platform", "et").eq("status", FIRST_STATUS.contact_submissions),
+    supabase.from("employer_briefs").select("*", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("job_seeker_registrations").select("*", { count: "exact", head: true }).eq("status", "pending_review"),
+    supabase.from("firms_applications").select("*", { count: "exact", head: true }).eq("status", "pending").or(CONFIRMED_ONLY),
+    supabase.from("firms_applications").select("*", { count: "exact", head: true }).eq("status", "under_review").or(CONFIRMED_ONLY),
+    supabase.from("scholarships").select("*", { count: "exact", head: true }).eq("status", "pending_review"),
   ])
 
-  const providers = await reads.one(getAllProviders(), [])
-  const providerActiveCount = providers.filter(p => p.status === "active").length
-  const providerJobsToday = providers.reduce((sum, p) => sum + (p.jobs_today ?? 0), 0)
-  const providerDownCount = providers.filter(p => p.health_status === "down").length
+  const providers = await reads.one(getAllProviders(), null)
+  const providerDown = providers?.filter(p => p.health_status === "down").length ?? null
+  const providerActiveCount = (providers ?? []).filter(p => p.status === "active").length
+  const providerJobsToday = (providers ?? []).reduce((sum, p) => sum + (p.jobs_today ?? 0), 0)
 
   return {
     contactCount:      contactCount      ?? 0,
@@ -121,12 +130,11 @@ async function getStats() {
     pendingFirmsCount: pendingFirmsCount ?? 0,
     recentSubmissions:   (recentSubmissions   ?? []) as Array<{id: string; name: string; email: string; subject: string; created_at: string}>,
     recentSubscribers:   (recentSubscribers   ?? []) as Array<{id: string; email: string; subscribed_at: string}>,
-    recentHelpRequests:  (recentHelpRequests  ?? []) as Array<{id: string; name: string; email: string; service_type: string; status: string; created_at: string}>,
-    pendingFirms:        (pendingFirms        ?? []) as Array<{id: string; firm_name: string; contact_email: string; firm_type: string; status: string; created_at: string}>,
+    openHelpRequests:    (openHelpRequests    ?? []) as Array<{id: string; name: string; platform: string; service_type: string; created_at: string}>,
+    pendingFirms:        (pendingFirms        ?? []) as Array<{id: string; firm_name: string; platform: string; firm_type: string; status: string; created_at: string}>,
     etHelpCount:         etHelpCount         ?? 0,
     etSubscriberCount:   etSubscriberCount   ?? 0,
     etOpenHelpCount:     etOpenHelpCount     ?? 0,
-    etRecentHelpRequests: (etRecentHelpRequests ?? []) as Array<{id: string; name: string; email: string; service_type: string; status: string; created_at: string}>,
     articleCount:        articleCount        ?? 0,
     articleEtCount:      articleEtCount      ?? 0,
     questionSetsCount:   questionSetsCount   ?? 0,
@@ -135,8 +143,14 @@ async function getStats() {
     totalCoursesCount:     totalCoursesCount     ?? 0,
     providerActiveCount,
     providerJobsToday,
-    providerDownCount,
-    providerTotalCount: providers.length,
+    providerDownCount: providerDown ?? 0,
+    providersRead: providers !== null,
+    providerTotalCount: providers?.length ?? 0,
+    waiting: waitingItems({
+      helpAb: openHelpCount, helpEt: etOpenHelpCount, contactAb: openContactAb.count, contactEt: openContactEt.count,
+      briefs: newBriefs.count, candidates: newCandidates.count, firms: newFirms.count, firmsReview: reviewFirms.count,
+      jobs: jobsPendingCount, scholarships: newScholarships.count, providersDown: providerDown,
+    }, "/roodber8"),
     note: reads.note(),
   }
 }
@@ -239,7 +253,7 @@ export default async function AdminCommandCentre() {
     {
       label: "Job Providers",
       value: stats.providerActiveCount,
-      sub: stats.providerJobsToday.toLocaleString() + " jobs today · " + (stats.providerDownCount > 0 ? stats.providerDownCount + " down" : "all healthy"),
+      sub: stats.providerJobsToday.toLocaleString() + " jobs today · " + (stats.providerDownCount > 0 ? stats.providerDownCount + " down" : stats.providersRead ? "none is down" : "could not be read"),
       color: "#60a5fa",
       bg: "rgba(96,165,250,0.08)",
       border: "rgba(96,165,250,0.2)",
@@ -275,6 +289,26 @@ export default async function AdminCommandCentre() {
       </div>
 
       <ListNote notes={[stats.note]} />
+
+      {/* PA1: what a person must look at, each line opens its own list */}
+      <section aria-labelledby="waiting" className="rounded-2xl border mb-8 px-6 py-5" style={{ background: "#0d1424", borderColor: "#C9982A" }}>
+        <h2 id="waiting" className="text-white font-bold text-sm mb-3">Waiting for you</h2>
+        {stats.waiting.length === 0 ? (
+          <p className="text-sm" style={{ color: "#8a98b3" }}>Nothing is waiting. Every message, application and listing has been looked at.</p>
+        ) : (
+          <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {stats.waiting.map(item => (
+              <li key={item.label}>
+                <Link href={item.href} className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm hover:bg-white/5" style={{ color: "#e2e8f0", border: "1px solid #1a2238" }}>
+                  <span className="font-black" style={{ color: "#C9982A" }}>{item.count === null ? "?" : item.count.toLocaleString("en-GB")}</span>
+                  <span className="flex-1">{item.count === null ? "Could not be read: " + item.label : item.label}</span>
+                  <ArrowRight size={13} style={{ color: "#8a98b3" }} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {/* Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -333,7 +367,7 @@ export default async function AdminCommandCentre() {
                     <p className="text-xs" style={{ color: "#8a98b3" }}>{item.email} · {item.subject ?? "No subject"}</p>
                   </div>
                   <p className="text-xs" style={{ color: "#7c8aa5" }}>
-                    {new Date(item.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                    {londonDate(item.created_at)}
                   </p>
                 </div>
               ))
@@ -365,7 +399,7 @@ export default async function AdminCommandCentre() {
                   <div className="flex-1 min-w-[11rem] sm:min-w-0">
                     <p className="text-white text-xs font-semibold truncate">{item.email}</p>
                     <p className="text-xs" style={{ color: "#7c8aa5" }}>
-                      {item.subscribed_at ? new Date(item.subscribed_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}
+                      {londonDate(item.subscribed_at)}
                     </p>
                   </div>
                   <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "#10b981" }} />
@@ -387,10 +421,10 @@ export default async function AdminCommandCentre() {
               <h2 className="text-white font-bold text-sm">Open Help Requests</h2>
             </div>
             <div className="flex items-center gap-3">
-              {stats.openHelpCount > 0 && (
+              {stats.openHelpCount + stats.etOpenHelpCount > 0 && (
                 <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
                   style={{ background: "rgba(245,158,11,0.12)", color: "#f59e0b" }}>
-                  {stats.openHelpCount} open
+                  {stats.openHelpCount + stats.etOpenHelpCount} open
                 </span>
               )}
               <Link href="/roodber8/submissions"
@@ -401,12 +435,12 @@ export default async function AdminCommandCentre() {
             </div>
           </div>
           <div className="divide-y" style={{ borderColor: "#1a2238" }}>
-            {stats.recentHelpRequests.length === 0 ? (
+            {stats.openHelpRequests.length === 0 ? (
               <div className="px-6 py-8 text-center">
                 <p className="text-sm" style={{ color: "#7c8aa5" }}>No open help requests.</p>
               </div>
             ) : (
-              stats.recentHelpRequests.map((item) => (
+              stats.openHelpRequests.map((item) => (
                 <div key={item.id} className="px-6 py-3.5 flex items-center justify-between gap-4"
                   style={{ borderColor: "#1a2238" }}>
                   <div className="flex-1 min-w-[11rem] sm:min-w-0">
@@ -419,15 +453,16 @@ export default async function AdminCommandCentre() {
                         </span>
                       )}
                       <span className="text-xs" style={{ color: "#7c8aa5" }}>
-                        {new Date(item.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                        {item.platform === "et" ? "EthioTax" : "Accounting Body"} · since {londonDate(item.created_at)}
                       </span>
                     </div>
                   </div>
-                  <a href={"mailto:" + item.email}
+                  <Link href={"/roodber8/submissions?status=open&platform=" + item.platform}
+                    aria-label={"Open the request of " + item.name}
                     className="text-xs font-semibold px-2.5 py-1 rounded-lg shrink-0"
                     style={{ background: "rgba(37,99,235,0.1)", color: "#60a5fa", border: "1px solid rgba(37,99,235,0.2)" }}>
-                    ✉ Reply
-                  </a>
+                    Open
+                  </Link>
                 </div>
               ))
             )}
@@ -476,15 +511,16 @@ export default async function AdminCommandCentre() {
                         </span>
                       )}
                       <span className="text-xs" style={{ color: "#7c8aa5" }}>
-                        {new Date(item.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                        {item.platform === "et" ? "EthioTax" : "Accounting Body"} · since {londonDate(item.created_at)}
                       </span>
                     </div>
                   </div>
-                  <a href={"mailto:" + item.contact_email}
+                  <Link href={"/roodber8/jobs-firms?status=" + item.status}
+                    aria-label={"Open the application of " + item.firm_name}
                     className="text-xs font-semibold px-2.5 py-1 rounded-lg shrink-0"
                     style={{ background: "rgba(37,99,235,0.1)", color: "#60a5fa", border: "1px solid rgba(37,99,235,0.2)" }}>
-                    ✉ Reply
-                  </a>
+                    Open
+                  </Link>
                 </div>
               ))
             )}

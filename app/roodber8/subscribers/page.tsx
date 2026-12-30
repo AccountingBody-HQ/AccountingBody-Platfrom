@@ -7,11 +7,12 @@ import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { StatusBadge, DeleteButton } from '@/components/roodber8/AdminActions'
+import { countStatuses, londonDate } from '@/lib/admin-records'
 import { Users } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
 
-async function getSubscribers(filters: { status?: string; source?: string; platform?: string }) {
+async function getSubscribers(filters: { status?: string; source?: string; platform?: string; address?: string }) {
   noStore()
   const supabase = getServerSupabase('admin')
   const platformFilter = filters.platform || 'ab'
@@ -19,10 +20,14 @@ async function getSubscribers(filters: { status?: string; source?: string; platf
     let query = supabase.from('email_subscribers').select('*', { count: 'exact' }).eq('platform', platformFilter).neq('status', 'pending').order('subscribed_at', { ascending: false }).order('id')
     if (filters.status) query = query.eq('status', filters.status)
     if (filters.source) query = query.eq('source', filters.source)
+    if (filters.address) query = query.ilike('email', `%${filters.address}%`)
     return query
   }
+  // The numbers count both states of the site, whatever is chosen below.
+  const countOf = (state: string) => supabase.from('email_subscribers').select('id', { count: 'exact', head: true }).eq('platform', platformFilter).eq('status', state)
   // An address is short: more of them can be read at once than of any other list.
-  return readAdminList<any>(make, 20000)
+  const [list, counts] = await Promise.all([readAdminList<any>(make, 20000), countStatuses(['subscribed', 'unsubscribed'], countOf)])
+  return { list, counts }
 }
 
 async function getSources(platform: string = 'ab') {
@@ -35,22 +40,22 @@ async function getSources(platform: string = 'ab') {
 export default async function SubscribersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; source?: string; platform?: string }>
+  searchParams: Promise<{ status?: string; source?: string; platform?: string; search?: string }>
 }) {
   await requireAdmin()
   const sp     = await searchParams
   const status = sp.status ?? ''
   const source = sp.source ?? ''
   const platform = sp.platform ?? 'ab'
+  const address = (sp.search ?? '').replace(/[,()%\\]/g, '').trim()
 
-  const [list, { list: sourceList, names: sources }] = await Promise.all([
-    getSubscribers({ status, source, platform }),
+  const [{ list, counts }, { list: sourceList, names: sources }] = await Promise.all([
+    getSubscribers({ status, source, platform, address }),
     getSources(platform),
   ])
 
   const { rows: subscribers, total } = list
-  const subscribedCount   = subscribers.filter((s: any) => s.status === 'subscribed').length
-  const unsubscribedCount = subscribers.filter((s: any) => s.status === 'unsubscribed').length
+  const both = counts.subscribed === null || counts.unsubscribed === null ? '—' : counts.subscribed + counts.unsubscribed
 
   const csvRows   = subscribers.map((s: any) => [s.email, s.status ?? 'subscribed', s.source ?? '', s.subscribed_at ?? ''].map(csvCell).join(',')).join('\n')
   const csvContent = 'email,status,source,subscribed_at\n' + csvRows
@@ -76,9 +81,9 @@ export default async function SubscribersPage({
       {/* Stats */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
         {[
-          { label: 'Total Subscribers', value: total,             color: '#C9982A', bg: 'rgba(212,160,23,0.08)',  border: 'rgba(212,160,23,0.2)'  },
-          { label: 'Subscribed',        value: subscribedCount,   color: '#34d399', bg: 'rgba(16,185,129,0.08)',  border: 'rgba(16,185,129,0.2)'  },
-          { label: 'Unsubscribed',      value: unsubscribedCount, color: '#f87171', bg: 'rgba(239,68,68,0.08)',   border: 'rgba(239,68,68,0.2)'   },
+          { label: 'All addresses',     value: both,              color: '#C9982A', bg: 'rgba(212,160,23,0.08)',  border: 'rgba(212,160,23,0.2)'  },
+          { label: 'Subscribed',        value: counts.subscribed ?? '—',   color: '#34d399', bg: 'rgba(16,185,129,0.08)',  border: 'rgba(16,185,129,0.2)'  },
+          { label: 'Unsubscribed',      value: counts.unsubscribed ?? '—', color: '#f87171', bg: 'rgba(239,68,68,0.08)',   border: 'rgba(239,68,68,0.2)'   },
         ].map(s => (
           <div key={s.label} className="rounded-2xl border p-4" style={{ background: s.bg, borderColor: s.border }}>
             <p className="text-2xl font-black mb-1" style={{ color: s.color }}>{s.value}</p>
@@ -91,6 +96,9 @@ export default async function SubscribersPage({
       <div className="rounded-2xl border p-4 mb-6 flex items-center gap-3 flex-wrap"
         style={{ background: '#0d1424', borderColor: '#1a2238' }}>
         <form method="GET" className="flex items-center gap-3 flex-wrap">
+          <input name="search" aria-label="Search an address" defaultValue={address} placeholder="Search an address…"
+            className="rounded-xl px-3 py-2 text-sm focus:outline-none"
+            style={{ background: '#111827', border: '1px solid #1f2937', color: '#ffffff' }} />
           <select name="platform" aria-label="Site" defaultValue={platform}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
             style={{ background: '#111827', border: '1px solid #1f2937', color: '#ffffff' }}>
@@ -114,8 +122,8 @@ export default async function SubscribersPage({
             style={{ background: '#0C1A3D', color: '#ffffff', border: '1px solid #C9982A' }}>
             Filter
           </button>
-          {(status || source) && (
-            <a href="/roodber8/subscribers" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</a>
+          {(status || source || address) && (
+            <a href={'/roodber8/subscribers?platform=' + platform} className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</a>
           )}
         </form>
       </div>
@@ -133,7 +141,7 @@ export default async function SubscribersPage({
 
         {subscribers.length === 0 ? (
           <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>
-            No subscribers{status || source ? ' matching filters' : ' yet'}.
+            No subscribers{status || source || address ? ' matching filters' : ' yet'}.
           </div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
@@ -146,7 +154,7 @@ export default async function SubscribersPage({
                       <span className="text-xs" style={{ color: '#7c8aa5' }}>{item.source}</span>
                     )}
                     <span className="text-xs" style={{ color: '#7c8aa5' }}>
-                      {item.subscribed_at ? new Date(item.subscribed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                      {londonDate(item.subscribed_at)}{item.status === 'unsubscribed' && item.unsubscribed_at ? ' · left ' + londonDate(item.unsubscribed_at) : ''}
                     </span>
                   </div>
                 </div>
