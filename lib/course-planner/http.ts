@@ -24,6 +24,7 @@ import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { notAnswered } from '@/lib/course-build'
 import { costAdded } from '@/lib/course-money'
+import { deleteCourseFile } from '@/lib/podcast/store'
 import { reportServerError } from '@/lib/report-error'
 import { readSubjects } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
@@ -341,7 +342,12 @@ export async function handleCourses(req: NextRequest): Promise<NextResponse> {
       await readPlanned(courseId)
       // B3b: a question set tied to the course stops its delete in the database (migration 0065): said here, before it is tried.
       if (await holdsAssessments(courseId)) throw new Refusal(409, W.holdsAssessments)
+      // CL1: its files leave our store with it; read before the course goes, because their records go with it.
+      const files = checkRead(await db().from('course_files').select('file_key').eq('course_id', courseId).limit(50), 'planner: files of a course')
+      if (!files.ok) throw new Refusal(500, W.somethingWrong)
       await call('course_plan_delete', { p_course: courseId }, 'delete a planned course', W.holdsLessons)
+      const left = (await Promise.all(((files.data ?? []) as { file_key?: unknown }[]).map(f => deleteCourseFile(String(f.file_key ?? '')).catch(() => false)))).filter(ok => !ok).length
+      if (left > 0) reportServerError('planner: files of a deleted course stay in the store', new Error(`${left} file(s)`), { area: 'admin' })
       return reply({ success: true })
     }
     throw bad()

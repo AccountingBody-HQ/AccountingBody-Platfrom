@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
   stops: [] as string[],
   onAi: null as null | (() => void),
   reports: [] as unknown[][],
+  gone: [] as string[],
 }))
 
 vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown) => fn, revalidateTag: () => {} }))
@@ -32,6 +33,7 @@ vi.mock('@/lib/admin-auth', () => ({
   signedOutResponse: () => NextResponse.json({ error: 'Signed out' }, { status: 401 }),
 }))
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => plannerClient(state.db as PlannerDb) }))
+vi.mock('@/lib/podcast/store', () => ({ deleteCourseFile: async (key: string) => { state.gone.push(key); return !key.includes('stays') } }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: (...args: unknown[]) => state.reports.push(args) }))
 vi.mock('@/lib/subjects', async () => {
   const rules = await import('@/lib/subjects-rules')
@@ -112,7 +114,7 @@ beforeEach(async () => {
   state.aiFails = false
   state.stops = []
   state.onAi = null
-  state.reports = []
+  state.reports = []; state.gone = []
   db = plannerDb({ courses: [{ id: '11111111-1111-4111-8111-111111111111', title: 'An ordinary course', slug: 'ordinary', kind: null, status: 'published', updated_at: '2026-01-01T00:00:00Z' }] })
   state.db = db
   vi.stubEnv('ANTHROPIC_API_KEY', 'test-key-not-real')
@@ -182,6 +184,17 @@ describe('planned courses', () => {
     expect(gone.json).toEqual({ success: true })
     expect(db.rpcs.map(r => r.fn)).toEqual(['course_plan_update', 'course_plan_delete'])
     expect(table('courses').some(c => c.id === courseId)).toBe(false)
+  })
+  it('CL1: a course whose files cannot be read is not deleted', async () => {
+    db.failing.add('course_files'); expect((await send(handleCourses, 'DELETE', { courseId })).status).toBe(500); expect(table('courses').some(c => c.id === courseId)).toBe(true); expect(state.gone).toEqual([])
+  })
+  it('CL1: the files of a deleted course leave our store; one that stays there is reported; nothing is deleted when the course stays', async () => {
+    const files = () => { db.tables.course_files = [{ course_id: courseId, file_key: 'course/a-0a1b2c3d.pdf' }, { course_id: courseId, file_key: 'course/stays-0a1b2c3d.csv' }, { course_id: 'another', file_key: 'course/b-0a1b2c3d.pdf' }] }
+    files(); db.rpcErrors.course_plan_delete = 'CS003'
+    expect((await send(handleCourses, 'DELETE', { courseId })).status).toBe(409); expect(state.gone).toEqual([])
+    delete db.rpcErrors.course_plan_delete; state.reports.length = 0
+    expect((await send(handleCourses, 'DELETE', { courseId })).json).toEqual({ success: true })
+    expect(state.gone).toEqual(['course/a-0a1b2c3d.pdf', 'course/stays-0a1b2c3d.csv']); expect(state.reports.map(r => r[0])).toEqual(['planner: files of a deleted course stay in the store'])
   })
 
   it.each<[string, string, number, string]>([

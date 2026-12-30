@@ -26,14 +26,15 @@ vi.mock('@/lib/course-planner/http', async orig => {
   }
   return { ...real, db: () => ({ from: table }), readPlanned: async (id: string) => { if (id !== S.course.id) throw new real.Refusal(404, 'none'); return { course: S.course } } }
 })
+import { pdfOf, wordFile, workbook } from './course-file-fixtures'
 import { handleFiles, problemOf } from './course-files'
 import { fileFacts, kindOfName } from './course-files-view'
 import { FILES_WORDING as W } from './course-files-wording'
 
-const ID = '00000000-0000-4000-8000-0000000000aa', bytes = (s: string) => new Uint8Array(Buffer.from(s, 'latin1')), BOOK = 'PK\u0003\u0004....xl/workbook.xml....'
+const ID = '00000000-0000-4000-8000-0000000000aa', bytes = (s: string) => new Uint8Array(Buffer.from(s, 'latin1')), BOOK = workbook()
 const add = async (over: Record<string, string | File | null> = {}) => {
   const form = new FormData()
-  for (const [k, v] of Object.entries({ courseId: ID, title: 'Cash flow workbook', about: 'Fill in the cash of the shop.', lesson: '', file: new File([bytes(BOOK)], 'my book.XLSX'), ...over })) if (v !== null) form.set(k, v)
+  for (const [k, v] of Object.entries({ courseId: ID, title: 'Cash flow workbook', about: 'Fill in the cash of the shop.', lesson: '', file: new File([BOOK as BlobPart], 'my book.XLSX'), ...over })) if (v !== null) form.set(k, v)
   const res = await handleFiles(new NextRequest('http://localhost/x', { method: 'POST', body: form })); return [res.status, await res.json()] as [number, Row]
 }
 const list = async () => (await (await handleFiles(new NextRequest(`http://localhost/x?course=${ID}`))).json()) as { on: boolean; files: Row[] }
@@ -42,17 +43,19 @@ beforeEach(() => { Object.assign(S, { signedIn: true, on: true, put: true, stand
 
 describe('what is let in', () => {
   it('is what its name says, and holds nothing that acts by itself', () => {
-    expect([problemOf(bytes(BOOK), 'xlsx'), problemOf(bytes('PK\u0003\u0004 word/document.xml'), 'docx'), problemOf(bytes('%PDF-1.7 ...'), 'pdf'), problemOf(bytes('Day,Cash\n1,-40\n2,"-1.5"\n3,-\n4,5%'), 'csv')]).toEqual([null, null, null, null])
-    expect([problemOf(bytes(BOOK), 'docx'), problemOf(bytes('MZ xl/workbook.xml'), 'xlsx'), problemOf(bytes('hello'), 'pdf'), problemOf(bytes('a\u0000b'), 'csv')]).toEqual([W.notThatKind, W.notThatKind, W.notThatKind, W.notThatKind])
-    for (const part of ['xl/vbaProject.bin', 'xl/activeX/a.xml', 'xl/embeddings/b.bin', 'xl/externalLinks/externalLink1.xml']) expect(problemOf(bytes(BOOK + part), 'xlsx')).toBe(W.runsCode)
-    for (const act of ['/JavaScript', '/JS (x)', '/Launch', '/EmbeddedFiles']) expect(problemOf(bytes(`%PDF-1.7 ${act} `), 'pdf')).toBe(W.runsCode)
+    expect([problemOf(BOOK, 'xlsx'), problemOf(wordFile(), 'docx'), problemOf(pdfOf(['<< /Type /Catalog >>']), 'pdf'), problemOf(bytes('Day,Cash\n1,-40\n2,"-1.5"\n3,-\n4,5%'), 'csv')]).toEqual([null, null, null, null])
+    expect([problemOf(BOOK, 'docx'), problemOf(bytes('MZ xl/workbook.xml'), 'xlsx'), problemOf(bytes('hello'), 'pdf'), problemOf(bytes('a\u0000b'), 'csv')]).toEqual([W.notThatKind, W.notThatKind, W.notThatKind, W.notThatKind])
+    for (const part of ['xl/vbaProject.bin', 'xl/activeX/a.xml', 'xl/embeddings/b.bin', 'xl/externalLinks/externalLink1.xml']) expect(problemOf(workbook({ [part]: 'x' }), 'xlsx')).toBe(W.runsCode)
+    for (const act of ['/JavaScript', '/JS (x)', '/Launch', '/EmbeddedFiles']) expect(problemOf(pdfOf([`<< ${act} >>`]), 'pdf')).toBe(W.runsCode)
+    // CL1: what cannot be read through is refused as that, in its own words.
+    expect([problemOf(pdfOf(['<< >>'], '<< /Encrypt 2 0 R >>'), 'pdf'), problemOf(BOOK.slice(0, -30), 'xlsx')]).toEqual([W.unreadInside, W.unreadInside])
     for (const cell of ['=1+1', ' =SUM(A1)', '"=A1"', '@SUM(1)', '+cmd|x', '-A1']) expect(problemOf(bytes(`a,b\n1,${cell}`), 'csv')).toBe(W.csvFormula)
     expect([problemOf(new Uint8Array(0), 'pdf'), problemOf(new Uint8Array(4_200_001), 'pdf'), problemOf(new Uint8Array([0x61, 0xe9, 0x62]), 'csv')]).toEqual([W.empty, W.tooLarge, W.notUtf8])
     expect(['a.xlsx', 'B.PDF', 'c.docx ', 'd.csv', 'e.xlsm', 'f.exe', 'g', 'xlsx'].map(kindOfName)).toEqual(['xlsx', 'pdf', 'docx', 'csv', null, null, null, null])
     expect([fileFacts({ kind: 'csv', bytes: 40 }), fileFacts({ kind: 'pdf', bytes: 99_400 }), fileFacts({ kind: 'xlsx', bytes: 1_260_000 })]).toEqual(['CSV table, 1 KB', 'PDF, 99 KB', 'Excel workbook, 1.3 MB'])
   })
   it('each part of the form is asked for by its own sentence, before anything is stored', async () => {
-    const wrong: [Record<string, string | File | null>, string][] = [[{ file: null }, W.noFile], [{ file: 'text' }, W.noFile], [{ title: 'ab' }, W.badTitle], [{ title: '!!!' }, W.badTitle], [{ title: '<b>Cash' }, W.badTitle], [{ about: 'short' }, W.badAbout], [{ file: new File([bytes(BOOK)], 'x.xlsm') }, W.badKind], [{ lesson: 'l9' }, W.noLesson], [{ file: new File([bytes('no')], 'x.pdf') }, W.notThatKind]]
+    const wrong: [Record<string, string | File | null>, string][] = [[{ file: null }, W.noFile], [{ file: 'text' }, W.noFile], [{ title: 'ab' }, W.badTitle], [{ title: '!!!' }, W.badTitle], [{ title: '<b>Cash' }, W.badTitle], [{ about: 'short' }, W.badAbout], [{ file: new File([BOOK as BlobPart], 'x.xlsm') }, W.badKind], [{ lesson: 'l9' }, W.noLesson], [{ file: new File([bytes('no')], 'x.pdf') }, W.notThatKind]]
     for (const [over, said] of wrong) expect((await add(over))[1]).toEqual({ error: said })
     S.on = false; expect(await add()).toEqual([409, { error: W.off }]); expect([S.log, S.files]).toEqual([[], []])
     S.signedIn = false; expect((await add())[0]).toBe(401)
@@ -62,7 +65,7 @@ describe('a file of a course', () => {
   it('is stored, looked at from outside, and only then recorded; the learner\'s pages are renewed when the course is published', async () => {
     expect(await add({ lesson: 'l1' })).toEqual([201, { success: true }]); expect([S.log, S.tags]).toEqual([['put', 'look', 'record'], 0])
     expect(S.files[0]).toMatchObject({ course_id: ID, lesson_key: 'l1', title: 'Cash flow workbook', bytes: BOOK.length }); expect(S.files[0].file_key).toMatch(/^course\/cash-flow-workbook-[0-9a-f]{8}\.xlsx$/)
-    expect((await list()).files[0]).toMatchObject({ kind: 'xlsx', lesson: 'l1', address: `https://media.accountingbody.com/${String(S.files[0].file_key)}` })
+    expect((await list()).files[0]).toMatchObject({ kind: 'xlsx', lesson: 'l1', address: `/free-courses/files/${String(S.files[0].file_key).slice(7)}` })
     S.course.status = 'published'; await add(); expect([S.tags, S.files[0].file_key === S.files[1].file_key]).toEqual([1, false])
   })
   it('leaves nothing behind when a step fails; a record that may stand keeps its file', async () => {

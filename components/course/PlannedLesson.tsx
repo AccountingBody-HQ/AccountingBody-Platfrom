@@ -54,7 +54,7 @@ export function PlannedFiles({ files, title, lessons }: { files: readonly Planne
       <ul className="space-y-3">
         {files.map(f => (
           <li key={f.address} className="text-sm text-slate-700 break-words">
-            <a href={f.address} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy-950 underline underline-offset-2 hover:no-underline">{f.title}<span className="sr-only"> (opens in a new tab)</span></a> <span className="text-slate-600">({f.facts})</span>
+            <a href={f.address} download className="font-semibold text-navy-950 underline underline-offset-2 hover:no-underline">{f.title}<span className="sr-only"> (a file to download)</span></a> <span className="text-slate-600">({f.facts})</span>
             <span className="block mt-0.5">{f.about}</span>
             {lessons !== undefined && f.lesson && <Link href={`${lessons}/${f.lesson.slug}`} className="inline-block mt-0.5 text-slate-600 underline underline-offset-2">{FILES_PUBLIC.used(f.lesson.title)}</Link>}
           </li>
