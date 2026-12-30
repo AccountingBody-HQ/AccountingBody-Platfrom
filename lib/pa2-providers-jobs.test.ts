@@ -68,6 +68,11 @@ describe('what may be saved of a source', () => {
     const live = { id: 'p1', slug: 'x', name: 'X', base_url: 'https://x.example', adapter_key: 'generic-rest', status: 'active', auth_type: 'none', provider_type: 'api_rest', keywords: [], country_codes: [], regions: [], platform_tags: ['ab'], auth_config: {}, request_config: {}, field_mapping: {}, notes: null }
     w.row = { ...live }; expect(await call('providers/[slug]/edit', 'PATCH', { field_mapping: '{bad' }, { slug: 'x' })).toMatchObject({ status: 400, body: { ok: false } }); expect(w.writes).toStrictEqual([])
     expect(await call('providers/[slug]/edit', 'PATCH', { priority: 40 }, { slug: 'x' })).toStrictEqual({ status: 200, body: { ok: true } })
+    // PA5: only what was sent is written, an emptied text goes, and nothing sent writes nothing.
+    expect(w.writes.at(-1)?.patch).toStrictEqual({ priority: 40 }); w.writes.length = 0
+    expect((await call('providers/[slug]/edit', 'PATCH', { notes: '', request_config: {} }, { slug: 'x' })).status).toBe(200); expect(w.writes.at(-1)?.patch).toStrictEqual({ notes: null, request_config: {} }); w.writes.length = 0
+    expect(await call('providers/[slug]/edit', 'PATCH', {}, { slug: 'x' })).toStrictEqual({ status: 200, body: { ok: true } }); expect(w.writes).toStrictEqual([])
+    expect(await call('providers/[slug]/edit', 'PATCH', { priority: null }, { slug: 'x' })).toMatchObject({ status: 400 })
     w.fails = true; expect(await call('providers/[slug]/edit', 'PATCH', { priority: 41 }, { slug: 'x' })).toStrictEqual({ status: 500, body: { ok: false, error: PROVIDER_NOT_SAVED } }); expect(await call('providers', 'PATCH', { slug: 'x', status: 'paused' })).toStrictEqual({ status: 500, body: { error: PROVIDER_NOT_SAVED } })
     expect(await call('providers/create', 'POST', { ...live, slug: 'y' })).toStrictEqual({ status: 500, body: { error: PROVIDER_NOT_SAVED } }); w.fails = false
     expect((await call('providers/create', 'POST', { ...live, slug: 'y', auth_config: { env_var: 'CRON_SECRET' } })).status).toBe(400)
@@ -109,11 +114,11 @@ describe('a decision on a listing', () => {
 })
 
 describe('what to look at twice in a listing', () => {
-  const good = { description: 'x'.repeat(300), application_url: 'https://careers.holt.example/1', application_email: null, employer_email: 'ada@holt.example', salary_text: '£40,000', salary_min: null, salary_max: null }
+  const good = { description: 'x'.repeat(300), application_url: 'https://careers.holt.example/1', application_email: null, employer_email: 'ada@holt.example', salary_text: '£40,000', salary_min: 40000, salary_max: 40000, location_text: 'London, UK', location_country: 'United Kingdom' }
   it('nothing, for a plain good one, also on a host beneath the company\'s', () => { expect(listingWarnings(good)).toStrictEqual([]); expect(listingWarnings({ ...good, application_url: 'https://www.holt.example/jobs' })).toStrictEqual([]); expect(listingWarnings({ ...good, application_url: 'https://www.holt.example/jobs', employer_email: 'ada@mail.holt.example' })).toStrictEqual([]); expect(listingWarnings({ ...good, salary_text: null, salary_min: 30000 } as unknown as typeof good)).toStrictEqual([]) })
   it.each<[Partial<typeof good>, string]>([
     [{ application_url: 'https://evil.example/x' }, 'evil.example'], [{ application_url: 'https://notholt.example/x' }, 'notholt.example'], [{ application_url: 'http://holt.example' }, 'http'], [{ application_url: 'javascript:alert(1)' }, 'no web address'], [{ application_url: null as unknown as string }, 'No way to apply'],
-    [{ employer_email: 'ada@gmail.com' }, 'private mailbox'], [{ employer_email: 'ada@yahoo.co.uk' }, 'private mailbox'], [{ description: 'Short.' }, 'very short'], [{ description: 'x'.repeat(300) + ' A registration fee of £20 applies.' }, 'never pay'], [{ salary_text: null as unknown as string }, 'No pay'],
+    [{ employer_email: 'ada@gmail.com' }, 'private mailbox'], [{ employer_email: 'ada@yahoo.co.uk' }, 'private mailbox'], [{ description: 'Short.' }, 'very short'], [{ description: 'x'.repeat(300) + ' A registration fee of £20 applies.' }, 'never pay'], [{ salary_text: null as unknown as string, salary_min: null as unknown as number, salary_max: null as unknown as number }, 'No pay'],
   ])('%j', (change, words) => { const said = listingWarnings({ ...good, ...change }); expect(said).toHaveLength(1); expect(said[0]).toContain(words) })
   it('the card shows the text, and a listing that waits stands open', () => {
     const page = readFileSync(join(process.cwd(), 'app', folder, 'jobs', 'page.tsx'), 'utf8'); expect(page).toContain("<JobReading job={job} open={job.status === 'pending_approval'} />")

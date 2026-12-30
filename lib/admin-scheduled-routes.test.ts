@@ -1,3 +1,4 @@
+import { READ_REFUSED } from './write-refused'
 import { join } from 'node:path'
 import { NextRequest } from 'next/server'
 import React from 'react'
@@ -277,7 +278,6 @@ type Scenario = {
   stalled: Expected & { waits: number; elapsed?: number; stall?: Stall }
 }
 
-const TIMEOUT = (ms: number) => `TimeoutError: db: request time limit reached (${ms} ms)`
 
 // The provider import of the adapter's one job.
 const importedSlug = 'management-accountant-example-ltd-i'
@@ -328,7 +328,7 @@ const scenarios: Scenario[] = [
       stall: except('job_providers'),
       waits: 3,
       status: 200,
-      body: { provider, runs: [], errors: [], active_job_count: 0 },
+      body: { provider, runs: [], errors: [], active_job_count: 0, incomplete: true },
       dbRequests: 4,
     },
   },
@@ -341,7 +341,7 @@ const scenarios: Scenario[] = [
         params: Promise.resolve({ slug: 'example' }),
       }),
     healthy: { status: 200, body: { provider, runs: [], errors: [], active_job_count: 3 }, dbRequests: 4 },
-    stalled: { waits: 1, status: 404, body: { error: 'Provider not found' }, dbRequests: 1 },
+    stalled: { waits: 1, status: 503, body: { error: READ_REFUSED }, dbRequests: 1 },
   },
   {
     name: 'question set publish',
@@ -432,7 +432,7 @@ const scenarios: Scenario[] = [
       },
       dbRequests: 3,
     },
-    stalled: { waits: 1, status: 500, body: { ok: false, error: TIMEOUT(20_000) }, dbRequests: 1 },
+    stalled: { waits: 1, status: 500, body: { ok: false, error: READ_REFUSED }, dbRequests: 1 },
   },
   {
     name: 'relevance sweep with updates that get no answer',
@@ -562,7 +562,8 @@ const scenarios: Scenario[] = [
     },
     call: async () => (await page('subscribers/page.tsx')).default!({ searchParams: Promise.resolve({}) }),
     // PA1: and the two numbers are counted, whatever the list shows.
-    healthy: { status: 'page', dbRequests: 8 },
+    // PA5: a list ends at a page that brings no new row.
+    healthy: { status: 'page', dbRequests: 6 },
     stalled: { waits: 1, status: 'page', dbRequests: 4 },
   },
   {

@@ -1,6 +1,7 @@
 // components/course/MobileNavDrawer.tsx
 'use client'
 
+import { lessonsBefore } from '@/lib/lesson-numbers'
 import { useState } from 'react'
 import Link from 'next/link'
 import { LessonStatusDot, CourseProgressBar } from '@/components/course/ProgressTracker'
@@ -187,7 +188,7 @@ export default function MobileNavDrawer({
                               lessonSlug={l.slug?.current ?? ''}
                               allLessonSlugs={allLessons}
                               isActive={isActive}
-                              lessonNumber={li + 1}
+                              lessonNumber={lessonsBefore(chapters, ci) + li + 1}
                             />
                           </div>
                           <span

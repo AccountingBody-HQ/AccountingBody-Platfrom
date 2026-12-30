@@ -8,7 +8,7 @@ import type { Job } from '@/lib/jobs'
 import { RESET_END_MS, jobExpiryMaxPerRun, problemCode, reportableProblem, runJobExpiry, untilEnd } from '@/lib/job-expiry'
 
 export const dynamic = 'force-dynamic'
-// force-dynamic alone does NOT stop Next 14.2 caching fetch() calls in route
+// force-dynamic alone does NOT stop Next caching fetch() calls in route
 // handlers (Data Cache, up to 1 year, survives deploys). This froze the sitemap
 // at 13 Sept 2026. Do not remove. See Session 15 handover.
 export const fetchCache = 'force-no-store'

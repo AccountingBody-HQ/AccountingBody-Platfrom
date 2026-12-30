@@ -1,3 +1,4 @@
+import { WRITE_REFUSED } from './write-refused'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,6 +17,7 @@ import {
   NOT_FOUND,
   NOT_READY_EMPTY,
   PUBLISH_FAILED,
+  QUESTIONS_SAVE_FAILED,
   RESTORED_AS_DRAFT,
   RESTORE_ARTICLE_TAKEN,
   RESTORE_CHECK_FAILED,
@@ -76,6 +78,8 @@ type Call = { method: string; table: string; query: string; body: unknown; tagsB
 const db = {
   tables: {} as Record<string, Row[]>,
   fail: (() => false) as (call: Call) => boolean,
+  /** Calls whose answer never comes. */
+  lost: (() => false) as (call: Call) => boolean,
   refuse: (() => null) as (call: Call) => { code: string; message: string } | null,
   rpc: {} as unknown,
   calls: [] as Call[],
@@ -93,6 +97,7 @@ const fakeFetch: typeof fetch = async (input, init) => {
   const publishedBefore = (db.tables.question_sets ?? []).filter((row) => row.status === 'published').length
   const call: Call = { method, table, query: decodeURIComponent(url.search), body, tagsBefore: revalidated.length, publishedBefore }
   db.calls.push(call)
+  if (db.lost(call)) throw new TypeError('fetch failed')
   if (db.fail(call)) return json({ code: 'XX000', message: 'database detail', details: null, hint: null }, 500)
   const refused = db.refuse(call)
   if (refused) return json({ details: 'Key (x)=(database detail) already exists.', hint: null, ...refused }, 409)
@@ -152,7 +157,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'log').mockImplementation(() => {})
   revalidated.length = 0
-  Object.assign(db, { tables: {}, fail: () => false, refuse: () => null, rpc: {}, calls: [] })
+  Object.assign(db, { tables: {}, fail: () => false, lost: () => false, refuse: () => null, rpc: {}, calls: [] })
   session = await signTestSession()
 })
 
@@ -566,7 +571,7 @@ describe('publish: an honest result', () => {
   })
 
   describe.each<[string, string, string, string[], string]>([
-    ['the questions cannot be saved', 'POST', 'questions', ['POST question_sets', 'POST questions'], 'database detail'],
+    ['the questions cannot be saved', 'POST', 'questions', ['POST question_sets', 'POST questions'], QUESTIONS_SAVE_FAILED],
     [
       'the case exhibits cannot be saved',
       'POST',
@@ -1347,13 +1352,20 @@ describe('a write the database refuses: publish', () => {
     expect(await publish({ bundle: bundle() })).toEqual({ status: 500, body: { error: LEFT_DRAFT } })
   })
 
+  it('a last step that nobody answered, and a draft that could not be taken away: nobody says that nothing was published (PA5)', async () => {
+    db.lost = (c) => c.table === 'question_sets' && (c.method === 'PATCH' || c.method === 'DELETE')
+    const result = await publish({ bundle: bundle() })
+    expect(result).toEqual({ status: 500, body: { error: WORDING.publishUnsure } })
+    expect(revalidated.length).toBeGreaterThan(0)
+  })
+
   it.each<[string, Refusal]>([
     ['another rule', unique('question_sets_pkey')],
     ['another code', { code: '23503', message: 'violates foreign key constraint "question_sets_slug_key"' }],
     ['no rule named', { code: '23505', message: 'duplicate key' }],
   ])('keeps its answer for any other refusal (%s)', async (_name, refusal) => {
     refuseOn('POST', 'question_sets', refusal)
-    expect(await publish({ bundle: bundle() })).toEqual({ status: 500, body: { error: refusal.message } })
+    expect(await publish({ bundle: bundle() })).toEqual({ status: 500, body: { error: PUBLISH_FAILED } })
     expect(writes()).toEqual(['POST question_sets'])
   })
 })
@@ -1391,7 +1403,8 @@ describe('a write the database refuses: set editor', () => {
       ['POST', 'questions', newQuestion()],
     ] as [string, string, Row][]) {
       refuseOn(method, table, refusal)
-      expect(await send(method, body)).toEqual({ status: 500, body: { error: refusal.message } })
+      // PA5: in words of ours, never the database's.
+      expect(await send(method, body)).toEqual({ status: 500, body: { error: WRITE_REFUSED } })
     }
   })
 })

@@ -110,7 +110,12 @@ const NEW: Record<string, string> = {
   filmAlready: 'This text is chosen already.',
   filmFull: 'Eight texts are the most.',
   filmNotRead: 'The texts could not be read just now. Nothing was lost: try again.',
-  filmTryAgain: 'Try again',
+  tryAgain: 'Try again', promptNotRead: 'The prompt could not be made just now. Nothing was lost.', countLabel: 'How many questions', notesModeLabel: 'New note or upgrade', sourcePressFind: 'Press Find and choose the note, or clear the box to write from the topic.',
+  socialBoxLabel: 'Study note or practice set', socialLinkedInCopied: 'Copied. LinkedIn opens in a new tab: paste it there.', socialNoText: 'There is no text to post.',
+  socialPostUnsure: 'Facebook gave no answer, so it is not known whether this was posted. Your text is still here. Look at the Facebook page before you press Post again.',
+  socialPostedAlready: 'Nothing was posted: this same text was posted already within the last day. Change it if you want to post again.',
+  socialNoKey: 'Facebook is not connected to this site: its key is missing. Nothing was posted, and trying again will not help.',
+  socialNotFound: 'Nothing published has that ID. A post would lead to a page that visitors cannot open.', socialNotRead: 'That note or set could not be read just now. Nothing was made. Try again.',
   filmNeedsAnalysis: 'An analysis film is made from a news analysis. Choose one, or make the short news film.',
   filmTextsUnfit: 'A film cannot be made from these texts as they are. Try other texts, or fewer of them.',
   filmQuestionLabel: 'The question of the film',
@@ -199,8 +204,6 @@ const NEW: Record<string, string> = {
   socialLinkReminder: 'Remember to add the article link as the first comment on this post.',
   socialViewOnFacebook: 'View on Facebook',
   socialPostAnother: 'Post another',
-  socialGenerateFailed: 'Failed to generate caption',
-  socialPostFailed: 'Failed to post to Facebook',
   socialLinkedInMark: 'in',
   socialLinkedInTitle: 'LinkedIn',
   socialLinkedInBadge: 'Company page needed',
@@ -316,7 +319,7 @@ const PINNED_FUNCTIONS = [
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
 const OPTION_LISTS = ['filmVoiceOptions', 'videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
-const NEW_FUNCTIONS = ['lineLost', 'onNote', 'onNoteAsk', 'onNoteDone', 'storeNearlyFull', 'storeUsed', 'filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
+const NEW_FUNCTIONS = ['lineLost', 'onNote', 'onNoteAsk', 'onNoteDone', 'storeNearlyFull', 'storeUsed', 'filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'socialPostRefused', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
   'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen',
   // QF-4c (D525): under the level, for a qualification added in the Subjects list.
   'noteLevelTagged',
@@ -393,6 +396,7 @@ describe('the Content Studio wording', () => {
     expect(WORDING.upgraded('AB-ART-00042')).toBe('Upgraded: AB-ART-00042. Its address is unchanged and the old version is saved.')
     expect(WORDING.socialPosted('123_456')).toBe('Posted successfully — ID: 123_456')
     expect(WORDING.socialPosted(null)).toBe('Posted successfully')
+    expect([WORDING.socialPostRefused(''), WORDING.socialPostRefused('Why')]).toEqual(['Facebook did not take the post. Nothing was posted.', 'Facebook did not take the post: Why. Nothing was posted.'])
     expect(WORDING.generateHelpShorten('$0.21', '$0.38')).toBe('The site asks the AI for you. Estimated cost: up to $0.21. If the answer is too long, the site asks the AI once more to shorten it: up to $0.38 more.')
     expect(WORDING.explainerWhere('Accruals')).toBe('Practice Questions › Accruals › Question explained · both sites')
     expect(WORDING.explainerHome('accountingbody.com')).toBe('Home: accountingbody.com, the same as its practice set.')

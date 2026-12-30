@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { getProvider } from '@/lib/providers'
+import { findProvider } from '@/lib/providers'
+import { READ_REFUSED } from '@/lib/write-refused'
 import { getAdapter } from '@/lib/adapters'
 import { normalise, type NormalisedJob } from '@/lib/ingestion/normalise'
 import { validate, explainRelevance } from '@/lib/ingestion/validate'
@@ -30,7 +31,9 @@ export async function POST(
   }
 
   const { slug } = await params
-  const provider = await getProvider(slug)
+  // A read that failed is never "not found" (PA5).
+  const provider = await findProvider(slug).catch(() => undefined)
+  if (provider === undefined) return Response.json({ ok: false, error: READ_REFUSED }, { status: 503 })
   if (!provider) {
     return Response.json({ ok: false, error: 'Provider not found' }, { status: 404 })
   }

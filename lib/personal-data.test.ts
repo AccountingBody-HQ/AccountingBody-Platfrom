@@ -98,6 +98,13 @@ describe('the file of one side of an introduction (CS9)', () => {
   it('gives the member nothing of the customer', () => {
     expect(exportRow('introductions', row, 'mo@example.com')).toEqual({ ...row, customer_name: OTHER_PERSON, customer_email: OTHER_PERSON, passed: OTHER_PERSON })
   })
+  it('a listing with two people gives each only their own details (PA5)', () => {
+    const job = { employer_name: 'Ada', employer_email: 'ada@example.com', employer_phone: '1', application_email: 'bo@example.com', title: 'Clerk' }
+    expect(exportRow('jobs', job, 'ada@example.com')).toEqual({ ...job, application_email: OTHER_PERSON })
+    expect(exportRow('jobs', job, 'bo@example.com')).toEqual({ ...job, employer_name: OTHER_PERSON, employer_email: OTHER_PERSON, employer_phone: OTHER_PERSON })
+    const same = { ...job, application_email: 'ADA@example.com' }; expect(exportRow('jobs', same, 'ada@example.com')).toEqual(same)
+    expect(exportRow('jobs', { ...job, application_email: null }, 'ada@example.com').application_email).toBeNull()
+  })
   it('leaves a person who is both sides, other tables and empty fields as they are; tokens go everywhere', () => {
     expect(exportRow('introductions', { ...row, member_email: 'cara@example.com' }, 'cara@example.com')).toEqual({ ...row, member_email: 'cara@example.com' })
     expect(exportRow('introductions', { ...row, passed: null }, 'mo@example.com').passed).toBeNull()

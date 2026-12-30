@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
-import { getProvider } from '@/lib/providers'
+import { findProvider } from '@/lib/providers'
+import { READ_REFUSED } from '@/lib/write-refused'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { applyProviderAuth } from '@/lib/provider-rules'
 
@@ -17,7 +18,9 @@ export async function POST(
   }
 
   const { slug } = await params
-  const provider = await getProvider(slug)
+  // A read that failed is never "not found" (PA5).
+  const provider = await findProvider(slug).catch(() => undefined)
+  if (provider === undefined) return Response.json({ ok: false, error: READ_REFUSED }, { status: 503 })
   if (!provider) {
     return Response.json({ error: 'Provider not found' }, { status: 404 })
   }

@@ -13,6 +13,8 @@ import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
+import Say, { Heard } from './Say'
+import { NotRead, usePrompt } from './usePrompt'
 import type { AskAct } from './useAsk'
 import PodcastDesk, { PublishEpisode, useHolding, usePodcastDesk } from './PodcastDesk'
 import VideoLine, { useVideoLine } from './VideoLine'
@@ -26,6 +28,7 @@ import {
   videoBodies,
   videoChoicesOf,
   type VideoAnswer,
+  type VideoChoices,
   type VideoLengthId,
   type VoiceId,
   voiceFor,
@@ -46,7 +49,6 @@ interface Scene {
 interface VideoPreview { title: string; thumbnailText: string; description: string; tags: string[]; minutes: number; scenes: Scene[] }
 interface VideoCheck { card: CardView; preview: VideoPreview | null; ready: boolean }
 
-const PROMPT_WAIT_MS = 400
 
 export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodcast, onSays, ask, askAct }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; /** C4: the podcast's texts hold words that are not saved. */ onPodcast?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: Ask; askAct?: AskAct }) {
   const [typed, setTyped] = useState('')
@@ -58,7 +60,6 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
   const [level, setLevel] = useState<LevelId>('acca')
   const [videoLength, setVideoLength] = useState<VideoLengthId>('standard')
   const [validAsAt, setValidAsAt] = useState(() => londonToday(new Date()))
-  const [prompt, setPrompt] = useState<{ text: string; estimate: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   // The AI's answer made here (and paid for), until its check is made (kept.ts).
   const paid = useKept<string>()
@@ -82,7 +83,6 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
   const dropMade = () => { setProduction(null); setSaved(false); setOrdered(false); setOrderError(null) }
 
   const clearMade = () => {
-    setPrompt(null)
     setAnswer('')
     setResult(null)
     setChecked(null)
@@ -96,7 +96,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
   const choiceChanged = () => {
     // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
     // MM1: the production copy was made of the OLD choices: it goes, so the maker holds the script again and the next "Generate here" asks.
-    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); dropMade(); return }
+    if (madeHere(checked)) { setMessage(null); setCopyState('idle'); dropMade(); return }
     const kept = answer
     const line = droppedLine(result !== null || checked !== null, kept, dropped)
     clearMade()
@@ -106,31 +106,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
 
   const choices = note ? videoChoicesOf(note, level, videoLength, validAsAt) : null
   const choiceNow = choices ? JSON.stringify(choices) : ''
-  const choiceKey = choices ? JSON.stringify(choices) : ''
 
-  useEffect(() => {
-    if (!choiceKey) return
-    let live = true
-    const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const res = await adminFetch(`${apiBase}/prompt`, jsonPost(videoBodies.prompt(JSON.parse(choiceKey))))
-          if (!live) return
-          if (!res.ok) {
-            if (!res.signedOut) setMessage(await failure(res))
-            return
-          }
-          setPrompt((await res.json()) as { text: string; estimate: string })
-        } catch {
-          if (live) setMessage(WORDING.somethingWrong)
-        }
-      })()
-    }, PROMPT_WAIT_MS)
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [apiBase, choiceKey])
+  const { prompt, error: promptError, again } = usePrompt<{ text: string; estimate: string }, VideoChoices>(apiBase, choiceNow, videoBodies.prompt)
 
   const find = async (id: string) => {
     clearMade()
@@ -294,7 +271,8 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
     try {
       const res = await adminFetch(`${apiBase}/prompt`, jsonPost(videoBodies.order(choices, voice, checked)))
       if (!res.ok) {
-        if (!res.signedOut) setOrderError(await failure(res))
+        // Without a sentence of the route nobody knows whether the order went out (PA5).
+        if (!res.signedOut) setOrderError(res.said ? await failure(res) : WORDING.lineMaybeOrdered)
         return
       }
       setOrdered(true)
@@ -315,7 +293,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
   const holdsPaid = held || paid.any
   useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])
   // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
-  const says = message !== null || noteError !== null || production !== null || saved || ordered
+  const says = message !== null || promptError !== null || orderError !== null || noteError !== null || production !== null || saved || ordered
   useEffect(() => { onSays?.(says) }, [says, onSays])
   // MH4: a press that would replace work this tool holds asks first, through the Studio's ONE question.
   const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }
@@ -337,8 +315,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
               onClick={e => orAsk(() => { finder.clear(); setTyped(''); clearMade(); setNote(null); setNoteError(null) }, e.currentTarget)}>{WORDING.planSearchClear}</button>
           )}
         </div>
-        {noteError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{noteError}</p>}
-        {finder.message && <p className="rounded-xl p-3 text-xs" style={C.danger}>{finder.message}</p>}
+        <Say text={noteError ?? finder.message} />
         {finder.matches && (
           <MatchList matches={finder.matches} more={finder.more} disabled={busy !== null}
             onPick={(m, from) => orAsk(() => { finder.clear(); setTyped(m.contentId); void find(m.contentId) }, from)} />
@@ -374,9 +351,11 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
                   <input id="cs-v-date" type="date" aria-describedby="cs-v-date-help" className={FIELD} style={C.input} value={validAsAt}
                     disabled={running} onChange={e => { setValidAsAt(e.target.value); choiceChanged() }} />
                   <p id="cs-v-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.videoDateHelp}</p>
+                  {choices === null && <p className={`${NOTE} mt-1`} style={C.warning}>{WORDING.validAsAtNeeded}</p>}
                 </div>
               )}
             </div>
+            <NotRead error={promptError} again={again} className="mb-3" />
             <div className="flex items-center gap-2 flex-wrap">
               <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void (async () => { if (prompt) setCopyState((await copyText(prompt.text)) ? 'copied' : 'failed') })()}>
                 <ClipboardCopy size={14} />{WORDING.copyPrompt}
@@ -405,10 +384,10 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
           <label htmlFor="cs-v-answer" className={`${HEADING} block mb-3`}>{WORDING.pasteLabel}</label>
           <textarea id="cs-v-answer" className={`${FIELD} font-mono mb-3`} rows={8} style={C.input} value={answer}
             onChange={e => setAnswer(e.target.value)} />
-          <button type="button" className={BUTTON} style={C.active} disabled={busy !== null} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
+          <button type="button" className={BUTTON} style={C.active} disabled={busy !== null || !choices} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
             {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
           </button>
-          {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
+          <Say text={message} className="mt-4" />
           {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
           {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
         </div>
@@ -528,6 +507,7 @@ export default function VideoMaker({ apiBase, subjects = null, onUnsaved, onPodc
         </div>
       )}
 
+      <Heard text={busy === 'generating' ? WORDING.writingScript : lines ? `${lines.score}. ${result?.ready ? WORDING.scriptReady : WORDING.notReady}` : ''} />
       {note && usable && <VideoRecord key={note.contentId} apiBase={apiBase} noteId={note.contentId} script={narrationFor(videoLength, result?.preview?.scenes)} onHeld={setRecordHeld} ask={ask} askAct={askAct ?? (run => run())} />}
 
       <VideoLine apiBase={apiBase} state={made} askAct={askAct} publish={askAct && (v => <PublishEpisode apiBase={apiBase} video={v} on={podcast.desk?.on === true} askAct={askAct} onHeld={holdPodcast} onDone={() => void podcast.look()} />)} />

@@ -7,7 +7,7 @@ import { londonDate } from '@/lib/admin-records'
 import { readSubjectsWithSource } from '@/lib/subjects'
 import { examBodyChoices } from '@/lib/subject-choices'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { adminListNote, adminReads, readAdminList } from '@/lib/admin-list'
+import { adminListNote, adminPartNote, adminReads, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import { NOT_A_LESSON_ITEM } from '@/lib/course-kinds'
@@ -85,10 +85,10 @@ async function getArticles(
       chosenIn(supabase.from('articles').select('id, slug', { count: 'exact' }).or(NOT_A_LESSON_ITEM).order('created_at', { ascending: false }).order('id'), chosen), 20000)
     const fits = all.rows.filter(a => linkedSlugs.has(a.slug) === (pqFilter === 'with_pq'))
     const ids = fits.slice(from, to + 1).map(a => a.id)
-    if (ids.length === 0) return { articles: [] as ArticleRow[], filteredCount: fits.length, failed: all.failed }
+    if (ids.length === 0) return { articles: [] as ArticleRow[], filteredCount: fits.length, failed: all.failed, cut: adminPartNote(all, 'articles behind this filter') }
     const { data, error } = await supabase.from('articles').select(LIST_COLUMNS).in('id', ids).or(NOT_A_LESSON_ITEM)
     const byId = new Map(((data ?? []) as unknown as ArticleRow[]).map(a => [a.id, a]))
-    return { articles: ids.flatMap(id => byId.get(id) ?? []), filteredCount: fits.length, failed: all.failed || Boolean(error) }
+    return { articles: ids.flatMap(id => byId.get(id) ?? []), filteredCount: fits.length, failed: all.failed || Boolean(error), cut: adminPartNote(all, 'articles behind this filter') }
   }
 
   const [{ data: articles, error }, { count: filteredCount, error: countError }] = await Promise.all([
@@ -100,6 +100,7 @@ async function getArticles(
     articles: (articles ?? []) as unknown as ArticleRow[],
     filteredCount: filteredCount ?? 0,
     failed: Boolean(error || countError),
+    cut: null,
   }
 }
 
@@ -126,7 +127,7 @@ export default async function ArticlesLibraryPage({
   const reads = adminReads()
 
   const [
-    { articles, filteredCount, failed },
+    { articles, filteredCount, failed, cut },
     { count: total },
     { count: publishedCount },
     { count: draftCount },
@@ -224,7 +225,7 @@ export default async function ArticlesLibraryPage({
         </div>
       </div>
 
-      <ListNote notes={[linked.failed || failed ? adminListNote({ rows: [], total: 0, failed: true }, 'articles') : null, reads.note()]} />
+      <ListNote notes={[linked.failed || failed ? adminListNote({ rows: [], total: 0, failed: true }, 'articles') : null, failed ? null : cut, linked.failed ? null : adminPartNote(linked, 'practice sets of the articles'), reads.note()]} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4 mb-6">

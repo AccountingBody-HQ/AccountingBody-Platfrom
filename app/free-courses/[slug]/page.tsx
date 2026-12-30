@@ -12,6 +12,7 @@ import { courseSchema } from '@/lib/structured-data'
 import { courseTitleFor, countLabel } from '@/lib/course-display'
 import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
 import { finalTestOf } from '@/lib/course-certificate'
+import { lessonsBefore } from '@/lib/lesson-numbers'
 import { getPlannedCourse } from '@/lib/course-planned'
 import { timeCode, timeWords } from '@/lib/course-planned-html'
 import { PLANNED_WORDING } from '@/lib/course-planned-wording'
@@ -178,7 +179,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
                       <Link key={lesson.id} href={`/free-courses/${course.slug}/learn/${lesson.slug}`}
                         className="flex items-center gap-4 px-5 py-3.5 hover:bg-slate-50 transition-colors">
                         <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center shrink-0">
-                          <span className="text-xs text-slate-500 font-medium">{li + 1}</span>
+                          <span className="text-xs text-slate-500 font-medium">{lessonsBefore(course.chapters, ci) + li + 1}</span>
                         </div>
                         <p className="text-sm font-medium text-navy-950 flex-1 truncate">{lesson.title}</p>
                         <svg className="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
@@ -188,7 +189,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
                 </div>
               ))}
             </div>
-            {planned && planned.items.length > 0 && <div className="mt-8"><PlannedTests courseSlug={course.slug} items={planned.items} title={PLANNED_WORDING.testsTitle} />{finalTestOf(planned.items) && <p className="-mt-6 mb-10 text-sm text-slate-600">{PLANNED_WORDING.certificate}</p>}</div>}
+            {planned && planned.items.length > 0 && <div className="mt-8"><PlannedTests courseSlug={course.slug} items={planned.items} title={PLANNED_WORDING.testsTitle} />{finalTestOf(planned.items) && <p className="-mt-6 mb-10 text-sm text-slate-600">{PLANNED_WORDING.certificate(finalTestOf(planned.items)!.title)}</p>}</div>}
             {firstLesson && (
               <div className="mt-8">
                 <Link href={`/free-courses/${course.slug}/learn/${firstLesson.slug}`}

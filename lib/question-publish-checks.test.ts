@@ -316,7 +316,7 @@ describe('wording', () => {
       'Nothing was published. This article already has a practice set: "Leases quiz". Add questions to that set instead.',
     )
     expect(slugTakenMessage('leases-quiz')).toBe(
-      'Nothing was published. Another practice set already uses the web address /practice-questions/leases-quiz. Change the title and try again.',
+      'Nothing was published. Another practice set already uses the web address /practice-questions/leases-quiz. Look for it on the Questions page (it may be a hidden draft): change your title, or delete that draft, and try again.',
     )
     expect(LINK_FAILED).toBe(
       'Published. But the link from the article to this set could not be saved, so the article does not point to it yet.',

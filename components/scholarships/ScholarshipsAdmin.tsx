@@ -76,7 +76,7 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
     setBusy(true); setProblems([]); setNote('')
     const input = { ...editing.input, officialUrl: editing.input.officialUrl || url }
     const res = editing.id
-      ? await adminCall(apiUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, input, status, ...(checked ? { checked: true } : {}) }) })
+      ? await adminCall(apiUrl, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing.id, input, status, seen: editing.row?.updatedAt ?? null, ...(checked ? { checked: true } : {}) }) })
       : await adminCall(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ input }) })
     const body = await res.json()
     setBusy(false)
@@ -129,12 +129,12 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
         <>
           <div className="flex items-center gap-2 flex-wrap mb-4">
             <button type="button" className={BUTTON} style={C.active} onClick={() => open(null)}><Plus className="w-4 h-4" aria-hidden="true" />{W.add}</button>
-            <button type="button" className={BUTTON} style={filter === 'attention' ? C.active : attentionCount > 0 ? C.warning : C.idle} onClick={() => setFilter('attention')}>
+            <button type="button" className={BUTTON} aria-pressed={filter === 'attention'} style={filter === 'attention' ? C.active : attentionCount > 0 ? C.warning : C.idle} onClick={() => setFilter('attention')}>
               {W.attentionFilter} {attentionCount}
             </button>
             <span className="flex-1" />
             {(['all', ...SCHOLARSHIP_STATUSES] as const).map(st => (
-              <button key={st} type="button" className={BUTTON} style={filter === st ? C.active : C.idle} onClick={() => setFilter(st)}>
+              <button key={st} type="button" className={BUTTON} aria-pressed={filter === st} style={filter === st ? C.active : C.idle} onClick={() => setFilter(st)}>
                 {st === 'all' ? `${W.filterAll} ${list?.length ?? 0}` : `${W.status[st]} ${count(st)}`}
               </button>
             ))}
@@ -302,7 +302,7 @@ export default function ScholarshipsAdmin({ apiUrl }: { apiUrl: string }) {
           <div className="flex items-center gap-2 flex-wrap">
             <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => void save()}>{W.save}</button>
             {editing.id && STATUS_MOVES[editing.status].map(st => (
-              <button key={st} type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => { if (window.confirm(W.moveAsk(W.status[st]))) void save(st) }}>{W.moveTo}: {W.status[st]}</button>
+              <button key={st} type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => { if (window.confirm(W.moveAsk(W.status[st], st === 'published' || editing.status === 'published'))) void save(st) }}>{W.moveTo}: {W.status[st]}</button>
             ))}
             <span className="flex-1" />
             <span className="text-xs px-2 py-0.5" style={C.pill}>{W.status[editing.status]}</span>

@@ -539,11 +539,11 @@ export default function ImportQuestionsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
-                <div className="flex gap-2">
+                <div role="group" aria-label="Difficulty" className="flex gap-2">
                   {DIFFICULTIES.map(d => (
                     <button key={d} onClick={() => setMetaDiff(d)}
                       className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                      style={metaDifficulty === d ? C.active : C.idle}>
+                      aria-pressed={metaDifficulty === d} style={metaDifficulty === d ? C.active : C.idle}>
                       {d}
                     </button>
                   ))}
@@ -551,11 +551,11 @@ export default function ImportQuestionsPage() {
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Qualification</p>
-                <div className="flex gap-2 flex-wrap">
+                <div role="group" aria-label="Qualification" className="flex gap-2 flex-wrap">
                   {examBodyChoices(subjects, [metaExamBody]).map(({ slug: b, label }) => (
                     <button key={b} onClick={() => setMetaExamBody(b)}
                       className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase"
-                      style={metaExamBody === b ? C.active : C.idle}>
+                      aria-pressed={metaExamBody === b} style={metaExamBody === b ? C.active : C.idle}>
                       {label}
                     </button>
                   ))}
@@ -566,7 +566,7 @@ export default function ImportQuestionsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Show On Sites</p>
-                <div className="flex gap-2">
+                <div role="group" aria-label="Show On Sites" className="flex gap-2">
                   {SITES.map(site => (
                     <button key={site}
                       onClick={() => {
@@ -577,7 +577,7 @@ export default function ImportQuestionsPage() {
                         )
                       }}
                       className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                      style={showOnSites.includes(site) ? C.active : C.idle}>
+                      aria-pressed={showOnSites.includes(site)} style={showOnSites.includes(site) ? C.active : C.idle}>
                       {site === 'accountingbody' ? 'AB' : 'ET'}
                     </button>
                   ))}
@@ -585,11 +585,11 @@ export default function ImportQuestionsPage() {
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Canonical Owner</p>
-                <div className="flex gap-2">
+                <div role="group" aria-label="Canonical Owner" className="flex gap-2">
                   {SITES.map(site => (
                     <button key={site} onClick={() => setCanonical(site)}
                       className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                      style={canonical === site
+                      aria-pressed={canonical === site} style={canonical === site
                         ? { background: 'rgba(16,185,129,0.12)', border: '1px solid #10b981', color: '#fff' }
                         : C.idle}>
                       {site === 'accountingbody' ? 'AB' : 'ET'}

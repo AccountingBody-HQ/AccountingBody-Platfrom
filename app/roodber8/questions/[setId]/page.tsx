@@ -385,7 +385,7 @@ function QuestionRow({
                           <button
                             onClick={() => setDraft(d => ({ ...d, correct_index: oi }))}
                             className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-all"
-                            style={oi === draft.correct_index
+                            aria-label={`Right answer ${OPTION_LABELS[oi]}`} aria-pressed={oi === draft.correct_index} style={oi === draft.correct_index
                               ? { background: '#10b981', color: '#fff' }
                               : { background: 'rgba(255,255,255,0.06)', color: '#8a98b3', border: '1px solid #1f2937' }}>
                             {oi === draft.correct_index ? '✓' : OPTION_LABELS[oi]}
@@ -434,11 +434,11 @@ function QuestionRow({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
-                    <div className="flex gap-2">
+                    <div role="group" aria-label="Difficulty" className="flex gap-2">
                       {DIFFICULTIES.map(d => (
                         <button key={d} onClick={() => setDraft(prev => ({ ...prev, difficulty: d }))}
                           className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all"
-                          style={draft.difficulty === d ? C.active : C.idle}>
+                          aria-pressed={draft.difficulty === d} style={draft.difficulty === d ? C.active : C.idle}>
                           {d}
                         </button>
                       ))}
@@ -538,11 +538,11 @@ function AddQuestionForm({
         {/* Type */}
         <div>
           <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#8a98b3' }}>Question Type</p>
-          <div className="flex gap-2">
+          <div role="group" aria-label="Question Type" className="flex gap-2">
             {QUESTION_TYPES.map(t => (
               <button key={t.value} onClick={() => setType(t.value)}
                 className="flex-1 py-2 rounded-xl text-sm font-semibold transition-all"
-                style={type === t.value ? C.active : C.idle}>
+                aria-pressed={type === t.value} style={type === t.value ? C.active : C.idle}>
                 {t.label}
               </button>
             ))}
@@ -566,7 +566,7 @@ function AddQuestionForm({
                 <div key={key} className="flex items-center gap-2">
                   <button onClick={() => setCorrect(idx)}
                     className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                    style={correctIndex === idx
+                    aria-label={`Right answer ${key}`} aria-pressed={correctIndex === idx} style={correctIndex === idx
                       ? { background: '#10b981', color: '#fff' }
                       : { background: 'rgba(255,255,255,0.06)', color: '#8a98b3', border: '1px solid #1f2937' }}>
                     {correctIndex === idx ? '✓' : key}
@@ -597,11 +597,11 @@ function AddQuestionForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
-            <div className="flex gap-2">
+            <div role="group" aria-label="Difficulty" className="flex gap-2">
               {DIFFICULTIES.map(d => (
                 <button key={d} onClick={() => setDiff(d)}
                   className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                  style={difficulty === d ? C.active : C.idle}>
+                  aria-pressed={difficulty === d} style={difficulty === d ? C.active : C.idle}>
                   {d}
                 </button>
               ))}
@@ -689,11 +689,11 @@ function SetMetadataEditor({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
-            <div className="flex gap-2">
+            <div role="group" aria-label="Difficulty" className="flex gap-2">
               {DIFFICULTIES.map(d => (
                 <button key={d} onClick={() => setDiff(d)}
                   className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                  style={difficulty === d ? C.active : C.idle}>
+                  aria-pressed={difficulty === d} style={difficulty === d ? C.active : C.idle}>
                   {d}
                 </button>
               ))}
@@ -701,11 +701,11 @@ function SetMetadataEditor({
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Status</p>
-            <div className="flex gap-2">
+            <div role="group" aria-label="Status" className="flex gap-2">
               {['published', 'draft'].map(s => (
                 <button key={s} onClick={() => setStatus(s)}
                   className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                  style={status === s
+                  aria-pressed={status === s} style={status === s
                     ? s === 'published' ? C.success : C.active
                     : C.idle}>
                   {s}

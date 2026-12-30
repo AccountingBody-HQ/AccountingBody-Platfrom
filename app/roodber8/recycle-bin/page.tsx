@@ -3,6 +3,7 @@
 // Admin recycle bin: everything the admin area deleted, or a Course Factory
 // save replaced, in the last 90 days, with a Restore button for each item.
 
+import { londonDate } from '@/lib/admin-records'
 import { useCallback, useEffect, useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { CONFIRM_TEXT } from '@/lib/question-publish-checks'
@@ -41,18 +42,9 @@ const KIND_WORDS: Record<string, string> = {
   form_entry:            'Form entry',
 }
 
-function when(iso: string | null): string {
-  if (!iso) return ''
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return `${date.toLocaleString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} UTC`
-}
+const when = (iso: string | null): string => (iso ? londonDate(iso, true) : '')
 
-function day(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
-}
+const day = (iso: string): string => londonDate(iso)
 
 export default function RecycleBinPage() {
   const [items, setItems]         = useState<BinItem[]>([])

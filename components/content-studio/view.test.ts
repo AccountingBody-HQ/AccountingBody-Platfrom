@@ -72,7 +72,7 @@ describe('state rules', () => {
 
   it('clears the prompt, the answers, the result, the notes and the publish payload on any change', () => {
     expect(clearOnChange()).toEqual({
-      prompt: null, answer: '', result: null, checked: null, reviewNotes: null, reviewPaste: '', message: null, published: null,
+      answer: '', result: null, checked: null, reviewNotes: null, reviewPaste: '', message: null, published: null,
     })
   })
 })

@@ -16,6 +16,9 @@ function jsonFieldToText(v: Record<string, unknown> | null | undefined): string 
   return JSON.stringify(v, null, 2)
 }
 
+/** Each field as text, to see which were changed. */
+const asText = (form: Record<string, unknown>): Record<string, string> => Object.fromEntries(Object.entries(form).map(([k, v]) => [k, String(v ?? '')]))
+
 export default function EditProviderPage() {
   const router = useRouter()
   const params = useParams<{ slug: string }>()
@@ -29,6 +32,10 @@ export default function EditProviderPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
   const [providerName, setProviderName] = useState('')
+  // What the server held when it was last read: only what was changed on this form is sent, so an older open tab never writes
+  // its old values back over somebody else's, nor an old keyword position over the import's (PA5).
+  const [before, setBefore] = useState<Record<string, string> | null>(null)
+  const [turn, setTurn] = useState(0)
 
   const [formData, setFormData] = useState({
     name: '',
@@ -70,13 +77,13 @@ export default function EditProviderPage() {
         const data = await res.json() as { provider?: JobProvider; error?: string }
         if (cancelled) return
         if (!res.ok || !data.provider) {
-          setError('Failed to load provider')
+          setError(data.error ?? 'This provider could not be read just now.')
           setLoading(false)
           return
         }
         const provider = data.provider
         setProviderName(provider.name)
-        setFormData({
+        const read = {
           name: provider.name,
           adapter_key: provider.adapter_key,
           base_url: provider.base_url ?? '',
@@ -105,11 +112,14 @@ export default function EditProviderPage() {
           rate_limit_rpm: provider.rate_limit_rpm,
           rate_limit_daily: provider.rate_limit_daily,
           data_ownership: provider.data_ownership ?? '',
-        })
+        }
+        setFormData(read)
+        setBefore(asText(read))
+        setError(null)
         setLoading(false)
       } catch {
         if (!cancelled) {
-          setError('Failed to load provider')
+          setError('This provider could not be read just now.')
           setLoading(false)
         }
       }
@@ -117,7 +127,7 @@ export default function EditProviderPage() {
 
     load()
     return () => { cancelled = true }
-  }, [slug])
+  }, [slug, turn])
 
   const inputStyle = {
     background: ADMIN_COLORS.bg,
@@ -216,44 +226,54 @@ export default function EditProviderPage() {
 
     const keywordCursor = cursorOverride ?? formData.keyword_cursor
 
+    const now = asText({ ...formData, keyword_cursor: keywordCursor })
+    const changed = Object.keys(now).filter(k => before === null || now[k] !== before[k] || (k === 'keyword_cursor' && cursorOverride !== undefined))
+    if (changed.length === 0) {
+      setSuccessMsg('Nothing was changed, so nothing was saved.')
+      setTimeout(() => setSuccessMsg(null), 3000)
+      return true
+    }
+    const whole: Record<string, unknown> = {
+      name: formData.name,
+      adapter_key: formData.adapter_key,
+      base_url: formData.base_url,
+      status: formData.status,
+      source_name: formData.source_name,
+      provider_type: formData.provider_type,
+      auth_type: formData.auth_type,
+      auth_config: parsedAuthConfig ?? {},
+      request_config: parsedRequestConfig ?? {},
+      response_path: formData.response_path,
+      field_mapping: parsedFieldMapping ?? {},
+      keywords: parseTags(formData.keywords),
+      platform_tags: parseTags(formData.platform_tags),
+      country_codes: parseTags(formData.country_codes),
+      regions: parseTags(formData.regions),
+      fetch_interval_minutes: formData.fetch_interval_minutes,
+      fetch_offset_minutes: formData.fetch_offset_minutes,
+      source_score: formData.source_score,
+      priority: formData.priority,
+      commercial_terms: formData.commercial_terms,
+      notes: formData.notes,
+      max_pages_per_run: formData.max_pages_per_run,
+      pagination_style: formData.pagination_style,
+      enforce_relevance: formData.enforce_relevance,
+      keyword_cursor: keywordCursor,
+      rate_limit_rpm: formData.rate_limit_rpm,
+      rate_limit_daily: formData.rate_limit_daily,
+      data_ownership: formData.data_ownership,
+    }
+
     setSubmitting(true)
     try {
       const res = await adminFetch(`/api/roodber8/providers/${slug}/edit`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: formData.name,
-          adapter_key: formData.adapter_key,
-          base_url: formData.base_url,
-          status: formData.status,
-          source_name: formData.source_name || null,
-          provider_type: formData.provider_type || null,
-          auth_type: formData.auth_type,
-          auth_config: parsedAuthConfig,
-          request_config: parsedRequestConfig,
-          response_path: formData.response_path || null,
-          field_mapping: parsedFieldMapping,
-          keywords: parseTags(formData.keywords),
-          platform_tags: parseTags(formData.platform_tags),
-          country_codes: parseTags(formData.country_codes),
-          regions: parseTags(formData.regions),
-          fetch_interval_minutes: formData.fetch_interval_minutes,
-          fetch_offset_minutes: formData.fetch_offset_minutes,
-          source_score: formData.source_score,
-          priority: formData.priority,
-          commercial_terms: formData.commercial_terms || null,
-          notes: formData.notes || null,
-          max_pages_per_run: formData.max_pages_per_run,
-          pagination_style: formData.pagination_style,
-          enforce_relevance: formData.enforce_relevance,
-          keyword_cursor: keywordCursor,
-          rate_limit_rpm: formData.rate_limit_rpm,
-          rate_limit_daily: formData.rate_limit_daily,
-          data_ownership: formData.data_ownership || null,
-        }),
+        body: JSON.stringify(Object.fromEntries(changed.map(k => [k, whole[k]]))),
       })
       const data = await res.json() as { ok?: boolean; error?: string }
       if (res.ok && data.ok) {
+        setBefore(now)
         setSuccessMsg('Provider updated successfully.')
         setTimeout(() => setSuccessMsg(null), 3000)
         return true
@@ -261,7 +281,7 @@ export default function EditProviderPage() {
       setError(data.error ?? 'Unknown error')
       return false
     } catch {
-      setError('Network error — please try again')
+      setError('No answer came, so it is not known whether this was saved. Load the page again and look before you save again.')
       return false
     } finally {
       setSubmitting(false)
@@ -296,7 +316,7 @@ export default function EditProviderPage() {
         setError(data.error ?? 'Delete failed')
       }
     } catch {
-      setError('Network error — please try again')
+      setError('No answer came, so it is not known whether this was deleted. Open the list of providers and look.')
     } finally {
       setDeleting(false)
     }
@@ -306,6 +326,16 @@ export default function EditProviderPage() {
     return (
       <div style={{ background: ADMIN_COLORS.bg, minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <p style={{ color: ADMIN_COLORS.textMuted }}>Loading provider...</p>
+      </div>
+    )
+  }
+
+  // Never an empty form in the place of what could not be read.
+  if (before === null) {
+    return (
+      <div style={{ background: ADMIN_COLORS.bg, minHeight: '100vh', padding: '32px' }}>
+        <p role="alert" style={{ color: ADMIN_COLORS.danger, marginBottom: '16px' }}>{error}</p>
+        <button type="button" onClick={() => { setLoading(true); setTurn(n => n + 1) }} style={{ background: ADMIN_COLORS.card, border: '1px solid ' + ADMIN_COLORS.border, color: ADMIN_COLORS.text, borderRadius: '6px', padding: '8px 16px', fontSize: '14px', cursor: 'pointer' }}>Try again</button>
       </div>
     )
   }

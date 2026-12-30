@@ -20,13 +20,13 @@ describe('readAdminList', () => {
   it('reads every row in pages, each with a new query', async () => {
     const t = table(2345); const r = await readAdminList<number>(t.query)
     expect(r.rows).toEqual(Array.from({ length: 2345 }, (_, i) => i)); expect(r).toMatchObject({ total: 2345, failed: false })
-    expect(t.asked).toEqual([[0, 999], [1000, 1999], [2000, 2999]]); expect(t.made()).toBe(3)
+    expect(t.asked).toEqual([[0, 999], [999, 1998], [1998, 2997]]); expect(t.made()).toBe(3)
   })
   it('a service that gives fewer rows than asked for leaves no gap', async () => {
     const r = await readAdminList<number>(table(900, 400).query); expect(r.rows).toEqual(Array.from({ length: 900 }, (_, i) => i))
   })
   it('stops at the limit and knows how many there are', async () => {
-    const t = table(7000); const r = await readAdminList<number>(t.query); expect(t.made()).toBe(5); expect([r.rows.length, r.total, r.failed]).toEqual([ADMIN_LIST_LIMIT, 7000, false])
+    const t = table(7000); const r = await readAdminList<number>(t.query); expect(t.made()).toBe(6); expect([r.rows.length, r.total, r.failed]).toEqual([ADMIN_LIST_LIMIT, 7000, false])
     const s = await readAdminList<number>(table(7000).query, 1500); expect(s.rows).toHaveLength(1500)
   })
   it('a row that comes or goes on the way: the list is read again, so none stands twice and none is missing', async () => {

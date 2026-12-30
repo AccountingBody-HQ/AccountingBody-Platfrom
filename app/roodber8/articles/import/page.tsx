@@ -450,11 +450,11 @@ export default function ImportArticlePage() {
 
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Category</p>
-              <div className="grid grid-cols-3 gap-2">
+              <div role="group" aria-label="Category" className="grid grid-cols-3 gap-2">
                 {choices.map(cat => (
                   <button key={cat.slug} onClick={() => setMetaCategory(cat.slug)}
                     className="px-3 py-1.5 rounded-lg text-xs font-semibold text-left"
-                    style={metaCategory === cat.slug ? C.active : C.idle}>
+                    aria-pressed={metaCategory === cat.slug} style={metaCategory === cat.slug ? C.active : C.idle}>
                     {cat.label}
                   </button>
                 ))}
@@ -464,11 +464,11 @@ export default function ImportArticlePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Status</p>
-                <div className="flex gap-2">
+                <div role="group" aria-label="Status" className="flex gap-2">
                   {['published', 'draft'].map(s => (
                     <button key={s} onClick={() => setMetaStatus(s)}
                       className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                      style={metaStatus === s ? (s === 'published' ? C.success : C.active) : C.idle}>
+                      aria-pressed={metaStatus === s} style={metaStatus === s ? (s === 'published' ? C.success : C.active) : C.idle}>
                       {s}
                     </button>
                   ))}
@@ -476,13 +476,13 @@ export default function ImportArticlePage() {
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
-                <div className="flex gap-2 flex-wrap">
+                <div role="group" aria-label="Difficulty" className="flex gap-2 flex-wrap">
                   {DIFFICULTIES.map(d => {
                     const diff = DIFF_STYLE[d]
                     return (
                       <button key={d} onClick={() => setMetaDifficulty(d)}
                         className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                        style={metaDifficulty === d
+                        aria-pressed={metaDifficulty === d} style={metaDifficulty === d
                           ? { background: diff.bg, color: diff.color, border: `1px solid ${diff.border}` }
                           : C.idle}>
                         {d}
@@ -491,7 +491,7 @@ export default function ImportArticlePage() {
                   })}
                   <button onClick={() => setMetaDifficulty('')}
                     className="flex-1 py-1.5 rounded-lg text-xs font-semibold"
-                    style={metaDifficulty === '' ? C.active : C.idle}>
+                    aria-pressed={metaDifficulty === ''} style={metaDifficulty === '' ? C.active : C.idle}>
                     None
                   </button>
                 </div>
@@ -500,12 +500,12 @@ export default function ImportArticlePage() {
 
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Qualification</p>
-              <div className="flex gap-2 flex-wrap">
+              <div role="group" aria-label="Qualification" className="flex gap-2 flex-wrap">
                 {examBodyChoices(subjects, metaExamBody).map(({ slug: b, label }) => (
                   <button key={b}
                     onClick={() => setMetaExamBody(prev => prev.includes(b) ? prev.filter(x => x !== b) : [...prev, b])}
                     className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase"
-                    style={metaExamBody.includes(b) ? C.active : C.idle}>
+                    aria-pressed={metaExamBody.includes(b)} style={metaExamBody.includes(b) ? C.active : C.idle}>
                     {label}
                   </button>
                 ))}
@@ -515,14 +515,14 @@ export default function ImportArticlePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Show On Sites</p>
-                <div className="flex gap-2">
+                <div role="group" aria-label="Show On Sites" className="flex gap-2">
                   {SITES.map(site => (
                     <button key={site}
                       onClick={() => {
                         setShowOnSites(prev => prev.includes(site) ? prev.filter(s => s !== site) : [...prev, site])
                       }}
                       className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                      style={showOnSites.includes(site) ? C.active : C.idle}>
+                      aria-pressed={showOnSites.includes(site)} style={showOnSites.includes(site) ? C.active : C.idle}>
                       {site === 'accountingbody' ? 'AB' : 'ET'}
                     </button>
                   ))}
@@ -530,11 +530,11 @@ export default function ImportArticlePage() {
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Canonical Owner</p>
-                <div className="flex gap-2">
+                <div role="group" aria-label="Canonical Owner" className="flex gap-2">
                   {SITES.map(site => (
                     <button key={site} onClick={() => setCanonical(site)}
                       className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                      style={canonical === site
+                      aria-pressed={canonical === site} style={canonical === site
                         ? { background: 'rgba(16,185,129,0.12)', border: '1px solid #10b981', color: '#fff' }
                         : C.idle}>
                       {site === 'accountingbody' ? 'AB' : 'ET'}
@@ -547,7 +547,7 @@ export default function ImportArticlePage() {
             {/* LF-1 (D499): labels — where else this item appears (off by default). */}
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Also Show In</p>
-              <div className="flex gap-2 flex-wrap">
+              <div role="group" aria-label="Also Show In" className="flex gap-2 flex-wrap">
                 {ARTICLE_LABELS.map(l => {
                   const active = labels.includes(l.value)
                   return (

@@ -8,6 +8,7 @@ import { linkArticleIfEmpty, replaceArticleLink, type LinkNotes } from '@/lib/qu
 import { refreshQuestionCaches } from '@/lib/question-cache'
 import { checkItemTopics } from '@/lib/topics-http'
 import { TOPIC_LIMITS } from '@/lib/topics-rules'
+import { READ_REFUSED, writeRefused } from '@/lib/write-refused'
 import {
   BAD_ADDRESS,
   CHECKED_CASE_COLUMNS,
@@ -68,7 +69,7 @@ export async function GET(
     .order('question_order', { ascending: true })
 
   if (qError)
-    return NextResponse.json({ error: qError.message }, { status: 500 })
+    return NextResponse.json({ error: READ_REFUSED }, { status: 500 })
 
   return NextResponse.json({ set, questions: questions ?? [] })
 }
@@ -198,8 +199,10 @@ export async function PATCH(
 
     if (violatedRule(error) === SLUG_RULE)
       return NextResponse.json({ error: slugTakenEditMessage(sanitised.slug) }, { status: 409 })
-    if (error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) {
+      const refused = writeRefused(error, () => refreshQuestionCaches({ setIds: [setId] }))
+      return NextResponse.json(refused.body, { status: refused.status })
+    }
     if (changed.length !== 1)
       return NextResponse.json({ error: 'Question set not found' }, { status: 404 })
 
@@ -274,8 +277,10 @@ export async function PATCH(
 
     if (violatedRule(error) === CORRECT_INDEX_RULE)
       return NextResponse.json({ error: fixThisQuestionMessage(['correct-answer']) }, { status: 400 })
-    if (error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) {
+      const refused = writeRefused(error, () => refreshQuestionCaches({ setIds: [setId] }))
+      return NextResponse.json(refused.body, { status: refused.status })
+    }
     if (updated.length !== 1)
       return NextResponse.json({ error: QUESTION_NOT_FOUND }, { status: 404 })
 
@@ -493,8 +498,10 @@ export async function POST(
 
   if (violatedRule(insertError) === CORRECT_INDEX_RULE)
     return NextResponse.json({ error: fixThisQuestionMessage(['correct-answer']) }, { status: 400 })
-  if (insertError || !inserted)
-    return NextResponse.json({ error: insertError?.message ?? 'Insert failed' }, { status: 500 })
+  if (insertError || !inserted) {
+    const refused = writeRefused(insertError, () => refreshQuestionCaches({ setIds: [setId] }))
+    return NextResponse.json(refused.body, { status: refused.status })
+  }
 
   refreshQuestionCaches({ setIds: [setId] })
   return NextResponse.json({ success: true, question: inserted })

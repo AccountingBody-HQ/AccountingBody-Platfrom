@@ -329,9 +329,14 @@ const ROUTES: Route[] = [
     ['missing fields', { method: 'POST', body: {} }, 400],
   ]),
   route('article publish', '/articles/publish', 'POST', () => undefined, [
-    { label: 'admin article publish failed', log: null, run: bodyProblem('/articles/publish', 'POST'), answer: { status: 500, body: error(PROBLEM) } },
+    { label: 'admin article publish failed', log: null, run: bodyProblem('/articles/publish', 'POST'), answer: { status: 500, body: error('Something went wrong. Nothing was saved. Please try again.') } },
   ], [
     ['missing article', { method: 'POST', body: {} }, 400],
+  ]),
+  route('social post', '/studio/post-social', 'POST', () => undefined, [
+    { label: 'admin social post failed', log: null, run: bodyProblem('/studio/post-social', 'POST'), answer: { status: 500, body: error('Something went wrong. Nothing was saved. Please try again.') } },
+  ], [
+    ['nothing asked', { method: 'POST', body: {} }, 400],
   ]),
   route('article search', '/articles/search', 'GET', () => undefined, [
     {
@@ -741,7 +746,7 @@ const SOURCES: [string, (string | null)[]][] = [
   ['/articles/import', [null]],
   ['/questions/import', [null]],
   ['/providers/[slug]/test', [null]],
-  ['/studio/post-social', [null]],
+  ['/studio/post-social', ['admin social post failed']],
 ]
 
 describe('admin route sources', () => {
@@ -803,7 +808,8 @@ describe('admin route sources', () => {
     // YL1: 77 → 79 — the record of a video (its own file now) and the store that could not be listed each report with their own label.
     // PA1: 79 → 82 — a reply, and the decision e-mail of a candidate and of a member, that went out but could not be noted.
     // PA2: 82 → 87 — an employer who could not be told, a note of it that could not be kept, and a provider's save, switch and making that failed.
-    expect(calls).toHaveLength(87)
+    // PA5: 87 → 89 — a social post that failed or could not be recorded, and one that got no answer; a change the database did not take reports from lib/write-refused.ts.
+    expect(calls).toHaveLength(89)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

@@ -1,6 +1,7 @@
 // components/course/CourseSidebar.tsx
 'use client'
 
+import { lessonsBefore } from '@/lib/lesson-numbers'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { LessonStatusDot, ResetProgressButton, ResetChapterButton } from '@/components/course/ProgressTracker'
@@ -183,7 +184,7 @@ export default function CourseSidebar({
                             lessonSlug={l.slug.current}
                             allLessonSlugs={allLessons}
                             isActive={isActive}
-                            lessonNumber={li + 1}
+                            lessonNumber={lessonsBefore(chapters, ci) + li + 1}
                           />
                         </div>
                         <span

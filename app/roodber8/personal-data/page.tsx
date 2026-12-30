@@ -4,6 +4,7 @@
 // one person, by e-mail address (lib/personal-data.ts). The address is sent
 // in the request body only, never in the page address.
 
+import { londonDate } from '@/lib/admin-records'
 import { useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { ADMIN_COLORS } from '@/lib/admin-theme'
@@ -70,13 +71,7 @@ const OUTSIDE = [
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value))
 
-function day(value: unknown): string {
-  const iso = text(value)
-  if (!iso) return ''
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })
-}
+const day = (value: unknown): string => (text(value) ? londonDate(value) : '')
 
 // The few fields that tell the admin which entry a row is.
 function keyFields(row: Row): { date: string; name: string; status: string } {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { getProvider } from '@/lib/providers'
+import { findProvider } from '@/lib/providers'
+import { READ_REFUSED } from '@/lib/write-refused'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { REGISTERED_ADAPTER_KEYS, isRegisteredAdapterKey } from '@/lib/adapters'
 import { checkRead } from '@/lib/db-check'
@@ -85,7 +86,9 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   }
 
   const { slug } = await params
-  const existing = await getProvider(slug)
+  // A read that failed is never "not found" (PA5).
+  const existing = await findProvider(slug).catch(() => undefined)
+  if (existing === undefined) return NextResponse.json({ ok: false, error: READ_REFUSED }, { status: 503 })
   if (!existing) {
     return NextResponse.json({ ok: false, error: 'Provider not found' }, { status: 404 })
   }
@@ -140,38 +143,42 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 400 })
 
   const supabase = getSupabase()
+  const all: Record<string, unknown> = {
+    name,
+    provider_type:           str(body.provider_type, existing.provider_type),
+    adapter_key:             adapterKey,
+    status:                  str(body.status, existing.status),
+    priority:                num(body.priority, existing.priority),
+    country_codes:           toArrayOr(body.country_codes, existing.country_codes),
+    regions:                 toArrayOr(body.regions, existing.regions),
+    platform_tags:           toArrayOr(body.platform_tags, existing.platform_tags),
+    keywords:                toArrayOr(body.keywords, existing.keywords),
+    source_score:            num(body.source_score, existing.source_score),
+    source_name:             str(body.source_name, existing.source_name) || null,
+    base_url:                baseUrl,
+    auth_type:               str(body.auth_type, existing.auth_type),
+    request_config:          parseJsonField(body.request_config, existing.request_config),
+    auth_config:             parseJsonField(body.auth_config, existing.auth_config),
+    field_mapping:           parseJsonField(body.field_mapping, existing.field_mapping),
+    response_path:           str(body.response_path, existing.response_path) || null,
+    pagination_style:        str(body.pagination_style, existing.pagination_style ?? 'none'),
+    max_pages_per_run:       num(body.max_pages_per_run, existing.max_pages_per_run),
+    fetch_interval_minutes:  num(body.fetch_interval_minutes, existing.fetch_interval_minutes),
+    fetch_offset_minutes:    num(body.fetch_offset_minutes, existing.fetch_offset_minutes),
+    commercial_terms:        str(body.commercial_terms, existing.commercial_terms) || null,
+    notes:                   str(body.notes, existing.notes) || null,
+    enforce_relevance:       boolOr(body.enforce_relevance, existing.enforce_relevance ?? false),
+    keyword_cursor:          num(body.keyword_cursor, existing.keyword_cursor ?? 0),
+    rate_limit_rpm:          numOrNull(body.rate_limit_rpm, existing.rate_limit_rpm),
+    rate_limit_daily:        numOrNull(body.rate_limit_daily, existing.rate_limit_daily),
+    data_ownership:          str(body.data_ownership, existing.data_ownership) || null,
+  }
+  // Only what was sent is written: what the import or somebody else changed since the read above stays as it is (PA5).
+  const values = Object.fromEntries(Object.entries(all).filter(([k]) => body[k] !== undefined))
+  if (Object.keys(values).length === 0) return NextResponse.json({ ok: true })
   const { data: saved, error } = await supabase
     .from('job_providers')
-    .update({
-      name,
-      provider_type:           str(body.provider_type, existing.provider_type),
-      adapter_key:             adapterKey,
-      status:                  str(body.status, existing.status),
-      priority:                num(body.priority, existing.priority),
-      country_codes:           toArrayOr(body.country_codes, existing.country_codes),
-      regions:                 toArrayOr(body.regions, existing.regions),
-      platform_tags:           toArrayOr(body.platform_tags, existing.platform_tags),
-      keywords:                toArrayOr(body.keywords, existing.keywords),
-      source_score:            num(body.source_score, existing.source_score),
-      source_name:             str(body.source_name, existing.source_name) || null,
-      base_url:                baseUrl,
-      auth_type:               str(body.auth_type, existing.auth_type),
-      request_config:          parseJsonField(body.request_config, existing.request_config),
-      auth_config:             parseJsonField(body.auth_config, existing.auth_config),
-      field_mapping:           parseJsonField(body.field_mapping, existing.field_mapping),
-      response_path:           str(body.response_path, existing.response_path) || null,
-      pagination_style:        str(body.pagination_style, existing.pagination_style ?? 'none'),
-      max_pages_per_run:       num(body.max_pages_per_run, existing.max_pages_per_run),
-      fetch_interval_minutes:  num(body.fetch_interval_minutes, existing.fetch_interval_minutes),
-      fetch_offset_minutes:    num(body.fetch_offset_minutes, existing.fetch_offset_minutes),
-      commercial_terms:        str(body.commercial_terms, existing.commercial_terms) || null,
-      notes:                   str(body.notes, existing.notes) || null,
-      enforce_relevance:       boolOr(body.enforce_relevance, existing.enforce_relevance ?? false),
-      keyword_cursor:          num(body.keyword_cursor, existing.keyword_cursor ?? 0),
-      rate_limit_rpm:          numOrNull(body.rate_limit_rpm, existing.rate_limit_rpm),
-      rate_limit_daily:        numOrNull(body.rate_limit_daily, existing.rate_limit_daily),
-      data_ownership:          str(body.data_ownership, existing.data_ownership) || null,
-    })
+    .update(values)
     .eq('slug', slug)
     .select('id')
 
@@ -191,7 +198,9 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
   }
 
   const { slug } = await params
-  const existing = await getProvider(slug)
+  // A read that failed is never "not found" (PA5).
+  const existing = await findProvider(slug).catch(() => undefined)
+  if (existing === undefined) return NextResponse.json({ ok: false, error: READ_REFUSED }, { status: 503 })
   if (!existing) {
     return NextResponse.json({ ok: false, error: 'Provider not found' }, { status: 404 })
   }

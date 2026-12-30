@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// Next 14.2 keeps caching fetch() calls (every Supabase read included) in a
+// Next keeps caching fetch() calls (every Supabase read included) in a
 // GET-only route handler marked force-dynamic unless the file also sets
 // fetchCache = 'force-no-store' (or 'default-no-store' where unstable_cache
 // must still read its entries, as in app/api/jobs/direct). This guard keeps

@@ -15,7 +15,7 @@ import { PRESS_WORDS, briefLinkFresh, pressPage, pressedFields } from "@/lib/lin
 // pre-built: a build without the e-mail key would otherwise freeze the
 // "invalid" answer for every link.
 export const dynamic = "force-dynamic"
-// force-dynamic alone does NOT stop Next 14.2 caching fetch() calls in route
+// force-dynamic alone does NOT stop Next caching fetch() calls in route
 // handlers (Data Cache, up to 1 year, survives deploys). Do not remove.
 export const fetchCache = "force-no-store"
 

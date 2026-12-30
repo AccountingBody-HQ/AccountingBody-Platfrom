@@ -2,6 +2,7 @@
 import { choicesText } from '@/lib/choices'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { adminListNote, readAdminList } from '@/lib/admin-list'
+import { roleQuestion, wordsOfAddress } from '@/lib/role-words'
 import ListNote from '@/components/roodber8/ListNote'
 import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
@@ -27,8 +28,9 @@ const PLATFORM_SEGMENTS = [
 const SEGMENT_ACTIVE   = { background: 'rgba(201,152,42,0.15)', border: '1px solid #C9982A', color: '#C9982A', borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }
 const SEGMENT_INACTIVE = { background: 'transparent', border: '1px solid #1f2937', color: '#94a3b8', borderRadius: 6, padding: '3px 10px', fontSize: '0.75rem', fontWeight: 500, cursor: 'pointer' }
 
-function platformHref(basePath: string, current: { search?: string; status?: string }, platform: string) {
+function platformHref(basePath: string, current: { search?: string; status?: string; role?: string }, platform: string) {
   const params = new URLSearchParams()
+  if (current.role) params.set('role', current.role)
   if (current.search) params.set('search', current.search)
   if (current.status) params.set('status', current.status)
   if (platform) params.set('platform', platform)
@@ -55,7 +57,7 @@ function PlatformBadges({ platform }: { platform: unknown }) {
   )
 }
 
-async function getCandidates(filters: { safeSearch?: string; status?: string; platform?: string }) {
+async function getCandidates(filters: { safeSearch?: string; status?: string; platform?: string; role: string[] }) {
   noStore()
   const supabase = getServerSupabase('admin')
   // The numbers count every state, whatever state is chosen below; people who have not confirmed their e-mail address are
@@ -63,6 +65,7 @@ async function getCandidates(filters: { safeSearch?: string; status?: string; pl
   const countOf = (state: string) => {
     let query = supabase.from('job_seeker_registrations').select('id', { count: 'exact', head: true }).eq('status', state)
     if (filters.platform) query = query.eq('platform', filters.platform)
+    if (filters.role.length > 0) query = query.or(roleQuestion(filters.role))
     if (filters.safeSearch) query = query.or(
       `full_name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%,professional_role.ilike.%${filters.safeSearch}%`
     )
@@ -78,6 +81,7 @@ async function getCandidates(filters: { safeSearch?: string; status?: string; pl
     if (filters.status === UNTOLD) query = untoldIn('job_seeker_registrations', query)
     else if (filters.status) query = query.eq('status', filters.status)
     if (filters.platform) query = query.eq('platform', filters.platform)
+    if (filters.role.length > 0) query = query.or(roleQuestion(filters.role))
     if (filters.safeSearch) query = query.or(
       `full_name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%,professional_role.ilike.%${filters.safeSearch}%`
     )
@@ -90,14 +94,15 @@ async function getCandidates(filters: { safeSearch?: string; status?: string; pl
 export default async function CandidatesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; status?: string; platform?: string }>
+  searchParams: Promise<{ search?: string; status?: string; platform?: string; role?: string }>
 }) {
   await requireAdmin()
   const sp         = await searchParams
   const safeSearch = (sp.search ?? '').replace(/[,()]/g, '')
   const status     = sp.status   ?? ''
   const platform   = sp.platform ?? ''
-  const { list, counts } = await getCandidates({ safeSearch, status, platform })
+  const role       = wordsOfAddress(sp.role)
+  const { list, counts } = await getCandidates({ safeSearch, status, platform, role })
   const candidates = list.rows
 
   const csvRows = candidates.map((r: any) => [
@@ -117,7 +122,7 @@ export default async function CandidatesPage({
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Candidates</h1>
           <p className="text-sm" style={{ color: '#8a98b3' }}>
-            {candidates.length} {candidates.length === 1 ? 'registration' : 'registrations'}{safeSearch || status || platform ? ' in this choice' : ''}
+            {candidates.length} {candidates.length === 1 ? 'registration' : 'registrations'}{safeSearch || status || platform || role.length > 0 ? ' in this choice' : ''}
           </p>
         </div>
         <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent)} download="candidates.csv"
@@ -152,7 +157,7 @@ export default async function CandidatesPage({
         <div className="flex items-center gap-1">
           {PLATFORM_SEGMENTS.map(seg => (
             <a key={seg.value || 'all'}
-              href={platformHref('/roodber8/candidates', { search: safeSearch, status }, seg.value)}
+              href={platformHref('/roodber8/candidates', { search: safeSearch, status, role: role.join(' ') }, seg.value)}
               style={platform === seg.value ? SEGMENT_ACTIVE : SEGMENT_INACTIVE}>
               {seg.label}
             </a>
@@ -160,6 +165,7 @@ export default async function CandidatesPage({
         </div>
         <form method="GET" className="flex items-center gap-3 flex-wrap flex-1">
           <input type="hidden" name="platform" value={platform} />
+          {role.length > 0 && <input type="hidden" name="role" value={role.join(' ')} />}
           <div className="flex items-center gap-2 flex-1 min-w-48 rounded-xl px-3 py-2"
             style={{ background: '#111827', border: '1px solid #1f2937' }}>
             <Search size={13} style={{ color: '#8a98b3' }} />
@@ -181,11 +187,17 @@ export default async function CandidatesPage({
             style={{ background: '#0C1A3D', color: '#ffffff', border: '1px solid #C9982A' }}>
             Filter
           </button>
-          {(safeSearch || status || platform) && (
+          {(safeSearch || status || platform || role.length > 0) && (
             <a href="/roodber8/candidates" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</a>
           )}
         </form>
       </div>
+
+      {role.length > 0 && (
+        <p className="text-sm mb-6 rounded-xl px-4 py-3" style={{ background: 'rgba(96,165,250,0.08)', border: '1px solid rgba(96,165,250,0.3)', color: '#cbd5e1' }}>
+          People whose role or qualification holds one of these words: <strong className="text-white">{role.join(', ')}</strong>. Read each one: place, languages and the kind of work they look for are not compared here. “Clear” shows everybody.
+        </p>
+      )}
 
       {/* Candidate list */}
       <div className="rounded-2xl border overflow-hidden" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
@@ -199,7 +211,7 @@ export default async function CandidatesPage({
         </div>
 
         {candidates.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>No candidate registrations{safeSearch || status || platform ? ' matching filters' : ' yet'}.</div>
+          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>{list.failed ? 'The registrations could not be read.' : `No candidate registrations${safeSearch || status || platform || role.length > 0 ? ' matching filters' : ' yet'}.`}</div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
             {candidates.map((c: any) => {

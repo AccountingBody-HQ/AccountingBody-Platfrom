@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getServerSupabase } from '@/lib/supabase-server'
-import { adminListNote, readAdminList } from '@/lib/admin-list'
+import { adminListNote, adminPartNote, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
 import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
@@ -77,7 +77,7 @@ export default async function SubscribersPage({
         <p className="text-xs w-full lg:w-auto lg:max-w-[11rem]" style={{ color: '#8a98b3' }}>The file holds personal data: delete it when you are done.</p>
       </div>
 
-      <ListNote notes={[adminListNote(list, 'subscribers'), adminListNote(sourceList, 'choices of source', '')]} />
+      <ListNote notes={[adminListNote(list, 'subscribers'), adminPartNote(sourceList, 'choices of source')]} />
 
       {/* Stats */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">

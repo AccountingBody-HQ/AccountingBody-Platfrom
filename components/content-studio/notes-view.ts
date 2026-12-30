@@ -6,7 +6,7 @@ import { GUIDE_SUBJECT, categoryTitleOf, noteNeedsDate, type NoteSubjectId, type
 import { addedNoteSubjects, addedSubjectName } from '@/lib/content-studio/subject-rules'
 import { ETICPA_MODULE_OPTIONS, OWNER_OPTIONS, SUBJECT_OPTIONS, TYPE_OPTIONS, WORDING } from '@/lib/content-studio/wording'
 import type { Subject } from '@/lib/subjects-rules'
-import type { CardView, LevelId } from './view'
+import { isNoteId, type CardView, type LevelId } from './view'
 
 export interface NoteForm {
   type: NoteTypeId
@@ -112,6 +112,9 @@ export function topicReady(topic: string): boolean {
   const t = cleanTopic(topic)
   return t.length >= TOPIC_MIN && t.length <= TOPIC_MAX
 }
+
+/** The source box is empty, or names a note: words of a title are none until Find made one of them. */
+export const sourceReady = (typed: string): boolean => typed.trim() === '' || isNoteId(typed)
 
 /** The server's fields for a form: optional ones only when they apply. */
 export function noteChoicesOf(form: NoteForm): NoteChoices {

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getServerSupabase } from '@/lib/supabase-server'
-import { adminListNote, readAdminList } from '@/lib/admin-list'
+import { adminListNote, adminPartNote, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
 import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
@@ -52,7 +52,7 @@ async function getApprovedMembers(): Promise<{ members: MemberRow[]; failed: boo
   const supabase = getServerSupabase('admin')
   const list = await readAdminList<MemberRow>(() => supabase.from('firms_applications')
     .select('id, firm_name, contact_name, firm_type, message, status, verified_on, confirmed_at, yearly_confirmed_on', { count: 'exact' }).eq('status', 'approved').order('id'))
-  return { members: list.rows, failed: list.failed, cut: list.failed ? null : adminListNote(list, 'approved members', '') }
+  return { members: list.rows, failed: list.failed, cut: list.failed ? null : adminPartNote(list, 'approved members') }
 }
 
 const INTRO_LIMIT = 1000
@@ -149,7 +149,7 @@ export default async function SubmissionsPage({
         </div>
       </div>
 
-      <ListNote notes={[adminListNote(help, 'help requests'), adminListNote(contact, 'contact messages'), adminListNote(serviceList, 'choices of service', ''), network.cut]} />
+      <ListNote notes={[adminListNote(help, 'help requests'), adminListNote(contact, 'contact messages'), adminPartNote(serviceList, 'choices of service'), network.cut]} />
 
       {/* Filter bar */}
       <div className="rounded-2xl border p-4 mb-6 flex items-center gap-3 flex-wrap"

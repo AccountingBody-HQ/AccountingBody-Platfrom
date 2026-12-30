@@ -1,6 +1,7 @@
 // SC-1 (D691, D692): the scholarships table (0050), its rules, the admin
 // route's work and "draft from official page". No network, no database: the
 // database client and the AI client are replaced.
+import { SCHOLARSHIPS_WORDING as W } from '@/lib/scholarships-wording'
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,6 +13,7 @@ const H = vi.hoisted(() => ({
   updated: [] as Record<string, unknown>[],
   fail: '' as '' | 'read' | 'dup',
   ai: null as null | { text: string },
+  savedMeanwhile: false,
   aiSeq: [] as { content: unknown[]; stop_reason: string }[],
   aiArgs: [] as unknown[],
 }))
@@ -23,13 +25,21 @@ vi.mock('@/lib/supabase-server', () => ({
       let mode = 'select'
       let values: Record<string, unknown> = {}
       let id = ''
+      const also: Record<string, unknown> = {}
       const chain = () => q
       Object.assign(q, {
         select: chain, order: chain, limit: chain,
-        eq: (_c: string, v: string) => { id = v; return q },
+        eq: (c: string, v: string) => { if (c === 'id') id = v; else also[c] = v; return q },
+        is: (c: string, v: null) => { also[c] = v; return q },
         insert: (v: Record<string, unknown>) => { mode = 'insert'; values = v; return q },
         update: (v: Record<string, unknown>) => { mode = 'update'; values = v; return q },
-        maybeSingle: async () => ({ data: H.rows.find(r => r.id === id) ?? null, error: null }),
+        maybeSingle: async () => {
+          const row = H.rows.find(r => r.id === id && Object.entries(also).every(([c, v]) => (c === 'updated_at' && H.savedMeanwhile ? false : (r[c] ?? null) === v))) ?? null
+          if (mode !== 'update') return { data: row, error: null }
+          if (H.fail === 'dup') return { data: null, error: { code: '23505' } }
+          if (row) H.updated.push(values)
+          return { data: row && { ...row, ...values }, error: null }
+        },
         single: async () => {
           if (H.fail === 'dup') return { data: null, error: { code: '23505' } }
           if (mode === 'insert') { H.inserted.push(values); return { data: { ...ROW, ...values, id: 'new-id' }, error: null } }
@@ -202,6 +212,13 @@ describe('SC-1: the admin route work', () => {
     const bad = await handleScholarshipEdit(req({ id: 'r1', status: 'published' }))
     expect(bad.status).toBe(400)
     expect((await bad.json()).problems).toContain('Add at least one official source.')
+  })
+  it('PA5: what somebody else saved meanwhile is not written over: not after the form was opened, and not between the read and the write', async () => {
+    const stale = await handleScholarshipEdit(req({ id: 'r1', seen: '2026-12-01T00:00:00Z' }))
+    expect([stale.status, (await stale.json()).error, H.updated]).toEqual([409, W.changedMeanwhile, []])
+    H.savedMeanwhile = true
+    try { expect((await handleScholarshipEdit(req({ id: 'r1', seen: ROW.updated_at }))).status).toBe(409); expect(H.updated).toEqual([]) } finally { H.savedMeanwhile = false }
+    expect((await handleScholarshipEdit(req({ id: 'r1', seen: ROW.updated_at }))).status).toBe(200)
   })
   it('a published listing keeps its address; a move not allowed is refused; unknown id 404', async () => {
     H.rows = [{ ...ROW, status: 'published', published_at: '2026-12-20T10:00:00Z' }]

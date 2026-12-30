@@ -7,6 +7,7 @@ import { Clapperboard } from 'lucide-react'
 import type { Ask } from '@/components/content-studio/leave'
 import type { AskAct } from '@/components/content-studio/useAsk'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP } from '@/components/content-studio/styles'
+import { NotRead } from '@/components/content-studio/usePrompt'
 import { jsonPost } from '@/components/content-studio/view'
 import { adminFetch } from '@/lib/admin-fetch'
 import { MEDIA_WORDING as W } from '@/lib/media-wording'
@@ -29,15 +30,17 @@ export default function VideoRecord({ apiBase, noteId, script, onHeld, ask, askA
   // The button that was pressed is off while the call runs: the focus goes to the line that says what became of it.
   useEffect(() => { if (message && document.activeElement === document.body) document.getElementById('cs-m-says')?.focus() }, [message])
 
+  const [unread, setUnread] = useState<string | null>(null)
   const load = useCallback(async () => {
+    setUnread(null)
     try {
       const res = await adminFetch(`${apiBase}/media?note=${encodeURIComponent(noteId)}`)
       if (res.signedOut) return
       const body = await res.json()
       if (res.ok) setVideo((body as { video: Standing | null }).video)
-      else setMessage({ good: false, text: errorOf(body) })
+      else setUnread(W.notRead)
     } catch {
-      setMessage({ good: false, text: W.notRead })
+      setUnread(W.notRead)
     }
   }, [apiBase, noteId])
   useEffect(() => { setVideo(undefined); setMessage(null); void load() }, [load])
@@ -51,9 +54,9 @@ export default function VideoRecord({ apiBase, noteId, script, onHeld, ask, askA
         if (body.action === 'record') { setAddress(''); setLength(''); setTranscript('') }
         setMessage({ good: true, text: done })
         await load()
-      } else setMessage({ good: false, text: errorOf(await res.json()) })
+      } else setMessage({ good: false, text: res.said ? errorOf(await res.json()) : W.unsure })
     } catch {
-      setMessage({ good: false, text: W.somethingWrong })
+      setMessage({ good: false, text: W.unsure })
     } finally {
       setBusy(false)
     }
@@ -66,6 +69,7 @@ export default function VideoRecord({ apiBase, noteId, script, onHeld, ask, askA
       <div className="flex items-center gap-2 mb-1"><Clapperboard size={16} style={C.gold} aria-hidden="true" /><h2 className={HEADING}>{W.cardTitle}</h2></div>
       <p className={HELP} style={C.muted}>{W.help}</p>
       <div aria-live="polite" id="cs-m-says" tabIndex={-1}>{message && <p className="rounded-xl p-3 mb-3 text-xs" style={message.good ? C.success : C.danger}>{message.text}</p>}</div>
+      <NotRead error={unread} again={() => void load()} className="mb-3" />
       {video === null && <p className="text-xs mb-3" style={C.muted}>{W.none}</p>}
       {video && (
         <div className="mb-4">

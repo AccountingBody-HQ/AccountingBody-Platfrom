@@ -75,11 +75,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** The find-set answer: one set, or a list of matches to choose from; null when the shape is wrong. */
-export function foundSetOf(body: unknown): { set: ExplainSet } | { matches: { contentId: string; title: string }[] } | null {
+export function foundSetOf(body: unknown): { set: ExplainSet } | { matches: { contentId: string; title: string }[]; more: boolean } | null {
   if (!isRecord(body)) return null
   if (Array.isArray(body.matches)) {
     const matches = body.matches.filter((m): m is { contentId: string; title: string } => isRecord(m) && typeof m.contentId === 'string' && typeof m.title === 'string')
-    return matches.length > 0 ? { matches } : null
+    return matches.length > 0 ? { matches, more: body.more === true } : null
   }
   const set = body.set
   if (!isRecord(set) || typeof set.contentId !== 'string' || typeof set.title !== 'string' || !Array.isArray(set.questions)) return null

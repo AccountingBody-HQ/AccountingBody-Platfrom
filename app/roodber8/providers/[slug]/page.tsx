@@ -1,3 +1,4 @@
+import { londonDate } from '@/lib/admin-records'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { getServerSupabase } from '@/lib/supabase-server'
@@ -53,16 +54,7 @@ function timeUntil(date: string | null | undefined): string {
   return `in ${diffDays} day${diffDays === 1 ? '' : 's'}`
 }
 
-function formatRunDate(date: string): string {
-  const d = new Date(date)
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  const day = String(d.getUTCDate()).padStart(2, '0')
-  const mon = months[d.getUTCMonth()]
-  const yr = d.getUTCFullYear()
-  const hh = String(d.getUTCHours()).padStart(2, '0')
-  const mm = String(d.getUTCMinutes()).padStart(2, '0')
-  return `${day} ${mon} ${yr} ${hh}:${mm} UTC`
-}
+const formatRunDate = (date: string): string => londonDate(date, true)
 
 // ── Misc helpers ─────────────────────────────────────────────────────────
 

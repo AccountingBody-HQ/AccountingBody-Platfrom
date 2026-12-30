@@ -143,6 +143,9 @@ export const WORDING = {
   makeQuestions: 'Make questions',
   showMore: 'Show 10 more',
   planFailed: 'Could not read the plan. Please try again.',
+  // PA5: beside whatever could not be read
+  tryAgain: 'Try again',
+  promptNotRead: 'The prompt could not be made just now. Nothing was lost.',
   // P-1: the Plan tab's search and layout (shown to the owner by picture)
   planSearchLabel: 'Search the plan',
   planSearchPlaceholder: 'Study note title or ID (AB-ART-…)',
@@ -168,6 +171,7 @@ export const WORDING = {
   findNote: 'Find note', findKindLesson: 'Lesson of a course', lessonNotFound: 'This lesson was not found, or its course is not published. Only a lesson that visitors can open can become a video.',
   found: (title: string, subject: string, module: string) => `Found: ${title} · ${subject} · ${module}`,
   notFound: 'No published study note has that ID.',
+  countLabel: 'How many questions',
   count10: '10 questions',
   count20: '20 questions (two steps)',
   // D397: the owner asked for 25 questions per topic (shown by picture)
@@ -270,6 +274,7 @@ export const WORDING = {
   moduleHelp: 'For ETICPA levels: the module the note belongs to. ETICPA notes follow Ethiopian rules; a qualification added in Admin › Subjects follows its own market (US CPA: US GAAP); all others follow UK and IFRS rules.',
   sourceLabel: 'Based on a study note (optional)',
   sourceHelp: "Type a study note's ID, its address, or a few words of its title, then Find. Leave it empty to write from the topic.",
+  sourcePressFind: 'Press Find and choose the note, or clear the box to write from the topic.',
   noteDateHelp: 'Tax rules change. The note is written as at this date.',
   writingNote: 'Writing the note…',
   titleLabel: 'Title',
@@ -315,6 +320,7 @@ export const WORDING = {
   pageQuestionLabel: 'The question',
   pageCorrectMark: '✓ correct answer',
   // D410: upgrading an existing study note (shown to the owner by picture)
+  notesModeLabel: 'New note or upgrade',
   notesModeNew: 'Make a new note',
   notesModeUpgrade: 'Upgrade an existing note',
   upgradeHelp: "Type the study note's ID (AB-ART-…), its address, or a few words of its title. It is rewritten in the new format from its own text. Its title, address and practice set stay the same.",
@@ -332,6 +338,7 @@ export const WORDING = {
   // E5-1 (D414): Social posting moves here from the old Studio page — its texts unchanged (shown to the owner by picture)
   tabSocial: 'Social posting',
   socialHelp: 'Enter an Article ID or Question Set ID to generate and publish a post. Not sure of the ID? Type a few words of the title and press Find.',
+  socialBoxLabel: 'Study note or practice set',
   socialIdPlaceholder: 'AB-ART-02017, AB-QZ-00181 or title words',
   socialIdInvalid: 'Enter a valid Article ID (AB-ART-XXXXX) or Question Set ID (AB-QZ-XXXXX)',
   socialIdHint: 'Article IDs start with AB-ART- · Question Set IDs start with AB-QZ-',
@@ -350,13 +357,20 @@ export const WORDING = {
   socialLinkReminder: 'Remember to add the article link as the first comment on this post.',
   socialViewOnFacebook: 'View on Facebook',
   socialPostAnother: 'Post another',
-  socialGenerateFailed: 'Failed to generate caption',
-  socialPostFailed: 'Failed to post to Facebook',
+  // PA5: a post that got no answer may stand on the page all the same; a second press would post it twice.
+  socialPostUnsure: 'Facebook gave no answer, so it is not known whether this was posted. Your text is still here. Look at the Facebook page before you press Post again.',
+  socialPostRefused: (why: string) => `Facebook did not take the post${why === '' ? '' : `: ${why}`}. Nothing was posted.`,
+  socialPostedAlready: 'Nothing was posted: this same text was posted already within the last day. Change it if you want to post again.',
+  socialNoKey: 'Facebook is not connected to this site: its key is missing. Nothing was posted, and trying again will not help.',
+  socialNotFound: 'Nothing published has that ID. A post would lead to a page that visitors cannot open.',
+  socialNotRead: 'That note or set could not be read just now. Nothing was made. Try again.',
+  socialNoText: 'There is no text to post.',
   socialLinkedInMark: 'in',
   socialLinkedInTitle: 'LinkedIn',
   socialLinkedInBadge: 'Company page needed',
   socialLinkedInHelp: 'Create a LinkedIn Company Page to enable direct posting. Until then, copy the caption and post manually.',
   socialCopyLinkedIn: 'Copy caption + Open LinkedIn',
+  socialLinkedInCopied: 'Copied. LinkedIn opens in a new tab: paste it there.',
   socialLinkedInWait: 'Generate a post first — the caption will be available here.',
   // MV-1 (D419): the "Video and podcast" tab (shown to the owner by picture)
   tabVideo: 'Video and podcast',
@@ -420,7 +434,7 @@ export const WORDING = {
   filmTextsLabel: 'The texts it is made from', filmTextsHelp: 'The film may tell only what these texts say. Choose up to eight: study notes, news items, or both. Together they need about 1,300 words.',
   filmNoteLabel: 'Add a study note', filmNoteHelp: 'Its ID (AB-ART-…), its address, or a few words of its title.', filmAdd: 'Add', filmNewsLabel: 'Add a news item', filmNewsPick: 'Choose a news item', filmNewsOne: 'The news item', filmNewsNone: 'No news item is published on Accounting Body yet. The News desk makes them.',
   filmNewsLoading: 'Reading the news items…', filmNewsKind: { analysis: 'analysis', brief: 'brief' }, filmChosen: 'Chosen', filmRemove: (title: string) => `Take off: ${title}`, filmRemoveShort: 'Take off', filmAlready: 'This text is chosen already.', filmFull: 'Eight texts are the most.',
-  filmNotRead: 'The texts could not be read just now. Nothing was lost: try again.', filmTryAgain: 'Try again',
+  filmNotRead: 'The texts could not be read just now. Nothing was lost: try again.',
   filmTextGone: (id: string) => `${id.startsWith('news:') ? 'A chosen news item' : id} is not published any more. Take it off and choose another one.`,
   filmNeedsAnalysis: 'An analysis film is made from a news analysis. Choose one, or make the short news film.',
   filmTooLittle: (words: number, least: number) => `The chosen texts hold ${words} words; this film needs at least ${least}, or it would have to be spun out. Add another text.`,

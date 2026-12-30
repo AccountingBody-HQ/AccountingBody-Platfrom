@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { unstable_noStore as noStore } from 'next/cache'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { adminListNote, adminReads, readAdminList, type AdminList } from '@/lib/admin-list'
+import { adminListNote, adminPartNote, adminReads, readAdminList, type AdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
@@ -76,7 +76,7 @@ async function getCourses(): Promise<AdminList<CourseRow> & { cut: (string | nul
     lessonCount:  lessonCountByCourseId.get(c.id) ?? 0,
     articleCount: articleCountByCourseId.get(c.id) ?? 0,
   }))
-  return { ...list, rows, cut: [adminListNote(chapters, 'chapters', ''), adminListNote(lessons, 'lessons', ''), adminListNote(links, 'notes of lessons', '')] }
+  return { ...list, rows, cut: [adminPartNote(chapters, 'chapters'), adminPartNote(lessons, 'lessons'), adminPartNote(links, 'notes of lessons')] }
 }
 
 export default async function CourseLibraryPage() {
