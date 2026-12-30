@@ -12,7 +12,7 @@ import { reportServerError } from './report-error'
 
 export function refreshCourseCaches(): void {
   try {
-    revalidateTag('courses')
+    revalidateTag('courses', { expire: 0 })
   } catch (error) {
     console.error('course cache refresh failed')
     reportServerError('admin course cache refresh failed', error, { area: 'admin' })

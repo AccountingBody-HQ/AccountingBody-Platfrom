@@ -19,7 +19,7 @@ export function refreshQuestionCaches(known: { slugs?: Names; setIds?: Names; ar
   for (const id of known.setIds ?? []) if (id) tags.add(`question-set-id:${id}`)
   for (const slug of known.articleSlugs ?? []) if (slug) tags.add(`article:${slug}`)
   try {
-    tags.forEach((tag) => revalidateTag(tag))
+    tags.forEach((tag) => revalidateTag(tag, { expire: 0 }))
   } catch (error) {
     console.error('question cache refresh failed')
     reportServerError('admin question cache refresh failed', error, { area: 'admin' })
@@ -35,7 +35,7 @@ export function refreshExplainerCaches(setIds: Names): void {
   const tags = new Set(['question-explainers'])
   for (const id of setIds) if (id) tags.add(`question-explainers-set:${id}`)
   try {
-    tags.forEach((tag) => revalidateTag(tag))
+    tags.forEach((tag) => revalidateTag(tag, { expire: 0 }))
   } catch (error) {
     console.error('explainer cache refresh failed')
     reportServerError('admin explainer cache refresh failed', error, { area: 'admin' })

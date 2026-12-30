@@ -324,7 +324,7 @@ describe('G6 nothing else changed', () => {
   it.each([
     // BP-2 (B): getAdminPath treats an empty ADMIN_PATH like unset.
     ['lib/middleware-logic.ts', 'e0378e7b89ad5007cf928664444f0d322620a534051d96fcb63421854f130612'],
-    ['middleware.ts', 'd93412b73d16b115b288ab6d78999e2f3982a3485ada3c135a7c70122b14e92c'],
+    ['proxy.ts', 'd93412b73d16b115b288ab6d78999e2f3982a3485ada3c135a7c70122b14e92c'],
     // B3 (D325): the function region line (lib/function-region.test.ts).
     // SC-4 (D714): one cron line added (the daily scholarship link check), re-pinned on purpose.
     // C1: the frame rule lets the press-to-play video player in.
