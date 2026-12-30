@@ -1,45 +1,7 @@
 import type { ProviderAdapter, RawJob, AdapterResult, PreviewFetchOptions } from './types'
 import type { JobProvider } from '../providers'
 import { fetchWithRetry } from './fetch-with-retry'
-
-function resolveAuth(
-  authType: string,
-  authConfig: Record<string, unknown>,
-  url: URL,
-  headers: Record<string, string>
-): void {
-  if (authType === 'none') return
-
-  if (authType === 'api_key' || authType === 'api_key_query') {
-    const paramName = (authConfig.param_name as string | undefined) ?? 'api_key'
-    const envVar    = authConfig.env_var as string | undefined
-    const value     = envVar ? process.env[envVar] : undefined
-    if (paramName && value) url.searchParams.set(paramName, value)
-    return
-  }
-
-  if (authType === 'api_key_header') {
-    const headerName = authConfig.header_name as string | undefined
-    const envVar     = authConfig.env_var as string | undefined
-    const value      = envVar ? process.env[envVar] : undefined
-    if (headerName && value) headers[headerName] = value
-    return
-  }
-
-  if (authType === 'bearer') {
-    const envVar = authConfig.env_var as string | undefined
-    const value  = envVar ? process.env[envVar] : undefined
-    if (value) headers['Authorization'] = `Bearer ${value}`
-    return
-  }
-
-  if (authType === 'basic') {
-    const envVar = authConfig.env_var as string | undefined
-    const value  = envVar ? process.env[envVar] : undefined
-    if (value) headers['Authorization'] = `Basic ${Buffer.from(value).toString('base64')}`
-    return
-  }
-}
+import { applyProviderAuth } from '../provider-rules'
 
 function extractJobsArray(data: unknown, responsePath: string | null): RawJob[] {
   if (!responsePath || responsePath.trim() === '') {
@@ -167,7 +129,7 @@ export const genericRestAdapter: ProviderAdapter = {
     }
 
     // Apply auth
-    resolveAuth(
+    applyProviderAuth(
       provider.auth_type ?? 'none',
       (provider.auth_config ?? {}) as Record<string, unknown>,
       url,

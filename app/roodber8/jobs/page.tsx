@@ -7,8 +7,10 @@ import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import {
   ApproveJobButton, RejectJobButton, ToggleFeaturedButton,
-  NotesToggleButton, DeleteJobButton,
+  NotesToggleButton, DeleteJobButton, JobTold,
 } from '@/components/roodber8/JobAdminActions'
+import JobReading from '@/components/roodber8/JobReading'
+import { londonDate } from '@/lib/admin-records'
 import { getAdminJobs, type Job, type JobStatus, type JobSource } from '@/lib/jobs'
 import { Briefcase, ChevronRight, ExternalLink, Search } from 'lucide-react'
 
@@ -32,6 +34,9 @@ const SOURCE_STYLE: Record<string, { bg: string; color: string; label: string }>
   employer:  { bg: 'rgba(45,212,191,0.1)',  color: '#2dd4bf', label: 'Employer' },
   careerjet: { bg: 'rgba(96,165,250,0.1)',  color: '#60a5fa', label: 'Careerjet' },
   adzuna:    { bg: 'rgba(251,146,60,0.1)',  color: '#fb923c', label: 'Adzuna' },
+  jobicy:    { bg: 'rgba(148,163,184,0.1)', color: '#94a3b8', label: 'Jobicy' },
+  remotive:  { bg: 'rgba(148,163,184,0.1)', color: '#94a3b8', label: 'Remotive' },
+  'generic-rest': { bg: 'rgba(148,163,184,0.1)', color: '#94a3b8', label: 'Other source' },
   scrape:    { bg: 'rgba(148,163,184,0.1)', color: '#94a3b8', label: 'Scrape' },
   manual:    { bg: 'rgba(212,160,23,0.1)',  color: '#C9982A', label: 'Manual' },
 }
@@ -82,11 +87,6 @@ async function getJobStats(reads: ReturnType<typeof adminReads>) {
   }
 }
 
-function formatDate(iso: string | null): string {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
 function isExpiringSoon(expiresAt: string | null): boolean {
   if (!expiresAt) return false
   const days = (new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
@@ -96,13 +96,14 @@ function isExpiringSoon(expiresAt: string | null): boolean {
 export default async function AdminJobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; status?: string; source?: string; page?: string }>
+  searchParams: Promise<{ search?: string; status?: string; source?: string; page?: string; platform?: string }>
 }) {
   await requireAdmin()
   const sp = await searchParams
   const safeSearch = (sp.search ?? '').replace(/[,()%]/g, '')
   const status = sp.status ?? ''
   const source = sp.source ?? ''
+  const platform = sp.platform === 'ab' || sp.platform === 'et' ? sp.platform : ''
   const pageParam = parseInt(sp.page ?? '1', 10)
   const page = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam
 
@@ -112,6 +113,7 @@ export default async function AdminJobsPage({
     getAdminJobs({
       status: status || undefined,
       source: source || undefined,
+      platform: platform || undefined,
       search: safeSearch || undefined,
       page,
     }),
@@ -125,6 +127,7 @@ export default async function AdminJobsPage({
     if (safeSearch) params.set('search', safeSearch)
     if (status) params.set('status', status)
     if (source) params.set('source', source)
+    if (platform) params.set('platform', platform)
     params.set('page', String(p))
     return `/roodber8/jobs?${params.toString()}`
   }
@@ -157,7 +160,7 @@ export default async function AdminJobsPage({
           </div>
           <div>
             <h1 className="text-2xl font-bold text-white">Jobs</h1>
-            <p className="text-sm" style={{ color: '#8a98b3' }}>{total} total listings across all sources and statuses</p>
+            <p className="text-sm" style={{ color: '#8a98b3' }}>{total.toLocaleString('en-GB')} {total === 1 ? 'listing' : 'listings'}{safeSearch || status || source || platform ? ' in this choice' : ' across all sources and statuses'}</p>
           </div>
         </div>
         <a href="/jobs/post-a-job" target="_blank" rel="noopener noreferrer"
@@ -208,15 +211,25 @@ export default async function AdminJobsPage({
             <option value="employer">Employer</option>
             <option value="careerjet">Careerjet</option>
             <option value="adzuna">Adzuna</option>
+            <option value="jobicy">Jobicy</option>
+            <option value="remotive">Remotive</option>
+            <option value="generic-rest">Other sources</option>
             <option value="scrape">Scrape</option>
             <option value="manual">Manual</option>
+          </select>
+          <select name="platform" aria-label="Site" defaultValue={platform}
+            className="rounded-xl px-3 py-2 text-sm focus:outline-none"
+            style={{ background: '#111827', border: '1px solid #1f2937', color: platform ? '#ffffff' : '#8a98b3' }}>
+            <option value="">Both sites</option>
+            <option value="ab">AccountingBody</option>
+            <option value="et">EthioTax</option>
           </select>
           <button type="submit"
             className="px-4 py-2 rounded-xl text-sm font-semibold"
             style={{ background: '#0C1A3D', color: '#ffffff', border: '1px solid #C9982A' }}>
             Filter
           </button>
-          {(safeSearch || status || source) && (
+          {(safeSearch || status || source || platform) && (
             <Link href="/roodber8/jobs" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</Link>
           )}
         </form>
@@ -273,9 +286,9 @@ export default async function AdminJobsPage({
 
                       <div className="flex items-center gap-4 text-xs flex-wrap mb-2" style={{ color: '#8a98b3' }}>
                         <span>{job.location_text}</span>
-                        <span>Posted {formatDate(job.created_at)}</span>
+                        <span>Posted {londonDate(job.created_at)}</span>
                         <span style={{ color: expiringSoon ? '#f87171' : '#8a98b3' }}>
-                          Expires {formatDate(job.expires_at)}
+                          Expires {londonDate(job.expires_at)}
                         </span>
                       </div>
 
@@ -291,6 +304,10 @@ export default async function AdminJobsPage({
                       </div>
 
                       <NotesToggleButton id={job.id} initialNotes={job.admin_notes} />
+                      {job.source === 'employer' && job.employer_email && (job.status === 'active' || job.status === 'rejected') && (
+                        <div className="mt-2"><JobTold id={job.id} status={job.status} emailedAt={job.decision_emailed_at ?? null} /></div>
+                      )}
+                      {(job.source === 'employer' || job.source === 'manual' || job.status === 'pending_approval') && <JobReading job={job} open={job.status === 'pending_approval'} />}
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
@@ -301,7 +318,7 @@ export default async function AdminJobsPage({
                         </>
                       )}
                       {job.status === 'active' && (
-                        <a href={`/jobs/listings?job=${job.slug}`} target="_blank" rel="noopener noreferrer"
+                        <a href={`/jobs/${job.slug}`} target="_blank" rel="noopener noreferrer"
                           className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg"
                           style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid #1a2238', color: '#60a5fa' }}>
                           View <ExternalLink size={11} />

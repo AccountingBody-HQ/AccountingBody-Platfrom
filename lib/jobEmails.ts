@@ -124,7 +124,7 @@ export async function sendAdminJobNotificationEmail(job: Job): Promise<void> {
 
 // ── Employer: listing approved and live ────────────────────────────────────────
 
-export async function sendJobApprovalEmail(job: Job, manageToken: string): Promise<void> {
+export async function sendJobApprovalEmail(job: Job, manageToken: string, once?: string): Promise<CreateEmailResponse> {
   const brand = brandFor(job.platform)
   const firstName = job.employer_name.split(' ')[0]
   const liveUrl = `${siteUrl(brand)}/jobs/listings`
@@ -143,17 +143,17 @@ export async function sendJobApprovalEmail(job: Job, manageToken: string): Promi
      <a href="${liveUrl}" style="display:inline-block;background:${brand.color};color:#fff;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;">View live listings</a>`
   )
 
-  await getResend().emails.send({
+  return getResend().emails.send({
     from: `${brand.name} <noreply@accountingbody.com>`,
     to: job.employer_email,
     subject: 'Your job listing is now live — ' + brand.name,
     html,
-  })
+  }, once ? { idempotencyKey: once } : undefined)
 }
 
 // ── Employer: listing rejected ──────────────────────────────────────────────────
 
-export async function sendJobRejectionEmail(job: Job): Promise<void> {
+export async function sendJobRejectionEmail(job: Job, once?: string): Promise<CreateEmailResponse> {
   const brand = brandFor(job.platform)
   const firstName = job.employer_name.split(' ')[0]
   const postUrl = `${siteUrl(brand)}/jobs/post-a-job`
@@ -168,12 +168,12 @@ export async function sendJobRejectionEmail(job: Job): Promise<void> {
      <a href="${postUrl}" style="display:inline-block;background:${brand.color};color:#fff;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;">Post a new listing</a>`
   )
 
-  await getResend().emails.send({
+  return getResend().emails.send({
     from: `${brand.name} <noreply@accountingbody.com>`,
     to: job.employer_email,
     subject: 'Update on your job listing — ' + brand.name,
     html,
-  })
+  }, once ? { idempotencyKey: once } : undefined)
 }
 
 // ── Employer: listing expiring in 7 days ───────────────────────────────────────

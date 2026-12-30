@@ -418,11 +418,11 @@ export default function AddProviderPage() {
                   rows={4}
                   value={formData.auth_config}
                   onChange={e => setFormData({ ...formData, auth_config: e.target.value })}
-                  placeholder='{"env_var":"MY_KEY_VAR"}'
+                  placeholder='{"env_var":"PROVIDER_EXAMPLE_KEY"}'
                   style={{ ...inputStyle, fontFamily: 'monospace', resize: 'vertical' as const }}
                 />
                 <p style={helperStyle}>
-                  JSON auth configuration. For api_key: {'{"env_var":"MY_KEY_VAR"}'}.
+                  JSON auth configuration. For api_key: {'{"env_var":"PROVIDER_EXAMPLE_KEY"}'}.
                   NEVER store actual secrets here — reference env var names only.
                 </p>
                 {fieldErrors.auth_config && <p style={errorTextStyle}>{fieldErrors.auth_config}</p>}

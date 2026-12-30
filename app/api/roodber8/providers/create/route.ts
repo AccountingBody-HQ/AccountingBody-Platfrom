@@ -3,6 +3,7 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { REGISTERED_ADAPTER_KEYS, isRegisteredAdapterKey } from '@/lib/adapters'
 import { reportServerError } from '@/lib/report-error'
+import { PROVIDER_NOT_SAVED, providerProblem } from '@/lib/provider-rules'
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -116,6 +117,9 @@ export async function POST(req: NextRequest) {
   const rateLimitDaily = numberOrNull(b.rate_limit_daily)
   const dataOwnership = stringOrNull(b.data_ownership)
 
+  const problem = providerProblem(b)
+  if (problem) return Response.json({ error: problem }, { status: 400 })
+
   const supabase = getSupabase()
   const { error } = await supabase.from('job_providers').insert({
     slug,
@@ -152,7 +156,8 @@ export async function POST(req: NextRequest) {
     if (error.message.toLowerCase().includes('duplicate') || error.code === '23505') {
       return Response.json({ error: 'A provider with this slug already exists' }, { status: 409 })
     }
-    return Response.json({ error: error.message }, { status: 500 })
+    reportServerError('admin provider create failed', error, { area: 'admin' })
+    return Response.json({ error: PROVIDER_NOT_SAVED }, { status: 500 })
   }
 
   return Response.json({ ok: true, slug }, { status: 201 })

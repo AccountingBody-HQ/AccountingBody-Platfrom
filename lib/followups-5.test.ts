@@ -305,12 +305,15 @@ describe('job write and read problems', () => {
   })
 
   it.each<[string, () => Promise<unknown>, string]>([
-    ['approveJob', () => jobs.approveJob('job-1'), 'approveJob: update returned no row'],
-    ['rejectJob', () => jobs.rejectJob('job-1', 'reason'), 'rejectJob: update returned no row'],
     ['markJobPaid', () => jobs.markJobPaid('job-1', 's', 'o', 1), 'markJobPaid: update returned no row'],
   ])('%s keeps its "no row" text', async (_name, run, message) => {
     state.db.jobs = { data: null, error: null }
     expectFixedProblem(await thrownBy(run), message, null)
+  })
+
+  it('approveJob and rejectJob answer null for a listing that no longer waits (PA2)', async () => {
+    state.db.jobs = { data: null, error: null }
+    expect([await jobs.approveJob('job-1'), await jobs.rejectJob('job-1', 'reason')]).toStrictEqual([null, null])
   })
 
   it('closeJobByManageToken keeps its "no row" text', async () => {
