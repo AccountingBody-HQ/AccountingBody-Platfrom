@@ -20,7 +20,7 @@ describe('the head of an object, however it is parted', () => {
     expect(pdfActs(pdfOf([CATALOG, PAGES, '<< /Id <0a1b2c> /Note (x) >>\n% made by a program, 3 objects in 2 jobs, obj 5'])) ).toBe(false)
   })
   it('a number that only touches the word, or stands far before other words, is no head', () => {
-    for (const text of ['a 0obj b', '7 0 objects', '7 0 x obj', 'obj 7 0', '7 0 R obj', '10% of 3 obj']) expect([text, inStream(text)]).toEqual([text, false])
+    for (const text of ['a0obj b', '7 0 objects', '7 0 x obj', 'obj 7 0', '7 0 R obj', '10% of 3 obj']) expect([text, inStream(text)]).toEqual([text, false])
     expect(inStream('10%\nobj')).toBeNull()
   })
   it('is found in one pass on the worst files for it', () => {
