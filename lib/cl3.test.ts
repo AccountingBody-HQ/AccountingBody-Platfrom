@@ -107,7 +107,7 @@ describe('a PDF parts its words with a zero byte and a comment too', () => {
     expect(pdfActs(pdfOf([CATALOG, PAGES, packedWith('/Type /ObjStm /N 1 /First 4 /Filter (x) /FlateDecode', SCRIPT)]))).toBeNull()
     expect(pdfActs(pdfOf([CATALOG, PAGES, packedWith('/Type /ObjStm /N 1 /Filter /FlateDecode', SCRIPT)]))).toBe(true)
     // Each stream is judged by its own object's words: a picture behind an object that names a first object is still a picture.
-    expect(pdfActs(pdfOf([CATALOG, PAGES, '<< /First 3 >>', { dict: '/Type /XObject', stream: 'picture' }]))).toBe(false)
+    expect(pdfActs(pdfOf([CATALOG, PAGES, '<< /First 3 0 R >>', { dict: '/Type /XObject', stream: 'picture' }]))).toBe(false)
   })
   it('an object inside a stream is seen however its head is parted', () => {
     for (const head of ['7 0 obj', `7${NUL}0${NUL}obj`, '7 0%c\nobj', '7 0\r\n\tobj']) expect(pdfActs(pdfOf([CATALOG, PAGES, { dict: '/Type /XObject', stream: `\n${head}\n${SCRIPT}\nendobj\n` }]))).toBeNull()
