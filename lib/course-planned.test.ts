@@ -84,11 +84,13 @@ describe('PG2: a course that goes out chapter by chapter', () => {
     expect(last).toContain(W.growingLast); expect(last).not.toContain('finish the course')
   })
   it('a file stands on the course\'s page and at its lesson; one of a lesson that is not published yet waits with it', async () => {
-    grow(); const file = (id: string, lesson_key: string | null, title: string) => ({ id, course_id: 'C1', lesson_key, title, about: 'A workbook to fill in.', file_key: `course/${id}.xlsx`, public_address: `https://media.accountingbody.com/course/${id}.xlsx`, bytes: 312_000 })
+    grow(); const file = (id: string, lesson_key: string | null, title: string) => ({ id, course_id: 'C1', lesson_key, title, about: 'A workbook to fill in.', file_key: `course/${id}-0a1b2c3d.xlsx`, public_address: `https://media.accountingbody.com/course/${id}-0a1b2c3d.xlsx`, bytes: 312_000 })
     D.tables.course_files = [file('f1', null, 'Cash workbook'), file('f2', 'l1', 'Sales day book'), file('f3', 'l2', 'Later workbook'), { ...file('f4', null, 'Odd one'), file_key: 'course/x.exe' }]
-    expect((await readPlannedCourse('books'))?.files).toEqual([{ title: 'Cash workbook', about: 'A workbook to fill in.', address: 'https://media.accountingbody.com/course/f1.xlsx', facts: 'Excel workbook, 0.3 MB', lesson: null }, { title: 'Sales day book', about: 'A workbook to fill in.', address: 'https://media.accountingbody.com/course/f2.xlsx', facts: 'Excel workbook, 0.3 MB', lesson: { slug: 'books-l1', title: 'Lesson title 1' } }])
+    expect((await readPlannedCourse('books'))?.files).toEqual([{ title: 'Cash workbook', about: 'A workbook to fill in.', address: '/free-courses/files/f1-0a1b2c3d.xlsx', facts: 'Excel workbook, 0.3 MB', lesson: null }, { title: 'Sales day book', about: 'A workbook to fill in.', address: '/free-courses/files/f2-0a1b2c3d.xlsx', facts: 'Excel workbook, 0.3 MB', lesson: { slug: 'books-l1', title: 'Lesson title 1' } }])
     const page = await show((await import('@/app/free-courses/[slug]/page')).default, { slug: 'books' }), at = await show((await import('@/app/free-courses/[slug]/learn/[lessonSlug]/page')).default, { slug: 'books', lessonSlug: 'books-l1' })
     expect(page).toContain('Sales day book'); expect(page).toContain('Used in the lesson “Lesson title 1”'); expect(page).not.toContain('Later workbook'); expect(at).toContain('Sales day book'); expect(at).not.toContain('Cash workbook')
+    // CL1: the page names no address of ours that the EthioTax Worker would turn into one of its own.
+    expect(page).toContain('href="/free-courses/files/f2-0a1b2c3d.xlsx"'); expect(page).not.toContain('media.accountingbody.com/course')
   })
 })
 

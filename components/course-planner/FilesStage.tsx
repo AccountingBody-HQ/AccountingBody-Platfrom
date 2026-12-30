@@ -74,7 +74,7 @@ export default function FilesStage({ apiBase, courseId, lessons, locked, onHeld,
                 <p className="text-xs break-words" style={C.muted}>{f.about}</p>
                 <p className="text-xs mt-1" style={C.gold}>{fileFacts(f)} · {f.lesson === null ? W.whole : lessons.find(l => l.key === f.lesson)?.title ?? f.lesson}</p>
               </div>
-              <a href={f.address} target="_blank" rel="noopener noreferrer" className={BUTTON} style={C.idle}>{W.open}<span className="sr-only">: {f.title} ({W.newTab})</span></a>
+              <a href={f.address} download className={BUTTON} style={C.idle}>{W.open}<span className="sr-only">: {f.title}</span></a>
               <button type="button" className={BUTTON} style={C.idle} disabled={off} aria-label={W.takeNamed(f.title)} onClick={e => askAct(() => onDelete(f), e.currentTarget, { text: W.takeAsk(f.title), go: W.take, stay: W.keep, danger: true, after: 'cf-title' }, PLACE)}>{W.take}</button>
             </li>
           ))}

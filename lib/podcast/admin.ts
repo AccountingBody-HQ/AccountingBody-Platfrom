@@ -157,12 +157,18 @@ async function publish(body: Row): Promise<NextResponse> {
 }
 
 async function edit(id: string, body: Row): Promise<NextResponse> {
-  const texts = textsOf(body), read = checkRead(await db().from('media_items').select('season_name').eq('id', id).eq('kind', 'episode').eq('state', 'published').maybeSingle(), 'podcast: episode')
+  const texts = textsOf(body), read = checkRead(await db().from('media_items').select('season, season_name').eq('id', id).eq('kind', 'episode').eq('state', 'published').maybeSingle(), 'podcast: episode')
   if (!read.ok) throw new Refusal(500, W.somethingWrong)
   if (!read.data) throw new Refusal(409, W.gone)
   // An episode keeps its number while its season stays the same.
-  const same = String((read.data as Row).season_name ?? '') === seasonOf(body.season)
+  const was = String((read.data as Row).season_name ?? ''), now = seasonOf(body.season) ?? '', same = was.toLowerCase() === now.toLowerCase()
   const { data, error } = await db().from('media_items').update({ ...texts, ...(same ? {} : await placeIn(body.season)), updated_at: new Date().toISOString() }).eq('id', id).eq('kind', 'episode').eq('state', 'published').select('id')
+  // A season written with other capitals is the same season: all its episodes take the new spelling, and none a new number.
+  const season = (read.data as Row).season
+  if (!error && same && was !== now && typeof season === 'number') {
+    const named = await db().from('media_items').update({ season_name: now }).eq('kind', 'episode').eq('season', season)
+    if (named.error) { await renew(); saved(named.error, 'edit') }
+  }
   await renew()
   if (error && errorCode(error) === '23505') throw new Refusal(409, W.seasonTaken)
   saved(error, 'edit')

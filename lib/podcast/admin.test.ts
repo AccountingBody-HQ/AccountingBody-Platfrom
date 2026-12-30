@@ -188,6 +188,11 @@ describe('PG1: the seasons', () => {
     await edit('Tax_series'); expect(seasons()[0]).toEqual(['One', 2, 'Tax_series', 1]); await edit(''); expect(seasons()[0]).toEqual(['One', null, null, null])
     expect(asked.length).toBeGreaterThan(0)
   })
+  it('CL1: a season written with other capitals stays the same season: every episode takes the new spelling, and none a new number', async () => {
+    await publish({ title: 'One', season: 'tax basics' }); await publish({ title: 'Two', season: 'tax basics' }); await publish({ title: 'Three', season: 'Other' })
+    expect((await call('POST', { action: 'edit', id: db.media_items[0].id, title: 'One', notes: NOTES, transcript: SAID, season: 'Tax Basics' })).status).toBe(200)
+    expect(seasons()).toEqual([['One', 1, 'Tax Basics', 1], ['Two', 1, 'Tax Basics', 2], ['Three', 2, 'Other', 1]])
+  })
   it('"_" and "%" in the name of a season find that name only', async () => {
     for (const [title, season] of [['One', 'Taxation'], ['Two', 'Tax%'], ['Three', 'Tax_tion'], ['Four', 'Tax%']]) expect((await publish({ title, season })).status).toBe(201)
     expect(seasons().map(r => r.slice(1))).toEqual([[1, 'Taxation', 1], [2, 'Tax%', 1], [3, 'Tax_tion', 1], [2, 'Tax%', 2]])

@@ -544,6 +544,7 @@ const REPORTERS = ['lib/db-check.ts', 'lib/email-check.ts', 'lib/turnstile-verif
 const REPORTING: Record<string, string[]> = {
   'lib/article-cache.ts:refreshArticleCaches': ["reportServerError('admin article cache refresh failed', error, { area: 'admin' })"],
   'lib/content-waiting.ts:orNull': ["reportServerError('admin content waiting not read', error, { area: 'admin' })"],
+  'lib/course-files-public.ts:told': ["reportServerError('course file record not read', error, { area: 'public' })"],
   'lib/course-files.ts:add': ["reportServerError('admin course file write failed', error, { area: 'admin' })"],
   'lib/course-files.ts:remove': ["reportServerError('admin course file delete failed', error, { area: 'admin' })"],
   'lib/course-cache.ts:refreshCourseCaches': ["reportServerError('admin course cache refresh failed', error, { area: 'admin' })"],

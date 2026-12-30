@@ -4,6 +4,7 @@
 import { randomBytes } from 'node:crypto'
 import type { NextRequest, NextResponse } from 'next/server'
 import { refreshCourseCaches } from '@/lib/course-cache'
+import { officeActs, pdfActs } from '@/lib/course-file-look'
 import { filesFrom } from '@/lib/course-files-rows'
 import { FILE_MOST_BYTES, FILES_MOST, kindOfName, type FileKind } from '@/lib/course-files-view'
 import { FILES_WORDING as W } from '@/lib/course-files-wording'
@@ -30,11 +31,13 @@ export function problemOf(bytes: Uint8Array, kind: FileKind): string | null {
     // A cell that begins with one of these signs is run as a formula by a spreadsheet; a negative number, or a dash alone, is none.
     return text.split(/\r\n|\n|\r/).some(l => l.split(/[,;\t]/).some(c => /^\s*"?\s*(?:[=@]|[+-](?![\d.\s]*%?\s*"?\s*$))/.test(c))) ? W.csvFormula : null
   }
-  const all = latin(bytes)
-  if (kind === 'pdf') return !all.startsWith('%PDF-') ? W.notThatKind : /\/(?:JavaScript|JS|Launch|EmbeddedFiles?)\b/.test(all) ? W.runsCode : null
-  // The names of a workbook's parts stand in the file as they are: the main part says which kind it is, and a macro has a part of its own.
-  if (!all.startsWith('PK\u0003\u0004') || !all.includes(kind === 'xlsx' ? 'xl/workbook.xml' : 'word/document.xml')) return W.notThatKind
-  return /vbaProject|\/activeX\/|\/embeddings\/|\/externalLinks\//i.test(all) ? W.runsCode : null
+  if (kind === 'pdf') {
+    if (latin(bytes.subarray(0, 5)) !== '%PDF-') return W.notThatKind
+    const acts = pdfActs(bytes)
+    return acts === null ? W.unreadInside : acts ? W.runsCode : null
+  }
+  const office = officeActs(bytes, kind === 'xlsx' ? 'xl/workbook.xml' : 'word/document.xml')
+  return !office.is ? W.notThatKind : office.acts === null ? W.unreadInside : office.acts ? W.runsCode : null
 }
 
 async function listOf(courseId: string): Promise<Row[]> {
