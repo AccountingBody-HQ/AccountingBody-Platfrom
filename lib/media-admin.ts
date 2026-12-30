@@ -56,8 +56,8 @@ export async function handleMedia(req: NextRequest): Promise<Response> {
     if (!isRecord(body)) throw new Refusal(400, W.somethingWrong)
     // YL1: a press on a finished video of the maker: to YouTube, onto its note, or into the store.
     if (isAct(body.action)) {
-      if (Object.keys(body).sort().join() !== 'action,release') throw new Refusal(400, W.somethingWrong)
-      const done = await actOnVideo(body.action, body.release)
+      if (!['action,release', 'action,release,sure'].includes(Object.keys(body).sort().join()) || ('sure' in body && body.sure !== true)) throw new Refusal(400, W.somethingWrong)
+      const done = await actOnVideo(body.action, body.release, body.sure === true)
       return reply(done.body, done.status)
     }
     const fields = body.action === 'record' ? ['action', 'note', 'address', 'length', 'transcript'] : ['action', 'note', 'video']

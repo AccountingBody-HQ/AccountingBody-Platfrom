@@ -171,7 +171,7 @@ const RUIN_KIN: readonly (readonly [RegExp, RegExp])[] = [[/bust|under/i, /\b(?:
 /** The words of a title that are written with a capital and name nobody. */
 const TITLE_WORDS = /^(?:What|Why|How|When|Where|Who|Which|Is|Are|Was|Were|Did|Does|Do|Can|Could|Should|The|An?|Of|In|And|Or|For|To|On|At|By|From|With|Not|That|This|It|You|Your|Our|Explained|Explains?|Guide|Meaning|Means|Basics|Examples?|Accounting|Accountants?|Company|Companies|Business(?:es)?|Auditors?|Audits?|Tax|Law|Rules?|Case|Cases)$/
 /** Short forms that stand for no company. */
-const SHORT_FORMS = /^(?:UK|US|USA|EU|AI|IT|HR|VAT|HMRC|FCA|PRA|SEC|FRC|IFRS|IAS|ISA|GAAP|FRS|CEO|CFO|PAYE|NIC|AML|KYC|ACCA|CIMA|ICAEW|AAT|CPA|GDPR|EBITDA|EBIT|English|Scottish|Welsh|Irish|British|European|American|French|German|Chinese|Indian|African|Ethiopian)$/
+const SHORT_FORMS = /^(?:UK|US|USA|EU|AI|IT|HR|VAT|HMRC|FCA|PRA|SEC|FRC|IFRS|IAS|ISA|GAAP|FRS|CEO|CFO|PAYE|NIC|AML|KYC|ACCA|CIMA|ICAEW|AAT|CPA|GDPR|EBITDA|EBIT|English|Scottish|Welsh|Irish|British|European|American|French|German|Chinese|Indian|African|Ethiopian|Dutch|Spanish|Italian|Portuguese|Belgian|Swiss|Austrian|Swedish|Norwegian|Danish|Finnish|Icelandic|Polish|Greek|Turkish|Ukrainian|Russian|Israeli|Egyptian|Nigerian|Kenyan|Ghanaian|Ugandan|Tanzanian|Asian|Japanese|Korean|Pakistani|Bangladeshi|Singaporean|Malaysian|Indonesian|Vietnamese|Australian|Canadian|Mexican|Brazilian|Argentinian)$/
 /** Whether a text names somebody by ONE word: a word with a capital that its texts never write small ("Did Northwind commit fraud?"). */
 function namesOne(text: string, texts: string): boolean {
   const words = Array.from(text.matchAll(new RegExp("[\\p{L}][\\p{L}&]*", 'gu')), m => m[0]), rest = words.slice(1).filter(w => w.length > 3)

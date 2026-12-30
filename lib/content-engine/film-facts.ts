@@ -160,12 +160,12 @@ const TENS: Readonly<Record<string, number>> = { twenty: 20, thirty: 30, forty: 
 const GREAT: Readonly<Record<string, number>> = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 }
 const ORDINAL = /(?:^(?:first|second|third|fifth|eighth|ninth|twelfth)|th|ieth)$/
 export interface Spoken { value: number; year: boolean; great: boolean; percent: boolean; words: string; unit: string; things: string[]; /** "nearly", "more than": a rounded number that says so. */ about: boolean; /** As FilmNumber's. */ lean: number; dir: number; side: FilmNumber['side'] }
-const ABOUT = /\b(?:about|around|roughly|nearly|almost|just|over|under|more than|less than|close to|some|approximately|up to|at least|at most)$/
+const ABOUT = /\b(?:about|around|roughly|nearly|almost|just|over|under|more than|less than|fewer than|close to|some|approximately|up to|at least|at most)$/
 
 /** Which way a rounded number leans: at least so much, or at most. */
 const leanOf = (before: string): number => {
-  const way = /\b(?:over|more than|at least)$/.test(before) ? 1 : /\b(?:under|less than|up to|at most|nearly|almost)$/.test(before) ? -1 : 0
-  return /\b(?:no|not|never)\s+(?:over|more than|under|less than)$/.test(before) ? -way : way   // "no more than £4 million" is at most so much
+  const way = /\b(?:over|more than|at least)$/.test(before) ? 1 : /\b(?:under|less than|fewer than|up to|at most|nearly|almost)$/.test(before) ? -1 : 0
+  return /\b(?:no|not|never)\s+(?:over|more than|under|less than|fewer than)$/.test(before) ? -way : way   // "no more than £4 million" is at most so much
 }
 
 /** The numbers of a spoken line: "four point two million", "forty-eight and a half", "twenty twenty-six". A day of the month ("the fourteenth") is none. */
@@ -250,9 +250,9 @@ export function spokenAgainst(s: Spoken, told: Told): 'far' | 'turned' | 'side' 
 /** "fivefold", "tenfold". */
 const FOLD = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].map((w, i): readonly [RegExp, readonly number[]] => [new RegExp(`\\b${w}[- ]?fold\\b`, 'i'), [i + 2]])
 const RATIOS: readonly (readonly [RegExp, readonly number[]])[] = [
-  ...FOLD, [/\bdoubl(?:e|ed|es|ing)\b(?!-)/i, [2]], [/\b(?:trebl|tripl)(?:e|ed|es|ing)\b/i, [3]], [/\bquadrupl(?:e|ed|es|ing)\b/i, [4]], [/\bhal(?:ved|ves|ving)\b|\bhalf (?:of|its|the|their|as)\b|\bby half\b/i, [0.5]],
-  [/\bthree quarters of\b|\bby three quarters\b/i, [0.75, 1.75, 0.25]], [/\btwo[- ]thirds\b/i, [2 / 3, 5 / 3, 1 / 3]], [/\b(?:a|one) third\b(?! (?:time|party|parties|year|act|part|shop|bakery|company|person|way|reason|option|question|day|week|month|bank|loan|customer|supplier))/i, [1 / 3, 4 / 3, 2 / 3]],
-  [/\bby (?:a|one) quarter\b|\b(?:a|one) quarter of (?!a century)/i, [0.25, 1.25, 0.75]], [/\b(?:a|one) fifth of\b|\bby (?:a|one) fifth\b/i, [0.2, 1.2, 0.8]], [/\b(?:a|one) tenth of\b|\bby (?:a|one) tenth\b/i, [0.1, 1.1, 0.9]],
+  ...FOLD, [/\bdoubl(?:e|ed|es|ing)\b(?!-)/i, [2]], [/\b(?:trebl|tripl)(?:e|ed|es|ing)\b/i, [3]], [/\bquadrupl(?:e|ed|es|ing)\b/i, [4]], [/\bhal(?:ved|ves|ving)\b|(?<!\b(?:first|second|last|latter|other) )\bhalf (?:of (?!(?:the )?(?:year|month|decade|(?:19|20)[0-9]{2})\b(?![’']s))|(?:its|the|their|as)\b)|\bby half\b/i, [0.5]],
+  [/(?<!\bfirst )\bthree quarters of (?!(?:the )?(?:year|(?:19|20)[0-9]{2})\b(?![’']s))|\bby three quarters\b/i, [0.75, 1.75, 0.25]], [/\btwo[- ]thirds\b/i, [2 / 3, 5 / 3, 1 / 3]], [/\b(?:a|one) third\b(?! (?:time|party|parties|year|act|part|shop|bakery|company|person|way|reason|option|question|day|week|month|bank|loan|customer|supplier))/i, [1 / 3, 4 / 3, 2 / 3]],
+  [/\bby (?:a|one) quarter\b|\b(?:a|one) quarter of (?!a century|(?:the )?(?:year|(?:19|20)[0-9]{2})\b(?![’']s))/i, [0.25, 1.25, 0.75]], [/\b(?:a|one) fifth of\b|\bby (?:a|one) fifth\b/i, [0.2, 1.2, 0.8]], [/\b(?:a|one) tenth of\b|\bby (?:a|one) tenth\b/i, [0.1, 1.1, 0.9]],
 ]
 const MOST = /\b(?:the|its|their) (?:\w+ )?(largest|biggest|greatest|smallest|highest|lowest|worst|best|longest|fastest|first)\b[^.!?]{0,40}\b(?:ever|on record|of all time|in (?:its|the|their|\w+['\u2019]s?) (?:\w+ )?(?:history|years?|decades?|century|world|country|sector|industry))\b|\b(record) (?:profits?|loss(?:es)?|sales|years?|results?|debts?|bonus(?:es)?)\b/i
 /** The first comparison in words that the texts neither make nor bear out by their figures ("the bill had tripled", "its largest loss ever"), or null. */

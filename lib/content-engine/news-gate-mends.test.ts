@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { compilePrompt, isCompiled } from './compiler'
 import { NEWS_BRIEF_FIXTURE, newsOutput } from './fixtures/news'
 import { runGate } from './gate'
-import { newsDay } from './news-gate'
+import { newsDay, sentenceRisks } from './news-gate'
 import type { Brief, CompiledPrompt, NewsOutput, ParagraphBlock } from './types'
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
@@ -33,6 +33,11 @@ describe('a word for wrongdoing', () => {
   })
   it.each(['Firms need better controls against theft of stock.', 'It becomes a criminal offence to file late.', 'The test helps to prevent fraud.'])('is shown when nobody is accused: %s', s => { expect(of('news.fairness', s)).toBe('warning') })
   it('is refused in a general form too, once a second word in the sentence accuses', () => { expect(of('news.fairness', 'Controls against theft failed because the board lied.')).toBe('error') })
+  it('in a title, what a note teaches is shown, also of a nation; with a name it is refused (E1A, E1D)', () => {
+    const taught = 'Tax fraud is a crime. Fraud means deceit for gain.', head = (t: string) => sentenceRisks(t, '', { head: true, news: true, taught, ours: true } as Parameters<typeof sentenceRisks>[2]).filter(r => r.check === 'news.fairness').map(r => r.severity)
+    for (const t of ['What is fraud?', 'What is English tax fraud?', 'What is Dutch tax fraud?', 'What is Kenyan tax fraud?', 'What is Canadian tax fraud?', 'Is VAT fraud a crime?']) expect([t, head(t)]).toEqual([t, ['warning']])
+    for (const t of ['Did Larkfield commit fraud?', 'What is Holt tax fraud?']) expect([t, head(t)]).toEqual([t, ['error']])
+  })
   it.each(['The finance director pocketed the difference.', 'The count was forged.', 'The group concealed the loss.'])('has more words than it had: %s', s => { expect(of('news.fairness', s)).toBe('error') })
   it('shows what a company is said to have known', () => { expect(of('news.fairness', 'The board knew that the stock did not exist.')).toBe('warning') })
   it('is refused beside an official source that uses no such word, and shown beside one that does', () => {

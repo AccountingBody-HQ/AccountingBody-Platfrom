@@ -145,6 +145,10 @@ describe('what the reading of YL1 found (E1A)', () => {
   })
   it('a share of the year\'s profit is a share; a share of the year is time; a profit warning tells no profit; interest rates end a clause', () => {
     const has = (t: string) => toldOf(t).numbers.some(n => n.unit === '%'); expect(['half of the year\u2019s profit', "half of 2025's revenue", 'a quarter of 2025\u2019s sales', 'a quarter of the year', 'a quarter of 2026', 'three quarters of the year\u2019s sales', 'a quarter of its sales'].map(has)).toEqual([true, true, true, false, false, true, true])
+    // E1D: the same in the rule for comparisons, which read "half of" and "a quarter of" the year as a ratio.
+    const anew = (t: string) => comparedAnew(t, toldOf('Sales were £3 million.')); expect(['In the first half of the year sales rose.', 'By the second half of 2026 it was gone.', 'A quarter of the year had gone.', 'The first three quarters of the year were calm.', 'They paid half of the bill.', "It lost half of the year's profit.", 'It kept a quarter of its staff.', 'It kept half its staff.'].map(t => anew(t) !== null)).toEqual([false, false, false, false, true, true, true, true])
+    const near = (a: string, b: string) => nearAbout(one(a), toldOf(b).numbers); expect([near('Fewer than 4,000 shops', '3,900 shops'), near('Fewer than 4,000 shops', '4,100 shops'), near('No fewer than 4,000 shops', '4,100 shops')]).toEqual([true, false, true])
+    expect([spokenAsShown(spokenNumbers('no fewer than forty shops')[0]).lean, spokenAsShown(spokenNumbers('fewer than forty shops')[0]).lean]).toEqual([1, -1])
     expect([one('the profit warning gave £4 million').side, one('a profit of £4 million').side]).toEqual(['', 'profit']); expect(one('Profit rose to £5 million after interest rates fell').dir).toBe(1)
   })
 })
