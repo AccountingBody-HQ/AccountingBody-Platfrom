@@ -23,5 +23,5 @@ Sentry.init({
   beforeSendSpan: filterBrowserSpan,
 })
 
-// A move between pages is timed from its start.
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart
+// Sentry's hook for the start of a move between pages (onRouterTransitionStart) is NOT handed over: with it the browser would
+// send timings of moves that it did not send before Next 16, and this file restores what was sent, no more (cl4).

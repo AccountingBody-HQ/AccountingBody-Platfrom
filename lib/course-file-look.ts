@@ -11,8 +11,15 @@ const plainNames = (text: string): string => text.replace(/#([0-9a-fA-F]{2})/g, 
 const ACTS = /\/(?:JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA)(?![A-Za-z0-9_.-])/
 const MOST_UNPACKED = 30_000_000
 const NUL = String.fromCharCode(0), SPACE = `${NUL}\t\n\f\r `, ENDS = `${SPACE}()<>[]{}/%`
-/** The head of an object inside a stream's bytes: a number, then `obj`, parted as a PDF parts words (spaces, a zero byte, a comment). */
-const HIDDEN = new RegExp(`\\d(?:[${NUL}\\t\\n\\f\\r ]|%[^\\r\\n]*[\\r\\n])+obj(?![A-Za-z0-9])`)
+/** Whether the head of an object stands in these signs: a number, then `obj`, parted as a PDF parts words (spaces, a zero byte, a
+ *  comment). The word is found first and only the signs just before it are read, so no run of signs is read again and again (cl4). */
+const HEAD_BEFORE = new RegExp(`\\d(?:[${NUL}\\t\\n\\f\\r ]|%[^\\r\\n]{0,150}[\\r\\n])+$`)
+function holdsObject(text: string): boolean {
+  for (let at = text.indexOf('obj'); at >= 0; at = text.indexOf('obj', at + 1)) {
+    if (!/[A-Za-z0-9]/.test(text[at + 3] ?? '') && HEAD_BEFORE.test(text.slice(Math.max(0, at - 200), at))) return true
+  }
+  return false
+}
 
 /** true: something in it can act by itself; false: nothing does; null: a part of it cannot be read. */
 export function pdfActs(bytes: Uint8Array): boolean | null {
@@ -26,8 +33,10 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
     if (c === '%') { while (i < n && all[i] !== '\n' && all[i] !== '\r') i++; continue }
     if (c === '(') {
       let open = 1
+      const from = i
       for (i++; i < n && open > 0; i++) { const d = all[i]; if (d === '\\') i++; else if (d === '(') open++; else if (d === ')') open-- }
-      if (open > 0) return null
+      // An object written inside a text: a reader finds it through the file's table, and here the text is stepped over (cl4).
+      if (open > 0 || holdsObject(all.slice(from, i))) return null
       last = '()'; words.push(last); continue
     }
     if ((c === '<' || c === '>') && all[i + 1] === c) { depth += c === '<' ? 1 : -1; last = c + c; words.push(last); i += 2; continue }
@@ -49,7 +58,7 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
     const end = by >= after && /^\s*endstream/.test(all.slice(by, by + 12)) ? all.indexOf('endstream', by) : all.indexOf('endstream', after)
     if (end < 0) return null
     // An object written inside another's stream: a reader finds it through the file's table, and here it would go unread.
-    if (HIDDEN.test(all.slice(after, end))) return null
+    if (holdsObject(all.slice(after, end))) return null
     outside += all.slice(at, i)
     // Objects packed together: the only streams that hold names. They are unpacked and read like the rest. Packed in one step
     // only: after a second step what comes out would not be the objects' text. A reader knows them by the file's table, not by
@@ -174,17 +183,17 @@ function fieldsAct(text: string): boolean | null {
   if (strange(text)) return null
   const tags = tagsOf(text, new Set(['fldChar', 'instrText', 'fldSimple']))
   if (tags === null) return null
-  const dde = (instruction: string): boolean => /^\s*DDE(?:AUTO)?(?![A-Za-z])/i.test(instruction), open: string[] = []
+  const dde = (instruction: string): boolean => /^\s*DDE(?:AUTO)?(?![A-Za-z])/i.test(instruction), open: string[] = [], named: boolean[] = []
   let loose = ''
   for (const tag of tags) {
     if (tag.name === 'fldChar') {
       const kind = local(tag.values, 'fldCharType')
       if (kind === null) return null
-      if (kind === 'begin') { if (open.length > 0 && open[open.length - 1].trim() === '') return null; open.push('') }
-      else if (kind === 'end' && dde(open.pop() ?? '')) return true
+      if (kind === 'begin') { if (open.length > 0 && !named[named.length - 1]) return null; open.push(''); named.push(false) }
+      else if (kind === 'end') { named.pop(); if (dde(open.pop() ?? '')) return true }
     } else if (tag.name === 'instrText') {
       const next = text.indexOf('<', tag.after), words = plainXml(text.slice(tag.after, next < 0 ? text.length : next))
-      if (open.length > 0) open[open.length - 1] += words; else loose += words
+      if (open.length > 0) { open[open.length - 1] += words; if (!named[named.length - 1] && words.trim() !== '') named[named.length - 1] = true } else loose += words
     } else { const said = local(tag.values, 'instr'); if (said === null) return null; if (dde(said)) return true }
   }
   return open.some(dde) || dde(loose)
@@ -192,30 +201,33 @@ function fieldsAct(text: string): boolean | null {
 
 const LINKS_MOST = 5_000_000, CHARTS_MOST = 16
 /** `kind`: null when it is no such file; then true, false or null as for a PDF. */
-export function officeActs(bytes: Uint8Array, main: 'xl/workbook.xml' | 'word/document.xml'): { is: boolean; acts: boolean | null } {
+export function officeActs(bytes: Uint8Array, main: 'xl/workbook.xml' | 'word/document.xml', room: { left: number } = { left: MOST_UNPACKED }): { is: boolean; acts: boolean | null } {
   if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 3 || bytes[3] !== 4) return { is: false, acts: null }
   const parts = partsOf(bytes)
   if (parts === null) return { is: true, acts: null }
-  // A file of Office names its main text in its first links part; without that part, or with another text named there, it is none.
-  if (!parts.some(p => p.name === main) || !parts.some(p => p.name === '_rels/.rels')) return { is: false, acts: null }
+  // A file of Office names its main text in its first links part; without that part, or with another kind of text named there, it
+  // is none. Word for the web names its text word/document2.xml: the part that is named counts, not one name alone (cl4).
+  const mains = main === 'word/document.xml' ? /^word\/document\d*\.xml$/ : /^xl\/workbook\d*\.xml$/
+  if (!parts.some(p => mains.test(p.name)) || !parts.some(p => p.name === '_rels/.rels')) return { is: false, acts: null }
   const word = main === 'word/document.xml', chart = (name: string): boolean => word && CHART_BOOK.test(name)
   if (parts.some(p => PART_ACTS.test(p.name) && !chart(p.name))) return { is: true, acts: true }
   if (parts.filter(p => chart(p.name)).length > CHARTS_MOST) return { is: true, acts: null }
-  let unread = false, room = MOST_UNPACKED, named: string[] | null = null
+  let unread = false, named: string[] | null = null
   for (const p of parts) {
     const links = /\.rels$/i.test(p.name), story = word && /\.xml$/i.test(p.name)
     if (!links && !story && !chart(p.name)) continue
-    const data = wholeOf(bytes, p, links ? Math.min(room, LINKS_MOST) : room)
-    if (data === null) { unread = true; continue }
-    room -= data.length
+    const data = wholeOf(bytes, p, links ? Math.min(room.left, LINKS_MOST) : room.left)
+    // The first part that cannot be unpacked, or does not fit the room that is left for the whole file, ends the look.
+    if (data === null) return { is: true, acts: null }
+    room.left -= data.length
     let acts: boolean | null = false
-    if (chart(p.name)) { const book = officeActs(new Uint8Array(data), 'xl/workbook.xml'); acts = book.is ? book.acts : true }
+    if (chart(p.name)) { const book = officeActs(new Uint8Array(data), 'xl/workbook.xml', room); acts = book.is ? book.acts : true }
     else if (links) { const said = linksOf(data.toString('utf8'), p.name, chart); acts = said ? said.acts : null; if (said && p.name === '_rels/.rels') named = said.main }
     else { const text = data.toString('utf8'); acts = text.includes(NUL) ? null : text.includes('instr') || text.includes('fldSimple') ? fieldsAct(text) : false }
     if (acts) return { is: true, acts: true }
     if (acts === null) unread = true
   }
   // The file's main text is the part its first links part names: a file whose links name another part only looks like one of ours.
-  if (named !== null && (named.length === 0 || named.some(n => n !== main))) return { is: false, acts: null }
+  if (named !== null && !(named.length > 0 && named.every(n => n === named?.[0]) && mains.test(named[0]) && parts.some(p => p.name === named?.[0]))) return { is: false, acts: null }
   return { is: true, acts: unread ? null : false }
 }

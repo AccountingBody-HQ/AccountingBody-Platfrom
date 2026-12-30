@@ -27,8 +27,6 @@ vi.mock('@sentry/nextjs', () => ({
     inits.push(options)
   },
   browserTracingIntegration: (options: Options) => ({ name: 'BrowserTracing', options }),
-  // sn1: the browser's file also hands Sentry the start of a move between pages.
-  captureRouterTransitionStart: () => undefined,
 }))
 
 type TransactionEvent = Parameters<typeof filterBrowserTransaction>[0]
