@@ -15,15 +15,17 @@ const NUL = String.fromCharCode(0), SPACE = `${NUL}\t\n\f\r `, ENDS = `${SPACE}(
  *  comment of any length). ONE pass forward and no pattern: a limit on how far back to read was itself a way past it (cl5). */
 function holdsObject(text: string): boolean {
   const n = text.length
-  // `number`: the last sign that was neither a space nor part of a comment was a digit; `parted`: a space or a comment came after it.
-  let number = false, parted = false
+  // `number`: the last sign that was neither a space nor part of a comment belonged to a number (a digit, or a sign a reader takes
+  // into a number: `.`, `+`, `-`); `parted`: a space or a comment came after it; `second`: another number stood before this one.
+  // A reader also takes `8 0obj`, the word straight behind the second number (cl6).
+  let number = false, parted = false, second = false
   for (let i = 0; i < n; i++) {
     const c = text[i]
-    if (c >= '0' && c <= '9') { number = true; parted = false; continue }
+    if ((c >= '0' && c <= '9') || c === '.' || c === '+' || c === '-') { if (parted) second = true; number = true; parted = false; continue }
     if (SPACE.includes(c)) { parted = number; continue }
     if (c === '%' && number) { while (i < n && text[i] !== '\n' && text[i] !== '\r') i++; parted = true; continue }
-    if (c === 'o' && parted && text.startsWith('obj', i) && !/[A-Za-z0-9]/.test(text[i + 3] ?? '')) return true
-    number = false; parted = false
+    if (c === 'o' && (parted || second) && text.startsWith('obj', i) && !/[A-Za-z0-9]/.test(text[i + 3] ?? '')) return true
+    number = false; parted = false; second = false
   }
   return false
 }
@@ -68,12 +70,13 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
     // An object written inside another's stream: a reader finds it through the file's table, and here it would go unread.
     if (holdsObject(all.slice(after, end))) return null
     outside += all.slice(at, i)
+    // (cl6: one reader takes the short words /F and /DP before /Filter and /DecodeParms, so packed objects that bear one are not read.)
     // Objects packed together: the only streams that hold names. They are unpacked and read like the rest. Packed in one step
     // only: after a second step what comes out would not be the objects' text. A reader knows them by the file's table, not by
     // their /Type: a stream that says where its first object stands (/First) is one, and a kind given by reference is not read.
     if (/\/Type \d/.test(names)) return null
     if (/\/Type \/ObjStm(?![A-Za-z0-9_.-])/.test(names) || /\/First(?![A-Za-z0-9_.-])/.test(names)) {
-      if ((names.match(/\/Filter(?![A-Za-z0-9_.-])/g) ?? []).length !== 1 || !/\/Filter (?:\/FlateDecode(?![A-Za-z0-9_.#-])|\[ \/FlateDecode \])/.test(names) || /\/DecodeParms/.test(names)) return null
+      if ((names.match(/\/Filter(?![A-Za-z0-9_.-])/g) ?? []).length !== 1 || !/\/Filter (?:\/FlateDecode(?![A-Za-z0-9_.#-])|\[ \/FlateDecode \])/.test(names) || /\/DecodeParms/.test(names) || /\/(?:F|DP)(?![A-Za-z0-9_.-])/.test(names)) return null
       let body: Buffer
       try { body = inflateSync(Buffer.from(bytes.subarray(after, end)), { maxOutputLength: MOST_UNPACKED }) } catch { return null }
       unpacked += body.length
