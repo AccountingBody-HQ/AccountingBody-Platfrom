@@ -89,6 +89,8 @@ export interface Job {
   dedup_hash: string | null
   admin_notes: string | null
   is_featured: boolean
+  /** When the employer was told of the decision (0079); empty when that is not known. */
+  decision_emailed_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -1769,7 +1771,11 @@ export async function getJobSitemapChunk(
   }
 }
 
-export async function approveJob(id: string, adminNotes?: string): Promise<Job> {
+/** The states a listing may be approved or refused from: only one that waits for a person (PA2). */
+export const JOB_DECIDED_FROM = 'pending_approval'
+
+// A listing that is no longer waiting (somebody was faster, or a second tab) is left as it is: null.
+export async function approveJob(id: string, adminNotes?: string): Promise<Job | null> {
   const supabase = getSupabase('admin')
   const nowIso = new Date().toISOString()
   const expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString()
@@ -1778,6 +1784,7 @@ export async function approveJob(id: string, adminNotes?: string): Promise<Job> 
     status: 'active',
     published_at: nowIso,
     expires_at: expiresAt,
+    decision_emailed_at: null, // this decision was told to nobody yet, whatever stood here of an earlier one
   }
   if (adminNotes !== undefined) update.admin_notes = adminNotes
 
@@ -1785,27 +1792,27 @@ export async function approveJob(id: string, adminNotes?: string): Promise<Job> 
     .from('jobs')
     .update(update)
     .eq('id', id)
+    .eq('status', JOB_DECIDED_FROM)
     .select(JOB_COLUMNS_ADMIN)
-    .single()
+    .maybeSingle()
 
   if (error) throw readProblem('approveJob: update failed', error)
-  if (!data) throw new Error('approveJob: update returned no row')
-  return data as Job
+  return data as Job | null
 }
 
-export async function rejectJob(id: string, reason: string): Promise<Job> {
+export async function rejectJob(id: string, reason: string): Promise<Job | null> {
   const supabase = getSupabase('admin')
 
   const { data, error } = await supabase
     .from('jobs')
-    .update({ status: 'rejected', rejection_reason: reason })
+    .update({ status: 'rejected', rejection_reason: reason, decision_emailed_at: null })
     .eq('id', id)
+    .eq('status', JOB_DECIDED_FROM)
     .select(JOB_COLUMNS_ADMIN)
-    .single()
+    .maybeSingle()
 
   if (error) throw readProblem('rejectJob: update failed', error)
-  if (!data) throw new Error('rejectJob: update returned no row')
-  return data as Job
+  return data as Job | null
 }
 
 // The fields written when a job reaches its expiry.

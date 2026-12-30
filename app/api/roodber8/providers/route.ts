@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { getAllProviders, getLatestRunPerProvider, type ProviderRun } from '@/lib/providers'
 import { reportServerError } from '@/lib/report-error'
+import { PROVIDER_NOT_SAVED } from '@/lib/provider-rules'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 
 function getSupabase() {
@@ -45,14 +46,17 @@ export async function PATCH(req: NextRequest) {
   }
 
   const supabase = getSupabase()
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('job_providers')
     .update({ status })
     .eq('slug', slug)
+    .select('id')
 
   if (error) {
-    return Response.json({ error: error.message }, { status: 500 })
+    reportServerError('admin provider switch failed', error, { area: 'admin' })
+    return Response.json({ error: PROVIDER_NOT_SAVED }, { status: 500 })
   }
+  if (!Array.isArray(data) || data.length !== 1) return Response.json({ error: 'Provider not found' }, { status: 404 })
 
   return Response.json({ ok: true, slug, status })
 }

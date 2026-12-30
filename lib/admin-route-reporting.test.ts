@@ -802,7 +802,8 @@ describe('admin route sources', () => {
     // P1Z: 76 → 77 — the feed that could not be written into the store reports with its own label.
     // YL1: 77 → 79 — the record of a video (its own file now) and the store that could not be listed each report with their own label.
     // PA1: 79 → 82 — a reply, and the decision e-mail of a candidate and of a member, that went out but could not be noted.
-    expect(calls).toHaveLength(82)
+    // PA2: 82 → 87 — an employer who could not be told, a note of it that could not be kept, and a provider's save, switch and making that failed.
+    expect(calls).toHaveLength(87)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

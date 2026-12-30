@@ -1,14 +1,10 @@
 import { NextRequest } from 'next/server'
 import { getProvider } from '@/lib/providers'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
+import { applyProviderAuth } from '@/lib/provider-rules'
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null
-}
-
-function strField(cfg: Record<string, unknown>, key: string): string | undefined {
-  const v = cfg[key]
-  return typeof v === 'string' ? v : undefined
 }
 
 // ── POST /api/roodber8/providers/[slug]/test ── read-only connectivity check, never inserts jobs
@@ -46,20 +42,7 @@ export async function POST(
 
     const authConfig = isRecord(provider.auth_config) ? provider.auth_config : {}
 
-    if (provider.auth_type === 'bearer') {
-      const envVar = strField(authConfig, 'env_var')
-      const secret = envVar ? process.env[envVar] : undefined
-      if (secret) headers['Authorization'] = `Bearer ${secret}`
-    } else if (provider.auth_type === 'api_key') {
-      const envVar = strField(authConfig, 'env_var')
-      const paramName = strField(authConfig, 'param_name') ?? 'api_key'
-      const secret = envVar ? process.env[envVar] : undefined
-      if (secret) url.searchParams.set(paramName, secret)
-    } else if (provider.auth_type === 'basic') {
-      const envVar = strField(authConfig, 'env_var')
-      const secret = envVar ? process.env[envVar] : undefined
-      if (secret) headers['Authorization'] = `Basic ${Buffer.from(secret).toString('base64')}`
-    }
+    applyProviderAuth(provider.auth_type, authConfig, url, headers)
 
     const startMs = Date.now()
     const response = await fetch(url.toString(), { headers, signal: AbortSignal.timeout(10000) })

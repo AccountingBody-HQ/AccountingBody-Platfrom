@@ -2,51 +2,75 @@
 import { useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useRouter } from 'next/navigation'
+import { DECISION_WORDS, londonDate } from '@/lib/admin-records'
 import { Loader2, Check, X, Star, Trash2, StickyNote } from 'lucide-react'
 
-async function postJobAction(id: string, payload: Record<string, unknown>): Promise<boolean> {
+type JobAnswer = { ok: boolean; error?: string; emailed?: boolean; nobody?: boolean }
+
+async function postJobAction(id: string, payload: Record<string, unknown>): Promise<JobAnswer> {
   try {
     const res = await adminFetch(`/api/roodber8/jobs/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    return res.ok
+    const body = await res.json().catch(() => null) as { error?: unknown; emailed?: unknown; nobody?: unknown } | null
+    return { ok: res.ok, error: typeof body?.error === 'string' ? body.error : undefined, emailed: body?.emailed === true, nobody: body?.nobody === true }
   } catch {
-    return false
+    return { ok: false }
   }
+}
+
+const NOT_SAVED = 'Not saved, or no answer came. Load the page again and look before you repeat it.'
+
+// ── The employer was not told (PA2): it stands here for as long as it is true, with the button that sends the e-mail.
+export function JobTold({ id, status, emailedAt }: { id: string; status: string; emailedAt: string | null }) {
+  const [state, setState] = useState<'' | 'sending' | 'failed'>('')
+  const router = useRouter()
+  if (emailedAt) return <span className="text-xs" style={{ color: '#8a98b3' }}>The employer was {DECISION_WORDS.told} on {londonDate(emailedAt)}</span>
+  async function tell() {
+    if (state === 'sending' || !window.confirm(`Tell the employer by e-mail that this listing is ${status === 'active' ? 'live' : 'not accepted'}?`)) return
+    setState('sending')
+    const answer = await postJobAction(id, { action: 'tell' })
+    if (answer.ok && answer.emailed) { setState(''); router.refresh() } else setState('failed')
+  }
+  return (
+    <span className="flex items-center gap-2 flex-wrap">
+      <span role="status" className="text-xs" style={{ color: state === 'failed' ? '#f87171' : '#fbbf24' }}>{state === 'failed' ? DECISION_WORDS.notTold : DECISION_WORDS.noneNoted}</span>
+      <button onClick={tell} disabled={state === 'sending'} className="text-xs font-bold px-2.5 py-1 rounded-lg disabled:opacity-50"
+        style={{ background: 'rgba(37,99,235,0.1)', color: '#60a5fa', border: '1px solid rgba(37,99,235,0.2)' }}>{state === 'sending' ? '…' : DECISION_WORDS.again}</button>
+    </span>
+  )
 }
 
 // ── Approve ──────────────────────────────────────────────────────────────────
 
 export function ApproveJobButton({ id }: { id: string }) {
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
   const router = useRouter()
 
   async function handleApprove() {
     if (!window.confirm('Approve this listing? It is shown on the site at once, and the employer is told by e-mail.')) return
     setLoading(true)
-    setError(false)
-    const ok = await postJobAction(id, { action: 'approve' })
-    if (ok) {
-      router.refresh()
-    } else {
-      setError(true)
-      setTimeout(() => setError(false), 3000)
-      setLoading(false)
-    }
+    setError('')
+    const answer = await postJobAction(id, { action: 'approve' })
+    if (answer.ok) router.refresh()
+    else { setError(answer.error ?? NOT_SAVED); setLoading(false) }
   }
 
   return (
+    <>
     <button
       onClick={handleApprove}
       disabled={loading}
       className="flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors disabled:opacity-50"
       style={{ background: 'rgba(212,160,23,0.12)', color: '#C9982A', border: '1px solid rgba(212,160,23,0.3)' }}>
       {loading ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />}
-      {error ? 'Failed — retry' : 'Approve'}
+      Approve
     </button>
+    {error && <span role="alert" className="text-xs" style={{ color: '#f87171' }}>{error}</span>}
+    </>
   )
 }
 
@@ -56,21 +80,16 @@ export function RejectJobButton({ id }: { id: string }) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
   const router = useRouter()
 
   async function handleReject() {
     if (!reason.trim()) return
     setLoading(true)
-    setError(false)
-    const ok = await postJobAction(id, { action: 'reject', reason: reason.trim() })
-    if (ok) {
-      router.refresh()
-    } else {
-      setError(true)
-      setTimeout(() => setError(false), 3000)
-      setLoading(false)
-    }
+    setError('')
+    const answer = await postJobAction(id, { action: 'reject', reason: reason.trim() })
+    if (answer.ok) router.refresh()
+    else { setError(answer.error ?? NOT_SAVED); setLoading(false) }
   }
 
   if (!open) {
@@ -85,12 +104,15 @@ export function RejectJobButton({ id }: { id: string }) {
   }
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1.5 flex-wrap">
+      {error && <span role="alert" className="text-xs" style={{ color: '#f87171' }}>{error}</span>}
       <input
         autoFocus
         value={reason}
         onChange={e => setReason(e.target.value)}
-        placeholder="Reason (sent to employer)..."
+        aria-label="Reason, sent to the employer"
+        maxLength={1000}
+        placeholder="Reason (sent to employer)…"
         className="text-xs rounded-lg px-2.5 py-1.5 focus:outline-none w-48"
         style={{ background: '#111827', border: '1px solid #1f2937', color: '#e2e8f0' }}
       />
@@ -99,10 +121,10 @@ export function RejectJobButton({ id }: { id: string }) {
         disabled={loading || !reason.trim()}
         className="text-xs font-bold px-2.5 py-1.5 rounded-lg disabled:opacity-40"
         style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171' }}>
-        {loading ? <Loader2 size={11} className="animate-spin" /> : (error ? 'Retry' : 'Confirm')}
+        {loading ? <Loader2 size={11} className="animate-spin" /> : 'Confirm'}
       </button>
       <button
-        onClick={() => { setOpen(false); setReason('') }}
+        onClick={() => { setOpen(false); setReason(''); setError('') }}
         className="text-xs px-2 py-1.5 rounded-lg"
         style={{ color: '#8a98b3' }}>
         Cancel
@@ -121,7 +143,7 @@ export function ToggleFeaturedButton({ id, isFeatured }: { id: string; isFeature
   async function handleToggle() {
     setLoading(true)
     setFailed(false)
-    const ok = await postJobAction(id, { action: 'toggle_featured' })
+    const { ok } = await postJobAction(id, { action: 'toggle_featured' })
     if (ok) router.refresh()
     else setFailed(true)
     setLoading(false)
@@ -131,6 +153,8 @@ export function ToggleFeaturedButton({ id, isFeatured }: { id: string; isFeature
     <button
       onClick={handleToggle}
       disabled={loading}
+      aria-label={isFeatured ? 'Remove featured' : 'Mark featured'}
+      aria-pressed={isFeatured}
       title={failed ? 'Not changed: press to try again' : isFeatured ? 'Remove featured' : 'Mark featured'}
       className="flex items-center justify-center w-7 h-7 rounded-lg transition-colors disabled:opacity-50"
       style={{
@@ -162,7 +186,7 @@ export function JobNotesField({ id, initialNotes }: { id: string; initialNotes?:
     setSaving(true)
     setSaved(false)
     setFailed(false)
-    const ok = await postJobAction(id, { action: 'update_notes', admin_notes: notes })
+    const { ok } = await postJobAction(id, { action: 'update_notes', admin_notes: notes })
     setSaving(false)
     if (ok) {
       setStored(notes)
@@ -180,7 +204,7 @@ export function JobNotesField({ id, initialNotes }: { id: string; initialNotes?:
         onChange={e => setNotes(e.target.value)}
         onBlur={handleSave}
         aria-label="Internal notes"
-        placeholder="Internal notes (saved on blur)…"
+        placeholder="Notes for the team only, saved when you leave the field…"
         className="flex-1 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none"
         style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1a2238', color: '#94a3b8' }}
       />
@@ -205,6 +229,8 @@ export function NotesToggleButton({ id, initialNotes }: { id: string; initialNot
           background: initialNotes ? 'rgba(96,165,250,0.1)' : 'rgba(255,255,255,0.04)',
           border: '1px solid ' + (initialNotes ? 'rgba(96,165,250,0.3)' : '#1a2238'),
         }}
+        aria-label="Internal notes"
+        aria-expanded={open}
         title="Internal notes">
         <StickyNote size={12} style={{ color: initialNotes ? '#60a5fa' : '#7c8aa5' }} />
       </button>

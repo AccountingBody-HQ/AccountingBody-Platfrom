@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
-import { getJobById, approveJob, rejectJob, expireJob } from '@/lib/jobs'
+import { getJobById, approveJob, rejectJob, expireJob, type Job } from '@/lib/jobs'
+import { checkEmailSend } from '@/lib/email-check'
+import { DECISION_WORDS } from '@/lib/admin-records'
 import { sendJobApprovalEmail, sendJobRejectionEmail } from '@/lib/jobEmails'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
@@ -20,6 +22,31 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 function shortCode(v: unknown): string {
   const code = isRecord(v) ? v.code : undefined
   return typeof code === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(code) ? code : 'no-code'
+}
+
+/**
+ * Tells the employer of the decision that stands on the listing, once within a day however often it is asked, and notes
+ * when. An imported or hand-made listing has nobody to tell. Never throws: the decision itself is saved already (PA2).
+ */
+async function tellEmployer(job: Job): Promise<{ emailed: boolean; emailedAt: string | null; nobody?: true }> {
+  if (job.source !== 'employer' || !job.employer_email) return { emailed: false, emailedAt: null, nobody: true }
+  try {
+    const once = `job-decision/${job.id}/${job.status}/${Date.parse(job.published_at ?? '') || 0}`
+    const sent = job.status === 'active' ? await sendJobApprovalEmail(job, job.manage_token ?? '', once) : await sendJobRejectionEmail(job, once)
+    if (!checkEmailSend(sent, 'admin job decision')) return { emailed: false, emailedAt: null }
+  } catch (err: unknown) {
+    console.error('admin job decision email failed', shortCode(err))
+    reportServerError('admin job decision email failed', err, { area: 'admin' })
+    return { emailed: false, emailedAt: null }
+  }
+  const emailedAt = new Date().toISOString()
+  try {
+    const { error } = await getSupabase().from('jobs').update({ decision_emailed_at: emailedAt }).eq('id', job.id).select('id')
+    if (error) throw error
+  } catch (err: unknown) {
+    reportServerError('admin job decision not noted', err, { area: 'admin' })
+  }
+  return { emailed: true, emailedAt }
 }
 
 type RouteParams = { params: Promise<{ id: string }> }
@@ -82,13 +109,9 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     if (action === 'approve') {
       const adminNotes = typeof body.admin_notes === 'string' ? body.admin_notes : undefined
       const job = await approveJob(id, adminNotes)
-      try {
-        await sendJobApprovalEmail(job, job.manage_token ?? '')
-      } catch (emailErr: unknown) {
-        console.error('admin job approval email failed (non-fatal)', shortCode(emailErr))
-      }
+      if (!job) return NextResponse.json({ error: DECISION_WORDS.moved }, { status: 409 })
       queueIndexNow([jobIndexNowUrl(job)])
-      return NextResponse.json({ job })
+      return NextResponse.json({ job, ...(await tellEmployer(job)) })
     }
 
     if (action === 'reject') {
@@ -96,13 +119,15 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       if (!reason) {
         return NextResponse.json({ error: 'reason is required' }, { status: 400 })
       }
-      const job = await rejectJob(id, reason)
-      try {
-        await sendJobRejectionEmail(job)
-      } catch (emailErr: unknown) {
-        console.error('admin job rejection email failed (non-fatal)', shortCode(emailErr))
-      }
-      return NextResponse.json({ job })
+      const job = await rejectJob(id, reason.slice(0, 1000))
+      if (!job) return NextResponse.json({ error: DECISION_WORDS.moved }, { status: 409 })
+      return NextResponse.json({ job, ...(await tellEmployer(job)) })
+    }
+
+    // The e-mail of a decision that failed, once more.
+    if (action === 'tell') {
+      if (existing.status !== 'active' && existing.status !== 'rejected') return NextResponse.json({ error: DECISION_WORDS.moved }, { status: 409 })
+      return NextResponse.json({ job: existing, ...(await tellEmployer(existing)) })
     }
 
     if (action === 'expire') {

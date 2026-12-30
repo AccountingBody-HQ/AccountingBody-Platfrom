@@ -45,7 +45,7 @@ vi.mock('resend', () => ({
   },
 }))
 
-const JOB = { id: 'job-1', title: 'Seed Title', status: 'pending', is_featured: false, manage_token: 'seed-token', contact_email: 'seed-person@example.com' }
+const JOB = { id: 'job-1', title: 'Seed Title', status: 'pending', is_featured: false, manage_token: 'seed-token', source: 'employer', employer_email: 'seed-person@example.com' }
 
 vi.mock('@/lib/jobs', () => ({
   getJobById: async (id: string) => (id === JOB.id ? { ...JOB } : null),
@@ -223,8 +223,10 @@ describe('admin job updates log a short code', () => {
     const result = await patch({ action: 'approve' })
     expect(result.status).toBe(200)
     expect(result.body.job.status).toBe('active')
-    expect(state.logs).toStrictEqual([['admin job approval email failed (non-fatal)', 'E_TEST1']])
-    expect(state.reports).toStrictEqual([])
+    // PA2: the answer says that the employer was not told, and the problem is reported.
+    expect(result.body).toMatchObject({ emailed: false, emailedAt: null })
+    expect(state.logs).toStrictEqual([['admin job decision email failed', 'E_TEST1']])
+    expect(state.reports.map((r) => r[0])).toStrictEqual(['admin job decision email failed'])
     expectPlainLogs()
   })
 
@@ -232,7 +234,7 @@ describe('admin job updates log a short code', () => {
     state.jobEmailFails = new Error('seed detail seed-person@example.com')
     const result = await patch({ action: 'reject', reason: 'Seed reason' })
     expect(result.status).toBe(200)
-    expect(state.logs).toStrictEqual([['admin job rejection email failed (non-fatal)', 'no-code']])
+    expect(state.logs).toStrictEqual([['admin job decision email failed', 'no-code']])
     expectPlainLogs()
   })
 
@@ -252,14 +254,14 @@ describe('admin job updates log a short code', () => {
     state.jobEmailFails = { code: 'seed person@example.com' }
     state.jobFails = null
     await patch({ action: 'approve' })
-    expect(state.logs).toStrictEqual([['admin job update failed', 'no-code'], ['admin job approval email failed (non-fatal)', 'no-code']])
+    expect(state.logs).toStrictEqual([['admin job update failed', 'no-code'], ['admin job decision email failed', 'no-code']])
     expectPlainLogs()
   })
 
   it('the route source names no admin folder in its log lines', () => {
     const source = readFileSync(adminFile('/jobs/[id]'), 'utf8')
     const lines = source.split('\n').filter((line) => line.includes('console.'))
-    expect(lines).toHaveLength(5)
+    expect(lines).toHaveLength(4)
     for (const line of lines) expect(line.toLowerCase()).not.toContain(folder.toLowerCase())
   })
 })

@@ -5,6 +5,7 @@ import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { REGISTERED_ADAPTER_KEYS, isRegisteredAdapterKey } from '@/lib/adapters'
 import { checkRead } from '@/lib/db-check'
 import { reportServerError } from '@/lib/report-error'
+import { PROVIDER_NOT_SAVED, providerProblem } from '@/lib/provider-rules'
 import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotProvider } from '@/lib/recycle-bin'
 
 function getSupabase() {
@@ -134,8 +135,12 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     )
   }
 
+  // PA2: what cannot be read or is out of its limits is said, never dropped in silence.
+  const problem = providerProblem(body)
+  if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 400 })
+
   const supabase = getSupabase()
-  const { error } = await supabase
+  const { data: saved, error } = await supabase
     .from('job_providers')
     .update({
       name,
@@ -168,10 +173,13 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       data_ownership:          str(body.data_ownership, existing.data_ownership) || null,
     })
     .eq('slug', slug)
+    .select('id')
 
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 })
+    reportServerError('admin provider save failed', error, { area: 'admin' })
+    return NextResponse.json({ ok: false, error: PROVIDER_NOT_SAVED }, { status: 500 })
   }
+  if (!Array.isArray(saved) || saved.length !== 1) return NextResponse.json({ ok: false, error: 'Provider not found' }, { status: 404 })
 
   return NextResponse.json({ ok: true })
 }
