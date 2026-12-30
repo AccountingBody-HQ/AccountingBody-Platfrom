@@ -31,7 +31,7 @@ export async function noteById(raw: unknown): Promise<{ ok: true; note: { id: st
 /** After a write that succeeded; it never turns the success into an error. */
 export function refreshMediaCaches(noteId: string): void {
   try {
-    revalidateTag('media'); revalidateTag(`media:${noteId}`)
+    revalidateTag('media', { expire: 0 }); revalidateTag(`media:${noteId}`, { expire: 0 })
   } catch (error) {
     console.error('media cache refresh failed')
     reportServerError('admin media cache refresh failed', error, { area: 'admin' })

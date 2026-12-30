@@ -59,7 +59,7 @@ export const readSubjects = cache(async (): Promise<Subject[]> => (await readSub
 /** After an admin save: the pages read the new list at once. Never throws (the save is already done). */
 export function refreshSubjectsCache(): void {
   try {
-    revalidateTag(SUBJECTS_CACHE_TAG)
+    revalidateTag(SUBJECTS_CACHE_TAG, { expire: 0 })
   } catch (error) {
     console.error('subjects cache refresh failed')
     reportServerError('admin subjects cache refresh failed', error, { area: 'admin' })

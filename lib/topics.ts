@@ -49,7 +49,7 @@ export const readTopicChoices = cache(async (): Promise<TopicChoice[]> => {
 /** After an admin topic save: the Studio reads the new list at once. Never throws (the save is already done). */
 export function refreshTopicsCache(): void {
   try {
-    revalidateTag(TOPICS_CACHE_TAG)
+    revalidateTag(TOPICS_CACHE_TAG, { expire: 0 })
   } catch (error) {
     console.error('topics cache refresh failed')
     reportServerError('admin topics cache refresh failed', error, { area: 'admin' })

@@ -34,7 +34,7 @@ export type FeedState = 'right' | 'old' | 'unread'
 export interface DeskEpisode { id: string; off: boolean; title: string; slug: string; notes: string; transcript: string; seconds: number; on: string; season: Season | null; outOfDate: boolean; /** The state of the note as this list shows it: "Still right" is said of that one. */ noteAt: string }
 
 function refresh(): void {
-  try { revalidateTag(PODCAST_CACHE_TAG) } catch (error) {
+  try { revalidateTag(PODCAST_CACHE_TAG, { expire: 0 }) } catch (error) {
     console.error('podcast cache refresh failed')
     reportServerError('admin podcast cache refresh failed', error, { area: 'admin' })
   }

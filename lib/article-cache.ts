@@ -23,7 +23,7 @@ export function refreshArticleCaches(known: { slugs?: Names; practiceSets?: bool
   for (const slug of known.slugs ?? []) if (slug) tags.add(`article:${slug}`)
   if (known.practiceSets) tags.add('question-sets')
   try {
-    tags.forEach((tag) => revalidateTag(tag))
+    tags.forEach((tag) => revalidateTag(tag, { expire: 0 }))
   } catch (error) {
     console.error('article cache refresh failed')
     reportServerError('admin article cache refresh failed', error, { area: 'admin' })

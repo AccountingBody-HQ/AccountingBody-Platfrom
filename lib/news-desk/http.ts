@@ -169,7 +169,7 @@ async function change(row: Row, values: Row, status: 'draft' | 'published', chec
 }
 /** After a write that a visitor sees; it never turns the success into an error, and says when the pages will show the change only later. */
 function refreshNews(): { late?: string } {
-  try { revalidateTag(NEWS_CACHE_TAG); return {} } catch (error) { console.error('[news desk] cache refresh failed'); reportServerError('admin news cache refresh failed', error, { area: 'admin' }); return { late: W.late } }
+  try { revalidateTag(NEWS_CACHE_TAG, { expire: 0 }); return {} } catch (error) { console.error('[news desk] cache refresh failed'); reportServerError('admin news cache refresh failed', error, { area: 'admin' }); return { late: W.late } }
 }
 const nameOf = (v: unknown): string => { const n = str(v).replace(/\s+/g, ' ').trim(); if (n.length < 2 || n.length > 120) throw new Refusal(400, W.needsName); return n }
 const reasonOf = (v: unknown): string => { const r = str(v).replace(/\s+/g, ' ').trim(); if (r.length < 10 || r.length > 500) throw new Refusal(400, W.needsReason); return r }

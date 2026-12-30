@@ -42,7 +42,7 @@ describe('the key and its file', () => {
     expect(hexTxt).toEqual([`${INDEXNOW_KEY}.txt`])
   })
   it('middleware never runs on .txt files', () => {
-    expect(read('middleware.ts')).toContain('woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|txt)')
+    expect(read('proxy.ts')).toContain('woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|txt)')
   })
 })
 

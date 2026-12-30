@@ -177,6 +177,6 @@ describe('wiring', () => {
     expect(read('next.config.mjs')).toContain('async rewrites() {')
   })
   it('middleware never runs on .html files', () => {
-    expect(read('middleware.ts')).toContain('"/((?!_next|[^?]*\\\\.(?:html?|css|')
+    expect(read('proxy.ts')).toContain('"/((?!_next|[^?]*\\\\.(?:html?|css|')
   })
 })

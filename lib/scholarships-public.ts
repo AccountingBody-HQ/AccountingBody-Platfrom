@@ -88,7 +88,7 @@ export async function scholarshipsShown(isEthioTax: boolean): Promise<boolean> {
 /** After an admin save or status move: the pages read the new list at once. Never throws (the save is already done). */
 export function refreshScholarshipsCache(): void {
   try {
-    revalidateTag(SCHOLARSHIPS_CACHE_TAG)
+    revalidateTag(SCHOLARSHIPS_CACHE_TAG, { expire: 0 })
   } catch (error) {
     console.error('scholarships cache refresh failed')
     reportServerError('admin scholarships cache refresh failed', error, { area: 'admin' })
