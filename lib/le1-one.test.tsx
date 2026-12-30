@@ -27,7 +27,7 @@ describe('wording', () => {
     expect(f).toHaveLength(1)
     const src = readFileSync(f[0], 'utf8')
     expect(src).toContain('const { subjects, fromTable } = await readSubjectsWithSource()')
-    expect(src).toContain('note: fromTable ? "" : SUBJECTS_WORDING.listFallbackNote')
+    expect(src).toMatch(/\{!fromTable && <p role="status"[^>]*>\{SUBJECTS_WORDING\.listFallbackNote\}<\/p>\}/)
   })
 })
 

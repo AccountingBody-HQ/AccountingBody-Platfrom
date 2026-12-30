@@ -1,3 +1,4 @@
+import { UNTOLD, untoldIn } from '@/lib/decision-told'
 import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { getServerSupabase, type DbContext } from '@/lib/supabase-server'
@@ -963,7 +964,10 @@ export async function getAdminJobs(params: {
     .from('jobs')
     .select('*', { count: 'exact', head: true })
 
-  if (status) {
+  if (status === UNTOLD) {
+    listQuery = untoldIn('jobs', listQuery)
+    countQuery = untoldIn('jobs', countQuery)
+  } else if (status) {
     listQuery = listQuery.eq('status', status)
     countQuery = countQuery.eq('status', status)
   }

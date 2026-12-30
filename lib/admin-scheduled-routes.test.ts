@@ -404,7 +404,7 @@ const scenarios: Scenario[] = [
     stalled: {
       waits: 1,
       status: 500,
-      body: { error: 'Not saved, or no answer came. Load the page again and look before you repeat it.' },
+      body: { error: 'We cannot tell whether this was saved. Load the page again and check before you try again.' },
       emails: 0,
       dbRequests: 1,
     },
@@ -579,8 +579,8 @@ const scenarios: Scenario[] = [
     call: async () => (await page('page.tsx')).default!({}),
     // WK4: the five short lists are read side by side, no longer one after the other.
     // PA1: one list of help requests in the place of two, and the seven numbers of what waits, read beside them.
-    healthy: { status: 'page', dbRequests: 31 },
-    stalled: { waits: 3, status: 'page', dbRequests: 31 },
+    healthy: { status: 'page', dbRequests: 34 },
+    stalled: { waits: 3, status: 'page', dbRequests: 34 },
   },
 ]
 

@@ -398,8 +398,8 @@ describe('admin job answers use fixed text', () => {
 
 describe('admin email problems log a short code', () => {
   it.each([
-    ['/notify-firm', { id: 'app-1', status: 'approved' }, 'notify-firm error:', 'admin firm email failed', 'Failed to send email'],
-    ['/notify-candidate', { id: 'c-1', status: 'active' }, 'notify-candidate error:', 'admin candidate email failed', 'Not saved, or no answer came. Load the page again and look before you repeat it.'],
+    ['/notify-firm', { id: 'app-1', status: 'approved' }, 'notify-firm error:', 'admin firm email failed', 'The decision is saved, but the mail service gave no answer: the person may or may not have been told. Press “Send the e-mail”: on the same day it is never sent twice.'],
+    ['/notify-candidate', { id: 'c-1', status: 'active' }, 'notify-candidate error:', 'admin candidate email failed', 'We cannot tell whether this was saved. Load the page again and check before you try again.'],
   ])('%s logs its fixed line and code, keeps its answer and reports once', async (suffix, body, line, label, words) => {
     const problem = seeded('E_TEST1')
     state.clientFails = problem

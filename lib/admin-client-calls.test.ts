@@ -115,11 +115,13 @@ describe('admin settings page', () => {
   const settings = readFileSync(join(process.cwd(), 'app', folder, 'settings', 'page.tsx'), 'utf8')
 
   it('lists the session secret as a required variable', () => {
-    expect(settings).toMatch(/\{ name: "ADMIN_SESSION_SECRET", required: true, description: "[^"]+" \}/)
+    const list = readFileSync(join(process.cwd(), 'lib', 'site-settings.ts'), 'utf8')
+    expect(list).toMatch(/\{ name: 'ADMIN_SESSION_SECRET', needed: true, what: '[^']+' \}/)
+    expect(settings).toContain('SETTING_GROUPS.map(g => (')
   })
 
   it('shows only whether a variable is set', () => {
-    expect(settings).toContain('const isSet = !!process.env[env.name]')
+    expect(settings).toContain('const set = !!process.env[s.name]')
     expect(settings).not.toMatch(/\{\s*process\.env\[/)
     expect(settings).not.toContain('process.env.ADMIN_SESSION_SECRET')
   })

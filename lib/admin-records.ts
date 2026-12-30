@@ -18,10 +18,11 @@ export const RECORD_STATUSES: Record<string, readonly string[]> = {
 
 export const RECORD_WORDS = {
   gone: 'This record is no longer there: somebody may have deleted it. Load the page again.',
-  unknownStatus: 'This is not a state that can be set here.',
+  unknownStatus: 'This status cannot be used here. Load the page again.',
+  notesMoved: 'A colleague changed these notes meanwhile. Your words are still in the field and are NOT saved. Press Save to put them in the place of theirs:',
   ownYes: 'Only the person can subscribe again, with the form on the site and the link in the e-mail.',
   waits: 'This person has not confirmed the e-mail address yet, so nothing can be decided.',
-  notSaved: 'Not saved, or no answer came. Load the page again and look before you repeat it.',
+  notSaved: 'We cannot tell whether this was saved. Load the page again and check before you try again.',
 } as const
 
 export const NOTES_MAX = 5000
@@ -46,19 +47,19 @@ export function statusChange(table: string, from: string | null, to: unknown, no
 }
 
 export const REPLY_WORDS = {
-  missing: 'The reply needs a subject and a text.',
+  missing: 'The reply could not be read. It needs a text of at most 20,000 characters. Load the page again if this stays.',
   noAddress: 'There is no e-mail address on this record.',
   refused: 'Not sent: the mail service refused it. Your text is still here.',
   maybe: 'The mail service gave no answer. Press Send again: the same reply is never sent twice.',
+  changed: 'The reply you sent before this change may have gone out: the mail service gave no answer. If you send this one too, the person may get both.',
   notSent: 'Not sent. Your text is still here: press Send again.',
   noted: 'Reply sent.',
   notNoted: 'Reply sent, but the day could not be written on the record.',
 } as const
 
 export const DECISION_WORDS = {
-  moved: 'Somebody has changed this record meanwhile, or it already has this state. Load the page again.',
+  moved: 'A colleague may have changed this record a moment ago. Load the page again to see where it stands.',
   told: 'told by e-mail',
-  notTold: 'The decision is saved, but the e-mail has NOT gone out: the person does not know yet.',
   noneNoted: 'No e-mail about this decision is on record.',
   again: 'Send the e-mail',
 } as const

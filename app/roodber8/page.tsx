@@ -8,6 +8,8 @@ import { getAllProviders } from "@/lib/providers"
 import { requireAdmin } from "@/lib/admin-auth"
 import { NOT_A_LESSON_ITEM } from "@/lib/course-kinds"
 import { waitingItems } from "@/lib/admin-waiting"
+import { keysEnding } from "@/lib/site-settings"
+import { untoldIn } from "@/lib/decision-told"
 import { FIRST_STATUS, londonDate } from "@/lib/admin-records"
 import {
   Mail, Users, HelpCircle, Building2, Briefcase,
@@ -72,7 +74,7 @@ async function getStats() {
     { data: recentSubscribers },
     { data: openHelpRequests },
     { data: pendingFirms },
-    openContactAb, openContactEt, newBriefs, newCandidates, newFirms, reviewFirms, newScholarships,
+    openContactAb, openContactEt, newBriefs, newCandidates, newFirms, reviewFirms, newScholarships, untoldCandidates, untoldFirms, untoldJobs,
   ] = await reads.all([
     supabase
       .from("contact_submissions")
@@ -110,6 +112,9 @@ async function getStats() {
     supabase.from("firms_applications").select("*", { count: "exact", head: true }).eq("status", "pending").or(CONFIRMED_ONLY),
     supabase.from("firms_applications").select("*", { count: "exact", head: true }).eq("status", "under_review").or(CONFIRMED_ONLY),
     supabase.from("scholarships").select("*", { count: "exact", head: true }).eq("status", "pending_review"),
+    untoldIn("job_seeker_registrations", supabase.from("job_seeker_registrations").select("*", { count: "exact", head: true })),
+    untoldIn("firms_applications", supabase.from("firms_applications").select("*", { count: "exact", head: true })),
+    untoldIn("jobs", supabase.from("jobs").select("*", { count: "exact", head: true })),
   ])
 
   const providers = await reads.one(getAllProviders(), null)
@@ -149,7 +154,8 @@ async function getStats() {
     waiting: waitingItems({
       helpAb: openHelpCount, helpEt: etOpenHelpCount, contactAb: openContactAb.count, contactEt: openContactEt.count,
       briefs: newBriefs.count, candidates: newCandidates.count, firms: newFirms.count, firmsReview: reviewFirms.count,
-      jobs: jobsPendingCount, scholarships: newScholarships.count, providersDown: providerDown,
+      jobs: jobsPendingCount, scholarships: newScholarships.count, providersDown: providerDown, keysEnding: keysEnding(),
+      untoldCandidates: untoldCandidates.count, untoldFirms: untoldFirms.count, untoldJobs: untoldJobs.count,
     }, "/roodber8"),
     note: reads.note(),
   }
@@ -294,7 +300,7 @@ export default async function AdminCommandCentre() {
       <section aria-labelledby="waiting" className="rounded-2xl border mb-8 px-6 py-5" style={{ background: "#0d1424", borderColor: "#C9982A" }}>
         <h2 id="waiting" className="text-white font-bold text-sm mb-3">Waiting for you</h2>
         {stats.waiting.length === 0 ? (
-          <p className="text-sm" style={{ color: "#8a98b3" }}>Nothing is waiting. Every message, application and listing has been looked at.</p>
+          <p className="text-sm" style={{ color: "#8a98b3" }}>Nothing new is waiting.</p>
         ) : (
           <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {stats.waiting.map(item => (

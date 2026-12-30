@@ -443,7 +443,7 @@ const ROUTES: Route[] = [
     ['nobody there', { method: 'POST', body: { id: JOB_ID, status: 'rejected' } }, 404],
   ]),
   route('firm email', '/notify-firm', 'POST', () => undefined, [
-    { label: 'admin firm email failed', log: 'notify-firm error:', run: bodyProblem('/notify-firm', 'POST'), answer: { status: 500, body: error('Failed to send email') } },
+    { label: 'admin firm email failed', log: 'notify-firm error:', run: bodyProblem('/notify-firm', 'POST'), answer: { status: 500, body: error('The decision is saved, but the mail service gave no answer: the person may or may not have been told. Press “Send the e-mail”: on the same day it is never sent twice.') } },
   ], [
     ['missing fields', { method: 'POST', body: {} }, 400],
   ]),

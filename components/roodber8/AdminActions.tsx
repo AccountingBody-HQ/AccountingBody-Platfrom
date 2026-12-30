@@ -8,10 +8,11 @@ import {
   applicationKindOf, kindGetsDecisionEmail,
 } from '@/lib/network-application'
 import { isNotYetConfirmed } from '@/lib/network-confirm'
-import { DECISION_WORDS, NOTES_MAX, RECORD_STATUSES, londonDate } from '@/lib/admin-records'
+import { DECISION_WORDS, NOTES_MAX, RECORD_STATUSES, londonDate, RECORD_WORDS } from '@/lib/admin-records'
 import { YearlyConfirmation } from './Introductions'
 import ReplyButton from './ReplyButton'
 import { NOT_CONFIRMED_LABEL, applicationReplySubject } from '@/lib/network-admin'
+import { TOLD_WORDS, decidedBefore } from '@/lib/decision-told'
 import {
   VERIFICATION_WORDS as VW, VERIFIED_BODY_MAX, VERIFIED_EVIDENCE_MAX, dayLabel, londonDay, recheckDay, verificationState,
 } from '@/lib/network-verification'
@@ -126,18 +127,18 @@ export function StatusBadge({ id, table, currentStatus, onChange, unconfirmed = 
               body: JSON.stringify({ id, status: newStatus }),
             })
             // A1-1: a payroll registration gets no decision e-mail; say so.
-            const sent = notifyRes.ok ? await notifyRes.json().catch(() => null) : null
-            if (sent?.emailed === false) {
+            const sent = await notifyRes.json().catch(() => null)
+            if (notifyRes.ok && sent?.emailed === false) {
               setToast({ msg: sent.reason === 'unconfirmed' ? UNCONFIRMED_NO_EMAIL_NOTE : PAYROLL_NO_EMAIL_NOTE, ok: true })
             } else if (notifyRes.ok) {
               setToast({ msg: newStatus === 'approved' ? '✓ Approval email sent to applicant' : '✓ Rejection email sent to applicant', ok: true })
             } else {
-              setToast({ msg: '⚠ Status updated but email failed to send', ok: false })
+              setToast({ msg: typeof sent?.error === 'string' ? sent.error : TOLD_WORDS.unsure, ok: false })
             }
           } catch {
-            setToast({ msg: '⚠ Status updated but email failed to send', ok: false })
+            setToast({ msg: TOLD_WORDS.unsure, ok: false })
           }
-          setTimeout(() => setToast(null), 4000)
+          setTimeout(() => setToast(null), 10000)
           router.refresh() // whether the applicant was told stands on the card
         }
       }
@@ -287,21 +288,28 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved]   = useState(false)
   const [error, setError]   = useState(false)
+  // What a colleague saved while these words were being written: shown, and replaced only by a press of Save.
+  const [theirs, setTheirs] = useState<string | null>(null)
+  // The words the writer had read when the first letter was typed.
+  const read = useRef(initialNotes ?? '')
 
-  async function handleSave() {
-    if (saving || notes === held) return
+  async function handleSave(pressed = false) {
+    if (saving || notes === held || (theirs !== null && !pressed)) return
     setSaving(true); setSaved(false); setError(false)
     try {
       const res = await adminFetch('/api/roodber8/actions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'update_notes', table, id, payload: { notes } }),
+        body: JSON.stringify({ action: 'update_notes', table, id, payload: { notes, was: theirs ?? read.current } }),
       })
-      if (!res.ok) {
+      const refused = res.status === 409 ? await res.json().catch(() => null) as { held?: unknown } | null : null
+      if (typeof refused?.held === 'string') {
+        setTheirs(refused.held)
+      } else if (!res.ok) {
         setError(true)
         setTimeout(() => setError(false), 3000)
       } else {
-        setHeld(notes)
+        setHeld(notes); setTheirs(null); read.current = notes
         setSaved(true)
         setTimeout(() => setSaved(false), 2000)
       }
@@ -325,9 +333,9 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
           aria-label="Internal notes"
           maxLength={NOTES_MAX}
           value={notes}
-          onChange={e => setNotes(e.target.value)}
-          onBlur={handleSave}
-          placeholder="Notes for the team only, saved when you leave the field…"
+          onChange={e => { if (notes === held) read.current = held; setNotes(e.target.value) }}
+          onBlur={() => void handleSave()}
+          placeholder="For the team only, saved when you leave the field. The person may ask to see it."
           rows={2}
           className="flex-1 rounded-xl px-3 py-2 text-xs resize-none focus:outline-none"
           style={{
@@ -338,38 +346,40 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
           }}
         />
         <button
-          onClick={handleSave}
+          onClick={() => void handleSave(true)}
           disabled={saving}
           className="px-3 py-2 rounded-xl text-xs font-bold shrink-0"
           style={{ background: '#0C1A3D', color: '#C9982A', border: '1px solid #C9982A' }}>
           {saving ? <Loader2 size={10} className="animate-spin inline" /> : 'Save'}
         </button>
       </div>
+      {theirs !== null && <p role="alert" className="text-xs mt-1.5 whitespace-pre-line break-words" style={{ color: '#fbbf24' }}>{RECORD_WORDS.notesMoved} “{theirs || 'nothing'}”</p>}
     </div>
   )
 }
 
 // ── Was the applicant told? (PA1) ────────────────────────────────────────────
 // A failed e-mail was said for four seconds and then forgotten: it stands here for as long as it is true, with its button.
-function DecisionTold({ id, status, emailedAt }: { id: string; status: string; emailedAt: string | null }) {
+function DecisionTold({ id, status, emailedAt, decidedAt }: { id: string; status: string; emailedAt: string | null; decidedAt: string | null }) {
   const router = useRouter()
-  const [told, setTold] = useState(emailedAt)
+  const [told, setTold] = useState(emailedAt), [why, setWhy] = useState('')
+  const before = decidedBefore(decidedAt)
   const [state, setState] = useState<'' | 'sending' | 'failed'>('')
   useEffect(() => { setTold(emailedAt) }, [emailedAt])
   if (told) return <span className="text-xs" style={{ color: '#8a98b3' }}>{DECISION_WORDS.told} on {londonDate(told)}</span>
   const send = async () => {
-    if (state === 'sending' || !window.confirm(`Tell the applicant by e-mail that the application is ${status}?`)) return
+    if (state === 'sending' || !window.confirm(`${before ? TOLD_WORDS.askBefore + '\n\n' : ''}Tell the applicant by e-mail that the application is ${status}?`)) return
     setState('sending')
     try {
       const res = await adminFetch('/api/roodber8/notify-firm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }) })
-      const body = await res.json().catch(() => null) as { emailedAt?: string } | null
-      if (!res.ok || !body?.emailedAt) { setState('failed'); return }
+      const body = await res.json().catch(() => null) as { emailedAt?: string; error?: unknown } | null
+      if (!res.ok || !body?.emailedAt) { setState('failed'); setWhy(typeof body?.error === 'string' ? body.error : TOLD_WORDS.unsure); return }
       setTold(body.emailedAt); setState(''); router.refresh()
-    } catch { setState('failed') }
+    } catch { setState('failed'); setWhy(TOLD_WORDS.unsure) }
   }
   return (
     <span className="flex items-center gap-2 flex-wrap">
-      <span role="status" className="text-xs" style={{ color: state === 'failed' ? '#f87171' : '#fbbf24' }}>{state === 'failed' ? DECISION_WORDS.notTold : DECISION_WORDS.noneNoted}</span>
+      <span role="status" className="text-xs" style={{ color: state === 'failed' ? '#f87171' : before ? '#8a98b3' : '#fbbf24' }}>{state === 'failed' ? why : before ? TOLD_WORDS.before : DECISION_WORDS.noneNoted}</span>
       <button onClick={send} disabled={state === 'sending'} className="text-xs font-bold px-2.5 py-1 rounded-lg disabled:opacity-50"
         style={{ background: 'rgba(37,99,235,0.1)', color: '#60a5fa', border: '1px solid rgba(37,99,235,0.2)' }}>{state === 'sending' ? '…' : DECISION_WORDS.again}</button>
     </span>
@@ -408,6 +418,7 @@ interface FirmApplicationCardProps {
     confirm_token?: string | null
     confirmed_at?: string | null
     decision_emailed_at?: string | null
+    reviewed_at?: string | null
     last_reply_at?: string | null
     yearly_confirmed_on?: string | null
   }
@@ -587,7 +598,7 @@ export function FirmApplicationCard({ item }: FirmApplicationCardProps) {
             <span>{londonDate(item.created_at)}</span>
             {item.last_reply_at && <span style={{ color: '#34d399' }}>Answered {londonDate(item.last_reply_at, true)}</span>}
             {(status === 'approved' || status === 'rejected') && !unconfirmed && kindGetsDecisionEmail(applicationKindOf({ member_kind: item.member_kind, message: item.message ?? null })) && (
-              <DecisionTold key={status} id={item.id} status={status} emailedAt={status === item.status ? item.decision_emailed_at ?? null : null} />
+              <DecisionTold key={status} id={item.id} status={status} emailedAt={status === item.status ? item.decision_emailed_at ?? null : null} decidedAt={status === item.status ? item.reviewed_at ?? null : new Date().toISOString()} />
             )}
           </div>
           {status === LEFT_STATUS && (

@@ -11,6 +11,7 @@ import {
 } from '@/components/roodber8/JobAdminActions'
 import JobReading from '@/components/roodber8/JobReading'
 import { londonDate } from '@/lib/admin-records'
+import { UNTOLD, UNTOLD_LABEL } from '@/lib/decision-told'
 import { getAdminJobs, type Job, type JobStatus, type JobSource } from '@/lib/jobs'
 import { Briefcase, ChevronRight, ExternalLink, Search } from 'lucide-react'
 
@@ -203,6 +204,7 @@ export default async function AdminJobsPage({
             <option value="expired">Expired</option>
             <option value="closed">Closed</option>
             <option value="rejected">Rejected</option>
+            <option value={UNTOLD}>{UNTOLD_LABEL}</option>
           </select>
           <select name="source" aria-label="Source" defaultValue={source}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
@@ -305,7 +307,7 @@ export default async function AdminJobsPage({
 
                       <NotesToggleButton id={job.id} initialNotes={job.admin_notes} />
                       {job.source === 'employer' && job.employer_email && (job.status === 'active' || job.status === 'rejected') && (
-                        <div className="mt-2"><JobTold id={job.id} status={job.status} emailedAt={job.decision_emailed_at ?? null} /></div>
+                        <div className="mt-2"><JobTold id={job.id} status={job.status} emailedAt={job.decision_emailed_at ?? null} decidedAt={job.status === 'active' ? job.published_at : job.updated_at} /></div>
                       )}
                       {(job.source === 'employer' || job.source === 'manual' || job.status === 'pending_approval') && <JobReading job={job} open={job.status === 'pending_approval'} />}
                     </div>

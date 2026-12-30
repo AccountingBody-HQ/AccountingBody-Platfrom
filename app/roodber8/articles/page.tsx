@@ -1,6 +1,10 @@
 import Link from 'next/link'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
+import LibrarySelects from '@/components/roodber8/LibrarySelects'
+import { chosenIn, isChosen, libraryChoices, libraryHref, type LibraryChoices } from '@/lib/library-choices'
+import { londonDate } from '@/lib/admin-records'
+import { readSubjectsWithSource } from '@/lib/subjects'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { adminListNote, adminReads, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
@@ -45,8 +49,7 @@ const PAGE_SIZE = 50
 const LIST_COLUMNS = 'id, title, slug, content_id, category, category_title, exam_body, status, show_on_sites, platform, published_at, created_at, author_name, read_time, difficulty'
 
 async function getArticles(
-  safeSearch: string,
-  letter: string,
+  chosen: LibraryChoices,
   page: number,
   pqFilter: 'all' | 'with_pq' | 'without_pq',
   linkedSlugs: ReadonlySet<string>
@@ -63,7 +66,7 @@ async function getArticles(
     .select(LIST_COLUMNS)
     // A lesson of a planned course is not a note: it is read and written in the Course Planner only.
     .or(NOT_A_LESSON_ITEM)
-    .order('created_at', { ascending: false })
+    .order('created_at', { ascending: false }).order('id') // many came in one import: without a second order a row stood on two pages, and another on none
     .range(from, to)
 
   let countQuery = supabase
@@ -71,24 +74,14 @@ async function getArticles(
     .select('*', { count: 'exact', head: true })
     .or(NOT_A_LESSON_ITEM)
 
-  if (safeSearch) {
-    listQuery  = listQuery.ilike('title', `%${safeSearch}%`)
-    countQuery = countQuery.ilike('title', `%${safeSearch}%`)
-  }
-  if (letter) {
-    listQuery  = listQuery.ilike('title', `${letter}%`)
-    countQuery = countQuery.ilike('title', `${letter}%`)
-  }
+  listQuery = chosenIn(listQuery, chosen)
+  countQuery = chosenIn(countQuery, chosen)
 
   if (pqFilter !== 'all') {
     // The addresses with a practice set are too many to name in one request: the list of all addresses is read in
     // pages, the filter is applied here, and only the rows of this page are read in full.
-    const all = await readAdminList<{ id: string; slug: string }>(() => {
-      let q = supabase.from('articles').select('id, slug', { count: 'exact' }).or(NOT_A_LESSON_ITEM).order('created_at', { ascending: false }).order('id')
-      if (safeSearch) q = q.ilike('title', `%${safeSearch}%`)
-      if (letter) q = q.ilike('title', `${letter}%`)
-      return q
-    }, 20000)
+    const all = await readAdminList<{ id: string; slug: string }>(() =>
+      chosenIn(supabase.from('articles').select('id, slug', { count: 'exact' }).or(NOT_A_LESSON_ITEM).order('created_at', { ascending: false }).order('id'), chosen), 20000)
     const fits = all.rows.filter(a => linkedSlugs.has(a.slug) === (pqFilter === 'with_pq'))
     const ids = fits.slice(from, to + 1).map(a => a.id)
     if (ids.length === 0) return { articles: [] as ArticleRow[], filteredCount: fits.length, failed: all.failed }
@@ -112,14 +105,11 @@ async function getArticles(
 export default async function ArticlesLibraryPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ search?: string; letter?: string; page?: string; pqFilter?: string }>
+  searchParams?: Promise<{ search?: string; letter?: string; page?: string; pqFilter?: string; status?: string; site?: string; body?: string }>
 }) {
   await requireAdmin()
   const urlQuery = await searchParams
-  const search = urlQuery?.search ?? ''
-  const letter = urlQuery?.letter ?? ''
-  const safeSearch = search.replace(/[,()%]/g, '')
-  const safeLetter = letter.replace(/[,()%]/g, '').slice(0, 1).toUpperCase()
+  const chosen = libraryChoices(urlQuery ?? {}), { search: safeSearch, letter: safeLetter } = chosen
   const pqFilterParam = urlQuery?.pqFilter ?? 'all'
   const pqFilter: 'all' | 'with_pq' | 'without_pq' =
     pqFilterParam === 'with_pq' || pqFilterParam === 'without_pq' ? pqFilterParam : 'all'
@@ -142,7 +132,7 @@ export default async function ArticlesLibraryPage({
     { count: abContainsCount },
     { count: bothSitesCount },
   ] = await reads.all([
-    getArticles(safeSearch, safeLetter, page, pqFilter, linkedArticleSlugs),
+    getArticles(chosen, page, pqFilter, linkedArticleSlugs),
     supabase.from('articles').select('*', { count: 'exact', head: true }).or(NOT_A_LESSON_ITEM),
     supabase.from('articles').select('*', { count: 'exact', head: true })
       .eq('status', 'published'),
@@ -160,7 +150,9 @@ export default async function ArticlesLibraryPage({
   const noLinkedCount = (total ?? 0) - pqLinkedCount
 
   const totalPages = Math.ceil(filteredCount / PAGE_SIZE)
-  const isFiltered = !!(safeSearch || safeLetter)
+  const isFiltered = isChosen(chosen) || pqFilter !== 'all'
+  const bodies = (await readSubjectsWithSource()).subjects.filter(s => s.kind === 'exam-body').map(s => ({ slug: s.slug, name: s.name }))
+  const BASE = '/roodber8/articles', keptPq: Record<string, string> = pqFilter === 'all' ? {} : { pqFilter }
 
   const STATS = [
     { label: 'Total Articles', value: total ?? 0,           color: '#C9982A', bg: 'rgba(212,160,23,0.08)', border: 'rgba(212,160,23,0.2)' },
@@ -176,20 +168,11 @@ export default async function ArticlesLibraryPage({
   const nextPage = page < totalPages ? page + 1 : null
 
   function pageHref(p: number) {
-    const params = new URLSearchParams()
-    if (safeSearch) params.set('search', safeSearch)
-    if (safeLetter) params.set('letter', safeLetter)
-    if (pqFilter && pqFilter !== 'all') params.set('pqFilter', pqFilter)
-    params.set('page', String(p))
-    return `/roodber8/articles?${params.toString()}`
+    return libraryHref(BASE, chosen, { ...keptPq, page: String(p) })
   }
 
   function pqFilterHref(value: 'all' | 'with_pq' | 'without_pq') {
-    const params = new URLSearchParams()
-    if (safeSearch) params.set('search', safeSearch)
-    if (safeLetter) params.set('letter', safeLetter)
-    if (value !== 'all') params.set('pqFilter', value)
-    return `/roodber8/articles?${params.toString()}`
+    return libraryHref(BASE, chosen, { pqFilter: value === 'all' ? '' : value })
   }
 
   function pageNumbers(): (number | '…')[] {
@@ -255,7 +238,7 @@ export default async function ArticlesLibraryPage({
 
       {/* A–Z Filter */}
       <div className="flex flex-wrap gap-1.5 mb-4">
-        <Link href="/roodber8/articles"
+        <Link href={libraryHref(BASE, chosen, { ...keptPq, letter: '' })}
           className="text-xs font-bold px-2.5 py-1.5 rounded-lg"
           style={!safeLetter
             ? { background: '#C9982A', color: '#0C1A3D' }
@@ -263,7 +246,7 @@ export default async function ArticlesLibraryPage({
           All
         </Link>
         {ALPHABET.map(l => (
-          <Link key={l} href={`/roodber8/articles?letter=${l}`}
+          <Link key={l} href={libraryHref(BASE, chosen, { ...keptPq, letter: l })}
             className="text-xs font-bold px-2.5 py-1.5 rounded-lg"
             style={safeLetter === l
               ? { background: '#C9982A', color: '#0C1A3D' }
@@ -305,16 +288,18 @@ export default async function ArticlesLibraryPage({
           <div className="flex items-center gap-2 flex-1 min-w-48 rounded-xl px-3 py-2"
             style={{ background: '#111827', border: '1px solid #1f2937' }}>
             <Search size={13} style={{ color: '#8a98b3' }} />
-            <input name="search" defaultValue={safeSearch} placeholder="Search by title..."
+            <input name="search" defaultValue={safeSearch} aria-label="Search by title, number or address" placeholder="Title, number (AB-ART-…) or address…"
               className="bg-transparent text-white text-sm flex-1 focus:outline-none placeholder-slate-600"
               style={{ minWidth: 0 }} />
           </div>
+          <LibrarySelects chosen={chosen} bodies={bodies} />
+          {pqFilter !== 'all' && <input type="hidden" name="pqFilter" value={pqFilter} />}
           <button type="submit"
             className="px-4 py-2 rounded-xl text-sm font-semibold"
             style={{ background: '#0C1A3D', color: '#ffffff', border: '1px solid #C9982A' }}>
             Search
           </button>
-          {(safeSearch || safeLetter) && (
+          {isFiltered && (
             <Link href="/roodber8/articles" className="text-xs font-semibold" style={{ color: '#8a98b3' }}>Clear</Link>
           )}
         </form>
@@ -334,9 +319,9 @@ export default async function ArticlesLibraryPage({
         {articles.length === 0 ? (
           <div className="px-6 py-20 text-center">
             <FileText size={32} style={{ color: '#1a2238' }} className="mx-auto mb-4" />
-            <p className="text-white font-semibold mb-2">No articles yet</p>
+            <p className="text-white font-semibold mb-2">{isFiltered ? 'Nothing found' : 'No articles yet'}</p>
             <p className="text-sm mb-6" style={{ color: '#7c8aa5' }}>
-              {(safeSearch || safeLetter) ? 'No articles match your search.' : 'Import your first article using the button above.'}
+              {isFiltered ? 'No articles match these choices.' : 'Import your first article using the button above.'}
             </p>
             <Link href="/roodber8/articles/import"
               className="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
@@ -407,7 +392,7 @@ export default async function ArticlesLibraryPage({
                       style={{ background: 'rgba(212,160,23,0.1)', color: '#C9982A', border: '1px solid rgba(212,160,23,0.2)' }}>
                       Manage
                     </Link>
-                    {article.slug && (
+                    {article.slug && article.status === 'published' && (
                       <a href={(() => {
                           const body = article.exam_body?.[0]
                           return body
@@ -419,9 +404,7 @@ export default async function ArticlesLibraryPage({
                       </a>
                     )}
                     <span className="text-xs" style={{ color: '#7c8aa5' }}>
-                      {article.created_at
-                        ? new Date(article.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-                        : '—'}
+                      {londonDate(article.created_at)}
                     </span>
                   </div>
                 </div>

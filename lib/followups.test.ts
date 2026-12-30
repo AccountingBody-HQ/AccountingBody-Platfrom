@@ -550,7 +550,7 @@ describe('admin email sends', () => {
       body: { id: 'row-1', status: 'active' },
       seed: seedCandidate,
       // PA1: the decision stands, and the answer says that the person was not told.
-      failed: { status: 200, body: { success: true, status: 'active', emailed: false, emailedAt: null } },
+      failed: { status: 200, body: { success: true, status: 'active', emailed: false, emailedAt: null, why: 'The decision is saved, but the mail service refused the e-mail: the person has not been told.' } },
       sent: { success: true, status: 'active', emailed: true, emailedAt: expect.any(String) },
       label: 'admin candidate approval',
     },
@@ -559,7 +559,7 @@ describe('admin email sends', () => {
       suffix: '/notify-candidate',
       body: { id: 'row-1', status: 'rejected' },
       seed: seedCandidate,
-      failed: { status: 200, body: { success: true, status: 'rejected', emailed: false, emailedAt: null } },
+      failed: { status: 200, body: { success: true, status: 'rejected', emailed: false, emailedAt: null, why: 'The decision is saved, but the mail service refused the e-mail: the person has not been told.' } },
       sent: { success: true, status: 'rejected', emailed: true, emailedAt: expect.any(String) },
       label: 'admin candidate decision',
     },

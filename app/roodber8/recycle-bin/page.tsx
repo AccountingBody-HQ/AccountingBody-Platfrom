@@ -100,7 +100,8 @@ export default function RecycleBinPage() {
         await load()
       }
     } catch {
-      setRestoreError('Restore failed. Nothing was changed.')
+      // The answer was lost, not the act: it may stand restored.
+      setRestoreError('No answer came. It may be restored already: load the page again and look before you repeat it.')
     }
     setRestoring(false)
     setConfirming(null)
