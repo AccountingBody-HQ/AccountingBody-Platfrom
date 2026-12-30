@@ -347,6 +347,8 @@ const row = (message: string, extra: Row = {}): Row => ({
   message: `Location: Nairobi\n${message}`, ...extra,
 })
 async function decide(status: string) {
+  // PA1: only the decision that stands on the record is told.
+  for (const r of db.rows) r.status = status
   const { POST } = await load('/notify-firm')
   const res: Response = await POST(adminPost('/notify-firm', { id: 'a1', status }))
   return { status: res.status, body: await res.json() }
@@ -365,8 +367,8 @@ describe('A1-1 the decision e-mail', () => {
     for (const message of ['[STUDENT] Joining: Student contributors (Kenya).', '[FIRM] Joining: Experts and contributors (Kenya). Qualifications: .']) {
       db.rows = [row(message)]
       mail.sent.length = 0
-      expect(await decide('approved')).toStrictEqual({ status: 200, body: { success: true } })
-      expect(await decide('rejected')).toStrictEqual({ status: 200, body: { success: true } })
+      expect(await decide('approved')).toStrictEqual({ status: 200, body: { success: true, emailedAt: expect.any(String) } })
+      expect(await decide('rejected')).toStrictEqual({ status: 200, body: { success: true, emailedAt: expect.any(String) } })
       expect(mail.sent.map(m => m.subject)).toStrictEqual([
         'Your application has been accepted — Accounting Body', 'Update on your application — Accounting Body',
       ])
@@ -408,7 +410,7 @@ describe('A1-1 the decision e-mail', () => {
     expect(await decide('approved')).toStrictEqual({ status: 200, body: { success: true, emailed: false, reason: 'payroll' } })
     expect(mail.sent).toStrictEqual([])
     db.rows = [row('[FIRM] Hi', { platform: 'et' })]
-    expect(await decide('approved')).toStrictEqual({ status: 200, body: { success: true } })
+    expect(await decide('approved')).toStrictEqual({ status: 200, body: { success: true, emailedAt: expect.any(String) } })
     expect(mail.sent).toHaveLength(1)
     expect(mail.sent[0].subject).toBe('Your application has been approved — EthioTax')
     expect(mail.sent[0].replyTo).toBe(NETWORK_TEAM_ADDRESS)
@@ -428,7 +430,10 @@ describe('A1-1 the decision e-mail', () => {
 
 // ---- The admin's reply e-mail
 describe('A1-1 the reply e-mail', () => {
-  async function reply(body: Row) {
+  // PA1: who is written to, the name and the site come from the record; the page gives its number, the subject and the text.
+  async function reply({ to, name = null, platform, ...words }: Row) {
+    db.rows = [{ id: 'r1', status: 'open', email: to, name, platform }]
+    const body = { table: 'help_requests', id: 'r1', key: 'key-of-this-reply', ...words }
     const { POST } = await load('/reply')
     const res: Response = await POST(adminPost('/reply', body))
     return res.status

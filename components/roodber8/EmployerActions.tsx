@@ -1,5 +1,7 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { RECORD_WORDS } from '@/lib/admin-records'
 import { adminFetch } from '@/lib/admin-fetch'
 
 interface EmployerStatusButtonsProps {
@@ -8,7 +10,9 @@ interface EmployerStatusButtonsProps {
 }
 
 export function EmployerStatusButtons({ id, currentStatus }: EmployerStatusButtonsProps) {
+  const router = useRouter()
   const [status, setStatus] = useState(currentStatus)
+  useEffect(() => { setStatus(currentStatus) }, [currentStatus])
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null)
 
@@ -31,17 +35,22 @@ export function EmployerStatusButtons({ id, currentStatus }: EmployerStatusButto
           action: 'update_status',
           table: 'employer_briefs',
           id,
-          payload: { status: newStatus, reviewed_at: new Date().toISOString() },
+          payload: { status: newStatus },
         }),
       })
-      if (!res.ok) throw new Error('Status update failed')
+      if (!res.ok) {
+        const body = await res.json().catch(() => null) as { error?: unknown } | null
+        setToast({ msg: typeof body?.error === 'string' ? body.error : RECORD_WORDS.notSaved, ok: false })
+        return
+      }
       setStatus(newStatus)
       setToast({ msg: '✓ Status updated', ok: true })
+      router.refresh()
     } catch {
-      setToast({ msg: '✗ Update failed', ok: false })
+      setToast({ msg: RECORD_WORDS.notSaved, ok: false })
     } finally {
       setLoading(false)
-      setTimeout(() => setToast(null), 3000)
+      setTimeout(() => setToast(null), 6000)
     }
   }
 
@@ -50,7 +59,7 @@ export function EmployerStatusButtons({ id, currentStatus }: EmployerStatusButto
   return (
     <div className="flex items-center gap-2">
       {toast && (
-        <span className="text-xs font-semibold px-2 py-1 rounded-lg"
+        <span role="status" className="text-xs font-semibold px-2 py-1 rounded-lg"
           style={{ color: toast.ok ? '#34d399' : '#f87171', background: toast.ok ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)' }}>
           {toast.msg}
         </span>

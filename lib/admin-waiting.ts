@@ -1,0 +1,27 @@
+// lib/admin-waiting.ts — "Waiting for you" on the Command Centre (PA1): what a person must look at, each with its own
+// screen already filtered. Only what is above zero is shown; a number that could not be read is said, never left out.
+
+export interface Waiting { label: string; count: number | null; href: string }
+
+/** [one, many, the page with its filter] in the order of urgency: people first, then the listings, then the machines. */
+const KINDS = {
+  helpAb: ['help request on Accounting Body', 'help requests on Accounting Body', 'submissions?platform=ab&status=open'],
+  helpEt: ['help request on EthioTax', 'help requests on EthioTax', 'submissions?platform=et&status=open'],
+  contactAb: ['message on Accounting Body', 'messages on Accounting Body', 'submissions?platform=ab&status=open'],
+  contactEt: ['message on EthioTax', 'messages on EthioTax', 'submissions?platform=et&status=open'],
+  briefs: ['hiring brief nobody has looked at', 'hiring briefs nobody has looked at', 'employers?status=pending'],
+  candidates: ['candidate to decide on', 'candidates to decide on', 'candidates?status=pending_review'],
+  firms: ['network application to look at', 'network applications to look at', 'jobs-firms?status=pending'],
+  firmsReview: ['network application under review', 'network applications under review', 'jobs-firms?status=under_review'],
+  jobs: ['job to approve', 'jobs to approve', 'jobs?status=pending_approval'],
+  scholarships: ['scholarship to check', 'scholarships to check', 'scholarships'],
+  providersDown: ['job provider is down', 'job providers are down', 'providers'],
+} as const
+export type WaitingKind = keyof typeof KINDS
+
+export function waitingItems(counts: Record<WaitingKind, number | null>, base: string): Waiting[] {
+  return (Object.keys(KINDS) as WaitingKind[]).filter(kind => counts[kind] !== 0).map(kind => {
+    const [one, many, page] = KINDS[kind], count = counts[kind]
+    return { label: count === 1 ? one : many, count, href: `${base}/${page}` }
+  })
+}

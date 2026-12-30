@@ -395,17 +395,16 @@ const scenarios: Scenario[] = [
         request('POST', adminPath('notify-candidate'), {
           id: ID,
           status: 'active',
-          email: 'ada@example.com',
-          name: 'Ada Lovelace',
-          platform: 'ab',
         }),
         { params: {} },
       ),
-    healthy: { status: 200, body: { success: true }, emails: 1, dbRequests: 1 },
+    rows: { job_seeker_registrations: [{ id: ID, status: 'pending_review', email: 'ada@example.com', full_name: 'Ada Lovelace', platform: 'ab', pathway: 'direct', reference_number: null, update_token: null, reviewed_at: null }] },
+    // PA1: the record is read, the decision is saved, the person is told, and the day of the e-mail is noted.
+    healthy: { status: 200, body: { success: true, status: 'active', emailed: true, emailedAt: '2026-06-01T09:00:00.000Z' }, emails: 1, dbRequests: 3 },
     stalled: {
       waits: 1,
       status: 500,
-      body: { error: 'Failed to save candidate token — email not sent' },
+      body: { error: 'Not saved, or no answer came. Load the page again and look before you repeat it.' },
       emails: 0,
       dbRequests: 1,
     },
@@ -562,8 +561,9 @@ const scenarios: Scenario[] = [
       ],
     },
     call: async () => (await page('subscribers/page.tsx')).default!({ searchParams: Promise.resolve({}) }),
-    healthy: { status: 'page', dbRequests: 6 },
-    stalled: { waits: 1, status: 'page', dbRequests: 2 },
+    // PA1: and the two numbers are counted, whatever the list shows.
+    healthy: { status: 'page', dbRequests: 8 },
+    stalled: { waits: 1, status: 'page', dbRequests: 4 },
   },
   {
     name: 'provider page',
@@ -578,8 +578,9 @@ const scenarios: Scenario[] = [
     context: 'admin',
     call: async () => (await page('page.tsx')).default!({}),
     // WK4: the five short lists are read side by side, no longer one after the other.
-    healthy: { status: 'page', dbRequests: 25 },
-    stalled: { waits: 3, status: 'page', dbRequests: 25 },
+    // PA1: one list of help requests in the place of two, and the seven numbers of what waits, read beside them.
+    healthy: { status: 'page', dbRequests: 31 },
+    stalled: { waits: 3, status: 'page', dbRequests: 31 },
   },
 ]
 

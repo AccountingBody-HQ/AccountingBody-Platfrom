@@ -146,7 +146,7 @@ export default async function JobsFirmsPage({
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Jobs & Firms</h1>
           <p className="text-sm" style={{ color: '#8a98b3' }}>
-            {firmsApplications.length} firm applications
+            {firmsApplications.length} {firmsApplications.length === 1 ? 'application' : 'applications'}{safeSearch || status || platform || kind || country ? ' in this choice' : ''}
           </p>
         </div>
         <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(firmsCsvContent)} download="firms-applications.csv"
@@ -249,7 +249,7 @@ export default async function JobsFirmsPage({
         </div>
 
         {firmsApplications.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>No applications yet.</div>
+          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>No applications{safeSearch || status || platform || kind || country ? ' matching filters' : ' yet'}.</div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
             {firmsApplications.map((item: any) => (

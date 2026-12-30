@@ -10,6 +10,7 @@ import { isNotYetConfirmed } from '@/lib/network-confirm'
 import { INTRODUCTION_TERMS, MEMBERSHIP_TERMS, termsAddress } from '@/lib/network-terms'
 import { NETWORK_TEAM_ADDRESS, networkDecisionMail } from '@/lib/network-emails'
 import { goldOn } from '@/lib/email-colours'
+import { DECISION_WORDS } from '@/lib/admin-records'
 
 export const runtime = 'nodejs'
 
@@ -39,13 +40,17 @@ export async function POST(req: NextRequest) {
 
     const { data: app, error: fetchError } = await supabase
       .from('firms_applications')
-      .select('contact_name, contact_email, firm_name, platform, message, member_kind, confirm_token, confirmed_at')
+      .select('contact_name, contact_email, firm_name, platform, message, member_kind, confirm_token, confirmed_at, status, reviewed_at')
       .eq('id', id)
       .single()
 
     if (fetchError || !app) {
       return NextResponse.json({ error: 'Application not found' }, { status: 404 })
     }
+
+    // PA1: only the decision that stands on the record is told, once within a day however often it is asked.
+    if (app.status !== status) return NextResponse.json({ error: DECISION_WORDS.moved }, { status: 409 })
+    const once = { idempotencyKey: `network-decision/${id}/${status}/${Date.parse(app.reviewed_at ?? '') || 0}` }
 
     const { contact_email, platform, message: applicationText } = app
     // Typed by the applicant on the public form: shown as plain text.
@@ -113,7 +118,7 @@ export async function POST(req: NextRequest) {
   </div>
 </body>
 </html>`,
-      })
+      }, once)
       if (!checkEmailSend(sendResult, 'admin firm approval')) {
         return NextResponse.json({ error: 'Failed to send email' }, { status: 500 })
       }
@@ -149,13 +154,16 @@ export async function POST(req: NextRequest) {
   </div>
 </body>
 </html>`,
-      })
+      }, once)
       if (!checkEmailSend(sendResult, 'admin firm decision')) {
         return NextResponse.json({ error: 'Failed to send email' }, { status: 500 })
       }
     }
 
-    return NextResponse.json({ success: true })
+    const emailedAt = new Date().toISOString()
+    const { error } = await supabase.from('firms_applications').update({ decision_emailed_at: emailedAt }).eq('id', id).select('id')
+    if (error) reportServerError('admin firm decision not noted', error, { area: 'admin' })
+    return NextResponse.json({ success: true, emailedAt })
   } catch (err: unknown) {
     console.error('notify-firm error:', shortCode(err))
     reportServerError('admin firm email failed', err, { area: 'admin' })

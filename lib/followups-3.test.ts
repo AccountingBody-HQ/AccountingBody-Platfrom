@@ -398,16 +398,16 @@ describe('admin job answers use fixed text', () => {
 
 describe('admin email problems log a short code', () => {
   it.each([
-    ['/notify-firm', { id: 'app-1', status: 'approved' }, 'notify-firm error:', 'admin firm email failed'],
-    ['/notify-candidate', { id: 'c-1', status: 'active', email: 'seed-person@example.com', name: 'Seed Person', platform: 'ab' }, 'notify-candidate error:', 'admin candidate email failed'],
-  ])('%s logs its fixed line and code, keeps its answer and reports once', async (suffix, body, line, label) => {
+    ['/notify-firm', { id: 'app-1', status: 'approved' }, 'notify-firm error:', 'admin firm email failed', 'Failed to send email'],
+    ['/notify-candidate', { id: 'c-1', status: 'active' }, 'notify-candidate error:', 'admin candidate email failed', 'Not saved, or no answer came. Load the page again and look before you repeat it.'],
+  ])('%s logs its fixed line and code, keeps its answer and reports once', async (suffix, body, line, label, words) => {
     const problem = seeded('E_TEST1')
     state.clientFails = problem
     const POST = await handler(suffix, 'POST')
     expect(await answerOf(await POST(admin('/api/admin-tool', { method: 'POST', body })))).toStrictEqual({
       status: 500,
       headers: JSON_HEADERS,
-      body: { error: 'Failed to send email' },
+      body: { error: words },
     })
     expect(state.logs).toStrictEqual([[line, 'E_TEST1']])
     expect(state.reports).toStrictEqual([[label, problem, { area: 'admin' }]])
@@ -418,7 +418,7 @@ describe('admin email problems log a short code', () => {
   it.each(['/notify-firm', '/notify-candidate'])('%s logs no-code when there is no usable code', async (suffix) => {
     state.clientFails = 'seed detail seed-person@example.com'
     const POST = await handler(suffix, 'POST')
-    await POST(admin('/api/admin-tool', { method: 'POST', body: { id: 'x', status: 'approved' } }))
+    await POST(admin('/api/admin-tool', { method: 'POST', body: { id: 'x', status: suffix === '/notify-firm' ? 'approved' : 'active' } }))
     expect(state.logs).toHaveLength(1)
     expect(state.logs[0][1]).toBe('no-code')
     expectPlainLogs()

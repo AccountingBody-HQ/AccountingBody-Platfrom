@@ -5,6 +5,8 @@ import { getContactBrand, isEthioTaxPlatformValue } from '@/lib/contact-brand'
 import { reportServerError } from '@/lib/report-error'
 import { checkEmailSend } from '@/lib/email-check'
 import { escapeHtml } from '@/lib/html-escape'
+import { getServerSupabase } from '@/lib/supabase-server'
+import { RECORD_WORDS, REPLY_FIELDS, REPLY_WORDS, isPersonTable, statusAfterReply } from '@/lib/admin-records'
 import { errorCode } from '@/lib/recycle-bin'
 
 export async function POST(req: NextRequest) {
@@ -13,19 +15,24 @@ export async function POST(req: NextRequest) {
   }
   const resend = new Resend(process.env.RESEND_API_KEY)
   try {
-    const { to, name, subject, message, platform } = await req.json() as {
-      to?: string; name?: string; subject?: string; message?: string; platform?: string
+    // PA1: the page names the record; who is written to, the name and the site are read from it here. `key` is made once
+    // for each written reply: with it the mail service sends the same reply once, however often the button is pressed.
+    const body = await req.json() as { table?: unknown; id?: unknown; subject?: unknown; message?: unknown; key?: unknown }
+    const { table, id } = body
+    const subject = typeof body.subject === 'string' ? body.subject.replace(/\s+/g, ' ').trim().slice(0, 200) : ''
+    const message = typeof body.message === 'string' ? body.message.trim() : ''
+    if (!isPersonTable(table) || typeof id !== 'string' || !subject || !message || message.length > 20000 || typeof body.key !== 'string' || !/^[\w-]{8,64}$/.test(body.key)) {
+      return NextResponse.json({ error: REPLY_WORDS.missing }, { status: 400 })
     }
-    if (!to || !subject || !message) {
-      return NextResponse.json({ error: 'Missing required fields.' }, { status: 400 })
-    }
+    const supabase = getServerSupabase('admin'), fields = REPLY_FIELDS[table]
+    const { data: row, error: readError } = await supabase.from(table).select(`${fields.email}, ${fields.name}, platform, status`).eq('id', id).maybeSingle()
+    if (readError) throw readError
+    const person = row as unknown as Record<string, string | null> | null
+    if (!person) return NextResponse.json({ error: RECORD_WORDS.gone }, { status: 404 })
+    const to = person[fields.email], name = person[fields.name]?.trim(), platform = person.platform
+    if (!to) return NextResponse.json({ error: REPLY_WORDS.noAddress }, { status: 409 })
 
-    // platform here is whatever the stored contact_submissions/help_requests
-    // row's own platform column held at page-render time (see ReplyButton in
-    // components/roodber8/AdminActions.tsx, which forwards item.platform) —
-    // not an independent client choice. isEthioTaxPlatformValue also accepts
-    // the header's 'ethiotax' spelling defensively, though this caller only
-    // ever sends 'ab' or 'et'.
+    // The site is the record's own; isEthioTaxPlatformValue also accepts the header's 'ethiotax' spelling.
     const isET = isEthioTaxPlatformValue(platform)
     const brand = getContactBrand(isET)
 
@@ -70,14 +77,24 @@ export async function POST(req: NextRequest) {
         </body>
         </html>
       `,
-    })
+    }, { idempotencyKey: `admin-reply/${id}/${body.key}` })
     if (!checkEmailSend(sendResult, 'admin reply')) {
-      return NextResponse.json({ error: 'Failed to send reply.' }, { status: 500 })
+      // A refusal carries the service's own number; with none, no answer came and the reply may have gone.
+      const refused = typeof sendResult?.error?.statusCode === 'number' && sendResult.error.statusCode < 500
+      return NextResponse.json({ error: refused ? REPLY_WORDS.refused : REPLY_WORDS.maybe }, { status: 502 })
     }
-    return NextResponse.json({ success: true })
+    // The day of the reply is noted on the record (never its words), and an untouched one is now being worked on.
+    const repliedAt = new Date().toISOString(), next = statusAfterReply(table, person.status)
+    let kept = false
+    try {
+      const { data: noted, error: noteError } = await supabase.from(table).update({ last_reply_at: repliedAt, ...(next ? { status: next } : {}) }).eq('id', id).select('id')
+      if (noteError) throw noteError
+      kept = Array.isArray(noted) && noted.length === 1
+    } catch (noteError) { reportServerError('admin reply not noted', noteError, { area: 'admin' }) } // the reply has gone: never "not sent"
+    return NextResponse.json({ success: true, repliedAt, status: kept ? next : null, noted: kept })
   } catch (error) {
     console.error('Reply error:', errorCode(error))
     reportServerError('admin reply email failed', error, { area: 'admin' })
-    return NextResponse.json({ error: 'Failed to send reply.' }, { status: 500 })
+    return NextResponse.json({ error: REPLY_WORDS.notSent }, { status: 500 })
   }
 }

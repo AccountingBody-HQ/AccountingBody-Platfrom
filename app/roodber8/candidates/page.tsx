@@ -7,7 +7,10 @@ import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
-import { DeleteButton, ReplyButton } from '@/components/roodber8/AdminActions'
+import { DeleteButton, NotesField } from '@/components/roodber8/AdminActions'
+import ReplyButton from '@/components/roodber8/ReplyButton'
+import { RECORD_STATUSES, countStatuses, londonDate } from '@/lib/admin-records'
+import { isWebAddress } from '@/lib/network-application'
 import { candidateReplySubject } from '@/lib/freelancing-pathway'
 import { Users, Search } from 'lucide-react'
 import { CandidateActionButtons } from '@/components/roodber8/CandidateActions'
@@ -54,12 +57,16 @@ function PlatformBadges({ platform }: { platform: unknown }) {
 async function getCandidates(filters: { safeSearch?: string; status?: string; platform?: string }) {
   noStore()
   const supabase = getServerSupabase('admin')
-  // People who have not confirmed their e-mail address are counted, not listed.
-  let waiting = supabase.from('job_seeker_registrations').select('id', { count: 'exact', head: true }).eq('status', 'pending_verification')
-  if (filters.platform) waiting = waiting.eq('platform', filters.platform)
-  if (filters.safeSearch) waiting = waiting.or(
-    `full_name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%,professional_role.ilike.%${filters.safeSearch}%`
-  )
+  // The numbers count every state, whatever state is chosen below; people who have not confirmed their e-mail address are
+  // counted, not listed.
+  const countOf = (state: string) => {
+    let query = supabase.from('job_seeker_registrations').select('id', { count: 'exact', head: true }).eq('status', state)
+    if (filters.platform) query = query.eq('platform', filters.platform)
+    if (filters.safeSearch) query = query.or(
+      `full_name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%,professional_role.ilike.%${filters.safeSearch}%`
+    )
+    return query
+  }
   const make = () => {
     let query = supabase
       .from('job_seeker_registrations')
@@ -74,8 +81,8 @@ async function getCandidates(filters: { safeSearch?: string; status?: string; pl
     )
     return query
   }
-  const [list, { count, error }] = await Promise.all([readAdminList<any>(make), waiting])
-  return { list, unconfirmed: error ? null : count ?? 0 }
+  const [list, counts] = await Promise.all([readAdminList<any>(make), countStatuses(['pending_verification', ...RECORD_STATUSES.job_seeker_registrations], countOf)])
+  return { list, counts }
 }
 
 export default async function CandidatesPage({
@@ -88,20 +95,17 @@ export default async function CandidatesPage({
   const safeSearch = (sp.search ?? '').replace(/[,()]/g, '')
   const status     = sp.status   ?? ''
   const platform   = sp.platform ?? ''
-  const { list, unconfirmed } = await getCandidates({ safeSearch, status, platform })
+  const { list, counts } = await getCandidates({ safeSearch, status, platform })
   const candidates = list.rows
-
-  const pendingRevCount = candidates.filter((c: any) => c.status === 'pending_review').length
-  const activeCount     = candidates.filter((c: any) => c.status === 'active').length
-  const rejectedCount   = candidates.filter((c: any) => c.status === 'rejected').length
 
   const csvRows = candidates.map((r: any) => [
     r.full_name ?? '', r.email ?? '', r.professional_role ?? '',
     r.qualification ?? '', r.years_experience ?? '', r.location_city ?? '',
     r.location_country ?? '', r.employment_status ?? '', r.status ?? '',
-    r.platform ?? '', r.created_at ?? ''
+    r.platform ?? '', r.created_at ?? '', r.phone ?? '', choicesText(r.languages), choicesText(r.jurisdictions), choicesText(r.role_types),
+    r.salary_expectation ?? '', r.reference_number ?? ''
   ].map(csvCell).join(',')).join('\n')
-  const csvContent = 'full_name,email,role,qualification,experience,city,country,employment_status,status,platform,created_at\n' + csvRows
+  const csvContent = 'full_name,email,role,qualification,experience,city,country,employment_status,status,platform,created_at,phone,languages,jurisdictions,seeking,salary_expectation,reference_number\n' + csvRows
 
   return (
     <div className="p-4 sm:p-8">
@@ -111,7 +115,7 @@ export default async function CandidatesPage({
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Candidates</h1>
           <p className="text-sm" style={{ color: '#8a98b3' }}>
-            {candidates.length} total registrations
+            {candidates.length} {candidates.length === 1 ? 'registration' : 'registrations'}{safeSearch || status || platform ? ' in this choice' : ''}
           </p>
         </div>
         <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent)} download="candidates.csv"
@@ -126,10 +130,10 @@ export default async function CandidatesPage({
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
-          { label: 'Awaiting Verification', value: unconfirmed ?? '—', color: '#94a3b8', bg: 'rgba(148,163,184,0.08)',  border: 'rgba(148,163,184,0.2)' },
-          { label: 'Pending Review',        value: pendingRevCount, color: '#fbbf24', bg: 'rgba(245,158,11,0.08)',   border: 'rgba(245,158,11,0.2)' },
-          { label: 'Active',                value: activeCount,     color: '#34d399', bg: 'rgba(16,185,129,0.08)',   border: 'rgba(16,185,129,0.2)' },
-          { label: 'Rejected',              value: rejectedCount,   color: '#f87171', bg: 'rgba(239,68,68,0.08)',    border: 'rgba(239,68,68,0.2)' },
+          { label: 'Awaiting Verification', value: counts.pending_verification ?? '—', color: '#94a3b8', bg: 'rgba(148,163,184,0.08)',  border: 'rgba(148,163,184,0.2)' },
+          { label: 'Pending Review',        value: counts.pending_review ?? '—', color: '#fbbf24', bg: 'rgba(245,158,11,0.08)',   border: 'rgba(245,158,11,0.2)' },
+          { label: 'Active',                value: counts.active ?? '—',     color: '#34d399', bg: 'rgba(16,185,129,0.08)',   border: 'rgba(16,185,129,0.2)' },
+          { label: 'Rejected',              value: counts.rejected ?? '—',   color: '#f87171', bg: 'rgba(239,68,68,0.08)',    border: 'rgba(239,68,68,0.2)' },
         ].map(s => (
           <div key={s.label} className="rounded-2xl border p-4"
             style={{ background: s.bg, borderColor: s.border }}>
@@ -191,7 +195,7 @@ export default async function CandidatesPage({
         </div>
 
         {candidates.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>No candidate registrations yet.</div>
+          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>No candidate registrations{safeSearch || status || platform ? ' matching filters' : ' yet'}.</div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
             {candidates.map((c: any) => {
@@ -234,20 +238,25 @@ export default async function CandidatesPage({
                         {choicesText(c.jurisdictions) !== '' && <span>Jurisdictions: {choicesText(c.jurisdictions)}</span>}
                         {choicesText(c.role_types) !== '' && <span>Seeking: {choicesText(c.role_types)}</span>}
                         {c.salary_expectation && <span style={{ color: '#34d399' }}>{c.salary_expectation}</span>}
-                        <span>{c.created_at ? new Date(c.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</span>
+                        <span>{londonDate(c.created_at)}</span>
+                        {c.reference_number && <span>{c.reference_number}</span>}
+                        {c.last_reply_at && <span style={{ color: '#34d399' }}>Answered {londonDate(c.last_reply_at, true)}</span>}
                       </div>
                       {c.linkedin_url && (
                         <div className="text-xs mb-2">
-                          <a href={c.linkedin_url} target="_blank" rel="noopener noreferrer" style={{ color: '#60a5fa' }}>LinkedIn: {c.linkedin_url}</a>
+                          {isWebAddress(c.linkedin_url)
+                            ? <a href={c.linkedin_url} target="_blank" rel="noopener noreferrer" style={{ color: '#60a5fa' }}>LinkedIn: {c.linkedin_url}</a>
+                            : <span style={{ color: '#8a98b3' }}>LinkedIn: {c.linkedin_url}</span>}
                         </div>
                       )}
                       {c.biography && (
-                        <p className="text-xs mt-2" style={{ color: '#8a98b3' }}>{c.biography}</p>
+                        <p className="text-xs mt-2 whitespace-pre-line break-words" style={{ color: '#8a98b3' }}>{c.biography}</p>
                       )}
+                      <NotesField id={c.id} table="job_seeker_registrations" initialNotes={c.admin_notes} />
                     </div>
-                    <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
-                      <ReplyButton email={c.email} subject={candidateReplySubject(c.pathway, c.full_name)} platform={c.platform} />
-                      <CandidateActionButtons id={c.id} currentStatus={c.status} email={c.email} name={c.full_name} platform={c.platform} pathway={c.pathway} />
+                    <div className="flex items-center gap-2 flex-wrap sm:justify-end sm:max-w-xs">
+                      <ReplyButton table="job_seeker_registrations" id={c.id} email={c.email} subject={candidateReplySubject(c.pathway, c.full_name)} name={c.full_name} />
+                      <CandidateActionButtons id={c.id} currentStatus={c.status} email={c.email} name={c.full_name} pathway={c.pathway} emailedAt={c.decision_emailed_at ?? null} />
                       <DeleteButton id={c.id} table="job_seeker_registrations" />
                     </div>
                   </div>

@@ -130,16 +130,17 @@ describe('WB-3c the routes, the form and the admin', () => {
   it('the admin sends no approval or decision e-mail for it, and says so', () => {
     const admin = getAdminPath()
     const route = read(`app/api/${admin}/notify-candidate/route.ts`)
-    const gate = route.indexOf('if (isFreelancingPathway(pathway)) return NextResponse.json({ success: true, emailed: false })')
+    // PA1: whether it is one is read from the record, not taken from the page.
+    expect(route).toContain('const silent = isFreelancingPathway(person.pathway)')
+    const gate = route.indexOf('if (silent) return NextResponse.json({ success: true, status, emailed: false, silent: true })')
     expect(gate).toBeGreaterThan(0)
-    expect(gate).toBeLessThan(route.indexOf('getServerSupabase("admin")'))
     expect(gate).toBeLessThan(route.indexOf('emails.send('))
     expect(route).toContain('const firstName = escapeHtml((name ?? "").split(" ")[0])')
     const buttons = read(`components/${admin}/CandidateActions.tsx`)
-    expect(buttons.indexOf('if (isFreelancingPathway(pathway)) {')).toBeLessThan(buttons.indexOf("'/notify-candidate'") > 0 ? buttons.indexOf("'/notify-candidate'") : buttons.indexOf('/notify-candidate'))
-    expect(buttons).toContain("setToast({ msg: '✓ Status updated. ' + FREELANCING_NO_EMAIL_NOTE, ok: true })")
+    expect(buttons).toContain('silent ? `${verb} ${who}? No e-mail is sent.`')
+    expect(buttons).toContain("{ msg: 'Saved. ' + FREELANCING_NO_EMAIL_NOTE, ok: true }")
     expect(FREELANCING_NO_EMAIL_NOTE).toBe('No e-mail is sent for a Freelancing Pathways registration.')
-    expect(read(`app/${admin}/candidates/page.tsx`)).toContain('platform={c.platform} pathway={c.pathway} />')
+    expect(read(`app/${admin}/candidates/page.tsx`)).toContain('pathway={c.pathway} emailedAt={')
   })
   it('the Privacy Policy names the registration and how long it is kept', () => {
     const policy = read('app/privacy-policy/page.tsx')
