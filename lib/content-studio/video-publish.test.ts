@@ -20,7 +20,7 @@ import { WORDING as W } from './wording'
 
 const YT = 'dQw4w9WgXcQ', TAG = 'video-an-accrual-7', SRT = '1\r\n00:00:00,800 --> 00:00:03,000\r\nThe power is used, but no bill\r\nhas come.\r\n\r\n2\r\n00:00:03,500 --> 00:00:05,000\r\nIs it a cost this month? Yes, it is.\r\n'
 const FILES: Record<number, [string, string]> = { 1: ['an-accrual.mp4', 'film-bytes'], 2: ['an-accrual.srt', SRT], 3: ['an-accrual-thumbnail.png', 'png'], 4: ['an-accrual-upload-pack.txt', 'texts'], 5: ['an-accrual-chapters.txt', 'x'] }
-let world: { body: string; tag: string; open: number | 'silent'; put: number; before: number; kept: Map<string, string>; storePut: number; list: number; short: boolean; sound: boolean; unlisted: boolean | null; newer: string; order: object | null; github: number }, asked: { method: string; url: string; body: string }[]
+let world: { body: string; tag: string; open: number | 'silent'; put: number; before: number; kept: Map<string, string>; storePut: number; list: number; short: boolean; sound: boolean; unlisted: boolean | null; newer: string; order: object | null; github: number; runs: object[] }, asked: { method: string; url: string; body: string }[]
 const release = () => ({ tag_name: world.tag, published_at: '2026-12-29T22:00:00Z', body: world.body, assets: Object.entries(FILES).filter(([, [name]]) => !world.sound || !name.endsWith('.mp4')).map(([id, [name]]) => ({ id: Number(id), name, state: 'uploaded' })) })
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
 const network = vi.fn(async (input: string, init: RequestInit = {}) => {
@@ -38,7 +38,7 @@ const network = vi.fn(async (input: string, init: RequestInit = {}) => {
   if (asset) { const [name, text] = FILES[Number(asset[1])]; return h.get('accept') === 'application/octet-stream' ? new Response(world.short ? text.slice(1) : text) : json({ name, size: text.length }) }
   if (p === `/releases/tags/${world.tag}`) return json(release())
   if (p === '/releases') return json(url.searchParams.get('page') === '2' ? [] : [release(), ...(world.newer ? [{ ...release(), tag_name: world.newer, published_at: '2026-12-29T23:00:00Z', body: made('') }] : []), ...Array.from({ length: 19 }, (_, i) => ({ tag_name: `v${i}` }))])
-  if (p.startsWith('/actions/')) return json({ workflow_runs: [] })
+  if (p.startsWith('/actions/')) return json({ workflow_runs: world.runs })
   if (p === '/contents/publish/an-accrual.json') return method === 'PUT' ? json({}, world.put) : json({ sha: 'old-sha', ...(world.order ? { content: Buffer.from(JSON.stringify(world.order)).toString('base64') } : {}) }, world.before)
   return json({}, 404)
 })
@@ -47,7 +47,7 @@ const made = (extra: string) => `VIDEO: What is an accrual? | 8 scenes\n${extra}
 beforeEach(() => {
   for (const [k, v] of [['AB_VIDEO_KEY', 'invented_key_for_these_tests'], ['AB_R2_ACCOUNT', 'a'.repeat(32)], ['AB_R2_KEY_ID', 'b'.repeat(32)], ['AB_R2_SECRET', 'c'.repeat(64)]]) vi.stubEnv(k, v)
   vi.stubGlobal('fetch', network); asked = []; DB.calls = []; DB.note = true; DB.error = null; DB.at = '2026-12-01T00:00:00Z'; DB.asked = []
-  world = { body: made(`FROM: AB-ART-02016\nYOUTUBE: ${YT}\n`), tag: TAG, open: 200, put: 200, before: 404, kept: new Map(), storePut: 200, list: 200, short: false, sound: false, unlisted: false, newer: '', order: null, github: 200 }
+  world = { body: made(`FROM: AB-ART-02016\nYOUTUBE: ${YT}\n`), tag: TAG, open: 200, put: 200, before: 404, kept: new Map(), storePut: 200, list: 200, short: false, sound: false, unlisted: false, newer: '', order: null, github: 200, runs: [] }
 })
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
@@ -88,6 +88,19 @@ describe('to YouTube', () => {
     const put = JSON.parse(asked.find(a => a.method === 'PUT')!.body) as { content: string }, sent = JSON.parse(Buffer.from(put.content, 'base64').toString()) as { release: string; earlier: { release: string }[] }
     expect([sent.release, sent.earlier.map(e => e.release)]).toEqual([TAG, [other]])
     world.newer = 'video-an-accrual-8'; asked = []; expect(await act('to-youtube')).toEqual([409, { error: W.uploadReplaced }]); expect(asked.some(a => a.method === 'PUT')).toBe(false)
+  })
+  it('a film whose script is being made again is not sent out (E1G)', async () => {
+    world.body = made(''); world.runs = [{ status: 'queued', display_title: 'video: an-accrual', run_number: 9 }]; asked = []
+    expect(await act('to-youtube')).toEqual([409, { error: W.uploadMaking }]); expect(asked.some(a => a.method === 'PUT')).toBe(false)
+    world.runs = []; world.newer = 'video-another-film-8'; expect((await act('to-youtube'))[0]).toBe(200) // a newer film of another name is no matter of this one
+    world.newer = ''
+    world.runs = [{ status: 'queued', display_title: 'video: an-accrual-short', run_number: 9 }, { status: 'completed', display_title: 'video: an-accrual', run_number: 7 }]; expect((await act('to-youtube'))[0]).toBe(200)
+  })
+  it('an older film takes the place of a newer one on a page only when the person knows of the newer (E1G)', async () => {
+    world.newer = 'video-an-accrual-8'; expect(await act('on-note')).toEqual([409, { error: W.onNoteNewer, again: true }]); expect(await act('on-note-still-right')).toEqual([409, { error: W.onNoteNewer, again: true }]); expect(DB.calls).toEqual([])
+    expect((await act('on-note', { release: TAG, older: true }))[0]).toBe(200); expect(DB.calls).toHaveLength(1)
+    for (const odd of [false, 'true']) expect((await act('on-note', { release: TAG, older: odd }))[0]).toBe(400)
+    world.newer = ''; expect((await act('on-note', { release: TAG, older: true, sure: true }))[0]).toBe(200); expect((await act('on-note', { sure: true }))[0]).toBe(400)
   })
   it('an answer that does not tell is said as one, and a maker that does not answer is not "no such video" (E1A)', async () => {
     world.body = made(''); world.put = 502; expect(await act('to-youtube')).toEqual([502, { error: W.uploadMaybe }]); world.put = 200

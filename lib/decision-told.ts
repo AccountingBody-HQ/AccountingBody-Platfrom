@@ -31,6 +31,7 @@ export const mailRefused = (result: { error?: { statusCode?: unknown } | null } 
 export const TOLD_WORDS = {
   refused: 'The decision is saved, but the mail service refused the e-mail: the person has not been told.',
   unsure: 'The decision is saved, but the mail service gave no answer: the person may or may not have been told. Press “Send the e-mail”: on the same day it is never sent twice.',
+  already: 'This person was told by e-mail already. Load the page again.',
   before: 'Decided before we kept a note of such e-mails: the person was probably told.',
   askBefore: 'This decision is from before we kept a note of e-mails, so the person was probably told already.',
 } as const

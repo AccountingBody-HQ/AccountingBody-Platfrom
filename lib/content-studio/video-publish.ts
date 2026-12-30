@@ -5,7 +5,7 @@
 import { noteById, recordVideo, type Recorded } from '@/lib/media-record'
 import { noteOfMade, youtubeAddress } from '@/lib/media-video'
 import { deleteCopy, filesKept, putCopy, storeOn } from '@/lib/podcast/store'
-import { fileOfMaker, handleVideoList, newerOfMaker, orderUpload, saidOf, videoOfMaker, type MadeVideo, type VideoLine } from './video-line'
+import { fileOfMaker, handleVideoList, newerOfMaker, orderUpload, saidOf, standsBehind, videoOfMaker, type MadeVideo, type VideoLine } from './video-line'
 import { WORDING } from './wording'
 
 export type Done = { status: number; body: Record<string, unknown> }
@@ -59,7 +59,8 @@ export async function madeList(rawPage: string | null): Promise<Response> {
 async function toYoutube(v: MadeVideo): Promise<Done> {
   if (v.youtube) return no(409, WORDING.uploadThere)
   if (!v.files.some(f => f.kind === 'video')) return no(409, WORDING.uploadNoVideo)
-  if (await newerOfMaker(v)) return no(409, WORDING.uploadReplaced)
+  const behind = await standsBehind(v)
+  if (behind) return no(409, behind === 'newer' ? WORDING.uploadReplaced : WORDING.uploadMaking)
   const became = await orderUpload(v)
   return became === 'ordered' ? { status: 200, body: { success: true } } : became === 'waits' ? no(409, WORDING.uploadWaits) : no(502, became === 'maybe' ? WORDING.uploadMaybe : WORDING.uploadNotOrdered)
 }
@@ -73,9 +74,11 @@ async function open(v: MadeVideo, sure: boolean): Promise<Done | null> {
   // `sure`: a person looked at the video on YouTube and says that it is public. It never overrules what YouTube itself says.
   return unlisted ? no(409, WORDING.stillUnlisted) : unlisted === null && !sure ? { status: 409, body: { error: WORDING.lookYourself, look: true } } : null
 }
-async function onNote(v: MadeVideo, sure: boolean, seen = false): Promise<Done> {
+async function onNote(v: MadeVideo, sure: boolean, older: boolean, seen = false): Promise<Done> {
   const note = noteOfMade(v), captions = v.files.find(f => f.kind === 'captions')
   if (!note || !captions || !v.clock) return no(409, WORDING.noNote)
+  // `older`: the person was told that a newer one stands and wants this one. A page left open does not know of it: then the server says so first.
+  if (!older && await newerOfMaker(v)) return { status: 409, body: { error: WORDING.onNoteNewer, again: true } }
   const text = await noteById(note)
   if (!text.ok) return no(text.status, text.error)
   // A note that changed after the film was ORDERED (its script was held to the note then): a person says first whether the film still says what the note says.
@@ -109,13 +112,13 @@ async function dropCopy(v: MadeVideo): Promise<Done> {
   for (const f of copied(v)) if (kept.has(copyKey(v, f.name)) && !(await deleteCopy(copyKey(v, f.name)))) return no(502, WORDING.dropFailed)
   return { status: 200, body: { success: true } }
 }
-const ACTS: Readonly<Record<string, (v: MadeVideo, sure: boolean) => Promise<Done>>> = { 'to-youtube': toYoutube, 'on-note': onNote, 'on-note-still-right': (v, sure) => onNote(v, sure, true), 'second-copy': secondCopy, 'drop-copy': dropCopy }
+const ACTS: Readonly<Record<string, (v: MadeVideo, sure: boolean, older: boolean) => Promise<Done>>> = { 'to-youtube': toYoutube, 'on-note': onNote, 'on-note-still-right': (v, sure, older) => onNote(v, sure, older, true), 'second-copy': secondCopy, 'drop-copy': dropCopy }
 export const isAct = (action: unknown): action is string => typeof action === 'string' && Object.hasOwn(ACTS, action)
 /** One press on a finished video. `sure`: see `open`. */
-export async function actOnVideo(action: string, tag: unknown, sure = false): Promise<Done> {
+export async function actOnVideo(action: string, tag: unknown, sure = false, older = false): Promise<Done> {
   try {
     const v = await videoOfMaker(tag)
-    return v ? await ACTS[action](v, sure) : no(404, WORDING.noVideo)
+    return v ? await ACTS[action](v, sure, older) : no(404, WORDING.noVideo)
   } catch (error) {
     const said = saidOf(error)
     if (said === null) throw error

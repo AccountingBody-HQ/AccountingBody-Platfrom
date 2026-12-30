@@ -256,7 +256,7 @@ const NEW: Record<string, string> = {
   toYoutube: 'Upload to YouTube (private)',
   uploadOrdered: 'Ordered. In a few minutes the video stands on YouTube, where only you can see it. Press “Look again” then.',
   uploadMaybe: 'It is not known whether the upload was ordered. Press “Look again” in a few minutes before you press this again.',
-  uploadThere: 'This video is on YouTube already. Nothing was uploaded.', uploadReplaced: 'A newer video of the same name was made. Press “Look again” and upload that one. Nothing was uploaded.',
+  uploadThere: 'This video is on YouTube already. Nothing was uploaded.', uploadReplaced: 'A newer video of the same name was made. Press “Look again” and upload that one. Nothing was uploaded.', uploadMaking: 'This script is being made again just now. Wait for the new video and upload that one. Nothing was uploaded.', onNoteNewer: 'A newer video of the same name was made meanwhile, and this one is the older. Nothing was changed. If you still want this one on the page, press the button again.',
   uploadWaits: 'The upload of this video was ordered less than half an hour ago. Press “Look again”; order it again only if it is not there by then.', uploadNoVideo: 'This is no video, so it cannot go to YouTube.',
   uploadNotOrdered: 'The upload could not be ordered just now. Nothing was uploaded. Try again.',
   uploadFirst: 'This video is not on YouTube yet. Upload it first.',

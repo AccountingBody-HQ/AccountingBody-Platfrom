@@ -76,7 +76,7 @@ const orderedBy = (run: Row): string => /^video: ([a-z0-9][a-z0-9-]*)/.exec(text
 const DAY_MS = 24 * 3600_000
 /** The orders of the last day whose run is over, was no success and left no release (a release carries its run's number at the end of its tag). One that a later order of the same name made good, or makes now, is not named. */
 export function lostOf(runs: Row[], releases: Row[], now = Date.now()): string[] {
-  const no = (r: Row) => Number(r.run_number), made = (r: Row) => releases.some(x => text(x.tag_name).endsWith(`-${String(r.run_number)}`))
+  const no = (r: Row) => Number(r.run_number), made = (r: Row) => releases.some(x => x.draft !== true && text(x.tag_name).endsWith(`-${String(r.run_number)}`))
   const lost = runs.filter(r => r.status === 'completed' && r.conclusion !== 'success' && !made(r) && !(now - Date.parse(text(r.created_at)) > DAY_MS))
   return Array.from(new Set(lost.filter(r => !runs.some(x => no(x) > no(r) && orderedBy(x) !== '' && orderedBy(x) === orderedBy(r) && (x.status !== 'completed' || made(x)))).sort((a, b) => no(b) - no(a)).map(r => orderedBy(r) || WORDING.lineNoName)))
 }
@@ -167,8 +167,18 @@ export async function videoOfMaker(tag: unknown): Promise<MadeVideo | null> {
   return video?.good ? video : null
 }
 /** Whether a newer film of the same name was made and is finished (E1): the server asks, too, so that a page left open cannot send the old one out. */
-export async function newerOfMaker(video: MadeVideo): Promise<boolean> {
-  return rows(await read('/releases?per_page=100')).flatMap(madeOf).some(v => v.good && v.name === video.name && v.on > video.on)
+export async function newerOfMaker(video: MadeVideo): Promise<boolean> { return newerIn(await hundred(), video) }
+const hundred = async (): Promise<MadeVideo[]> => rows(await read('/releases?per_page=100')).flatMap(madeOf)
+const newerIn = (all: MadeVideo[], video: MadeVideo): boolean => all.some(v => v.good && v.name === video.name && v.on > video.on)
+/** Whether a film may go out into the world (E1G): not when a newer one of its name is finished, nor while one is being made. */
+export async function standsBehind(video: MadeVideo, read?: MadeVideo[]): Promise<'newer' | 'making' | null> {
+  const [all, runs] = await Promise.all([read ?? hundred(), runsOf()])
+  return newerIn(all, video) ? 'newer' : runs.some(r => r.status !== 'completed' && orderedBy(r) === video.name) ? 'making' : null
+}
+/** The same for one file of the maker, which is all that the podcast's desk names. 'gone': no finished film of the last hundred holds it, so nobody can say. */
+export async function fileStandsBehind(id: number): Promise<'newer' | 'making' | 'gone' | null> {
+  const all = await hundred(), video = all.find(v => v.good && v.files.some(f => f.id === id))
+  return video ? standsBehind(video, all) : 'gone'
 }
 /** A file of the maker, whole; null when it is larger than `most`, or did not come whole. */
 export async function fileOfMaker(id: number, most: number): Promise<{ bytes: Uint8Array; type: string } | null> {

@@ -1961,7 +1961,7 @@ export async function markJobPaid(
   providerSessionId: string,
   providerOrderId: string,
   pricePaidPence: number
-): Promise<Job> {
+): Promise<Job | null> {
   const supabase = getSupabase('publicWrite')
 
   const { data, error } = await supabase
@@ -1974,12 +1974,12 @@ export async function markJobPaid(
       status: 'pending_approval',
     })
     .eq('id', id)
+    .eq('status', 'pending_payment') // the payment service may send its message twice: a listing that was decided meanwhile stays decided (E1G)
     .select(JOB_COLUMNS_ADMIN)
-    .single()
+    .maybeSingle()
 
   if (error) throw readProblem('markJobPaid: update failed', error)
-  if (!data) throw new Error('markJobPaid: update returned no row')
-  return data as Job
+  return data as Job | null // null: this listing does not wait for a payment
 }
 
 // Best-effort engagement counters. These use a read-then-write pattern

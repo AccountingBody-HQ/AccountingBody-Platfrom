@@ -304,11 +304,9 @@ describe('job write and read problems', () => {
     expect(await jobs.getJobByManageToken('t')).toBeNull()
   })
 
-  it.each<[string, () => Promise<unknown>, string]>([
-    ['markJobPaid', () => jobs.markJobPaid('job-1', 's', 'o', 1), 'markJobPaid: update returned no row'],
-  ])('%s keeps its "no row" text', async (_name, run, message) => {
+  it('markJobPaid answers null for a listing that does not wait for a payment (E1G)', async () => {
     state.db.jobs = { data: null, error: null }
-    expectFixedProblem(await thrownBy(run), message, null)
+    expect(await jobs.markJobPaid('job-1', 's', 'o', 1)).toBeNull()
   })
 
   it('approveJob and rejectJob answer null for a listing that no longer waits (PA2)', async () => {

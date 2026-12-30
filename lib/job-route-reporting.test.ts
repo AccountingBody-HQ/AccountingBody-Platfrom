@@ -843,7 +843,7 @@ describe('job route reporting', () => {
     ['app/api/jobs/click/[id]/route.ts', 1],
     ['app/api/jobs/direct/route.ts', 1],
     ['app/api/jobs/employer/checkout/route.ts', 1],
-    ['app/api/jobs/employer/webhook/route.ts', 1],
+    ['app/api/jobs/employer/webhook/route.ts', 2],
     ['app/api/jobs/manage/route.ts', 2],
     ['app/api/saved-jobs/route.ts', 3],
     ['app/api/saved-jobs/import/route.ts', 1],

@@ -130,6 +130,13 @@ describe('profit, loss and what "about" may round (YL1)', () => {
   it('"about" looks at what is counted, which way it leans, and at the side', () => {
     expect([near('About 40 shops', '42 days'), near('About 40 shops', '42 shops'), near('More than £4 million', '£3.7 million'), near('More than £4 million', '£4.2 million'), near('Up to £4 million', '£4.2 million'), near('Nearly £4 million', '£3.9 million'), near('A profit of about £4 million', 'a loss of £4.2 million'), near('A loss of about £4 million', 'a loss of £4.2 million')]).toEqual([false, true, false, true, false, true, false, true])
   })
+  it('a stretch of time is no share, a part of a figure is one (E1G)', () => {
+    const has = (t: string) => toldOf(t).numbers.some(n => n.unit === '%'), anew = (t: string) => comparedAnew(t, toldOf('Sales were £3 million.')) !== null
+    const shares = ['The loss was half of the year before.', 'Half of the 2023 profit was gone.', 'It sold a quarter of the 2024 sales.', 'That was three quarters of 2022 revenue.', 'The other half of its profit came from one customer.'.replace('its profit', 'the profit'), 'It paid the second half of the debt.', 'A quarter of the year before.']
+    const times = ['Half of the year was gone.', 'By then half of the year had gone.', 'Half of 2025, and no bill.', 'A quarter of the year passed.', 'In the second half of the year, sales rose.', 'In the first half of the year before, sales rose.', 'The second half of the film shows it.', 'Half of last year went by.', 'After three quarters of the year.', 'Half of the decade is left.']
+    expect(shares.filter(t => !has(t))).toEqual([]); expect(shares.filter(t => !anew(t))).toEqual([])
+    expect(times.filter(has)).toEqual([]); expect(times.filter(anew)).toEqual([])
+  })
   it('half a year is no share', () => {
     const has = (t: string) => toldOf(t).numbers.some(n => n.unit === '%'); expect(['in the first half of 2026', 'the second half of the year', 'the first three quarters of 2026', 'half of 2026', 'the second half of its history', 'the first three quarters of the plan', 'half of its sales', 'three quarters of its shops'].map(has)).toEqual([false, false, false, false, false, false, true, true])
   })

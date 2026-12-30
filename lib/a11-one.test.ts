@@ -348,7 +348,8 @@ const row = (message: string, extra: Row = {}): Row => ({
 })
 async function decide(status: string) {
   // PA1: only the decision that stands on the record is told.
-  for (const r of db.rows) r.status = status
+  // A new decision empties the day of the e-mail, as the route of the states does (lib/pa1-records.test.ts).
+  for (const r of db.rows) Object.assign(r, { status, decision_emailed_at: null })
   const { POST } = await load('/notify-firm')
   const res: Response = await POST(adminPost('/notify-firm', { id: 'a1', status }))
   return { status: res.status, body: await res.json() }

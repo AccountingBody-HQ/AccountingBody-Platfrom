@@ -101,6 +101,13 @@ export async function POST(req: NextRequest) {
       const amount = typeof attributes.total === 'number' ? attributes.total : 0
 
       const job = await markJobPaid(jobId, '', orderId, amount)
+      if (!job) {
+        // The same message a second time: everything was done at the first. Anything else is money for a listing that does
+        // not wait for it: a person must look, and nothing is changed by itself (E1G).
+        const { data: stands } = await getSupabase().from('jobs').select('stripe_payment_intent_id').eq('id', jobId).maybeSingle()
+        if (stands?.stripe_payment_intent_id !== orderId) reportServerError('payment for a listing that waits for none', new Error('payment for a listing that waits for none'), { area: 'public' })
+        return NextResponse.json({ received: true })
+      }
 
       // markJobPaid writes the order id into stripe_payment_intent_id (its
       // second reference column); stripe_session_id is repurposed to also

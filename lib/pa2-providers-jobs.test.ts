@@ -5,6 +5,7 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAdminPath } from './middleware-logic'
 import { DECISION_WORDS } from './admin-records'
+import { TOLD_WORDS } from './decision-told'
 import { listingWarnings } from './job-reading'
 import { PROVIDER_NOT_SAVED, applyProviderAuth, isProviderKeyName, providerProblem } from './provider-rules'
 
@@ -94,6 +95,7 @@ describe('a decision on a listing', () => {
     expect((await act({ action: 'reject', reason: 'No pay given' })).body).toMatchObject({ emailed: false, emailedAt: null }); expect(w.row).toMatchObject({ status: 'rejected', rejection_reason: 'No pay given' }); expect(w.row.decision_emailed_at).toBeNull()
     w.answer = { data: { id: 'm' }, error: null }; expect((await act({ action: 'tell' })).body).toMatchObject({ emailed: true }); expect(w.mails[1].key).toBe(w.mails[0].key); expect(String(w.mails[1].mail.html)).toContain('No pay given'); expect(w.row.decision_emailed_at).toBeTruthy()
     w.row = job(); expect((await act({ action: 'tell' })).status).toBe(409)
+    const before = w.mails.length; w.row = job({ status: 'active', decision_emailed_at: '2026-12-30T10:00:00Z' }); expect(await act({ action: 'tell' })).toMatchObject({ status: 409, body: { error: TOLD_WORDS.already } }); expect(w.mails).toHaveLength(before)
   })
   it('an imported listing has nobody to tell', async () => { w.row = job({ source: 'adzuna' }); expect((await act({ action: 'approve' })).body).toMatchObject({ emailed: false, nobody: true }); expect(w.mails).toStrictEqual([]) })
   it('a note of the e-mail that could not be kept does not undo the answer', async () => {
