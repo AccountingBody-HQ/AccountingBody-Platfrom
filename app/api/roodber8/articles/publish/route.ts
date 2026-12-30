@@ -6,6 +6,8 @@ import { SITE_CODE_MAP } from '@/lib/site-codes'
 import type { NormalisedArticle } from '@/lib/article-normaliser'
 import { nextArticleContentId } from '@/lib/article-content-id'
 import { reportServerError } from '@/lib/report-error'
+import { WORDING } from '@/lib/content-studio/wording'
+import { WRITE_UNSURE, writeRefused } from '@/lib/write-refused'
 import { cleanLabels } from '@/lib/article-labels'
 import { COURSE_SYSTEM_MESSAGES, isLessonStatus, isOrdinaryArticleStatus } from '@/lib/course-kinds'
 
@@ -25,6 +27,7 @@ export async function POST(req: NextRequest) {
     return signedOutResponse()
   }
 
+  let wrote = false // until the first write, a failure has saved nothing for certain (PA5)
   try {
     const bodyRaw: unknown = await req.json()
     const body = isRecord(bodyRaw) ? bodyRaw : {}
@@ -123,6 +126,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    wrote = true
     let { data: inserted, error: insertError } = await supabase
       .from('articles')
       .insert(buildRow(initialSlug))
@@ -151,7 +155,8 @@ export async function POST(req: NextRequest) {
 
     if (insertError || !inserted) {
       console.error('articles/publish insert error:', insertError)
-      return NextResponse.json({ error: insertError?.message ?? 'Failed to insert article' }, { status: 500 })
+      const refused = writeRefused(insertError)
+      return NextResponse.json(refused.body, { status: refused.status })
     }
 
     // Refresh the article caches (lib/article-cache.ts): the lists and counts,
@@ -170,7 +175,6 @@ export async function POST(req: NextRequest) {
 
   } catch (err: unknown) {
     reportServerError('admin article publish failed', err, { area: 'admin' })
-    const message = err instanceof Error ? err.message : 'Internal server error'
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: wrote ? WRITE_UNSURE : WORDING.somethingWrong }, { status: 500 })
   }
 }

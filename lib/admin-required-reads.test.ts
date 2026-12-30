@@ -1,3 +1,4 @@
+import { READ_REFUSED } from './write-refused'
 import { join } from 'node:path'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -255,11 +256,11 @@ describe('provider delete', () => {
     })
   })
 
-  it('answers "not found" as before when the provider cannot be read', async () => {
+  it('says so when the provider cannot be read, never "not found" (PA5)', async () => {
     network.fail = failOn('GET', 'job_providers', 'error')
     expect(await answer(deleteProvider)).toEqual({
-      status: 404,
-      body: { ok: false, error: 'Provider not found' },
+      status: 503,
+      body: { ok: false, error: READ_REFUSED },
       requests: ['GET job_providers'],
       elapsed: 0,
     })

@@ -24,6 +24,7 @@ import {
   noteChoicesOf,
   ownerHome,
   publishedNoteOf,
+  sourceReady,
   subjectChoices,
   subjectOf,
   topicReady,
@@ -31,18 +32,20 @@ import {
   whereLine,
   type NoteAnswer,
   type NoteCheckResult,
+  type NoteChoices,
   type NoteForm,
   type OwnerId,
 } from './notes-view'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
+import Say, { Heard } from './Say'
+import { NotRead, usePrompt } from './usePrompt'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, NOTE } from './styles'
-import { cardLines, copyText, failure, publishFailure, afterFailedCheck, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
+import { cardLines, copyText, failure, publishFailure, afterFailedCheck, generateFailure, isDay, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 
 type Busy = null | 'checking' | 'generating' | 'shortening' | 'publishing'
 
 /** How long the form must be still before its prompt is asked for. */
-const PROMPT_WAIT_MS = 400
 
 export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsaved, onSays, ask }: { apiBase: string; subjectsUrl: string; presetModule?: string; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: Ask }) {
   // S-1d (D450): subjects added in the admin Subjects list follow today's ten.
@@ -50,7 +53,6 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
   const [form, setForm] = useState<NoteForm>(() =>
     presetModule ? presetNoteForm(londonToday(new Date()), presetModule) : initialNoteForm(londonToday(new Date())),
   )
-  const [prompt, setPrompt] = useState<{ text: string; estimate: string; shortenEstimate: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   // The AI's answer made here (and paid for), until its check is made (kept.ts).
   const paid = useKept<string>()
@@ -71,8 +73,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
   const change = (patch: Partial<NoteForm>) => {
     setForm(f => ({ ...f, ...patch }))
     // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
-    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }
-    setPrompt(null)
+    if (madeHere(checked)) { setMessage(null); setCopyState('idle'); return }
     setDropped(droppedLine(result !== null || checked !== null, answer, dropped))
     setResult(null)
     setChecked(null)
@@ -96,35 +97,14 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
   }
 
 
-  const ready = topicReady(form.topic)
+  // PA5: words in the source box are no note yet (Find makes one of them), and an emptied date is no date: nothing is asked of the server for either.
+  const sourceOpen = !sourceReady(form.sourceNoteId), dateOpen = needsDate(form) && !isDay(form.validAsAt)
+  const ready = topicReady(form.topic) && !sourceOpen && !dateOpen
   const choices = noteChoicesOf(form)
   const choiceKey = ready ? JSON.stringify(choices) : ''
   const choiceNow = choiceKey
 
-  // The prompt (and its estimate) for the current choices, from the server.
-  useEffect(() => {
-    if (!choiceKey) return
-    let live = true
-    const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const res = await adminFetch(`${apiBase}/prompt`, jsonPost(noteBodies.prompt(JSON.parse(choiceKey))))
-          if (!live) return
-          if (!res.ok) {
-            if (!res.signedOut) setMessage(await failure(res))
-            return
-          }
-          setPrompt((await res.json()) as { text: string; estimate: string; shortenEstimate: string })
-        } catch {
-          if (live) setMessage(WORDING.somethingWrong)
-        }
-      })()
-    }, PROMPT_WAIT_MS)
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [apiBase, choiceKey])
+  const { prompt, error: promptError, again } = usePrompt<{ text: string; estimate: string; shortenEstimate: string }, NoteChoices>(apiBase, choiceKey, noteBodies.prompt)
 
   const onCopyPrompt = async () => {
     if (!prompt) return
@@ -257,7 +237,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
   const holdsPaid = held || paid.any
   useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])
   // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
-  const says = message !== null || published !== null
+  const says = message !== null || promptError !== null || published !== null
   useEffect(() => { onSays?.(says) }, [says, onSays])
 
   return (
@@ -277,7 +257,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
             <input id="cs-n-topic" aria-describedby="cs-n-topic-help" className={FIELD} style={C.input} value={form.topic} maxLength={200}
               disabled={running} onChange={e => change({ topic: e.target.value })} />
             <p id="cs-n-topic-help" className="text-xs mt-1" style={C.muted}>{WORDING.topicHelp}</p>
-            {form.topic.trim() !== '' && !ready && <p className={`${NOTE} mt-1`} style={C.warning}>{WORDING.topicNeeded}</p>}
+            {form.topic.trim() !== '' && !topicReady(form.topic) && <p className={`${NOTE} mt-1`} style={C.warning}>{WORDING.topicNeeded}</p>}
           </div>
           <div>
             <label htmlFor="cs-n-subject" className={`${HEADING} block mb-1`}>{WORDING.subjectLabel}</label>
@@ -320,7 +300,8 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
             </div>
             <p id="cs-n-source-help" className="text-xs mt-1" style={C.muted}>{WORDING.sourceHelp}</p>
             {chosen && <p className="text-xs mt-1" style={C.successText}>{chosen}</p>}
-            {finder.message && <p className={`${NOTE} mt-1`} style={C.danger}>{finder.message}</p>}
+            {sourceOpen && !finder.searching && finder.message === null && finder.matches === null && <p className={`${NOTE} mt-1`} style={C.warning}>{WORDING.sourcePressFind}</p>}
+            <Say text={finder.message} className="mt-1" />
             {finder.matches && (
               <MatchList matches={finder.matches} more={finder.more} disabled={running || finder.searching}
                 onPick={m => choose(m.contentId, m.title)} />
@@ -342,10 +323,12 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
               <input id="cs-n-date" type="date" aria-describedby="cs-n-date-help" className={FIELD} style={C.input} value={form.validAsAt}
                 disabled={running} onChange={e => change({ validAsAt: e.target.value })} />
               <p id="cs-n-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteDateHelp}</p>
+              {dateOpen && <p className={`${NOTE} mt-1`} style={C.warning}>{WORDING.validAsAtNeeded}</p>}
             </div>
           )}
         </div>
 
+        <NotRead error={promptError} again={again} className="mb-3" />
         <div className="flex items-center gap-2 flex-wrap">
           <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void onCopyPrompt()}>
             <ClipboardCopy size={14} />{WORDING.copyPrompt}
@@ -375,7 +358,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
         <button type="button" className={BUTTON} style={C.active} disabled={busy !== null || !ready} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
           {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
         </button>
-        {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
+        <Say text={message} className="mt-4" />
         {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
         {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
       </div>
@@ -433,14 +416,13 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
         </div>
       )}
 
-      {published && (
-        <div className="rounded-xl p-4 text-xs" style={C.success}>
-          <p className="text-inherit">
-            {WORDING.notePublished(published.contentId, ownerHome(published.owner))}{' '}
-            <a href={published.path} target="_blank" rel="noopener noreferrer" className={`underline text-inherit ${FOCUS}`}>{WORDING.openPage}</a>
-          </p>
-        </div>
-      )}
+      <Say good news={published} text={published && (
+        <p className="text-inherit">
+          {WORDING.notePublished(published.contentId, ownerHome(published.owner))}{' '}
+          <a href={published.path} target="_blank" rel="noopener noreferrer" className={`underline text-inherit ${FOCUS}`}>{WORDING.openPage}</a>
+        </p>
+      )} />
+      <Heard text={busy === 'generating' ? WORDING.writingNote : busy === 'shortening' ? WORDING.shortening : lines ? `${lines.score}. ${lines.verdict}` : ''} />
     </>
   )
 }

@@ -17,7 +17,6 @@ vi.unstubAllEnvs()
 
 const STAGE_PUBLIC = 'later stage: public forms and recruitment'
 const TOOL_ANSWER = "the catch gives the tool's answer to the admin's own input"
-const STAGE_SOCIAL = 'later job: social posting tool'
 
 // Paths under app/api; '@admin' stands for the admin folder.
 const NOT_YET_REPORTING: Record<string, string> = {
@@ -25,7 +24,6 @@ const NOT_YET_REPORTING: Record<string, string> = {
   '@admin/articles/import': TOOL_ANSWER,
   '@admin/providers/[slug]/test': TOOL_ANSWER,
   '@admin/questions/import': TOOL_ANSWER,
-  '@admin/studio/post-social': STAGE_SOCIAL,
 }
 
 const API = join(process.cwd(), 'app/api')

@@ -1,6 +1,7 @@
+import { READ_REFUSED } from '@/lib/write-refused'
 import { NextRequest } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { getProvider } from '@/lib/providers'
+import { findProvider } from '@/lib/providers'
 import { explainRelevance } from '@/lib/ingestion/validate'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 
@@ -63,7 +64,8 @@ export async function GET(req: NextRequest) {
 
   let providerId: string | null = null
   if (providerSlug) {
-    const provider = await getProvider(providerSlug)
+    const provider = await findProvider(providerSlug).catch(() => undefined)
+    if (provider === undefined) return Response.json({ ok: false, error: READ_REFUSED }, { status: 503 })
     if (!provider) {
       return Response.json({ ok: false, error: `Provider not found: ${providerSlug}` }, { status: 404 })
     }
@@ -83,7 +85,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await query
   if (error) {
-    return Response.json({ ok: false, error: error.message }, { status: 500 })
+    return Response.json({ ok: false, error: READ_REFUSED }, { status: 500 })
   }
 
   const jobs = (data ?? []) as SampledJobRow[]

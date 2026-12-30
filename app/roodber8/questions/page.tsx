@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { unstable_noStore as noStore } from 'next/cache'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { adminListNote, adminReads, readAdminList } from '@/lib/admin-list'
+import { adminListNote, adminPartNote, adminReads, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import AutoRefresh from '@/components/roodber8/AutoRefresh'
@@ -47,7 +47,7 @@ interface QuestionSetRow {
 const ALPHABET = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i))
 const PAGE_SIZE = 50
 
-async function getQuestionSets(chosen: LibraryChoices, page: number): Promise<{ sets: QuestionSetRow[]; filteredCount: number; failed: boolean }> {
+async function getQuestionSets(chosen: LibraryChoices, page: number): Promise<{ sets: QuestionSetRow[]; filteredCount: number; failed: boolean; cut: string | null }> {
   noStore()
   const supabase = getServerSupabase('admin')
 
@@ -76,7 +76,7 @@ async function getQuestionSets(chosen: LibraryChoices, page: number): Promise<{ 
   const sets = (setsData ?? []) as QuestionSetRow[]
   const failed = Boolean(error || countError)
 
-  if (sets.length === 0) return { sets: [], filteredCount: filteredCount ?? 0, failed }
+  if (sets.length === 0) return { sets: [], filteredCount: filteredCount ?? 0, failed, cut: null }
   const setIds = sets.map(s => s.id)
   // Fifty sets can hold more questions than one request gives: read in pages, so the number beside a set is whole.
   const questions = await readAdminList<{ set_id: string }>(() =>
@@ -89,6 +89,7 @@ async function getQuestionSets(chosen: LibraryChoices, page: number): Promise<{ 
     sets: sets.map(s => ({ ...s, question_count: countsBySetId.get(s.id) ?? 0 })),
     filteredCount: filteredCount ?? 0,
     failed: failed || questions.failed,
+    cut: questions.failed ? null : adminPartNote(questions, 'questions of these sets'),
   }
 }
 
@@ -108,7 +109,7 @@ export default async function QuestionsLibraryPage({
   const supabaseForCount = getServerSupabase('admin')
   const reads = adminReads()
   const [
-    { sets: posts, filteredCount, failed },
+    { sets: posts, filteredCount, failed, cut },
     { count: totalSets },
     { count: mcqCount },
     { count: scenarioCount },
@@ -188,7 +189,7 @@ export default async function QuestionsLibraryPage({
         </div>
       </div>
 
-      <ListNote notes={[failed ? adminListNote({ rows: [], total: 0, failed: true }, 'question sets') : null, reads.note()]} />
+      <ListNote notes={[failed ? adminListNote({ rows: [], total: 0, failed: true }, 'question sets') : null, failed ? null : cut, reads.note()]} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">

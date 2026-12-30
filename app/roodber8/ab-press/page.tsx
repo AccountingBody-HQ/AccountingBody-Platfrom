@@ -697,8 +697,9 @@ export default function AbPressPage() {
           <div className="bg-[#081428] rounded-xl p-6 border border-slate-700">
             <h2 className="text-sm font-semibold text-[#C9982A] uppercase tracking-wide mb-4">Step 1 — Select Course</h2>
 
-            <label className="block text-xs text-slate-400 mb-1">Published Course</label>
+            <label htmlFor="abp-course" className="block text-xs text-slate-400 mb-1">Published Course</label>
             <select
+              id="abp-course"
               value={slug}
               onChange={handleCourseSelect}
               disabled={generating || loading || exportingWord}
@@ -760,8 +761,9 @@ export default function AbPressPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Edition</label>
+                <label htmlFor="abp-edition" className="block text-xs text-slate-400 mb-1">Edition</label>
                 <select
+                  id="abp-edition"
                   value={edition}
                   onChange={e => { setEdition(e.target.value); clearMade() }}
                   disabled={generating || exportingWord}
@@ -771,8 +773,9 @@ export default function AbPressPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Publisher</label>
+                <label htmlFor="abp-publisher" className="block text-xs text-slate-400 mb-1">Publisher</label>
                 <input
+                  id="abp-publisher"
                   type="text" value="Accounting Body Press" readOnly
                   className="w-full bg-[#0C1A3D] border border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-400 cursor-not-allowed"
                 />

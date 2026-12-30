@@ -108,21 +108,7 @@ export interface ProviderRun {
   field_coverage: Record<string, number> | null
 }
 
-// Get a single provider by slug
-export async function getProvider(slug: string): Promise<JobProvider | null> {
-  // Used by ingestion and by admin. One single-row read: the admin limit is
-  // far above its work and below every caller's route limit.
-  const supabase = getSupabase('admin')
-  const { data, error } = await supabase
-    .from('job_providers')
-    .select('*')
-    .eq('slug', slug)
-    .single()
-  if (error || !data) return null
-  return data as JobProvider
-}
-
-// The same read for an import run: null only when no provider has this slug
+// One source of jobs: null only when no provider has this slug
 // (zero rows, PostgREST code PGRST116); any other failure is thrown, so the
 // run answers a temporary problem rather than "not found".
 export async function findProvider(slug: string): Promise<JobProvider | null> {

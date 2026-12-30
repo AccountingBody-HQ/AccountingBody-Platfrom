@@ -43,6 +43,7 @@ export function useVideoLine(apiBase: string): LineState {
     }
   }, [apiBase])
   const renew = useCallback(async () => {
+    setError(null)
     try {
       const pages: Line[] = []
       for (let p = 1; p <= page; p++) {
@@ -83,7 +84,8 @@ function Ways({ apiBase, video, kept, newer, askAct, look }: { apiBase: string; 
       // Also after one that broke off half-way: a part of a copy may stand, or a newer film was made meanwhile (E1G).
       if (again || body.again === true) await look()
     } catch {
-      setSaid({ good: false, text: WORDING.lineNotReached })
+      // The order of an upload may have gone out all the same (PA5).
+      setSaid({ good: false, text: action === 'to-youtube' ? WORDING.uploadMaybe : WORDING.lineNotReached })
     } finally {
       setBusy(false)
     }

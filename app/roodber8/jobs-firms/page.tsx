@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from 'next/link'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { adminListNote, readAdminList } from '@/lib/admin-list'
+import { adminListNote, adminPartNote, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
 import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
@@ -159,7 +159,7 @@ export default async function JobsFirmsPage({
         <p className="text-xs w-full lg:w-auto lg:max-w-[11rem]" style={{ color: '#8a98b3' }}>The file holds personal data: delete it when you are done.</p>
       </div>
 
-      <ListNote notes={[adminListNote(list, 'applications'), adminListNote(stats, 'numbers of the tiles', '')]} />
+      <ListNote notes={[adminListNote(list, 'applications'), adminPartNote(stats, 'numbers of the tiles')]} />
 
       {/* Firm application stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">

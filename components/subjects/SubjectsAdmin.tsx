@@ -158,10 +158,10 @@ export default function SubjectsAdmin({ apiUrl }: { apiUrl: string }) {
       </div>
       <span className="text-xs" style={r.shown ? C.successText : C.muted}>{r.shown ? W.shown : W.hidden}</span>
       {r.kind === 'subject' && topicsRead && (
-        <button type="button" className={BUTTON} style={panel === r.slug ? C.active : C.idle} onClick={() => setPanel(panel === r.slug ? '' : r.slug)}>{TW.topicsButton(topics.filter(t => t.subjectSlug === r.slug).length)}</button>
+        <button type="button" className={BUTTON} aria-expanded={panel === r.slug} style={panel === r.slug ? C.active : C.idle} onClick={() => setPanel(panel === r.slug ? '' : r.slug)}>{TW.topicsButton(topics.filter(t => t.subjectSlug === r.slug).length)}</button>
       )}
       {r.kind === 'exam-body' && topicsRead && (
-        <button type="button" className={BUTTON} style={panel === r.slug ? C.active : C.idle} onClick={() => setPanel(panel === r.slug ? '' : r.slug)}>{TW.papersButton(papers.filter(p => p.qualificationSlug === r.slug).length)}</button>
+        <button type="button" className={BUTTON} aria-expanded={panel === r.slug} style={panel === r.slug ? C.active : C.idle} onClick={() => setPanel(panel === r.slug ? '' : r.slug)}>{TW.papersButton(papers.filter(p => p.qualificationSlug === r.slug).length)}</button>
       )}
       <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => open(editForm(r))}>{W.edit}</button>
     </li>

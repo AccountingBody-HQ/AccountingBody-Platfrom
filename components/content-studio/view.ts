@@ -93,7 +93,6 @@ export function canPublish(s: MakeState): boolean {
 /** What any change of note, level, count or date clears. */
 export function clearOnChange() {
   return {
-    prompt: null,
     answer: '',
     result: null,
     checked: null,
@@ -145,6 +144,9 @@ export interface FoundItem { contentId: string; title: string; kind?: 'note' | '
 export function isNoteId(typed: string): boolean {
   return /^AB-ART-[0-9]{1,10}$/i.test(typed.trim())
 }
+
+/** A whole day, as a date box gives it; an emptied box gives ''. */
+export const isDay = (text: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(text)
 
 /** P-2: the request body of a search. */
 export function searchBody(what: string, kinds: 'notes' | 'notes-and-sets' | 'notes-and-lessons') {

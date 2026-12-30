@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { getAdminPath } from './middleware-logic'
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : p.endsWith('.tsx') && !/\.test\.tsx$/.test(p) ? [p] : [] })
-/** Paragraphs without a colour of their own, by line. HEADING holds text-white; NotePreview shows a note as its public page does; the scholarships' directory and card are the public page's; AB Press is locked. */
-const plain = (text: string): string[] => Array.from(text.matchAll(/<p(\s[^>]*)?>/g)).filter((m) => !/style=|HEADING|className="ce-|text-(white|slate|navy|gold|red|green|amber|gray|inherit|\[)/.test(m[1] ?? '')).map((m) => `${text.slice(0, m.index).split('\n').length}: ${m[0]}`)
+/** Paragraphs without a colour of their own, by line; one for a screen reader alone (sr-only) shows none. HEADING holds text-white; NotePreview shows a note as its public page does; the scholarships' directory and card are the public page's; AB Press is locked. */
+const plain = (text: string): string[] => Array.from(text.matchAll(/<p(\s[^>]*)?>/g)).filter((m) => !/style=|HEADING|className="ce-|text-(white|slate|navy|gold|red|green|amber|gray|inherit|\[)|"sr-only"/.test(m[1] ?? '')).map((m) => `${text.slice(0, m.index).split('\n').length}: ${m[0]}`)
 
 describe('the paragraphs of the team\'s area', () => {
   it('each names its colour', () => {

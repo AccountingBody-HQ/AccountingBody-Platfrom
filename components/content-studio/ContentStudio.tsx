@@ -25,6 +25,7 @@ import {
   foundLine,
   jsonPost,
   londonToday,
+  isDay,
   isNoteId,
   levelChoices,
   planSearchUrl,
@@ -32,6 +33,7 @@ import {
   publishedOf,
   type Answer,
   type CheckResult,
+  type Choices,
   type Count,
   type LevelId,
   type NoteInfo,
@@ -40,6 +42,8 @@ import {
   type PlanView,
 } from './view'
 import { MatchList, useContentSearch } from './ContentSearch'
+import Say, { Heard } from './Say'
+import { NotRead, usePrompt } from './usePrompt'
 import ExplainMaker from './ExplainMaker'
 import SocialPoster from './SocialPoster'
 import NotesMaker from './NotesMaker'
@@ -94,6 +98,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   // ── Plan ──
   const [plan, setPlan] = useState<PlanView | null>(null)
   const [planError, setPlanError] = useState(false)
+  const [paging, setPaging] = useState(false)
 
   const loadPlan = useCallback(async () => {
     setPlanError(false)
@@ -116,6 +121,8 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   const showMore = async (group: 1 | 2) => {
     if (!plan) return
     const offset = group === 1 ? plan.queue1.length : plan.queue2.length
+    setPlanError(false)
+    setPaging(true)
     try {
       const res = await adminFetch(planUrl(apiBase, group, offset))
       if (!res.ok) {
@@ -126,6 +133,8 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
       setPlan(p => (p ? (group === 1 ? { ...p, queue1: [...p.queue1, ...page.rows] } : { ...p, queue2: [...p.queue2, ...page.rows] }) : p))
     } catch {
       setPlanError(true)
+    } finally {
+      setPaging(false)
     }
   }
   // The Plan tab's search (P-1): the server searches the whole plan; "Show 10 more" pages through the results.
@@ -173,7 +182,6 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   // D397: 25 questions per topic by default; 10 and 20 stay available.
   const [count, setCount] = useState<Count>(25)
   const [validAsAt, setValidAsAt] = useState(() => londonToday(new Date()))
-  const [prompt, setPrompt] = useState<{ text: string; estimate: string; steps: number; basis: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
@@ -197,7 +205,6 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
 
   const clear = () => {
     const c = clearOnChange()
-    setPrompt(c.prompt)
     setAnswer(c.answer)
     setResult(c.result)
     setChecked(c.checked)
@@ -215,7 +222,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   /** MH4: a change of a CHOICE (level, count, date) keeps the text in the paste box (it is the owner's own); only what was made from the old choices goes, and one line says so. */
   const choiceChanged = () => {
     // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
-    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }
+    if (madeHere(checked)) { setMessage(null); setCopyState('idle'); return }
     // ML1: the second-opinion paste is the owner's own text too: it stays.
     const keptReview = reviewPaste
     const keptOpinion = opinion
@@ -230,13 +237,15 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
 
   const choices = note ? choicesOf(note, level, count, validAsAt) : null
   const choiceNow = choices ? JSON.stringify(choices) : ''
+  const makeOpen = canMake(note)
+  const dateOpen = note !== null && note.needsValidAsAt && !isDay(validAsAt)
+  const { prompt, error: promptError, again } = usePrompt<{ text: string; estimate: string; steps: number; basis: string }, Choices>(apiBase, makeOpen && !dateOpen ? choiceNow : '', bodies.prompt)
   /** The kept steps belong to these choices AND to this text of the note. */
   const nowKey = `${choiceNow}|${prompt?.basis ?? ''}`
   // MW7, MW9: a WHOLE set made from an EARLIER text of the note, still without its check, is found too: the next press costs nothing and shows it. The check then refuses to publish it (it was made from another prompt), and the page says so before the press and after it.
   const keptKey = prompt && paid.of(nowKey) === undefined ? paid.keyOf((key, steps) => key.startsWith(`${choiceNow}|`) && steps.length === prompt.steps) ?? nowKey : nowKey
   const keptSteps = paid.of(keptKey)?.length ?? 0
   const earlierText = prompt !== null && keptKey !== nowKey
-  const makeOpen = canMake(note)
   const state = { note, busy: busy !== null, answer, result, checked }
   const running = isRunning(busy)
   const stale = isStale(checked, madeFor, choiceNow)
@@ -277,28 +286,6 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   }
 
 
-  // The prompt (and its estimate) for the current choices, from the server.
-  const choiceKey = choices ? JSON.stringify(choices) : ''
-  useEffect(() => {
-    if (!choiceKey || !makeOpen) return
-    let live = true
-    void (async () => {
-      try {
-        const res = await adminFetch(`${apiBase}/prompt`, jsonPost(bodies.prompt(JSON.parse(choiceKey))))
-        if (!live) return
-        if (!res.ok) {
-          if (!res.signedOut) setMessage(await failure(res))
-          return
-        }
-        setPrompt((await res.json()) as { text: string; estimate: string; steps: number; basis: string })
-      } catch {
-        if (live) setMessage(WORDING.somethingWrong)
-      }
-    })()
-    return () => {
-      live = false
-    }
-  }, [apiBase, choiceKey, makeOpen])
 
   const onCopyPrompt = async () => {
     if (!prompt) return
@@ -471,6 +458,9 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
       setResult(null)
       setChecked(null)
       setOpinion(null)
+      // The note has its set now: another one could not be published, and its questions would be paid for in vain (PA5).
+      setNote(null)
+      setNoteInput('')
       void loadPlan()
       if (search) void runSearch(search.q, 0)
     } catch {
@@ -486,7 +476,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
   const partHeld = paid.any || opinion !== null
   const unsaved = makeHeld || partHeld || Object.values(held).some(Boolean)
   const { askLeave, askPart, askAct, question } = useAsk(unsaved, part => (part === 'make' ? makeHeld : held[part] === true))
-  const makeSays = message !== null || noteError !== null || published !== null
+  const makeSays = message !== null || promptError !== null || noteError !== null || published !== null
   useEffect(() => { saysMake(makeSays) }, [makeSays, saysMake])
   const marks = tabMarks(tab, { make: makeHeld || partHeld, notes: held.notes === true || held.upgrade === true, explain: held.explain, video: held.video, social: held.social }, { ...unseen, notes: unseen.notes === true || unseen.upgrade === true })
   /** ML1: a question asked by ONE tool names that tool (the question stands above all six tabs). */
@@ -545,7 +535,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
       {tab === 'plan' && (
         <div className={CARD} style={C.card}>
           <h2 className={`${HEADING} mb-4`}>{WORDING.planTitle}</h2>
-          {planError && <p className="rounded-xl p-3 mb-4 text-xs" style={C.danger}>{WORDING.planFailed}</p>}
+          <NotRead error={planError ? WORDING.planFailed : null} again={() => { if (search) void runSearch(search.q, 0); else void loadPlan() }} className="mb-4" />
           <form
             className="mb-6"
             role="search"
@@ -602,12 +592,12 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
               {plan.queue1Total > 0 && listHeading(WORDING.queue1Title(plan.queue1Total), plan.queue1.length, plan.queue1Total)}
               {planRows(plan.queue1)}
               {plan.queue1.length < plan.queue1Total && (
-                <button type="button" className={`${BUTTON} mb-6`} style={C.idle} onClick={() => void showMore(1)}>{WORDING.showMore}</button>
+                <button type="button" className={`${BUTTON} mb-6`} style={C.idle} disabled={paging} onClick={() => void showMore(1)}>{WORDING.showMore}</button>
               )}
               <div className="mt-6">{listHeading(WORDING.otherTitle(plan.queue2Total), plan.queue2.length, plan.queue2Total)}</div>
               {planRows(plan.queue2)}
               {plan.queue2.length < plan.queue2Total && (
-                <button type="button" className={`${BUTTON} mb-6`} style={C.idle} onClick={() => void showMore(2)}>{WORDING.showMore}</button>
+                <button type="button" className={`${BUTTON} mb-6`} style={C.idle} disabled={paging} onClick={() => void showMore(2)}>{WORDING.showMore}</button>
               )}
               {plan.eticpaMissing.length > 0 && (
                 <>
@@ -651,8 +641,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                   onClick={e => orAskMake(() => { finder.clear(); setNoteInput(''); clear(); setNote(null); setNoteError(null) }, e.currentTarget)}>{WORDING.planSearchClear}</button>
               )}
             </div>
-            {noteError && <p className={NOTE} style={C.danger}>{noteError}</p>}
-            {finder.message && <p className={NOTE} style={C.danger}>{finder.message}</p>}
+            <Say text={noteError ?? finder.message} />
             {finder.matches && (
               <MatchList matches={finder.matches} more={finder.more} disabled={busy !== null}
                 onPick={(m, from) => orAskMake(() => { finder.clear(); setNoteInput(m.contentId); void find(m.contentId) }, from)} />
@@ -673,13 +662,16 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                   </select>
                   <p id="cs-level-help" className="text-xs mt-1" style={C.muted}>{WORDING.levelHelp}</p>
                 </div>
-                <fieldset className="flex flex-col gap-2">
+                <fieldset>
+                  <legend className={`${HEADING} mb-2`}>{WORDING.countLabel}</legend>
+                  <div className="flex flex-col gap-2">
                   {([10, 20, 25] as const).map(n => (
                     <label key={n} className="flex items-center gap-2 text-xs text-white">
                       <input type="radio" name="cs-count" className={FOCUS} checked={count === n} disabled={running} onChange={() => { choiceChanged(); setCount(n) }} />
                       {n === 10 ? WORDING.count10 : n === 20 ? WORDING.count20 : WORDING.count25}
                     </label>
                   ))}
+                  </div>
                 </fieldset>
                 {note.needsValidAsAt && (
                   <div>
@@ -687,10 +679,12 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                     <input id="cs-date" type="date" aria-describedby="cs-date-help" className={FIELD} style={C.input} value={validAsAt}
                       disabled={running} onChange={e => { choiceChanged(); setValidAsAt(e.target.value) }} />
                     <p id="cs-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.validAsAtHelp}</p>
+                    {dateOpen && <p className={`${NOTE} mt-1`} style={C.warning}>{WORDING.validAsAtNeeded}</p>}
                   </div>
                 )}
               </div>
 
+              <NotRead error={promptError} again={again} className="mb-4" />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div className="rounded-xl p-4" style={C.idle}>
                   <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void onCopyPrompt()}>
@@ -718,10 +712,10 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
               <label htmlFor="cs-answer" className={`${HEADING} block mb-1`}>{WORDING.pasteLabel}</label>
               <textarea id="cs-answer" className={`${FIELD} font-mono mb-3`} rows={8} style={C.input} value={answer}
                 onChange={e => setAnswer(e.target.value)} />
-              <button type="button" className={BUTTON} style={C.active} disabled={!canCheck(state)} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
+              <button type="button" className={BUTTON} style={C.active} disabled={!canCheck(state) || dateOpen} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
                 {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
               </button>
-              {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
+              <Say text={message} className="mt-4" />
               {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
               {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
               {result?.textMoved && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{result.publish ? WORDING.textMoved : WORDING.textMovedRefused}</p>}
@@ -734,7 +728,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                 {result.card.ok ? <CheckCircle2 size={16} style={C.successText} /> : <AlertTriangle size={16} style={C.warningText} />}
                 <h2 className={HEADING}>{lines.score}</h2>
               </div>
-              <p className="text-xs mb-4" style={result.card.ok ? C.success : C.warning}>{lines.verdict}</p>
+              <p className={`${NOTE} mb-4`} style={result.card.ok ? C.success : C.warning}>{lines.verdict}</p>
               <h3 className={`${HEADING} mb-1`}>{lines.problemsTitle}</h3>
               <ul className="list-disc pl-5 mb-4 text-xs text-white">{lines.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>
               <h3 className={`${HEADING} mb-1`}>{lines.warningsTitle}</h3>
@@ -790,7 +784,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
                   <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => void onReviewPasted()}>
                     {WORDING.checkAnswer}
                   </button>
-                  {reviewError && <p className={`${NOTE} mt-2`} style={C.danger}>{reviewError}</p>}
+                  <Say text={reviewError} className="mt-2" />
                   {opinion !== null && busy === null && <p className="rounded-xl p-3 mt-2 text-xs" style={C.warning}>{WORDING.opinionKept}</p>}
                   {reviewNotes && (
                     <div className="mt-3">
@@ -826,19 +820,16 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
             </div>
           )}
 
-          {message && !makeOpen && <p className="rounded-xl p-3 text-xs" style={C.danger}>{message}</p>}
-          {published && (
-            <div className="rounded-xl p-4 text-xs" style={C.success}>
-              {published.map((line, i) => <p className="text-inherit" key={i}>{line}</p>)}
-            </div>
-          )}
+          <Say text={makeOpen ? null : message} />
+          <Say good news={published} text={published && published.map((line, i) => <p className="text-inherit" key={i}>{line}</p>)} />
+          <Heard text={progress ? WORDING.stepProgress(progress.i, progress.n) : busy === 'review' ? WORDING.stepGenerateReview : reviewNotes ? (reviewNotes.length === 0 ? WORDING.checkerNothing : WORDING.checkerNotes(reviewNotes.length)) : lines ? `${lines.score}. ${lines.verdict}` : ''} />
         </>
       )}
 
       {seen.includes('notes') && (
         <div hidden={tab !== 'notes'}>
           {/* D410: the notes tab makes a new note or upgrades an existing one. */}
-          <div className="flex items-center gap-2 mb-4" role="group">
+          <div className="flex items-center gap-2 mb-4 flex-wrap" role="group" aria-label={WORDING.notesModeLabel}>
             {(['new', 'upgrade'] as const).map(m => (
               <button key={m} type="button" aria-pressed={notesMode === m} className={BUTTON} style={notesMode === m ? C.active : C.idle} onClick={() => { see(`notes:${m}`); setNotesMode(m) }}>
                 {m === 'new' ? WORDING.notesModeNew : WORDING.notesModeUpgrade}

@@ -10,6 +10,7 @@ import { checkRead } from '@/lib/db-check'
 import { refreshArticleCaches } from '@/lib/article-cache'
 import { checkItemTopics } from '@/lib/topics-http'
 import { TOPIC_LIMITS } from '@/lib/topics-rules'
+import { writeRefused } from '@/lib/write-refused'
 import {
   NOTE_CHECK_FAILED,
   NOTE_DELETE_CHECK_FAILED,
@@ -150,7 +151,8 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     .single()
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    const refused = writeRefused(error, () => refreshArticleCaches({ slugs: [old.slug] }))
+    return NextResponse.json(refused.body, { status: refused.status })
   }
 
   // A change of status or sites can change the practice list and the linked

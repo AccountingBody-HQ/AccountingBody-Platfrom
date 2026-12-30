@@ -19,6 +19,7 @@ import { adsenseClientId } from '@/lib/consent'
 import VercelStatistics from '@/components/VercelStatistics'
 import ScrollToTop from '@/components/ScrollToTop'
 import RouteProgressBar from '@/components/RouteProgressBar'
+import NavigationWatch from '@/components/NavigationWatch'
 import Script from 'next/script'
 import { forBrand, readPublishedScholarships } from '@/lib/scholarships-public'
 import { newsShown } from '@/lib/news-public'
@@ -146,6 +147,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </a>
           <CookieConsent gtmId={GTM_ID ?? ''} adsenseId={adsenseClientId()} isEthioTax={isEthioTax} />
           <RouteProgressBar />
+          <NavigationWatch />
           <Script
             id="cf-turnstile-script"
             src="https://challenges.cloudflare.com/turnstile/v0/api.js"

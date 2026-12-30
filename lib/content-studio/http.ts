@@ -421,7 +421,7 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
       const found = await findExplainSet(lookup)
       if (found.kind === 'error') throw new Refusal(500, WORDING.somethingWrong)
       if (found.kind === 'none') throw new Refusal(404, WORDING.setNotFound)
-      return reply(found.kind === 'set' ? { set: found.set } : { matches: found.matches })
+      return reply(found.kind === 'set' ? { set: found.set } : { matches: found.matches, more: found.more })
     }
     if (body.mode === 'upgrade') {
       onlyFields(body, FIELDS.promptUpgrade)

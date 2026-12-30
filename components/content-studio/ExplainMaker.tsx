@@ -24,11 +24,14 @@ import {
   shortText,
   type ExplainAnswer,
   type ExplainCheckResult,
+  type ExplainChoices,
   type ExplainQuestion,
   type ExplainSet,
 } from './explain-view'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
+import Say, { Heard } from './Say'
+import { NotRead, usePrompt } from './usePrompt'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP, NOTE } from './styles'
 import { cardLines, copyText, failure, publishFailure, afterFailedCheck, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 import type { Subject } from '@/lib/subjects-rules'
@@ -37,7 +40,6 @@ type Busy = null | 'finding' | 'checking' | 'generating' | 'publishing'
 
 const LETTERS = ['A', 'B', 'C', 'D']
 /** How long the choices must be still before their prompt is asked for. */
-const PROMPT_WAIT_MS = 400
 
 /** The question as the explainer page shows it: the question, its options, the correct one marked. */
 function QuestionCard({ q }: { q: ExplainQuestion }) {
@@ -63,12 +65,12 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
   // ML1: the choices the result on the page was made for.
   const [madeFor, setMadeFor] = useState('')
   const [matches, setMatches] = useState<{ contentId: string; title: string }[] | null>(null)
+  const [more, setMore] = useState(false)
   const [set, setSet] = useState<ExplainSet | null>(null)
   const [setError, setSetError] = useState<string | null>(null)
   const [questionId, setQuestionId] = useState<string | null>(null)
   const [level, setLevel] = useState<LevelId>('acca')
   const [validAsAt, setValidAsAt] = useState(() => londonToday(new Date()))
-  const [prompt, setPrompt] = useState<{ text: string; estimate: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   // The AI's answer made here (and paid for), until its check is made (kept.ts).
   const paid = useKept<string>()
@@ -82,7 +84,6 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
 
   /** Anything made for the old choices is cleared when a choice changes. */
   const clearMade = () => {
-    setPrompt(null)
     setAnswer('')
     setResult(null)
     setChecked(null)
@@ -94,7 +95,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
   /** MH4: a change of a CHOICE keeps the text in the paste box (it is the owner's own); only what was made from the old choices goes, and one line says so. */
   const choiceChanged = () => {
     // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
-    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }
+    if (madeHere(checked)) { setMessage(null); setCopyState('idle'); return }
     const kept = answer
     const line = droppedLine(result !== null || checked !== null, kept, dropped)
     clearMade()
@@ -108,30 +109,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
   const choiceNow = choices ? JSON.stringify(choices) : ''
   const choiceKey = ready && choices ? JSON.stringify(choices) : ''
 
-  // The prompt (and its estimate) for the chosen question, from the server.
-  useEffect(() => {
-    if (!choiceKey) return
-    let live = true
-    const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const res = await adminFetch(`${apiBase}/prompt`, jsonPost(explainBodies.prompt(JSON.parse(choiceKey))))
-          if (!live) return
-          if (!res.ok) {
-            if (!res.signedOut) setMessage(await failure(res))
-            return
-          }
-          setPrompt((await res.json()) as { text: string; estimate: string })
-        } catch {
-          if (live) setMessage(WORDING.somethingWrong)
-        }
-      })()
-    }, PROMPT_WAIT_MS)
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [apiBase, choiceKey])
+  const { prompt, error: promptError, again } = usePrompt<{ text: string; estimate: string }, ExplainChoices>(apiBase, choiceKey, explainBodies.prompt)
 
   const findSet = async (what: string) => {
     clearMade()
@@ -154,6 +132,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
       }
       if ('matches' in found) {
         setMatches(found.matches)
+        setMore(found.more)
         return
       }
       setSet(found.set)
@@ -282,7 +261,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
   const holdsPaid = held || paid.any
   useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])
   // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
-  const says = message !== null || setError !== null || published !== null
+  const says = message !== null || promptError !== null || setError !== null || published !== null
   useEffect(() => { onSays?.(says) }, [says, onSays])
   // MH4: a press that would replace work this tool holds asks first, through the Studio's ONE question.
   const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }
@@ -304,9 +283,9 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
               onClick={e => orAsk(() => { setMatches(null); setSetError(null); setTyped(''); clearMade(); setQuestionId(null); setSet(null); setPublished(null) }, e.currentTarget)}>{WORDING.planSearchClear}</button>
           )}
         </div>
-        {setError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{setError}</p>}
+        <Say text={setError} />
         {matches && (
-          <MatchList matches={matches} more={false} disabled={busy !== null}
+          <MatchList matches={matches} more={more} disabled={busy !== null}
             onPick={(m, from) => orAsk(() => { setTyped(m.contentId); void findSet(m.contentId) }, from)} />
         )}
         {set && <p className="text-xs" style={C.successText}>{WORDING.setFound(set.title, set.home)}</p>}
@@ -363,9 +342,11 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
                 <input id="cs-x-date" type="date" aria-describedby="cs-x-date-help" className={FIELD} style={C.input} value={validAsAt}
                   disabled={running} onChange={e => { setValidAsAt(e.target.value); choiceChanged() }} />
                 <p id="cs-x-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.explainerDateHelp}</p>
+                {!ready && <p className={`${NOTE} mt-1`} style={C.warning}>{WORDING.validAsAtNeeded}</p>}
               </div>
             )}
           </div>
+          <NotRead error={promptError} again={again} className="mb-3" />
           <div className="flex items-center gap-2 flex-wrap">
             <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void onCopyPrompt()}>
               <ClipboardCopy size={14} />{WORDING.copyPrompt}
@@ -396,7 +377,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
           <button type="button" className={BUTTON} style={C.active} disabled={busy !== null || !ready} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
             {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
           </button>
-          {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
+          <Say text={message} className="mt-4" />
           {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
           {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
         </div>
@@ -454,14 +435,13 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
         </div>
       )}
 
-      {published && (
-        <div className="rounded-xl p-4 text-xs" style={C.success}>
-          <p className="text-inherit">
-            {WORDING.explainerPublished(published.title, published.home)}{' '}
-            <a href={published.path} target="_blank" rel="noopener noreferrer" className={`underline text-inherit ${FOCUS}`}>{WORDING.openPage}</a>
-          </p>
-        </div>
-      )}
+      <Say good news={published} text={published && (
+        <p className="text-inherit">
+          {WORDING.explainerPublished(published.title, published.home)}{' '}
+          <a href={published.path} target="_blank" rel="noopener noreferrer" className={`underline text-inherit ${FOCUS}`}>{WORDING.openPage}</a>
+        </p>
+      )} />
+      <Heard text={busy === 'generating' ? WORDING.writingExplainer : lines ? `${lines.score}. ${lines.verdict}` : ''} />
     </>
   )
 }

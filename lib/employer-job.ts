@@ -53,8 +53,8 @@ export function readEmployerJob(sent: unknown, isEthioTax: boolean): EmployerJob
   }
 
   // The form sends the salary and the place as words; the filters compare numbers and a country.
-  const salary = typeof body.salary_min === 'number' || typeof body.salary_max === 'number' ? null : employerSalary(text(body.salary_text))
   const country = text(body.location_country) ?? employerCountry(text(body.location_text), body.location_remote === true) ?? undefined
+  const salary = typeof body.salary_min === 'number' || typeof body.salary_max === 'number' ? null : employerSalary(text(body.salary_text), country ?? '')
 
   return {
     ok: true,

@@ -65,7 +65,7 @@ export interface ExplainSetView {
 
 export type SetFind =
   | { kind: 'set'; set: ExplainSetView }
-  | { kind: 'matches'; matches: { contentId: string; title: string }[] }
+  | { kind: 'matches'; matches: { contentId: string; title: string }[]; more: boolean }
   | { kind: 'none' }
   | { kind: 'error' }
 
@@ -86,13 +86,13 @@ export async function findExplainSet(lookup: SetLookup): Promise<SetFind> {
     let query = supabase.from('question_sets').select('content_id, title').eq('status', 'published')
     for (const word of words) query = query.ilike('title', wordPattern(word))
     const read = checkRead(
-      await query.order('title', { ascending: true }).limit(SET_MATCHES_MAX),
+      await query.order('title', { ascending: true }).limit(SET_MATCHES_MAX + 1),
       'content studio: explain set search',
     )
     if (!read.ok) return { kind: 'error' }
     const rows = ((read.data ?? []) as Record<string, unknown>[]).filter(r => str(r.content_id) && str(r.title))
     if (rows.length === 0) return { kind: 'none' }
-    if (rows.length > 1) return { kind: 'matches', matches: rows.map(r => ({ contentId: str(r.content_id), title: str(r.title) })) }
+    if (rows.length > 1) return { kind: 'matches', matches: rows.slice(0, SET_MATCHES_MAX).map(r => ({ contentId: str(r.content_id), title: str(r.title) })), more: rows.length > SET_MATCHES_MAX }
     return findExplainSet({ kind: 'id', contentId: str(rows[0].content_id) })
   }
   const read = checkRead(

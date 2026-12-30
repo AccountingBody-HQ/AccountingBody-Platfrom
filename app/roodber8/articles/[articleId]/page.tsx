@@ -415,12 +415,12 @@ export default function ArticleEditorPage() {
 
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Category</p>
-              <div className="grid grid-cols-3 gap-2">
+              <div role="group" aria-label="Category" className="grid grid-cols-3 gap-2">
                 {categoryChoices(subjects, article.category ?? '').map(cat => (
                   <button key={cat.slug}
                     onClick={() => setDraft(d => d && ({ ...d, category: cat.slug, category_title: cat.label }))}
                     className="px-3 py-1.5 rounded-lg text-xs font-semibold text-left"
-                    style={draft.category === cat.slug ? C.active : C.idle}>
+                    aria-pressed={draft.category === cat.slug} style={draft.category === cat.slug ? C.active : C.idle}>
                     {cat.label}
                   </button>
                 ))}
@@ -437,11 +437,11 @@ export default function ArticleEditorPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Status</p>
-                <div className="flex gap-2">
+                <div role="group" aria-label="Status" className="flex gap-2">
                   {['published', 'draft'].map(s => (
                     <button key={s} onClick={() => setDraft(d => d && ({ ...d, status: s }))}
                       className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                      style={draft.status === s ? (s === 'published' ? C.success : C.active) : C.idle}>
+                      aria-pressed={draft.status === s} style={draft.status === s ? (s === 'published' ? C.success : C.active) : C.idle}>
                       {s}
                     </button>
                   ))}
@@ -449,13 +449,13 @@ export default function ArticleEditorPage() {
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Difficulty</p>
-                <div className="flex gap-2">
+                <div role="group" aria-label="Difficulty" className="flex gap-2">
                   {DIFFICULTIES.map(dKey => {
                     const s = DIFF_STYLE[dKey]
                     return (
                       <button key={dKey} onClick={() => setDraft(d => d && ({ ...d, difficulty: dKey }))}
                         className="flex-1 py-1.5 rounded-lg text-xs font-semibold capitalize"
-                        style={draft.difficulty === dKey ? { background: s.bg, color: s.color, border: `1px solid ${s.border}` } : C.idle}>
+                        aria-pressed={draft.difficulty === dKey} style={draft.difficulty === dKey ? { background: s.bg, color: s.color, border: `1px solid ${s.border}` } : C.idle}>
                         {dKey}
                       </button>
                     )
@@ -466,7 +466,7 @@ export default function ArticleEditorPage() {
 
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Qualification</p>
-              <div className="flex gap-2 flex-wrap">
+              <div role="group" aria-label="Qualification" className="flex gap-2 flex-wrap">
                 {examBodyChoices(subjects, article.exam_body ?? []).map(({ slug: b, label }) => {
                   const active = (draft.exam_body ?? []).includes(b)
                   return (
@@ -478,7 +478,7 @@ export default function ArticleEditorPage() {
                         return { ...d, exam_body: next }
                       })}
                       className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase"
-                      style={active ? C.active : C.idle}>
+                      aria-pressed={active} style={active ? C.active : C.idle}>
                       {label}
                     </button>
                   )
@@ -509,7 +509,7 @@ export default function ArticleEditorPage() {
 
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Show On Sites</p>
-              <div className="flex gap-2">
+              <div role="group" aria-label="Show On Sites" className="flex gap-2">
                 {SITE_CODES.map(site => {
                   const active = (draft.show_on_sites ?? []).includes(site.code)
                   return (
@@ -521,7 +521,7 @@ export default function ArticleEditorPage() {
                         return { ...d, show_on_sites: next }
                       })}
                       className="flex-1 py-1.5 rounded-lg text-xs font-semibold"
-                      style={active ? C.active : C.idle}>
+                      aria-pressed={active} style={active ? C.active : C.idle}>
                       {site.label}
                     </button>
                   )
@@ -532,7 +532,7 @@ export default function ArticleEditorPage() {
             {/* LF-1 (D499): labels — where else this item appears; several may be on at once. */}
             <div>
               <p className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: '#8a98b3' }}>Also Show In</p>
-              <div className="flex gap-2 flex-wrap">
+              <div role="group" aria-label="Also Show In" className="flex gap-2 flex-wrap">
                 {ARTICLE_LABELS.map(l => {
                   const active = (draft.labels ?? []).includes(l.value)
                   return (

@@ -4,11 +4,17 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { readSubjects } from '@/lib/subjects'
 import type { Subject } from '@/lib/subjects-rules'
 import { buildHashtags, socialQualificationName } from '@/lib/content-studio/social-tags'
-import { askForPost } from '@/lib/content-studio/social-caption'
+import { askForPost, NoPost } from '@/lib/content-studio/social-caption'
+import { WORDING } from '@/lib/content-studio/wording'
+import { resolveArticlePath } from '@/lib/article-path'
+import { checkRead } from '@/lib/db-check'
+import { reportServerError } from '@/lib/report-error'
 import { NEVER_SAY_HOW_MADE, saysMadeWithAi } from '@/lib/content-engine/packs/made-with-ai'
 
 /** As the Studio's other routes that ask the AI: longer than one request may take. */
 export const maxDuration = 300
+
+const FACEBOOK_WAIT_MS = 30_000
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -16,56 +22,27 @@ function getSupabase() {
 
 // ── Content fetchers ──────────────────────────────────────
 
-async function fetchArticleById(contentId: string) {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from('articles')
-    .select('title, slug, excerpt, category, category_title, exam_body')
-    .eq('content_id', contentId)
-    .single()
-  if (error || !data) throw new Error(`Article not found: ${contentId}`)
-  return data as {
-    title: string
-    slug: string
-    excerpt: string | null
-    category: string | null
-    category_title: string | null
-    exam_body: string[] | null
-  }
-}
+/** A refusal in words, which the screen shows as they are. */
+class Refusal extends Error { constructor(readonly status: number, readonly said: string) { super('social post: refused') } }
 
-async function fetchQuestionSetById(contentId: string) {
-  const supabase = getSupabase()
-  const { data, error } = await supabase
-    .from('question_sets')
-    .select('title, slug, excerpt, topic, exam_body, difficulty')
-    .eq('content_id', contentId)
-    .single()
-  if (error || !data) throw new Error(`Question set not found: ${contentId}`)
-  return data as {
-    title: string
-    slug: string
-    excerpt: string | null
-    topic: string | null
-    exam_body: string[] | null
-    difficulty: string | null
-  }
+/** Only what visitors can open is ever posted: a link to a draft would lead to a missing page (PA5). */
+async function published<T>(table: 'articles' | 'question_sets', columns: string, contentId: string): Promise<T> {
+  const read = checkRead(await getSupabase().from(table).select(columns).eq('content_id', contentId).eq('status', 'published').limit(1).maybeSingle(), `social post: ${table}`)
+  if (!read.ok) throw new Refusal(503, WORDING.socialNotRead)
+  if (!read.data) throw new Refusal(404, WORDING.socialNotFound)
+  return read.data as T
 }
+type Article = { title: string; slug: string; excerpt: string | null; category: string | null; category_title: string | null; exam_body: string[] | null }
+type QuestionSet = { title: string; slug: string; excerpt: string | null; topic: string | null; exam_body: string[] | null; difficulty: string | null }
+const fetchArticleById = (id: string) => published<Article>('articles', 'title, slug, excerpt, category, category_title, exam_body', id)
+const fetchQuestionSetById = (id: string) => published<QuestionSet>('question_sets', 'title, slug, excerpt, topic, exam_body, difficulty', id)
 
 // ── Caption generators ────────────────────────────────────
 
-async function generateArticleCaption(article: {
-  title: string
-  slug: string
-  excerpt: string | null
-  category: string | null
-  category_title: string | null
-  exam_body: string[] | null
-}, includeLink: boolean, subjects: readonly Subject[]): Promise<string> {
+async function generateArticleCaption(article: Article, includeLink: boolean, subjects: readonly Subject[]): Promise<string> {
   // QF-4c (D525): the qualification's name and hashtag from the admin Subjects list; none when the note has none.
   const examBody = socialQualificationName(article.exam_body, subjects)
-  const category = article.category ?? 'financial-accounting'
-  const articleUrl = `https://accountingbody.com/study/${category}/${article.slug}`
+  const articleUrl = `https://accountingbody.com${resolveArticlePath(article)}`
   const hashtags = buildHashtags(examBody, article.category_title ?? article.category ?? '')
 
   const prompt = `You are a social media writer for a professional accounting and finance platform.
@@ -120,14 +97,7 @@ Return ONLY the post text. No preamble, no explanation, no quotes around the out
   return askForPost(prompt)
 }
 
-async function generatePqCaption(qs: {
-  title: string
-  slug: string
-  excerpt: string | null
-  topic: string | null
-  exam_body: string[] | null
-  difficulty: string | null
-}, includeLink: boolean, subjects: readonly Subject[]): Promise<string> {
+async function generatePqCaption(qs: QuestionSet, includeLink: boolean, subjects: readonly Subject[]): Promise<string> {
   const examBody = socialQualificationName(qs.exam_body, subjects)
   const pqUrl = `https://accountingbody.com/practice-questions/${qs.slug}`
   const hashtags = buildHashtags(examBody, qs.topic ?? '', true)
@@ -186,29 +156,47 @@ Return ONLY the post text. No preamble, no explanation, no quotes around the out
 
 // ── Facebook poster ───────────────────────────────────────
 
+/** Posts once. A refusal of Facebook's says that nothing was posted; no answer, or one that names no post, says that nobody knows. */
 async function postToFacebook(caption: string): Promise<{ id: string }> {
   const pageId = process.env.FB_PAGE_ID
   const pageToken = process.env.FB_PAGE_ACCESS_TOKEN
-  if (!pageId || !pageToken) throw new Error('Facebook credentials not configured')
-
-  const res = await fetch(
-    `https://graph.facebook.com/v26.0/${pageId}/feed`,
-    {
+  if (!pageId || !pageToken) throw new Refusal(409, WORDING.socialNoKey)
+  const unsure = (error: unknown) => {
+    reportServerError('admin social post not answered', error, { area: 'admin' })
+    return new Refusal(504, WORDING.socialPostUnsure)
+  }
+  let res: Response, data: { id?: unknown; error?: { message?: unknown } } | null
+  try {
+    res = await fetch(`https://graph.facebook.com/v26.0/${pageId}/feed`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: caption,
-        access_token: pageToken,
-      }),
-    }
-  )
+      body: JSON.stringify({ message: caption, access_token: pageToken }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(FACEBOOK_WAIT_MS),
+    })
+    data = await res.json().catch(() => null) as typeof data
+  } catch (error) {
+    throw unsure(error)
+  }
+  if (res.ok && typeof data?.id === 'string' && data.id !== '') return { id: data.id }
+  if (res.status >= 400 && res.status < 500) {
+    const why = typeof data?.error?.message === 'string' ? data.error.message.split(pageToken).join('').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '').slice(0, 200) : ''
+    throw new Refusal(502, WORDING.socialPostRefused(why))
+  }
+  throw unsure(new Error(`an unexpected answer (${res.status})`))
+}
 
-  const data = await res.json() as { id?: string; error?: { message: string } }
-  if (!res.ok || data.error) throw new Error(data.error?.message ?? 'Facebook API error')
-  return { id: data.id! }
+/** Whether this very text went out within the last day: the answer to an earlier press may have been lost on its way (PA5). */
+async function postedAlready(caption: string): Promise<boolean> {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString()
+  const read = checkRead(await getSupabase().from('social_posts').select('caption').eq('platform', 'facebook').gte('posted_at', since).order('posted_at', { ascending: false }).limit(50), 'social post: posted today')
+  return read.ok && ((read.data ?? []) as { caption: unknown }[]).some(p => typeof p.caption === 'string' && p.caption.trim() === caption.trim())
 }
 
 // ── Route handler ─────────────────────────────────────────
+
+const NO_STORE = { 'Cache-Control': 'no-store' }
+const says = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE })
 
 export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) {
@@ -216,76 +204,48 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json() as {
-      action: 'resolve' | 'generate' | 'post'
-      contentId?: string
-      caption?: string
-      includeLink?: boolean
-    }
+    const body = await req.json() as { action?: unknown; contentId?: unknown; caption?: unknown; includeLink?: unknown } | null
+    const includeLink = body?.includeLink !== false
 
-    // Resolve content ID to type + metadata
-    if (body.action === 'resolve') {
-      const id = (body.contentId ?? '').trim().toUpperCase()
-      if (id.startsWith('AB-ART-')) {
+    if (body?.action === 'generate') {
+      const id = (typeof body.contentId === 'string' ? body.contentId : '').trim().toUpperCase()
+      if (/^AB-ART-[0-9]{1,10}$/.test(id)) {
         const article = await fetchArticleById(id)
-        return NextResponse.json({ type: 'article', content: article })
+        return says({ caption: await generateArticleCaption(article, includeLink, await readSubjects()), title: article.title, includeLink })
       }
-      if (id.startsWith('AB-QZ-')) {
+      if (/^AB-QZ-[0-9]{1,10}$/.test(id)) {
         const qs = await fetchQuestionSetById(id)
-        return NextResponse.json({ type: 'pq', content: qs })
+        return says({ caption: await generatePqCaption(qs, includeLink, await readSubjects()), title: qs.title, includeLink })
       }
-      return NextResponse.json({ error: 'Invalid ID — must start with AB-ART- or AB-QZ-' }, { status: 400 })
+      return says({ error: WORDING.socialIdInvalid }, 400)
     }
 
-    // Generate caption
-    if (body.action === 'generate') {
-      const id = (body.contentId ?? '').trim().toUpperCase()
-      const includeLink = body.includeLink ?? true
-      let caption: string
-      let title: string
-      if (id.startsWith('AB-ART-')) {
-        const article = await fetchArticleById(id)
-        caption = await generateArticleCaption(article, includeLink, await readSubjects())
-        title = article.title
-      } else if (id.startsWith('AB-QZ-')) {
-        const qs = await fetchQuestionSetById(id)
-        caption = await generatePqCaption(qs, includeLink, await readSubjects())
-        title = qs.title
-      } else {
-        return NextResponse.json({ error: 'Invalid ID' }, { status: 400 })
-      }
-      return NextResponse.json({ caption, title, includeLink })
-    }
-
-    // Post to Facebook
-    if (body.action === 'post') {
-      if (!body.caption?.trim()) {
-        return NextResponse.json({ error: 'Caption required' }, { status: 400 })
-      }
+    if (body?.action === 'post') {
+      if (typeof body.caption !== 'string' || !body.caption.trim()) return says({ error: WORDING.socialNoText }, 400)
       // An edited or pasted post is read again: what goes out is never changed behind the back of the person who sends it.
-      if (saysMadeWithAi(body.caption)) return NextResponse.json({ error: 'Nothing was posted: the post says how it was written. Take that sentence out, then post it again.' }, { status: 400 })
+      if (saysMadeWithAi(body.caption)) return says({ error: 'Nothing was posted: the post says how it was written. Take that sentence out, then post it again.' }, 400)
+      if (await postedAlready(body.caption)) return says({ error: WORDING.socialPostedAlready }, 409)
       const result = await postToFacebook(body.caption)
 
-      try {
-        const supabase = getSupabase()
-        await supabase.from('social_posts').insert({
-          platform: 'facebook',
-          caption: body.caption,
-          post_id: result.id,
-          posted_at: new Date().toISOString(),
-          platform_ab: 'ab',
-          link_included: body.includeLink ?? true,
-        })
-      } catch {
-        // best-effort
-      }
+      // The post stands: a record that is not kept is reported, never told as a failure of the post.
+      const kept = await getSupabase().from('social_posts').insert({
+        platform: 'facebook',
+        caption: body.caption,
+        post_id: result.id,
+        posted_at: new Date().toISOString(),
+        platform_ab: 'ab',
+        link_included: includeLink,
+      }).then(r => r.error, (error: unknown) => error)
+      if (kept) reportServerError('admin social post record not kept', new Error('the record of a post was not kept'), { area: 'admin' })
 
-      return NextResponse.json({ success: true, postId: result.id })
+      return says({ success: true, postId: result.id })
     }
 
-    return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    return NextResponse.json({ error: message }, { status: 500 })
+    return says({ error: WORDING.somethingWrong }, 400)
+  } catch (error) {
+    if (error instanceof Refusal) return says({ error: error.said }, error.status)
+    if (error instanceof NoPost) return says({ error: error.message }, 502)
+    reportServerError('admin social post failed', error, { area: 'admin' })
+    return says({ error: WORDING.somethingWrong }, 500)
   }
 }

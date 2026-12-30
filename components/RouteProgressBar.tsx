@@ -55,7 +55,7 @@ export default function RouteProgressBar() {
       if (!target) return
       const href = target.getAttribute('href')
       if (!href || href.startsWith('http') || href.startsWith('mailto') || href.startsWith('#')) return
-      if (href === window.location.pathname) return
+      if (href === window.location.pathname + window.location.search) return
       if (target.target === '_blank') return
       startBar()
     }
@@ -75,7 +75,7 @@ export default function RouteProgressBar() {
       if (!target) return
       const href = target.getAttribute('href')
       if (!href || href.startsWith('http') || href.startsWith('mailto') || href.startsWith('#')) return
-      if (href === window.location.pathname) return
+      if (href === window.location.pathname + window.location.search) return
       if (target.target === '_blank') return
       startBar()
     }

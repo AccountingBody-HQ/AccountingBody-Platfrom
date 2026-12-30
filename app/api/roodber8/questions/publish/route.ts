@@ -18,6 +18,7 @@ import {
   LINK_FAILED,
   NOT_FOUND,
   PUBLISH_FAILED,
+  QUESTIONS_SAVE_FAILED,
   SET_READ_FAILED,
   SLUG_READ_FAILED,
   SLUG_RULE,
@@ -265,17 +266,20 @@ export async function POST(req: NextRequest) {
       if (rule === CONTENT_ID_RULE) return NextResponse.json({ error: CONTENT_ID_FAILED }, { status: 500 })
       // Without a code nobody answered: the draft may stand (CS9).
       if (!setError?.code) return NextResponse.json({ error: WORDING.publishUnsure }, { status: 504 })
-      return NextResponse.json({ error: setError.message }, { status: 500 })
+      return NextResponse.json({ error: PUBLISH_FAILED }, { status: 500 })
     }
 
     const setId = insertedSet.id
 
     // Removes the draft after a step before publishing failed. Its questions
     // and cases go with it, as when the set editor deletes a set.
-    const undoDraft = async (message: string, status = 500) => {
+    // `perhaps`: the step that failed was the one that publishes, and nobody answered it. If the draft cannot be taken away
+    // either, the set may be live: then nobody says that nothing was published, and the pages are read anew (PA5).
+    const undoDraft = async (message: string, status = 500, perhaps = false) => {
       const { error: undoError } = await supabase.from('question_sets').delete().eq('id', setId)
       if (undoError) console.error('questions/publish rollback delete failed', undoError.code ?? 'unknown')
-      return NextResponse.json({ error: undoError ? LEFT_DRAFT : message }, { status: undoError ? 500 : status })
+      if (perhaps) refreshQuestionCaches({ slugs: [slug], setIds: [setId], articleSlugs: [resolvedArticleSlug] })
+      return NextResponse.json({ error: undoError ? (perhaps ? WORDING.publishUnsure : LEFT_DRAFT) : message }, { status: undoError ? 500 : status })
     }
 
     // Map bundle questions to Supabase `questions` rows (options are 4 discrete columns, not an array)
@@ -307,7 +311,7 @@ export async function POST(req: NextRequest) {
     if (qError) {
       console.error('questions/publish questions insert error:', qError)
       if (violatedRule(qError) === CORRECT_INDEX_RULE) return undoDraft(fixThisQuestionMessage(['correct-answer']), 400)
-      return undoDraft(qError.message)
+      return undoDraft(QUESTIONS_SAVE_FAILED)
     }
 
     // Insert case exhibits if present (scenario question sets). A set never
@@ -341,7 +345,7 @@ export async function POST(req: NextRequest) {
       .select('id')
     if (publishError || publishedRows?.length !== 1) {
       console.error('questions/publish status update failed', publishError?.code ?? 'no_row')
-      return undoDraft(PUBLISH_FAILED)
+      return undoDraft(PUBLISH_FAILED, 500, publishError !== null && !publishError.code)
     }
 
     // Close the bidirectional link: update articles.mcq_url so the

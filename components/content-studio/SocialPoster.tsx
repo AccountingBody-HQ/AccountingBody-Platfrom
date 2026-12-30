@@ -12,7 +12,8 @@ import { AlertTriangle, Check, Copy, ExternalLink, Loader2, RefreshCw, Share2, S
 import { adminFetch } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
-import { copyText } from './view'
+import Say from './Say'
+import { copyText, jsonPost } from './view'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from './styles'
 
 const FACEBOOK_PAGE = 'https://www.facebook.com/profile.php?id=1221866157684247'
@@ -30,6 +31,8 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
   const [posted, setPosted] = useState(false)
   const [postId, setPostId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [linkedIn, setLinkedIn] = useState<'idle' | 'copied' | 'failed'>('idle')
+  useEffect(() => { setLinkedIn('idle') }, [caption])
   // P-2 (D434): Find turns an ID, an address or title words into the note or set to post about.
   const finder = useContentSearch(apiBase, 'notes-and-sets')
   const [chosen, setChosen] = useState<string | null>(null)
@@ -58,18 +61,15 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
     setContentType(null)
     setContentTitle(null)
     try {
-      const res = await adminFetch(socialUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'generate', contentId: id, includeLink }),
-      })
+      const res = await adminFetch(socialUrl, jsonPost({ action: 'generate', contentId: id, includeLink }))
+      if (res.signedOut) return
       const data = await res.json() as { caption?: string; title?: string; error?: string }
-      if (!res.ok || data.error) throw new Error(data.error)
+      if (!res.ok) { setError(res.said ? data.error ?? WORDING.aiFailed : WORDING.aiFailed); return }
       setCaption(data.caption ?? '')
       setContentType(id.startsWith('AB-ART-') ? 'article' : 'pq')
       setContentTitle(data.title ?? null)
-    } catch (err: unknown) {
-      setError(err instanceof Error && err.message ? err.message : WORDING.socialGenerateFailed)
+    } catch {
+      setError(WORDING.aiFailed)
     } finally {
       setGenerating(false)
     }
@@ -80,17 +80,15 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
     setPosting(true)
     setError(null)
     try {
-      const res = await adminFetch(socialUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'post', caption, includeLink }),
-      })
+      const res = await adminFetch(socialUrl, jsonPost({ action: 'post', caption, includeLink }))
+      if (res.signedOut) return
       const data = await res.json() as { success?: boolean; postId?: string; error?: string }
-      if (!res.ok || data.error) throw new Error(data.error)
+      // Without a sentence of the route nobody knows whether the post went out: a second press would post it twice (PA5).
+      if (!res.ok) { setError(res.said ? data.error ?? WORDING.socialPostUnsure : WORDING.socialPostUnsure); return }
       setPosted(true)
       setPostId(data.postId ?? null)
-    } catch (err: unknown) {
-      setError(err instanceof Error && err.message ? err.message : WORDING.socialPostFailed)
+    } catch {
+      setError(WORDING.socialPostUnsure)
     } finally {
       setPosting(false)
     }
@@ -127,8 +125,12 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
       <p className={`${HELP} mb-5`} style={C.muted}>{WORDING.socialHelp}</p>
 
       <div className="flex flex-col gap-2 mb-5">
+        <label htmlFor="cs-s-what" className={HEADING}>{WORDING.socialBoxLabel}</label>
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
           <input
+            id="cs-s-what"
+            aria-describedby="cs-s-what-help"
+            disabled={generating || posting}
             value={contentId}
             maxLength={300}
             onKeyDown={e => { if (e.key === 'Enter' && !finder.searching && contentId.trim() !== '') void findContent() }}
@@ -144,11 +146,10 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
               setContentTitle(null)
             }, e.currentTarget) }}
             placeholder={WORDING.socialIdPlaceholder}
-            aria-label={WORDING.socialHelp}
             className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`}
             style={C.input}
           />
-          <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={finder.searching || contentId.trim() === ''} onClick={() => void findContent()}>
+          <button type="button" className={`${BUTTON} shrink-0 whitespace-nowrap`} style={C.idle} disabled={generating || posting || finder.searching || contentId.trim() === ''} onClick={() => void findContent()}>
             {finder.searching ? WORDING.finding : WORDING.findButton}
           </button>
           {contentId.trim() !== '' && (
@@ -157,13 +158,13 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
           )}
         </div>
         {chosen && <p className="text-xs" style={C.successText}>{chosen}</p>}
-        {finder.message && <p className={NOTE} style={C.danger}>{finder.message}</p>}
+
         {finder.matches && (
-          <MatchList matches={finder.matches} more={finder.more} disabled={finder.searching}
+          <MatchList matches={finder.matches} more={finder.more} disabled={generating || posting || finder.searching}
             onPick={m => choose(m.contentId, m.title)} />
         )}
-        {idError && <p className={NOTE} style={C.danger}>{idError}</p>}
-        <p className="text-xs" style={C.muted}>{WORDING.socialIdHint}</p>
+        <Say text={finder.message ?? idError} />
+        <p id="cs-s-what-help" className="text-xs" style={C.muted}>{WORDING.socialIdHint}</p>
       </div>
 
       <div className="rounded-xl p-4 mb-4" style={C.input}>
@@ -215,6 +216,7 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
               value={caption}
               onChange={e => setCaption(e.target.value)}
               aria-label={WORDING.socialFacebookTitle}
+              disabled={posting}
               className={FIELD}
               style={{ ...C.input, height: 220, resize: 'vertical', lineHeight: 1.7 }}
             />
@@ -224,7 +226,7 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
                   ? <><Loader2 size={15} className="animate-spin" /> {WORDING.socialPosting}</>
                   : <><Share2 size={15} /> {WORDING.socialPost}</>}
               </button>
-              <button type="button" onClick={e => orAsk(() => { setCaption(''); setPosted(false); setError(null) }, e.currentTarget)} disabled={generating} className={BUTTON} style={C.idle}>
+              <button type="button" onClick={e => orAsk(() => { setCaption(''); setPosted(false); setError(null) }, e.currentTarget)} disabled={generating || posting} className={BUTTON} style={C.idle}>
                 <RefreshCw size={13} /> {WORDING.socialRegenerate}
               </button>
             </div>
@@ -233,17 +235,14 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
 
         {posted && (
           <div className="flex flex-col gap-2">
-            <div className="rounded-xl p-3 flex items-center gap-2" style={C.success}>
-              <Check size={14} />
-              <p className="text-inherit text-sm font-bold">{WORDING.socialPosted(postId)}</p>
-            </div>
+            <Say good news={postId} text={<span className="flex items-center gap-2 text-sm font-bold"><Check size={14} aria-hidden="true" />{WORDING.socialPosted(postId)}</span>} />
             {!includeLink && (
               <div className="rounded-xl p-3 flex items-center gap-2" style={C.warning}>
                 <AlertTriangle size={13} className="shrink-0" />
                 <p className="text-inherit text-xs">{WORDING.socialLinkReminder}</p>
               </div>
             )}
-            <a href={FACEBOOK_PAGE} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold flex items-center gap-1 w-fit" style={{ color: '#1877F2' }}>
+            <a href={FACEBOOK_PAGE} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold underline flex items-center gap-1 w-fit" style={C.gold}>
               {WORDING.socialViewOnFacebook} <ExternalLink size={10} />
             </a>
             <button type="button" onClick={startAgain} className={`${BUTTON} mt-2 w-fit`} style={C.idle}>
@@ -252,12 +251,7 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
           </div>
         )}
 
-        {error && (
-          <div className="rounded-xl p-3 mt-2 flex items-center gap-2" style={C.danger}>
-            <AlertTriangle size={13} className="shrink-0" />
-            <p className="text-inherit text-xs">{error}</p>
-          </div>
-        )}
+        <Say className="mt-2" news={error} text={error && <span className="flex items-center gap-2"><AlertTriangle size={13} className="shrink-0" aria-hidden="true" />{error}</span>} />
       </div>
 
       <div className="rounded-xl p-4" style={C.input}>
@@ -268,16 +262,26 @@ export default function SocialPoster({ socialUrl, apiBase, onUnsaved, onSays, as
         </div>
         <p className="text-xs mb-3" style={C.muted}>{WORDING.socialLinkedInHelp}</p>
         {caption ? (
+          <>
           <button
             type="button"
             onClick={async () => {
-              await copyText(caption)
-              window.open(LINKEDIN, '_blank', 'noopener,noreferrer')
+              const good = await copyText(caption)
+              setLinkedIn(good ? 'copied' : 'failed')
+              if (good) window.open(LINKEDIN, '_blank', 'noopener,noreferrer')
             }}
             className={BUTTON}
             style={{ background: '#0A66C2', color: '#fff', border: '1px solid #0A66C2' }}>
             <Copy size={13} /> {WORDING.socialCopyLinkedIn}
           </button>
+          <p role="status" className="text-xs mt-2" style={C.successText}>{linkedIn === 'copied' ? WORDING.socialLinkedInCopied : ''}</p>
+          {linkedIn === 'failed' && (
+            <>
+              <p id="cs-s-copy-failed" role="alert" className={`${NOTE} mt-2`} style={C.warning}>{WORDING.copyFailed}</p>
+              <textarea readOnly aria-labelledby="cs-s-copy-failed" className={`${FIELD} mt-2`} rows={6} style={C.input} value={caption} />
+            </>
+          )}
+          </>
         ) : (
           <p className="text-xs" style={C.muted}>{WORDING.socialLinkedInWait}</p>
         )}

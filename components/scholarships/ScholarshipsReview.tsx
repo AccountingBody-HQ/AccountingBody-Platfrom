@@ -221,7 +221,7 @@ export default function ScholarshipsReview({ apiUrl, list, onChanged }: Props) {
                 <div className="flex gap-2 flex-wrap mt-3 items-center">
                   {done[c.slug] ? <Outcome text={done[c.slug]} ok={W.review.done} /> : (
                     <>
-                      {approvable(c) && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => void act(c, 'approve')}>{c.verdict === 'changed' ? W.review.approve : W.review.stillCorrect}</button>}
+                      {approvable(c) && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => { if (c.verdict !== 'changed' || window.confirm(W.review.approveAsk(c.title || c.slug))) void act(c, 'approve') }}>{c.verdict === 'changed' ? W.review.approve : W.review.stillCorrect}</button>}
                       {c.verdict === 'ended' && c.refused.length === 0 && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => { if (window.confirm(W.review.archiveAsk)) void act(c, 'archive') }}>{W.review.archive}</button>}
                       <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => setDone(d => ({ ...d, [c.slug]: W.review.skip }))}>{W.review.skip}</button>
                     </>

@@ -123,6 +123,12 @@ export const OTHER_PERSON = '[another person: left out]'
     hand over the other's (UK GDPR, Article 15(4)). The customer still sees WHO received the request, because recipients are theirs to know. */
 export function exportRow(table: string, row: Row, email: string): Row {
   const out = redactRow(row)
+  if (table === 'jobs') {
+    // A listing may name two people: who posted it, and who takes the applications (PA5).
+    const poster = sameEmail(row.employer_email, email), taker = sameEmail(row.application_email, email)
+    if (poster !== taker) for (const key of poster ? ['application_email'] : ['employer_email', 'employer_name', 'employer_phone']) if (out[key] !== null && out[key] !== undefined) out[key] = OTHER_PERSON
+    return out
+  }
   if (table !== 'introductions') return out
   const customer = sameEmail(row.customer_email, email), member = sameEmail(row.member_email, email)
   const others = customer && member ? [] : member ? ['customer_name', 'customer_email', 'passed'] : ['member_email']

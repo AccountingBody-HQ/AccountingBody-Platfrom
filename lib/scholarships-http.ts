@@ -89,6 +89,8 @@ export async function handleScholarshipEdit(req: NextRequest): Promise<NextRespo
   }
   const current = scholarshipFromRow(row)
   if (!current) return refuse(W.notFound, 404)
+  // `seen`: the moment of the last change as the form was opened. Somebody else saved since then: their words are not written over (PA5).
+  if (body.seen !== undefined && body.seen !== current.updatedAt) return refuse(W.changedMeanwhile, 409)
 
   const input: ScholarshipInput = body.input === undefined ? inputFrom(current) : inputFrom(body.input)
   if (current.publishedAt && input.slug !== current.slug) return refuse(W.slugFixed, 400)
@@ -109,7 +111,10 @@ export async function handleScholarshipEdit(req: NextRequest): Promise<NextRespo
     values.last_checked_at = now
     if (current.pageFingerprint) values.page_fingerprint_reviewed = current.pageFingerprint
   }
-  const { data, error } = await db.from('scholarships').update(values).eq('id', id).select(SCHOLARSHIP_ADMIN_COLUMNS).single()
+  const write = db.from('scholarships').update(values).eq('id', id)
+  const { data, error } = await (current.updatedAt === null ? write.is('updated_at', null) : write.eq('updated_at', current.updatedAt)).select(SCHOLARSHIP_ADMIN_COLUMNS).maybeSingle()
+  // Nothing written, and nothing refused: the row was saved by somebody else between the read and the write.
+  if (!error && !data) return refuse(W.changedMeanwhile, 409)
   if (error || !data) {
     if (errorCode(error) === '23505') return refuse(W.slugTaken, 409)
     console.error('admin scholarship edit failed:', errorCode(error))

@@ -52,7 +52,7 @@ describe('the explain tab rules (E4b-2)', () => {
 
   it('reads the server answers and marks a published question', () => {
     expect(foundSetOf({ set: SET })).toEqual({ set: SET })
-    expect(foundSetOf({ matches: [{ contentId: 'AB-QZ-00001', title: 'T' }, { x: 1 }] })).toEqual({ matches: [{ contentId: 'AB-QZ-00001', title: 'T' }] })
+    expect(foundSetOf({ matches: [{ contentId: 'AB-QZ-00001', title: 'T' }, { x: 1 }] })).toEqual({ matches: [{ contentId: 'AB-QZ-00001', title: 'T' }], more: false })
     expect(foundSetOf({ matches: [] })).toBeNull()
     expect(foundSetOf({ set: { title: 'T' } })).toBeNull()
     expect(publishedExplainerOf({ slug: 's', path: '/practice-questions/t/explained/s', home: 'ethiotax.com' })).toEqual({ path: '/practice-questions/t/explained/s', home: 'ethiotax.com' })

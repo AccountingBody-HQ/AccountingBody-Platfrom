@@ -48,12 +48,12 @@ export const END_CARD = {
   chapter: 'Where to learn more',
 } as const
 
-/** Where the text comes from: the line in every description and show notes. Nothing is said of the voice (the owner, 29 December 2026: D1235), and nothing false is put in that place. */
-/** The same for a lesson of a course (YL1): a person signs each course before it is published. */
+/** Where a film of a course lesson comes from (YL1): a person signs each course before it is published. */
 export const LESSON_LINE = {
   video: 'This video is written from a lesson of a free Accounting Body course written or reviewed by a qualified accountant.',
   episode: 'This episode is written from a lesson of a free Accounting Body course written or reviewed by a qualified accountant.',
 } as const
+/** Where the text comes from: the line in every description and show notes. Nothing is said of the voice (the owner, 29 December 2026: D1235), and nothing false is put in that place. */
 export const HONEST_LINE = {
   video: 'This lesson is written from an Accounting Body study note written or reviewed by a qualified accountant.',
   short: 'This short is written from an Accounting Body study note written or reviewed by a qualified accountant.',
@@ -125,9 +125,9 @@ export function aboutMinutes(scenes: ScriptScene[]): number {
   return Math.max(0.5, Math.round(spokenSeconds(scenes) / 30) / 2)
 }
 
-/** The note's page on its home site, with a tag naming where the visit came from (D423). */
 /** The invitation beside every film and episode: the note, or the lesson with its course. */
 const readLine = (note: Source, outlet: 'youtube' | 'podcast'): string => `${note.lesson ? `Take the free course “${note.lesson.course}”` : 'Read the free study note'}: ${taggedLink(note, outlet)}`
+/** The note's page on its home site, with a tag naming where the visit came from (D423). */
 export function taggedLink(note: Pick<StudyNote, 'slug' | 'category' | 'contentId' | 'lesson'>, outlet: 'youtube' | 'podcast'): string {
   const path = note.lesson?.path ?? resolveArticlePath({ slug: note.slug, category: note.category })
   const tag = outlet === 'youtube' ? 'utm_source=youtube&utm_medium=video' : 'utm_source=podcast&utm_medium=audio'

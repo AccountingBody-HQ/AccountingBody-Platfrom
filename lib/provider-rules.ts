@@ -35,7 +35,8 @@ export function providerProblem(sent: Record<string, unknown>): string | null {
   if (has('auth_type') && !AUTH_TYPES.includes(String(sent.auth_type))) return 'This kind of key is not known.'
   if (has('pagination_style') && !PAGING.includes(String(sent.pagination_style))) return 'This way of paging is not known.'
   for (const [field, name, least, most] of NUMBERS) {
-    if (!has(field)) continue
+    // An emptied box is no number, but for the two limits, where it says that there is none (PA5).
+    if (sent[field] === undefined || (sent[field] === null && field.startsWith('rate_limit'))) continue
     const n = typeof sent[field] === 'number' || (typeof sent[field] === 'string' && String(sent[field]).trim() !== '') ? Number(sent[field]) : NaN
     if (!Number.isInteger(n) || n < least || n > most) return `${name} must be a whole number from ${least.toLocaleString('en-GB')} to ${most.toLocaleString('en-GB')}.`
   }

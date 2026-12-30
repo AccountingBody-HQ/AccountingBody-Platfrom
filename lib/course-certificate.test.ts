@@ -14,7 +14,7 @@ describe('the certificate of completion', () => {
     // A course without lessons is no completed course.
     expect(certificateState(100, [], [])).toBe('lessons')
     expect(PASS_MARK).toBe(70)
-    expect(PLANNED_WORDING.certificate).toContain(`(${PASS_MARK}% or more)`)
+    expect(PLANNED_WORDING.certificate('Final check')).toContain(`the final test, “Final check” (${PASS_MARK}% or more)`)
   })
   it('prints a name in any alphabet as one line, and none that is too short or too long', () => {
     expect([certificateName('  Alex   Example '), certificateName('አበበ በቀለ'), certificateName('Zoë\u0000\u202eO’Neill\n'), certificateName('Alex\tExample')]).toEqual(['Alex Example', 'አበበ በቀለ', 'ZoëO’Neill', 'Alex Example'])

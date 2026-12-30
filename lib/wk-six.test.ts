@@ -41,6 +41,10 @@ describe('the job an employer sends', () => {
     const r = readEmployerJob({ ...body, salary_text: 'Competitive', location_text: 'London' }, false)
     expect(r.ok && r.job).toMatchObject({ salary_min: undefined, salary_max: undefined, salary_currency: undefined, location_country: undefined })
   })
+  it('PA5: the place says which dollar is meant', () => {
+    const of = (location_text: string) => { const r = readEmployerJob({ ...body, salary_text: '$90,000 per annum', location_text }, false); return r.ok && [r.job.salary_min, r.job.salary_currency] }
+    expect(['Toronto, Canada', 'New York, United States', 'Leeds, UK', 'Somewhere'].map(of)).toEqual([[90000, 'CAD'], [90000, 'USD'], [undefined, undefined], [undefined, undefined]])
+  })
   it('the currency is written only when it is known', () => { expect(read('lib/jobs.ts')).toContain('...(data.salary_currency ? { salary_currency: data.salary_currency } : {}),') })
 })
 

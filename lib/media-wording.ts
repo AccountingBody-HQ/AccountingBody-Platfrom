@@ -35,7 +35,8 @@ export const MEDIA_WORDING = {
   badTranscript: 'Paste what the video says (20 to 200,000 characters). A video without its words is not shown. Nothing was saved.',
   notFound: 'No published note or lesson has that ID. Nothing was saved.',
   gone: 'That video is no longer the one on the site. Reload the page. Nothing was changed.',
-  notRead: 'What stands on the site could not be read just now. Find the note again.',
+  notRead: 'What stands on the site could not be read just now.',
+  unsure: 'No answer came, so it is not known whether this was done. What you typed is still here. Find the text again and see what stands on the site before you press again.',
   fromScript: 'Take the words of the script above',
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
 } as const

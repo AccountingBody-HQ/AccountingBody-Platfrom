@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
 import { fileStandsBehind, saidOf, soundOfMaker } from '@/lib/content-studio/video-line'
+import { noteById } from '@/lib/media-record'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { reportServerError } from '@/lib/report-error'
@@ -98,12 +99,15 @@ async function publish(body: Row): Promise<NextResponse> {
   const same = checkRead(await db().from('media_items').select('id').eq('kind', 'episode').eq('slug', slug).limit(1), 'podcast: same address')
   if (!same.ok) throw new Refusal(500, W.somethingWrong)
   if ((same.data ?? []).length > 0) throw new Refusal(409, W.sameTitle)
-  const from = noteSlugOf(texts.notes)
-  const note = from ? checkRead(await db().from('articles').select('id, updated_at').eq('slug', from).eq('status', 'published').limit(1).maybeSingle(), 'podcast: note') : null
-  if (note && !note.ok) throw new Refusal(500, W.somethingWrong)
   // An episode is public at once: the sound of a film that a newer one replaces, or is replacing now, never goes out (E1G).
-  const behind = await fileStandsBehind(body.file).catch(e => { if (saidOf(e) === null) throw e; throw new Refusal(502, W.makerSilent) })
+  const { behind, from } = await fileStandsBehind(body.file).catch(e => { if (saidOf(e) === null) throw e; throw new Refusal(502, W.makerSilent) })
   if (behind) throw new Refusal(409, behind === 'newer' ? W.newer : behind === 'making' ? W.making : W.noFile)
+  // What the episode is held to later: the text its film was made from (a note, or a lesson of a course), else the note its show notes link to.
+  const slug0 = noteSlugOf(texts.notes), first = from.length === 1 ? await noteById(from[0]) : null
+  if (first && !first.ok && first.status !== 404) throw new Refusal(500, W.somethingWrong)
+  const linked = !first?.ok && slug0 ? checkRead(await db().from('articles').select('id, updated_at').eq('slug', slug0).eq('status', 'published').limit(1).maybeSingle(), 'podcast: note') : null
+  if (linked && !linked.ok) throw new Refusal(500, W.somethingWrong)
+  const note = first?.ok ? first.note : linked?.data ? { id: String((linked.data as Row).id), updatedAt: String((linked.data as Row).updated_at) } : null
   const found = await soundOfMaker(body.file, SOUND_MOST_MB * 1_000_000)
   if (!found) throw new Refusal(409, W.noFile)
   const { sound, made } = found
@@ -117,7 +121,7 @@ async function publish(body: Row): Promise<NextResponse> {
   if (!(await standsPublic(file, sound.length))) { await deleteSound(file); throw new Refusal(502, W.notReached) }
   const { error } = await db().from('media_items').insert({
     kind: 'episode', state: 'published', ...texts, slug, seconds: Math.round(seconds), bytes: sound.length, file_key: file, public_address: soundAddress(file), published_at: new Date().toISOString(),
-    ...(note?.data ? { made_from: String((note.data as Row).id), made_from_stamp: stampOf(String((note.data as Row).updated_at), made) } : {}),
+    ...(note ? { made_from: note.id, made_from_stamp: stampOf(note.updatedAt, made) } : {}),
   })
   if (error) {
     // Without an answer the record may stand: what visitors and the feed see is read anew on every path (P1Z).

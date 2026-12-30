@@ -184,10 +184,10 @@ export async function standsBehind(video: MadeVideo, known?: MadeVideo[]): Promi
   const [all, runs] = await Promise.all([known ?? downTo(v => v.tag === video.tag), runsOf()])
   return newerIn(all, video) ? 'newer' : runs.some(r => r.status !== 'completed' && orderedBy(r) === video.name) ? 'making' : null
 }
-/** The same for one file of the maker, which is all that the podcast's desk names. 'gone': no finished film holds it, so nobody can say. */
-export async function fileStandsBehind(id: number): Promise<'newer' | 'making' | 'gone' | null> {
+/** The same for one file of the maker, which is all that the podcast's desk names, with the texts that its film is made from. 'gone': no finished film holds it, so nobody can say. */
+export async function fileStandsBehind(id: number): Promise<{ behind: 'newer' | 'making' | 'gone' | null; from: string[] }> {
   const holds = (v: MadeVideo) => v.good && v.files.some(f => f.id === id), all = await downTo(holds), video = all.find(holds)
-  return video ? standsBehind(video, all) : 'gone'
+  return video ? { behind: await standsBehind(video, all), from: video.from } : { behind: 'gone', from: [] }
 }
 /** A file of the maker, whole; null when it is larger than `most`, or did not come whole. */
 export async function fileOfMaker(id: number, most: number): Promise<{ bytes: Uint8Array; type: string } | null> {

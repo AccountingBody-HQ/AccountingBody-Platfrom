@@ -226,11 +226,11 @@ export interface Told { numbers: FilmNumber[]; years: ReadonlySet<number>; parts
 /** A stretch of time, and no more: "half of the year was gone". When a thing or "before" follows ("half of the 2023 profit", "half of the year
     before"), a part of a figure is told, and the words are held to the figures (E1G). */
 const MONTH = MONTHS.join('|')
-const AT_END = "(?=\\s*(?:$|[.,;:!?)\\u2013\\u2014]|(?:is|was|were|has|had|have|will|would|went|goes|go|gone|passed|passes|left|remains|remained|ended|ends|began|begins|later|already|and|or|but|so|when|while|because|with|without|to go)\\b))"
-const TIME_WORD = `(?:(?:financial|tax|accounting|fiscal|calendar|trading|school|whole|same|(?:nine|twen)teenth|twentieth|twenty-first) )?(?:year|month|week|quarter|day|decade|century|${MONTH}|(?:1[5-9]|20)[0-9]0s|(?:1[5-9]|20)[0-9]{2})`
+const AT_END = "(?=\\s*(?:$|[.,;:!?)\\u2013\\u2014]|(?:is|was|were|has|had|have|will|would|went|goes|go|gone|passed|passes|left|remains|remained|ended|ends|began|begins|later|already|and|or|but|so|when|while|because|with|without|to go|on|from|at|in|for|through)\\b))"
+const TIME_WORD = `(?:(?:financial|tax|accounting|fiscal|calendar|trading|school|whole|same|working|income tax|corporation tax|(?:nine|twen)teenth|twentieth|twenty-first) )?(?:year|month|week|quarter|day|decade|century|way|notice period|period|term|${MONTH}|(?:1[5-9]|20)[0-9]0s|(?:1[5-9]|20)[0-9]{2})`
 const TIME_ONLY = `(?:(?:the|that|this|last|next|each|every|a) )?${TIME_WORD}\\b${AT_END}`
 /** "The first half of" is a place in time or in a story, whatever follows; only where a sum is halved ("the second half of the debt") it is a share (CS9). */
-const SUM = '(?:debts?|loans?|money|cash|profits?|loss(?:es)?|sales|revenues?|turnover|income|costs?|prices?|payments?|bills?|tax|taxes|sums?|amounts?|wages|salar(?:y|ies)|shares|stake|assets|stock|budget|savings|fees?|funds?|bonus(?:es)?|dividends?)\\b(?! (?:year|month|season|period|term|week|day)s?\\b)'
+const SUM = '(?:debts?|loans?|money|cash|profits?|loss(?:es)?|sales|revenues?|turnover|income|costs?|prices?|payments?|bills?|tax|taxes|sums?|amounts?|wages|salar(?:y|ies)|shares|stake|assets|stock|budget|savings|fees?|funds?|bonus(?:es)?|dividends?|grants?|refunds?|deposits?|VAT|contributions?|fines?|penalt(?:y|ies)|balances?|invoices?|rent|interest|capital|expenses?|overdraft|pensions?|legac(?:y|ies)|estate|subsid(?:y|ies))\\b(?!(?: flow)?(?: (?:and|or) \\w+)? (?:year|month|season|period|term|week|day|return|statement|account|sheet|run|report|form|process|cycle|note|course|lesson|chapter)s?\\b)'
 const NOT_ORDER = `(?<!\\b(?:first|second|last|latter|other) (?!\\w+ of (?:(?!${TIME_WORD}\\b)[\\w’'-]+ ){0,3}?${SUM}))`
 const HALF_OF = `${NOT_ORDER}\\bhalf of (?!${TIME_ONLY})`, HALF_ITS = '(?<!\\b(?:first|second|last|latter|other) )\\bhalf (?:its|the|their)\\b'
 const QUARTER_OF = `\\b(?:a|one) quarter of (?!a century|${TIME_ONLY})`, THREE_OF = `(?<!\\bfirst )\\bthree quarters of (?!${TIME_ONLY})`

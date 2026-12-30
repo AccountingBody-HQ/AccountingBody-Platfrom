@@ -15,15 +15,16 @@ import NotePreview from './NotePreview'
 import type { NotePreviewView } from './notes-view'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
+import Say, { Heard } from './Say'
+import { NotRead, usePrompt } from './usePrompt'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP, NOTE } from './styles'
 import { bodies, cardLines, copyText, failure, publishFailure, afterFailedCheck, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
 import type { Subject } from '@/lib/subjects-rules'
-import { canPublishUpgrade, publishedUpgradeOf, upgradeBodies, upgradeChoicesOf, type UpgradeAnswer } from './upgrade-view'
+import { canPublishUpgrade, publishedUpgradeOf, upgradeBodies, upgradeChoicesOf, type UpgradeAnswer, type UpgradeChoices } from './upgrade-view'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'shortening' | 'publishing'
 interface UpgradeCheck { card: CardView; preview: NotePreviewView | null; ready: boolean; publishProblem: string | null; canShorten?: boolean }
 
-const PROMPT_WAIT_MS = 400
 
 export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSays, ask }: { apiBase: string; subjects?: readonly Subject[] | null; onUnsaved?: (held: boolean) => void; onSays?: (says: boolean) => void; ask?: Ask }) {
   const [typed, setTyped] = useState('')
@@ -34,7 +35,6 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
   const [noteError, setNoteError] = useState<string | null>(null)
   const [level, setLevel] = useState<LevelId>('acca')
   const [validAsAt, setValidAsAt] = useState(() => londonToday(new Date()))
-  const [prompt, setPrompt] = useState<{ text: string; estimate: string; shortenEstimate: string; version: string } | null>(null)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   // The AI's answer made here (and paid for), until its check is made (kept.ts).
   const paid = useKept<string>()
@@ -49,7 +49,6 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
   const [shortened, setShortened] = useState(false)
 
   const clearMade = () => {
-    setPrompt(null)
     setAnswer('')
     setResult(null)
     setChecked(null)
@@ -61,7 +60,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
   /** MH4: a change of a CHOICE keeps the text in the paste box (it is the owner's own); only what was made from the old choices goes, and one line says so. */
   const choiceChanged = () => {
     // ML1: a result the AI made here was paid for and is in no box: it STAYS on the page (see `stale`); only the prompt is made again.
-    if (madeHere(checked)) { setPrompt(null); setMessage(null); setCopyState('idle'); return }
+    if (madeHere(checked)) { setMessage(null); setCopyState('idle'); return }
     const kept = answer
     const line = droppedLine(result !== null || checked !== null, kept, dropped)
     clearMade()
@@ -71,31 +70,8 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
 
   const choices = note ? upgradeChoicesOf(note, level, validAsAt) : null
   const choiceNow = choices ? JSON.stringify(choices) : ''
-  const choiceKey = choices ? JSON.stringify(choices) : ''
 
-  useEffect(() => {
-    if (!choiceKey) return
-    let live = true
-    const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          const res = await adminFetch(`${apiBase}/prompt`, jsonPost(upgradeBodies.prompt(JSON.parse(choiceKey))))
-          if (!live) return
-          if (!res.ok) {
-            if (!res.signedOut) setMessage(await failure(res))
-            return
-          }
-          setPrompt((await res.json()) as { text: string; estimate: string; shortenEstimate: string; version: string })
-        } catch {
-          if (live) setMessage(WORDING.somethingWrong)
-        }
-      })()
-    }, PROMPT_WAIT_MS)
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [apiBase, choiceKey])
+  const { prompt, error: promptError, again } = usePrompt<{ text: string; estimate: string; shortenEstimate: string; version: string }, UpgradeChoices>(apiBase, choiceNow, upgradeBodies.prompt)
 
   const find = async (id: string) => {
     clearMade()
@@ -258,7 +234,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
   const holdsPaid = held || paid.any
   useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])
   // MH4: tell the Studio when this tool has said something (an error, a result of a finished call), so its tab can carry a mark while it is hidden.
-  const says = message !== null || noteError !== null || published !== null
+  const says = message !== null || promptError !== null || noteError !== null || published !== null
   useEffect(() => { onSays?.(says) }, [says, onSays])
   // MH4: a press that would replace work this tool holds asks first, through the Studio's ONE question.
   const orAsk = (run: () => void, from?: HTMLElement | null) => { if (held && ask) ask(run, from); else run() }
@@ -280,8 +256,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
               onClick={e => orAsk(() => { finder.clear(); setTyped(''); clearMade(); setNote(null); setNoteError(null); setPublished(null) }, e.currentTarget)}>{WORDING.planSearchClear}</button>
           )}
         </div>
-        {noteError && <p className="rounded-xl p-3 text-xs" style={C.danger}>{noteError}</p>}
-        {finder.message && <p className="rounded-xl p-3 text-xs" style={C.danger}>{finder.message}</p>}
+        <Say text={noteError ?? finder.message} />
         {finder.matches && (
           <MatchList matches={finder.matches} more={finder.more} disabled={busy !== null}
             onPick={(m, from) => orAsk(() => { finder.clear(); setTyped(m.contentId); void find(m.contentId) }, from)} />
@@ -305,9 +280,11 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
                   <input id="cs-u-date" type="date" aria-describedby="cs-u-date-help" className={FIELD} style={C.input} value={validAsAt}
                     disabled={running} onChange={e => { setValidAsAt(e.target.value); choiceChanged() }} />
                   <p id="cs-u-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.noteDateHelp}</p>
+                  {choices === null && <p className={`${NOTE} mt-1`} style={C.warning}>{WORDING.validAsAtNeeded}</p>}
                 </div>
               )}
             </div>
+            <NotRead error={promptError} again={again} className="mb-3" />
             <div className="flex items-center gap-2 flex-wrap">
               <button type="button" className={BUTTON} style={C.active} disabled={!prompt || busy !== null} onClick={() => void (async () => { if (prompt) setCopyState((await copyText(prompt.text)) ? 'copied' : 'failed') })()}>
                 <ClipboardCopy size={14} />{WORDING.copyPrompt}
@@ -337,10 +314,10 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
           <label htmlFor="cs-u-answer" className={`${HEADING} block mb-3`}>{WORDING.pasteLabel}</label>
           <textarea id="cs-u-answer" className={`${FIELD} font-mono mb-3`} rows={8} style={C.input} value={answer}
             onChange={e => setAnswer(e.target.value)} />
-          <button type="button" className={BUTTON} style={C.active} disabled={busy !== null} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
+          <button type="button" className={BUTTON} style={C.active} disabled={busy !== null || !prompt} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAskMade(() => void onCheckPasted(), e.currentTarget) }}>
             {busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}
           </button>
-          {message && <p className="rounded-xl p-3 mt-4 text-xs" style={C.danger}>{message}</p>}
+          <Say text={message} className="mt-4" />
           {droppedNow(dropped, answer) && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{droppedNow(dropped, answer) === 'kept' ? WORDING.checkDroppedKept : WORDING.checkDropped}</p>}
           {stale && <p className="rounded-xl p-3 mt-4 text-xs" style={C.warning}>{WORDING.resultStale}</p>}
         </div>
@@ -391,14 +368,13 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
         </div>
       )}
 
-      {published && (
-        <div className="rounded-xl p-4 text-xs" style={C.success}>
-          <p className="text-inherit">
-            {WORDING.upgraded(published.contentId)}{' '}
-            <a href={published.path} target="_blank" rel="noopener noreferrer" className={`underline text-inherit ${FOCUS}`}>{WORDING.openPage}</a>
-          </p>
-        </div>
-      )}
+      <Say good news={published} text={published && (
+        <p className="text-inherit">
+          {WORDING.upgraded(published.contentId)}{' '}
+          <a href={published.path} target="_blank" rel="noopener noreferrer" className={`underline text-inherit ${FOCUS}`}>{WORDING.openPage}</a>
+        </p>
+      )} />
+      <Heard text={busy === 'generating' ? WORDING.upgradeWriting : busy === 'shortening' ? WORDING.shortening : lines ? `${lines.score}. ${lines.verdict}` : ''} />
     </>
   )
 }

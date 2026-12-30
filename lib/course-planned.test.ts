@@ -161,7 +161,7 @@ describe('the pages', () => {
   })
   it('says nothing the legal rules forbid: no promise of a qualification, and that it is education and not advice', () => {
     // One sentence names the certificate of completion, and says in the same breath what it is not.
-    expect(W.certificate).toContain('not a qualification')
+    expect(W.certificate('Final check')).toContain('not a qualification')
     const all = JSON.stringify({ ...W, certificate: undefined }) + W.asAt('x') + W.source('p', 'd')
     expect(all).not.toMatch(/accredit|certif|qualif|guarantee|expert|official|endorse/i)
     expect(W.made).toContain('not professional advice'); expect(W.made).toContain('a person read the course and signed it off')

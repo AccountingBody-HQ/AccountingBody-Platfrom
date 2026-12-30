@@ -157,7 +157,13 @@ describe('finding a practice set to explain (E4b-2)', () => {
     expect(several.json).toEqual({ matches: [
       { contentId: 'AB-QZ-00183', title: SET.title },
       { contentId: 'AB-QZ-00184', title: TAX_SET.title },
-    ] })
+    ], more: false })
+    // PA5: more than ten are not all listed, and the list says that there are more.
+    const held = db.tables.question_sets
+    db.tables.question_sets = [...held, ...Array.from({ length: 10 }, (_, i) => ({ ...held.find(r => r.content_id === 'AB-QZ-00184')!, id: `more-${i}`, slug: `more-${i}`, content_id: `AB-QZ-009${10 + i}`, title: `More accruals ${i}` }))]
+    const many = await call(handlePrompt, { mode: 'find-set', set: 'accruals' })
+    expect([(many.json.matches as unknown[]).length, many.json.more]).toEqual([10, true])
+    db.tables.question_sets = held
     const one = await call(handlePrompt, { mode: 'find-set', set: 'accruals tax' })
     expect((one.json.set as Record<string, unknown>).contentId).toBe('AB-QZ-00184')
     expect((one.json.set as Record<string, unknown>).needsValidAsAt).toBe(true)

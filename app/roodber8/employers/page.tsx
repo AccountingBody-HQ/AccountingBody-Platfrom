@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getServerSupabase } from '@/lib/supabase-server'
 import { adminListNote, readAdminList } from '@/lib/admin-list'
+import { roleWords } from '@/lib/role-words'
 import ListNote from '@/components/roodber8/ListNote'
 import { csvCell } from '@/lib/csv-cell'
 import { requireAdmin } from '@/lib/admin-auth'
@@ -191,7 +192,7 @@ export default async function EmployersPage({
         </div>
 
         {briefs.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>No employer briefs yet.</div>
+          <div className="px-6 py-12 text-center text-sm" style={{ color: '#7c8aa5' }}>{list.failed ? 'The briefs could not be read.' : safeSearch || status || platform ? 'No brief fits this choice.' : 'No employer briefs yet.'}</div>
         ) : (
           <div className="divide-y" style={{ borderColor: '#1a2238' }}>
             {briefs.map((b: any) => {
@@ -240,6 +241,12 @@ export default async function EmployersPage({
                       <NotesField id={b.id} table="employer_briefs" initialNotes={b.admin_notes} />
                     </div>
                     <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
+                      {roleWords(b.role_title).length > 0 && (
+                        <a href={`/roodber8/candidates?status=active&role=${encodeURIComponent(roleWords(b.role_title).join(' '))}${b.platform === 'ab' || b.platform === 'et' ? `&platform=${b.platform}` : ''}`}
+                          className="text-xs font-semibold px-3 py-1.5 rounded-lg" style={{ background: 'rgba(96,165,250,0.12)', color: '#93c5fd', border: '1px solid rgba(96,165,250,0.4)' }}>
+                          Candidates for this role<span className="sr-only">: {b.role_title}</span>
+                        </a>
+                      )}
                       <EmployerStatusButtons id={b.id} currentStatus={b.status} />
                       <ReplyButton table="employer_briefs" id={b.id} email={b.contact_email} subject={'Re: Hiring Brief — ' + b.role_title + ' at ' + b.company_name} name={b.contact_name} />
                       <DeleteButton id={b.id} table="employer_briefs" />

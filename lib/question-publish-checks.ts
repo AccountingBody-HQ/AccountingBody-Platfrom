@@ -46,6 +46,7 @@ export const EMPTY_ADDRESS =
   'Nothing was published. The title needs at least one letter or number (A–Z or 0–9) so the set can have a web address.'
 export const LEFT_DRAFT =
   'Nothing was published. Saving stopped part-way and a hidden draft set was left behind. Delete it in Questions, then publish again.'
+export const QUESTIONS_SAVE_FAILED = 'Could not save the questions. Nothing was published.'
 export const PUBLISH_FAILED = 'Could not publish the set. Nothing was published.'
 export const SLUG_LOCKED = 'The web address of a published set cannot be changed.'
 export const UNLINK_FAILED =
@@ -84,7 +85,7 @@ export function alreadyHasSetMessage(setTitle: string): string {
 }
 
 export function slugTakenMessage(slug: string): string {
-  return `Nothing was published. Another practice set already uses the web address /practice-questions/${slug}. Change the title and try again.`
+  return `Nothing was published. Another practice set already uses the web address /practice-questions/${slug}. Look for it on the Questions page (it may be a hidden draft): change your title, or delete that draft, and try again.`
 }
 
 export function notLinkedOtherSetMessage(setTitle: string): string {

@@ -4,13 +4,15 @@
 // the source of every scene, and give it to the video maker. Nothing is saved on the site. All words come from WORDING; content is
 // plain React text. State lives in memory only.
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Check, CheckCircle2, Clapperboard, ClipboardCopy, Download, Plus, RefreshCw, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, Clapperboard, ClipboardCopy, Download, Plus, Sparkles, X } from 'lucide-react'
 import { adminFetch } from '@/lib/admin-fetch'
 import type { FilmPreview } from '@/lib/content-studio/film'
 import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
 import { filmBodies, filmChoicesOf, MOST_TEXTS, newsFor, noteOf, withText, type Chosen, type FilmKind, type FilmNews } from './film-view'
 import { useKept } from './kept'
+import Say, { Heard } from './Say'
+import { NotRead } from './usePrompt'
 import KeptLine from './KeptLine'
 import { holdsWork, isRunning, madeHere, type Ask } from './leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from './styles'
@@ -151,7 +153,8 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
     dropGiven(); setBusy('ordering')
     try {
       const res = await adminFetch(`${apiBase}/prompt`, jsonPost(filmBodies.order(choices, voice, checked)))
-      if (!res.ok) { if (!res.signedOut) setOrderError(await failure(res)); return }
+      // Without a sentence of the route nobody knows whether the order went out (PA5).
+      if (!res.ok) { if (!res.signedOut) setOrderError(res.said ? await failure(res) : WORDING.lineMaybeOrdered); return }
       setGiven('ordered')
       // GitHub lists a new run a few seconds after the order.
       window.setTimeout(() => void line.look(), 6000)
@@ -161,7 +164,7 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
   const held = running || (given === null && holdsWork({ answer, checked: checked !== null }))
   const holdsPaid = held || paid.any
   useEffect(() => { onUnsaved?.(holdsPaid) }, [holdsPaid, onUnsaved])
-  const says = message !== null || orderError !== null || given !== null
+  const says = message !== null || promptError !== null || orderError !== null || given !== null
   useEffect(() => { onSays?.(says) }, [says, onSays])
   /** A press that would throw away a script the AI made here, and that was paid for, asks first. */
   const orAsk = (run: () => void, from: HTMLElement) => { if (madeHere(checked) && held && ask) ask(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
@@ -171,7 +174,7 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
     <div>
       <label htmlFor={id} className={`${HEADING} block mb-1`}>{label}</label>
       {newsError ? (
-        <div className={NOTE} style={C.danger}><p className="mb-2 text-inherit">{newsError}</p><button type="button" className={BUTTON} style={C.idle} onClick={() => void lookNews()}><RefreshCw size={14} />{WORDING.filmTryAgain}</button></div>
+        <NotRead error={newsError} again={() => void lookNews()} className="" />
       ) : news === null ? <p className="text-xs" style={C.muted}>{WORDING.filmNewsLoading}</p> : fits.length === 0 ? <p className="text-xs" style={C.muted}>{WORDING.filmNewsNone}</p> : (
         <select id={id} className={FIELD} style={C.input} value={value} disabled={running} onChange={e => set(e.target.value)}>
           <option value="">{WORDING.filmNewsPick}</option>
@@ -222,7 +225,7 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
               </div>
               {newsList('cs-f-news-add', picked, id => { const n = fits.find(x => x.id === id); if (n) add({ id: n.id, title: n.title }) }, WORDING.filmNewsLabel)}
             </div>
-            {finder.message && <p className={NOTE} style={C.danger}>{finder.message}</p>}
+            <Say text={finder.message} />
             {finder.matches && <MatchList matches={finder.matches} more={finder.more} disabled={running} onPick={m => add(noteOf(m))} />}
             <p role="status" className="text-xs" style={C.warningText}>{addSays ?? ''}</p>
           </>
@@ -234,7 +237,7 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
             <p id="cs-f-date-help" className="text-xs mt-1" style={C.muted}>{WORDING.videoDateHelp}</p>
           </div>
         )}
-        {promptError && choices && <div className={`${NOTE} mt-4`} style={C.danger}><p className="mb-2 text-inherit">{promptError}</p><button type="button" className={BUTTON} style={C.idle} onClick={() => setAgain(n => n + 1)}><RefreshCw size={14} />{WORDING.filmTryAgain}</button></div>}
+        <NotRead error={choices ? promptError : null} again={() => setAgain(n => n + 1)} />
         {choices && !promptError && (
           <div className="mt-4">
             <div className="flex items-center gap-2 flex-wrap">
@@ -261,7 +264,7 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
           <label htmlFor="cs-f-answer" className={`${HEADING} block mb-3`}>{WORDING.pasteLabel}</label>
           <textarea id="cs-f-answer" className={`${FIELD} font-mono mb-3`} rows={8} style={C.input} value={answer} onChange={e => setAnswer(e.target.value)} />
           <button type="button" className={BUTTON} style={C.active} disabled={busy !== null || !choices} onClick={e => { if (answer.trim() === '') void onCheckPasted(); else orAsk(() => void onCheckPasted(), e.currentTarget) }}>{busy === 'checking' ? WORDING.checking : WORDING.checkAnswer}</button>
-          {message && <p role="alert" className={`${NOTE} mt-4`} style={C.danger}>{message}</p>}
+          <Say text={message} className="mt-4" />
           {stale && <p className={`${NOTE} mt-4`} style={C.warning}>{WORDING.resultStale}</p>}
         </div>
       )}
@@ -334,6 +337,7 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
         </div>
       )}
 
+      <Heard text={busy === 'generating' ? WORDING.writingScript : lines ? `${lines.score}. ${result?.ready ? WORDING.filmReady : WORDING.notReady}` : ''} />
       <VideoLine apiBase={apiBase} state={line} />
     </>
   )

@@ -1,5 +1,6 @@
 'use client'
 
+import { remotePlace } from '@/lib/employer-job-details'
 import { useId, useMemo, useRef, useState } from 'react'
 import { invalidProps, useFocusFirstInvalid, useFormIds } from '@/lib/form-a11y'
 import PrivacyNote from '@/components/PrivacyNote'
@@ -231,7 +232,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
       title: form.title.trim(),
       company_name: form.companyName.trim(),
       description: form.description.trim(),
-      location_text: form.locationRemote ? (form.locationText.trim() || 'Remote') : form.locationText.trim(),
+      location_text: form.locationRemote ? remotePlace(form.locationText) : form.locationText.trim(),
       location_remote: form.locationRemote,
       employment_type: form.employmentType || undefined,
       seniority_level: form.seniorityLevel || undefined,
@@ -293,11 +294,14 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                 </Field>
                 <Field label="Location" required htmlFor={ids.id('location')}>
                   <input id={ids.id('location')} aria-required={!form.locationRemote} {...inv('locationText')} className={inputClass} value={form.locationText} onChange={e => update('locationText', e.target.value)}
-                    placeholder="e.g. London, UK" disabled={form.locationRemote} />
+                    aria-describedby={ids.id('location-hint')} placeholder={form.locationRemote ? 'e.g. UK' : 'e.g. London, UK'} />
                   <label className="flex items-center gap-2 mt-2 text-sm text-slate-600">
                     <input type="checkbox" checked={form.locationRemote} onChange={e => update('locationRemote', e.target.checked)} className="accent-gold-500" />
                     This role is fully remote
                   </label>
+                  <p id={ids.id('location-hint')} className="text-xs mt-1 text-slate-600">
+                    {form.locationRemote ? 'If only people in one country can apply, name that country. Leave it empty for a role open worldwide.' : 'End with the country, so that people who search by country find the role.'}
+                  </p>
                 </Field>
                 <Field label="Employment type" required htmlFor={ids.id('employment')}>
                   <select id={ids.id('employment')} aria-required="true" {...inv('employmentType')} className={inputClass} value={form.employmentType} onChange={e => update('employmentType', e.target.value)}>
@@ -315,7 +319,8 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                 </Field>
                 <Field label="Salary" htmlFor={ids.id('salary')}>
                   <input id={ids.id('salary')} className={inputClass} value={form.salaryText} onChange={e => update('salaryText', e.target.value)}
-                    placeholder="e.g. £40,000 – £50,000 per annum" />
+                    aria-describedby={ids.id('salary-hint')} placeholder="e.g. £40,000 – £50,000 per annum" />
+                  <p id={ids.id('salary-hint')} className="text-xs mt-1 text-slate-600">One sum or one range, with the currency and “per annum”, is also found by the salary filter.</p>
                 </Field>
                 <Field label="Qualifications required" group="group">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -410,7 +415,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                   <dl className="space-y-1.5 text-sm">
                     <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Job title</dt><dd className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.title || '—'}</dd></div>
                     <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Company</dt><dd className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.companyName || '—'}</dd></div>
-                    <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Location</dt><dd className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.locationRemote ? 'Remote' : (form.locationText || '—')}</dd></div>
+                    <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Location</dt><dd className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.locationRemote ? remotePlace(form.locationText) : (form.locationText || '—')}</dd></div>
                     <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Employment type</dt><dd className="text-navy-950 font-semibold text-right capitalize min-w-0 break-words">{form.employmentType.replace('_', ' ') || '—'}</dd></div>
                     <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Application method</dt><dd className="text-navy-950 font-semibold text-right capitalize min-w-0 break-words">{form.applyMethod}</dd></div>
                   </dl>

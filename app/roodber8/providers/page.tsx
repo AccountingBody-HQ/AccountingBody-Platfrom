@@ -35,12 +35,8 @@ function timeUntil(date: string | null | undefined): string {
   return `in ${diffDays} day${diffDays === 1 ? '' : 's'}`
 }
 
-function formatUTCTime(date: string): string {
-  const d = new Date(date)
-  const hh = String(d.getUTCHours()).padStart(2, '0')
-  const mm = String(d.getUTCMinutes()).padStart(2, '0')
-  return `${hh}:${mm} UTC`
-}
+/** The hour in London, as everywhere in the team's area (PA5). */
+const londonHour = (date: string): string => new Date(date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })
 
 // ── Icons ───────────────────────────────────────────────────────────────────
 
@@ -336,7 +332,7 @@ export default async function ProvidersPage() {
                   <p className="font-semibold" style={{ color: ADMIN_COLORS.text, fontSize: 13 }}>{p.name}</p>
                   <p className="font-mono" style={{ color: ADMIN_COLORS.textDim, fontSize: 11 }}>{p.slug}</p>
                   <p className="font-mono mt-1" style={{ color: ADMIN_COLORS.gold, fontSize: 12 }}>
-                    {formatUTCTime(p.next_fetch_at as string)}
+                    {londonHour(p.next_fetch_at as string)}
                   </p>
                 </div>
               ))}

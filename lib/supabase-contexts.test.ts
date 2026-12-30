@@ -174,7 +174,7 @@ const otherWork: [string, () => unknown, string[]][] = [
   ['rejectJob', () => jobs.rejectJob(ID, 'r'), ['admin']],
   ['expireJob', () => jobs.expireJob(ID), ['admin']],
   ['getCourseBySlug in admin mode', () => courses.getCourseBySlug('c', true), ['admin']],
-  ['getProvider', () => providers.getProvider('p'), ['admin']],
+  ['findProvider', () => providers.findProvider('p'), ['admin']],
   ['getAllProviders', () => providers.getAllProviders(), ['admin']],
   ['getLatestRunPerProvider', () => providers.getLatestRunPerProvider(), ['admin']],
   ['getExpiringJobs', () => jobs.getExpiringJobs(3), ['cron']],

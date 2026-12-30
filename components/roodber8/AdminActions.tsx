@@ -288,14 +288,17 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved]   = useState(false)
   const [error, setError]   = useState(false)
+  const [same, setSame]     = useState(false)
   // What a colleague saved while these words were being written: shown, and replaced only by a press of Save.
   const [theirs, setTheirs] = useState<string | null>(null)
   // The words the writer had read when the first letter was typed.
   const read = useRef(initialNotes ?? '')
 
   async function handleSave(pressed = false) {
+    // A press with nothing new says so: a button that does nothing looks broken (PA5).
+    if (pressed && !saving && notes === held) { setSame(!saved); return }
     if (saving || notes === held || (theirs !== null && !pressed)) return
-    setSaving(true); setSaved(false); setError(false)
+    setSaving(true); setSaved(false); setError(false); setSame(false)
     try {
       const res = await adminFetch('/api/roodber8/actions', {
         method: 'POST',
@@ -307,7 +310,6 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
         setTheirs(refused.held)
       } else if (!res.ok) {
         setError(true)
-        setTimeout(() => setError(false), 3000)
       } else {
         setHeld(notes); setTheirs(null); read.current = notes
         setSaved(true)
@@ -315,7 +317,6 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
       }
     } catch {
       setError(true)
-      setTimeout(() => setError(false), 3000)
     } finally { setSaving(false) }
   }
 
@@ -325,15 +326,15 @@ export function NotesField({ id, table, initialNotes }: NotesFieldProps) {
         <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#8a98b3' }}>
           Internal Notes
         </span>
-        {saved && <span className="text-xs font-semibold" style={{ color: '#34d399' }}>Saved ✓</span>}
-        {error && <span className="text-xs font-semibold" style={{ color: '#f87171' }}>Failed — try again</span>}
+        <span role="status" className="text-xs font-semibold" style={{ color: saved ? '#34d399' : '#8a98b3' }}>{saved ? 'Saved ✓' : same ? 'Nothing new to save' : ''}</span>
+        {error && <span role="alert" className="text-xs font-semibold" style={{ color: '#f87171' }}>Not saved. Your words are still here: press Save again.</span>}
       </div>
       <div className="flex gap-2 items-start">
         <textarea
           aria-label="Internal notes"
           maxLength={NOTES_MAX}
           value={notes}
-          onChange={e => { if (notes === held) read.current = held; setNotes(e.target.value) }}
+          onChange={e => { if (notes === held) read.current = held; setSame(false); setNotes(e.target.value) }}
           onBlur={() => void handleSave()}
           placeholder="For the team only, saved when you leave the field. The person may ask to see it."
           rows={2}

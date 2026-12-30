@@ -151,6 +151,13 @@ describe('E1G: only the newest film gives an episode', () => {
     world.runs = [{ status: 'in_progress', display_title: 'video: prepayments', run_number: 9 }, { status: 'completed', display_title: 'video: accruals-explained', run_number: 7 }]
     expect((await publish()).status).toBe(201)
   })
+  it('is held to the lesson its film was made from, so that a changed lesson is said (PA5)', async () => {
+    const lesson = '22222222-2222-4222-8222-222222222222'; db.articles.push({ id: lesson, slug: 'x', status: 'lesson', updated_at: '2026-12-02T00:00:00Z' })
+    world.films = [{ ...film(7, '2026-12-20T10:00:00Z', FILE), body: `VIDEO: Accruals | x\nFROM: LESSON-${lesson}\nDONE` }]
+    expect((await publish()).status).toBe(201); expect(db.media_items[0]).toMatchObject({ made_from: lesson })
+    db.articles.find(a => a.id === lesson)!.updated_at = '2026-12-28T00:00:00Z'
+    expect(((await call('GET')).json.episodes as Row[])[0]).toMatchObject({ outOfDate: true })
+  })
   it('not when nobody can say: a sound of no finished film, or a maker that does not answer', async () => {
     world.films = []; expect(await publish()).toEqual({ status: 409, json: { error: W.noFile } })
     world.silent = true; expect(await publish()).toEqual({ status: 502, json: { error: W.makerSilent } }); none()
