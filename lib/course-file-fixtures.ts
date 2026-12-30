@@ -84,3 +84,20 @@ export function namedManyTimes(file: Uint8Array, name: string, times: number): U
   tail.writeUInt16LE(count + times, 8); tail.writeUInt16LE(count + times, 10); tail.writeUInt32LE(size + more.length, 12)
   return new Uint8Array(Buffer.concat([b.subarray(0, at), dir, more, tail]))
 }
+
+// cl5: a zip whose parts are given as they stand packed, so that a part can be made that costs its reading and unpacks to nothing.
+export function zipOfRaw(parts: { name: string; data: Uint8Array; way: 0 | 8; whole: number }[]): Uint8Array {
+  const files: Buffer[] = [], list: Buffer[] = []
+  let at = 0
+  for (const p of parts) {
+    const n = Buffer.from(p.name, 'utf8'), data = Buffer.from(p.data)
+    const head = Buffer.alloc(30); head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(p.way, 8); head.writeUInt32LE(data.length, 18); head.writeUInt32LE(p.whole, 22); head.writeUInt16LE(n.length, 26)
+    const entry = Buffer.alloc(46); entry.writeUInt32LE(0x02014b50, 0); entry.writeUInt16LE(20, 4); entry.writeUInt16LE(20, 6); entry.writeUInt16LE(p.way, 10); entry.writeUInt32LE(data.length, 20); entry.writeUInt32LE(p.whole, 24); entry.writeUInt16LE(n.length, 28); entry.writeUInt32LE(at, 42)
+    files.push(head, n, data); list.push(entry, n); at += 30 + n.length + data.length
+  }
+  const dir = Buffer.concat(list), end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(parts.length, 8); end.writeUInt16LE(parts.length, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16)
+  return new Uint8Array(Buffer.concat([...files, dir, end]))
+}
+/** Packed signs that unpack to nothing: empty blocks, one after the other. */
+export const emptyBlocks = (bytes: number): Uint8Array => { const b = Buffer.alloc(bytes); for (let i = 0; i + 5 <= bytes; i += 5) { b[i] = i + 10 > bytes ? 1 : 0; b[i + 3] = 0xff; b[i + 4] = 0xff } return new Uint8Array(b.subarray(0, bytes - (bytes % 5))) }

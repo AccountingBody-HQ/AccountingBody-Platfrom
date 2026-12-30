@@ -12,11 +12,18 @@ const ACTS = /\/(?:JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA)(?![A-Za-z0
 const MOST_UNPACKED = 30_000_000
 const NUL = String.fromCharCode(0), SPACE = `${NUL}\t\n\f\r `, ENDS = `${SPACE}()<>[]{}/%`
 /** Whether the head of an object stands in these signs: a number, then `obj`, parted as a PDF parts words (spaces, a zero byte, a
- *  comment). The word is found first and only the signs just before it are read, so no run of signs is read again and again (cl4). */
-const HEAD_BEFORE = new RegExp(`\\d(?:[${NUL}\\t\\n\\f\\r ]|%[^\\r\\n]{0,150}[\\r\\n])+$`)
+ *  comment of any length). ONE pass forward and no pattern: a limit on how far back to read was itself a way past it (cl5). */
 function holdsObject(text: string): boolean {
-  for (let at = text.indexOf('obj'); at >= 0; at = text.indexOf('obj', at + 1)) {
-    if (!/[A-Za-z0-9]/.test(text[at + 3] ?? '') && HEAD_BEFORE.test(text.slice(Math.max(0, at - 200), at))) return true
+  const n = text.length
+  // `number`: the last sign that was neither a space nor part of a comment was a digit; `parted`: a space or a comment came after it.
+  let number = false, parted = false
+  for (let i = 0; i < n; i++) {
+    const c = text[i]
+    if (c >= '0' && c <= '9') { number = true; parted = false; continue }
+    if (SPACE.includes(c)) { parted = number; continue }
+    if (c === '%' && number) { while (i < n && text[i] !== '\n' && text[i] !== '\r') i++; parted = true; continue }
+    if (c === 'o' && parted && text.startsWith('obj', i) && !/[A-Za-z0-9]/.test(text[i + 3] ?? '')) return true
+    number = false; parted = false
   }
   return false
 }
@@ -30,7 +37,8 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
   while (i < n) {
     const c = all[i]
     if (SPACE.includes(c)) { i++; continue }
-    if (c === '%') { while (i < n && all[i] !== '\n' && all[i] !== '\r') i++; continue }
+    // A comment and a text in angle brackets are stepped over like a text in brackets: an object's head in one of them is not (cl5).
+    if (c === '%') { const from = i; while (i < n && all[i] !== '\n' && all[i] !== '\r') i++; if (holdsObject(all.slice(from, i))) return null; continue }
     if (c === '(') {
       let open = 1
       const from = i
@@ -40,7 +48,7 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
       last = '()'; words.push(last); continue
     }
     if ((c === '<' || c === '>') && all[i + 1] === c) { depth += c === '<' ? 1 : -1; last = c + c; words.push(last); i += 2; continue }
-    if (c === '<') { const close = all.indexOf('>', i); if (close < 0) return null; i = close + 1; last = '<>'; words.push(last); continue }
+    if (c === '<') { const close = all.indexOf('>', i); if (close < 0 || holdsObject(all.slice(i, close))) return null; i = close + 1; last = '<>'; words.push(last); continue }
     if ('>[]{})'.includes(c)) { i++; last = c; words.push(c); continue }
     let stop = i + 1
     while (stop < n && !ENDS.includes(all[stop])) stop++
@@ -100,7 +108,7 @@ function partsOf(bytes: Uint8Array): Part[] | null {
 /** A part as it stands unpacked; null when it cannot be unpacked or is larger than `most`. */
 function wholeOf(bytes: Uint8Array, p: Part, most: number): Buffer | null {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (p.at + 30 > b.length || b.readUInt32LE(p.at) !== 0x04034b50 || p.whole > most) return null
+  if (p.at + 30 > b.length || b.readUInt32LE(p.at) !== 0x04034b50 || p.whole > most || p.packed > most) return null
   const from = p.at + 30 + b.readUInt16LE(p.at + 26) + b.readUInt16LE(p.at + 28), data = b.subarray(from, from + p.packed)
   if (p.way === 0) return data.length > most ? null : data
   if (p.way !== 8) return null
@@ -158,8 +166,8 @@ const strange = (text: string): boolean => text.includes('<!') || text.includes(
 const ACTING_KIND = /\/(?:oleObject|externalLink(?:Path)?|connections|vbaProject|wordVbaData|control|activeXControlBinary|aFChunk|attachedToolbars|subDocument|webextension(?:taskpanes)?)$/i
 const lastOf = (kind: string): string => kind.trim()
 /** The part a link names, from the folder of the part that holds the link. */
-function partNamed(rels: string, target: string): string {
-  const out = target.startsWith('/') ? [] : rels.replace(/(^|\/)_rels\/[^/]*$/, '$1').split('/').filter(Boolean)
+function partNamed(folder: readonly string[], target: string): string {
+  const out = target.startsWith('/') ? [] : [...folder]
   for (const step of target.split('/')) { if (step === '..') out.pop(); else if (step !== '.' && step !== '') out.push(step) }
   return out.join('/')
 }
@@ -170,9 +178,10 @@ function linksOf(text: string, rels: string, chart: (name: string) => boolean): 
   const tags = tagsOf(text, new Set(['Relationship']))
   if (tags === null) return null
   let acts = false
-  const main: string[] = []
+  // The folder of the part that holds the links: worked out once, not for every link (cl5).
+  const main: string[] = [], folder = rels.replace(/(^|\/)_rels\/[^/]*$/, '$1').split('/').filter(Boolean)
   for (const { values } of tags) {
-    const kind = lastOf(values.get('Type') ?? ''), outside = (values.get('TargetMode') ?? '').trim().toLowerCase() === 'external', named = partNamed(rels, (values.get('Target') ?? '').trim())
+    const kind = lastOf(values.get('Type') ?? ''), outside = (values.get('TargetMode') ?? '').trim().toLowerCase() === 'external', named = partNamed(folder, (values.get('Target') ?? '').trim())
     if (outside ? !/\/hyperlink$/.test(kind) : ACTING_KIND.test(kind) || (/\/package$/i.test(kind) && !chart(named))) acts = true
     if (!outside && /\/officeDocument$/.test(kind)) main.push(named)
   }
@@ -199,12 +208,13 @@ function fieldsAct(text: string): boolean | null {
   return open.some(dde) || dde(loose)
 }
 
-const LINKS_MOST = 5_000_000, CHARTS_MOST = 16
+const LINKS_MOST = 5_000_000, CHARTS_MOST = 16, NAME_MOST = 300
 /** `kind`: null when it is no such file; then true, false or null as for a PDF. */
 export function officeActs(bytes: Uint8Array, main: 'xl/workbook.xml' | 'word/document.xml', room: { left: number } = { left: MOST_UNPACKED }): { is: boolean; acts: boolean | null } {
   if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 3 || bytes[3] !== 4) return { is: false, acts: null }
   const parts = partsOf(bytes)
-  if (parts === null) return { is: true, acts: null }
+  // A name longer than any program gives a part is not read through (cl5).
+  if (parts === null || parts.some(p => p.name.length > NAME_MOST)) return { is: true, acts: null }
   // A file of Office names its main text in its first links part; without that part, or with another kind of text named there, it
   // is none. Word for the web names its text word/document2.xml: the part that is named counts, not one name alone (cl4).
   const mains = main === 'word/document.xml' ? /^word\/document\d*\.xml$/ : /^xl\/workbook\d*\.xml$/
@@ -219,7 +229,8 @@ export function officeActs(bytes: Uint8Array, main: 'xl/workbook.xml' | 'word/do
     const data = wholeOf(bytes, p, links ? Math.min(room.left, LINKS_MOST) : room.left)
     // The first part that cannot be unpacked, or does not fit the room that is left for the whole file, ends the look.
     if (data === null) return { is: true, acts: null }
-    room.left -= data.length
+    // The room is charged by what was read as well as by what came out: a part that unpacks to nothing still costs its reading (cl5).
+    room.left -= Math.max(data.length, p.packed)
     let acts: boolean | null = false
     if (chart(p.name)) { const book = officeActs(new Uint8Array(data), 'xl/workbook.xml', room); acts = book.is ? book.acts : true }
     else if (links) { const said = linksOf(data.toString('utf8'), p.name, chart); acts = said ? said.acts : null; if (said && p.name === '_rels/.rels') named = said.main }
