@@ -2,7 +2,7 @@
 // keep their order.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { officeActs, pdfActs } from './course-file-look'
-import { packedObjects, pdfOf, relsOf, wordFile, workbook, zipOf } from './course-file-fixtures'
+import { mainLink, packedObjects, pdfOf, relsOf, wordFile, workbook, zipOf } from './course-file-fixtures'
 import { filesFrom } from './course-files-rows'
 import { FILE_NAME, fileAddress } from './course-files-view'
 import { orderedAnew } from './test-order'
@@ -43,7 +43,7 @@ describe('what a workbook or a Word file holds', () => {
     expect([officeActs(workbook(), 'xl/workbook.xml'), officeActs(wordFile(), 'word/document.xml')]).toEqual([{ is: true, acts: false }, { is: true, acts: false }])
     expect(officeActs(wordFile({ 'word/_rels/document.xml.rels': ext('hyperlink') }), 'word/document.xml')).toEqual({ is: true, acts: false })
     expect(officeActs(wordFile({ 'word/_rels/settings.xml.rels': ext('attachedTemplate', '') }), 'word/document.xml').acts).toBe(false)
-    expect(officeActs(zipOf({ 'xl/workbook.xml': '<workbook/>' }, false), 'xl/workbook.xml')).toEqual({ is: true, acts: false })
+    expect(officeActs(zipOf({ '_rels/.rels': mainLink('xl/workbook.xml'), 'xl/workbook.xml': '<workbook/>' }, false), 'xl/workbook.xml')).toEqual({ is: true, acts: false })
   })
   it('the other kind, or no such file, is not it', () => {
     expect([officeActs(workbook(), 'word/document.xml').is, officeActs(new Uint8Array(Buffer.from('MZ xl/workbook.xml')), 'xl/workbook.xml').is, officeActs(new Uint8Array(2), 'xl/workbook.xml').is]).toEqual([false, false, false])
@@ -56,7 +56,7 @@ describe('what a workbook or a Word file holds', () => {
     expect(officeActs(wordFile({ 'word/_rels/settings.xml.rels': ext(type).replace(/(Type="[^"]*") (Target="[^"]*") (TargetMode="External")/, '$3 $2 $1') }), 'word/document.xml').acts).toBe(true)
   })
   it('a link between parts that is not packed is read as well, and a file that only ends like one is none', () => {
-    const open = { '[Content_Types].xml': '<Types/>', 'word/document.xml': '<w:document/>', 'word/_rels/settings.xml.rels': ext('attachedTemplate') }
+    const open = { '[Content_Types].xml': '<Types/>', '_rels/.rels': mainLink('word/document.xml'), 'word/document.xml': '<w:document/>', 'word/_rels/settings.xml.rels': ext('attachedTemplate') }
     expect(officeActs(zipOf(open, false), 'word/document.xml')).toEqual({ is: true, acts: true })
     const odd = workbook(); odd[0] = 0x58; expect(officeActs(odd, 'xl/workbook.xml')).toEqual({ is: false, acts: null })
   })

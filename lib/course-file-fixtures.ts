@@ -19,6 +19,8 @@ const RELS = (inner: string) => `<?xml version="1.0"?><Relationships xmlns="http
 export const workbook = (more: Record<string, string | Uint8Array> = {}): Uint8Array => zipOf({ '[Content_Types].xml': '<Types/>', '_rels/.rels': RELS('<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'), 'xl/workbook.xml': '<workbook/>', ...more })
 export const wordFile = (more: Record<string, string | Uint8Array> = {}): Uint8Array => zipOf({ '[Content_Types].xml': '<Types/>', '_rels/.rels': RELS('<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'), 'word/document.xml': '<w:document/>', ...more })
 export const relsOf = RELS
+/** The first links part of a file whose main text is this part. */
+export const mainLink = (main: string): string => RELS(`<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="${main}"/>`)
 
 /** A PDF of these objects: a string is an object's text; `{ dict, stream }` is one with a stream (given as it stands in the file). */
 export function pdfOf(objects: (string | { dict: string; stream: Uint8Array | string })[], trailer = '<< /Root 1 0 R >>'): Uint8Array {
@@ -62,3 +64,11 @@ export const packedTwice = (text: string): { dict: string; stream: string } => (
 export const hiddenBehindText = (hidden: string): Uint8Array => pdfOf(['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [] /Count 0 >>', `<< /Title (a >>\nstream\n) /AA ${hidden} >>`, { dict: '/Type /XObject', stream: 'picture' }])
 /** A PDF with an object written inside another object's stream, where only the file's table leads a reader to it. */
 export const hiddenInStream = (hidden: string): Uint8Array => pdfOf(['<< /Type /Catalog /Pages 2 0 R /OpenAction 7 0 R >>', '<< /Type /Pages /Kids [] /Count 0 >>', { dict: '/Type /XObject', stream: `\n7 0 obj\n${hidden}\nendobj\n` }])
+
+// cl3: a part found by the kind of its link, and a main text that is not the one its name promises.
+/** A links part with one link INSIDE the file, of this kind (its last word), to this part. */
+export const insideLink = (kind: string, target: string): string => RELS(`<Relationship Id="r7" Type="${OFFICE}/${kind}" Target="${target}"/>`)
+/** A Word file whose first links part names another part as its text; word/document.xml is only there to be looked at. */
+export const decoyWord = (real = 'word/real.bin'): Uint8Array => zipOf({ '[Content_Types].xml': '<Types/>', '_rels/.rels': mainLink(real), 'word/document.xml': '<w:document/>', [real]: wordField('DDEAUTO c:\\\\x y') })
+/** Packed objects whose dictionary is written with these signs between its words. */
+export const packedWith = (dict: string, text: string): { dict: string; stream: Uint8Array } => ({ dict, stream: new Uint8Array(deflateSync(Buffer.from(`9 0 ${text}`, 'latin1'))) })
