@@ -183,6 +183,16 @@ describe('routes that answer with a file', () => {
     expect(res).toMatchObject({ ok: false, signedOut: false, error: 'No chapters' })
   })
 
+  it('is a success with a JSON file that the route sends as an attachment (PA4: the export of a person\'s data)', async () => {
+    reply({ body: '{"person":1}', headers: { ...JSON_TYPE, 'content-disposition': 'attachment; filename="personal-data-export.json"' } })
+    const res = await adminFetch(ROUTE, undefined, asFile)
+    expect(res).toMatchObject({ ok: true, signedOut: false }); expect(await (await res.blob()).text()).toBe('{"person":1}')
+    reply({ body: '{"error":"No"}', status: 500, headers: { ...JSON_TYPE, 'content-disposition': 'attachment' } })
+    expect(await adminFetch(ROUTE, undefined, asFile)).toMatchObject({ ok: false, error: 'No' })
+    reply({ body: '{"a":1}', headers: { ...JSON_TYPE, 'content-disposition': 'inline' } })
+    expect((await adminFetch(ROUTE, undefined, asFile)).ok).toBe(false)
+  })
+
   it('reports the error a route sent', async () => {
     reply({ body: '{"error":"No chapters"}', status: 400, headers: JSON_TYPE })
     const res = await adminFetch(ROUTE, undefined, asFile)

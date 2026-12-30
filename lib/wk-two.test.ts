@@ -136,7 +136,7 @@ describe('the buttons', () => {
     expect(block(s, 'async function handleSave()', '\n  }\n')).toMatch(/setStored\(notes\)[\s\S]*else \{\n\s+setFailed\(true\)/)
     expect(block(s, 'async function handleSave()', '\n  }\n')).toContain('if (notes === stored) return')
     expect(block(s, 'async function handleDelete()', '\n  }\n')).toContain('setFailed(true)')
-    expect(s.match(/role="alert"|role=\{failed \? 'alert'/g)).toHaveLength(5)
+    expect(s.match(/role="alert"|role=\{failed \? 'alert'/g)).toHaveLength(6) /* PA4: the sixth shows a colleague's note */
   })
   it('the scholarship screens have no call that can leave their buttons switched off', () => {
     for (const f of ['ScholarshipsAdmin.tsx', 'ScholarshipsReview.tsx']) expect(readFileSync(join(root, 'components/scholarships', f), 'utf8')).not.toContain('adminFetch(')

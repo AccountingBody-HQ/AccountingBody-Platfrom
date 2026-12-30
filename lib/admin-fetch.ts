@@ -105,7 +105,9 @@ export async function adminFetch(
     return signedOut(res.status)
   }
 
-  if (expect === 'file' && res.ok && !contentType.includes('json')) {
+  // JSON in the place of a file is a failure, unless the route itself sends it as one (the export of a person's data, PA4).
+  const attached = /^attachment\b/i.test(res.headers.get('content-disposition') ?? '')
+  if (expect === 'file' && res.ok && (attached || !contentType.includes('json'))) {
     return succeeded(res.status, undefined, await res.blob())
   }
 

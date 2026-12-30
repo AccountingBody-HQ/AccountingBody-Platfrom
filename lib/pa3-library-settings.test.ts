@@ -9,7 +9,7 @@ const page = (end: string) => readFileSync(files(`:(glob)app/*/${end}`).find(f =
 
 describe('PA3: finding a note or a set', () => {
   it('cleans what stands in the address and keeps only known choices', () => {
-    expect(libraryChoices({ search: ' a,b(c)%  "d" ', letter: 'qq', status: 'gone', site: 'xx', body: 'ACCA' })).toEqual({ search: 'a b c d', letter: 'Q', status: '', site: '', body: 'acca' })
+    expect(libraryChoices({ search: ' a,b(c)%  "d" ', letter: 'qq', status: 'gone', site: 'xx', body: 'ACCA' })).toEqual({ search: 'a,b(c)% "d"', letter: 'Q', status: '', site: '', body: 'acca' })
     expect(libraryChoices({ status: ['draft', 'published'], site: 'et', body: 'a b', letter: '1' })).toEqual({ search: '', letter: '', status: 'draft', site: 'et', body: '' })
     expect(isChosen(libraryChoices({}))).toBe(false)
     expect(isChosen(libraryChoices({ site: 'ab' }))).toBe(true)
@@ -29,8 +29,10 @@ describe('PA3: finding a note or a set', () => {
       ['eq', 'status', 'draft'], ['contains', 'show_on_sites', ['et']], ['contains', 'exam_body', ['acca']],
     ])
     asked.length = 0
-    chosenIn(q, libraryChoices({}))
+    chosenIn(q, libraryChoices({})); chosenIn(q, libraryChoices({ search: ' (,) ' }))
     expect(asked).toEqual([])
+    // PA4: a title pasted whole is found; a sign of the filter's own language stands for any one sign.
+    chosenIn(q, libraryChoices({ search: 'IFRS 16 (Leases), 100%: "a*"' })); expect(asked[0][1]).toContain('title.ilike.%IFRS 16 _Leases__ 100__ _a__%')
   })
   it('both lists stand in one firm order and open only what is published', () => {
     for (const end of ['articles/page.tsx', 'questions/page.tsx']) {
@@ -60,7 +62,7 @@ describe('PA3: the settings', () => {
   })
   it('warns a month before a key ends, and after', () => {
     const at = (d: string) => Date.parse(`${d}T09:00:00Z`)
-    expect(daysLeft('2027-03-29', at('2027-03-28'))).toBe(0)
+    expect([daysLeft('2027-03-29', at('2027-03-28')), daysLeft('2027-03-29', at('2027-03-29'))]).toEqual([1, 0]) // the last day is a day
     expect(daysLeft('2027-03-29', at('2027-03-30'))).toBeLessThan(0)
     expect(keysEnding(at('2026-12-30'))).toBe(0)
     expect(keysEnding(at('2027-03-01'))).toBe(KEY_ENDS.length)
@@ -98,6 +100,8 @@ describe('PA3: is everything connected?', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => { if (url.includes('resend')) return new Response('{"name":"validation_error"}', { status: 401 }); throw new Error('the-key') }))
     const s = await ask()
     expect(Object.values(s).map(x => x.state)).toEqual(['silent', 'silent', 'silent', 'off', 'off'])
+    expect(s['E-mail'].words).toBe('It refused our key (401). No e-mail goes out.')
+    for (const status of [429, 500, 529]) { vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status }))); const r = await ask(); expect([r['E-mail'].words, r['Paid AI way'].words]).toEqual(Array(2).fill(`It has trouble of its own just now (${status}). Our key is not the reason. Ask again later.`)) }
     expect(JSON.stringify(s)).not.toContain('the-key')
     expect(maker.handleVideoList).not.toHaveBeenCalled()
     vi.stubEnv('AB_VIDEO_KEY', 'k'); vi.stubEnv('ANTHROPIC_API_KEY', ''); maker.handleVideoList.mockResolvedValue({ ok: false }); kept.storeOn.mockReturnValue(true); kept.filesKept.mockResolvedValue(null)

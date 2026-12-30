@@ -262,9 +262,9 @@ export default function PersonalDataPage() {
                       const k = keyFields(row)
                       return (
                         <tr key={text(row.id) || i} className="text-white" style={{ borderTop: `1px solid ${ADMIN_COLORS.border}` }}>
-                          <td className="py-1 pr-4 whitespace-nowrap">{k.date}</td>
-                          <td className="py-1 pr-4 break-words">{k.name}</td>
-                          <td className="py-1">{k.status}</td>
+                          <td className="py-1 pr-4 whitespace-nowrap text-white">{k.date}</td>
+                          <td className="py-1 pr-4 break-words text-white">{k.name}</td>
+                          <td className="py-1 text-white">{k.status}</td>
                         </tr>
                       )
                     })}

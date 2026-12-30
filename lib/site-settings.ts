@@ -41,5 +41,5 @@ export const NOT_SHOWN: readonly string[] = ['NEXT_RUNTIME', 'CI', 'VERCEL_ENV',
 /** Keys of the site that end on a day. After a key was made new, its day is changed here. */
 export const KEY_ENDS: readonly { name: string; what: string; ends: string }[] = [{ name: 'AB_VIDEO_KEY', what: 'the key to the video maker', ends: '2027-03-29' }]
 export const WARN_DAYS = 30
-export const daysLeft = (ends: string, now = Date.now()): number => Math.floor((Date.parse(`${ends}T00:00:00Z`) - now) / 86_400_000)
+export const daysLeft = (ends: string, now = Date.now()): number => Math.floor((Date.parse(`${ends}T23:59:59Z`) - now) / 86_400_000)
 export const keysEnding = (now = Date.now()): number => KEY_ENDS.filter(k => daysLeft(k.ends, now) <= WARN_DAYS).length

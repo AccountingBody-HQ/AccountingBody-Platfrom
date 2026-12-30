@@ -5,11 +5,11 @@ export interface LibraryChoices { search: string; letter: string; status: string
 type Raw = Partial<Record<'search' | 'letter' | 'status' | 'site' | 'body', string | string[] | undefined>>
 const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? v[0] ?? '' : v ?? '')
 
-/** What stands in the address, cleaned: signs that mean something in a filter of the data service are left out. */
+/** What stands in the address; only known choices are kept. */
 export function libraryChoices(raw: Raw): LibraryChoices {
   const status = one(raw.status), site = one(raw.site), body = one(raw.body).toLowerCase()
   return {
-    search: one(raw.search).replace(/[,()%"\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120),
+    search: one(raw.search).replace(/\s+/g, ' ').trim().slice(0, 120),
     letter: /^[a-z]/i.test(one(raw.letter)) ? one(raw.letter).slice(0, 1).toUpperCase() : '',
     status: status === 'published' || status === 'draft' ? status : '', site: site === 'ab' || site === 'et' ? site : '', body: /^[a-z0-9-]{1,40}$/.test(body) ? body : '',
   }
@@ -22,10 +22,13 @@ export function libraryHref(base: string, c: LibraryChoices, change: Record<stri
 }
 
 interface Query { or(f: string): Query; ilike(c: string, p: string): Query; eq(c: string, v: string): Query; contains(c: string, v: string[]): Query }
+/** Signs that mean something in a filter of the data service stand for "any one sign", so that a title pasted whole is found: "IFRS 16 (Leases)" (PA4). */
+export const searchPattern = (typed: string): string => typed.replace(/[,()%"\\*:]/g, '_')
 /** The choices as filters of a query on `articles` or `question_sets`. */
 export function chosenIn<Q>(query: Q, c: LibraryChoices): Q {
   let q = query as unknown as Query // the client's own type is too deep to be followed here
-  if (c.search) q = q.or(`title.ilike.%${c.search}%,content_id.ilike.%${c.search}%,slug.ilike.%${c.search}%`)
+  const p = searchPattern(c.search)
+  if (p.replace(/_/g, '').trim()) q = q.or(`title.ilike.%${p}%,content_id.ilike.%${p}%,slug.ilike.%${p}%`)
   if (c.letter) q = q.ilike('title', `${c.letter}%`)
   if (c.status) q = q.eq('status', c.status)
   if (c.site) q = q.contains('show_on_sites', [c.site])
