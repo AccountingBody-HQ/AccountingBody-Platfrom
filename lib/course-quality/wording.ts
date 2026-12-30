@@ -38,6 +38,14 @@ export const QUALITY_WORDING = {
   withdrawRefused: 'That sign-off is no longer in force. Nothing was changed. Reload the page.',
   publishRefused: 'The course was not published: it is not signed off as it stands now, it changed after this page was loaded, or it is published already. Reload the page. If it shows a sign-off in force, take that back, sign again and publish.',
   unpublishRefused: 'This course is not published, so there was nothing to take back. Reload the page.',
+  partRefused: 'What goes out next was not changed: visitors read these chapters already, or the course changed after this page was loaded. Reload the page.',
+  partTitle: 'What goes out next', partLabel: 'Sign and publish', partChoose: 'Choose what goes out next', reviewPart: (words: string) => `The review of ${words.toLowerCase()}`,
+  partHelp: 'A long course can be published chapter by chapter: choose how many chapters, have them checked and reviewed, sign them and publish them. Visitors then read these chapters and see that more follow, while you write the next ones. The certificate waits for the whole course.',
+  partWhole: (n: number) => `The whole course (all ${n} chapters)`,
+  partSet: 'Changed. The checks below now speak of what you chose; the review reads it anew.',
+  partLive: (words: string, n: number) => `${words} of ${n} ${words.startsWith('Chapters') ? 'are published: visitors read them, and they stand' : 'is published: visitors read it, and it stands'} still. Choose above what goes out next.`,
+  partAsk: (words: string) => `Publish ${words} now? Every visitor can read them within a minute, and sees that the later chapters follow. You can take the course back at any time.`,
+  partFirst: 'The published chapters stand still. Choose first, under “What goes out next”, which chapters are checked, signed and published now. Nothing was started, saved or spent.',
   liveStands: 'This course is published, and a published course cannot be changed. Nothing was started, saved or spent. Take the course back first (stage 7).',
 
   // ── The screen ─────────────────────────────────────────────────────────────

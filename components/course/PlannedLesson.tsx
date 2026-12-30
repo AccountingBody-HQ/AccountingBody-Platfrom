@@ -3,8 +3,9 @@
 // course's. No state and no script: everything here is made on the server.
 import Link from 'next/link'
 import HtmlRenderer from '@/components/HtmlRenderer'
-import type { PlannedItem, PlannedLessonFacts } from '@/lib/course-planned'
+import type { PlannedFile, PlannedItem, PlannedLessonFacts } from '@/lib/course-planned'
 import { plannedDay, plannedLessonHtml, sourceNumber } from '@/lib/course-planned-html'
+import { FILES_PUBLIC } from '@/lib/course-files-wording'
 import { PLANNED_WORDING as W } from '@/lib/course-planned-wording'
 
 const MARK = "[&>h2:first-child]:mt-0 [&_.lesson-mark]:ml-0.5 [&_.lesson-mark]:text-[0.7em] [&_.lesson-mark]:leading-none [&_.lesson-mark+.lesson-mark]:before:content-[',_'] [&_details]:my-4 [&_details]:rounded-xl [&_details]:border [&_details]:border-slate-200 [&_details]:p-4 [&_summary]:cursor-pointer [&_summary]:font-semibold"
@@ -41,6 +42,25 @@ export function PlannedLessonBody({ content, facts }: { content: string; facts: 
         </section>
       )}
     </div>
+  )
+}
+
+/** What a course gives its learners to work with (PG2). `lessons`: the course's page names the lesson each file is used in. */
+export function PlannedFiles({ files, title, lessons }: { files: readonly PlannedFile[]; title: string; lessons?: string }) {
+  if (files.length === 0) return null
+  return (
+    <section aria-label={title} className="mb-10 rounded-2xl p-5 sm:p-6 bg-white border border-slate-200">
+      <h2 className="font-display text-navy-950 text-lg leading-tight mb-3">{title}</h2>
+      <ul className="space-y-3">
+        {files.map(f => (
+          <li key={f.address} className="text-sm text-slate-700 break-words">
+            <a href={f.address} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy-950 underline underline-offset-2 hover:no-underline">{f.title}<span className="sr-only"> (opens in a new tab)</span></a> <span className="text-slate-600">({f.facts})</span>
+            <span className="block mt-0.5">{f.about}</span>
+            {lessons !== undefined && f.lesson && <Link href={`${lessons}/${f.lesson.slug}`} className="inline-block mt-0.5 text-slate-600 underline underline-offset-2">{FILES_PUBLIC.used(f.lesson.title)}</Link>}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

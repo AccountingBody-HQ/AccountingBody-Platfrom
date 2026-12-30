@@ -33,6 +33,14 @@ export const durationOf = (seconds: number): string => `PT${Math.floor(seconds /
 /** A transcript as paragraphs: blank lines part them; nothing of it is ever read as HTML. */
 export const paragraphsOf = (transcript: string): string[] => transcript.split(/\n\s*\n/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean)
 
+/** The words of the captions, without their numbers and times, as paragraphs of about five sentences. A stop inside a figure ("4.2") ends no sentence. */
+export function wordsOf(srt: string): string {
+  const all = srt.replace(/\r/g, '').split(/\n\s*\n/).map(b => { const l = b.trim().split('\n'), at = l.findIndex(x => x.includes('-->')); return l.slice(at + 1).join(' ') }).join(' ').replace(/\s+/g, ' ').trim()
+  const sentences = all.match(/.+?[.!?]+["\u201d\u2019)]*(?=\s|$)\s*|.+$/g) ?? [], out: string[] = []
+  for (let i = 0; i < sentences.length; i += 5) out.push(sentences.slice(i, i + 5).join('').trim())
+  return out.join('\n\n')
+}
+
 // ── YL1: what stands beside a finished video ──
 /** The study note a finished lesson belongs to: the ONE it is made from; a short, an episode and a film belong to none. */
 export const noteOfMade = (v: { name: string; from: readonly string[] }): string | null => (v.from.length === 1 && !/-(?:short|episode|documentary|news)$/.test(v.name) ? v.from[0] : null)

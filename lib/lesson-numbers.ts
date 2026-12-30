@@ -2,3 +2,6 @@
 // count through as well. They began again at 1 in every chapter.
 export const lessonsBefore = (chapters: readonly { lessons?: readonly unknown[] | null }[], chapter: number): number =>
   chapters.slice(0, chapter).reduce((n, c) => n + (c.lessons?.length ?? 0), 0)
+
+/** "Chapter 1", "Chapters 1 to 3" */
+export const chaptersWords = (n: number): string => (n === 1 ? 'Chapter 1' : `Chapters 1 to ${n}`)

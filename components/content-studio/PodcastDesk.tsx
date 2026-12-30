@@ -8,7 +8,8 @@ import { AlertTriangle, CheckCircle2, ClipboardCopy, Podcast, RefreshCw } from '
 import { adminFetch } from '@/lib/admin-fetch'
 import type { MadeVideo } from '@/lib/content-studio/video-line'
 import type { DeskEpisode } from '@/lib/podcast/admin'
-import { FEED_URL, NOTES_AT_MOST, TITLE_MOST, TRANSCRIPT_MOST, episodePath, packOf } from '@/lib/podcast/episode'
+import { wordsOf } from '@/lib/media-video'
+import { FEED_URL, NOTES_AT_MOST, SEASON_MOST, TITLE_MOST, TRANSCRIPT_MOST, episodePath, packOf } from '@/lib/podcast/episode'
 import { DESK_WORDING as W } from '@/lib/podcast/wording'
 import { fileAddress } from './VideoLine'
 import { changed, episodeFiles, factsOf, lacking, type Desk, type Texts } from './podcast-view'
@@ -63,9 +64,9 @@ function Boxes({ id, texts, off, onChange }: { id: string; texts: Texts; off: bo
         : <textarea id={`${id}-${key}`} aria-describedby={`${id}-${key}-help`} rows={rows} maxLength={most} className={FIELD} style={C.input} value={texts[key]} disabled={off} onChange={e => onChange({ ...texts, [key]: e.target.value })} />}
     </div>
   )
-  return <div className="flex flex-col gap-4 my-3">{box('title', W.titleLabel, W.titleHelp, 1, TITLE_MOST)}{box('notes', W.notesLabel, W.notesHelp, 10, NOTES_AT_MOST)}{box('transcript', W.transcriptLabel, W.transcriptHelp, 10, TRANSCRIPT_MOST)}</div>
+  return <div className="flex flex-col gap-4 my-3">{box('title', W.titleLabel, W.titleHelp, 1, TITLE_MOST)}{box('season', W.seasonLabel, W.seasonHelp, 1, SEASON_MOST)}{box('notes', W.notesLabel, W.notesHelp, 10, NOTES_AT_MOST)}{box('transcript', W.transcriptLabel, W.transcriptHelp, 10, TRANSCRIPT_MOST)}</div>
 }
-const WRONG: Readonly<Record<keyof Texts, string>> = { title: W.badTitle, notes: W.badNotes, transcript: W.badTranscript }
+const WRONG: Readonly<Record<keyof Texts, string>> = { title: W.badTitle, notes: W.badNotes, transcript: W.badTranscript, season: W.badSeason }
 
 /** Who holds words that are not saved, by name: true while anybody does. */
 export function useHolding(onHeld?: (held: boolean) => void): (id: string, held: boolean) => void {
@@ -95,8 +96,11 @@ export function PublishEpisode({ apiBase, video, on, askAct, onHeld, onDone }: {
   const onOpen = async () => {
     setBusy('reading'); setSaid(null)
     try {
-      const [pack, transcript] = await Promise.all([textOf(files.pack), textOf(files.transcript)]), parts = pack === null ? null : packOf(pack)
-      if (parts && transcript !== null) { const t = { ...parts, transcript: transcript.trim() }; setRead(t); setTexts(t) } else setSaid({ good: false, text: W.noFile })
+      const [pack, spoken, place] = await Promise.all([textOf(files.pack), textOf(files.transcript), adminFetch(`${apiBase}/podcast?film=${encodeURIComponent(video.tag)}`)])
+      const parts = pack === null ? null : packOf(pack), transcript = spoken !== null && files.captions ? wordsOf(spoken) : spoken
+      if (place.signedOut) return
+      if (!place.ok) { const told = await place.json().catch(() => null) as { error?: unknown } | null; setSaid({ good: false, text: typeof told?.error === 'string' ? told.error : W.noFile }); return }
+      if (parts && transcript !== null) { const t = { ...parts, transcript: transcript.trim(), season: String(((await place.json()) as { season?: unknown }).season ?? '') }; setRead(t); setTexts(t) } else setSaid({ good: false, text: W.noFile })
     } catch {
       setSaid({ good: false, text: W.noFile })
     } finally {
@@ -130,7 +134,7 @@ export function PublishEpisode({ apiBase, video, on, askAct, onHeld, onDone }: {
 }
 
 function One({ apiBase, episode, askAct, onHeld, onDone, onGone }: { /** Its row leaves the list, so what was done is said above the list. */ onGone: (text: string) => void; apiBase: string; episode: DeskEpisode; askAct: AskAct; onHeld: (id: string, held: boolean) => void; onDone: () => Promise<void> }) {
-  const saved: Texts = { title: episode.title, notes: episode.notes, transcript: episode.transcript }
+  const saved: Texts = { title: episode.title, notes: episode.notes, transcript: episode.transcript, season: episode.season?.name ?? '' }
   const [texts, setTexts] = useState<Texts | null>(null)
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<Said>(null)

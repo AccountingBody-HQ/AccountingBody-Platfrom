@@ -29,14 +29,17 @@ export interface FilmSpec {
   descriptionWords: { min: number; max: number }
   /** Words the published texts must hold together, so that nothing has to be spun out. */
   materialWords: number
+  /** Published texts, at the least (one when it is not said) and at the most. */
+  fewest?: number
   materials: number
 }
 export const FILMS: Readonly<Record<FilmFormat, FilmSpec>> = {
   documentary: { words: { min: 1600, max: 2900 }, scenes: { min: 20, max: 38 }, minutes: { min: 12, max: 25 }, acts: { min: 3, max: 6 }, evidence: 6, descriptionWords: { min: 120, max: 320 }, materialWords: 1300, materials: 8 },
   'news-analysis': { words: { min: 780, max: 1450 }, scenes: { min: 10, max: 18 }, minutes: { min: 6, max: 12 }, acts: { min: 0, max: 0 }, evidence: 3, descriptionWords: { min: 90, max: 260 }, materialWords: 450, materials: 1 },
   'news-brief': { words: { min: 270, max: 520 }, scenes: { min: 5, max: 9 }, minutes: { min: 2, max: 4 }, acts: { min: 0, max: 0 }, evidence: 1, descriptionWords: { min: 60, max: 200 }, materialWords: 130, materials: 1 },
+  'news-round-up': { words: { min: 620, max: 1700 }, scenes: { min: 8, max: 22 }, minutes: { min: 5, max: 13 }, acts: { min: 0, max: 0 }, evidence: 3, descriptionWords: { min: 80, max: 300 }, materialWords: 300, fewest: 2, materials: 8 },
 }
-export const FILM_FORMATS = ['documentary', 'news-brief', 'news-analysis'] as const
+export const FILM_FORMATS = ['documentary', 'news-brief', 'news-analysis', 'news-round-up'] as const
 
 export const FILM_LIMITS = {
   titleChars: 70, thumbnailWords: 4, questionWords: 18, kickerWords: 4, headingWords: 9, subheadingWords: 16, elementTitleWords: 6, elementTextWords: 14,
@@ -104,6 +107,15 @@ export const FILM_RULES: Readonly<Record<FilmFormat, readonly string[]>> = {
     'Then the facts with their evidence, then why it matters: one scene of our reading, marked as such.',
     'The last scene (layout "checklist") leaves two or three things to check or to watch. No farewell: the site adds the sources, the line that this is education and not advice, and an end card.',
   ],
+  // D2, section 8 of the blueprint: several news items in one film, which is the podcast's round-up too.
+  'news-round-up': [
+    'EVERY item of MATERIAL is told, each once and each in its own scenes, the weightiest for an accountant first. None is left out, and two items are never mixed in one scene of evidence.',
+    '"question" is the one question these items raise together for somebody who keeps or checks accounts; the film answers it. Where they have nothing in common, it asks what the listener has to do about them; never make up a common cause.',
+    'Scene 1 is the title card: its first lines name the two or three weightiest items with one fact each; its last line asks the question, which the site shows at that moment, so its subheading stays empty. No welcome, and no word such as "this week" or "today": the film is found for years, so each item is told with its own date.',
+    'Each item has two to four scenes: what happened (who, what, when, how much) with its evidence, then what it means for the listener\'s work, in plain words. The first line of each item turns to it in one short sentence, so that a listener hears that a new item begins.',
+    'At least one scene is our reading, marked as such: what these items say when they are laid side by side, or why the weightiest matters, with the strongest point against it.',
+    'The last scene (layout "checklist") leaves one thing to check or to watch for each item, up to six. No farewell: the site adds the sources, the line that this is education and not advice, and an end card.',
+  ],
 }
 export const filmRules = (format: FilmFormat): readonly string[] => [...FILM_RULES[format], ...EVIDENCE_RULES, ...CRAFT_RULES,
   `The title is the video's title: up to ${FILM_LIMITS.titleChars} characters, plain and exact, a promise the film keeps; never a riddle and never in capitals. thumbnailText is 1 to ${FILM_LIMITS.thumbnailWords} words. The description is ${FILMS[format].descriptionWords.min} to ${FILMS[format].descriptionWords.max} words of plain sentences: what the film tells, and for whom, with no links and no list of sources (the site adds both). tags are ${FILM_LIMITS.tags.min} to ${FILM_LIMITS.tags.max} search phrases, each up to ${FILM_LIMITS.tagChars} characters.`]
@@ -112,6 +124,7 @@ export const FILM_PURPOSE: Readonly<Record<FilmFormat, string>> = {
   documentary: 'A factual film of twelve to twenty-five minutes that follows one question through acts, told only from texts this site has published, with its evidence and its sources on the screen.',
   'news-analysis': 'A film of six to twelve minutes on one published news analysis: what happened, what stands behind it, the technical point most reports leave out, our reading said to be ours, and what to watch.',
   'news-brief': 'A film of two to four minutes on one published news item: what happened, with its sources, and why it matters.',
+  'news-round-up': 'A film of five to thirteen minutes on several published news items, one after the other: what happened, with its sources, what each means for the listener\'s work, and what they say together. Its sound is the round-up of the podcast.',
 }
 export const DOCUMENTARY: Blueprint = { id: 'documentary-script', version: '1.0.0', contentTypes: ['documentary-script'], purpose: FILM_PURPOSE.documentary, output: 'film', sections: [], totalWords: FILMS.documentary.words, rules: [...filmRules('documentary')] }
 export const NEWS_FILM: Blueprint = { id: 'news-film-script', version: '1.0.0', contentTypes: ['news-film-script'], purpose: FILM_PURPOSE['news-analysis'], output: 'film', sections: [], totalWords: FILMS['news-analysis'].words, rules: [...filmRules('news-analysis')] }
@@ -120,7 +133,7 @@ export function filmQualityCheck(format: FilmFormat): string {
   const documentary = format === 'documentary'
   return `QUALITY SELF-CHECK — RUN BEFORE FINALISING OUTPUT:
 1. Take each scene in turn: does every fact, figure, date and name stand in the material of a source the scene names, and is nothing added?
-2. ${documentary ? 'Does the first half minute make a stranger want the answer, and does the last scene give it?' : 'Could somebody who hears only the first scene say correctly what happened, to whom, when and how much?'}
+2. ${documentary ? 'Does the first half minute make a stranger want the answer, and does the last scene give it?' : format === 'news-round-up' ? 'Is every item of MATERIAL told, each in its own scenes, and does a listener hear where the next one begins?' : 'Could somebody who hears only the first scene say correctly what happened, to whom, when and how much?'}
 3. ${documentary ? 'Could two acts change places without harm? Then it is a list and not a story: rebuild it.' : 'Does the film say something an accountant did not know from the announcement alone, and is it said to be our reading?'}
 4. Read every line aloud in your head: is it speech, one thought at a time, with a short line now and then?
 5. Would somebody who only listens follow every figure and every step?
@@ -137,7 +150,7 @@ export function filmSelfCheck(format: FilmFormat): string {
 - The number of scenes and the words of narration are inside the ranges in STRUCTURE; scene ids run 1, 2, 3 … in order.
 - Scene 1 is the only title_card; the last scene is a checklist${format === 'documentary' ? `; there are ${S.acts.min} to ${S.acts.max} act cards, the first of them scene 2 or 3, each followed by at least two scenes of its act` : '; there is no act_card; at least one scene has "reading": true'}.
 - At least ${S.evidence} ${S.evidence === 1 ? 'scene is' : 'scenes are'} evidence (${EVIDENCE.join(', ')}); no layout stands three times in a row; each layout holds its number of elements.
-- Every scene has exactly its fields; "sources" lists only ids that MATERIAL gives; every scene of evidence names at least one.
+${format === 'news-round-up' ? '- Every item of MATERIAL is named by a scene: at least one of its sources stands in a "sources" list.\n' : ''}- Every scene has exactly its fields; "sources" lists only ids that MATERIAL gives; every scene of evidence names at least one.
 - Every figure and date on the screen stands in the material of a source that its scene names, counts the same thing there (pounds, per cent, days) and is written in digits. The title, the question, the thumbnail text, the description, the tags and the summary are held to the material too. The figures of a chart are of one unit and not below zero.
 - A figure in words is held to the material like one in digits; so are "up" and "down", days and weeks, and a comparison in words.
 - A quotation stands in the material inside quotation marks, word for word, with no "not", "unless" or "but" of its sentence left out; at most ${L.quotesFromOne} scenes quote one source, and the narrator reads out no longer passage.

@@ -45,7 +45,7 @@ describe('nothing says that it was produced with AI', () => {
     const route = readFileSync(execSync('git ls-files "app/api/*/studio/post-social/route.ts"', { encoding: 'utf8' }).trim(), 'utf8')
     expect(route.split('— ${NEVER_SAY_HOW_MADE}').length - 1).toBe(2)
     // An edited or pasted post is read again before it goes out.
-    expect(route.indexOf('if (saysMadeWithAi(body.caption)) return')).toBeGreaterThan(0); expect(route.indexOf('if (saysMadeWithAi(body.caption)) return')).toBeLessThan(route.indexOf('await postToFacebook(body.caption)'))
+    expect(route.indexOf('if (saysMadeWithAi(body.caption)) return')).toBeGreaterThan(0); expect(route.indexOf('if (saysMadeWithAi(body.caption)) return')).toBeLessThan(route.indexOf('await postOnce(body.caption'))
   })
   it('an answer that says it all the same loses that sentence and nothing else', () => {
     expect(withoutMadeWithAi('Stock counts matter. This post was written with AI. Test yourself.\n\n#Audit')).toBe('Stock counts matter. Test yourself.\n\n#Audit')

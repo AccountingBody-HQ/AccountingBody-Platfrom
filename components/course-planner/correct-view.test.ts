@@ -55,9 +55,9 @@ describe('in the two stages', () => {
     expect(W.correctUnsure).toContain('it is not known whether this correction was saved')
   })
   it('a published course offers no correction, and a lesson or a check in hand comes first', () => {
-    expect(four).toContain('{!live && <button type="button" className={BUTTON} style={C.idle} aria-pressed={correcting} disabled={off || making !== null}')
-    expect(four).toContain('{!live && making && <p className="text-xs mb-2" style={C.muted}>{W.correctWaits}</p>}')
-    expect(six).toContain("if (live || reading?.check !== 'claims') return null")
+    expect(four).toContain('{!shut && <button type="button" className={BUTTON} style={C.idle} aria-pressed={correcting} disabled={off || making !== null}')
+    expect(four).toContain('{!shut && making && <p className="text-xs mb-2" style={C.muted}>{W.correctWaits}</p>}')
+    expect(six).toContain("if (live || reading?.check !== 'claims' || view?.lessons.find(l => l.key === key)?.live) return null")
     expect(six).toContain('disabled={off || making !== null} aria-label={LW.correctSentenceNamed(l.text)}')
   })
   it('stage 6 offers it beside each sentence to look at, not beside those the source says, and the help names the press', () => {

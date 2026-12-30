@@ -252,15 +252,15 @@ describe('a saved design as lines to show', () => {
     expect(PLANNER_SOURCE.match(/detail\.frozen && !live && /g)).toHaveLength(2)
     // The stages get the waiting alone (their "Read" stays) and are told that the course is live.
     expect(PLANNER_SOURCE.match(/locked=\{waiting \|\| blocked\}/g)).toHaveLength(3)
-    expect(read('LessonsStage.tsx')).toContain('{view.held !== null && !making && !live && (')
+    expect(read('LessonsStage.tsx')).toContain('{view.held !== null && !making && !live && !someLive && (')
     // CS6: a change that cannot be saved is undone by one press; the sources of a plan that cannot be used stay in sight; a stage that cannot be read still takes away what stands in it.
     expect(PLANNER_SOURCE).toContain("{detail && unsaved && <button type=\"button\" className={BUTTON} style={C.idle} disabled={waiting} onClick={() => { setForm(detail.form);")
     expect(PLANNER_SOURCE).toContain('{detail && (!detail.unusable || (!live && detail.sources.length > 0)) && (')
-    for (const stage of ['LessonsStage.tsx', 'AssessmentsStage.tsx']) expect(read(stage)).toContain('{again}{standing !== null && !live && clearAll(standing)}')
+    for (const [stage, rule] of [['LessonsStage.tsx', '!live && !someLive'], ['AssessmentsStage.tsx', '!live']]) expect(read(stage)).toContain(`{again}{standing !== null && ${rule} && clearAll(standing)}`)
     for (const stage of ['LessonsStage.tsx', 'AssessmentsStage.tsx']) expect(read(stage)).toContain('setStanding(found || !got ? null : heldOf(got.body))')
     expect(read('LessonsStage.tsx')).toContain('{view.held !== null && (gap || view.held === 0) && <p')
     // CS8: while a text is missing nothing that writes is offered, only the way out.
-    for (const part of ['const gap = view !== null && view.held !== null && view.held !== view.written', 'const next = view && !gap ? nextLesson(view) : null', 'const last = view && !gap ? lastWritten(view) : null', '{making && !gap && (', '{((making && !gap) || next || outside) && (', 'disabled={off || gap || outside.answer.trim()', '{gap ? W.gapWaits : W.discardWaits}']) expect([part, read('LessonsStage.tsx').includes(part)]).toEqual([part, true])
+    for (const part of ['const gap = view !== null && view.held !== null && view.held !== view.written', 'const next = view && !gap ? nextLesson(view) : null', 'const newest = view && !gap ? lastWritten(view) : null', 'const last = newest && !newest.live ? newest : null', '{making && !gap && (', '{((making && !gap) || next || outside) && (', 'disabled={off || gap || outside.answer.trim()', '{gap ? W.gapWaits : W.discardWaits}']) expect([part, read('LessonsStage.tsx').includes(part)]).toEqual([part, true])
     expect(read('QualityStage.tsx')).toContain('disabled={keepLocked || busy !== null || typed} onClick={e => askAct(() => void change(qualityBodies.cancel(courseId, making.job)')
     expect(read('LessonsStage.tsx')).toContain('{view.written > 0 && !live && <p')
     for (const part of ["{item.state === 'made' && !making && !live && (", "{item.state === 'ready' && !making && !live && (", '{view.drafts > 0 && !making && !live && (']) expect(read('AssessmentsStage.tsx')).toContain(part)

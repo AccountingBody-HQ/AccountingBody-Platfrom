@@ -4,7 +4,7 @@
 import type { Block } from '@/lib/content-engine/types'
 import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
 
-export interface LessonRow { key: string; chapter: string; title: string; state: 'written' | 'next' | 'later'; words: number; score: number }
+export interface LessonRow { key: string; chapter: string; title: string; state: 'written' | 'next' | 'later'; words: number; score: number; /** PG2: visitors read it. */ live: boolean }
 export interface LessonsView {
   version: number
   chapters: { id: string; title: string }[]
@@ -72,7 +72,7 @@ export function lessonsOf(body: unknown): LessonsView | null {
   if (!isRecord(body) || !Array.isArray(body.lessons) || typeof body.version !== 'number') return null
   const estimates = isRecord(body.estimates) ? body.estimates : {}
   const making = isRecord(body.making) && text(body.making.job) !== '' ? { job: text(body.making.job), key: text(body.making.key), problems: texts(body.making.problems), waits: body.making.waits === true, why: text(body.making.why), note: text(body.making.note) } : null
-  const lessons = records(body.lessons).map(l => ({ key: text(l.key), chapter: text(l.chapter), title: text(l.title), state: (l.state === 'written' || l.state === 'next' ? l.state : 'later') as LessonRow['state'], words: whole(l.words), score: whole(l.score) }))
+  const lessons = records(body.lessons).map(l => ({ key: text(l.key), chapter: text(l.chapter), title: text(l.title), state: (l.state === 'written' || l.state === 'next' ? l.state : 'later') as LessonRow['state'], words: whole(l.words), score: whole(l.score), live: l.live === true }))
   return { version: body.version, chapters: records(body.chapters).map(c => ({ id: text(c.id), title: text(c.title) })), lessons, written: whole(body.written), held: heldOf(body), making, spent: body.spent === true, limit: whole(body.limit), stale: body.stale === true, staleCost: text(body.staleCost), undated: body.undated === true, used: whole(body.used), unread: whole(body.unread), costMissing: body.costMissing === true, date: dayWords(text(body.date)), estimates: { one: text(estimates.one), all: text(estimates.all), most: text(estimates.most), note: text(estimates.note) } }
 }
 

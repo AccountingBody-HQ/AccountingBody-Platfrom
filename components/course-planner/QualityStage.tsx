@@ -10,6 +10,7 @@ import type { AskAct } from '@/components/content-studio/useAsk'
 import { holdsWork } from '@/components/content-studio/leave'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from '@/components/content-studio/styles'
 import { adminFetch } from '@/lib/admin-fetch'
+import { chaptersWords } from '@/lib/lesson-numbers'
 import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
 import { LESSONS_WORDING as LW } from '@/lib/course-lessons/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
@@ -17,7 +18,7 @@ import CorrectBox, { CorrectSaid } from './CorrectBox'
 import type { Saved } from './correct-view'
 import { promptTextOf } from './lessons-view'
 import { numberOf, request } from './planner-view'
-import { COURSE, keptOf, lessonWords, openOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, stillReading, titleOf, type ClaimLine, type KeptCheck, type QualityView, type Subject } from './quality-view'
+import { COURSE, keptOf, lessonWords, openOf, partWords, partsOf, qualityAnswerOf, qualityBodies, qualityErrorOf, qualityOf, reviewWords, stillReading, titleOf, type ClaimLine, type KeptCheck, type QualityView, type Subject } from './quality-view'
 
 type Busy = null | 'loading' | 'checking' | 'working'
 /** `at`: the stage the message belongs to; it is shown there. */
@@ -215,6 +216,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
 
   // A live course stands still: its checks can be read, and nothing else is pressed until it is taken back.
   const live = view?.live.on === true
+  const parts = view ? partsOf(view) : [], words = view ? partWords(view) : null, partly = view !== null && view.part.live > 0 && view.part.live < view.part.chapters.length
   const off = locked || busy !== null || live || typed
   const making = view?.making ?? null
   const makingTitle = making && view ? titleOf(view, making.check, making.key) : ''
@@ -228,9 +230,9 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
   const signer = name.replace(/\s+/g, ' ').trim()
 
   /** The buttons of one subject: check it (or again), the outside way, read what is kept. */
-  const buttons = (s: Subject, state: QualityView['review']['state'], cost: string, why: string) => (
+  const buttons = (s: Subject, state: QualityView['review']['state'], cost: string, why: string, out = false) => (
     <>
-      {(state === 'unchecked' || state === 'old') && !making && (
+      {(state === 'unchecked' || state === 'old') && !making && !out && (
         <>
           <button type="button" className={BUTTON} style={C.active} disabled={off || view?.spent || why !== ''} aria-label={s.check === 'claims' ? W.checkOf(s.title) : W.review} onClick={() => void run(s)}><Sparkles size={14} />{s.check === 'claims' ? W.check : W.review}</button>
           {!view?.spent && cost !== '' && <span className="text-xs" style={C.muted}>{W.upTo(cost)}</span>}
@@ -240,7 +242,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
       {(state === 'fresh' || state === 'old') && (
         <button type="button" className={BUTTON} style={C.idle} disabled={keepLocked || busy !== null || typed} aria-label={W.readOf(s.title)} onClick={e => void onRead(s, e.currentTarget)}>{W.read}</button>
       )}
-      {state === 'fresh' && !making && (
+      {state === 'fresh' && !making && !out && (
         <>
           <button type="button" className={BUTTON} style={C.idle} disabled={off || view?.spent || why !== ''} aria-label={W.againOf(s.title)} onClick={e => askAct(() => void run(s, true), e.currentTarget, { text: W.againAsk(s.title), go: W.againOf(s.title), stay: W.keepIt, after: 'cq-status' }, PLACE)}>{W.again}</button>
           {!view?.spent && cost !== '' && <span className="text-xs" style={C.muted}>{W.upTo(cost)}</span>}
@@ -252,7 +254,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
   )
   /** CS5: the button beside a sentence of the check, or its open box; then what was said when it was saved. */
   const correct = (l: { at: string; section: string; text: string }, key: string) => {
-    if (live || reading?.check !== 'claims') return null
+    if (live || reading?.check !== 'claims' || view?.lessons.find(l => l.key === key)?.live) return null
     const id = `cq-correct-${l.at}`
     if (part === l.at) return <CorrectBox apiBase={apiBase} courseId={courseId} lessonKey={key} wanted={{ section: l.section, sentence: l.text }} place="cq" off={locked || busy !== null} onTyped={setTyped} onClose={() => { setPart(null); setBackTo(id) }} onSaved={saved => { setPart(null); setPut(p => ({ ...p, [l.at]: saved })); setBackTo(id); onCorrected(); void load().then(onChanged) }} />
     if (put[l.at]) return <CorrectSaid id={id} saved={put[l.at]} />
@@ -275,6 +277,13 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
     </p>
   )
 
+  /** To the public page, and the way back. */
+  const outward = (
+    <div className="flex items-center gap-3 flex-wrap">
+      {view && view.live.address !== '' && <a href={view.live.address} target="_blank" rel="noopener noreferrer" className={BUTTON} style={C.idle}>{W.seeIt}<span className="sr-only"> ({W.opensTab})</span></a>}
+      <button type="button" className={BUTTON} style={C.idle} disabled={keepLocked || busy !== null} onClick={e => askAct(() => void change(qualityBodies.unpublish(courseId), W.unpublished, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.unpublishAsk, go: W.unpublish, stay: W.keepIt, danger: true, after: 'cq-publish' }, PUBLISH)}>{W.unpublish}</button>
+    </div>
+  )
   const again = <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null && busy !== 'loading'} onClick={() => { if (busy !== null) return; setBusy('loading'); void load().then(found => { setBusy(null); if (found) document.getElementById('cq-status')?.focus() }) }}>{PW.loadAgain}</button>
 
   return (
@@ -346,6 +355,19 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
             </div>
           )}
 
+          {parts.length > 0 && (
+            <div className="mt-4 mb-2 px-4 py-3 max-w-2xl" style={C.row}>
+              <h3 className={`${HEADING} mb-1`}>{W.partTitle}</h3>
+              <p id="cq-part-help" className="text-xs mb-2" style={C.muted}>{W.partHelp}</p>
+              {partly && <p className="text-xs mb-2" style={C.successText}>{W.partLive(chaptersWords(view.part.live), view.part.chapters.length)}</p>}
+              <label htmlFor="cq-part" className={`${HEADING} block mb-1`}>{W.partLabel}</label>
+              <select id="cq-part" aria-describedby="cq-part-help" className={FIELD} style={C.input} disabled={locked || busy !== null || typed || making !== null || (outside?.answer ?? '').trim() !== ''} value={live ? '' : view.part.next === null ? 'all' : String(view.part.next)}
+                onChange={e => { const v = e.target.value; if (v !== '') { setReading(null); void change(qualityBodies.part(courseId, v === 'all' ? null : Number(v)), W.partSet).then(onChanged) } }}>
+                {live && <option value="">{W.partChoose}</option>}
+                {parts.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+            </div>
+          )}
           <h3 className={`${HEADING} mt-6 mb-2`}>{W.lessonsTitle(view.lessons.filter(l => l.state === 'fresh').length, view.lessons.length)}</h3>
           <ul className="flex flex-col gap-1">
             {view.lessons.map(l => (
@@ -353,12 +375,12 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
                 <span className="text-xs font-mono" style={C.gold}>{numberOf(l.key)}</span>
                 <span className="text-xs text-white break-words w-full sm:w-auto sm:flex-1 sm:min-w-[20rem]">{l.title}</span>
                 <span className={l.counts ? 'text-xs w-full' : 'text-xs'} style={l.state === 'fresh' ? C.successText : l.state === 'old' ? C.warningText : C.muted}>{lessonWords(l)}</span>
-                {buttons({ check: 'claims', key: l.key, title: l.title }, l.state, l.cost, l.why)}
+                {buttons({ check: 'claims', key: l.key, title: l.title }, l.state, l.cost, l.why, l.live)}
               </li>
             ))}
           </ul>
 
-          <h3 className={`${HEADING} mt-6 mb-2`}>{W.reviewTitle}</h3>
+          <h3 className={`${HEADING} mt-6 mb-2`}>{words ? W.reviewPart(words) : W.reviewTitle}</h3>
           <div className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.check === 'academic' ? C.active : C.row}>
             <span className="text-xs w-full sm:w-auto sm:flex-1" style={view.review.state === 'fresh' ? C.successText : view.review.state === 'old' ? C.warningText : C.muted}>{reviewWords(view.review)}</span>
             {buttons(COURSE, view.review.state, view.review.cost, view.review.why)}
@@ -456,7 +478,7 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
               </div>
             </div>
           )}
-          {view.signoff && (
+          {view.signoff && !(view.signoff.standing && view.part.live > 0) && (
             <button type="button" className={`${BUTTON} mt-3`} style={C.idle} disabled={off} onClick={e => { const id = view.signoff?.id ?? ''; askAct(() => void change(qualityBodies.withdraw(courseId, id), W.withdrawn), e.currentTarget, { text: W.withdrawAsk, go: W.withdraw, stay: W.keepIt, danger: true, after: 'cq-status' }, PLACE) }}>{W.withdraw}</button>
           )}
         </>
@@ -479,18 +501,17 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
         {questionAt(PUBLISH) && <div className="mt-3 mb-3">{questionAt(PUBLISH)}</div>}
         {live ? (
           <>
-            <p className="text-xs mb-3" style={C.successText}>{W.isLive}</p>
-            <div className="flex items-center gap-3 flex-wrap">
-              {view.live.address !== '' && <a href={view.live.address} target="_blank" rel="noopener noreferrer" className={BUTTON} style={C.idle}>{W.seeIt}<span className="sr-only"> ({W.opensTab})</span></a>}
-              <button type="button" className={BUTTON} style={C.idle} disabled={keepLocked || busy !== null} onClick={e => askAct(() => void change(qualityBodies.unpublish(courseId), W.unpublished, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.unpublishAsk, go: W.unpublish, stay: W.keepIt, danger: true, after: 'cq-publish' }, PUBLISH)}>{W.unpublish}</button>
-            </div>
+            <p className="text-xs mb-3" style={C.successText}>{partly ? W.partLive(chaptersWords(view.part.live), view.part.chapters.length) : W.isLive}</p>
+            {outward}
           </>
         ) : view.ready && view.signoff?.current ? (
           <>
             <p className="text-xs mb-3" style={C.successText}>{W.publishReady}</p>
-            <button type="button" className={BUTTON} style={C.active} disabled={off} onClick={e => askAct(() => void change(qualityBodies.publish(courseId, view.state), W.published, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.publishAsk, go: W.publish, stay: W.notYet, after: 'cq-publish' }, PUBLISH)}><Globe size={14} />{W.publish}</button>
+            <button type="button" className={BUTTON} style={C.active} disabled={off} onClick={e => askAct(() => void change(qualityBodies.publish(courseId, view.state), W.published, false, PUBLISH).then(onChanged), e.currentTarget, { text: words ? W.partAsk(words.toLowerCase()) : W.publishAsk, go: W.publish, stay: W.notYet, after: 'cq-publish' }, PUBLISH)}><Globe size={14} />{W.publish}</button>
           </>
         ) : <p className="text-xs" style={C.muted}>{W.publishWaits}</p>}
+        {/* PG2: while the next chapters are made ready, the ones that visitors read are seen and taken back here. */}
+        {partly && !live && <div className="mt-4"><p className="text-xs mb-3" style={C.successText}>{W.partLive(chaptersWords(view.part.live), view.part.chapters.length)}</p>{outward}</div>}
       </div>
     )}
     </>

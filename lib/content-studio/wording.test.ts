@@ -33,6 +33,7 @@ const PINNED: Record<string, string> = {
   tabPlan: 'Plan',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
+  waitingTitle: 'Courses, news and videos: the next step of each', waitingHelp: 'What is in the making now. Nothing here goes out by itself.', waitingNone: 'Nothing is in the making.', waitingOpen: 'Open',
   emptySubjectsTitle: 'Empty mock-exam subjects',
   emptySubjectsHelp: 'These subjects have no practice questions yet. Each needs 50 questions before its mock exam opens.',
   makeQuestions: 'Make questions',
@@ -96,6 +97,7 @@ const NEW: Record<string, string> = {
   filmTopicLabel: 'What the documentary is about',
   filmTopicHelp: 'One sentence, best as a question. Example: why a company can make a profit and still run out of cash.',
   filmTextsLabel: 'The texts it is made from',
+  filmRoundLabel: 'The news items it tells', filmRoundHelp: 'Choose two to eight. Every one of them is told, the weightiest first.',
   filmTextsHelp: 'The film may tell only what these texts say. Choose up to eight: study notes, news items, or both. Together they need about 1,300 words.',
   filmNoteLabel: 'Add a study note',
   filmNoteHelp: 'Its ID (AB-ART-…), its address, or a few words of its title.',
@@ -113,6 +115,8 @@ const NEW: Record<string, string> = {
   tryAgain: 'Try again', promptNotRead: 'The prompt could not be made just now. Nothing was lost.', countLabel: 'How many questions', notesModeLabel: 'New note or upgrade', sourcePressFind: 'Press Find and choose the note, or clear the box to write from the topic.',
   socialBoxLabel: 'Study note or practice set', socialLinkedInCopied: 'Copied. LinkedIn opens in a new tab: paste it there.', socialNoText: 'There is no text to post.',
   socialPostUnsure: 'Facebook gave no answer, so it is not known whether this was posted. Your text is still here. Look at the Facebook page before you press Post again.',
+  socialPostedPerhaps: 'Nothing was posted now: this same text was sent to Facebook within the last day and no answer came. Look at the Facebook page. If the post is not there, change a word and post it again.',
+  socialRecordDown: 'Our own record of posts did not answer, so nothing was posted. Try again in a moment.',
   socialPostedAlready: 'Nothing was posted: this same text was posted already within the last day. Change it if you want to post again.',
   socialNoKey: 'Facebook is not connected to this site: its key is missing. Nothing was posted, and trying again will not help.',
   socialNotFound: 'Nothing published has that ID. A post would lead to a page that visitors cannot open.', socialNotRead: 'That note or set could not be read just now. Nothing was made. Try again.',
@@ -260,6 +264,7 @@ const NEW: Record<string, string> = {
   toYoutube: 'Upload to YouTube (private)',
   uploadOrdered: 'Ordered. In a few minutes the video stands on YouTube, where only you can see it. Press “Look again” then.',
   uploadMaybe: 'It is not known whether the upload was ordered. Press “Look again” in a few minutes before you press this again.',
+  uploadPlaceUnread: 'The course or subject of this video could not be read just now, so its playlist is not known. Nothing was uploaded. Try again.',
   uploadThere: 'This video is on YouTube already. Nothing was uploaded.', uploadReplaced: 'A newer video of the same name was made. Press “Look again” and upload that one. Nothing was uploaded.', uploadMaking: 'This script is being made again just now. Wait for the new video and upload that one. Nothing was uploaded.', onNoteNewer: 'A newer video of the same name was made meanwhile, and this one is the older. Nothing was changed. If you still want this one on the page, press the button again.',
   uploadWaits: 'The upload of this video was ordered less than half an hour ago. Press “Look again”; order it again only if it is not there by then.', uploadNoVideo: 'This is no video, so it cannot go to YouTube.',
   uploadNotOrdered: 'The upload could not be ordered just now. Nothing was uploaded. Try again.',
@@ -318,7 +323,7 @@ const PINNED_FUNCTIONS = [
   'otherTitle', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
-const OPTION_LISTS = ['filmVoiceOptions', 'videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
+const OPTION_LISTS = ['waitingUnread', 'waitingKind', 'filmVoiceOptions', 'videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
 const NEW_FUNCTIONS = ['lineLost', 'onNote', 'onNoteAsk', 'onNoteDone', 'storeNearlyFull', 'storeUsed', 'filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'socialPostRefused', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
   'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen',
   // QF-4c (D525): under the level, for a qualification added in the Subjects list.

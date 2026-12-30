@@ -5,6 +5,7 @@
 // module pages had before W3-6, kept as they were for each kind (l1, l2,
 // empty), except: the real mock-exam pool size in place of the typed pool
 // number (D577 call A), and the empty-module wording and EmptyState (call C).
+import { lessonsBefore } from '@/lib/lesson-numbers'
 import { Fragment } from 'react'
 import Link from 'next/link'
 import { PageHeader } from '@/components/page/PageHeader'
@@ -217,7 +218,7 @@ export default async function EticpaModulePage({ slug }: { slug: string }) {
               </p>
             </div>
             <div className="space-y-4">
-              {course.chapters.map(chapter => (
+              {course.chapters.map((chapter, chapterIndex) => (
                 <div key={chapter.id} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                   <div className="px-6 py-4 border-b border-slate-100" style={{ backgroundColor: '#f0f7f4' }}>
                     <h3 className="font-semibold text-sm" style={{ color: GREEN }}>{chapter.title}</h3>
@@ -228,7 +229,7 @@ export default async function EticpaModulePage({ slug }: { slug: string }) {
                         <Link key={lesson.id} href={`/free-courses/${courseSlug}/learn/${lesson.slug}`}
                           className="flex items-center gap-4 px-6 py-3.5 hover:bg-slate-50 transition-colors group">
                           <span className="w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs font-bold shrink-0"
-                            style={{ borderColor: GREEN, color: GREEN }}>{lessonIndex + 1}</span>
+                            style={{ borderColor: GREEN, color: GREEN }}>{lessonsBefore(course.chapters, chapterIndex) + lessonIndex + 1}</span>
                           <span className="text-sm text-slate-700 group-hover:text-[#1A4731] transition-colors">{lesson.title}</span>
                           <svg className="w-4 h-4 ml-auto text-slate-500 group-hover:text-[#1A4731] transition-colors shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" />

@@ -4,6 +4,8 @@
 import { cache } from 'react'
 import { unstable_cache } from 'next/cache'
 import { guardCachedRead } from '@/lib/cache-guard'
+import { fileFacts } from '@/lib/course-files-view'
+import { filesFrom } from '@/lib/course-files-rows'
 import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
 import type { PlannedSource } from '@/lib/course-planned-html'
 import { errorCode } from '@/lib/recycle-bin'
@@ -13,7 +15,8 @@ import type { QuizBankData } from '@/components/QuizBankRenderer'
 export type ItemKind = 'quiz' | 'case' | 'exercise'
 /** `after`: the address of the last lesson that serves the item; the item is offered at that lesson's end. */
 export interface PlannedItem { key: string; kind: ItemKind; title: string; questions: number; /** Those the player can mark: a written answer has no mark. */ marked: number; after: string }
-export interface PlannedCourse { audience: string; prerequisites: string[]; outcomes: string[]; minutes: number; items: PlannedItem[] }
+export interface PlannedCourse { /** PG2: of a course that goes out chapter by chapter, how many chapters stand here, how many it will have, and the names of those that follow; null of a whole course. */ growing: { now: number; of: number; next: string[] } | null; audience: string; prerequisites: string[]; outcomes: string[]; minutes: number; items: PlannedItem[]; /** PG2: what it gives its learners; `lesson` is the address of the lesson a file is used in, or null. */ files: PlannedFile[] }
+export interface PlannedFile { title: string; about: string; address: string; facts: string; lesson: { slug: string; title: string } | null }
 export interface PlannedLessonFacts { sources: PlannedSource[]; validAsAt: string | null; minutes: number | null }
 
 type Row = Record<string, unknown>
@@ -31,25 +34,40 @@ async function rows(what: string, read: PromiseLike<{ data: unknown; error: unkn
 }
 
 /** The published planned course behind an address: its id and the version it went live with; null when there is none. */
-async function liveCourse(slug: string): Promise<{ id: string; version: number; design: Row } | null> {
+async function liveCourse(slug: string): Promise<{ id: string; version: number; design: Row; part: number | null } | null> {
   const db = getServerSupabase('publicRead')
-  const course = (await rows('course', db.from('courses').select('id').eq('slug', slug).eq('status', 'published').eq('kind', COURSE_KIND_PLANNED).limit(1)))[0]
+  const course = (await rows('course', db.from('courses').select('id, live_chapters').eq('slug', slug).eq('status', 'published').eq('kind', COURSE_KIND_PLANNED).limit(1)))[0]
   if (!course) return null
   const saved = (await rows('design', db.from('course_designs').select('version, design').eq('course_id', course.id).eq('state', 'approved').limit(1)))[0]
   const design = isRecord(saved?.design) && isRecord(saved.design.courseDesign) ? saved.design.courseDesign : null
   if (!design) throw new Error('planned course: the approved design cannot be read')
-  return { id: str(course.id), version: num(saved.version), design }
+  return { id: str(course.id), version: num(saved.version), design, part: typeof course.live_chapters === 'number' ? course.live_chapters : null }
+}
+/** PG2: a test stands for visitors when every lesson that teaches it does: the drafts of later chapters are never read. */
+function testOut(live: { design: Row; part: number | null }, key: unknown): boolean {
+  if (live.part === null) return true
+  const proven = texts(list(live.design.assessment).find(a => a.id === key)?.outcomes), chapters = list(live.design.chapters).map(c => c.id)
+  const serving = list(live.design.lessons).filter(l => texts(l.outcomes).some(o => proven.includes(o)))
+  return serving.length > 0 && serving.every(l => { const at = chapters.indexOf(l.chapter); return at >= 0 && at < (live.part as number) })
 }
 
 export async function readPlannedCourse(slug: string): Promise<PlannedCourse | null> {
   const live = await liveCourse(slug)
   if (!live) return null
   const db = getServerSupabase('publicRead')
-  const lessons = await rows('lessons', db.from('course_lessons').select('id, slug, lesson_key').eq('course_id', live.id).limit(200))
+  const lessons = await rows('lessons', db.from('course_lessons').select('id, slug, title, lesson_key').eq('course_id', live.id).limit(200))
   const links = lessons.length ? await rows('links', db.from('course_lesson_articles').select('lesson_id, article_id').in('lesson_id', lessons.map(l => l.id)).limit(400)) : []
   const items = links.length ? await rows('texts', db.from('articles').select('id, read_time').in('id', links.map(l => l.article_id)).eq('status', 'lesson').limit(400)) : []
-  const sets = await rows('tests', db.from('question_sets').select('id, item_key, title').eq('course_id', live.id).eq('design_version', live.version).limit(50))
+  const sets = await rows('tests', db.from('question_sets').select('id, item_key, title').eq('course_id', live.id).eq('design_version', live.version).limit(50)).then(all => all.filter(s => testOut(live, s.item_key)))
+  const chapters = list(live.design.chapters)
   const questions = sets.length ? await rows('questions', db.from('questions').select('set_id, type, time_target_minutes').in('set_id', sets.map(s => s.id)).limit(1000)) : []
+  const given = filesFrom(await rows('files', db.from('course_files').select('id, lesson_key, title, about, file_key, public_address, bytes').eq('course_id', live.id).order('created_at', { ascending: true }).limit(50)))
+  // A file of a lesson that visitors cannot read yet waits with it.
+  const read = new Set(links.filter(k => items.some(i => i.id === k.article_id)).map(k => k.lesson_id))
+  const files = given.flatMap((f): PlannedFile[] => {
+    const lesson = f.lesson === null ? null : lessons.find(l => l.lesson_key === f.lesson && read.has(l.id))
+    return lesson === undefined ? [] : [{ title: f.title, about: f.about, address: f.address, facts: fileFacts(f), lesson: lesson && { slug: str(lesson.slug), title: str(lesson.title) } }]
+  })
   const slugOf = (key: string) => str(lessons.find(l => l.lesson_key === key)?.slug)
   const tests = list(live.design.assessment).flatMap(a => {
     const set = sets.find(s => s.item_key === a.id), proven = texts(a.outcomes)
@@ -58,8 +76,9 @@ export async function readPlannedCourse(slug: string): Promise<PlannedCourse | n
     return [{ key: str(a.id), kind: str(a.kind) as ItemKind, title: str(set.title) || str(a.title), questions: questions.filter(q => q.set_id === set.id).length, marked: questions.filter(q => q.set_id === set.id && q.type !== 'writing').length, after: slugOf(str((serving[serving.length - 1] ?? {}).id)) }]
   })
   return {
+    growing: live.part === null ? null : { now: live.part, of: chapters.length, next: chapters.slice(live.part).map(c => str(c.title).trim()).filter(Boolean) },
     audience: str(live.design.audience).trim(), prerequisites: texts(live.design.prerequisites), outcomes: list(live.design.outcomes).map(o => str(o.text).trim()).filter(Boolean),
-    minutes: items.reduce((n, a) => n + num(a.read_time), 0) + questions.reduce((n, q) => n + num(q.time_target_minutes), 0), items: tests,
+    minutes: items.reduce((n, a) => n + num(a.read_time), 0) + questions.reduce((n, q) => n + num(q.time_target_minutes), 0), items: tests, files,
   }
 }
 
@@ -87,7 +106,7 @@ export function optionsOf(all: readonly unknown[], right: unknown): { options: s
 export async function readPlannedTest(slug: string, key: string): Promise<QuizBankData | null> {
   if (!/^a[1-9][0-9]?$/.test(key)) return null
   const live = await liveCourse(slug)
-  if (!live) return null
+  if (!live || !testOut(live, key)) return null
   const db = getServerSupabase('publicRead')
   const set = (await rows('test', db.from('question_sets').select('id, title').eq('course_id', live.id).eq('design_version', live.version).eq('item_key', key).limit(1)))[0]
   if (!set) return null
@@ -106,7 +125,7 @@ export async function readPlannedTest(slug: string, key: string): Promise<QuizBa
 }
 
 // Kept for an hour, as the course and its lessons are; the tag `courses` renews all of them when a course goes live or is taken back.
-const COURSE_KEY = ['public-planned-course'], LESSON_KEY = ['public-planned-lesson'], TEST_KEY = ['public-planned-test']
+const COURSE_KEY = ['public-planned-course', 'by-chapters'], LESSON_KEY = ['public-planned-lesson'], TEST_KEY = ['public-planned-test']
 const guardedCourse = guardCachedRead(COURSE_KEY, (slug: string) => unstable_cache(readPlannedCourse, COURSE_KEY, { revalidate: 3600, tags: ['courses', `course:${slug}`] })(slug))
 const guardedLesson = guardCachedRead(LESSON_KEY, (id: string) => unstable_cache(readPlannedLesson, LESSON_KEY, { revalidate: 3600, tags: ['courses'] })(id))
 const guardedTest = guardCachedRead(TEST_KEY, (slug: string, key: string) => unstable_cache(readPlannedTest, TEST_KEY, { revalidate: 3600, tags: ['courses', `course:${slug}`] })(slug, key))

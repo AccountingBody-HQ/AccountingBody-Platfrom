@@ -18,6 +18,11 @@ const KINDS = {
   untoldFirms: ['decided application with no e-mail on record', 'decided applications with no e-mail on record', 'jobs-firms?status=untold'],
   untoldJobs: ['decided job with no e-mail on record', 'decided jobs with no e-mail on record', 'jobs?status=untold'],
   scholarships: ['scholarship to check', 'scholarships to check', 'scholarships'],
+  courseSign: ['course to read and sign', 'courses to read and sign', 'content-studio'],
+  coursePublish: ['signed course to publish', 'signed courses to publish', 'content-studio'],
+  newsSign: ['news item to read and sign', 'news items to read and sign', 'news-desk'],
+  newsPublish: ['signed news item to publish', 'signed news items to publish', 'news-desk'],
+  filmWatch: ['finished video to watch', 'finished videos to watch', 'content-studio?tool=video'],
   keysEnding: ['key of the site ends soon', 'keys of the site end soon', 'settings'],
   providersDown: ['job provider is down', 'job providers are down', 'providers'],
 } as const

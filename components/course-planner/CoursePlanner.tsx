@@ -12,6 +12,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Compass, Sparkles } from 'lucid
 import StudioTools from '@/components/content-studio/StudioTools'
 import { useAsk } from '@/components/content-studio/useAsk'
 import AssessmentsStage from './AssessmentsStage'
+import FilesStage, { type FileLesson } from './FilesStage'
 import QualityStage from './QualityStage'
 import LessonsStage from './LessonsStage'
 import { adminFetch } from '@/lib/admin-fetch'
@@ -30,6 +31,7 @@ type Busy = null | 'loading' | 'saving' | 'deleting' | 'adding' | 'finding' | 'd
 type Message = { tone: 'danger' | 'success'; text: string } | null
 const EMPTY_SOURCE = { title: '', publisher: '', address: '', note: '' }
 
+const NO_LESSONS: readonly FileLesson[] = []
 export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initialCourse }: { apiBase: string; subjectsUrl: string; toolsBase: string; initialCourse?: string }) {
   const subjects = useSubjectsList(subjectsUrl)
   const [selected, setSelected] = useState<string | null>(initialCourse ?? 'new')
@@ -59,6 +61,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const [correctedTick, setCorrectedTick] = useState(0)
   // B4: stage 6 holds work of its own, and is told when stage 4 or stage 5 changed something it checks.
   const [qualityHeld, setQualityHeld] = useState(false)
+  const [filesHeld, setFilesHeld] = useState(false)
   const [itemsTick, setItemsTick] = useState(0)
 
   const fail = (text: string) => setMessage({ tone: 'danger', text })
@@ -406,7 +409,7 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const blocked = unsaved || detail?.unusable === true
   // MH3: everything on this page that leaving or opening another course would lose (the plan's own `unsaved` is the plan only).
   // A new plan counts only while its form is on the page; a sources search that is running is paid for.
-  const holds = unsaved || (detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== '')) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '') || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld
+  const holds = unsaved || (detail === null && selected === 'new' && (formChanged(form, EMPTY_FORM) || form.slug.trim() !== '')) || Object.values(source).some(v => v.trim() !== '') || named.trim() !== '' || (proposals !== null && proposals.length > 0) || (outside !== null && outside.answer.trim() !== '') || (findOutside !== null && findOutside.answer.trim() !== '') || busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld || filesHeld
   // MH4: ONE question at a time for the whole page (the tool row's and the in-page one); forgotten when nothing is held any more.
   const { askLeave, askAct, forget, question, questionAt } = useAsk(holds)
   // ML1: a call that starts takes a standing question about an act away (it was asked about the page as it stood before).
@@ -785,6 +788,10 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
 
       {detail && stages && (
         <AssessmentsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + correctedTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+      )}
+
+      {detail && stages && detail.versions.some(v => v.state === 'approved') && (
+        <FilesStage apiBase={apiBase} courseId={detail.id} lessons={detail.frozen && view ? view.chapters.flatMap(c => c.lessons.map(l => ({ key: l.id, title: l.title }))) : NO_LESSONS} locked={waiting} onHeld={setFilesHeld} askAct={askAct} questionAt={questionAt} />
       )}
 
       {detail && stages && (

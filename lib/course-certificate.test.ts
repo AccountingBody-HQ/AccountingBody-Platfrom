@@ -42,8 +42,8 @@ describe('the certificate of completion', () => {
   })
   it('is offered on the course\'s last marked test only, and the player tells the score when it is submitted or started again', () => {
     const page = read('app/free-courses/[slug]/test/[item]/page.tsx')
-    expect(page).toContain('const isFinal = finalTestOf(planned.items)?.key === item')
-    expect(read('app/free-courses/[slug]/page.tsx')).toContain('{finalTestOf(planned.items) && <p')
+    expect(page).toContain('const isFinal = !planned.growing && finalTestOf(planned.items)?.key === item')
+    expect(read('app/free-courses/[slug]/page.tsx')).toContain('{!planned.growing && finalTestOf(planned.items) && <p')
     const items = [{ key: 'a1', kind: 'quiz', marked: 3 }, { key: 'a2', kind: 'case', marked: 0 }, { key: 'a3', kind: 'exercise', marked: 2 }]
     expect([finalTestOf(items)?.key, finalTestOf(items.slice(1))]).toEqual(['a1', undefined])
     expect(page).toContain('site: name } : null}')

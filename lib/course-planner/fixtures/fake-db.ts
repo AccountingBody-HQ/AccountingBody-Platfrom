@@ -108,6 +108,14 @@ export function stampOf(value: unknown): string {
 }
 
 /** migrations/0066: everything the sign-off of a course rests on, as course_quality_state answers it. */
+/** migrations/0080: the chapter of a lesson, and of a test (the last one that teaches it), in the approved design. */
+const designOf = (db: PlannerDb, course: Row): Row | null => { const d = rowsOf(db, 'course_designs').find(x => x.course_id === course.id && x.state === 'approved')?.design as Row | undefined; return (d?.courseDesign as Row | undefined) ?? null }
+const lessonChapter = (cd: Row, key: unknown): number => (cd.chapters as Row[]).findIndex(c => c.id === (cd.lessons as Row[]).find(l => l.id === key)?.chapter) + 1
+function testChapter(cd: Row, key: unknown): number {
+  const proven = ((cd.assessment as Row[]).find(a => a.id === key)?.outcomes ?? []) as unknown[], of = (cd.lessons as Row[]).filter(l => (l.outcomes as unknown[]).some(o => proven.includes(o)))
+  return of.length ? Math.max(...of.map(l => lessonChapter(cd, l.id))) : 100000
+}
+
 function qualityState(db: PlannerDb, course: Row): Row[] {
   const approved = rowsOf(db, 'course_designs').find(d => d.course_id === course.id && d.state === 'approved')
   const cd = approved && typeof approved.design === 'object' && approved.design !== null ? (approved.design as Row).courseDesign as Row : null
@@ -119,22 +127,23 @@ function qualityState(db: PlannerDb, course: Row): Row[] {
     return link && rowsOf(db, 'articles').find(x => x.id === link.article_id)
   }
   const usesOf = (item: Row) => rowsOf(db, 'content_source_uses').filter(u => u.article_id === item.id)
-  const lessons = (cd.lessons as Row[]).map((l, i) => {
+  const part = course.release_chapters == null ? Infinity : Number(course.release_chapters), within = (cd.lessons as Row[]).filter(l => part === Infinity || lessonChapter(cd, l.id) <= part)
+  const lessons = within.map((l, i) => {
     const item = itemOf(l.id)
     const stamp = item ? stampOf([item.title, item.content_blocks, usesOf(item).map(u => { const s = rowsOf(db, 'content_sources').find(x => x.id === u.source_id); return [u.used_for, s?.id, s?.title, s?.publisher, s?.read_on, s?.passage] })]) : null
     const kept = checkOf('claims', l.id)
     return { kind: 'claims', key: l.id, place: i + 1, state: !item ? 'missing' : !usesOf(item).length ? 'uncited' : !kept ? 'unchecked' : kept.stamp !== stamp ? 'old' : 'fresh', stamp, check_id: kept?.id ?? null }
   })
   const sets = rowsOf(db, 'question_sets').filter(q => q.course_id === course.id && q.design_version === approved.version)
-  const items = (cd.assessment as Row[]).map((a, i) => ({ kind: 'item', key: a.id, place: i + 1, state: sets.some(q => q.item_key === a.id) ? 'made' : 'missing', stamp: null, check_id: null }))
+  const items = (cd.assessment as Row[]).filter(a => part === Infinity || testChapter(cd, a.id) <= part).map((a, i) => ({ kind: 'item', key: a.id, place: i + 1, state: sets.some(q => q.item_key === a.id) ? 'made' : 'missing', stamp: null, check_id: null }))
   const whole = lessons.every(l => l.stamp !== null)
-    ? stampOf([course.title, approved.version, cd, (cd.lessons as Row[]).map(l => { const t = itemOf(l.id); return [t?.title, t?.content_blocks] }), sets.map(q => [q.item_key, q.title, rowsOf(db, 'questions').filter(x => x.set_id === q.id)])]) : null
+    ? stampOf([course.title, approved.version, cd, ...(part === Infinity ? [] : [part]), within.map(l => { const t = itemOf(l.id); return [t?.title, t?.content_blocks] }), sets.filter(q => items.some(i => i.key === q.item_key)).map(q => [q.item_key, q.title, rowsOf(db, 'questions').filter(x => x.set_id === q.id)])]) : null
   const kept = checkOf('academic', 'course')
   return [...lessons, ...items, { kind: 'academic', key: 'course', place: 1, state: whole === null ? 'missing' : !kept ? 'unchecked' : kept.stamp !== whole ? 'old' : 'fresh', stamp: whole, check_id: kept?.id ?? null }]
 }
 const wholeStamp = (db: PlannerDb, course: Row): string => stampOf([...qualityState(db, course).map(q => [q.kind, q.key, q.state, q.stamp, q.check_id, rowsOf(db, 'course_checks').find(k => k.id === q.check_id)?.checked_at ?? null]),
   // migrations/0076: the short summary of every lesson.
-  ...rowsOf(db, 'course_lessons').filter(l => l.course_id === course.id).flatMap(l => rowsOf(db, 'course_lesson_articles').filter(k => k.lesson_id === l.id).map(k => rowsOf(db, 'articles').find(a => a.id === k.article_id)).map(a => [l.lesson_key, a?.excerpt ?? null, a?.ai_summary ?? null]))])
+  ...rowsOf(db, 'course_lessons').filter(l => l.course_id === course.id && (course.release_chapters == null || lessonChapter(designOf(db, course) as Row, l.lesson_key) <= Number(course.release_chapters))).flatMap(l => rowsOf(db, 'course_lesson_articles').filter(k => k.lesson_id === l.id).map(k => rowsOf(db, 'articles').find(a => a.id === k.article_id)).map(a => [l.lesson_key, a?.excerpt ?? null, a?.ai_summary ?? null]))])
 
 const refused = (code: string) => ({ data: null, error: { message: 'refused', code } })
 
@@ -403,9 +412,10 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     const all = qualityState(db, course)
     const name = typeof a.p_signer === 'string' ? a.p_signer.trim() : ''
     if (!isApproved() || !all.length || all.some(q => ['fresh', 'uncited', 'made'].indexOf(String(q.state)) < 0) || a.p_state !== wholeStamp(db, course) || name.length < 2 || name.length > 120) return refused('CS003')
-    for (const s of rowsOf(db, 'course_signoffs')) if (s.course_id === a.p_course && s.withdrawn_at === null) s.withdrawn_at = now
+    if (course?.published_signoff && (course.live_chapters == null || course.release_chapters === course.live_chapters)) return refused('CS004')
+    for (const s of rowsOf(db, 'course_signoffs')) if (s.course_id === a.p_course && s.withdrawn_at === null && s.id !== course?.published_signoff) s.withdrawn_at = now
     const id = newId(db)
-    rowsOf(db, 'course_signoffs').push({ id, course_id: a.p_course, design_version: a.p_version, signer: name, state_stamp: a.p_state, summary: {}, signed_at: now, withdrawn_at: null })
+    rowsOf(db, 'course_signoffs').push({ id, course_id: a.p_course, design_version: a.p_version, signer: name, state_stamp: a.p_state, summary: {}, signed_at: now, withdrawn_at: null, went_live_at: null })
     return { data: id, error: null }
   }
   if (fn === 'course_sign_withdraw') {
@@ -415,17 +425,30 @@ function play(db: PlannerDb, fn: string, a: Row): { data: unknown; error: DbErro
     kept.withdrawn_at = now
     return { data: null, error: null }
   }
+  if (fn === 'course_release_set') {
+    const c = planned(a.p_course), cd = c && designOf(db, c), n = a.p_chapters
+    if (!c || !cd) return refused('CS003')
+    if (c.published_signoff && c.live_chapters == null) return refused('CS004')
+    if (n !== null && (Number(n) < 1 || Number(n) >= (cd.chapters as Row[]).length || Number(n) <= Number(c.live_chapters ?? 0))) return refused('CS003')
+    c.release_chapters = n
+    return { data: null, error: null }
+  }
   if (fn === 'course_publish') {
-    const c = rowsOf(db, 'courses').find(x => x.id === a.p_course && !x.published_signoff)
+    const c = rowsOf(db, 'courses').find(x => x.id === a.p_course && (!x.published_signoff || (x.live_chapters != null && x.release_chapters !== x.live_chapters)))
     const signed = rowsOf(db, 'course_signoffs').find(s => s.course_id === a.p_course && s.withdrawn_at === null && s.state_stamp === a.p_state && s.design_version === a.p_version)
     if (!c || !isApproved() || !signed || a.p_state !== wholeStamp(db, course)) return refused('CS003')
-    c.status = 'published'; c.published_signoff = signed.id
+    const cd = designOf(db, c) as Row, part = c.release_chapters == null ? Infinity : Number(c.release_chapters)
+    for (const l of rowsOf(db, 'course_lessons').filter(x => x.course_id === c.id && (part === Infinity || lessonChapter(cd, x.lesson_key) <= part))) for (const k of rowsOf(db, 'course_lesson_articles').filter(x => x.lesson_id === l.id)) { const t = rowsOf(db, 'articles').find(x => x.id === k.article_id); if (t) t.status = 'lesson' }
+    c.status = 'published'; c.published_signoff = signed.id; c.live_chapters = c.release_chapters ?? null
+    for (const s of rowsOf(db, 'course_signoffs')) if (s.course_id === c.id && s.withdrawn_at === null && s.id !== signed.id) s.withdrawn_at = now
+    signed.went_live_at = now
     return { data: null, error: null }
   }
   if (fn === 'course_unpublish') {
     const c = rowsOf(db, 'courses').find(x => x.id === a.p_course && x.published_signoff)
     if (!c) return refused('CS003')
-    c.status = 'draft'; c.published_signoff = null
+    c.status = 'draft'; c.published_signoff = null; c.live_chapters = null
+    for (const l of rowsOf(db, 'course_lessons').filter(x => x.course_id === c.id)) for (const k of rowsOf(db, 'course_lesson_articles').filter(x => x.lesson_id === l.id)) { const t = rowsOf(db, 'articles').find(x => x.id === k.article_id); if (t) t.status = 'lesson-draft' }
     return { data: null, error: null }
   }
   return refused('XX000')

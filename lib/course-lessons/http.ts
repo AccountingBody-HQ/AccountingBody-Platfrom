@@ -20,11 +20,12 @@ import { makingStore } from '@/lib/course-making'
 import { MAX_ANSWER_CHARS, OUTSIDE_AI_MODEL, STUDIO_MODEL } from '@/lib/content-studio/config'
 import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { normaliseNoteId, readStudyNote } from '@/lib/content-studio/note'
+import { chapterOf, chaptersLive } from '@/lib/course-parts'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { readSubjects } from '@/lib/subjects'
 import {
-  MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable,
+  MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, notLive, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable,
   type SourceView,
 } from '@/lib/course-planner/http'
 import { PLAN_LIMITS } from '@/lib/course-planner/plan'
@@ -368,7 +369,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
         chapters: c.design.chapters,
         lessons: c.design.lessons.map((l, i) => {
           const w = c.written[i]
-          return { key: l.key, chapter: l.chapter, title: l.title, state: w ? 'written' : i === c.written.length ? 'next' : 'later', words: w?.words ?? 0, score: w?.score ?? 0 }
+          return { key: l.key, chapter: l.chapter, title: l.title, state: w ? 'written' : i === c.written.length ? 'next' : 'later', words: w?.words ?? 0, score: w?.score ?? 0, /** PG2: visitors read it. */ live: chapterOf(c.design, l.key) <= chaptersLive(c.planned.course) }
         }),
         written: c.written.length,
         ...(c.stands ?? {}),
@@ -401,10 +402,12 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
     const courseId = courseIdOf(body.courseId)
     const action = body.action
     if (action === 'clear') {
-      changeable(await readPlanned(courseId))
+      const p = await readPlanned(courseId)
+      changeable(p)
       onlyFields(body, ['courseId', 'action', 'written'])
       // The screen asked first, with this number: when it no longer holds, nothing is taken away. CS6: the design is not read: the lessons go also when it can no longer be.
       const there = await lessonRowsOf(courseId), stands = standsOf(there, await linksOf(there))
+      notLive(p, 1)
       if (!stands || body.written !== stands.held) throw new Refusal(409, W.clearCount)
       const removed = await call('course_lessons_clear', { p_course: courseId }, 'take the lessons away', W.clearCount)
       for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await store.cancel(String(row.id))
@@ -413,6 +416,8 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
     const c = await readCourse(courseId)
     // Only an answer that still waits can be ended on a published course.
     if (action !== 'cancel') changeable(c.planned)
+    // PG2: a lesson of a published chapter stands still while the later ones are written.
+    const untouched = (key: unknown) => notLive(c.planned, chapterOf(c.design, String(key)) || Infinity)
 
     if (action === 'start') {
       onlyFields(body, ['courseId', 'action', 'key'], ['again', 'note'])
@@ -422,6 +427,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       // In order: the next lesson; or, with the clear word, the last written one again.
       if (n === 0 || !(n === c.written.length + 1 || (n === c.written.length && body.again === true))) throw new Refusal(409, W.notNext)
       const key = String(body.key)
+      untouched(key)
       const note = body.note === undefined ? null : normaliseNoteId(body.note)
       if (body.note !== undefined && !note) throw new Refusal(400, W.noteId)
       const made = await compiledLesson(c, key, null, note ? await ownNoteOf(note) : null)
@@ -450,12 +456,14 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
 
     if (action === 'correct') {
       onlyFields(body, ['courseId', 'action', 'key', 'section', 'block', 'was', 'now'])
+      untouched(body.key)
       return correct(courseId, c, body)
     }
 
     if (action === 'remove') {
       onlyFields(body, ['courseId', 'action', 'key'])
       if (c.written.length === 0 || body.key !== c.written[c.written.length - 1].key) throw new Refusal(409, W.notLast)
+      untouched(body.key)
       // ML1: the lesson that is being written is closed only AFTER the database has taken the lesson away; a refused take-away leaves it alone.
       const left = await call('course_lesson_remove', { p_course: courseId, p_key: body.key }, 'take a lesson away', W.notLast)
       for (const row of (await jobsOf(courseId)).filter(j => j.state === 'running')) await store.cancel(String(row.id))
@@ -466,7 +474,9 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       onlyFields(body, ['courseId', 'action', 'job', 'text'])
       if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
       noGap(c)
-      return advance(courseId, c, await readJob(courseId, courseIdOf(body.job)), body.text)
+      const pasted = await readJob(courseId, courseIdOf(body.job))
+      untouched(pasted.making.key)
+      return advance(courseId, c, pasted, body.text)
     }
     onlyFields(body, ['courseId', 'action', 'job'])
     const job = await readJob(courseId, courseIdOf(body.job))
@@ -476,6 +486,7 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
       return reply({ success: true })
     }
     noGap(c)
+    untouched(job.making.key)
     if (action === 'prompt') {
       const made = await compiledLesson(c, job.making.key, job.making)
       if (!made || !isCurrentLesson(job.making, c.design.version, made.sha)) {

@@ -8,7 +8,7 @@ import { getAdminPath } from './middleware-logic'
 import { WORDING } from './content-studio/wording'
 
 type Row = Record<string, unknown>
-const w = vi.hoisted(() => ({ signedIn: true, tables: {} as Record<string, Row[]>, broken: '' as string, inserts: [] as Row[], insertFails: false, reports: [] as string[], asked: [] as string[], line: { ok: true, body: {} as Row } }))
+const w = vi.hoisted(() => ({ signedIn: true, tables: {} as Record<string, Row[]>, broken: '' as string, inserts: [] as Row[], insertFails: false, updateFails: false, twin: false, reports: [] as string[], asked: [] as string[], line: { ok: true, body: {} as Row } }))
 vi.mock('@/lib/admin-auth', () => ({ isAuthenticated: async () => w.signedIn, signedOutResponse: () => new Response(null, { status: 401 }) }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: (label: string) => { w.reports.push(label) } }))
 vi.mock('@/lib/subjects', () => ({ readSubjects: async () => [] }))
@@ -23,7 +23,13 @@ vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (tab
     eq: (c: string, v: unknown) => { rows = rows.filter(r => r[c] === v); return q },
     gte: (c: string, v: string) => { rows = rows.filter(r => String(r[c]) >= v); return q },
     maybeSingle: async () => { const a = answer(); return { data: a.data?.[0] ?? null, error: a.error } },
-    insert: async (row: Row) => { w.inserts.push(row); return { error: w.insertFails ? { code: 'X' } : null } },
+    insert: (row: Row) => ({ select: () => ({ single: async () => {
+      if (w.insertFails) return { data: null, error: { code: 'X' } }
+      w.inserts.push({ ...row }); const id = `new-${w.inserts.length}`; w.tables[table] = [...(w.tables[table] ?? []), { ...row, id }, ...(w.twin ? [{ ...row, id: 'twin' }] : [])]
+      return { data: { id }, error: null }
+    } }) }),
+    update: (values: Row) => ({ eq: async (_c: string, id: unknown) => { if (w.updateFails) return { error: { code: 'X' } }; for (const x of w.tables[table]) if (x.id === id) Object.assign(x, values); return { error: null } } }),
+    delete: () => ({ eq: async (_c: string, id: unknown) => { w.tables[table] = w.tables[table].filter(x => x.id !== id); return { error: null } } }),
     then: (done: (a: unknown) => unknown) => Promise.resolve(answer()).then(done),
   }
   return q
@@ -40,7 +46,7 @@ const NOTE = { content_id: 'AB-ART-00001', status: 'published', title: 'Leases',
 const answers = (status: number, body: unknown) => vi.fn(async () => (typeof body === 'string' ? new Response(body, { status }) : Response.json(body, { status })))
 
 beforeEach(() => {
-  Object.assign(w, { signedIn: true, tables: { articles: [NOTE, { ...NOTE, content_id: 'AB-ART-00002', status: 'draft' }], question_sets: [], social_posts: [] }, broken: '', inserts: [], insertFails: false, reports: [], asked: [] })
+  Object.assign(w, { signedIn: true, tables: { articles: [NOTE, { ...NOTE, content_id: 'AB-ART-00002', status: 'draft' }], question_sets: [], social_posts: [] }, broken: '', inserts: [], insertFails: false, updateFails: false, twin: false, reports: [], asked: [] })
   vi.stubEnv('FB_PAGE_ID', '1'); vi.stubEnv('FB_PAGE_ACCESS_TOKEN', 'token-secret'); vi.stubGlobal('fetch', answers(200, { id: '1_2' }))
 })
 
@@ -54,30 +60,39 @@ describe('a social post', () => {
     expect(await call({ action: 'generate', contentId: 'AB-ART-00001' })).toEqual({ status: 503, body: { error: WORDING.socialNotRead } })
     expect(w.asked).toHaveLength(1)
   })
-  it('goes out once and is recorded; a record that is not kept is no failure of the post', async () => {
+  it('its line stands before it goes out, and has its number after; a number that is not kept is no failure of the post', async () => {
+    const seen: unknown[] = []; vi.stubGlobal('fetch', vi.fn(async () => { seen.push(w.tables.social_posts.map(p => [p.caption, p.post_id])); return Response.json({ id: '1_2' }) }))
     expect(await call({ action: 'post', caption: 'Hello', includeLink: false })).toEqual({ status: 200, body: { success: true, postId: '1_2' } })
-    expect(w.inserts).toEqual([expect.objectContaining({ caption: 'Hello', post_id: '1_2', link_included: false })])
-    w.insertFails = true
-    expect((await call({ action: 'post', caption: 'Other' })).status).toBe(200)
-    expect(w.reports).toEqual(['admin social post record not kept'])
+    expect(seen).toEqual([[['Hello', null]]]); expect(w.tables.social_posts).toEqual([expect.objectContaining({ caption: 'Hello', post_id: '1_2', link_included: false, platform: 'facebook' })])
+    w.updateFails = true; expect((await call({ action: 'post', caption: 'Other' })).status).toBe(200); expect(w.reports).toEqual(['admin social post record not kept'])
+  })
+  it('nothing goes out while our record cannot be read or written, or when the same text is sent at the same moment', async () => {
+    w.broken = 'social_posts'; expect(await call({ action: 'post', caption: 'Hello' })).toEqual({ status: 503, body: { error: WORDING.socialRecordDown } })
+    w.broken = ''; w.insertFails = true; expect(await call({ action: 'post', caption: 'Hello' })).toEqual({ status: 503, body: { error: WORDING.socialRecordDown } })
+    w.insertFails = false; w.twin = true; expect(await call({ action: 'post', caption: 'Hello' })).toEqual({ status: 409, body: { error: WORDING.socialPostedPerhaps } })
+    expect(w.tables.social_posts.map(p => p.id)).toEqual(['twin']); expect(fetch).not.toHaveBeenCalled()
   })
   it('the same text is not posted twice within a day', async () => {
-    w.tables.social_posts = [{ platform: 'facebook', caption: 'Hello ', posted_at: new Date(Date.now() - 3600_000).toISOString() }, { platform: 'facebook', caption: 'Old', posted_at: new Date(Date.now() - 48 * 3600_000).toISOString() }]
+    w.tables.social_posts = [{ platform: 'facebook', caption: 'Hello ', post_id: '9', posted_at: new Date(Date.now() - 3600_000).toISOString() }, { platform: 'facebook', caption: 'Old', posted_at: new Date(Date.now() - 48 * 3600_000).toISOString() }]
     expect(await call({ action: 'post', caption: 'Hello' })).toEqual({ status: 409, body: { error: WORDING.socialPostedAlready } })
     expect(fetch).not.toHaveBeenCalled()
+    expect(w.inserts).toEqual([])   // seen before a line is written
     expect((await call({ action: 'post', caption: 'Old' })).status).toBe(200)
   })
   it('without an answer nobody says that it was not posted', async () => {
     for (const f of [vi.fn(async () => { throw new Error('lost') }), answers(500, { error: { message: 'x' } }), answers(200, 'no json'), answers(200, {})]) {
       vi.stubGlobal('fetch', f)
-      expect(await call({ action: 'post', caption: 'Hello' })).toEqual({ status: 504, body: { error: WORDING.socialPostUnsure } })
+      w.tables.social_posts = []; expect(await call({ action: 'post', caption: 'Hello' })).toEqual({ status: 504, body: { error: WORDING.socialPostUnsure } })
+      // The line stays, so a second press does not send the same text again.
+      const asked = vi.mocked(fetch).mock.calls.length; expect(w.tables.social_posts).toHaveLength(1)
+      expect(await call({ action: 'post', caption: 'Hello' })).toEqual({ status: 409, body: { error: WORDING.socialPostedPerhaps } }); expect(fetch).toHaveBeenCalledTimes(asked)
     }
-    expect(w.inserts).toEqual([])
   })
   it('a refusal of Facebook\'s is told in its words, never with the key', async () => {
     vi.stubGlobal('fetch', answers(400, { error: { message: 'The token token-secret has\n expired.' } }))
     expect(await call({ action: 'post', caption: 'Hello' })).toEqual({ status: 502, body: { error: WORDING.socialPostRefused('The token  has expired'.replace('  ', ' ')) } })
     vi.stubGlobal('fetch', answers(403, 'x')); expect((await call({ action: 'post', caption: 'Hello' })).body?.error).toBe('Facebook did not take the post. Nothing was posted.')
+    expect(w.tables.social_posts).toEqual([])   // refused: no line stays, and the text can be sent again
     vi.stubEnv('FB_PAGE_ID', ''); expect(await call({ action: 'post', caption: 'Hello' })).toEqual({ status: 409, body: { error: WORDING.socialNoKey } })
   })
   it('no text, no session, a broken request', async () => {

@@ -19,7 +19,7 @@ import { MEDIA_URL } from './store'
 import { PODCAST_WORDING as W } from './wording'
 
 vi.stubGlobal('React', React)
-const ONE: Episode = { id: '1', slug: 'accruals', title: 'Accruals explained', notes: 'Two sellers talk.\n\nRead https://accountingbody.com/study/x/y.', sound: 'https://media.accountingbody.com/podcast/a.mp3', bytes: 5, seconds: 65, publishedAt: '2026-12-29T18:00:00Z', changedAt: '' }
+const ONE: Episode = { id: '1', slug: 'accruals', title: 'Accruals explained', notes: 'Two sellers talk.\n\nRead https://accountingbody.com/study/x/y.', sound: 'https://media.accountingbody.com/podcast/a.mp3', bytes: 5, seconds: 65, publishedAt: '2026-12-29T18:00:00Z', changedAt: '', season: null }
 const page = (slug: string) => EpisodePage({ params: Promise.resolve({ slug }) })
 afterEach(() => { Object.assign(S, { et: false, ok: true, ever: false, list: [] }) })
 

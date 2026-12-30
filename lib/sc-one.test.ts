@@ -11,7 +11,7 @@ const H = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   inserted: [] as Record<string, unknown>[],
   updated: [] as Record<string, unknown>[],
-  fail: '' as '' | 'read' | 'dup',
+  fail: '' as '' | 'read' | 'dup' | 'lost',
   ai: null as null | { text: string },
   savedMeanwhile: false,
   aiSeq: [] as { content: unknown[]; stop_reason: string }[],
@@ -37,11 +37,13 @@ vi.mock('@/lib/supabase-server', () => ({
           const row = H.rows.find(r => r.id === id && Object.entries(also).every(([c, v]) => (c === 'updated_at' && H.savedMeanwhile ? false : (r[c] ?? null) === v))) ?? null
           if (mode !== 'update') return { data: row, error: null }
           if (H.fail === 'dup') return { data: null, error: { code: '23505' } }
+          if (H.fail === 'lost') return { data: null, error: { message: 'fetch failed' } }
           if (row) H.updated.push(values)
           return { data: row && { ...row, ...values }, error: null }
         },
         single: async () => {
           if (H.fail === 'dup') return { data: null, error: { code: '23505' } }
+          if (H.fail === 'lost') return { data: null, error: { message: 'fetch failed' } }
           if (mode === 'insert') { H.inserted.push(values); return { data: { ...ROW, ...values, id: 'new-id' }, error: null } }
           H.updated.push(values)
           return { data: { ...H.rows.find(r => r.id === id), ...values }, error: null }
@@ -212,6 +214,10 @@ describe('SC-1: the admin route work', () => {
     const bad = await handleScholarshipEdit(req({ id: 'r1', status: 'published' }))
     expect(bad.status).toBe(400)
     expect((await bad.json()).problems).toContain('Add at least one official source.')
+  })
+  it('PG: without an answer nobody says that nothing was changed', async () => {
+    H.fail = 'lost'
+    for (const res of [await handleScholarshipAdd(req({ input: inputFrom(scholarshipFromRow(ROW)) })), await handleScholarshipEdit(req({ id: 'r1', seen: ROW.updated_at }))]) expect([res.status, (await res.json()).error]).toEqual([504, W.saveUnsure])
   })
   it('PA5: what somebody else saved meanwhile is not written over: not after the form was opened, and not between the read and the write', async () => {
     const stale = await handleScholarshipEdit(req({ id: 'r1', seen: '2026-12-01T00:00:00Z' }))

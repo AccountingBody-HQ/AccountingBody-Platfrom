@@ -40,6 +40,8 @@ vi.mock('@anthropic-ai/sdk', () => ({
 }))
 
 import { costMicros, handleCourses, handleDesign, handleSources } from '@/lib/course-planner/http'
+import { handleAssessments } from '@/lib/course-assessments/http'
+import { handleLessons } from '@/lib/course-lessons/http'
 import { handleQuality, factsOf } from './http'
 
 const BODY = { title: 'Working capital for a small trader', description: 'Manage the cash tied up in trading.', audience: 'Owners of small trading businesses who keep their own books.', aim: 'Manage the cash tied up in inventory, customers and suppliers.', size: 'short', level: 'acca', subject: 'financial-management', difficulty: 'intermediate' }
@@ -605,4 +607,90 @@ describe('MW7: what is to be looked at in a claims check', () => {
     expect(look([s('t1', 'calculation-wrong', ['s1'])], ['t1'])).toBe(1)
     expect(look([s('t1', 'supported', ['s1'])], [], ['t2'])).toBe(1)
   })
+})
+
+describe('PG2: a course published chapter by chapter', () => {
+  const row = () => table('courses')[0], part = async () => (await read()).json.part, choose = (chapters: unknown) => post({ action: 'part', chapters })
+  /** The lessons and tests of the first chapter: l1 to l4, and the item whose outcomes they alone teach. */
+  const first = DESIGN.lessons.filter(l => l.chapter === DESIGN.chapters[0].id).length
+  const out = async (name = 'Alex Example') => { const stamp = (await read()).json.state; expect((await post({ action: 'sign', state: stamp, name })).status).toBe(201); return post({ action: 'publish', state: stamp }) }
+  const statusOf = (i: number) => (table('articles').find(a => String(a.slug).endsWith(`-l${i}`)) as Row).status
+  const chapterOne = async () => {
+    for (let i = 1; i <= first; i++) await writeLesson(i)
+    expect((await choose(1)).status).toBe(200)
+    makeItems(); const wanted = ((await read()).json.items as { key: string }[]).map(i => i.key)
+    table('question_sets').splice(0, 99, ...table('question_sets').filter(q => wanted.includes(String(q.item_key)))); table('questions').splice(0, 99, ...table('questions').filter(q => wanted.some(k => q.id === `q-${k}`)))
+    for (let i = 1; i <= first; i++) expect((await paste('claims', `l${i}`, GOOD)).status).toBe(201)
+    expect((await paste('academic', 'course', REVIEW())).status).toBe(201)
+  }
+  it('says what can be chosen, takes a number of chapters or the whole course, and nothing else', async () => {
+    expect(DESIGN.chapters).toHaveLength(2)
+    expect(await part()).toEqual({ chapters: DESIGN.chapters.map(c => c.title), next: null, live: 0 })
+    for (const odd of [0, 2, 1.5, '1', undefined, -1]) expect((await choose(odd)).status).toBe(400)
+    expect((await choose(1)).json).toEqual({ success: true }); expect(await part()).toMatchObject({ next: 1 })
+    expect((await choose(null)).json).toEqual({ success: true }); expect(await part()).toMatchObject({ next: null })
+  })
+  it('the first chapter is checked, reviewed, signed and published alone; the review is told that more follows, and only what these lessons teach', async () => {
+    await writeAll(); await choose(1)
+    expect((await statesOf())).toHaveLength(first)
+    const job = await start('academic', 'course'), prompt = String((await post({ action: 'prompt', job })).json.prompt)
+    expect(prompt).toContain('(chapter 1 of 2; the later chapters follow)'); expect(prompt).toContain(DESIGN.lessons[0].title); expect(prompt).not.toContain(DESIGN.lessons[first].title)
+    const taught = new Set(DESIGN.lessons.slice(0, first).flatMap(l => l.outcomes))
+    for (const o of DESIGN.outcomes) expect([o.id, prompt.includes(o.text)]).toEqual([o.id, taught.has(o.id)])
+    expect(((await read()).json.short as unknown[])).toHaveLength(first)
+  })
+  it('goes on behind the published chapter: its lessons keep their checks, the next ones are chosen, checked, signed and published', async () => {
+    await chapterOne()
+    expect((await out()).json).toEqual({ success: true })
+    expect([row().status, row().live_chapters, statusOf(1), state.tags]).toEqual(['published', 1, 'lesson', ['courses']])
+    let now = (await read()).json
+    expect(now).toMatchObject({ live: { on: true }, part: { next: 1, live: 1 }, signoff: { current: true, standing: true } })
+    // Nothing new is chosen: nothing is checked, signed or published again.
+    expect((await post({ action: 'start', check: 'academic', key: 'course', again: true })).json).toEqual({ error: W.partFirst }); db.rpcs = []; expect((await post({ action: 'publish', state: now.state })).json).toEqual({ error: W.publishRefused })
+    expect(JSON.stringify(db.rpcs)).not.toContain('"course_publish"')   // refused here, before the database is asked (which would refuse it too)
+    expect((await post({ action: 'withdraw', signoff: (now.signoff as { id: string }).id })).status).toBe(409)
+    // The next lessons are written while visitors read the first ones.
+    for (let i = first + 1; i <= TOTAL; i++) await writeLesson(i)
+    expect(statusOf(first + 1)).toBe('lesson-draft')
+    db.rpcs = []; expect((await choose(1)).json).toEqual({ error: W.partRefused }); expect(JSON.stringify(db.rpcs)).not.toContain('"course_release_set"'); expect((await choose(null)).json).toEqual({ success: true })
+    now = (await read()).json; expect(now).toMatchObject({ live: { on: false }, part: { next: null, live: 1 }, ready: false })
+    const lessons = now.lessons as { state: string; live: boolean; cost: string }[]
+    expect(lessons.map(l => l.live)).toEqual(DESIGN.lessons.map((_, i) => i < first)); expect(lessons[0]).toMatchObject({ state: 'fresh', cost: '' })
+    const asked = jobs().length
+    expect((await post({ action: 'start', check: 'claims', key: 'l1', again: true })).json).toEqual({ error: PW.partStands }); expect(jobs()).toHaveLength(asked)
+    makeItems(); const seen = new Set<unknown>(); table('question_sets').splice(0, 99, ...table('question_sets').filter(q => !seen.has(q.item_key) && seen.add(q.item_key)))
+    for (let i = first + 1; i < TOTAL; i++) expect((await paste('claims', `l${i}`, GOOD)).status).toBe(201)
+    expect((await paste('academic', 'course', REVIEW())).status).toBe(201)
+    // Signed anew, the first sign-off stands until the new one goes live; then one is left.
+    const stamp = (await read()).json.state; expect((await post({ action: 'sign', state: stamp, name: 'Kim Example' })).status).toBe(201)
+    expect(table('course_signoffs').filter(s => s.withdrawn_at === null)).toHaveLength(2); expect((await read()).json.signoff).toMatchObject({ signer: 'Kim Example', standing: false })
+    expect((await post({ action: 'publish', state: stamp })).status).toBe(201)
+    expect([row().live_chapters, statusOf(TOTAL), table('course_signoffs').filter(s => s.withdrawn_at === null).length]).toEqual([null, 'lesson', 1])
+    expect((await choose(1)).json).toEqual({ error: W.liveStands })
+    expect((await post({ action: 'unpublish' })).status).toBe(200); expect([row().live_chapters, statusOf(1)]).toEqual([null, 'lesson-draft'])
+  })
+  it('the lessons and tests of a published chapter are not touched, in any way the desk knows; the next lesson is begun', async () => {
+    await chapterOne(); await out(); const before = jobs().length + table('production_jobs').length
+    const lessons = (body: Row) => send(handleLessons, 'POST', { courseId, ...body }), tests = (body: Row) => send(handleAssessments, 'POST', { courseId, ...body }), stands = { status: 409, json: { error: PW.partStands } }
+    const list = (await send(handleLessons, 'GET', undefined, `?course=${courseId}`)).json.lessons as { live: boolean }[], items = (await send(handleAssessments, 'GET', undefined, `?course=${courseId}`)).json as { items: { key: string; state: string }[]; drafts: number }
+    expect(list.map(l => l.live)).toEqual(DESIGN.lessons.map((_, i) => i < first)); const made = items.items.filter(i => i.state === 'published').map(i => i.key); expect(made.length).toBeGreaterThan(0); expect(items.drafts).toBe(0)
+    expect(await lessons({ action: 'start', key: `l${first}`, again: true })).toEqual(stands); expect(await lessons({ action: 'remove', key: `l${first}` })).toEqual(stands); expect(await lessons({ action: 'clear', written: first })).toEqual(stands)
+    expect(await lessons({ action: 'correct', key: 'l1', section: 'teaching', block: 0, was: 'a', now: 'b' })).toEqual(stands)
+    expect(await tests({ action: 'start', key: made[0], again: true })).toEqual(stands); expect(await tests({ action: 'remove', key: made[0] })).toEqual(stands); expect(await tests({ action: 'clear', drafts: made.length })).toEqual(stands)
+    expect([jobs().length + table('production_jobs').length, table('question_sets').length, statusOf(1)]).toEqual([before, made.length, 'lesson'])
+    expect((await lessons({ action: 'start', key: `l${first + 1}` })).status).toBe(201)
+    expect((await send(handleCourses, 'GET', undefined, `?id=${courseId}`)).json).toMatchObject({ live: false, frozen: true })
+  })
+  it('a check in hand of a lesson that was published meanwhile costs nothing more', async () => {
+    await chapterOne(); const stamp = (await read()).json.state
+    expect((await post({ action: 'sign', state: stamp, name: 'Alex Example' })).status).toBe(201)
+    const job = await start('claims', 'l1', true); await post({ action: 'publish', state: stamp }); await choose(null)
+    for (const body of [{ action: 'step', job }, { action: 'answer', job, text: GOOD }, { action: 'prompt', job }]) expect((await post(body)).json).toEqual({ error: PW.partStands })
+    expect(state.aiCalls).toHaveLength(0); expect((await post({ action: 'cancel', job })).status).toBe(200)
+  })
+})
+
+it('one published chapter and several are said rightly', async () => {
+  const { QUALITY_WORDING: W } = await import('./wording')
+  expect([W.partLive('Chapter 1', 3), W.partLive('Chapters 1 to 2', 3)]).toEqual(['Chapter 1 of 3 is published: visitors read it, and it stands still. Choose above what goes out next.', 'Chapters 1 to 2 of 3 are published: visitors read them, and they stand still. Choose above what goes out next.'])
 })

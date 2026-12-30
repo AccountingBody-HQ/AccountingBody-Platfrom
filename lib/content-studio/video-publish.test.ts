@@ -16,8 +16,11 @@ vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => {
 import { handleMedia } from '@/lib/media-admin'
 import { gigabytes, newerStands, noteOfMade, replacedBy, roomOf } from '@/lib/media-video'
 import { MEDIA_WORDING } from '@/lib/media-wording'
-import { wordsOf } from './video-publish'
+import { wordsOf } from '@/lib/media-video'
 import { WORDING as W } from './wording'
+
+const PLACE = vi.hoisted(() => ({ now: { playlist: 'Financial Accounting', season: '' } as { playlist: string; season: string } | null, asked: [] as unknown[] }))
+vi.mock('./film-place', () => ({ placeOfFilm: async (v: { name: string; from: unknown }) => { PLACE.asked.push([v.name, v.from]); return PLACE.now } }))
 
 const YT = 'dQw4w9WgXcQ', TAG = 'video-an-accrual-7', SRT = '1\r\n00:00:00,800 --> 00:00:03,000\r\nThe power is used, but no bill\r\nhas come.\r\n\r\n2\r\n00:00:03,500 --> 00:00:05,000\r\nIs it a cost this month? Yes, it is.\r\n'
 const FILES: Record<number, [string, string]> = { 1: ['an-accrual.mp4', 'film-bytes'], 2: ['an-accrual.srt', SRT], 3: ['an-accrual-thumbnail.png', 'png'], 4: ['an-accrual-upload-pack.txt', 'texts'], 5: ['an-accrual-chapters.txt', 'x'] }
@@ -52,6 +55,13 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
+describe('PG1: the playlist of an upload', () => {
+  it('is asked for by the film\'s own text; when it could not be read nothing is ordered, and that is said', async () => {
+    world.body = made('FROM: AB-ART-02016\n'); PLACE.asked = []; PLACE.now = null; expect(await act('to-youtube')).toEqual([502, { error: W.uploadPlaceUnread }]); expect(asked.some(a => a.method === 'PUT')).toBe(false)
+    expect(PLACE.asked).toEqual([['an-accrual', ['AB-ART-02016']]]); PLACE.now = { playlist: 'Financial Accounting', season: '' }
+  })
+})
+
 describe('the list of finished videos', () => {
   const list = async (q = 'made=1') => (await handleMedia(new NextRequest(`http://localhost/x/media?${q}`))).json() as Promise<{ videos: Record<string, unknown>[]; more: boolean; store: unknown }>
   it('tells of each what it is made from, where it stands on YouTube and how long it is, and says none of it twice', async () => {
@@ -67,7 +77,7 @@ describe('to YouTube', () => {
   it('orders ONE upload for this release, always by the post box, and leaves the question about its making open for a person', async () => {
     world.body = made('FROM: AB-ART-02016\n'); expect(await act('to-youtube')).toEqual([200, { success: true }])
     const put = asked.find(a => a.method === 'PUT')!, sent = JSON.parse(put.body) as { content: string; branch: string; sha?: string }
-    expect(put.url).toBe('https://api.github.com/repos/AccountingBody-HQ/ab-post/contents/publish/an-accrual.json'); expect(JSON.parse(Buffer.from(sent.content, 'base64').toString())).toMatchObject({ release: TAG, playlist: '', synthetic: '' }); expect(sent.sha).toBeUndefined()
+    expect(put.url).toBe('https://api.github.com/repos/AccountingBody-HQ/ab-post/contents/publish/an-accrual.json'); expect(JSON.parse(Buffer.from(sent.content, 'base64').toString())).toMatchObject({ release: TAG, playlist: 'Financial Accounting', synthetic: '' }); expect(sent.sha).toBeUndefined()
     world.before = 200; asked = []; await act('to-youtube'); expect(JSON.parse(asked.find(a => a.method === 'PUT')!.body)).toMatchObject({ sha: 'old-sha' })
   })
   it('never a second time, never an unfinished video, never another tag; a refusal is said', async () => {

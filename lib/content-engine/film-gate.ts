@@ -133,7 +133,7 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
   if (!Array.isArray(scenes)) { if ('scenes' in part) error('script.scenes', 'The film needs a list of scenes.', 'film.scenes'); return result }
   result.scenes = scenes.length
   if (scenes.length < S.scenes.min || scenes.length > S.scenes.max) error('script.scenes', `There are ${scenes.length} scenes; this film has ${S.scenes.min} to ${S.scenes.max}.`, 'film.scenes')
-  const layouts: string[] = [], counts: number[] = [], spoken: string[] = [], quotedFrom = new Map<string, number>()
+  const used = new Set<string>(), layouts: string[] = [], counts: number[] = [], spoken: string[] = [], quotedFrom = new Map<string, number>()
   let ours = 0
   scenes.forEach((raw, i) => {
     const path = `film.scenes[${i}]`, label = `Scene ${i + 1}`
@@ -153,6 +153,7 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
     if ('sources' in raw && (!Array.isArray(raw.sources) || !list.every(isText))) error('script.scenes', `${label}: "sources" must be a list of ids.`, `${path}.sources`)
     const ids = list.filter(isText)
     for (const id of ids) if (!known.has(id)) error('news.sources', `${label}: names the source "${id.slice(0, 20)}", which MATERIAL does not give.`, `${path}.sources`)
+    ids.forEach(id => used.add(id))
     if (new Set(ids).size !== ids.length) error('news.sources', `${label}: names a source twice.`, `${path}.sources`)
     const cited = ids.flatMap(id => { const s = known.get(id); return s ? [s] : [] })
     if (layout && EVIDENCE.indexOf(layout) >= 0 && cited.length === 0) error('news.sources', `${label}: shows a figure, a date or a quotation, and does not say which text it comes from.`, `${path}.sources`)
@@ -299,6 +300,8 @@ export function checkFilm(add: Add, part: Record<string, unknown>, compiled: Com
   if (shown < S.evidence) error('script.scenes', `${shown} ${shown === 1 ? 'scene shows' : 'scenes show'} evidence; this film needs at least ${S.evidence} (${EVIDENCE.join(', ')}).`, 'film.scenes')
   layouts.forEach((l, i) => { if (i > 1 && l !== '' && l === layouts[i - 1] && l === layouts[i - 2]) warn('script.screen', `Scene ${i + 1}: ${l} stands three times in a row; vary the pictures.`, `film.scenes[${i}]`) })
   if (!documentary && ours === 0) error('news.reading', 'No scene is our reading; a news film has at least one, marked as such.', 'film.scenes')
+  // A round-up tells each of its items: the person chose them, and the page under the film names them all.
+  if (film.format === 'news-round-up') film.materials.forEach(m => { if (!m.sources.some(s => used.has(s.id))) error('news.sources', `The item "${m.title.slice(0, 80)}" is told in no scene; a round-up tells every item it is made from.`, 'film.scenes') })
   if (counts.length > 0) {
     const average = result.words / counts.length
     if (average < L.lineAverage.min || average > L.lineAverage.max) warn('script.narration', `The lines average ${Math.round(average * 10) / 10} words; spoken lines average ${L.lineAverage.min} to ${L.lineAverage.max}.`, 'film.scenes')

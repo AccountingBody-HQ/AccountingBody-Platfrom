@@ -121,6 +121,7 @@ export const LESSONS_WORDING = {
   discardWaits: 'While a lesson is part made, a written lesson cannot be taken away or written again. Continue that lesson or cancel it first.',
   readLessonNamed: (title: string) => `Read the lesson “${title}”`,
   listTitle: (written: number, total: number) => `${written} of ${total} lessons are written`,
+  statePublic: 'published',
   stateWritten: (words: number, score: number) => `written: ${words} words, quality score ${score} of 100`,
   stateNext: 'next to write',
   stateLater: 'not written yet',

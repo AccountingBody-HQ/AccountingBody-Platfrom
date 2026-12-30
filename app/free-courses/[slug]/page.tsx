@@ -16,7 +16,8 @@ import { lessonsBefore } from '@/lib/lesson-numbers'
 import { getPlannedCourse } from '@/lib/course-planned'
 import { timeCode, timeWords } from '@/lib/course-planned-html'
 import { PLANNED_WORDING } from '@/lib/course-planned-wording'
-import { PlannedTests } from '@/components/course/PlannedLesson'
+import { FILES_PUBLIC } from '@/lib/course-files-wording'
+import { PlannedFiles, PlannedTests } from '@/components/course/PlannedLesson'
 import { siteTexts } from '@/lib/et-wording'
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -162,6 +163,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
           <div className="max-w-3xl">
             <span className="eyebrow mb-3 block">Course Curriculum</span>
             <h2 className="section-title mb-8">What you will study</h2>
+            {planned?.growing && <p className="-mt-4 mb-8 text-slate-700">{PLANNED_WORDING.growing(planned.growing)}</p>}
             <div className="space-y-4">
               {course.chapters?.map((chapter, ci) => (
                 <div key={chapter.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -189,7 +191,15 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
                 </div>
               ))}
             </div>
-            {planned && planned.items.length > 0 && <div className="mt-8"><PlannedTests courseSlug={course.slug} items={planned.items} title={PLANNED_WORDING.testsTitle} />{finalTestOf(planned.items) && <p className="-mt-6 mb-10 text-sm text-slate-600">{PLANNED_WORDING.certificate(finalTestOf(planned.items)!.title)}</p>}</div>}
+            {planned && planned.items.length > 0 && <div className="mt-8"><PlannedTests courseSlug={course.slug} items={planned.items} title={PLANNED_WORDING.testsTitle} />{!planned.growing && finalTestOf(planned.items) && <p className="-mt-6 mb-10 text-sm text-slate-600">{PLANNED_WORDING.certificate(finalTestOf(planned.items)!.title)}</p>}</div>}
+            {planned && planned.files.length > 0 && <div className="mt-8"><PlannedFiles files={planned.files} title={FILES_PUBLIC.title} lessons={`/free-courses/${course.slug}/learn`} /></div>}
+            {planned?.growing && planned.growing.next.length > 0 && (
+              <div className="mt-8 rounded-xl border border-slate-200 bg-white px-5 py-4">
+                <h3 className="font-display text-navy-950 text-base mb-2">{PLANNED_WORDING.growingNext}</h3>
+                <ol start={planned.growing.now + 1} className="list-decimal pl-5 text-sm text-slate-700 space-y-1">{planned.growing.next.map((t, i) => <li key={i}>{t}</li>)}</ol>
+                <p className="text-sm text-slate-600 mt-3">{PLANNED_WORDING.growingCertificate}</p>
+              </div>
+            )}
             {firstLesson && (
               <div className="mt-8">
                 <Link href={`/free-courses/${course.slug}/learn/${firstLesson.slug}`}

@@ -580,8 +580,9 @@ const scenarios: Scenario[] = [
     call: async () => (await page('page.tsx')).default!({}),
     // WK4: the five short lists are read side by side, no longer one after the other.
     // PA1: one list of help requests in the place of two, and the seven numbers of what waits, read beside them.
-    healthy: { status: 'page', dbRequests: 34 },
-    stalled: { waits: 3, status: 'page', dbRequests: 34 },
+    // PG1: the courses and the news in the making, for what waits for a person.
+    healthy: { status: 'page', dbRequests: 36 },
+    stalled: { waits: 3, status: 'page', dbRequests: 36 },
   },
 ]
 

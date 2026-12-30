@@ -9,7 +9,7 @@ import { adminFetch } from '@/lib/admin-fetch'
 import type { FilmPreview } from '@/lib/content-studio/film'
 import { LAYOUT_NAMES, WORDING } from '@/lib/content-studio/wording'
 import { MatchList, useContentSearch } from './ContentSearch'
-import { filmBodies, filmChoicesOf, MOST_TEXTS, newsFor, noteOf, withText, type Chosen, type FilmKind, type FilmNews } from './film-view'
+import { filmBodies, filmChoicesOf, MOST_TEXTS, newsFor, noteOf, textsFor, withText, type Chosen, type FilmKind, type FilmNews } from './film-view'
 import { useKept } from './kept'
 import Say, { Heard } from './Say'
 import { NotRead } from './usePrompt'
@@ -94,8 +94,8 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
 
   const finder = useContentSearch(apiBase, 'notes')
   const add = (item: Chosen) => {
-    const next = withText(chosen, item)
-    if (next) { setChosen(next); setTyped(''); setPicked(''); finder.clear(); setAddSays(null) } else setAddSays(chosen.length >= MOST_TEXTS ? WORDING.filmFull : WORDING.filmAlready)
+    const next = withText(listed, item)
+    if (next) { setChosen(next); setTyped(''); setPicked(''); finder.clear(); setAddSays(null) } else setAddSays(listed.length >= MOST_TEXTS ? WORDING.filmFull : WORDING.filmAlready)
   }
   const findNote = async () => { setAddSays(null); const one = await finder.search(typed); if (one) add(noteOf(one)) }
 
@@ -169,7 +169,7 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
   /** A press that would throw away a script the AI made here, and that was paid for, asks first. */
   const orAsk = (run: () => void, from: HTMLElement) => { if (madeHere(checked) && held && ask) ask(run, from, { text: WORDING.replaceMade, go: WORDING.replaceMadeGo }); else run() }
 
-  const lines = result ? cardLines(result.card) : null, fits = newsFor(film, news ?? []), documentary = film === 'documentary'
+  const lines = result ? cardLines(result.card) : null, fits = newsFor(film, news ?? []), documentary = film === 'documentary', several = documentary || film === 'news-round-up', listed = textsFor(film, chosen)
   const newsList = (id: string, value: string, set: (v: string) => void, label: string) => (
     <div>
       <label htmlFor={id} className={`${HEADING} block mb-1`}>{label}</label>
@@ -194,18 +194,18 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
           </select>
           <p id="cs-f-kind-help" className="text-xs mt-1" style={C.muted}>{WORDING.filmKindHelp[film]}</p>
         </div>
-        {documentary ? (
+        {several ? (
           <>
-            <div className="mb-4">
+            {documentary && <div className="mb-4">
               <label htmlFor="cs-f-topic" className={`${HEADING} block mb-1`}>{WORDING.filmTopicLabel}</label>
               <input id="cs-f-topic" aria-describedby="cs-f-topic-help" className={FIELD} style={C.input} value={topic} maxLength={200} disabled={running} onChange={e => setTopic(e.target.value)} />
               <p id="cs-f-topic-help" className="text-xs mt-1" style={C.muted}>{WORDING.filmTopicHelp}</p>
-            </div>
-            <h2 className={`${HEADING} mb-1`}>{WORDING.filmTextsLabel}</h2>
-            <p className={HELP} style={C.muted}>{WORDING.filmTextsHelp}</p>
-            {chosen.length > 0 && (
+            </div>}
+            <h2 className={`${HEADING} mb-1`}>{documentary ? WORDING.filmTextsLabel : WORDING.filmRoundLabel}</h2>
+            <p className={HELP} style={C.muted}>{documentary ? WORDING.filmTextsHelp : WORDING.filmRoundHelp}</p>
+            {listed.length > 0 && (
               <ul className="flex flex-col gap-2 mb-4" aria-label={WORDING.filmChosen}>
-                {chosen.map(t => (
+                {listed.map(t => (
                   <li key={t.id} className="flex items-center gap-3 flex-wrap px-4 py-3" style={C.row}>
                     <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-white break-words">{t.title}</p><p className="text-xs font-mono break-all" style={C.muted}>{t.id}</p></div>
                     <button type="button" className={BUTTON} style={C.idle} disabled={running} aria-label={WORDING.filmRemove(t.title)} onClick={() => { setChosen(chosen.filter(x => x.id !== t.id)); setAddSays(null) }}><X size={14} />{WORDING.filmRemoveShort}</button>
@@ -214,7 +214,7 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
               </ul>
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
-              <div>
+              {documentary && <div>
                 <label htmlFor="cs-f-note" className={`${HEADING} block mb-1`}>{WORDING.filmNoteLabel}</label>
                 <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                   <input id="cs-f-note" aria-describedby="cs-f-note-help" className={`${FIELD} min-w-0 sm:w-auto sm:flex-1`} style={C.input} value={typed} maxLength={300} disabled={running} onChange={e => { finder.clear(); setTyped(e.target.value) }}
@@ -222,11 +222,11 @@ export default function FilmMaker({ apiBase, onUnsaved, onSays, ask }: { apiBase
                   <button type="button" className={`${BUTTON} shrink-0`} style={C.active} disabled={running || finder.searching || typed.trim() === ''} onClick={() => void findNote()}><Plus size={14} />{finder.searching ? WORDING.finding : WORDING.filmAdd}</button>
                 </div>
                 <p id="cs-f-note-help" className="text-xs mt-1" style={C.muted}>{WORDING.filmNoteHelp}</p>
-              </div>
+              </div>}
               {newsList('cs-f-news-add', picked, id => { const n = fits.find(x => x.id === id); if (n) add({ id: n.id, title: n.title }) }, WORDING.filmNewsLabel)}
             </div>
             <Say text={finder.message} />
-            {finder.matches && <MatchList matches={finder.matches} more={finder.more} disabled={running} onPick={m => add(noteOf(m))} />}
+            {documentary && finder.matches && <MatchList matches={finder.matches} more={finder.more} disabled={running} onPick={m => add(noteOf(m))} />}
             <p role="status" className="text-xs" style={C.warningText}>{addSays ?? ''}</p>
           </>
         ) : newsList('cs-f-news', oneNews, setOneNews, WORDING.filmNewsOne)}

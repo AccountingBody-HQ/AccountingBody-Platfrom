@@ -204,15 +204,15 @@ function orderIn(content: string): Row | null {
 }
 /** An upload takes some minutes: until this long after its order the same film is not ordered a second time. */
 const UPLOAD_MS = 30 * 60_000
-/** Orders the upload to YouTube, always private (ab-post publish.yml). The time of the order stands in the file, so a failed one can be ordered again. 'maybe': GitHub's answer does not tell. */
-export async function orderUpload(video: MadeVideo): Promise<'ordered' | 'waits' | 'maybe' | 'not'> {
+/** Orders the upload to YouTube, always private (ab-post publish.yml), into the playlist of its course or subject (PG1). The time of the order stands in the file, so a failed one can be ordered again. 'maybe': GitHub's answer does not tell. */
+export async function orderUpload(video: MadeVideo, playlist = ''): Promise<'ordered' | 'waits' | 'maybe' | 'not'> {
   const path = `/contents/publish/${video.name}.json`, before = await ask(path), old = before.ok ? await jsonOf(before) : null
   if (!before.ok && before.status !== 404) return 'not'
   const last = isRecord(old) ? orderIn(text(old.content)) : null
   // The file holds one order; the ones before it that may still run stand beside it, or a film ordered twice with another between them went out twice.
   const recent = (last ? [last, ...rows(last.earlier)] : []).filter(o => Date.now() - Date.parse(text(o.ordered)) < UPLOAD_MS).map(o => ({ release: text(o.release), ordered: text(o.ordered) }))
   if (recent.some(o => o.release === video.tag)) return 'waits'
-  const order = JSON.stringify({ release: video.tag, playlist: '', synthetic: '', ordered: new Date().toISOString(), ...(recent.length > 0 ? { earlier: recent } : {}) }, null, 1)
+  const order = JSON.stringify({ release: video.tag, playlist, synthetic: '', ordered: new Date().toISOString(), ...(recent.length > 0 ? { earlier: recent } : {}) }, null, 1)
   const put = await ask(path, { method: 'PUT', silent: WORDING.uploadMaybe, body: JSON.stringify({ message: `publish: ${video.name}`, branch: 'main', content: Buffer.from(order, 'utf8').toString('base64'), ...(isRecord(old) && text(old.sha) ? { sha: text(old.sha) } : {}) }) })
   if (!put.ok) reportServerError('admin video upload order refused', new Error('an unexpected answer'), { area: 'admin', code: String(put.status) })
   return put.ok ? 'ordered' : put.status >= 500 ? 'maybe' : 'not'

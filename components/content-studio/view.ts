@@ -2,6 +2,7 @@
 // (the exact shapes the server reads), the display splits and the two small
 // browser helpers (an answer's error, copying). Runs in the browser; imports
 // only the wording, types and the pure Subjects-list rules.
+import type { ContentWaiting } from '@/lib/content-waiting'
 import type { AdminResponse } from '@/lib/admin-fetch'
 import { WORDING } from '@/lib/content-studio/wording'
 import type { PublishPayload } from '@/lib/content-studio/publish'
@@ -26,6 +27,8 @@ export interface PlanView {
   queue2: PlanRow[]
   queue2Total: number
   eticpaMissing: { level: string; module: string; title: string }[]
+  /** The next step of every course, news item and film in the making (PG1); null where it could not be read. */
+  waiting: ContentWaiting
 }
 
 export interface NoteInfo {

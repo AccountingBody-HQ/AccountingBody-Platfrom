@@ -26,7 +26,11 @@ export function feedOf(episodes: readonly Episode[]): string {
       <description>${xml(notesHtml(e.notes))}</description>
       <enclosure url="${xml(e.sound)}" length="${e.bytes}" type="audio/mpeg"/>
       <itunes:title>${xml(e.title)}</itunes:title>
-      <itunes:duration>${clockOf(e.seconds)}</itunes:duration>
+      <itunes:duration>${clockOf(e.seconds)}</itunes:duration>${e.season ? `
+      <itunes:season>${e.season.no}</itunes:season>
+      <itunes:episode>${e.season.place}</itunes:episode>
+      <podcast:season name="${xml(e.season.name)}">${e.season.no}</podcast:season>
+      <podcast:episode>${e.season.place}</podcast:episode>` : ''}
       <itunes:episodeType>full</itunes:episodeType>
       <itunes:explicit>false</itunes:explicit>
     </item>`).join('')

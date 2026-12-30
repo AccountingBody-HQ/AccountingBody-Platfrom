@@ -21,7 +21,9 @@ import { readDesign, type ApprovedDesign } from '@/lib/course-lessons/brief'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { answered, counted, cutOff, refusedPaste, rejected, unanswered, uncounted, unpaid } from '@/lib/course-lessons/making'
 import { makingStore } from '@/lib/course-making'
-import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
+import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, isLive as liveWhole, notLive, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
+import { chapterOf, chaptersLive, chaptersNext } from '@/lib/course-parts'
+import { chaptersWords } from '@/lib/lesson-numbers'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { readSubjects } from '@/lib/subjects'
@@ -97,12 +99,14 @@ async function readCourse(courseId: string): Promise<Course> {
       const s = sources.find(x => x.id === u.source_id)
       return s ? [{ id: str(u.used_for), title: str(s.title), publisher: str(s.publisher), readOn: str(s.read_on), passage: str(s.passage) }] : []
     }).sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))
+    // PG2: only the lessons of the chapters that go out next are read, checked and signed.
+    if (!state.some(s => s.kind === 'claims' && s.key === l.key)) continue
     written.push({ key: l.key, title: str(item.title).trim() || l.title, sections: checkedSections(isRecord(item.content_blocks) ? item.content_blocks.sections : null), sources: cited })
     short.push({ title: l.title, summary: str(item.ai_summary) })
   }
   const kept = await rows(supabase.from('course_checks').select('id, kind, subject_key, model, checked_at, result').eq('course_id', courseId).limit(200), 'kept checks')
   const checks: KeptCheck[] = kept.filter(k => isSubject(k.kind, k.subject_key)).map(k => ({ id: str(k.id), kind: k.kind as CheckKind, key: str(k.subject_key), model: str(k.model), at: str(k.checked_at), result: isRecord(k.result) ? k.result : {} }))
-  return { planned, design, plan, state, whole, written, short, checks }
+  return { planned, design, plan: plan.filter(i => state.some(s => s.kind === 'item' && s.key === i.key)), state, whole, written, short, checks }
 }
 
 /** The kept assessment items of the approved design with their questions, for the review. */
@@ -126,6 +130,16 @@ async function readKeptItems(courseId: string, version: number): Promise<KeptIte
   })
 }
 
+/** The design as a review of the first chapters reads it (PG2): what these lessons teach, and a title that says that more follow. */
+function partDesign(c: Course): ApprovedDesign {
+  const next = chaptersNext(c.planned.course)
+  if (next === null) return c.design
+  const lessons = lessonsOf(c), taught = new Set(lessons.flatMap(l => l.outcomes)), title = c.design.title || String(c.planned.course.title)
+  return { ...c.design, title: `${title.slice(0, 200)} (${chaptersWords(next).toLowerCase()} of ${c.design.chapters.length}; the later chapters follow)`, lessons, outcomes: c.design.outcomes.filter(o => taught.has(o.id)) }
+}
+/** The lessons of the chapters that go out next, all of them for a whole course. */
+const lessonsOf = (c: Course) => c.design.lessons.filter(l => c.state.some(s => s.kind === 'claims' && s.key === l.key))
+
 type Compiled =
   | { ok: true; prompt: string; id: string; version: string; stamp: string; read: (raw: string) => { problems: string[]; result: unknown } }
   | { ok: false; error: string }
@@ -148,7 +162,7 @@ async function compiledCheck(courseId: string, c: Course, check: CheckKind, key:
   }
   const choices = usable(c.planned).choices
   const level = LEVEL_OPTIONS.find(o => o.id === choices.level)?.label ?? addedLevelName(choices.level, await readSubjects())
-  const input: AcademicInput = reviewInputOf([level, choices.difficulty].filter(Boolean).join(', '), c.design, choices.title, c.written, c.plan, await readKeptItems(courseId, c.design.version))
+  const input: AcademicInput = reviewInputOf([level, choices.difficulty].filter(Boolean).join(', '), partDesign(c), choices.title, c.written, c.plan, await readKeptItems(courseId, c.design.version))
   const made = compileAcademicPrompt(input)
   if (!isCheckPrompt(made)) return { ok: false, error: W.cannotCheck(made.problems[0]) }
   return { ok: true, prompt: made.text, id: made.promptId, version: made.promptVersion, stamp: row.stamp, read: raw => checkAcademicAnswer(raw, input) }
@@ -258,9 +272,10 @@ export function factsOf(check: CheckKind, result: Row): Row {
   return { counts: { supported: num(n.supported), notSupported: num(n['not-supported']), noSource: num(n['no-source']), calculationWrong: num(n['calculation-wrong']), missed, aside, look: look.size } }
 }
 
+/** The sign-off in force for what goes out next. PG2: `standing` names the one that the published chapters rest on; it is shown while nothing newer is signed, and never taken back alone. */
 async function signoffOf(courseId: string, whole: string): Promise<Row | null> {
-  const found = (await rows(db().from('course_signoffs').select('id, signer, state_stamp, signed_at, withdrawn_at').eq('course_id', courseId).order('signed_at', { ascending: false }).limit(50), 'sign-offs')).find(s => s.withdrawn_at === null)
-  return found ? { id: found.id, signer: str(found.signer), at: str(found.signed_at), current: str(found.state_stamp) === whole } : null
+  const found = (await rows(db().from('course_signoffs').select('id, signer, state_stamp, signed_at, withdrawn_at, went_live_at').eq('course_id', courseId).order('signed_at', { ascending: false }).limit(50), 'sign-offs')).find(s => s.withdrawn_at === null)
+  return found ? { id: found.id, signer: str(found.signer), at: str(found.signed_at), current: str(found.state_stamp) === whole, standing: found.went_live_at != null } : null
 }
 
 /** The summary the person who signs is shown. The database counts the same facts itself and keeps them with the sign-off, beside what the checks found (migrations/0067_course_publish.sql). */
@@ -271,8 +286,10 @@ function summaryOf(c: Course): Row {
 }
 const isReady = (c: Course): boolean => c.state.length > 0 && c.state.every(s => s.state === 'fresh' || s.state === 'uncited' || s.state === 'made')
 
-/** Published: visitors read it, and nothing of it changes until it is taken back (migration 0067). */
-const isLive = (c: Course): boolean => c.planned.course.status === 'published'
+/** Published whole: visitors read it, and nothing of it changes until it is taken back (migration 0067). */
+const isLive = (c: Course): boolean => liveWhole(c.planned)
+/** PG2: what is chosen to go out is what visitors read already. */
+const nothingNew = (c: Course): boolean => isLive(c) || (chaptersLive(c.planned.course) > 0 && chaptersNext(c.planned.course) === chaptersLive(c.planned.course))
 
 export async function handleQuality(req: NextRequest): Promise<NextResponse> {
   return guarded(req, async () => {
@@ -317,7 +334,11 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
         return made.ok ? { cost: formatUsd(estimateUsd([made.prompt.length + PROBLEMS_ROOM], MAX_OUTPUT_TOKENS_CHECK, CHECK_PRICES)), why: '' } : { cost: '', why: made.error }
       }
       const lessonRows: Row[] = []
-      for (const l of c.design.lessons) lessonRows.push({ title: l.title, ...view('claims', l.key), ...(await price('claims', l.key)) })
+      for (const l of lessonsOf(c)) {
+        // PG2: a published lesson keeps the check it went live with; it is read, not made again.
+        const out = chapterOf(c.design, l.key) <= chaptersLive(c.planned.course)
+        lessonRows.push({ title: l.title, ...view('claims', l.key), ...(out ? { cost: '', why: '' } : await price('claims', l.key)), live: out })
+      }
       const reviewRow = { ...view('academic', COURSE_KEY), ...(await price('academic', COURSE_KEY)) }
       const cause = running && current ? checkSpent(running.making, used, lessons) : null
       return reply({
@@ -333,7 +354,8 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
         ready: isReady(c), state: c.whole, summary: summaryOf(c),
         // P1Z: the sign-off stands on the short summaries too (migration 0076): the person who signs reads them first.
         short: c.short, signoff: await signoffOf(courseId, c.whole),
-        live: { on: isLive(c), address: `/free-courses/${str(c.planned.course.slug)}` },
+        part: { chapters: c.design.chapters.map(x => x.title), next: chaptersNext(c.planned.course), live: isLive(c) ? c.design.chapters.length : chaptersLive(c.planned.course) },
+        live: { on: nothingNew(c), address: `/free-courses/${str(c.planned.course.slug)}` },
       })
     }
     if (req.method !== 'POST') throw bad()
@@ -357,13 +379,24 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
     if (action === 'publish') {
       onlyFields(body, ['courseId', 'action', 'state'])
       const signed = await signoffOf(courseId, c.whole)
-      if (typeof body.state !== 'string' || body.state !== c.whole || isLive(c) || !isReady(c) || !signed?.current) throw new Refusal(409, W.publishRefused)
+      if (typeof body.state !== 'string' || body.state !== c.whole || nothingNew(c) || !isReady(c) || !signed?.current) throw new Refusal(409, W.publishRefused)
       await visible(call('course_publish', { p_course: courseId, p_version: c.design.version, p_state: body.state }, 'publish a course', W.publishRefused))
       refreshCourseCaches()
       return reply({ success: true }, 201)
     }
+    if (action === 'part') {
+      onlyFields(body, ['courseId', 'action', 'chapters'])
+      const wanted = body.chapters, all = c.design.chapters.length
+      if (wanted !== null && !(typeof wanted === 'number' && Number.isInteger(wanted) && wanted >= 1 && wanted < all)) throw bad()
+      if (isLive(c)) throw new Refusal(409, W.liveStands)
+      if (wanted !== null && wanted <= chaptersLive(c.planned.course)) throw new Refusal(409, W.partRefused)
+      await call('course_release_set', { p_course: courseId, p_chapters: wanted }, 'choose what goes out', W.partRefused)
+      return reply({ success: true })
+    }
     // A live course stands still: a check of it could not lead to a change, and would be paid for.
-    if (isLive(c) && (action === 'sign' || action === 'start' || action === 'answer' || action === 'step')) throw new Refusal(409, W.liveStands)
+    if (nothingNew(c) && (action === 'sign' || action === 'start' || action === 'answer' || action === 'step')) throw new Refusal(409, isLive(c) ? W.liveStands : W.partFirst)
+    // PG2: a published lesson keeps the check it went live with.
+    const untouched = (m: { check: CheckKind; key: string }) => { if (m.check === 'claims') notLive(c.planned, chapterOf(c.design, m.key) || Infinity) }
     if (action === 'sign') {
       onlyFields(body, ['courseId', 'action', 'state', 'name'])
       const name = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : ''
@@ -378,6 +411,7 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
       if (body.again !== undefined && typeof body.again !== 'boolean') throw bad()
       if (!isSubject(body.check, body.key)) throw new Refusal(409, W.noSubject)
       const [check, key] = [body.check, String(body.key)]
+      untouched({ check, key })
       // A check of the text as it stands is made again only with the clear word: it would be paid for twice.
       if (stateOf(c, check, key)?.state === 'fresh' && body.again !== true) throw new Refusal(409, W.alreadyChecked)
       const made = await compiledCheck(courseId, c, check, key)
@@ -405,7 +439,9 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
     if (action === 'answer') {
       onlyFields(body, ['courseId', 'action', 'job', 'text'])
       if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
-      return advance(courseId, c, await readJob(courseId, courseIdOf(body.job)), body.text)
+      const pasted = await readJob(courseId, courseIdOf(body.job))
+      untouched(pasted.making)
+      return advance(courseId, c, pasted, body.text)
     }
     onlyFields(body, ['courseId', 'action', 'job'])
     const job = await readJob(courseId, courseIdOf(body.job))
@@ -414,6 +450,7 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
       await store.cancel(job.id)
       return reply({ success: true })
     }
+    untouched(job.making)
     if (action === 'prompt') {
       const made = await compiledCheck(courseId, c, job.making.check, job.making.key)
       if (!made.ok || !isCurrentCheck(job.making, c.design.version, made.id, made.stamp)) {
