@@ -72,3 +72,15 @@ export const insideLink = (kind: string, target: string): string => RELS(`<Relat
 export const decoyWord = (real = 'word/real.bin'): Uint8Array => zipOf({ '[Content_Types].xml': '<Types/>', '_rels/.rels': mainLink(real), 'word/document.xml': '<w:document/>', [real]: wordField('DDEAUTO c:\\\\x y') })
 /** Packed objects whose dictionary is written with these signs between its words. */
 export const packedWith = (dict: string, text: string): { dict: string; stream: Uint8Array } => ({ dict, stream: new Uint8Array(deflateSync(Buffer.from(`9 0 ${text}`, 'latin1'))) })
+
+// cl4: a list of contents that names one part many times, each time with a false small size.
+export function namedManyTimes(file: Uint8Array, name: string, times: number): Uint8Array {
+  const b = Buffer.from(file), end = b.length - 22, count = b.readUInt16LE(end + 10), size = b.readUInt32LE(end + 12), at = b.readUInt32LE(end + 16), dir = b.subarray(at, at + size)
+  let k = 0, entry: Buffer | null = null
+  for (let n = 0; n < count; n++) { const len = 46 + dir.readUInt16LE(k + 28) + dir.readUInt16LE(k + 30) + dir.readUInt16LE(k + 32); if (dir.toString('utf8', k + 46, k + 46 + dir.readUInt16LE(k + 28)) === name) entry = Buffer.from(dir.subarray(k, k + len)); k += len }
+  if (!entry) throw new Error('no such part')
+  entry.writeUInt32LE(10, 24)
+  const more = Buffer.concat(Array.from({ length: times }, () => entry as Buffer)), tail = Buffer.from(b.subarray(end))
+  tail.writeUInt16LE(count + times, 8); tail.writeUInt16LE(count + times, 10); tail.writeUInt32LE(size + more.length, 12)
+  return new Uint8Array(Buffer.concat([b.subarray(0, at), dir, more, tail]))
+}

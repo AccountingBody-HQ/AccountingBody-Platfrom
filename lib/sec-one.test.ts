@@ -336,7 +336,7 @@ describe('G6 nothing else changed', () => {
     ['sentry.server.config.ts', '7606957e849e77260a359d7166ab7e42b71e4ef8a505e7d84a84897c7fe016ae'],
     ['sentry.edge.config.ts', 'efe89985aee63f30fb79756e54b67bbaf129eac738a3f49cebeb4b41b616bfc1'],
     // sn1: Sentry's start in the browser stands under the name that Turbopack reads (it was sentry.client.config.ts); re-pinned on purpose.
-    ['instrumentation-client.ts', '55ccff0c8fd4257ed02148f49b7a82a3bcd7539933e80e33b4855415790ce3c5'],
+    ['instrumentation-client.ts', '10ada45ae44d4af3193ad36eeecd0a7c0f91a7b6853999579f8cb68b75328939'],
     ['lib/sentry-privacy.ts', '55f1f03c3d36d8eaa8035004dc564ba58f2fb0c22a3535aac8cfaf01d8e4221d'],
     ['app/api/ingest/[slug]/route.test.ts', '99c20fa8a9d3934f6cd3cc9daa43e9030bdcb04e0e196dec89274262c22eb627'],
   ])('%s is byte-identical', (file, hash) => {

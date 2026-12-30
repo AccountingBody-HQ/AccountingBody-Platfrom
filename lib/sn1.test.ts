@@ -9,11 +9,12 @@ describe("Sentry's start in the browser", () => {
     expect(readdirSync('.').filter(n => /^sentry\.client\.config\./.test(n) || /^instrumentation-client\.(?!ts$)/.test(n))).toEqual([])
     expect(existsSync('src')).toBe(false)
   })
-  it('starts Sentry once, with the browser filters, and times a move between pages', () => {
+  it('starts Sentry once, with the browser filters, and hands over no hook that would send more timings than before', () => {
     const text = readFileSync('instrumentation-client.ts', 'utf8')
     expect(text.match(/Sentry\.init\(/g)).toHaveLength(1)
     for (const word of ['dsn: process.env.NEXT_PUBLIC_SENTRY_DSN', 'beforeSend: limitEvents(filterBrowserEvent, 10)', 'beforeBreadcrumb: filterBrowserBreadcrumb', 'beforeSendTransaction: filterBrowserTransaction', 'beforeSendSpan: filterBrowserSpan']) expect(text).toContain(word)
-    expect(text).toContain('export const onRouterTransitionStart = Sentry.captureRouterTransitionStart')
+    expect(text).not.toMatch(/export\s/)
+    expect(text.replace(/^\/\/.*$/gm, '')).not.toContain('captureRouterTransitionStart')
   })
   it('the build is not told to use the old builder, under which the name would not matter', () => {
     const scripts = (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }).scripts
