@@ -15,17 +15,26 @@ const NUL = String.fromCharCode(0), SPACE = `${NUL}\t\n\f\r `, ENDS = `${SPACE}(
  *  comment of any length). ONE pass forward and no pattern: a limit on how far back to read was itself a way past it (cl5). */
 function holdsObject(text: string): boolean {
   const n = text.length
-  // `number`: the last sign that was neither a space nor part of a comment belonged to a number (a digit, or a sign a reader takes
-  // into a number: `.`, `+`, `-`); `parted`: a space or a comment came after it; `second`: another number stood before this one.
-  // A reader also takes `8 0obj`, the word straight behind the second number (cl6).
-  let number = false, parted = false, second = false
+  // A sign `%` may begin a comment, or stand in signs that a reader never reads from their start: the file's table can lead it
+  // straight to a head that stands behind the `%` (cl7). So BOTH readings go on, as a set of at most sixteen states and still in
+  // one pass. The marks of a state: 1 `number` (the last sign that was neither a space nor a comment belonged to a number: a digit,
+  // or `.`, `+`, `-`, which a reader takes into a number); 2 `parted` (a space or a comment came after it); 4 `second` (another
+  // number stood before this one: a reader also takes `8 0obj`); 8 inside a comment, to the end of its line.
+  let now = 1
   for (let i = 0; i < n; i++) {
-    const c = text[i]
-    if ((c >= '0' && c <= '9') || c === '.' || c === '+' || c === '-') { if (parted) second = true; number = true; parted = false; continue }
-    if (SPACE.includes(c)) { parted = number; continue }
-    if (c === '%' && number) { while (i < n && text[i] !== '\n' && text[i] !== '\r') i++; parted = true; continue }
-    if (c === 'o' && (parted || second) && text.startsWith('obj', i) && !/[A-Za-z0-9]/.test(text[i + 3] ?? '')) return true
-    number = false; parted = false; second = false
+    const c = text[i], digit = (c >= '0' && c <= '9') || c === '.' || c === '+' || c === '-', space = SPACE.includes(c)
+    const word = c === 'o' && text.startsWith('obj', i) && !/[A-Za-z0-9]/.test(text[i + 3] ?? '')
+    let next = 0
+    for (let s = 0, left = now; left !== 0; s++, left >>= 1) {
+      if ((left & 1) === 0) continue
+      if (s & 8) next |= 1 << (c === '\n' || c === '\r' ? s & 7 : s)
+      else if (digit) next |= 1 << (1 | (s & 4) | (s & 2 ? 4 : 0))
+      else if (space) next |= 1 << (s & 1 ? s | 2 : 0)
+      else if (c === '%' && s & 1) next |= (1 << (s | 2 | 8)) | 1
+      else if (word && s & 6) return true
+      else next |= 1
+    }
+    now = next
   }
   return false
 }
