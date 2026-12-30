@@ -511,7 +511,7 @@ const ROUTES: Route[] = [
     ['not an object', { method: 'POST', body: '1' }, 400],
   ]),
   route('question set publish', '/questions/publish', 'POST', () => undefined, [
-    { label: 'admin question set publish failed', log: 'questions/publish error:', run: bodyProblem('/questions/publish', 'POST'), answer: { status: 500, body: error(PROBLEM) } },
+    { label: 'admin question set publish failed', log: 'questions/publish error:', run: bodyProblem('/questions/publish', 'POST'), answer: { status: 500, body: error('Something went wrong. Nothing was saved. Please try again.') } },
   ], [
     ['missing bundle', { method: 'POST', body: {} }, 400],
   ]),

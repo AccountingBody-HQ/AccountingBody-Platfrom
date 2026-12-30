@@ -174,6 +174,9 @@ describe('publishing a note (E3)', () => {
     db.insertError = { message: 'invented failure', code: 'XX000' }
     expect(await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer: answerFor(CHOICES) })).toEqual({ status: 500, json: { error: WORDING.somethingWrong } })
     expect(db.inserts).toEqual([])
+    // CS9: without a code nobody answered, and the note may stand.
+    db.insertError = { message: 'TypeError: fetch failed', code: '' }
+    expect(await post({ ...CHOICES, canonicalOwner: 'accountingbody', door: 'copy', answer: answerFor(CHOICES) })).toEqual({ status: 504, json: { error: WORDING.publishUnsure } })
   })
 
   it('reads the request strictly', async () => {

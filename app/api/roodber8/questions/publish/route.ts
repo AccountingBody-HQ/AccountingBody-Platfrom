@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { WORDING } from '@/lib/content-studio/wording'
 import { NextRequest, NextResponse } from 'next/server'
 import { TOPIC_LIMITS, cleanTopicList } from '@/lib/topics-rules'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) {
     return signedOutResponse()
   }
+  let wrote = false // until the first write, a failure has saved nothing for certain
   try {
     const body = await req.json()
     const {
@@ -244,6 +246,7 @@ export async function POST(req: NextRequest) {
         .select('id')
         .single()
 
+    wrote = true
     let saved = await insertSet()
     // The number was taken meanwhile: the next one, once. A refused insert
     // wrote nothing.
@@ -260,7 +263,9 @@ export async function POST(req: NextRequest) {
       if (rule === SLUG_RULE) return NextResponse.json({ error: slugTakenMessage(slug) }, { status: 409 })
       if (rule === ARTICLE_RULE) return NextResponse.json({ error: ALREADY_HAS_SET_PLAIN }, { status: 409 })
       if (rule === CONTENT_ID_RULE) return NextResponse.json({ error: CONTENT_ID_FAILED }, { status: 500 })
-      return NextResponse.json({ error: setError?.message ?? 'Failed to insert question set' }, { status: 500 })
+      // Without a code nobody answered: the draft may stand (CS9).
+      if (!setError?.code) return NextResponse.json({ error: WORDING.publishUnsure }, { status: 504 })
+      return NextResponse.json({ error: setError.message }, { status: 500 })
     }
 
     const setId = insertedSet.id
@@ -368,6 +373,6 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('questions/publish error:', err)
     reportServerError('admin question set publish failed', err, { area: 'admin' })
-    return NextResponse.json({ error: err.message ?? 'Internal server error' }, { status: 500 })
+    return NextResponse.json({ error: wrote ? WORDING.publishUnsure : WORDING.somethingWrong }, { status: 500 })
   }
 }

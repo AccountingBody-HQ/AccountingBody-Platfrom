@@ -167,17 +167,26 @@ export async function videoOfMaker(tag: unknown): Promise<MadeVideo | null> {
   return video?.good ? video : null
 }
 /** Whether a newer film of the same name was made and is finished (E1): the server asks, too, so that a page left open cannot send the old one out. */
-export async function newerOfMaker(video: MadeVideo): Promise<boolean> { return newerIn(await hundred(), video) }
-const hundred = async (): Promise<MadeVideo[]> => rows(await read('/releases?per_page=100')).flatMap(madeOf)
+export async function newerOfMaker(video: MadeVideo): Promise<boolean> { return newerIn(await downTo(v => v.tag === video.tag), video) }
+/** The films from the newest down to the one that is asked about (CS9): GitHub gives a hundred at a time, and a newer film may stand on any page before it. */
+async function downTo(it: (v: MadeVideo) => boolean): Promise<MadeVideo[]> {
+  const all: MadeVideo[] = []
+  for (let page = 1; page <= 30; page++) {
+    const here = rows(await read(`/releases?per_page=100${page > 1 ? `&page=${page}` : ''}`)), films = here.flatMap(madeOf)
+    all.push(...films)
+    if (here.length < 100 || films.some(it)) break
+  }
+  return all
+}
 const newerIn = (all: MadeVideo[], video: MadeVideo): boolean => all.some(v => v.good && v.name === video.name && v.on > video.on)
 /** Whether a film may go out into the world (E1G): not when a newer one of its name is finished, nor while one is being made. */
-export async function standsBehind(video: MadeVideo, read?: MadeVideo[]): Promise<'newer' | 'making' | null> {
-  const [all, runs] = await Promise.all([read ?? hundred(), runsOf()])
+export async function standsBehind(video: MadeVideo, known?: MadeVideo[]): Promise<'newer' | 'making' | null> {
+  const [all, runs] = await Promise.all([known ?? downTo(v => v.tag === video.tag), runsOf()])
   return newerIn(all, video) ? 'newer' : runs.some(r => r.status !== 'completed' && orderedBy(r) === video.name) ? 'making' : null
 }
-/** The same for one file of the maker, which is all that the podcast's desk names. 'gone': no finished film of the last hundred holds it, so nobody can say. */
+/** The same for one file of the maker, which is all that the podcast's desk names. 'gone': no finished film holds it, so nobody can say. */
 export async function fileStandsBehind(id: number): Promise<'newer' | 'making' | 'gone' | null> {
-  const all = await hundred(), video = all.find(v => v.good && v.files.some(f => f.id === id))
+  const holds = (v: MadeVideo) => v.good && v.files.some(f => f.id === id), all = await downTo(holds), video = all.find(holds)
   return video ? standsBehind(video, all) : 'gone'
 }
 /** A file of the maker, whole; null when it is larger than `most`, or did not come whole. */

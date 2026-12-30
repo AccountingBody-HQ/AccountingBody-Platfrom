@@ -30,7 +30,7 @@ import {
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP, NOTE } from './styles'
-import { cardLines, copyText, failure, afterFailedCheck, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
+import { cardLines, copyText, failure, publishFailure, afterFailedCheck, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 import type { Subject } from '@/lib/subjects-rules'
 
 type Busy = null | 'finding' | 'checking' | 'generating' | 'publishing'
@@ -255,12 +255,12 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
     try {
       const res = await adminFetch(`${apiBase}/publish-explainer`, jsonPost(explainBodies.publish(choices, checked)))
       if (!res.ok) {
-        if (!res.signedOut) setMessage(await failure(res))
+        if (!res.signedOut) setMessage(await publishFailure(res))
         return
       }
       const done = publishedExplainerOf(await res.json())
       if (!done) {
-        setMessage(WORDING.somethingWrong)
+        setMessage(WORDING.publishUnsure)
         return
       }
       setPublished({ title: result.preview.title, ...done })
@@ -269,7 +269,7 @@ export default function ExplainMaker({ apiBase, subjects = null, onUnsaved, onSa
       setQuestionId(null)
       clearMade()
     } catch {
-      setMessage(WORDING.somethingWrong)
+      setMessage(WORDING.publishUnsure)
     } finally {
       setBusy(null)
     }

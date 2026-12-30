@@ -101,6 +101,7 @@ describe('PA3: is everything connected?', () => {
     const s = await ask()
     expect(Object.values(s).map(x => x.state)).toEqual(['silent', 'silent', 'silent', 'off', 'off'])
     expect(s['E-mail'].words).toBe('It refused our key (401). No e-mail goes out.')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 400 }))); expect((await ask())['E-mail'].words).toContain('It refused our key (400).')
     for (const status of [429, 500, 529]) { vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status }))); const r = await ask(); expect([r['E-mail'].words, r['Paid AI way'].words]).toEqual(Array(2).fill(`It has trouble of its own just now (${status}). Our key is not the reason. Ask again later.`)) }
     expect(JSON.stringify(s)).not.toContain('the-key')
     expect(maker.handleVideoList).not.toHaveBeenCalled()

@@ -118,6 +118,18 @@ export function redactRow(row: Row): Row {
   return out
 }
 
+export const OTHER_PERSON = '[another person: left out]'
+/** One row as the person's own file shows it (CS9): a record of an introduction names two people, and a copy of one's data must not
+    hand over the other's (UK GDPR, Article 15(4)). The customer still sees WHO received the request, because recipients are theirs to know. */
+export function exportRow(table: string, row: Row, email: string): Row {
+  const out = redactRow(row)
+  if (table !== 'introductions') return out
+  const customer = sameEmail(row.customer_email, email), member = sameEmail(row.member_email, email)
+  const others = customer && member ? [] : member ? ['customer_name', 'customer_email', 'passed'] : ['member_email']
+  for (const key of others) if (out[key] !== null && out[key] !== undefined) out[key] = OTHER_PERSON
+  return out
+}
+
 // ── Find ───────────────────────────────────────────────────────────────────
 
 export type SourceFound = { source: PdSource; rows: Row[] }

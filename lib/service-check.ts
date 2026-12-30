@@ -9,8 +9,8 @@ const WAIT_MS = 8000
 const answers = (name: string, words: string): ServiceState => ({ name, state: 'answers', words })
 const silent = (name: string, words: string): ServiceState => ({ name, state: 'silent', words })
 const off = (name: string, words: string): ServiceState => ({ name, state: 'off', words })
-/** Only 401 and 403 speak of the key; any other answer is a fault or a rush on their side, and a good key must not be changed for it (PA4). */
-const refusal = (status: number, more = ''): string => (status === 401 || status === 403 ? `It refused our key (${status}).${more}` : `It has trouble of its own just now (${status}). Our key is not the reason. Ask again later.`)
+/** A 4xx speaks of us, and with this question that is the key (a mail service may answer 400 to a wrong one); a rush (429) or a fault is a fault or a rush on their side, and a good key must not be changed for it (PA4). */
+const refusal = (status: number, more = ''): string => (status >= 400 && status < 500 && status !== 408 && status !== 429 ? `It refused our key (${status}).${more}` : `It has trouble of its own just now (${status}). Our key is not the reason. Ask again later.`)
 const get = (url: string, headers: Record<string, string>) => fetch(url, { headers, cache: 'no-store', signal: AbortSignal.timeout(WAIT_MS) })
 
 async function database(): Promise<ServiceState> {

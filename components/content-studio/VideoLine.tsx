@@ -17,7 +17,9 @@ import { BUTTON, C, CARD, HEADING, HELP } from './styles'
 const dayOf = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) }
 export const fileAddress = (apiBase: string, id: number): string => `${apiBase}/media?file=${id}`
 
-export interface LineState { line: Line | null; error: string | null; busy: boolean; look: () => Promise<void>; older: () => Promise<void> }
+/** Older ones are put behind those that stand; one that a new release has pushed onto the next page stands once. */
+const joined = (l: Line, body: Line): Line => ({ ...body, open: l.open, lost: l.lost, videos: [...l.videos, ...body.videos.filter(v => !l.videos.some(x => x.tag === v.tag))], store: body.store && l.store ? { used: body.store.used, whole: [...l.store.whole, ...body.store.whole], part: [...l.store.part, ...body.store.part] } : null })
+export interface LineState { line: Line | null; error: string | null; busy: boolean; look: () => Promise<void>; older: () => Promise<void>; /** Every page that stands, read again and shown at once: no older film leaves the screen with what was said of it (CS9). */ renew: () => Promise<void> }
 /** The maker's list, read when the tab opens and when somebody asks for it. */
 export function useVideoLine(apiBase: string): LineState {
   const [line, setLine] = useState<Line | null>(null)
@@ -32,8 +34,7 @@ export function useVideoLine(apiBase: string): LineState {
       const body = await res.json() as Line & { error?: string }
       if (res.ok) {
         setPage(wanted)
-        // Older ones are put behind those that stand; one that a new release has pushed onto the next page stands once.
-        setLine(l => (wanted === 1 || !l ? body : { ...body, open: l.open, lost: l.lost, videos: [...l.videos, ...body.videos.filter(v => !l.videos.some(x => x.tag === v.tag))], store: body.store && l.store ? { used: body.store.used, whole: [...l.store.whole, ...body.store.whole], part: [...l.store.part, ...body.store.part] } : null }))
+        setLine(l => (wanted === 1 || !l ? body : joined(l, body)))
       } else { setError(body.error ?? WORDING.lineNotReached); setLine(l => l ?? { on: true, open: 0, lost: [], videos: [], more: false }) }
     } catch {
       setError(WORDING.lineNotReached)
@@ -41,9 +42,21 @@ export function useVideoLine(apiBase: string): LineState {
       setBusy(false)
     }
   }, [apiBase])
+  const renew = useCallback(async () => {
+    try {
+      const pages: Line[] = []
+      for (let p = 1; p <= page; p++) {
+        const res = await adminFetch(`${apiBase}/media?made=1${p > 1 ? `&page=${p}` : ''}`)
+        if (res.signedOut) return
+        if (!res.ok) { setError(WORDING.lineNotReached); return } // what stands stays
+        pages.push(await res.json() as Line)
+      }
+      setLine(pages.reduce((l, b) => joined(l, b)))
+    } catch { setError(WORDING.lineNotReached) }
+  }, [apiBase, page])
   const look = useCallback(() => read(1), [read]), older = useCallback(() => read(page + 1), [read, page])
   useEffect(() => { void look() }, [look])
-  return { line, error, busy, look, older }
+  return { line, error, busy, look, older, renew }
 }
 
 type Said = { good: boolean; text: string } | null
@@ -142,7 +155,7 @@ function Made({ apiBase, video, replaced, newer, publish, kept, askAct, look }: 
 
 /** `publish`: what stands beside a video to put it on the site (C4: a podcast episode). */
 export default function VideoLine({ apiBase, state, publish, askAct }: { apiBase: string; state: LineState; publish?: (video: MadeVideo) => ReactNode; /** Asks about an act whatever is typed. */ askAct?: AskAct }) {
-  const { line, error, busy, look, older } = state
+  const { line, error, busy, look, older, renew } = state
   if (!line?.on) return null
   const store = line.store ?? null, room = store ? roomOf(store.used) : 'fine'
   return (
@@ -158,7 +171,7 @@ export default function VideoLine({ apiBase, state, publish, askAct }: { apiBase
       </div>
       {line.storeUnread && <p className="text-xs mb-3" style={C.warningText}>{WORDING.storeNotRead}</p>}
       {store && <p className={room === 'fine' ? 'text-xs mb-3' : 'rounded-xl p-3 mb-3 text-xs'} style={room === 'fine' ? C.muted : C.warning}>{(room === 'fine' ? WORDING.storeUsed : WORDING.storeNearlyFull)(gigabytes(store.used))}</p>}
-      {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={v.tag} apiBase={apiBase} video={v} replaced={replacedBy(v, line.videos)} newer={newerStands(v, line.videos)} publish={publish} kept={!store ? null : store.whole.includes(v.tag) ? 'whole' : store.part.includes(v.tag) ? 'part' : 'none'} askAct={askAct} look={look} />)}</ul>}
+      {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={v.tag} apiBase={apiBase} video={v} replaced={replacedBy(v, line.videos)} newer={newerStands(v, line.videos)} publish={publish} kept={!store ? null : store.whole.includes(v.tag) ? 'whole' : store.part.includes(v.tag) ? 'part' : 'none'} askAct={askAct} look={renew} />)}</ul>}
       {line.more && <button type="button" className={`${BUTTON} mt-3`} style={C.idle} disabled={busy} onClick={() => void older()}>{WORDING.videosOlder}</button>}
     </div>
   )

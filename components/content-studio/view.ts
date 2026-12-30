@@ -203,6 +203,11 @@ export async function failure(res: AdminResponse): Promise<string> {
   return /^Request failed/.test(message) ? WORDING.somethingWrong : message
 }
 
+/** What to say when a press of Publish brought no success (CS9): the server's own sentence; without one nobody knows whether it was done. */
+export async function publishFailure(res: AdminResponse): Promise<string> {
+  return res.said ? errorOf(await res.json(), WORDING.publishUnsure) : WORDING.publishUnsure
+}
+
 /** Why "Generate here" gave nothing: the server's own sentence (cut off, declined, no key, a changed note), or the plain one when the words are the platform's and not the route's. */
 export async function generateFailure(res: AdminResponse): Promise<string> {
   return res.said ? errorOf(await res.json(), WORDING.aiFailed) : WORDING.aiFailed

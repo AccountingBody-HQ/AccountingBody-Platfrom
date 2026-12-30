@@ -1,5 +1,6 @@
 // From the maker to YouTube, onto the note and into our own store (release YL1), through the Studio's own address. Only the
 // network and the database are played; every key is invented.
+import { fileStandsBehind } from './video-line'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('next/cache', () => ({ unstable_cache: (f: unknown) => f, revalidateTag: () => {} }))
@@ -95,6 +96,19 @@ describe('to YouTube', () => {
     world.runs = []; world.newer = 'video-another-film-8'; expect((await act('to-youtube'))[0]).toBe(200) // a newer film of another name is no matter of this one
     world.newer = ''
     world.runs = [{ status: 'queued', display_title: 'video: an-accrual-short', run_number: 9 }, { status: 'completed', display_title: 'video: an-accrual', run_number: 7 }]; expect((await act('to-youtube'))[0]).toBe(200)
+  })
+  it('a film far down the list is still held against every newer one, and a sound there is still found (CS9)', async () => {
+    const other = (page: number) => Array.from({ length: 100 }, (_, i) => ({ tag_name: `v${page}-${i}` })), pages: number[] = []
+    const far = (newer: boolean) => vi.stubGlobal('fetch', vi.fn(async (input: string, init: RequestInit = {}) => {
+      const url = new URL(input); if (!url.pathname.endsWith('/ab-post/releases')) return network(input, init)
+      const page = Number(url.searchParams.get('page') ?? 1); pages.push(page)
+      if (page === 1) return json([...other(1).slice(newer ? 1 : 0), ...(newer ? [{ ...release(), tag_name: 'video-an-accrual-8', published_at: '2026-12-29T23:00:00Z', assets: [] }] : [])])
+      return json(page === 2 ? other(2) : page === 3 ? [release(), ...other(3).slice(1)] : other(page))
+    }))
+    world.body = made(''); far(true); expect(await act('to-youtube')).toEqual([409, { error: W.uploadReplaced }]); expect(await fileStandsBehind(1)).toBe('newer')
+    pages.length = 0; far(false); expect((await act('to-youtube'))[0]).toBe(200); expect(pages).toEqual([1, 2, 3]); expect(await fileStandsBehind(1)).toBe(null)
+    // a list that ends is not asked further
+    vi.stubGlobal('fetch', network); asked = []; expect(await fileStandsBehind(999)).toBe('gone'); expect(asked.filter(a => a.url.includes('/releases?'))).toHaveLength(1)
   })
   it('an older film takes the place of a newer one on a page only when the person knows of the newer (E1G)', async () => {
     world.newer = 'video-an-accrual-8'; expect(await act('on-note')).toEqual([409, { error: W.onNoteNewer, again: true }]); expect(await act('on-note-still-right')).toEqual([409, { error: W.onNoteNewer, again: true }]); expect(DB.calls).toEqual([])

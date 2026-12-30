@@ -133,6 +133,7 @@ const NEW: Record<string, string> = {
   checking: 'Checking…',
   publishing: 'Publishing…',
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.',
+  publishUnsure: 'No answer came, so it is not known whether this was published. Your work is still here. Look for it on the Articles or Questions page before you press Publish again.',
   stepGenerateReview: 'Asking for a second opinion…',
   // E3 (shown to the owner with the E3a brief)
   topicNeeded: 'Please type a topic of 3 to 120 characters.',

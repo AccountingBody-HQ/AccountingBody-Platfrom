@@ -32,6 +32,7 @@ import {
   slugTakenMessage,
 } from './question-publish-checks'
 import { DELETE_FAILED, RESTORE_FAILED, restoreMessage } from './recycle-bin'
+import { WORDING } from './content-studio/wording'
 import { COURSE_SET_READ_REFUSED, COURSE_SET_REFUSED, isCourseQuestion, isCourseSet } from './course-sets'
 
 // PQ-1 (D337): question publishing checks before it writes, says honestly
@@ -534,6 +535,14 @@ describe('publish: an honest result', () => {
     db.fail = failOn('POST', 'question_sets')
     expect((await publish({ bundle: bundle() })).status).toBe(500)
     expect(revalidated).toEqual([])
+  })
+
+  it('says that nobody knows when the database did not answer the first write (CS9)', async () => {
+    db.fail = (c) => { if (failOn('POST', 'question_sets')(c)) throw new TypeError('fetch failed'); return false }
+    expect(await publish({ bundle: bundle() })).toEqual({ status: 504, body: { error: WORDING.publishUnsure } })
+    // Any failure after the first write is told the same way, one before it as "nothing was saved".
+    const source = readFileSync(join(process.cwd(), 'app/api', ADMIN, 'questions/publish/route.ts'), 'utf8')
+    expect(source).toMatch(/wrote = true\n\s+let saved = await insertSet\(\)/); expect(source).toContain('error: wrote ? WORDING.publishUnsure : WORDING.somethingWrong')
   })
 
   it('publishes when the cases are not a list', async () => {

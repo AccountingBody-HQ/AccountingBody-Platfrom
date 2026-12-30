@@ -226,6 +226,9 @@ describe('publishing a question explainer (E4b-1, D401)', () => {
     expect([r.status, r.json]).toEqual([500, { error: WORDING.somethingWrong }])
     expect(state.reports.at(-1)?.[0]).toBe('admin content studio request failed')
     expect(db.inserts).toEqual([])
+    db.insertError = { message: 'TypeError: fetch failed', code: '' }
+    const silent = await post({ ...BODY, answer: answerFor() })
+    expect([silent.status, silent.json]).toEqual([504, { error: WORDING.publishUnsure }]); expect(state.reports.at(-1)?.[0]).toBe('admin content studio write not answered')
   })
 
   it('reads only the listed fields: any other field, a bad door or level, or an empty answer is refused', async () => {

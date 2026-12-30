@@ -37,7 +37,7 @@ import {
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, NOTE } from './styles'
-import { cardLines, copyText, failure, afterFailedCheck, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
+import { cardLines, copyText, failure, publishFailure, afterFailedCheck, generateFailure, jsonPost, levelChoices, londonToday, type LevelId } from './view'
 
 type Busy = null | 'checking' | 'generating' | 'shortening' | 'publishing'
 
@@ -229,12 +229,12 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
     try {
       const res = await adminFetch(`${apiBase}/publish-note`, jsonPost(noteBodies.publish(choices, checked, form.owner)))
       if (!res.ok) {
-        if (!res.signedOut) setMessage(await failure(res))
+        if (!res.signedOut) setMessage(await publishFailure(res))
         return
       }
       const done = publishedNoteOf(await res.json())
       if (!done) {
-        setMessage(WORDING.somethingWrong)
+        setMessage(WORDING.publishUnsure)
         return
       }
       setPublished(done)
@@ -243,7 +243,7 @@ export default function NotesMaker({ apiBase, subjectsUrl, presetModule, onUnsav
       setAnswer('')
       setShowPreview(false)
     } catch {
-      setMessage(WORDING.somethingWrong)
+      setMessage(WORDING.publishUnsure)
     } finally {
       setBusy(null)
     }
