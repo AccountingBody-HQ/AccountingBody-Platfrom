@@ -10,7 +10,9 @@ const latin = (b: Uint8Array): string => Buffer.from(b).toString('latin1')
 const plainNames = (text: string): string => text.replace(/#([0-9a-fA-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)))
 const ACTS = /\/(?:JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA)(?![A-Za-z0-9_.-])/
 const MOST_UNPACKED = 30_000_000
-const NUL = String.fromCharCode(0), SPACE = `${NUL}\t\n\f\r `, ENDS = `${SPACE}()<>[]{}/%`
+// cl8: Chrome's reader (PDFium, its table kPDFCharTypes) takes two more bytes for white space, 0x80 and 0xFF. They are spaces
+// here too, in the word reader and in the search for an object's head alike: a sign that parts two words for one reader parts them.
+const NUL = String.fromCharCode(0), SPACE = `${NUL}\t\n\f\r ${String.fromCharCode(0x80, 0xff)}`, ENDS = `${SPACE}()<>[]{}/%`
 /** Whether the head of an object stands in these signs: a number, then `obj`, parted as a PDF parts words (spaces, a zero byte, a
  *  comment of any length). ONE pass forward and no pattern: a limit on how far back to read was itself a way past it (cl5). */
 function holdsObject(text: string): boolean {
@@ -23,12 +25,14 @@ function holdsObject(text: string): boolean {
   let now = 1
   for (let i = 0; i < n; i++) {
     const c = text[i], digit = (c >= '0' && c <= '9') || c === '.' || c === '+' || c === '-', space = SPACE.includes(c)
+    // cl8: the letter of a power of ten inside a number (`0e0`) belongs to the number for a reader that reads it so.
+    const power = c === 'e' || c === 'E'
     const word = c === 'o' && text.startsWith('obj', i) && !/[A-Za-z0-9]/.test(text[i + 3] ?? '')
     let next = 0
     for (let s = 0, left = now; left !== 0; s++, left >>= 1) {
       if ((left & 1) === 0) continue
       if (s & 8) next |= 1 << (c === '\n' || c === '\r' ? s & 7 : s)
-      else if (digit) next |= 1 << (1 | (s & 4) | (s & 2 ? 4 : 0))
+      else if (digit || (power && s === (s | 1) && (s & 2) === 0)) next |= 1 << (1 | (s & 4) | (s & 2 ? 4 : 0))
       else if (space) next |= 1 << (s & 1 ? s | 2 : 0)
       else if (c === '%' && s & 1) next |= (1 << (s | 2 | 8)) | 1
       else if (word && s & 6) return true
