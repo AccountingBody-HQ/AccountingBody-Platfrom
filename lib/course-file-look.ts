@@ -11,13 +11,15 @@ const plainNames = (text: string): string => text.replace(/#([0-9a-fA-F]{2})/g, 
 const ACTS = /\/(?:JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA)(?![A-Za-z0-9_.-])/
 const MOST_UNPACKED = 30_000_000
 const NUL = String.fromCharCode(0), SPACE = `${NUL}\t\n\f\r `, ENDS = `${SPACE}()<>[]{}/%`
+/** The head of an object inside a stream's bytes: a number, then `obj`, parted as a PDF parts words (spaces, a zero byte, a comment). */
+const HIDDEN = new RegExp(`\\d(?:[${NUL}\\t\\n\\f\\r ]|%[^\\r\\n]*[\\r\\n])+obj(?![A-Za-z0-9])`)
 
 /** true: something in it can act by itself; false: nothing does; null: a part of it cannot be read. */
 export function pdfActs(bytes: Uint8Array): boolean | null {
   const all = latin(bytes), n = all.length
   // The file is read word by word, as its reader does: a text in brackets and a comment are stepped over, so that a word inside
   // one of them is never taken for the PDF's own (cl2).
-  let outside = '', at = 0, i = 0, unpacked = 0, depth = 0, last = '', head = 0
+  let outside = '', at = 0, i = 0, unpacked = 0, depth = 0, last = '', words: string[] = []
   while (i < n) {
     const c = all[i]
     if (SPACE.includes(c)) { i++; continue }
@@ -26,38 +28,42 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
       let open = 1
       for (i++; i < n && open > 0; i++) { const d = all[i]; if (d === '\\') i++; else if (d === '(') open++; else if (d === ')') open-- }
       if (open > 0) return null
-      last = '()'; continue
+      last = '()'; words.push(last); continue
     }
-    if ((c === '<' || c === '>') && all[i + 1] === c) { depth += c === '<' ? 1 : -1; last = c + c; i += 2; continue }
-    if (c === '<') { const close = all.indexOf('>', i); if (close < 0) return null; i = close + 1; last = '<>'; continue }
-    if ('>[]{})'.includes(c)) { i++; last = c; continue }
+    if ((c === '<' || c === '>') && all[i + 1] === c) { depth += c === '<' ? 1 : -1; last = c + c; words.push(last); i += 2; continue }
+    if (c === '<') { const close = all.indexOf('>', i); if (close < 0) return null; i = close + 1; last = '<>'; words.push(last); continue }
+    if ('>[]{})'.includes(c)) { i++; last = c; words.push(c); continue }
     let stop = i + 1
     while (stop < n && !ENDS.includes(all[stop])) stop++
     const word = all.slice(i, stop)
-    if (word !== 'stream') { if (word === 'obj') { head = stop; depth = 0 } last = word; i = stop; continue }
+    if (word !== 'stream') { if (word === 'obj') { words = []; depth = 0 } else words.push(word); last = word; i = stop; continue }
     // The word stands where a stream begins: behind the object's own dictionary, with a line end after it. Anywhere else nobody
     // can say what a reader makes of what follows.
     const after = all[stop] === '\r' && all[stop + 1] === '\n' ? stop + 2 : all[stop] === '\n' || all[stop] === '\r' ? stop + 1 : -1
     if (after < 0 || last !== '>>' || depth !== 0) return null
-    const names = plainNames(all.slice(head, i))
+    // The object's dictionary as its words, one space between them: a comment or a zero byte between two words parts them for a
+    // reader, and so it does here (cl3).
+    const names = plainNames(words.join(' '))
     // Its length stands before it; a picture may hold the closing word by chance, so the stated length is believed where it fits.
-    const said = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(names), by = said ? after + Number(said[1]) : -1
+    const said = /\/Length (\d+)(?! \d+ R)/.exec(names), by = said ? after + Number(said[1]) : -1
     const end = by >= after && /^\s*endstream/.test(all.slice(by, by + 12)) ? all.indexOf('endstream', by) : all.indexOf('endstream', after)
     if (end < 0) return null
     // An object written inside another's stream: a reader finds it through the file's table, and here it would go unread.
-    if (/\d\s+\d+\s+obj(?![A-Za-z0-9])/.test(all.slice(after, end))) return null
+    if (HIDDEN.test(all.slice(after, end))) return null
     outside += all.slice(at, i)
     // Objects packed together: the only streams that hold names. They are unpacked and read like the rest. Packed in one step
-    // only: after a second step what comes out would not be the objects' text.
-    if (/\/Type\s*\/ObjStm/.test(names)) {
-      if ((names.match(/\/Filter(?![A-Za-z0-9_.-])/g) ?? []).length !== 1 || !/\/Filter\s*(?:\/FlateDecode(?![A-Za-z0-9_.#-])|\[\s*\/FlateDecode\s*\])/.test(names) || /\/DecodeParms/.test(names)) return null
+    // only: after a second step what comes out would not be the objects' text. A reader knows them by the file's table, not by
+    // their /Type: a stream that says where its first object stands (/First) is one, and a kind given by reference is not read.
+    if (/\/Type \d/.test(names)) return null
+    if (/\/Type \/ObjStm(?![A-Za-z0-9_.-])/.test(names) || /\/First(?![A-Za-z0-9_.-])/.test(names)) {
+      if ((names.match(/\/Filter(?![A-Za-z0-9_.-])/g) ?? []).length !== 1 || !/\/Filter (?:\/FlateDecode(?![A-Za-z0-9_.#-])|\[ \/FlateDecode \])/.test(names) || /\/DecodeParms/.test(names)) return null
       let body: Buffer
       try { body = inflateSync(Buffer.from(bytes.subarray(after, end)), { maxOutputLength: MOST_UNPACKED }) } catch { return null }
       unpacked += body.length
       if (unpacked > MOST_UNPACKED) return null
       outside += ' ' + body.toString('latin1') + ' '
     }
-    at = i = end + 9; last = ''; depth = 0
+    at = i = end + 9; last = ''; depth = 0; words = []
   }
   const names = plainNames(outside + all.slice(at))
   // A locked PDF keeps its texts as numbers that only its reader can turn back.
@@ -95,65 +101,121 @@ const PART_ACTS = /(?:^|\/)(?:vbaProject[^/]*\.bin|activeX\/|embeddings\/|extern
 /** The numbers of a chart made in Word: a workbook inside the Word file. It is looked into like any other workbook (cl2). */
 const CHART_BOOK = /^word\/embeddings\/[^/]+\.xlsx$/i
 
-// The parts are XML and are read as XML: either quotation mark, any prefix, a sign written as a number.
-const INNER = `((?:[^<>"']|"[^"]*"|'[^']*')*)`, NAMED = (name: string) => `<(?:[A-Za-z_][\\w.-]*:)?${name}(?![\\w.:-])${INNER}>`
+// The parts are XML and are read as XML, sign by sign and once only (no pattern that reads a long tag again and again, cl3):
+// either quotation mark, any prefix, a sign written as a number.
 const SIGNS: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 const plainXml = (text: string): string => text.replace(/&(?:#(\d{1,7})|#x([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|apos));/g, (all, d: string, h: string, name: string) => {
   const code = d ? Number(d) : h ? parseInt(h, 16) : -1
   return name ? SIGNS[name] : code <= 0x10ffff ? String.fromCodePoint(code) : all
 })
-function valuesOf(inner: string): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const m of Array.from(inner.matchAll(/([A-Za-z_][\w.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))) out[m[1].slice(m[1].lastIndexOf(':') + 1)] = plainXml(m[2] ?? m[3] ?? '')
+const NAME_SIGN = /[\w.:-]/, BLANK = ' \t\r\n', TAG_MOST = 10_000
+interface Tag { name: string; values: Map<string, string>; after: number }
+/** The tags of these names (without their prefix), in order; null when one of them is not written as XML or is longer than a tag is. */
+function tagsOf(text: string, wanted: ReadonlySet<string>): Tag[] | null {
+  const out: Tag[] = []
+  for (let i = text.indexOf('<'); i >= 0; i = text.indexOf('<', i + 1)) {
+    let k = i + 1
+    while (k < text.length && NAME_SIGN.test(text[k])) k++
+    const full = text.slice(i + 1, k), name = full.slice(full.lastIndexOf(':') + 1)
+    if (!wanted.has(name)) continue
+    const values = new Map<string, string>(), stop = Math.min(text.length, k + TAG_MOST)
+    for (;;) {
+      while (k < stop && BLANK.includes(text[k])) k++
+      if (k >= stop) return null
+      if (text[k] === '>' || (text[k] === '/' && text[k + 1] === '>')) break
+      const from = k
+      while (k < stop && NAME_SIGN.test(text[k])) k++
+      const key = text.slice(from, k)
+      while (k < stop && BLANK.includes(text[k])) k++
+      if (key === '' || text[k] !== '=') return null
+      k++
+      while (k < stop && BLANK.includes(text[k])) k++
+      const quote = text[k], close = quote === '"' || quote === "'" ? text.indexOf(quote, k + 1) : -1
+      if (close < 0 || values.has(key)) return null
+      values.set(key, plainXml(text.slice(k + 1, close))); k = close + 1
+    }
+    out.push({ name, values, after: text.indexOf('>', k) + 1 }); i = k
+  }
   return out
+}
+/** A value by its name without a prefix; null when two values bear that name. */
+function local(values: Map<string, string>, name: string): string | null {
+  const found = Array.from(values).filter(([key]) => key.slice(key.lastIndexOf(':') + 1) === name)
+  return found.length > 1 ? null : found[0]?.[1] ?? ''
 }
 /** A part written in a way its own program does not write it (a comment, a declaration, another alphabet's coding) is not read through. */
 const strange = (text: string): boolean => text.includes('<!') || text.includes(NUL)
-/** A link from a part to something outside the file that the program fetches or runs by itself; a link a reader presses is none. */
-function linksFetch(text: string): boolean | null {
+/** Kinds of link that lead to something that acts, wherever its part stands and whatever its name is: Office finds a part by the kind of its link. */
+const ACTING_KIND = /\/(?:oleObject|externalLink(?:Path)?|connections|vbaProject|wordVbaData|control|activeXControlBinary|aFChunk|attachedToolbars|subDocument|webextension(?:taskpanes)?)$/i
+const lastOf = (kind: string): string => kind.trim()
+/** The part a link names, from the folder of the part that holds the link. */
+function partNamed(rels: string, target: string): string {
+  const out = target.startsWith('/') ? [] : rels.replace(/(^|\/)_rels\/[^/]*$/, '$1').split('/').filter(Boolean)
+  for (const step of target.split('/')) { if (step === '..') out.pop(); else if (step !== '.' && step !== '') out.push(step) }
+  return out.join('/')
+}
+/** What the links of one links part say. `acts`: a link to something outside the file that the program fetches or runs by itself (a link a reader
+ *  presses is none), or a link of a kind that acts; `main`: the parts named as the file's main text. null: it cannot be read through. */
+function linksOf(text: string, rels: string, chart: (name: string) => boolean): { acts: boolean; main: string[] } | null {
   if (strange(text)) return null
-  for (const m of Array.from(text.matchAll(new RegExp(NAMED('Relationship'), 'g')))) {
-    const v = valuesOf(m[1])
-    if ((v.TargetMode ?? '').trim().toLowerCase() === 'external' && !/\/hyperlink$/.test((v.Type ?? '').trim())) return true
+  const tags = tagsOf(text, new Set(['Relationship']))
+  if (tags === null) return null
+  let acts = false
+  const main: string[] = []
+  for (const { values } of tags) {
+    const kind = lastOf(values.get('Type') ?? ''), outside = (values.get('TargetMode') ?? '').trim().toLowerCase() === 'external', named = partNamed(rels, (values.get('Target') ?? '').trim())
+    if (outside ? !/\/hyperlink$/.test(kind) : ACTING_KIND.test(kind) || (/\/package$/i.test(kind) && !chart(named))) acts = true
+    if (!outside && /\/officeDocument$/.test(kind)) main.push(named)
   }
-  return false
+  return { acts, main }
 }
 /** A field of a Word text that asks another program for its content (DDE, DDEAUTO). A field's name may be written in pieces; when it comes out of another field, nobody can say. */
 function fieldsAct(text: string): boolean | null {
   if (strange(text)) return null
+  const tags = tagsOf(text, new Set(['fldChar', 'instrText', 'fldSimple']))
+  if (tags === null) return null
   const dde = (instruction: string): boolean => /^\s*DDE(?:AUTO)?(?![A-Za-z])/i.test(instruction), open: string[] = []
   let loose = ''
-  for (const m of Array.from(text.matchAll(new RegExp(`${NAMED('fldChar')}|<(?:[A-Za-z_][\\w.-]*:)?instrText(?![\\w.:-])[^<>]*>([^<]*)|${NAMED('fldSimple')}`, 'g')))) {
-    if (m[1] !== undefined) {
-      const kind = valuesOf(m[1]).fldCharType
+  for (const tag of tags) {
+    if (tag.name === 'fldChar') {
+      const kind = local(tag.values, 'fldCharType')
+      if (kind === null) return null
       if (kind === 'begin') { if (open.length > 0 && open[open.length - 1].trim() === '') return null; open.push('') }
       else if (kind === 'end' && dde(open.pop() ?? '')) return true
-    } else if (m[2] !== undefined) { if (open.length > 0) open[open.length - 1] += plainXml(m[2]); else loose += plainXml(m[2]) }
-    else if (dde(valuesOf(m[3] ?? '').instr ?? '')) return true
+    } else if (tag.name === 'instrText') {
+      const next = text.indexOf('<', tag.after), words = plainXml(text.slice(tag.after, next < 0 ? text.length : next))
+      if (open.length > 0) open[open.length - 1] += words; else loose += words
+    } else { const said = local(tag.values, 'instr'); if (said === null) return null; if (dde(said)) return true }
   }
   return open.some(dde) || dde(loose)
 }
 
+const LINKS_MOST = 5_000_000, CHARTS_MOST = 16
 /** `kind`: null when it is no such file; then true, false or null as for a PDF. */
 export function officeActs(bytes: Uint8Array, main: 'xl/workbook.xml' | 'word/document.xml'): { is: boolean; acts: boolean | null } {
   if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 3 || bytes[3] !== 4) return { is: false, acts: null }
   const parts = partsOf(bytes)
   if (parts === null) return { is: true, acts: null }
-  if (!parts.some(p => p.name === main)) return { is: false, acts: null }
-  const word = main === 'word/document.xml', chart = (p: Part): boolean => word && CHART_BOOK.test(p.name)
-  if (parts.some(p => PART_ACTS.test(p.name) && !chart(p))) return { is: true, acts: true }
-  let unread = false, room = MOST_UNPACKED
+  // A file of Office names its main text in its first links part; without that part, or with another text named there, it is none.
+  if (!parts.some(p => p.name === main) || !parts.some(p => p.name === '_rels/.rels')) return { is: false, acts: null }
+  const word = main === 'word/document.xml', chart = (name: string): boolean => word && CHART_BOOK.test(name)
+  if (parts.some(p => PART_ACTS.test(p.name) && !chart(p.name))) return { is: true, acts: true }
+  if (parts.filter(p => chart(p.name)).length > CHARTS_MOST) return { is: true, acts: null }
+  let unread = false, room = MOST_UNPACKED, named: string[] | null = null
   for (const p of parts) {
     const links = /\.rels$/i.test(p.name), story = word && /\.xml$/i.test(p.name)
-    if (!links && !story && !chart(p)) continue
-    const data = wholeOf(bytes, p, room)
+    if (!links && !story && !chart(p.name)) continue
+    const data = wholeOf(bytes, p, links ? Math.min(room, LINKS_MOST) : room)
     if (data === null) { unread = true; continue }
     room -= data.length
     let acts: boolean | null = false
-    if (chart(p)) { const book = officeActs(new Uint8Array(data), 'xl/workbook.xml'); acts = book.is ? book.acts : true }
-    else { const text = data.toString('utf8'); acts = links ? linksFetch(text) : text.includes(NUL) ? null : text.includes('instr') ? fieldsAct(text) : false }
+    if (chart(p.name)) { const book = officeActs(new Uint8Array(data), 'xl/workbook.xml'); acts = book.is ? book.acts : true }
+    else if (links) { const said = linksOf(data.toString('utf8'), p.name, chart); acts = said ? said.acts : null; if (said && p.name === '_rels/.rels') named = said.main }
+    else { const text = data.toString('utf8'); acts = text.includes(NUL) ? null : text.includes('instr') || text.includes('fldSimple') ? fieldsAct(text) : false }
     if (acts) return { is: true, acts: true }
     if (acts === null) unread = true
   }
+  // The file's main text is the part its first links part names: a file whose links name another part only looks like one of ours.
+  if (named !== null && (named.length === 0 || named.some(n => n !== main))) return { is: false, acts: null }
   return { is: true, acts: unread ? null : false }
 }

@@ -3,7 +3,7 @@
 import { deflateSync } from 'node:zlib'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { officeActs, pdfActs } from './course-file-look'
-import { hiddenBehindText, hiddenInStream, outsideLink, packedObjects, packedTwice, pdfOf, relsOf, wordField, wordFieldInField, wordFile, wordSimpleField, wordWithChart, workbook, zipOf } from './course-file-fixtures'
+import { hiddenBehindText, hiddenInStream, mainLink, outsideLink, packedObjects, packedTwice, pdfOf, relsOf, wordField, wordFieldInField, wordFile, wordSimpleField, wordWithChart, workbook, zipOf } from './course-file-fixtures'
 import { problemOf } from './course-files'
 import { FILES_WORDING as W } from './course-files-wording'
 import { FILE_MOST_BYTES } from './course-files-view'
@@ -66,7 +66,7 @@ describe('a Word file with a chart', () => {
   it('is let in when the workbook of the chart holds nothing that acts', () => {
     expect(officeActs(wordWithChart(), 'word/document.xml')).toEqual({ is: true, acts: false })
     expect(problemOf(wordWithChart(), 'docx')).toBeNull()
-    expect(officeActs(wordWithChart(zipOf({ 'xl/workbook.xml': '<workbook/>' }, false)), 'word/document.xml').acts).toBe(false)
+    expect(officeActs(wordWithChart(zipOf({ '_rels/.rels': mainLink('xl/workbook.xml'), 'xl/workbook.xml': '<workbook/>' }, false)), 'word/document.xml').acts).toBe(false)
   })
   it('is refused when that workbook acts, is no workbook, or cannot be read', () => {
     expect(officeActs(wordWithChart(workbook({ 'xl/vbaProject.bin': 'x' })), 'word/document.xml').acts).toBe(true)
