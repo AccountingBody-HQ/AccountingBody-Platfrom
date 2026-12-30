@@ -50,7 +50,7 @@ describe('what is open is one stack', () => {
 
 describe("a file's closing dictionary inside a stream", () => {
   const ROOT = `<< /Root << /Type /Catalog /Pages 2 0 R /OpenAction ${SCRIPT} >> >>`
-  it.each(['trailer ', 'trailer', 'trailer\n', 'trailer\r\n \t', `trailer${String.fromCharCode(0x80)}`, 'xref\n0 1\n0000000000 65535 f \ntrailer\n', 'trailer %c\n', 'trailer%', 'xtrailer '])('%j with the dictionary behind it ends the look', head => {
+  it.each(['trailer ', 'trailer', 'trailer\n', 'trailer\r\n \t', `trailer${String.fromCharCode(0x80)}`, 'xref\n0 1\n0000000000 65535 f \ntrailer\n', 'trailer %c\n', 'trailer%\r', 'xtrailer '])('%j with the dictionary behind it ends the look', head => {
     expect(inStream(`${head}${ROOT}`)).toBeNull()
   })
   it('every place of the word is looked at, not the first alone', () => {

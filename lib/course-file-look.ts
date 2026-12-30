@@ -29,7 +29,8 @@ function holdsObject(text: string): boolean {
     const power = c === 'e' || c === 'E'
     // cl9: one reader ends a number at a `+`, a `-` or a second `.` and begins the next one there (`8+0obj`): such a sign straight
     // behind a sign of a number marks a second number, as a space between them does.
-    const sign = c === '.' || c === '+' || c === '-'
+    // (cl10: only with a digit behind it. `model1.obj` in a link or a title is a file's name, and no reader takes `1.obj` for a head.)
+    const behind = text[i + 1] ?? '', sign = (c === '.' || c === '+' || c === '-') && behind >= '0' && behind <= '9'
     const word = c === 'o' && text.startsWith('obj', i) && !/[A-Za-z0-9]/.test(text[i + 3] ?? '')
     let next = 0
     for (let s = 0, left = now; left !== 0; s++, left >>= 1) {
@@ -46,21 +47,34 @@ function holdsObject(text: string): boolean {
   return false
 }
 
-/** true: something in it can act by itself; false: nothing does; null: a part of it cannot be read. */
 /** cl9: a file's closing dictionary written inside a stream: one reader takes a catalogue written directly in it, with no head. */
 function holdsTrailer(text: string): boolean {
-  for (let at = text.indexOf('trailer'); at >= 0; at = text.indexOf('trailer', at + 7)) {
+  for (let at = text.indexOf('trailer'); at >= 0;) {
     let i = at + 7
-    while (i < text.length && SPACE.includes(text[i])) i++
-    if (text[i] === '%' || (text[i] === '<' && text[i + 1] === '<')) return true
+    // cl10: a comment behind the word is stepped over like the spaces, and the dictionary is asked for behind it: `trailer %` in
+    // a page's own text is a sentence. The search goes on where this one stopped, so no sign is read twice.
+    for (;;) {
+      while (i < text.length && SPACE.includes(text[i])) i++
+      if (text[i] !== '%') break
+      while (i < text.length && text[i] !== '\n' && text[i] !== '\r') i++
+    }
+    if (text[i] === '<' && text[i + 1] === '<') return true
+    at = text.indexOf('trailer', i)
   }
   return false
 }
+// cl10: where the first of the objects packed together stands (`/First` with a number, not a reference; an outline's /First is a
+// reference). Every way that the last readings found hides this word from the look and shows it to a reader: behind a word that
+// makes the look forget the dictionary, or inside what the look takes for a text. So they are counted in the file as it stands,
+// texts and comments with them, and each must belong to a stream that the look unpacked.
+const FIRST = /\/First(?![A-Za-z0-9_.-])(?![\0\t\n\f\r ]+\d+[\0\t\n\f\r ]+\d+[\0\t\n\f\r ]+R(?![A-Za-z0-9]))/g
+const firstsIn = (text: string): number => (plainNames(text).match(FIRST) ?? []).length
+/** true: something in it can act by itself; false: nothing does; null: a part of it cannot be read. */
 export function pdfActs(bytes: Uint8Array): boolean | null {
   const all = latin(bytes), n = all.length
   // The file is read word by word, as its reader does: a text in brackets and a comment are stepped over, so that a word inside
   // one of them is never taken for the PDF's own (cl2).
-  let outside = '', at = 0, i = 0, unpacked = 0, last = '', words: string[] = []
+  let outside = '', at = 0, i = 0, unpacked = 0, last = '', words: string[] = [], firsts = 0, known = 0
   // cl9: what is open, `<` for a dictionary and `[` for an array, as one stack: a reader that keeps a dictionary open where the
   // look had closed it reads other words into it than the look does.
   const open: string[] = []
@@ -89,7 +103,8 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
     const word = all.slice(i, stop)
     // cl9: `obj` while a dictionary or an array is open, and the word that begins a picture written in the page's own text
     // (`BI`), which has no place outside a stream: a reader goes on otherwise than the look.
-    if ((word === 'obj' && open.length > 0) || word === 'BI') return null
+    // (cl10: also glued to a number, `0BI`: one reader ends a number at the first letter.)
+    if ((word === 'obj' && open.length > 0) || /^[0-9.+-]*BI$/.test(word)) return null
     if (word !== 'stream') { if (word === 'obj') words = []; else words.push(word); last = word; i = stop; continue }
     // The word stands where a stream begins: behind the object's own dictionary, with a line end after it. Anywhere else nobody
     // can say what a reader makes of what follows.
@@ -105,6 +120,7 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
     // An object written inside another's stream: a reader finds it through the file's table, and here it would go unread.
     if (holdsObject(all.slice(after, end)) || holdsTrailer(all.slice(after, end))) return null
     outside += all.slice(at, i)
+    firsts += firstsIn(all.slice(at, i))
     // (cl6: one reader takes the short words /F and /DP before /Filter and /DecodeParms, so packed objects that bear one are not read.)
     // Objects packed together: the only streams that hold names. They are unpacked and read like the rest. Packed in one step
     // only: after a second step what comes out would not be the objects' text. A reader knows them by the file's table, not by
@@ -115,11 +131,13 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
       let body: Buffer
       try { body = inflateSync(Buffer.from(bytes.subarray(after, end)), { maxOutputLength: MOST_UNPACKED }) } catch { return null }
       unpacked += body.length
+      known += firstsIn(names)
       if (unpacked > MOST_UNPACKED) return null
       outside += ' ' + body.toString('latin1') + ' '
     }
     at = i = end + 9; last = ''; words = []
   }
+  if (firsts + firstsIn(all.slice(at)) > known) return null
   const names = plainNames(outside + all.slice(at))
   // A locked PDF keeps its texts as numbers that only its reader can turn back.
   if (/\/Encrypt(?![A-Za-z0-9_.-])/.test(names)) return null
