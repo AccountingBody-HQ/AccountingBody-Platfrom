@@ -1,3 +1,5 @@
+// Sentry in the visitor's browser. Next 16 builds with Turbopack, which puts THIS file into every page by its name; the old
+// name, sentry.client.config.ts, was put in by Sentry's webpack step only, so under Turbopack nothing started Sentry (sn1).
 import * as Sentry from '@sentry/nextjs'
 import {
   filterBrowserBreadcrumb,
@@ -20,3 +22,6 @@ Sentry.init({
   beforeSendTransaction: filterBrowserTransaction,
   beforeSendSpan: filterBrowserSpan,
 })
+
+// A move between pages is timed from its start.
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart

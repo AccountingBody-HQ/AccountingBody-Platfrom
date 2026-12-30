@@ -51,7 +51,7 @@ A change here can reach both sites, and markup changes can affect the Worker eve
 | `next.config.mjs` | Next.js config, redirects, Sentry wrapper |
 | `lib/ab-forward.ts` | Brand forwards: on accountingbody.com, addresses of pages that belong to EthioTax forward permanently (308) to Accounting Body's own pages; ethiotax.com is unchanged (owner decisions D458, D459) |
 | `vercel.json` | Cron schedules and response headers (no redirects since owner decision D195; never add one here) |
-| `sentry.client.config.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`, `instrumentation.ts` | Error reporting set-up |
+| `instrumentation-client.ts` (the browser; Turbopack reads it by this name), `sentry.server.config.ts`, `sentry.edge.config.ts`, `instrumentation.ts` | Error reporting set-up |
 | `tailwind.config.ts` | Design tokens |
 | `.github/workflows/ci.yml` | CI: lint, type check, tests, production build (placeholder configuration only) |
 | `docs/RELEASE.md` | How to release a change and how to undo it |

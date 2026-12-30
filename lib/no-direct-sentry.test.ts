@@ -13,8 +13,8 @@ const FOLDERS = ['app', 'lib', 'components']
 
 const SHARED_HELPER = 'lib/report-error.ts'
 const ALLOWED: Record<string, string> = {
-  'app/error.tsx': 'browser error page; browser reports pass the browser filter in sentry.client.config.ts',
-  'app/global-error.tsx': 'browser error page; browser reports pass the browser filter in sentry.client.config.ts',
+  'app/error.tsx': 'browser error page; browser reports pass the browser filter in instrumentation-client.ts',
+  'app/global-error.tsx': 'browser error page; browser reports pass the browser filter in instrumentation-client.ts',
 }
 
 function sourceFiles(dir: string): string[] {
