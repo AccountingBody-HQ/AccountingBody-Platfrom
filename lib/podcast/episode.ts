@@ -6,6 +6,9 @@ export const SOUND_MOST_MB = 60
 export const PODCAST_HUB = '/podcast', PODCAST_FEED = '/podcast/feed.xml'
 /** The store's public address (Cloudflare). The feed and its cover are read THERE (P1Z): programs, as podcast apps are, are turned away at the site's own address by its protection against bots. */
 export const MEDIA_URL = 'https://media.accountingbody.com', FEED_FILE = 'podcast/feed.xml', COVER_FILE = 'podcast/cover.jpg', FEED_URL = `${MEDIA_URL}/${FEED_FILE}`
+/** The podcast's season of the news; the playlist on YouTube has the same name (PG1). */
+export const NEWS_SEASON = 'News and analysis', SEASON_LEAST = 3, SEASON_MOST = 100
+export interface Season { no: number; name: string; place: number }
 export const episodePath = (slug: string): string => `${PODCAST_HUB}/${slug}`
 
 const MARKUP = /[<>]/
@@ -13,6 +16,11 @@ const lines = (raw: unknown): string => (typeof raw === 'string' ? raw.replace(/
 export function titleOf(raw: unknown): string | null {
   const title = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : ''
   return title.length >= 3 && title.length <= TITLE_MOST && !MARKUP.test(title) && slugOf(title) !== '' ? title : null
+}
+/** The name of a season as it is kept; '' for an episode that stands in none; null when it cannot be kept. */
+export function seasonOf(raw: unknown): string | null {
+  const name = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : null
+  return name === '' || (name !== null && name.length >= SEASON_LEAST && name.length <= SEASON_MOST && !MARKUP.test(name)) ? name : null
 }
 export function notesOf(raw: unknown): string | null {
   const notes = lines(raw)
@@ -25,9 +33,9 @@ export function transcriptOf(raw: unknown): string | null {
 /** The address of an episode, made once from its first title. */
 export const slugOf = (title: string): string => title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, '')
 
-/** The title and the show notes in the maker's file of texts ("PODCAST EPISODE TITLE", then "PODCAST SHOW NOTES"). null when it is another file. */
+/** The title and the show notes in the maker's file of texts ("PODCAST EPISODE TITLE", then "PODCAST SHOW NOTES"): alone for an episode, behind YouTube's for a film. null when it is another file. */
 export function packOf(text: string): { title: string; notes: string } | null {
-  const m = /^PODCAST EPISODE TITLE\n(.+)\n\nPODCAST SHOW NOTES\n([\s\S]+)$/.exec(text.replace(/\r\n?/g, '\n').trim())
+  const m = /(?:^|\n)PODCAST EPISODE TITLE\n(.+)\n\nPODCAST SHOW NOTES\n([\s\S]+)$/.exec(text.replace(/\r\n?/g, '\n').trim())
   return m ? { title: m[1].trim(), notes: m[2].trim() } : null
 }
 /** The study note that the show notes link to, by its address. */

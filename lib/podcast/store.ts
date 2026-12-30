@@ -39,10 +39,12 @@ export function signed(k: Keys, method: 'PUT' | 'DELETE' | 'GET', file: string, 
 const FILE = /^podcast\/[a-z0-9][a-z0-9-]*\.mp3$/
 /** A file of a published video: its second copy (YL1). */
 const COPY = /^video\/[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*\.(?:mp4|srt|png|txt|json)$/, COPY_WAIT_MS = 200_000
+/** A file that a course gives its learners (PG2). */
+const HANDOUT = /^course\/[a-z0-9][a-z0-9-]*\.(?:xlsx|csv|pdf|docx)$/
 /** One signed request; true when the store took it. The error service gets a fixed name and the store's number, never a header. */
 async function send(method: 'PUT' | 'DELETE', file: string, body: Uint8Array, type: string | null, keep = KEPT_AN_HOUR): Promise<boolean> {
   const k = keys()
-  if (!k || !(FILE.test(file) || COPY.test(file) || (method === 'PUT' && (file === FEED_FILE || file === COVER_FILE)))) return false
+  if (!k || !(FILE.test(file) || COPY.test(file) || HANDOUT.test(file) || (method === 'PUT' && (file === FEED_FILE || file === COVER_FILE)))) return false
   try {
     const res = await fetch(`https://${k.account}.r2.cloudflarestorage.com/${BUCKET}/${file}`, { method, headers: signed(k, method, file, body, type, new Date().toISOString().replace(/[-:]|\.\d{3}/g, ''), keep), ...(method === 'PUT' ? { body: body as unknown as BodyInit } : {}), cache: 'no-store', signal: AbortSignal.timeout(COPY.test(file) ? COPY_WAIT_MS : method === 'PUT' ? PUT_WAIT_MS : SHORT_WAIT_MS) })
     if (res.ok) return true
@@ -88,14 +90,18 @@ export async function filesKept(): Promise<Map<string, number> | null> {
   return null
 }
 export const deleteCopy = (file: string): Promise<boolean> => send('DELETE', file, new Uint8Array(0), null)
+export const putCourseFile = (file: string, bytes: Uint8Array, type: string): Promise<boolean> => (HANDOUT.test(file) ? send('PUT', file, bytes, type) : Promise.resolve(false))
+export const deleteCourseFile = (file: string): Promise<boolean> => (HANDOUT.test(file) ? send('DELETE', file, new Uint8Array(0), null) : Promise.resolve(false))
 export const deleteSound = (file: string): Promise<boolean> => send('DELETE', file, new Uint8Array(0), null)
 
 export const soundAddress = (file: string): string => `${MEDIA_URL}/${file}`
 /** What a podcast app will find at the public address: the whole file, as sound. */
-export async function standsPublic(file: string, bytes: number): Promise<boolean> {
+export const standsPublic = (file: string, bytes: number): Promise<boolean> => standsAt(file, bytes, 'audio/mpeg')
+/** Whether the public address gives the whole file, as the kind it is. */
+export async function standsAt(file: string, bytes: number, type: string): Promise<boolean> {
   try {
-    const res = await fetch(soundAddress(file), { method: 'HEAD', headers: AS, cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(SHORT_WAIT_MS) })
-    return res.status === 200 && Number(res.headers.get('content-length')) === bytes && (res.headers.get('content-type') ?? '').startsWith('audio/mpeg')
+    const res = await fetch(soundAddress(file), { method: 'HEAD', headers: { ...AS, 'Accept-Encoding': 'identity' }, cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(SHORT_WAIT_MS) })   // packed on the way (a table of text), it would have no length
+    return res.status === 200 && Number(res.headers.get('content-length')) === bytes && (res.headers.get('content-type') ?? '').startsWith(type)
   } catch {
     return false
   }

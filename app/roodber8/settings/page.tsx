@@ -42,6 +42,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             {services ? 'Ask again' : 'Ask each service now'}
           </Link>
         </div>
+        {services && <p className="text-xs mb-3" role="status" style={{ color: '#8a98b3' }}>Asked at {new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/London' })}, London time.</p>}
         {services ? (
           <ul className="space-y-2">
             {services.map(s => (

@@ -31,6 +31,8 @@ import { alreadyHasSetMessage } from '@/lib/question-publish-checks'
 import { refreshExplainerCaches } from '@/lib/question-cache'
 import { parseRegistry } from '@/lib/question-registry'
 import { reportServerError } from '@/lib/report-error'
+import { contentWaiting } from '@/lib/content-waiting'
+import { getAdminPath } from '@/lib/middleware-logic'
 import { readSubjects } from '@/lib/subjects'
 import { readTopicChoices } from '@/lib/topics'
 import type { Subject } from '@/lib/subjects-rules'
@@ -349,6 +351,7 @@ export async function handlePlan(req: NextRequest): Promise<NextResponse> {
         queue2: plan.queue2.slice(0, PLAN_PAGE_SIZE),
         queue2Total: plan.queue2.length,
         eticpaMissing: plan.eticpaMissing,
+        waiting: await contentWaiting(`/${getAdminPath()}`),
       })
     }
     const rows = group === '1' ? plan.queue1 : plan.queue2

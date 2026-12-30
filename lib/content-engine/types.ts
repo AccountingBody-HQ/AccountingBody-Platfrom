@@ -293,7 +293,7 @@ export interface TaughtTerm { term: string; lesson: string }
 export interface EarlierLesson { lesson: string; title: string; summary: string }
 export interface KeptSource { id: string; title: string; publisher: string; readOn: string; passage: string }
 /** What a source of a news item is: the authority or the company itself, or the press. Only the first carries a fact alone. */
-export type FilmFormat = 'documentary' | 'news-brief' | 'news-analysis'
+export type FilmFormat = 'documentary' | 'news-brief' | 'news-analysis' | 'news-round-up'
 /** A published text a film is made from: a study note (cited by its own id, m1) or a news item (its kept sources are cited, s1 …; their marks stand in its text). */
 export interface FilmMaterial { id: string; kind: 'note' | 'news'; title: string; text: string; sources: { id: string; line: string }[] }
 export interface FilmBrief { format: FilmFormat; materials: FilmMaterial[] }

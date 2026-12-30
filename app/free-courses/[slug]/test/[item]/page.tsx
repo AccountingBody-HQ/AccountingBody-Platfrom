@@ -37,7 +37,7 @@ export default async function CourseTestPage({ params }: Params) {
   if (!course || !planned || !test) notFound()
   const about = planned.items.find(i => i.key === item)
   // The course's final test is the last one that is marked; the certificate of completion is offered there.
-  const isFinal = finalTestOf(planned.items)?.key === item
+  const isFinal = !planned.growing && finalTestOf(planned.items)?.key === item
   const lessons = course.chapters.flatMap(c => c.lessons).map(l => l.slug)
   const lesson = course.chapters.flatMap(c => c.lessons).find(l => l.slug === about?.after)
 

@@ -3,19 +3,25 @@
 // A test of a planned course with what follows it (release B5): the question player and, under the course's final
 // test, the certificate of completion. The score lives in this page only; which lessons are complete is what the lesson
 // pages already keep on this device. Nothing is sent, and nothing new is stored.
-import { useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import QuizBankRenderer, { type QuizBankData } from '@/components/QuizBankRenderer'
 import { useProgress } from '@/components/course/ProgressTracker'
+import { orderedAnew } from '@/lib/test-order'
 import { CERTIFICATE_WORDING as W, certificateFile, certificateName, certificateState, nameProblem } from '@/lib/course-certificate'
 
 export interface CertificateCourse { slug: string; title: string; lessons: string[]; time: string; site: string }
 
 export default function CourseTestPlayer({ data, course }: { data: QuizBankData; /** Given on the course's final test only. */ course: CertificateCourse | null }) {
   const [score, setScore] = useState<number | null>(null)
+  // D635: another order at each try. The first one is laid when the page is alive, so that the server's page and this one agree.
+  const [now, setNow] = useState(data)
+  const anew = useCallback(() => setNow({ ...data, quizQuestions: orderedAnew(data.quizQuestions ?? []) }), [data])
+  useEffect(() => { anew() }, [anew])
+  const onScore = useCallback((s: number | null) => { setScore(s); if (s === null) anew() }, [anew])
   return (
     <>
       {course && <p className="text-sm text-slate-600 mt-4">{W.below}</p>}
-      <QuizBankRenderer data={data} onScore={setScore} />
+      <QuizBankRenderer data={now} onScore={onScore} />
       {course && <Offer course={course} score={score} />}
     </>
   )

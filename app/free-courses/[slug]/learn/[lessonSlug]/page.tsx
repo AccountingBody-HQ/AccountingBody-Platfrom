@@ -20,9 +20,12 @@ import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
 import { getPlannedCourse, getPlannedLesson } from '@/lib/course-planned'
 import { timeWords } from '@/lib/course-planned-html'
 import VideoPlayer from '@/components/course/VideoPlayer'
+import { ListenLink } from '@/components/podcast/Podcast'
+import { episodeOf } from '@/lib/podcast/public'
 import { videoOf } from '@/lib/media-public'
 import { PLANNED_WORDING } from '@/lib/course-planned-wording'
-import { PlannedLessonBody, PlannedTests } from '@/components/course/PlannedLesson'
+import { FILES_PUBLIC } from '@/lib/course-files-wording'
+import { PlannedFiles, PlannedLessonBody, PlannedTests } from '@/components/course/PlannedLesson'
 import { siteTexts } from '@/lib/et-wording'
 import { getRequestBrand } from '@/lib/brand-server'
 
@@ -69,6 +72,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
   const [plannedCourse, plannedFacts, plannedVideo] = isPlanned
     ? siteTexts(await Promise.all([getPlannedCourse(slug), getPlannedLesson(lesson.articles[0]?.id ?? ''), videoOf(lesson.articles[0]?.id)]), isEthioTax)
     : [null, null, null]
+  const episode = isPlanned ? await episodeOf(lesson.articles[0]?.id, isEthioTax) : null
   const testsHere = plannedCourse?.items.filter(i => i.after === lessonSlug) ?? []
 
   const allLessons: string[] = []
@@ -232,7 +236,9 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
 
             {/* A planned course's lesson, and the tests that follow it */}
             {plannedVideo && <VideoPlayer video={plannedVideo} title={lesson.title} />}
+            <ListenLink episode={episode} />
             {plannedFacts && <PlannedLessonBody content={lesson.articles[0]?.content ?? ''} facts={plannedFacts} />}
+            {plannedCourse && <PlannedFiles files={plannedCourse.files.filter(f => f.lesson?.slug === lessonSlug)} title={FILES_PUBLIC.here} />}
             {plannedCourse && <PlannedTests courseSlug={course.slug} items={testsHere} title={PLANNED_WORDING.testOffer} />}
 
             {/* Study Notes */}
@@ -356,7 +362,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
                   </p>
                   <p className="text-sm" style={{ color: 'rgba(255,255,255,0.7)' }}>
                     {isLastLesson
-                      ? 'Mark this lesson complete to finish the course.'
+                      ? plannedCourse?.growing ? PLANNED_WORDING.growingLast : 'Mark this lesson complete to finish the course.'
                       : 'Mark this lesson complete and move to the next.'}
                   </p>
                 </div>

@@ -252,7 +252,7 @@ export function validateBrief(value: unknown): { brief: Brief | null; findings: 
         isText(m.title, W.materialTitleChars) && isText(m.text, W.materialChars) && Array.isArray(m.sources) && (m.kind === 'news' ? m.sources.length >= 1 : m.sources.length === 0) &&
         m.sources.every(s => { next += 1; return exact(s, 'id,line') && s.id === `s${next}` && isText(s.line, W.sourceLineChars) }))
       if (!good || next > W.sources) fail('film', 'Each text of a film needs exactly its id (m1, m2, … in order), its kind, a title, its text and its sources (s1, s2, … counted on through all texts; a study note has none, a news item at least one).')
-      else if (all.length < 1 || all.length > spec.materials) fail('film', `This film is made from ${spec.materials === 1 ? 'one published text' : `1 to ${spec.materials} published texts`}.`)
+      else if (all.length < (spec.fewest ?? 1) || all.length > spec.materials) fail('film', `This film is made from ${spec.materials === 1 ? 'one published text' : `${spec.fewest ?? 1} to ${spec.materials} published texts`}.`)
       else {
         const words = (all as { text: string }[]).reduce((n, m) => n + countWords(m.text), 0)
         if (words < spec.materialWords) fail('film', `The texts hold ${words} words together; this film needs at least ${spec.materialWords}, or it would have to be spun out.`)

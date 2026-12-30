@@ -65,7 +65,7 @@ function strayTexts(file: ts.SourceFile): string[] {
 
 describe('the Course Planner screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['AssessmentsStage.tsx', 'CorrectBox.tsx', 'CoursePlanner.tsx', 'LessonsStage.tsx', 'QualityStage.tsx', 'assessments-view.ts', 'correct-view.ts', 'lessons-view.ts', 'planner-view.ts', 'quality-view.ts'])
+    expect(FILES.sort()).toEqual(['AssessmentsStage.tsx', 'CorrectBox.tsx', 'CoursePlanner.tsx', 'FilesStage.tsx', 'LessonsStage.tsx', 'QualityStage.tsx', 'assessments-view.ts', 'correct-view.ts', 'lessons-view.ts', 'planner-view.ts', 'quality-view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -226,6 +226,7 @@ describe('the Course Planner screen source', () => {
   // B4: the quality review's sentences stand under the same rule, the ones made by a function too.
   it('the quality review\'s wording: every text is trimmed, names no database or code, and a sentence ends as one', () => {
     const made: Record<string, unknown[]> = {
+      partWhole: [8], partLive: ['Chapters 1 to 2', 8], partAsk: ['chapter 1'], reviewPart: ['Chapters 1 to 2'],
       cannotCheck: ['Why.'], waitsDesign: [18], costs: [14], upTo: ['$0.68'], putRight: ['No source'], designSpent: [18], unreadRecords: [2], requestsUsed: [4, 18], staleMaking: ['$0.12'], lessonsTitle: [2, 5], stateFresh: ['1 May 2026'], counts: [{ supported: 4, notSupported: 1, noSource: 1, calculationWrong: 2, missed: 1, aside: 1 }], asideTitle: [2], moreFindings: [2], lowest: [3],
       checkOf: ['T'], againOf: ['T'], againAsk: ['T'], readOf: ['T'], showPromptOf: ['T'], inHand: ['T'], working: ['T'], savedClaims: ['T', 2, 1], savedReview: [3], panelTitle: ['T'], panelBy: ['m', '1 May 2026'], missedTitle: [2], unlisted: [2], borneOut: [2], sources: [['s1', 's2']], sourceLine: ['s1', 'T', 'P'], score: [3], places: [['l1', 'course']],
       openLesson: ['2', 'T'], openItem: ['a1', 'T'], signSummary: [{ notSupported: 1, noSource: 2, calculationWrong: 0, missed: 1, aside: 1, lowestScore: 3, uncited: 1 }], signAsk: ['A Person'], signedBy: ['A Person', '1 May 2026'],

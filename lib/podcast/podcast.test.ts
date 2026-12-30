@@ -107,7 +107,7 @@ print(hmac.new(k,s.encode(),hashlib.sha256).hexdigest())`]).toString().trim()
   })
 })
 
-const EPISODE: Episode = { id: '00000000-0000-4000-8000-000000000001', slug: 'accruals', title: 'Accruals & deferrals: "why"', notes: NOTES, sound: 'https://media.accountingbody.com/podcast/accruals-1a2b3c4d.mp3', bytes: 5_000_000, seconds: 425, publishedAt: '2026-12-29T18:00:00.000Z', changedAt: '2026-12-30T09:00:00.000Z' }
+const EPISODE: Episode = { id: '00000000-0000-4000-8000-000000000001', slug: 'accruals', title: 'Accruals & deferrals: "why"', notes: NOTES, sound: 'https://media.accountingbody.com/podcast/accruals-1a2b3c4d.mp3', bytes: 5_000_000, seconds: 425, publishedAt: '2026-12-29T18:00:00.000Z', changedAt: '2026-12-30T09:00:00.000Z', season: null }
 describe('the feed', () => {
   const xml = feedOf([EPISODE, { ...EPISODE, id: '00000000-0000-4000-8000-000000000002', slug: 'b', title: 'B\u0007\uFFFE', publishedAt: '2026-12-01T00:00:00.000Z', changedAt: '' }])
   it('is well-formed, and an XML reader finds in it what an app asks for', () => {

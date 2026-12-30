@@ -34,7 +34,7 @@ export default async function EpisodePage({ params }: Params) {
   return (
     <div>
       <StructuredData isEthioTax={false} data={[episodeSchema({ title: episode.title, description: aboutOf(episode.notes), url, sound: episode.sound, seconds: episode.seconds, published: episode.publishedAt }), breadcrumbSchema([{ name: 'Home', url: ownerUrl('accountingbody', '/') }, { name: W.hub, url: ownerUrl('accountingbody', PODCAST_HUB) }, { name: episode.title, url }])]} />
-      <PageHeader kind="detail" crumbs={[{ label: 'Home', href: '/' }, { label: W.hub, href: PODCAST_HUB }, { label: episode.title }]} eyebrow={W.episode} title={episode.title} facts={[W.published(dayOf(episode.publishedAt)), W.length(clockOf(episode.seconds))]} />
+      <PageHeader kind="detail" crumbs={[{ label: 'Home', href: '/' }, { label: W.hub, href: PODCAST_HUB }, { label: episode.title }]} eyebrow={W.episode} title={episode.title} facts={[W.published(dayOf(episode.publishedAt)), W.length(clockOf(episode.seconds)), ...(episode.season ? [W.season(episode.season)] : [])]} />
       <section className="section bg-surface">
         <div className="container-site max-w-4xl space-y-8">
           <EpisodeBody episode={episode} />

@@ -2,15 +2,18 @@
 import type { FoundItem } from './view'
 import type { FilmVoiceId, VideoAnswer } from './video-view'
 
-export type FilmKind = 'documentary' | 'news-brief' | 'news-analysis'
+export type FilmKind = 'documentary' | 'news-brief' | 'news-analysis' | 'news-round-up'
 export interface FilmNews { id: string; title: string; kind: 'analysis' | 'brief'; publishedOn: string }
 export interface Chosen { id: string; title: string }
 export interface FilmChoices { film: FilmKind; topic: string; texts: string[]; validAsAt?: string }
-export const MOST_TEXTS = 8
+export const MOST_TEXTS = 8, LEAST_ITEMS = 2
+/** The chosen texts that this film can take: a round-up tells news items only. */
+export const textsFor = (film: FilmKind, chosen: readonly Chosen[]): Chosen[] => chosen.filter(c => film !== 'news-round-up' || c.id.startsWith('news:'))
 
 /** The choices when they are whole enough to ask for a prompt, else null. The date goes along only when the page asks for it. */
 export function filmChoicesOf(film: FilmKind, topic: string, chosen: readonly Chosen[], news: string, validAsAt: string | null): FilmChoices | null {
   const about = topic.replace(/\s+/g, ' ').trim()
+  if (film === 'news-round-up') { const items = textsFor(film, chosen); return items.length < LEAST_ITEMS ? null : { film, topic: '', texts: items.map(c => c.id) } }
   if (film !== 'documentary') return news === '' ? null : { film, topic: '', texts: [news] }
   if (about === '' || chosen.length === 0) return null
   return { film, topic: about, texts: chosen.map(c => c.id), ...(validAsAt ? { validAsAt } : {}) }

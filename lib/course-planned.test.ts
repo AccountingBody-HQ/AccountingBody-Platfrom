@@ -65,10 +65,37 @@ beforeEach(() => {
 type Page = (p: { params: Promise<Record<string, string>> }) => Promise<ReactModule.ReactElement>
 const show = async (page: unknown, params: Record<string, string>) => renderToStaticMarkup(await (page as Page)({ params: Promise.resolve(params) })).replace(/&#x27;/g, "'").replace(/&amp;/g, '&')
 
+describe('PG2: a course that goes out chapter by chapter', () => {
+  const grow = () => {
+    D.tables.courses[0].live_chapters = 1
+    D.tables.course_designs[0].design = { courseDesign: { ...design, chapters: [{ id: 'c1', title: 'The daily records' }, { id: 'c2', title: 'The month end' }], lessons: design.lessons.map((l, i) => ({ ...l, chapter: i === 0 ? 'c1' : 'c2' })) } }
+    for (const a of D.tables.articles) if (a.id === 'A2' || a.id === 'A3') a.status = 'lesson-draft'
+  }
+  it('shows the tests of its published chapters only, and names the chapters that follow', async () => {
+    grow(); const c = await readPlannedCourse('books')
+    expect(c).toMatchObject({ growing: { now: 1, of: 2, next: ['The month end'] }, minutes: 20 }); expect(c?.items.map(i => i.key)).toEqual(['a1'])
+    // The draft of a later chapter's test is never given out, whoever asks for its address.
+    expect(await readPlannedTest('books', 'a2')).toBeNull(); expect(await readPlannedTest('books', 'a1')).not.toBeNull()
+  })
+  it('the pages say it plainly, and offer no certificate before the last chapter', async () => {
+    grow(); const page = await show((await import('@/app/free-courses/[slug]/page')).default, { slug: 'books' })
+    expect(page).toContain('This course is published chapter by chapter: 1 of its 2 chapters is here now, and the others follow.'); expect(page).toContain('The month end'); expect(page).toContain(W.growingCertificate); expect(page).not.toContain(W.certificate('First quiz')); expect(page).not.toContain('Lesson title 2')
+    const last = await show((await import('@/app/free-courses/[slug]/learn/[lessonSlug]/page')).default, { slug: 'books', lessonSlug: 'books-l1' })
+    expect(last).toContain(W.growingLast); expect(last).not.toContain('finish the course')
+  })
+  it('a file stands on the course\'s page and at its lesson; one of a lesson that is not published yet waits with it', async () => {
+    grow(); const file = (id: string, lesson_key: string | null, title: string) => ({ id, course_id: 'C1', lesson_key, title, about: 'A workbook to fill in.', file_key: `course/${id}.xlsx`, public_address: `https://media.accountingbody.com/course/${id}.xlsx`, bytes: 312_000 })
+    D.tables.course_files = [file('f1', null, 'Cash workbook'), file('f2', 'l1', 'Sales day book'), file('f3', 'l2', 'Later workbook'), { ...file('f4', null, 'Odd one'), file_key: 'course/x.exe' }]
+    expect((await readPlannedCourse('books'))?.files).toEqual([{ title: 'Cash workbook', about: 'A workbook to fill in.', address: 'https://media.accountingbody.com/course/f1.xlsx', facts: 'Excel workbook, 0.3 MB', lesson: null }, { title: 'Sales day book', about: 'A workbook to fill in.', address: 'https://media.accountingbody.com/course/f2.xlsx', facts: 'Excel workbook, 0.3 MB', lesson: { slug: 'books-l1', title: 'Lesson title 1' } }])
+    const page = await show((await import('@/app/free-courses/[slug]/page')).default, { slug: 'books' }), at = await show((await import('@/app/free-courses/[slug]/learn/[lessonSlug]/page')).default, { slug: 'books', lessonSlug: 'books-l1' })
+    expect(page).toContain('Sales day book'); expect(page).toContain('Used in the lesson “Lesson title 1”'); expect(page).not.toContain('Later workbook'); expect(at).toContain('Sales day book'); expect(at).not.toContain('Cash workbook')
+  })
+})
+
 describe('what a visitor may read of a planned course', () => {
   it('its promise, its time and its tests, each test after the last lesson that serves it', async () => {
     expect(await readPlannedCourse('books')).toEqual({
-      audience: design.audience, prerequisites: design.prerequisites, outcomes: ['Record a sale on credit', 'Prepare a trial balance'], minutes: 60,
+      audience: design.audience, prerequisites: design.prerequisites, outcomes: ['Record a sale on credit', 'Prepare a trial balance'], minutes: 60, growing: null, files: [],
       items: [{ key: 'a1', kind: 'quiz', title: 'First quiz', questions: 2, marked: 2, after: 'books-l1' }, { key: 'a2', kind: 'exercise', title: 'Write it up', questions: 1, marked: 0, after: 'books-l2' }],
     })
   })
@@ -162,7 +189,7 @@ describe('the pages', () => {
   it('says nothing the legal rules forbid: no promise of a qualification, and that it is education and not advice', () => {
     // One sentence names the certificate of completion, and says in the same breath what it is not.
     expect(W.certificate('Final check')).toContain('not a qualification')
-    const all = JSON.stringify({ ...W, certificate: undefined }) + W.asAt('x') + W.source('p', 'd')
+    const all = JSON.stringify({ ...W, certificate: undefined, growingCertificate: undefined }) + W.asAt('x') + W.source('p', 'd')
     expect(all).not.toMatch(/accredit|certif|qualif|guarantee|expert|official|endorse/i)
     expect(W.made).toContain('not professional advice'); expect(W.made).toContain('a person read the course and signed it off')
   })

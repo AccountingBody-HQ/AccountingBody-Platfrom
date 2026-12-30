@@ -19,6 +19,7 @@ import { askAi } from '@/lib/content-studio/ai'
 import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
 import { type ModelPrices, WRITER_PRICES, estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { COURSE_KIND_PLANNED, COURSE_STANDS_STILL, COURSE_SYSTEM_REFUSED, COURSE_SYSTEM_STOP } from '@/lib/course-kinds'
+import { chaptersLive } from '@/lib/course-parts'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { notAnswered } from '@/lib/course-build'
@@ -181,7 +182,12 @@ export function usable(p: Planned): Usable {
   return p as Usable
 }
 
-const isLive = (p: { course: Body }): boolean => p.course.status === 'published'
+/** Published whole: nothing of it changes. A course of which some chapters are published is written on behind them (PG2). */
+export const isLive = (p: { course: Body }): boolean => chaptersLive(p.course) === Infinity
+/** What is asked belongs to a chapter that visitors read: refused before anything is spent. The database refuses it too. */
+export function notLive(p: { course: Body }, chapter: number): void {
+  if (chapter <= chaptersLive(p.course)) throw new Refusal(409, W.partStands)
+}
 
 /** A published course stands still. The database refuses its changes too; asked here first, nothing is spent on an answer that could not be kept. */
 export function changeable(p: Planned): void {
@@ -190,7 +196,7 @@ export function changeable(p: Planned): void {
 
 export async function readPlanned(courseId: string): Promise<Planned> {
   const supabase = db()
-  const course = checkRead(await supabase.from('courses').select('id, title, slug, description, level, status, kind, updated_at').eq('id', courseId).eq('kind', COURSE_KIND_PLANNED).maybeSingle(), 'course planner: course')
+  const course = checkRead(await supabase.from('courses').select('id, title, slug, description, level, status, kind, updated_at, release_chapters, live_chapters').eq('id', courseId).eq('kind', COURSE_KIND_PLANNED).maybeSingle(), 'course planner: course')
   if (!course.ok) throw new Refusal(500, W.somethingWrong)
   if (!course.data) throw new Refusal(404, W.notFound)
   const plan = checkRead(await supabase.from('course_plans').select('brief').eq('course_id', courseId).maybeSingle(), 'course planner: plan')

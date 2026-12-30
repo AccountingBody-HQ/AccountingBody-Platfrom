@@ -7,13 +7,14 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
-import { fileStandsBehind, saidOf, soundOfMaker } from '@/lib/content-studio/video-line'
+import { fileStandsBehind, saidOf, soundOfMaker, videoOfMaker } from '@/lib/content-studio/video-line'
 import { noteById } from '@/lib/media-record'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { SOUND_MOST_MB, noteSlugOf, notesOf, slugOf, titleOf, transcriptOf } from './episode'
+import { placeOfFilm } from '@/lib/content-studio/film-place'
+import { SOUND_MOST_MB, noteSlugOf, notesOf, seasonOf, slugOf, titleOf, transcriptOf, type Season } from './episode'
 import { secondsOfMp3 } from './mp3'
 import { feedOf } from './feed'
 import { PODCAST_CACHE_TAG, fetchEpisodes, fetchEver } from './public'
@@ -27,10 +28,10 @@ class Refusal extends Error { constructor(readonly status: number, readonly erro
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MAX_BODY = 260_000
 const db = () => getServerSupabase('admin')
-const COLUMNS = 'id, state, title, slug, notes, transcript, seconds, file_key, published_at, made_from, made_from_stamp'
+const COLUMNS = 'id, state, title, slug, notes, transcript, seconds, file_key, published_at, made_from, made_from_stamp, season, season_name, season_place'
 
 export type FeedState = 'right' | 'old' | 'unread'
-export interface DeskEpisode { id: string; off: boolean; title: string; slug: string; notes: string; transcript: string; seconds: number; on: string; outOfDate: boolean; /** The state of the note as this list shows it: "Still right" is said of that one. */ noteAt: string }
+export interface DeskEpisode { id: string; off: boolean; title: string; slug: string; notes: string; transcript: string; seconds: number; on: string; season: Season | null; outOfDate: boolean; /** The state of the note as this list shows it: "Still right" is said of that one. */ noteAt: string }
 
 function refresh(): void {
   try { revalidateTag(PODCAST_CACHE_TAG) } catch (error) {
@@ -73,7 +74,7 @@ async function list(): Promise<DeskEpisode[]> {
     for (const n of (notes.data ?? []) as Row[]) changed.set(String(n.id), String(n.updated_at))
   }
   return found.map(r => ({
-    id: String(r.id), off: r.state !== 'published', title: String(r.title), slug: String(r.slug), notes: String(r.notes), transcript: String(r.transcript), seconds: Number(r.seconds) || 0, on: String(r.published_at),
+    id: String(r.id), off: r.state !== 'published', title: String(r.title), slug: String(r.slug), notes: String(r.notes), transcript: String(r.transcript), seconds: Number(r.seconds) || 0, on: String(r.published_at), season: typeof r.season === 'number' ? { no: r.season, name: String(r.season_name), place: Number(r.season_place) } : null,
     outOfDate: r.state === 'published' && typeof r.made_from === 'string' && Date.parse(changed.get(r.made_from) ?? '') > Date.parse(String(r.made_from_stamp)),
     noteAt: typeof r.made_from === 'string' ? changed.get(r.made_from) ?? '' : '',
   }))
@@ -82,10 +83,30 @@ async function list(): Promise<DeskEpisode[]> {
 /** The three texts of a request, or the sentence that names the first that cannot be kept. */
 function textsOf(body: Row): { title: string; notes: string; transcript: string } {
   const title = titleOf(body.title), notes = notesOf(body.notes), transcript = transcriptOf(body.transcript)
+  if (seasonOf(body.season) === null) throw new Refusal(400, W.badSeason)
   if (!title) throw new Refusal(400, W.badTitle)
   if (!notes) throw new Refusal(400, W.badNotes)
   if (!transcript) throw new Refusal(400, W.badTranscript)
   return { title, notes, transcript }
+}
+
+interface SeasonRow { season: number | null; season_name: string | null; season_place: number | null }
+const NO_SEASON: SeasonRow = { season: null, season_name: null, season_place: null }
+/** The place of an episode in a season (PG1): the season of that name with its next number, or a new season behind the last one. Episodes that were taken off count: apps remember their numbers. */
+async function placeIn(raw: unknown): Promise<SeasonRow> {
+  const name = seasonOf(raw)
+  if (!name) return NO_SEASON
+  const last = async (within?: number): Promise<Row | null> => {
+    const all = db().from('media_items').select('season, season_name, season_place').eq('kind', 'episode').not('season', 'is', null)
+    const read = checkRead(await (within === undefined ? all.order('season', { ascending: false }) : all.eq('season', within).order('season_place', { ascending: false })).limit(1), 'podcast: last of a season')
+    if (!read.ok) throw new Refusal(500, W.somethingWrong)
+    return ((read.data ?? []) as Row[])[0] ?? null
+  }
+  const known = checkRead(await db().from('media_items').select('season, season_name').eq('kind', 'episode').ilike('season_name', name.replace(/[\\%_]/g, '\\$&')).not('season', 'is', null).order('season', { ascending: true }).limit(1), 'podcast: season')
+  if (!known.ok) throw new Refusal(500, W.somethingWrong)
+  const row = ((known.data ?? []) as Row[])[0]
+  if (row) return { season: Number(row.season), season_name: String(row.season_name), season_place: Number((await last(Number(row.season)))?.season_place ?? 0) + 1 }
+  return { season: Number((await last())?.season ?? 0) + 1, season_name: name, season_place: 1 }
 }
 
 /** The state of the note the sound was made from: a note that changed since then is pointed out at once. */
@@ -110,7 +131,7 @@ async function publish(body: Row): Promise<NextResponse> {
   const note = first?.ok ? first.note : linked?.data ? { id: String((linked.data as Row).id), updatedAt: String((linked.data as Row).updated_at) } : null
   const found = await soundOfMaker(body.file, SOUND_MOST_MB * 1_000_000)
   if (!found) throw new Refusal(409, W.noFile)
-  const { sound, made } = found
+  const { sound, made } = found, season = await placeIn(body.season)
   const seconds = secondsOfMp3(sound)
   if (seconds === null || seconds > 14_400) throw new Refusal(422, W.notSound)
   // The feed names its cover in our store: it stands there before the first episode does.
@@ -120,7 +141,7 @@ async function publish(body: Row): Promise<NextResponse> {
   if (!(await putSound(file, sound))) throw new Refusal(502, W.notStored)
   if (!(await standsPublic(file, sound.length))) { await deleteSound(file); throw new Refusal(502, W.notReached) }
   const { error } = await db().from('media_items').insert({
-    kind: 'episode', state: 'published', ...texts, slug, seconds: Math.round(seconds), bytes: sound.length, file_key: file, public_address: soundAddress(file), published_at: new Date().toISOString(),
+    kind: 'episode', state: 'published', ...texts, ...season, slug, seconds: Math.round(seconds), bytes: sound.length, file_key: file, public_address: soundAddress(file), published_at: new Date().toISOString(),
     ...(note ? { made_from: note.id, made_from_stamp: stampOf(note.updatedAt, made) } : {}),
   })
   if (error) {
@@ -128,7 +149,7 @@ async function publish(body: Row): Promise<NextResponse> {
     await renew()
     // Refused by the database: no record names the file, so it goes. Without an answer the record may stand, and a file it names is never taken away.
     if (errorCode(error) !== 'unknown') await deleteSound(file)
-    if (errorCode(error) === '23505') throw new Refusal(409, W.sameTitle)
+    if (errorCode(error) === '23505') throw new Refusal(409, season.season !== null && /season_place/.test(error.message) ? W.seasonTaken : W.sameTitle)
     saved(error, 'publish')
   }
   await renew()
@@ -136,8 +157,14 @@ async function publish(body: Row): Promise<NextResponse> {
 }
 
 async function edit(id: string, body: Row): Promise<NextResponse> {
-  const { data, error } = await db().from('media_items').update({ ...textsOf(body), updated_at: new Date().toISOString() }).eq('id', id).eq('kind', 'episode').eq('state', 'published').select('id')
+  const texts = textsOf(body), read = checkRead(await db().from('media_items').select('season_name').eq('id', id).eq('kind', 'episode').eq('state', 'published').maybeSingle(), 'podcast: episode')
+  if (!read.ok) throw new Refusal(500, W.somethingWrong)
+  if (!read.data) throw new Refusal(409, W.gone)
+  // An episode keeps its number while its season stays the same.
+  const same = String((read.data as Row).season_name ?? '') === seasonOf(body.season)
+  const { data, error } = await db().from('media_items').update({ ...texts, ...(same ? {} : await placeIn(body.season)), updated_at: new Date().toISOString() }).eq('id', id).eq('kind', 'episode').eq('state', 'published').select('id')
   await renew()
+  if (error && errorCode(error) === '23505') throw new Refusal(409, W.seasonTaken)
   saved(error, 'edit')
   if (data?.length !== 1) throw new Refusal(409, W.gone)
   return reply({ success: true })
@@ -178,9 +205,20 @@ async function takeOff(id: string): Promise<NextResponse> {
   return reply({ success: true, left: false })
 }
 
-const FIELDS: Readonly<Record<string, readonly string[]>> = { publish: ['action', 'file', 'title', 'notes', 'transcript'], edit: ['action', 'id', 'title', 'notes', 'transcript'], 'take-off': ['action', 'id'], confirm: ['action', 'id', 'noteAt'], feed: ['action'] }
+/** The season a film's sound belongs to: its course, or the news; '' for none. The desk offers it, and a person may write another. */
+async function seasonFor(tag: string): Promise<NextResponse> {
+  const video = await videoOfMaker(tag).catch(e => { if (saidOf(e) === null) throw e; throw new Refusal(502, W.makerSilent) })
+  if (!video) throw new Refusal(404, W.noFile)
+  const place = await placeOfFilm(video)
+  if (!place) throw new Refusal(500, W.somethingWrong)
+  return reply({ season: place.season })
+}
+
+const FIELDS: Readonly<Record<string, readonly string[]>> = { publish: ['action', 'file', 'title', 'notes', 'transcript', 'season'], edit: ['action', 'id', 'title', 'notes', 'transcript', 'season'], 'take-off': ['action', 'id'], confirm: ['action', 'id', 'noteAt'], feed: ['action'] }
 export async function handlePodcast(req: NextRequest): Promise<Response> {
   try {
+    const film = req.method === 'GET' ? req.nextUrl.searchParams.get('film') : null
+    if (film !== null) return await seasonFor(film)
     if (req.method === 'GET') { const on = storeOn(); return reply({ on, episodes: await list(), feed: on ? await feedState().catch(() => 'unread') : 'right' }) }
     const raw = await req.text()
     let body: unknown = null

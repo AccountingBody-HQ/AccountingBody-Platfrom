@@ -39,14 +39,14 @@ describe('the request bodies are exactly what the server reads', () => {
 describe('the stage\'s state as the server gave it', () => {
   it('is read field by field, with the days in words', () => {
     const v = view()
-    expect(v.lessons[0]).toEqual({ key: 'l1', title: 'What a ratio is', state: 'fresh', day: '28 December 2026', counts: COUNTS, cost: '$0.68', why: '' })
+    expect(v.lessons[0]).toEqual({ key: 'l1', title: 'What a ratio is', state: 'fresh', day: '28 December 2026', counts: COUNTS, cost: '$0.68', why: '', live: false })
     expect(v.lessons.map(l => l.state)).toEqual(['fresh', 'old', 'uncited', 'missing', 'unchecked'])
-    expect(v.lessons[4]).toEqual({ key: 'l5', title: 'Cash', state: 'unchecked', day: '', counts: null, cost: '', why: '' })
+    expect(v.lessons[4]).toEqual({ key: 'l5', title: 'Cash', state: 'unchecked', day: '', counts: null, cost: '', why: '', live: false })
     expect(v.items).toEqual(STATE.items)
     expect(v.review).toEqual({ state: 'old', day: '26 December 2026', lowest: 3, cost: '$0.77', why: 'Its level is no longer offered.' })
     expect(v.making).toEqual(STATE.making)
     expect([v.spent, v.limit, v.used, v.unread, v.costMissing, v.stale, v.staleCost, v.ready, v.state, v.summary]).toEqual([false, 18, 4, 1, true, true, '$0.12', false, STATE.state, STATE.summary])
-    expect(v.signoff).toEqual({ id: 's1', signer: 'A Person', day: '26 December 2026', current: false })
+    expect(v.signoff).toEqual({ id: 's1', signer: 'A Person', day: '26 December 2026', current: false, standing: false })
   })
 
   it('is none for an answer that is not a state', () => {
@@ -56,8 +56,8 @@ describe('the stage\'s state as the server gave it', () => {
   it('takes nothing on trust: a state it does not know counts as not written, and nothing odd makes a course ready or signed', () => {
     const odd = qualityOf({ version: 1, lessons: [{ key: 'l1', state: 'passed', counts: 'many' }, 7], review: { state: 'made', lowest: -1 }, making: { job: '' }, spent: 'yes', ready: 'yes', signoff: { id: '', signer: 'X', current: true }, estimates: 'none', summary: null }) as QualityView
     expect(odd).toEqual({
-      lessons: [{ key: 'l1', title: '', state: 'missing', day: '', counts: null, cost: '', why: '' }], items: [], review: { state: 'missing', day: '', lowest: 0, cost: '', why: '' }, making: null, spent: false, limit: 0, used: 0, unread: 0, costMissing: false, stale: false, staleCost: '',
-      ready: false, state: '', short: [], summary: { notSupported: 0, noSource: 0, calculationWrong: 0, missed: 0, aside: 0, lowestScore: 0, uncited: 0 }, signoff: null, live: { on: false, address: '' },
+      lessons: [{ key: 'l1', title: '', state: 'missing', day: '', counts: null, cost: '', why: '', live: false }], items: [], review: { state: 'missing', day: '', lowest: 0, cost: '', why: '' }, making: null, spent: false, limit: 0, used: 0, unread: 0, costMissing: false, stale: false, staleCost: '',
+      ready: false, state: '', short: [], summary: { notSupported: 0, noSource: 0, calculationWrong: 0, missed: 0, aside: 0, lowestScore: 0, uncited: 0 }, signoff: null, live: { on: false, address: '' }, part: { chapters: [], next: null, live: 0 },
     })
     expect(qualityOf({ ...STATE, signoff: { ...STATE.signoff, current: 'yes' } })?.signoff?.current).toBe(false)
   })
@@ -215,7 +215,7 @@ describe('the screen itself', () => {
   // Stage 7 (release B5): both acts ask first and answer in their own part; a live course has nothing else to press.
   it('publishes only a signed course as it stands, after a question, and stands still while it is live', () => {
     expect(STAGE).toContain('view.ready && view.signoff?.current ? (')
-    expect(STAGE).toContain("onClick={e => askAct(() => void change(qualityBodies.publish(courseId, view.state), W.published, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.publishAsk, go: W.publish, stay: W.notYet, after: 'cq-publish' }, PUBLISH)}")
+    expect(STAGE).toContain("onClick={e => askAct(() => void change(qualityBodies.publish(courseId, view.state), W.published, false, PUBLISH).then(onChanged), e.currentTarget, { text: words ? W.partAsk(words.toLowerCase()) : W.publishAsk, go: W.publish, stay: W.notYet, after: 'cq-publish' }, PUBLISH)}")
     expect(STAGE).toContain("onClick={e => askAct(() => void change(qualityBodies.unpublish(courseId), W.unpublished, false, PUBLISH).then(onChanged), e.currentTarget, { text: W.unpublishAsk, go: W.unpublish, stay: W.keepIt, danger: true, after: 'cq-publish' }, PUBLISH)}")
     expect(STAGE).toContain('const off = locked || busy !== null || live || typed')
     expect(STAGE).toContain('disabled={keepLocked || busy !== null || typed} aria-label={W.readOf(s.title)}')

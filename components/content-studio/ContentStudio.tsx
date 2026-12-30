@@ -48,6 +48,7 @@ import ExplainMaker from './ExplainMaker'
 import SocialPoster from './SocialPoster'
 import NotesMaker from './NotesMaker'
 import UpgradeMaker from './UpgradeMaker'
+import WaitingSteps from './WaitingSteps'
 import VideoTab from './VideoTab'
 import StudioTools, { Mark } from './StudioTools'
 import { markOf, tabMarks, toolLabel, type StudioTab } from './tools'
@@ -578,6 +579,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
           )}
           {plan && !search && (
             <>
+              <WaitingSteps waiting={plan.waiting} />
               <h3 className={`${HEADING} mb-1`}>{WORDING.emptySubjectsTitle}</h3>
               <p className={HELP} style={C.muted}>{WORDING.emptySubjectsHelp}</p>
               <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mb-6">

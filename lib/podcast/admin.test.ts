@@ -32,6 +32,8 @@ const fits = (r: Row, q: URLSearchParams) => Array.from(q).every(([k, v]) => {
   if (['select', 'order', 'limit', 'columns'].includes(k)) return true
   if (v.startsWith('eq.')) return String(r[k]) === v.slice(3)
   if (v.startsWith('in.(')) return v.slice(4, -1).split(',').map(x => x.replace(/^"|"$/g, '')).includes(String(r[k]))
+  // As the database reads it: "%" is anything, "_" is any one sign, and a stroke before them makes them plain.
+  if (v.startsWith('ilike.')) return new RegExp(`^${(v.slice(6).match(/\\.|[\s\S]/g) ?? []).map(c => (c === '%' ? '.*' : c === '_' ? '.' : (c.length === 2 ? c[1] : c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('')}$`, 'i').test(String(r[k] ?? ''))
   if (v === 'not.is.null') return r[k] !== null && r[k] !== undefined
   throw new Error(`unknown filter ${k}=${v}`)
 })
@@ -43,6 +45,7 @@ const network: typeof fetch = async (input, init) => {
   if (url.host === 'api.github.com') {
     if (url.pathname.endsWith('/releases')) return world.silent ? json({}, 500) : json(world.films)
     if (url.pathname.endsWith('/actions/workflows/video.yml/runs')) return json({ workflow_runs: world.runs })
+    if (url.pathname.includes('/releases/tags/')) { const f = world.films.find(x => url.pathname.endsWith(`/${String(x.tag_name)}`)); return f ? json(f) : json({}, 404) }
     if (!url.pathname.endsWith(`/releases/assets/${FILE}`) || !world.asset) return json({}, 404)
     return new Headers(init?.headers).get('accept') === 'application/octet-stream' ? new Response(world.sound as unknown as BodyInit) : json(world.asset)
   }
@@ -66,6 +69,8 @@ const network: typeof fetch = async (input, init) => {
     return new Response(null, { status: 201 })
   }
   const here = db[table].filter(r => fits(r, url.searchParams))
+  const [by, way] = (url.searchParams.get('order') ?? '').split('.')
+  if (by.startsWith('season')) here.sort((a, b) => (Number(a[by]) - Number(b[by])) * (way === 'desc' ? -1 : 1)).splice(Number(url.searchParams.get('limit') ?? 1000))
   if (method === 'PATCH') here.forEach(r => Object.assign(r, JSON.parse(String(init?.body))))
   return back(here)
 }
@@ -76,7 +81,7 @@ const call = async (method: 'GET' | 'POST', body?: unknown, cookie = session) =>
   const res = await (await route())[method](new NextRequest(`https://accountingbody.com/api/${TEST_ADMIN_PATH}/content-studio/podcast`, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { cookie: `${ADMIN_SESSION_COOKIE}=${cookie}` } }))
   return { status: res.status, json: await res.json() as Row }
 }
-const publish = (over: Row = {}) => call('POST', { action: 'publish', file: FILE, title: 'Accruals, explained', notes: NOTES, transcript: SAID, ...over })
+const publish = (over: Row = {}) => call('POST', { action: 'publish', file: FILE, title: 'Accruals, explained', notes: NOTES, transcript: SAID, season: '', ...over })
 beforeEach(async () => {
   for (const [k, v] of [['NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co'], ['SUPABASE_SECRET_KEY', 'k'], ['ADMIN_PATH', TEST_ADMIN_PATH], ['ADMIN_SECRET', TEST_ADMIN_SECRET], ['ADMIN_SESSION_SECRET', TEST_SESSION_SECRET], ['AB_VIDEO_KEY', 'github_pat_1234567890abcdef'], ['AB_R2_ACCOUNT', 'a'.repeat(32)], ['AB_R2_KEY_ID', 'b'.repeat(32)], ['AB_R2_SECRET', 'c'.repeat(64)]]) vi.stubEnv(k, v)
   vi.spyOn(console, 'error').mockImplementation(() => {}); vi.stubGlobal('fetch', vi.fn(network))
@@ -164,6 +169,40 @@ describe('E1G: only the newest film gives an episode', () => {
   })
 })
 
+describe('PG1: the seasons', () => {
+  const seasons = () => db.media_items.map(r => [r.title, r.season ?? null, r.season_name ?? null, r.season_place ?? null])
+  it('the first episode opens a season, the next one of the same name stands behind it, another name opens the next season', async () => {
+    for (const [title, season] of [['One', 'Accruals, step by step'], ['Two', '  accruals,  STEP by step '], ['Three', 'News and analysis'], ['Four', '']]) expect((await publish({ title, season })).status).toBe(201)
+    expect(seasons()).toEqual([['One', 1, 'Accruals, step by step', 1], ['Two', 1, 'Accruals, step by step', 2], ['Three', 2, 'News and analysis', 1], ['Four', null, null, null]])
+    expect(feed()).toContain('<itunes:season>1</itunes:season>\n      <itunes:episode>2</itunes:episode>\n      <podcast:season name="Accruals, step by step">1</podcast:season>'); expect(feed().match(/<itunes:season>/g)).toHaveLength(3)
+    expect(((await call('GET')).json.episodes as Row[]).map(e => e.season).filter(Boolean)).toHaveLength(3)
+  })
+  it('an episode that was taken off keeps its number; no other takes it', async () => {
+    await publish({ title: 'One', season: 'Tax' }); db.media_items[0].state = 'withdrawn'; await publish({ title: 'Two', season: 'Tax' })
+    expect(seasons()[1]).toEqual(['Two', 1, 'Tax', 2])
+  })
+  it('an edit keeps the number while the season stays, and takes a new one when it changes; signs of a search in a name are plain signs', async () => {
+    const edit = (season: string) => call('POST', { action: 'edit', id: db.media_items[0].id, title: 'One', notes: NOTES, transcript: SAID, season })
+    await publish({ title: 'One', season: 'Tax 100%' }); await publish({ title: 'Two', season: 'Tax 100%' })
+    await edit('Tax 100%'); expect(seasons()[0]).toEqual(['One', 1, 'Tax 100%', 1])
+    await edit('Tax_series'); expect(seasons()[0]).toEqual(['One', 2, 'Tax_series', 1]); await edit(''); expect(seasons()[0]).toEqual(['One', null, null, null])
+    expect(asked.length).toBeGreaterThan(0)
+  })
+  it('"_" and "%" in the name of a season find that name only', async () => {
+    for (const [title, season] of [['One', 'Taxation'], ['Two', 'Tax%'], ['Three', 'Tax_tion'], ['Four', 'Tax%']]) expect((await publish({ title, season })).status).toBe(201)
+    expect(seasons().map(r => r.slice(1))).toEqual([[1, 'Taxation', 1], [2, 'Tax%', 1], [3, 'Tax_tion', 1], [2, 'Tax%', 2]])
+  })
+  it('a name that cannot be kept is said and nothing is published; a list that could not be read never becomes season one', async () => {
+    for (const season of ['ab', 'x<b>y', 'x'.repeat(101), 7]) expect((await publish({ season })).json).toEqual({ error: W.badSeason })
+    world.fail = 'GET media_items'; expect((await publish({ season: 'Tax' })).status).toBe(500); expect(db.media_items).toEqual([])
+  })
+  it('the desk is told the season a film belongs to: the news for a news film, and none when the film is not there', async () => {
+    world.films = [{ ...film(9, '2026-12-21T10:00:00Z', FILE), tag_name: 'video-the-month-in-accounts-news-9' }]
+    const ask = async (tag: string) => { const res = await (await route()).GET(new NextRequest(`https://accountingbody.com/api/${TEST_ADMIN_PATH}/content-studio/podcast?film=${tag}`, { headers: { cookie: `${ADMIN_SESSION_COOKIE}=${session}` } })); return [res.status, await res.json()] }
+    expect(await ask('video-the-month-in-accounts-news-9')).toEqual([200, { season: 'News and analysis' }]); expect(await ask('video-nothing-1')).toEqual([404, { error: W.noFile }])
+  })
+})
+
 describe('the episodes that stand', () => {
   const only = () => String(db.media_items[0].id)
   it('are listed with their texts; a note that changed since is said', async () => {
@@ -175,20 +214,20 @@ describe('the episodes that stand', () => {
   })
   it('get other texts, never another address or sound', async () => {
     await publish(); const before = { ...db.media_items[0] }; tags.list = []
-    expect((await call('POST', { action: 'edit', id: only(), title: 'Another title', notes: `${NOTES}\nMore.`, transcript: SAID })).json).toEqual({ success: true })
+    expect((await call('POST', { action: 'edit', id: only(), title: 'Another title', notes: `${NOTES}\nMore.`, transcript: SAID, season: '' })).json).toEqual({ success: true })
     expect(db.media_items[0]).toMatchObject({ title: 'Another title', slug: before.slug, file_key: before.file_key, public_address: before.public_address, published_at: before.published_at }); expect(tags.list).toEqual(['podcast'])
-    expect((await call('POST', { action: 'edit', id: only(), title: 'Another title', notes: 'x', transcript: SAID })).json).toEqual({ error: W.badNotes })
-    db.media_items[0].state = 'withdrawn'; expect((await call('POST', { action: 'edit', id: only(), title: 'Again', notes: NOTES, transcript: SAID })).json).toEqual({ error: W.gone })
+    expect((await call('POST', { action: 'edit', id: only(), title: 'Another title', notes: 'x', transcript: SAID, season: '' })).json).toEqual({ error: W.badNotes })
+    db.media_items[0].state = 'withdrawn'; expect((await call('POST', { action: 'edit', id: only(), title: 'Again', notes: NOTES, transcript: SAID, season: '' })).json).toEqual({ error: W.gone })
   })
   // P1Z: a press whose answer was lost may have done its work: what visitors and the feed see is read anew all the same.
-  it.each([['edit', (id: string) => ({ action: 'edit', id, title: 'Another title', notes: NOTES, transcript: SAID })], ['take-off', (id: string) => ({ action: 'take-off', id })]])('%s without a clear answer renews the visitors\' copy, and says that it is not known', async (_name, body) => {
+  it.each([['edit', (id: string) => ({ action: 'edit', id, title: 'Another title', notes: NOTES, transcript: SAID, season: '' })], ['take-off', (id: string) => ({ action: 'take-off', id })]])('%s without a clear answer renews the visitors\' copy, and says that it is not known', async (_name, body) => {
     await publish(); tags.list = []; world.fail = 'PATCH media_items'
     expect((await call('POST', body(only()))).json).toEqual({ error: W.somethingWrong }); expect(tags.list).toEqual(['podcast'])
   })
   it('the feed follows every change; one the store did not take is shown as old, and is written again by a press', async () => {
     expect((await call('GET')).json.feed).toBe('right') // no episode ever: no feed is missed
-    await publish(); await call('POST', { action: 'edit', id: only(), title: 'Another title', notes: NOTES, transcript: SAID }); expect(feed()).toContain('<title>Another title</title>')
-    world.put = 500; expect((await call('POST', { action: 'edit', id: only(), title: 'A third title', notes: NOTES, transcript: SAID })).json).toEqual({ success: true })
+    await publish(); await call('POST', { action: 'edit', id: only(), title: 'Another title', notes: NOTES, transcript: SAID, season: '' }); expect(feed()).toContain('<title>Another title</title>')
+    world.put = 500; expect((await call('POST', { action: 'edit', id: only(), title: 'A third title', notes: NOTES, transcript: SAID, season: '' })).json).toEqual({ success: true })
     expect([(await call('GET')).json.feed, (await call('POST', { action: 'feed' })).json]).toEqual(['old', { error: W.feedNotWritten }])
     world.put = 200; expect((await call('POST', { action: 'feed' })).json).toEqual({ success: true }); expect((await call('GET')).json.feed).toBe('right'); expect(feed()).toContain('<title>A third title</title>')
     world.publicOk = false; expect((await call('GET')).json.feed).toBe('old')

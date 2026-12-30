@@ -2,12 +2,13 @@
 // server reads) and what a server answer holds. Runs in the browser; nothing here asks the server or keeps
 // anything on the device.
 import { QUALITY_WORDING as W } from '@/lib/course-quality/wording'
+import { chaptersWords } from '@/lib/lesson-numbers'
 import { dayWords } from './lessons-view'
 
 export type CheckKind = 'claims' | 'academic'
 export type CheckState = 'missing' | 'uncited' | 'unchecked' | 'old' | 'fresh'
 export interface Counts { supported: number; notSupported: number; noSource: number; calculationWrong: number; /** Cited sentences the check did not judge. */ missed: number; /** Cited sentences it set aside: no fact, or a calculation only. */ aside: number; /** Sentences to look at, each once. */ look: number }
-export interface LessonRow { key: string; title: string; state: CheckState; day: string; counts: Counts | null; /** The most one press can cost, or what stops it. */ cost: string; why: string }
+export interface LessonRow { key: string; title: string; state: CheckState; day: string; counts: Counts | null; /** The most one press can cost, or what stops it. */ cost: string; why: string; /** PG2: visitors read it. */ live: boolean }
 export interface Subject { check: CheckKind; key: string; title: string }
 export interface QualityView {
   lessons: LessonRow[]
@@ -27,7 +28,9 @@ export interface QualityView {
   /** P1Z: the short summary of each lesson, as search results show it. */
   short: { title: string; summary: string }[]
   summary: { notSupported: number; noSource: number; calculationWrong: number; missed: number; aside: number; lowestScore: number; uncited: number }
-  signoff: { id: string; signer: string; day: string; current: boolean } | null
+  signoff: { id: string; signer: string; day: string; current: boolean; /** PG2: the published chapters rest on it. */ standing: boolean } | null
+  /** PG2: the course's chapters by name, how many go out next (null: the whole course) and how many visitors read. */
+  part: { chapters: string[]; next: number | null; live: number }
   /** Stage 7: whether visitors can read the course, and where. */
   live: { on: boolean; address: string }
 }
@@ -58,6 +61,7 @@ export const qualityBodies = {
   answer: (courseId: string, job: string, answer: string) => ({ courseId, action: 'answer', job, text: answer }),
   cancel: (courseId: string, job: string) => ({ courseId, action: 'cancel', job }),
   sign: (courseId: string, state: string, name: string) => ({ courseId, action: 'sign', state, name }),
+  part: (courseId: string, chapters: number | null) => ({ courseId, action: 'part', chapters }),
   publish: (courseId: string, state: string) => ({ courseId, action: 'publish', state }),
   unpublish: (courseId: string) => ({ courseId, action: 'unpublish' }),
   withdraw: (courseId: string, signoff: string) => ({ courseId, action: 'withdraw', signoff }),
@@ -77,7 +81,7 @@ export function qualityOf(body: unknown): QualityView | null {
   const m = isRecord(body.making) && text(body.making.job) !== '' ? body.making : null
   const s = isRecord(body.signoff) && text(body.signoff.id) !== '' ? body.signoff : null
   return {
-    lessons: records(body.lessons).map(l => ({ key: text(l.key), title: text(l.title), state: stateOf(l.state), day: day(l.at), counts: countsOf(l.counts), cost: text(l.cost), why: text(l.why) })),
+    lessons: records(body.lessons).map(l => ({ key: text(l.key), title: text(l.title), state: stateOf(l.state), day: day(l.at), counts: countsOf(l.counts), cost: text(l.cost), why: text(l.why), live: l.live === true })),
     items: records(body.items).map(i => ({ key: text(i.key), title: text(i.title), made: i.made === true })),
     review: { state: stateOf(body.review.state), day: day(body.review.at), lowest: whole(body.review.lowest), cost: text(body.review.cost), why: text(body.review.why) },
     making: m ? { job: text(m.job), check: kindOf(m.check), key: text(m.key), problems: texts(m.problems), waits: m.waits === true, why: text(m.why) } : null,
@@ -85,7 +89,8 @@ export function qualityOf(body: unknown): QualityView | null {
     ready: body.ready === true, state: text(body.state),
     summary: { notSupported: whole(summary.notSupported), noSource: whole(summary.noSource), calculationWrong: whole(summary.calculationWrong), missed: whole(summary.missed), aside: whole(summary.aside), lowestScore: whole(summary.lowestScore), uncited: whole(summary.uncited) },
     short: records(body.short).map(l => ({ title: text(l.title), summary: text(l.summary) })),
-    signoff: s ? { id: text(s.id), signer: text(s.signer), day: day(s.at), current: s.current === true } : null,
+    signoff: s ? { id: text(s.id), signer: text(s.signer), day: day(s.at), current: s.current === true, standing: s.standing === true } : null,
+    part: { chapters: isRecord(body.part) ? texts(body.part.chapters) : [], next: isRecord(body.part) && typeof body.part.next === 'number' ? whole(body.part.next) : null, live: isRecord(body.part) ? whole(body.part.live) : 0 },
     live: { on: isRecord(body.live) && body.live.on === true, address: isRecord(body.live) && /^\/free-courses\/[a-z0-9-]+$/.test(text(body.live.address)) ? text(body.live.address) : '' },
   }
 }
@@ -97,6 +102,15 @@ export function stillReading(kept: KeptCheck | null, view: QualityView | null): 
   if (state === 'fresh') return kept
   return kept.check === 'claims' ? { ...kept, old: true, sources: [] } : { ...kept, old: true }
 }
+
+/** What can go out next: more chapters than visitors read, up to all but the last, and then the whole course (PG2). Empty when there is nothing to choose. */
+export function partsOf(view: Pick<QualityView, 'part'>): { value: string; label: string }[] {
+  const all = view.part.chapters.length
+  if (all < 2 || view.part.live >= all) return []
+  return [...Array.from({ length: all - 1 }, (_, i) => i + 1).filter(n => n > view.part.live).map(n => ({ value: String(n), label: `${chaptersWords(n)}: ${view.part.chapters.slice(0, n).slice(-1)[0]}` })), { value: 'all', label: W.partWhole(all) }]
+}
+/** "chapters 1 to 2", or null for the whole course. */
+export const partWords = (view: Pick<QualityView, 'part'>): string | null => (view.part.next === null ? null : chaptersWords(view.part.next))
 
 export const titleOf = (view: QualityView, check: CheckKind, key: string): string => (check === 'academic' ? W.courseName : view.lessons.find(l => l.key === key)?.title ?? '')
 

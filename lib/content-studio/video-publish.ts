@@ -3,8 +3,9 @@
 // nothing here makes anything public on YouTube. Two steps of the post box and the database do the work: publish.yml and
 // migrations/0069_media_video_record.sql.
 import { noteById, recordVideo, type Recorded } from '@/lib/media-record'
-import { noteOfMade, youtubeAddress } from '@/lib/media-video'
+import { noteOfMade, wordsOf, youtubeAddress } from '@/lib/media-video'
 import { deleteCopy, filesKept, putCopy, storeOn } from '@/lib/podcast/store'
+import { placeOfFilm } from './film-place'
 import { fileOfMaker, handleVideoList, newerOfMaker, orderUpload, saidOf, standsBehind, videoOfMaker, type MadeVideo, type VideoLine } from './video-line'
 import { WORDING } from './wording'
 
@@ -27,13 +28,6 @@ async function isUnlisted(id: string): Promise<boolean | null> {
     const said = res.ok ? /"isUnlisted":\s*(true|false)/.exec(await res.text())?.[1] : undefined
     return said === undefined ? null : said === 'true'
   } catch { return null }
-}
-/** The words of the captions, without their numbers and times, as paragraphs of about five sentences. A stop inside a figure ("4.2") ends no sentence. */
-export function wordsOf(srt: string): string {
-  const all = srt.replace(/\r/g, '').split(/\n\s*\n/).map(b => { const l = b.trim().split('\n'), at = l.findIndex(x => x.includes('-->')); return l.slice(at + 1).join(' ') }).join(' ').replace(/\s+/g, ' ').trim()
-  const sentences = all.match(/.+?[.!?]+["\u201d\u2019)]*(?=\s|$)\s*|.+$/g) ?? [], out: string[] = []
-  for (let i = 0; i < sentences.length; i += 5) out.push(sentences.slice(i, i + 5).join('').trim())
-  return out.join('\n\n')
 }
 const copyKey = (v: Pick<MadeVideo, 'tag'>, name: string): string => `video/${v.tag}/${name}`
 /** The files whose second copy is kept: the film, its captions, its picture and its texts. */
@@ -61,7 +55,9 @@ async function toYoutube(v: MadeVideo): Promise<Done> {
   if (!v.files.some(f => f.kind === 'video')) return no(409, WORDING.uploadNoVideo)
   const behind = await standsBehind(v)
   if (behind) return no(409, behind === 'newer' ? WORDING.uploadReplaced : WORDING.uploadMaking)
-  const became = await orderUpload(v)
+  const place = await placeOfFilm(v)
+  if (!place) return no(502, WORDING.uploadPlaceUnread)
+  const became = await orderUpload(v, place.playlist)
   return became === 'ordered' ? { status: 200, body: { success: true } } : became === 'waits' ? no(409, WORDING.uploadWaits) : no(502, became === 'maybe' ? WORDING.uploadMaybe : WORDING.uploadNotOrdered)
 }
 /** Only a video that everybody can open is put on a page or copied into the store that everybody can read. */

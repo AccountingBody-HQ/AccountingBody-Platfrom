@@ -7,6 +7,8 @@ export const PLANNED_WORDING = {
   neededTitle: 'What you need first',
   neededNothing: 'No earlier course or knowledge is asked for.',
   time: (words: string) => `About ${words}`,
+  growing: (g: { now: number; of: number }) => `This course is published chapter by chapter: ${g.now} of its ${g.of} chapters ${g.now === 1 ? 'is' : 'are'} here now, and the others follow.`,
+  growingNext: 'Still to come', growingLast: 'You have reached the end of what is published so far. The next chapter follows.', growingCertificate: 'The certificate of completion comes with the last chapter.',
   testsTitle: 'Test yourself',
   testKind: { quiz: 'Quiz', case: 'Case with questions', exercise: 'Written exercise' } as Record<string, string>,
   testQuestions: (n: number) => `${n} question${n === 1 ? '' : 's'}`,

@@ -257,7 +257,9 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
   /** CS8: a text in the middle is missing: nothing written now could be kept, so only the way out is offered. */
   const gap = view !== null && view.held !== null && view.held !== view.written
   const next = view && !gap ? nextLesson(view) : null
-  const last = view && !gap ? lastWritten(view) : null
+  const newest = view && !gap ? lastWritten(view) : null
+  // PG2: a lesson that visitors read is neither written again nor taken away.
+  const last = newest && !newest.live ? newest : null, someLive = view?.lessons.some(l => l.live) === true && !live, shut = live || view?.lessons.find(l => l.key === reading?.key)?.live === true
   const left = view ? view.lessons.length - view.written : 0
   const making = view?.making ?? null
   /** The box holds an answer whose making is no longer in hand: it cannot be read any more, and says so. */
@@ -400,7 +402,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
                     <li key={l.key} aria-current={reading?.key === l.key ? 'true' : undefined} className="flex items-center gap-3 flex-wrap px-3 py-2" style={reading?.key === l.key ? C.active : C.row}>
                       <span className="text-xs font-mono" style={C.gold}>{numberOf(l.key)}</span>
                       <span className="text-xs text-white break-words w-full min-w-0 sm:w-auto sm:flex-1">{l.title}</span>
-                      <span className="text-xs" style={l.state === 'written' ? C.successText : C.muted}>{l.state === 'written' ? W.stateWritten(l.words, l.score) : l.state === 'next' ? W.stateNext : W.stateLater}</span>
+                      <span className="text-xs" style={l.state === 'written' ? C.successText : C.muted}>{l.state === 'written' ? W.stateWritten(l.words, l.score) + (l.live && !live ? ` · ${W.statePublic}` : '') : l.state === 'next' ? W.stateNext : W.stateLater}</span>
                       {l.state === 'written' && <button type="button" className={BUTTON} style={C.idle} disabled={awayOff} aria-label={W.readLessonNamed(l.title)} onClick={e => void onRead(l.key, e.currentTarget)}>{W.readLesson}</button>}
                     </li>
                   ))}
@@ -414,11 +416,12 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
               <div className="flex items-center justify-between gap-3 flex-wrap mb-2">
                 <h3 id="cl-panel-title" className={HEADING}>{reading.title}</h3>
                 <div className="flex items-center gap-2 flex-wrap">
-                  {!live && <button type="button" className={BUTTON} style={C.idle} aria-pressed={correcting} disabled={off || making !== null} onClick={() => { setCorrecting(on => !on); setPart(null); setPut(null) }}>{correcting ? W.correctDone : W.correctOpen}</button>}
+                  {!shut && <button type="button" className={BUTTON} style={C.idle} aria-pressed={correcting} disabled={off || making !== null} onClick={() => { setCorrecting(on => !on); setPart(null); setPut(null) }}>{correcting ? W.correctDone : W.correctOpen}</button>}
                   <button type="button" className={BUTTON} style={C.idle} disabled={typed} onClick={() => { setReading(null); setCorrecting(false); setPart(null); setPut(null); readFrom.current?.focus() }}>{W.closeLesson}</button>
                 </div>
               </div>
-              {!live && making && <p className="text-xs mb-2" style={C.muted}>{W.correctWaits}</p>}
+              {shut && !live && <p className="text-xs mb-2" style={C.muted}>{PW.partStands}</p>}
+              {!shut && making && <p className="text-xs mb-2" style={C.muted}>{W.correctWaits}</p>}
               {correcting && <p className="text-xs mb-2" style={C.muted}>{W.correctModeHelp}</p>}
               {!correcting ? <div id="cl-reading" className="html-content bg-white rounded-xl p-6 mb-2"><NotePreview sections={reading.sections} /></div> : (
                 // The page's own look is laid on each part alone: a button and a box below it keep the look of this screen.
@@ -438,7 +441,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
 
           {(last || gap) && making && <p className="text-xs mt-6" style={C.muted}>{gap ? W.gapWaits : W.discardWaits}</p>}
           {view.held !== null && (gap || view.held === 0) && <p className={`${NOTE} mt-6`} style={C.warning}>{W.notShown}</p>}
-          {view.held !== null && !making && !live && (
+          {view.held !== null && !making && !live && !someLive && (
             <div className="mt-6 flex flex-col gap-3">
               <div className="flex items-center gap-2 flex-wrap">
                 {last && <>
@@ -456,7 +459,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
         <>
           <div aria-live="polite" id="cl-status" tabIndex={-1}>{message && <p className="rounded-xl p-3 mb-3 text-xs" style={message.tone === 'success' ? C.success : C.danger}>{message.text}</p>}</div>
           {unread && <p className={`${NOTE} mb-3`} style={C.danger} role="status">{unread === PW.notReadAgain || unread === PW.somethingWrong ? PW.notReadFirst : unread}</p>}
-          <div className="flex items-center gap-2 flex-wrap mb-3">{again}{standing !== null && !live && clearAll(standing)}</div>
+          <div className="flex items-center gap-2 flex-wrap mb-3">{again}{standing !== null && !live && !someLive && clearAll(standing)}</div>
           {questionAt('lessons')}
         </>
       )}

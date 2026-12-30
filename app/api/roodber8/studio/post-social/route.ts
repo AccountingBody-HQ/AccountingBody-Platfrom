@@ -186,11 +186,40 @@ async function postToFacebook(caption: string): Promise<{ id: string }> {
   throw unsure(new Error(`an unexpected answer (${res.status})`))
 }
 
-/** Whether this very text went out within the last day: the answer to an earlier press may have been lost on its way (PA5). */
-async function postedAlready(caption: string): Promise<boolean> {
+/** The line of a post is written BEFORE it goes out (PG): when Facebook's answer is lost, the line stands without a number and stops a second press. */
+async function sameToday(caption: string, but: string | null): Promise<'none' | 'posted' | 'perhaps'> {
   const since = new Date(Date.now() - 24 * 3600_000).toISOString()
-  const read = checkRead(await getSupabase().from('social_posts').select('caption').eq('platform', 'facebook').gte('posted_at', since).order('posted_at', { ascending: false }).limit(50), 'social post: posted today')
-  return read.ok && ((read.data ?? []) as { caption: unknown }[]).some(p => typeof p.caption === 'string' && p.caption.trim() === caption.trim())
+  const read = checkRead(await getSupabase().from('social_posts').select('id, caption, post_id').eq('platform', 'facebook').gte('posted_at', since).order('posted_at', { ascending: false }).limit(50), 'social post: posted today')
+  if (!read.ok) throw new Refusal(503, WORDING.socialRecordDown)
+  const same = ((read.data ?? []) as { id?: unknown; caption: unknown; post_id?: unknown }[]).filter(p => p.id !== but && typeof p.caption === 'string' && p.caption.trim() === caption.trim())
+  return same.length === 0 ? 'none' : same.some(p => p.post_id) ? 'posted' : 'perhaps'
+}
+async function postOnce(caption: string, includeLink: boolean): Promise<string> {
+  if (!process.env.FB_PAGE_ID || !process.env.FB_PAGE_ACCESS_TOKEN) throw new Refusal(409, WORDING.socialNoKey)
+  const stop = (found: 'posted' | 'perhaps') => new Refusal(409, found === 'posted' ? WORDING.socialPostedAlready : WORDING.socialPostedPerhaps)
+  const before = await sameToday(caption, null)
+  if (before !== 'none') throw stop(before)
+  const line = await getSupabase().from('social_posts').insert({ platform: 'facebook', caption, post_id: null, posted_at: new Date().toISOString(), platform_ab: 'ab', link_included: includeLink }).select('id').single()
+  const id = typeof line.data?.id === 'string' ? line.data.id : ''
+  if (line.error || id === '') throw new Refusal(503, WORDING.socialRecordDown)
+  const drop = async () => {
+    const { error } = await getSupabase().from('social_posts').delete().eq('id', id)
+    if (error) reportServerError('admin social post record not kept', new Error('the line of a post that did not go out stands'), { area: 'admin' })
+  }
+  // Two presses at the same moment: each finds the other's line, and neither goes out.
+  let twin: 'none' | 'posted' | 'perhaps'
+  try { twin = await sameToday(caption, id) } catch (error) { await drop(); throw error }
+  if (twin !== 'none') { await drop(); throw stop(twin) }
+  let result: { id: string }
+  try { result = await postToFacebook(caption) } catch (error) {
+    // Refused: nothing went out, so the line goes. No answer: it stays.
+    if (error instanceof Refusal && error.status === 502) await drop()
+    throw error
+  }
+  // The post stands: a number that is not kept is reported, never told as a failure of the post.
+  const kept = await getSupabase().from('social_posts').update({ post_id: result.id }).eq('id', id).then(r => r.error, (error: unknown) => error)
+  if (kept) reportServerError('admin social post record not kept', new Error('the number of a post was not kept'), { area: 'admin' })
+  return result.id
 }
 
 // ── Route handler ─────────────────────────────────────────
@@ -224,21 +253,7 @@ export async function POST(req: NextRequest) {
       if (typeof body.caption !== 'string' || !body.caption.trim()) return says({ error: WORDING.socialNoText }, 400)
       // An edited or pasted post is read again: what goes out is never changed behind the back of the person who sends it.
       if (saysMadeWithAi(body.caption)) return says({ error: 'Nothing was posted: the post says how it was written. Take that sentence out, then post it again.' }, 400)
-      if (await postedAlready(body.caption)) return says({ error: WORDING.socialPostedAlready }, 409)
-      const result = await postToFacebook(body.caption)
-
-      // The post stands: a record that is not kept is reported, never told as a failure of the post.
-      const kept = await getSupabase().from('social_posts').insert({
-        platform: 'facebook',
-        caption: body.caption,
-        post_id: result.id,
-        posted_at: new Date().toISOString(),
-        platform_ab: 'ab',
-        link_included: includeLink,
-      }).then(r => r.error, (error: unknown) => error)
-      if (kept) reportServerError('admin social post record not kept', new Error('the record of a post was not kept'), { area: 'admin' })
-
-      return says({ success: true, postId: result.id })
+      return says({ success: true, postId: await postOnce(body.caption, includeLink) })
     }
 
     return says({ error: WORDING.somethingWrong }, 400)

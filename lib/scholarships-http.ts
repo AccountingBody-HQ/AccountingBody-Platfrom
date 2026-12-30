@@ -64,6 +64,7 @@ export async function handleScholarshipAdd(req: NextRequest): Promise<NextRespon
     if (errorCode(error) === '23505') return refuse(W.slugTaken, 409)
     console.error('admin scholarship add failed:', errorCode(error))
     reportServerError('admin scholarship add failed', new Error('admin scholarship add failed'), { area: 'admin' })
+    if (errorCode(error) === 'unknown') { refreshScholarshipsCache(); return refuse(W.saveUnsure, 504) }   // nobody answered: it may stand
     return refuse(W.saveFailed, 500)
   }
   return NextResponse.json({ scholarship: scholarshipFromRow(data) })
@@ -119,6 +120,7 @@ export async function handleScholarshipEdit(req: NextRequest): Promise<NextRespo
     if (errorCode(error) === '23505') return refuse(W.slugTaken, 409)
     console.error('admin scholarship edit failed:', errorCode(error))
     reportServerError('admin scholarship edit failed', new Error('admin scholarship edit failed'), { area: 'admin' })
+    if (errorCode(error) === 'unknown') { refreshScholarshipsCache(); return refuse(W.saveUnsure, 504) }   // nobody answered: it may stand
     return refuse(W.saveFailed, 500)
   }
   // SC-3 (D709 (1), (7)): the public pages read the change at once; a public listing that is

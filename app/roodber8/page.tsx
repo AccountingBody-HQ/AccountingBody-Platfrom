@@ -8,6 +8,7 @@ import { getAllProviders } from "@/lib/providers"
 import { requireAdmin } from "@/lib/admin-auth"
 import { NOT_A_LESSON_ITEM } from "@/lib/course-kinds"
 import { waitingItems } from "@/lib/admin-waiting"
+import { contentWaiting, countsOf } from "@/lib/content-waiting"
 import { keysEnding } from "@/lib/site-settings"
 import { untoldIn } from "@/lib/decision-told"
 import { FIRST_STATUS, londonDate } from "@/lib/admin-records"
@@ -117,7 +118,7 @@ async function getStats() {
     untoldIn("jobs", supabase.from("jobs").select("*", { count: "exact", head: true })),
   ])
 
-  const providers = await reads.one(getAllProviders(), null)
+  const [providers, content] = await Promise.all([reads.one(getAllProviders(), null), contentWaiting("/roodber8")])
   const providerDown = providers?.filter(p => p.health_status === "down").length ?? null
   const providerActiveCount = (providers ?? []).filter(p => p.status === "active").length
   const providerJobsToday = (providers ?? []).reduce((sum, p) => sum + (p.jobs_today ?? 0), 0)
@@ -156,6 +157,7 @@ async function getStats() {
       briefs: newBriefs.count, candidates: newCandidates.count, firms: newFirms.count, firmsReview: reviewFirms.count,
       jobs: jobsPendingCount, scholarships: newScholarships.count, providersDown: providerDown, keysEnding: keysEnding(),
       untoldCandidates: untoldCandidates.count, untoldFirms: untoldFirms.count, untoldJobs: untoldJobs.count,
+      ...countsOf(content),
     }, "/roodber8"),
     note: reads.note(),
   }

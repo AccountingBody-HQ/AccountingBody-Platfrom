@@ -134,6 +134,7 @@ export const SCHOLARSHIPS_WORDING = {
   cannotSave: 'This cannot be saved yet:',
   cannotPublish: 'This cannot be published yet:',
   saveFailed: 'Saving failed. Nothing was changed. Try again.',
+  saveUnsure: 'No answer came, so it is not known whether this was saved. Load the page again and look before you save once more.',
   slugTaken: 'Another listing already uses that address part.',
   slugFixed: 'A published listing keeps its address part.',
   notFound: 'That listing no longer exists.',

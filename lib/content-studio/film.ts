@@ -30,7 +30,7 @@ export function parseFilmChoices(body: unknown): FilmChoices | null {
   const { film, topic, texts, validAsAt } = body
   if (typeof film !== 'string' || !(FILM_FORMATS as readonly string[]).includes(film)) return null
   if (!Array.isArray(texts) || texts.length < 1 || texts.length > FILM_LIMIT.texts || !texts.every(t => typeof t === 'string' && (NEWS_ID.test(t) || NOTE_ID.test(t))) || new Set(texts).size !== texts.length) return null
-  if (film !== 'documentary' && (texts.length !== 1 || !NEWS_ID.test(texts[0] as string))) return null
+  if (film !== 'documentary' && (texts.length < (FILMS[film as FilmFormat].fewest ?? 1) || texts.length > FILMS[film as FilmFormat].materials || !texts.every(t => NEWS_ID.test(t as string)))) return null
   if (typeof topic !== 'string' || topic.length > FILM_LIMIT.topicChars || (film === 'documentary') !== (oneLine(topic) !== '')) return null
   if (validAsAt !== undefined && !isIsoDate(validAsAt)) return null
   return { film: film as FilmFormat, topic: oneLine(topic), texts: texts as string[], ...(validAsAt !== undefined ? { validAsAt: validAsAt as string } : {}) }
@@ -111,7 +111,7 @@ export async function prepareFilm(choices: FilmChoices): Promise<FilmMade> {
   if (taxed && !choices.validAsAt) return { ok: false, status: 400, message: WORDING.validAsAtNeeded }
   const { materials, places } = materialsOf(texts)
   const brief: Brief = {
-    contentType: choices.film === 'documentary' ? 'documentary-script' : 'news-film-script', topic: choices.film === 'documentary' ? choices.topic : texts[0].title,
+    contentType: choices.film === 'documentary' ? 'documentary-script' : 'news-film-script', topic: choices.film === 'documentary' ? choices.topic : choices.film === 'news-round-up' ? `A round-up of ${texts.length} news items for people who work with accounts` : texts[0].title,
     // A film names no level and takes its rules from its texts alone: the three fields every brief has say nothing to the writer.
     level: 'acca', subject: taxed ? 'taxation' : 'financial-accounting', jurisdiction: 'uk-ifrs',
     ...(taxed && choices.validAsAt ? { validAsAt: choices.validAsAt } : {}), film: { format: choices.film, materials },

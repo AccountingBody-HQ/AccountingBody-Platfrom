@@ -15,6 +15,8 @@ import { articleTitleOwner, ownerUrl, resolveArticleCanonical } from '@/lib/cano
 import StructuredData from '@/components/StructuredData'
 import { articleSchema, breadcrumbSchema, videoSchema } from '@/lib/structured-data'
 import VideoPlayer from '@/components/course/VideoPlayer'
+import { ListenLink } from '@/components/podcast/Podcast'
+import { episodeOf } from '@/lib/podcast/public'
 import { videoOf } from '@/lib/media-public'
 import { toStoredSlug } from '@/lib/slug-param'
 import { notePracticeQuiz } from '@/lib/note-practice'
@@ -59,7 +61,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   }
   if (!article) return null
   const notePractice = siteTexts(await notePracticeQuiz(article.mcq_url), isEthioTax)
-  const video = siteTexts(await videoOf(article.id), isEthioTax)
+  const [video, episode] = [siteTexts(await videoOf(article.id), isEthioTax), await episodeOf(article.id, isEthioTax)]
 
   const examBodies = brandExamBodies(article.exam_body, isEthioTax)
   // QF-4a part 2 (D525): qualification colours and names from the admin list.
@@ -120,6 +122,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
               <OnThisPage headings={contents.headings.length >= CONTENTS_MIN_HEADINGS ? contents.headings : []} />
 
               {video && <VideoPlayer video={video} title={article.title} />}
+              <ListenLink episode={episode} />
 
               <HtmlRenderer html={contents.html} stripLeadingH1 />
 

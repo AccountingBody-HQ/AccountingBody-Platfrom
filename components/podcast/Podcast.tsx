@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { plannedDay } from '@/lib/course-planned-html'
 import { londonDay } from '@/lib/news-public'
 import { FEED_URL, clockOf, episodePath, paragraphsOf } from '@/lib/podcast/episode'
-import type { Episode } from '@/lib/podcast/public'
+import type { Episode, EpisodeLink } from '@/lib/podcast/public'
 import { PLACES, PODCAST_WORDING as W } from '@/lib/podcast/wording'
 
 const CARD = 'bg-white border border-slate-200 rounded-2xl shadow-sm', LINK = 'font-medium text-navy-950 underline underline-offset-2 break-words'
@@ -25,12 +25,22 @@ export function EpisodeList({ episodes, under = false }: { episodes: readonly Ep
       {episodes.map(e => (
         <li key={e.id} className={`${CARD} p-6`}>
           <p className="text-xs font-semibold text-gold-700"><time dateTime={londonDay(e.publishedAt)}>{dayOf(e.publishedAt)}</time> · {clockOf(e.seconds)}</p>
+          {e.season && <p className="text-xs text-slate-600 mt-1">{W.season(e.season)}</p>}
           <Title className="font-display text-xl text-navy-950 leading-snug mt-2"><Link href={episodePath(e.slug)} className="hover:underline underline-offset-4">{e.title}</Link></Title>
           <p className="text-sm text-slate-700 leading-relaxed mt-2 mb-4">{aboutOf(e.notes)}</p>
           <Player episode={e} />
         </li>
       ))}
     </ul>
+  )
+}
+
+/** On the page of a note or a lesson: the way to its episode (PG1). A link only; nothing is loaded and nothing is kept. */
+export function ListenLink({ episode }: { episode: EpisodeLink | null }) {
+  return episode && (
+    <p className="mb-8 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm text-slate-700">
+      <span className="font-semibold text-navy-950">{W.listen}</span>{' '}<Link href={episodePath(episode.slug)} className={LINK}>{episode.title}</Link>{' '}· {clockOf(episode.seconds)}
+    </p>
   )
 }
 

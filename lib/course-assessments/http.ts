@@ -18,7 +18,8 @@ import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { needsDate, readDesign, type ApprovedDesign } from '@/lib/course-lessons/brief'
 import { answered, counted, cutOff, refusedPaste, rejected, unanswered, unpaid, uncounted } from '@/lib/course-lessons/making'
 import { makingStore } from '@/lib/course-making'
-import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
+import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, isLive, notLive, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
+import { chaptersLive, itemChapter } from '@/lib/course-parts'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { COURSE_STANDS_STILL } from '@/lib/course-kinds'
@@ -302,7 +303,7 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
       for (const item of c.items) {
         const set = setOf(c, item.key)
         const missing = missingOf(c, item)
-        const state = set ? (set.status === 'published' ? 'published' : 'made') : missing.length ? 'waiting' : 'ready'
+        const state = set ? (set.status === 'published' || (!isLive(c.planned) && itemChapter(c.design, item) <= chaptersLive(c.planned.course)) ? 'published' : 'made') : missing.length ? 'waiting' : 'ready'
         // Whether a press would start it, known BEFORE the press: a tax item none of whose lessons states a date, a kept item whose lesson was taken away.
         const now = state === 'ready' || state === 'made' ? works ? await compiledItem(c, item.key, null, subjects) : { ok: false as const, why: 'plan' as const, missing: [] } : null
         if (now) compiledNow.set(item.key, now)
@@ -316,7 +317,8 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
       const next = nextItem ? compiledNow.get(nextItem.key) ?? null : null
       const chars = next && next.ok ? next.compiled.text.length : 0
       const cause = running && current ? assessmentSpent(running.making, used, c.items.length) : null
-      const drafts = c.sets.filter(s => s.status === 'draft')
+      // PG2: beside a published chapter nothing is taken away in one press.
+      const drafts = chaptersLive(c.planned.course) > 0 && !isLive(c.planned) ? [] : c.sets.filter(s => s.status === 'draft')
       return reply({
         version: c.design.version,
         items,
@@ -344,7 +346,8 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
     const courseId = courseIdOf(body.courseId)
     const action = body.action
     if (action === 'clear') {
-      changeable(await readPlanned(courseId))
+      const p = await readPlanned(courseId)
+      changeable(p); notLive(p, 1)
       onlyFields(body, ['courseId', 'action', 'drafts'])
       // The screen asked first, with this number: when it no longer holds, nothing is taken away. CS6: the design is not read: the items go also when it can no longer be.
       const held = await draftsHeld(courseId)
@@ -355,12 +358,15 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
     const c = await readCourse(courseId)
     // Only an answer that still waits can be ended on a published course.
     if (action !== 'cancel') changeable(c.planned)
+    // PG2: a test of a published chapter stands still while the later ones are made.
+    const untouched = (item: DesignItem | undefined) => { if (item) notLive(c.planned, itemChapter(c.design, item)) }
 
     if (action === 'start') {
       onlyFields(body, ['courseId', 'action', 'key'], ['again'])
       if (body.again !== undefined && typeof body.again !== 'boolean') throw bad()
       const item = c.items.find(i => i.key === body.key)
       if (!item) throw new Refusal(409, W.noItem)
+      untouched(item)
       const set = setOf(c, item.key)
       // A kept item is made again only with the clear word, and never once it is published.
       if (set && set.status !== 'draft') throw new Refusal(409, W.published)
@@ -392,6 +398,7 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
       onlyFields(body, ['courseId', 'action', 'key'])
       const set = typeof body.key === 'string' ? setOf(c, body.key) : undefined
       if (!set || set.status !== 'draft') throw new Refusal(409, W.notMade)
+      untouched(c.items.find(i => i.key === set.key))
       // The item's own part-made answer is closed first: it would save into a set that is going.
       for (const row of (await recentJobs(courseId)).filter(j => j.state === 'running')) if (jobOf(row)?.making.key === set.key) await store.cancel(String(row.id))
       if ((await deleteDrafts(courseId, { version: c.design.version, key: set.key })) !== 1) throw new Refusal(409, W.notMade)
@@ -401,7 +408,9 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
     if (action === 'answer') {
       onlyFields(body, ['courseId', 'action', 'job', 'text'])
       if (typeof body.text !== 'string' || body.text.trim() === '' || body.text.length > MAX_ANSWER_CHARS) throw new Refusal(400, W.answerNeeded)
-      return advance(courseId, c, await readJob(courseId, courseIdOf(body.job)), body.text)
+      const pasted = await readJob(courseId, courseIdOf(body.job))
+      untouched(c.items.find(i => i.key === pasted.making.key))
+      return advance(courseId, c, pasted, body.text)
     }
     onlyFields(body, ['courseId', 'action', 'job'])
     const job = await readJob(courseId, courseIdOf(body.job))
@@ -410,6 +419,7 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
       await store.cancel(job.id)
       return reply({ success: true })
     }
+    untouched(c.items.find(i => i.key === job.making.key))
     if (action === 'prompt') {
       const made = await compiledItem(c, job.making.key, job.making)
       if (!made.ok || !isCurrentAssessment(job.making, c.design.version, made.sha)) {
