@@ -27,12 +27,15 @@ function holdsObject(text: string): boolean {
     const c = text[i], digit = (c >= '0' && c <= '9') || c === '.' || c === '+' || c === '-', space = SPACE.includes(c)
     // cl8: the letter of a power of ten inside a number (`0e0`) belongs to the number for a reader that reads it so.
     const power = c === 'e' || c === 'E'
+    // cl9: one reader ends a number at a `+`, a `-` or a second `.` and begins the next one there (`8+0obj`): such a sign straight
+    // behind a sign of a number marks a second number, as a space between them does.
+    const sign = c === '.' || c === '+' || c === '-'
     const word = c === 'o' && text.startsWith('obj', i) && !/[A-Za-z0-9]/.test(text[i + 3] ?? '')
     let next = 0
     for (let s = 0, left = now; left !== 0; s++, left >>= 1) {
       if ((left & 1) === 0) continue
       if (s & 8) next |= 1 << (c === '\n' || c === '\r' ? s & 7 : s)
-      else if (digit || (power && s === (s | 1) && (s & 2) === 0)) next |= 1 << (1 | (s & 4) | (s & 2 ? 4 : 0))
+      else if (digit || (power && s === (s | 1) && (s & 2) === 0)) next |= 1 << (1 | (s & 4) | (s & 2 || (sign && s & 1) ? 4 : 0))
       else if (space) next |= 1 << (s & 1 ? s | 2 : 0)
       else if (c === '%' && s & 1) next |= (1 << (s | 2 | 8)) | 1
       else if (word && s & 6) return true
@@ -44,11 +47,23 @@ function holdsObject(text: string): boolean {
 }
 
 /** true: something in it can act by itself; false: nothing does; null: a part of it cannot be read. */
+/** cl9: a file's closing dictionary written inside a stream: one reader takes a catalogue written directly in it, with no head. */
+function holdsTrailer(text: string): boolean {
+  for (let at = text.indexOf('trailer'); at >= 0; at = text.indexOf('trailer', at + 7)) {
+    let i = at + 7
+    while (i < text.length && SPACE.includes(text[i])) i++
+    if (text[i] === '%' || (text[i] === '<' && text[i + 1] === '<')) return true
+  }
+  return false
+}
 export function pdfActs(bytes: Uint8Array): boolean | null {
   const all = latin(bytes), n = all.length
   // The file is read word by word, as its reader does: a text in brackets and a comment are stepped over, so that a word inside
   // one of them is never taken for the PDF's own (cl2).
-  let outside = '', at = 0, i = 0, unpacked = 0, depth = 0, last = '', words: string[] = []
+  let outside = '', at = 0, i = 0, unpacked = 0, last = '', words: string[] = []
+  // cl9: what is open, `<` for a dictionary and `[` for an array, as one stack: a reader that keeps a dictionary open where the
+  // look had closed it reads other words into it than the look does.
+  const open: string[] = []
   while (i < n) {
     const c = all[i]
     if (SPACE.includes(c)) { i++; continue }
@@ -62,17 +77,24 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
       if (open > 0 || holdsObject(all.slice(from, i))) return null
       last = '()'; words.push(last); continue
     }
-    if ((c === '<' || c === '>') && all[i + 1] === c) { depth += c === '<' ? 1 : -1; last = c + c; words.push(last); i += 2; continue }
+    if ((c === '<' || c === '>') && all[i + 1] === c) {
+      if (c === '<') open.push('<'); else if (open.pop() !== '<') return null
+      last = c + c; words.push(last); i += 2; continue
+    }
     if (c === '<') { const close = all.indexOf('>', i); if (close < 0 || holdsObject(all.slice(i, close))) return null; i = close + 1; last = '<>'; words.push(last); continue }
+    if (c === '[') open.push('['); else if (c === ']' && open.pop() !== '[') return null
     if ('>[]{})'.includes(c)) { i++; last = c; words.push(c); continue }
     let stop = i + 1
     while (stop < n && !ENDS.includes(all[stop])) stop++
     const word = all.slice(i, stop)
-    if (word !== 'stream') { if (word === 'obj') { words = []; depth = 0 } else words.push(word); last = word; i = stop; continue }
+    // cl9: `obj` while a dictionary or an array is open, and the word that begins a picture written in the page's own text
+    // (`BI`), which has no place outside a stream: a reader goes on otherwise than the look.
+    if ((word === 'obj' && open.length > 0) || word === 'BI') return null
+    if (word !== 'stream') { if (word === 'obj') words = []; else words.push(word); last = word; i = stop; continue }
     // The word stands where a stream begins: behind the object's own dictionary, with a line end after it. Anywhere else nobody
     // can say what a reader makes of what follows.
     const after = all[stop] === '\r' && all[stop + 1] === '\n' ? stop + 2 : all[stop] === '\n' || all[stop] === '\r' ? stop + 1 : -1
-    if (after < 0 || last !== '>>' || depth !== 0) return null
+    if (after < 0 || last !== '>>' || open.length > 0) return null
     // The object's dictionary as its words, one space between them: a comment or a zero byte between two words parts them for a
     // reader, and so it does here (cl3).
     const names = plainNames(words.join(' '))
@@ -81,7 +103,7 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
     const end = by >= after && /^\s*endstream/.test(all.slice(by, by + 12)) ? all.indexOf('endstream', by) : all.indexOf('endstream', after)
     if (end < 0) return null
     // An object written inside another's stream: a reader finds it through the file's table, and here it would go unread.
-    if (holdsObject(all.slice(after, end))) return null
+    if (holdsObject(all.slice(after, end)) || holdsTrailer(all.slice(after, end))) return null
     outside += all.slice(at, i)
     // (cl6: one reader takes the short words /F and /DP before /Filter and /DecodeParms, so packed objects that bear one are not read.)
     // Objects packed together: the only streams that hold names. They are unpacked and read like the rest. Packed in one step
@@ -96,7 +118,7 @@ export function pdfActs(bytes: Uint8Array): boolean | null {
       if (unpacked > MOST_UNPACKED) return null
       outside += ' ' + body.toString('latin1') + ' '
     }
-    at = i = end + 9; last = ''; depth = 0; words = []
+    at = i = end + 9; last = ''; words = []
   }
   const names = plainNames(outside + all.slice(at))
   // A locked PDF keeps its texts as numbers that only its reader can turn back.
