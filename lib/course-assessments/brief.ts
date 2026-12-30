@@ -6,7 +6,7 @@
 import { SUBJECT_KEYS, validateBrief } from '@/lib/content-engine'
 import type { AssessmentOutput, Brief, CompiledPrompt, SubjectKey } from '@/lib/content-engine'
 import { ASSESSMENT_BRIEF_LIMITS, CASE_ID } from '@/lib/content-engine/blueprints/course-assessment'
-import { blocksToText, validateBlocks } from '@/lib/content-engine/blocks'
+import { blocksForReader, validateBlocks } from '@/lib/content-engine/blocks'
 import { blueprintFor, sectionsFor } from '@/lib/content-engine/blueprints/index'
 import { canonicalJson, sha16 } from '@/lib/content-engine/canonical'
 import { inline } from '@/lib/content-engine/render'
@@ -62,7 +62,7 @@ const NOT_TAUGHT = ['whats-next', 'sources-used']
 export function lessonTextOf(sections: unknown): string {
   const most = ASSESSMENT_BRIEF_LIMITS.lessonTextChars
   const byId = new Map<string, string>()
-  for (const s of Array.isArray(sections) ? sections.filter(isRecord) : []) byId.set(text(s.id), blocksToText(validateBlocks(s.blocks, text(s.id)).blocks).trim())
+  for (const s of Array.isArray(sections) ? sections.filter(isRecord) : []) byId.set(text(s.id), blocksForReader(validateBlocks(s.blocks, text(s.id)).blocks).trim())
   const whole = sectionsFor(blueprintFor('course-lesson')).filter(s => !NOT_TAUGHT.includes(s.id) && (byId.get(s.id) ?? '') !== '').map(s => `${s.title}\n${byId.get(s.id)}`).join('\n\n').trim()
   if (whole.length <= most) return whole
   const cut = whole.slice(0, most)

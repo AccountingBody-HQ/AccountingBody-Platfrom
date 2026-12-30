@@ -42,7 +42,7 @@ const COPY = /^video\/[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*\.(?:mp4|srt|png|txt
 /** One signed request; true when the store took it. The error service gets a fixed name and the store's number, never a header. */
 async function send(method: 'PUT' | 'DELETE', file: string, body: Uint8Array, type: string | null, keep = KEPT_AN_HOUR): Promise<boolean> {
   const k = keys()
-  if (!k || !(FILE.test(file) || (method === 'PUT' && (COPY.test(file) || file === FEED_FILE || file === COVER_FILE)))) return false
+  if (!k || !(FILE.test(file) || COPY.test(file) || (method === 'PUT' && (file === FEED_FILE || file === COVER_FILE)))) return false
   try {
     const res = await fetch(`https://${k.account}.r2.cloudflarestorage.com/${BUCKET}/${file}`, { method, headers: signed(k, method, file, body, type, new Date().toISOString().replace(/[-:]|\.\d{3}/g, ''), keep), ...(method === 'PUT' ? { body: body as unknown as BodyInit } : {}), cache: 'no-store', signal: AbortSignal.timeout(COPY.test(file) ? COPY_WAIT_MS : method === 'PUT' ? PUT_WAIT_MS : SHORT_WAIT_MS) })
     if (res.ok) return true
@@ -87,6 +87,7 @@ export async function filesKept(): Promise<Map<string, number> | null> {
   }
   return null
 }
+export const deleteCopy = (file: string): Promise<boolean> => send('DELETE', file, new Uint8Array(0), null)
 export const deleteSound = (file: string): Promise<boolean> => send('DELETE', file, new Uint8Array(0), null)
 
 export const soundAddress = (file: string): string => `${MEDIA_URL}/${file}`

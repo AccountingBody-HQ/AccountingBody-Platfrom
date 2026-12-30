@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blocksToText, countWords, describePath, validateBlocks } from './blocks'
+import { blocksForReader, blocksToText, countWords, describePath, validateBlocks } from './blocks'
 import { ONE_OF_EACH } from './fixtures/blocks'
 import { BLOCK_TYPES } from './types'
 
@@ -119,5 +119,20 @@ describe('blocksToText and countWords', () => {
     expect(countWords('')).toBe(0)
     expect(countWords('   ')).toBe(0)
     expect(countWords(' one  two\nthree\tfour ')).toBe(4)
+  })
+})
+
+describe('the text for a reader without the page (E1)', () => {
+  it('keeps the sides and amounts of a journal, says which sentence is the mistake, and parts the cells of a table', () => {
+    expect(blocksForReader([
+      { type: 'journal_entry', title: 'Tests of June', narrative: 'No invoice yet.', lines: [{ account: 'Laboratory costs', debit: 1522.5, credit: null }, { account: 'Accruals', debit: null, credit: 1522.5 }] },
+      { type: 'common_mistake', mistake: 'The invoice decides the month.', correction: 'The work decides it.' },
+      { type: 'table', caption: 'Two ways', columns: ['What', 'Where'], rows: [['Used', 'This month']] },
+      { type: 'calculation', title: 'One month', steps: [{ label: 'Share', working: '10 / 2', result: '5' }] },
+      { type: 'definition', term: 'accrual', text: 'A cost not billed yet.' },
+      { type: 'check_understanding', question: 'Which month?', answer: 'June.' },
+      { type: 'worked_example', title: 'E', scenario: 'S', steps: ['One.'], answer: 'Two.' },
+      { type: 'paragraph', text: 'Plain.' },
+    ])).toBe(['Tests of June', 'No invoice yet.', 'Debit Laboratory costs 1,522.50', 'Credit Accruals 1,522.50', 'Common mistake: The invoice decides the month.', 'Put right: The work decides it.', 'Two ways', 'What | Where', 'Used | This month', 'One month', 'Share | 10 / 2 | 5', 'accrual: A cost not billed yet.', 'Question: Which month?', 'Answer: June.', 'E', 'S', 'One.', 'Answer: Two.', 'Plain.'].join('\n'))
   })
 })

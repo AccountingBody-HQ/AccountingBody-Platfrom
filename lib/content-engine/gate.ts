@@ -5,6 +5,7 @@
 import { assessmentContextOf, checkAssessment } from './assessment-gate'
 import { DESIGN_LIMITS } from './blueprints/course-design'
 import { LESSON_TEACHING_FLOOR } from './blueprints/course-lesson'
+import { isUpright } from './blueprints/lesson-script'
 import { blueprintFor, sectionsFor } from './blueprints/index'
 import { EXPLAINER_TITLE_MAX } from './blueprints/question-explainer'
 import { blocksToText, countWords, describePath, isRecord, validateBlocks } from './blocks'
@@ -559,6 +560,8 @@ export function runGate(raw: unknown, compiled: CompiledPrompt): Scorecard {
           if (stats.questions >= big.length && questionSources.indexOf(s.id) < 0) {
             r.error('coverage.source', `No question is tied to source section ${s.id} ("${s.heading.slice(0, 60)}").`, 'questionSet.questions')
           }
+        } else if (payload === 'script' && isUpright(compiled.brief)) {
+          break   // a short takes one point of its note, by rule (E1)
         } else if (covered.indexOf(s.id) < 0 && (payload === 'script' || payload === 'episode')) {
           // A spoken lesson or episode may leave a part of a long note out (MV-1): shown, not refused.
           r.warn('coverage.source', `Source section ${s.id} ("${s.heading.slice(0, 60)}") is not covered in the ${payload === 'episode' ? 'episode' : 'lesson'}.`, 'sourceSectionsCovered')

@@ -32,7 +32,7 @@ function thingsAfter(after: string): string[] {
   return out
 }
 /** Where a clause ends, so that a word for a rise belongs to its own number: a comma, a stop, "and", "after", "from". */
-const CLAUSE = /[;:!?()\n\u2014]|[.,](?=\s|$)|\s(?:and|but|while|whereas|from|compared|against)\s|\s(?:before|after)\s(?!(?:tax|interest|exceptional|one-off)\b)/g
+const CLAUSE = /[;:!?()\n\u2014]|[.,](?=\s|$)|\s(?:and|but|while|whereas|from|compared|against)\s|\s(?:before|after)\s(?!(?:tax|interest(?!\s+rates?\b)|exceptional|one-off)\b)/g
 const RISE = /\b(?:r(?:ise|ises|ose|isen|ising)|(?<!\b(?:used|made|set|built|took|taken|end|ended|pay|paid|add|adds|tied?|open|opened|h[eo]ld|giv(?:e|en|ing)|start(?:ed)?|sign(?:ed)?|catch|caught)\s)up(?!\s+to\b)|increas(?:e|es|ed|ing)|gr[eo]w(?:s|n|ing|th)?|gain(?:s|ed)?|higher|climb(?:s|ed)?|jump(?:s|ed)?|soar(?:s|ed)?|surge[sd]?)\b/i
 const FALL = /\b(?:f(?:all|alls|ell|allen|alling)|(?<!\b(?:written|write|set|pay|paid|break|broke|shut|closed?|slow(?:ed)?)\s)down(?!\s+payment\b)|de(?:creas(?:e|es|ed|ing)|clin(?:e|es|ed|ing))|dropp?(?:s|ed|ing)?|lower|shr[aui]nk(?:s|ing)?|plunge[sd]?|slump(?:s|ed)?|sl(?:id|ides?)|tumble[sd]?)\b/i
 /** The clause a number stands in. */
@@ -42,7 +42,7 @@ function clauseAt(text: string, start: number, end: number): string {
 }
 /** Whether that clause tells the number as a profit or as a loss; both, or none, is neither. */
 export function sideAt(text: string, start: number, end: number): FilmNumber['side'] {
-  const clause = clauseAt(text, start, end), won = /\b(?:profits?|surplus(?:es)?)\b/i.test(clause), lost = /\b(?:loss(?:es)?|lost|deficits?)\b/i.test(clause)
+  const clause = clauseAt(text, start, end), won = /\b(?:profits?(?!\s+warnings?\b)|surplus(?:es)?)\b/i.test(clause), lost = /\b(?:loss(?:es)?|lost|deficits?)\b/i.test(clause)
   return won === lost ? '' : won ? 'profit' : 'loss'
 }
 /** Whether the clause round a number tells it as a rise or as a fall; both, or none, is neither. "The result dropped to a loss of £9 million" tells no fall of the £9 million. */
@@ -159,11 +159,14 @@ const ONES: Readonly<Record<string, number>> = { zero: 0, one: 1, two: 2, three:
 const TENS: Readonly<Record<string, number>> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }
 const GREAT: Readonly<Record<string, number>> = { thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12 }
 const ORDINAL = /(?:^(?:first|second|third|fifth|eighth|ninth|twelfth)|th|ieth)$/
-export interface Spoken { value: number; year: boolean; great: boolean; percent: boolean; words: string; unit: string; things: string[]; /** "nearly", "more than": a rounded number that says so. */ about: boolean; dir: number; side: FilmNumber['side'] }
-const ABOUT = /\b(?:about|around|roughly|nearly|almost|just|over|under|more than|less than|close to|some|approximately|up to|at least)$/
+export interface Spoken { value: number; year: boolean; great: boolean; percent: boolean; words: string; unit: string; things: string[]; /** "nearly", "more than": a rounded number that says so. */ about: boolean; /** As FilmNumber's. */ lean: number; dir: number; side: FilmNumber['side'] }
+const ABOUT = /\b(?:about|around|roughly|nearly|almost|just|over|under|more than|less than|close to|some|approximately|up to|at least|at most)$/
 
 /** Which way a rounded number leans: at least so much, or at most. */
-const leanOf = (before: string): number => (/\b(?:over|more than|at least)$/.test(before) ? 1 : /\b(?:under|less than|up to|nearly|almost)$/.test(before) ? -1 : 0)
+const leanOf = (before: string): number => {
+  const way = /\b(?:over|more than|at least)$/.test(before) ? 1 : /\b(?:under|less than|up to|at most|nearly|almost)$/.test(before) ? -1 : 0
+  return /\b(?:no|not|never)\s+(?:over|more than|under|less than)$/.test(before) ? -way : way   // "no more than £4 million" is at most so much
+}
 
 /** The numbers of a spoken line: "four point two million", "forty-eight and a half", "twenty twenty-six". A day of the month ("the fourteenth") is none. */
 export function spokenNumbers(line: string): Spoken[] {
@@ -171,13 +174,13 @@ export function spokenNumbers(line: string): Spoken[] {
   const is = (w: string | undefined) => w !== undefined && (w in ONES || w in TENS || w in GREAT || w === 'hundred')
   const out: Spoken[] = []
   /** What the words from `at` on say of the number before them. */
-  const what = (from: number, at: number): Pick<Spoken, 'unit' | 'things' | 'about' | 'dir' | 'percent' | 'side'> => {
+  const what = (from: number, at: number): Pick<Spoken, 'unit' | 'things' | 'about' | 'lean' | 'dir' | 'percent' | 'side'> => {
     const w = words.slice(at, at + 3), two = w.slice(0, 2).join(' '), land = LANDS[w[0]] !== undefined && /^dollars?$/.test(w[1] ?? '') ? LANDS[w[0]] : LANDS[two] !== undefined && /^dollars?$/.test(w[2] ?? '') ? LANDS[two] : null
     const unit = /^percentage points?$/.test(two) ? 'pp' : two === 'per cent' || w[0] === 'percent' ? '%' : land ?? (w[0] === 'british' ? SIGN[w[1]] : undefined) ?? (w[0] !== undefined && w[0] !== 'p' && w[0] !== 'br' ? SIGN[w[0]] : undefined) ?? ''
     const rest: string[] = []
     if (unit === '') for (const t of w) { if (t === '|' || t.length < 3 || LINK_WORD.test(t)) break; rest.push(single(t)) }
     const line = words.join(' ').replace(/ \|/g, ','), start = words.slice(0, from).join(' ').replace(/ \|/g, ',').length, end = words.slice(0, at).join(' ').replace(/ \|/g, ',').length
-    return { unit: unit === '' && rest.length > 0 ? 'things' : unit, things: rest, percent: unit === '%' || unit === 'pp', about: ABOUT.test(words.slice(Math.max(0, from - 2), from).join(' ')), dir: directionAt(line, start, end), side: sideAt(line, start, end) }
+    return { unit: unit === '' && rest.length > 0 ? 'things' : unit, things: rest, percent: unit === '%' || unit === 'pp', about: ABOUT.test(words.slice(Math.max(0, from - 2), from).join(' ')), lean: leanOf(words.slice(Math.max(0, from - 3), from).join(' ')), dir: directionAt(line, start, end), side: sideAt(line, start, end) }
   }
   for (let i = 0; i < words.length;) {
     const half = words[i] === 'half' && words[i + 1] === 'a' && words[i + 2] !== undefined && words[i + 2] in GREAT, one = words[i] === 'a' && is(words[i + 1]) && !(words[i + 1] in ONES) && !(words[i + 1] in TENS)
@@ -214,13 +217,13 @@ export function spokenNumbers(line: string): Spoken[] {
 }
 
 /** A number written in words, as one in digits. */
-const written = (s: Spoken): FilmNumber => ({ value: s.value, base: s.value, unit: s.unit, things: s.things, shown: s.words, year: s.year, dir: s.dir, side: s.side, about: s.about, lean: 0 })
+const written = (s: Spoken): FilmNumber => ({ value: s.value, base: s.value, unit: s.unit, things: s.things, shown: s.words, year: s.year, dir: s.dir, side: s.side, about: s.about, lean: s.lean })
 /** A text without its figures in digits, so that the "million" of "£4.2 million" is not read as a number in words. */
 export const wordsOnly = (text: string): string => text.replace(NUMBER, ' | ')
 /** What a text tells: its numbers in digits and in words, its years, its quarters and halves. */
 export interface Told { numbers: FilmNumber[]; years: ReadonlySet<number>; parts: ReadonlySet<string>; key: string; text: string }
 /** Shares that a text gives in words, and a film may show in digits. */
-const SHARES: readonly (readonly [RegExp, number])[] = [[/(?<!\b(?:first|second|last|latter|other) )\bhalf (?:of (?!(?:the )?(?:year|month|decade|(?:19|20)[0-9]{2})\b)|its|the|their)\b/i, 50], [/\b(?:a|one) quarter of (?!a century)/i, 25], [/(?<!\bfirst )\bthree quarters of (?!(?:the )?(?:year|(?:19|20)[0-9]{2})\b)/i, 75]]
+const SHARES: readonly (readonly [RegExp, number])[] = [[/(?<!\b(?:first|second|last|latter|other) )\bhalf (?:of (?!(?:the )?(?:year|month|decade|(?:19|20)[0-9]{2})\b(?![’']s))|its|the|their)\b/i, 50], [/\b(?:a|one) quarter of (?!a century|(?:the )?(?:year|(?:19|20)[0-9]{2})\b(?![’']s))/i, 25], [/(?<!\bfirst )\bthree quarters of (?!(?:the )?(?:year|(?:19|20)[0-9]{2})\b(?![’']s))/i, 75]]
 export function toldOf(raw: string): Told {
   const text = raw.replace(/\[s[0-9]+\]/g, ' '), read = numbersIn(text), numbers = [...read.numbers, ...text.split('\n').flatMap(l => spokenNumbers(wordsOnly(l)).map(written)), ...SHARES.filter(([p]) => p.test(text)).map(([, value]): FilmNumber => ({ value, base: value, unit: '%', things: [], shown: `${value}%`, year: false, dir: 0, side: '', about: false, lean: 0 }))]
   return { numbers, years: new Set([...numbers.filter(n => n.year || (n.unit === '' && n.value >= 1500 && n.value <= 2100)).map(n => n.value), ...read.periods.flatMap(p => p.years)]), parts: new Set(PARTS.filter(([, p]) => p.test(text)).map(([name]) => name)), key: ` ${designKey(text)} `, text }

@@ -49,8 +49,9 @@ export async function readLessonSource(article: string): Promise<NoteRead> {
   const plan = checkRead(await db.from('course_plans').select('brief').eq('course_id', place.course.id).limit(1).maybeSingle(), 'content studio: course plan')
   if (!plan.ok) return { kind: 'error' }
   const brief = isRecord((plan.data as Row | null)?.brief) ? (plan.data as { brief: Row }).brief : {}
+  // A lesson's own marks ([s2], its second source) mean nothing in a film, whose prompt numbers the lesson's PARTS that way (E1).
   const note: StudyNote = {
-    contentId: idFor(row.id), title: text(row.title), slug: text(row.slug), category: text(brief.subject), categoryTitle: '', eticpaLevel: null, eticpaModule: null, html: text(row.content), setTitle: null,
+    contentId: idFor(row.id), title: text(row.title), slug: text(row.slug), category: text(brief.subject), categoryTitle: '', eticpaLevel: null, eticpaModule: null, html: text(row.content).replace(/\s?\[s\d{1,2}\]/g, ''), setTitle: null,
     home: row.canonical_owner === 'ethiotax' ? 'ethiotax.com' : 'accountingbody.com',
     lesson: { course: text(place.course.title), path: `/free-courses/${text(place.course.slug)}/learn/${text(place.lesson.slug)}`, level: text(brief.level) },
   }
@@ -64,6 +65,8 @@ export const lessonAddressOf = (typed: string): { course: string; lesson: string
 }
 const matchOf = (row: Row, place: Place): ContentMatch => ({ contentId: idFor(row.id), title: text(row.title), kind: 'lesson', subjectTitle: text(place.course.title) })
 
+/** So many titles are looked at before the lessons of hidden courses are left out: a word such as "introduction" stands in many. */
+const LOOKED_AT = 200
 /** Lessons by their address, or by words of their title; only those that visitors can open. */
 export async function findLessons(ask: { address: { course: string; lesson: string } } | { words: readonly string[] }): Promise<ContentFind> {
   const db = getServerSupabase('admin')
@@ -81,10 +84,10 @@ export async function findLessons(ask: { address: { course: string; lesson: stri
   let query = db.from('articles').select('id, title').eq('status', LESSON_STATUS_LIVE)
   if (ids) query = query.in('id', ids)
   else for (const word of (ask as { words: readonly string[] }).words) query = query.ilike('title', wordPattern(word))
-  const read = checkRead(await query.order('title', { ascending: true }).limit(FIND_MATCHES_MAX + 1), 'content studio: find lessons')
+  const read = checkRead(await query.order('title', { ascending: true }).limit(LOOKED_AT), 'content studio: find lessons')
   if (!read.ok) return { kind: 'error' }
   const rows = (read.data ?? []) as Row[], places = await placesOf(rows.map(r => String(r.id)))
   if (!places) return { kind: 'error' }
   const matches = rows.flatMap(r => { const p = places.get(String(r.id)); return p && text(r.title) ? [matchOf(r, p)] : [] })
-  return { kind: 'matches', matches: matches.slice(0, FIND_MATCHES_MAX), more: matches.length > FIND_MATCHES_MAX }
+  return { kind: 'matches', matches: matches.slice(0, FIND_MATCHES_MAX), more: matches.length > FIND_MATCHES_MAX || rows.length === LOOKED_AT }
 }

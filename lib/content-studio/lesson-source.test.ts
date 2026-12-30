@@ -10,7 +10,7 @@ vi.mock('@/lib/subjects', () => ({ readSubjects: async () => [] }))
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (table: string) => {
   let rows = DB.tables[table] ?? [], one = false; const q: Record<string, unknown> = {}
   const keep = (f: (r: Row) => boolean) => { rows = rows.filter(f); return q }
-  Object.assign(q, { select: () => q, order: () => q, limit: () => q, or: () => q, maybeSingle: () => { one = true; return q }, eq: (k: string, v: unknown) => keep(r => r[k] === v), in: (k: string, v: unknown[]) => keep(r => v.includes(r[k])), ilike: (k: string, v: string) => keep(r => String(r[k]).toLowerCase().includes(v.replace(/%/g, ''))) })
+  Object.assign(q, { select: () => q, order: () => q, limit: (n: number) => { if (table === 'articles') rows = rows.slice(0, n); return q }, or: () => q, maybeSingle: () => { one = true; return q }, eq: (k: string, v: unknown) => keep(r => r[k] === v), in: (k: string, v: unknown[]) => keep(r => v.includes(r[k])), ilike: (k: string, v: string) => keep(r => String(r[k]).toLowerCase().includes(v.replace(/%/g, ''))) })
   q.then = (done: (r: unknown) => unknown) => Promise.resolve(DB.fail === table ? { data: null, error: { code: 'XX000' } } : { data: one ? rows[0] ?? null : rows, error: null }).then(done)
   return q
 } }) }))
@@ -25,7 +25,7 @@ const ask = async (body: object) => { const r = await handlePrompt(new NextReque
 beforeEach(() => {
   DB.fail = ''
   DB.tables = {
-    articles: [{ id: ID, title: 'What working capital is', slug: 'lesson-wc-l1', content: '<p>Goods wait before they are sold.</p>', status: 'lesson', canonical_owner: 'accountingbody', content_id: null }, { id: DRAFT, title: 'What a working draft is', slug: 'd', content: '<p>x</p>', status: 'lesson-draft' },
+    articles: [{ id: ID, title: 'What working capital is', slug: 'lesson-wc-l1', content: '<p>Goods wait before they are sold [s2].</p>', status: 'lesson', canonical_owner: 'accountingbody', content_id: null }, { id: DRAFT, title: 'What a working draft is', slug: 'd', content: '<p>x</p>', status: 'lesson-draft' },
       { id: HIDDEN, title: 'What a working hidden lesson is', slug: 'h', content: '<p>x</p>', status: 'lesson' }, { id: 'n', title: 'What working time is', content_id: 'AB-ART-00007', category_title: 'Costing', status: 'published' }],
     course_lesson_articles: [{ lesson_id: 'l1', article_id: ID }, { lesson_id: 'l2', article_id: DRAFT }, { lesson_id: 'l3', article_id: HIDDEN }],
     course_lessons: [{ id: 'l1', slug: 'what-it-is', course_id: 'c1' }, { id: 'l2', slug: 'draft', course_id: 'c1' }, { id: 'l3', slug: 'hidden', course_id: 'c2' }],
@@ -40,6 +40,12 @@ describe('a lesson as a source', () => {
     expect((await ask({ mode: 'search', kinds: 'notes-and-lessons', what: 'https://accountingbody.com/free-courses/working-capital/learn/what-it-is?x=1' }))[1].matches).toEqual([lesson])
     for (const what of ['/free-courses/other/learn/hidden', '/free-courses/working-capital/learn/draft', '/free-courses/working-capital/learn/none']) expect((await ask({ mode: 'search', kinds: 'notes-and-lessons', what }))[1].matches).toEqual([])
     expect(((await ask({ mode: 'search', kinds: 'notes', what: 'what working' }))[1].matches as Row[]).map(m => m.kind)).toEqual(['note'])
+  })
+  it('is found behind many lessons of hidden courses with the same word, and a list that was cut says so (E1A)', async () => {
+    const hidden = Array.from({ length: 30 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, title: 'What working hidden is', slug: 'h', content: 'x', status: 'lesson' }))
+    DB.tables.articles = [...hidden, ...DB.tables.articles]; const ask1 = async () => (await ask({ mode: 'search', kinds: 'notes-and-lessons', what: 'what working' }))[1] as { matches: Row[]; more: boolean }
+    const l = await ask1(); expect([l.matches.some(m => m.contentId === `LESSON-${ID}`), l.more]).toEqual([true, false])
+    DB.tables.articles = [...Array.from({ length: 7 }, () => hidden).flat(), ...DB.tables.articles]; expect((await ask1()).more).toBe(true)
   })
   it('is read whole, with its course, its page and the level of the course', async () => {
     const [status, body] = await ask({ mode: 'find', noteId: `LESSON-${ID}` }); expect([status, body.note]).toEqual([200, expect.objectContaining({ contentId: `LESSON-${ID}`, subjectTitle: 'Working capital', defaultLevel: 'cima', home: 'accountingbody.com', setTitle: null })])

@@ -40,3 +40,6 @@ export const noteOfMade = (v: { name: string; from: readonly string[] }): string
 export const gigabytes = (bytes: number): string => { const gb = bytes / 1e9; return gb > 0 && gb < 0.1 ? 'less than 0.1' : gb.toFixed(1) }
 /** Whether the free room of our store is running out: the warning comes at eight of the ten free gigabytes (D1251). */
 export const roomOf = (used: number): 'fine' | 'near' => (used >= 8e9 ? 'near' : 'fine')
+interface Listed { name: string; on: string; good: boolean; youtube: string | null }
+/** E1: a film that was made again under the same name. The older one is offered no way out, or the mended film's mistake would go to YouTube; one that is there already keeps its ways. */
+export const replacedBy = (video: Listed, all: readonly Listed[]): boolean => video.youtube === null && all.some(v => v.good && v.name === video.name && v.on > video.on)

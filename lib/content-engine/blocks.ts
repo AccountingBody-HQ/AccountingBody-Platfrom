@@ -1,6 +1,7 @@
 // Content blocks: the only shapes a writer may return. Text fields are plain
 // text with two inline marks (**bold** and *italic*); HTML never enters
 // through a text field. validateBlocks never changes a block.
+import { formatAmount } from './render'
 import { BLOCK_TYPES, type Block, type BlockType, type Finding } from './types'
 
 export const TEXT_MAX_CHARS = 1200
@@ -300,6 +301,33 @@ function blockTexts(block: Block): string[] {
     case 'list':
       return block.items
   }
+}
+
+/** A block's lines as somebody reads them who does not see the page: what a line is stands in it (E1). */
+function blockLines(block: Block): string[] {
+  switch (block.type) {
+    case 'definition':
+      return [`${block.term}: ${block.text}`]
+    case 'worked_example':
+      return [block.title, block.scenario, ...block.steps, `Answer: ${block.answer}`]
+    case 'calculation':
+      return [block.title, ...block.steps.map(s => [s.label, s.working, s.result].join(' | '))]
+    case 'journal_entry':
+      return [block.title, ...(block.narrative ? [block.narrative] : []), ...block.lines.map(l => (l.debit !== null ? `Debit ${l.account} ${formatAmount(l.debit)}` : `Credit ${l.account} ${formatAmount(l.credit ?? 0)}`))]
+    case 'table':
+      return [block.caption, block.columns.join(' | '), ...block.rows.map(r => r.join(' | '))]
+    case 'common_mistake':
+      return [`Common mistake: ${block.mistake}`, `Put right: ${block.correction}`]
+    case 'check_understanding':
+      return [`Question: ${block.question}`, `Answer: ${block.answer}`]
+    default:
+      return blockTexts(block)
+  }
+}
+
+/** The text of blocks for a reader who has no page: the checks and the makers of questions. It keeps the sides and the amounts of a journal, and says which sentence is a mistake. */
+export function blocksForReader(blocks: Block[]): string {
+  return blocks.map(block => blockLines(block).join('\n')).join('\n')
 }
 
 /** Plain text of blocks, for word counts and coverage. */

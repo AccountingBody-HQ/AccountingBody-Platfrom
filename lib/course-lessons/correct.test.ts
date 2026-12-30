@@ -73,6 +73,9 @@ describe('where a sentence stands, and the lesson with one block in place of ano
     expect(placesOf([{ id: 't', blocks: [p('Goods waiting cost money.'), p('Goods wait')] }], 't', 'Goods wait')).toEqual([1])
     expect(placesOf([{ id: 't', blocks: [long, p('Nothing.')] }], 't', 'goods wait')).toEqual([0])
     expect(placesOf([{ id: 't', blocks: [p('x (Goods wait.) y'), p('Ongoods wait.')] }], 't', 'Goods wait.')).toEqual([0])
+    // E1: a check reads a mistake with its label, a check made before E1 without it; both find their block.
+    const slip = { type: 'common_mistake' as const, mistake: 'The invoice decides.', correction: 'The work decides.' }
+    expect([placesOf([{ id: 't', blocks: [p('Other.'), slip] }], 't', 'Common mistake: The invoice decides.'), placesOf([{ id: 't', blocks: [p('Other.'), slip] }], 't', 'The invoice decides.')]).toEqual([[1], [1]])
   })
   it('puts ONE block in the place of another and leaves the rest', () => {
     const after = withBlock(sections, 'teaching', 1, p('New.'))

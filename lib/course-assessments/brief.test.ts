@@ -5,6 +5,7 @@ import { ASSESSMENT_BRIEF_LIMITS } from '@/lib/content-engine/blueprints/course-
 import { CASE, EXERCISE, QUIZ, caseOutput, exerciseOutput, quizOutput } from '@/lib/content-engine/fixtures/assessment'
 import { readDesign, type ApprovedDesign } from '@/lib/course-lessons/brief'
 import type { PlanChoices } from '@/lib/course-planner/plan'
+import { checkedSections } from '@/lib/course-quality/brief'
 import { assessmentBriefOf, assessmentSha, exhibitHtml, itemDateOf, lessonTextOf, readItems, servingKeys, storedOf, type DesignItem } from './brief'
 
 const SAVED = {
@@ -122,6 +123,12 @@ describe('a written lesson\'s text', () => {
     expect(text.indexOf('Taught first.')).toBeLessThan(text.indexOf('First point.\nSecond point.'))
     expect(text.split('\n\n')).toHaveLength(2)
     expect(text.split('\n')[0]).not.toBe('Taught first.')
+  })
+
+  it('keeps the sides and amounts of a journal and names a mistake as one, here and in the text a claims check reads (E1)', () => {
+    const own = [{ id: 'teaching', blocks: [{ type: 'journal_entry', title: 'June', lines: [{ account: 'Tests', debit: 522, credit: null }, { account: 'Accruals', debit: null, credit: 522 }] }, { type: 'common_mistake', mistake: 'July, by the bill.', correction: 'June, by the work.' }] }]
+    const said = 'June\nDebit Tests 522.00\nCredit Accruals 522.00\nCommon mistake: July, by the bill.\nPut right: June, by the work.'
+    expect(lessonTextOf(own)).toContain(said); expect(checkedSections(own).map(s => s.text)).toEqual([said])
   })
 
   it('leaves out what comes next, the list of sources, an unknown section and an empty one', () => {

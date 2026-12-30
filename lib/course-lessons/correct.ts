@@ -2,7 +2,7 @@
 // words in the same places, where a sentence of a check stands, and the lesson as an answer the ONE gate can read again.
 // The FORM of a lesson never changes here: no block, line or cell is added or taken away. Pure: reads and returns values.
 import type { Block, CompiledPrompt, Finding } from '@/lib/content-engine'
-import { blocksToText, isRecord, validateBlocks } from '@/lib/content-engine/blocks'
+import { blocksForReader, blocksToText, isRecord, validateBlocks } from '@/lib/content-engine/blocks'
 import { LESSON_LIMITS as L } from '@/lib/content-engine/blueprints/course-lesson'
 import { citedSources, copiedPlaces, copiedShare, copiesRun } from '@/lib/content-engine/lesson-gate'
 import { ENGINE_NAME } from '@/lib/content-engine/version'
@@ -91,7 +91,7 @@ function standsWhole(line: string, sentence: string): boolean {
 export function placesOf(sections: readonly { id: string; blocks: Block[] }[], section: string, sentence: string): number[] {
   const wanted = flat(sentence)
   if (wanted === '') return []
-  const lines = (sections.find(s => s.id === section)?.blocks ?? []).map(b => blocksToText([b]).split('\n').map(flat))
+  const lines = (sections.find(s => s.id === section)?.blocks ?? []).map(b => blocksForReader([b]).split('\n').map(flat))
   const at = (holds: (line: string) => boolean) => lines.flatMap((l, i) => (l.some(holds) ? [i] : []))
   const whole = at(line => standsWhole(line, wanted))
   return whole.length ? whole : at(line => line.includes(wanted))

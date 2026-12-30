@@ -215,6 +215,9 @@ describe('a short for phones (C3)', () => {
     o.script.description = 'The power is used in December and the bill comes in January. This short shows in under a minute why the cost belongs to December, how an accrual puts it there, and what happens to profit when somebody waits for the invoice.'
     change(o)
   }, UP)
+  it('takes one point of its note: the parts it leaves out are no warning (E1)', () => {
+    expect(runGate(short(o => { o.sourceSectionsCovered = ['s1'] }), UP).findings.filter(f => f.check === 'coverage.source')).toEqual([])
+  })
   it('has its own prompt: a hook, one idea, sixty seconds; no welcome, no recap, no quick check of a lesson', () => {
     expect(UP.text).toContain('3 to 5 scenes, at most sixty seconds with its end card. The narration has 50 to 100 words in total')
     // The template a model reads last offers nothing that the gate refuses, and the task speaks of a short.
