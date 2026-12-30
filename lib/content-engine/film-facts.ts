@@ -223,7 +223,15 @@ export const wordsOnly = (text: string): string => text.replace(NUMBER, ' | ')
 /** What a text tells: its numbers in digits and in words, its years, its quarters and halves. */
 export interface Told { numbers: FilmNumber[]; years: ReadonlySet<number>; parts: ReadonlySet<string>; key: string; text: string }
 /** Shares that a text gives in words, and a film may show in digits. */
-const SHARES: readonly (readonly [RegExp, number])[] = [[/(?<!\b(?:first|second|last|latter|other) )\bhalf (?:of (?!(?:the )?(?:year|month|decade|(?:19|20)[0-9]{2})\b(?![’']s))|its|the|their)\b/i, 50], [/\b(?:a|one) quarter of (?!a century|(?:the )?(?:year|(?:19|20)[0-9]{2})\b(?![’']s))/i, 25], [/(?<!\bfirst )\bthree quarters of (?!(?:the )?(?:year|(?:19|20)[0-9]{2})\b(?![’']s))/i, 75]]
+/** A stretch of time, and no more: "half of the year was gone". When a thing or "before" follows ("half of the 2023 profit", "half of the year
+    before"), a part of a figure is told, and the words are held to the figures (E1G). */
+const AT_END = "(?=\\s*(?:$|[.,;:!?)\\u2013\\u2014]|(?:is|was|has|had|went|goes|gone|passed|passes|left|remains|remained|later|already|and|to go)\\b))"
+const TIME_ONLY = `(?:(?:the|that|this|last) )?(?:year|month|week|decade|century|(?:19|20)[0-9]{2})\\b${AT_END}`
+/** "the second half of the year", "of the film": a place in time or in a story. "The second half of the debt" is a half of a sum. */
+const NOT_ORDER = `(?<!\\b(?:first|second|last|latter|other) (?=\\w+ (?:of (?:(?:the|this|that|last|its|their) )?(?:year|month|week|decade|century|day|history|life|season|term|period|film|story|video|lesson|course|match|(?:19|20)[0-9]{2})\\b(?![’']s)|(?:its|the|their|as)\\b)))`
+const HALF_OF = `${NOT_ORDER}\\bhalf of (?!${TIME_ONLY})`, HALF_ITS = '(?<!\\b(?:first|second|last|latter|other) )\\bhalf (?:its|the|their)\\b'
+const QUARTER_OF = `\\b(?:a|one) quarter of (?!a century|${TIME_ONLY})`, THREE_OF = `(?<!\\bfirst )\\bthree quarters of (?!${TIME_ONLY})`
+const SHARES: readonly (readonly [RegExp, number])[] = [[new RegExp(`${HALF_OF}|${HALF_ITS}`, 'i'), 50], [new RegExp(QUARTER_OF, 'i'), 25], [new RegExp(THREE_OF, 'i'), 75]]
 export function toldOf(raw: string): Told {
   const text = raw.replace(/\[s[0-9]+\]/g, ' '), read = numbersIn(text), numbers = [...read.numbers, ...text.split('\n').flatMap(l => spokenNumbers(wordsOnly(l)).map(written)), ...SHARES.filter(([p]) => p.test(text)).map(([, value]): FilmNumber => ({ value, base: value, unit: '%', things: [], shown: `${value}%`, year: false, dir: 0, side: '', about: false, lean: 0 }))]
   return { numbers, years: new Set([...numbers.filter(n => n.year || (n.unit === '' && n.value >= 1500 && n.value <= 2100)).map(n => n.value), ...read.periods.flatMap(p => p.years)]), parts: new Set(PARTS.filter(([, p]) => p.test(text)).map(([name]) => name)), key: ` ${designKey(text)} `, text }
@@ -250,9 +258,9 @@ export function spokenAgainst(s: Spoken, told: Told): 'far' | 'turned' | 'side' 
 /** "fivefold", "tenfold". */
 const FOLD = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].map((w, i): readonly [RegExp, readonly number[]] => [new RegExp(`\\b${w}[- ]?fold\\b`, 'i'), [i + 2]])
 const RATIOS: readonly (readonly [RegExp, readonly number[]])[] = [
-  ...FOLD, [/\bdoubl(?:e|ed|es|ing)\b(?!-)/i, [2]], [/\b(?:trebl|tripl)(?:e|ed|es|ing)\b/i, [3]], [/\bquadrupl(?:e|ed|es|ing)\b/i, [4]], [/\bhal(?:ved|ves|ving)\b|(?<!\b(?:first|second|last|latter|other) )\bhalf (?:of (?!(?:the )?(?:year|month|decade|(?:19|20)[0-9]{2})\b(?![’']s))|(?:its|the|their|as)\b)|\bby half\b/i, [0.5]],
-  [/(?<!\bfirst )\bthree quarters of (?!(?:the )?(?:year|(?:19|20)[0-9]{2})\b(?![’']s))|\bby three quarters\b/i, [0.75, 1.75, 0.25]], [/\btwo[- ]thirds\b/i, [2 / 3, 5 / 3, 1 / 3]], [/\b(?:a|one) third\b(?! (?:time|party|parties|year|act|part|shop|bakery|company|person|way|reason|option|question|day|week|month|bank|loan|customer|supplier))/i, [1 / 3, 4 / 3, 2 / 3]],
-  [/\bby (?:a|one) quarter\b|\b(?:a|one) quarter of (?!a century|(?:the )?(?:year|(?:19|20)[0-9]{2})\b(?![’']s))/i, [0.25, 1.25, 0.75]], [/\b(?:a|one) fifth of\b|\bby (?:a|one) fifth\b/i, [0.2, 1.2, 0.8]], [/\b(?:a|one) tenth of\b|\bby (?:a|one) tenth\b/i, [0.1, 1.1, 0.9]],
+  ...FOLD, [/\bdoubl(?:e|ed|es|ing)\b(?!-)/i, [2]], [/\b(?:trebl|tripl)(?:e|ed|es|ing)\b/i, [3]], [/\bquadrupl(?:e|ed|es|ing)\b/i, [4]], [new RegExp(`\\bhal(?:ved|ves|ving)\\b|${HALF_OF}|${HALF_ITS}|(?<!\\b(?:first|second|last|latter|other) )\\bhalf as\\b|\\bby half\\b`, 'i'), [0.5]],
+  [new RegExp(`${THREE_OF}|\\bby three quarters\\b`, 'i'), [0.75, 1.75, 0.25]], [/\btwo[- ]thirds\b/i, [2 / 3, 5 / 3, 1 / 3]], [/\b(?:a|one) third\b(?! (?:time|party|parties|year|act|part|shop|bakery|company|person|way|reason|option|question|day|week|month|bank|loan|customer|supplier))/i, [1 / 3, 4 / 3, 2 / 3]],
+  [new RegExp(`\\bby (?:a|one) quarter\\b|${QUARTER_OF}`, 'i'), [0.25, 1.25, 0.75]], [/\b(?:a|one) fifth of\b|\bby (?:a|one) fifth\b/i, [0.2, 1.2, 0.8]], [/\b(?:a|one) tenth of\b|\bby (?:a|one) tenth\b/i, [0.1, 1.1, 0.9]],
 ]
 const MOST = /\b(?:the|its|their) (?:\w+ )?(largest|biggest|greatest|smallest|highest|lowest|worst|best|longest|fastest|first)\b[^.!?]{0,40}\b(?:ever|on record|of all time|in (?:its|the|their|\w+['\u2019]s?) (?:\w+ )?(?:history|years?|decades?|century|world|country|sector|industry))\b|\b(record) (?:profits?|loss(?:es)?|sales|years?|results?|debts?|bonus(?:es)?)\b/i
 /** The first comparison in words that the texts neither make nor bear out by their figures ("the bill had tripled", "its largest loss ever"), or null. */

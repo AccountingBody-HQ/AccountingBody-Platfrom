@@ -309,6 +309,12 @@ describe('PA3: told, refused, unsure', () => {
     // an old record without a day of decision is still noted
     w.during = undefined; w.row = { ...w.row, reviewed_at: null }; await post('notify-firm', { id: 'n1', status: 'approved' }); expect(w.row.decision_emailed_at).toEqual(expect.any(String))
   })
+  it('a decision that stands as told is not told again from an old tab (E1G)', async () => {
+    w.row = candidate({ status: 'active', reviewed_at: NOW, decision_emailed_at: NOW, reference_number: 'AB-C-1', update_token: 't' })
+    expect(await post('notify-candidate', { id: 'c1', status: 'active', again: true })).toStrictEqual({ status: 409, body: { error: TOLD_WORDS.already } })
+    w.row = { id: 'n1', status: 'approved', contact_email: 'a@example.com', contact_name: 'Ada', platform: 'ab', message: '', member_kind: 'firm', reviewed_at: NOW, decision_emailed_at: NOW }
+    expect(await post('notify-firm', { id: 'n1', status: 'approved' })).toStrictEqual({ status: 409, body: { error: TOLD_WORDS.already } }); expect(w.mails).toStrictEqual([])
+  })
   it('a reply does not reopen what a colleague resolved meanwhile, and its day is noted', async () => {
     w.row = { id: 'r1', status: 'open', email: 'ada@example.com', name: 'Ada', platform: 'ab' }; w.during = () => { w.row!.status = 'resolved' }
     const done = await post('reply', { table: 'help_requests', id: 'r1', subject: 'Re: x', message: 'Hello', key: 'abcdef-123456' })

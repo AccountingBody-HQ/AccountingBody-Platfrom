@@ -54,6 +54,7 @@ describe('the list', () => {
     expect(lostOf([run(9, null, 'b'), run(8, 'failure'), run(7, 'success')], [made(7)], now)).toEqual(['a-film'])
     expect(lostOf([run(3, 'failure', 'c'), run(8, 'cancelled', 'b'), run(10, 'success', 'd')], [], now)).toEqual(['b', 'c'])
     expect(lostOf([run(8, 'failure')], [made(8)], now)).toEqual([]) // it failed after its film was there
+    expect(lostOf([run(8, 'failure')], [{ ...made(8), draft: true }], now)).toEqual(['a-film']) // it broke off while its files went up: a draft is no film (E1G)
     expect(lostOf([run(8, 'failure'), run(9, null)], [], now)).toEqual([]) // ordered again, and being made
     expect(lostOf([run(8, 'failure'), run(9, 'success')], [made(9)], now)).toEqual([]) // made good
     expect(lostOf([run(8, 'failure'), run(9, 'failure')], [made(18)], now)).toEqual(['a-film']) // twice lost, named once; 18 is not 8

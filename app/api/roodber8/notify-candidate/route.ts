@@ -29,9 +29,9 @@ export async function POST(req: NextRequest) {
     if (typeof id !== "string" || (status !== "active" && status !== "rejected")) return NextResponse.json({ error: RECORD_WORDS.unknownStatus }, { status: 400 })
     const supabase = getServerSupabase("admin")
     const { data, error: readError } = await supabase.from("job_seeker_registrations")
-      .select("status, email, full_name, platform, pathway, reference_number, update_token, reviewed_at").eq("id", id).maybeSingle()
+      .select("status, email, full_name, platform, pathway, reference_number, update_token, reviewed_at, decision_emailed_at").eq("id", id).maybeSingle()
     if (readError) throw readError
-    const person = data as Record<"status" | "email" | "full_name" | "platform" | "pathway" | "reference_number" | "update_token" | "reviewed_at", string | null> | null
+    const person = data as Record<"status" | "email" | "full_name" | "platform" | "pathway" | "reference_number" | "update_token" | "reviewed_at" | "decision_emailed_at", string | null> | null
     if (!person) return NextResponse.json({ error: RECORD_WORDS.gone }, { status: 404 })
     const { email, platform } = person, name = person.full_name
     // A Freelancing Pathways registration is a registration of interest, not an application: no decision e-mail exists for it.
@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
     const profileToken = person.update_token ?? generateProfileToken()
     if (again === true) {
       if (person.status !== status) return NextResponse.json({ error: DECISION_WORDS.moved }, { status: 409 })
+      if (person.decision_emailed_at) return NextResponse.json({ error: TOLD_WORDS.already }, { status: 409 }) // an old tab, or a colleague was faster
       // An approval that never got its number or link gets them before the e-mail that carries them.
       if (status === "active" && !silent && (!person.reference_number || !person.update_token)) {
         const { error: linkError } = await supabase.from("job_seeker_registrations").update({ reference_number: referenceNumber, update_token: profileToken }).eq("id", id).select("id")

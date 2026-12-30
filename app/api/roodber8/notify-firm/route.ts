@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     const { data: app, error: fetchError } = await supabase
       .from('firms_applications')
-      .select('contact_name, contact_email, firm_name, platform, message, member_kind, confirm_token, confirmed_at, status, reviewed_at')
+      .select('contact_name, contact_email, firm_name, platform, message, member_kind, confirm_token, confirmed_at, status, reviewed_at, decision_emailed_at')
       .eq('id', id)
       .single()
 
@@ -51,6 +51,7 @@ export async function POST(req: NextRequest) {
 
     // PA1: only the decision that stands on the record is told, once within a day however often it is asked.
     if (app.status !== status) return NextResponse.json({ error: DECISION_WORDS.moved }, { status: 409 })
+    if (app.decision_emailed_at) return NextResponse.json({ error: TOLD_WORDS.already }, { status: 409 }) // an old tab, or a colleague was faster
     const once = { idempotencyKey: `network-decision/${id}/${status}/${Date.parse(app.reviewed_at ?? '') || 0}` }
 
     const { contact_email, platform, message: applicationText } = app

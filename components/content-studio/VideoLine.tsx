@@ -58,23 +58,24 @@ function Ways({ apiBase, video, kept, newer, askAct, look }: { apiBase: string; 
   const [toLook, setToLook] = useState<{ go: () => void } | null>(null)
   const note = noteOfMade(video), film = video.files.some(f => f.kind === 'video')
   if (!video.good || !film) return null
-  const act = async (action: string, working: string, done: string, again: boolean, sure = false) => {
+  const act = async (action: string, working: string, done: string, again: boolean, sure = false, older = false) => {
     setBusy(true); setToLook(null); setSaid({ good: true, text: working })
     try {
-      const res = await adminFetch(`${apiBase}/media`, jsonPost({ action, release: video.tag, ...(sure ? { sure: true } : {}) }))
+      const res = await adminFetch(`${apiBase}/media`, jsonPost({ action, release: video.tag, ...(sure ? { sure: true } : {}), ...(older ? { older: true } : {}) }))
       if (res.signedOut) return
-      const body = await res.json() as { error?: string; changed?: boolean; look?: boolean }
+      const body = await res.json() as { error?: string; changed?: boolean; look?: boolean; again?: boolean }
       setChanged(body.changed === true)
-      if (body.look === true) setToLook({ go: () => void act(action, working, done, again, true) })
+      if (body.look === true) setToLook({ go: () => void act(action, working, done, again, true, older) })
       setSaid(res.ok ? { good: true, text: done } : { good: false, text: body.error ?? WORDING.lineNotReached })
-      if (res.ok && again) await look()
+      // Also after one that broke off half-way: a part of a copy may stand, or a newer film was made meanwhile (E1G).
+      if (again || body.again === true) await look()
     } catch {
       setSaid({ good: false, text: WORDING.lineNotReached })
     } finally {
       setBusy(false)
     }
   }
-  const onNote = (still = false) => void act(still ? 'on-note-still-right' : 'on-note', WORDING.videoWorking, WORDING.onNoteDone(note ?? ''), false)
+  const onNote = (still = false) => void act(still ? 'on-note-still-right' : 'on-note', WORDING.videoWorking, WORDING.onNoteDone(note ?? ''), false, false, newer)
   return (
     <div className="mb-3">
       {video.youtube

@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
-import { soundOfMaker } from '@/lib/content-studio/video-line'
+import { fileStandsBehind, saidOf, soundOfMaker } from '@/lib/content-studio/video-line'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { reportServerError } from '@/lib/report-error'
@@ -101,6 +101,9 @@ async function publish(body: Row): Promise<NextResponse> {
   const from = noteSlugOf(texts.notes)
   const note = from ? checkRead(await db().from('articles').select('id, updated_at').eq('slug', from).eq('status', 'published').limit(1).maybeSingle(), 'podcast: note') : null
   if (note && !note.ok) throw new Refusal(500, W.somethingWrong)
+  // An episode is public at once: the sound of a film that a newer one replaces, or is replacing now, never goes out (E1G).
+  const behind = await fileStandsBehind(body.file).catch(e => { if (saidOf(e) === null) throw e; throw new Refusal(502, W.makerSilent) })
+  if (behind) throw new Refusal(409, behind === 'newer' ? W.newer : behind === 'making' ? W.making : W.noFile)
   const found = await soundOfMaker(body.file, SOUND_MOST_MB * 1_000_000)
   if (!found) throw new Refusal(409, W.noFile)
   const { sound, made } = found

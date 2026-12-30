@@ -23,7 +23,7 @@ const NOTES = 'Two sellers talk about accruals.\n\nRead the free study note: htt
 const frame = (() => { const f = new Uint8Array(313); f.set([0xff, 0xfb, 0x70, 0xc0]); return f })()
 const SOUND = new Uint8Array(Array.from({ length: 400 }, () => Array.from(frame)).flat())
 let db: { media_items: Row[]; articles: Row[] }, store: Map<string, Uint8Array>, asked: string[], made: number
-let world: { asset: Row | null; sound: Uint8Array; put: number; del: number; publicOk: boolean; shut?: boolean; insert: null | 'refused' | 'unanswered'; fail: string }
+let world: { asset: Row | null; sound: Uint8Array; put: number; del: number; publicOk: boolean; shut?: boolean; insert: null | 'refused' | 'unanswered'; fail: string; films: Row[]; runs: Row[]; silent: boolean }
 /** The sound files in the store; the feed and its cover stand beside them. */
 const sounds = () => Array.from(store.keys()).filter(k => k.endsWith('.mp3')).length, feed = () => new TextDecoder().decode(store.get('podcast/feed.xml') ?? new Uint8Array(0))
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -35,10 +35,14 @@ const fits = (r: Row, q: URLSearchParams) => Array.from(q).every(([k, v]) => {
   if (v === 'not.is.null') return r[k] !== null && r[k] !== undefined
   throw new Error(`unknown filter ${k}=${v}`)
 })
+/** A finished film of the maker, with its sound. */
+const film = (run: number, on: string, file: number): Row => ({ tag_name: `video-accruals-explained-${run}`, body: 'VIDEO: Accruals | x\nDONE', published_at: on, assets: [{ id: file, name: 'accruals-explained-episode.mp3', state: 'uploaded' }] })
 const network: typeof fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input)), method = init?.method ?? 'GET'
   asked.push(`${method} ${url.host}${url.pathname}`)
   if (url.host === 'api.github.com') {
+    if (url.pathname.endsWith('/releases')) return world.silent ? json({}, 500) : json(world.films)
+    if (url.pathname.endsWith('/actions/workflows/video.yml/runs')) return json({ workflow_runs: world.runs })
     if (!url.pathname.endsWith(`/releases/assets/${FILE}`) || !world.asset) return json({}, 404)
     return new Headers(init?.headers).get('accept') === 'application/octet-stream' ? new Response(world.sound as unknown as BodyInit) : json(world.asset)
   }
@@ -78,7 +82,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {}); vi.stubGlobal('fetch', vi.fn(network))
   session = await signTestSession(); tags.list = []; asked = []; store = new Map(); made = 0
   db = { media_items: [], articles: [{ id: NOTE, slug: 'accruals', status: 'published', updated_at: '2026-12-01T00:00:00Z' }] }
-  world = { asset: { name: 'accruals-explained-episode.mp3', size: SOUND.length }, sound: SOUND, put: 200, del: 204, publicOk: true, insert: null, fail: '' }
+  world = { asset: { name: 'accruals-explained-episode.mp3', size: SOUND.length }, sound: SOUND, put: 200, del: 204, publicOk: true, insert: null, fail: '', films: [film(7, '2026-12-20T10:00:00Z', FILE)], runs: [], silent: false }
 })
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -115,7 +119,7 @@ describe('publishing an episode', () => {
     const answers: unknown[] = []
     for (const change of [() => { world.asset = null }, () => { world.asset = { name: 'a.mp3', size: 61_000_000 } }, () => { world.asset = { name: 'a.mp4', size: SOUND.length } }, () => { world.asset = { name: 'a.mp3', size: SOUND.length + 1 } }, () => { world.sound = SOUND.slice(0, 1000); world.asset = { name: 'a.mp3', size: 1000 } }]) { change(); answers.push((await publish()).json.error) }
     // A file that is too large is never fetched: the second try asked only about it.
-    expect(asked.filter(a => a.includes('api.github.com'))).toHaveLength(1 + 1 + 1 + 2 + 2)
+    expect(asked.filter(a => a.includes('/releases/assets/'))).toHaveLength(1 + 1 + 1 + 2 + 2)
     expect(answers).toEqual([W.noFile, W.noFile, W.noFile, W.noFile, W.notSound]); expect([sounds(), db.media_items]).toEqual([0, []])
   })
   it('when the store refuses, or its public address does not give the file, nothing is published and nothing is left behind', async () => {
@@ -129,6 +133,27 @@ describe('publishing an episode', () => {
   })
   it.each(['GET media_items', 'GET articles'])('a read that fails (%s) publishes nothing', async (what) => {
     world.fail = what; expect((await publish()).json).toEqual({ error: W.somethingWrong }); expect([sounds(), db.media_items]).toEqual([0, []])
+  })
+})
+
+describe('E1G: only the newest film gives an episode', () => {
+  const none = () => expect([store.size, db.media_items.length]).toEqual([0, 0])
+  it('not the sound of a film that a newer one replaced', async () => {
+    world.films = [film(9, '2026-12-22T10:00:00Z', 999), film(7, '2026-12-20T10:00:00Z', FILE)]
+    expect(await publish()).toEqual({ status: 409, json: { error: W.newer } }); none()
+    // the newer one is still being filled, or did not pass its checks: the old one is the newest
+    world.films = [{ ...film(9, '2026-12-22T10:00:00Z', 999), draft: true }, { ...film(8, '2026-12-21T10:00:00Z', 998), body: 'VIDEO: Accruals | x\nSTOPPED' }, film(7, '2026-12-20T10:00:00Z', FILE)]
+    expect((await publish()).status).toBe(201)
+  })
+  it('not while the script is being made again; another script does not matter', async () => {
+    world.runs = [{ status: 'queued', display_title: 'video: accruals-explained', run_number: 9 }]
+    expect(await publish()).toEqual({ status: 409, json: { error: W.making } }); none()
+    world.runs = [{ status: 'in_progress', display_title: 'video: prepayments', run_number: 9 }, { status: 'completed', display_title: 'video: accruals-explained', run_number: 7 }]
+    expect((await publish()).status).toBe(201)
+  })
+  it('not when nobody can say: a sound of no finished film, or a maker that does not answer', async () => {
+    world.films = []; expect(await publish()).toEqual({ status: 409, json: { error: W.noFile } })
+    world.silent = true; expect(await publish()).toEqual({ status: 502, json: { error: W.makerSilent } }); none()
   })
 })
 

@@ -128,6 +128,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     // The e-mail of a decision that failed, once more.
     if (action === 'tell') {
       if (existing.status !== 'active' && existing.status !== 'rejected') return NextResponse.json({ error: DECISION_WORDS.moved }, { status: 409 })
+      if (existing.decision_emailed_at) return NextResponse.json({ error: TOLD_WORDS.already }, { status: 409 }) // an old tab, or a colleague was faster
       return NextResponse.json({ job: existing, ...(await tellEmployer(existing)) })
     }
 
