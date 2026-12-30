@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { TOLD_WORDS } from './decision-told'
 import { join } from 'node:path'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -291,7 +292,7 @@ describe('firm emails are confirmed before success', () => {
   ])('a refused %s email answers a fixed failure and reports once', async (status, label) => {
     seedFirm(status)
     state.emailMode = 'refused'
-    expect(await notify(status)).toStrictEqual({ status: 500, headers: JSON_HEADERS, body: { error: 'Failed to send email' } })
+    expect(await notify(status)).toStrictEqual({ status: 502, headers: JSON_HEADERS, body: { error: TOLD_WORDS.refused } })
     expect(state.emails).toHaveLength(1)
     expect(state.logs).toStrictEqual([[`email: send failed (${label}) validation_error 422`]])
     expect(state.reports).toHaveLength(1)
@@ -303,7 +304,7 @@ describe('firm emails are confirmed before success', () => {
     seedFirm()
     state.emailMode = 'throws'
     const result = await notify('approved')
-    expect(result).toStrictEqual({ status: 500, headers: JSON_HEADERS, body: { error: 'Failed to send email' } })
+    expect(result).toStrictEqual({ status: 500, headers: JSON_HEADERS, body: { error: TOLD_WORDS.unsure } })
     expect(state.reports.map((report) => report[0])).toStrictEqual(['admin firm email failed'])
     expect(JSON.stringify(result)).not.toMatch(SEED)
   })
@@ -338,7 +339,7 @@ describe('candidate emails', () => {
     const result = await answerOf(
       await POST(admin('/api/admin-tool', { method: 'POST', body: { id: 'row-1', status: 'active' } })),
     )
-    expect(result).toStrictEqual({ status: 500, headers: JSON_HEADERS, body: { error: 'Not saved, or no answer came. Load the page again and look before you repeat it.' } })
+    expect(result).toStrictEqual({ status: 500, headers: JSON_HEADERS, body: { error: 'We cannot tell whether this was saved. Load the page again and check before you try again.' } })
     expect(state.logs).toStrictEqual([['notify-candidate error:', 'XX000']])
     expect(state.emails).toStrictEqual([])
     expectPlainLogs()

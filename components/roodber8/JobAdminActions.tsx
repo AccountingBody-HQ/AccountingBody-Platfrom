@@ -2,10 +2,11 @@
 import { useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useRouter } from 'next/navigation'
-import { DECISION_WORDS, londonDate } from '@/lib/admin-records'
+import { DECISION_WORDS, RECORD_WORDS, londonDate } from '@/lib/admin-records'
 import { Loader2, Check, X, Star, Trash2, StickyNote } from 'lucide-react'
+import { TOLD_WORDS, decidedBefore } from '@/lib/decision-told'
 
-type JobAnswer = { ok: boolean; error?: string; emailed?: boolean; nobody?: boolean }
+type JobAnswer = { ok: boolean; error?: string; emailed?: boolean; nobody?: boolean; why?: string }
 
 async function postJobAction(id: string, payload: Record<string, unknown>): Promise<JobAnswer> {
   try {
@@ -14,29 +15,31 @@ async function postJobAction(id: string, payload: Record<string, unknown>): Prom
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    const body = await res.json().catch(() => null) as { error?: unknown; emailed?: unknown; nobody?: unknown } | null
-    return { ok: res.ok, error: typeof body?.error === 'string' ? body.error : undefined, emailed: body?.emailed === true, nobody: body?.nobody === true }
+    const body = await res.json().catch(() => null) as { error?: unknown; emailed?: unknown; nobody?: unknown; why?: unknown } | null
+    return { ok: res.ok, error: typeof body?.error === 'string' ? body.error : undefined, emailed: body?.emailed === true, nobody: body?.nobody === true, why: typeof body?.why === 'string' ? body.why : undefined }
   } catch {
     return { ok: false }
   }
 }
 
-const NOT_SAVED = 'Not saved, or no answer came. Load the page again and look before you repeat it.'
+const NOT_SAVED = RECORD_WORDS.notSaved
 
 // ── The employer was not told (PA2): it stands here for as long as it is true, with the button that sends the e-mail.
-export function JobTold({ id, status, emailedAt }: { id: string; status: string; emailedAt: string | null }) {
+export function JobTold({ id, status, emailedAt, decidedAt }: { id: string; status: string; emailedAt: string | null; decidedAt: string | null }) {
   const [state, setState] = useState<'' | 'sending' | 'failed'>('')
+  const [why, setWhy] = useState('')
+  const before = decidedBefore(decidedAt)
   const router = useRouter()
   if (emailedAt) return <span className="text-xs" style={{ color: '#8a98b3' }}>The employer was {DECISION_WORDS.told} on {londonDate(emailedAt)}</span>
   async function tell() {
-    if (state === 'sending' || !window.confirm(`Tell the employer by e-mail that this listing is ${status === 'active' ? 'live' : 'not accepted'}?`)) return
+    if (state === 'sending' || !window.confirm(`${before ? TOLD_WORDS.askBefore + '\n\n' : ''}Tell the employer by e-mail that this listing is ${status === 'active' ? 'live' : 'not accepted'}?`)) return
     setState('sending')
     const answer = await postJobAction(id, { action: 'tell' })
-    if (answer.ok && answer.emailed) { setState(''); router.refresh() } else setState('failed')
+    if (answer.ok && answer.emailed) { setState(''); router.refresh() } else { setState('failed'); setWhy(answer.why ?? answer.error ?? TOLD_WORDS.unsure) }
   }
   return (
     <span className="flex items-center gap-2 flex-wrap">
-      <span role="status" className="text-xs" style={{ color: state === 'failed' ? '#f87171' : '#fbbf24' }}>{state === 'failed' ? DECISION_WORDS.notTold : DECISION_WORDS.noneNoted}</span>
+      <span role="status" className="text-xs" style={{ color: state === 'failed' ? '#f87171' : before ? '#8a98b3' : '#fbbf24' }}>{state === 'failed' ? why : before ? TOLD_WORDS.before : DECISION_WORDS.noneNoted}</span>
       <button onClick={tell} disabled={state === 'sending'} className="text-xs font-bold px-2.5 py-1 rounded-lg disabled:opacity-50"
         style={{ background: 'rgba(37,99,235,0.1)', color: '#60a5fa', border: '1px solid rgba(37,99,235,0.2)' }}>{state === 'sending' ? '…' : DECISION_WORDS.again}</button>
     </span>

@@ -28,7 +28,7 @@ const NAV = [
   { href: '/roodber8/scholarships',    exact: false, icon: GraduationCap,   label: 'Scholarships',    sub: 'Scholarship directory listings' },
   { href: '/roodber8/personal-data',   exact: false, icon: UserSearch,      label: 'Personal data',   sub: 'Find, export or erase one person' },
   { href: '/roodber8/recycle-bin',     exact: false, icon: ArchiveRestore,  label: 'Recycle bin',     sub: 'Restore deleted items'     },
-  { href: '/roodber8/settings',        exact: false, icon: Settings,        label: 'Settings',        sub: 'Environment & checklist'   },
+  { href: '/roodber8/settings',        exact: false, icon: Settings,        label: 'Settings',        sub: 'Connections & keys'   },
 ]
 
 function isActive(pathname: string, href: string, exact: boolean) {

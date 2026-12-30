@@ -14,7 +14,11 @@ const KINDS = {
   firms: ['network application to look at', 'network applications to look at', 'jobs-firms?status=pending'],
   firmsReview: ['network application under review', 'network applications under review', 'jobs-firms?status=under_review'],
   jobs: ['job to approve', 'jobs to approve', 'jobs?status=pending_approval'],
+  untoldCandidates: ['decided candidate with no e-mail on record', 'decided candidates with no e-mail on record', 'candidates?status=untold'],
+  untoldFirms: ['decided application with no e-mail on record', 'decided applications with no e-mail on record', 'jobs-firms?status=untold'],
+  untoldJobs: ['decided job with no e-mail on record', 'decided jobs with no e-mail on record', 'jobs?status=untold'],
   scholarships: ['scholarship to check', 'scholarships to check', 'scholarships'],
+  keysEnding: ['key of the site ends soon', 'keys of the site end soon', 'settings'],
   providersDown: ['job provider is down', 'job providers are down', 'providers'],
 } as const
 export type WaitingKind = keyof typeof KINDS

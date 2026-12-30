@@ -3,7 +3,7 @@ import { cleanLabels } from '@/lib/article-labels'
 import { cleanRegions } from '@/lib/article-regions'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { DELETE_FAILED, dropBinCopy, errorCode, keepCopyBeforeDelete, snapshotArticle } from '@/lib/recycle-bin'
+import { deleteAnswer, dropBinCopy, errorCode, keepCopyBeforeDelete, snapshotArticle } from '@/lib/recycle-bin'
 import { COURSE_SYSTEM_MESSAGES, TIE_REFUSED, isLessonStatus, isOrdinaryArticleStatus } from '@/lib/course-kinds'
 import { LAST_NOTE_OF_A_COURSE, lastNoteOfACourse, articleInPlannedCourse, clearCourseSystemRows } from '@/lib/course-guards'
 import { checkRead } from '@/lib/db-check'
@@ -224,7 +224,9 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       await dropBinCopy(supabase, kept.binId)
       return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.articleInUse }, { status: 409 })
     }
-    return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
+    const told = deleteAnswer(error)
+    if (told.body.unsure) refreshArticleCaches({ slugs: [slug] })
+    return NextResponse.json(told.body, { status: told.status })
   }
 
   await clearCourseSystemRows(supabase, 'article', articleId)

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
-import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotRows } from '@/lib/recycle-bin'
+import { deleteAnswer, errorCode, keepCopyBeforeDelete, snapshotRows } from '@/lib/recycle-bin'
 import { VERIFICATION_WORDS, londonDay, verificationChange } from '@/lib/network-verification'
 import { isNotYetConfirmed } from '@/lib/network-confirm'
 import { handleIntroAction, isIntroAction } from '@/lib/introductions-admin'
@@ -65,7 +65,8 @@ export async function POST(req: NextRequest) {
       const { error } = await supabase.from(table).delete().eq('id', id)
       if (error) {
         console.error('admin/actions delete failed', errorCode(error))
-        return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
+        const told = deleteAnswer(error)
+        return NextResponse.json(told.body, { status: told.status })
       }
       return NextResponse.json({ success: true, binId: kept.binId })
     }
@@ -119,6 +120,14 @@ export async function POST(req: NextRequest) {
 
     if (action === 'update_notes') {
       const notes = typeof payload?.notes === 'string' ? payload.notes.slice(0, NOTES_MAX) : null
+      // PA3: `was` is what the writer had read. When a colleague saved other words since, theirs are shown, not replaced.
+      if (typeof payload?.was === 'string') {
+        const { data: now, error: readError } = await supabase.from(table).select(notesColumn(table)).eq('id', id).maybeSingle()
+        if (readError) throw readError
+        if (!now) return NextResponse.json({ error: RECORD_WORDS.gone }, { status: 404 })
+        const held = (now as unknown as Record<string, string | null>)[notesColumn(table)] ?? ''
+        if (held !== payload.was && held !== (notes ?? '')) return NextResponse.json({ error: RECORD_WORDS.notesMoved, held }, { status: 409 })
+      }
       const { data, error } = await supabase.from(table).update({ [notesColumn(table)]: notes }).eq('id', id).select('id')
       if (error) throw error
       if (!Array.isArray(data) || data.length !== 1) return NextResponse.json({ error: RECORD_WORDS.gone }, { status: 404 })

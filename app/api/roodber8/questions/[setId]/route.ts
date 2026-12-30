@@ -27,7 +27,7 @@ import {
   storedQuestionReasons,
   violatedRule,
 } from '@/lib/question-publish-checks'
-import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotQuestionSet, snapshotRows } from '@/lib/recycle-bin'
+import { DELETE_FAILED, deleteAnswer, errorCode, keepCopyBeforeDelete, snapshotQuestionSet, snapshotRows } from '@/lib/recycle-bin'
 
 export const runtime = 'nodejs'
 
@@ -326,7 +326,9 @@ export async function DELETE(
 
     if (error) {
       console.error('questions/[setId] delete_set failed', errorCode(error))
-      return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
+      const told = deleteAnswer(error)
+      if (told.body.unsure) refreshQuestionCaches({ slugs: [kept.row.slug as string | null], setIds: [setId], articleSlugs: [kept.row.article_slug as string | null] })
+      return NextResponse.json(told.body, { status: told.status })
     }
 
     // An article that points to this set would now point to a missing page.
@@ -389,7 +391,8 @@ export async function DELETE(
 
     if (error) {
       console.error('questions/[setId] delete_question failed', errorCode(error))
-      return NextResponse.json({ error: DELETE_FAILED }, { status: 500 })
+      const told = deleteAnswer(error)
+      return NextResponse.json(told.body, { status: told.status })
     }
 
     refreshQuestionCaches({ setIds: [setId] })

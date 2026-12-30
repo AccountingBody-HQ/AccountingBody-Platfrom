@@ -11,6 +11,7 @@ import { DeleteButton, NotesField } from '@/components/roodber8/AdminActions'
 import ReplyButton from '@/components/roodber8/ReplyButton'
 import { RECORD_STATUSES, countStatuses, londonDate } from '@/lib/admin-records'
 import { isWebAddress } from '@/lib/network-application'
+import { UNTOLD, UNTOLD_LABEL, untoldIn } from '@/lib/decision-told'
 import { candidateReplySubject } from '@/lib/freelancing-pathway'
 import { Users, Search } from 'lucide-react'
 import { CandidateActionButtons } from '@/components/roodber8/CandidateActions'
@@ -74,7 +75,8 @@ async function getCandidates(filters: { safeSearch?: string; status?: string; pl
       .neq('status', 'pending_verification')
       .order('created_at', { ascending: false })
       .order('id')
-    if (filters.status)   query = query.eq('status', filters.status)
+    if (filters.status === UNTOLD) query = untoldIn('job_seeker_registrations', query)
+    else if (filters.status) query = query.eq('status', filters.status)
     if (filters.platform) query = query.eq('platform', filters.platform)
     if (filters.safeSearch) query = query.or(
       `full_name.ilike.%${filters.safeSearch}%,email.ilike.%${filters.safeSearch}%,professional_role.ilike.%${filters.safeSearch}%`
@@ -123,6 +125,7 @@ export default async function CandidatesPage({
           style={{ background: '#047857', color: '#ffffff' }}>
           Export CSV
         </a>
+        <p className="text-xs w-full lg:w-auto lg:max-w-[11rem]" style={{ color: '#8a98b3' }}>The file holds personal data: delete it when you are done.</p>
       </div>
 
       <ListNote notes={[adminListNote(list, 'candidates')]} />
@@ -171,6 +174,7 @@ export default async function CandidatesPage({
             <option value="pending_review">Pending Review</option>
             <option value="active">Active</option>
             <option value="rejected">Rejected</option>
+            <option value={UNTOLD}>{UNTOLD_LABEL}</option>
           </select>
           <button type="submit"
             className="px-4 py-2 rounded-xl text-sm font-semibold"
@@ -256,7 +260,7 @@ export default async function CandidatesPage({
                     </div>
                     <div className="flex items-center gap-2 flex-wrap sm:justify-end sm:max-w-xs">
                       <ReplyButton table="job_seeker_registrations" id={c.id} email={c.email} subject={candidateReplySubject(c.pathway, c.full_name)} name={c.full_name} />
-                      <CandidateActionButtons id={c.id} currentStatus={c.status} email={c.email} name={c.full_name} pathway={c.pathway} emailedAt={c.decision_emailed_at ?? null} />
+                      <CandidateActionButtons id={c.id} currentStatus={c.status} email={c.email} name={c.full_name} pathway={c.pathway} emailedAt={c.decision_emailed_at ?? null} decidedAt={c.reviewed_at ?? null} />
                       <DeleteButton id={c.id} table="job_seeker_registrations" />
                     </div>
                   </div>

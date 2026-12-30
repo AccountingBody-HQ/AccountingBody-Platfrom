@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAdminPath } from './middleware-logic'
 import { FREELANCING_PATHWAY } from './freelancing-pathway'
 import { waitingItems } from './admin-waiting'
+import { NOTED_SINCE, TOLD_WORDS, decidedBefore, mailRefused, untoldIn } from './decision-told'
 import { DECISION_WORDS, RECORD_WORDS, REPLY_WORDS, countStatuses, inboxStatus, isPersonTable, londonDate, statusAfterReply, statusChange } from './admin-records'
 
 // PA1 (part 2): the records of people. The real routes on a played table and a played mail service.
@@ -14,15 +15,15 @@ type Row = Record<string, unknown>
 const w = vi.hoisted(() => ({
   row: null as Record<string, unknown> | null, signedIn: true, writes: [] as { patch: Record<string, unknown>; where: [string, unknown][] }[],
   mails: [] as { mail: Record<string, unknown>; options: { idempotencyKey?: string } | undefined }[], answer: { data: { id: 'm1' }, error: null } as unknown,
-  gone: false, writeFails: 0, reports: [] as string[],
+  gone: false, writeFails: 0, reports: [] as string[], during: undefined as (() => void) | undefined,
 }))
 vi.mock('@/lib/admin-auth', () => ({ isAuthenticated: async () => w.signedIn, signedOutResponse: () => new Response('{}', { status: 401 }) }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: (label: string) => { w.reports.push(label) } }))
-vi.mock('resend', () => ({ Resend: class { emails = { send: async (mail: Row, options?: { idempotencyKey?: string }) => { w.mails.push({ mail, options }); return w.answer } } } }))
+vi.mock('resend', () => ({ Resend: class { emails = { send: async (mail: Row, options?: { idempotencyKey?: string }) => { w.mails.push({ mail, options }); w.during?.(); return w.answer } } } }))
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: () => {
   let patch: Row | null = null; const where: [string, unknown][] = []
   const run = async () => {
-    if (!patch) return { data: w.row, error: null }
+    if (!patch) return { data: w.row && { ...w.row }, error: null }
     w.writes.push({ patch, where })
     if (w.writeFails > 0) { w.writeFails -= 1; return { data: null, error: { code: 'XX000', message: 'a person\'s row' } } }
     if (w.gone || !w.row || where.some(([k, v]) => k !== 'id' && w.row![k] !== v)) return { data: [], error: null }
@@ -30,7 +31,7 @@ vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: () =
     return { data: [{ id: w.row.id }], error: null }
   }
   const q = {
-    select: () => q, update: (p: Row) => { patch = p; return q }, eq: (k: string, v: unknown) => { where.push([k, v]); return q },
+    select: () => q, update: (p: Row) => { patch = p; return q }, eq: (k: string, v: unknown) => { where.push([k, v]); return q }, is: (k: string, v: unknown) => { where.push([k, v]); return q },
     maybeSingle: run, single: run, then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => run().then(ok, no),
   }
   return q
@@ -46,7 +47,7 @@ const NOW = '2026-12-30T10:00:00.000Z'
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  Object.assign(w, { row: null, signedIn: true, writes: [], mails: [], answer: { data: { id: 'm1' }, error: null }, gone: false, writeFails: 0, reports: [] })
+  Object.assign(w, { row: null, signedIn: true, writes: [], mails: [], answer: { data: { id: 'm1' }, error: null }, gone: false, writeFails: 0, reports: [], during: undefined })
 })
 
 describe('what a new state writes', () => {
@@ -174,7 +175,7 @@ describe('a candidate\'s decision', () => {
   })
   it('a failed e-mail is told, and it can be sent again with the same number and link', async () => {
     w.row = person(); w.answer = { data: null, error: { name: 'rate_limit_exceeded', statusCode: 429 } }
-    expect(await post('notify-candidate', { id: 'c1', status: 'active' })).toStrictEqual({ status: 200, body: { success: true, status: 'active', emailed: false, emailedAt: null } })
+    expect(await post('notify-candidate', { id: 'c1', status: 'active' })).toStrictEqual({ status: 200, body: { success: true, status: 'active', emailed: false, emailedAt: null, why: TOLD_WORDS.refused } })
     const { reference_number, update_token } = w.row, key = w.mails[0].options?.idempotencyKey
     expect(w.row.decision_emailed_at).toBeNull()
     w.answer = { data: { id: 'm2' }, error: null }
@@ -240,7 +241,7 @@ describe('a network application\'s decision', () => {
 })
 
 describe('what waits for the team', () => {
-  const none = { helpAb: 0, helpEt: 0, contactAb: 0, contactEt: 0, briefs: 0, candidates: 0, firms: 0, firmsReview: 0, jobs: 0, scholarships: 0, providersDown: 0 }
+  const none = { helpAb: 0, helpEt: 0, contactAb: 0, contactEt: 0, briefs: 0, candidates: 0, firms: 0, firmsReview: 0, jobs: 0, scholarships: 0, providersDown: 0, keysEnding: 0, untoldCandidates: 0, untoldFirms: 0, untoldJobs: 0 }
   it('nothing, one, many, and a number that could not be read', () => {
     expect(waitingItems(none, '/x')).toStrictEqual([])
     expect(waitingItems({ ...none, helpEt: 1, jobs: 12, briefs: null }, '/x')).toStrictEqual([
@@ -277,5 +278,69 @@ describe('small things the pages use', () => {
     expect(page('employers')).not.toContain('line-clamp')
     const parts = ['ReplyButton', 'CandidateActions'].map(name => readFileSync(join(process.cwd(), 'components', folder, name + '.tsx'), 'utf8')).join('')
     expect(parts).not.toMatch(/JSON\.stringify\(\{[^}]*(?:email|platform)/)
+  })
+})
+
+describe('PA3: told, refused, unsure', () => {
+  const candidate = (extra: Row = {}): Row => ({ id: 'c1', status: 'pending_review', email: 'ada@example.com', full_name: 'Ada', platform: 'ab', pathway: 'direct', reference_number: null, update_token: null, reviewed_at: null, decision_emailed_at: null, ...extra })
+  it('a refusal and a silence are told apart; an e-mail on its way is no refusal', async () => {
+    expect([mailRefused({ error: { statusCode: 422 } }), mailRefused({ error: { statusCode: 429 } })]).toStrictEqual([true, true])
+    expect([mailRefused({ error: { statusCode: 409 } }), mailRefused({ error: { statusCode: 500 } }), mailRefused({ error: { statusCode: null } }), mailRefused(null)]).toStrictEqual([false, false, false, false])
+    for (const [code, why] of [[422, TOLD_WORDS.refused], [409, TOLD_WORDS.unsure], [null, TOLD_WORDS.unsure]] as const) {
+      w.row = candidate(); w.answer = { data: null, error: { name: 'x', statusCode: code } }
+      expect((await post('notify-candidate', { id: 'c1', status: 'rejected' })).body).toMatchObject({ emailed: false, why })
+      w.row = { ...candidate(), id: 'n1', status: 'approved', contact_email: 'ada@example.com', contact_name: 'Ada', message: '', member_kind: 'firm', reviewed_at: NOW }
+      expect(await post('notify-firm', { id: 'n1', status: 'approved' })).toStrictEqual({ status: 502, body: { error: why } })
+    }
+  })
+  it('the day of an e-mail never stands beside a decision made meanwhile', async () => {
+    w.row = candidate(); w.during = () => { Object.assign(w.row!, { status: 'rejected', reviewed_at: '2026-12-30T11:00:00.000Z' }) }
+    expect((await post('notify-candidate', { id: 'c1', status: 'active' })).body).toMatchObject({ emailed: true })
+    expect(w.row).toMatchObject({ status: 'rejected', decision_emailed_at: null })
+    // another state alone is enough
+    w.row = candidate(); w.during = () => { w.row!.status = 'rejected' }
+    await post('notify-candidate', { id: 'c1', status: 'active' }); expect(w.row.decision_emailed_at).toBeNull()
+    // the same decision made anew is another one, too
+    w.row = candidate(); w.during = () => { Object.assign(w.row!, { reviewed_at: '2026-12-30T11:00:00.000Z' }) }
+    await post('notify-candidate', { id: 'c1', status: 'active' }); expect(w.row.decision_emailed_at).toBeNull()
+    w.row = { id: 'n1', status: 'approved', contact_email: 'a@example.com', contact_name: 'Ada', platform: 'ab', message: '', member_kind: 'firm', reviewed_at: NOW, decision_emailed_at: null }
+    w.during = () => { Object.assign(w.row!, { reviewed_at: '2026-12-30T11:00:00.000Z' }) }
+    await post('notify-firm', { id: 'n1', status: 'approved' }); expect(w.row.decision_emailed_at).toBeNull()
+    // an old record without a day of decision is still noted
+    w.during = undefined; w.row = { ...w.row, reviewed_at: null }; await post('notify-firm', { id: 'n1', status: 'approved' }); expect(w.row.decision_emailed_at).toEqual(expect.any(String))
+  })
+  it('a reply does not reopen what a colleague resolved meanwhile, and its day is noted', async () => {
+    w.row = { id: 'r1', status: 'open', email: 'ada@example.com', name: 'Ada', platform: 'ab' }; w.during = () => { w.row!.status = 'resolved' }
+    const done = await post('reply', { table: 'help_requests', id: 'r1', subject: 'Re: x', message: 'Hello', key: 'abcdef-123456' })
+    expect(done.body).toMatchObject({ success: true, status: null, noted: true }); expect(w.row).toMatchObject({ status: 'resolved', last_reply_at: done.body.repliedAt })
+    w.during = undefined; w.row = { id: 'r1', status: null, email: 'ada@example.com', name: 'Ada', platform: 'ab' }
+    expect((await post('reply', { table: 'help_requests', id: 'r1', subject: 'Re: x', message: 'Hello', key: 'abcdef-123457' })).body).toMatchObject({ status: 'in_progress' }); expect(w.row.status).toBe('in_progress')
+  })
+  it('a reply whose key is in use gets "no answer", not "not sent"', async () => {
+    w.row = { id: 'r1', status: 'open', email: 'ada@example.com', name: 'Ada', platform: 'ab' }; w.answer = { data: null, error: { name: 'concurrent_idempotent_requests', statusCode: 409 } }
+    expect((await post('reply', { table: 'help_requests', id: 'r1', subject: 'Re: x', message: 'Hello', key: 'abcdef-123456' })).body).toStrictEqual({ error: REPLY_WORDS.maybe })
+  })
+  it('notes that a colleague changed are shown, not replaced', async () => {
+    const save = (notes: string, was?: string) => post('actions', { action: 'update_notes', table: 'job_seeker_registrations', id: 'c1', payload: { notes, was } })
+    w.row = candidate({ admin_notes: 'theirs' })
+    expect(await save('mine', 'what I read')).toStrictEqual({ status: 409, body: { error: RECORD_WORDS.notesMoved, held: 'theirs' } }); expect(w.row.admin_notes).toBe('theirs')
+    expect((await save('mine', 'theirs')).status).toBe(200); expect(w.row.admin_notes).toBe('mine')
+    expect((await save('mine', 'older')).status).toBe(200) // a save whose answer was lost, once more
+    w.row = candidate({ admin_notes: null }); expect((await save('first', '')).status).toBe(200)
+    w.row = null; expect((await save('x', '')).status).toBe(404)
+  })
+  it('a decision from before the days were kept is not taken for one that nobody was told of', () => {
+    expect([decidedBefore(null), decidedBefore(''), decidedBefore('no day'), decidedBefore('2026-12-29T10:00:00Z')]).toStrictEqual([true, true, true, true])
+    expect([decidedBefore(NOTED_SINCE), decidedBefore('2026-12-30T01:39:00.001+00:00')]).toStrictEqual([false, false])
+  })
+  it('counts only the decisions that somebody should have been told of', () => {
+    const asked = (table: Parameters<typeof untoldIn>[0]) => {
+      const seen: unknown[][] = [], q: Record<string, (...a: unknown[]) => unknown> = {}
+      for (const n of ['in', 'is', 'gte', 'eq', 'not', 'or']) q[n] = (...a) => { seen.push([n, ...a]); return q }
+      untoldIn(table, q); return seen
+    }
+    expect(asked('job_seeker_registrations')).toStrictEqual([['is', 'decision_emailed_at', null], ['in', 'status', ['active', 'rejected']], ['gte', 'reviewed_at', NOTED_SINCE], ['or', 'pathway.is.null,pathway.neq.freelancing-pathways']])
+    expect(asked('firms_applications')).toStrictEqual([['is', 'decision_emailed_at', null], ['in', 'status', ['approved', 'rejected']], ['gte', 'reviewed_at', NOTED_SINCE], ['or', 'member_kind.is.null,member_kind.neq.payroll'], ['or', 'confirm_token.is.null,confirmed_at.not.is.null']])
+    expect(asked('jobs')).toStrictEqual([['is', 'decision_emailed_at', null], ['in', 'status', ['active', 'rejected']], ['eq', 'source', 'employer'], ['not', 'employer_email', 'is', null], ['or', `published_at.gte.${NOTED_SINCE},and(status.eq.rejected,updated_at.gte.${NOTED_SINCE})`]])
   })
 })

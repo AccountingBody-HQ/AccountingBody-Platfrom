@@ -8,6 +8,7 @@ import { escapeHtml } from '@/lib/html-escape'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { RECORD_WORDS, REPLY_FIELDS, REPLY_WORDS, isPersonTable, statusAfterReply } from '@/lib/admin-records'
 import { errorCode } from '@/lib/recycle-bin'
+import { mailRefused } from '@/lib/decision-told'
 
 export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) {
@@ -80,16 +81,22 @@ export async function POST(req: NextRequest) {
     }, { idempotencyKey: `admin-reply/${id}/${body.key}` })
     if (!checkEmailSend(sendResult, 'admin reply')) {
       // A refusal carries the service's own number; with none, no answer came and the reply may have gone.
-      const refused = typeof sendResult?.error?.statusCode === 'number' && sendResult.error.statusCode < 500
-      return NextResponse.json({ error: refused ? REPLY_WORDS.refused : REPLY_WORDS.maybe }, { status: 502 })
+      return NextResponse.json({ error: mailRefused(sendResult) ? REPLY_WORDS.refused : REPLY_WORDS.maybe }, { status: 502 })
     }
     // The day of the reply is noted on the record (never its words), and an untouched one is now being worked on.
-    const repliedAt = new Date().toISOString(), next = statusAfterReply(table, person.status)
-    let kept = false
+    const repliedAt = new Date().toISOString()
+    let kept = false, next = statusAfterReply(table, person.status)
     try {
-      const { data: noted, error: noteError } = await supabase.from(table).update({ last_reply_at: repliedAt, ...(next ? { status: next } : {}) }).eq('id', id).select('id')
+      const { data: noted, error: noteError } = await supabase.from(table).update({ last_reply_at: repliedAt }).eq('id', id).select('id')
       if (noteError) throw noteError
       kept = Array.isArray(noted) && noted.length === 1
+      if (kept && next) {
+        // Only while it stands as it was read: a colleague who resolved it meanwhile is not overruled.
+        const move = supabase.from(table).update({ status: next }).eq('id', id)
+        const { data: moved, error: moveError } = await (person.status === null ? move.is('status', null) : move.eq('status', person.status)).select('id')
+        if (moveError) throw moveError
+        next = Array.isArray(moved) && moved.length === 1 ? next : null
+      }
     } catch (noteError) { reportServerError('admin reply not noted', noteError, { area: 'admin' }) } // the reply has gone: never "not sent"
     return NextResponse.json({ success: true, repliedAt, status: kept ? next : null, noted: kept })
   } catch (error) {

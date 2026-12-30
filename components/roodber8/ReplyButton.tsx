@@ -15,6 +15,8 @@ export default function ReplyButton({ table, id, email, subject, name }: ReplyBu
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
   const [said, setSaid] = useState<{ words: string; ok: boolean } | null>(null)
+  // The last press got no answer: what was written then may have gone out.
+  const unsure = useRef(false)
   const key = useRef(''), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), text = useRef<HTMLTextAreaElement>(null)
   const close = () => { setOpen(false); button.current?.focus() }
 
@@ -43,10 +45,11 @@ export default function ReplyButton({ table, id, email, subject, name }: ReplyBu
         body: JSON.stringify({ table, id, subject: line, message, key: key.current }),
       })
       const body = await res.json().catch(() => null) as { error?: unknown; noted?: unknown } | null
-      if (!res.ok || !body) { setSaid({ words: typeof body?.error === 'string' ? body.error : REPLY_WORDS.maybe, ok: false }); return }
+      if (!res.ok || !body) { setSaid({ words: typeof body?.error === 'string' ? body.error : REPLY_WORDS.maybe, ok: false }); unsure.current = body === null || body.error === REPLY_WORDS.maybe; return }
       setSaid({ words: body.noted === false ? REPLY_WORDS.notNoted : REPLY_WORDS.noted, ok: true })
-      setMessage(''); key.current = ''; close(); router.refresh()
+      setMessage(''); key.current = ''; unsure.current = false; close(); router.refresh()
     } catch {
+      unsure.current = true
       setSaid({ words: REPLY_WORDS.maybe, ok: false })
     } finally { setSending(false) }
   }
@@ -74,7 +77,7 @@ export default function ReplyButton({ table, id, email, subject, name }: ReplyBu
             </div>
             <label htmlFor={field} className="sr-only">Your reply</label>
             <textarea id={field} ref={text} rows={7} value={message} maxLength={20000} disabled={sending}
-              onChange={e => { setMessage(e.target.value); key.current = '' }}
+              onChange={e => { setMessage(e.target.value); key.current = ''; if (unsure.current) setSaid({ words: REPLY_WORDS.changed, ok: false }) }}
               placeholder="Type your reply here…"
               className="w-full rounded-lg px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               style={{ background: 'rgba(255,255,255,0.06)', color: '#e2e8f0', border: '1px solid #1a2238' }} />

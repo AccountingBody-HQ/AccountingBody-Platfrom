@@ -509,8 +509,8 @@ describe('A1-1 the admin screens', () => {
     expect(card).toContain('const kindLabel = applicationLabelOf(item)')
     expect(card).toContain('data-kind-badge')
     expect(card).toContain('{kindLabel}')
-    expect(card).toContain('const sent = notifyRes.ok ? await notifyRes.json().catch(() => null) : null')
-    expect(card).toContain("if (sent?.emailed === false) {\n              setToast({ msg: sent.reason === 'unconfirmed' ? UNCONFIRMED_NO_EMAIL_NOTE : PAYROLL_NO_EMAIL_NOTE, ok: true })")
+    expect(card).toContain('if (notifyRes.ok && sent?.emailed === false) {')
+    expect(card).toContain("if (notifyRes.ok && sent?.emailed === false) {\n              setToast({ msg: sent.reason === 'unconfirmed' ? UNCONFIRMED_NO_EMAIL_NOTE : PAYROLL_NO_EMAIL_NOTE, ok: true })")
   })
 
   it('the qualifications of an application from a country page are read, and its choice stays in the text', () => {

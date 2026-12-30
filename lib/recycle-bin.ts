@@ -36,6 +36,10 @@ export const LABEL_MAX = 300
 export const BIN_FAILED = 'Could not keep a copy in the recycle bin. Nothing was deleted.'
 export const DELETE_FAILED = 'Delete failed. Nothing was deleted.'
 export const DELETE_UNSURE = 'The database did not answer, so it is not known whether this was deleted. Open the list again and look before you delete it again.'
+/** What a delete that met an error tells the person (PA3): with a code the database refused it; without one it gave no answer, and it may be done. */
+export function deleteAnswer(error: unknown): { body: { error: string; unsure?: true }; status: number } {
+  return errorCode(error) === 'unknown' ? { body: { error: DELETE_UNSURE, unsure: true }, status: 504 } : { body: { error: DELETE_FAILED }, status: 500 }
+}
 export const SNAPSHOT_FAILED ='Could not read the item to keep a copy in the recycle bin. Nothing was deleted.'
 
 // The visitor-form tables the actions route may delete from.
@@ -330,9 +334,10 @@ export const RESTORE_MESSAGES: Record<string, string> = {
   CS002: 'Cannot restore: this item belongs to a course planned in the Course Planner, so it is never restored here. Trying again will not work.',
 }
 export const RESTORE_FAILED = 'Restore failed. Nothing was changed.'
+export const RESTORE_UNSURE = 'The database did not answer, so it is not known whether this was restored. Load the page again and look before you restore it again.'
 
 export function restoreMessage(code: string): string {
-  return RESTORE_MESSAGES[code] ?? RESTORE_FAILED
+  return RESTORE_MESSAGES[code] ?? (code === 'unknown' ? RESTORE_UNSURE : RESTORE_FAILED)
 }
 
 export type RestoreResult = { ok: true; counts: Record<string, number> } | { ok: false; code: string; message: string }

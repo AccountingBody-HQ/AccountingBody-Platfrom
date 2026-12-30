@@ -11,6 +11,7 @@ import { INTRODUCTION_TERMS, MEMBERSHIP_TERMS, termsAddress } from '@/lib/networ
 import { NETWORK_TEAM_ADDRESS, networkDecisionMail } from '@/lib/network-emails'
 import { goldOn } from '@/lib/email-colours'
 import { DECISION_WORDS } from '@/lib/admin-records'
+import { TOLD_WORDS, mailRefused } from '@/lib/decision-told'
 
 export const runtime = 'nodejs'
 
@@ -120,7 +121,7 @@ export async function POST(req: NextRequest) {
 </html>`,
       }, once)
       if (!checkEmailSend(sendResult, 'admin firm approval')) {
-        return NextResponse.json({ error: 'Failed to send email' }, { status: 500 })
+        return NextResponse.json({ error: mailRefused(sendResult) ? TOLD_WORDS.refused : TOLD_WORDS.unsure }, { status: 502 })
       }
     }
 
@@ -156,17 +157,19 @@ export async function POST(req: NextRequest) {
 </html>`,
       }, once)
       if (!checkEmailSend(sendResult, 'admin firm decision')) {
-        return NextResponse.json({ error: 'Failed to send email' }, { status: 500 })
+        return NextResponse.json({ error: mailRefused(sendResult) ? TOLD_WORDS.refused : TOLD_WORDS.unsure }, { status: 502 })
       }
     }
 
     const emailedAt = new Date().toISOString()
-    const { error } = await supabase.from('firms_applications').update({ decision_emailed_at: emailedAt }).eq('id', id).select('id')
+    // The day belongs to the decision that was told: beside another one, made meanwhile, it is not written.
+    const note = supabase.from('firms_applications').update({ decision_emailed_at: emailedAt }).eq('id', id).eq('status', status)
+    const { error } = await (app.reviewed_at ? note.eq('reviewed_at', app.reviewed_at) : note.is('reviewed_at', null)).select('id')
     if (error) reportServerError('admin firm decision not noted', error, { area: 'admin' })
     return NextResponse.json({ success: true, emailedAt })
   } catch (err: unknown) {
     console.error('notify-firm error:', shortCode(err))
     reportServerError('admin firm email failed', err, { area: 'admin' })
-    return NextResponse.json({ error: 'Failed to send email' }, { status: 500 })
+    return NextResponse.json({ error: TOLD_WORDS.unsure }, { status: 500 })
   }
 }

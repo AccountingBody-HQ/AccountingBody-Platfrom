@@ -12,6 +12,7 @@ import { Building2, Search } from 'lucide-react'
 import { VERIFICATION_WORDS, londonDay, verificationState } from '@/lib/network-verification'
 import { EARLIER_KIND, countryChoices, kindChoices, notConfirmedCount, waitingLine } from '@/lib/network-admin'
 import { LEFT_STATUS_LABEL } from '@/lib/network-application'
+import { UNTOLD, UNTOLD_LABEL, untoldIn } from '@/lib/decision-told'
 
 export const dynamic = 'force-dynamic'
 
@@ -69,6 +70,7 @@ async function getJobsAndFirms(filters: { safeSearch?: string; status?: string; 
     let firmsQuery = supabase.from('firms_applications').select('*', { count: 'exact' }).order('created_at', { ascending: false }).order('id')
     // VP-1: "Approved, not verified" = who still needs a check.
     if (filters.status === 'approved_unverified') firmsQuery = firmsQuery.eq('status', 'approved').is('verified_on', null)
+    else if (filters.status === UNTOLD) firmsQuery = untoldIn('firms_applications', firmsQuery)
     else if (filters.status) firmsQuery = firmsQuery.eq('status', filters.status)
     if (filters.safeSearch) firmsQuery = firmsQuery.or(`firm_name.ilike.%${filters.safeSearch}%,contact_name.ilike.%${filters.safeSearch}%,contact_email.ilike.%${filters.safeSearch}%`)
     if (filters.platform) firmsQuery = firmsQuery.eq('platform', filters.platform)
@@ -224,6 +226,7 @@ export default async function JobsFirmsPage({
             <option value="approved">Approved</option>
             <option value="approved_unverified">{VERIFICATION_WORDS.filter}</option>
             <option value="rejected">Rejected</option>
+            <option value={UNTOLD}>{UNTOLD_LABEL}</option>
             <option value="left">{LEFT_STATUS_LABEL}</option>
           </select>
           <button type="submit"

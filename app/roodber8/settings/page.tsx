@@ -1,166 +1,103 @@
-import { CheckCircle, Circle, HelpCircle, Server } from "lucide-react"
-import { requireAdmin } from "@/lib/admin-auth"
-import { readSubjectsWithSource } from "@/lib/subjects"
-import { SUBJECTS_WORDING } from "@/lib/subjects-wording"
-import { version as nextVersion } from "next/package.json"
+import Link from 'next/link'
+import { requireAdmin } from '@/lib/admin-auth'
+import { londonDate } from '@/lib/admin-records'
+import { readSubjectsWithSource } from '@/lib/subjects'
+import { SUBJECTS_WORDING } from '@/lib/subjects-wording'
+import { askServices } from '@/lib/service-check'
+import { KEY_ENDS, SETTING_GROUPS, WARN_DAYS, daysLeft } from '@/lib/site-settings'
+import { version as nextVersion } from 'next/package.json'
 
-export default async function SettingsPage() {
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+const CARD = { background: '#0d1424', borderColor: '#1a2238' }
+const TONE = { answers: '#34d399', silent: '#f87171', off: '#94a3b8' } as const
+const SAID = { answers: 'Connected', silent: 'Not working', off: 'Not used' } as const
+
+// PA3: what is connected, which settings stand, and which key ends when. The old checklist of the launch is gone: most of
+// its lines could never be ticked here, and several were done long ago.
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ask?: string }> }) {
   await requireAdmin()
+  const asked = (await searchParams).ask === '1'
   // QF-4c (D525): the qualifications as the admin Subjects list holds them (hidden ones marked), then EthioTax's own two.
   // LE-1 (D566): say so when the built-in list stands in for the table.
   const { subjects, fromTable } = await readSubjectsWithSource()
+  const services = asked ? await askServices() : null
   const qualifications = [
-    ...subjects.filter(s => s.kind === "exam-body").map(s => (s.shown ? s.name : `${s.name} (hidden)`)),
-    "ETICPA CPA",
-    "ETICPA ATQ",
-  ].join(", ")
-  const envVars = [
-    { name: "NEXT_PUBLIC_SUPABASE_URL", required: true, description: "Supabase project URL" },
-    { name: "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", required: true, description: "Supabase anon key" },
-    { name: "SUPABASE_SECRET_KEY", required: true, description: "Supabase service role key — server only" },
-    { name: "RESEND_API_KEY", required: true, description: "Resend email API key" },
-    { name: "ANTHROPIC_API_KEY", required: true, description: "Claude AI — Content Studio and social posts" },
-    { name: "ADMIN_SECRET", required: true, description: "Admin console password" },
-    { name: "ADMIN_SESSION_SECRET", required: true, description: "Admin session signing key" },
-    { name: "NEXT_PUBLIC_SITE_URL", required: true, description: "Public site URL" },
-    { name: "NEXT_PUBLIC_GTM_ID", required: false, description: "Google Tag Manager ID" },
-    { name: "NEXT_PUBLIC_ADSENSE_ID", required: false, description: "AdSense verification ID" },
-    { name: "ADZUNA_APP_ID", required: true, description: "Adzuna API application ID" },
-    { name: "ADZUNA_APP_KEY", required: true, description: "Adzuna API application key" },
-    { name: "CRON_SECRET", required: true, description: "Gates all cron and ingest endpoints — server only" },
-    { name: "LEMONSQUEEZY_API_KEY", required: false, description: "Required after Lemon Squeezy store approval" },
-    { name: "LEMONSQUEEZY_STORE_ID", required: false, description: "Required after Lemon Squeezy store approval" },
-    { name: "LEMONSQUEEZY_WEBHOOK_SECRET", required: false, description: "Lemon Squeezy webhook signing secret" },
-    { name: "SENTRY_AUTH_TOKEN", required: false, description: "Sentry error tracking token" },
-  ]
-
-  const checklist: { label: string; done: boolean; manual?: boolean }[] = [
-    { label: "Admin panel built", done: true },
-    { label: "ADMIN_SECRET set", done: !!process.env.ADMIN_SECRET },
-    { label: "ANTHROPIC_API_KEY set", done: !!process.env.ANTHROPIC_API_KEY },
-    { label: "GTM ID configured", done: !!process.env.NEXT_PUBLIC_GTM_ID },
-    { label: "AdSense ID configured", done: !!process.env.NEXT_PUBLIC_ADSENSE_ID },
-    { label: "Supabase Pro upgrade", done: false, manual: true },
-    { label: "Vercel Pro upgrade", done: false, manual: true },
-    { label: "Rate limiting on AI routes", done: false, manual: true },
-    { label: "CSP headers configured", done: false, manual: true },
-    { label: "Contact form tested end-to-end", done: false, manual: true },
-    { label: "Subscribe form tested end-to-end", done: false, manual: true },
-    { label: "WordPress content migration", done: false, manual: true },
-    { label: "EthioTax: HMRC AML registration", done: false, manual: true },
-    { label: "EthioTax: ICO GDPR registration", done: false, manual: true },
-    { label: "EthioTax: Terms of Service (UK solicitor)", done: false, manual: true },
-    { label: "EthioTax: First real client testimonial", done: false, manual: true },
-    { label: "EthioTax: GSC sitemap submitted", done: false, manual: true },
-    { label: "Adzuna Publisher Programme applied (for CPC revenue)", done: false, manual: true },
-    { label: "Lemon Squeezy store approved", done: false, manual: true },
-    { label: "Lemon Squeezy 5 env vars set in Vercel", done: false, manual: true },
-    { label: "Sentry SENTRY_AUTH_TOKEN configured", done: !!process.env.SENTRY_AUTH_TOKEN },
-    { label: "UptimeRobot keepalive active on /api/health (every 5 min)", done: false, manual: true },
-    { label: "Domain transfer to Cloudflare (before November expiry)", done: false, manual: true },
-    { label: "LinkedIn Company Page live", done: false, manual: true },
-  ]
-
-  const completedCount = checklist.filter((i) => i.done).length
+    ...subjects.filter(s => s.kind === 'exam-body').map(s => (s.shown ? s.name : `${s.name} (hidden)`)),
+    'ETICPA CPA',
+    'ETICPA ATQ',
+  ].join(', ')
+  const missing = SETTING_GROUPS.flatMap(g => g.settings).filter(s => s.needed && !process.env[s.name])
 
   return (
-    <div>
-      <div style={{ marginBottom: "32px" }}>
-        <h1 style={{ fontSize: "28px", fontWeight: "700", color: "#ffffff", margin: "0 0 8px 0" }}>Settings</h1>
-        <p style={{ fontSize: "14px", color: "#94a3b8", margin: 0 }}>Environment status, pre-launch checklist, and platform configuration</p>
-      </div>
+    <div className="p-4 sm:p-8">
+      <h1 className="text-2xl font-bold text-white mb-1">Settings</h1>
+      <p className="text-sm mb-8" style={{ color: '#8a98b3' }}>What is connected, which settings stand, and which key ends when. No value is ever shown.</p>
 
-      {/* Pre-launch Checklist */}
-      <div style={{ backgroundColor: "#0d1424", border: "1px solid #1a2238", borderRadius: "12px", marginBottom: "32px", overflow: "hidden" }}>
-        <div style={{ padding: "20px 24px", borderBottom: "1px solid #1a2238", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <CheckCircle size={18} style={{ color: "#10b981" }} />
-            <h2 style={{ fontSize: "16px", fontWeight: "600", color: "#ffffff", margin: 0 }}>Pre-Launch Checklist</h2>
-          </div>
-          <span style={{ fontSize: "14px", color: "#94a3b8" }}>{completedCount} / {checklist.length} complete</span>
+      <section aria-labelledby="connected" className="rounded-2xl border p-6 mb-6" style={CARD}>
+        <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+          <h2 id="connected" className="text-white font-bold text-sm">Is everything connected?</h2>
+          <Link href="/roodber8/settings?ask=1" prefetch={false} className="px-4 py-2 rounded-xl text-sm font-semibold" style={{ background: '#0C1A3D', color: '#ffffff', border: '1px solid #C9982A' }}>
+            {services ? 'Ask again' : 'Ask each service now'}
+          </Link>
         </div>
-        <div style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "12px" }}>
-          {checklist.map((item) => (
-            <div key={item.label} style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              {item.done
-                ? <CheckCircle size={16} style={{ color: "#10b981" }} />
-                : item.manual
-                  ? <HelpCircle size={16} style={{ color: "#f59e0b" }} />
-                  : <Circle size={16} style={{ color: "#7c8aa5" }} />}
-              <span style={{ fontSize: "14px", color: item.done ? "#10b981" : item.manual ? "#f59e0b" : "#94a3b8" }}>
-                {item.label}
-                {item.manual && !item.done && (
-                  <span style={{ marginLeft: "8px", fontSize: "12px", color: "#94a3b8" }}>(Verify manually)</span>
-                )}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+        {services ? (
+          <ul className="space-y-2">
+            {services.map(s => (
+              <li key={s.name} className="text-sm" style={{ color: '#94a3b8' }}>
+                <span className="font-bold" style={{ color: TONE[s.state] }}>{SAID[s.state]}</span> · <span className="font-semibold text-white">{s.name}</span>: {s.words}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm" style={{ color: '#8a98b3' }}>The database, the e-mail, the paid AI way, the video maker and our own store are each asked one small question. It takes a few seconds and costs nothing.</p>}
+      </section>
 
-      {/* Environment Variables */}
-      <div style={{ backgroundColor: "#0d1424", border: "1px solid #1a2238", borderRadius: "12px", overflow: "hidden" }}>
-        <div style={{ padding: "20px 24px", borderBottom: "1px solid #1a2238", display: "flex", alignItems: "center", gap: "12px" }}>
-          <Server size={18} style={{ color: "#60a5fa" }} />
-          <h2 style={{ fontSize: "16px", fontWeight: "600", color: "#ffffff", margin: 0 }}>Environment Variables</h2>
-        </div>
-        <div style={{ overflowX: "auto" }}>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Environment"><table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "12px", fontWeight: "600", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid #1a2238" }}>Variable</th>
-                <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "12px", fontWeight: "600", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid #1a2238" }}>Status</th>
-                <th style={{ padding: "12px 16px", textAlign: "left", fontSize: "12px", fontWeight: "600", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid #1a2238" }}>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {envVars.map((env) => {
-                const isSet = !!process.env[env.name]
+      <section aria-labelledby="ends" className="rounded-2xl border p-6 mb-6" style={CARD}>
+        <h2 id="ends" className="text-white font-bold text-sm mb-3">Keys that end</h2>
+        <ul className="space-y-2">
+          {KEY_ENDS.map(k => {
+            const left = daysLeft(k.ends), soon = left <= WARN_DAYS
+            return (
+              <li key={k.name} className="text-sm" style={{ color: soon ? '#fbbf24' : '#94a3b8' }}>
+                {k.name}, {k.what}: {left < 0 ? 'ended on' : 'ends on'} {londonDate(`${k.ends}T12:00:00Z`)}{left < 0 ? '. It must be made new now.' : soon ? `, in ${left} ${left === 1 ? 'day' : 'days'}. Make it new before that day.` : `, in ${left} days.`}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      <section aria-labelledby="settings" className="rounded-2xl border p-6 mb-6" style={CARD}>
+        <h2 id="settings" className="text-white font-bold text-sm mb-1">Settings of the site</h2>
+        <p className="text-sm mb-4" style={{ color: missing.length > 0 ? '#f87171' : '#34d399' }}>{missing.length > 0 ? `Missing: ${missing.map(s => s.name).join(', ')}.` : 'Every setting the site needs is there.'} They are kept in Vercel.</p>
+        {SETTING_GROUPS.map(g => (
+          <div key={g.title} className="mb-5">
+            <h3 className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: '#8a98b3' }}>{g.title}</h3>
+            <ul className="divide-y" style={{ borderColor: '#1a2238' }}>
+              {g.settings.map(s => {
+                const set = !!process.env[s.name]
                 return (
-                  <tr key={env.name}>
-                    <td style={{ padding: "14px 16px", fontSize: "13px", color: "#ffffff", fontFamily: "monospace", borderBottom: "1px solid #1a2238" }}>{env.name}</td>
-                    <td style={{ padding: "14px 16px", borderBottom: "1px solid #1a2238" }}>
-                      <span style={{
-                        backgroundColor: isSet ? "#10b98120" : env.required ? "#ef444420" : "#f59e0b20",
-                        color: isSet ? "#10b981" : env.required ? "#f87171" : "#f59e0b",
-                        padding: "2px 8px",
-                        borderRadius: "4px",
-                        fontSize: "12px",
-                        fontWeight: "600"
-                      }}>
-                        {isSet ? "SET" : env.required ? "MISSING" : "OPTIONAL"}
-                      </span>
-                    </td>
-                    <td style={{ padding: "14px 16px", fontSize: "13px", color: "#94a3b8", borderBottom: "1px solid #1a2238" }}>{env.description}</td>
-                  </tr>
+                  <li key={s.name} className="py-2 text-sm flex items-baseline gap-3 flex-wrap" style={{ borderColor: '#1a2238' }}>
+                    <span className="font-bold text-xs w-16 shrink-0" style={{ color: set ? '#34d399' : s.needed ? '#f87171' : '#94a3b8' }}>{set ? 'Set' : s.needed ? 'Missing' : 'Not set'}</span>
+                    <span className="font-mono text-xs text-white break-all">{s.name}</span>
+                    <span style={{ color: '#94a3b8' }}>{s.what}</span>
+                  </li>
                 )
               })}
-            </tbody>
-          </table></div>
-        </div>
-      </div>
+            </ul>
+          </div>
+        ))}
+      </section>
 
-      {/* Platform Info */}
-      <div style={{ backgroundColor: "#0d1424", border: "1px solid #1a2238", borderRadius: "12px", padding: "24px", marginTop: "32px" }}>
-        <h2 style={{ fontSize: "16px", fontWeight: "600", color: "#ffffff", margin: "0 0 16px 0" }}>Platform Configuration</h2>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
-          {[
-            { label: "Framework", value: `Next.js ${nextVersion}` },
-            { label: "CMS", value: "Supabase" },
-            { label: "Database", value: "Supabase" },
-            { label: "Email", value: "Resend" },
-            { label: "Deployment", value: "Vercel" },
-            { label: "Qualifications", value: qualifications, note: fromTable ? "" : SUBJECTS_WORDING.listFallbackNote },
-            { label: "Repository", value: "AccountingBody-Platfrom" },
-          ].map((item) => (
-            <div key={item.label}>
-              <div style={{ fontSize: "11px", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "4px" }}>{item.label}</div>
-              <div style={{ fontSize: "14px", color: "#ffffff", fontWeight: "500" }}>{item.value}</div>
-              {"note" in item && item.note ? <div role="status" style={{ fontSize: "12px", color: "#fbbf24", marginTop: "4px" }}>{item.note}</div> : null}
-            </div>
-          ))}
-        </div>
-      </div>
+      <section aria-labelledby="platform" className="rounded-2xl border p-6" style={CARD}>
+        <h2 id="platform" className="text-white font-bold text-sm mb-3">Platform</h2>
+        <dl className="text-sm space-y-2" style={{ color: '#94a3b8' }}>
+          <div><dt className="inline font-semibold">Framework: </dt><dd className="inline text-white">Next.js {nextVersion}</dd></div>
+          <div><dt className="inline font-semibold">Release: </dt><dd className="inline text-white font-mono">{(process.env.VERCEL_GIT_COMMIT_SHA ?? 'local').slice(0, 8)}</dd></div>
+          <div><dt className="inline font-semibold">Qualifications: </dt><dd className="inline text-white">{qualifications}</dd></div>
+        </dl>
+        {!fromTable && <p role="status" className="text-xs mt-2" style={{ color: '#fbbf24' }}>{SUBJECTS_WORDING.listFallbackNote}</p>}
+      </section>
     </div>
   )
 }

@@ -6,7 +6,7 @@ import { REGISTERED_ADAPTER_KEYS, isRegisteredAdapterKey } from '@/lib/adapters'
 import { checkRead } from '@/lib/db-check'
 import { reportServerError } from '@/lib/report-error'
 import { PROVIDER_NOT_SAVED, providerProblem } from '@/lib/provider-rules'
-import { DELETE_FAILED, errorCode, keepCopyBeforeDelete, snapshotProvider } from '@/lib/recycle-bin'
+import { deleteAnswer, errorCode, keepCopyBeforeDelete, snapshotProvider } from '@/lib/recycle-bin'
 
 function getSupabase() {
   return getServerSupabase('admin')
@@ -240,7 +240,8 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
   if (error) {
     console.error('providers/edit DELETE failed', errorCode(error))
-    return NextResponse.json({ ok: false, error: DELETE_FAILED }, { status: 500 })
+    const told = deleteAnswer(error)
+    return NextResponse.json({ ok: false, ...told.body }, { status: told.status })
   }
 
   return NextResponse.json({ ok: true, binId: kept.binId })

@@ -117,6 +117,7 @@ export default async function EmployersPage({
           style={{ background: '#047857', color: '#ffffff' }}>
           Export CSV
         </a>
+        <p className="text-xs w-full lg:w-auto lg:max-w-[11rem]" style={{ color: '#8a98b3' }}>The file holds personal data: delete it when you are done.</p>
       </div>
 
       <ListNote notes={[adminListNote(list, 'briefs')]} />

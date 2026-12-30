@@ -7,6 +7,7 @@ import { sendJobApprovalEmail, sendJobRejectionEmail } from '@/lib/jobEmails'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
+import { TOLD_WORDS, mailRefused } from '@/lib/decision-told'
 
 export const runtime = 'nodejs'
 
@@ -28,20 +29,20 @@ function shortCode(v: unknown): string {
  * Tells the employer of the decision that stands on the listing, once within a day however often it is asked, and notes
  * when. An imported or hand-made listing has nobody to tell. Never throws: the decision itself is saved already (PA2).
  */
-async function tellEmployer(job: Job): Promise<{ emailed: boolean; emailedAt: string | null; nobody?: true }> {
+async function tellEmployer(job: Job): Promise<{ emailed: boolean; emailedAt: string | null; nobody?: true; why?: string }> {
   if (job.source !== 'employer' || !job.employer_email) return { emailed: false, emailedAt: null, nobody: true }
   try {
     const once = `job-decision/${job.id}/${job.status}/${Date.parse(job.published_at ?? '') || 0}`
     const sent = job.status === 'active' ? await sendJobApprovalEmail(job, job.manage_token ?? '', once) : await sendJobRejectionEmail(job, once)
-    if (!checkEmailSend(sent, 'admin job decision')) return { emailed: false, emailedAt: null }
+    if (!checkEmailSend(sent, 'admin job decision')) return { emailed: false, emailedAt: null, why: mailRefused(sent) ? TOLD_WORDS.refused : TOLD_WORDS.unsure }
   } catch (err: unknown) {
     console.error('admin job decision email failed', shortCode(err))
     reportServerError('admin job decision email failed', err, { area: 'admin' })
-    return { emailed: false, emailedAt: null }
+    return { emailed: false, emailedAt: null, why: TOLD_WORDS.unsure }
   }
   const emailedAt = new Date().toISOString()
   try {
-    const { error } = await getSupabase().from('jobs').update({ decision_emailed_at: emailedAt }).eq('id', job.id).select('id')
+    const { error } = await getSupabase().from('jobs').update({ decision_emailed_at: emailedAt }).eq('id', job.id).eq('status', job.status).select('id')
     if (error) throw error
   } catch (err: unknown) {
     reportServerError('admin job decision not noted', err, { area: 'admin' })
