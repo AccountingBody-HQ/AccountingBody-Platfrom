@@ -5,6 +5,7 @@ import LibrarySelects from '@/components/roodber8/LibrarySelects'
 import { chosenIn, isChosen, libraryChoices, libraryHref, type LibraryChoices } from '@/lib/library-choices'
 import { londonDate } from '@/lib/admin-records'
 import { readSubjectsWithSource } from '@/lib/subjects'
+import { examBodyChoices } from '@/lib/subject-choices'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { adminListNote, adminReads, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
@@ -151,7 +152,7 @@ export default async function ArticlesLibraryPage({
 
   const totalPages = Math.ceil(filteredCount / PAGE_SIZE)
   const isFiltered = isChosen(chosen) || pqFilter !== 'all'
-  const bodies = (await readSubjectsWithSource()).subjects.filter(s => s.kind === 'exam-body').map(s => ({ slug: s.slug, name: s.name }))
+  const { subjects } = await readSubjectsWithSource(), bodies = examBodyChoices(subjects).map(c => ({ slug: c.slug, name: subjects.find(s => s.slug === c.slug)?.name ?? c.label.toUpperCase() }))
   const BASE = '/roodber8/articles', keptPq: Record<string, string> = pqFilter === 'all' ? {} : { pqFilter }
 
   const STATS = [

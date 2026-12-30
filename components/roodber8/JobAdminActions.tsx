@@ -6,7 +6,7 @@ import { DECISION_WORDS, RECORD_WORDS, londonDate } from '@/lib/admin-records'
 import { Loader2, Check, X, Star, Trash2, StickyNote } from 'lucide-react'
 import { TOLD_WORDS, decidedBefore } from '@/lib/decision-told'
 
-type JobAnswer = { ok: boolean; error?: string; emailed?: boolean; nobody?: boolean; why?: string }
+type JobAnswer = { ok: boolean; error?: string; emailed?: boolean; nobody?: boolean; why?: string; held?: string }
 
 async function postJobAction(id: string, payload: Record<string, unknown>): Promise<JobAnswer> {
   try {
@@ -15,8 +15,8 @@ async function postJobAction(id: string, payload: Record<string, unknown>): Prom
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    const body = await res.json().catch(() => null) as { error?: unknown; emailed?: unknown; nobody?: unknown; why?: unknown } | null
-    return { ok: res.ok, error: typeof body?.error === 'string' ? body.error : undefined, emailed: body?.emailed === true, nobody: body?.nobody === true, why: typeof body?.why === 'string' ? body.why : undefined }
+    const body = await res.json().catch(() => null) as { error?: unknown; emailed?: unknown; nobody?: unknown; why?: unknown; held?: unknown } | null
+    return { ok: res.ok, error: typeof body?.error === 'string' ? body.error : undefined, emailed: body?.emailed === true, nobody: body?.nobody === true, why: typeof body?.why === 'string' ? body.why : undefined, held: typeof body?.held === 'string' ? body.held : undefined }
   } catch {
     return { ok: false }
   }
@@ -184,15 +184,20 @@ export function JobNotesField({ id, initialNotes }: { id: string; initialNotes?:
   // What the record holds now: after a first save the note can be put back to what it was before.
   const [stored, setStored] = useState(initialNotes ?? '')
 
+  // What a colleague saved while these words were being written: shown, and replaced only by a second try.
+  const [theirs, setTheirs] = useState<string | null>(null)
+
   async function handleSave() {
     if (notes === stored) return
     setSaving(true)
     setSaved(false)
     setFailed(false)
-    const { ok } = await postJobAction(id, { action: 'update_notes', admin_notes: notes })
+    const { ok, held } = await postJobAction(id, { action: 'update_notes', admin_notes: notes, was: theirs ?? stored })
     setSaving(false)
-    if (ok) {
-      setStored(notes)
+    if (held !== undefined) {
+      setTheirs(held)
+    } else if (ok) {
+      setStored(notes); setTheirs(null)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     } else {
@@ -201,19 +206,20 @@ export function JobNotesField({ id, initialNotes }: { id: string; initialNotes?:
   }
 
   return (
-    <div className="flex items-center gap-2 mt-2 w-full">
+    <div className="flex items-center gap-2 mt-2 w-full flex-wrap">
       <input
         value={notes}
         onChange={e => setNotes(e.target.value)}
         onBlur={handleSave}
         aria-label="Internal notes"
         placeholder="Notes for the team only, saved when you leave the field…"
-        className="flex-1 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none"
+        className="flex-1 min-w-[12rem] text-xs rounded-lg px-2.5 py-1.5 focus:outline-none"
         style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1a2238', color: '#94a3b8' }}
       />
       {saving && <Loader2 size={11} className="animate-spin" style={{ color: '#8a98b3' }} />}
       {saved && <span className="text-xs font-semibold" style={{ color: '#34d399' }}>Saved ✓</span>}
       {failed && <span role="alert" className="text-xs font-semibold" style={{ color: '#f87171' }}>Not saved. Press here and leave the field to try again.</span>}
+      {theirs !== null && !saving && <span role="alert" className="text-xs break-words" style={{ color: '#fbbf24' }}>A colleague changed this note meanwhile: “{theirs || 'nothing'}”. Yours is not saved. Press here and leave the field to put it in the place of theirs.</span>}
     </div>
   )
 }
@@ -244,7 +250,8 @@ export function NotesToggleButton({ id, initialNotes }: { id: string; initialNot
 
 // ── Delete (soft — closes the listing) ──────────────────────────────────────
 
-export function DeleteJobButton({ id }: { id: string }) {
+/** `waits`: an employer's listing that nobody has decided on: closing it tells the employer nothing, and the question says so (PA4). */
+export function DeleteJobButton({ id, waits = false }: { id: string; waits?: boolean }) {
   const [confirm, setConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -267,7 +274,7 @@ export function DeleteJobButton({ id }: { id: string }) {
   if (confirm) {
     return (
       <div className="flex items-center gap-1.5">
-        <span role={failed ? 'alert' : undefined} className="text-xs" style={{ color: '#f87171' }}>{failed ? 'Not closed. Try again?' : 'Close listing?'}</span>
+        <span role={failed ? 'alert' : undefined} className="text-xs" style={{ color: '#f87171' }}>{failed ? 'Not closed. Try again?' : waits ? 'Close it without a word to the employer? “Reject” tells them why.' : 'Close listing?'}</span>
         <button onClick={handleDelete} disabled={deleting}
           className="text-xs font-bold px-2 py-1 rounded-lg"
           style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171' }}>

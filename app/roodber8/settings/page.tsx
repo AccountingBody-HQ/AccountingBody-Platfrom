@@ -60,7 +60,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             const left = daysLeft(k.ends), soon = left <= WARN_DAYS
             return (
               <li key={k.name} className="text-sm" style={{ color: soon ? '#fbbf24' : '#94a3b8' }}>
-                {k.name}, {k.what}: {left < 0 ? 'ended on' : 'ends on'} {londonDate(`${k.ends}T12:00:00Z`)}{left < 0 ? '. It must be made new now.' : soon ? `, in ${left} ${left === 1 ? 'day' : 'days'}. Make it new before that day.` : `, in ${left} days.`}
+                {k.name}, {k.what}: {left < 0 ? 'ended on' : 'ends on'} {londonDate(`${k.ends}T12:00:00Z`)}{left < 0 ? '. It must be made new now.' : left === 0 ? ': today. Make it new now.' : soon ? `, in ${left} ${left === 1 ? 'day' : 'days'}. Make it new before that day.` : `, in ${left} days.`}
               </li>
             )
           })}

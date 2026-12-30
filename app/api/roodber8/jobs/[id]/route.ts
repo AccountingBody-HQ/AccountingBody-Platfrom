@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getJobById, approveJob, rejectJob, expireJob, type Job } from '@/lib/jobs'
 import { checkEmailSend } from '@/lib/email-check'
-import { DECISION_WORDS } from '@/lib/admin-records'
+import { DECISION_WORDS, RECORD_WORDS } from '@/lib/admin-records'
 import { sendJobApprovalEmail, sendJobRejectionEmail } from '@/lib/jobEmails'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
@@ -139,10 +139,12 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     }
 
     if (action === 'update_notes') {
-      const supabase = getSupabase()
+      const supabase = getSupabase(), notes = typeof body.admin_notes === 'string' ? body.admin_notes : null, held = existing.admin_notes ?? ''
+      // PA4: as with the notes on people, `was` is what the writer had read; a colleague's words are shown, not replaced.
+      if (typeof body.was === 'string' && held !== body.was && held !== (notes ?? '')) return NextResponse.json({ error: RECORD_WORDS.notesMoved, held }, { status: 409 })
       const { data, error } = await supabase
         .from('jobs')
-        .update({ admin_notes: typeof body.admin_notes === 'string' ? body.admin_notes : null })
+        .update({ admin_notes: notes })
         .eq('id', id)
         .select('*')
         .single()

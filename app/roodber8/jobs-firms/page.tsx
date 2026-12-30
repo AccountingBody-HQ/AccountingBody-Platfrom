@@ -156,6 +156,7 @@ export default async function JobsFirmsPage({
           style={{ background: '#047857', color: '#ffffff' }}>
           Export Applications
         </a>
+        <p className="text-xs w-full lg:w-auto lg:max-w-[11rem]" style={{ color: '#8a98b3' }}>The file holds personal data: delete it when you are done.</p>
       </div>
 
       <ListNote notes={[adminListNote(list, 'applications'), adminListNote(stats, 'numbers of the tiles', '')]} />

@@ -9,6 +9,7 @@ import LibrarySelects from '@/components/roodber8/LibrarySelects'
 import { chosenIn, isChosen, libraryChoices, libraryHref, type LibraryChoices } from '@/lib/library-choices'
 import { londonDate } from '@/lib/admin-records'
 import { readSubjectsWithSource } from '@/lib/subjects'
+import { examBodyChoices } from '@/lib/subject-choices'
 import {
   BookOpen, ExternalLink, CheckCircle2, FileText,
   Layers, PenLine, FileJson, Search
@@ -127,7 +128,7 @@ export default async function QuestionsLibraryPage({
 
   const totalPages = Math.ceil(filteredCount / PAGE_SIZE)
   const isFiltered = isChosen(chosen)
-  const bodies = (await readSubjectsWithSource()).subjects.filter(s => s.kind === 'exam-body').map(s => ({ slug: s.slug, name: s.name }))
+  const { subjects } = await readSubjectsWithSource(), bodies = examBodyChoices(subjects).map(c => ({ slug: c.slug, name: subjects.find(s => s.slug === c.slug)?.name ?? c.label.toUpperCase() }))
   const BASE = '/roodber8/questions'
 
   const total   = totalSets ?? 0

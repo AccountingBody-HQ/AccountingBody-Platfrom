@@ -97,6 +97,11 @@ describe('a decision on a listing', () => {
     w.row = job(); expect((await act({ action: 'tell' })).status).toBe(409)
     const before = w.mails.length; w.row = job({ status: 'active', decision_emailed_at: '2026-12-30T10:00:00Z' }); expect(await act({ action: 'tell' })).toMatchObject({ status: 409, body: { error: TOLD_WORDS.already } }); expect(w.mails).toHaveLength(before)
   })
+  it('a note that a colleague changed is shown, not replaced (PA4)', async () => {
+    w.row = job({ admin_notes: 'theirs' }); expect(await act({ action: 'update_notes', admin_notes: 'mine', was: '' })).toMatchObject({ status: 409, body: { held: 'theirs' } }); expect(w.row.admin_notes).toBe('theirs')
+    expect((await act({ action: 'update_notes', admin_notes: 'mine', was: 'theirs' })).status).toBe(200); expect(w.row.admin_notes).toBe('mine')
+    expect((await act({ action: 'update_notes', admin_notes: 'mine', was: 'older' })).status).toBe(200)
+  })
   it('an imported listing has nobody to tell', async () => { w.row = job({ source: 'adzuna' }); expect((await act({ action: 'approve' })).body).toMatchObject({ emailed: false, nobody: true }); expect(w.mails).toStrictEqual([]) })
   it('a note of the e-mail that could not be kept does not undo the answer', async () => {
     w.row = job({ status: 'active' }); w.fails = true; expect((await act({ action: 'tell' })).body).toMatchObject({ emailed: true }); expect(w.reports).toStrictEqual(['admin job decision not noted'])

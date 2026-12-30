@@ -327,7 +327,7 @@ export default async function AdminJobsPage({
                         </a>
                       )}
                       <ToggleFeaturedButton id={job.id} isFeatured={job.is_featured} />
-                      <DeleteJobButton id={job.id} />
+                      <DeleteJobButton id={job.id} waits={job.source === 'employer' && job.status === 'pending_approval'} />
                     </div>
                   </div>
                 </div>

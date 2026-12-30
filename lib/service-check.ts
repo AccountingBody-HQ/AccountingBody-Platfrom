@@ -9,6 +9,8 @@ const WAIT_MS = 8000
 const answers = (name: string, words: string): ServiceState => ({ name, state: 'answers', words })
 const silent = (name: string, words: string): ServiceState => ({ name, state: 'silent', words })
 const off = (name: string, words: string): ServiceState => ({ name, state: 'off', words })
+/** Only 401 and 403 speak of the key; any other answer is a fault or a rush on their side, and a good key must not be changed for it (PA4). */
+const refusal = (status: number, more = ''): string => (status === 401 || status === 403 ? `It refused our key (${status}).${more}` : `It has trouble of its own just now (${status}). Our key is not the reason. Ask again later.`)
 const get = (url: string, headers: Record<string, string>) => fetch(url, { headers, cache: 'no-store', signal: AbortSignal.timeout(WAIT_MS) })
 
 async function database(): Promise<ServiceState> {
@@ -21,13 +23,13 @@ async function mail(): Promise<ServiceState> {
   const res = await get('https://api.resend.com/domains', { Authorization: `Bearer ${key}` })
   // A key that may only send is refused this question by its own name: it is a good key.
   const name = res.ok ? '' : String(((await res.json().catch(() => null)) as { name?: unknown } | null)?.name ?? '')
-  return res.ok || name === 'restricted_api_key' ? answers('E-mail', 'It answers, and the key is good.') : silent('E-mail', `It refused our key (${res.status}). No e-mail goes out.`)
+  return res.ok || name === 'restricted_api_key' ? answers('E-mail', 'It answers, and the key is good.') : silent('E-mail', refusal(res.status, ' No e-mail goes out.'))
 }
 async function ai(): Promise<ServiceState> {
   const key = process.env.ANTHROPIC_API_KEY
   if (!key) return off('Paid AI way', 'No key is set. The copy-and-paste way works without it.')
   const res = await get('https://api.anthropic.com/v1/models?limit=1', { 'x-api-key': key, 'anthropic-version': '2023-06-01' })
-  return res.ok ? answers('Paid AI way', 'It answers, and the key is good. Asking cost nothing.') : silent('Paid AI way', `It refused our key (${res.status}).`)
+  return res.ok ? answers('Paid AI way', 'It answers, and the key is good. Asking cost nothing.') : silent('Paid AI way', refusal(res.status))
 }
 async function maker(): Promise<ServiceState> {
   if (!process.env.AB_VIDEO_KEY) return off('Video maker', 'No key is set.')
