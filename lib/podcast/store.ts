@@ -97,6 +97,24 @@ export const deleteSound = (file: string): Promise<boolean> => send('DELETE', fi
 export const soundAddress = (file: string): string => `${MEDIA_URL}/${file}`
 /** What a podcast app will find at the public address: the whole file, as sound. */
 export const standsPublic = (file: string, bytes: number): Promise<boolean> => standsAt(file, bytes, 'audio/mpeg')
+/** A file read WHOLE from its public address, under the name the check below gives (cl2): what the store answered, and with 200 its
+ *  bytes, or null when it holds more than `most`. The clock covers the answer and the reading from the store, never the reader's own
+ *  speed. Throws when the store cannot be reached, the reading breaks off or the clock ends. */
+export async function wholeAt(file: string, most: number, waitMs: number): Promise<{ status: number; bytes: Uint8Array | null }> {
+  const res = await fetch(soundAddress(file), { headers: { ...AS, 'Accept-Encoding': 'identity' }, cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(waitMs) })
+  if (res.status !== 200 || !res.body) { await res.body?.cancel().catch(() => undefined); return { status: res.status, bytes: res.status === 200 ? new Uint8Array(0) : null } }
+  if (Number(res.headers.get('content-length') ?? 0) > most) { await res.body.cancel().catch(() => undefined); return { status: 200, bytes: null } }
+  const parts: Uint8Array[] = [], reader = res.body.getReader()
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > most) { await reader.cancel().catch(() => undefined); return { status: 200, bytes: null } }
+    parts.push(value)
+  }
+  return { status: 200, bytes: new Uint8Array(Buffer.concat(parts)) }
+}
 /** Whether the public address gives the whole file, as the kind it is. */
 export async function standsAt(file: string, bytes: number, type: string): Promise<boolean> {
   try {
