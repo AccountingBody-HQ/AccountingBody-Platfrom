@@ -52,7 +52,7 @@ export const BLOCK_GUIDE = `Every block is one JSON object with a "type" and exa
 - worked_example: { "type": "worked_example", "title": string, "scenario": string, "steps": [string, … 1 to 12], "answer": string }
 - calculation: { "type": "calculation", "title": string, "steps": [{ "label": string, "working": string, "result": string }, … 1 to 20] }
 - journal_entry: { "type": "journal_entry", "title": string, "narrative": string (optional), "lines": [{ "account": string, "debit": number or null, "credit": number or null }, … 2 to 12] } — each line has exactly one side above zero and the other null; total debits equal total credits to the penny; amounts are plain numbers (42847.5, not "£42,847.50")
-- table: { "type": "table", "caption": string, "columns": [string, … 2 to 8], "rows": [[string, …], … 1 to 30] } — every row has one cell per column
+- table: { "type": "table", "caption": string, "columns": [string, … 2 to 8], "rows": [[string, …], … 1 to 30] } — every row has one cell per column, and no cell or column name is empty: write None, or 0, where there is nothing
 - key_point: { "type": "key_point", "text": string }
 - common_mistake: { "type": "common_mistake", "mistake": string, "correction": string }
 - exam_tip: { "type": "exam_tip", "text": string }

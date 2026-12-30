@@ -7,7 +7,7 @@ import { AlertTriangle, Archive, CheckCircle2, ClipboardCopy, Clapperboard, Down
 import { adminFetch } from '@/lib/admin-fetch'
 import type { MadeVideo, VideoLine as Line } from '@/lib/content-studio/video-line'
 import { WORDING } from '@/lib/content-studio/wording'
-import { gigabytes, noteOfMade, roomOf, youtubeAddress } from '@/lib/media-video'
+import { gigabytes, noteOfMade, replacedBy, roomOf, youtubeAddress } from '@/lib/media-video'
 import { copyText } from './view'
 import { jsonPost } from './view'
 import { playersOf } from './video-view'
@@ -81,6 +81,7 @@ function Ways({ apiBase, video, kept, askAct, look }: { apiBase: string; video: 
         {video.youtube && note && askAct && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={e => askAct(() => onNote(), e.currentTarget, { text: WORDING.onNoteAsk(note), go: WORDING.onNoteYes })}><FileVideo size={14} aria-hidden="true" />{WORDING.onNote(note)}</button>}
         {video.youtube && kept === false && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => void act('second-copy', WORDING.copying, WORDING.copyDone, true)}><Archive size={14} aria-hidden="true" />{WORDING.secondCopy}</button>}
         {kept && <span className="text-xs flex items-center gap-1" style={C.successText}><CheckCircle2 size={12} aria-hidden="true" />{WORDING.copyKept}</span>}
+        {kept && askAct && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={e => askAct(() => void act('drop-copy', WORDING.dropping, WORDING.dropDone, true), e.currentTarget, { text: WORDING.dropAsk, go: WORDING.dropYes })}><Archive size={14} aria-hidden="true" />{WORDING.dropCopy}</button>}
       </div>
       {changed && note && <button type="button" className={`${BUTTON} mt-2`} style={C.active} disabled={busy} onClick={() => onNote(true)}>{WORDING.onNoteStill}</button>}
       <p role="status" className="text-xs mt-2" style={said?.good === false ? C.warningText : C.successText}>{said?.text ?? ''}</p>
@@ -88,7 +89,7 @@ function Ways({ apiBase, video, kept, askAct, look }: { apiBase: string; video: 
   )
 }
 
-function Made({ apiBase, video, publish, kept, askAct, look }: { apiBase: string; video: MadeVideo; publish?: (video: MadeVideo) => ReactNode; kept: boolean | null; askAct?: AskAct; look: () => Promise<void> }) {
+function Made({ apiBase, video, replaced, publish, kept, askAct, look }: { apiBase: string; video: MadeVideo; replaced: boolean; publish?: (video: MadeVideo) => ReactNode; kept: boolean | null; askAct?: AskAct; look: () => Promise<void> }) {
   const [texts, setTexts] = useState<{ good: boolean; text: string } | null>(null)
   const { film, sound } = playersOf(video.files), cover = video.files.find(f => f.kind === 'cover'), pack = video.files.find(f => f.kind === 'texts')
   const onTexts = async () => {
@@ -107,13 +108,13 @@ function Made({ apiBase, video, publish, kept, askAct, look }: { apiBase: string
     <li className="rounded-xl p-4" style={C.input}>
       <h3 className="text-sm font-bold text-white break-words">{video.title}</h3>
       <p className="text-xs mb-2" style={C.muted}>{dayOf(video.on)}</p>
-      <p className="text-xs mb-3 flex items-center gap-1" style={video.good ? C.successText : C.warningText}>
-        {video.good ? <CheckCircle2 size={12} aria-hidden="true" /> : <AlertTriangle size={12} aria-hidden="true" />}{video.good ? WORDING.lineGood : WORDING.lineStopped}
+      <p className="text-xs mb-3 flex items-center gap-1" style={video.good && !replaced ? C.successText : C.warningText}>
+        {video.good && !replaced ? <CheckCircle2 size={12} aria-hidden="true" /> : <AlertTriangle size={12} aria-hidden="true" />}{replaced ? WORDING.lineReplaced : video.good ? WORDING.lineGood : WORDING.lineStopped}
       </p>
       {film && <video className="rounded-xl mb-3 max-w-full" style={{ maxHeight: 520 }} controls preload="none" playsInline aria-label={WORDING.linePlayer(video.title)} src={fileAddress(apiBase, film.id)} {...(cover ? { poster: fileAddress(apiBase, cover.id) } : {})} />}
       {sound && <audio className="mb-3 w-full max-w-md" controls preload="none" aria-label={WORDING.linePlayer(video.title)} src={fileAddress(apiBase, sound.id)} />}
-      <Ways apiBase={apiBase} video={video} kept={kept} askAct={askAct} look={look} />
-      {publish?.(video)}
+      {!replaced && <Ways apiBase={apiBase} video={video} kept={kept} askAct={askAct} look={look} />}
+      {!replaced && publish?.(video)}
       {pack && (
         <button type="button" className={`${BUTTON} mb-3`} style={C.active} onClick={() => void onTexts()}><ClipboardCopy size={14} aria-hidden="true" />{WORDING.lineTexts}</button>
       )}
@@ -147,8 +148,9 @@ export default function VideoLine({ apiBase, state, publish, askAct }: { apiBase
         {line.lost && line.open === 0 && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineLost}</p>}
         {!error && line.videos.length === 0 && line.open === 0 && <p className="text-xs" style={C.muted}>{WORDING.lineNone}</p>}
       </div>
+      {line.storeUnread && <p className="text-xs mb-3" style={C.warningText}>{WORDING.storeNotRead}</p>}
       {store && <p className={room === 'fine' ? 'text-xs mb-3' : 'rounded-xl p-3 mb-3 text-xs'} style={room === 'fine' ? C.muted : C.warning}>{(room === 'fine' ? WORDING.storeUsed : WORDING.storeNearlyFull)(gigabytes(store.used))}</p>}
-      {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={v.tag} apiBase={apiBase} video={v} publish={publish} kept={store ? store.whole.includes(v.tag) : null} askAct={askAct} look={look} />)}</ul>}
+      {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={v.tag} apiBase={apiBase} video={v} replaced={replacedBy(v, line.videos)} publish={publish} kept={store ? store.whole.includes(v.tag) : null} askAct={askAct} look={look} />)}</ul>}
       {line.more && <button type="button" className={`${BUTTON} mt-3`} style={C.idle} disabled={busy} onClick={() => void older()}>{WORDING.videosOlder}</button>}
     </div>
   )

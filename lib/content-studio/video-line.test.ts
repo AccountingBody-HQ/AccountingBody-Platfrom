@@ -34,7 +34,7 @@ afterEach(() => { vi.unstubAllEnvs() })
 describe('without a key', () => {
   it('nothing is asked of anyone, and the screen is told so', async () => {
     vi.stubEnv('AB_VIDEO_KEY', '  '); github({})
-    expect(await (await get('made=1')).json()).toEqual({ on: false, open: 0, lost: false, videos: [], more: false, store: null })
+    expect(await (await get('made=1')).json()).toEqual({ on: false, open: 0, lost: false, videos: [], more: false, store: null, storeUnread: false })
     expect([(await get('file=1')).status, (await orderVideo(FILE)).status, calls.length]).toEqual([404, 400, 0])
   })
 })
@@ -44,7 +44,7 @@ describe('the list', () => {
     github({ '/releases?per_page=20': { json: [RELEASE, { tag_name: 'v1.0', body: 'DONE' }] }, [RUNS]: { json: { workflow_runs: [{ status: 'in_progress' }, { status: 'queued' }, { status: 'completed', conclusion: 'failure', run_number: 7 }] } } })
     const r = await get('made=1')
     expect(r.headers.get('Cache-Control')).toBe('no-store')
-    expect(await r.json()).toEqual({ on: true, open: 2, lost: false, more: false, store: null, videos: [{ tag: 'video-an-accrual-short-7', from: [], youtube: null, clock: null, name: 'an-accrual-short', title: 'What is an accrual?', on: '2026-12-28T18:00:00Z', good: true, says: ['listening: 8 of 8 lines heard exactly as written (9 s)', 'ok: at most 60 seconds'],
+    expect(await r.json()).toEqual({ on: true, open: 2, lost: false, more: false, store: null, storeUnread: false, videos: [{ tag: 'video-an-accrual-short-7', from: [], youtube: null, clock: null, ordered: null, name: 'an-accrual-short', title: 'What is an accrual?', on: '2026-12-28T18:00:00Z', good: true, says: ['listening: 8 of 8 lines heard exactly as written (9 s)', 'ok: at most 60 seconds'],
       files: [{ id: 1, name: 'an-accrual-short.mp4', kind: 'video' }, { id: 2, name: 'an-accrual-short-cover.png', kind: 'cover' }, { id: 3, name: 'an-accrual-short-upload-pack.txt', kind: 'texts' }, { id: 4, name: 'an-accrual-short.srt', kind: 'captions' }, { id: 5, name: 'an-accrual-short-sheet.png', kind: 'other' }] }] })
     expect(calls.every(c => c.url.startsWith('https://api.github.com/repos/AccountingBody-HQ/ab-post/') && c.headers.Authorization === `Bearer ${KEY}`)).toBe(true)
   })
@@ -87,8 +87,8 @@ describe('an order', () => {
     github({ [`GET https://api.github.com/repos/AccountingBody-HQ/ab-post${PATH}`]: { json: { sha: 'abc' } }, [RUNS]: { json: { workflow_runs: [] } }, [`PUT https://api.github.com/repos/AccountingBody-HQ/ab-post${PATH}`]: { status: 200 } })
     await orderVideo(FILE); expect((JSON.parse(calls[calls.length - 1].body) as { sha: string }).sha).toBe('abc')
   })
-  it('waits when one is made and one waits; says when it was not taken; takes only a plain name', async () => {
-    github({ [RUNS]: { json: { workflow_runs: [{ status: 'in_progress' }, { status: 'queued' }] } } })
+  it('waits when ten are made or waiting; says when it was not taken; takes only a plain name', async () => {
+    github({ [RUNS]: { json: { workflow_runs: [{ status: 'in_progress' }, ...Array.from({ length: 9 }, () => ({ status: 'queued' }))] } } })
     const busy = await orderVideo(FILE); expect([busy.status, await busy.json()]).toEqual([409, { error: WORDING.lineBusy }]); expect(calls.some(c => c.method === 'PUT')).toBe(false)
     github({ [RUNS]: { json: {} }, [`PUT https://api.github.com/repos/AccountingBody-HQ/ab-post${PATH}`]: { status: 409 } })
     expect(await (await orderVideo(FILE)).json()).toEqual({ error: WORDING.lineNotOrdered })

@@ -11,8 +11,8 @@ const REPO = 'https://api.github.com/repos/AccountingBody-HQ/ab-post'
 const WAIT_MS = 15000
 /** A file is given for as long as a call may last; a player asks for it in parts of at most this many bytes. */
 const FILE_WAIT_MS = 55000, PART = 4_000_000
-/** The maker makes one video and keeps one waiting; a third order would push the waiting one out. */
-const MOST_OPEN = 2
+/** The maker makes one video at a time and the others wait in a line (queue: max in the post box's video.yml). This many at most: a day's work, and never a line somebody forgot. */
+const MOST_OPEN = 10
 /** Releases on one page of the list. */
 const PAGE = 20
 const STEM = /^[a-z0-9][a-z0-9-]{2,90}$/, TAG = /^video-([a-z0-9][a-z0-9-]*)-\d+$/
@@ -29,10 +29,10 @@ const KEY_FORM = /^[A-Za-z0-9_]{20,255}$/
 
 export interface MadeFile { id: number; name: string; kind: 'video' | 'sound' | 'cover' | 'texts' | 'captions' | 'other' }
 /** `tag` names the release; `from`: the texts it is made from; `youtube`: YouTube's number once it is there; `clock`: its length, as "6:05". */
-export interface MadeVideo { tag: string; name: string; title: string; on: string; good: boolean; from: string[]; youtube: string | null; clock: string | null; says: string[]; files: MadeFile[] }
+export interface MadeVideo { tag: string; name: string; title: string; on: string; good: boolean; from: string[]; youtube: string | null; clock: string | null; /** When its script was ordered; null for a film of the time before the maker wrote it down. */ ordered: string | null; says: string[]; files: MadeFile[] }
 /** `on` is false without a key: the screen then shows nothing of the maker. `open` counts the runs that are not over; `lost` says
     that the last run that is over failed and left nothing. */
-export interface VideoLine { on: boolean; open: number; lost: boolean; videos: MadeVideo[]; /** Older ones stand on the next page. */ more: boolean; /** What stands in our own store: the room used, and the videos whose second copy is whole; null when it is not known. */ store?: { used: number; whole: string[] } | null }
+export interface VideoLine { on: boolean; open: number; lost: boolean; videos: MadeVideo[]; /** Older ones stand on the next page. */ more: boolean; /** What stands in our own store: the room used, and the videos whose second copy is whole; null when it is not known. */ store?: { used: number; whole: string[] } | null; /** The store is connected and did not answer. */ storeUnread?: boolean }
 
 /** What went wrong, as the screen says it. The error service gets a fixed name and GitHub's number, or the network's own words. */
 class LineError extends Error { constructor(readonly said: string) { super('video line: refused') } }
@@ -90,9 +90,9 @@ export function madeOf(raw: Row): MadeVideo[] {
   const lines = text(raw.body).split('\n').map(l => l.trim()).filter(Boolean), first = /^VIDEO: (.+?) \| /.exec(lines[0] ?? '')
   const said = (start: string): string => lines.filter(l => l.startsWith(start)).pop()?.slice(start.length).trim() ?? '', youtube = said('YOUTUBE: ')
   return [{ tag: tag[0], name: tag[1], title: first ? first[1] : tag[1], on: text(raw.published_at) || text(raw.created_at), good: lines[lines.length - 1] === 'DONE',
-    from: said('FROM: ').split(',').map(x => x.trim()).filter(x => /^(?:AB-ART-[0-9]{1,10}|LESSON-[0-9a-f-]{36})$/.test(x)), youtube: /^[A-Za-z0-9_-]{11}$/.test(youtube) ? youtube : null, clock: /^(\d{1,2}(?::\d{2}){1,2}) \|/.exec(said('length '))?.[1] ?? null,
+    from: said('FROM: ').split(',').map(x => x.trim()).filter(x => /^(?:AB-ART-[0-9]{1,10}|LESSON-[0-9a-f-]{36})$/.test(x)), youtube: /^[A-Za-z0-9_-]{11}$/.test(youtube) ? youtube : null, clock: /^(\d{1,2}(?::\d{2}){1,2}) \|/.exec(said('length '))?.[1] ?? null, ordered: Number.isFinite(Date.parse(said('ORDERED: '))) ? said('ORDERED: ') : null,
     // The first line is the title and the last says that it is done: neither is said twice.
-    says: lines.filter((l, i) => !(i === 0 && first) && l !== 'DONE' && !/^(?:FROM|YOUTUBE): /.test(l)), files: rows(raw.assets).flatMap(fileOf) }]
+    says: lines.filter((l, i) => !(i === 0 && first) && l !== 'DONE' && !/^(?:FROM|YOUTUBE|ORDERED): /.test(l)), files: rows(raw.assets).flatMap(fileOf) }]
 }
 
 const answer = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -155,24 +155,36 @@ export async function orderVideo(file: { name: string; text: string }): Promise<
 /** One video of the maker by the tag of its release; null when there is none, or it is not finished (YL1). */
 export async function videoOfMaker(tag: unknown): Promise<MadeVideo | null> {
   if (!key() || typeof tag !== 'string' || !TAG.test(tag) || tag.length > 120) return null
-  const res = await ask(`/releases/tags/${tag}`), raw = res.ok ? await jsonOf(res) : null, video = isRecord(raw) ? madeOf(raw)[0] ?? null : null
+  const res = await ask(`/releases/tags/${tag}`)
+  if (!res.ok && res.status !== 404) throw new LineError(WORDING.lineNotReached)
+  const raw = res.ok ? await jsonOf(res) : null, video = isRecord(raw) ? madeOf(raw)[0] ?? null : null
   return video?.good ? video : null
 }
 /** A file of the maker, whole; null when it is larger than `most`, or did not come whole. */
 export async function fileOfMaker(id: number, most: number): Promise<{ bytes: Uint8Array; type: string } | null> {
-  const about = await ask(`/releases/assets/${id}`), what = about.ok ? await jsonOf(about) : null, type = isRecord(what) ? kindOf(text(what.name)) : undefined
+  const about = await ask(`/releases/assets/${id}`)
+  if (!about.ok && about.status !== 404) throw new LineError(WORDING.lineNotReached)
+  const what = about.ok ? await jsonOf(about) : null, type = isRecord(what) ? kindOf(text(what.name)) : undefined
   if (!isRecord(what) || !type || !(Number(what.size) > 0 && Number(what.size) <= most)) return null
   const file = await ask(`/releases/assets/${id}`, { accept: 'application/octet-stream', wait: 120_000 }), bytes = file.ok ? new Uint8Array(await file.arrayBuffer()) : null
   return bytes && bytes.length === Number(what.size) ? { bytes, type } : null
 }
-/** Orders the upload to YouTube, always private (ab-post publish.yml). The time of the order stands in the file, so a failed one can be ordered again. */
-export async function orderUpload(video: MadeVideo): Promise<boolean> {
+/** An order as it stands in the post box; null when it cannot be read. */
+function orderIn(content: string): Row | null {
+  try { const v: unknown = JSON.parse(Buffer.from(content, 'base64').toString('utf8')); return isRecord(v) ? v : null } catch { return null }
+}
+/** An upload takes some minutes: until this long after its order the same film is not ordered a second time. */
+const UPLOAD_MS = 30 * 60_000
+/** Orders the upload to YouTube, always private (ab-post publish.yml). The time of the order stands in the file, so a failed one can be ordered again. 'maybe': GitHub's answer does not tell. */
+export async function orderUpload(video: MadeVideo): Promise<'ordered' | 'waits' | 'maybe' | 'not'> {
   const path = `/contents/publish/${video.name}.json`, before = await ask(path), old = before.ok ? await jsonOf(before) : null
-  if (!before.ok && before.status !== 404) return false
+  if (!before.ok && before.status !== 404) return 'not'
+  const last = isRecord(old) ? orderIn(text(old.content)) : null
+  if (last && last.release === video.tag && Date.now() - Date.parse(text(last.ordered)) < UPLOAD_MS) return 'waits'
   const order = JSON.stringify({ release: video.tag, playlist: '', synthetic: '', ordered: new Date().toISOString() }, null, 1)
   const put = await ask(path, { method: 'PUT', silent: WORDING.uploadMaybe, body: JSON.stringify({ message: `publish: ${video.name}`, branch: 'main', content: Buffer.from(order, 'utf8').toString('base64'), ...(isRecord(old) && text(old.sha) ? { sha: text(old.sha) } : {}) }) })
   if (!put.ok) reportServerError('admin video upload order refused', new Error('an unexpected answer'), { area: 'admin', code: String(put.status) })
-  return put.ok
+  return put.ok ? 'ordered' : put.status >= 500 ? 'maybe' : 'not'
 }
 /** What went wrong on the road to the maker, in the screen's words; anything else is thrown on. */
 export const saidOf = (error: unknown): string | null => (error instanceof LineError ? error.said : null)

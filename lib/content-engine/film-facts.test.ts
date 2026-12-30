@@ -1,6 +1,6 @@
 // The reader of figures and dates behind the check of a film (VF2).
 import { describe, expect, it } from 'vitest'
-import { comparedAnew, datesInDigits, directionAt, fitOf, miscounted, momentOf, monthsOf, nearAbout, numbersIn, outOfOrder, periodFits, saidBy, spokenAgainst, spokenNumbers, strangeDates, toldOf, turnedRound, wrongSide } from './film-facts'
+import { comparedAnew, datesInDigits, directionAt, fitOf, miscounted, momentOf, monthsOf, nearAbout, numbersIn, outOfOrder, periodFits, saidBy, spokenAsShown, spokenAgainst, spokenNumbers, strangeDates, toldOf, turnedRound, wrongSide } from './film-facts'
 
 const read = (text: string) => numbersIn(text).numbers.map(n => [n.value, n.unit])
 describe('the numbers of a text', () => {
@@ -132,5 +132,19 @@ describe('profit, loss and what "about" may round (YL1)', () => {
   })
   it('half a year is no share', () => {
     const has = (t: string) => toldOf(t).numbers.some(n => n.unit === '%'); expect(['in the first half of 2026', 'the second half of the year', 'the first three quarters of 2026', 'half of 2026', 'the second half of its history', 'the first three quarters of the plan', 'half of its sales', 'three quarters of its shops'].map(has)).toEqual([false, false, false, false, false, false, true, true])
+  })
+})
+
+describe('what the reading of YL1 found (E1A)', () => {
+  const one = (t: string) => numbersIn(t).numbers[0], near = (a: string, b: string) => nearAbout(one(a), toldOf(b).numbers)
+  it('"no more than" is at most so much, "no less than" at least', () => {
+    expect([near('No more than £4 million', '£4.3 million'), near('No more than £4 million', '£3.9 million'), near('Not less than £4 million', '£3.7 million'), near('Not less than £4 million', '£4.2 million'), near('At most £4 million', '£3.8 million'), near('At most £4 million', '£4.2 million')]).toEqual([false, true, false, true, true, false])
+  })
+  it('a figure in words keeps its direction', () => {
+    const said = spokenAsShown(spokenNumbers('More than four million pounds')[0]); expect([said.lean, nearAbout(said, toldOf('£3.7 million').numbers), nearAbout(said, toldOf('£4.2 million').numbers), spokenAsShown(spokenNumbers('no more than four million pounds')[0]).lean]).toEqual([1, false, true, -1])
+  })
+  it('a share of the year\'s profit is a share; a share of the year is time; a profit warning tells no profit; interest rates end a clause', () => {
+    const has = (t: string) => toldOf(t).numbers.some(n => n.unit === '%'); expect(['half of the year\u2019s profit', "half of 2025's revenue", 'a quarter of 2025\u2019s sales', 'a quarter of the year', 'a quarter of 2026', 'three quarters of the year\u2019s sales', 'a quarter of its sales'].map(has)).toEqual([true, true, true, false, false, true, true])
+    expect([one('the profit warning gave £4 million').side, one('a profit of £4 million').side]).toEqual(['', 'profit']); expect(one('Profit rose to £5 million after interest rates fell').dir).toBe(1)
   })
 })
