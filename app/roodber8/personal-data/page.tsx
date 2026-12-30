@@ -63,6 +63,9 @@ const OUTSIDE = [
   'Resend (the e-mail sending service): its sent-message log holds the e-mails sent to this address.',
   'Lemon Squeezy (payments): if they paid for a job post, their order is held there.',
   'WhatsApp (EthioTax enquiries): delete any chat with this person.',
+  'Sentry (error reports): look for the address in any report and delete it.',
+  'Vercel logs: they hold codes, not addresses, and are kept for a short time. Nothing to delete unless a log shows this person.',
+  'Messages and notes that only mention this person in their text are not found here. Read our notes in the file before you send it: they may name somebody else.',
 ]
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value))
@@ -312,7 +315,7 @@ export default function PersonalDataPage() {
             <p className="text-sm mb-2 text-white">This deletes:</p>
             <ul className="text-sm mb-3 list-disc pl-5 space-y-1" style={C.muted}>
               {toErase.map((s) => <li key={s.table}>{s.label}: {s.count}</li>)}
-              {found.bin.length > 0 && <li>Copies in the recycle bin: {found.bin.length}</li>}
+              {found.bin.length > 0 && <li>Copies in the recycle bin: {found.bin.length}. Each goes whole, with anything else it holds.</li>}
             </ul>
             {toKeep.length > 0 && (
               <>

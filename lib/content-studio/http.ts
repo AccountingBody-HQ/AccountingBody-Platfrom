@@ -131,6 +131,13 @@ class Refusal extends Error {
 }
 
 const bad = () => new Refusal(400, WORDING.somethingWrong)
+/** After a write that brought an error (CS9): with a code the database refused it and nothing stands; without one it gave no answer, and it may stand. Then the caches are read anew, too. */
+function writeFailed(error: { code?: string } | null, what: string, renew: () => void): Error {
+  if (error?.code) return new Error(`content studio: ${what} failed`)
+  reportServerError('admin content studio write not answered', new Error(`content studio: ${what} not answered`), { area: 'admin' })
+  renew()
+  return new Refusal(504, WORDING.publishUnsure)
+}
 
 function refusal(r: Refusal): NextResponse {
   return reply({ error: r.error }, r.status)
@@ -713,7 +720,7 @@ export async function handlePublishNote(req: NextRequest): Promise<NextResponse>
     if (error && error.code === '23505') {
       throw new Refusal(error.message.includes('slug') ? 409 : 500, error.message.includes('slug') ? WORDING.titleTaken : WORDING.somethingWrong)
     }
-    if (error || !data) throw new Error('content studio: note insert failed')
+    if (error || !data) throw writeFailed(error, 'note insert', () => refreshArticleCaches({ slugs: [row.slug] }))
     const slug = typeof data.slug === 'string' ? data.slug : row.slug
     refreshArticleCaches({ slugs: [slug] })
     return reply({
@@ -773,7 +780,7 @@ export async function handlePublishExplainer(req: NextRequest): Promise<NextResp
       const byQuestion = error.message.includes('one_per_question')
       throw new Refusal(409, byQuestion ? WORDING.explainerExists : WORDING.explainerTitleTaken)
     }
-    if (error || !data) throw new Error('content studio: explainer insert failed')
+    if (error || !data) throw writeFailed(error, 'explainer insert', () => refreshExplainerCaches([target.setId]))
     const slug = typeof data.slug === 'string' ? data.slug : row.slug
     refreshExplainerCaches([target.setId])
     return reply({
@@ -937,7 +944,7 @@ export async function handlePublishUpgrade(req: NextRequest): Promise<NextRespon
     let update = supabase.from('articles').update(made.update).eq('content_id', note.contentId).eq('status', 'published').eq('slug', note.slug)
     update = old.updated_at === null || old.updated_at === undefined ? update.is('updated_at', null) : update.eq('updated_at', old.updated_at as string)
     const { data, error } = await update.select('content_id')
-    if (error) throw new Error('content studio: note upgrade failed')
+    if (error) throw writeFailed(error, 'note upgrade', () => refreshArticleCaches({ slugs: [note.slug] }))
     if (!Array.isArray(data) || data.length !== 1) throw new Refusal(409, WORDING.upgradeChanged)
     refreshArticleCaches({ slugs: [note.slug] })
     return reply({

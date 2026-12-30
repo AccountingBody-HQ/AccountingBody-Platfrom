@@ -5,7 +5,7 @@ import {
   containsEmail,
   exactLikePattern,
   normaliseEmail,
-  redactRow,
+  OTHER_PERSON, exportRow, redactRow,
   sameEmail,
   INTRODUCTIONS_NOTE,
   KEEP_NOTE,
@@ -87,5 +87,20 @@ describe('PD_SOURCES', () => {
       "Sentry (error reports): reports have personal details removed, but check for this person's address in any report and delete it.",
       "Vercel logs: server logs are kept for a short time by Vercel; they hold codes, not addresses. Nothing to delete unless a log shows this person's details.",
     ])
+  })
+})
+
+describe('the file of one side of an introduction (CS9)', () => {
+  const row = { id: 'i', customer_name: 'Cara', customer_email: 'Cara@example.com', member_name: 'Mo Ltd', member_email: 'mo@example.com', passed: 'Cara needs a tax return', commission: '10%' }
+  it('gives the customer who received the request, not how to reach that person', () => {
+    expect(exportRow('introductions', row, 'cara@example.com')).toEqual({ ...row, member_email: OTHER_PERSON })
+  })
+  it('gives the member nothing of the customer', () => {
+    expect(exportRow('introductions', row, 'mo@example.com')).toEqual({ ...row, customer_name: OTHER_PERSON, customer_email: OTHER_PERSON, passed: OTHER_PERSON })
+  })
+  it('leaves a person who is both sides, other tables and empty fields as they are; tokens go everywhere', () => {
+    expect(exportRow('introductions', { ...row, member_email: 'cara@example.com' }, 'cara@example.com')).toEqual({ ...row, member_email: 'cara@example.com' })
+    expect(exportRow('introductions', { ...row, passed: null }, 'mo@example.com').passed).toBeNull()
+    expect(exportRow('jobs', { employer_email: 'a@example.com', manage_token: 't' }, 'a@example.com')).toEqual({ employer_email: 'a@example.com', manage_token: '[removed]' })
   })
 })

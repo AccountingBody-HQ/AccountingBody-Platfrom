@@ -156,6 +156,13 @@ describe('upgrading an existing study note (D410)', () => {
     expect(state.tags).toEqual([])
   })
 
+  it('an upgrade that the database did not answer may stand, and that is said (CS9)', async () => {
+    db.updateError = { message: 'TypeError: fetch failed', code: '' }
+    const r = await call(handlePublishUpgrade, { ...STEP, door: 'copy', answer: answer() }); expect([r.status, r.json]).toEqual([504, { error: WORDING.publishUnsure }])
+    db.updateError = { message: 'refused', code: 'XX000' }
+    const no = await call(handlePublishUpgrade, { ...STEP, door: 'copy', answer: answer() }); expect([no.status, no.json]).toEqual([500, { error: WORDING.somethingWrong }]); db.updateError = undefined
+  })
+
   it('after the prompt, a note whose title or text changed is refused at every step, and nothing is stored', async () => {
     db.tables.articles[0].content = `${NOTE_ROW.content}<p>Edited meanwhile.</p>`
     const refused = [409, { error: WORDING.upgradeChanged }]

@@ -225,10 +225,13 @@ export interface Told { numbers: FilmNumber[]; years: ReadonlySet<number>; parts
 /** Shares that a text gives in words, and a film may show in digits. */
 /** A stretch of time, and no more: "half of the year was gone". When a thing or "before" follows ("half of the 2023 profit", "half of the year
     before"), a part of a figure is told, and the words are held to the figures (E1G). */
-const AT_END = "(?=\\s*(?:$|[.,;:!?)\\u2013\\u2014]|(?:is|was|has|had|went|goes|gone|passed|passes|left|remains|remained|later|already|and|to go)\\b))"
-const TIME_ONLY = `(?:(?:the|that|this|last) )?(?:year|month|week|decade|century|(?:19|20)[0-9]{2})\\b${AT_END}`
-/** "the second half of the year", "of the film": a place in time or in a story. "The second half of the debt" is a half of a sum. */
-const NOT_ORDER = `(?<!\\b(?:first|second|last|latter|other) (?=\\w+ (?:of (?:(?:the|this|that|last|its|their) )?(?:year|month|week|decade|century|day|history|life|season|term|period|film|story|video|lesson|course|match|(?:19|20)[0-9]{2})\\b(?![’']s)|(?:its|the|their|as)\\b)))`
+const MONTH = MONTHS.join('|')
+const AT_END = "(?=\\s*(?:$|[.,;:!?)\\u2013\\u2014]|(?:is|was|were|has|had|have|will|would|went|goes|go|gone|passed|passes|left|remains|remained|ended|ends|began|begins|later|already|and|or|but|so|when|while|because|with|without|to go)\\b))"
+const TIME_WORD = `(?:(?:financial|tax|accounting|fiscal|calendar|trading|school|whole|same|(?:nine|twen)teenth|twentieth|twenty-first) )?(?:year|month|week|quarter|day|decade|century|${MONTH}|(?:1[5-9]|20)[0-9]0s|(?:1[5-9]|20)[0-9]{2})`
+const TIME_ONLY = `(?:(?:the|that|this|last|next|each|every|a) )?${TIME_WORD}\\b${AT_END}`
+/** "The first half of" is a place in time or in a story, whatever follows; only where a sum is halved ("the second half of the debt") it is a share (CS9). */
+const SUM = '(?:debts?|loans?|money|cash|profits?|loss(?:es)?|sales|revenues?|turnover|income|costs?|prices?|payments?|bills?|tax|taxes|sums?|amounts?|wages|salar(?:y|ies)|shares|stake|assets|stock|budget|savings|fees?|funds?|bonus(?:es)?|dividends?)\\b(?! (?:year|month|season|period|term|week|day)s?\\b)'
+const NOT_ORDER = `(?<!\\b(?:first|second|last|latter|other) (?!\\w+ of (?:(?!${TIME_WORD}\\b)[\\w’'-]+ ){0,3}?${SUM}))`
 const HALF_OF = `${NOT_ORDER}\\bhalf of (?!${TIME_ONLY})`, HALF_ITS = '(?<!\\b(?:first|second|last|latter|other) )\\bhalf (?:its|the|their)\\b'
 const QUARTER_OF = `\\b(?:a|one) quarter of (?!a century|${TIME_ONLY})`, THREE_OF = `(?<!\\bfirst )\\bthree quarters of (?!${TIME_ONLY})`
 const SHARES: readonly (readonly [RegExp, number])[] = [[new RegExp(`${HALF_OF}|${HALF_ITS}`, 'i'), 50], [new RegExp(QUARTER_OF, 'i'), 25], [new RegExp(THREE_OF, 'i'), 75]]
@@ -289,7 +292,6 @@ export function comparedAnew(text: string, told: Told): string | null {
 /** The part of a published item that rests on ONE of its sources: the sentences that cite it, and those that cite none. */
 export const saidBy = (text: string, id: string): string => sentencesOf(text).filter(s => { const ids = citedIn(s); return ids.length === 0 || ids.indexOf(id) >= 0 }).join('\n')
 
-const MONTH = MONTHS.join('|')
 const MONTH_YEAR = new RegExp(`\\b(${MONTH})(?:\\s+[0-9]{1,2}(?:st|nd|rd|th)?,)?\\s+([0-9]{4})\\b`, 'gi')
 const monthNo = (name: string): number => MONTHS.findIndex(m => m.toLowerCase() === name.toLowerCase()) + 1
 /** The months a text names together with their year, as "2026-03"; in "March and April 2026" both are. */

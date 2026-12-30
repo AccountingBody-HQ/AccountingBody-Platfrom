@@ -13,6 +13,8 @@ export interface FakeWriteDb {
   failing: Set<string>
   /** The next insert's error, if set (used once). */
   insertError: { message: string; code: string } | null
+  /** Every update's error, if set (CS9). */
+  updateError?: { message: string; code: string }
   reads: string[]
   inserts: { table: string; row: Row }[]
   /** D410: updates (the note upgrade), each with the rows it matched. */
@@ -113,6 +115,7 @@ export function fakeWriteClient(db: FakeWriteDb) {
             eq(column: string, value: unknown) { filters.push(r => r[column] === value); return chain },
             is(column: string, value: unknown) { filters.push(r => (r[column] ?? null) === value); return chain },
             async select(columns: string): Promise<{ data: Row[] | null; error: typeof FAILED | null }> {
+              if (db.updateError) return { data: null, error: db.updateError }
               if (db.failing.has(table)) return { data: null, error: FAILED }
               const rows = (db.tables[table] ?? []).filter(r => filters.every(f => f(r)))
               for (const r of rows) Object.assign(r, values)

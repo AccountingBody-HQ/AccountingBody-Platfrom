@@ -16,7 +16,7 @@ import type { NotePreviewView } from './notes-view'
 import { useKept } from './kept'
 import KeptLine from './KeptLine'
 import { BUTTON, C, CARD, FIELD, FOCUS, HEADING, HELP, NOTE } from './styles'
-import { bodies, cardLines, copyText, failure, afterFailedCheck, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
+import { bodies, cardLines, copyText, failure, publishFailure, afterFailedCheck, generateFailure, foundLine, isNoteId, jsonPost, levelChoices, londonToday, type CardView, type LevelId, type NoteInfo } from './view'
 import type { Subject } from '@/lib/subjects-rules'
 import { canPublishUpgrade, publishedUpgradeOf, upgradeBodies, upgradeChoicesOf, type UpgradeAnswer } from './upgrade-view'
 
@@ -232,12 +232,12 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
     try {
       const res = await adminFetch(`${apiBase}/publish-upgrade`, jsonPost(upgradeBodies.publish(choices, prompt.version, checked)))
       if (!res.ok) {
-        if (!res.signedOut) setMessage(await failure(res))
+        if (!res.signedOut) setMessage(await publishFailure(res))
         return
       }
       const done = publishedUpgradeOf(await res.json())
       if (!done) {
-        setMessage(WORDING.somethingWrong)
+        setMessage(WORDING.publishUnsure)
         return
       }
       setPublished(done)
@@ -245,7 +245,7 @@ export default function UpgradeMaker({ apiBase, subjects = null, onUnsaved, onSa
       clearMade()
       setNote(null)
     } catch {
-      setMessage(WORDING.somethingWrong)
+      setMessage(WORDING.publishUnsure)
     } finally {
       setBusy(null)
     }

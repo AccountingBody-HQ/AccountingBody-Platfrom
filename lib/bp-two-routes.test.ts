@@ -279,6 +279,15 @@ describe('Personal data route: export', () => {
     expect(JSON.stringify(doc)).not.toContain('secret-')
     expect(writes()).toHaveLength(0)
   })
+
+  it('leaves the other person of an introduction out, from the list and from the recycle bin (CS9)', async () => {
+    const both = { customer_name: 'Olga Other', customer_email: 'other@example.com', member_name: 'Pat Person', member_email: EMAIL, passed: 'Olga wants a tax return' }
+    network.rows.introductions = [{ id: id(40), ...both }]
+    network.rows.admin_recycle_bin = [{ id: id(41), kind: 'form_entry', label: 'x', deleted_at: null, payload: { introductions: [{ id: id(42), ...both }] } }]
+    const text = await (await call({ action: 'export', email: 'PERSON@example.com' })).text(), doc = JSON.parse(text)
+    expect(doc.sources.introductions).toHaveLength(1); expect(doc.recycle_bin[0].rows).toHaveLength(1)
+    expect(text).not.toMatch(/Olga|other@example\.com/); expect(text.match(/Pat Person/g)!.length).toBeGreaterThan(1)
+  })
 })
 
 describe('Personal data route: erase', () => {

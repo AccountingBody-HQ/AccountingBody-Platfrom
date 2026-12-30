@@ -13,7 +13,7 @@ import {
   erasePerson,
   findPerson,
   normaliseEmail,
-  redactRow,
+  exportRow, redactRow,
   type FindResult,
 } from '@/lib/personal-data'
 
@@ -73,13 +73,13 @@ export async function POST(req: NextRequest) {
     const document = {
       generated_at: new Date().toISOString(),
       email,
-      sources: Object.fromEntries(found.sources.map(({ source, rows }) => [source.table, rows.map(redactRow)])),
+      sources: Object.fromEntries(found.sources.map(({ source, rows }) => [source.table, rows.map(row => exportRow(source.table, row, email))])),
       recycle_bin: found.bin.map((item) => ({
         id: item.id,
         kind: item.kind,
         label: item.label,
         deleted_at: item.deleted_at,
-        rows: item.rows.map(({ table, row }) => ({ table, row: redactRow(row) })),
+        rows: item.rows.map(({ table, row }) => ({ table, row: exportRow(table, row, email) })),
       })),
       outside_our_database: OUTSIDE_OUR_DATABASE,
     }

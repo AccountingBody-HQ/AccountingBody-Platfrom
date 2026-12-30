@@ -20,7 +20,7 @@ import {
   choicesOf,
   clearOnChange,
   copyText,
-  failure,
+  failure, publishFailure,
   afterFailedCheck, generateFailure,
   foundLine,
   jsonPost,
@@ -458,12 +458,12 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
     try {
       const res = await adminFetch(publishUrl, jsonPost(bodies.publish(result.publish)))
       if (!res.ok) {
-        if (!res.signedOut) setMessage(await failure(res))
+        if (!res.signedOut) setMessage(await publishFailure(res))
         return
       }
       const done = publishedOf(await res.json())
       if (!done) {
-        setMessage(WORDING.somethingWrong)
+        setMessage(WORDING.publishUnsure)
         return
       }
       setPublished([WORDING.published(done.contentId, done.questionCount, note?.home ?? ''), ...(done.linkWarning ? [done.linkWarning] : [])])
@@ -474,7 +474,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
       void loadPlan()
       if (search) void runSearch(search.q, 0)
     } catch {
-      setMessage(WORDING.somethingWrong)
+      setMessage(WORDING.publishUnsure)
     } finally {
       setBusy(null)
     }
