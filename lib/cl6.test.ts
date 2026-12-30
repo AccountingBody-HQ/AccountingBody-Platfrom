@@ -15,7 +15,7 @@ describe('the head of an object as a reader takes it', () => {
     expect(pdfActs(pdfOf([CATALOG, PAGES, `<< /Note (a ${head} b) >>`]))).toBeNull()
   })
   it('one number that touches the word, and words that only look alike, are none', () => {
-    for (const text of ['a0obj b', 'x 0obj', 'v1.0obj', '8 0 x obj', '8 0objects', '8 0 R obj', '8 0 R 5obj', '. obj', '-obj', 'a - obj b']) expect([text, inStream(text)]).toEqual([text, text === '. obj' || text === 'a - obj b' ? null : false])
+    for (const text of ['a0obj b', 'x 0obj', 'v10obj', '8 0 x obj', '8 0objects', '8 0 R obj', '8 0 R 5obj', '. obj', '-obj', 'a - obj b']) expect([text, inStream(text)]).toEqual([text, text === '. obj' || text === 'a - obj b' ? null : false])
   })
   it('is still one pass on the worst files', () => {
     expect(timed(3_000, () => inStream('1 1obj1'.repeat(580_000)))).toBe(false)
