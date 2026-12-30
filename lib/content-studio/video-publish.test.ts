@@ -13,19 +13,19 @@ vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => {
   return { from: () => q, rpc: async (name: string, a: unknown) => { DB.calls.push([name, a]); return { error: DB.error } } }
 } }))
 import { handleMedia } from '@/lib/media-admin'
-import { gigabytes, noteOfMade, replacedBy, roomOf } from '@/lib/media-video'
+import { gigabytes, newerStands, noteOfMade, replacedBy, roomOf } from '@/lib/media-video'
 import { MEDIA_WORDING } from '@/lib/media-wording'
 import { wordsOf } from './video-publish'
 import { WORDING as W } from './wording'
 
 const YT = 'dQw4w9WgXcQ', TAG = 'video-an-accrual-7', SRT = '1\r\n00:00:00,800 --> 00:00:03,000\r\nThe power is used, but no bill\r\nhas come.\r\n\r\n2\r\n00:00:03,500 --> 00:00:05,000\r\nIs it a cost this month? Yes, it is.\r\n'
 const FILES: Record<number, [string, string]> = { 1: ['an-accrual.mp4', 'film-bytes'], 2: ['an-accrual.srt', SRT], 3: ['an-accrual-thumbnail.png', 'png'], 4: ['an-accrual-upload-pack.txt', 'texts'], 5: ['an-accrual-chapters.txt', 'x'] }
-let world: { body: string; tag: string; open: number | 'silent'; put: number; before: number; kept: Map<string, string>; storePut: number; list: number; short: boolean; sound: boolean; unlisted: boolean; order: object | null; github: number }, asked: { method: string; url: string; body: string }[]
+let world: { body: string; tag: string; open: number | 'silent'; put: number; before: number; kept: Map<string, string>; storePut: number; list: number; short: boolean; sound: boolean; unlisted: boolean | null; newer: string; order: object | null; github: number }, asked: { method: string; url: string; body: string }[]
 const release = () => ({ tag_name: world.tag, published_at: '2026-12-29T22:00:00Z', body: world.body, assets: Object.entries(FILES).filter(([, [name]]) => !world.sound || !name.endsWith('.mp4')).map(([id, [name]]) => ({ id: Number(id), name, state: 'uploaded' })) })
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
 const network = vi.fn(async (input: string, init: RequestInit = {}) => {
   const url = new URL(input), method = init.method ?? 'GET', h = new Headers(init.headers); asked.push({ method, url: input, body: typeof init.body === 'string' ? init.body : '' })
-  if (url.host === 'www.youtube.com') { if (world.open === 'silent') throw new Error('no answer'); if (url.pathname === '/watch') return new Response(`<script>"isUnlisted":${String(world.unlisted)}</script>`); return new Response('{}', { status: world.open }) }
+  if (url.host === 'www.youtube.com') { if (world.open === 'silent') throw new Error('no answer'); if (url.pathname === '/watch') return world.unlisted === null ? new Response('<html>Before you continue to YouTube') : new Response(`<script>"isUnlisted":${String(world.unlisted)}</script>`); return new Response('{}', { status: world.open }) }
   if (url.host.endsWith('r2.cloudflarestorage.com')) {
     if (method === 'DELETE') { if (world.storePut === 200) world.kept.delete(url.pathname.replace('/accountingbody-media/', '')); return new Response(null, { status: world.storePut === 200 ? 204 : world.storePut }) }
     if (method === 'PUT') { if (world.storePut === 200) world.kept.set(url.pathname.replace('/accountingbody-media/', ''), new TextDecoder().decode(init.body as unknown as Uint8Array)); return new Response(null, { status: world.storePut }) }
@@ -37,7 +37,7 @@ const network = vi.fn(async (input: string, init: RequestInit = {}) => {
   if (world.github !== 200 && method === 'GET') return json({}, world.github)
   if (asset) { const [name, text] = FILES[Number(asset[1])]; return h.get('accept') === 'application/octet-stream' ? new Response(world.short ? text.slice(1) : text) : json({ name, size: text.length }) }
   if (p === `/releases/tags/${world.tag}`) return json(release())
-  if (p === '/releases') return json(url.searchParams.get('page') === '2' ? [] : [release(), ...Array.from({ length: 19 }, (_, i) => ({ tag_name: `v${i}` }))])
+  if (p === '/releases') return json(url.searchParams.get('page') === '2' ? [] : [release(), ...(world.newer ? [{ ...release(), tag_name: world.newer, published_at: '2026-12-29T23:00:00Z', body: made('') }] : []), ...Array.from({ length: 19 }, (_, i) => ({ tag_name: `v${i}` }))])
   if (p.startsWith('/actions/')) return json({ workflow_runs: [] })
   if (p === '/contents/publish/an-accrual.json') return method === 'PUT' ? json({}, world.put) : json({ sha: 'old-sha', ...(world.order ? { content: Buffer.from(JSON.stringify(world.order)).toString('base64') } : {}) }, world.before)
   return json({}, 404)
@@ -47,7 +47,7 @@ const made = (extra: string) => `VIDEO: What is an accrual? | 8 scenes\n${extra}
 beforeEach(() => {
   for (const [k, v] of [['AB_VIDEO_KEY', 'invented_key_for_these_tests'], ['AB_R2_ACCOUNT', 'a'.repeat(32)], ['AB_R2_KEY_ID', 'b'.repeat(32)], ['AB_R2_SECRET', 'c'.repeat(64)]]) vi.stubEnv(k, v)
   vi.stubGlobal('fetch', network); asked = []; DB.calls = []; DB.note = true; DB.error = null; DB.at = '2026-12-01T00:00:00Z'; DB.asked = []
-  world = { body: made(`FROM: AB-ART-02016\nYOUTUBE: ${YT}\n`), tag: TAG, open: 200, put: 200, before: 404, kept: new Map(), storePut: 200, list: 200, short: false, sound: false, unlisted: false, order: null, github: 200 }
+  world = { body: made(`FROM: AB-ART-02016\nYOUTUBE: ${YT}\n`), tag: TAG, open: 200, put: 200, before: 404, kept: new Map(), storePut: 200, list: 200, short: false, sound: false, unlisted: false, newer: '', order: null, github: 200 }
 })
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
@@ -56,7 +56,7 @@ describe('the list of finished videos', () => {
   it('tells of each what it is made from, where it stands on YouTube and how long it is, and says none of it twice', async () => {
     world.kept.set('podcast/feed.xml', 'x'.repeat(10)); world.kept.set('podcast/a.mp3', 'y'.repeat(5))
     const l = await list(); expect(l.videos[0]).toMatchObject({ tag: TAG, name: 'an-accrual', from: ['AB-ART-02016'], youtube: YT, clock: '5:21' }); expect(l.videos[0].says).toEqual(['length 5:21 | 18.7 MB | made in 8 min'])
-    expect([l.more, l.store]).toEqual([true, { used: 15, whole: [] }]); expect((await list('made=1&page=2')).more).toBe(false)
+    expect([l.more, l.store]).toEqual([true, { used: 15, whole: [], part: [] }]); expect((await list('made=1&page=2')).more).toBe(false)
   })
   it('says nothing of the room when the store cannot be read, and nothing of YouTube when the number is none', async () => {
     world.list = 500; world.body = made('YOUTUBE: not a number\nFROM: AB-ART-1, something else\n'); const l = await list(); expect([l.store, l.videos[0].youtube, l.videos[0].from]).toEqual([null, null, ['AB-ART-1']])
@@ -80,6 +80,14 @@ describe('to YouTube', () => {
     world.body = made(''); world.before = 200; const min = (n: number) => new Date(Date.now() - n * 60_000).toISOString()
     world.order = { release: TAG, ordered: min(5) }; expect(await act('to-youtube')).toEqual([409, { error: W.uploadWaits }]); expect(asked.some(a => a.method === 'PUT')).toBe(false)
     for (const order of [{ release: TAG, ordered: min(31) }, { release: 'video-an-accrual-6', ordered: min(5) }, { release: TAG }]) { world.order = order; expect((await act('to-youtube'))[0]).toBe(200) }
+  })
+  it('two films of one name, the first ordered again: the order between them does not make it forgotten; and a replaced film is refused by the server, too (E1D)', async () => {
+    world.body = made(''); world.before = 200; const min = (n: number) => new Date(Date.now() - n * 60_000).toISOString(), other = 'video-an-accrual-6'
+    world.order = { release: other, ordered: min(5), earlier: [{ release: TAG, ordered: min(12) }] }; expect(await act('to-youtube')).toEqual([409, { error: W.uploadWaits }])
+    world.order = { release: other, ordered: min(5), earlier: [{ release: TAG, ordered: min(40) }] }; asked = []; expect((await act('to-youtube'))[0]).toBe(200)
+    const put = JSON.parse(asked.find(a => a.method === 'PUT')!.body) as { content: string }, sent = JSON.parse(Buffer.from(put.content, 'base64').toString()) as { release: string; earlier: { release: string }[] }
+    expect([sent.release, sent.earlier.map(e => e.release)]).toEqual([TAG, [other]])
+    world.newer = 'video-an-accrual-8'; asked = []; expect(await act('to-youtube')).toEqual([409, { error: W.uploadReplaced }]); expect(asked.some(a => a.method === 'PUT')).toBe(false)
   })
   it('an answer that does not tell is said as one, and a maker that does not answer is not "no such video" (E1A)', async () => {
     world.body = made(''); world.put = 502; expect(await act('to-youtube')).toEqual([502, { error: W.uploadMaybe }]); world.put = 200
@@ -120,7 +128,7 @@ describe('the second copy', () => {
     const l = await (await handleMedia(new NextRequest('http://localhost/x/media?made=1'))).json() as { store: { whole: string[] } }; expect(l.store.whole).toEqual([TAG])
     asked = []; expect(await act('second-copy')).toEqual([200, { success: true }]); expect(asked.some(a => a.method === 'PUT')).toBe(false)
     // A copy with a file missing is not whole; the next press brings that one file.
-    world.kept.delete(`video/${TAG}/an-accrual.srt`); const half = await (await handleMedia(new NextRequest('http://localhost/x/media?made=1'))).json() as { store: { whole: string[] } }; expect(half.store.whole).toEqual([])
+    world.kept.delete(`video/${TAG}/an-accrual.srt`); const half = await (await handleMedia(new NextRequest('http://localhost/x/media?made=1'))).json() as { store: { whole: string[]; part: string[] } }; expect([half.store.whole, half.store.part]).toEqual([[], [TAG]])
     asked = []; await act('second-copy'); expect(asked.filter(a => a.method === 'PUT').map(a => a.url.split('/').pop())).toEqual(['an-accrual.srt'])
   })
   it('is taken off again by a press, whole; what is not there is no fault; a store that refuses or cannot be read is said (E1A)', async () => {
@@ -128,6 +136,14 @@ describe('the second copy', () => {
     world.storePut = 200; world.kept.delete(`video/${TAG}/an-accrual.srt`); asked = []; expect(await act('drop-copy')).toEqual([200, { success: true }]); expect(asked.filter(a => a.method === 'DELETE')).toHaveLength(3); expect(Array.from(world.kept.keys())).toEqual(['podcast/feed.xml'])
     world.list = 500; expect(await act('drop-copy')).toEqual([502, { error: W.storeUnread }]); const l = await (await handleMedia(new NextRequest('http://localhost/x/media?made=1'))).json() as { store: unknown; storeUnread: boolean }; expect([l.store, l.storeUnread]).toEqual([null, true])
     vi.stubEnv('AB_R2_SECRET', ''); expect(await act('drop-copy')).toEqual([409, { error: W.storeOff }])
+  })
+  it('when YouTube does not say whether a video is unlisted, a person looks and says so; that word never overrules YouTube (E1D)', async () => {
+    world.unlisted = null; for (const a of ['second-copy', 'on-note']) expect(await act(a)).toEqual([409, { error: W.lookYourself, look: true }]); expect([world.kept.size, DB.calls.length]).toEqual([0, 0])
+    const sure = { release: TAG, sure: true }; expect((await act('on-note', sure))[0]).toBe(200); expect((await act('second-copy', sure))[0]).toBe(200); expect([world.kept.size, DB.calls.length]).toEqual([4, 1])
+    world.unlisted = true; expect(await act('on-note', sure)).toEqual([409, { error: W.stillUnlisted }]); world.open = 401; expect(await act('on-note', sure)).toEqual([409, { error: W.stillPrivate }])
+    for (const odd of [false, 'true', 1]) expect((await act('on-note', { release: TAG, sure: odd }))[0]).toBe(400)
+    // A text that changed is still asked about first, whatever was said of YouTube.
+    world.open = 200; world.unlisted = null; DB.at = '2026-12-30T00:00:00Z'; expect(await act('on-note', sure)).toEqual([409, { error: W.noteChanged, changed: true }]); expect(await act('on-note-still-right')).toEqual([409, { error: W.lookYourself, look: true }]); expect((await act('on-note-still-right', sure))[0]).toBe(200)
   })
   it('an unlisted video is not public: neither page nor store (E1A)', async () => { world.unlisted = true; for (const a of ['second-copy', 'on-note']) expect(await act(a)).toEqual([409, { error: W.stillUnlisted }]); expect([world.kept.size, DB.calls.length]).toEqual([0, 0]) })
   it('never of a private video, because everybody can read our store; a file that did not come whole, a store that refuses or cannot be read are said', async () => {
@@ -150,4 +166,6 @@ describe('small things beside it', () => {
 it('a film made again under the same name takes the way out from the older one, but not from one that is on YouTube (E1)', () => {
   const v = (on: string, more: object = {}) => ({ name: 'an-accrual', on, good: true, youtube: null as string | null, ...more }), old = v('2026-12-29T10:00:00Z'), young = v('2026-12-29T11:00:00Z')
   expect([replacedBy(old, [young, old]), replacedBy(young, [young, old]), replacedBy(old, [v('2026-12-29T11:00:00Z', { good: false }), old]), replacedBy(old, [v('2026-12-29T11:00:00Z', { name: 'another' }), old]), replacedBy(v('2026-12-29T10:00:00Z', { youtube: 'dQw4w9WgXcQ' }), [young])]).toEqual([true, false, false, false, false])
+  // One that is on YouTube already keeps its ways, and the question then says that a newer one stands.
+  expect([newerStands({ ...old, youtube: 'dQw4w9WgXcQ' }, [young]), newerStands(young, [old])]).toEqual([true, false])
 })

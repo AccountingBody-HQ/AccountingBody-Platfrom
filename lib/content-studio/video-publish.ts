@@ -5,7 +5,7 @@
 import { noteById, recordVideo, type Recorded } from '@/lib/media-record'
 import { noteOfMade, youtubeAddress } from '@/lib/media-video'
 import { deleteCopy, filesKept, putCopy, storeOn } from '@/lib/podcast/store'
-import { fileOfMaker, handleVideoList, orderUpload, saidOf, videoOfMaker, type MadeVideo, type VideoLine } from './video-line'
+import { fileOfMaker, handleVideoList, newerOfMaker, orderUpload, saidOf, videoOfMaker, type MadeVideo, type VideoLine } from './video-line'
 import { WORDING } from './wording'
 
 export type Done = { status: number; body: Record<string, unknown> }
@@ -20,12 +20,13 @@ async function isPublic(id: string): Promise<boolean | null> {
     return res.ok ? true : res.status >= 400 && res.status < 500 && res.status !== 429 ? false : null
   } catch { return null }
 }
-/** Whether YouTube's own page says "Unlisted": only people with the link know the video, though it answers everybody. False when the page could not be read or says nothing of it. */
-async function isUnlisted(id: string): Promise<boolean> {
+/** Whether YouTube's own page says "Unlisted": only people with the link know the video, though it answers everybody. null when the page could not be read or says nothing of it: then a person looks. */
+async function isUnlisted(id: string): Promise<boolean | null> {
   try {
     const res = await fetch(youtubeAddress(id), { headers: { 'Accept-Language': 'en' }, cache: 'no-store', signal: AbortSignal.timeout(10_000) })
-    return res.ok && /"isUnlisted":\s*true/.test(await res.text())
-  } catch { return false }
+    const said = res.ok ? /"isUnlisted":\s*(true|false)/.exec(await res.text())?.[1] : undefined
+    return said === undefined ? null : said === 'true'
+  } catch { return null }
 }
 /** The words of the captions, without their numbers and times, as paragraphs of about five sentences. A stop inside a figure ("4.2") ends no sentence. */
 export function wordsOf(srt: string): string {
@@ -39,10 +40,11 @@ const copyKey = (v: Pick<MadeVideo, 'tag'>, name: string): string => `video/${v.
 const copied = (v: MadeVideo) => v.files.filter(f => ['video', 'captions', 'cover', 'texts'].includes(f.kind))
 
 /** Which videos have their whole second copy, and the room used in the store; null when that is not known. */
-export async function storeState(videos: readonly MadeVideo[]): Promise<{ used: number; whole: string[] } | null> {
+export async function storeState(videos: readonly MadeVideo[]): Promise<{ used: number; whole: string[]; part: string[] } | null> {
   const kept = storeOn() ? await filesKept() : null
   if (!kept) return null
-  return { used: Array.from(kept.values()).reduce((a, b) => a + b, 0), whole: videos.filter(v => copied(v).length > 0 && copied(v).every(f => kept.has(copyKey(v, f.name)))).map(v => v.tag) }
+  const here = (v: MadeVideo) => copied(v).filter(f => kept.has(copyKey(v, f.name))).length
+  return { used: Array.from(kept.values()).reduce((a, b) => a + b, 0), whole: videos.filter(v => here(v) > 0 && here(v) === copied(v).length).map(v => v.tag), part: videos.filter(v => here(v) > 0 && here(v) < copied(v).length).map(v => v.tag) }
 }
 
 /** The maker's list as the desk shows it, with what stands in our own store. */
@@ -57,33 +59,37 @@ export async function madeList(rawPage: string | null): Promise<Response> {
 async function toYoutube(v: MadeVideo): Promise<Done> {
   if (v.youtube) return no(409, WORDING.uploadThere)
   if (!v.files.some(f => f.kind === 'video')) return no(409, WORDING.uploadNoVideo)
+  if (await newerOfMaker(v)) return no(409, WORDING.uploadReplaced)
   const became = await orderUpload(v)
   return became === 'ordered' ? { status: 200, body: { success: true } } : became === 'waits' ? no(409, WORDING.uploadWaits) : no(502, became === 'maybe' ? WORDING.uploadMaybe : WORDING.uploadNotOrdered)
 }
 /** Only a video that everybody can open is put on a page or copied into the store that everybody can read. */
-async function open(v: MadeVideo): Promise<Done | null> {
+async function open(v: MadeVideo, sure: boolean): Promise<Done | null> {
   if (!v.youtube) return no(409, WORDING.uploadFirst)
   const is = await isPublic(v.youtube)
   if (is === null) return no(502, WORDING.youtubeSilent)
-  return !is ? no(409, WORDING.stillPrivate) : await isUnlisted(v.youtube) ? no(409, WORDING.stillUnlisted) : null
+  if (!is) return no(409, WORDING.stillPrivate)
+  const unlisted = await isUnlisted(v.youtube)
+  // `sure`: a person looked at the video on YouTube and says that it is public. It never overrules what YouTube itself says.
+  return unlisted ? no(409, WORDING.stillUnlisted) : unlisted === null && !sure ? { status: 409, body: { error: WORDING.lookYourself, look: true } } : null
 }
-async function onNote(v: MadeVideo, seen = false): Promise<Done> {
+async function onNote(v: MadeVideo, sure: boolean, seen = false): Promise<Done> {
   const note = noteOfMade(v), captions = v.files.find(f => f.kind === 'captions')
   if (!note || !captions || !v.clock) return no(409, WORDING.noNote)
   const text = await noteById(note)
   if (!text.ok) return no(text.status, text.error)
   // A note that changed after the film was ORDERED (its script was held to the note then): a person says first whether the film still says what the note says.
   if (!seen && Date.parse(text.note.updatedAt) > Date.parse(v.ordered ?? v.on)) return { status: 409, body: { error: WORDING.noteChanged, changed: true } }
-  const shut = await open(v)
+  const shut = await open(v, sure)
   if (shut) return shut
   const srt = await fileOfMaker(captions.id, 2_000_000)
   if (!srt) return no(502, WORDING.lineNoFile)
   const done: Recorded = await recordVideo({ note, address: youtubeAddress(v.youtube as string), length: v.clock, transcript: wordsOf(new TextDecoder().decode(srt.bytes)) })
   return done.ok ? { status: 200, body: { success: true, note } } : no(done.status, done.error)
 }
-async function secondCopy(v: MadeVideo): Promise<Done> {
+async function secondCopy(v: MadeVideo, sure: boolean): Promise<Done> {
   if (!storeOn()) return no(409, WORDING.storeOff)
-  const shut = await open(v)
+  const shut = await open(v, sure)
   if (shut) return shut
   const kept = await filesKept()
   if (!kept) return no(502, WORDING.storeUnread)
@@ -103,13 +109,13 @@ async function dropCopy(v: MadeVideo): Promise<Done> {
   for (const f of copied(v)) if (kept.has(copyKey(v, f.name)) && !(await deleteCopy(copyKey(v, f.name)))) return no(502, WORDING.dropFailed)
   return { status: 200, body: { success: true } }
 }
-const ACTS: Readonly<Record<string, (v: MadeVideo) => Promise<Done>>> = { 'to-youtube': toYoutube, 'on-note': v => onNote(v), 'on-note-still-right': v => onNote(v, true), 'second-copy': secondCopy, 'drop-copy': dropCopy }
+const ACTS: Readonly<Record<string, (v: MadeVideo, sure: boolean) => Promise<Done>>> = { 'to-youtube': toYoutube, 'on-note': onNote, 'on-note-still-right': (v, sure) => onNote(v, sure, true), 'second-copy': secondCopy, 'drop-copy': dropCopy }
 export const isAct = (action: unknown): action is string => typeof action === 'string' && Object.hasOwn(ACTS, action)
-/** One press on a finished video. */
-export async function actOnVideo(action: string, tag: unknown): Promise<Done> {
+/** One press on a finished video. `sure`: see `open`. */
+export async function actOnVideo(action: string, tag: unknown, sure = false): Promise<Done> {
   try {
     const v = await videoOfMaker(tag)
-    return v ? await ACTS[action](v) : no(404, WORDING.noVideo)
+    return v ? await ACTS[action](v, sure) : no(404, WORDING.noVideo)
   } catch (error) {
     const said = saidOf(error)
     if (said === null) throw error

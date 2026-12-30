@@ -30,9 +30,9 @@ const KEY_FORM = /^[A-Za-z0-9_]{20,255}$/
 export interface MadeFile { id: number; name: string; kind: 'video' | 'sound' | 'cover' | 'texts' | 'captions' | 'other' }
 /** `tag` names the release; `from`: the texts it is made from; `youtube`: YouTube's number once it is there; `clock`: its length, as "6:05". */
 export interface MadeVideo { tag: string; name: string; title: string; on: string; good: boolean; from: string[]; youtube: string | null; clock: string | null; /** When its script was ordered; null for a film of the time before the maker wrote it down. */ ordered: string | null; says: string[]; files: MadeFile[] }
-/** `on` is false without a key: the screen then shows nothing of the maker. `open` counts the runs that are not over; `lost` says
-    that the last run that is over failed and left nothing. */
-export interface VideoLine { on: boolean; open: number; lost: boolean; videos: MadeVideo[]; /** Older ones stand on the next page. */ more: boolean; /** What stands in our own store: the room used, and the videos whose second copy is whole; null when it is not known. */ store?: { used: number; whole: string[] } | null; /** The store is connected and did not answer. */ storeUnread?: boolean }
+/** `on` is false without a key: the screen then shows nothing of the maker. `open` counts the runs that are not over; `lost` names
+    the orders of the last day that ended and left nothing, also while others run. */
+export interface VideoLine { on: boolean; open: number; lost: string[]; videos: MadeVideo[]; /** Older ones stand on the next page. */ more: boolean; /** What stands in our own store: the room used, and the videos whose second copy is whole, and those of which only a part is kept; null when it is not known. */ store?: { used: number; whole: string[]; part: string[] } | null; /** The store is connected and did not answer. */ storeUnread?: boolean }
 
 /** What went wrong, as the screen says it. The error service gets a fixed name and GitHub's number, or the network's own words. */
 class LineError extends Error { constructor(readonly said: string) { super('video line: refused') } }
@@ -67,14 +67,18 @@ async function jsonOf(res: Response): Promise<unknown> {
   }
 }
 const runsOf = async (): Promise<Row[]> => {
-  const answer = await read('/actions/workflows/video.yml/runs?per_page=10')
+  const answer = await read('/actions/workflows/video.yml/runs?per_page=30')
   return rows(isRecord(answer) ? answer.workflow_runs : null)
 }
 const openOf = (runs: Row[]): number => runs.filter(r => r.status !== 'completed').length
-/** Did the last run that is over fail and leave no release? A release carries its run's number at the end of its tag. */
-export function lostOf(runs: Row[], releases: Row[]): boolean {
-  const last = runs.filter(r => r.status === 'completed').sort((a, b) => Number(b.run_number) - Number(a.run_number))[0]
-  return last !== undefined && last.conclusion !== 'success' && !releases.some(r => text(r.tag_name).endsWith(`-${String(last.run_number)}`))
+/** What an order was for: its run carries the words of the order, "video: <name>" (orderVideo below). */
+const orderedBy = (run: Row): string => /^video: ([a-z0-9][a-z0-9-]*)/.exec(text(run.display_title))?.[1] ?? ''
+const DAY_MS = 24 * 3600_000
+/** The orders of the last day whose run is over, was no success and left no release (a release carries its run's number at the end of its tag). One that a later order of the same name made good, or makes now, is not named. */
+export function lostOf(runs: Row[], releases: Row[], now = Date.now()): string[] {
+  const no = (r: Row) => Number(r.run_number), made = (r: Row) => releases.some(x => text(x.tag_name).endsWith(`-${String(r.run_number)}`))
+  const lost = runs.filter(r => r.status === 'completed' && r.conclusion !== 'success' && !made(r) && !(now - Date.parse(text(r.created_at)) > DAY_MS))
+  return Array.from(new Set(lost.filter(r => !runs.some(x => no(x) > no(r) && orderedBy(x) !== '' && orderedBy(x) === orderedBy(r) && (x.status !== 'completed' || made(x)))).sort((a, b) => no(b) - no(a)).map(r => orderedBy(r) || WORDING.lineNoName)))
 }
 
 function fileOf(raw: Row): MadeFile[] {
@@ -106,11 +110,11 @@ async function guarded(run: () => Promise<Response>): Promise<Response> {
 
 /** What the maker made, the newest first, and how many videos are being made now. */
 export async function handleVideoList(page = 1): Promise<Response> {
-  if (!key()) return answer({ on: false, open: 0, lost: false, videos: [], more: false } satisfies VideoLine)
+  if (!key()) return answer({ on: false, open: 0, lost: [], videos: [], more: false } satisfies VideoLine)
   return guarded(async () => {
     const [found, runs] = await Promise.all([read(`/releases?per_page=${PAGE}${page > 1 ? `&page=${page}` : ''}`), runsOf()]), releases = rows(found)
     // GitHub gives them in an order of its own: the newest first is ours.
-    return answer({ on: true, open: openOf(runs), lost: page === 1 && lostOf(runs, releases), videos: releases.flatMap(madeOf).sort((a, b) => b.on.localeCompare(a.on)), more: releases.length === PAGE } satisfies VideoLine)
+    return answer({ on: true, open: openOf(runs), lost: page === 1 ? lostOf(runs, releases) : [], videos: releases.flatMap(madeOf).sort((a, b) => b.on.localeCompare(a.on)), more: releases.length === PAGE } satisfies VideoLine)
   })
 }
 
@@ -142,7 +146,9 @@ export async function orderVideo(file: { name: string; text: string }): Promise<
   const stem = file.name.replace(/\.json$/, '')
   if (!key() || !STEM.test(stem)) return answer({ error: WORDING.lineNotReached }, 400)
   return guarded(async () => {
-    if (openOf(await runsOf()) >= MOST_OPEN) return answer({ error: WORDING.lineBusy }, 409)
+    const runs = await runsOf()
+    if (runs.some(r => r.status !== 'completed' && orderedBy(r) === stem)) return answer({ error: WORDING.lineAlready }, 409)
+    if (openOf(runs) >= MOST_OPEN) return answer({ error: WORDING.lineBusy }, 409)
     const path = `/contents/video/${stem}/script.json`, before = await ask(path), old = before.ok ? await jsonOf(before) : null
     if (!before.ok && before.status !== 404) throw new LineError(WORDING.lineNotReached)
     const script = JSON.stringify({ ...(JSON.parse(file.text) as Row), ordered: new Date().toISOString() }, null, 1)
@@ -159,6 +165,10 @@ export async function videoOfMaker(tag: unknown): Promise<MadeVideo | null> {
   if (!res.ok && res.status !== 404) throw new LineError(WORDING.lineNotReached)
   const raw = res.ok ? await jsonOf(res) : null, video = isRecord(raw) ? madeOf(raw)[0] ?? null : null
   return video?.good ? video : null
+}
+/** Whether a newer film of the same name was made and is finished (E1): the server asks, too, so that a page left open cannot send the old one out. */
+export async function newerOfMaker(video: MadeVideo): Promise<boolean> {
+  return rows(await read('/releases?per_page=100')).flatMap(madeOf).some(v => v.good && v.name === video.name && v.on > video.on)
 }
 /** A file of the maker, whole; null when it is larger than `most`, or did not come whole. */
 export async function fileOfMaker(id: number, most: number): Promise<{ bytes: Uint8Array; type: string } | null> {
@@ -180,8 +190,10 @@ export async function orderUpload(video: MadeVideo): Promise<'ordered' | 'waits'
   const path = `/contents/publish/${video.name}.json`, before = await ask(path), old = before.ok ? await jsonOf(before) : null
   if (!before.ok && before.status !== 404) return 'not'
   const last = isRecord(old) ? orderIn(text(old.content)) : null
-  if (last && last.release === video.tag && Date.now() - Date.parse(text(last.ordered)) < UPLOAD_MS) return 'waits'
-  const order = JSON.stringify({ release: video.tag, playlist: '', synthetic: '', ordered: new Date().toISOString() }, null, 1)
+  // The file holds one order; the ones before it that may still run stand beside it, or a film ordered twice with another between them went out twice.
+  const recent = (last ? [last, ...rows(last.earlier)] : []).filter(o => Date.now() - Date.parse(text(o.ordered)) < UPLOAD_MS).map(o => ({ release: text(o.release), ordered: text(o.ordered) }))
+  if (recent.some(o => o.release === video.tag)) return 'waits'
+  const order = JSON.stringify({ release: video.tag, playlist: '', synthetic: '', ordered: new Date().toISOString(), ...(recent.length > 0 ? { earlier: recent } : {}) }, null, 1)
   const put = await ask(path, { method: 'PUT', silent: WORDING.uploadMaybe, body: JSON.stringify({ message: `publish: ${video.name}`, branch: 'main', content: Buffer.from(order, 'utf8').toString('base64'), ...(isRecord(old) && text(old.sha) ? { sha: text(old.sha) } : {}) }) })
   if (!put.ok) reportServerError('admin video upload order refused', new Error('an unexpected answer'), { area: 'admin', code: String(put.status) })
   return put.ok ? 'ordered' : put.status >= 500 ? 'maybe' : 'not'

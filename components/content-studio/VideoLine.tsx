@@ -7,7 +7,7 @@ import { AlertTriangle, Archive, CheckCircle2, ClipboardCopy, Clapperboard, Down
 import { adminFetch } from '@/lib/admin-fetch'
 import type { MadeVideo, VideoLine as Line } from '@/lib/content-studio/video-line'
 import { WORDING } from '@/lib/content-studio/wording'
-import { gigabytes, noteOfMade, replacedBy, roomOf, youtubeAddress } from '@/lib/media-video'
+import { gigabytes, newerStands, noteOfMade, replacedBy, roomOf, youtubeAddress } from '@/lib/media-video'
 import { copyText } from './view'
 import { jsonPost } from './view'
 import { playersOf } from './video-view'
@@ -33,8 +33,8 @@ export function useVideoLine(apiBase: string): LineState {
       if (res.ok) {
         setPage(wanted)
         // Older ones are put behind those that stand; one that a new release has pushed onto the next page stands once.
-        setLine(l => (wanted === 1 || !l ? body : { ...body, open: l.open, lost: l.lost, videos: [...l.videos, ...body.videos.filter(v => !l.videos.some(x => x.tag === v.tag))], store: body.store && l.store ? { used: body.store.used, whole: [...l.store.whole, ...body.store.whole] } : null }))
-      } else { setError(body.error ?? WORDING.lineNotReached); setLine(l => l ?? { on: true, open: 0, lost: false, videos: [], more: false }) }
+        setLine(l => (wanted === 1 || !l ? body : { ...body, open: l.open, lost: l.lost, videos: [...l.videos, ...body.videos.filter(v => !l.videos.some(x => x.tag === v.tag))], store: body.store && l.store ? { used: body.store.used, whole: [...l.store.whole, ...body.store.whole], part: [...l.store.part, ...body.store.part] } : null }))
+      } else { setError(body.error ?? WORDING.lineNotReached); setLine(l => l ?? { on: true, open: 0, lost: [], videos: [], more: false }) }
     } catch {
       setError(WORDING.lineNotReached)
     } finally {
@@ -47,20 +47,25 @@ export function useVideoLine(apiBase: string): LineState {
 }
 
 type Said = { good: boolean; text: string } | null
+/** What is kept of a video's second copy; null when that is not known. */
+type Kept = 'whole' | 'part' | 'none' | null
 /** YL1: from here to YouTube, onto the note's page and into our own store: one press each, and each says what became of it. */
-function Ways({ apiBase, video, kept, askAct, look }: { apiBase: string; video: MadeVideo; kept: boolean | null; askAct?: AskAct; look: () => Promise<void> }) {
+function Ways({ apiBase, video, kept, newer, askAct, look }: { apiBase: string; video: MadeVideo; kept: Kept; newer: boolean; askAct?: AskAct; look: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<Said>(null)
   const [changed, setChanged] = useState(false)
+  // YouTube did not say whether the video is public: the act that waits for a person's word.
+  const [toLook, setToLook] = useState<{ go: () => void } | null>(null)
   const note = noteOfMade(video), film = video.files.some(f => f.kind === 'video')
   if (!video.good || !film) return null
-  const act = async (action: string, working: string, done: string, again: boolean) => {
-    setBusy(true); setSaid({ good: true, text: working })
+  const act = async (action: string, working: string, done: string, again: boolean, sure = false) => {
+    setBusy(true); setToLook(null); setSaid({ good: true, text: working })
     try {
-      const res = await adminFetch(`${apiBase}/media`, jsonPost({ action, release: video.tag }))
+      const res = await adminFetch(`${apiBase}/media`, jsonPost({ action, release: video.tag, ...(sure ? { sure: true } : {}) }))
       if (res.signedOut) return
-      const body = await res.json() as { error?: string; changed?: boolean }
+      const body = await res.json() as { error?: string; changed?: boolean; look?: boolean }
       setChanged(body.changed === true)
+      if (body.look === true) setToLook({ go: () => void act(action, working, done, again, true) })
       setSaid(res.ok ? { good: true, text: done } : { good: false, text: body.error ?? WORDING.lineNotReached })
       if (res.ok && again) await look()
     } catch {
@@ -78,18 +83,20 @@ function Ways({ apiBase, video, kept, askAct, look }: { apiBase: string; video: 
         : null}
       <div className="flex flex-wrap items-center gap-2">
         {!video.youtube && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => void act('to-youtube', WORDING.videoWorking, WORDING.uploadOrdered, false)}><Upload size={14} aria-hidden="true" />{WORDING.toYoutube}</button>}
-        {video.youtube && note && askAct && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={e => askAct(() => onNote(), e.currentTarget, { text: WORDING.onNoteAsk(note), go: WORDING.onNoteYes })}><FileVideo size={14} aria-hidden="true" />{WORDING.onNote(note)}</button>}
-        {video.youtube && kept === false && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => void act('second-copy', WORDING.copying, WORDING.copyDone, true)}><Archive size={14} aria-hidden="true" />{WORDING.secondCopy}</button>}
-        {kept && <span className="text-xs flex items-center gap-1" style={C.successText}><CheckCircle2 size={12} aria-hidden="true" />{WORDING.copyKept}</span>}
-        {kept && askAct && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={e => askAct(() => void act('drop-copy', WORDING.dropping, WORDING.dropDone, true), e.currentTarget, { text: WORDING.dropAsk, go: WORDING.dropYes })}><Archive size={14} aria-hidden="true" />{WORDING.dropCopy}</button>}
+        {video.youtube && note && askAct && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={e => askAct(() => onNote(), e.currentTarget, { text: WORDING.onNoteAsk(note) + (newer ? WORDING.onNoteOlder : ''), go: WORDING.onNoteYes })}><FileVideo size={14} aria-hidden="true" />{WORDING.onNote(note)}</button>}
+        {video.youtube && (kept === 'none' || kept === 'part') && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={() => void act('second-copy', WORDING.copying, WORDING.copyDone, true)}><Archive size={14} aria-hidden="true" />{WORDING.secondCopy}</button>}
+        {kept === 'whole' && <span className="text-xs flex items-center gap-1" style={C.successText}><CheckCircle2 size={12} aria-hidden="true" />{WORDING.copyKept}</span>}
+        {(kept === 'whole' || kept === 'part') && askAct && <button type="button" className={BUTTON} style={C.idle} disabled={busy} onClick={e => askAct(() => void act('drop-copy', WORDING.dropping, WORDING.dropDone, true), e.currentTarget, { text: WORDING.dropAsk, go: WORDING.dropYes })}><Archive size={14} aria-hidden="true" />{WORDING.dropCopy}</button>}
       </div>
+      {kept === 'part' && <p className="text-xs mt-2" style={C.warningText}>{WORDING.copyPart}</p>}
       {changed && note && <button type="button" className={`${BUTTON} mt-2`} style={C.active} disabled={busy} onClick={() => onNote(true)}>{WORDING.onNoteStill}</button>}
       <p role="status" className="text-xs mt-2" style={said?.good === false ? C.warningText : C.successText}>{said?.text ?? ''}</p>
+      {toLook && <button type="button" className={`${BUTTON} mt-2`} style={C.active} disabled={busy} onClick={toLook.go}>{WORDING.lookedYes}</button>}
     </div>
   )
 }
 
-function Made({ apiBase, video, replaced, publish, kept, askAct, look }: { apiBase: string; video: MadeVideo; replaced: boolean; publish?: (video: MadeVideo) => ReactNode; kept: boolean | null; askAct?: AskAct; look: () => Promise<void> }) {
+function Made({ apiBase, video, replaced, newer, publish, kept, askAct, look }: { apiBase: string; video: MadeVideo; replaced: boolean; newer: boolean; publish?: (video: MadeVideo) => ReactNode; kept: Kept; askAct?: AskAct; look: () => Promise<void> }) {
   const [texts, setTexts] = useState<{ good: boolean; text: string } | null>(null)
   const { film, sound } = playersOf(video.files), cover = video.files.find(f => f.kind === 'cover'), pack = video.files.find(f => f.kind === 'texts')
   const onTexts = async () => {
@@ -113,7 +120,7 @@ function Made({ apiBase, video, replaced, publish, kept, askAct, look }: { apiBa
       </p>
       {film && <video className="rounded-xl mb-3 max-w-full" style={{ maxHeight: 520 }} controls preload="none" playsInline aria-label={WORDING.linePlayer(video.title)} src={fileAddress(apiBase, film.id)} {...(cover ? { poster: fileAddress(apiBase, cover.id) } : {})} />}
       {sound && <audio className="mb-3 w-full max-w-md" controls preload="none" aria-label={WORDING.linePlayer(video.title)} src={fileAddress(apiBase, sound.id)} />}
-      {!replaced && <Ways apiBase={apiBase} video={video} kept={kept} askAct={askAct} look={look} />}
+      {!replaced && <Ways apiBase={apiBase} video={video} kept={kept} newer={newer} askAct={askAct} look={look} />}
       {!replaced && publish?.(video)}
       {pack && (
         <button type="button" className={`${BUTTON} mb-3`} style={C.active} onClick={() => void onTexts()}><ClipboardCopy size={14} aria-hidden="true" />{WORDING.lineTexts}</button>
@@ -145,12 +152,12 @@ export default function VideoLine({ apiBase, state, publish, askAct }: { apiBase
       <div aria-live="polite">
         {error && <p className="rounded-xl p-3 mb-3 text-xs" style={C.danger}>{error}</p>}
         {line.open > 0 && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineOpen(line.open)}</p>}
-        {line.lost && line.open === 0 && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineLost}</p>}
-        {!error && line.videos.length === 0 && line.open === 0 && <p className="text-xs" style={C.muted}>{WORDING.lineNone}</p>}
+        {line.lost.length > 0 && <p className="rounded-xl p-3 mb-3 text-xs" style={C.warning}>{WORDING.lineLost(line.lost)}</p>}
+        {!error && line.videos.length === 0 && line.open === 0 && line.lost.length === 0 && <p className="text-xs" style={C.muted}>{WORDING.lineNone}</p>}
       </div>
       {line.storeUnread && <p className="text-xs mb-3" style={C.warningText}>{WORDING.storeNotRead}</p>}
       {store && <p className={room === 'fine' ? 'text-xs mb-3' : 'rounded-xl p-3 mb-3 text-xs'} style={room === 'fine' ? C.muted : C.warning}>{(room === 'fine' ? WORDING.storeUsed : WORDING.storeNearlyFull)(gigabytes(store.used))}</p>}
-      {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={v.tag} apiBase={apiBase} video={v} replaced={replacedBy(v, line.videos)} publish={publish} kept={store ? store.whole.includes(v.tag) : null} askAct={askAct} look={look} />)}</ul>}
+      {line.videos.length > 0 && <ul className="flex flex-col gap-3">{line.videos.map(v => <Made key={v.tag} apiBase={apiBase} video={v} replaced={replacedBy(v, line.videos)} newer={newerStands(v, line.videos)} publish={publish} kept={!store ? null : store.whole.includes(v.tag) ? 'whole' : store.part.includes(v.tag) ? 'part' : 'none'} askAct={askAct} look={look} />)}</ul>}
       {line.more && <button type="button" className={`${BUTTON} mt-3`} style={C.idle} disabled={busy} onClick={() => void older()}>{WORDING.videosOlder}</button>}
     </div>
   )
