@@ -133,7 +133,8 @@ export function issueHtml(brand: ContactBrand, subject: string, text: string, un
 }
 
 // NL6: the e-mail's last line says 'because you subscribed', which is true of every reader: some confirmed by a button, some by
-// a link, and those who signed up before 16 June 2026 were put on the list by the form itself, with no confirming step.
+// a link, some at a time when the confirmation's time was not kept (no row of the list is dated before 16 June 2026, when the
+// confirming step came: read on the live list on 31 Dec 2026).
 /** The same issue for a mail program that shows no HTML. */
 export function issuePlain(brand: ContactBrand, text: string, unsubscribe: string): string {
   return text + '\n\n--\nYou get this e-mail because you subscribed at ' + brand.domain + '.\nUnsubscribe: ' + unsubscribe + '\n'
@@ -154,12 +155,19 @@ async function sendOne(resend: IssueMailer, issue: Pick<IssueRow, 'platform' | '
     if (checkEmailSend(result, label)) return 'sent'
     // NL6: the mail service's own quota of the day or the month is used up (its free plan counts EVERY e-mail of both sites,
     // not the newsletter alone). That says nothing about this address: the send waits, and no step over is offered.
-    const name = (result as { error?: { name?: unknown } | null } | null)?.error?.name
+    const fault = (result as { error?: { name?: unknown; statusCode?: unknown } | null } | null)?.error, name = fault?.name
     if (name === 'daily_quota_exceeded') return 'quota'
     if (name === 'monthly_quota_exceeded') return 'month'
-    // The service holds this e-mail's key with other words (the unsubscribe link is signed anew at each try): an e-mail under
-    // this key WENT in the last 24 hours. It is not sent again, and it is counted as gone.
-    return key && name === 'invalid_idempotent_request' ? 'sent' : 'refused'
+    // The service holds this e-mail's key with another message (another row of the same address, written in other letter
+    // cases; or the e-mail's form changed since the first try): an e-mail under this key WENT in the last 24 hours. It is not
+    // sent again, and it is counted as gone.
+    if (key && name === 'invalid_idempotent_request') return 'sent'
+    // NL7: only a clear NO is a refusal: an answer of the service itself with a status from 400 to 499. The mail library does
+    // not throw when the line breaks or the service fails: it RETURNS an error named application_error (with the status of a
+    // 5xx page, or none at all). Then, and when the same e-mail is still being handled (concurrent_idempotent_requests), nobody
+    // knows whether the e-mail went.
+    const status = fault?.statusCode
+    return typeof status === 'number' && status >= 400 && status < 500 && name !== 'application_error' && name !== 'concurrent_idempotent_requests' ? 'refused' : 'unknown'
   } catch (error) {
     console.error('admin newsletter send threw', errorCode(error))
     reportServerError('admin newsletter send threw', error, { area: 'admin' })
@@ -232,8 +240,10 @@ export type BatchResult =
    * another call is running this send; `day` the 24 hours' room is used up (ours, or the mail service's quota of the day);
    * `month` the mail service's quota of the month is used up; `unsure` an e-mail was on its way more than PENDING_SAFE_MS ago
    * and its place was never written: it may or may not have gone, and the team decides (send again, or step over). Only
-   * `refused` and `unsure` are about one address. */
-  | { kind: 'stopped'; why: 'refused' | 'link' | 'elsewhere' | 'day' | 'month' | 'unsure'; sent: number; failed: number; /** for `day`: when room returns, as far as we know */ back?: string | null }
+   * `refused` and `unsure` are about one address. NL7: `quota` the mail service's own count of the DAY is used up (told apart from
+   * our rule of 80); `unclear` the service gave no clear answer for an e-mail (a broken line, a fault on its side): it may or may
+   * not have gone, its mark stays, and going on within PENDING_SAFE_MS is safe. */
+  | { kind: 'stopped'; why: 'refused' | 'link' | 'elsewhere' | 'day' | 'quota' | 'month' | 'unsure' | 'unclear'; sent: number; failed: number; /** for `day`: when room returns, as far as we know */ back?: string | null }
   | { kind: 'not-sending' }
   | { kind: 'server-error' }
 
@@ -274,7 +284,10 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   let pending = issue.pending_id ? { id: issue.pending_id, at: issue.pending_at ?? null } : null
   if (pending && !again && !skipFirst && !(clock().getTime() - Date.parse(pending.at ?? '') < PENDING_SAFE_MS)   /* a mark with no time is old */) return { kind: 'stopped', why: 'unsure', sent, failed }
   /** Notes whom the next e-mail goes to, before it goes; the time of a mark that already names this subscriber is kept. */
+  /** NL7: whether the mark of the e-mail in hand was FOUND (an earlier try of the same e-mail may have gone) or set by this call. */
+  let found = false
   const mark = async (id: string, at: Date): Promise<boolean | 'error'> => {
+    found = pending?.id === id
     const since = pending?.id === id && pending.at ? pending.at : at.toISOString()
     const write = supabase.from('newsletter_sends').update({ pending_id: id, pending_at: since }).eq('id', issue.id).eq('state', 'sending')
     const { data, error } = await (cursor === null ? write.is('cursor', null) : write.eq('cursor', cursor)).select('id')
@@ -323,7 +336,9 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   }
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]
-    if (i === 0 && skipFirst) {
+    // NL7: a step over is for the subscriber the team was asked about. If a mark names somebody else (the marked one has left
+    // the list since), nobody is stepped over: this row never had its e-mail, and it is sent as any other.
+    if (i === 0 && skipFirst && !(pending && pending.id !== row.id)) {
       const kept = await keep({ sent, failed: failed + 1, cursor: row.id }, false)
       if (kept !== true) return kept === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
       continue
@@ -366,10 +381,11 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
     // The service said NO to this e-mail (a refusal, a quota): it did not go, so nothing is on its way and the mark is taken
     // off (a send that waits a day for room must not ask about an e-mail that never left). When the line broke nobody knows:
     // the mark stays.
-    if (went === 'quota' || went === 'month' || went === 'refused') await unmark(row.id)
-    if (went === 'quota') return { kind: 'stopped', why: 'day', sent, failed, back: null }
+    // NL7: …but only a mark that THIS call set: a mark that was found belongs to an earlier try, which may have gone.
+    if ((went === 'quota' || went === 'month' || went === 'refused') && !found) await unmark(row.id)
+    if (went === 'quota') return { kind: 'stopped', why: 'quota', sent, failed }
     if (went === 'month') return { kind: 'stopped', why: 'month', sent, failed }
-    if (went === 'unknown') return { kind: 'stopped', why: 'refused', sent, failed }
+    if (went === 'unknown') return { kind: 'stopped', why: 'unclear', sent, failed }
     if (went === 'refused') return { kind: 'stopped', why: 'refused', sent, failed }
     // NL6: the e-mail went: its hour is counted BEFORE the place moves on, so a fault between the two counts an e-mail once too
     // often (the safe side), never too seldom. A count that failed is reported; the place still moves on (the e-mail went).
@@ -389,8 +405,8 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
     }
     if (kept !== true) return kept === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
   }
-  // The end: the list is at its end, or the number fixed at the start is reached. One who confirms while a send runs may get
-  // this issue or the next: the list goes by the rows' ids, which are random, and the send ends at its fixed number.
+  // The end: the list is at its end, or the number fixed at the start is reached. One who confirms while a send runs is not in
+  // this issue (the audience is who stood on the list when it began): the next one is theirs.
   // NL6: the room of the 24 hours was the limit of this batch, and addresses are left: the send waits for room.
   if (rows.length === most && most === room && issue.total - sent - failed > 0) {
     const load = await hoursLoad(supabase, clock())
@@ -546,7 +562,7 @@ export type StopResult = { kind: 'stopped'; sent: number; total: number } | { ki
  * was on its way at the stop is counted by its batch a moment later).
  */
 export async function stopIssue({ supabase, id, now = new Date() }: { supabase: Db; id: string; now?: Date }): Promise<StopResult> {
-  const { data, error } = await supabase.from('newsletter_sends').update({ state: 'sent', finished_at: now.toISOString(), stopped_at: now.toISOString() }).eq('id', id).eq('state', 'sending').select('sent, total')
+  const { data, error } = await supabase.from('newsletter_sends').update({ state: 'sent', finished_at: now.toISOString(), stopped_at: now.toISOString(), pending_id: null, pending_at: null }).eq('id', id).eq('state', 'sending').select('sent, total')   // NL7: a stopped send keeps no subscriber's id
   if (error) {
     console.error('admin newsletter stop not kept', errorCode(error))
     reportServerError('admin newsletter stop not kept', error, { area: 'admin' })

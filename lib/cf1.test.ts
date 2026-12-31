@@ -11,11 +11,14 @@ vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: (role: string) => (
     then: (done: (r: unknown) => unknown) => { S.asked = said; if (S.throws) throw new Error('down'); return done(S.error ? { data: null, error: S.error } : { data: S.rows, error: null }) } }
   return q
 } }) }))
+const C = vi.hoisted(() => ({ calls: [] as { keyParts: string[]; options: unknown; args: unknown[] }[] }))
+vi.mock('next/cache', () => ({ unstable_cache: (fn: (...args: unknown[]) => Promise<unknown>, keyParts: string[], options: unknown) => (...args: unknown[]) => { C.calls.push({ keyParts, options, args }); return fn(...args) } }))
 import { filesOfCourse } from './course-files-public'
+import { resetCacheGuard, HOLD_MS, BACKOFF_MS } from './cache-guard'
 import { FILES_WORDING as W } from './course-files-wording'
 
 const row = (over: Row = {}): Row => ({ id: '00000000-0000-4000-8000-000000000001', lesson_key: null, title: 'Cash flow workbook', about: 'Fill in the cash of the shop.', file_key: 'course/cash-flow-workbook-1a2b3c4d.xlsx', public_address: 'https://media.accountingbody.com/course/cash-flow-workbook-1a2b3c4d.xlsx', bytes: 13000, ...over })
-beforeEach(() => { Object.assign(S, { rows: [], error: null, throws: false, asked: [], reports: [] }); vi.spyOn(console, 'error').mockImplementation(() => {}) })
+beforeEach(() => { resetCacheGuard(); C.calls = []; Object.assign(S, { rows: [], error: null, throws: false, asked: [], reports: [] }); vi.spyOn(console, 'error').mockImplementation(() => {}) })
 
 describe('CF1: the files of an older course on its public page', () => {
   it('are read for that course, with the public reader, only those of the whole course, at most fifty', async () => {
@@ -29,13 +32,37 @@ describe('CF1: the files of an older course on its public page', () => {
   it('a row that names no file of ours is left out; none is none', async () => {
     S.rows = [row({ file_key: 'elsewhere/x.exe' }), row({ title: 7 })]
     expect(await filesOfCourse('x')).toEqual([])
-    S.rows = []; expect(await filesOfCourse('x')).toEqual([])
+    S.rows = []; expect(await filesOfCourse('y')).toEqual([])
   })
   it('when the files cannot be read the page gets none and the fault is reported: the page itself never fails for them', async () => {
     S.error = { code: '57014' }
     expect(await filesOfCourse('x')).toEqual([]); expect(S.reports).toEqual(['course file record not read'])
     S.error = null; S.throws = true; S.reports = []
-    expect(await filesOfCourse('x')).toEqual([]); expect(S.reports).toEqual(['course file record not read'])
+    expect(await filesOfCourse('z')).toEqual([]); expect(S.reports).toEqual(['course file record not read'])
+  })
+  it('NL7: the reading is kept for an hour through the cache guard, under the tag that a new or deleted file renews; a failure is never kept', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-31T12:00:00Z'))
+    try {
+      S.rows = [row()]
+      expect((await filesOfCourse('a')).map(f => f.title)).toEqual(['Cash flow workbook'])
+      expect(C.calls).toEqual([{ keyParts: ['public-course-files', 'whole-course'], options: { revalidate: 3600, tags: ['courses'] }, args: ['a'] }])
+      // Within the hold the database is not asked again, also when it has gone away meanwhile; another course has its own entry.
+      S.asked = []; S.throws = true
+      expect((await filesOfCourse('a')).map(f => f.title)).toEqual(['Cash flow workbook']); expect(S.asked).toEqual([]); expect(C.calls).toHaveLength(1)
+      // After the hold a failed refresh gives the last good list (nothing is reported: the page has its files).
+      vi.setSystemTime(Date.now() + HOLD_MS + 1)
+      expect((await filesOfCourse('a')).map(f => f.title)).toEqual(['Cash flow workbook']); expect(S.reports).toEqual([])
+      // A course with no good value: the failure is thrown inside the kept function (so the cache keeps nothing), none is shown, and it is reported.
+      expect(await filesOfCourse('b')).toEqual([]); expect(S.reports).toEqual(['course file record not read'])
+      // Once the database is back (after the guard's pause) the course's files are read: "no files" was never kept.
+      S.throws = false; S.rows = [row({ title: 'Back again' })]; vi.setSystemTime(Date.now() + BACKOFF_MS + 1)
+      expect((await filesOfCourse('b')).map(f => f.title)).toEqual(['Back again'])
+      // An error answer of the database is thrown too.
+      S.error = { code: '57014' }; S.reports = []
+      expect(await filesOfCourse('c')).toEqual([]); expect(S.reports).toEqual(['course file record not read'])
+      S.error = null; vi.setSystemTime(Date.now() + BACKOFF_MS + 1)
+      expect((await filesOfCourse('c')).map(f => f.title)).toEqual(['Back again'])
+    } finally { vi.useRealTimers() }
   })
 })
 

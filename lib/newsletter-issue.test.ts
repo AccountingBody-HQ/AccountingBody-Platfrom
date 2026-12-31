@@ -198,9 +198,10 @@ describe('from the draft to the last e-mail', () => {
 describe('stopping a send', () => {
   it('ends a send that has begun with the numbers it reached, and nothing else', async () => {
     const row = (state: string) => ({ id: U + '0901', platform: 'ab', subject: 'S', body: 'T', body_hash: 'h', state, total: 60, sent: 20, failed: 1, cursor: U + '0020', started_at: '2026-12-31T04:00:00Z', finished_at: null })
-    const s = store({ newsletter_sends: [row('sending')], email_subscribers: people(60) }), m = mailer()
+    // NL7: an e-mail was on its way when the team stopped: a stopped send keeps no subscriber's id.
+    const s = store({ newsletter_sends: [{ ...row('sending'), pending_id: U + '0021', pending_at: '2026-12-31T04:59:00Z' }], email_subscribers: people(60) }), m = mailer()
     expect(await stopIssue({ supabase: s.supabase, id: U + '0901', now: NOW })).toEqual({ kind: 'stopped', sent: 20, total: 60 })
-    expect(s.data.newsletter_sends[0]).toMatchObject({ state: 'sent', sent: 20, failed: 1, finished_at: '2026-12-31T05:00:00.000Z', stopped_at: '2026-12-31T05:00:00.000Z' })
+    expect(s.data.newsletter_sends[0]).toMatchObject({ state: 'sent', sent: 20, failed: 1, finished_at: '2026-12-31T05:00:00.000Z', stopped_at: '2026-12-31T05:00:00.000Z', pending_id: null, pending_at: null })
     // NL4: asked again, it answers with the numbers as they stand now (an e-mail on its way at the stop was counted since).
     s.data.newsletter_sends[0].sent = 21
     expect(await stopIssue({ supabase: s.supabase, id: U + '0901' })).toEqual({ kind: 'stopped', sent: 21, total: 60 })

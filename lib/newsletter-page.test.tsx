@@ -128,7 +128,8 @@ describe('the newsletter screen', () => {
     expect(screen.split('while (working.current) await new Promise<void>(done => setTimeout(done, 100))').length - 1).toBe(2)
     expect(screen).not.toMatch(/i < 200 && working\.current/)
     // NL6: a send that waits for room says when room returns (the route's time), in the calm colour; the question says how many go now.
-    expect(screen).toContain("if (d.why === 'day' || d.why === 'month') router.refresh(); setSaid({ words: stopWords(d.why, d.sent, now.total, d.back ?? null, d.failed), bad: d.why !== 'day' && d.why !== 'month' })")
+    expect(screen).toContain("if (WAITS.includes(d.why)) router.refresh(); setSaid({ words: stopWords(d.why, d.sent, now.total, d.back ?? null, d.failed), bad: !WAITS.includes(d.why) })")
+    expect(screen).toContain("const WAITS: readonly Why[] = ['day', 'quota', 'month']")
     expect(screen).toContain('window.confirm(askToSend(subject.trim(), total, site, free))')
     expect(screen).toContain('You get this e-mail because you subscribed. Unsubscribe')
     expect(screen).not.toMatch(/confirmed your subscription/)
@@ -170,6 +171,9 @@ describe('the newsletter screen', () => {
     expect(form).toContain('Under way: “EthioTax, waiting” to EthioTax, 80 of 100 sent. <a href="?send=22222222-2222-4222-8222-222222222222"')
     expect(form).toContain('Save the draft')
     expect(show({})).not.toMatch(/[Uu]nder way/)
+    // NL7: the send that the screen itself shows is never named under itself.
+    const self = show({ running: { id: '22222222-2222-4222-8222-222222222222', platform: 'et', subject: 'EthioTax, waiting', total: 100, sent: 80, failed: 0 }, waiting: [other] })
+    expect(self).not.toMatch(/Also under way/)
     // The page: every send under way; the one named in the address first; `write` or an opened draft asks for the form.
     const page = readFileSync('app/roodber8/newsletter/page.tsx', 'utf8')
     expect(page).toContain("const under = issues.filter(issue => issue.state === 'sending')")
@@ -204,7 +208,12 @@ describe('the newsletter screen', () => {
     expect(stopWords('day', 1, 2, null)).toContain('Try again in an hour.')
     // A summer's time is London's, not UTC's.
     expect(londonTime('2027-07-01T06:00:00.000Z')).toBe('Thu 1 Jul, 07:00 (London)')
-    for (const why of ['link', 'elsewhere', 'day', 'month', null] as const) expect(stopWords(why, 1, 2)).not.toContain('Step over')
+    for (const why of ['link', 'elsewhere', 'day', 'quota', 'month', 'unclear', null] as const) expect(stopWords(why, 1, 2)).not.toContain('Step over')
+    // NL7: no clear answer of the mail service: nobody is blamed, and what is safe is said; the service's own day is not our rule of 80.
+    expect(stopWords('unclear', 79, 100)).toBe('79 of 100 have gone. The mail service gave no clear answer for the next address, so it may or may not have got the issue. "Go on" today tries it again safely: the mail service sends one e-mail only once in 24 hours. After that you will be asked first.')
+    expect(stopWords('unclear', 79, 100)).not.toMatch(/did not take/)
+    expect(stopWords('quota', 40, 100, null, 2)).toBe('40 of 100 have gone. 58 wait: the mail service\'s free plan has no e-mail left for today (it counts every e-mail of both sites, not the newsletter alone). Try again in a few hours or tomorrow and press "Go on": nobody gets it twice.')
+    expect(stopWords('quota', 40, 100)).not.toMatch(/at most 80|Room begins/)
     const screen = readFileSync('components/roodber8/NewsletterIssue.tsx', 'utf8')
     expect(screen).toContain("{(send.why === 'refused' || send.why === 'unsure') && <button type=\"button\" onClick={() => goOn(true)}")
     // NL6: the mail service's month; an address that may or may not have got it; those stepped over do not wait.
