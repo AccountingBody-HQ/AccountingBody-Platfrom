@@ -6,8 +6,8 @@ export type Row = Record<string, unknown>
 export const U = '00000000-0000-4000-8000-00000000'
 export const NO_PAUSE = async () => {}
 
-export function store(tables: { newsletter_sends?: Row[]; email_subscribers?: Row[] }, fail: { table?: string; on?: 'read' | 'write'; code?: string; after?: number; times?: number } = {}) {
-  const data: Record<string, Row[]> = { newsletter_sends: tables.newsletter_sends ?? [], email_subscribers: tables.email_subscribers ?? [] }
+export function store(tables: { newsletter_sends?: Row[]; email_subscribers?: Row[]; newsletter_send_hours?: Row[] }, fail: { table?: string; on?: 'read' | 'write'; code?: string; after?: number; times?: number } = {}) {
+  const data: Record<string, Row[]> = { newsletter_sends: tables.newsletter_sends ?? [], email_subscribers: tables.email_subscribers ?? [], newsletter_send_hours: tables.newsletter_send_hours ?? [] }
   let made = 0, passed = 0, failed = 0
   const from = (table: string) => {
     const tests: ((r: Row) => boolean)[] = []
@@ -32,13 +32,22 @@ export function store(tables: { newsletter_sends?: Row[]; email_subscribers?: Ro
       is: (k: string, v: null) => { tests.push(r => (r[k] ?? null) === v); return q }, not: (k: string, _is: 'is', v: null) => { tests.push(r => (r[k] ?? null) !== v); return q },
       gt: (k: string, v: string) => { tests.push(r => String(r[k]) > v); return q }, lt: (k: string, v: string) => { tests.push(r => r[k] != null && Date.parse(String(r[k])) < Date.parse(v)); return q },
       // The one form the library uses: `<column>.not.is.null,<column>.lt.<moment>` (either holds).
-      or: (rule: string) => { const m = /^(\w+)\.not\.is\.null,(\w+)\.lt\.(\S+)$/.exec(rule); if (!m) throw new Error('the test kit does not know this rule: ' + rule); tests.push(r => (r[m[1]] ?? null) !== null || (r[m[2]] != null && Date.parse(String(r[m[2]])) < Date.parse(m[3]))); return q }, gte: (k: string, v: string) => { tests.push(r => r[k] != null && String(r[k]) >= v); return q },
+      or: (rule: string) => { const aud = /^(\w+)\.is\.null,\1\.lte\.(\S+)$/.exec(rule); if (aud) { tests.push(r => r[aud[1]] == null || Date.parse(String(r[aud[1]])) <= Date.parse(aud[2])); return q } const m = /^(\w+)\.not\.is\.null,(\w+)\.lt\.(\S+)$/.exec(rule); if (!m) throw new Error('the test kit does not know this rule: ' + rule); tests.push(r => (r[m[1]] ?? null) !== null || (r[m[2]] != null && Date.parse(String(r[m[2]])) < Date.parse(m[3]))); return q }, gte: (k: string, v: string) => { tests.push(r => r[k] != null && String(r[k]) >= v); return q },
       order: () => { sorted = true; return q }, limit: (n: number) => { most = n; return q }, maybeSingle: () => { single = true; return q },
       then: (done: (v: unknown) => void) => done(run()),
     }
     return q
   }
-  return { supabase: { from } as never, data }
+  // NL6: the one function the library calls: one more e-mail of an issue in its clock hour (as migration 0083 does it).
+  const rpc = async (name: string, args: { p_issue: string; p_hour: string }) => {
+    if (name !== 'newsletter_hour_add') throw new Error('the test kit does not know this function: ' + name)
+    if (fail.table === 'newsletter_send_hours' && fail.on === 'write' && passed++ >= (fail.after ?? 0) && failed++ < (fail.times ?? Infinity)) return { data: null, error: { code: fail.code ?? '57014' } }
+    const hour = new Date(Math.floor(Date.parse(args.p_hour) / 3_600_000) * 3_600_000).toISOString()
+    const row = data.newsletter_send_hours.find(r => r.issue_id === args.p_issue && r.hour === hour)
+    if (row) row.sent = Number(row.sent) + 1; else data.newsletter_send_hours.push({ issue_id: args.p_issue, hour, sent: 1 })
+    return { data: 1, error: null }
+  }
+  return { supabase: { from, rpc } as never, data }
 }
 
 export type Sent = { to: string; subject: string; html: string; text: string; from: string; headers?: Record<string, string>; key?: string }

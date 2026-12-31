@@ -815,7 +815,8 @@ describe('admin route sources', () => {
     // W22: 101 → 102 — the week's jobs for an issue could not be read.
     // NL3: 102 → 104 — a subscriber's row could not be read again just before its e-mail; a stop that was not kept.
     // NL5: 104 → 108 — preparing an issue: each of the four sources of the week's material that could not be read (the AI is asked through the site's one asker, which reports its own faults).
-    expect(calls).toHaveLength(108)
+    // NL6: 108 → 109 — an e-mail's clock hour that could not be counted.
+    expect(calls).toHaveLength(111)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

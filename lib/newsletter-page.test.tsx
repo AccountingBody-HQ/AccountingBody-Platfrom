@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 // The screen asks Next's router to read the page again after a send; outside a running site there is none.
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }))
 import { renderToStaticMarkup } from 'react-dom/server'
-import NewsletterIssue, { askToSend, readWords, stopWords } from '@/components/roodber8/NewsletterIssue'
+import NewsletterIssue, { askToSend, londonTime, readWords, stopWords } from '@/components/roodber8/NewsletterIssue'
 import { ISSUE_DAY_ALLOWANCE, SITE_NAMES, STATE_WORDS, issueParts, stateWords } from './newsletter-words'
 import { ISSUE_WORDS } from './newsletter-send'
 
@@ -30,12 +30,23 @@ describe('the newsletter screen', () => {
     expect(show({ unproven: { ab: 1, et: 0 } })).toContain('1 more address says &quot;subscribed&quot; with no recorded confirmation and is not written to.')
     expect(show({ unproven: { ab: null, et: 0 } })).not.toContain('no recorded confirmation')
   })
-  it('says when an issue does not fit today, when a list fits on no day, with one subscriber, and when the numbers could not be read', () => {
-    expect(show({ confirmed: { ab: ISSUE_DAY_ALLOWANCE - 4, et: 0 }, sentToday: 5 })).toContain('This issue does not fit today: send it when the day has room.')
-    expect(show({ confirmed: { ab: ISSUE_DAY_ALLOWANCE - 5, et: 0 }, sentToday: 5 })).not.toMatch(/does not fit|fits on no day/)
-    const big = show({ confirmed: { ab: ISSUE_DAY_ALLOWANCE + 1, et: 0 } })
-    expect(big).toContain('A list of this size fits on no day: it needs a larger plan of the mail service, which costs money. Ask the owner.')
-    expect(big).not.toContain('does not fit today')
+  it('NL6: says over how many days an issue will go, when the 24 hours are full, with one subscriber, and when the numbers could not be read', () => {
+    // 127 with nothing gone: 80 now, the other 47 in one more day.
+    const big = show({ confirmed: { ab: 127, et: 0 } })
+    expect(big).toContain('This issue will go out over 2 days: 80 now, the rest when room returns (you press &quot;Go on&quot; then).')
+    expect(button(big, 'Send to the subscribers')).toContain('disabled=""')   // not tested yet
+    // 300 with 30 gone: 50 now, then 250 at 80 a day: four more days.
+    expect(show({ confirmed: { ab: 300, et: 0 }, sentToday: 30 })).toContain('This issue will go out over 5 days: 50 now, the rest when room returns')
+    // It fits: nothing is said. One below the room, and exactly the room.
+    for (const props of [{ confirmed: { ab: ISSUE_DAY_ALLOWANCE - 5, et: 0 }, sentToday: 5 }, { confirmed: { ab: ISSUE_DAY_ALLOWANCE, et: 0 }, sentToday: 0 }]) expect(show(props)).not.toMatch(/will go out over|are full|fits on no day|does not fit/)
+    expect(show({ confirmed: { ab: ISSUE_DAY_ALLOWANCE - 4, et: 0 }, sentToday: 5 })).toContain('This issue will go out over 2 days: 75 now')
+    // Full: nothing can go now, and the send is not offered even for tested words.
+    const full = show({ confirmed: { ab: 12, et: 0 }, sentToday: ISSUE_DAY_ALLOWANCE, opened: { id: 'x', platform: 'ab', subject: 'S', text: 'T', tested: true, hash: 'h' } })
+    expect(full).toContain('The 24 hours are full: nothing can go now.')
+    expect(button(full, 'Send to the subscribers')).toContain('disabled=""')
+    expect(show({ confirmed: { ab: 12, et: 0 }, sentToday: ISSUE_DAY_ALLOWANCE + 7 })).toContain('The 24 hours are full')
+    // Room for one is room: a tested issue is offered.
+    expect(button(show({ confirmed: { ab: 500, et: 0 }, sentToday: ISSUE_DAY_ALLOWANCE - 1, opened: { id: 'x', platform: 'ab', subject: 'S', text: 'T', tested: true, hash: 'h' } }), 'Send to the subscribers')).not.toContain('disabled=""')
     expect(show({ confirmed: { ab: 1, et: 0 } })).toContain('1 confirmed subscriber of AccountingBody.')
     for (const props of [{ confirmed: { ab: null, et: 3 } }, { sentToday: null }]) expect(show(props)).toContain('The number of confirmed subscribers could not be read just now. Load the page again before you send.')
   })
@@ -86,13 +97,18 @@ describe('the newsletter screen', () => {
     // Nothing to put into the form before an answer is pasted; no prompt box before a prompt is made.
     expect(button(html, 'Put it into the form')).toContain('disabled=""')
     expect(html).not.toContain('Copy the prompt')
-    expect(readWords({ jobs: 6, articles: 0, courses: 4, scholarships: null })).toBe('The prompt holds this week\'s public material: 6 jobs, 0 articles, 4 courses, scholarships could not be read.')
+    expect(readWords({ jobs: 6, articles: 0, courses: 4, scholarships: null })).toBe('The prompt holds the site\'s public material: 6 jobs, 0 articles, 4 courses, scholarships could not be read.')
     expect(readWords({})).toContain('jobs could not be read, articles could not be read')
     const screen = readFileSync('components/roodber8/NewsletterIssue.tsx', 'utf8'), route = readFileSync('app/api/roodber8/newsletter/route.ts', 'utf8')
     // What comes back is a draft: the words go into the form and the test is asked for anew.
     expect(screen).toContain('setSubject(d.subject); setText(d.text); setTested(false)')
     expect(screen).toContain("post({ action: 'prompt', platform: site, notes })")
     expect(screen).toContain("post({ action: 'paste', answer })")
+    // NL6: a prompt and a pasted answer belong to their site: a change of Site clears both; and a pasted answer asks before it replaces words.
+    expect(screen).toContain("onChange={e => { setSite(e.target.value as Site); changed(); setPrompt(null); setAnswer(''); setCopied(false) }}")
+    expect(screen).toContain("if ((subject.trim() || text.trim()) && !window.confirm('Replace the words in the form with the pasted answer?')) return")
+    expect(html).toContain('the week&#x27;s new jobs and newest articles, and the site&#x27;s courses and open scholarships')
+    expect(html).toContain('A prompt belongs to its site: a change of Site clears it.')
     expect(screen).toContain("post({ action: 'draft', platform: site, notes })")
     // The route: the same prompt for both routes; the AI is asked only by `draft`; nothing is kept by any of the three.
     expect(route).toContain("if (body.action === 'prompt') return NextResponse.json({ ok: true, prompt, read: readOf(material) })")
@@ -108,6 +124,18 @@ describe('the newsletter screen', () => {
     expect(screen).toContain("state: 'done', why: null }); fresh(); router.refresh()")
     expect(screen).toContain("setSend(now => (now && now.state !== 'done' ? { ...now, state: 'stopped', why: null } : now))")
     expect(screen).toContain('The send is not running now: press "Go on" or "Stop this send".')
+    // NL6: the stop waits for the running batch to its real end, with no limit of time: only then is 'not running' true.
+    expect(screen.split('while (working.current) await new Promise<void>(done => setTimeout(done, 100))').length - 1).toBe(2)
+    expect(screen).not.toMatch(/i < 200 && working\.current/)
+    // NL6: a send that waits for room says when room returns (the route's time), in the calm colour; the question says how many go now.
+    expect(screen).toContain("if (d.why === 'day' || d.why === 'month') router.refresh(); setSaid({ words: stopWords(d.why, d.sent, now.total, d.back ?? null, d.failed), bad: d.why !== 'day' && d.why !== 'month' })")
+    expect(screen).toContain('window.confirm(askToSend(subject.trim(), total, site, free))')
+    expect(screen).toContain('You get this e-mail because you subscribed. Unsubscribe')
+    expect(screen).not.toMatch(/confirmed your subscription/)
+    const route = readFileSync('app/api/roodber8/newsletter/route.ts', 'utf8')
+    expect(route).toContain("if (result.kind === 'no-room') return say(ISSUE_WORDS.noRoom(result.back), 409)")
+    expect(route).toContain('NextResponse.json({ ok: true, total: result.total, now: result.now })')
+    expect(route).toContain("back: result.kind === 'stopped' ? result.back ?? null : null,")
   })
   it('NL4: Stop shows while the batches run, a stopped send is not called sent, and the send names its words and its place', () => {
     const screen = readFileSync('components/roodber8/NewsletterIssue.tsx', 'utf8'), route = readFileSync('app/api/roodber8/newsletter/route.ts', 'utf8')
@@ -124,11 +152,31 @@ describe('the newsletter screen', () => {
     expect(route).toContain("if (typeof body.seen !== 'string' || !/^[0-9a-f]{32}$/.test(body.seen)) return say(ISSUE_WORDS.badRequest, 400)")
     expect(route).toContain("if (skip && !(typeof body.at === 'number' && Number.isInteger(body.at) && body.at >= 0)) return say(ISSUE_WORDS.badRequest, 400)")
     expect(route).toContain("result.kind === 'words-moved' ? say(ISSUE_WORDS.wordsMoved, 409)")
-    expect(route).toContain('skipFirst: skip, ...(skip ? { skipAt: body.at as number } : {})')
+    expect(route).toContain('skipFirst: skip, again: body.again === true, ...(skip ? { skipAt: body.at as number } : {})')
     expect(route).not.toContain('batch of 50')
     expect(route).toContain('A batch (25 e-mails')
     expect(ISSUE_WORDS.wordsMoved).toContain('The words on record are no longer the ones on this screen')
     expect([stateWords({ state: 'sent', stopped_at: '2026-12-31T05:00:00Z' }), stateWords({ state: 'sent', stopped_at: null }), stateWords({ state: 'sent' }), stateWords({ state: 'sending', stopped_at: 'x' }), stateWords({ state: 'draft' }), stateWords({ state: 'tested' })]).toEqual(['Stopped', 'Sent', 'Sent', 'Being sent', 'Draft', 'Tested, not sent'])
+  })
+  it('NL6: sends that wait for days: each has its own link, and another issue can be written meanwhile', () => {
+    const other = { id: '22222222-2222-4222-8222-222222222222', platform: 'et' as const, subject: 'EthioTax, waiting', total: 100, sent: 80 }
+    // A waiting send is shown: the way to the form, and the other send by its name with its link.
+    const one = show({ running: { id: '11111111-1111-4111-8111-111111111111', platform: 'ab', subject: 'A, waiting', total: 127, sent: 80, failed: 0 }, waiting: [other] })
+    expect(one).toContain('This send waits until you press a button; nothing goes on by itself. <a href="?write=1"')
+    expect(one).toContain('>Write another issue</a> (one send per site at a time).')
+    expect(one).toContain('Also under way: “EthioTax, waiting” to EthioTax, 80 of 100 sent. <a href="?send=22222222-2222-4222-8222-222222222222"')
+    // The form is shown (the team asked to write): the sends under way are named above it, and the form is all there.
+    const form = show({ waiting: [other] })
+    expect(form).toContain('Under way: “EthioTax, waiting” to EthioTax, 80 of 100 sent. <a href="?send=22222222-2222-4222-8222-222222222222"')
+    expect(form).toContain('Save the draft')
+    expect(show({})).not.toMatch(/[Uu]nder way/)
+    // The page: every send under way; the one named in the address first; `write` or an opened draft asks for the form.
+    const page = readFileSync('app/roodber8/newsletter/page.tsx', 'utf8')
+    expect(page).toContain("const under = issues.filter(issue => issue.state === 'sending')")
+    expect(page).toContain("const open = write === '1' || kept ? undefined : under.find(issue => isIssueId(send) && issue.id === send) ?? under[0]")
+    expect(page).toContain('const waiting: Waiting[] = under.filter(issue => issue.id !== open?.id)')
+    expect(page).toContain("key={isIssueId(draft) ? draft : isIssueId(send) && open?.id === send ? 'send-' + send : write === '1' ? 'write' : 'new'} waiting={waiting}")
+    expect(page).toContain("{issue.state === 'sending' && <> · <a href={`?send=${issue.id}`}")
   })
   it('every field has its name, and what the screen says is read out', () => {
     const html = show({})
@@ -140,6 +188,9 @@ describe('the newsletter screen', () => {
   it('asks with the subject, the number and the site, and says what can and cannot be taken back', () => {
     expect(askToSend('This week', 1234, 'et')).toBe('Send "This week" to 1,234 confirmed subscribers of EthioTax?\n\nAn e-mail that has gone cannot be taken back; the send can be stopped while it runs, with the button "Stop this send".')
     expect(askToSend('S', 1, 'ab')).toContain('to 1 confirmed subscriber of AccountingBody?')
+    // NL6: when not all fit the 24 hours, the question says how many go now and that the others wait for a press.
+    expect(askToSend('S', 127, 'ab', 80)).toBe('Send "S" to 127 confirmed subscribers of AccountingBody?\n\n80 go now; the other 47 when the 24 hours have room again (you press "Go on" then).\n\nAn e-mail that has gone cannot be taken back; the send can be stopped while it runs, with the button "Stop this send".')
+    for (const first of [127, 500, null]) expect(askToSend('S', 127, 'ab', first)).not.toContain('go now')
     expect(SITE_NAMES).toEqual({ ab: 'AccountingBody', et: 'EthioTax' })
     expect(STATE_WORDS).toEqual({ draft: 'Draft', tested: 'Tested, not sent', sending: 'Being sent', sent: 'Sent' })
   })
@@ -147,22 +198,39 @@ describe('the newsletter screen', () => {
     expect(stopWords('refused', 20, 60)).toBe('The mail service did not take the next address. 20 of 60 have gone. "Go on" tries that address again; "Step over this address" leaves it out.')
     expect(stopWords('link', 1, 2)).toContain('The unsubscribe link of the next address could not be made, so nothing was sent to it. 1 of 2 have gone.')
     expect(stopWords('elsewhere', 1, 2)).toBe('This send has moved on outside this window: it is being run from another window or by a colleague, or it was stopped. 1 of 2 have gone. Load the page again to see where it stands.')
-    expect(stopWords('day', 1, 2)).toContain(`The rest does not fit the day. 1 of 2 have gone. We send at most ${ISSUE_DAY_ALLOWANCE} newsletter e-mails in 24 hours`)
-    for (const why of ['link', 'elsewhere', 'day', null] as const) expect(stopWords(why, 1, 2)).not.toContain('Step over')
+    // NL6: a send that waits for room says what went, what waits, when room begins to return, and that nobody gets it twice.
+    expect(stopWords('day', 80, 127, '2027-01-01T06:00:00.000Z')).toBe(`80 of 127 have gone. 47 wait: we send at most ${ISSUE_DAY_ALLOWANCE} newsletter e-mails in any 24 hours (the mail service's free plan). Room begins to return about Fri 1 Jan, 06:00 (London). Come back then and press "Go on": nobody gets it twice.`)
+    expect(stopWords('day', 1, 2)).toContain('1 of 2 have gone. 1 waits: we send at most')
+    expect(stopWords('day', 1, 2, null)).toContain('Try again in an hour.')
+    // A summer's time is London's, not UTC's.
+    expect(londonTime('2027-07-01T06:00:00.000Z')).toBe('Thu 1 Jul, 07:00 (London)')
+    for (const why of ['link', 'elsewhere', 'day', 'month', null] as const) expect(stopWords(why, 1, 2)).not.toContain('Step over')
     const screen = readFileSync('components/roodber8/NewsletterIssue.tsx', 'utf8')
-    expect(screen).toContain("{send.why === 'refused' && <button type=\"button\" onClick={() => goOn(true)}")
+    expect(screen).toContain("{(send.why === 'refused' || send.why === 'unsure') && <button type=\"button\" onClick={() => goOn(true)}")
+    // NL6: the mail service's month; an address that may or may not have got it; those stepped over do not wait.
+    expect(stopWords('month', 40, 100)).toBe('40 of 100 have gone. 60 wait: the mail service\'s free plan has no e-mail left for this month (it counts every e-mail of both sites). Nothing more can go until its month begins anew or the plan is changed. Press "Go on" then: nobody gets it twice.')
+    expect(stopWords('unsure', 79, 100)).toBe('79 of 100 have gone. One address may or may not have got this issue: its e-mail was on its way more than 20 hours ago, and whether it went could not be written down. "Send to it again" sends it once more (that address may then get the issue twice); "Step over this address" leaves it out (it may then never get it). Every other address is safe either way.')
+    expect(stopWords('day', 80, 100, null, 3)).toContain('80 of 100 have gone. 17 wait: we send at most')
+    expect(stopWords('day', 99, 100, null, 0)).toContain('1 waits:')
+    expect(stopWords('month', 97, 100, null, 3)).toContain('0 wait:')
+    // For the unsure address "Go on" is not offered (it would only ask again): the two choices are.
+    expect(screen).toContain("{send.why === 'unsure'\n                  ? <button type=\"button\" onClick={() => goOn(false, true)}")
+    expect(screen).toContain("if (again && !window.confirm('Send this issue once more to that one address? If its e-mail did go the first time, it gets the issue twice.')) return")
+    expect(screen).toContain("...(once ? { again: true } : {}) })\n      first = false; once = false")
   })
   it('the sentences of the route say what is so', () => {
     expect(ISSUE_WORDS.serverError).not.toContain('nothing was sent')
     expect(ISSUE_WORDS.testNotNoted).toContain('The test e-mail went out, but that could not be noted.')
     expect(ISSUE_WORDS.testChanged).toContain('The words were changed while the test was on its way.')
     expect(ISSUE_WORDS.batchUnsure).not.toMatch(/twice/)
-    expect(ISSUE_WORDS.overAllowance(ISSUE_DAY_ALLOWANCE + 1, 0)).toContain('A list of this size fits on no day')
-    expect(ISSUE_WORDS.overAllowance(ISSUE_DAY_ALLOWANCE + 1, 0)).toContain("the mail service's free plan lets about 100 through")
-    expect(ISSUE_WORDS.overAllowance(10, 75)).toBe(`Not sent today. This issue would go to 10 subscribers, and 75 newsletter e-mails are already counted for the last 24 hours; we send at most ${ISSUE_DAY_ALLOWANCE} in a day. Send it when the day has room.`)
-    expect(ISSUE_WORDS.overAllowance(10, 75)).not.toContain('no day')
-    expect(ISSUE_WORDS.overAllowance(ISSUE_DAY_ALLOWANCE, 5)).toContain('Not sent today.')
-    expect(ISSUE_WORDS.nobody).toContain('with a recorded confirmation')
+    // NL6: no room now: nothing was sent, and when room begins to return.
+    expect(ISSUE_WORDS.noRoom('2027-01-01T06:00:00.000Z')).toBe(`Not sent now. We send at most ${ISSUE_DAY_ALLOWANCE} newsletter e-mails in any 24 hours (the mail service's free plan lets about 100 through for both sites, and their own e-mails need room), and that many have gone. Room begins to return about Fri 1 Jan, 06:00 (London). Nothing was sent.`)
+    expect(ISSUE_WORDS.noRoom(null)).toContain('Try again in an hour. Nothing was sent.')
+    // The time is London's, in summer too.
+    expect(ISSUE_WORDS.noRoom('2027-07-01T06:00:00.000Z')).toContain('Room begins to return about Thu 1 Jul, 07:00 (London).')
+    expect(JSON.stringify(ISSUE_WORDS)).not.toMatch(/fits on no day|costs money/)
+    expect(ISSUE_WORDS.nobody).toBe('This site has no confirmed subscriber, so there is nobody to write to.')
+    expect(JSON.stringify(ISSUE_WORDS)).not.toContain('with a recorded confirmation')
   })
   it('the preview and the e-mail fall into parts by one rule, and the page file gives Next only what a page may give', () => {
     expect(issueParts('a\n\nhttps://ethiotax.com/x')).toEqual([{ kind: 'words', value: 'a' }, { kind: 'button', value: 'https://ethiotax.com/x' }])
@@ -174,13 +242,13 @@ describe('the newsletter screen', () => {
     expect(words).not.toMatch(/^import /m)
     expect(page).not.toMatch(/email\b(?!s)/)
     // A server page takes only the screen itself and types from the screen's file: a value taken from it arrives empty.
-    expect(page.match(/^import .* from '@\/components\/[^']*NewsletterIssue'$/gm)).toEqual(["import NewsletterIssue, { type Opened, type Running } from '@/components/" + page.split("from '@/components/")[1].split('/')[0] + "/NewsletterIssue'"])
+    expect(page.match(/^import .* from '@\/components\/[^']*NewsletterIssue'$/gm)).toEqual(["import NewsletterIssue, { type Opened, type Running, type Waiting } from '@/components/" + page.split("from '@/components/")[1].split('/')[0] + "/NewsletterIssue'"])
     // nl3: the page counts by the same rule as the send, shows who is left out, and opens only a draft by its id.
     expect(page).toContain("countUnproven(supabase, 'ab'), countUnproven(supabase, 'et'), dayLoad(supabase, new Date()), countPressed(supabase, 'ab'), countPressed(supabase, 'et'), countOnStatement(supabase, 'ab'), countOnStatement(supabase, 'et'),")
     expect(page).toContain('stated={{ ab: abSaid, et: etSaid }}')
     // NL5: the screen's key is the address's draft id, not whether that draft can still be opened: after a send the page is read
     // again, the opened draft is an issue that went, and the screen with its words must stay (the walk found it gone).
-    expect(page).toContain("<NewsletterIssue key={isIssueId(draft) ? draft : 'new'} ")
+    expect(page).toContain("<NewsletterIssue key={isIssueId(draft) ? draft : isIssueId(send) && open?.id === send ? 'send-' + send : write === '1' ? 'write' : 'new'} ")
     expect(page).not.toContain("key={opened?.id ?? 'new'}")
     expect(page).toContain('pressed={{ ab: abBy, et: etBy }}')
     expect(page).toContain('{stateWords(issue)}')
