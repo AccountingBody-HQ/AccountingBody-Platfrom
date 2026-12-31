@@ -249,6 +249,8 @@ describe('confirmation link', () => {
       status: 'subscribed',
       source: 'contact_form',
       subscribed_at: '2026-06-01T09:00:00.000Z',
+      // NL4: the press has a time of its own, the same instant.
+      confirmed_at: '2026-06-01T09:00:00.000Z',
       unsubscribed_at: null,
       confirmation_token: null,
     })
@@ -321,6 +323,34 @@ describe('confirmation link', () => {
     const result = await confirm(token)
     expect(result.headers.get('location')).toBe(SITE + '/?confirmed=already')
     expect(subscriberWrites()).toEqual([])
+  })
+
+  it('NL4: a row that says subscribed with no confirmation on record is put on record by the press', async () => {
+    // Its owner signed up again an hour ago: the sign-up stored the token and left the row as it was.
+    const token = pending({ status: 'subscribed', last_confirmation_sent_at: null, subscribed_at: '2026-01-05T00:00:00.000Z', updated_at: '2026-06-01T08:00:00.000Z' })
+    const result = await confirm(token)
+    expect(result.headers.get('location')).toBe(SITE + '/?confirmed=true')
+    expect(subscribers()[0]).toMatchObject({ status: 'subscribed', confirmed_at: '2026-06-01T09:00:00.000Z', last_confirmation_sent_at: '2026-06-01T09:00:00.000Z', subscribed_at: '2026-06-01T09:00:00.000Z', confirmation_token: null })
+    // A second press of the same link: the row is confirmed now, and nothing is written.
+    const before = subscriberWrites().length
+    expect((await confirm(token)).headers.get('location')).toBe(SITE + '/?confirmed=invalid')
+    expect(subscriberWrites()).toHaveLength(before)
+  })
+
+  it('NL4: for such a row the link lives 7 days from the sign-up, and not without a time', async () => {
+    for (const updated_at of ['2026-05-25T08:59:59.000Z', null]) {
+      const token = pending({ status: 'subscribed', last_confirmation_sent_at: null, updated_at })
+      expect((await confirm(token)).headers.get('location')).toBe(SITE + '/?confirmed=invalid')
+      expect(subscriberWrites()).toEqual([])
+    }
+    const token = pending({ status: 'subscribed', last_confirmation_sent_at: null, updated_at: '2026-05-25T09:00:00.000Z' })
+    expect((await confirm(token)).headers.get('location')).toBe(SITE + '/?confirmed=true')
+  })
+
+  it('NL4: a row with its confirmation e-mail on record keeps that time at the press', async () => {
+    const token = pending()
+    await confirm(token)
+    expect(subscribers()[0]).toMatchObject({ last_confirmation_sent_at: '2026-05-30T09:00:00.000Z', confirmed_at: '2026-06-01T09:00:00.000Z' })
   })
 
   it('a failed lookup answers error and logs the code only', async () => {

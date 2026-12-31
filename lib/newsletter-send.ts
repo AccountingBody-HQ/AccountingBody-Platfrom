@@ -40,6 +40,7 @@ export const ISSUE_WORDS = {
   testNotNoted: 'The test e-mail went out, but that could not be noted. Send the test again in a minute.',
   testChanged: 'The words were changed while the test was on its way. Send a test of the words as they are now.',
   notTested: 'Send a test of exactly these words first. Words changed after a test need a new test.',
+  wordsMoved: 'Not sent. The words on record are no longer the ones on this screen: they were changed in another window. Load the page again, read them, and test them.',
   nobody: 'This site has no subscriber with a recorded confirmation, so there is nobody to write to.',
   anotherRunning: 'Another issue is being sent to this site. Let it finish, or stop it, first.',
   notSending: 'This issue is not being sent. Reload the page to see where it stands.',
@@ -69,8 +70,10 @@ export type IssueRow = {
   tested_at?: string | null
   started_at?: string | null
   finished_at?: string | null
+  /** NL4: when the team stopped the send; empty when it ran to its end. */
+  stopped_at?: string | null
 }
-export const ISSUE_COLUMNS = 'id, platform, subject, body, body_hash, state, total, sent, failed, cursor, created_at, tested_at, started_at, finished_at'
+export const ISSUE_COLUMNS = 'id, platform, subject, body, body_hash, state, total, sent, failed, cursor, created_at, tested_at, started_at, finished_at, stopped_at'
 
 export type IssueMailer = {
   emails: {
@@ -150,6 +153,13 @@ export async function countConfirmed(supabase: Db, platform: NewsletterPlatform)
   return error || typeof count !== 'number' ? null : count
 }
 
+/** NL4: how many of the confirmed subscribers pressed the button of the confirmation page (their press has a time of its own).
+ * The others confirmed by the link of the confirmation e-mail, before the button kept its time. Null: not read. */
+export async function countPressed(supabase: Db, platform: NewsletterPlatform): Promise<number | null> {
+  const { count, error } = await supabase.from('email_subscribers').select('id', { count: 'exact', head: true }).eq('platform', platform).eq('status', 'subscribed').not('last_confirmation_sent_at', 'is', null).not('confirmed_at', 'is', null)
+  return error || typeof count !== 'number' ? null : count
+}
+
 /** How many rows of the site say 'subscribed' with no recorded confirmation: they are left out of every issue. Null: not read. */
 export async function countUnproven(supabase: Db, platform: NewsletterPlatform): Promise<number | null> {
   const { count, error } = await supabase.from('email_subscribers').select('id', { count: 'exact', head: true }).eq('platform', platform).eq('status', 'subscribed').is('last_confirmation_sent_at', null)
@@ -180,14 +190,17 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
  * The next batch of an issue that is being sent. `skipFirst`: the first address of this batch was refused before and is
- * stepped over (counted as failed), so that one bad address cannot hold the whole issue.
+ * stepped over (counted as failed), so that one bad address cannot hold the whole issue. `skipAt`: how many were done
+ * (sent and stepped over) as the screen saw it when it asked for the step over.
  *
  * nl3: the progress is written after EVERY e-mail, and only from the place this call read (the last subscriber done): when
  * that write changes no row, another call is running the same send and this one stops. Each row is read again just before its
  * e-mail, so one who left a moment ago gets nothing. A batch never goes beyond the number fixed at the start.
  */
-export async function sendIssueBatch({ supabase, resend, issue, skipFirst = false, now = new Date(), pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms)) }: { supabase: Db; resend: IssueMailer; issue: IssueRow; skipFirst?: boolean; now?: Date; pause?: (ms: number) => Promise<void> }): Promise<BatchResult> {
+export async function sendIssueBatch({ supabase, resend, issue, skipFirst = false, skipAt, now = new Date(), pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms)) }: { supabase: Db; resend: IssueMailer; issue: IssueRow; skipFirst?: boolean; skipAt?: number; now?: Date; pause?: (ms: number) => Promise<void> }): Promise<BatchResult> {
   if (issue.state !== 'sending') return { kind: 'not-sending' }
+  // NL4: a step over names the place it was asked at. If the send has moved on since, nobody is stepped over.
+  if (skipFirst && skipAt !== undefined && skipAt !== issue.sent + issue.failed) return { kind: 'stopped', why: 'elsewhere', sent: issue.sent, failed: issue.failed }
   let sent = issue.sent, failed = issue.failed, cursor = issue.cursor, asked = 0
   /** Writes the progress from the place this call stands at; false when another call has moved it. */
   const keep = async (next: { sent: number; failed: number; cursor: string | null }, end: boolean): Promise<boolean | 'error'> => {
@@ -205,7 +218,7 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   const room = issue.total - sent - failed
   // A send that is taken up again more than a day after its start is held against the day anew.
   if (room > 0 && issue.started_at && now.getTime() - Date.parse(issue.started_at) > DAY_MS) {
-    const load = await dayLoad(supabase, now)
+    const load = await dayLoad(supabase, now, issue.id)
     if (load === null) return { kind: 'server-error' }
     if (room + load > ISSUE_DAY_ALLOWANCE) return { kind: 'stopped', why: 'day', sent, failed }
   }
@@ -254,9 +267,18 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
     }
     if (!(await sendOne(resend, issue, row.email, link, headers, issueKey(issue.id, row.email), 'newsletter issue'))) return { kind: 'stopped', why: 'refused', sent, failed }
     const kept = await keep({ sent: sent + 1, failed, cursor: row.id }, false)
+    if (kept === false) {
+      // NL4: this e-mail went out, and its count found no send to write to. If the team stopped the send meanwhile, the stopped
+      // row (only a stop writes a stop time) still stands at this call's place: the e-mail is counted there, so the numbers
+      // say what went out.
+      const late = supabase.from('newsletter_sends').update({ sent: sent + 1, cursor: row.id }).eq('id', issue.id).not('stopped_at', 'is', null)
+      const { data: counted } = await (cursor === null ? late.is('cursor', null) : late.eq('cursor', cursor)).select('id')
+      if ((counted as unknown[] | null)?.length === 1) sent += 1
+    }
     if (kept !== true) return kept === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
   }
-  // The end: the list is at its end, or the number fixed at the start is reached (who confirmed since is for the next issue).
+  // The end: the list is at its end, or the number fixed at the start is reached. One who confirms while a send runs may get
+  // this issue or the next: the list goes by the rows' ids, which are random, and the send ends at its fixed number.
   if (rows.length < most || issue.total - sent - failed <= 0) {
     const kept = await keep({ sent, failed, cursor }, true)
     if (kept !== true) return kept === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
@@ -281,7 +303,7 @@ export async function readIssue(supabase: Db, id: string): Promise<IssueRow | nu
   return (data as unknown as IssueRow | null) ?? null
 }
 
-export type DraftResult = { kind: 'saved'; id: string } | { kind: 'bad-words' } | { kind: 'not-a-draft' } | { kind: 'server-error' }
+export type DraftResult = { kind: 'saved'; id: string; hash: string } | { kind: 'bad-words' } | { kind: 'not-a-draft' } | { kind: 'server-error' }
 
 /**
  * Keeps the words of an issue. A new one when `id` is empty; else the words of that issue are changed, which is possible only
@@ -300,7 +322,7 @@ export async function saveIssueDraft({ supabase, id, platform, subject, text }: 
     return { kind: 'server-error' }
   }
   const row = (data as { id: string }[] | null)?.[0]
-  return row ? { kind: 'saved', id: row.id } : { kind: 'not-a-draft' }
+  return row ? { kind: 'saved', id: row.id, hash: words.body_hash } : { kind: 'not-a-draft' }
 }
 
 export type TestResult = { kind: 'tested' } | { kind: 'not-a-draft' } | { kind: 'send-failed' } | { kind: 'changed' } | { kind: 'not-noted' }
@@ -326,25 +348,38 @@ export async function testIssue({ supabase, resend, id, to, now = new Date() }: 
  * What the day before `now` already holds, on both sites (the mail service's plan is one): for an issue that is being sent, the
  * whole number it set out with (what it still owes counts too); for one that is sent, what went out. Null: not read.
  */
-export async function dayLoad(supabase: Db, now: Date): Promise<number | null> {
-  const { data, error } = await supabase.from('newsletter_sends').select('state, total, sent').gte('started_at', new Date(now.getTime() - DAY_MS).toISOString())
-  if (error) return null
-  return ((data ?? []) as { state: string; total: number; sent: number }[]).reduce((sum, row) => sum + (row.state === 'sending' ? Math.max(row.total, row.sent) : row.sent), 0)
+export async function dayLoad(supabase: Db, now: Date, except?: string): Promise<number | null> {
+  // NL4: a send that is still running counts whole whenever it began (it may send its rest today); a send that began in the
+  // last day counts what it sent. A send begun earlier and ended today is not counted: when its last e-mails went is not kept.
+  const [recent, running] = await Promise.all([
+    supabase.from('newsletter_sends').select('id, state, total, sent').gte('started_at', new Date(now.getTime() - DAY_MS).toISOString()),
+    supabase.from('newsletter_sends').select('id, state, total, sent').eq('state', 'sending'),
+  ])
+  if (recent.error || running.error) return null
+  const rows = new Map<string, { state: string; total: number; sent: number }>()
+  for (const row of [...((recent.data ?? []) as { id: string; state: string; total: number; sent: number }[]), ...((running.data ?? []) as { id: string; state: string; total: number; sent: number }[])]) rows.set(row.id, row)
+  // `except`: the send that asks for itself (it holds its own rest against the day) is left out.
+  if (except) rows.delete(except)
+  return [...rows.values()].reduce((sum, row) => sum + (row.state === 'sending' ? Math.max(row.total, row.sent) : row.sent), 0)
 }
 
 export type StartResult =
   | { kind: 'started'; total: number }
   | { kind: 'not-tested' }
+  /** NL4: the words on record are not the ones the screen showed when it asked. */
+  | { kind: 'words-moved' }
   | { kind: 'nobody' }
   | { kind: 'over-allowance'; total: number; sentToday: number }
   | { kind: 'another-running' }
   | { kind: 'server-error' }
 
-/** Begins the sending of an issue whose words were tested. It counts the confirmed subscribers now and holds the day's allowance. */
-export async function startIssue({ supabase, id, now = new Date() }: { supabase: Db; id: string; now?: Date }): Promise<StartResult> {
+/** Begins the sending of an issue whose words were tested. `seen`: the fingerprint of the words on the asking screen. It counts the confirmed subscribers now and holds the day's allowance. */
+export async function startIssue({ supabase, id, seen, now = new Date() }: { supabase: Db; id: string; seen: string; now?: Date }): Promise<StartResult> {
   const issue = await readIssue(supabase, id)
   if (issue === 'error') return { kind: 'server-error' }
   if (!issue || issue.state !== 'tested' || issue.body_hash !== issueHash(issue.platform, issue.subject, issue.body)) return { kind: 'not-tested' }
+  // NL4: what goes out is what the asking screen showed. A draft open in two windows can hold other, tested, words.
+  if (issue.body_hash !== seen) return { kind: 'words-moved' }
   const [total, sentToday] = await Promise.all([countConfirmed(supabase, issue.platform), dayLoad(supabase, now)])
   if (total === null || sentToday === null) return { kind: 'server-error' }
   if (total === 0) return { kind: 'nobody' }
@@ -362,14 +397,21 @@ export async function startIssue({ supabase, id, now = new Date() }: { supabase:
 
 export type StopResult = { kind: 'stopped'; sent: number; total: number } | { kind: 'not-sending' } | { kind: 'server-error' }
 
-/** nl3: ends a send that has begun, at the team's wish. It stands as sent with the numbers it reached; no further e-mail goes out. */
+/**
+ * nl3: ends a send that has begun, at the team's wish. No further e-mail goes out. NL4: it keeps the time of the stop, so the
+ * list says "Stopped"; asked again for a send that was stopped, it answers with the numbers as they stand now (an e-mail that
+ * was on its way at the stop is counted by its batch a moment later).
+ */
 export async function stopIssue({ supabase, id, now = new Date() }: { supabase: Db; id: string; now?: Date }): Promise<StopResult> {
-  const { data, error } = await supabase.from('newsletter_sends').update({ state: 'sent', finished_at: now.toISOString() }).eq('id', id).eq('state', 'sending').select('sent, total')
+  const { data, error } = await supabase.from('newsletter_sends').update({ state: 'sent', finished_at: now.toISOString(), stopped_at: now.toISOString() }).eq('id', id).eq('state', 'sending').select('sent, total')
   if (error) {
     console.error('admin newsletter stop not kept', errorCode(error))
     reportServerError('admin newsletter stop not kept', error, { area: 'admin' })
     return { kind: 'server-error' }
   }
   const row = (data as { sent: number; total: number }[] | null)?.[0]
-  return row ? { kind: 'stopped', sent: row.sent, total: row.total } : { kind: 'not-sending' }
+  if (row) return { kind: 'stopped', sent: row.sent, total: row.total }
+  const stands = await readIssue(supabase, id)
+  if (stands === 'error') return { kind: 'server-error' }
+  return stands?.stopped_at ? { kind: 'stopped', sent: stands.sent, total: stands.total } : { kind: 'not-sending' }
 }

@@ -6,14 +6,14 @@ export type Row = Record<string, unknown>
 export const U = '00000000-0000-4000-8000-00000000'
 export const NO_PAUSE = async () => {}
 
-export function store(tables: { newsletter_sends?: Row[]; email_subscribers?: Row[] }, fail: { table?: string; on?: 'read' | 'write'; code?: string; after?: number } = {}) {
+export function store(tables: { newsletter_sends?: Row[]; email_subscribers?: Row[] }, fail: { table?: string; on?: 'read' | 'write'; code?: string; after?: number; times?: number } = {}) {
   const data: Record<string, Row[]> = { newsletter_sends: tables.newsletter_sends ?? [], email_subscribers: tables.email_subscribers ?? [] }
-  let made = 0, passed = 0
+  let made = 0, passed = 0, failed = 0
   const from = (table: string) => {
     const tests: ((r: Row) => boolean)[] = []
     let mode: 'read' | 'update' | 'insert' = 'read', change: Row = {}, most = Infinity, single = false, head = false, sorted = false
     const run = () => {
-      if (fail.table === table && fail.on === (mode === 'read' ? 'read' : 'write') && passed++ >= (fail.after ?? 0)) return { data: null, count: null, error: { code: fail.code ?? '57014' } }
+      if (fail.table === table && fail.on === (mode === 'read' ? 'read' : 'write') && passed++ >= (fail.after ?? 0) && failed++ < (fail.times ?? Infinity)) return { data: null, count: null, error: { code: fail.code ?? '57014' } }
       if (mode === 'insert') { const row = { id: `${U}09${String(++made).padStart(2, '0')}`, total: 0, sent: 0, failed: 0, cursor: null, started_at: null, finished_at: null, ...change }; data[table].push(row); return { data: [{ ...row }], error: null } }
       let rows = data[table].filter(r => tests.every(t => t(r)))
       if (mode === 'update') {

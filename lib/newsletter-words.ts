@@ -21,3 +21,5 @@ export const SITE_NAMES = { ab: 'AccountingBody', et: 'EthioTax' } as const
 
 /** How the admin's list names the state of an issue. */
 export const STATE_WORDS = { draft: 'Draft', tested: 'Tested, not sent', sending: 'Being sent', sent: 'Sent' } as const
+/** NL4: a send that the team stopped is not called sent. */
+export const stateWords = (issue: { state: keyof typeof STATE_WORDS; stopped_at?: string | null }): string => (issue.state === 'sent' && issue.stopped_at ? 'Stopped' : STATE_WORDS[issue.state])
