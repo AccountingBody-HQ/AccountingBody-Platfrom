@@ -89,7 +89,7 @@ export default async function PrivacyPolicyPage() {
         'Job seeker profiles and Freelancing Pathways registrations: 24 months after your last update.',
         'Network and contributor applications: applications waiting for our decision, until we decide; applications we do not accept, 6 months; applications whose email address is never confirmed, 30 days.',
         'Network members and contributors: for as long as you are a member of the network or a contributor, and then for 12 months after you leave or ask us to remove you. Records of introductions and commission: 6 years. Your name on work we have published stays as your credit unless you ask us to remove it.',
-        'Employers: the contact details on your job posts and your hiring briefs: 7 years after your last activity with us, which is the day your last post closed, or the last time you sent or changed a brief or we moved it on or answered it. A claim about a contract can be brought for 6 years, and one more year covers a claim that reaches us late. After that we delete the briefs and take your contact details off the posts; the posts themselves may stay without them.',
+        'Employers: the contact details on your job posts and your hiring briefs: 7 years after your last activity with us, which is the day your last post closed (for a post we did not accept, the day you sent it), or the last time you sent or changed a brief or we moved it on or answered it. A claim about a contract can be brought for 6 years, and one more year covers a claim that reaches us late. After that we delete the briefs and take your contact details off the posts; the posts themselves may stay without them.',
       ],
     },
     {

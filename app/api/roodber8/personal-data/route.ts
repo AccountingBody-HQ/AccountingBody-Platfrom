@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
   if (!result.ok) {
     return answer(
       {
-        error: `Erase stopped at ${result.failed?.label ?? 'a table'}. The tables listed as done were erased; the others were not. Run the erase again to finish.`,
+        error: `Erase stopped at ${result.failed?.label ?? 'a table'}. The tables listed as done were erased; the others were not, or not to the end. Run the erase again to finish.`,
         ...summary,
       },
       500,

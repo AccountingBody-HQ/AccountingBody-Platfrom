@@ -143,6 +143,9 @@ export function issuePlain(brand: ContactBrand, text: string, unsubscribe: strin
   return text + '\n\n--\nYou get this e-mail because you subscribed at ' + brand.domain + '.\nUnsubscribe: ' + unsubscribe + '\n'
 }
 
+/** PD1: clear noes that name a fault of ours in every e-mail alike (the sender, the form of the request): never one reader's. */
+const OURS = ['invalid_from_address', 'missing_required_field', 'invalid_parameter', 'invalid_idempotency_key', 'not_found', 'method_not_allowed', 'security_error', 'invalid_access', 'invalid_region']
+
 /** One e-mail of the issue, to one address. `key` is given for a subscriber and left out for the test. */
 async function sendOne(resend: IssueMailer, issue: Pick<IssueRow, 'platform' | 'subject' | 'body'>, to: string, unsubscribe: string, headers: Record<string, string> | undefined, key: string | undefined, label: string): Promise<'sent' | 'refused' | 'quota' | 'month' | 'busy' | 'key' | 'unknown'> {
   const brand = newsletterBrand(issue.platform)
@@ -174,6 +177,7 @@ async function sendOne(resend: IssueMailer, issue: Pick<IssueRow, 'platform' | '
     // count too), and a key or a sender of ours that the service does not accept (401, 403).
     if (status === 429 && name !== 'application_error') return 'busy'
     if ((status === 401 || status === 403) && name !== 'application_error') return 'key'
+    if (typeof status === 'number' && status >= 400 && status < 500 && OURS.includes(String(name))) return 'key'
     return typeof status === 'number' && status >= 400 && status < 500 && name !== 'application_error' && name !== 'concurrent_idempotent_requests' ? 'refused' : 'unknown'
   } catch (error) {
     console.error('admin newsletter send threw', errorCode(error))
@@ -243,7 +247,7 @@ export function roomNow(load: number): number {
 export type BatchResult =
   | { kind: 'more'; sent: number; failed: number }
   | { kind: 'done'; sent: number; failed: number }
-  /** `who`: for `refused`, the subscriber's row it was about, so that a step over can name it.
+  /** `who`: for `refused` and `unsure`, the subscriber's row it was about, so that a step over can name it.
    * why: `refused` the mail service did not take this address; `link` its unsubscribe link could not be made; `elsewhere`
    * another call is running this send; `day` the 24 hours' room by our own rule is used up;
    * `month` the mail service's quota of the month is used up; `unsure` an e-mail was on its way more than PENDING_SAFE_MS ago
@@ -251,7 +255,7 @@ export type BatchResult =
    * `refused`, `unsure` and `unclear` are about one address. NL7: `quota` the mail service's own count of the DAY is used up (told apart from
    * our rule of 80); `unclear` the service gave no clear answer for an e-mail (a broken line, a fault on its side): it may or may
    * not have gone, its mark stays, and going on within PENDING_SAFE_MS is safe. NL8: `busy` the service had too many requests
-   * in one second, also after two more tries; `key` it does not accept our key or our sender: neither is about the address. */
+   * in one second, also after two more tries; `key` it does not accept our key, our sender or the e-mail as we made it: neither is about the address. */
   | { kind: 'stopped'; why: 'refused' | 'link' | 'elsewhere' | 'day' | 'quota' | 'month' | 'unsure' | 'unclear' | 'busy' | 'key'; sent: number; failed: number; who?: string; /** for `day`: when room returns, as far as we know */ back?: string | null }
   | { kind: 'not-sending' }
   | { kind: 'server-error' }
@@ -278,10 +282,14 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   // NL4: a step over names the place it was asked at. If the send has moved on since, nobody is stepped over.
   if (skipFirst && skipAt !== undefined && skipAt !== issue.sent + issue.failed) return { kind: 'stopped', why: 'elsewhere', sent: issue.sent, failed: issue.failed }
   let sent = issue.sent, failed = issue.failed, cursor = issue.cursor, asked = 0
-  /** Writes the progress from the place this call stands at; false when another call has moved it. */
+  /** The mark of an e-mail on its way, as this call knows it. */
+  let pending = issue.pending_id ? { id: issue.pending_id, at: issue.pending_at ?? null } : null
+  /** Writes the progress from the place this call stands at; false when another call has moved it. PD1: or has marked somebody
+   * meanwhile (its e-mail is on its way): the place moves only from the mark that this call knows of. */
   const keep = async (next: { sent: number; failed: number; cursor: string | null }, end: boolean): Promise<boolean | 'error'> => {
     const write = supabase.from('newsletter_sends').update({ ...next, pending_id: null, pending_at: null, ...(end ? { state: 'sent', finished_at: clock().toISOString() } : {}) }).eq('id', issue.id).eq('state', 'sending')
-    const { data, error } = await (cursor === null ? write.is('cursor', null) : write.eq('cursor', cursor)).select('id')
+    const placed = cursor === null ? write.is('cursor', null) : write.eq('cursor', cursor)
+    const { data, error } = await (pending === null ? placed.is('pending_id', null) : placed.eq('pending_id', pending.id)).select('id')
     if (error) {
       console.error('admin newsletter progress not recorded', errorCode(error))
       reportServerError('admin newsletter progress not recorded', error, { area: 'admin' })
@@ -293,8 +301,7 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   }
   // NL6 (the reading's (c)1): an e-mail was on its way and its place was never written. Within PENDING_SAFE_MS the mail service
   // still holds its key, so going on sends nothing twice. After that nobody knows: the team decides, with `again` or a step over.
-  let pending = issue.pending_id ? { id: issue.pending_id, at: issue.pending_at ?? null } : null
-  if (pending && !again && !skipFirst && !(clock().getTime() - Date.parse(pending.at ?? '') < PENDING_SAFE_MS)   /* a mark with no time is old */) return { kind: 'stopped', why: 'unsure', sent, failed }
+  if (pending && !again && !skipFirst && !(clock().getTime() - Date.parse(pending.at ?? '') < PENDING_SAFE_MS)   /* a mark with no time is old */) return { kind: 'stopped', why: 'unsure', sent, failed, who: pending.id }
   /** Notes whom the next e-mail goes to, before it goes; the time of a mark that already names this subscriber is kept (but see `renewed`).
    * NL8: only from the mark this call knows of. Another window that marked somebody meanwhile has an e-mail on its way: then this
    * write changes no row and this call stops, so it can never take that other mark off. */
