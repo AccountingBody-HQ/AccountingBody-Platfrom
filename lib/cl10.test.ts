@@ -42,7 +42,7 @@ describe('where the first packed object stands is counted in the file as it stan
   it('one pass on the worst files for the count', () => {
     expect(timed(4_000, () => pdfActs(pdfOf([CATALOG, PAGES, `<< ${'/First 1 2 '.repeat(300_000)} >>`])))).toBeNull()
     expect(timed(4_000, () => pdfActs(pdfOf([CATALOG, PAGES, `<< /First ${'1'.repeat(3_000_000)} 0 R >>`])))).toBe(false)
-    expect(timed(4_000, () => pdfActs(pdfOf([CATALOG, PAGES, `<< ${'/First'.repeat(500_000)} 1 0 R >>`])))).toBeNull()
+    expect(timed(4_000, () => pdfActs(pdfOf([CATALOG, PAGES, `<< ${'/First'.repeat(500_000)} 1 0 R >>`])))).toBe(false)
   })
 })
 
