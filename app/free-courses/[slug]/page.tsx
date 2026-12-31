@@ -47,7 +47,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
   // What a planned course promises, asks and tests (its approved design); null for every other course.
   const planned = course.kind === COURSE_KIND_PLANNED ? siteTexts(await getPlannedCourse(slug), isEthioTax) : null
   // CF1: a course made before the planner gives its files for the whole course.
-  const files = planned ? [] : await filesOfCourse(course.id), given = planned ? planned.files.length : files.length
+  const files = planned ? [] : siteTexts(await filesOfCourse(course.id), isEthioTax), given = planned ? planned.files.length : files.length
 
   const badge        = levelBadge(course.level)
   const firstLesson  = course.chapters?.[0]?.lessons?.[0]

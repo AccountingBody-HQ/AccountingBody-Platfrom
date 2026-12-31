@@ -22,14 +22,15 @@ export const STRIP_COLUMNS = `id, status, employer_email, employer_name, employe
 
 /** A part of the name field that is a desk, a firm or a role and nobody's own ("HR Team", "Finance Director", "Example Accounting Ltd"): it stays in the words. */
 const NO_PERSON = /\b(?:team|manager|hr|resources|recruit\w*|hiring|careers|department|dept|office|desk|admin\w*|account(?:s|ing)|ltd|limited|llp|plc|inc|gmbh|group|company|partners|associates|services|consult(?:ing|ants?|ancy)|director|controller|accountants?|bookkeep(?:er|ing)|auditors?|analyst|assistant|officer|executive|president|founder|owner|partner|head|chief|lead|senior|junior|principal|secretary|coordinator|supervisor|specialist|treasurer|advis[eo]rs?|acquisition|finance|financial|practice|tax|payroll|managing|operations)\b|&\s*co\b/iu
-const TITLE = /(?<![\p{L}\p{N}])(?:mr|mrs|ms|miss|mx|dr|prof(?:essor)?|ato|w\/ro|w\/rt|weyzero|weizero|woizero|weyzerit|woizerit)\.?\s+/giu
+const TITLE = /(?<![\p{L}\p{N}])(?:mr|mrs|ms|miss|mx|dr|prof(?:essor)?|ato|w\/ro|w\/rt|w\/o|w\/t|weyzero|weizero|woizero|weyzerit|woizerit)\.?\s+/giu
 const FULL = /\p{L}\S*\s+\S*\p{L}/u
 /** The people's names that a name field holds: "Dr Jane Smith, HR Manager" holds "Jane Smith" (PD1). A name of one word is none: it may be any word.
  * FR1: two people joined by "and", "&", "/" or ";" are two names. Behind a comma, a dash, a bracket or a bar only the FIRST name counts: what follows
  * a person there is a role or a place ("Jane Smith, Addis Ababa"), and a place must stay in the words. "Smith, Jane" is one person, written both ways. */
 export function namesIn(field: string): string[] {
-  const plain = field.replace(TITLE, '').trim(), turned = /^(\p{L}[\p{L}'\u2019-]+),\s*(\p{L}[\p{L}'\u2019-]+)$/u.exec(plain)
-  if (turned && !NO_PERSON.test(plain)) return [`${turned[2]} ${turned[1]}`, plain]
+  const plain = field.replace(TITLE, '').trim(), turned = /^(\p{L}[\p{L}'\u2019-]+),\s*(\p{L}[\p{L}'\u2019-]+)(?:\s*[,(|:]\s*(.*)|\s+[-\u2013\u2014]\s+(.*))?$/u.exec(plain)
+  // FR2: a turned name may have its role or its place behind it ("Smith, Jane, HR Manager"): the person is the turned name, and what follows stays.
+  if (turned && !NO_PERSON.test(`${turned[1]} ${turned[2]}`)) return [`${turned[2]} ${turned[1]}`, `${turned[1]}, ${turned[2]}`]
   return plain.split(/\s*[;/]\s*|\s+and\s+|\s+&\s+(?!co\b)/iu).flatMap(side => side.split(/\s*[,()|:]\s*|\s+[-\u2013\u2014]\s+|\s+at\s+/iu).map(part => part.trim()).filter(part => FULL.test(part) && !NO_PERSON.test(part)).slice(0, 1))
 }
 /** Does what follows an address make it a longer one (".au" or ".AU" behind ".com")? A new sentence that begins right behind the full stop does not,
@@ -41,7 +42,7 @@ const written = (value: unknown): string => (typeof value === 'string' ? value.t
 /** The words without these details: an address or number as it is written, a name only when it is a full one. */
 export function wordsWithout(text: string, details: { emails: string[]; phone?: string; name?: string }): string {
   let out = text
-  for (const email of details.emails) if (email.includes('@')) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}_%+]|[\\p{L}\\p{N}][.-])${exact(email)}(?![\\p{L}\\p{N}]|-[\\p{L}\\p{N}])`, 'giu'), (found, at: number, whole: string) => (GOES_ON.test(whole.slice(at + found.length)) ? found : ERASED_NAME))
+  for (const email of details.emails) if (email.includes('@')) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}%+]|[\\p{L}\\p{N}][._-])${exact(email)}(?![\\p{L}\\p{N}]|-[\\p{L}\\p{N}])`, 'giu'), (found, at: number, whole: string) => (GOES_ON.test(whole.slice(at + found.length)) ? found : ERASED_NAME))
   const phone = details.phone ?? ''
   if (phone.replace(/\D/g, '').length >= 6) out = out.replace(new RegExp(`(?<![\\p{N}+])${exact(phone)}(?!\\p{N})`, 'gu'), ERASED_NAME)
   for (const name of namesIn(details.name ?? '')) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${name.split(/\s+/).map(exact).join('\\s+')}(?![\\p{L}\\p{N}])`, 'giu'), ERASED_NAME)

@@ -1,11 +1,13 @@
 // FR1: the outer frame of the team's own pages and of their sign-in page (app/layout.tsx chooses it by lib/team-frame.ts).
 // It holds what every page needs (the way past the menu, the line that shows a page is coming, the button back to the
-// top) and nothing of the public frame. Nothing here calls another company or counts a visit.
+// top) and nothing of the public frame. Nothing here counts a visit, shows an advert or loads a script of another company;
+// the site's own error reporting stays on every page, with the area's address written as "admin-area" and no search words.
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import NavigationWatch from '@/components/NavigationWatch'
 import RouteProgressBar from '@/components/RouteProgressBar'
 import ScrollToTop from '@/components/ScrollToTop'
+import TeamFrameWatch from './TeamFrameWatch'
 
 /** In no search result, and with no words or picture for a shared link. */
 export function teamMetadata(site: string, icon: string): Metadata {
@@ -29,6 +31,7 @@ export default function TeamFrame({ children }: { children: ReactNode }) {
         </a>
         <RouteProgressBar />
         <NavigationWatch />
+        <TeamFrameWatch />
         <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">{children}</main>
         <ScrollToTop />
       </body>

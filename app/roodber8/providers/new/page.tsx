@@ -276,7 +276,7 @@ export default function AddProviderPage() {
                 <label style={labelStyle}>Status</label>
                 <input aria-label="Status" type="text" value="Paused" readOnly disabled style={{ ...inputStyle, opacity: 0.6 }} />
                 <p style={helperStyle}>
-                  New providers always start paused so the cron orchestrator never fetches them before
+                  New providers always start paused so the timetable never fetches them before
                   their field mapping is verified. Activate from the field-mapping page after previewing.
                 </p>
               </div>

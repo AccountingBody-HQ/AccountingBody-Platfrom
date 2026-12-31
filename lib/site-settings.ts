@@ -39,7 +39,13 @@ export const SETTING_GROUPS: readonly { title: string; settings: readonly Settin
 export const NOT_SHOWN: readonly string[] = ['NEXT_RUNTIME', 'CI', 'VERCEL_ENV', 'VERCEL_GIT_COMMIT_SHA', 'VERCEL_DEPLOYMENT_ID', 'SIMILAR_JOBS_ENABLED', 'RETENTION_DELETE', 'JOB_RETENTION_DAYS', 'JOB_RETENTION', 'JOB_DUPLICATE_MARKING', 'JOB_DUPLICATES_HIDDEN', 'JOB_EXPIRY_MAX_PER_RUN', 'JOBS_TOTAL_SOURCE', 'IMPORT_LOG_RETENTION', 'GOOGLE_INDEXING_DAILY_MAX']
 
 /** Keys of the site that end on a day. After a key was made new, its day is changed here. */
-export const KEY_ENDS: readonly { name: string; what: string; ends: string }[] = [{ name: 'AB_VIDEO_KEY', what: 'the key to the video maker', ends: '2027-03-29' }]
+// FR2: the three keys of the release line stand here too: when they end, no release and no backup starts by itself.
+export const KEY_ENDS: readonly { name: string; what: string; ends: string }[] = [
+  { name: 'AB_POST_TOKEN', what: 'the key that hands a release over', ends: '2027-03-27' },
+  { name: 'AB_BACKUP_KEY', what: 'the key that starts a backup of the database', ends: '2027-03-27' },
+  { name: 'AB_CODESPACE_KEY', what: 'the key that starts the release machine', ends: '2027-03-28' },
+  { name: 'AB_VIDEO_KEY', what: 'the key to the video maker', ends: '2027-03-29' },
+]
 export const WARN_DAYS = 30
 export const daysLeft = (ends: string, now = Date.now()): number => Math.floor((Date.parse(`${ends}T23:59:59Z`) - now) / 86_400_000)
 export const keysEnding = (now = Date.now()): number => KEY_ENDS.filter(k => daysLeft(k.ends, now) <= WARN_DAYS).length

@@ -348,8 +348,8 @@ describe('G6 scope: only the planned lines change', () => {
     ['vercel.json', '58cdec4ca89a46408d7aee3c72b61fcefffdfe0461511ce784e93a5d6d7c8a4b'],
     ['proxy.ts', '2f9748689e3024f33012e1a97783ec97a9a3555977593a66486594aba1c88637'],
     // BP-2 (B): getAdminPath treats an empty ADMIN_PATH like unset.
-    // FR1: isTeamPage and the frame's header (lib/fr1.test.tsx); both re-pinned on purpose.
-    ['lib/middleware-logic.ts', '67e2e69ed6a184f38e03ce884f51776f5e42e7a1695586d7a7c985b06c5278bf'],
+    // FR1, FR2: isTeamPage and the frame's header (lib/fr1.test.tsx); both re-pinned on purpose.
+    ['lib/middleware-logic.ts', 'eda2fe92dc041c5b9b36174cf21d7584ce2464510c81605a786b7ecce3ac64e6'],
     // SEO-1 S4 (D348, D350): ChatGPT-User and PerplexityBot are no longer blocked (app/robots.test.ts).
     ['app/robots.ts', '6d2646b690277f742eea0245496e0f45376f773f5835ccefee4d9b052a0c2f9d'],
     ['app/[slug]/page.tsx', 'eba427305e900fbf9ba257aa128b8a35f1a5ce1a40e0ec0cdca7d95f60828032'],
@@ -376,6 +376,6 @@ describe('G6 scope: only the planned lines change', () => {
   })
 
   it('README states the current stack version', () => {
-    expect(readFileSync('README.md', 'utf8').split('\n')[6]).toBe('- Next.js 15.5 App Router, React 19, TypeScript in strict mode')
+    expect(readFileSync('README.md', 'utf8').split('\n')[6]).toBe('- Next.js 16.5 App Router, React 19, TypeScript in strict mode')
   })
 })

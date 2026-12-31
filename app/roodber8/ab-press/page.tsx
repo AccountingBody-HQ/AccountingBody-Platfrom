@@ -751,9 +751,9 @@ export default function AbPressPage() {
             <h2 className="text-sm font-semibold text-[#C9982A] uppercase tracking-wide mb-4">Step 3 — Book Metadata</h2>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Book Title</label>
+                <label htmlFor="abp-title" className="block text-xs text-slate-400 mb-1">Book Title</label>
                 <input
-                  type="text" value={subtitle}
+                  id="abp-title" type="text" value={subtitle}
                   onChange={e => { setSubtitle(e.target.value); clearMade() }}
                   disabled={generating || exportingWord}
                   placeholder="e.g. Financial Accounting"

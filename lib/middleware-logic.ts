@@ -237,8 +237,9 @@ export async function isAdminSessionValid(
 
 /** FR1: a page of the team's area or its sign-in page: these carry no public frame (lib/team-frame.ts). */
 export function isTeamPage(pathname: string, adminPath: string): boolean {
-  const path = tidyPathname(pathname)
-  return path === '/' + adminPath + '-login' || isAdminAddress(pathname, adminPath)
+  // FR2: the sign-in address is known in every spelling that the router reads as it (encoded, with a slash behind it).
+  const layers = readAddressLayers(pathname) ?? [pathname]
+  return layers.some(layer => tidyPathname(layer) === '/' + adminPath + '-login') || isAdminAddress(pathname, adminPath)
 }
 
 export function resolvePlatform(headers: Headers): SitePlatform {

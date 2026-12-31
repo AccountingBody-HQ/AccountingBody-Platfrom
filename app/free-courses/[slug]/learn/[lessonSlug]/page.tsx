@@ -75,7 +75,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
     : [null, null, null]
   const episode = isPlanned ? await episodeOf(lesson.articles[0]?.id, isEthioTax) : null
   // FR1: a file of the whole course is given on every lesson too, so that a learner need not go back for it.
-  const wholeFiles = plannedCourse ? plannedCourse.files.filter(f => f.lesson === null) : isPlanned ? [] : await filesOfCourse(course.id)
+  const wholeFiles = plannedCourse ? plannedCourse.files.filter(f => f.lesson === null) : siteTexts(await filesOfCourse(course.id), isEthioTax)   // FR2: also of a planned course whose design could not be read, as on the course's page
   const testsHere = plannedCourse?.items.filter(i => i.after === lessonSlug) ?? []
 
   const allLessons: string[] = []
