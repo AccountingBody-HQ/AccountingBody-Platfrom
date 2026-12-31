@@ -200,5 +200,5 @@ describe('problem reports go through the shared helper', () => {
   it('gives each route report its own label across the codebase', () => {
     const all = FILES.flatMap((file) => reportLabels(parse(file)))
     for (const label of ROUTE_LABELS) expect(all.filter((found) => found === label)).toStrictEqual([label])
-  })
+  }, 30_000)   // it reads the whole codebase: about five seconds alone, more when two halves of the suite share two cores (NL6's run met the 5-second limit)
 })

@@ -1,6 +1,6 @@
 // W2-1: one issue of the newsletter to the confirmed subscribers of one site.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { CONFIRMED_RULE, OWNER_STATEMENT_AT, ISSUE_BATCH, ISSUE_DAY_ALLOWANCE, ISSUE_PAUSE_MS, ISSUE_SUBJECT_MOST, ISSUE_TEXT_MOST, issueHash, issueHtml, issueParts, issueKey, issuePlain, issueSubject, issueText, readIssue, sendIssueBatch, sendIssueTest, withinAllowance, type IssueMailer, type IssueRow } from './newsletter-send'
+import { ISSUE_COLUMNS, PENDING_SAFE_MS, audienceRule, CONFIRMED_RULE, OWNER_STATEMENT_AT, ISSUE_BATCH, ISSUE_DAY_ALLOWANCE, ISSUE_PAUSE_MS, ISSUE_SUBJECT_MOST, ISSUE_TEXT_MOST, issueHash, issueHtml, issueParts, issueKey, issuePlain, issueSubject, issueText, readIssue, sendIssueBatch, sendIssueTest, roomNow, type IssueMailer, type IssueRow } from './newsletter-send'
 import { verifyUnsubscribeToken } from './newsletter-tokens'
 import { AB_CONTACT_BRAND, ET_CONTACT_BRAND } from './contact-brand'
 
@@ -47,14 +47,16 @@ describe('the words of an issue', () => {
     expect(html).toContain('Accounting Body')
     expect(html).not.toMatch(/<img|open\.|track/i)
     expect(issueHtml(ET_CONTACT_BRAND, 'S', 'T', 'u')).toContain('ethiotax.com')
-    expect(issuePlain(AB_CONTACT_BRAND, 'Hello.', 'https://accountingbody.com/unsubscribe?token=a')).toBe('Hello.\n\n--\nYou get this e-mail because you confirmed your subscription at accountingbody.com.\nUnsubscribe: https://accountingbody.com/unsubscribe?token=a\n')
+    expect(issuePlain(AB_CONTACT_BRAND, 'Hello.', 'https://accountingbody.com/unsubscribe?token=a')).toBe('Hello.\n\n--\nYou get this e-mail because you subscribed at accountingbody.com.\nUnsubscribe: https://accountingbody.com/unsubscribe?token=a\n')
   })
 })
 
 describe('the allowance of a day', () => {
-  it('a send begins only when it fits beside what already went out', () => {
-    expect([withinAllowance(1, 0), withinAllowance(ISSUE_DAY_ALLOWANCE, 0), withinAllowance(ISSUE_DAY_ALLOWANCE + 1, 0), withinAllowance(10, ISSUE_DAY_ALLOWANCE - 10), withinAllowance(10, ISSUE_DAY_ALLOWANCE - 9), withinAllowance(0, 0)]).toEqual([true, true, false, true, false, false])
-    expect(ISSUE_DAY_ALLOWANCE).toBeLessThanOrEqual(100)
+  it('NL6: the room of the 24 hours is what the allowance leaves, and never below nothing', () => {
+    expect([roomNow(0), roomNow(1), roomNow(ISSUE_DAY_ALLOWANCE - 1), roomNow(ISSUE_DAY_ALLOWANCE), roomNow(ISSUE_DAY_ALLOWANCE + 40)]).toEqual([ISSUE_DAY_ALLOWANCE, ISSUE_DAY_ALLOWANCE - 1, 1, 0, 0])
+    expect(ISSUE_DAY_ALLOWANCE).toBe(80)
+    // NL6: no e-mail tells a reader that they 'confirmed': not every reader did (sign-ups before 16 June 2026 had no such step).
+    for (const out of [issueHtml(AB_CONTACT_BRAND, 'S', 'T', 'https://accountingbody.com/unsubscribe?token=a'), issuePlain(ET_CONTACT_BRAND, 'T', 'https://ethiotax.com/unsubscribe?token=a')]) { expect(out).toContain('because you subscribed at'); expect(out).not.toMatch(/confirmed/) }
     expect(ISSUE_BATCH).toBeLessThanOrEqual(ISSUE_DAY_ALLOWANCE)
   })
 })
@@ -77,7 +79,7 @@ describe('a batch', () => {
   const NOW = new Date('2026-12-31T05:00:00Z'), ID = U + '0901'
   const sending = (over: Row = {}): Row => ({ id: ID, platform: 'ab', subject: 'This week', body: 'Hello.', body_hash: 'h', state: 'sending', total: 3, sent: 0, failed: 0, cursor: null, started_at: '2026-12-31T04:59:00Z', finished_at: null, ...over })
   const world = (list: Row[], over: Row = {}, fail = {}) => store({ newsletter_sends: [sending({ total: list.filter(r => r.platform === 'ab' && r.status === 'subscribed' && r.last_confirmation_sent_at).length, ...over })], email_subscribers: list }, fail)
-  const run = async (w: ReturnType<typeof store>, resend: IssueMailer, more: { skipFirst?: boolean; skipAt?: number; pause?: (ms: number) => Promise<void> } = {}) => sendIssueBatch({ pause: NO_PAUSE, supabase: w.supabase, resend, issue: await readIssue(w.supabase, ID) as IssueRow, now: NOW, ...more })
+  const run = async (w: ReturnType<typeof store>, resend: IssueMailer, more: { skipFirst?: boolean; skipAt?: number; again?: boolean; now?: Date; pause?: (ms: number) => Promise<void> } = {}) => sendIssueBatch({ pause: NO_PAUSE, supabase: w.supabase, resend, issue: await readIssue(w.supabase, ID) as IssueRow, now: NOW, ...more })
   const row = (w: ReturnType<typeof store>) => w.data.newsletter_sends[0]
 
   it('writes to the confirmed subscribers of the issue\'s site alone, each once, each with its own link and headers', async () => {
@@ -172,23 +174,73 @@ describe('a batch', () => {
     expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: ended.supabase, resend: mailer().resend, issue: { ...(await readIssue(ended.supabase, ID) as IssueRow), cursor: null } })).toEqual({ kind: 'stopped', why: 'elsewhere', sent: 1, failed: 0 })
     expect(row(ended).state).toBe('sending')
   })
-  it('a send taken up again more than a day after its start is held against the day anew', async () => {
-    const old = { started_at: '2026-12-30T04:00:00Z', total: 30, sent: 10, cursor: U + '0010' }
-    const busy = world(people(30), old); busy.data.newsletter_sends.push({ id: U + '0902', platform: 'et', state: 'sent', total: ISSUE_DAY_ALLOWANCE - 19, sent: ISSUE_DAY_ALLOWANCE - 19, started_at: '2026-12-31T03:00:00Z' })
+  it('NL6: every batch is held against what went in the last 24 hours, on both sites; a full day sends nothing and says when room returns', async () => {
+    const other = { issue_id: U + '0902', hour: '2026-12-30T09:00:00.000Z', sent: ISSUE_DAY_ALLOWANCE }
+    const full = world(people(30)); full.data.newsletter_send_hours.push(other)
     const m = mailer()
-    expect(await run(busy, m.resend)).toEqual({ kind: 'stopped', why: 'day', sent: 10, failed: 0 })
+    expect(await run(full, m.resend)).toEqual({ kind: 'stopped', why: 'day', sent: 0, failed: 0, back: '2026-12-31T10:00:00.000Z' })
     expect(m.asked).toHaveLength(0)
-    const free = world(people(30), old); free.data.newsletter_sends.push({ id: U + '0902', platform: 'et', state: 'sent', total: ISSUE_DAY_ALLOWANCE - 20, sent: ISSUE_DAY_ALLOWANCE - 20, started_at: '2026-12-31T03:00:00Z' })
-    expect(await run(free, m.resend)).toEqual({ kind: 'done', sent: 30, failed: 0 })
-    // Inside its first day a send was held against the day at its start, and is not asked again.
-    const young = world(people(30), { ...old, started_at: '2026-12-31T04:00:00Z' }); young.data.newsletter_sends.push({ id: U + '0902', platform: 'et', state: 'sent', total: 70, sent: 70, started_at: '2026-12-31T03:00:00Z' })
-    expect((await run(young, mailer().resend)).kind).toBe('done')
+    // A full day stops before the list is read at all: the same answer when the list cannot be read.
+    const blind = world(people(30), {}, { table: 'email_subscribers', on: 'read' }); blind.data.newsletter_send_hours.push(other)
+    expect(await run(blind, mailer().resend)).toEqual({ kind: 'stopped', why: 'day', sent: 0, failed: 0, back: '2026-12-31T10:00:00.000Z' })
+    // Room for seven: seven go, the place is kept, and the send waits with the same time.
+    const some = world(people(30)); some.data.newsletter_send_hours.push({ ...other, sent: ISSUE_DAY_ALLOWANCE - 7 })
+    const m2 = mailer()
+    expect(await run(some, m2.resend)).toEqual({ kind: 'stopped', why: 'day', sent: 7, failed: 0, back: '2026-12-31T10:00:00.000Z' })
+    expect(m2.sent.map(e => e.to)).toEqual(people(7).map(p => p.email))
+    expect(row(some)).toMatchObject({ state: 'sending', sent: 7, cursor: U + '0007' })
+    // Each e-mail that went is counted in its own clock hour.
+    expect(some.data.newsletter_send_hours.find(h => h.issue_id === ID)).toEqual({ issue_id: ID, hour: '2026-12-31T05:00:00.000Z', sent: 7 })
+    // Pressed again at once: nothing goes.
+    expect(await run(some, m2.resend)).toMatchObject({ kind: 'stopped', why: 'day', sent: 7 })
+    expect(m2.sent).toHaveLength(7)
+    // A failed read of the hours is never room.
+    expect(await run(world(people(3), {}, { table: 'newsletter_send_hours', on: 'read' }), mailer().resend)).toEqual({ kind: 'server-error' })
+  })
+  it('NL6: an issue to 127 goes out over two days, 80 and then 47, each address once', async () => {
+    const w = world(people(127)), m = mailer(); let clock = new Date('2026-12-31T05:10:00Z')
+    const step = async () => sendIssueBatch({ pause: NO_PAUSE, supabase: w.supabase, resend: m.resend, issue: await readIssue(w.supabase, ID) as IssueRow, now: clock })
+    const kinds: string[] = []
+    for (let i = 0; i < 6; i++) { const r = await step(); kinds.push(r.kind === 'stopped' ? 'stopped:' + r.why : r.kind); if (r.kind !== 'more') break }
+    expect(kinds).toEqual(['more', 'more', 'more', 'stopped:day'])
+    expect([m.sent.length, row(w).sent, row(w).state]).toEqual([80, 80, 'sending'])
+    expect(await step()).toEqual({ kind: 'stopped', why: 'day', sent: 80, failed: 0, back: '2027-01-01T06:00:00.000Z' })
+    // 24 hours later the hour of yesterday's e-mails still counts (we know the hour, not the minute): nothing goes.
+    clock = new Date('2027-01-01T05:10:00Z')
+    expect((await step()).kind).toBe('stopped')
+    expect(m.sent).toHaveLength(80)
+    // From the moment it said: the other 47 go, and the send ends.
+    clock = new Date('2027-01-01T06:00:00Z')
+    expect(await step()).toEqual({ kind: 'more', sent: 105, failed: 0 })
+    expect(await step()).toEqual({ kind: 'done', sent: 127, failed: 0 })
+    expect(new Set(m.sent.map(e => e.to)).size).toBe(127)
+    expect(w.data.newsletter_send_hours.map(h => [h.hour, h.sent])).toEqual([['2026-12-31T05:00:00.000Z', 80], ['2027-01-01T06:00:00.000Z', 47]])
+    expect(row(w)).toMatchObject({ state: 'sent', sent: 127 })
+  })
+  it('NL6: the mail service\'s own quota of the day stops the send as a full day and its quota of the month as a full month, with no address to step over; any other refusal is about the address', async () => {
+    for (const [name, why] of [['daily_quota_exceeded', 'day'], ['monthly_quota_exceeded', 'month']] as const) {
+      const w = world(people(3)), sent: string[] = []
+      const resend: IssueMailer = { emails: { send: async message => { if (message.to === 'p2@example.org') return { data: null, error: { name, statusCode: 429 } }; sent.push(message.to); return { data: { id: 'x' }, error: null } } } }
+      expect(await run(w, resend)).toEqual(why === 'day' ? { kind: 'stopped', why: 'day', sent: 1, failed: 0, back: null } : { kind: 'stopped', why: 'month', sent: 1, failed: 0 })
+      // The e-mail that the service refused never left: no mark of it stays, so a go-on days later asks nothing about it.
+      expect([sent, row(w).cursor, row(w).pending_id ?? null]).toEqual([['p1@example.org'], U + '0001', null])
+    }
+    const w = world(people(3))
+    expect(await run(w, mailer(to => to === 'p2@example.org').resend)).toEqual({ kind: 'stopped', why: 'refused', sent: 1, failed: 0 })
+    expect(row(w).pending_id ?? null).toBeNull()
+  })
+  it('NL6: a count of the hour that failed is no reason to send again: the place still moves on', async () => {
+    const w = world(people(3), {}, { table: 'newsletter_send_hours', on: 'write', times: 1 }), m = mailer()
+    expect(await run(w, m.resend)).toEqual({ kind: 'done', sent: 3, failed: 0 })
+    expect(m.sent).toHaveLength(3)
+    expect(w.data.newsletter_send_hours).toEqual([{ issue_id: ID, hour: '2026-12-31T05:00:00.000Z', sent: 2 }])
   })
   it('NL5: a row with no confirmation on record that subscribed BEFORE the owner\'s statement gets the issue; one from the statement on does not', async () => {
     const before = '2026-12-31T09:59:59Z'
     const list = [people(1)[0], { ...people(2)[1], last_confirmation_sent_at: null, subscribed_at: before }, { ...people(3)[2], last_confirmation_sent_at: null, subscribed_at: AFTER }, { ...people(4)[3], last_confirmation_sent_at: null, subscribed_at: '2027-01-05T00:00:00Z' },
       { ...people(5)[4], last_confirmation_sent_at: null, subscribed_at: before, status: 'unsubscribed' }, { ...people(6, 'et')[5], last_confirmation_sent_at: null, subscribed_at: before }, { ...people(7)[6], last_confirmation_sent_at: '2027-01-06T00:00:00Z', subscribed_at: '2027-01-06T00:05:00Z' }]
-    const m = mailer(), w = store({ newsletter_sends: [sending({ total: 3 })], email_subscribers: list })
+    // (The issue began after all of them stood on the list: an issue goes to those who were there at its start.)
+    const m = mailer(), w = store({ newsletter_sends: [sending({ total: 3, started_at: '2027-01-07T00:00:00Z' })], email_subscribers: list })
     expect(await run(w, m.resend)).toEqual({ kind: 'done', sent: 3, failed: 0 })
     expect(m.sent.map(e => e.to)).toEqual(['p1@example.org', 'p2@example.org', 'p7@example.org'])
     expect(OWNER_STATEMENT_AT).toBe('2026-12-31T10:00:00Z')
@@ -229,7 +281,7 @@ describe('a batch', () => {
     expect(row(moved)).toMatchObject({ sent: 4, cursor: U + '0004' })
     // The progress could not be written (a fault of the database, once), and the send was stopped meanwhile: a fault is told,
     // and nothing is counted on the strength of a write that failed.
-    const faulty = store({ newsletter_sends: [sending({ total: 5 })], email_subscribers: people(5) }, { table: 'newsletter_sends', on: 'write', after: 1, times: 1 })
+    const faulty = store({ newsletter_sends: [sending({ total: 5 })], email_subscribers: people(5) }, { table: 'newsletter_sends', on: 'write', after: 3, times: 1 })   // the writes: the mark and the place of the first, the mark of the second, then its place
     const fifth = mailer(() => false, to => { if (to === 'p2@example.org') Object.assign(faulty.data.newsletter_sends[0], { stopped_at: 'x' }) })
     expect(await run(faulty, fifth.resend)).toEqual({ kind: 'server-error' })
     expect(faulty.data.newsletter_sends[0].sent).toBe(1)
@@ -258,10 +310,82 @@ describe('a batch', () => {
     expect(await run(w2, second.resend)).toEqual({ kind: 'server-error' })
     expect(second.asked).toHaveLength(0)
   })
-  it('says so when the progress cannot be written, and the next call sends that one address under the same key', async () => {
+  it('NL6: with no write possible nothing is sent at all: whom an e-mail goes to is noted BEFORE it goes', async () => {
     const m = mailer(), w = world(people(2), {}, { table: 'newsletter_sends', on: 'write' })
     expect(await run(w, m.resend)).toEqual({ kind: 'server-error' })
+    expect([m.asked, m.sent]).toEqual([[], []])
+  })
+  it('NL6: an e-mail that went and whose place could not be written is sent again under the same key within the mail service\'s memory, never unasked after it', async () => {
+    const K1 = issueKey(ID, 'p1@example.org'), K2 = issueKey(ID, 'p2@example.org'), at = (h: number) => new Date(NOW.getTime() + h * 3_600_000)
+    // The writes: the mark of the first (passes), its place (fails once).
+    const fault = () => world(people(2), {}, { table: 'newsletter_sends', on: 'write', after: 1, times: 1 })
+    const m = mailer(), w = fault()
     expect(await run(w, m.resend)).toEqual({ kind: 'server-error' })
-    expect(m.sent.map(e => e.key)).toEqual([issueKey(ID, 'p1@example.org'), issueKey(ID, 'p1@example.org')])
+    expect(row(w)).toMatchObject({ sent: 0, cursor: null, pending_id: U + '0001', pending_at: NOW.toISOString() })
+    // The next call, soon: the same address under the SAME key (the service sends a key once in its 24 hours), then the next one.
+    expect(await run(w, m.resend)).toEqual({ kind: 'done', sent: 2, failed: 0 })
+    expect(m.sent.map(e => e.key)).toEqual([K1, K1, K2])
+    expect(row(w)).toMatchObject({ pending_id: null, pending_at: null })
+    expect(PENDING_SAFE_MS).toBe(20 * 3_600_000)
+    // 19 hours later it still goes on unasked; from 20 hours on it does not.
+    const soon = fault(), ms = mailer(); await run(soon, ms.resend)
+    expect((await run(soon, ms.resend, { now: at(19) })).kind).toBe('done')
+    const late = fault(), ml = mailer(); await run(late, ml.resend)
+    expect(await run(late, ml.resend, { now: at(20) })).toEqual({ kind: 'stopped', why: 'unsure', sent: 0, failed: 0 })
+    expect(await run(late, ml.resend, { now: at(48) })).toEqual({ kind: 'stopped', why: 'unsure', sent: 0, failed: 0 })
+    expect(ml.sent.map(e => e.to)).toEqual(['p1@example.org'])
+    // The team chooses "send to it again": that address, then the rest; the mark is gone.
+    expect(await run(late, ml.resend, { now: at(48), again: true })).toEqual({ kind: 'done', sent: 2, failed: 0 })
+    expect(ml.sent.map(e => e.to)).toEqual(['p1@example.org', 'p1@example.org', 'p2@example.org'])
+    // Or the team steps over it: it is counted as stepped over and gets nothing more; the rest goes.
+    const over = fault(), mo = mailer(); await run(over, mo.resend)
+    expect(await run(over, mo.resend, { now: at(30), skipFirst: true, skipAt: 0 })).toEqual({ kind: 'done', sent: 1, failed: 1 })
+    expect(mo.sent.map(e => e.to)).toEqual(['p1@example.org', 'p2@example.org'])
+    // The time of the mark is the FIRST try's: a second lost place 19 hours later does not make the e-mail young again.
+    const twice = store({ newsletter_sends: [sending({ total: 2 })], email_subscribers: people(2) }, { table: 'newsletter_sends', on: 'write', after: 1, times: 1 }), mt = mailer()
+    await run(twice, mt.resend)
+    const again = store({ newsletter_sends: twice.data.newsletter_sends, email_subscribers: people(2) }, { table: 'newsletter_sends', on: 'write', after: 1, times: 1 })
+    expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: again.supabase, resend: mt.resend, issue: await readIssue(again.supabase, ID) as IssueRow, now: at(19) })).toEqual({ kind: 'server-error' })
+    expect(again.data.newsletter_sends[0]).toMatchObject({ pending_id: U + '0001', pending_at: NOW.toISOString() })
+    // A mark of someone who has left the list since (10 hours old) is not the next one's: the next e-mail's mark has its own time.
+    const gone = store({ newsletter_sends: [sending({ total: 2, pending_id: U + '0777', pending_at: at(-10).toISOString() })], email_subscribers: people(2) }, { table: 'newsletter_sends', on: 'write', after: 1, times: 1 })
+    expect(await run(gone, mailer().resend)).toEqual({ kind: 'server-error' })
+    expect(gone.data.newsletter_sends[0]).toMatchObject({ pending_id: U + '0001', pending_at: NOW.toISOString() })
+    // A mark with no time counts as old: the team is asked.
+    expect(await run(world(people(2), { pending_id: U + '0001', pending_at: null }), mailer().resend)).toEqual({ kind: 'stopped', why: 'unsure', sent: 0, failed: 0 })
+    // The mark is read with the issue's row.
+    expect(ISSUE_COLUMNS.split(', ').slice(-2)).toEqual(['pending_id', 'pending_at'])
+    // When the line to the mail service broke, nobody knows whether the e-mail went: the mark stays.
+    const broke = world(people(2))
+    expect(await run(broke, { emails: { send: async () => { throw new Error('down') } } })).toEqual({ kind: 'stopped', why: 'refused', sent: 0, failed: 0 })
+    expect(row(broke)).toMatchObject({ pending_id: U + '0001' })
+  })
+  it('NL6: the service holding the e-mail\'s key with other words means that it went: counted as gone, not sent again', async () => {
+    const w = world(people(2)), sent: string[] = []
+    const resend: IssueMailer = { emails: { send: async (message, options) => { if (message.to === 'p1@example.org' && options?.idempotencyKey) return { data: null, error: { name: 'invalid_idempotent_request', statusCode: 409 } }; sent.push(message.to); return { data: { id: 'x' }, error: null } } } }
+    expect(await run(w, resend)).toEqual({ kind: 'done', sent: 2, failed: 0 })
+    expect(sent).toEqual(['p2@example.org'])
+    // A test e-mail has no key: the same answer there is a refusal.
+    expect(await sendIssueTest({ emails: { send: async () => ({ data: null, error: { name: 'invalid_idempotent_request', statusCode: 409 } }) } }, issue(), 'team@example.org')).toBe(false)
+  })
+  it('NL6: an issue goes to those who stood on the list when it began: a newcomer of a later day takes nobody\'s place', async () => {
+    // Four at the start (04:59). A fifth, whose id sorts FIRST, subscribes a day later; one row has no time of subscribing at all.
+    const list = [{ ...people(1)[0], id: U + '0000', email: 'new@example.org', subscribed_at: '2027-01-01T08:00:00Z' }, ...people(4)]; delete (list[2] as Row).subscribed_at
+    const m = mailer(), w = store({ newsletter_sends: [sending({ total: 4 })], email_subscribers: list })
+    expect(await run(w, m.resend, { now: new Date('2027-01-01T09:00:00Z') })).toEqual({ kind: 'done', sent: 4, failed: 0 })
+    expect(m.sent.map(e => e.to)).toEqual(['p1@example.org', 'p2@example.org', 'p3@example.org', 'p4@example.org'])
+    expect(audienceRule('2026-12-31T04:59:00Z')).toBe('subscribed_at.is.null,subscribed_at.lte.2026-12-31T04:59:00Z')
+  })
+  it('NL6: the room and the hour are read afresh for every e-mail', async () => {
+    // Another send (the other site's) uses the room while this batch runs: this one stops and waits.
+    const w = world(people(6)); w.data.newsletter_send_hours.push({ issue_id: U + '0902', hour: '2026-12-30T09:00:00.000Z', sent: ISSUE_DAY_ALLOWANCE - 6 })
+    const m = mailer(() => false, to => { if (to === 'p2@example.org') w.data.newsletter_send_hours.push({ issue_id: U + '0903', hour: '2026-12-31T05:00:00.000Z', sent: 4 }) })
+    expect(await run(w, m.resend)).toEqual({ kind: 'stopped', why: 'day', sent: 2, failed: 0, back: '2026-12-31T10:00:00.000Z' })
+    expect(m.sent.map(e => e.to)).toEqual(['p1@example.org', 'p2@example.org'])
+    // A batch that crosses the hour counts each e-mail in the hour in which IT went.
+    const x = world(people(3)), times = ['2026-12-31T05:59:58Z', '2026-12-31T05:59:59Z', '2026-12-31T06:00:01Z', '2026-12-31T06:00:02Z']; let tick = 0
+    expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: x.supabase, resend: mailer().resend, issue: await readIssue(x.supabase, ID) as IssueRow, clock: () => new Date(times[Math.min(tick++, times.length - 1)]) })).toMatchObject({ kind: 'done', sent: 3 })
+    expect(x.data.newsletter_send_hours.map(h => h.hour).sort()).toEqual(['2026-12-31T05:00:00.000Z', '2026-12-31T06:00:00.000Z'])
+    expect(x.data.newsletter_send_hours.reduce((n, h) => n + Number(h.sent), 0)).toBe(3)
   })
 })

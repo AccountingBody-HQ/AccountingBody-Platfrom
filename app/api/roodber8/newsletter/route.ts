@@ -26,7 +26,7 @@ const readOf = (m: WeekMaterial) => Object.fromEntries(Object.entries(m).map(([k
 export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) return signedOutResponse()
   try {
-    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; skip?: unknown; at?: unknown; seen?: unknown; notes?: unknown; answer?: unknown } | null
+    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; skip?: unknown; at?: unknown; again?: unknown; seen?: unknown; notes?: unknown; answer?: unknown } | null
     if (!body || typeof body.action !== 'string') return say(ISSUE_WORDS.badRequest, 400)
     const supabase = getServerSupabase('admin')
 
@@ -74,8 +74,8 @@ export async function POST(req: NextRequest) {
       // NL4: the screen names the words it shows (their fingerprint); other words on record are not sent.
       if (typeof body.seen !== 'string' || !/^[0-9a-f]{32}$/.test(body.seen)) return say(ISSUE_WORDS.badRequest, 400)
       const result = await startIssue({ supabase, id, seen: body.seen })
-      if (result.kind === 'started') return NextResponse.json({ ok: true, total: result.total })
-      if (result.kind === 'over-allowance') return say(ISSUE_WORDS.overAllowance(result.total, result.sentToday), 409)
+      if (result.kind === 'started') return NextResponse.json({ ok: true, total: result.total, now: result.now })
+      if (result.kind === 'no-room') return say(ISSUE_WORDS.noRoom(result.back), 409)
       return result.kind === 'not-tested' ? say(ISSUE_WORDS.notTested, 409) : result.kind === 'words-moved' ? say(ISSUE_WORDS.wordsMoved, 409) : result.kind === 'nobody' ? say(ISSUE_WORDS.nobody, 409) : result.kind === 'another-running' ? say(ISSUE_WORDS.anotherRunning, 409) : say(ISSUE_WORDS.serverError, 500)
     }
 
@@ -86,10 +86,11 @@ export async function POST(req: NextRequest) {
       // NL4: a step over names the place the screen saw: how many were done (sent and stepped over) when it asked.
       const skip = body.skip === true
       if (skip && !(typeof body.at === 'number' && Number.isInteger(body.at) && body.at >= 0)) return say(ISSUE_WORDS.badRequest, 400)
-      const result = await sendIssueBatch({ supabase, resend: new Resend(process.env.RESEND_API_KEY), issue, skipFirst: skip, ...(skip ? { skipAt: body.at as number } : {}) })
+      // NL6: `again`: the team chose to send once more to the one address whose e-mail was on its way long ago (the stop `unsure`).
+      const result = await sendIssueBatch({ supabase, resend: new Resend(process.env.RESEND_API_KEY), issue, skipFirst: skip, again: body.again === true, ...(skip ? { skipAt: body.at as number } : {}) })
       if (result.kind === 'not-sending') return say(ISSUE_WORDS.notSending, 409)
       if (result.kind === 'server-error') return say(ISSUE_WORDS.batchUnsure, 500)
-      return NextResponse.json({ ok: true, state: result.kind, why: result.kind === 'stopped' ? result.why : null, sent: result.sent, failed: result.failed, total: issue.total })
+      return NextResponse.json({ ok: true, state: result.kind, why: result.kind === 'stopped' ? result.why : null, back: result.kind === 'stopped' ? result.back ?? null : null, sent: result.sent, failed: result.failed, total: issue.total })
     }
 
     // nl3: the team ends a send that has begun. No further e-mail of it goes out.
