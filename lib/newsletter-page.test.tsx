@@ -16,6 +16,9 @@ describe('the newsletter screen', () => {
     expect(html).toContain(`12 confirmed subscribers of AccountingBody. 0 newsletter e-mails went out in the last 24 hours; the mail service&#x27;s plan lets ${ISSUE_DAY_ALLOWANCE} through in a day.`)
     expect(html).not.toContain('does not fit today')
     expect(html).toContain('The unsubscribe link is added to every e-mail by itself.')
+    // W2-2: the week's jobs can be asked for before a word is written.
+    expect(button(html, 'Add this week&#x27;s new jobs')).not.toContain('disabled=""')
+    expect(button(html, 'Add this week&#x27;s new jobs')).toContain('type="button"')
   })
   it('says when an issue does not fit the day, with one subscriber, and when the numbers could not be read', () => {
     expect(show({ confirmed: { ab: ISSUE_DAY_ALLOWANCE - 4, et: 0 }, sentToday: 5, running: null })).toContain('This issue does not fit today. A larger plan costs money: ask the owner.')

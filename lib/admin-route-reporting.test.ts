@@ -812,7 +812,8 @@ describe('admin route sources', () => {
     // PG1, PG2: 89 → 92 — what waits in the making; a course's file whose record was not written, or not deleted.
     // W21: 92 → 101 — the newsletter tool: an e-mail that threw, the list, a link, the progress, an issue not read, a draft,
     // a test or a start not kept, and the route's own catch.
-    expect(calls).toHaveLength(101)
+    // W22: 101 → 102 — the week's jobs for an issue could not be read.
+    expect(calls).toHaveLength(102)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

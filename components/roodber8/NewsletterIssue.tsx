@@ -46,6 +46,17 @@ export default function NewsletterIssue({ confirmed, sentToday, running }: { con
     return kept
   }
 
+  /** W2-2: the week's new jobs of the chosen site are put behind the text, as words the team can change. Nothing is sent. */
+  const addJobs = () => step(async () => {
+    const res = await post({ action: 'jobs', platform: site })
+    if (!res.ok) { setSaid({ words: res.error ?? 'The jobs were not added.', bad: true }); return }
+    const d = (await res.json()) as { text: string; named: number; total: number }
+    const next = (text.trim() ? text.replace(/\s+$/, '') + '\n\n' : '') + d.text
+    if (next.length > ISSUE_TEXT_MOST) { setSaid({ words: 'The jobs do not fit behind this text: it would be longer than an issue may be. Shorten the text first.', bad: true }); return }
+    setText(next); setTested(false)
+    setSaid({ words: `${d.named} of this week's ${d.total.toLocaleString('en-GB')} new ${d.total === 1 ? 'job was' : 'jobs were'} added behind the text. Read them before you send: they are other people's words.`, bad: false })
+  })
+
   const save = () => step(async () => { if (await keep()) { setTested(false); setSaid({ words: 'The words are kept as a draft. Nothing was sent.', bad: false }) } })
 
   const test = () => step(async () => {
@@ -125,6 +136,9 @@ export default function NewsletterIssue({ confirmed, sentToday, running }: { con
                 ? 'The number of confirmed subscribers could not be read just now. Load the page again before you send.'
                 : `${total.toLocaleString('en-GB')} confirmed ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]}. ${sentToday.toLocaleString('en-GB')} newsletter e-mails went out in the last 24 hours; the mail service's plan lets ${ISSUE_DAY_ALLOWANCE} through in a day.${room === false && total > 0 ? ' This issue does not fit today. A larger plan costs money: ask the owner.' : ''}`}
             </p>
+            <div>
+              <button type="button" onClick={addJobs} disabled={busy} className="text-sm font-bold px-4 py-2.5 rounded-xl disabled:opacity-50" style={{ background: '#1f2937', color: '#ffffff' }}>Add this week&apos;s new jobs</button>
+            </div>
             <div className="flex gap-3 flex-wrap">
               <button type="button" onClick={save} disabled={busy || !subject.trim() || !text.trim()} className="text-sm font-bold px-4 py-2.5 rounded-xl disabled:opacity-50" style={{ background: '#1f2937', color: '#ffffff' }}>Save the draft</button>
               <button type="button" onClick={test} disabled={busy || !subject.trim() || !text.trim()} className="text-sm font-bold px-4 py-2.5 rounded-xl disabled:opacity-50" style={{ background: '#1d4ed8', color: '#ffffff' }}>Send a test to the team</button>

@@ -6,6 +6,7 @@ import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { ISSUE_WORDS, isIssueId, readIssue, saveIssueDraft, sendIssueBatch, startIssue, testIssue } from '@/lib/newsletter-send'
+import { weekJobsBlock } from '@/lib/newsletter-jobs'
 
 // A batch of 50 e-mails, one after the other, must end inside the route's time.
 export const maxDuration = 120
@@ -24,6 +25,14 @@ export async function POST(req: NextRequest) {
       const result = await saveIssueDraft({ supabase, id: isIssueId(body.id) ? body.id : null, platform: body.platform, subject: body.subject, text: body.text })
       if (result.kind === 'saved') return NextResponse.json({ ok: true, id: result.id })
       return result.kind === 'bad-words' ? say(ISSUE_WORDS.badWords, 400) : result.kind === 'not-a-draft' ? say(ISSUE_WORDS.notADraft, 409) : say(ISSUE_WORDS.serverError, 500)
+    }
+
+    // W2-2: the week's new jobs of the chosen site, as lines for the text. Nothing is kept and nothing is sent.
+    if (body.action === 'jobs') {
+      if (body.platform !== 'ab' && body.platform !== 'et') return say(ISSUE_WORDS.badRequest, 400)
+      const result = await weekJobsBlock(body.platform)
+      if (result.kind === 'block') return NextResponse.json({ ok: true, text: result.text, named: result.named, total: result.total })
+      return result.kind === 'none' ? say(ISSUE_WORDS.noJobs, 409) : say(ISSUE_WORDS.jobsNotRead, 500)
     }
 
     if (!isIssueId(body.id)) return say(ISSUE_WORDS.badRequest, 400)
