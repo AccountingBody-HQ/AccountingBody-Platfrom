@@ -21,9 +21,10 @@ type SubscriberRow = {
   status: string | null
   source: string | null
   last_confirmation_sent_at: string | null
+  updated_at: string | null
 }
 
-const ROW_COLUMNS = "id, email, platform, status, source, last_confirmation_sent_at"
+const ROW_COLUMNS = "id, email, platform, status, source, last_confirmation_sent_at, updated_at"
 
 // 303: the browser fetches the landing page with GET after the button's POST.
 const go = (url: string) => NextResponse.redirect(url, 303)
@@ -49,7 +50,15 @@ async function find(token: string | null): Promise<Found> {
   if (!row) return { to: invalid() }
 
   const brand = newsletterBrand(row.platform === "et" ? "et" : "ab")
-  if (row.status === "subscribed") return { to: go("https://" + brand.domain + "/?confirmed=already") }
+  if (row.status === "subscribed") {
+    if (row.last_confirmation_sent_at !== null) return { to: go("https://" + brand.domain + "/?confirmed=already") }
+    // NL4: the way back on. A row can say 'subscribed' with no confirmation on record (the column's own default; rows from
+    // before the double opt-in). No issue is sent to it. When its owner signs up again, the sign-up sends the confirmation
+    // e-mail and stores its token on the row, leaving the row as it is; the press of the button then puts the proof on
+    // record. The link lives 7 days like every other: the row's own time of last change is the time the token was stored.
+    if (!isConfirmationFresh(row.updated_at, new Date())) return { to: invalid() }
+    return { row, brand }
+  }
   if (!isConfirmationFresh(row.last_confirmation_sent_at, new Date())) return { to: invalid() }
   return { row, brand }
 }
@@ -73,13 +82,19 @@ export async function POST(req: NextRequest) {
   const { row, brand } = found
   const platform = row.platform === "et" ? "et" : "ab"
 
+  const pressedAt = new Date().toISOString()
   // An update of the row that was found: a link can never create a row. The
   // place the person signed up is kept; 'footer' only when none was recorded.
   const { data: updated, error: updateError } = await supabase
     .from("email_subscribers")
     .update({
       status: "subscribed",
-      subscribed_at: new Date().toISOString(),
+      subscribed_at: pressedAt,
+      // NL4: the time of the press itself. It is the person's own consent; the time the confirmation e-mail was sent is not.
+      confirmed_at: pressedAt,
+      // A row that said 'subscribed' with no confirmation on record has no time of a confirmation e-mail: the press stands
+      // for it, so that the row counts as confirmed from now on.
+      ...(row.last_confirmation_sent_at === null ? { last_confirmation_sent_at: pressedAt } : {}),
       unsubscribed_at: null,
       confirmation_token: null,
       source: row.source || "footer",

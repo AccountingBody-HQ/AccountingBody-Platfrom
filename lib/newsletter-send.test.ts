@@ -74,7 +74,7 @@ describe('a batch', () => {
   const NOW = new Date('2026-12-31T05:00:00Z'), ID = U + '0901'
   const sending = (over: Row = {}): Row => ({ id: ID, platform: 'ab', subject: 'This week', body: 'Hello.', body_hash: 'h', state: 'sending', total: 3, sent: 0, failed: 0, cursor: null, started_at: '2026-12-31T04:59:00Z', finished_at: null, ...over })
   const world = (list: Row[], over: Row = {}, fail = {}) => store({ newsletter_sends: [sending({ total: list.filter(r => r.platform === 'ab' && r.status === 'subscribed' && r.last_confirmation_sent_at).length, ...over })], email_subscribers: list }, fail)
-  const run = async (w: ReturnType<typeof store>, resend: IssueMailer, more: { skipFirst?: boolean; pause?: (ms: number) => Promise<void> } = {}) => sendIssueBatch({ pause: NO_PAUSE, supabase: w.supabase, resend, issue: await readIssue(w.supabase, ID) as IssueRow, now: NOW, ...more })
+  const run = async (w: ReturnType<typeof store>, resend: IssueMailer, more: { skipFirst?: boolean; skipAt?: number; pause?: (ms: number) => Promise<void> } = {}) => sendIssueBatch({ pause: NO_PAUSE, supabase: w.supabase, resend, issue: await readIssue(w.supabase, ID) as IssueRow, now: NOW, ...more })
   const row = (w: ReturnType<typeof store>) => w.data.newsletter_sends[0]
 
   it('writes to the confirmed subscribers of the issue\'s site alone, each once, each with its own link and headers', async () => {
@@ -180,6 +180,51 @@ describe('a batch', () => {
     // Inside its first day a send was held against the day at its start, and is not asked again.
     const young = world(people(30), { ...old, started_at: '2026-12-31T04:00:00Z' }); young.data.newsletter_sends.push({ id: U + '0902', platform: 'et', state: 'sent', total: 70, sent: 70, started_at: '2026-12-31T03:00:00Z' })
     expect((await run(young, mailer().resend)).kind).toBe('done')
+  })
+  it('NL4: a step over names its place: if the send has moved on since the screen asked, nobody is stepped over', async () => {
+    const m = mailer(), w = world(people(4), { sent: 1, failed: 0, cursor: U + '0001' })
+    // The screen saw nobody done; one is done by now: the address that would be stepped over is another one.
+    expect(await run(w, m.resend, { skipFirst: true, skipAt: 0 })).toEqual({ kind: 'stopped', why: 'elsewhere', sent: 1, failed: 0 })
+    expect(m.asked).toHaveLength(0)
+    expect(row(w)).toMatchObject({ sent: 1, failed: 0, cursor: U + '0001', state: 'sending' })
+    // The place fits (one sent, none stepped over): the next address is stepped over, the others get the issue.
+    expect(await run(w, m.resend, { skipFirst: true, skipAt: 1 })).toEqual({ kind: 'done', sent: 3, failed: 1 })
+    expect(m.sent.map(e => e.to)).toEqual(['p3@example.org', 'p4@example.org'])
+    // Stepped-over addresses count as done: one sent and one stepped over is the place 2.
+    const again = world(people(4), { sent: 1, failed: 1, cursor: U + '0002' })
+    expect((await run(again, mailer().resend, { skipFirst: true, skipAt: 1 })).kind).toBe('stopped')
+    expect((await run(again, mailer().resend, { skipFirst: true, skipAt: 2 })).kind).toBe('done')
+    // A place is asked only of a step over.
+    expect((await run(world(people(2), { sent: 0 }), mailer().resend, { skipAt: 7 })).kind).toBe('done')
+  })
+  it('NL4: an e-mail on its way when the team stops the send is counted, and no further one goes out', async () => {
+    const w = world(people(5))
+    // The stop arrives while the second e-mail is with the mail service.
+    const m = mailer(() => false, to => { if (to === 'p2@example.org') Object.assign(row(w), { state: 'sent', finished_at: 'x', stopped_at: 'x' }) })
+    expect(await run(w, m.resend)).toEqual({ kind: 'stopped', why: 'elsewhere', sent: 2, failed: 0 })
+    expect(m.sent.map(e => e.to)).toEqual(['p1@example.org', 'p2@example.org'])
+    expect(row(w)).toMatchObject({ state: 'sent', sent: 2, cursor: U + '0002', stopped_at: 'x' })
+    // Another call that moved the send on is no stop: nothing is counted on top of its numbers.
+    const two = world(people(5))
+    const other = mailer(() => false, to => { if (to === 'p2@example.org') Object.assign(row(two), { sent: 4, cursor: U + '0004' }) })
+    expect(await run(two, other.resend)).toEqual({ kind: 'stopped', why: 'elsewhere', sent: 1, failed: 0 })
+    expect(row(two)).toMatchObject({ state: 'sending', sent: 4, cursor: U + '0004' })
+    // A stop that came after another call had moved the send on: this call's place is not the row's, nothing is counted.
+    const moved = world(people(5))
+    const fourth = mailer(() => false, to => { if (to === 'p2@example.org') Object.assign(row(moved), { state: 'sent', finished_at: 'x', stopped_at: 'x', sent: 4, cursor: U + '0004' }) })
+    expect(await run(moved, fourth.resend)).toEqual({ kind: 'stopped', why: 'elsewhere', sent: 1, failed: 0 })
+    expect(row(moved)).toMatchObject({ sent: 4, cursor: U + '0004' })
+    // The progress could not be written (a fault of the database, once), and the send was stopped meanwhile: a fault is told,
+    // and nothing is counted on the strength of a write that failed.
+    const faulty = store({ newsletter_sends: [sending({ total: 5 })], email_subscribers: people(5) }, { table: 'newsletter_sends', on: 'write', after: 1, times: 1 })
+    const fifth = mailer(() => false, to => { if (to === 'p2@example.org') Object.assign(faulty.data.newsletter_sends[0], { stopped_at: 'x' }) })
+    expect(await run(faulty, fifth.resend)).toEqual({ kind: 'server-error' })
+    expect(faulty.data.newsletter_sends[0].sent).toBe(1)
+    // A send that ended by itself at that moment (no stop time) is not counted into either.
+    const ended = world(people(5))
+    const third = mailer(() => false, to => { if (to === 'p2@example.org') Object.assign(row(ended), { state: 'sent', finished_at: 'x' }) })
+    expect(await run(ended, third.resend)).toEqual({ kind: 'stopped', why: 'elsewhere', sent: 1, failed: 0 })
+    expect(row(ended).sent).toBe(1)
   })
   it('pauses between two e-mails, and not before the first, behind the last or for an address that is stepped over', async () => {
     const waits: number[] = [], m = mailer(), w = world(people(4))
