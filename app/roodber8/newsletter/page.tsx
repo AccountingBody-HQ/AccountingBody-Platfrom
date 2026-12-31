@@ -3,25 +3,29 @@
 import { getServerSupabase } from '@/lib/supabase-server'
 import { adminListNote, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
-import NewsletterIssue, { type Running } from '@/components/roodber8/NewsletterIssue'
+import NewsletterIssue, { type Opened, type Running } from '@/components/roodber8/NewsletterIssue'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import { londonDate } from '@/lib/admin-records'
-import { ISSUE_COLUMNS, countConfirmed, sentInLastDay, type IssueRow } from '@/lib/newsletter-send'
+import { ISSUE_COLUMNS, countConfirmed, countUnproven, dayLoad, isIssueId, type IssueRow } from '@/lib/newsletter-send'
 import { SITE_NAMES, STATE_WORDS } from '@/lib/newsletter-words'
 
 export const dynamic = 'force-dynamic'
 
-export default async function NewsletterPage() {
+export default async function NewsletterPage({ searchParams }: { searchParams: Promise<{ draft?: string }> }) {
   await requireAdmin()
   noStore()
   const supabase = getServerSupabase('admin')
-  const [list, ab, et, sentToday] = await Promise.all([
+  const { draft } = await searchParams
+  const [list, ab, et, abLeft, etLeft, sentToday] = await Promise.all([
     readAdminList<IssueRow>(() => supabase.from('newsletter_sends').select(ISSUE_COLUMNS, { count: 'exact' }).order('created_at', { ascending: false }), 200),
-    countConfirmed(supabase, 'ab'), countConfirmed(supabase, 'et'), sentInLastDay(supabase, new Date()),
+    countConfirmed(supabase, 'ab'), countConfirmed(supabase, 'et'), countUnproven(supabase, 'ab'), countUnproven(supabase, 'et'), dayLoad(supabase, new Date()),
   ])
   const issues = list.rows
   const open = issues.find(issue => issue.state === 'sending')
+  // A draft opened from the list below (its id stands in the address; it names no person).
+  const kept = isIssueId(draft) ? issues.find(issue => issue.id === draft && (issue.state === 'draft' || issue.state === 'tested')) : undefined
+  const opened: Opened | null = kept ? { id: kept.id, platform: kept.platform, subject: kept.subject, text: kept.body, tested: kept.state === 'tested' } : null
   const running: Running | null = open ? { id: open.id, platform: open.platform, subject: open.subject, total: open.total, sent: open.sent, failed: open.failed } : null
 
   return (
@@ -33,7 +37,7 @@ export default async function NewsletterPage() {
 
       <ListNote notes={[adminListNote(list, 'issues')]} />
 
-      <NewsletterIssue confirmed={{ ab, et }} sentToday={sentToday} running={running} />
+      <NewsletterIssue key={opened?.id ?? 'new'} confirmed={{ ab, et }} unproven={{ ab: abLeft, et: etLeft }} sentToday={sentToday} running={running} opened={opened} />
 
       <h2 className="text-lg font-bold text-white mt-10 mb-4">Issues so far</h2>
       {issues.length === 0 ? (
@@ -53,7 +57,7 @@ export default async function NewsletterPage() {
                   <td className="px-4 py-3 whitespace-nowrap" style={{ color: '#8a98b3' }}>{londonDate(issue.finished_at ?? issue.started_at ?? issue.created_at, true)}</td>
                   <td className="px-4 py-3 text-white whitespace-nowrap">{SITE_NAMES[issue.platform]}</td>
                   <td className="px-4 py-3 text-white break-words">{issue.subject}</td>
-                  <td className="px-4 py-3 text-white whitespace-nowrap">{STATE_WORDS[issue.state]}</td>
+                  <td className="px-4 py-3 text-white whitespace-nowrap">{STATE_WORDS[issue.state]}{(issue.state === 'draft' || issue.state === 'tested') && <> · <a href={`?draft=${issue.id}`} className="underline" style={{ color: '#e8b030' }}>Open<span className="sr-only"> the draft {issue.subject}</span></a></>}</td>
                   <td className="px-4 py-3 text-white whitespace-nowrap">{issue.state === 'sending' || issue.state === 'sent' ? `${issue.sent.toLocaleString('en-GB')} of ${issue.total.toLocaleString('en-GB')}${issue.failed ? `, ${issue.failed} stepped over` : ''}` : '—'}</td>
                 </tr>
               ))}

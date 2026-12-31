@@ -813,7 +813,8 @@ describe('admin route sources', () => {
     // W21: 92 → 101 — the newsletter tool: an e-mail that threw, the list, a link, the progress, an issue not read, a draft,
     // a test or a start not kept, and the route's own catch.
     // W22: 101 → 102 — the week's jobs for an issue could not be read.
-    expect(calls).toHaveLength(102)
+    // NL3: 102 → 104 — a subscriber's row could not be read again just before its e-mail; a stop that was not kept.
+    expect(calls).toHaveLength(104)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

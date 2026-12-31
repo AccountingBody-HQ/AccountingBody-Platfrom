@@ -7,22 +7,35 @@ import { ISSUE_DAY_ALLOWANCE, ISSUE_SUBJECT_MOST, ISSUE_TEXT_MOST, SITE_NAMES, i
 
 type Site = keyof typeof SITE_NAMES
 export type Running = { id: string; platform: Site; subject: string; total: number; sent: number; failed: number }
+/** A draft that the team opens again from the list. */
+export type Opened = { id: string; platform: Site; subject: string; text: string; tested: boolean }
+type Why = 'refused' | 'link' | 'elsewhere' | 'day' | null
+
+/** What the screen says when a send stopped, by the reason. Only a refused address can be stepped over. */
+export const stopWords = (why: Why, sent: number, total: number): string => {
+  const far = `${sent.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} have gone.`
+  if (why === 'refused') return `The mail service did not take the next address. ${far} "Go on" tries that address again; "Step over this address" leaves it out.`
+  if (why === 'link') return `The unsubscribe link of the next address could not be made, so nothing was sent to it. ${far} This is a fault on our side: "Go on" tries again.`
+  if (why === 'elsewhere') return `This send is being run from another window or by a colleague. ${far} Load the page again to see where it stands.`
+  return `The rest does not fit the day. ${far} We send at most ${ISSUE_DAY_ALLOWANCE} newsletter e-mails in 24 hours: press "Go on" when the day has room.`
+}
 
 const FIELD = { background: '#111827', border: '1px solid #1f2937', color: '#ffffff' } as const
 const ROUTE = '/api/roodber8/newsletter'
 
 export const askToSend = (subject: string, total: number, site: Site): string =>
-  `Send "${subject}" to ${total.toLocaleString('en-GB')} confirmed ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]}?\n\nIt cannot be taken back once it has begun.`
+  `Send "${subject}" to ${total.toLocaleString('en-GB')} confirmed ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]}?\n\nAn e-mail that has gone cannot be taken back; the send can be stopped while it runs.`
 
-export default function NewsletterIssue({ confirmed, sentToday, running }: { confirmed: Record<Site, number | null>; sentToday: number | null; running: Running | null }) {
-  const [site, setSite] = useState<Site>(running?.platform ?? 'ab')
-  const [subject, setSubject] = useState('')
-  const [text, setText] = useState('')
-  const [id, setId] = useState<string | null>(null)
-  const [tested, setTested] = useState(false)
+export default function NewsletterIssue({ confirmed, unproven, sentToday, running, opened }: { confirmed: Record<Site, number | null>; unproven: Record<Site, number | null>; sentToday: number | null; running: Running | null; opened: Opened | null }) {
+  const [site, setSite] = useState<Site>(running?.platform ?? opened?.platform ?? 'ab')
+  const [subject, setSubject] = useState(opened?.subject ?? '')
+  const [text, setText] = useState(opened?.text ?? '')
+  const [id, setId] = useState<string | null>(opened?.id ?? null)
+  const [tested, setTested] = useState(opened?.tested ?? false)
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<{ words: string; bad: boolean } | null>(null)
-  const [send, setSend] = useState<(Running & { state: 'more' | 'stopped' | 'done' }) | null>(running ? { ...running, state: 'stopped' } : null)
+  // A send found under way when the page was loaded has no reason on this screen: it offers "Go on" and "Stop", never a step over.
+  const [send, setSend] = useState<(Running & { state: 'more' | 'stopped' | 'done'; why: Why }) | null>(running ? { ...running, state: 'stopped', why: null } : null)
   const working = useRef(false)
 
   const post = (body: Record<string, unknown>) => adminCall(ROUTE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -73,12 +86,12 @@ export default function NewsletterIssue({ confirmed, sentToday, running }: { con
     for (;;) {
       const res = await post({ action: 'batch', id: now.id, skip: first })
       first = false
-      if (!res.ok) { setSend({ ...now, state: 'stopped' }); setSaid({ words: res.error ?? 'This step did not end.', bad: true }); return }
-      const d = (await res.json()) as { state: 'more' | 'stopped' | 'done'; sent: number; failed: number }
+      if (!res.ok) { setSend({ ...now, state: 'stopped', why: null }); setSaid({ words: res.error ?? 'This step did not end.', bad: true }); return }
+      const d = (await res.json()) as { state: 'more' | 'stopped' | 'done'; why: Why; sent: number; failed: number }
       now = { ...now, sent: d.sent, failed: d.failed }
-      setSend({ ...now, state: d.state })
+      setSend({ ...now, state: d.state, why: d.state === 'stopped' ? d.why : null })
       if (d.state === 'done') { setSaid({ words: `Sent. ${d.sent.toLocaleString('en-GB')} e-mails went out${d.failed ? `; ${d.failed} ${d.failed === 1 ? 'address was' : 'addresses were'} stepped over` : ''}.`, bad: false }); return }
-      if (d.state === 'stopped') { setSaid({ words: `The mail service did not take the next address. ${d.sent.toLocaleString('en-GB')} of ${now.total.toLocaleString('en-GB')} have gone. "Go on" tries that address again; "Step over this address" leaves it out.`, bad: true }); return }
+      if (d.state === 'stopped') { setSaid({ words: stopWords(d.why, d.sent, now.total), bad: true }); return }
     }
   }
 
@@ -87,7 +100,7 @@ export default function NewsletterIssue({ confirmed, sentToday, running }: { con
     const res = await post({ action: 'start', id })
     if (!res.ok) { setSaid({ words: res.error ?? 'The sending did not begin.', bad: true }); return }
     const begun: Running = { id, platform: site, subject: subject.trim(), total: Number(((await res.json()) as { total?: unknown }).total ?? total), sent: 0, failed: 0 }
-    setSend({ ...begun, state: 'more' }); setSaid(null)
+    setSend({ ...begun, state: 'more', why: null }); setSaid(null)
     await batches(begun, false)
   })
 
@@ -97,7 +110,18 @@ export default function NewsletterIssue({ confirmed, sentToday, running }: { con
     await batches(send, skip)
   })
 
+  /** nl3: the team ends a send that has begun. What went out stays out; nobody else gets this issue. */
+  const stop = () => step(async () => {
+    if (!send || !window.confirm(`Stop this send? ${send.sent.toLocaleString('en-GB')} of ${send.total.toLocaleString('en-GB')} have gone, and the others will not get this issue. It cannot be taken up again.`)) return
+    const res = await post({ action: 'stop', id: send.id })
+    if (!res.ok) { setSaid({ words: res.error ?? 'The send was not stopped.', bad: true }); return }
+    const d = (await res.json()) as { sent: number; total: number }
+    setSend({ ...send, sent: d.sent, state: 'done', why: null })
+    setSaid({ words: `Stopped. ${d.sent.toLocaleString('en-GB')} of ${d.total.toLocaleString('en-GB')} e-mails went out; no more will.`, bad: false })
+  })
+
   const parts = issueParts(text)
+  const left = unproven[site]
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
       <section aria-labelledby="issue-write" className="rounded-2xl border p-5" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
@@ -109,7 +133,8 @@ export default function NewsletterIssue({ confirmed, sentToday, running }: { con
             {send.state === 'stopped' && !busy && (
               <div className="flex gap-3 flex-wrap">
                 <button type="button" onClick={() => goOn(false)} className="text-sm font-bold px-4 py-2.5 rounded-xl" style={{ background: '#047857', color: '#ffffff' }}>Go on</button>
-                <button type="button" onClick={() => goOn(true)} className="text-sm font-bold px-4 py-2.5 rounded-xl" style={{ background: '#1f2937', color: '#ffffff' }}>Step over this address</button>
+                {send.why === 'refused' && <button type="button" onClick={() => goOn(true)} className="text-sm font-bold px-4 py-2.5 rounded-xl" style={{ background: '#1f2937', color: '#ffffff' }}>Step over this address</button>}
+                <button type="button" onClick={stop} className="text-sm font-bold px-4 py-2.5 rounded-xl" style={{ background: '#7f1d1d', color: '#ffffff' }}>Stop this send</button>
               </div>
             )}
             {busy && <p className="text-sm" style={{ color: '#8a98b3' }}>Sending. Keep this page open.</p>}
@@ -134,7 +159,7 @@ export default function NewsletterIssue({ confirmed, sentToday, running }: { con
             <p className="text-sm" style={{ color: room === false ? '#f87171' : '#8a98b3' }}>
               {total === null || sentToday === null
                 ? 'The number of confirmed subscribers could not be read just now. Load the page again before you send.'
-                : `${total.toLocaleString('en-GB')} confirmed ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]}. ${sentToday.toLocaleString('en-GB')} newsletter e-mails went out in the last 24 hours; the mail service's plan lets ${ISSUE_DAY_ALLOWANCE} through in a day.${room === false && total > 0 ? ' This issue does not fit today. A larger plan costs money: ask the owner.' : ''}`}
+                : `${total.toLocaleString('en-GB')} ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]} with a recorded confirmation.${left ? ` ${left.toLocaleString('en-GB')} more ${left === 1 ? 'address says' : 'addresses say'} "subscribed" with no recorded confirmation and ${left === 1 ? 'is' : 'are'} not written to.` : ''} ${sentToday.toLocaleString('en-GB')} newsletter e-mails are counted for the last 24 hours; we send at most ${ISSUE_DAY_ALLOWANCE} in a day.${room === false && total > ISSUE_DAY_ALLOWANCE ? ' A list of this size fits on no day: it needs a larger plan of the mail service, which costs money. Ask the owner.' : room === false && total > 0 ? ' This issue does not fit today: send it when the day has room.' : ''}`}
             </p>
             <div>
               <button type="button" onClick={addJobs} disabled={busy} className="text-sm font-bold px-4 py-2.5 rounded-xl disabled:opacity-50" style={{ background: '#1f2937', color: '#ffffff' }}>Add this week&apos;s new jobs</button>

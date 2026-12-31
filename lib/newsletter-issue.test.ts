@@ -1,52 +1,14 @@
 // W2-1: the steps before a send (the draft, the test, the start), against a small stand-in for the two tables.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ISSUE_DAY_ALLOWANCE, isIssueId, issueHash, readIssue, saveIssueDraft, sendIssueBatch, sentInLastDay, startIssue, testIssue, type IssueMailer, type IssueRow } from './newsletter-send'
+import { ISSUE_BATCH, ISSUE_DAY_ALLOWANCE, countConfirmed, countUnproven, dayLoad, isIssueId, issueHash, readIssue, saveIssueDraft, sendIssueBatch, startIssue, stopIssue, testIssue, type IssueMailer, type IssueRow } from './newsletter-send'
 
 beforeAll(() => { process.env.JWT_SECRET ??= 'a-made-up-secret-for-this-test-only-0123456789' })
 
-type Row = Record<string, unknown>
-/** Two tables in memory that answer the few questions the library asks, in the mail of the real client. */
-function store(tables: { newsletter_sends?: Row[]; email_subscribers?: Row[] }, fail: { table?: string; on?: 'read' | 'write'; code?: string } = {}) {
-  const data: Record<string, Row[]> = { newsletter_sends: tables.newsletter_sends ?? [], email_subscribers: tables.email_subscribers ?? [] }
-  let made = 0
-  const from = (table: string) => {
-    const tests: ((r: Row) => boolean)[] = []
-    let mode: 'read' | 'update' | 'insert' = 'read', change: Row = {}, most = Infinity, single = false, head = false, sorted = false
-    const run = () => {
-      const broken = fail.table === table && fail.on === (mode === 'read' ? 'read' : 'write')
-      if (broken) return { data: null, count: null, error: { code: fail.code ?? '57014' } }
-      if (mode === 'insert') { const row = { id: `00000000-0000-4000-8000-0000000009${String(++made).padStart(2, '0')}`, total: 0, sent: 0, failed: 0, cursor: null, started_at: null, finished_at: null, ...change }; data[table].push(row); return { data: [row], error: null } }
-      let rows = data[table].filter(r => tests.every(t => t(r)))
-      if (mode === 'update') {
-        if (table === 'newsletter_sends' && change.state === 'sending' && rows.some(r => data[table].some(o => o !== r && o.state === 'sending' && o.platform === r.platform))) return { data: null, error: { code: '23505' } }
-        rows.forEach(r => Object.assign(r, change)); return { data: rows, error: null }
-      }
-      if (sorted) rows = rows.slice().sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))
-      if (head) return { data: null, count: rows.length, error: null }
-      rows = rows.slice(0, most).map(r => ({ ...r }))
-      return single ? { data: rows[0] ?? null, error: null } : { data: rows, error: null }
-    }
-    const q: Record<string, unknown> = {
-      select: (_c?: string, o?: { head?: boolean }) => { if (o?.head) head = true; return q },
-      update: (c: Row) => { mode = 'update'; change = c; return q }, insert: (c: Row) => { mode = 'insert'; change = c; return q },
-      eq: (k: string, v: unknown) => { tests.push(r => r[k] === v); return q }, in: (k: string, v: unknown[]) => { tests.push(r => v.includes(r[k])); return q },
-      gt: (k: string, v: string) => { tests.push(r => String(r[k]) > v); return q }, gte: (k: string, v: string) => { tests.push(r => r[k] != null && String(r[k]) >= v); return q },
-      order: () => { sorted = true; return q }, limit: (n: number) => { most = n; return q }, maybeSingle: () => { single = true; return q },
-      then: (done: (v: unknown) => void) => done(run()),
-    }
-    return q
-  }
-  return { supabase: { from } as never, data }
-}
-function mailer(refuse = false): { resend: IssueMailer; sent: { to: string; subject: string; key?: string }[] } {
-  const sent: { to: string; subject: string; key?: string }[] = []
-  return { sent, resend: { emails: { send: async (m, o) => { if (refuse) return { data: null, error: { name: 'x', statusCode: 422 } }; sent.push({ to: m.to, subject: m.subject, key: o?.idempotencyKey }); return { data: { id: 'x' }, error: null } } } } }
-}
-const U = '00000000-0000-4000-8000-00000000'
-const people = (n: number, platform = 'ab') => Array.from({ length: n }, (_, i) => ({ id: U + String(i + 1).padStart(4, '0'), email: `p${i + 1}@example.org`, platform, status: 'subscribed' }))
+import { NO_PAUSE, U, mailer as kitMailer, people, store, type Row } from './newsletter-testkit'
+
+const mailer = (refuse = false) => kitMailer(() => refuse)
 const NOW = new Date('2026-12-31T05:00:00Z')
 
-const NO_PAUSE = async () => {}
 
 describe('the draft', () => {
   it('keeps clean words as a draft with their fingerprint, and refuses words that are no issue', async () => {
@@ -77,7 +39,7 @@ describe('the test', () => {
   it('sends the kept words to the one address and notes that they were tested', async () => {
     const s = store({ newsletter_sends: [draft()], email_subscribers: people(3) }), m = mailer()
     expect(await testIssue({ supabase: s.supabase, resend: m.resend, id: U + '0901', to: 'team@example.org', now: NOW })).toEqual({ kind: 'tested' })
-    expect(m.sent).toEqual([{ to: 'team@example.org', subject: '[TEST] S', key: undefined }])
+    expect(m.sent.map(e => [e.to, e.subject, e.key])).toEqual([['team@example.org', '[TEST] S', undefined]])
     expect(s.data.newsletter_sends[0]).toMatchObject({ state: 'tested', tested_at: '2026-12-31T05:00:00.000Z' })
   })
   it('notes nothing when the e-mail did not go, when there is no such draft, or when the sending has begun', async () => {
@@ -86,12 +48,16 @@ describe('the test', () => {
     expect(s.data.newsletter_sends[0].state).toBe('draft')
     expect(await testIssue({ supabase: s.supabase, resend: mailer().resend, id: U + '0999', to: 't@example.org' })).toEqual({ kind: 'not-a-draft' })
     for (const state of ['sending', 'sent']) { const m = mailer(); expect(await testIssue({ supabase: store({ newsletter_sends: [draft({ state })] }).supabase, resend: m.resend, id: U + '0901', to: 't@example.org' })).toEqual({ kind: 'not-a-draft' }); expect(m.sent).toHaveLength(0) }
-    expect(await testIssue({ supabase: store({ newsletter_sends: [draft()] }, { table: 'newsletter_sends', on: 'read' }).supabase, resend: mailer().resend, id: U + '0901', to: 't@example.org' })).toEqual({ kind: 'server-error' })
+    expect(await testIssue({ supabase: store({ newsletter_sends: [draft()] }, { table: 'newsletter_sends', on: 'read' }).supabase, resend: mailer().resend, id: U + '0901', to: 't@example.org' })).toEqual({ kind: 'send-failed' })
+    // The test went out and the note could not be written: said as such, so that the team sends it again.
+    const m = mailer()
+    expect(await testIssue({ supabase: store({ newsletter_sends: [draft()] }, { table: 'newsletter_sends', on: 'write' }).supabase, resend: m.resend, id: U + '0901', to: 't@example.org' })).toEqual({ kind: 'not-noted' })
+    expect(m.sent).toHaveLength(1)
   })
   it('words that were changed while the test went out stay a draft', async () => {
     const s = store({ newsletter_sends: [draft()] })
     const resend: IssueMailer = { emails: { send: async () => { s.data.newsletter_sends[0].body_hash = issueHash('ab', 'S', 'other'); return { data: { id: 'x' }, error: null } } } }
-    expect(await testIssue({ supabase: s.supabase, resend, id: U + '0901', to: 't@example.org' })).toEqual({ kind: 'not-a-draft' })
+    expect(await testIssue({ supabase: s.supabase, resend, id: U + '0901', to: 't@example.org' })).toEqual({ kind: 'changed' })
     expect(s.data.newsletter_sends[0].state).toBe('draft')
   })
 })
@@ -113,16 +79,28 @@ describe('the start', () => {
     const over = store({ newsletter_sends: [tested()], email_subscribers: people(ISSUE_DAY_ALLOWANCE + 1) })
     expect(await startIssue({ supabase: over.supabase, id: U + '0901' })).toEqual({ kind: 'over-allowance', total: ISSUE_DAY_ALLOWANCE + 1, sentToday: 0 })
     expect(over.data.newsletter_sends[0].state).toBe('tested')
-    const beside = store({ newsletter_sends: [tested(), { id: U + '0902', platform: 'et', state: 'sent', sent: ISSUE_DAY_ALLOWANCE - 2, started_at: '2026-12-30T06:00:00Z' }], email_subscribers: people(3) })
+    const beside = store({ newsletter_sends: [tested(), { id: U + '0902', platform: 'et', state: 'sent', total: ISSUE_DAY_ALLOWANCE - 2, sent: ISSUE_DAY_ALLOWANCE - 2, started_at: '2026-12-30T06:00:00Z' }], email_subscribers: people(3) })
     expect(await startIssue({ supabase: beside.supabase, id: U + '0901', now: NOW })).toEqual({ kind: 'over-allowance', total: 3, sentToday: ISSUE_DAY_ALLOWANCE - 2 })
-    const running = store({ newsletter_sends: [tested(), { id: U + '0902', platform: 'ab', state: 'sending', sent: 0, started_at: '2026-12-31T04:59:00Z' }], email_subscribers: people(3) })
+    const running = store({ newsletter_sends: [tested(), { id: U + '0902', platform: 'ab', state: 'sending', total: 3, sent: 0, started_at: '2026-12-31T04:59:00Z' }], email_subscribers: people(3) })
     expect(await startIssue({ supabase: running.supabase, id: U + '0901', now: NOW })).toEqual({ kind: 'another-running' })
     expect(running.data.newsletter_sends[0].state).toBe('tested')
   })
-  it('what went out more than a day ago, or was never begun, does not count against the day', async () => {
-    const s = store({ newsletter_sends: [{ sent: 40, started_at: '2026-12-30T04:59:59Z' }, { sent: 7, started_at: '2026-12-30T05:00:00Z' }, { sent: 5, started_at: '2026-12-31T04:00:00Z' }, { sent: 99, started_at: null }] })
-    expect(await sentInLastDay(s.supabase, NOW)).toBe(12)
-    expect(await sentInLastDay(store({}, { table: 'newsletter_sends', on: 'read' }).supabase, NOW)).toBeNull()
+  it('the day holds what went out in the last 24 hours and what a running send still owes, on both sites', async () => {
+    const s = store({ newsletter_sends: [{ state: 'sent', total: 40, sent: 40, started_at: '2026-12-30T04:59:59Z' }, { state: 'sent', total: 9, sent: 7, started_at: '2026-12-30T05:00:00Z' }, { state: 'sent', total: 5, sent: 5, started_at: '2026-12-31T04:00:00Z' }, { state: 'sending', total: 30, sent: 4, started_at: '2026-12-31T04:30:00Z' }, { state: 'tested', total: 0, sent: 0, started_at: null }] })
+    expect(await dayLoad(s.supabase, NOW)).toBe(7 + 5 + 30)
+    expect(await dayLoad(store({}, { table: 'newsletter_sends', on: 'read' }).supabase, NOW)).toBeNull()
+  })
+  it('a send that has just begun on the other site counts with all it set out with', async () => {
+    const s = store({ newsletter_sends: [tested(), { id: U + '0902', platform: 'et', state: 'sending', total: ISSUE_DAY_ALLOWANCE - 2, sent: 0, started_at: '2026-12-31T04:59:30Z' }], email_subscribers: people(3) })
+    expect(await startIssue({ supabase: s.supabase, id: U + '0901', now: NOW })).toEqual({ kind: 'over-allowance', total: 3, sentToday: ISSUE_DAY_ALLOWANCE - 2 })
+  })
+  it('a row that says subscribed with no recorded confirmation is not counted and not written to', async () => {
+    const s = store({ newsletter_sends: [tested()], email_subscribers: [...people(2), { id: U + '0500', email: 'old@example.org', platform: 'ab', status: 'subscribed', last_confirmation_sent_at: null }, { id: U + '0501', email: 'older@example.org', platform: 'ab', status: 'subscribed' }] }), m = mailer()
+    expect([await countConfirmed(s.supabase, 'ab'), await countUnproven(s.supabase, 'ab'), await countUnproven(s.supabase, 'et')]).toEqual([2, 2, 0])
+    expect(await startIssue({ supabase: s.supabase, id: U + '0901', now: NOW })).toEqual({ kind: 'started', total: 2 })
+    expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: s.supabase, resend: m.resend, issue: await readIssue(s.supabase, U + '0901') as IssueRow })).toEqual({ kind: 'done', sent: 2, failed: 0 })
+    expect(m.sent.map(e => e.to)).toEqual(['p1@example.org', 'p2@example.org'])
+    expect([await countConfirmed(store({}, { table: 'email_subscribers', on: 'read' }).supabase, 'ab'), await countUnproven(store({}, { table: 'email_subscribers', on: 'read' }).supabase, 'ab')]).toEqual([null, null])
   })
   it('says so when the list or the day cannot be read, and begins nothing', async () => {
     for (const table of ['email_subscribers', 'newsletter_sends']) expect(await startIssue({ supabase: store({ newsletter_sends: [tested()], email_subscribers: people(3) }, { table, on: 'read' }).supabase, id: U + '0901' })).toEqual({ kind: 'server-error' })
@@ -139,17 +117,30 @@ describe('from the draft to the last e-mail', () => {
     expect(await startIssue({ supabase: s.supabase, id: made.id })).toEqual({ kind: 'not-tested' })
     expect(await testIssue({ supabase: s.supabase, resend: m.resend, id: made.id, to: 'team@example.org' })).toEqual({ kind: 'tested' })
     expect(await startIssue({ supabase: s.supabase, id: made.id, now: NOW })).toEqual({ kind: 'started', total: 53 })
-    const first = await readIssue(s.supabase, made.id) as IssueRow
-    expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: s.supabase, resend: m.resend, issue: first })).toEqual({ kind: 'more', sent: 50, failed: 0 })
-    const second = await readIssue(s.supabase, made.id) as IssueRow
-    expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: s.supabase, resend: m.resend, issue: second, now: NOW })).toEqual({ kind: 'done', sent: 53, failed: 0 })
+    const step = async () => sendIssueBatch({ pause: NO_PAUSE, supabase: s.supabase, resend: m.resend, issue: await readIssue(s.supabase, made.id) as IssueRow, now: NOW })
+    expect(await step()).toEqual({ kind: 'more', sent: ISSUE_BATCH, failed: 0 })
+    expect(await step()).toEqual({ kind: 'more', sent: 2 * ISSUE_BATCH, failed: 0 })
+    expect(await step()).toEqual({ kind: 'done', sent: 53, failed: 0 })
     const last = await readIssue(s.supabase, made.id) as IssueRow
     expect(last).toMatchObject({ state: 'sent', total: 53, sent: 53, failed: 0, finished_at: '2026-12-31T05:00:00.000Z' })
-    expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: s.supabase, resend: m.resend, issue: last })).toEqual({ kind: 'not-sending' })
+    expect(await step()).toEqual({ kind: 'not-sending' })
     const real = m.sent.filter(e => e.key)
     expect(real).toHaveLength(53)
     expect(new Set(real.map(e => e.to)).size).toBe(53)
     expect(real.every(e => e.to.endsWith('@example.org') && e.subject === 'This week')).toBe(true)
     expect(await saveIssueDraft({ supabase: s.supabase, id: made.id, platform: 'ab', subject: 'Changed', text: 'after' })).toEqual({ kind: 'not-a-draft' })
+  })
+})
+
+describe('stopping a send', () => {
+  it('ends a send that has begun with the numbers it reached, and nothing else', async () => {
+    const row = (state: string) => ({ id: U + '0901', platform: 'ab', subject: 'S', body: 'T', body_hash: 'h', state, total: 60, sent: 20, failed: 1, cursor: U + '0020', started_at: '2026-12-31T04:00:00Z', finished_at: null })
+    const s = store({ newsletter_sends: [row('sending')], email_subscribers: people(60) }), m = mailer()
+    expect(await stopIssue({ supabase: s.supabase, id: U + '0901', now: NOW })).toEqual({ kind: 'stopped', sent: 20, total: 60 })
+    expect(s.data.newsletter_sends[0]).toMatchObject({ state: 'sent', sent: 20, failed: 1, finished_at: '2026-12-31T05:00:00.000Z' })
+    expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: s.supabase, resend: m.resend, issue: await readIssue(s.supabase, U + '0901') as IssueRow })).toEqual({ kind: 'not-sending' })
+    expect(m.asked).toHaveLength(0)
+    for (const state of ['draft', 'tested', 'sent']) expect(await stopIssue({ supabase: store({ newsletter_sends: [row(state)] }).supabase, id: U + '0901' })).toEqual({ kind: 'not-sending' })
+    expect(await stopIssue({ supabase: store({ newsletter_sends: [row('sending')] }, { table: 'newsletter_sends', on: 'write' }).supabase, id: U + '0901' })).toEqual({ kind: 'server-error' })
   })
 })

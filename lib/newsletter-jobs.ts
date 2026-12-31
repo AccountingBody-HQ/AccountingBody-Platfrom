@@ -30,7 +30,9 @@ export function jobsBlock(platform: NewsletterPlatform, jobs: readonly BlockJob[
   const lines = [`New jobs this week on ${SITE_NAMES[platform]} (${all.toLocaleString('en-GB')} in the last seven days):`]
   for (const job of named) {
     const employer = oneLine(job.company_name, 80), place = oneLine(job.location_text, 80)
-    lines.push(oneLine(job.title, JOB_TITLE_MOST) + (employer ? ', ' + employer : '') + (place ? ' (' + place + ')' : ''), `https://${domain}/jobs/${job.slug}`)
+    const words = oneLine(job.title, JOB_TITLE_MOST) + (employer ? ', ' + employer : '') + (place ? ' (' + place + ')' : '')
+    // nl3: a title that is nothing but an address would stand alone and become a button of its own: it gets a word before it.
+    lines.push(/^https?:\/\//i.test(words) ? 'Job: ' + words : words, `https://${domain}/jobs/${job.slug}`)
   }
   lines.push(all > named.length ? `All ${all.toLocaleString('en-GB')} are on the site:` : 'All jobs are on the site:', `https://${domain}/jobs/listings`)
   // An address stands alone between empty lines, so that the e-mail shows it as a button under its job.
@@ -38,7 +40,8 @@ export function jobsBlock(platform: NewsletterPlatform, jobs: readonly BlockJob[
   return { text, named: named.length, total: all }
 }
 
-export type JobsResult = { kind: 'block'; text: string; named: number; total: number } | { kind: 'none' } | { kind: 'server-error' }
+/** `none`: no job in the week. `unwritable`: there are jobs, and none of the newest can be written (no title, or an address that does not fit). */
+export type JobsResult = { kind: 'block'; text: string; named: number; total: number } | { kind: 'none' } | { kind: 'unwritable' } | { kind: 'server-error' }
 
 /** The week's new jobs of the site, the newest first. A failed read is said as such, never as "no jobs". */
 export async function weekJobsBlock(platform: NewsletterPlatform, read: typeof getActiveDirectJobs = getActiveDirectJobs): Promise<JobsResult> {
@@ -48,7 +51,7 @@ export async function weekJobsBlock(platform: NewsletterPlatform, read: typeof g
       read({ platform, postedWithin: JOBS_DAYS, countOnly: true }),
     ])
     const block = jobsBlock(platform, jobs, total)
-    return block ? { kind: 'block', ...block } : { kind: 'none' }
+    return block ? { kind: 'block', ...block } : jobs.length === 0 && total === 0 ? { kind: 'none' } : { kind: 'unwritable' }
   } catch (error) {
     reportServerError('admin newsletter jobs not read', error, { area: 'admin' })
     return { kind: 'server-error' }
