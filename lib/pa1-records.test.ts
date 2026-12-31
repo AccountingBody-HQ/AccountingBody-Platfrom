@@ -63,6 +63,8 @@ describe('what a new state writes', () => {
     expect([inboxStatus('contact_submissions', 'open'), inboxStatus('help_requests', 'open'), inboxStatus('contact_submissions', 'closed'), inboxStatus('help_requests', 'spam'), inboxStatus('contact_submissions', 'resolved')]).toStrictEqual(['new', 'open', null, null, 'resolved'])
   })
   it('nobody is subscribed by hand, and the day they left is kept', () => {
+    // NL8: a brief that the team moves on has its day of last activity (its 7 years count from it).
+    expect(statusChange('employer_briefs', 'pending', 'closed', NOW)).toStrictEqual({ ok: true, update: { status: 'closed', reviewed_at: NOW } })
     expect(statusChange('email_subscribers', 'unsubscribed', 'subscribed', NOW)).toStrictEqual({ ok: false, error: RECORD_WORDS.ownYes, status: 409 })
     expect(statusChange('email_subscribers', 'subscribed', 'unsubscribed', NOW)).toStrictEqual({ ok: true, update: { status: 'unsubscribed', unsubscribed_at: NOW } })
     expect(statusChange('email_subscribers', 'unsubscribed', 'unsubscribed', NOW)).toStrictEqual({ ok: true, update: { status: 'unsubscribed' } })
@@ -73,10 +75,10 @@ describe('what a new state writes', () => {
     expect(statusChange('job_seeker_registrations', 'pending_verification', 'active', NOW)).toStrictEqual({ ok: false, error: RECORD_WORDS.waits, status: 409 })
     expect(statusChange('employer_briefs', 'pending_confirmation', 'reviewing', NOW)).toStrictEqual({ ok: false, error: RECORD_WORDS.waits, status: 409 })
   })
-  it('a candidate gets the day of the decision; a brief has none', () => {
+  it('a candidate gets the day of the decision; a brief the day it was moved on (NL8)', () => {
     expect(statusChange('job_seeker_registrations', 'pending_review', 'active', NOW)).toStrictEqual({ ok: true, update: { status: 'active', reviewed_at: NOW } })
     expect(statusChange('job_seeker_registrations', 'active', 'pending_review', NOW)).toStrictEqual({ ok: true, update: { status: 'pending_review', reviewed_at: null } })
-    expect(statusChange('employer_briefs', 'pending', 'placed', NOW)).toStrictEqual({ ok: true, update: { status: 'placed' } })
+    expect(statusChange('employer_briefs', 'pending', 'placed', NOW)).toStrictEqual({ ok: true, update: { status: 'placed', reviewed_at: NOW } })
   })
 })
 

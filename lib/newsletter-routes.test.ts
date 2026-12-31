@@ -339,6 +339,14 @@ describe('confirmation link', () => {
     expect(subscriberWrites()).toHaveLength(before)
   })
 
+  it('NL8: a row that says subscribed with no confirmation and that the owner\'s statement does not cover joins at the press', async () => {
+    for (const [day, kept] of [['2026-12-31T09:59:59.999Z', true], ['2026-12-31T10:00:00.000Z', false], ['2027-01-05T00:00:00.000Z', false]] as const) {
+      const token = pending({ status: 'subscribed', last_confirmation_sent_at: null, subscribed_at: day, updated_at: '2026-06-01T08:00:00.000Z' })
+      expect((await confirm(token)).headers.get('location')).toBe(SITE + '/?confirmed=true')
+      expect(subscribers()[0]).toMatchObject({ status: 'subscribed', confirmed_at: '2026-06-01T09:00:00.000Z', subscribed_at: kept ? day : '2026-06-01T09:00:00.000Z' })
+    }
+  })
+
   it('NL7: someone who left and joins again joins on the day of the press: the old day of joining is not kept', async () => {
     const token = pending({ status: 'unsubscribed', subscribed_at: '2026-01-05T00:00:00.000Z' })
     expect((await confirm(token)).headers.get('location')).toBe(SITE + '/?confirmed=true')

@@ -34,13 +34,16 @@ export const ISSUE_BATCH = 25
 /** The pause between two e-mails of a batch: the mail service takes about two requests a second. */
 export const ISSUE_PAUSE_MS = 550
 
+/** NL8: the pauses before an e-mail is tried again that the mail service would not take because too many requests came in one second. */
+export const BUSY_PAUSES_MS = [1_000, 2_000] as const
+
 /** What the admin is told. Each sentence says what happened and what to do next; none promises a result. */
 export const ISSUE_WORDS = {
   badRequest: 'That request could not be read. Reload the page and try again.',
   badWords: `An issue needs a site, a subject of at most ${ISSUE_SUBJECT_MOST} signs and a text of at most ${ISSUE_TEXT_MOST.toLocaleString('en-GB')} signs.`,
   notADraft: 'This issue can no longer be changed or tested: its sending has begun, or it is gone. Reload the page.',
   serverError: 'Something went wrong on our side and this step was not done. Try again in a minute.',
-  testNotSent: 'The test e-mail did not go out. Nothing else was sent. Try again in a minute.',
+  testNotSent: 'The mail service did not confirm the test e-mail, so it counts as not sent. Nothing else was sent. Try again in a minute.',
   testNotNoted: 'The test e-mail went out, but that could not be noted. Send the test again in a minute.',
   testChanged: 'The words were changed while the test was on its way. Send a test of the words as they are now.',
   notTested: 'Send a test of exactly these words first. Words changed after a test need a new test.',
@@ -141,7 +144,7 @@ export function issuePlain(brand: ContactBrand, text: string, unsubscribe: strin
 }
 
 /** One e-mail of the issue, to one address. `key` is given for a subscriber and left out for the test. */
-async function sendOne(resend: IssueMailer, issue: Pick<IssueRow, 'platform' | 'subject' | 'body'>, to: string, unsubscribe: string, headers: Record<string, string> | undefined, key: string | undefined, label: string): Promise<'sent' | 'refused' | 'quota' | 'month' | 'unknown'> {
+async function sendOne(resend: IssueMailer, issue: Pick<IssueRow, 'platform' | 'subject' | 'body'>, to: string, unsubscribe: string, headers: Record<string, string> | undefined, key: string | undefined, label: string): Promise<'sent' | 'refused' | 'quota' | 'month' | 'busy' | 'key' | 'unknown'> {
   const brand = newsletterBrand(issue.platform)
   try {
     const result = await resend.emails.send({
@@ -167,6 +170,10 @@ async function sendOne(resend: IssueMailer, issue: Pick<IssueRow, 'platform' | '
     // 5xx page, or none at all). Then, and when the same e-mail is still being handled (concurrent_idempotent_requests), nobody
     // knows whether the e-mail went.
     const status = fault?.statusCode
+    // NL8: two clear noes say nothing about this address: too many requests in one second (429; both sites' other e-mails
+    // count too), and a key or a sender of ours that the service does not accept (401, 403).
+    if (status === 429 && name !== 'application_error') return 'busy'
+    if ((status === 401 || status === 403) && name !== 'application_error') return 'key'
     return typeof status === 'number' && status >= 400 && status < 500 && name !== 'application_error' && name !== 'concurrent_idempotent_requests' ? 'refused' : 'unknown'
   } catch (error) {
     console.error('admin newsletter send threw', errorCode(error))
@@ -236,14 +243,16 @@ export function roomNow(load: number): number {
 export type BatchResult =
   | { kind: 'more'; sent: number; failed: number }
   | { kind: 'done'; sent: number; failed: number }
-  /** why: `refused` the mail service did not take this address; `link` its unsubscribe link could not be made; `elsewhere`
-   * another call is running this send; `day` the 24 hours' room is used up (ours, or the mail service's quota of the day);
+  /** `who`: for `refused`, the subscriber's row it was about, so that a step over can name it.
+   * why: `refused` the mail service did not take this address; `link` its unsubscribe link could not be made; `elsewhere`
+   * another call is running this send; `day` the 24 hours' room by our own rule is used up;
    * `month` the mail service's quota of the month is used up; `unsure` an e-mail was on its way more than PENDING_SAFE_MS ago
    * and its place was never written: it may or may not have gone, and the team decides (send again, or step over). Only
-   * `refused` and `unsure` are about one address. NL7: `quota` the mail service's own count of the DAY is used up (told apart from
+   * `refused`, `unsure` and `unclear` are about one address. NL7: `quota` the mail service's own count of the DAY is used up (told apart from
    * our rule of 80); `unclear` the service gave no clear answer for an e-mail (a broken line, a fault on its side): it may or may
-   * not have gone, its mark stays, and going on within PENDING_SAFE_MS is safe. */
-  | { kind: 'stopped'; why: 'refused' | 'link' | 'elsewhere' | 'day' | 'quota' | 'month' | 'unsure' | 'unclear'; sent: number; failed: number; /** for `day`: when room returns, as far as we know */ back?: string | null }
+   * not have gone, its mark stays, and going on within PENDING_SAFE_MS is safe. NL8: `busy` the service had too many requests
+   * in one second, also after two more tries; `key` it does not accept our key or our sender: neither is about the address. */
+  | { kind: 'stopped'; why: 'refused' | 'link' | 'elsewhere' | 'day' | 'quota' | 'month' | 'unsure' | 'unclear' | 'busy' | 'key'; sent: number; failed: number; who?: string; /** for `day`: when room returns, as far as we know */ back?: string | null }
   | { kind: 'not-sending' }
   | { kind: 'server-error' }
 
@@ -251,17 +260,20 @@ const HOUR_MS = 60 * 60 * 1000
 /** NL6: the mail service keeps an e-mail's key for 24 hours (its documentation, read 31 Dec 2026): within that time the same
  * key is never sent twice. An e-mail that was on its way longer ago than this (well inside the 24 hours) is no longer safe to try again unasked. */
 export const PENDING_SAFE_MS = 20 * HOUR_MS
+/** NL8: past this age the service holds the key no longer for certain (an hour beyond its 24). */
+export const KEY_ENDED_MS = 25 * HOUR_MS
 
 /**
  * The next batch of an issue that is being sent. `skipFirst`: the first address of this batch was refused before and is
  * stepped over (counted as failed), so that one bad address cannot hold the whole issue. `skipAt`: how many were done
- * (sent and stepped over) as the screen saw it when it asked for the step over.
+ * (sent and stepped over) as the screen saw it when it asked for the step over. NL8: `skipWho`: the row that was refused; when
+ * that one has left the list since, nobody is stepped over in its place.
  *
  * nl3: the progress is written after EVERY e-mail, and only from the place this call read (the last subscriber done): when
  * that write changes no row, another call is running the same send and this one stops. Each row is read again just before its
  * e-mail, so one who left a moment ago gets nothing. A batch never goes beyond the number fixed at the start.
  */
-export async function sendIssueBatch({ supabase, resend, issue, skipFirst = false, skipAt, again = false, now, clock = () => now ?? new Date(), pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms)) }: { supabase: Db; resend: IssueMailer; issue: IssueRow; skipFirst?: boolean; skipAt?: number; /** the team chose to send again to the address that was on its way long ago */ again?: boolean; now?: Date; /** the time, read afresh for every e-mail */ clock?: () => Date; pause?: (ms: number) => Promise<void> }): Promise<BatchResult> {
+export async function sendIssueBatch({ supabase, resend, issue, skipFirst = false, skipAt, skipWho, again = false, now, clock = () => now ?? new Date(), pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms)) }: { supabase: Db; resend: IssueMailer; issue: IssueRow; skipFirst?: boolean; skipAt?: number; skipWho?: string; /** the team chose to send again to the address that was on its way long ago */ again?: boolean; now?: Date; /** the time, read afresh for every e-mail */ clock?: () => Date; pause?: (ms: number) => Promise<void> }): Promise<BatchResult> {
   if (issue.state !== 'sending') return { kind: 'not-sending' }
   // NL4: a step over names the place it was asked at. If the send has moved on since, nobody is stepped over.
   if (skipFirst && skipAt !== undefined && skipAt !== issue.sent + issue.failed) return { kind: 'stopped', why: 'elsewhere', sent: issue.sent, failed: issue.failed }
@@ -283,14 +295,19 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   // still holds its key, so going on sends nothing twice. After that nobody knows: the team decides, with `again` or a step over.
   let pending = issue.pending_id ? { id: issue.pending_id, at: issue.pending_at ?? null } : null
   if (pending && !again && !skipFirst && !(clock().getTime() - Date.parse(pending.at ?? '') < PENDING_SAFE_MS)   /* a mark with no time is old */) return { kind: 'stopped', why: 'unsure', sent, failed }
-  /** Notes whom the next e-mail goes to, before it goes; the time of a mark that already names this subscriber is kept. */
+  /** Notes whom the next e-mail goes to, before it goes; the time of a mark that already names this subscriber is kept (but see `renewed`).
+   * NL8: only from the mark this call knows of. Another window that marked somebody meanwhile has an e-mail on its way: then this
+   * write changes no row and this call stops, so it can never take that other mark off. */
   /** NL7: whether the mark of the e-mail in hand was FOUND (an earlier try of the same e-mail may have gone) or set by this call. */
   let found = false
   const mark = async (id: string, at: Date): Promise<boolean | 'error'> => {
     found = pending?.id === id
-    const since = pending?.id === id && pending.at ? pending.at : at.toISOString()
+    // NL8: the team chose to send again, and the first try's key has ended at the service: this e-mail is a new one, with 24 hours of its own.
+    const renewed = again && pending?.at != null && at.getTime() - Date.parse(pending.at) >= KEY_ENDED_MS
+    const since = pending?.id === id && pending.at && !renewed ? pending.at : at.toISOString()
     const write = supabase.from('newsletter_sends').update({ pending_id: id, pending_at: since }).eq('id', issue.id).eq('state', 'sending')
-    const { data, error } = await (cursor === null ? write.is('cursor', null) : write.eq('cursor', cursor)).select('id')
+    const placed = cursor === null ? write.is('cursor', null) : write.eq('cursor', cursor)
+    const { data, error } = await (pending === null ? placed.is('pending_id', null) : placed.eq('pending_id', pending.id)).select('id')
     if (error) {
       console.error('admin newsletter mark not written', errorCode(error))
       reportServerError('admin newsletter mark not written', error, { area: 'admin' })
@@ -324,7 +341,8 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
     if (cursor) query = query.gt('id', cursor)
     // NL6 (the reading's (c)3): an issue goes to those who stood on the list when it BEGAN. One who joins on a later day of a
     // long send is not in it (the next issue is theirs); otherwise the newcomer would take a place of the fixed number and the
-    // last subscriber of the list would get nothing. (A confirmation writes a new time of subscribing.)
+    // last subscriber of the list would get nothing. (Who presses the confirm button joins at the press, but for a row that the
+    // owner's statement covers: it stood on the list already and keeps its day.)
     if (issue.started_at) query = query.or(audienceRule(issue.started_at))
     const { data, error } = await query
     if (error) {
@@ -338,7 +356,8 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
     const row = rows[i]
     // NL7: a step over is for the subscriber the team was asked about. If a mark names somebody else (the marked one has left
     // the list since), nobody is stepped over: this row never had its e-mail, and it is sent as any other.
-    if (i === 0 && skipFirst && !(pending && pending.id !== row.id)) {
+    // NL8: the same for a refused one, which no mark names: the screen names it.
+    if (i === 0 && skipFirst && !(pending && pending.id !== row.id) && !(skipWho !== undefined && skipWho !== row.id)) {
       const kept = await keep({ sent, failed: failed + 1, cursor: row.id }, false)
       if (kept !== true) return kept === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
       continue
@@ -377,16 +396,29 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
     }
     const marked = await mark(row.id, at)
     if (marked !== true) return marked === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
-    const went = await sendOne(resend, issue, row.email, link, headers, issueKey(issue.id, row.email), 'newsletter issue')
+    const go = () => sendOne(resend, issue, row.email, link, headers, issueKey(issue.id, row.email), 'newsletter issue')
+    let went = await go()
+    // NL8: too many requests in one second: the same e-mail, under the same key, after a pause. The place is looked at before each
+    // try, so that a send that was stopped meanwhile stays stopped.
+    for (const wait of BUSY_PAUSES_MS) {
+      if (went !== 'busy') break
+      await pause(wait)
+      const earlier: boolean = found
+      const stands = await mark(row.id, at)
+      found = earlier
+      if (stands !== true) return stands === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
+      went = await go()
+    }
     // The service said NO to this e-mail (a refusal, a quota): it did not go, so nothing is on its way and the mark is taken
     // off (a send that waits a day for room must not ask about an e-mail that never left). When the line broke nobody knows:
     // the mark stays.
     // NL7: …but only a mark that THIS call set: a mark that was found belongs to an earlier try, which may have gone.
-    if ((went === 'quota' || went === 'month' || went === 'refused') && !found) await unmark(row.id)
+    if (went !== 'sent' && went !== 'unknown' && !found) await unmark(row.id)
     if (went === 'quota') return { kind: 'stopped', why: 'quota', sent, failed }
     if (went === 'month') return { kind: 'stopped', why: 'month', sent, failed }
     if (went === 'unknown') return { kind: 'stopped', why: 'unclear', sent, failed }
-    if (went === 'refused') return { kind: 'stopped', why: 'refused', sent, failed }
+    if (went === 'busy' || went === 'key') return { kind: 'stopped', why: went, sent, failed }
+    if (went === 'refused') return { kind: 'stopped', why: 'refused', sent, failed, who: row.id }
     // NL6: the e-mail went: its hour is counted BEFORE the place moves on, so a fault between the two counts an e-mail once too
     // often (the safe side), never too seldom. A count that failed is reported; the place still moves on (the e-mail went).
     const counted = await supabase.rpc('newsletter_hour_add', { p_issue: issue.id, p_hour: at.toISOString() })

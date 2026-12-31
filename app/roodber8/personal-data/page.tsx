@@ -56,6 +56,7 @@ interface EraseSummary {
   deleted:  Record<string, number>
   stripped: Record<string, number>
   labels:   Record<string, string>
+  others:   string[]
   done:     string[]
   not_done: string[]
   kept:     { table: string; label: string; count: number; note: string }[]
@@ -164,6 +165,7 @@ export default function PersonalDataPage() {
           deleted:  data.deleted ?? {},
           stripped: data.stripped ?? {},
           labels:   Object.fromEntries(found.sources.map((s) => [s.table, s.label])),
+          others:   Array.isArray(data.closed_for_others) ? data.closed_for_others : [],
           done:     Array.isArray(data.done) ? data.done : [],
           not_done: Array.isArray(data.not_done) ? data.not_done : [],
           kept:     Array.isArray(data.kept) ? data.kept : [],
@@ -237,7 +239,8 @@ export default function PersonalDataPage() {
             {Object.entries(result.stripped).filter(([, n]) => n > 0).map(([table, n]) => (
               <li key={table}>{labelOf(table)}: the person is taken off {n} {n === 1 ? 'post' : 'posts'}; the {n === 1 ? 'post itself stays' : 'posts themselves stay'}.</li>
             ))}
-            {result.not_done.map((table) => <li key={table}>{labelOf(table)}: not erased</li>)}
+            {result.not_done.map((table) => <li key={table}>{labelOf(table)}: {(result.stripped[table] ?? result.deleted[table] ?? 0) > 0 ? 'not finished' : 'not erased'}</li>)}
+            {result.others.map((title, i) => <li key={`other-${i}`}>&ldquo;{title}&rdquo; is closed too, although somebody else posted it: this person took its applications. Tell that employer; their address stands on the post in Jobs.</li>)}
             {result.kept.map((k) => <li key={k.table}>{k.label}: {k.count} kept. {k.note}</li>)}
           </ul>
         </div>

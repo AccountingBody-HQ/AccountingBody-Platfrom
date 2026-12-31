@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
         const supabase = getSupabase()
         const { data: job, error } = await supabase
           .from('jobs')
-          .update({ payment_status: 'refunded', status: 'closed' })
+          .update({ payment_status: 'refunded', status: 'closed', closed_at: new Date().toISOString() })
           .eq('id', jobId)
           .select('employer_email, employer_name, title, company_name, platform')
           .single()

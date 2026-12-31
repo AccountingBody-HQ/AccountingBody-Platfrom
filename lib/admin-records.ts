@@ -42,6 +42,8 @@ export function statusChange(table: string, from: string | null, to: unknown, no
     if (to === 'resolved') { if (from !== 'resolved') update.resolved_at = now } else if (to !== 'closed' && to !== 'spam') update.resolved_at = null
   }
   if (table === 'job_seeker_registrations') update.reviewed_at = to === 'pending_review' ? null : now
+  // NL8: a brief's last activity (its keeping period of 7 years counts from it): the team moved it on.
+  if (table === 'employer_briefs') update.reviewed_at = now
   if (table === 'email_subscribers' && from !== 'unsubscribed') update.unsubscribed_at = now
   return { ok: true, update }
 }

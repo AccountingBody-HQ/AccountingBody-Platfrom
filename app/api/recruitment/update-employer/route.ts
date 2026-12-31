@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
 
     const { error: updateError } = await supabase
       .from("employer_briefs")
-      .update(allowedFields)
+      .update({ ...allowedFields, reviewed_at: new Date().toISOString() })   // the last activity on this brief: its keeping period counts from it
       .eq("id", existing.id)
 
     if (updateError) {

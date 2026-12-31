@@ -26,7 +26,7 @@ const readOf = (m: WeekMaterial) => Object.fromEntries(Object.entries(m).map(([k
 export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) return signedOutResponse()
   try {
-    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; skip?: unknown; at?: unknown; again?: unknown; seen?: unknown; notes?: unknown; answer?: unknown } | null
+    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; skip?: unknown; at?: unknown; who?: unknown; again?: unknown; seen?: unknown; notes?: unknown; answer?: unknown } | null
     if (!body || typeof body.action !== 'string') return say(ISSUE_WORDS.badRequest, 400)
     const supabase = getServerSupabase('admin')
 
@@ -86,11 +86,13 @@ export async function POST(req: NextRequest) {
       // NL4: a step over names the place the screen saw: how many were done (sent and stepped over) when it asked.
       const skip = body.skip === true
       if (skip && !(typeof body.at === 'number' && Number.isInteger(body.at) && body.at >= 0)) return say(ISSUE_WORDS.badRequest, 400)
+      // NL8: and whom: the refused subscriber's row, when the stop named one.
+      if (skip && body.who !== undefined && !isIssueId(body.who)) return say(ISSUE_WORDS.badRequest, 400)
       // NL6: `again`: the team chose to send once more to the one address whose e-mail was on its way long ago (the stop `unsure`).
-      const result = await sendIssueBatch({ supabase, resend: new Resend(process.env.RESEND_API_KEY), issue, skipFirst: skip, again: body.again === true, ...(skip ? { skipAt: body.at as number } : {}) })
+      const result = await sendIssueBatch({ supabase, resend: new Resend(process.env.RESEND_API_KEY), issue, skipFirst: skip, again: body.again === true, ...(skip ? { skipAt: body.at as number, ...(body.who !== undefined ? { skipWho: body.who as string } : {}) } : {}) })
       if (result.kind === 'not-sending') return say(ISSUE_WORDS.notSending, 409)
       if (result.kind === 'server-error') return say(ISSUE_WORDS.batchUnsure, 500)
-      return NextResponse.json({ ok: true, state: result.kind, why: result.kind === 'stopped' ? result.why : null, back: result.kind === 'stopped' ? result.back ?? null : null, sent: result.sent, failed: result.failed, total: issue.total })
+      return NextResponse.json({ ok: true, state: result.kind, why: result.kind === 'stopped' ? result.why : null, back: result.kind === 'stopped' ? result.back ?? null : null, who: result.kind === 'stopped' ? result.who ?? null : null, sent: result.sent, failed: result.failed, total: issue.total })
     }
 
     // nl3: the team ends a send that has begun. No further e-mail of it goes out.

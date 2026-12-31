@@ -9,12 +9,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
+import { isOver } from '@/lib/job-strip'
 import {
   OUTSIDE_OUR_DATABASE,
   erasePerson,
   findPerson,
   normaliseEmail,
-  exportRow, redactRow,
+  exportRow, redactRow, sameEmail,
   type FindResult,
 } from '@/lib/personal-data'
 
@@ -101,9 +102,13 @@ export async function POST(req: NextRequest) {
   const sum = (counts: Record<string, number>) => Object.values(counts).reduce((n, c) => n + c, 0)
   console.info('personal-data: erase', result.ok ? 'complete' : 'stopped', 'rows', sum(result.deleted), 'stripped', sum(result.stripped))
   // A post that was open is closed now: the search engines are told, as when the team closes one.
-  const closed = result.done.includes('jobs') ? found.sources.find(s => s.source.table === 'jobs')?.rows.filter(row => row.status === 'active') ?? [] : []
-  if (closed.length > 0) queueIndexNow(closed.map(row => jobIndexNowUrl(row)))
-  const summary = { deleted: result.deleted, stripped: result.stripped, done: result.done, not_done: result.notDone, kept: result.kept }
+  // NL8: the posts are done one after the other, so when the erase stopped half way the first ones of the list are done.
+  const closed = (found.sources.find(s => s.source.table === 'jobs')?.rows ?? []).slice(0, result.stripped.jobs ?? 0).filter(row => !isOver(row.status))
+  const live = closed.filter(row => row.status === 'active')
+  if (live.length > 0) queueIndexNow(live.map(row => jobIndexNowUrl(row)))
+  // NL8: a post that somebody else posted closed too, because the person took its applications: that employer does not know.
+  const others = closed.filter(row => !sameEmail(row.employer_email, email)).map(row => String(row.title ?? ''))
+  const summary = { deleted: result.deleted, stripped: result.stripped, closed_for_others: others, done: result.done, not_done: result.notDone, kept: result.kept }
   if (!result.ok) {
     return answer(
       {
