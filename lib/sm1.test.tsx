@@ -40,11 +40,15 @@ describe('the words of a post without a person', () => {
     expect(wordsWithout('<a href="mailto:ada.l@example.com">Ada Lovelace</a>', details)).toBe('<a href="mailto:[removed]">[removed]</a>')
   })
   it('a longer address, number or name that only holds it stays, and so does everything else', () => {
-    for (const text of ['Write to xada.l@example.com', 'jo.ada.l@example.com', 'ada.l@example.community', '+44 20 7946 00001', 'Ada Lovelaces', 'Dada Lovelace', 'Ada', 'Lovelace & Co']) expect(wordsWithout(text, details)).toBe(text)
+    for (const text of ['Write to xada.l@example.com', 'jo.ada.l@example.com', 'ada.l@example.community', 'ada.l@example.com.au', '+44 20 7946 00001', 'Ada Lovelaces', 'Dada Lovelace', 'Ada', 'Lovelace & Co']) expect(wordsWithout(text, details)).toBe(text)
   })
   it('one name alone, a short number and an empty detail take nothing out of the words', () => {
     expect(wordsWithout('A bookkeeper for May 2027, extension 12345.', { emails: ['', 'May'], phone: '12345', name: 'May' })).toBe('A bookkeeper for May 2027, extension 12345.')
     expect(wordsWithout('Any text.', { emails: [] })).toBe('Any text.')
+    // NL8: a desk or a firm in the name's place is nobody's name.
+    for (const name of ['HR Team', 'Hiring Manager', 'Human Resources', 'Example Accounting Ltd', 'The Recruitment Desk']) expect(wordsWithout(`Write to the ${name}.`, { emails: [], name })).toBe(`Write to the ${name}.`)
+    expect(wordsWithout('Write to Chris Teamer.', { emails: [], name: 'Chris Teamer' })).toBe('Write to [removed].')
+    expect(wordsWithout('Write to ada.l@example.com. Thanks.', { emails: ['ada.l@example.com'] })).toBe('Write to [removed]. Thanks.')
   })
 })
 
@@ -136,6 +140,12 @@ describe('7 years from the employer’s last activity (R10, R11)', () => {
     expect(dateOrFilter(rule('R11'), c)).toBe(`closed_at.lt."${c}",and(closed_at.is.null,expires_at.lt."${c}"),and(closed_at.is.null,expires_at.is.null,created_at.lt."${c}")`)
     expect(dateOrFilter(rule('R10'), c)).toBe(`and(created_at.lt."${c}",or(reviewed_at.is.null,reviewed_at.lt."${c}"),or(last_reply_at.is.null,last_reply_at.lt."${c}"))`)
     expect(POST_WITH_PEOPLE_ONLY).toBe(`and(source.eq.employer,status.neq.active,or(employer_email.neq."noreply+erased@accountingbody.com",application_email.not.is.null))`)
+  })
+  it('NL8: what the policy calls the last activity is written down: an employer\'s own change of a brief, and the day a refund closed a post', () => {
+    const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
+    expect(read('app/api/recruitment/update-employer/route.ts')).toContain('.update({ ...allowedFields, reviewed_at: new Date().toISOString() })')
+    expect(read('app/api/jobs/employer/webhook/route.ts')).toContain(".update({ payment_status: 'refunded', status: 'closed', closed_at: new Date().toISOString() })")
+    expect(read('app/privacy-policy/page.tsx')).toContain('which is the day your last post closed, or the last time you sent or changed a brief or we moved it on or answered it.')
   })
   it('the alarm looks as the clean-up does: late for a record left behind, quiet for one that waits, unknown when it cannot be read', async () => {
     vi.stubEnv('RETENTION_DELETE', 'on')

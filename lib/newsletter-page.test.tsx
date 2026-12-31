@@ -129,7 +129,7 @@ describe('the newsletter screen', () => {
     expect(screen).not.toMatch(/i < 200 && working\.current/)
     // NL6: a send that waits for room says when room returns (the route's time), in the calm colour; the question says how many go now.
     expect(screen).toContain("if (WAITS.includes(d.why)) router.refresh(); setSaid({ words: stopWords(d.why, d.sent, now.total, d.back ?? null, d.failed), bad: !WAITS.includes(d.why) })")
-    expect(screen).toContain("const WAITS: readonly Why[] = ['day', 'quota', 'month']")
+    expect(screen).toContain("const WAITS: readonly Why[] = ['day', 'quota', 'month', 'busy']")
     expect(screen).toContain('window.confirm(askToSend(subject.trim(), total, site, free))')
     expect(screen).toContain('You get this e-mail because you subscribed. Unsubscribe')
     expect(screen).not.toMatch(/confirmed your subscription/)
@@ -149,11 +149,13 @@ describe('the newsletter screen', () => {
     expect(screen).toContain("const fresh = () => { setId(null); setHash(null); setTested(false); setSubject(''); setText('') }")
     // The send names the words on this screen; the step over names how many were done.
     expect(screen).toContain("post({ action: 'start', id, seen: hash })")
-    expect(screen).toContain("...(first ? { at: now.sent + now.failed } : {})")
+    expect(screen).toContain("...(first ? { at: now.sent + now.failed, ...(of.who ? { who: of.who } : {}) } : {})")
     expect(route).toContain("if (typeof body.seen !== 'string' || !/^[0-9a-f]{32}$/.test(body.seen)) return say(ISSUE_WORDS.badRequest, 400)")
     expect(route).toContain("if (skip && !(typeof body.at === 'number' && Number.isInteger(body.at) && body.at >= 0)) return say(ISSUE_WORDS.badRequest, 400)")
     expect(route).toContain("result.kind === 'words-moved' ? say(ISSUE_WORDS.wordsMoved, 409)")
-    expect(route).toContain('skipFirst: skip, again: body.again === true, ...(skip ? { skipAt: body.at as number } : {})')
+    expect(route).toContain('skipFirst: skip, again: body.again === true, ...(skip ? { skipAt: body.at as number, ...(body.who !== undefined ? { skipWho: body.who as string } : {}) } : {})')
+    // NL8: the refused subscriber's row is named by the screen; only a well-formed one is taken, and it is given back with the stop.
+    expect(route).toContain('if (skip && body.who !== undefined && !isIssueId(body.who)) return say(ISSUE_WORDS.badRequest, 400)'); expect(route).toContain("who: result.kind === 'stopped' ? result.who ?? null : null,")
     expect(route).not.toContain('batch of 50')
     expect(route).toContain('A batch (25 e-mails')
     expect(ISSUE_WORDS.wordsMoved).toContain('The words on record are no longer the ones on this screen')
@@ -201,27 +203,34 @@ describe('the newsletter screen', () => {
   it('a stopped send is explained by its reason, and only a refused address is offered to be stepped over', () => {
     expect(stopWords('refused', 20, 60)).toBe('The mail service did not take the next address. 20 of 60 have gone. "Go on" tries that address again; "Step over this address" leaves it out.')
     expect(stopWords('link', 1, 2)).toContain('The unsubscribe link of the next address could not be made, so nothing was sent to it. 1 of 2 have gone.')
-    expect(stopWords('elsewhere', 1, 2)).toBe('This send has moved on outside this window: it is being run from another window or by a colleague, or it was stopped. 1 of 2 have gone. Load the page again to see where it stands.')
+    expect(stopWords('elsewhere', 1, 2)).toBe('This send has moved on outside this window: it is being run from another window or by a colleague, or it was stopped. 1 of 2 have gone. "Open it as it stands now" shows where it is.')
     // NL6: a send that waits for room says what went, what waits, when room begins to return, and that nobody gets it twice.
     expect(stopWords('day', 80, 127, '2027-01-01T06:00:00.000Z')).toBe(`80 of 127 have gone. 47 wait: we send at most ${ISSUE_DAY_ALLOWANCE} newsletter e-mails in any 24 hours (the mail service's free plan). Room begins to return about Fri 1 Jan, 06:00 (London). Come back then and press "Go on": nobody gets it twice.`)
     expect(stopWords('day', 1, 2)).toContain('1 of 2 have gone. 1 waits: we send at most')
     expect(stopWords('day', 1, 2, null)).toContain('Try again in an hour.')
     // A summer's time is London's, not UTC's.
     expect(londonTime('2027-07-01T06:00:00.000Z')).toBe('Thu 1 Jul, 07:00 (London)')
-    for (const why of ['link', 'elsewhere', 'day', 'quota', 'month', 'unclear', null] as const) expect(stopWords(why, 1, 2)).not.toContain('Step over')
+    for (const why of ['link', 'elsewhere', 'day', 'quota', 'month', 'unclear', 'busy', 'key', null] as const) expect(stopWords(why, 1, 2)).not.toContain('Step over')
     // NL7: no clear answer of the mail service: nobody is blamed, and what is safe is said; the service's own day is not our rule of 80.
-    expect(stopWords('unclear', 79, 100)).toBe('79 of 100 have gone. The mail service gave no clear answer for the next address, so it may or may not have got the issue. "Go on" today tries it again safely: the mail service sends one e-mail only once in 24 hours. After that you will be asked first.')
+    expect(stopWords('unclear', 79, 100)).toBe('79 of 100 have gone. The mail service gave no clear answer for the next address, so it may or may not have got the issue. "Go on" tries it again. Within 20 hours of the first try that is safe, because the mail service sends one e-mail only once in 24 hours; later you are asked first.')
     expect(stopWords('unclear', 79, 100)).not.toMatch(/did not take/)
     expect(stopWords('quota', 40, 100, null, 2)).toBe('40 of 100 have gone. 58 wait: the mail service\'s free plan has no e-mail left for today (it counts every e-mail of both sites, not the newsletter alone). Try again in a few hours or tomorrow and press "Go on": nobody gets it twice.')
     expect(stopWords('quota', 40, 100)).not.toMatch(/at most 80|Room begins/)
+    // NL8: two noes that say nothing about the address: no step over, and what to do next.
+    expect(stopWords('busy', 40, 100)).toBe('40 of 100 have gone. The mail service had too many requests at that moment (both sites\' other e-mails count too), also after two more tries. Nothing went to the next address. Press "Go on" in a minute.')
+    expect(stopWords('key', 0, 7)).toBe('0 of 7 have gone. The mail service does not accept our key or our sender\'s address, so nothing more can go. This is a fault on our side and not the next address\'s. Look at Settings, "Is everything connected?", then press "Go on".')
     const screen = readFileSync('components/roodber8/NewsletterIssue.tsx', 'utf8')
     expect(screen).toContain("{(send.why === 'refused' || send.why === 'unsure') && <button type=\"button\" onClick={() => goOn(true)}")
     // NL6: the mail service's month; an address that may or may not have got it; those stepped over do not wait.
     expect(stopWords('month', 40, 100)).toBe('40 of 100 have gone. 60 wait: the mail service\'s free plan has no e-mail left for this month (it counts every e-mail of both sites). Nothing more can go until its month begins anew or the plan is changed. Press "Go on" then: nobody gets it twice.')
-    expect(stopWords('unsure', 79, 100)).toBe('79 of 100 have gone. One address may or may not have got this issue: its e-mail was on its way more than 20 hours ago, and whether it went could not be written down. "Send to it again" sends it once more (that address may then get the issue twice); "Step over this address" leaves it out (it may then never get it). Every other address is safe either way.')
+    expect(stopWords('unsure', 79, 100)).toBe('79 of 100 have gone. One address may or may not have got this issue: its e-mail was on its way more than 20 hours ago, and whether it went is not known. "Send to it again" sends it once more (that address may then get the issue twice); "Step over this address" leaves it out (it may then never get it). Every other address is safe either way.')
     expect(stopWords('day', 80, 100, null, 3)).toContain('80 of 100 have gone. 17 wait: we send at most')
     expect(stopWords('day', 99, 100, null, 0)).toContain('1 waits:')
     expect(stopWords('month', 97, 100, null, 3)).toContain('0 wait:')
+    // NL8: a send that moved on in another window offers no "Go on" here (two windows on one send), but the way to see it; the
+    // step over names the refused subscriber's row, which is never shown.
+    expect(screen).toContain("send.why === 'elsewhere'\n                  ? <a href={`?send=${send.id}`}")
+    expect(screen).toContain('...(of.who ? { who: of.who } : {}) } : {}),'); expect(screen).toContain("who: d.state === 'stopped' ? d.who ?? null : null })")
     // For the unsure address "Go on" is not offered (it would only ask again): the two choices are.
     expect(screen).toContain("{send.why === 'unsure'\n                  ? <button type=\"button\" onClick={() => goOn(false, true)}")
     expect(screen).toContain("if (again && !window.confirm('Send this issue once more to that one address? If its e-mail did go the first time, it gets the issue twice.')) return")

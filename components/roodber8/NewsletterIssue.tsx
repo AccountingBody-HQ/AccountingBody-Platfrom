@@ -10,29 +10,32 @@ type Site = keyof typeof SITE_NAMES
 export type Running = { id: string; platform: Site; subject: string; total: number; sent: number; failed: number }
 /** A draft that the team opens again from the list. */
 export type Opened = { id: string; platform: Site; subject: string; text: string; tested: boolean; hash: string }
-type Why = 'refused' | 'link' | 'elsewhere' | 'day' | 'quota' | 'month' | 'unsure' | 'unclear' | null
+type Why = 'refused' | 'link' | 'elsewhere' | 'day' | 'quota' | 'month' | 'unsure' | 'unclear' | 'busy' | 'key' | null
 /** A send that waits or runs, other than the one shown: named with a link to it. */
 export type Waiting = { id: string; platform: Site; subject: string; total: number; sent: number }
 
-/** What the screen says when a send stopped, by the reason. Only a refused address can be stepped over. */
+/** What the screen says when a send stopped, by the reason. Only an address that was refused, or that may have its e-mail already, can be stepped over. */
 /** A moment as the team reads it: the day and the time in London. */
 export const londonTime = (iso: string): string =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) + ' (London)'
 
 /** The reasons for which a send only waits (no fault, nobody blamed): said in the calm colour. */
-const WAITS: readonly Why[] = ['day', 'quota', 'month']
+const WAITS: readonly Why[] = ['day', 'quota', 'month', 'busy']
 
 export const stopWords = (why: Why, sent: number, total: number, back: string | null = null, failed = 0): string => {
   const far = `${sent.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} have gone.`
   if (why === 'refused') return `The mail service did not take the next address. ${far} "Go on" tries that address again; "Step over this address" leaves it out.`
   if (why === 'link') return `The unsubscribe link of the next address could not be made, so nothing was sent to it. ${far} This is a fault on our side: "Go on" tries again.`
-  if (why === 'elsewhere') return `This send has moved on outside this window: it is being run from another window or by a colleague, or it was stopped. ${far} Load the page again to see where it stands.`
+  if (why === 'elsewhere') return `This send has moved on outside this window: it is being run from another window or by a colleague, or it was stopped. ${far} "Open it as it stands now" shows where it is.`
   // NL6: an e-mail was on its way long ago and its place was never written: nobody knows whether it went. The team decides.
-  if (why === 'unsure') return `${far} One address may or may not have got this issue: its e-mail was on its way more than 20 hours ago, and whether it went could not be written down. "Send to it again" sends it once more (that address may then get the issue twice); "Step over this address" leaves it out (it may then never get it). Every other address is safe either way.`
+  if (why === 'unsure') return `${far} One address may or may not have got this issue: its e-mail was on its way more than 20 hours ago, and whether it went is not known. "Send to it again" sends it once more (that address may then get the issue twice); "Step over this address" leaves it out (it may then never get it). Every other address is safe either way.`
   // Those stepped over do not wait: they are left out of this issue.
   const open = Math.max(total - sent - failed, 0), wait = open.toLocaleString('en-GB'), waits = `${wait} ${open === 1 ? 'waits' : 'wait'}`
   // NL7: the mail service gave no clear answer (a broken line, a fault on its side). The e-mail may have gone; nobody is blamed.
-  if (why === 'unclear') return `${far} The mail service gave no clear answer for the next address, so it may or may not have got the issue. "Go on" today tries it again safely: the mail service sends one e-mail only once in 24 hours. After that you will be asked first.`
+  if (why === 'unclear') return `${far} The mail service gave no clear answer for the next address, so it may or may not have got the issue. "Go on" tries it again. Within 20 hours of the first try that is safe, because the mail service sends one e-mail only once in 24 hours; later you are asked first.`
+  // NL8: neither of these two says anything about the address, so neither offers a step over.
+  if (why === 'busy') return `${far} The mail service had too many requests at that moment (both sites' other e-mails count too), also after two more tries. Nothing went to the next address. Press "Go on" in a minute.`
+  if (why === 'key') return `${far} The mail service does not accept our key or our sender's address, so nothing more can go. This is a fault on our side and not the next address's. Look at Settings, "Is everything connected?", then press "Go on".`
   // NL7: the mail service's own count for the DAY (every e-mail of both sites), which is not our rule of 80.
   if (why === 'quota') return `${far} ${waits}: the mail service's free plan has no e-mail left for today (it counts every e-mail of both sites, not the newsletter alone). Try again in a few hours or tomorrow and press "Go on": nobody gets it twice.`
   // NL6: the mail service's own count for the month (every e-mail of both sites, not the newsletter alone) is used up.
@@ -64,7 +67,7 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<{ words: string; bad: boolean } | null>(null)
   // A send found under way when the page was loaded has no reason on this screen: it offers "Go on" and "Stop", never a step over.
-  const [send, setSend] = useState<(Running & { state: 'more' | 'stopped' | 'done'; why: Why }) | null>(running ? { ...running, state: 'stopped', why: null } : null)
+  const [send, setSend] = useState<(Running & { state: 'more' | 'stopped' | 'done'; why: Why; who?: string | null }) | null>(running ? { ...running, state: 'stopped', why: null } : null)
   const working = useRef(false)
   // NL5: after a send has ended or was stopped, the page's numbers and its list are read again (the words on this screen stay).
   const router = useRouter()
@@ -153,17 +156,17 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
   })
 
   /** The batches of a send, one after the other, until it is done or one stops. */
-  async function batches(of: Running, skip: boolean, again = false) {
+  async function batches(of: Running & { who?: string | null }, skip: boolean, again = false) {
     let now: Running = of, first = skip, once = again
     for (;;) {
-      const res = await post({ action: 'batch', id: now.id, skip: first, ...(first ? { at: now.sent + now.failed } : {}), ...(once ? { again: true } : {}) })
+      const res = await post({ action: 'batch', id: now.id, skip: first, ...(first ? { at: now.sent + now.failed, ...(of.who ? { who: of.who } : {}) } : {}), ...(once ? { again: true } : {}) })
       first = false; once = false
       // The team stopped the send while this batch ran: the stop's own step says what went out.
       if (stopAsked.current) return
       if (!res.ok) { setSend({ ...now, state: 'stopped', why: null }); setSaid({ words: res.error ?? 'This step did not end.', bad: true }); return }
-      const d = (await res.json()) as { state: 'more' | 'stopped' | 'done'; why: Why; back?: string | null; sent: number; failed: number }
+      const d = (await res.json()) as { state: 'more' | 'stopped' | 'done'; why: Why; back?: string | null; who?: string | null; sent: number; failed: number }
       now = { ...now, sent: d.sent, failed: d.failed }
-      setSend({ ...now, state: d.state, why: d.state === 'stopped' ? d.why : null })
+      setSend({ ...now, state: d.state, why: d.state === 'stopped' ? d.why : null, who: d.state === 'stopped' ? d.who ?? null : null })
       if (d.state === 'done') { fresh(); router.refresh(); setSaid({ words: `Sent. ${d.sent.toLocaleString('en-GB')} e-mails went out${d.failed ? `; ${d.failed} ${d.failed === 1 ? 'address was' : 'addresses were'} stepped over` : ''}.`, bad: false }); return }
       // A send that waits for room is no fault: it is said in the calm colour, and the page's numbers are read again.
       if (d.state === 'stopped') { if (WAITS.includes(d.why)) router.refresh(); setSaid({ words: stopWords(d.why, d.sent, now.total, d.back ?? null, d.failed), bad: !WAITS.includes(d.why) }); return }
@@ -236,6 +239,8 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
               <div className="flex gap-3 flex-wrap">
                 {send.why === 'unsure'
                   ? <button type="button" onClick={() => goOn(false, true)} className="text-sm font-bold px-4 py-2.5 rounded-xl" style={{ background: '#047857', color: '#ffffff' }}>Send to it again</button>
+                  : send.why === 'elsewhere'
+                  ? <a href={`?send=${send.id}`} className="text-sm font-bold px-4 py-2.5 rounded-xl" style={{ background: '#1d4ed8', color: '#ffffff' }}>Open it as it stands now</a>
                   : <button type="button" onClick={() => goOn(false)} className="text-sm font-bold px-4 py-2.5 rounded-xl" style={{ background: '#047857', color: '#ffffff' }}>Go on</button>}
                 {(send.why === 'refused' || send.why === 'unsure') && <button type="button" onClick={() => goOn(true)} className="text-sm font-bold px-4 py-2.5 rounded-xl" style={{ background: '#1f2937', color: '#ffffff' }}>Step over this address</button>}
                 <button type="button" onClick={stop} className="text-sm font-bold px-4 py-2.5 rounded-xl" style={{ background: '#7f1d1d', color: '#ffffff' }}>Stop this send</button>

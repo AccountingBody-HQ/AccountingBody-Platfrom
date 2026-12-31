@@ -11,6 +11,7 @@ import { escapeHtml, withoutLineBreaks } from "@/lib/html-escape"
 import { getAdminPath } from "@/lib/middleware-logic"
 import { hashConfirmationToken, isConfirmationFresh, isConfirmationTokenShape } from "@/lib/newsletter-tokens"
 import { errorCode, newsletterBrand } from "@/lib/newsletter-signup"
+import { OWNER_STATEMENT_AT } from "@/lib/newsletter-send"
 import { goldOn } from '@/lib/email-colours'
 import { PRESS_WORDS, pressPage, pressedFields } from "@/lib/link-press-page"
 
@@ -90,9 +91,10 @@ export async function POST(req: NextRequest) {
     .from("email_subscribers")
     .update({
       status: "subscribed",
-      // NL7: someone who already stood on the list keeps the time they joined it (the press has its own time below): an
-      // issue that is going out over several days goes to those who were on the list when it began, by this time.
-      ...(row.status === "subscribed" && row.subscribed_at ? {} : { subscribed_at: pressedAt }),
+      // NL7: a confirmed subscriber keeps the time they joined the list (the press has its own time below): an issue that is
+      // going out over several days goes to those who were on the list when it began, by this time. NL8: only a row that the
+      // owner's statement covers was a confirmed subscriber before this press; a later one joins now, and gets the next issue.
+      ...(row.status === "subscribed" && Date.parse(row.subscribed_at ?? "") < Date.parse(OWNER_STATEMENT_AT) ? {} : { subscribed_at: pressedAt }),
       // NL4: the time of the press itself. It is the person's own consent; the time the confirmation e-mail was sent is not.
       confirmed_at: pressedAt,
       // A row that said 'subscribed' with no confirmation on record has no time of a confirmation e-mail: the press stands

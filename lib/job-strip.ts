@@ -20,18 +20,23 @@ const OVER = ['closed', 'expired', 'rejected']
 const WORDS = ['description', 'excerpt', 'ai_excerpt', 'admin_notes'] as const
 export const STRIP_COLUMNS = `id, status, employer_email, employer_name, employer_phone, application_email, ${WORDS.join(', ')}`
 
+/** A "name" that is a desk or a firm and nobody's own ("HR Team", "Hiring Manager", "Example Accounting Ltd"): it stays in the words. */
+const NO_PERSON = /\b(?:team|manager|hr|human|resources|recruit\w*|hiring|talent|careers?|jobs?|department|dept|office|desk|admin\w*|account(?:s|ing)|ltd|limited|llp|plc|inc|group|company)\b/iu
 const exact = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const written = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
 /** The words without these details: an address or number as it is written, a name only when it is a full one. */
 export function wordsWithout(text: string, details: { emails: string[]; phone?: string; name?: string }): string {
   let out = text
-  for (const email of details.emails) if (email.includes('@')) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}._%+-])${exact(email)}(?![\\p{L}\\p{N}-])`, 'giu'), ERASED_NAME)
+  for (const email of details.emails) if (email.includes('@')) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}._%+-])${exact(email)}(?![\\p{L}\\p{N}-]|\\.[\\p{L}\\p{N}])`, 'giu'), ERASED_NAME)
   const phone = details.phone ?? '', name = details.name ?? ''
   if (phone.replace(/\D/g, '').length >= 6) out = out.replace(new RegExp(`(?<![\\p{N}+])${exact(phone)}(?!\\p{N})`, 'gu'), ERASED_NAME)
-  if (/\p{L}\S*\s+\S*\p{L}/u.test(name)) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${name.split(/\s+/).map(exact).join('\\s+')}(?![\\p{L}\\p{N}])`, 'giu'), ERASED_NAME)
+  if (/\p{L}\S*\s+\S*\p{L}/u.test(name) && !NO_PERSON.test(name)) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${name.split(/\s+/).map(exact).join('\\s+')}(?![\\p{L}\\p{N}])`, 'giu'), ERASED_NAME)
   return out
 }
+
+/** Whether a post is over: nobody waits for its answer any more. */
+export const isOver = (status: unknown): boolean => OVER.includes(String(status))
 
 /** What is written to the post. `who` says which of its two people goes. */
 export function strippedFields(row: Row, who: { poster: boolean; taker: boolean }, at: Date): Row {
@@ -46,7 +51,7 @@ export function strippedFields(row: Row, who: { poster: boolean; taker: boolean 
     const clean = wordsWithout(text, details)
     if (clean !== text) out[column] = clean
   }
-  if (!OVER.includes(String(row.status))) Object.assign(out, { status: 'closed', closed_at: at.toISOString() })
+  if (!isOver(row.status)) Object.assign(out, { status: 'closed', closed_at: at.toISOString() })
   return out
 }
 

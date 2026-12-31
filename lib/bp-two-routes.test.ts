@@ -320,7 +320,7 @@ describe('Personal data route: erase', () => {
       job_seeker_registrations: 1, employer_briefs: 0, job_applications: 0, admin_recycle_bin: 1,
     })
     expect(data.not_done).toEqual([])
-    expect([data.kept, data.stripped]).toEqual([[], { jobs: 2 }])
+    expect([data.kept, data.stripped, data.closed_for_others]).toEqual([[], { jobs: 2 }, []])
 
     // Every other write is a DELETE by id, listing only ids the find returned.
     const found = new Set([id(1), id(4), id(6), id(7), id(8), id(9), id(20)])
@@ -354,6 +354,20 @@ describe('Personal data route: erase', () => {
     // Nothing is left of the person on any post: a second look finds none.
     const again = await (await call({ action: 'find', email: EMAIL })).json()
     expect(again.sources.every((s: { count: number }) => s.count === 0)).toBe(true)
+  })
+
+  it('NL8: an open post of somebody else that closed too is named, so that its employer can be told', async () => {
+    Object.assign(network.rows.jobs[1], { status: 'pending_approval', closed_at: null })
+    const data = await (await call({ action: 'erase', email: EMAIL, confirm: EMAIL })).json()
+    expect(data.closed_for_others).toEqual(['Audit Lead']); expect(network.rows.jobs[1]).toMatchObject({ status: 'closed', employer_email: 'boss@example.com' })
+    expect(told).toEqual([['https://accountingbody.com/jobs/tax-senior-1']])   // the other was never public
+  })
+
+  it('NL8: an erase that stops at the second post still tells the search engines of the first', async () => {
+    let writes = 0; network.fail = (c) => c.method === 'PATCH' && ++writes === 2
+    const res = await call({ action: 'erase', email: EMAIL, confirm: EMAIL }), data = await res.json()
+    expect([res.status, data.stripped, data.not_done]).toEqual([500, { jobs: 1 }, ['jobs', 'admin_recycle_bin']])
+    expect(told).toEqual([['https://accountingbody.com/jobs/tax-senior-1']])
   })
 
   it('a post that changed while it was read, or could not be written, stops the erase and says so', async () => {
@@ -410,6 +424,8 @@ describe('Personal data screen', () => {
       'Type the e-mail address again to confirm',
       'This deletes:',
       'This takes the person off:',
+      '{result.others.map((title, i) => <li key={`other-${i}`}>&ldquo;{title}&rdquo; is closed too, although somebody else posted it',
+      "'not finished' : 'not erased'",
       'This keeps:',
       'Copies in the recycle bin:',
       'Download export (JSON)',

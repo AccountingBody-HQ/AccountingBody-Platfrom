@@ -1,6 +1,6 @@
 // W2-1: one issue of the newsletter to the confirmed subscribers of one site.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ISSUE_COLUMNS, PENDING_SAFE_MS, audienceRule, CONFIRMED_RULE, OWNER_STATEMENT_AT, ISSUE_BATCH, ISSUE_DAY_ALLOWANCE, ISSUE_PAUSE_MS, ISSUE_SUBJECT_MOST, ISSUE_TEXT_MOST, issueHash, issueHtml, issueParts, issueKey, issuePlain, issueSubject, issueText, readIssue, sendIssueBatch, sendIssueTest, roomNow, type IssueMailer, type IssueRow } from './newsletter-send'
+import { BUSY_PAUSES_MS, ISSUE_COLUMNS, KEY_ENDED_MS, PENDING_SAFE_MS, audienceRule, CONFIRMED_RULE, OWNER_STATEMENT_AT, ISSUE_BATCH, ISSUE_DAY_ALLOWANCE, ISSUE_PAUSE_MS, ISSUE_SUBJECT_MOST, ISSUE_TEXT_MOST, issueHash, issueHtml, issueParts, issueKey, issuePlain, issueSubject, issueText, readIssue, sendIssueBatch, sendIssueTest, roomNow, type IssueMailer, type IssueRow } from './newsletter-send'
 import { verifyUnsubscribeToken } from './newsletter-tokens'
 import { AB_CONTACT_BRAND, ET_CONTACT_BRAND } from './contact-brand'
 
@@ -79,7 +79,7 @@ describe('a batch', () => {
   const NOW = new Date('2026-12-31T05:00:00Z'), ID = U + '0901'
   const sending = (over: Row = {}): Row => ({ id: ID, platform: 'ab', subject: 'This week', body: 'Hello.', body_hash: 'h', state: 'sending', total: 3, sent: 0, failed: 0, cursor: null, started_at: '2026-12-31T04:59:00Z', finished_at: null, ...over })
   const world = (list: Row[], over: Row = {}, fail = {}) => store({ newsletter_sends: [sending({ total: list.filter(r => r.platform === 'ab' && r.status === 'subscribed' && r.last_confirmation_sent_at).length, ...over })], email_subscribers: list }, fail)
-  const run = async (w: ReturnType<typeof store>, resend: IssueMailer, more: { skipFirst?: boolean; skipAt?: number; again?: boolean; now?: Date; pause?: (ms: number) => Promise<void> } = {}) => sendIssueBatch({ pause: NO_PAUSE, supabase: w.supabase, resend, issue: await readIssue(w.supabase, ID) as IssueRow, now: NOW, ...more })
+  const run = async (w: ReturnType<typeof store>, resend: IssueMailer, more: { skipFirst?: boolean; skipAt?: number; skipWho?: string; again?: boolean; now?: Date; pause?: (ms: number) => Promise<void> } = {}) => sendIssueBatch({ pause: NO_PAUSE, supabase: w.supabase, resend, issue: await readIssue(w.supabase, ID) as IssueRow, now: NOW, ...more })
   const row = (w: ReturnType<typeof store>) => w.data.newsletter_sends[0]
 
   it('writes to the confirmed subscribers of the issue\'s site alone, each once, each with its own link and headers', async () => {
@@ -139,9 +139,9 @@ describe('a batch', () => {
   })
   it('stops at an address that the mail service refuses, keeps what went, and goes on behind it only when told to step over it', async () => {
     const m = mailer(to => to === 'p2@example.org'), w = world(people(3))
-    expect(await run(w, m.resend)).toEqual({ kind: 'stopped', why: 'refused', sent: 1, failed: 0 })
+    expect(await run(w, m.resend)).toEqual({ kind: 'stopped', why: 'refused', sent: 1, failed: 0, who: U + '0002' })
     expect(row(w)).toMatchObject({ state: 'sending', sent: 1, failed: 0, cursor: U + '0001' })
-    expect(await run(w, m.resend)).toEqual({ kind: 'stopped', why: 'refused', sent: 1, failed: 0 })
+    expect(await run(w, m.resend)).toEqual({ kind: 'stopped', why: 'refused', sent: 1, failed: 0, who: U + '0002' })
     expect(await run(w, m.resend, { skipFirst: true })).toEqual({ kind: 'done', sent: 2, failed: 1 })
     expect(row(w)).toMatchObject({ state: 'sent', sent: 2, failed: 1, cursor: U + '0003' })
     expect(m.sent.map(e => e.to)).toEqual(['p1@example.org', 'p3@example.org'])
@@ -226,7 +226,7 @@ describe('a batch', () => {
       expect([sent, row(w).cursor, row(w).pending_id ?? null]).toEqual([['p1@example.org'], U + '0001', null])
     }
     const w = world(people(3))
-    expect(await run(w, mailer(to => to === 'p2@example.org').resend)).toEqual({ kind: 'stopped', why: 'refused', sent: 1, failed: 0 })
+    expect(await run(w, mailer(to => to === 'p2@example.org').resend)).toEqual({ kind: 'stopped', why: 'refused', sent: 1, failed: 0, who: U + '0002' })
     expect(row(w).pending_id ?? null).toBeNull()
   })
   it('NL6: a count of the hour that failed is no reason to send again: the place still moves on', async () => {
@@ -370,9 +370,9 @@ describe('a batch', () => {
       expect(row(w)).toMatchObject({ pending_id: U + '0001', pending_at: NOW.toISOString(), sent: 0, cursor: null })
     }
     // A clear no (the service's own answer, 400 to 499): the e-mail never left, and no mark of it stays.
-    for (const error of [{ name: 'validation_error', statusCode: 422 }, { name: 'rate_limit_exceeded', statusCode: 429 }, { name: 'missing_required_field', statusCode: 400 }, { statusCode: 403 }]) {
+    for (const error of [{ name: 'validation_error', statusCode: 422 }, { name: 'missing_required_field', statusCode: 400 }, { name: 'not_found', statusCode: 404 }, { statusCode: 499 }]) {
       const w = world(people(2))
-      expect([JSON.stringify(error), await run(w, answer(error))]).toEqual([JSON.stringify(error), { kind: 'stopped', why: 'refused', sent: 0, failed: 0 }])
+      expect([JSON.stringify(error), await run(w, answer(error))]).toEqual([JSON.stringify(error), { kind: 'stopped', why: 'refused', sent: 0, failed: 0, who: U + '0001' }])
       expect(row(w).pending_id ?? null).toBeNull()
     }
     // After no clear answer, going on the same day sends that address under the SAME key and then the rest.
@@ -407,8 +407,73 @@ describe('a batch', () => {
     expect(mo.sent.map(e => e.to)).toEqual(['p2@example.org'])
     // A mark that names one who is gone is not the first of the list's: after a clear no for the first, no mark stays.
     const left = world(people(2), { pending_id: U + '0777', pending_at: new Date(NOW.getTime() - 10 * 3_600_000).toISOString() })
-    expect(await run(left, mailer(() => true).resend)).toEqual({ kind: 'stopped', why: 'refused', sent: 0, failed: 0 })
+    expect(await run(left, mailer(() => true).resend)).toEqual({ kind: 'stopped', why: 'refused', sent: 0, failed: 0, who: U + '0001' })
     expect(row(left).pending_id ?? null).toBeNull()
+  })
+  // NL8 ────────────────────────────────────────────────────────────────────
+  const says = (answers: (object | null)[]): { resend: IssueMailer; asked: string[]; keys: (string | undefined)[] } => {
+    const asked: string[] = [], keys: (string | undefined)[] = []
+    return { asked, keys, resend: { emails: { send: async (m, o) => { asked.push(m.to); keys.push(o?.idempotencyKey); const error = answers.shift() ?? null; return error ? { data: null, error } : { data: { id: 'x' }, error: null } } } } }
+  }
+  const BUSY = { name: 'rate_limit_exceeded', statusCode: 429 }
+  it('NL8: too many requests in one second is no refusal: the same e-mail goes again under the same key after a pause, twice at most', async () => {
+    const w = world(people(2)), m = says([BUSY, BUSY]), pauses: number[] = []
+    expect(await run(w, m.resend, { pause: async ms => { pauses.push(ms) } })).toEqual({ kind: 'done', sent: 2, failed: 0 })
+    expect(m.asked).toEqual(['p1@example.org', 'p1@example.org', 'p1@example.org', 'p2@example.org']); expect(new Set(m.keys.slice(0, 3)).size).toBe(1)
+    expect(pauses).toEqual([...BUSY_PAUSES_MS, ISSUE_PAUSE_MS])
+    // Still too many after that: the send waits, nobody is named and nobody is stepped over, and no mark stays (nothing went).
+    const b = world(people(2)), mb = says([BUSY, BUSY, BUSY])
+    expect(await run(b, mb.resend)).toEqual({ kind: 'stopped', why: 'busy', sent: 0, failed: 0 })
+    expect([mb.asked.length, row(b).pending_id ?? null, row(b).cursor]).toEqual([3, null, null])
+    // A 429 with no name of its own is the same; a quota is not (it is not tried again).
+    expect(await run(world(people(1)), says([{ statusCode: 429 }, { statusCode: 429 }, { statusCode: 429 }]).resend)).toMatchObject({ why: 'busy' })
+    const q = says([{ name: 'daily_quota_exceeded', statusCode: 429 }]); expect(await run(world(people(1)), q.resend)).toMatchObject({ why: 'quota' }); expect(q.asked).toHaveLength(1)
+  })
+  it('NL8: what comes after the pause is read as the first answer would be', async () => {
+    const no = world(people(2)); expect(await run(no, says([BUSY, { name: 'validation_error', statusCode: 422 }]).resend)).toEqual({ kind: 'stopped', why: 'refused', sent: 0, failed: 0, who: U + '0001' }); expect(row(no).pending_id ?? null).toBeNull()
+    const none = world(people(2)); expect(await run(none, says([BUSY, { name: 'application_error', statusCode: null }]).resend)).toMatchObject({ why: 'unclear' }); expect(row(none)).toMatchObject({ pending_id: U + '0001', pending_at: NOW.toISOString() })
+    // A mark that was FOUND before the pause is still a found one after it.
+    const found = world(people(2), { pending_id: U + '0001', pending_at: new Date(NOW.getTime() - 3_600_000).toISOString() })
+    expect(await run(found, says([BUSY, BUSY, BUSY]).resend)).toMatchObject({ why: 'busy' }); expect(row(found)).toMatchObject({ pending_id: U + '0001', pending_at: new Date(NOW.getTime() - 3_600_000).toISOString() })
+  })
+  it('NL8: a send that the team stopped during the pause stays stopped: the e-mail is not tried again', async () => {
+    const w = world(people(2)), m = says([BUSY])
+    expect(await run(w, m.resend, { pause: async () => { Object.assign(row(w), { state: 'sent', stopped_at: 'x', pending_id: null, pending_at: null }) } })).toEqual({ kind: 'stopped', why: 'elsewhere', sent: 0, failed: 0 })
+    expect(m.asked).toHaveLength(1); expect(row(w)).toMatchObject({ state: 'sent', pending_id: null })
+    const f = world(people(2), {}, { table: 'newsletter_sends', on: 'write', after: 1 }); expect(await run(f, says([BUSY]).resend)).toEqual({ kind: 'server-error' })
+  })
+  it('NL8: a key or a sender that the service does not accept is our fault, not the address\'s', async () => {
+    for (const error of [{ name: 'missing_api_key', statusCode: 401 }, { name: 'invalid_api_key', statusCode: 403 }, { name: 'validation_error', statusCode: 403 }]) {
+      const w = world(people(2)), m = says([error]); expect(await run(w, m.resend)).toEqual({ kind: 'stopped', why: 'key', sent: 0, failed: 0 })
+      expect([m.asked.length, row(w).pending_id ?? null]).toEqual([1, null])
+    }
+    // A page that is no JSON with such a number is still no clear answer.
+    for (const statusCode of [401, 403, 429]) expect(await run(world(people(1)), says([{ name: 'application_error', statusCode }]).resend)).toMatchObject({ why: 'unclear' })
+  })
+  it('NL8: a step over is for the refused subscriber by name: when that one has left the list, the next is sent, not stepped over', async () => {
+    const w = world(people(3)), no = mailer(to => to === 'p1@example.org'); expect(await run(w, no.resend)).toMatchObject({ why: 'refused', who: U + '0001' })
+    w.data.email_subscribers[0].status = 'unsubscribed'; const m = mailer()
+    expect(await run(w, m.resend, { skipFirst: true, skipAt: 0, skipWho: U + '0001' })).toMatchObject({ sent: 2, failed: 0 }); expect(m.sent.map(e => e.to)).toEqual(['p2@example.org', 'p3@example.org'])
+    const own = world(people(2)), mo = mailer(); expect(await run(own, mo.resend, { skipFirst: true, skipAt: 0, skipWho: U + '0001' })).toEqual({ kind: 'done', sent: 1, failed: 1 }); expect(mo.sent.map(e => e.to)).toEqual(['p2@example.org'])
+  })
+  it('NL8: two windows on one send: the one that read the row before the other marked it stops, sends nothing and leaves the mark', async () => {
+    const w = world(people(2)), early = await readIssue(w.supabase, ID) as IssueRow
+    Object.assign(row(w), { pending_id: U + '0001', pending_at: NOW.toISOString() }); const m = mailer(() => true)
+    expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: w.supabase, resend: m.resend, issue: early, now: NOW })).toEqual({ kind: 'stopped', why: 'elsewhere', sent: 0, failed: 0 })
+    expect(m.asked).toEqual([]); expect(row(w)).toMatchObject({ pending_id: U + '0001', pending_at: NOW.toISOString() })
+    // The same when the other window has moved to another mark.
+    const o = world(people(2), { pending_id: U + '0777', pending_at: NOW.toISOString() }), before = await readIssue(o.supabase, ID) as IssueRow; row(o).pending_id = U + '0001'
+    expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: o.supabase, resend: m.resend, issue: before, now: NOW })).toMatchObject({ why: 'elsewhere' }); expect(m.asked).toEqual([])
+  })
+  it('NL8: "Send to it again" begins new hours of safety only when the first key has surely ended', async () => {
+    const old = (h: number) => ({ pending_id: U + '0001', pending_at: new Date(NOW.getTime() - h * 3_600_000).toISOString() }), none = { name: 'application_error', statusCode: null }
+    expect(KEY_ENDED_MS).toBe(25 * 3_600_000)
+    for (const [h, since] of [[21, 21], [24.9, 24.9], [25, 0], [60, 0]]) {
+      const w = world(people(2), old(h)); expect(await run(w, says([none]).resend, { again: true })).toMatchObject({ why: 'unclear' })
+      expect([h, row(w).pending_at]).toEqual([h, new Date(NOW.getTime() - since * 3_600_000).toISOString()])
+      // So "Go on" a moment later tries again unasked in the one case, and asks first in the other.
+      expect(await run(w, mailer().resend)).toMatchObject(since === 0 ? { kind: 'done', sent: 2 } : { kind: 'stopped', why: 'unsure' })
+    }
   })
   it('NL6: the service holding the e-mail\'s key with other words means that it went: counted as gone, not sent again', async () => {
     const w = world(people(2)), sent: string[] = []
