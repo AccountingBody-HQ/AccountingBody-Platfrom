@@ -565,6 +565,17 @@ const REPORTING: Record<string, string[]> = {
   ],
   'lib/note-practice.ts:notePracticeQuiz': ["reportServerError('note practice questions read failed', error, { area: 'public' })"],
   'lib/jobs.ts:getBrowsableJobsTotal': ["reportServerError('job count read failed', error, { area: 'public' })"],
+  // W21: the admin's newsletter tool. Each fault of the list, the mail service or the record is reported once, by its label only.
+  'lib/newsletter-send.ts:sendOne': ["reportServerError('admin newsletter send threw', error, { area: 'admin' })"],
+  'lib/newsletter-send.ts:sendIssueBatch': [
+    "reportServerError('admin newsletter list not read', error, { area: 'admin' })",
+    "reportServerError('admin newsletter link not made', error, { area: 'admin' })",
+    "reportServerError('admin newsletter progress not recorded', writeError, { area: 'admin' })",
+  ],
+  'lib/newsletter-send.ts:readIssue': ["reportServerError('admin newsletter issue not read', error, { area: 'admin' })"],
+  'lib/newsletter-send.ts:saveIssueDraft': ["reportServerError('admin newsletter draft not kept', error, { area: 'admin' })"],
+  'lib/newsletter-send.ts:testIssue': ["reportServerError('admin newsletter test not noted', error, { area: 'admin' })"],
+  'lib/newsletter-send.ts:startIssue': ["reportServerError('admin newsletter start not kept', error, { area: 'admin' })"],
   'lib/newsletter-signup.ts:startNewsletterSignup': ["reportServerError('newsletter signup: lookup failed', readError, { area: 'public' })"],
   'lib/newsletter-unsubscribe.ts:unsubscribeByToken': ["reportServerError('unsubscribe: save failed', error, { area: 'public' })"],
   'lib/newsletter-unsubscribe.ts:requestUnsubscribeLink': [

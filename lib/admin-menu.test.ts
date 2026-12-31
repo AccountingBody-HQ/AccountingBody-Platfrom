@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 const app = join(process.cwd(), 'app')
 const shell = readdirSync(app).map((d) => join(app, d, 'AdminShell.tsx')).filter((f) => existsSync(f))
-const ORDER = ['Command Centre', 'Submissions', 'Candidates', 'Employers', 'Providers', 'Jobs', 'Jobs & Firms', 'Subscribers', 'Content Studio', 'Articles', 'Questions', 'Courses', 'Subjects', 'AB Press', 'Scholarships', 'Personal data', 'Recycle bin', 'Settings']
+const ORDER = ['Command Centre', 'Submissions', 'Candidates', 'Employers', 'Providers', 'Jobs', 'Jobs & Firms', 'Subscribers', 'Newsletter', 'Content Studio', 'Articles', 'Questions', 'Courses', 'Subjects', 'AB Press', 'Scholarships', 'Personal data', 'Recycle bin', 'Settings']
 
 describe('the admin menu', () => {
   it('has exactly these entries, in this order', () => {

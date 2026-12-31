@@ -1,0 +1,60 @@
+// W2-1 (D354): the admin's steps for one issue of the newsletter. The work is in lib/newsletter-send.ts; this file only reads
+// the request, asks who is signed in, and puts each outcome into words.
+import { NextRequest, NextResponse } from 'next/server'
+import { Resend } from 'resend'
+import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
+import { getServerSupabase } from '@/lib/supabase-server'
+import { reportServerError } from '@/lib/report-error'
+import { ISSUE_WORDS, isIssueId, readIssue, saveIssueDraft, sendIssueBatch, startIssue, testIssue } from '@/lib/newsletter-send'
+
+// A batch of 50 e-mails, one after the other, must end inside the route's time.
+export const maxDuration = 120
+
+const say = (error: string, status: number) => NextResponse.json({ error }, { status })
+
+export async function POST(req: NextRequest) {
+  if (!(await isAuthenticated(req))) return signedOutResponse()
+  try {
+    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; skip?: unknown } | null
+    if (!body || typeof body.action !== 'string') return say(ISSUE_WORDS.badRequest, 400)
+    const supabase = getServerSupabase('admin')
+
+    if (body.action === 'save') {
+      if (body.id !== undefined && body.id !== null && !isIssueId(body.id)) return say(ISSUE_WORDS.badRequest, 400)
+      const result = await saveIssueDraft({ supabase, id: isIssueId(body.id) ? body.id : null, platform: body.platform, subject: body.subject, text: body.text })
+      if (result.kind === 'saved') return NextResponse.json({ ok: true, id: result.id })
+      return result.kind === 'bad-words' ? say(ISSUE_WORDS.badWords, 400) : result.kind === 'not-a-draft' ? say(ISSUE_WORDS.notADraft, 409) : say(ISSUE_WORDS.serverError, 500)
+    }
+
+    if (!isIssueId(body.id)) return say(ISSUE_WORDS.badRequest, 400)
+    const id = body.id
+
+    if (body.action === 'test') {
+      const result = await testIssue({ supabase, resend: new Resend(process.env.RESEND_API_KEY), id, to: process.env.ADMIN_EMAIL || 'info@accountingbody.com' })
+      if (result.kind === 'tested') return NextResponse.json({ ok: true })
+      return result.kind === 'send-failed' ? say(ISSUE_WORDS.testNotSent, 502) : result.kind === 'not-a-draft' ? say(ISSUE_WORDS.notADraft, 409) : say(ISSUE_WORDS.serverError, 500)
+    }
+
+    if (body.action === 'start') {
+      const result = await startIssue({ supabase, id })
+      if (result.kind === 'started') return NextResponse.json({ ok: true, total: result.total })
+      if (result.kind === 'over-allowance') return say(ISSUE_WORDS.overAllowance(result.total, result.sentToday), 409)
+      return result.kind === 'not-tested' ? say(ISSUE_WORDS.notTested, 409) : result.kind === 'nobody' ? say(ISSUE_WORDS.nobody, 409) : result.kind === 'another-running' ? say(ISSUE_WORDS.anotherRunning, 409) : say(ISSUE_WORDS.serverError, 500)
+    }
+
+    if (body.action === 'batch') {
+      const issue = await readIssue(supabase, id)
+      if (issue === 'error') return say(ISSUE_WORDS.serverError, 500)
+      if (!issue) return say(ISSUE_WORDS.notSending, 409)
+      const result = await sendIssueBatch({ supabase, resend: new Resend(process.env.RESEND_API_KEY), issue, skipFirst: body.skip === true })
+      if (result.kind === 'not-sending') return say(ISSUE_WORDS.notSending, 409)
+      if (result.kind === 'server-error') return say(ISSUE_WORDS.batchUnsure, 500)
+      return NextResponse.json({ ok: true, state: result.kind, sent: result.sent, failed: result.failed, total: issue.total })
+    }
+
+    return say(ISSUE_WORDS.badRequest, 400)
+  } catch (error) {
+    reportServerError('admin newsletter', error, { area: 'admin' })
+    return say(ISSUE_WORDS.serverError, 500)
+  }
+}

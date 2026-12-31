@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard, Inbox, Users, Briefcase, Building2,
   Settings, LogOut, ExternalLink,
-  ChevronRight, Menu, X, BookOpen, FileText, Server, ArchiveRestore, UserSearch, Layers, Library, GraduationCap
+  ChevronRight, Menu, X, BookOpen, FileText, Server, ArchiveRestore, UserSearch, Layers, Library, GraduationCap, Send
 } from 'lucide-react'
 
 // Sanity Studio nav entry removed — Sanity CMS is fully decommissioned (replaced by Supabase).
@@ -19,6 +19,7 @@ const NAV = [
   { href: '/roodber8/jobs',            exact: false, icon: Briefcase,       label: 'Jobs',            sub: 'Direct employer listings'  },
   { href: '/roodber8/jobs-firms',      exact: false, icon: Briefcase,       label: 'Jobs & Firms',    sub: 'Listings & applications'   },
   { href: '/roodber8/subscribers',     exact: false, icon: Users,           label: 'Subscribers',     sub: 'Email list & export'       },
+  { href: '/roodber8/newsletter',      exact: false, icon: Send,            label: 'Newsletter',      sub: 'Write & send an issue'     },
   { href: '/roodber8/content-studio',   exact: false, icon: Layers,          label: 'Content Studio',  sub: 'Plan, make and check content and courses', alsoActive: ['/roodber8/news-desk'] },
   { href: '/roodber8/articles',        exact: false, icon: FileText,        label: 'Articles',        sub: 'Manage and import content' },
   { href: '/roodber8/questions',        exact: false, icon: BookOpen,        label: 'Questions',       sub: 'Manage and publish question sets' },
@@ -46,6 +47,7 @@ function getBreadcrumb(pathname: string) {
     '/roodber8':                    'Command Centre',
     '/roodber8/submissions':        'Submissions',
     '/roodber8/subscribers':        'Subscribers',
+    '/roodber8/newsletter':         'Newsletter',
     '/roodber8/jobs-firms':         'Jobs & Firms',
     '/roodber8/jobs':               'Jobs',
     '/roodber8/providers':          'Providers',
