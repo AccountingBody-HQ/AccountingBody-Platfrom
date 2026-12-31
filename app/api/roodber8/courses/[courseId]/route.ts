@@ -794,6 +794,17 @@ export async function PATCH(
 }
 
 // ── DELETE /api/roodber8/courses/[courseId]
+/** CF1: whether a course still has a file for its learners. null: that could not be read. */
+async function courseHasFiles(supabase: ReturnType<typeof getClient>, courseId: string): Promise<boolean | null> {
+  const { data, error } = await supabase.from('course_files').select('id').eq('course_id', courseId).limit(1)
+  if (error) {
+    console.error('admin course delete: files not read', errorCode(error))
+    reportServerError('admin course delete files not read', error, { area: 'admin' })
+    return null
+  }
+  return (data ?? []).length > 0
+}
+
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ courseId: string }> }
@@ -810,6 +821,14 @@ export async function DELETE(
     // A course planned in the course system is deleted by its own tools only: no copy is kept and nothing is deleted here.
     if (snapshot.ok && snapshot.found && isPlannedCourse(snapshot.row)) {
       return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.plannedCourseDelete }, { status: 409 })
+    }
+    // CF1: the files of the course are not in the copy that the recycle bin keeps, and they would stay in our store with no
+    // record to delete them by. So a course that still has files is not deleted: the team deletes them first, in the files block.
+    // (Asked only for a course that was read: one that could not be read, or is gone, is answered by the copy's step below.)
+    if (snapshot.ok && snapshot.found) {
+      const files = await courseHasFiles(supabase, courseId)
+      if (files === null) return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.courseFilesUnread }, { status: 500 })
+      if (files) return NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.courseHasFiles }, { status: 409 })
     }
     const kept = await keepCopyBeforeDelete(supabase, snapshot, {
       kind: 'course',

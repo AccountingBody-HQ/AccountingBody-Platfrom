@@ -55,6 +55,9 @@ export const COURSE_GONE = 'It is not in the list of courses any more. It may be
 
 export const COURSE_SYSTEM_MESSAGES = {
   plannedCourse: 'This course is planned in the Course Planner and cannot be changed here. Nothing was changed.',
+  // CF1: a deleted course can be brought back from the recycle bin, but a file that has left our store cannot: the files go first, by hand.
+  courseHasFiles: 'This course has files for its learners. Delete them first, in “The files of the course” on this screen: a deleted course can be brought back, a deleted file cannot. Nothing was deleted.',
+  courseFilesUnread: 'The files of this course could not be read just now, so the course was not deleted. Try again. Nothing was deleted.',
   courseHasDesign: 'This course has a design in the Course Planner, so it cannot be deleted here. Open the Course Planner to delete it. Nothing was deleted.',
   articleInUse:
     'This article is linked to a source, a video or a sound file, so it cannot be deleted here. Nothing was deleted.',

@@ -16,6 +16,7 @@ import { lessonsBefore } from '@/lib/lesson-numbers'
 import { getPlannedCourse } from '@/lib/course-planned'
 import { timeCode, timeWords } from '@/lib/course-planned-html'
 import { PLANNED_WORDING } from '@/lib/course-planned-wording'
+import { filesOfCourse } from '@/lib/course-files-public'
 import { FILES_PUBLIC } from '@/lib/course-files-wording'
 import { PlannedFiles, PlannedTests } from '@/components/course/PlannedLesson'
 import { siteTexts } from '@/lib/et-wording'
@@ -45,6 +46,8 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
   if (!course) notFound()
   // What a planned course promises, asks and tests (its approved design); null for every other course.
   const planned = course.kind === COURSE_KIND_PLANNED ? siteTexts(await getPlannedCourse(slug), isEthioTax) : null
+  // CF1: a course made before the planner gives its files for the whole course.
+  const files = planned ? [] : await filesOfCourse(course.id)
 
   const badge        = levelBadge(course.level)
   const firstLesson  = course.chapters?.[0]?.lessons?.[0]
@@ -193,6 +196,7 @@ export default async function FreeCoursesSlugPage({ params }: { params: Promise<
             </div>
             {planned && planned.items.length > 0 && <div className="mt-8"><PlannedTests courseSlug={course.slug} items={planned.items} title={PLANNED_WORDING.testsTitle} />{!planned.growing && finalTestOf(planned.items) && <p className="-mt-6 mb-10 text-sm text-slate-600">{PLANNED_WORDING.certificate(finalTestOf(planned.items)!.title)}</p>}</div>}
             {planned && planned.files.length > 0 && <div className="mt-8"><PlannedFiles files={planned.files} title={FILES_PUBLIC.title} lessons={`/free-courses/${course.slug}/learn`} /></div>}
+            {files.length > 0 && <div className="mt-8"><PlannedFiles files={files} title={FILES_PUBLIC.title} /></div>}
             {planned?.growing && planned.growing.next.length > 0 && (
               <div className="mt-8 rounded-xl border border-slate-200 bg-white px-5 py-4">
                 <h3 className="font-display text-navy-950 text-base mb-2">{PLANNED_WORDING.growingNext}</h3>

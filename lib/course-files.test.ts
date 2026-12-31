@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Row = Record<string, unknown>
-const S = vi.hoisted(() => ({ signedIn: true, on: true, put: true, stands: true, del: true, insert: null as null | { code?: string }, course: { id: '', status: 'draft' } as Record<string, unknown>, files: [] as Record<string, unknown>[], lessons: ['l1'], store: new Map<string, string>(), tags: 0, log: [] as string[] }))
+const S = vi.hoisted(() => ({ signedIn: true, on: true, put: true, stands: true, del: true, insert: null as null | { code?: string }, course: { id: '', status: 'draft' } as Record<string, unknown>, files: [] as Record<string, unknown>[], lessons: ['l1'], store: new Map<string, string>(), tags: 0, log: [] as string[], kind: 'planned' as string | null, unreadCourse: false }))
 vi.mock('@/lib/admin-auth', () => ({ isAuthenticated: async () => S.signedIn, signedOutResponse: () => NextResponse.json({ error: 'Signed out' }, { status: 401 }) }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: () => {} }))
 vi.mock('@/lib/course-cache', () => ({ refreshCourseCaches: () => { S.tags += 1 } }))
@@ -14,9 +14,11 @@ vi.mock('@/lib/course-planner/http', async orig => {
   const real = await orig<typeof import('@/lib/course-planner/http')>()
   const table = (name: string) => {
     const eq: Row = {}; let act = 'select', payload: Row = {}
-    const q: Record<string, unknown> = { select: () => q, order: () => q, limit: () => q, eq: (k: string, v: unknown) => { eq[k] = v; return q }, insert: (p: Row) => { act = 'insert'; payload = p; return q }, delete: () => { act = 'delete'; return q },
+    const q: Record<string, unknown> = { select: () => q, order: () => q, limit: () => q, maybeSingle: () => q, eq: (k: string, v: unknown) => { eq[k] = v; return q }, insert: (p: Row) => { act = 'insert'; payload = p; return q }, delete: () => { act = 'delete'; return q },
       then: (done: (r: unknown) => unknown) => {
         const fits = (r: Row) => Object.entries(eq).every(([k, v]) => r[k] === v)
+        // CF1: the course itself, of either kind (a course made before the planner has no kind).
+        if (name === 'courses') return done(S.unreadCourse ? { data: null, error: { code: '57014' } } : { data: eq.id === S.course.id ? { ...S.course, kind: S.kind } : null, error: null })
         if (name === 'course_lessons') return done({ data: S.lessons.includes(String(eq.lesson_key)) ? [{ id: 'x' }] : [], error: null })
         if (act === 'insert') { S.log.push('record'); if (S.insert) return done({ data: null, error: S.insert }); S.files.push({ id: `00000000-0000-4000-8000-00000000000${S.files.length + 1}`, ...payload }); return done({ data: null, error: null }) }
         if (act === 'delete') { const gone = S.files.filter(fits); S.files = S.files.filter(r => !fits(r)); S.log.push('unrecord'); return done({ data: gone, error: null }) }
@@ -39,7 +41,7 @@ const add = async (over: Record<string, string | File | null> = {}) => {
 }
 const list = async () => (await (await handleFiles(new NextRequest(`http://localhost/x?course=${ID}`))).json()) as { on: boolean; files: Row[] }
 const take = async (file: unknown) => { const res = await handleFiles(new NextRequest('http://localhost/x', { method: 'DELETE', body: JSON.stringify({ courseId: ID, file }) })); return [res.status, await res.json()] }
-beforeEach(() => { Object.assign(S, { signedIn: true, on: true, put: true, stands: true, del: true, insert: null, course: { id: ID, status: 'draft' }, files: [], store: new Map(), tags: 0, log: [] }); vi.spyOn(console, 'error').mockImplementation(() => {}) })
+beforeEach(() => { Object.assign(S, { signedIn: true, on: true, put: true, stands: true, del: true, insert: null, course: { id: ID, status: 'draft' }, files: [], store: new Map(), tags: 0, log: [], kind: 'planned', unreadCourse: false }); vi.spyOn(console, 'error').mockImplementation(() => {}) })
 
 describe('what is let in', () => {
   it('is what its name says, and holds nothing that acts by itself', () => {
@@ -81,5 +83,49 @@ describe('a file of a course', () => {
     await add(); const id = S.files[0].id; S.log = []; S.course.status = 'published'
     expect(await take(id)).toEqual([200, { success: true, left: false }]); expect([S.log, S.tags, S.store.size]).toEqual([['unrecord', 'delete'], 1, 0])
     expect(await take(id)).toEqual([409, { error: W.gone }]); await add(); S.del = false; expect((await take(S.files[0].id))[1]).toEqual({ success: true, left: true })
+  })
+})
+
+describe('CF1: a course made before the Course Planner', () => {
+  const OTHER = '00000000-0000-4000-8000-0000000000bb'
+  const drop = async (file: unknown, courseId = ID) => { const res = await handleFiles(new NextRequest('http://localhost/x', { method: 'DELETE', body: JSON.stringify({ courseId, file }), headers: { 'content-type': 'application/json' } })); return [res.status, await res.json()] as [number, Row] }
+  it('takes a file for the whole course, lists it and lets it go, with every check a planned course has', async () => {
+    S.kind = null
+    expect(await add()).toEqual([201, { success: true }])
+    expect(S.log).toEqual(['put', 'look', 'record'])
+    const got = await list()
+    expect([got.on, got.files.length, got.files[0].lesson, got.files[0].title]).toEqual([true, 1, null, 'Cash flow workbook'])
+    // The same looks into the file: a file that is not what its name says is refused here too.
+    expect(await add({ file: new File([bytes('not a workbook') as BlobPart], 'x.xlsx') })).toEqual([422, { error: W.notThatKind }])
+    expect(await drop(got.files[0].id)).toEqual([200, { success: true, left: false }])
+    expect((await list()).files).toEqual([])
+    // An older kind that is some other word is a course as before too: only the planned word is the planner's.
+    S.kind = 'course'; expect((await add())[0]).toBe(201)
+  })
+  it('a file of such a course is the whole course\'s: a lesson named is refused before anything is stored, and says what to choose', async () => {
+    S.kind = null
+    expect(await add({ lesson: 'l1' })).toEqual([409, { error: W.wholeOnly }])
+    expect([S.log, S.files, S.store.size]).toEqual([[], [], 0])
+    expect(W.wholeOnly).toBe('A file of this course belongs to the whole course, not to one lesson. Choose “The whole course”. Nothing was added.')
+  })
+  it('its learners\' pages are renewed only when it is published', async () => {
+    S.kind = null
+    await add(); expect(S.tags).toBe(0)
+    S.course = { id: ID, status: 'published' }; await add({ title: 'Second workbook' }); expect(S.tags).toBe(1)
+    await drop((await list()).files[0].id); expect(S.tags).toBe(2)
+  })
+  it('a course that is not there, or could not be read, is told as that, and nothing is stored or listed', async () => {
+    S.kind = null
+    const none = await handleFiles(new NextRequest(`http://localhost/x?course=${OTHER}`)); expect([none.status, await none.json()]).toEqual([404, { error: W.noCourse }])
+    expect(await add({ courseId: OTHER })).toEqual([404, { error: W.noCourse }])
+    expect(await drop('00000000-0000-4000-8000-000000000001', OTHER)).toEqual([404, { error: W.noCourse }])
+    S.unreadCourse = true
+    const unread = await handleFiles(new NextRequest(`http://localhost/x?course=${ID}`)); expect([unread.status, await unread.json()]).toEqual([500, { error: W.unread }])
+    expect(await add()).toEqual([500, { error: W.unread }])
+    expect([S.log, S.store.size]).toEqual([[], 0])
+  })
+  it('a planned course is read as the planner reads it, and keeps its lessons', async () => {
+    expect(await add({ lesson: 'l1' })).toEqual([201, { success: true }])
+    expect(await add({ lesson: 'l9', title: 'Another one' })).toEqual([409, { error: W.noLesson }])
   })
 })

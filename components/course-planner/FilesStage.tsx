@@ -14,7 +14,8 @@ import { FILES_WORDING as W } from '@/lib/course-files-wording'
 
 const PLACE = 'files'
 export interface FileLesson { key: string; title: string }
-export default function FilesStage({ apiBase, courseId, lessons, locked, onHeld, askAct, questionAt }: { apiBase: string; courseId: string; lessons: readonly FileLesson[]; locked: boolean; onHeld: (held: boolean) => void; askAct: AskAct; questionAt: (place: string) => ReactNode }) {
+/** `whole` (CF1): a course made before the planner: a file is the whole course's, so no lesson is asked for. */
+export default function FilesStage({ apiBase, courseId, lessons, locked, onHeld, askAct, questionAt, whole = false }: { whole?: boolean; apiBase: string; courseId: string; lessons: readonly FileLesson[]; locked: boolean; onHeld: (held: boolean) => void; askAct: AskAct; questionAt: (place: string) => ReactNode }) {
   const [state, setState] = useState<{ on: boolean; files: CourseFile[] } | null>(null)
   const [unread, setUnread] = useState(false)
   const [file, setFile] = useState<File | null>(null)
@@ -62,7 +63,7 @@ export default function FilesStage({ apiBase, courseId, lessons, locked, onHeld,
   return (
     <div className={CARD} style={C.card}>
       <div className="flex items-center gap-2 mb-1"><Paperclip size={16} style={C.gold} aria-hidden="true" /><h2 className={HEADING}>{W.title}</h2></div>
-      <p className={HELP} style={C.muted}>{W.help}</p>
+      <p className={HELP} style={C.muted}>{whole ? W.helpWhole : W.help}</p>
       <NotRead error={unread ? W.unread : null} again={() => void load()} className="mb-3" />
       {state && state.files.length === 0 && <p className="text-xs mb-4" style={C.muted}>{W.none}</p>}
       {state && state.files.length > 0 && (
@@ -88,7 +89,7 @@ export default function FilesStage({ apiBase, courseId, lessons, locked, onHeld,
           <div><label htmlFor="cf-file" className={`${HEADING} block mb-1`}>{W.file}</label><input ref={box} id="cf-file" type="file" accept=".xlsx,.csv,.pdf,.docx" className={FIELD} style={C.input} disabled={off} onChange={e => { setFile(e.target.files?.[0] ?? null); setBad(null) }} /></div>
           <div><label htmlFor="cf-title" className={`${HEADING} block mb-1`}>{W.name}</label><p id="cf-title-help" className={HELP} style={C.muted}>{W.nameHelp}</p><input id="cf-title" type="text" autoComplete="off" maxLength={120} aria-describedby="cf-title-help" className={FIELD} style={C.input} value={title} disabled={off} onChange={e => setTitle(e.target.value)} /></div>
           <div><label htmlFor="cf-about" className={`${HEADING} block mb-1`}>{W.about}</label><p id="cf-about-help" className={HELP} style={C.muted}>{W.aboutHelp}</p><textarea id="cf-about" rows={2} maxLength={400} aria-describedby="cf-about-help" className={FIELD} style={C.input} value={about} disabled={off} onChange={e => setAbout(e.target.value)} /></div>
-          <div><label htmlFor="cf-lesson" className={`${HEADING} block mb-1`}>{W.lesson}</label><select id="cf-lesson" className={FIELD} style={C.input} value={lesson} disabled={off} onChange={e => setLesson(e.target.value)}><option value="">{W.whole}</option>{lessons.map(l => <option key={l.key} value={l.key}>{l.title}</option>)}</select></div>
+          {!whole && <div><label htmlFor="cf-lesson" className={`${HEADING} block mb-1`}>{W.lesson}</label><select id="cf-lesson" className={FIELD} style={C.input} value={lesson} disabled={off} onChange={e => setLesson(e.target.value)}><option value="">{W.whole}</option>{lessons.map(l => <option key={l.key} value={l.key}>{l.title}</option>)}</select></div>}
           <div><button type="button" className={BUTTON} style={C.active} disabled={off} onClick={onAdd}><Paperclip size={14} aria-hidden="true" />{W.add}</button></div>
         </div>
       )}
