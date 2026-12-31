@@ -176,7 +176,7 @@ describe('the course system words (lib/course-kinds.ts)', () => {
       expect(sentence).not.toMatch(/[_{}<>]|\d{3}|database|table|constraint|kind/i)
     }
     expect(Object.keys(COURSE_SYSTEM_MESSAGES)).toEqual([
-      'plannedCourse', 'courseHasDesign', 'articleInUse',
+      'plannedCourse', 'courseHasFiles', 'courseFilesUnread', 'courseHasDesign', 'articleInUse',
       // the gate release (lib/mg1-course-gate.test.ts)
       'lessonItem', 'lessonItemDelete', 'articleInPlannedCourse', 'lessonStatusByHand', 'lessonItemLink', 'courseCheckFailed',
       // the planner release (migrations/0062)
@@ -285,6 +285,34 @@ const DELETES: DeleteCase[] = [
     sentence: COURSE_SYSTEM_MESSAGES.articleInUse,
   },
 ]
+
+// ── CF1: a course that still has files for its learners is not deleted ──────
+
+describe('CF1: the delete of a course that has files', () => {
+  const del = async () => (await api('courses/[courseId]/route.ts')).DELETE(request('DELETE', `courses/${ID}`), { params: Promise.resolve({ courseId: ID }) })
+  it('is refused before any copy is kept and before anything is deleted, with the sentence that says what to do first', async () => {
+    network.rows = { ...courseRows(null), course_files: [{ id: 'f1' }] }
+    const res = await del()
+    expect([res.status, await res.json()]).toEqual([409, { error: COURSE_SYSTEM_MESSAGES.courseHasFiles }])
+    expect(writes()).toEqual([])
+    // The files are asked for by the course, and one row is enough.
+    expect(network.calls.filter(c => c.table === 'course_files').map(c => c.query)).toEqual([expect.stringMatching(/course_id=eq\.[0-9a-f-]{36}.*limit=1/)])
+    expect(COURSE_SYSTEM_MESSAGES.courseHasFiles).toBe('This course has files for its learners. Delete them first, in “The files of the course” on this screen: a deleted course can be brought back, a deleted file cannot. Nothing was deleted.')
+  })
+  it('a course with no file is deleted as before', async () => {
+    network.rows = courseRows(null)
+    const res = await del()
+    expect(res.status).toBe(200)
+    expect(lines()).toContain('DELETE courses')
+  })
+  it('when the files cannot be read the course stays, and that is said', async () => {
+    network.rows = courseRows(null)
+    network.fail = (call) => call.table === 'course_files'
+    const res = await del()
+    expect([res.status, await res.json()]).toEqual([500, { error: COURSE_SYSTEM_MESSAGES.courseFilesUnread }])
+    expect(writes()).toEqual([])
+  })
+})
 
 describe('a delete that a course system record blocks', () => {
   it.each(DELETES)('$name: answers the sentence and removes the copy it had just kept', async (c) => {

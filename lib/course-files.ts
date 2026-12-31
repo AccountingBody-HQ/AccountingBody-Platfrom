@@ -1,6 +1,8 @@
 // The files a course gives its learners (PG2): a workbook to work along with, a data set, a form. A person chooses each file in the
 // Course Planner; our server looks into it, puts it into our store at Cloudflare, sees that its public address gives it, and only
 // then writes the record. The record names the file; the file never stands in the database.
+// CF1: a course made before the Course Planner takes files too, from its own screen, for the whole course (its lessons have no
+// key that a file's record could name).
 import { randomBytes } from 'node:crypto'
 import type { NextRequest, NextResponse } from 'next/server'
 import { refreshCourseCaches } from '@/lib/course-cache'
@@ -9,6 +11,7 @@ import { filesFrom } from '@/lib/course-files-rows'
 import { FILE_MOST_BYTES, FILES_MOST, kindOfName, type FileKind } from '@/lib/course-files-view'
 import { FILES_WORDING as W } from '@/lib/course-files-wording'
 import { Refusal, courseIdOf, db, guarded, onlyFields, readBody, readPlanned, reply } from '@/lib/course-planner/http'
+import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
 import { checkRead } from '@/lib/db-check'
 import { slugOf } from '@/lib/podcast/episode'
 import { deleteCourseFile, putCourseFile, soundAddress, standsAt, storeOn } from '@/lib/podcast/store'
@@ -45,6 +48,15 @@ async function listOf(courseId: string): Promise<Row[]> {
   if (!read.ok) throw new Refusal(500, W.unread)
   return (read.data ?? []) as Row[]
 }
+/** CF1: the course a file belongs to, of either kind. A planned course is read as the planner reads it (its own refusals stand). */
+async function courseOf(courseId: string): Promise<{ planned: boolean; published: boolean }> {
+  const read = checkRead(await db().from('courses').select('id, status, kind').eq('id', courseId).maybeSingle(), 'course files: course')
+  if (!read.ok) throw new Refusal(500, W.unread)
+  const course = read.data as Row | null
+  if (!course) throw new Refusal(404, W.noCourse)
+  if (course.kind !== COURSE_KIND_PLANNED) return { planned: false, published: course.status === 'published' }
+  return { planned: true, published: (await readPlanned(courseId)).course.status === 'published' }
+}
 const lineOf = (raw: unknown, least: number, most: number): string | null => {
   const text = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : ''
   return text.length >= least && text.length <= most && !/[<>]/.test(text) ? text : null
@@ -62,7 +74,8 @@ async function add(req: NextRequest): Promise<NextResponse> {
   const kind = kindOfName(file.name)
   if (!kind) throw new Refusal(400, W.badKind)
   if (!storeOn()) throw new Refusal(409, W.off)
-  const planned = await readPlanned(courseId), shown = planned.course.status === 'published'
+  const course = await courseOf(courseId), shown = course.published
+  if (lesson !== null && !course.planned) throw new Refusal(409, W.wholeOnly)
   if (lesson !== null) {
     const known = checkRead(await db().from('course_lessons').select('id').eq('course_id', courseId).eq('lesson_key', lesson).limit(1), 'course files: lesson')
     if (!known.ok) throw new Refusal(500, W.somethingWrong)
@@ -91,9 +104,9 @@ async function add(req: NextRequest): Promise<NextResponse> {
 async function remove(req: NextRequest): Promise<NextResponse> {
   const body = await readBody(req)
   onlyFields(body, ['courseId', 'file'])
-  const courseId = courseIdOf(body.courseId), planned = await readPlanned(courseId)
+  const courseId = courseIdOf(body.courseId), course = await courseOf(courseId)
   const { data, error } = await db().from('course_files').delete().eq('id', courseIdOf(body.file)).eq('course_id', courseId).select('file_key')
-  if (planned.course.status === 'published') refreshCourseCaches()
+  if (course.published) refreshCourseCaches()
   if (error) {
     console.error('course files: the record was not deleted', errorCode(error))
     reportServerError('admin course file delete failed', error, { area: 'admin' })
@@ -109,7 +122,7 @@ export async function handleFiles(req: NextRequest): Promise<NextResponse> {
     if (req.method === 'DELETE') return remove(req)
     if (req.method === 'POST') return add(req)
     const courseId = courseIdOf(req.nextUrl.searchParams.get('course'))
-    await readPlanned(courseId)
+    await courseOf(courseId)
     return reply({ on: storeOn(), files: filesFrom(await listOf(courseId)) })
   })
 }

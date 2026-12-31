@@ -9,12 +9,16 @@ import AddNotes, { type Place } from '@/components/courses/AddNotes'
 import { ANSWER_WAIT_MS, COURSE_MAYBE_DELETED, keepTyped, NO_ANSWER, NoAnswer, refusalOf, Refused, titlesOf, typedTitles, whatFailed } from '@/components/courses/editor-view'
 import { COURSE_GONE } from '@/lib/course-kinds'
 import StudioTools from '@/components/content-studio/StudioTools'
+import FilesStage, { type FileLesson } from '@/components/course-planner/FilesStage'
 import { useAsk } from '@/components/content-studio/useAsk'
 import {
   ArrowLeft, Trash2, Plus, ChevronDown, ChevronUp,
   ArrowUp, ArrowDown, AlertTriangle, Loader2, BookOpen,
   ExternalLink, Search, X, CheckCircle2,
 } from 'lucide-react'
+
+/** CF1: a course of this screen has no lesson that a file could name. One list, so the block is not made anew at every stroke. */
+const NO_FILE_LESSONS: readonly FileLesson[] = []
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -469,6 +473,8 @@ export default function CourseEditorPage() {
   const [deletingCourse, setDeletingCourse] = useState(false)
   const [deleteCourseError, setDeleteCourseError] = useState('')
   const [notesHeld, setNotesHeld] = useState(false)
+  // CF1: a file chosen or a name typed in the files block is held like any other unsaved thing.
+  const [filesHeld, setFilesHeld] = useState(false)
   const [savedLevel, setSavedLevel] = useState('')
   // The titles of chapters and lessons as they are saved: leaving a box without a change saves nothing.
   const [savedTitles, setSavedTitles] = useState(() => new Map<string, string>())
@@ -479,7 +485,7 @@ export default function CourseEditorPage() {
   const line = useRef<Promise<unknown>>(Promise.resolve())
   /** Presses whose answer has not come yet: leaving now would lose those behind the first. */
   const [waiting, setWaiting] = useState(0)
-  const holds = notesHeld || waiting > 0 || typedTitles(chapters, savedTitles).size > 0 || (course !== null && (titleDraft.trim() !== course.title.trim() || descDraft.trim() !== course.description.trim()))
+  const holds = notesHeld || filesHeld || waiting > 0 || typedTitles(chapters, savedTitles).size > 0 || (course !== null && (titleDraft.trim() !== course.title.trim() || descDraft.trim() !== course.description.trim()))
   const { askLeave, askAct, question, questionAt } = useAsk(holds)
 
   // The page as it is saved: read again after many notes were added, and after a change that failed. Quietly: the page stays.
@@ -937,6 +943,10 @@ export default function CourseEditorPage() {
           </div>
 
           <AddNotes notesUrl="/api/roodber8/courses" chapters={chapters.map(ch => ({ id: ch.id, title: ch.chapter_title, lessons: ch.lessons }))} onAdd={handleAddNotes} onHeld={setNotesHeld} />
+
+          {/* CF1: the files of the course (a workbook, a data set, a form), for the whole course: the same block and the same
+              server as a planned course's, which looks into every file before it is stored. */}
+          <FilesStage whole apiBase="/api/roodber8/course-planner" courseId={courseId} lessons={NO_FILE_LESSONS} locked={false} onHeld={setFilesHeld} askAct={askAct} questionAt={questionAt} />
 
           {/* Course structure */}
           <div className="space-y-4">
