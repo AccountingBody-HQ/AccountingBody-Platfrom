@@ -47,6 +47,13 @@ describe('the block', () => {
     expect(block?.text.match(/\/jobs\/[a-z]/g)).toHaveLength(2)
     expect([jobsBlock('ab', [], 0), jobsBlock('ab', [job(1, { slug: 'x y' })], 9)]).toEqual([null, null])
   })
+  it('a title that is nothing but an address, with no employer and no place, is words and no button of its own', () => {
+    const text = jobsBlock('ab', [job(1, { title: 'https://ethiotax.com/elsewhere', company_name: null, location_text: null }), job(2, { title: 'HTTP://x.example', company_name: '', location_text: '' })], 2)?.text ?? ''
+    expect(text).toContain('\nJob: https://ethiotax.com/elsewhere\n')
+    expect(text).toContain('\nJob: HTTP://x.example\n')
+    expect(issueParts(text).filter(p => p.kind === 'button').map(p => p.value)).toEqual(['https://accountingbody.com/jobs/accountant-1-ab12', 'https://accountingbody.com/jobs/accountant-2-ab12', 'https://accountingbody.com/jobs/listings'])
+    expect(jobsBlock('ab', [job(1)], 1)?.text).not.toContain('Job: ')
+  })
   it('in the e-mail every address of the block is a button and every other line is words, and a title\'s signs are not HTML', () => {
     const text = jobsBlock('ab', [job(1, { title: 'Head of <b>Tax</b> & Audit\nhttps://evil.example/', company_name: 'A "firm"' }), job(2)], 2)?.text ?? ''
     const parts = issueParts(text)
@@ -74,6 +81,10 @@ describe('reading the week', () => {
   })
   it('no job in the week is said as none, and a failed read as a fault, never as none', async () => {
     expect(await weekJobsBlock('ab', reader([], 0))).toEqual({ kind: 'none' })
+    // Jobs there are, and none of the newest can be written: that is said as such, not as no jobs.
+    expect(await weekJobsBlock('ab', reader([job(1, { slug: 'Bad Slug' })], 1))).toEqual({ kind: 'unwritable' })
+    expect(await weekJobsBlock('ab', reader([], 4))).toEqual({ kind: 'unwritable' })
+    expect(await weekJobsBlock('ab', reader([job(1, { slug: 'Bad Slug' })], 0))).toEqual({ kind: 'unwritable' })
     expect(await weekJobsBlock('ab', reader(new Error('down'), 3))).toEqual({ kind: 'server-error' })
     expect(await weekJobsBlock('ab', reader([job(1)], new Error('down')))).toEqual({ kind: 'server-error' })
   })

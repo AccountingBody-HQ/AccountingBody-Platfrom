@@ -568,10 +568,13 @@ const REPORTING: Record<string, string[]> = {
   // W21: the admin's newsletter tool. Each fault of the list, the mail service or the record is reported once, by its label only.
   'lib/newsletter-send.ts:sendOne': ["reportServerError('admin newsletter send threw', error, { area: 'admin' })"],
   'lib/newsletter-send.ts:sendIssueBatch': [
+    "reportServerError('admin newsletter progress not recorded', error, { area: 'admin' })",
     "reportServerError('admin newsletter list not read', error, { area: 'admin' })",
+    "reportServerError('admin newsletter row not read again', freshError, { area: 'admin' })",
     "reportServerError('admin newsletter link not made', error, { area: 'admin' })",
-    "reportServerError('admin newsletter progress not recorded', writeError, { area: 'admin' })",
   ],
+  'lib/newsletter-send.ts:keep': ["reportServerError('admin newsletter progress not recorded', error, { area: 'admin' })"],
+  'lib/newsletter-send.ts:stopIssue': ["reportServerError('admin newsletter stop not kept', error, { area: 'admin' })"],
   'lib/newsletter-send.ts:readIssue': ["reportServerError('admin newsletter issue not read', error, { area: 'admin' })"],
   'lib/newsletter-send.ts:saveIssueDraft': ["reportServerError('admin newsletter draft not kept', error, { area: 'admin' })"],
   'lib/newsletter-send.ts:testIssue': ["reportServerError('admin newsletter test not noted', error, { area: 'admin' })"],

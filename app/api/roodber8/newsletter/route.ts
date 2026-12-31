@@ -5,7 +5,7 @@ import { Resend } from 'resend'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
-import { ISSUE_WORDS, isIssueId, readIssue, saveIssueDraft, sendIssueBatch, startIssue, testIssue } from '@/lib/newsletter-send'
+import { ISSUE_WORDS, isIssueId, readIssue, saveIssueDraft, sendIssueBatch, startIssue, stopIssue, testIssue } from '@/lib/newsletter-send'
 import { weekJobsBlock } from '@/lib/newsletter-jobs'
 
 // A batch of 50 e-mails, one after the other, must end inside the route's time.
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       if (body.platform !== 'ab' && body.platform !== 'et') return say(ISSUE_WORDS.badRequest, 400)
       const result = await weekJobsBlock(body.platform)
       if (result.kind === 'block') return NextResponse.json({ ok: true, text: result.text, named: result.named, total: result.total })
-      return result.kind === 'none' ? say(ISSUE_WORDS.noJobs, 409) : say(ISSUE_WORDS.jobsNotRead, 500)
+      return result.kind === 'none' ? say(ISSUE_WORDS.noJobs, 409) : result.kind === 'unwritable' ? say(ISSUE_WORDS.jobsUnwritable, 409) : say(ISSUE_WORDS.jobsNotRead, 500)
     }
 
     if (!isIssueId(body.id)) return say(ISSUE_WORDS.badRequest, 400)
@@ -41,7 +41,8 @@ export async function POST(req: NextRequest) {
     if (body.action === 'test') {
       const result = await testIssue({ supabase, resend: new Resend(process.env.RESEND_API_KEY), id, to: process.env.ADMIN_EMAIL || 'info@accountingbody.com' })
       if (result.kind === 'tested') return NextResponse.json({ ok: true })
-      return result.kind === 'send-failed' ? say(ISSUE_WORDS.testNotSent, 502) : result.kind === 'not-a-draft' ? say(ISSUE_WORDS.notADraft, 409) : say(ISSUE_WORDS.serverError, 500)
+      // Each answer says what happened to the test e-mail itself: not sent; sent but not noted; sent while the words changed.
+      return result.kind === 'send-failed' ? say(ISSUE_WORDS.testNotSent, 502) : result.kind === 'not-a-draft' ? say(ISSUE_WORDS.notADraft, 409) : result.kind === 'changed' ? say(ISSUE_WORDS.testChanged, 409) : say(ISSUE_WORDS.testNotNoted, 500)
     }
 
     if (body.action === 'start') {
@@ -53,12 +54,19 @@ export async function POST(req: NextRequest) {
 
     if (body.action === 'batch') {
       const issue = await readIssue(supabase, id)
-      if (issue === 'error') return say(ISSUE_WORDS.serverError, 500)
+      if (issue === 'error') return say(ISSUE_WORDS.batchUnsure, 500)
       if (!issue) return say(ISSUE_WORDS.notSending, 409)
       const result = await sendIssueBatch({ supabase, resend: new Resend(process.env.RESEND_API_KEY), issue, skipFirst: body.skip === true })
       if (result.kind === 'not-sending') return say(ISSUE_WORDS.notSending, 409)
       if (result.kind === 'server-error') return say(ISSUE_WORDS.batchUnsure, 500)
-      return NextResponse.json({ ok: true, state: result.kind, sent: result.sent, failed: result.failed, total: issue.total })
+      return NextResponse.json({ ok: true, state: result.kind, why: result.kind === 'stopped' ? result.why : null, sent: result.sent, failed: result.failed, total: issue.total })
+    }
+
+    // nl3: the team ends a send that has begun. No further e-mail of it goes out.
+    if (body.action === 'stop') {
+      const result = await stopIssue({ supabase, id })
+      if (result.kind === 'stopped') return NextResponse.json({ ok: true, sent: result.sent, total: result.total })
+      return result.kind === 'not-sending' ? say(ISSUE_WORDS.notSending, 409) : say(ISSUE_WORDS.serverError, 500)
     }
 
     return say(ISSUE_WORDS.badRequest, 400)
