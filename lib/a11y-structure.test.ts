@@ -45,7 +45,7 @@ describe('accessibility structure (A11-F1)', () => {
 
   it('no public page or component opens a second main landmark', () => {
     const files = [...walk(join(root, 'app')), ...walk(join(root, 'components'))]
-      .filter((f) => f !== 'app/layout.tsx' && !isAdmin(f))
+      .filter((f) => f !== 'app/layout.tsx' && f !== 'components/layout/TeamFrame.tsx' && !isAdmin(f))   // FR1: the team's frame stands in the place of the layout's, never inside it
     const offenders = files.filter((f) => /<main\b/.test(read(f)))
     expect(offenders).toEqual([])
   })

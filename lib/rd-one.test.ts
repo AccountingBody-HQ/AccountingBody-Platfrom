@@ -346,9 +346,10 @@ describe('G6 scope: only the planned lines change', () => {
     // C1: the frame rule lets the press-to-play video player in.
     // P1Z: the header lets a page play the podcast's sound from our store (lib/podcast/pages.test.tsx); re-pinned on purpose.
     ['vercel.json', '58cdec4ca89a46408d7aee3c72b61fcefffdfe0461511ce784e93a5d6d7c8a4b'],
-    ['proxy.ts', 'd93412b73d16b115b288ab6d78999e2f3982a3485ada3c135a7c70122b14e92c'],
+    ['proxy.ts', '2f9748689e3024f33012e1a97783ec97a9a3555977593a66486594aba1c88637'],
     // BP-2 (B): getAdminPath treats an empty ADMIN_PATH like unset.
-    ['lib/middleware-logic.ts', 'e0378e7b89ad5007cf928664444f0d322620a534051d96fcb63421854f130612'],
+    // FR1: isTeamPage and the frame's header (lib/fr1.test.tsx); both re-pinned on purpose.
+    ['lib/middleware-logic.ts', '67e2e69ed6a184f38e03ce884f51776f5e42e7a1695586d7a7c985b06c5278bf'],
     // SEO-1 S4 (D348, D350): ChatGPT-User and PerplexityBot are no longer blocked (app/robots.test.ts).
     ['app/robots.ts', '6d2646b690277f742eea0245496e0f45376f773f5835ccefee4d9b052a0c2f9d'],
     ['app/[slug]/page.tsx', 'eba427305e900fbf9ba257aa128b8a35f1a5ce1a40e0ec0cdca7d95f60828032'],

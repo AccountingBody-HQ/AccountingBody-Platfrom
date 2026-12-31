@@ -181,7 +181,7 @@ export default async function QuestionsLibraryPage({
             style={{ background: 'rgba(212,160,23,0.12)', color: '#C9982A', border: '1px solid #C9982A' }}>
             <FileJson size={15} /> Import JSON
           </Link>
-          <Link href="/roodber8/content-studio"
+          <Link href="/roodber8/content-studio?tool=make"
             className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
             style={{ background: '#C9982A', color: '#0C1A3D' }}>
             <Layers size={15} /> Content Studio
@@ -267,7 +267,7 @@ export default async function QuestionsLibraryPage({
             <BookOpen size={32} style={{ color: '#1a2238' }} className="mx-auto mb-4" />
             <p className="text-white font-semibold mb-2">{isFiltered ? 'Nothing found' : 'No question sets yet'}</p>
             <p className="text-sm mb-6" style={{ color: '#7c8aa5' }}>{isFiltered ? 'No question sets match these choices.' : 'Make your first set in the Content Studio.'}</p>
-            <Link href="/roodber8/content-studio"
+            <Link href="/roodber8/content-studio?tool=make"
               className="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
               style={{ background: '#C9982A', color: '#0C1A3D' }}>
               <Layers size={14} /> Open the Content Studio

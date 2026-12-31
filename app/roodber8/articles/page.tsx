@@ -217,7 +217,7 @@ export default async function ArticlesLibraryPage({
             style={{ background: 'rgba(212,160,23,0.12)', color: '#C9982A', border: '1px solid #C9982A' }}>
             <FileJson size={15} /> Import JSON
           </Link>
-          <Link href="/roodber8/content-studio"
+          <Link href="/roodber8/content-studio?tool=notes"
             className="flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl"
             style={{ background: '#C9982A', color: '#0C1A3D' }}>
             <Layers size={15} /> Content Studio

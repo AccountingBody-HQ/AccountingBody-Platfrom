@@ -235,6 +235,12 @@ export async function isAdminSessionValid(
   )
 }
 
+/** FR1: a page of the team's area or its sign-in page: these carry no public frame (lib/team-frame.ts). */
+export function isTeamPage(pathname: string, adminPath: string): boolean {
+  const path = tidyPathname(pathname)
+  return path === '/' + adminPath + '-login' || isAdminAddress(pathname, adminPath)
+}
+
 export function resolvePlatform(headers: Headers): SitePlatform {
   const forwardedHost = headers.get('x-forwarded-host') ?? ''
   const host = headers.get('host') ?? ''

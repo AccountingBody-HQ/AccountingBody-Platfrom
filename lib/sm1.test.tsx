@@ -50,10 +50,19 @@ describe('the words of a post without a person', () => {
     expect(wordsWithout('Write to Chris Teamer.', { emails: [], name: 'Chris Teamer' })).toBe('Write to [removed].')
     expect(wordsWithout('Write to ada.l@example.com. Thanks.', { emails: ['ada.l@example.com'] })).toBe('Write to [removed]. Thanks.')
     // PD1: a sentence that begins right behind the full stop does not make the address a longer one; a longer one stays.
-    for (const [text, clean] of [['ada.l@example.com.Please apply', '[removed].Please apply'], ['ada.l@example.com.Ask us', '[removed].Ask us'], ['ada.l@example.com.please apply', '[removed].please apply'], ['ada.l@example.com.', '[removed].'], ['ada.l@example.com.au', 'ada.l@example.com.au'], ['ada.l@example.com.org, x', 'ada.l@example.com.org, x'], ['ADA.L@EXAMPLE.COM.Now', '[removed].Now']]) expect(wordsWithout(text, { emails: ['ada.l@example.com'] })).toBe(clean)
+    for (const [text, clean] of [['ada.l@example.com.Please apply', '[removed].Please apply'], ['ada.l@example.com.Ask us', '[removed].Ask us'], ['ada.l@example.com.please apply', '[removed].please apply'], ['ada.l@example.com.', '[removed].'], ['ada.l@example.com.au', 'ada.l@example.com.au'], ['ada.l@example.com.org, x', 'ada.l@example.com.org, x'], ['ADA.L@EXAMPLE.COM.Now', '[removed].Now'],
+      // FR1: a small word right behind; a dash of a list right before; a hyphen that ends there; a longer address in capitals.
+      ['ada.l@example.com.or ring us', '[removed].or ring us'], ['-ada.l@example.com', '-[removed]'], ['x-ada.l@example.com', 'x-ada.l@example.com'], ['x.ada.l@example.com', 'x.ada.l@example.com'], ['ada.l@example.com- today', '[removed]- today'], ['ada.l@example.com-uk.org', 'ada.l@example.com-uk.org'], ['ADA.L@EXAMPLE.COM.AU', 'ADA.L@EXAMPLE.COM.AU'], ['ada.l@example.com.info', 'ada.l@example.com.info']]) expect(wordsWithout(text, { emails: ['ada.l@example.com'] })).toBe(clean)
+  })
+  it('FR1: the team\'s reason for a refusal is among the words that are cleaned', () => {
+    const row = { id: 'x', status: 'rejected', employer_email: 'ada.l@example.com', employer_name: 'Ada Lovelace', employer_phone: null, application_email: null, rejection_reason: 'Ada Lovelace did not say what is paid.' }
+    expect(STRIP_COLUMNS).toContain('rejection_reason'); expect(strippedFields(row, { poster: true, taker: false }, new Date())).toMatchObject({ rejection_reason: '[removed] did not say what is paid.' })
   })
   it('PD1: a name field that holds a role, a firm or a title beside the person gives the person’s name', () => {
-    for (const [field, names] of [['Jane Smith, HR Manager', ['Jane Smith']], ['HR Manager (Jane Smith)', ['Jane Smith']], ['Dr. Jane Smith', ['Jane Smith']], ['Mr John Paul Jones - Example Ltd', ['John Paul Jones']], ['Jane Smith / Bo Berg', ['Jane Smith', 'Bo Berg']], ['Steve Jobs', ['Steve Jobs']], ['Anne-Marie Lloyd', ['Anne-Marie Lloyd']], ['Jane', []], ['Dr Smith', []], ['HR Team', []], ['', []]] as const) expect([field, namesIn(field)]).toEqual([field, names])
+    for (const [field, names] of [['Jane Smith, HR Manager', ['Jane Smith']], ['HR Manager (Jane Smith)', ['Jane Smith']], ['Dr. Jane Smith', ['Jane Smith']], ['Mr John Paul Jones - Example Ltd', ['John Paul Jones']], ['Jane Smith / Bo Berg', ['Jane Smith', 'Bo Berg']], ['Steve Jobs', ['Steve Jobs']],
+      // FR1: a role that is none of the first list, a place, a name written the other way round, Ethiopian titles, two people.
+      ['Jane Smith, Finance Director', ['Jane Smith']], ['Creative Director, Jane Smith', ['Jane Smith']], ['Chartered Accountant, Jane Smith', ['Jane Smith']], ['Head of People, Jane Smith', ['Jane Smith']], ['Jane Smith, Addis Ababa', ['Jane Smith']], ['Smith, Jane', ['Jane Smith', 'Smith, Jane']], ['W/ro Almaz Bekele', ['Almaz Bekele']], ['Ato Abebe Kebede', ['Abebe Kebede']], ['Donato Rossi', ['Donato Rossi']],
+      ['Jane Smith and Tom Brown', ['Jane Smith', 'Tom Brown']], ['Jane Smith & Tom Brown', ['Jane Smith', 'Tom Brown']], ['Jane Smith at Example Tax', ['Jane Smith']], ['Jane Smith: Head of Tax', ['Jane Smith']], ['Finance, Director', []], ['Anne-Marie Lloyd', ['Anne-Marie Lloyd']], ['Jane', []], ['Dr Smith', []], ['HR Team', []], ['', []]] as const) expect([field, namesIn(field)]).toEqual([field, names])
     expect(wordsWithout('Contact: Jane Smith, HR Manager. JANE SMITH reads every letter; the HR Manager answers.', { emails: [], name: 'Jane Smith, HR Manager' })).toBe('Contact: [removed], HR Manager. [removed] reads every letter; the HR Manager answers.')
   })
 })
@@ -151,7 +160,7 @@ describe('7 years from the employer’s last activity (R10, R11)', () => {
     const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
     expect(read('app/api/recruitment/update-employer/route.ts')).toContain('.update({ ...allowedFields, reviewed_at: new Date().toISOString() })')
     expect(read('app/api/jobs/employer/webhook/route.ts')).toContain(".update({ payment_status: 'refunded', status: 'closed', closed_at: new Date().toISOString() })")
-    expect(read('app/privacy-policy/page.tsx')).toContain('which is the day your last post closed (for a post we did not accept, the day you sent it), or the last time you sent or changed a brief or we moved it on or answered it.')
+    expect(read('app/privacy-policy/page.tsx')).toContain('which is the day your last post closed (for a post we did not accept, the day you sent it or, if that is later, the day we refunded or closed it), or the last time you sent or changed a brief or we moved it on or answered it.')
   })
   it('the alarm looks as the clean-up does: late for a record left behind, quiet for one that waits, unknown when it cannot be read', async () => {
     vi.stubEnv('RETENTION_DELETE', 'on')

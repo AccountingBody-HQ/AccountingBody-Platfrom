@@ -70,8 +70,8 @@ describe('E5-1: the old content tools are removed (D414, D415)', () => {
       }
     }
     expect(read('app', A, 'page.tsx')).toContain(`href: "/${A}/content-studio"`)
-    expect(read('app', A, 'questions', 'page.tsx')).toContain(`href="/${A}/content-studio"`)
-    expect(read('app', A, 'articles', 'page.tsx')).toContain(`href="/${A}/content-studio"`)
+    expect(read('app', A, 'questions', 'page.tsx')).toContain(`href="/${A}/content-studio?tool=make"`)   // FR1: each section opens its own tool
+    expect(read('app', A, 'articles', 'page.tsx')).toContain(`href="/${A}/content-studio?tool=notes"`)
   })
 
   it('the Content Studio page passes the existing social posting route to its new tab', () => {

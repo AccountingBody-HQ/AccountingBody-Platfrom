@@ -24,6 +24,8 @@ import Script from 'next/script'
 import { forBrand, readPublishedScholarships } from '@/lib/scholarships-public'
 import { newsShown } from '@/lib/news-public'
 import { podcastShown } from '@/lib/podcast/public'
+import TeamFrame, { teamMetadata } from '@/components/layout/TeamFrame'
+import { TEAM_FRAME_HEADER } from '@/lib/team-frame'
 // The site fonts are served from this site. The two files that render the html tag (this
 // one and app/global-error.tsx) import them, and never by @import in app/globals.css: when an imported
 // stylesheet cannot load, the browser marks the whole importing stylesheet as failed, and React
@@ -42,6 +44,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   const SITE_URL = isEthioTax ? ET_URL : AB_URL
+  // FR1: a page of the team's area is in no search result and has no words for a shared link.
+  if (headersList.get(TEAM_FRAME_HEADER) === '1') {
+    return teamMetadata(SITE_URL, '/icon.svg' + AB_ICON_QUERY)
+  }
   // QF-4a part 2 (D525): Accounting Body's description names the qualifications of the admin list.
   const abDescription = `Study notes and practice questions for ${joinNames((await getShownExamBodies()).map(b => b.name))}, accounting and finance jobs, and introductions to independent accountants and tax advisers.`
 
@@ -105,6 +111,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   const platform = isEthioTax ? 'et' : 'ab'
+  // FR1: the team's pages hold people's details, in their words and in their addresses (a search by name or e-mail). So
+  // nothing that counts visits, shows ads or calls another company is loaded round them, and no public menu or footer.
+  if (headersList.get(TEAM_FRAME_HEADER) === '1') return <TeamFrame>{children}</TeamFrame>
   // Three independent, cheap (HEAD-only) COUNT queries, run concurrently —
   // not sequentially — so this stays roughly the same wall-clock latency
   // as the single jobCount query alone; see the P5 report for the actual

@@ -67,7 +67,7 @@ export default async function SubscribersPage({
       <div className="flex items-start justify-between mb-8 flex-wrap lg:flex-nowrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Subscribers</h1>
-          <p className="text-sm" style={{ color: '#8a98b3' }}>Email list from footer and homepage signup forms</p>
+          <p className="text-sm" style={{ color: '#8a98b3' }}>Email list from footer and homepage sign-up forms</p>
         </div>
         <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent)} download="subscribers.csv"
           className="flex items-center gap-2 text-sm font-bold px-4 py-2.5 rounded-xl"

@@ -24,6 +24,7 @@ import { ListenLink } from '@/components/podcast/Podcast'
 import { episodeOf } from '@/lib/podcast/public'
 import { videoOf } from '@/lib/media-public'
 import { PLANNED_WORDING } from '@/lib/course-planned-wording'
+import { filesOfCourse } from '@/lib/course-files-public'
 import { FILES_PUBLIC } from '@/lib/course-files-wording'
 import { PlannedFiles, PlannedLessonBody, PlannedTests } from '@/components/course/PlannedLesson'
 import { siteTexts } from '@/lib/et-wording'
@@ -73,6 +74,8 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
     ? siteTexts(await Promise.all([getPlannedCourse(slug), getPlannedLesson(lesson.articles[0]?.id ?? ''), videoOf(lesson.articles[0]?.id)]), isEthioTax)
     : [null, null, null]
   const episode = isPlanned ? await episodeOf(lesson.articles[0]?.id, isEthioTax) : null
+  // FR1: a file of the whole course is given on every lesson too, so that a learner need not go back for it.
+  const wholeFiles = plannedCourse ? plannedCourse.files.filter(f => f.lesson === null) : isPlanned ? [] : await filesOfCourse(course.id)
   const testsHere = plannedCourse?.items.filter(i => i.after === lessonSlug) ?? []
 
   const allLessons: string[] = []
@@ -340,6 +343,8 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
                 </div>
               </div>
             )}
+
+            <PlannedFiles files={wholeFiles} title={FILES_PUBLIC.title} />
 
             {/* Reset Lesson — above the card, only shows when lesson is complete */}
             <div className="mb-3 flex justify-end">
