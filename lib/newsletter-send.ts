@@ -42,6 +42,8 @@ export const ISSUE_WORDS = {
   anotherRunning: 'Another issue is being sent to this site. Let it finish first.',
   notSending: 'This issue is not being sent. Reload the page to see where it stands.',
   batchUnsure: 'Something went wrong on our side during this step. No address is written to twice. Press "Go on".',
+  noJobs: 'No job was published on this site in the last seven days, so nothing was added.',
+  jobsNotRead: 'The jobs could not be read just now, so nothing was added. Try again in a minute.',
   overAllowance: (total: number, sentToday: number) =>
     `Not sent. This site has ${total.toLocaleString('en-GB')} confirmed subscribers and ${sentToday.toLocaleString('en-GB')} newsletter e-mails went out in the last 24 hours; the mail service's plan lets ${ISSUE_DAY_ALLOWANCE} through in a day. A larger plan costs money: ask the owner.`,
 } as const
