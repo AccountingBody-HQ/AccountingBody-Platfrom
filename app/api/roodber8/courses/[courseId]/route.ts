@@ -839,6 +839,13 @@ export async function DELETE(
     })
     if (!kept.ok) return NextResponse.json({ error: kept.error }, { status: kept.status })
 
+    // SM1: looked at once more, because a colleague may have added a file while the copy was made. The copy goes again.
+    const late = await courseHasFiles(supabase, courseId)
+    if (late !== false) {
+      await dropBinCopy(supabase, kept.binId)
+      return late ? NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.courseHasFiles }, { status: 409 }) : NextResponse.json({ error: COURSE_SYSTEM_MESSAGES.courseFilesUnread }, { status: 500 })
+    }
+
     // CASCADE removes course_chapters → course_lessons → course_lesson_articles
     const { error } = await supabase
       .from('courses')

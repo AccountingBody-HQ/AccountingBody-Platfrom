@@ -342,11 +342,11 @@ describe('PA3: told, refused, unsure', () => {
   it('counts only the decisions that somebody should have been told of', () => {
     const asked = (table: Parameters<typeof untoldIn>[0]) => {
       const seen: unknown[][] = [], q: Record<string, (...a: unknown[]) => unknown> = {}
-      for (const n of ['in', 'is', 'gte', 'eq', 'not', 'or']) q[n] = (...a) => { seen.push([n, ...a]); return q }
+      for (const n of ['in', 'is', 'gte', 'eq', 'neq', 'not', 'or']) q[n] = (...a) => { seen.push([n, ...a]); return q }
       untoldIn(table, q); return seen
     }
     expect(asked('job_seeker_registrations')).toStrictEqual([['is', 'decision_emailed_at', null], ['in', 'status', ['active', 'rejected']], ['gte', 'reviewed_at', NOTED_SINCE], ['or', 'pathway.is.null,pathway.neq.freelancing-pathways']])
     expect(asked('firms_applications')).toStrictEqual([['is', 'decision_emailed_at', null], ['in', 'status', ['approved', 'rejected']], ['gte', 'reviewed_at', NOTED_SINCE], ['or', 'member_kind.is.null,member_kind.neq.payroll'], ['or', 'confirm_token.is.null,confirmed_at.not.is.null']])
-    expect(asked('jobs')).toStrictEqual([['is', 'decision_emailed_at', null], ['in', 'status', ['active', 'rejected']], ['eq', 'source', 'employer'], ['not', 'employer_email', 'is', null], ['or', `published_at.gte.${NOTED_SINCE},and(status.eq.rejected,updated_at.gte.${NOTED_SINCE})`]])
+    expect(asked('jobs')).toStrictEqual([['is', 'decision_emailed_at', null], ['in', 'status', ['active', 'rejected']], ['eq', 'source', 'employer'], ['not', 'employer_email', 'is', null], ['neq', 'employer_email', 'noreply+erased@accountingbody.com'], ['or', `published_at.gte.${NOTED_SINCE},and(status.eq.rejected,updated_at.gte.${NOTED_SINCE})`]])
   })
 })

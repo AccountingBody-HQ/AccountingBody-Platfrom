@@ -6,6 +6,7 @@ import { noteById, recordVideo, type Recorded } from '@/lib/media-record'
 import { noteOfMade, wordsOf, youtubeAddress } from '@/lib/media-video'
 import { deleteCopy, filesKept, putCopy, storeOn } from '@/lib/podcast/store'
 import { placeOfFilm } from './film-place'
+import { lessonIdOf } from './lesson-source'
 import { fileOfMaker, handleVideoList, newerOfMaker, orderUpload, saidOf, standsBehind, videoOfMaker, type MadeVideo, type VideoLine } from './video-line'
 import { WORDING } from './wording'
 
@@ -50,13 +51,15 @@ export async function madeList(rawPage: string | null): Promise<Response> {
   return Response.json({ ...line, store, storeUnread: line.on && storeOn() && store === null }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
-async function toYoutube(v: MadeVideo): Promise<Done> {
+async function toYoutube(v: MadeVideo, sure: boolean): Promise<Done> {
   if (v.youtube) return no(409, WORDING.uploadThere)
   if (!v.files.some(f => f.kind === 'video')) return no(409, WORDING.uploadNoVideo)
   const behind = await standsBehind(v)
   if (behind) return no(409, behind === 'newer' ? WORDING.uploadReplaced : WORDING.uploadMaking)
   const place = await placeOfFilm(v)
   if (!place) return no(502, WORDING.uploadPlaceUnread)
+  // SM1: a lesson's film without a playlist can be given one by hand only, so a person says first that it may go up so.
+  if (place.playlist === '' && !sure && v.from.length === 1 && lessonIdOf(v.from[0])) return { status: 409, body: { error: WORDING.uploadNoPlaylist, look: true } }
   const became = await orderUpload(v, place.playlist)
   return became === 'ordered' ? { status: 200, body: { success: true } } : became === 'waits' ? no(409, WORDING.uploadWaits) : no(502, became === 'maybe' ? WORDING.uploadMaybe : WORDING.uploadNotOrdered)
 }

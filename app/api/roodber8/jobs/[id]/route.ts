@@ -8,6 +8,7 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
 import { TOLD_WORDS, mailRefused } from '@/lib/decision-told'
+import { ERASED_EMAIL } from '@/lib/erased-person'
 
 export const runtime = 'nodejs'
 
@@ -27,10 +28,10 @@ function shortCode(v: unknown): string {
 
 /**
  * Tells the employer of the decision that stands on the listing, once within a day however often it is asked, and notes
- * when. An imported or hand-made listing has nobody to tell. Never throws: the decision itself is saved already (PA2).
+ * when. An imported or hand-made listing has nobody to tell, nor has a post whose person was erased. Never throws: the decision itself is saved already (PA2).
  */
 async function tellEmployer(job: Job): Promise<{ emailed: boolean; emailedAt: string | null; nobody?: true; why?: string }> {
-  if (job.source !== 'employer' || !job.employer_email) return { emailed: false, emailedAt: null, nobody: true }
+  if (job.source !== 'employer' || !job.employer_email || job.employer_email === ERASED_EMAIL) return { emailed: false, emailedAt: null, nobody: true }
   try {
     const once = `job-decision/${job.id}/${job.status}/${Date.parse(job.published_at ?? '') || 0}`
     const sent = job.status === 'active' ? await sendJobApprovalEmail(job, job.manage_token ?? '', once) : await sendJobRejectionEmail(job, once)

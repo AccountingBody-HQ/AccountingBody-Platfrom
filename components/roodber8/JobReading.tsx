@@ -3,13 +3,14 @@
 import type { Job } from '@/lib/jobs'
 import { isWebAddress } from '@/lib/network-application'
 import { listingWarnings } from '@/lib/job-reading'
+import { ERASED_EMAIL } from '@/lib/erased-person'
 
 const LINE = { color: '#94a3b8' }, NAME = { color: '#8a98b3' }
 
 export default function JobReading({ job, open }: { job: Job; open: boolean }) {
   const warnings = job.source === 'employer' ? listingWarnings(job) : []
   const facts: [string, string | null | undefined][] = [
-    ['Sent by', job.source === 'employer' ? [job.employer_name, job.employer_company, job.employer_email, job.employer_phone].filter(Boolean).join(' · ') : null],
+    ['Sent by', job.source === 'employer' ? job.employer_email === ERASED_EMAIL ? `${job.employer_company} (the person’s details were removed)` : [job.employer_name, job.employer_company, job.employer_email, job.employer_phone].filter(Boolean).join(' · ') : null],
     ['Apply', job.application_email ? `by e-mail to ${job.application_email}` : null],
     ['Pay', job.salary_text], ['Place', !job.location_text || job.location_text.includes(job.location_country ?? '') ? job.location_text || job.location_country : `${job.location_text}, ${job.location_country}`],
     ['Kind of work', [job.employment_type?.replace(/_/g, ' '), job.seniority_level, job.category].filter(Boolean).join(' · ')],

@@ -16,28 +16,31 @@
 //   person; they are replaced with "[removed]" before rows leave the server.
 // - Recycle bin copies (lib/recycle-bin.ts) that hold the address are found
 //   too, and an erase removes them. An erase never makes a new bin copy.
+// - A post of an employer stays, without the person (lib/job-strip.ts, SM1).
 
 import { EMAIL_SHAPE } from '@/lib/email-shape'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { stripPost } from './job-strip'
 import { BIN_TABLE, errorCode } from './recycle-bin'
 
 type Row = Record<string, unknown>
 
-export type PdAction = 'erase' | 'keep'
+// strip: the row stays, the person's details come off it.
+export type PdAction = 'erase' | 'strip' | 'keep'
 
 export type PdSource = {
   table: string
   emailColumns: readonly string[]
   label: string
   action: PdAction
-  // Why the rows are kept, for a source that an erase leaves alone.
+  // Why the rows are kept, for a source that an erase leaves alone or only strips.
   note?: string
   // Extra equality filters (column → value) applied to every read.
   only?: Readonly<Record<string, string>>
 }
 
-export const KEEP_NOTE =
-  'Job records are kept. To remove the contact details, edit the job and replace the e-mail address and phone number.'
+export const STRIP_NOTE =
+  'The post stays, without this person: an erase takes their name, e-mail address and phone number off it, stops its manage link, and closes it if it is open. Read the post in Jobs first: if its words name the person in another way, close it there too, so that it leaves the site.'
 
 export const INTRODUCTIONS_NOTE =
   'Records of introductions are kept for 6 years, as our Privacy Policy says: they show the customer’s agreement and the commission. Tell the person so.'
@@ -52,15 +55,15 @@ export const PD_SOURCES: readonly PdSource[] = [
   { table: 'job_applications', emailColumns: ['applicant_email'], label: 'Job applications', action: 'erase' },
   // IR-1: kept six years, as the Privacy Policy says; both sides of a record are people we may be asked about.
   { table: 'introductions', emailColumns: ['customer_email', 'member_email'], label: 'Records of introductions', action: 'keep', note: INTRODUCTIONS_NOTE },
-  // Job records are kept by rule; only employer-posted jobs hold real
-  // contact details (ingested jobs carry placeholders).
+  // The posts stay, the person's details do not (SM1); only employer-posted
+  // jobs hold real contact details (ingested jobs carry placeholders).
   {
     table: 'jobs',
     emailColumns: ['employer_email', 'application_email'],
     label: 'Jobs posted by an employer',
-    action: 'keep',
+    action: 'strip',
     only: { source: 'employer' },
-    note: KEEP_NOTE,
+    note: STRIP_NOTE,
   },
 ]
 
@@ -244,6 +247,8 @@ export type EraseResult = {
   ok: boolean
   // Rows actually deleted, per table (the recycle bin under BIN_TABLE).
   deleted: Record<string, number>
+  // Rows that stay, but without the person, per table.
+  stripped: Record<string, number>
   done: string[]
   notDone: string[]
   failed: { table: string; label: string; code: string } | null
@@ -267,36 +272,50 @@ async function deleteIds(supabase: SupabaseClient, table: string, ids: string[])
   return { ok: true, count }
 }
 
-// Deletes exactly the rows and bin copies in `found` (by id), table by table,
-// and stops at the first failure. 'keep' sources are reported, never changed.
-export async function erasePerson(supabase: SupabaseClient, found: { sources: SourceFound[]; bin: BinFound[] }): Promise<EraseResult> {
-  const steps: { table: string; label: string; ids: string[] }[] = []
+// Takes the person off the posts, one write each; the first failure ends it.
+async function stripRows(supabase: SupabaseClient, rows: Row[], email: string): Promise<{ ok: true; count: number } | { ok: false; count: number; code: string }> {
+  const at = new Date()
+  let count = 0
+  for (const row of rows) {
+    const done = await stripPost(supabase, row, { poster: sameEmail(row.employer_email, email), taker: sameEmail(row.application_email, email) }, at)
+    if (!done.ok) return { ok: false, count, code: done.code }
+    count += 1
+  }
+  return { ok: true, count }
+}
+
+// Deletes exactly the rows and bin copies in `found` (by id), and takes the
+// person off the rows of a 'strip' source, table by table, and stops at the
+// first failure. 'keep' sources are reported, never changed.
+export async function erasePerson(supabase: SupabaseClient, found: { sources: SourceFound[]; bin: BinFound[] }, email: string): Promise<EraseResult> {
+  const steps: { table: string; label: string; ids: string[]; strip?: Row[] }[] = []
   const kept: EraseResult['kept'] = []
   for (const { source, rows } of found.sources) {
     if (source.action === 'keep') {
       if (rows.length > 0) kept.push({ table: source.table, label: source.label, count: rows.length, note: source.note ?? '' })
       continue
     }
-    steps.push({ table: source.table, label: source.label, ids: rows.map((row) => String(row.id)) })
+    steps.push({ table: source.table, label: source.label, ids: rows.map((row) => String(row.id)), ...(source.action === 'strip' ? { strip: rows } : {}) })
   }
   steps.push({ table: BIN_TABLE, label: 'Recycle bin copies', ids: found.bin.map((item) => item.id) })
 
-  const result: EraseResult = { ok: true, deleted: {}, done: [], notDone: [], failed: null, kept }
+  const result: EraseResult = { ok: true, deleted: {}, stripped: {}, done: [], notDone: [], failed: null, kept }
   for (const step of steps) {
     if (result.failed) {
       if (step.ids.length > 0) result.notDone.push(step.table)
       continue
     }
+    const counts = step.strip ? result.stripped : result.deleted
     if (step.ids.length === 0) {
-      result.deleted[step.table] = 0
+      counts[step.table] = 0
       continue
     }
-    const removed = await deleteIds(supabase, step.table, step.ids)
-    result.deleted[step.table] = removed.count
+    const removed = step.strip ? await stripRows(supabase, step.strip, email) : await deleteIds(supabase, step.table, step.ids)
+    counts[step.table] = removed.count
     if (removed.ok) {
       result.done.push(step.table)
     } else {
-      console.error('personal-data: delete failed', step.table, removed.code)
+      console.error(`personal-data: ${step.strip ? 'strip' : 'delete'} failed`, step.table, removed.code)
       result.ok = false
       result.failed = { table: step.table, label: step.label, code: removed.code }
       result.notDone.push(step.table)

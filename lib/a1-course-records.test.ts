@@ -299,6 +299,21 @@ describe('CF1: the delete of a course that has files', () => {
     expect(network.calls.filter(c => c.table === 'course_files').map(c => c.query)).toEqual([expect.stringMatching(/course_id=eq\.[0-9a-f-]{36}.*limit=1/)])
     expect(COURSE_SYSTEM_MESSAGES.courseHasFiles).toBe('This course has files for its learners. Delete them first, in “The files of the course” on this screen: a deleted course can be brought back, a deleted file cannot. Nothing was deleted.')
   })
+  it('SM1: a file that a colleague added while the copy was made keeps the course, and the copy goes again', async () => {
+    network.rows = courseRows(null)
+    network.fail = (call) => { if (call.method === 'POST' && call.table === 'admin_recycle_bin') network.rows.course_files = [{ id: 'f1' }]; return false }
+    const res = await del()
+    expect([res.status, await res.json()]).toEqual([409, { error: COURSE_SYSTEM_MESSAGES.courseHasFiles }])
+    expect(lines()).not.toContain('DELETE courses'); expect(copyRemovals()).toHaveLength(1)
+  })
+  it('SM1: when that second look fails the course stays too', async () => {
+    let looks = 0
+    network.rows = courseRows(null)
+    network.fail = (call) => call.table === 'course_files' && ++looks === 2
+    const res = await del()
+    expect([res.status, await res.json()]).toEqual([500, { error: COURSE_SYSTEM_MESSAGES.courseFilesUnread }])
+    expect(lines()).not.toContain('DELETE courses'); expect(copyRemovals()).toHaveLength(1)
+  })
   it('a course with no file is deleted as before', async () => {
     network.rows = courseRows(null)
     const res = await del()

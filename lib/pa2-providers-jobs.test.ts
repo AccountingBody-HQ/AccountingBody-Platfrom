@@ -107,6 +107,7 @@ describe('a decision on a listing', () => {
     expect((await act({ action: 'update_notes', admin_notes: 'mine', was: 'theirs' })).status).toBe(200); expect(w.row.admin_notes).toBe('mine')
     expect((await act({ action: 'update_notes', admin_notes: 'mine', was: 'older' })).status).toBe(200)
   })
+  it('SM1: a post whose person was erased has nobody to tell', async () => { w.row = job({ employer_email: 'noreply+erased@accountingbody.com' }); expect((await act({ action: 'approve' })).body).toMatchObject({ emailed: false, nobody: true }); expect(w.mails).toStrictEqual([]) })
   it('an imported listing has nobody to tell', async () => { w.row = job({ source: 'adzuna' }); expect((await act({ action: 'approve' })).body).toMatchObject({ emailed: false, nobody: true }); expect(w.mails).toStrictEqual([]) })
   it('a note of the e-mail that could not be kept does not undo the answer', async () => {
     w.row = job({ status: 'active' }); w.fails = true; expect((await act({ action: 'tell' })).body).toMatchObject({ emailed: true }); expect(w.reports).toStrictEqual(['admin job decision not noted'])

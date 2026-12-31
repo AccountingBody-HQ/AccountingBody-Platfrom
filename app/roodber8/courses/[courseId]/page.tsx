@@ -819,7 +819,7 @@ export default function CourseEditorPage() {
       {confirmDeleteCourse && (
         <ConfirmModal
           title="Delete this course?"
-          message={`"${course.title}" and all ${chapters.length} chapter${chapters.length !== 1 ? 's' : ''} and lesson${totalLessons !== 1 ? 's' : ''} will be deleted. A copy is kept in the Recycle bin for 90 days.`}
+          message={`"${course.title}" and all ${chapters.length} chapter${chapters.length !== 1 ? 's' : ''} and lesson${totalLessons !== 1 ? 's' : ''} will be deleted. A copy is kept in the Recycle bin for 90 days. A course that has files for its learners is deleted only after its files.`}
           onConfirm={handleDeleteCourse}
           onCancel={() => setConfirmDeleteCourse(false)}
           loading={deletingCourse}

@@ -1,12 +1,13 @@
 // lib/job-reading.ts — what the team should look at twice before an employer's listing goes live (PA2). Hints, never a verdict: a person decides.
 import type { Job } from '@/lib/jobs'
 import { countriesNamed } from '@/lib/employer-job-details'
+import { ERASED_EMAIL } from '@/lib/erased-person'
 
 const FREE_MAIL = /@(?:gmail|googlemail|yahoo|ymail|hotmail|outlook|live|icloud|aol|proton(?:mail)?|gmx|mail)\.[a-z]{2,3}(?:\.[a-z]{2})?$/i
 const hostOf = (v: string | null | undefined): string | null => { try { const u = new URL(String(v)); return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, '').toLowerCase() : null } catch { return null } }
 
 export function listingWarnings(job: Pick<Job, 'description' | 'application_url' | 'application_email' | 'employer_email' | 'salary_text' | 'salary_min' | 'salary_max' | 'location_text' | 'location_country'>): string[] {
-  const out: string[] = [], host = hostOf(job.application_url), sender = (job.employer_email ?? '').split('@')[1]?.toLowerCase()
+  const out: string[] = [], host = hostOf(job.application_url), sender = job.employer_email === ERASED_EMAIL ? undefined : (job.employer_email ?? '').split('@')[1]?.toLowerCase()
   if (!job.application_url && !job.application_email) out.push('No way to apply is given: applications go through our own form.')
   if (job.application_url && !host) out.push('The address to apply at is no web address.')
   if (job.application_url?.startsWith('http:')) out.push('The address to apply at is not a secure one (http).')

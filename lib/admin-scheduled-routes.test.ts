@@ -502,9 +502,9 @@ const scenarios: Scenario[] = [
       status: 200,
       body: {
         pruned: 3,
-        retention: { mode: 'count', rules: Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'].map((r) => [r, { due: 3, deleted: 0 }])) },
+        retention: { mode: 'count', rules: Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'].map((r) => [r, { due: 3, deleted: 0 }]).concat([['R10', { due: 0, deleted: 0 }], ['R11', { due: 0, deleted: 0 }]])) },
       },
-      dbRequests: 10,
+      dbRequests: 12,
     },
     stalled: { waits: 1, status: 500, body: { error: 'Prune failed' }, dbRequests: 1 },
   },

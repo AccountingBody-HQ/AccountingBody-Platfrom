@@ -31,7 +31,7 @@ type Row = Record<string, unknown>
 interface Source {
   table:  string
   label:  string
-  action: 'erase' | 'keep'
+  action: 'erase' | 'strip' | 'keep'
   note:   string | null
   count:  number
   rows:   Row[]
@@ -54,6 +54,8 @@ interface EraseSummary {
   ok:       boolean
   error:    string
   deleted:  Record<string, number>
+  stripped: Record<string, number>
+  labels:   Record<string, string>
   done:     string[]
   not_done: string[]
   kept:     { table: string; label: string; count: number; note: string }[]
@@ -160,6 +162,8 @@ export default function PersonalDataPage() {
           ok:       res.ok,
           error:    res.ok ? '' : (data.error ?? 'Erase stopped. Some tables were not erased.'),
           deleted:  data.deleted ?? {},
+          stripped: data.stripped ?? {},
+          labels:   Object.fromEntries(found.sources.map((s) => [s.table, s.label])),
           done:     Array.isArray(data.done) ? data.done : [],
           not_done: Array.isArray(data.not_done) ? data.not_done : [],
           kept:     Array.isArray(data.kept) ? data.kept : [],
@@ -177,9 +181,10 @@ export default function PersonalDataPage() {
   }
 
   const toErase = found ? found.sources.filter((s) => s.action === 'erase' && s.count > 0) : []
+  const toStrip = found ? found.sources.filter((s) => s.action === 'strip' && s.count > 0) : []
   const toKeep  = found ? found.sources.filter((s) => s.action === 'keep' && s.count > 0) : []
   const total   = found ? found.sources.reduce((n, s) => n + s.count, 0) + found.bin.length : 0
-  const labelOf = (table: string) => found?.sources.find((s) => s.table === table)?.label ?? (table === 'admin_recycle_bin' ? 'Recycle bin copies' : table)
+  const labelOf = (table: string) => result?.labels[table] ?? (table === 'admin_recycle_bin' ? 'Recycle bin copies' : table)
 
   return (
     <div className="p-4 sm:p-8 max-w-5xl" style={C.page}>
@@ -228,6 +233,9 @@ export default function PersonalDataPage() {
           <ul className="text-sm space-y-1">
             {Object.entries(result.deleted).filter(([, n]) => n > 0).map(([table, n]) => (
               <li key={table}>{labelOf(table)}: {n} deleted</li>
+            ))}
+            {Object.entries(result.stripped).filter(([, n]) => n > 0).map(([table, n]) => (
+              <li key={table}>{labelOf(table)}: the person is taken off {n} {n === 1 ? 'post' : 'posts'}; the {n === 1 ? 'post itself stays' : 'posts themselves stay'}.</li>
             ))}
             {result.not_done.map((table) => <li key={table}>{labelOf(table)}: not erased</li>)}
             {result.kept.map((k) => <li key={k.table}>{k.label}: {k.count} kept. {k.note}</li>)}
@@ -287,7 +295,7 @@ export default function PersonalDataPage() {
               {busy === 'export' ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Download export (JSON)
             </button>
             <button type="button" onClick={() => { setConfirmText(''); setConfirming(true) }}
-              disabled={busy !== '' || (toErase.length === 0 && found.bin.length === 0)}
+              disabled={busy !== '' || (toErase.length === 0 && toStrip.length === 0 && found.bin.length === 0)}
               className={`flex items-center gap-2 h-10 px-5 rounded-lg text-sm font-semibold disabled:opacity-50 ${FOCUS}`}
               style={C.danger}>
               <Trash2 size={14} /> Erase…
@@ -307,11 +315,23 @@ export default function PersonalDataPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.7)' }}>
           <div role="dialog" aria-modal="true" aria-labelledby="pd-erase-title" className="rounded-2xl p-6 max-w-lg w-full mx-4" style={C.card}>
             <h2 id="pd-erase-title" className="text-white font-bold text-base mb-3">Erase this person&rsquo;s data</h2>
-            <p className="text-sm mb-2 text-white">This deletes:</p>
-            <ul className="text-sm mb-3 list-disc pl-5 space-y-1" style={C.muted}>
-              {toErase.map((s) => <li key={s.table}>{s.label}: {s.count}</li>)}
-              {found.bin.length > 0 && <li>Copies in the recycle bin: {found.bin.length}. Each goes whole, with anything else it holds.</li>}
-            </ul>
+            {(toErase.length > 0 || found.bin.length > 0) && (
+              <>
+                <p className="text-sm mb-2 text-white">This deletes:</p>
+                <ul className="text-sm mb-3 list-disc pl-5 space-y-1" style={C.muted}>
+                  {toErase.map((s) => <li key={s.table}>{s.label}: {s.count}</li>)}
+                  {found.bin.length > 0 && <li>Copies in the recycle bin: {found.bin.length}. Each goes whole, with anything else it holds.</li>}
+                </ul>
+              </>
+            )}
+            {toStrip.length > 0 && (
+              <>
+                <p className="text-sm mb-2 text-white">This takes the person off:</p>
+                <ul className="text-sm mb-3 list-disc pl-5 space-y-1" style={C.muted}>
+                  {toStrip.map((s) => <li key={s.table}>{s.label}: {s.count}. {s.note}</li>)}
+                </ul>
+              </>
+            )}
             {toKeep.length > 0 && (
               <>
                 <p className="text-sm mb-2 text-white">This keeps:</p>
@@ -321,7 +341,7 @@ export default function PersonalDataPage() {
               </>
             )}
             <p className="text-sm mb-3" style={C.muted}>
-              Erased entries do not go to the recycle bin and cannot be restored.
+              What is erased does not go to the recycle bin and cannot be restored.
             </p>
             <label htmlFor="pd-confirm" className="block text-sm font-semibold text-white mb-1">
               Type the e-mail address again to confirm

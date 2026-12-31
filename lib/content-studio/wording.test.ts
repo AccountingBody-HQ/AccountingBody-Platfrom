@@ -264,6 +264,7 @@ const NEW: Record<string, string> = {
   toYoutube: 'Upload to YouTube (private)',
   uploadOrdered: 'Ordered. In a few minutes the video stands on YouTube, where only you can see it. Press “Look again” then.',
   uploadMaybe: 'It is not known whether the upload was ordered. Press “Look again” in a few minutes before you press this again.',
+  uploadNoPlaylist: 'This film would go up without a playlist: its lesson, or its course, is not published yet, or is gone. The site cannot put it into one later. Publish the course first, or upload it now and add it to the course’s playlist yourself in YouTube Studio. Nothing was ordered.', uploadAnyway: 'Upload it without a playlist',
   uploadPlaceUnread: 'The course or subject of this video could not be read just now, so its playlist is not known. Nothing was uploaded. Try again.',
   uploadThere: 'This video is on YouTube already. Nothing was uploaded.', uploadReplaced: 'A newer video of the same name was made. Press “Look again” and upload that one. Nothing was uploaded.', uploadMaking: 'This script is being made again just now. Wait for the new video and upload that one. Nothing was uploaded.', onNoteNewer: 'A newer video of the same name was made meanwhile, and this one is the older. Nothing was changed. If you still want this one on the page, press the button again.',
   uploadWaits: 'The upload of this video was ordered less than half an hour ago. Press “Look again”; order it again only if it is not there by then.', uploadNoVideo: 'This is no video, so it cannot go to YouTube.',
@@ -323,7 +324,7 @@ const PINNED_FUNCTIONS = [
   'otherTitle', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
-const OPTION_LISTS = ['waitingUnread', 'waitingKind', 'filmVoiceOptions', 'videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
+const OPTION_LISTS = ['waitingUnread', 'waitingKind', 'filmVoiceOptions', 'videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'lineOther', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
 const NEW_FUNCTIONS = ['lineLost', 'onNote', 'onNoteAsk', 'onNoteDone', 'storeNearlyFull', 'storeUsed', 'filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'socialPostRefused', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
   'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen',
   // QF-4c (D525): under the level, for a qualification added in the Subjects list.
@@ -408,6 +409,7 @@ describe('the Content Studio wording', () => {
     expect(WORDING.explainerPublished('How to record an accrual', 'ethiotax.com')).toBe('Published: How to record an accrual. It is on both sites. Its home is ethiotax.com.')
     expect(WORDING.scriptSummary(9, 4.5)).toBe('9 scenes · about 4.5 minutes with the end card')
     expect(WORDING.lineFile).toEqual({ video: 'Video', sound: 'Sound', cover: 'Cover picture', texts: 'Texts to paste', captions: 'Captions', other: 'All scenes, chapters and result' })
+    expect(WORDING.lineOther).toEqual({ chapters: 'Chapters', result: 'Result of the checks', scenes: 'All scenes in one picture' })
     expect([WORDING.lineOpen(1), WORDING.lineOpen(2), WORDING.linePlayer('Accruals')]).toEqual(['One order is being made now.', '2 orders are being made or wait their turn.', 'Play: Accruals'])
     expect(WORDING.scriptSummary(3, 1)).toBe('3 scenes · about 1 minute with the end card')
     expect(WORDING.sceneHeading(2, 'Diagram')).toBe('Scene 2 · Diagram')

@@ -4,7 +4,8 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TEST_ADMIN_PATH, TEST_ADMIN_SECRET, TEST_SESSION_SECRET, signTestSession } from './admin-session-fixtures'
 import { ADMIN_SESSION_COOKIE, getAdminPath } from './middleware-logic'
-import { KEEP_NOTE } from './personal-data'
+import { STRIP_NOTE } from './personal-data'
+import { ERASED_EMAIL } from './erased-person'
 
 // BP-2 (A7-11): the admin Personal data tool. The route runs with a real
 // supabase-js client from the factory; only the network is fake. The fake
@@ -23,6 +24,10 @@ const ADMIN = getAdminPath()
 vi.unstubAllEnvs()
 
 const ROUTE = `app/api/${ADMIN}/personal-data/route.ts`
+// SM1: the search engines are told of a post that an erase closed. Only the sending is played; the address is the real one.
+const told = vi.hoisted(() => [] as unknown[][])
+vi.mock('@/lib/indexnow', async (original) => ({ ...await original<typeof import('@/lib/indexnow')>(), queueIndexNow: (urls: unknown[]) => { told.push(urls) } }))
+
 type Handler = (req: NextRequest) => Promise<Response>
 const route = (): Promise<Record<string, Handler | undefined>> => import(/* @vite-ignore */ join(process.cwd(), ROUTE))
 
@@ -91,6 +96,11 @@ const fakeFetch: typeof fetch = async (input, init) => {
     const sorted = hit.sort((a, b) => String(a.id).localeCompare(String(b.id)))
     return json(sorted.slice(offset, offset + limit), 200)
   }
+  if (method === 'PATCH') {
+    const hit = all.filter((row) => matches(row, url.searchParams))
+    for (const row of hit) Object.assign(row, call.body)
+    return json(hit.map((row) => ({ id: row.id })), 200)
+  }
   if (method === 'DELETE') {
     const gone = all.filter((row) => matches(row, url.searchParams))
     network.rows[table] = all.filter((row) => !gone.includes(row))
@@ -127,8 +137,8 @@ function seed() {
     employer_briefs: [],
     job_applications: [],
     jobs: [
-      { id: id(10), source: 'employer', employer_email: EMAIL, application_email: null, title: 'Tax Senior' },
-      { id: id(11), source: 'employer', employer_email: 'boss@example.com', application_email: EMAIL, title: 'Audit Lead' },
+      { id: id(10), source: 'employer', status: 'active', employer_email: EMAIL, employer_name: 'Pat Person', employer_phone: '020 7946 0000', employer_company: 'Pat Ltd', manage_token: 'secret-manage', application_email: null, title: 'Tax Senior', slug: 'tax-senior-1', platform: ['ab'], canonical_owner: 'accountingbody', description: 'Ask Pat Person, person@example.com or 020 7946 0000.', excerpt: 'A role.' },
+      { id: id(11), source: 'employer', status: 'expired', closed_at: '2026-10-01T00:00:00Z', employer_email: 'boss@example.com', employer_name: 'Bo Boss', employer_phone: null, manage_token: 'secret-boss', application_email: EMAIL, title: 'Audit Lead', description: 'Write to Person@Example.com, not to boss@example.com.' },
       { id: id(12), source: 'adzuna-za', employer_email: EMAIL, application_email: null, title: 'Placeholder' },
     ],
     admin_recycle_bin: [
@@ -152,6 +162,7 @@ beforeEach(async () => {
   }
   network.fail = () => false
   network.calls = []
+  told.length = 0
   seed()
   session = await signTestSession()
 })
@@ -212,7 +223,7 @@ describe('Personal data route: find', () => {
     })
     const jobs = data.sources.find((s: { table: string }) => s.table === 'jobs')
     expect(jobs.rows.map((r: Row) => r.id).sort()).toEqual([id(10), id(11)])
-    expect([jobs.action, jobs.note]).toEqual(['keep', KEEP_NOTE])
+    expect([jobs.action, jobs.note]).toEqual(['strip', STRIP_NOTE])
     // Bin copies: the one whose saved row has the address; never the payload.
     expect(data.recycle_bin).toEqual([{ id: id(20), kind: 'form_entry', label: 'help_requests entry 1', deleted_at: '2026-11-20T00:00:00Z' }])
     // Working keys never leave the server.
@@ -298,7 +309,7 @@ describe('Personal data route: erase', () => {
     expect(network.calls).toHaveLength(0)
   })
 
-  it('deletes exactly the found rows and bin copies, keeps jobs, and makes no bin copy', async () => {
+  it('deletes exactly the found rows and bin copies, takes the person off the posts that stay, and makes no bin copy', async () => {
     const res = await call({ action: 'erase', email: EMAIL, confirm: ' Person@Example.COM ' })
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
@@ -309,11 +320,11 @@ describe('Personal data route: erase', () => {
       job_seeker_registrations: 1, employer_briefs: 0, job_applications: 0, admin_recycle_bin: 1,
     })
     expect(data.not_done).toEqual([])
-    expect(data.kept).toEqual([expect.objectContaining({ table: 'jobs', count: 2 })])
+    expect([data.kept, data.stripped]).toEqual([[], { jobs: 2 }])
 
-    // Every write is a DELETE by id, listing only ids the find returned.
+    // Every other write is a DELETE by id, listing only ids the find returned.
     const found = new Set([id(1), id(4), id(6), id(7), id(8), id(9), id(20)])
-    for (const w of writes()) {
+    for (const w of writes().filter((w) => w.table !== 'jobs')) {
       expect(w.method).toBe('DELETE')
       const filters = Array.from(w.params.keys()).filter((k) => k !== 'select')
       expect(filters).toEqual(['id'])
@@ -321,7 +332,7 @@ describe('Personal data route: erase', () => {
       for (const one of ids) expect(found.has(one)).toBe(true)
     }
     expect(writes().map((w) => w.table)).toEqual([
-      'help_requests', 'contact_submissions', 'email_subscribers', 'firms_applications', 'job_seeker_registrations', 'admin_recycle_bin',
+      'help_requests', 'contact_submissions', 'email_subscribers', 'firms_applications', 'job_seeker_registrations', 'jobs', 'jobs', 'admin_recycle_bin',
     ])
 
     // Everything else is still there.
@@ -329,9 +340,31 @@ describe('Personal data route: erase', () => {
     expect(remainingIds('contact_submissions')).toEqual([id(5)])
     expect(remainingIds('admin_recycle_bin')).toEqual([id(21), id(22)])
     expect(remainingIds('jobs')).toEqual([id(10), id(11), id(12)])
-    // Jobs are never deleted or changed, and nothing is copied into the bin.
-    expect(writes().filter((w) => w.table === 'jobs')).toHaveLength(0)
-    expect(network.calls.filter((c) => c.method === 'POST' || c.method === 'PATCH')).toHaveLength(0)
+    // SM1: a post is never deleted; the person comes off it, and the other person of a post with two stays.
+    expect(writes().filter((w) => w.table === 'jobs').map((w) => [w.method, w.params.get('id'), w.params.get('source'), w.params.get('status')])).toEqual([
+      ['PATCH', `eq.${id(10)}`, 'eq.employer', 'eq.active'], ['PATCH', `eq.${id(11)}`, 'eq.employer', 'eq.expired'],
+    ])
+    const [own, others, imported] = network.rows.jobs
+    expect(own).toMatchObject({ employer_email: ERASED_EMAIL, employer_name: '[removed]', employer_phone: null, manage_token: null, employer_company: 'Pat Ltd', status: 'closed', closed_at: expect.stringMatching(/^20/), description: 'Ask [removed], [removed] or [removed].', excerpt: 'A role.' })
+    expect(others).toMatchObject({ employer_email: 'boss@example.com', employer_name: 'Bo Boss', manage_token: 'secret-boss', application_email: null, status: 'expired', closed_at: '2026-10-01T00:00:00Z', description: 'Write to [removed], not to boss@example.com.' })
+    expect(imported).toMatchObject({ employer_email: EMAIL, title: 'Placeholder' })
+    expect(network.calls.filter((c) => c.method === 'POST')).toHaveLength(0)
+    // The post that was open is told to the search engines, once; the one that was over is not.
+    expect(told).toEqual([['https://accountingbody.com/jobs/tax-senior-1']])
+    // Nothing is left of the person on any post: a second look finds none.
+    const again = await (await call({ action: 'find', email: EMAIL })).json()
+    expect(again.sources.every((s: { count: number }) => s.count === 0)).toBe(true)
+  })
+
+  it('a post that changed while it was read, or could not be written, stops the erase and says so', async () => {
+    network.fail = (c) => c.method === 'PATCH'
+    const res = await call({ action: 'erase', email: EMAIL, confirm: EMAIL })
+    const data = await res.json()
+    expect(res.status).toBe(500)
+    expect(data.error).toBe('Erase stopped at Jobs posted by an employer. The tables listed as done were erased; the others were not. Run the erase again to finish.')
+    expect([data.stripped, data.not_done]).toEqual([{ jobs: 0 }, ['jobs', 'admin_recycle_bin']])
+    expect(network.rows.jobs[0].employer_email).toBe(EMAIL)
+    expect(told).toEqual([])
   })
 
   it('a failed delete gives an honest partial answer and never claims success', async () => {
@@ -342,7 +375,7 @@ describe('Personal data route: erase', () => {
     expect(data.success).toBeUndefined()
     expect(data.error).toBe('Erase stopped at E-mail list sign-ups (every site). The tables listed as done were erased; the others were not. Run the erase again to finish.')
     expect(data.done).toEqual(['help_requests', 'contact_submissions'])
-    expect(data.not_done).toEqual(['email_subscribers', 'firms_applications', 'job_seeker_registrations', 'admin_recycle_bin'])
+    expect(data.not_done).toEqual(['email_subscribers', 'firms_applications', 'job_seeker_registrations', 'jobs', 'admin_recycle_bin'])
     expect(data.deleted).toEqual({ help_requests: 1, contact_submissions: 1, email_subscribers: 0 })
     // Nothing after the failure was touched.
     expect(writes().map((w) => w.table)).toEqual(['help_requests', 'contact_submissions', 'email_subscribers'])
@@ -376,6 +409,7 @@ describe('Personal data screen', () => {
     for (const words of [
       'Type the e-mail address again to confirm',
       'This deletes:',
+      'This takes the person off:',
       'This keeps:',
       'Copies in the recycle bin:',
       'Download export (JSON)',
