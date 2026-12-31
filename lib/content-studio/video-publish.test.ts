@@ -51,7 +51,8 @@ const made = (extra: string) => `VIDEO: What is an accrual? | 8 scenes\n${extra}
 beforeEach(() => {
   for (const [k, v] of [['AB_VIDEO_KEY', 'invented_key_for_these_tests'], ['AB_R2_ACCOUNT', 'a'.repeat(32)], ['AB_R2_KEY_ID', 'b'.repeat(32)], ['AB_R2_SECRET', 'c'.repeat(64)]]) vi.stubEnv(k, v)
   vi.stubGlobal('fetch', network); asked = []; DB.calls = []; DB.note = true; DB.error = null; DB.at = '2026-12-01T00:00:00Z'; DB.asked = []
-  world = { body: made(`FROM: AB-ART-02016\nYOUTUBE: ${YT}\n`), tag: TAG, open: 200, put: 200, before: 404, kept: new Map(), storePut: 200, list: 200, short: false, sound: false, unlisted: false, newer: '', order: null, github: 200, runs: [] }
+  // YT1: the line exactly as the uploader writes it (ab-post kit/publish_youtube.py): the id, how it stands, its link.
+  world = { body: made(`FROM: AB-ART-02016\nYOUTUBE: ${YT} | private | https://youtu.be/${YT}\n`), tag: TAG, open: 200, put: 200, before: 404, kept: new Map(), storePut: 200, list: 200, short: false, sound: false, unlisted: false, newer: '', order: null, github: 200, runs: [] }
 })
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 

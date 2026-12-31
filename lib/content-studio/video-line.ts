@@ -92,7 +92,7 @@ export function madeOf(raw: Row): MadeVideo[] {
   const tag = TAG.exec(text(raw.tag_name))
   if (!tag || raw.draft === true) return []
   const lines = text(raw.body).split('\n').map(l => l.trim()).filter(Boolean), first = /^VIDEO: (.+?) \| /.exec(lines[0] ?? '')
-  const said = (start: string): string => lines.filter(l => l.startsWith(start)).pop()?.slice(start.length).trim() ?? '', youtube = said('YOUTUBE: ')
+  const said = (start: string): string => lines.filter(l => l.startsWith(start)).pop()?.slice(start.length).trim() ?? '', youtube = said('YOUTUBE: ').split('|')[0].trim()   // YT1: the uploader writes `YOUTUBE: <id> | <private> | <link>` (ab-post kit/publish_youtube.py); the id is its first field
   return [{ tag: tag[0], name: tag[1], title: first ? first[1] : tag[1], on: text(raw.published_at) || text(raw.created_at), good: lines[lines.length - 1] === 'DONE',
     from: said('FROM: ').split(',').map(x => x.trim()).filter(x => /^(?:AB-ART-[0-9]{1,10}|LESSON-[0-9a-f-]{36})$/.test(x)), youtube: /^[A-Za-z0-9_-]{11}$/.test(youtube) ? youtube : null, clock: /^(\d{1,2}(?::\d{2}){1,2}) \|/.exec(said('length '))?.[1] ?? null, ordered: Number.isFinite(Date.parse(said('ORDERED: '))) ? said('ORDERED: ') : null,
     // The first line is the title and the last says that it is done: neither is said twice.

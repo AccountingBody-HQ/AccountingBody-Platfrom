@@ -62,6 +62,18 @@ describe('the list', () => {
     expect(lostOf([run(8, 'failure', 'a-film', '2026-12-29T11:00:00Z')], [], now)).toEqual([]) // more than a day ago
     expect(lostOf([{ ...run(8, 'failure'), display_title: 'The kit' }, { ...run(9, null), display_title: 'The kit' }], [], now)).toEqual([WORDING.lineNoName])
   })
+  it('YT1: an uploaded film is read from the lines exactly as the uploader writes them (the first real upload, 31 Dec 2026)', () => {
+    // The record of the first film after its upload, shortened in the middle; the last four lines are the uploader's own.
+    const body = 'VIDEO: How to work out an accrual: three ways to find the amount | 12 scenes, 77 spoken lines | voice bf_isabella\nFROM: LESSON-80c40721-cae2-4e9a-a787-bfe1cd8c8697\nORDERED: 2026-12-29T23:55:32.000Z\nok: sound 48 kHz\nlength 5:44 | 19.3 MB | made in 10 min\n\nYOUTUBE: eq9nvOFAIiU | private | https://youtu.be/eq9nvOFAIiU\nNOT DONE: the picture (403 forbidden): do it by hand on YouTube\nok: the captions\nDONE\n'
+    const film = madeOf({ ...RELEASE, body })[0]
+    expect([film.youtube, film.good, film.clock, film.from]).toEqual(['eq9nvOFAIiU', true, '5:44', ['LESSON-80c40721-cae2-4e9a-a787-bfe1cd8c8697']])
+    // What YouTube did not take is said on the screen; the line of the id is not said twice.
+    expect(film.says).toContain('NOT DONE: the picture (403 forbidden): do it by hand on YouTube')
+    expect(film.says.some(line => line.startsWith('YOUTUBE: '))).toBe(false)
+    // The id alone (the older form) is read as before; anything that is no id is none, whatever follows it.
+    expect(madeOf({ ...RELEASE, body: 'VIDEO: A | 3 scenes\nYOUTUBE: eq9nvOFAIiU\nDONE' })[0].youtube).toBe('eq9nvOFAIiU')
+    for (const line of ['YOUTUBE: not a number | private | https://youtu.be/eq9nvOFAIiU', 'YOUTUBE:  | private | x', 'YOUTUBE: eq9nvOFAIiU9 | private', 'YouTube, not uploaded: the picture is larger than the 2 MB YouTube takes']) expect(madeOf({ ...RELEASE, body: `VIDEO: A | 3 scenes\n${line}\nDONE` })[0].youtube).toBeNull()
+  })
   it('a release that is still being filled is not shown', () => { expect([madeOf({ ...RELEASE, draft: true }), madeOf({ ...RELEASE, draft: false }).length]).toEqual([[], 1]) })
   it('a key of another form is never sent, and a repository the key cannot see is said as the key', async () => {
     github({ '/releases?per_page=20': { status: 404 }, [RUNS]: { json: {} } }); expect(await (await get('made=1')).json()).toEqual({ error: WORDING.lineKeyRefused })
