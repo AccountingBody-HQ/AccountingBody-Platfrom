@@ -15,6 +15,9 @@ import type { AskAct } from './useAsk'
 import { BUTTON, C, CARD, HEADING, HELP } from './styles'
 
 const dayOf = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) }
+/** The maker's own word before a line of its list that says something was NOT done. */
+const NOT_DONE = /^NOT DONE\b/i
+const nameOfFile = (f: { kind: keyof typeof WORDING.lineFile; name: string }): string => f.kind !== 'other' ? WORDING.lineFile[f.kind] : /chapters\.txt$/.test(f.name) ? WORDING.lineOther.chapters : /result\.txt$/.test(f.name) ? WORDING.lineOther.result : /\.png$/.test(f.name) ? WORDING.lineOther.scenes : WORDING.lineFile.other
 export const fileAddress = (apiBase: string, id: number): string => `${apiBase}/media?file=${id}`
 
 /** Older ones are put behind those that stand; one that a new release has pushed onto the next page stands once. */
@@ -68,8 +71,8 @@ function Ways({ apiBase, video, kept, newer, askAct, look }: { apiBase: string; 
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<Said>(null)
   const [changed, setChanged] = useState(false)
-  // YouTube did not say whether the video is public: the act that waits for a person's word.
-  const [toLook, setToLook] = useState<{ go: () => void } | null>(null)
+  // The act that waits for a person's word: whether the video is public, or that a film may go up without a playlist.
+  const [toLook, setToLook] = useState<{ yes: string; go: () => void } | null>(null)
   const note = noteOfMade(video), film = video.files.some(f => f.kind === 'video')
   if (!video.good || !film) return null
   const act = async (action: string, working: string, done: string, again: boolean, sure = false, older = false) => {
@@ -79,7 +82,7 @@ function Ways({ apiBase, video, kept, newer, askAct, look }: { apiBase: string; 
       if (res.signedOut) return
       const body = await res.json() as { error?: string; changed?: boolean; look?: boolean; again?: boolean }
       setChanged(body.changed === true)
-      if (body.look === true) setToLook({ go: () => void act(action, working, done, again, true, older) })
+      if (body.look === true) setToLook({ yes: action === 'to-youtube' ? WORDING.uploadAnyway : WORDING.lookedYes, go: () => void act(action, working, done, again, true, older) })
       setSaid(res.ok ? { good: true, text: done } : { good: false, text: body.error ?? WORDING.lineNotReached })
       // Also after one that broke off half-way: a part of a copy may stand, or a newer film was made meanwhile (E1G).
       if (again || body.again === true) await look()
@@ -106,8 +109,8 @@ function Ways({ apiBase, video, kept, newer, askAct, look }: { apiBase: string; 
       </div>
       {kept === 'part' && <p className="text-xs mt-2" style={C.warningText}>{WORDING.copyPart}</p>}
       {changed && note && <button type="button" className={`${BUTTON} mt-2`} style={C.active} disabled={busy} onClick={() => onNote(true)}>{WORDING.onNoteStill}</button>}
-      <p role="status" className="text-xs mt-2" style={said?.good === false ? C.warningText : C.successText}>{said?.text ?? ''}</p>
-      {toLook && <button type="button" className={`${BUTTON} mt-2`} style={C.active} disabled={busy} onClick={toLook.go}>{WORDING.lookedYes}</button>}
+      <p role="status" className="text-xs mt-2" style={said?.good === false ? C.warningText : C.successText}>{said && !(video.youtube && said.text === WORDING.uploadOrdered) ? said.text : ''}</p>
+      {toLook && <button type="button" className={`${BUTTON} mt-2`} style={C.active} disabled={busy} onClick={toLook.go}>{toLook.yes}</button>}
     </div>
   )
 }
@@ -144,10 +147,10 @@ function Made({ apiBase, video, replaced, newer, publish, kept, askAct, look }: 
       <p role="status" className="text-xs mb-2" style={texts?.good === false ? C.warningText : C.successText}>{texts?.text ?? ''}</p>
       <ul className="flex flex-wrap gap-x-4 gap-y-2 mb-2">
         {video.files.map(f => (
-          <li key={f.id} className="text-xs"><a className="underline flex items-center gap-1 py-1" style={C.gold} href={fileAddress(apiBase, f.id)} download={f.name}><Download size={12} aria-hidden="true" />{WORDING.lineFile[f.kind]}<span className="sr-only">: {f.name}</span></a></li>
+          <li key={f.id} className="text-xs"><a className="underline flex items-center gap-1 py-1" style={C.gold} href={fileAddress(apiBase, f.id)} download={f.name}><Download size={12} aria-hidden="true" />{nameOfFile(f)}<span className="sr-only">: {f.name}</span></a></li>
         ))}
       </ul>
-      <details className="text-xs" open={!video.good}>
+      <details className="text-xs" open={!video.good || video.says.some(s => NOT_DONE.test(s))}>
         <summary className="cursor-pointer py-1" style={C.muted}>{WORDING.lineChecks}</summary>
         <ul className="list-disc pl-5 mt-1 text-white">{video.says.map((s, i) => <li key={i} className="break-words">{s}</li>)}</ul>
       </details>

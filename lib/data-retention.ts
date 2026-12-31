@@ -27,6 +27,14 @@
 //   that day and then deleted. Only the admin sets that status and day.
 // - R9 introductions: made more than 6 years (72 calendar months) ago (IR-1): the
 //   Privacy Policy keeps records of introductions and commission for 6 years.
+// - R10 employer_briefs and R11 jobs (posted by an employer): 7 years (84
+//   calendar months) after the EMPLOYER'S last activity (SM1; the owner's
+//   decision D1325). A brief's own day is the latest of created_at,
+//   reviewed_at and last_reply_at; a post's is the day it closed (else the day
+//   it runs out, else the day it was made), and a post that is live is never
+//   due. A record past its day still WAITS while the same address has a live
+//   post, or a post or brief with a later day. R10 deletes the brief; R11
+//   keeps the post and takes the people off it (lib/job-strip.ts).
 //
 // Not here: pending newsletter sign-ups and saved jobs (their own crons),
 // unverified candidates and unconfirmed employer briefs (database jobs), and
@@ -41,7 +49,8 @@
 //
 // Deleting: each batch reads up to BATCH_SIZE ids with the rule's filter and
 // deletes them PART_SIZE at a time; the delete repeats the whole filter, so a
-// row that changed in between is kept. At most MAX_BATCHES batches per rule,
+// row that changed in between is kept. (R11 writes one post at a time; its
+// "deleted" is the number of posts the people were taken off.) At most MAX_BATCHES batches per rule,
 // and no new rule or batch once TIME_BUDGET_MS have passed since the run
 // began. Nothing is retried; the first problem ends that rule. Deleted rows
 // are never copied to the recycle bin.
@@ -52,6 +61,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BIN_TABLE, errorCode, purgeExpired } from './recycle-bin'
 import { UNCONFIRMED_DAYS } from './network-confirm'
+import { ERASED_EMAIL } from './erased-person'
+import { STRIP_COLUMNS, stripPost } from './job-strip'
+import { exactLikePattern } from './personal-data'
 
 export const BATCH_SIZE = 500
 export const PART_SIZE = 100
@@ -60,7 +72,7 @@ export const TIME_BUDGET_MS = 40_000
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export type RetentionRuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9'
+export type RetentionRuleId = 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9' | 'R10' | 'R11'
 export type DataRetentionMode = 'count' | 'on'
 
 type Period = { months: number } | { days: number } | { expired: true }
@@ -70,10 +82,12 @@ type Period = { months: number } | { days: number } | { expired: true }
 // - before-or-fallback: column < cut-off, or column empty and fallback < cut-off
 // - latest-before: the first column < cut-off, and each other column empty
 //   or < cut-off (the latest of them is before the cut-off)
+// - first-set: the first of the columns that is not empty < cut-off
 type DateTest =
   | { kind: 'before'; column: string }
   | { kind: 'before-or-fallback'; column: string; fallback: string }
   | { kind: 'latest-before'; columns: readonly [string, ...string[]] }
+  | { kind: 'first-set'; columns: readonly [string, ...string[]] }
 
 export type RetentionRule = {
   id: RetentionRuleId
@@ -81,6 +95,8 @@ export type RetentionRule = {
   status?: string
   /** One more condition, as a PostgREST filter that every matched row must meet. */
   only?: string
+  /** The column with the employer's address: the record waits while that employer is still active. */
+  employer?: string
   date: DateTest
   period: Period
   deletes: boolean
@@ -88,6 +104,12 @@ export type RetentionRule = {
 
 // R7: a link token and no confirmation time.
 export const UNCONFIRMED_ONLY = 'and(confirm_token.not.is.null,confirmed_at.is.null)'
+
+// R11: an employer's post that is not live and still names somebody.
+export const POST_WITH_PEOPLE_ONLY = `and(source.eq.employer,status.neq.active,or(employer_email.neq."${ERASED_EMAIL}",application_email.not.is.null))`
+const EMPLOYER_MONTHS = 84
+const BRIEF_COLUMNS = ['created_at', 'reviewed_at', 'last_reply_at'] as const
+const POST_COLUMNS = ['closed_at', 'expires_at', 'created_at'] as const
 
 // R1 and R2: the dates that count as contact with the person.
 const LAST_CONTACT_COLUMNS = ['created_at', 'updated_at', 'resolved_at'] as const
@@ -148,6 +170,23 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     deletes: true,
   },
   { id: 'R9', table: 'introductions', date: { kind: 'before', column: 'introduced_at' }, period: { months: 72 }, deletes: true },
+  {
+    id: 'R10',
+    table: 'employer_briefs',
+    employer: 'contact_email',
+    date: { kind: 'latest-before', columns: BRIEF_COLUMNS },
+    period: { months: EMPLOYER_MONTHS },
+    deletes: true,
+  },
+  {
+    id: 'R11',
+    table: 'jobs',
+    only: POST_WITH_PEOPLE_ONLY,
+    employer: 'employer_email',
+    date: { kind: 'first-set', columns: POST_COLUMNS },
+    period: { months: EMPLOYER_MONTHS },
+    deletes: true,
+  },
 ]
 
 export function dataRetentionMode(value: string | undefined): DataRetentionMode {
@@ -179,6 +218,10 @@ export function ruleCutoff(rule: RetentionRule, now: Date): string {
 
 const quoted = (value: string) => `"${value}"`
 
+// The first of the columns that is not empty, compared with the cut-off.
+const firstSet = (columns: readonly string[], op: 'lt' | 'gte', cutoff: string) =>
+  columns.map((c, i) => (i === 0 ? `${c}.${op}.${quoted(cutoff)}` : `and(${columns.slice(0, i).map((e) => `${e}.is.null`).join(',')},${c}.${op}.${quoted(cutoff)})`)).join(',')
+
 // The rule's date test as one PostgREST or=(…) filter, or null when a plain
 // lt() is enough.
 export function dateOrFilter(rule: RetentionRule, cutoff: string): string | null {
@@ -187,6 +230,7 @@ export function dateOrFilter(rule: RetentionRule, cutoff: string): string | null
   if (d.kind === 'before-or-fallback') {
     return `${d.column}.lt.${quoted(cutoff)},and(${d.column}.is.null,${d.fallback}.lt.${quoted(cutoff)})`
   }
+  if (d.kind === 'first-set') return firstSet(d.columns, 'lt', cutoff)
   const [first, ...rest] = d.columns
   const others = rest.map((c) => `or(${c}.is.null,${c}.lt.${quoted(cutoff)})`)
   return `and(${[`${first}.lt.${quoted(cutoff)}`, ...others].join(',')})`
@@ -256,6 +300,73 @@ async function deleteDue(
   }
 }
 
+// One batch of an employer's records past their own day, with the ones of an
+// employer who is still active left out. `read` counts the whole batch.
+type EmployerBatch = { rows: Record<string, unknown>[]; read: number; last: string | null }
+
+async function stillActive(supabase: SupabaseClient, address: string, cutoff: string): Promise<boolean> {
+  if (!address || address === ERASED_EMAIL) return false
+  const pattern = exactLikePattern(address), later = quoted(cutoff)
+  const reads = await Promise.all([
+    supabase.from('jobs').select('id').eq('source', 'employer').ilike('employer_email', pattern).or(`status.eq.active,${firstSet(POST_COLUMNS, 'gte', cutoff)}`).limit(1),
+    supabase.from('employer_briefs').select('id').ilike('contact_email', pattern).or(BRIEF_COLUMNS.map((c) => `${c}.gte.${later}`).join(',')).limit(1),
+  ])
+  for (const { error } of reads) if (error) throw new RuleStop(errorCode(error))
+  return reads.some(({ data }) => (data ?? []).length > 0)
+}
+
+async function employerBatch(supabase: SupabaseClient, rule: RetentionRule, cutoff: string, after: string | null, active: Map<string, boolean>, overBudget: () => boolean): Promise<EmployerBatch> {
+  const column = rule.employer as string
+  let query = applyRuleFilter(supabase.from(rule.table).select(rule.table === 'jobs' ? STRIP_COLUMNS : `id, ${column}`), rule, cutoff)
+  if (after !== null) query = query.gt('id', after)
+  const { data, error } = await query.order('id', { ascending: true }).limit(BATCH_SIZE)
+  if (error) throw new RuleStop(errorCode(error))
+  const found = (data ?? []) as unknown as Record<string, unknown>[], rows: Record<string, unknown>[] = []
+  for (const row of found) {
+    const address = String(row[column] ?? '').trim().toLowerCase()
+    if (!active.has(address)) {
+      if (overBudget()) throw new RuleStop('time_budget')
+      active.set(address, await stillActive(supabase, address, cutoff))
+    }
+    if (!active.get(address)) rows.push(row)
+  }
+  return { rows, read: found.length, last: found.length > 0 ? String(found[found.length - 1].id) : null }
+}
+
+/** For the alarm: is a record of an employer who is no longer active past its day? Throws when a read fails. */
+export async function employerRecordsDue(supabase: SupabaseClient, rule: RetentionRule, cutoff: string): Promise<unknown[]> {
+  return (await employerBatch(supabase, rule, cutoff, null, new Map(), () => false)).rows
+}
+
+async function runEmployerRule(supabase: SupabaseClient, rule: RetentionRule, cutoff: string, now: Date, deleting: boolean, overBudget: () => boolean, result: RuleResult): Promise<void> {
+  const active = new Map<string, boolean>()
+  let after: string | null = null
+  let due = 0
+  for (let batch = 0; batch < MAX_BATCHES; batch++) {
+    if (overBudget()) throw new RuleStop('time_budget')
+    const { rows, read, last } = await employerBatch(supabase, rule, cutoff, after, active, overBudget)
+    due += rows.length
+    result.due = due
+    if (deleting && rule.table === 'jobs') {
+      for (const row of rows) {
+        if (overBudget()) throw new RuleStop('time_budget')
+        const done = await stripPost(supabase, row, { poster: true, taker: true }, now)
+        if (!done.ok) throw new RuleStop(done.code)
+        result.deleted += 1
+      }
+    } else if (deleting) {
+      for (let start = 0; start < rows.length; start += PART_SIZE) {
+        const part = rows.slice(start, start + PART_SIZE).map((row) => String(row.id))
+        const removed = await applyRuleFilter(supabase.from(rule.table).delete({ count: 'exact' }).in('id', part), rule, cutoff)
+        if (removed.error) throw new RuleStop(errorCode(removed.error))
+        result.deleted += removed.count ?? 0
+      }
+    }
+    if (read < BATCH_SIZE) return
+    after = last
+  }
+}
+
 function logRule(id: RetentionRuleId, mode: DataRetentionMode, result: RuleResult): void {
   const line = `data retention|${id}|${mode}|due:${result.due ?? '-'}|deleted:${result.deleted}`
   if (result.error) console.error(`${line}|error:${result.error}`)
@@ -284,12 +395,14 @@ export async function runDataRetention({
     const result: RuleResult = { due: null, deleted: 0 }
     try {
       if (overBudget()) throw new RuleStop('time_budget')
-      result.due = await countDue(supabase, rule, cutoff)
-      if (mode === 'on' && rule.deletes && result.due > 0) {
+      if (rule.employer) await runEmployerRule(supabase, rule, cutoff, now, mode === 'on' && rule.deletes, overBudget, result)
+      const due = rule.employer ? 0 : await countDue(supabase, rule, cutoff)
+      if (!rule.employer) result.due = due
+      if (mode === 'on' && rule.deletes && due > 0) {
         if (rule.table === BIN_TABLE) {
           // The bin's own clean-up (never throws); deleted = due before − due after.
           await purgeExpired(supabase, now)
-          result.deleted = Math.max(0, result.due - (await countDue(supabase, rule, cutoff)))
+          result.deleted = Math.max(0, due - (await countDue(supabase, rule, cutoff)))
         } else {
           const progress = { deleted: 0 }
           try {

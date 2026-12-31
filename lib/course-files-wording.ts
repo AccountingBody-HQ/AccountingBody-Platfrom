@@ -11,7 +11,7 @@ export const FILES_WORDING = {
   off: 'Our own store is not connected, so no file can be added.',
   // CF1: a course made before the Course Planner. Its lessons have no key that a file could name, so a file is the whole course's.
   helpWhole: 'A workbook to fill in, a data set, a form: a learner opens them from the course’s page. Excel (.xlsx), CSV, PDF or Word (.docx), at most 4 MB each and 20 for a course.',
-  noCourse: 'That course is not there any more. Reload the page.', wholeOnly: 'A file of this course belongs to the whole course, not to one lesson. Choose “The whole course”. Nothing was added.',
+  noCourse: 'That course is not there any more. Reload the page.', wholeOnly: 'A file of this course belongs to the whole course, not to one lesson. Nothing was added. Reload the page and add it again.',
   somethingWrong: 'Something went wrong. Nothing was saved. Please try again.', maybe: 'It is not known whether this was done. Reload the page before you try again.',
   noFile: 'Choose a file first. Nothing was added.', badTitle: 'The name needs 3 to 120 characters, with letters in it, and no signs < or >. Nothing was added.', badAbout: 'Say in 10 to 400 characters what the file is for, without the signs < or >. Nothing was added.',
   badKind: 'Only Excel (.xlsx), CSV, PDF and Word (.docx) files can be added. Nothing was added.', noLesson: 'That lesson is not one of this course. Write its lessons first, or choose the whole course. Nothing was added.', full: 'This course has 20 files already. Delete one first. Nothing was added.',

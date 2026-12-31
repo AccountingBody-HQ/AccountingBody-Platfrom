@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
+import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
 import {
   OUTSIDE_OUR_DATABASE,
   erasePerson,
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
         table: source.table,
         label: source.label,
         action: source.action,
-        note: source.action === 'keep' ? source.note ?? null : null,
+        note: source.action === 'erase' ? null : source.note ?? null,
         count: rows.length,
         rows: rows.map(redactRow),
       })),
@@ -95,11 +96,14 @@ export async function POST(req: NextRequest) {
     })
   }
 
-  // Erase: exactly the rows and bin copies just found, by id.
-  const result = await erasePerson(supabase, found)
-  const total = Object.values(result.deleted).reduce((n, c) => n + c, 0)
-  console.info('personal-data: erase', result.ok ? 'complete' : 'stopped', 'rows', total)
-  const summary = { deleted: result.deleted, done: result.done, not_done: result.notDone, kept: result.kept }
+  // Erase: exactly the rows and bin copies just found, by id; an employer's post stays without the person.
+  const result = await erasePerson(supabase, found, email)
+  const sum = (counts: Record<string, number>) => Object.values(counts).reduce((n, c) => n + c, 0)
+  console.info('personal-data: erase', result.ok ? 'complete' : 'stopped', 'rows', sum(result.deleted), 'stripped', sum(result.stripped))
+  // A post that was open is closed now: the search engines are told, as when the team closes one.
+  const closed = result.done.includes('jobs') ? found.sources.find(s => s.source.table === 'jobs')?.rows.filter(row => row.status === 'active') ?? [] : []
+  if (closed.length > 0) queueIndexNow(closed.map(row => jobIndexNowUrl(row)))
+  const summary = { deleted: result.deleted, stripped: result.stripped, done: result.done, not_done: result.notDone, kept: result.kept }
   if (!result.ok) {
     return answer(
       {

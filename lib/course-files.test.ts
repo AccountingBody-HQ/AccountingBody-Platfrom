@@ -106,7 +106,7 @@ describe('CF1: a course made before the Course Planner', () => {
     S.kind = null
     expect(await add({ lesson: 'l1' })).toEqual([409, { error: W.wholeOnly }])
     expect([S.log, S.files, S.store.size]).toEqual([[], [], 0])
-    expect(W.wholeOnly).toBe('A file of this course belongs to the whole course, not to one lesson. Choose “The whole course”. Nothing was added.')
+    expect(W.wholeOnly).toBe('A file of this course belongs to the whole course, not to one lesson. Nothing was added. Reload the page and add it again.')
   })
   it('its learners\' pages are renewed only when it is published', async () => {
     S.kind = null

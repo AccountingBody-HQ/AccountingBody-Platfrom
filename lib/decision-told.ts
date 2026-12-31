@@ -2,6 +2,7 @@
 // kept on the record since 30 Dec 2026, 01:39 UTC. A decision made before that has no day although the person was
 // probably told: it is never counted as waiting, and the button beside it says so before it sends anything.
 import { FREELANCING_PATHWAY } from '@/lib/freelancing-pathway'
+import { ERASED_EMAIL } from '@/lib/erased-person'
 
 export const NOTED_SINCE = '2026-12-30T01:39:00Z'
 /** Was this decided before the day of an e-mail was kept? An unknown day counts as before: nobody is written to on a guess. */
@@ -10,13 +11,13 @@ export const decidedBefore = (decidedAt: string | null | undefined): boolean => 
 /** The choice in the three lists, and what "Waiting for you" counts. */
 export const UNTOLD = 'untold'
 export const UNTOLD_LABEL = 'Decided, no e-mail on record'
-interface Query { in(c: string, v: string[]): Query; is(c: string, v: null): Query; gte(c: string, v: string): Query; eq(c: string, v: string): Query; not(c: string, o: string, v: null): Query; or(f: string): Query }
+interface Query { in(c: string, v: string[]): Query; is(c: string, v: null): Query; gte(c: string, v: string): Query; eq(c: string, v: string): Query; neq(c: string, v: string): Query; not(c: string, o: string, v: null): Query; or(f: string): Query }
 const RULES: Record<'job_seeker_registrations' | 'firms_applications' | 'jobs', (q: Query) => Query> = {
   job_seeker_registrations: q => q.in('status', ['active', 'rejected']).gte('reviewed_at', NOTED_SINCE).or(`pathway.is.null,pathway.neq.${FREELANCING_PATHWAY}`),
   // A payroll specialist registered an interest, and an address that was never confirmed is never written to.
   firms_applications: q => q.in('status', ['approved', 'rejected']).gte('reviewed_at', NOTED_SINCE).or('member_kind.is.null,member_kind.neq.payroll').or('confirm_token.is.null,confirmed_at.not.is.null'),
-  // A refused listing has no day of its own: the day it was last written stands for it.
-  jobs: q => q.in('status', ['active', 'rejected']).eq('source', 'employer').not('employer_email', 'is', null).or(`published_at.gte.${NOTED_SINCE},and(status.eq.rejected,updated_at.gte.${NOTED_SINCE})`),
+  // A refused listing has no day of its own: the day it was last written stands for it. A post whose person was erased has nobody to tell (SM1).
+  jobs: q => q.in('status', ['active', 'rejected']).eq('source', 'employer').not('employer_email', 'is', null).neq('employer_email', ERASED_EMAIL).or(`published_at.gte.${NOTED_SINCE},and(status.eq.rejected,updated_at.gte.${NOTED_SINCE})`),
 }
 /** Only the decided records that somebody should have been told of and, as far as we know, was not. */
 export function untoldIn<Q>(table: keyof typeof RULES, query: Q): Q {

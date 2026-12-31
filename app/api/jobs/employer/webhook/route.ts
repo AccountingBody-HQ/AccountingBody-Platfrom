@@ -1,3 +1,4 @@
+import { ERASED_EMAIL } from '@/lib/erased-person'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { markJobPaid } from '@/lib/jobs'
@@ -148,7 +149,7 @@ export async function POST(req: NextRequest) {
 
         if (error) {
           console.error('jobs/employer/webhook: order_refunded update failed:', errorCode(error))
-        } else if (job) {
+        } else if (job && job.employer_email !== ERASED_EMAIL) {
           try {
             await getResend().emails.send({
               from: `${brandName(isEthioTaxJobPlatform(job.platform))} <noreply@accountingbody.com>`,

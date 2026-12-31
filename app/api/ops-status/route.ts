@@ -28,7 +28,7 @@ import {
 } from '@/lib/ops-status'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
-import { RETENTION_RULES, applyRuleFilter, dataRetentionMode } from '@/lib/data-retention'
+import { RETENTION_RULES, applyRuleFilter, dataRetentionMode, employerRecordsDue } from '@/lib/data-retention'
 import { errorCode } from '@/lib/recycle-bin'
 
 // Whether the scheduled jobs have done their work recently, for an uptime
@@ -92,7 +92,8 @@ async function dataRetentionWord(supabase: ReturnType<typeof getServerSupabase>,
   if (dataRetentionMode(process.env.RETENTION_DELETE) !== 'on') return 'ok'
   const reads = await Promise.all(
     RETENTION_RULES.filter((rule) => rule.deletes).map(async (rule) =>
-      rowsOf(await applyRuleFilter(supabase.from(rule.table).select('id'), rule, dataRetentionOverdueBefore(rule, now)).limit(1)),
+      // An employer's record waits while that employer is active: the clean-up's own look decides (SM1).
+      rule.employer ? employerRecordsDue(supabase, rule, dataRetentionOverdueBefore(rule, now)).catch(() => null) : rowsOf(await applyRuleFilter(supabase.from(rule.table).select('id'), rule, dataRetentionOverdueBefore(rule, now)).limit(1)),
     ),
   )
   return judgeDataRetention(reads)

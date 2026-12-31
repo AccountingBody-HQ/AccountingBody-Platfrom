@@ -61,6 +61,13 @@ describe('PG1: the playlist of an upload', () => {
     world.body = made('FROM: AB-ART-02016\n'); PLACE.asked = []; PLACE.now = null; expect(await act('to-youtube')).toEqual([502, { error: W.uploadPlaceUnread }]); expect(asked.some(a => a.method === 'PUT')).toBe(false)
     expect(PLACE.asked).toEqual([['an-accrual', ['AB-ART-02016']]]); PLACE.now = { playlist: 'Financial Accounting', season: '' }
   })
+  it('SM1: a lesson\'s film that would get no playlist is ordered only after a person said so; any other film goes as before', async () => {
+    const lesson = 'LESSON-0f8fad5b-d9cb-469f-a165-70867728950e'; PLACE.now = { playlist: '', season: '' }; world.body = made(`FROM: ${lesson}\n`)
+    expect(await act('to-youtube')).toEqual([409, { error: W.uploadNoPlaylist, look: true }]); expect(asked.some(a => a.method === 'PUT')).toBe(false)
+    expect(await act('to-youtube', { release: TAG, sure: true })).toEqual([200, { success: true }])
+    world.body = made('FROM: AB-ART-02016\n'); expect((await act('to-youtube'))[0]).toBe(200); world.body = made(''); expect((await act('to-youtube'))[0]).toBe(200)
+    PLACE.now = { playlist: 'Accruals', season: '' }; world.body = made(`FROM: ${lesson}\n`); expect((await act('to-youtube'))[0]).toBe(200); PLACE.now = { playlist: 'Financial Accounting', season: '' }
+  })
 })
 
 describe('the list of finished videos', () => {

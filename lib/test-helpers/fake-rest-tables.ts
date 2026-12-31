@@ -1,6 +1,6 @@
 // A small in-memory stand-in for the database's REST interface, for tests that
 // run real supabase-js clients with a fake `fetch`. It understands only the
-// filters these tests use (eq, neq, lt, gt, in, ilike, is.null, not.is.null,
+// filters these tests use (eq, neq, lt, gt, gte, in, ilike, is.null, not.is.null,
 // and or=(…)/and=(…) logic trees), order on one column, limit and offset,
 // count=exact, and GET / HEAD / PATCH / DELETE / POST (insert, or upsert
 // with on_conflict). Every request is
@@ -69,6 +69,7 @@ function matches(row: Row, column: string, filter: string): boolean {
     case 'neq': return String(value) !== arg
     case 'lt': return compare(value, arg) < 0
     case 'gt': return compare(value, arg) > 0
+    case 'gte': return compare(value, arg) >= 0
     case 'in': return inList(arg).includes(String(value))
     case 'ilike': return ilikeMatches(String(value), arg)
     default: throw new Error(`fake tables: unknown filter ${filter}`)

@@ -781,7 +781,7 @@ describe('A1-3 the fix job', () => {
     expect(RETENTION_RULES.find(r => r.id === 'R8')).toStrictEqual({
       id: 'R8', table: 'firms_applications', status: 'left', date: { kind: 'before', column: 'left_at' }, period: { months: 12 }, deletes: true,
     })
-    expect(RETENTION_RULES.map(r => r.id)).toStrictEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'])
+    expect(RETENTION_RULES.map(r => r.id)).toStrictEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11'])
   })
 })
 

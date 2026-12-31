@@ -90,6 +90,16 @@ function seed(): Record<string, Row[]> {
       { id: 'i-due', introduced_at: iso('2020-11-26T00:00:00Z') },
       { id: 'i-keep', introduced_at: iso('2020-11-28T00:00:00Z') },
     ],
+    // SM1, R10 and R11 (D1325): 84 calendar months before NOW is 27 November 2019.
+    employer_briefs: [
+      { id: 'e-due', contact_email: 'gone@example.com', status: 'closed', created_at: iso('2019-01-01T00:00:00Z'), reviewed_at: iso('2019-11-26T00:00:00Z'), last_reply_at: null },
+      { id: 'e-keep-replied', contact_email: 'late@example.com', status: 'closed', created_at: iso('2019-01-01T00:00:00Z'), reviewed_at: null, last_reply_at: iso('2019-11-28T00:00:00Z') },
+    ],
+    jobs: [
+      { id: 'p-due', source: 'employer', status: 'closed', employer_email: 'gone@example.com', employer_name: 'Gone Person', employer_phone: '020 7946 0000', manage_token: 't', application_email: 'taker@example.com', description: 'Ask gone@example.com.', created_at: iso('2019-01-01T00:00:00Z'), expires_at: iso('2019-12-31T00:00:00Z'), closed_at: iso('2019-11-26T00:00:00Z') },
+      { id: 'p-keep-recent', source: 'employer', status: 'expired', employer_email: 'recent@example.com', application_email: null, created_at: iso('2019-01-01T00:00:00Z'), expires_at: iso('2019-11-28T00:00:00Z'), closed_at: iso('2019-11-28T00:00:00Z') },
+      { id: 'p-keep-imported', source: 'reed', status: 'expired', employer_email: 'noreply+reed@accountingbody.com', application_email: null, created_at: iso('2015-01-01T00:00:00Z'), expires_at: null, closed_at: iso('2015-02-01T00:00:00Z') },
+    ],
     admin_recycle_bin: [
       { id: 'b-due', expires_at: ago(1000) },
       { id: 'b-keep', expires_at: ago(-DAY) },
@@ -97,7 +107,7 @@ function seed(): Record<string, Row[]> {
   }
 }
 
-const DUE_NOW: Record<RetentionRuleId, number> = { R1: 1, R2: 1, R3: 2, R4: 2, R5: 1, R6: 1, R7: 1, R8: 1, R9: 1 }
+const DUE_NOW: Record<RetentionRuleId, number> = { R1: 1, R2: 1, R3: 2, R4: 2, R5: 1, R6: 1, R7: 1, R8: 1, R9: 1, R10: 1, R11: 1 }
 
 function setup(tables: Record<string, Row[]> = seed()) {
   db = fakeTables(DB_URL, tables)
@@ -163,10 +173,13 @@ describe('cut-offs (calendar months and days, UTC)', () => {
       ['R7', 'firms_applications', '2026-10-28T06:30:00.000Z'],
       ['R8', 'firms_applications', '2025-11-27T06:30:00.000Z'],
       ['R9', 'introductions', '2020-11-27T06:30:00.000Z'],
+      ['R10', 'employer_briefs', '2019-11-27T06:30:00.000Z'],
+      ['R11', 'jobs', '2019-11-27T06:30:00.000Z'],
     ])
     // A1-2 (D953): R7 matches only an application with a link token and no confirmation time.
     expect(rule('R7').only).toBe('and(confirm_token.not.is.null,confirmed_at.is.null)')
-    expect(RETENTION_RULES.filter((r) => r.only).map((r) => r.id)).toStrictEqual(['R7'])
+    expect(RETENTION_RULES.filter((r) => r.only).map((r) => r.id)).toStrictEqual(['R7', 'R11'])
+    expect(RETENTION_RULES.filter((r) => r.employer).map((r) => [r.id, r.employer])).toStrictEqual([['R10', 'contact_email'], ['R11', 'employer_email']])
     expect(RETENTION_RULES.filter((r) => !r.deletes).map((r) => r.id)).toStrictEqual(['R5'])
   })
 
@@ -208,14 +221,16 @@ describe('count mode', () => {
     const result = await run('count')
     expect(result.mode).toBe('count')
     for (const id of Object.keys(DUE_NOW) as RetentionRuleId[]) expect(result.rules[id]).toStrictEqual({ due: DUE_NOW[id], deleted: 0 })
-    expect(db.requests.map((r) => r.method)).toStrictEqual(['HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD', 'HEAD'])
+    expect(db.requests.map((r) => r.method)).toStrictEqual([...Array<string>(9).fill('HEAD'), ...Array<string>(6).fill('GET')]) // SM1: R10 and R11 read the rows, then ask of each employer twice
     expect(deletes()).toStrictEqual([])
     expect(JSON.stringify(db.tables)).toBe(before)
   })
 
   it('selects only id, with an exact count and no rows', async () => {
     await run('count')
-    for (const r of db.requests) expect(r.params.find(([k]) => k === 'select')?.[1]).toBe('id')
+    // SM1: the employers' rules need the address too, to see whether that employer is still active.
+    for (const r of db.requests.filter((r) => r.method === 'HEAD')) expect(r.params.find(([k]) => k === 'select')?.[1]).toBe('id')
+    expect(db.requests.filter((r) => r.method === 'GET').every((r) => r.params.some(([k]) => k === 'limit'))).toBe(true)
   })
 
   it('logs one line per rule with counts only', async () => {
@@ -230,6 +245,8 @@ describe('count mode', () => {
       'data retention|R7|count|due:1|deleted:0',
       'data retention|R8|count|due:1|deleted:0',
       'data retention|R9|count|due:1|deleted:0',
+      'data retention|R10|count|due:1|deleted:0',
+      'data retention|R11|count|due:1|deleted:0',
     ])
     expect(errorLogs).toStrictEqual([])
   })
@@ -256,7 +273,14 @@ describe('on mode', () => {
       R7: { due: 1, deleted: 1 },
       R8: { due: 1, deleted: 1 },
       R9: { due: 1, deleted: 1 },
+      R10: { due: 1, deleted: 1 },
+      R11: { due: 1, deleted: 1 },
     })
+    // SM1: the brief goes, the post stays without its people, and nothing else of either table is touched.
+    expect(ids(db.tables.employer_briefs)).toStrictEqual(['e-keep-replied'])
+    expect(ids(db.tables.jobs)).toStrictEqual(['p-due', 'p-keep-imported', 'p-keep-recent'])
+    expect(db.tables.jobs.map((r) => r.employer_email)).toStrictEqual(['noreply+erased@accountingbody.com', 'recent@example.com', 'noreply+reed@accountingbody.com'])
+    expect(db.tables.jobs[0]).toMatchObject({ employer_name: '[removed]', employer_phone: null, manage_token: null, application_email: null, description: 'Ask [removed].', status: 'closed' })
     expect(ids(db.tables.introductions)).toStrictEqual(['i-keep'])
     expect(ids(db.tables.contact_submissions)).toStrictEqual(['c-keep'])
     expect(ids(db.tables.help_requests)).toStrictEqual(['h-keep'])
@@ -352,7 +376,7 @@ describe('on mode', () => {
     db.problem = (r) => (r.table === 'help_requests' ? 'fail' : undefined)
     await run('on')
     for (const line of [...infoLogs, ...errorLogs]) {
-      expect(line).toMatch(/^data retention\|R[1-9]\|on\|due:(\d+|-)\|deleted:\d+(\|error:[A-Za-z0-9_]+)?$/)
+      expect(line).toMatch(/^data retention\|R\d+\|on\|due:(\d+|-)\|deleted:\d+(\|error:[A-Za-z0-9_]+)?$/)
       expect(line).not.toContain('ada')
       expect(line).not.toContain('s-x')
     }
@@ -423,7 +447,9 @@ describe('the /api/ops-status data-retention check', () => {
     const body = await call()
     expect(Object.keys(body.checks)).toHaveLength(7)
     expect(body.checks['data-retention']).toBe('ok')
-    expect(db.requests.filter((r) => ruleTables.includes(r.table) && r.table !== 'email_subscribers')).toStrictEqual([])
+    expect(db.requests.filter((r) => ruleTables.includes(r.table) && r.table !== 'email_subscribers' && r.table !== 'jobs')).toStrictEqual([])
+    // The jobs are read by the check of the expiry; the clean-up's own read asks for an employer's posts.
+    expect(db.requests.filter((r) => r.table === 'jobs' && r.params.some(([, v]) => v.includes('source.eq.employer')))).toStrictEqual([])
   })
 
   it('on with a row overdue beyond the grace → late', async () => {
@@ -513,7 +539,7 @@ describe('R1 and R2: last contact', () => {
   it('one shared function builds the filter for all three', () => {
     const lib = readFileSync(join(process.cwd(), 'lib/data-retention.ts'), 'utf8')
     const route = readFileSync(join(process.cwd(), 'app/api/ops-status/route.ts'), 'utf8')
-    expect(lib.match(/applyRuleFilter\(supabase\.from\(rule\.table\)/g)).toHaveLength(3)
+    expect(lib.match(/applyRuleFilter\(supabase\.from\(rule\.table\)/g)).toHaveLength(5) // SM1: the employers' two rules read and delete with it too
     expect(route).toContain("applyRuleFilter(supabase.from(rule.table).select('id'), rule, dataRetentionOverdueBefore(rule, now))")
   })
 })

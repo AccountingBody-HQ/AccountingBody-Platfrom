@@ -1,3 +1,4 @@
+import { ERASED_EMAIL } from '@/lib/erased-person'
 import Link from 'next/link'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { adminListNote, adminReads } from '@/lib/admin-list'
@@ -306,7 +307,7 @@ export default async function AdminJobsPage({
                       </div>
 
                       <NotesToggleButton id={job.id} initialNotes={job.admin_notes} />
-                      {job.source === 'employer' && job.employer_email && (job.status === 'active' || job.status === 'rejected') && (
+                      {job.source === 'employer' && job.employer_email && job.employer_email !== ERASED_EMAIL && (job.status === 'active' || job.status === 'rejected') && (
                         <div className="mt-2"><JobTold id={job.id} status={job.status} emailedAt={job.decision_emailed_at ?? null} decidedAt={job.status === 'active' ? job.published_at : job.updated_at} /></div>
                       )}
                       {(job.source === 'employer' || job.source === 'manual' || job.status === 'pending_approval') && <JobReading job={job} open={job.status === 'pending_approval'} />}

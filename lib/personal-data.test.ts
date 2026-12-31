@@ -8,7 +8,7 @@ import {
   OTHER_PERSON, exportRow, redactRow,
   sameEmail,
   INTRODUCTIONS_NOTE,
-  KEEP_NOTE,
+  STRIP_NOTE,
 } from './personal-data'
 import { FORM_TABLES } from './recycle-bin'
 
@@ -60,7 +60,7 @@ describe('matching', () => {
 })
 
 describe('PD_SOURCES', () => {
-  it('lists every table that holds an e-mail, with only the records of introductions and jobs kept', () => {
+  it('lists every table that holds an e-mail, with only the records of introductions kept and an employer’s posts stripped', () => {
     expect(PD_SOURCES.map((s) => [s.table, s.emailColumns.join(','), s.action])).toEqual([
       ['help_requests', 'email', 'erase'],
       ['contact_submissions', 'email', 'erase'],
@@ -70,11 +70,11 @@ describe('PD_SOURCES', () => {
       ['employer_briefs', 'contact_email', 'erase'],
       ['job_applications', 'applicant_email', 'erase'],
       ['introductions', 'customer_email,member_email', 'keep'],
-      ['jobs', 'employer_email,application_email', 'keep'],
+      ['jobs', 'employer_email,application_email', 'strip'],
     ])
     expect(PD_SOURCES.find((s) => s.table === 'jobs')?.only).toEqual({ source: 'employer' })
-    // Each kept source says why, in its own words.
-    expect(PD_SOURCES.filter((s) => s.action === 'keep').map((s) => [s.table, s.note])).toEqual([['introductions', INTRODUCTIONS_NOTE], ['jobs', KEEP_NOTE]])
+    // Each source that is not deleted says why, in its own words.
+    expect(PD_SOURCES.filter((s) => s.action !== 'erase').map((s) => [s.table, s.note])).toEqual([['introductions', INTRODUCTIONS_NOTE], ['jobs', STRIP_NOTE]])
     for (const table of FORM_TABLES) expect(PD_SOURCES.some((s) => s.table === table)).toBe(true)
   })
 
