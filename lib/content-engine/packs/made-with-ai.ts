@@ -8,7 +8,7 @@ const ANY = '(?:written|made|produced|created|generated|drafted|prepared|compose
 const DID = '(?:wrote|made|produced|created|generated|drafted|prepared|composed)'
 const DO = '(?:write|make|produce|create|generate|draft|prepare|compose)'
 /** What the platform publishes. A "set of accounts" is a client's. */
-const OWN = '(?:courses?|lessons?|notes?|articles?|guides?|pages?|sites?|website|platform|videos?|scripts?|posts?|sets?(?!\\s+of\\b)|questions?|answers?|explanations?|content|texts?|materials?|summar(?:y|ies)|episodes?|podcasts?|listings?|captions?|quiz(?:zes)?|chapters?)'
+const OWN = '(?:courses?|lessons?|notes?|articles?|guides?|pages?|sites?|website|platform|videos?|scripts?|posts?|sets?(?!\\s+of\\b)|questions?|answers?|explanations?|content|texts?|materials?|summar(?:y|ies)|episodes?|podcasts?|listings?|captions?|quiz(?:zes)?|chapters?|newsletters?)'
 /** "by people who teach AI" says who; "by our team with AI", "by a tool that uses AI" say how. */
 const HELP = '(?:with|by|using|through)\\b(?:(?!\\bwho\\b)[^.!?]){0,20}\\b'
 /** "In this question the invoices are checked by AI" is said of the invoices. */

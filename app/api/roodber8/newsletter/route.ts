@@ -7,16 +7,26 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { ISSUE_WORDS, isIssueId, readIssue, saveIssueDraft, sendIssueBatch, startIssue, stopIssue, testIssue } from '@/lib/newsletter-send'
 import { weekJobsBlock } from '@/lib/newsletter-jobs'
+import { askIssueDraft, briefNotes, issuePrompt, readDraft, weekMaterial, type ReadDraft, type WeekMaterial } from '@/lib/newsletter-brief'
 
 // A batch (25 e-mails, one after the other, with a pause between) must end inside the route's time.
-export const maxDuration = 120
+export const maxDuration = 300
 
 const say = (error: string, status: number) => NextResponse.json({ error }, { status })
+
+/** NL5: an answer that was read goes to the form; one that was not is said in a sentence. Nothing is kept either way. */
+function drafted(result: ReadDraft) {
+  if (result.ok) return NextResponse.json({ ok: true, subject: result.subject, text: result.text, plainLinks: result.plainLinks })
+  const words = { empty: ISSUE_WORDS.draftEmpty, 'no-subject': ISSUE_WORDS.draftNoSubject, 'no-text': ISSUE_WORDS.draftNoText, 'too-long': ISSUE_WORDS.draftTooLong, 'made-with': ISSUE_WORDS.draftMadeWith } as const
+  return say(words[result.why], 422)
+}
+/** What of the week's material was read, for the screen: numbers only, and which source failed. */
+const readOf = (m: WeekMaterial) => Object.fromEntries(Object.entries(m).map(([kind, src]) => [kind, src.kind === 'read' ? src.items.length : null]))
 
 export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) return signedOutResponse()
   try {
-    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; skip?: unknown; at?: unknown; seen?: unknown } | null
+    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; skip?: unknown; at?: unknown; seen?: unknown; notes?: unknown; answer?: unknown } | null
     if (!body || typeof body.action !== 'string') return say(ISSUE_WORDS.badRequest, 400)
     const supabase = getServerSupabase('admin')
 
@@ -34,6 +44,21 @@ export async function POST(req: NextRequest) {
       if (result.kind === 'block') return NextResponse.json({ ok: true, text: result.text, named: result.named, total: result.total })
       return result.kind === 'none' ? say(ISSUE_WORDS.noJobs, 409) : result.kind === 'unwritable' ? say(ISSUE_WORDS.jobsUnwritable, 409) : say(ISSUE_WORDS.jobsNotRead, 500)
     }
+
+    // NL5: preparing an issue. `prompt`: the prompt to copy into an AI of the team's choice. `paste`: the answer the team got
+    // there. `draft`: the same prompt asked of the site's own AI (it costs per use; only a press calls it). All three keep
+    // nothing and send nothing; what comes back are words for the form, which still need their test before any send.
+    if (body.action === 'prompt' || body.action === 'draft') {
+      if (body.platform !== 'ab' && body.platform !== 'et') return say(ISSUE_WORDS.badRequest, 400)
+      const material = await weekMaterial(body.platform)
+      const prompt = issuePrompt(body.platform, material, briefNotes(body.notes), new Date().toISOString().slice(0, 10))
+      if (body.action === 'prompt') return NextResponse.json({ ok: true, prompt, read: readOf(material) })
+      const answer = await askIssueDraft(prompt)
+      // No key is how this site stands, not a fault of the server: 409. A service that failed or stopped short: 502.
+      if (!answer.ok) return say(answer.noKey ? ISSUE_WORDS.aiNoKey : answer.cut ? ISSUE_WORDS.aiCut : ISSUE_WORDS.aiFailed, answer.noKey ? 409 : 502)
+      return drafted(readDraft(answer.text))
+    }
+    if (body.action === 'paste') return drafted(readDraft(body.answer))
 
     if (!isIssueId(body.id)) return say(ISSUE_WORDS.badRequest, 400)
     const id = body.id

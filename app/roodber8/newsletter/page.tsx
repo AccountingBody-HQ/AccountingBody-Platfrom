@@ -7,7 +7,7 @@ import NewsletterIssue, { type Opened, type Running } from '@/components/roodber
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import { londonDate } from '@/lib/admin-records'
-import { ISSUE_COLUMNS, countConfirmed, countPressed, countUnproven, dayLoad, isIssueId, type IssueRow } from '@/lib/newsletter-send'
+import { ISSUE_COLUMNS, countConfirmed, countOnStatement, countPressed, countUnproven, dayLoad, isIssueId, type IssueRow } from '@/lib/newsletter-send'
 import { SITE_NAMES, stateWords } from '@/lib/newsletter-words'
 
 export const dynamic = 'force-dynamic'
@@ -17,9 +17,9 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
   noStore()
   const supabase = getServerSupabase('admin')
   const { draft } = await searchParams
-  const [list, ab, et, abLeft, etLeft, sentToday, abBy, etBy] = await Promise.all([
+  const [list, ab, et, abLeft, etLeft, sentToday, abBy, etBy, abSaid, etSaid] = await Promise.all([
     readAdminList<IssueRow>(() => supabase.from('newsletter_sends').select(ISSUE_COLUMNS, { count: 'exact' }).order('created_at', { ascending: false }), 200),
-    countConfirmed(supabase, 'ab'), countConfirmed(supabase, 'et'), countUnproven(supabase, 'ab'), countUnproven(supabase, 'et'), dayLoad(supabase, new Date()), countPressed(supabase, 'ab'), countPressed(supabase, 'et'),
+    countConfirmed(supabase, 'ab'), countConfirmed(supabase, 'et'), countUnproven(supabase, 'ab'), countUnproven(supabase, 'et'), dayLoad(supabase, new Date()), countPressed(supabase, 'ab'), countPressed(supabase, 'et'), countOnStatement(supabase, 'ab'), countOnStatement(supabase, 'et'),
   ])
   const issues = list.rows
   const open = issues.find(issue => issue.state === 'sending')
@@ -37,7 +37,9 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
 
       <ListNote notes={[adminListNote(list, 'issues')]} />
 
-      <NewsletterIssue key={opened?.id ?? 'new'} confirmed={{ ab, et }} pressed={{ ab: abBy, et: etBy }} unproven={{ ab: abLeft, et: etLeft }} sentToday={sentToday} running={running} opened={opened} />
+      {/* The screen is one and the same for an address: when the page is read again after a send (the draft that was opened is then
+          an issue that went), the screen must stay, with what it says. */}
+      <NewsletterIssue key={isIssueId(draft) ? draft : 'new'} confirmed={{ ab, et }} pressed={{ ab: abBy, et: etBy }} stated={{ ab: abSaid, et: etSaid }} unproven={{ ab: abLeft, et: etLeft }} sentToday={sentToday} running={running} opened={opened} />
 
       <h2 className="text-lg font-bold text-white mt-10 mb-4">Issues so far</h2>
       {issues.length === 0 ? (

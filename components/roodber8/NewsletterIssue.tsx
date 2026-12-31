@@ -2,6 +2,7 @@
 // W2-1 (D354): writing one issue of the newsletter, testing it and sending it. Every step is the route's; this screen keeps the
 // words, asks before anything goes out to subscribers, and says after each step what happened.
 import { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { adminCall } from '@/lib/admin-fetch'
 import { ISSUE_DAY_ALLOWANCE, ISSUE_SUBJECT_MOST, ISSUE_TEXT_MOST, SITE_NAMES, issueParts } from '@/lib/newsletter-words'
 
@@ -26,7 +27,11 @@ const ROUTE = '/api/roodber8/newsletter'
 export const askToSend = (subject: string, total: number, site: Site): string =>
   `Send "${subject}" to ${total.toLocaleString('en-GB')} confirmed ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]}?\n\nAn e-mail that has gone cannot be taken back; the send can be stopped while it runs, with the button "Stop this send".`
 
-export default function NewsletterIssue({ confirmed, pressed, unproven, sentToday, running, opened }: { confirmed: Record<Site, number | null>; pressed: Record<Site, number | null>; unproven: Record<Site, number | null>; sentToday: number | null; running: Running | null; opened: Opened | null }) {
+/** NL5: what the screen says of the week's material that a prompt was made from: numbers only. */
+export const readWords = (read: Record<string, number | null>): string =>
+  'The prompt holds this week\'s public material: ' + (['jobs', 'articles', 'courses', 'scholarships'] as const).map(kind => (read[kind] === null || read[kind] === undefined ? `${kind} could not be read` : `${read[kind]} ${kind}`)).join(', ') + '.'
+
+export default function NewsletterIssue({ confirmed, pressed, stated, unproven, sentToday, running, opened }: { confirmed: Record<Site, number | null>; pressed: Record<Site, number | null>; stated: Record<Site, number | null>; unproven: Record<Site, number | null>; sentToday: number | null; running: Running | null; opened: Opened | null }) {
   // NL4: the form is the opened draft's own site, also when a send of the other site was found under way.
   const [site, setSite] = useState<Site>(opened?.platform ?? running?.platform ?? 'ab')
   const [subject, setSubject] = useState(opened?.subject ?? '')
@@ -40,6 +45,13 @@ export default function NewsletterIssue({ confirmed, pressed, unproven, sentToda
   // A send found under way when the page was loaded has no reason on this screen: it offers "Go on" and "Stop", never a step over.
   const [send, setSend] = useState<(Running & { state: 'more' | 'stopped' | 'done'; why: Why }) | null>(running ? { ...running, state: 'stopped', why: null } : null)
   const working = useRef(false)
+  // NL5: after a send has ended or was stopped, the page's numbers and its list are read again (the words on this screen stay).
+  const router = useRouter()
+  // NL5: preparing an issue.
+  const [notes, setNotes] = useState('')
+  const [prompt, setPrompt] = useState<{ words: string; read: string } | null>(null)
+  const [answer, setAnswer] = useState('')
+  const [copied, setCopied] = useState(false)
   // NL4: the team pressed "Stop this send" while batches run; the loop of batches ends at its next answer.
   const stopAsked = useRef(false)
   const stopping = useRef(false)
@@ -78,6 +90,31 @@ export default function NewsletterIssue({ confirmed, pressed, unproven, sentToda
     setSaid({ words: `${d.named} of this week's ${d.total.toLocaleString('en-GB')} new ${d.total === 1 ? 'job was' : 'jobs were'} added behind the text. Read them before you send: they are other people's words.`, bad: false })
   })
 
+  /** NL5: the prompt of this issue, to copy into an AI of the team's choice. Nothing is kept and nothing is sent. */
+  const makePrompt = () => step(async () => {
+    const res = await post({ action: 'prompt', platform: site, notes })
+    if (!res.ok) { setSaid({ words: res.error ?? 'The prompt was not made.', bad: true }); return }
+    const d = (await res.json()) as { prompt: string; read: Record<string, number | null> }
+    setPrompt({ words: d.prompt, read: readWords(d.read) }); setCopied(false)
+    setSaid({ words: 'The prompt is ready below. Copy it into your AI, then paste its answer here. Nothing was sent.', bad: false })
+  })
+  const copyPrompt = async () => {
+    if (!prompt) return
+    try { await navigator.clipboard.writeText(prompt.words); setCopied(true) } catch { setSaid({ words: 'The browser did not allow copying. Select the prompt in its box and copy it by hand.', bad: true }) }
+  }
+  /** An answer that was read fills the form as words to read, change and test. */
+  async function fill(res: { ok: boolean; error?: string | null; json: () => Promise<unknown> }, from: string) {
+    if (!res.ok) { setSaid({ words: res.error ?? 'Nothing was put into the form.', bad: true }); return }
+    const d = (await res.json()) as { subject: string; text: string; plainLinks: number }
+    setSubject(d.subject); setText(d.text); setTested(false)
+    setSaid({ words: `${from} is in the form as a draft. Read every sentence: it must be true today. Then send a test.${d.plainLinks > 0 ? ` ${d.plainLinks} ${d.plainLinks === 1 ? 'address stands' : 'addresses stand'} inside the words or ${d.plainLinks === 1 ? 'is' : 'are'} not of our sites: ${d.plainLinks === 1 ? 'it' : 'they'} will show as plain words, not as a button.` : ''}`, bad: false })
+  }
+  const putPasted = () => step(async () => { await fill(await post({ action: 'paste', answer }), 'The pasted answer') })
+  const draftHere = () => step(async () => {
+    if ((subject.trim() || text.trim()) && !window.confirm('Replace the words in the form with a new draft?')) return
+    await fill(await post({ action: 'draft', platform: site, notes }), 'The draft')
+  })
+
   const save = () => step(async () => { if (await keep()) { setTested(false); setSaid({ words: 'The words are kept as a draft. Nothing was sent.', bad: false }) } })
 
   const test = () => step(async () => {
@@ -100,7 +137,7 @@ export default function NewsletterIssue({ confirmed, pressed, unproven, sentToda
       const d = (await res.json()) as { state: 'more' | 'stopped' | 'done'; why: Why; sent: number; failed: number }
       now = { ...now, sent: d.sent, failed: d.failed }
       setSend({ ...now, state: d.state, why: d.state === 'stopped' ? d.why : null })
-      if (d.state === 'done') { fresh(); setSaid({ words: `Sent. ${d.sent.toLocaleString('en-GB')} e-mails went out${d.failed ? `; ${d.failed} ${d.failed === 1 ? 'address was' : 'addresses were'} stepped over` : ''}.`, bad: false }); return }
+      if (d.state === 'done') { fresh(); router.refresh(); setSaid({ words: `Sent. ${d.sent.toLocaleString('en-GB')} e-mails went out${d.failed ? `; ${d.failed} ${d.failed === 1 ? 'address was' : 'addresses were'} stepped over` : ''}.`, bad: false }); return }
       if (d.state === 'stopped') { setSaid({ words: stopWords(d.why, d.sent, now.total), bad: true }); return }
     }
   }
@@ -135,20 +172,26 @@ export default function NewsletterIssue({ confirmed, pressed, unproven, sentToda
     stopping.current = true; stopAsked.current = true; setHalting(true)
     try {
       const res = await post({ action: 'stop', id: send.id })
-      if (!res.ok) { stopAsked.current = false; setSaid({ words: res.error ?? 'The send was not stopped.', bad: true }); return }
+      // NL5: the stop did not go through. The batch that ran has ended at the stop's asking, so the send stands still: it is
+      // shown as stopped, with Go on and Stop, and the sentence says why.
+      if (!res.ok) {
+        for (let i = 0; i < 200 && working.current; i++) await new Promise<void>(done => setTimeout(done, 100))
+        stopAsked.current = false; setSend(now => (now && now.state !== 'done' ? { ...now, state: 'stopped', why: null } : now))
+        setSaid({ words: (res.error ?? 'The send was not stopped.') + ' The send is not running now: press "Go on" or "Stop this send".', bad: true }); return
+      }
       let d = (await res.json()) as { sent: number; total: number }
       // A batch of this window may still be on its last e-mail: wait for it, then read the numbers as they stand.
       for (let i = 0; i < 200 && working.current; i++) await new Promise<void>(done => setTimeout(done, 100))
       const again = await post({ action: 'stop', id: send.id })
       if (again.ok) d = (await again.json()) as { sent: number; total: number }
-      setSend({ ...send, sent: d.sent, state: 'done', why: null }); fresh()
+      setSend({ ...send, sent: d.sent, state: 'done', why: null }); fresh(); router.refresh()
       setSaid({ words: `Stopped. ${d.sent.toLocaleString('en-GB')} of ${d.total.toLocaleString('en-GB')} e-mails went out; no more will.`, bad: false })
     } finally { stopping.current = false; setHalting(false) }
   }
 
   const parts = issueParts(text)
   const left = unproven[site]
-  const by = pressed[site]
+  const by = pressed[site], word = stated[site]
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
       <section aria-labelledby="issue-write" className="rounded-2xl border p-5" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
@@ -192,8 +235,34 @@ export default function NewsletterIssue({ confirmed, pressed, unproven, sentToda
             <p className="text-sm" style={{ color: room === false ? '#f87171' : '#8a98b3' }}>
               {total === null || sentToday === null
                 ? 'The number of confirmed subscribers could not be read just now. Load the page again before you send.'
-                : `${total.toLocaleString('en-GB')} ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]} with a recorded confirmation${by === null || by === undefined ? '' : ` (${by.toLocaleString('en-GB')} by the button of the confirmation page, ${(total - by).toLocaleString('en-GB')} by the link of the confirmation e-mail, before the button kept its own time)`}.${left ? ` ${left.toLocaleString('en-GB')} more ${left === 1 ? 'address says' : 'addresses say'} "subscribed" with no recorded confirmation and ${left === 1 ? 'is' : 'are'} not written to.` : ''} ${sentToday.toLocaleString('en-GB')} newsletter e-mails are counted for the last 24 hours; we send at most ${ISSUE_DAY_ALLOWANCE} in a day.${room === false && total > ISSUE_DAY_ALLOWANCE ? ' A list of this size fits on no day: it needs a larger plan of the mail service, which costs money. Ask the owner.' : room === false && total > 0 ? ' This issue does not fit today: send it when the day has room.' : ''}`}
+                : `${total.toLocaleString('en-GB')} confirmed ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]}${by === null || by === undefined || word === null || word === undefined ? '' : ` (${by.toLocaleString('en-GB')} by the button of the confirmation page, ${Math.max(total - by - word, 0).toLocaleString('en-GB')} by the confirmation e-mail, ${word.toLocaleString('en-GB')} by the owner's statement of 31 Dec 2026)`}.${left ? ` ${left.toLocaleString('en-GB')} more ${left === 1 ? 'address says' : 'addresses say'} "subscribed" with no recorded confirmation and ${left === 1 ? 'is' : 'are'} not written to.` : ''} ${sentToday.toLocaleString('en-GB')} newsletter e-mails are counted for the last 24 hours; we send at most ${ISSUE_DAY_ALLOWANCE} in a day.${room === false && total > ISSUE_DAY_ALLOWANCE ? ' A list of this size fits on no day: it needs a larger plan of the mail service, which costs money. Ask the owner.' : room === false && total > 0 ? ' This issue does not fit today: send it when the day has room.' : ''}`}
             </p>
+            <fieldset className="rounded-xl border p-4 flex flex-col gap-3" style={{ borderColor: '#1f2937' }}>
+              <legend className="text-sm font-bold text-white px-1">Prepare this issue</legend>
+              <p className="text-xs" style={{ color: '#8a98b3' }}>
+                A prompt is made from this week&apos;s public material of the chosen site (new jobs, new articles, courses, open scholarships) and your notes. No subscriber and no address is in it. Write no personal data into the notes. Whatever comes back lands in Subject and Text as a draft: read it, change it, and send a test before anything goes out.
+              </p>
+              <label className="text-sm text-white flex flex-col gap-1">Notes for this issue
+                <textarea value={notes} onChange={e => setNotes(e.target.value)} maxLength={2000} rows={3} disabled={busy} className="rounded-xl px-3 py-2 text-sm" style={FIELD} />
+              </label>
+              <div className="flex gap-3 flex-wrap">
+                <button type="button" onClick={makePrompt} disabled={busy} className="text-sm font-bold px-4 py-2.5 rounded-xl disabled:opacity-50" style={{ background: '#1f2937', color: '#ffffff' }}>Make a prompt to copy</button>
+                <button type="button" onClick={draftHere} disabled={busy} className="text-sm font-bold px-4 py-2.5 rounded-xl disabled:opacity-50" style={{ background: '#1d4ed8', color: '#ffffff' }}>Draft it here (paid AI service)</button>
+              </div>
+              {prompt && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs" style={{ color: '#8a98b3' }}>{prompt.read}</p>
+                  <label className="text-sm text-white flex flex-col gap-1">The prompt
+                    <textarea value={prompt.words} readOnly rows={8} className="rounded-xl px-3 py-2 text-xs" style={FIELD} />
+                  </label>
+                  <div><button type="button" onClick={copyPrompt} className="text-sm font-bold px-4 py-2.5 rounded-xl" style={{ background: '#1f2937', color: '#ffffff' }}>{copied ? 'Copied' : 'Copy the prompt'}</button></div>
+                </div>
+              )}
+              <label className="text-sm text-white flex flex-col gap-1">The answer of your AI
+                <textarea value={answer} onChange={e => setAnswer(e.target.value)} maxLength={40000} rows={4} disabled={busy} placeholder="Subject: …" className="rounded-xl px-3 py-2 text-sm" style={FIELD} />
+              </label>
+              <div><button type="button" onClick={putPasted} disabled={busy || !answer.trim()} className="text-sm font-bold px-4 py-2.5 rounded-xl disabled:opacity-50" style={{ background: '#1f2937', color: '#ffffff' }}>Put it into the form</button></div>
+            </fieldset>
             <div>
               <button type="button" onClick={addJobs} disabled={busy} className="text-sm font-bold px-4 py-2.5 rounded-xl disabled:opacity-50" style={{ background: '#1f2937', color: '#ffffff' }}>Add this week&apos;s new jobs</button>
             </div>

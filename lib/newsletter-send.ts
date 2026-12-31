@@ -48,6 +48,15 @@ export const ISSUE_WORDS = {
   noJobs: 'No job was published on this site in the last seven days, so nothing was added.',
   jobsUnwritable: 'There are new jobs this week, but none of the newest could be written into the text (a title or an address is missing), so nothing was added.',
   jobsNotRead: 'The jobs could not be read just now, so nothing was added. Try again in a minute.',
+  // NL5: preparing an issue. Each sentence says that nothing was put into the form, and what to do.
+  draftEmpty: 'There is no answer to read. Paste the whole answer, beginning with its line "Subject: …".',
+  draftNoSubject: 'The answer does not begin with a line "Subject: …" of at most 150 signs, so nothing was put into the form. Ask for the answer again in that form, or write the subject yourself.',
+  draftNoText: 'The answer holds a subject and no text, so nothing was put into the form.',
+  draftTooLong: 'The answer is longer than an issue may be, so nothing was put into the form. Ask for a shorter one.',
+  draftMadeWith: 'The answer says how it was written, which an issue never does, so nothing was put into the form. Ask for it again, or take that sentence out and paste it again.',
+  aiNoKey: 'The paid AI service is not set up on this site, so no draft was made. The prompt to copy works without it.',
+  aiCut: 'The AI service stopped before the end of its answer, so nothing was put into the form. Try again, or use the prompt to copy.',
+  aiFailed: 'The AI service gave no usable answer just now, so nothing was put into the form. Try again in a minute, or use the prompt to copy.',
   overAllowance: (total: number, sentToday: number) =>
     total > ISSUE_DAY_ALLOWANCE
       ? `Not sent. This site has ${total.toLocaleString('en-GB')} subscribers with a recorded confirmation, and we send at most ${ISSUE_DAY_ALLOWANCE} newsletter e-mails in a day (the mail service's free plan lets about 100 through, and the sites' own e-mails need room). A list of this size fits on no day: it needs a larger plan, which costs money. Ask the owner.`
@@ -144,12 +153,30 @@ export async function sendIssueTest(resend: IssueMailer, issue: Pick<IssueRow, '
   return sendOne(resend, { ...issue, subject: '[TEST] ' + issue.subject }, to, 'https://' + brand.domain + '/unsubscribe', undefined, undefined, 'newsletter issue test')
 }
 
+/**
+ * NL5 (D1308, the owner on 31 Dec 2026, 10:00 UTC: "they confirmed before that time was being stored"). The list's rows that say
+ * subscribed with no time of a confirmation e-mail, and that subscribed BEFORE this moment, are confirmed subscribers on the
+ * owner's statement: he gathered the list and answers for it. A row with no such time and a LATER day is not covered by it.
+ * Nothing is written into those rows; this moment and the decision's record are the basis.
+ */
+export const OWNER_STATEMENT_AT = '2026-12-31T10:00:00Z'
+/** Who gets an issue, as one condition of the data service: the confirmation e-mail's time is on record, or the row is covered
+ * by the owner's statement. Used by the count and by the send alike, so they can never differ. */
+export const CONFIRMED_RULE = `last_confirmation_sent_at.not.is.null,subscribed_at.lt.${OWNER_STATEMENT_AT}`
+
 /** How many confirmed subscribers the site has now; null when it cannot be read. */
 export async function countConfirmed(supabase: Db, platform: NewsletterPlatform): Promise<number | null> {
-  // nl3: only a recorded confirmation counts. The double opt-in writes last_confirmation_sent_at and a confirmation keeps it; the
-  // status column's own default is 'subscribed', so a row from before the double opt-in, or one inserted without a status, is
-  // 'subscribed' with no proof that its owner ever confirmed. Such a row is never written to.
-  const { count, error } = await supabase.from('email_subscribers').select('id', { count: 'exact', head: true }).eq('platform', platform).eq('status', 'subscribed').not('last_confirmation_sent_at', 'is', null)
+  // nl3: a recorded confirmation counts. The double opt-in writes last_confirmation_sent_at and a confirmation keeps it; the
+  // status column's own default is 'subscribed', so a row inserted without a status is 'subscribed' with no proof that its
+  // owner ever confirmed, and is never written to. NL5: the rows that stood before the owner's statement are covered by it.
+  const { count, error } = await supabase.from('email_subscribers').select('id', { count: 'exact', head: true }).eq('platform', platform).eq('status', 'subscribed').or(CONFIRMED_RULE)
+  return error || typeof count !== 'number' ? null : count
+}
+
+/** NL5: how many of the confirmed subscribers are so on the owner's statement (no time of a confirmation e-mail, subscribed
+ * before the statement). Null: not read. */
+export async function countOnStatement(supabase: Db, platform: NewsletterPlatform): Promise<number | null> {
+  const { count, error } = await supabase.from('email_subscribers').select('id', { count: 'exact', head: true }).eq('platform', platform).eq('status', 'subscribed').is('last_confirmation_sent_at', null).lt('subscribed_at', OWNER_STATEMENT_AT)
   return error || typeof count !== 'number' ? null : count
 }
 
@@ -160,9 +187,10 @@ export async function countPressed(supabase: Db, platform: NewsletterPlatform): 
   return error || typeof count !== 'number' ? null : count
 }
 
-/** How many rows of the site say 'subscribed' with no recorded confirmation: they are left out of every issue. Null: not read. */
+/** How many rows of the site say 'subscribed' with no recorded confirmation and are not covered by the owner's statement (they
+ * subscribed after it): they are left out of every issue until their owner presses the button. Null: not read. */
 export async function countUnproven(supabase: Db, platform: NewsletterPlatform): Promise<number | null> {
-  const { count, error } = await supabase.from('email_subscribers').select('id', { count: 'exact', head: true }).eq('platform', platform).eq('status', 'subscribed').is('last_confirmation_sent_at', null)
+  const { count, error } = await supabase.from('email_subscribers').select('id', { count: 'exact', head: true }).eq('platform', platform).eq('status', 'subscribed').is('last_confirmation_sent_at', null).gte('subscribed_at', OWNER_STATEMENT_AT)
   return error || typeof count !== 'number' ? null : count
 }
 
@@ -225,7 +253,7 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   const most = Math.min(ISSUE_BATCH, Math.max(room, 0))
   let rows: { id: string; email: string }[] = []
   if (most > 0) {
-    let query = supabase.from('email_subscribers').select('id, email').eq('platform', issue.platform).eq('status', 'subscribed').not('last_confirmation_sent_at', 'is', null).order('id', { ascending: true }).limit(most)
+    let query = supabase.from('email_subscribers').select('id, email').eq('platform', issue.platform).eq('status', 'subscribed').or(CONFIRMED_RULE).order('id', { ascending: true }).limit(most)
     if (cursor) query = query.gt('id', cursor)
     const { data, error } = await query
     if (error) {
