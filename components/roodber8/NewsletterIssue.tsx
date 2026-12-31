@@ -10,7 +10,7 @@ type Site = keyof typeof SITE_NAMES
 export type Running = { id: string; platform: Site; subject: string; total: number; sent: number; failed: number }
 /** A draft that the team opens again from the list. */
 export type Opened = { id: string; platform: Site; subject: string; text: string; tested: boolean; hash: string }
-type Why = 'refused' | 'link' | 'elsewhere' | 'day' | 'month' | 'unsure' | null
+type Why = 'refused' | 'link' | 'elsewhere' | 'day' | 'quota' | 'month' | 'unsure' | 'unclear' | null
 /** A send that waits or runs, other than the one shown: named with a link to it. */
 export type Waiting = { id: string; platform: Site; subject: string; total: number; sent: number }
 
@@ -18,6 +18,9 @@ export type Waiting = { id: string; platform: Site; subject: string; total: numb
 /** A moment as the team reads it: the day and the time in London. */
 export const londonTime = (iso: string): string =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) + ' (London)'
+
+/** The reasons for which a send only waits (no fault, nobody blamed): said in the calm colour. */
+const WAITS: readonly Why[] = ['day', 'quota', 'month']
 
 export const stopWords = (why: Why, sent: number, total: number, back: string | null = null, failed = 0): string => {
   const far = `${sent.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} have gone.`
@@ -28,6 +31,10 @@ export const stopWords = (why: Why, sent: number, total: number, back: string | 
   if (why === 'unsure') return `${far} One address may or may not have got this issue: its e-mail was on its way more than 20 hours ago, and whether it went could not be written down. "Send to it again" sends it once more (that address may then get the issue twice); "Step over this address" leaves it out (it may then never get it). Every other address is safe either way.`
   // Those stepped over do not wait: they are left out of this issue.
   const open = Math.max(total - sent - failed, 0), wait = open.toLocaleString('en-GB'), waits = `${wait} ${open === 1 ? 'waits' : 'wait'}`
+  // NL7: the mail service gave no clear answer (a broken line, a fault on its side). The e-mail may have gone; nobody is blamed.
+  if (why === 'unclear') return `${far} The mail service gave no clear answer for the next address, so it may or may not have got the issue. "Go on" today tries it again safely: the mail service sends one e-mail only once in 24 hours. After that you will be asked first.`
+  // NL7: the mail service's own count for the DAY (every e-mail of both sites), which is not our rule of 80.
+  if (why === 'quota') return `${far} ${waits}: the mail service's free plan has no e-mail left for today (it counts every e-mail of both sites, not the newsletter alone). Try again in a few hours or tomorrow and press "Go on": nobody gets it twice.`
   // NL6: the mail service's own count for the month (every e-mail of both sites, not the newsletter alone) is used up.
   if (why === 'month') return `${far} ${waits}: the mail service's free plan has no e-mail left for this month (it counts every e-mail of both sites). Nothing more can go until its month begins anew or the plan is changed. Press "Go on" then: nobody gets it twice.`
   // NL6: an issue larger than the 24 hours' room goes out over several days. Nothing goes on by itself.
@@ -159,7 +166,7 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
       setSend({ ...now, state: d.state, why: d.state === 'stopped' ? d.why : null })
       if (d.state === 'done') { fresh(); router.refresh(); setSaid({ words: `Sent. ${d.sent.toLocaleString('en-GB')} e-mails went out${d.failed ? `; ${d.failed} ${d.failed === 1 ? 'address was' : 'addresses were'} stepped over` : ''}.`, bad: false }); return }
       // A send that waits for room is no fault: it is said in the calm colour, and the page's numbers are read again.
-      if (d.state === 'stopped') { if (d.why === 'day' || d.why === 'month') router.refresh(); setSaid({ words: stopWords(d.why, d.sent, now.total, d.back ?? null, d.failed), bad: d.why !== 'day' && d.why !== 'month' }); return }
+      if (d.state === 'stopped') { if (WAITS.includes(d.why)) router.refresh(); setSaid({ words: stopWords(d.why, d.sent, now.total, d.back ?? null, d.failed), bad: !WAITS.includes(d.why) }); return }
     }
   }
 
@@ -213,6 +220,8 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
   }
 
   const parts = issueParts(text)
+  // NL7: the sends under way OTHER than the one this screen shows (the page may name it too, when it began in this window).
+  const others = waiting.filter(w => w.id !== send?.id)
   const left = unproven[site]
   const by = pressed[site], word = stated[site]
   return (
@@ -241,17 +250,17 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
             {halting && <p className="text-sm" style={{ color: '#8a98b3' }}>Stopping. Keep this page open.</p>}
             {/* NL6: a send can wait for days. Meanwhile another issue can be written, and every other send has its own link. */}
             {send.state === 'stopped' && !busy && !halting && <p className="text-xs mt-4" style={{ color: '#cbd5e1' }}>This send waits until you press a button; nothing goes on by itself. <a href="?write=1" className="underline" style={{ color: '#e8b030' }}>Write another issue</a> (one send per site at a time).</p>}
-            {waiting.length > 0 && (
+            {others.length > 0 && (
               <ul className="text-xs mt-3 flex flex-col gap-1" style={{ color: '#cbd5e1' }}>
-                {waiting.map(w => <li key={w.id}>Also under way: &ldquo;{w.subject}&rdquo; to {SITE_NAMES[w.platform]}, {w.sent.toLocaleString('en-GB')} of {w.total.toLocaleString('en-GB')} sent. <a href={`?send=${w.id}`} className="underline" style={{ color: '#e8b030' }}>Open this send<span className="sr-only"> ({w.subject})</span></a></li>)}
+                {others.map(w => <li key={w.id}>Also under way: &ldquo;{w.subject}&rdquo; to {SITE_NAMES[w.platform]}, {w.sent.toLocaleString('en-GB')} of {w.total.toLocaleString('en-GB')} sent. <a href={`?send=${w.id}`} className="underline" style={{ color: '#e8b030' }}>Open this send<span className="sr-only"> ({w.subject})</span></a></li>)}
               </ul>
             )}
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            {waiting.length > 0 && (
+            {others.length > 0 && (
               <ul className="text-xs flex flex-col gap-1" style={{ color: '#cbd5e1' }}>
-                {waiting.map(w => <li key={w.id}>Under way: &ldquo;{w.subject}&rdquo; to {SITE_NAMES[w.platform]}, {w.sent.toLocaleString('en-GB')} of {w.total.toLocaleString('en-GB')} sent. <a href={`?send=${w.id}`} className="underline" style={{ color: '#e8b030' }}>Open this send<span className="sr-only"> ({w.subject})</span></a></li>)}
+                {others.map(w => <li key={w.id}>Under way: &ldquo;{w.subject}&rdquo; to {SITE_NAMES[w.platform]}, {w.sent.toLocaleString('en-GB')} of {w.total.toLocaleString('en-GB')} sent. <a href={`?send=${w.id}`} className="underline" style={{ color: '#e8b030' }}>Open this send<span className="sr-only"> ({w.subject})</span></a></li>)}
               </ul>
             )}
             <label className="text-sm text-white flex flex-col gap-1">Site

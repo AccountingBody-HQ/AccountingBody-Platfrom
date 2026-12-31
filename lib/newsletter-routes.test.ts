@@ -330,11 +330,23 @@ describe('confirmation link', () => {
     const token = pending({ status: 'subscribed', last_confirmation_sent_at: null, subscribed_at: '2026-01-05T00:00:00.000Z', updated_at: '2026-06-01T08:00:00.000Z' })
     const result = await confirm(token)
     expect(result.headers.get('location')).toBe(SITE + '/?confirmed=true')
-    expect(subscribers()[0]).toMatchObject({ status: 'subscribed', confirmed_at: '2026-06-01T09:00:00.000Z', last_confirmation_sent_at: '2026-06-01T09:00:00.000Z', subscribed_at: '2026-06-01T09:00:00.000Z', confirmation_token: null })
+    // NL7: the press has its own time; the day they joined the list is KEPT (an issue going out over days is for those who
+    // stood on the list when it began, by that day).
+    expect(subscribers()[0]).toMatchObject({ status: 'subscribed', confirmed_at: '2026-06-01T09:00:00.000Z', last_confirmation_sent_at: '2026-06-01T09:00:00.000Z', subscribed_at: '2026-01-05T00:00:00.000Z', confirmation_token: null })
     // A second press of the same link: the row is confirmed now, and nothing is written.
     const before = subscriberWrites().length
     expect((await confirm(token)).headers.get('location')).toBe(SITE + '/?confirmed=invalid')
     expect(subscriberWrites()).toHaveLength(before)
+  })
+
+  it('NL7: someone who left and joins again joins on the day of the press: the old day of joining is not kept', async () => {
+    const token = pending({ status: 'unsubscribed', subscribed_at: '2026-01-05T00:00:00.000Z' })
+    expect((await confirm(token)).headers.get('location')).toBe(SITE + '/?confirmed=true')
+    expect(subscribers()[0]).toMatchObject({ status: 'subscribed', subscribed_at: '2026-06-01T09:00:00.000Z', confirmed_at: '2026-06-01T09:00:00.000Z' })
+    // …and a row that says subscribed with no day of joining at all gets the press's.
+    const bare = pending({ status: 'subscribed', last_confirmation_sent_at: null, subscribed_at: null, updated_at: '2026-06-01T08:00:00.000Z' })
+    expect((await confirm(bare)).headers.get('location')).toBe(SITE + '/?confirmed=true')
+    expect(subscribers()[0]).toMatchObject({ status: 'subscribed', subscribed_at: '2026-06-01T09:00:00.000Z' })
   })
 
   it('NL4: for such a row the link lives 7 days from the sign-up, and not without a time', async () => {

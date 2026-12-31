@@ -22,9 +22,10 @@ type SubscriberRow = {
   source: string | null
   last_confirmation_sent_at: string | null
   updated_at: string | null
+  subscribed_at?: string | null
 }
 
-const ROW_COLUMNS = "id, email, platform, status, source, last_confirmation_sent_at, updated_at"
+const ROW_COLUMNS = "id, email, platform, status, source, last_confirmation_sent_at, updated_at, subscribed_at"
 
 // 303: the browser fetches the landing page with GET after the button's POST.
 const go = (url: string) => NextResponse.redirect(url, 303)
@@ -89,7 +90,9 @@ export async function POST(req: NextRequest) {
     .from("email_subscribers")
     .update({
       status: "subscribed",
-      subscribed_at: pressedAt,
+      // NL7: someone who already stood on the list keeps the time they joined it (the press has its own time below): an
+      // issue that is going out over several days goes to those who were on the list when it began, by this time.
+      ...(row.status === "subscribed" && row.subscribed_at ? {} : { subscribed_at: pressedAt }),
       // NL4: the time of the press itself. It is the person's own consent; the time the confirmation e-mail was sent is not.
       confirmed_at: pressedAt,
       // A row that said 'subscribed' with no confirmation on record has no time of a confirmation e-mail: the press stands
