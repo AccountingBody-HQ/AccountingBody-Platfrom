@@ -1,0 +1,66 @@
+// W2-1 (D354): the admin's page for the newsletter: write an issue, test it, send it to the confirmed subscribers of one site,
+// and see what was sent before. The list shows our own words and numbers; no address is on this page.
+import { getServerSupabase } from '@/lib/supabase-server'
+import { adminListNote, readAdminList } from '@/lib/admin-list'
+import ListNote from '@/components/roodber8/ListNote'
+import NewsletterIssue, { type Running } from '@/components/roodber8/NewsletterIssue'
+import { requireAdmin } from '@/lib/admin-auth'
+import { unstable_noStore as noStore } from 'next/cache'
+import { londonDate } from '@/lib/admin-records'
+import { ISSUE_COLUMNS, countConfirmed, sentInLastDay, type IssueRow } from '@/lib/newsletter-send'
+import { SITE_NAMES, STATE_WORDS } from '@/lib/newsletter-words'
+
+export const dynamic = 'force-dynamic'
+
+export default async function NewsletterPage() {
+  await requireAdmin()
+  noStore()
+  const supabase = getServerSupabase('admin')
+  const [list, ab, et, sentToday] = await Promise.all([
+    readAdminList<IssueRow>(() => supabase.from('newsletter_sends').select(ISSUE_COLUMNS, { count: 'exact' }).order('created_at', { ascending: false }), 200),
+    countConfirmed(supabase, 'ab'), countConfirmed(supabase, 'et'), sentInLastDay(supabase, new Date()),
+  ])
+  const issues = list.rows
+  const open = issues.find(issue => issue.state === 'sending')
+  const running: Running | null = open ? { id: open.id, platform: open.platform, subject: open.subject, total: open.total, sent: open.sent, failed: open.failed } : null
+
+  return (
+    <div className="p-4 sm:p-8">
+      <div className="mb-8">
+        <h1 className="text-2xl font-bold text-white mb-1">Newsletter</h1>
+        <p className="text-sm" style={{ color: '#8a98b3' }}>One issue to the confirmed subscribers of one site. Every e-mail carries its own unsubscribe link.</p>
+      </div>
+
+      <ListNote notes={[adminListNote(list, 'issues')]} />
+
+      <NewsletterIssue confirmed={{ ab, et }} sentToday={sentToday} running={running} />
+
+      <h2 className="text-lg font-bold text-white mt-10 mb-4">Issues so far</h2>
+      {issues.length === 0 ? (
+        <p className="text-sm" style={{ color: '#8a98b3' }}>No issue has been written yet.</p>
+      ) : (
+        <div className="rounded-2xl border overflow-x-auto" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
+          <table className="w-full text-sm">
+            <caption className="sr-only">The issues of the newsletter, the newest first</caption>
+            <thead>
+              <tr style={{ color: '#8a98b3' }}>
+                {['Day', 'Site', 'Subject', 'State', 'Sent'].map(head => <th key={head} scope="col" className="text-left font-bold px-4 py-3">{head}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {issues.map(issue => (
+                <tr key={issue.id} className="border-t" style={{ borderColor: '#1a2238' }}>
+                  <td className="px-4 py-3 whitespace-nowrap" style={{ color: '#8a98b3' }}>{londonDate(issue.finished_at ?? issue.started_at ?? issue.created_at, true)}</td>
+                  <td className="px-4 py-3 text-white whitespace-nowrap">{SITE_NAMES[issue.platform]}</td>
+                  <td className="px-4 py-3 text-white break-words">{issue.subject}</td>
+                  <td className="px-4 py-3 text-white whitespace-nowrap">{STATE_WORDS[issue.state]}</td>
+                  <td className="px-4 py-3 text-white whitespace-nowrap">{issue.state === 'sending' || issue.state === 'sent' ? `${issue.sent.toLocaleString('en-GB')} of ${issue.total.toLocaleString('en-GB')}${issue.failed ? `, ${issue.failed} stepped over` : ''}` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}

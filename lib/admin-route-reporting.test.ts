@@ -810,7 +810,9 @@ describe('admin route sources', () => {
     // PA2: 82 → 87 — an employer who could not be told, a note of it that could not be kept, and a provider's save, switch and making that failed.
     // PA5: 87 → 89 — a social post that failed or could not be recorded, and one that got no answer; a change the database did not take reports from lib/write-refused.ts.
     // PG1, PG2: 89 → 92 — what waits in the making; a course's file whose record was not written, or not deleted.
-    expect(calls).toHaveLength(92)
+    // W21: 92 → 101 — the newsletter tool: an e-mail that threw, the list, a link, the progress, an issue not read, a draft,
+    // a test or a start not kept, and the route's own catch.
+    expect(calls).toHaveLength(101)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {
