@@ -1,13 +1,16 @@
 // W2-1, W2-2, nl3: what the admin's newsletter screen shows before anything was pressed, and the words it asks and answers with.
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// The screen asks Next's router to read the page again after a send; outside a running site there is none.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }))
 import { renderToStaticMarkup } from 'react-dom/server'
-import NewsletterIssue, { askToSend, stopWords } from '@/components/roodber8/NewsletterIssue'
+import NewsletterIssue, { askToSend, readWords, stopWords } from '@/components/roodber8/NewsletterIssue'
 import { ISSUE_DAY_ALLOWANCE, SITE_NAMES, STATE_WORDS, issueParts, stateWords } from './newsletter-words'
 import { ISSUE_WORDS } from './newsletter-send'
 
 type Props = Parameters<typeof NewsletterIssue>[0]
-const show = (props: Partial<Props>) => renderToStaticMarkup(<NewsletterIssue confirmed={{ ab: 12, et: 3 }} pressed={{ ab: null, et: null }} unproven={{ ab: 0, et: 0 }} sentToday={0} running={null} opened={null} {...props} />)
+const show = (props: Partial<Props>) => renderToStaticMarkup(<NewsletterIssue confirmed={{ ab: 12, et: 3 }} pressed={{ ab: null, et: null }} stated={{ ab: null, et: null }} unproven={{ ab: 0, et: 0 }} sentToday={0} running={null} opened={null} {...props} />)
 const button = (html: string, label: string) => new RegExp(`<button[^>]*>${label}</button>`).exec(html)?.[0] ?? ''
 
 describe('the newsletter screen', () => {
@@ -15,7 +18,7 @@ describe('the newsletter screen', () => {
     const html = show({})
     for (const label of ['Save the draft', 'Send a test to the team', 'Send to the subscribers']) expect(button(html, label)).toContain('disabled=""')
     expect(html).toContain('The send is offered once a test of exactly these words has gone out.')
-    expect(html).toContain(`12 subscribers of AccountingBody with a recorded confirmation. 0 newsletter e-mails are counted for the last 24 hours; we send at most ${ISSUE_DAY_ALLOWANCE} in a day.`)
+    expect(html).toContain(`12 confirmed subscribers of AccountingBody. 0 newsletter e-mails are counted for the last 24 hours; we send at most ${ISSUE_DAY_ALLOWANCE} in a day.`)
     expect(html).not.toMatch(/does not fit|fits on no day|no recorded confirmation/)
     expect(html).toContain('The unsubscribe link is added to every e-mail by itself.')
     // W2-2: the week's jobs can be asked for before a word is written.
@@ -23,7 +26,7 @@ describe('the newsletter screen', () => {
     expect(button(html, 'Add this week&#x27;s new jobs')).toContain('type="button"')
   })
   it('says how many addresses are left out because their confirmation is not on record', () => {
-    expect(show({ unproven: { ab: 41, et: 0 } })).toContain('12 subscribers of AccountingBody with a recorded confirmation. 41 more addresses say &quot;subscribed&quot; with no recorded confirmation and are not written to. 0 newsletter')
+    expect(show({ unproven: { ab: 41, et: 0 } })).toContain('12 confirmed subscribers of AccountingBody. 41 more addresses say &quot;subscribed&quot; with no recorded confirmation and are not written to. 0 newsletter')
     expect(show({ unproven: { ab: 1, et: 0 } })).toContain('1 more address says &quot;subscribed&quot; with no recorded confirmation and is not written to.')
     expect(show({ unproven: { ab: null, et: 0 } })).not.toContain('no recorded confirmation')
   })
@@ -33,7 +36,7 @@ describe('the newsletter screen', () => {
     const big = show({ confirmed: { ab: ISSUE_DAY_ALLOWANCE + 1, et: 0 } })
     expect(big).toContain('A list of this size fits on no day: it needs a larger plan of the mail service, which costs money. Ask the owner.')
     expect(big).not.toContain('does not fit today')
-    expect(show({ confirmed: { ab: 1, et: 0 } })).toContain('1 subscriber of AccountingBody with a recorded confirmation.')
+    expect(show({ confirmed: { ab: 1, et: 0 } })).toContain('1 confirmed subscriber of AccountingBody.')
     for (const props of [{ confirmed: { ab: null, et: 3 } }, { sentToday: null }]) expect(show(props)).toContain('The number of confirmed subscribers could not be read just now. Load the page again before you send.')
   })
   it('a send found under way is shown with its numbers, "Go on" and "Stop this send", and never a step over; the form is not shown', () => {
@@ -50,7 +53,7 @@ describe('the newsletter screen', () => {
     const html = show({ opened: { id: 'x', platform: 'et', subject: 'Kept subject', text: 'Kept <b>text</b>', tested: true, hash: 'h' } })
     expect(html).toContain('value="Kept subject"')
     expect(html).toContain('Kept &lt;b&gt;text&lt;/b&gt;</textarea>')
-    expect(html).toContain('3 subscribers of EthioTax with a recorded confirmation.')
+    expect(html).toContain('3 confirmed subscribers of EthioTax.')
     expect(button(html, 'Send to the subscribers')).not.toContain('disabled=""')
     expect(html).not.toContain('The send is offered once a test')
     expect(button(show({ opened: { id: 'x', platform: 'ab', subject: 'S', text: 'T', tested: false, hash: 'h' } }), 'Send to the subscribers')).toContain('disabled=""')
@@ -63,11 +66,48 @@ describe('the newsletter screen', () => {
     expect(show({})).toContain('<option value="ab" selected="">AccountingBody</option>')
     expect(show({ running: { id: 'r', platform: 'et', subject: 'R', total: 3, sent: 1, failed: 0 } })).toContain('to EthioTax')
   })
-  it('NL4: the three numbers: confirmed, of them by the button, and left out', () => {
-    const html = show({ pressed: { ab: 2, et: 0 }, unproven: { ab: 4, et: 0 } })
-    expect(html).toContain('12 subscribers of AccountingBody with a recorded confirmation (2 by the button of the confirmation page, 10 by the link of the confirmation e-mail, before the button kept its own time). 4 more addresses say &quot;subscribed&quot; with no recorded confirmation and are not written to. 0 newsletter')
-    expect(show({ pressed: { ab: 0, et: 0 } })).toContain('(0 by the button of the confirmation page, 12 by the link of the confirmation e-mail, before the button kept its own time).')
-    expect(show({ pressed: { ab: null, et: 0 } })).toContain('12 subscribers of AccountingBody with a recorded confirmation. 0 newsletter')
+  it('NL5: the bases of the count: by the button, by the confirmation e-mail, by the owner\'s statement; and who is left out', () => {
+    const html = show({ confirmed: { ab: 127, et: 3 }, pressed: { ab: 2, et: 0 }, stated: { ab: 117, et: 0 }, unproven: { ab: 4, et: 0 }, sentToday: 0 })
+    expect(html).toContain('127 confirmed subscribers of AccountingBody (2 by the button of the confirmation page, 8 by the confirmation e-mail, 117 by the owner&#x27;s statement of 31 Dec 2026). 4 more addresses say &quot;subscribed&quot; with no recorded confirmation and are not written to. 0 newsletter')
+    expect(show({ pressed: { ab: 0, et: 0 }, stated: { ab: 0, et: 0 } })).toContain('12 confirmed subscribers of AccountingBody (0 by the button of the confirmation page, 12 by the confirmation e-mail, 0 by the owner&#x27;s statement of 31 Dec 2026).')
+    // A number that could not be read is not guessed: the bases are left out, the whole stands.
+    for (const props of [{ pressed: { ab: null, et: 0 }, stated: { ab: 5, et: 0 } }, { pressed: { ab: 5, et: 0 }, stated: { ab: null, et: 0 } }]) expect(show(props)).toContain('12 confirmed subscribers of AccountingBody. 0 newsletter')
+    expect(html).not.toContain('before the button kept its own time')
+  })
+  it('NL5: preparing an issue: the notes, the prompt to copy, the pasted answer and the draft; what leaves the site is said', () => {
+    const html = show({})
+    expect(html).toContain('<legend class="text-sm font-bold text-white px-1">Prepare this issue</legend>')
+    expect(html).toContain('No subscriber and no address is in it. Write no personal data into the notes.')
+    expect(html).toContain('read it, change it, and send a test before anything goes out.')
+    for (const name of ['Notes for this issue', 'The answer of your AI']) expect(html).toMatch(new RegExp(`<label[^>]*>${name}<textarea`))
+    expect(html).toMatch(/Notes for this issue<textarea[^>]*maxLength="2000"/)
+    expect(button(html, 'Make a prompt to copy')).not.toContain('disabled=""')
+    expect(button(html, 'Draft it here \\(paid AI service\\)')).not.toContain('disabled=""')
+    // Nothing to put into the form before an answer is pasted; no prompt box before a prompt is made.
+    expect(button(html, 'Put it into the form')).toContain('disabled=""')
+    expect(html).not.toContain('Copy the prompt')
+    expect(readWords({ jobs: 6, articles: 0, courses: 4, scholarships: null })).toBe('The prompt holds this week\'s public material: 6 jobs, 0 articles, 4 courses, scholarships could not be read.')
+    expect(readWords({})).toContain('jobs could not be read, articles could not be read')
+    const screen = readFileSync('components/roodber8/NewsletterIssue.tsx', 'utf8'), route = readFileSync('app/api/roodber8/newsletter/route.ts', 'utf8')
+    // What comes back is a draft: the words go into the form and the test is asked for anew.
+    expect(screen).toContain('setSubject(d.subject); setText(d.text); setTested(false)')
+    expect(screen).toContain("post({ action: 'prompt', platform: site, notes })")
+    expect(screen).toContain("post({ action: 'paste', answer })")
+    expect(screen).toContain("post({ action: 'draft', platform: site, notes })")
+    // The route: the same prompt for both routes; the AI is asked only by `draft`; nothing is kept by any of the three.
+    expect(route).toContain("if (body.action === 'prompt') return NextResponse.json({ ok: true, prompt, read: readOf(material) })")
+    expect(route).toContain('const answer = await askIssueDraft(prompt)')
+    expect(route).toContain("if (body.action === 'paste') return drafted(readDraft(body.answer))")
+    expect(route.split("body.action === 'prompt' || body.action === 'draft'")[1].split("if (!isIssueId(body.id))")[0]).not.toMatch(/supabase|\.from\(|resend/i)
+    expect(route).toContain('export const maxDuration = 300')
+    expect(route).toContain('answer.noKey ? 409 : 502')
+  })
+  it('NL5: after a send or a stop the page is read again, and a stop that failed leaves Go on and Stop', () => {
+    const screen = readFileSync('components/roodber8/NewsletterIssue.tsx', 'utf8')
+    expect(screen).toContain("if (d.state === 'done') { fresh(); router.refresh(); setSaid(")
+    expect(screen).toContain("state: 'done', why: null }); fresh(); router.refresh()")
+    expect(screen).toContain("setSend(now => (now && now.state !== 'done' ? { ...now, state: 'stopped', why: null } : now))")
+    expect(screen).toContain('The send is not running now: press "Go on" or "Stop this send".')
   })
   it('NL4: Stop shows while the batches run, a stopped send is not called sent, and the send names its words and its place', () => {
     const screen = readFileSync('components/roodber8/NewsletterIssue.tsx', 'utf8'), route = readFileSync('app/api/roodber8/newsletter/route.ts', 'utf8')
@@ -78,8 +118,6 @@ describe('the newsletter screen', () => {
     expect(screen).toContain('if (stopAsked.current) return')
     // After the end of a send, and after a stop, the form is a new issue.
     expect(screen).toContain("const fresh = () => { setId(null); setHash(null); setTested(false); setSubject(''); setText('') }")
-    expect(screen).toContain("if (d.state === 'done') { fresh(); setSaid(")
-    expect(screen).toContain("state: 'done', why: null }); fresh()")
     // The send names the words on this screen; the step over names how many were done.
     expect(screen).toContain("post({ action: 'start', id, seen: hash })")
     expect(screen).toContain("...(first ? { at: now.sent + now.failed } : {})")
@@ -138,7 +176,12 @@ describe('the newsletter screen', () => {
     // A server page takes only the screen itself and types from the screen's file: a value taken from it arrives empty.
     expect(page.match(/^import .* from '@\/components\/[^']*NewsletterIssue'$/gm)).toEqual(["import NewsletterIssue, { type Opened, type Running } from '@/components/" + page.split("from '@/components/")[1].split('/')[0] + "/NewsletterIssue'"])
     // nl3: the page counts by the same rule as the send, shows who is left out, and opens only a draft by its id.
-    expect(page).toContain("countUnproven(supabase, 'ab'), countUnproven(supabase, 'et'), dayLoad(supabase, new Date()), countPressed(supabase, 'ab'), countPressed(supabase, 'et'),")
+    expect(page).toContain("countUnproven(supabase, 'ab'), countUnproven(supabase, 'et'), dayLoad(supabase, new Date()), countPressed(supabase, 'ab'), countPressed(supabase, 'et'), countOnStatement(supabase, 'ab'), countOnStatement(supabase, 'et'),")
+    expect(page).toContain('stated={{ ab: abSaid, et: etSaid }}')
+    // NL5: the screen's key is the address's draft id, not whether that draft can still be opened: after a send the page is read
+    // again, the opened draft is an issue that went, and the screen with its words must stay (the walk found it gone).
+    expect(page).toContain("<NewsletterIssue key={isIssueId(draft) ? draft : 'new'} ")
+    expect(page).not.toContain("key={opened?.id ?? 'new'}")
     expect(page).toContain('pressed={{ ab: abBy, et: etBy }}')
     expect(page).toContain('{stateWords(issue)}')
     // The list scrolls sideways inside its own frame on a phone. The frame is the anchor of the words kept for screen readers

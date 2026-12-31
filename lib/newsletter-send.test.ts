@@ -1,12 +1,15 @@
 // W2-1: one issue of the newsletter to the confirmed subscribers of one site.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ISSUE_BATCH, ISSUE_DAY_ALLOWANCE, ISSUE_PAUSE_MS, ISSUE_SUBJECT_MOST, ISSUE_TEXT_MOST, issueHash, issueHtml, issueParts, issueKey, issuePlain, issueSubject, issueText, readIssue, sendIssueBatch, sendIssueTest, withinAllowance, type IssueMailer, type IssueRow } from './newsletter-send'
+import { CONFIRMED_RULE, OWNER_STATEMENT_AT, ISSUE_BATCH, ISSUE_DAY_ALLOWANCE, ISSUE_PAUSE_MS, ISSUE_SUBJECT_MOST, ISSUE_TEXT_MOST, issueHash, issueHtml, issueParts, issueKey, issuePlain, issueSubject, issueText, readIssue, sendIssueBatch, sendIssueTest, withinAllowance, type IssueMailer, type IssueRow } from './newsletter-send'
 import { verifyUnsubscribeToken } from './newsletter-tokens'
 import { AB_CONTACT_BRAND, ET_CONTACT_BRAND } from './contact-brand'
 
 beforeAll(() => { process.env.JWT_SECRET ??= 'a-made-up-secret-for-this-test-only-0123456789' })
 
 import { NO_PAUSE, U, mailer, people, store, type Row } from './newsletter-testkit'
+
+// NL5: the first moment that the owner's statement does NOT cover (a row with no confirmation on record from then on gets nothing).
+const AFTER = OWNER_STATEMENT_AT
 
 const issue = (over: Partial<IssueRow> = {}): IssueRow => ({ id: 'issue-1', platform: 'ab', subject: 'This week', body: 'Hello.\n\nhttps://accountingbody.com/jobs', body_hash: 'h', state: 'sending', total: 3, sent: 0, failed: 0, cursor: null, ...over })
 
@@ -78,7 +81,7 @@ describe('a batch', () => {
   const row = (w: ReturnType<typeof store>) => w.data.newsletter_sends[0]
 
   it('writes to the confirmed subscribers of the issue\'s site alone, each once, each with its own link and headers', async () => {
-    const list = [...people(1), { ...people(2)[1], status: 'unsubscribed' }, { ...people(3, 'et')[2] }, { ...people(4)[3], status: 'pending' }, people(5)[4], { ...people(6)[5], last_confirmation_sent_at: null }]
+    const list = [...people(1), { ...people(2)[1], status: 'unsubscribed' }, { ...people(3, 'et')[2] }, { ...people(4)[3], status: 'pending' }, people(5)[4], { ...people(6)[5], last_confirmation_sent_at: null, subscribed_at: AFTER }]
     const m = mailer(), w = world(list)
     expect(row(w).total).toBe(2)
     expect(await run(w, m.resend)).toEqual({ kind: 'done', sent: 2, failed: 0 })
@@ -97,7 +100,7 @@ describe('a batch', () => {
     expect(row(w)).toMatchObject({ state: 'sent', sent: 2, failed: 0, cursor: U + '0005', finished_at: '2026-12-31T05:00:00.000Z' })
   })
   it('a row with no recorded confirmation gets nothing, wherever it stands in the list and whatever number the send set out with', async () => {
-    const m = mailer(), w = world([people(1)[0], { ...people(2)[1], last_confirmation_sent_at: null }, { ...people(3)[2] }, { id: U + '0004', email: 'p4@example.org', platform: 'ab', status: 'subscribed' }], { total: 4 })
+    const m = mailer(), w = world([people(1)[0], { ...people(2)[1], last_confirmation_sent_at: null, subscribed_at: AFTER }, { ...people(3)[2] }, { id: U + '0004', email: 'p4@example.org', platform: 'ab', status: 'subscribed' }], { total: 4 })
     expect(await run(w, m.resend)).toEqual({ kind: 'done', sent: 2, failed: 0 })
     expect(m.asked).toEqual(['p1@example.org', 'p3@example.org'])
   })
@@ -180,6 +183,16 @@ describe('a batch', () => {
     // Inside its first day a send was held against the day at its start, and is not asked again.
     const young = world(people(30), { ...old, started_at: '2026-12-31T04:00:00Z' }); young.data.newsletter_sends.push({ id: U + '0902', platform: 'et', state: 'sent', total: 70, sent: 70, started_at: '2026-12-31T03:00:00Z' })
     expect((await run(young, mailer().resend)).kind).toBe('done')
+  })
+  it('NL5: a row with no confirmation on record that subscribed BEFORE the owner\'s statement gets the issue; one from the statement on does not', async () => {
+    const before = '2026-12-31T09:59:59Z'
+    const list = [people(1)[0], { ...people(2)[1], last_confirmation_sent_at: null, subscribed_at: before }, { ...people(3)[2], last_confirmation_sent_at: null, subscribed_at: AFTER }, { ...people(4)[3], last_confirmation_sent_at: null, subscribed_at: '2027-01-05T00:00:00Z' },
+      { ...people(5)[4], last_confirmation_sent_at: null, subscribed_at: before, status: 'unsubscribed' }, { ...people(6, 'et')[5], last_confirmation_sent_at: null, subscribed_at: before }, { ...people(7)[6], last_confirmation_sent_at: '2027-01-06T00:00:00Z', subscribed_at: '2027-01-06T00:05:00Z' }]
+    const m = mailer(), w = store({ newsletter_sends: [sending({ total: 3 })], email_subscribers: list })
+    expect(await run(w, m.resend)).toEqual({ kind: 'done', sent: 3, failed: 0 })
+    expect(m.sent.map(e => e.to)).toEqual(['p1@example.org', 'p2@example.org', 'p7@example.org'])
+    expect(OWNER_STATEMENT_AT).toBe('2026-12-31T10:00:00Z')
+    expect(CONFIRMED_RULE).toBe('last_confirmation_sent_at.not.is.null,subscribed_at.lt.2026-12-31T10:00:00Z')
   })
   it('NL4: a step over names its place: if the send has moved on since the screen asked, nobody is stepped over', async () => {
     const m = mailer(), w = world(people(4), { sent: 1, failed: 0, cursor: U + '0001' })

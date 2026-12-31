@@ -1,6 +1,6 @@
 // W2-1: the steps before a send (the draft, the test, the start), against a small stand-in for the two tables.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ISSUE_BATCH, ISSUE_DAY_ALLOWANCE, countConfirmed, countPressed, countUnproven, dayLoad, isIssueId, issueHash, readIssue, saveIssueDraft, sendIssueBatch, startIssue, stopIssue, testIssue, type IssueMailer, type IssueRow } from './newsletter-send'
+import { ISSUE_BATCH, ISSUE_DAY_ALLOWANCE, OWNER_STATEMENT_AT, countConfirmed, countOnStatement, countPressed, countUnproven, dayLoad, isIssueId, issueHash, readIssue, saveIssueDraft, sendIssueBatch, startIssue, stopIssue, testIssue, type IssueMailer, type IssueRow } from './newsletter-send'
 
 beforeAll(() => { process.env.JWT_SECRET ??= 'a-made-up-secret-for-this-test-only-0123456789' })
 
@@ -111,6 +111,14 @@ describe('the start', () => {
     // Untested words are told as untested, whatever the screen named.
     expect(await startIssue({ supabase: store({ newsletter_sends: [tested({ state: 'draft' })], email_subscribers: people(3) }).supabase, id: U + '0901', seen: 'x' })).toEqual({ kind: 'not-tested' })
   })
+  it('NL5: the three bases add up: by the confirmation e-mail, by the owner\'s statement, and left out', async () => {
+    const row = (n: number, over: Row) => ({ id: U + '07' + String(n).padStart(2, '0'), email: `s${n}@example.org`, platform: 'ab', status: 'subscribed', last_confirmation_sent_at: null, ...over })
+    const s = store({ email_subscribers: [...people(4), row(1, { subscribed_at: '2026-03-01T00:00:00Z' }), row(2, { subscribed_at: '2026-12-31T09:59:59.999Z' }), row(3, { subscribed_at: OWNER_STATEMENT_AT }), row(4, { subscribed_at: '2027-01-01T00:00:00Z' }), row(5, { subscribed_at: '2026-03-01T00:00:00Z', status: 'pending' }), row(6, { subscribed_at: '2026-03-01T00:00:00Z', platform: 'et' })] })
+    const [all, said, left] = [await countConfirmed(s.supabase, 'ab'), await countOnStatement(s.supabase, 'ab'), await countUnproven(s.supabase, 'ab')]
+    expect([all, said, left]).toEqual([6, 2, 2])
+    expect([await countConfirmed(s.supabase, 'et'), await countOnStatement(s.supabase, 'et'), await countUnproven(s.supabase, 'et')]).toEqual([1, 1, 0])
+    expect(await countOnStatement(store({}, { table: 'email_subscribers', on: 'read' }).supabase, 'ab')).toBeNull()
+  })
   it('NL4: how many of the confirmed pressed the button of the confirmation page', async () => {
     const s = store({ email_subscribers: [...people(3), ...people(2, 'ab', { confirmed_at: '2026-12-31T04:00:00Z' }).map((p, i) => ({ ...p, id: U + '06' + i + '0' })), { id: U + '0700', email: 'x@example.org', platform: 'ab', status: 'unsubscribed', last_confirmation_sent_at: '2026-12-01T10:00:00Z', confirmed_at: '2026-12-02T10:00:00Z' }, { id: U + '0701', email: 'y@example.org', platform: 'ab', status: 'subscribed', last_confirmation_sent_at: null, confirmed_at: '2026-12-02T10:00:00Z' }, ...people(1, 'et', { confirmed_at: '2026-12-31T04:00:00Z' }).map(p => ({ ...p, id: U + '0800' }))] })
     expect([await countConfirmed(s.supabase, 'ab'), await countPressed(s.supabase, 'ab'), await countPressed(s.supabase, 'et')]).toEqual([5, 2, 1])
@@ -121,7 +129,7 @@ describe('the start', () => {
     expect(await startIssue({ supabase: s.supabase, id: U + '0901', seen: SEEN, now: NOW })).toEqual({ kind: 'over-allowance', total: 3, sentToday: ISSUE_DAY_ALLOWANCE - 2 })
   })
   it('a row that says subscribed with no recorded confirmation is not counted and not written to', async () => {
-    const s = store({ newsletter_sends: [tested()], email_subscribers: [...people(2), { id: U + '0500', email: 'old@example.org', platform: 'ab', status: 'subscribed', last_confirmation_sent_at: null }, { id: U + '0501', email: 'older@example.org', platform: 'ab', status: 'subscribed' }] }), m = mailer()
+    const s = store({ newsletter_sends: [tested()], email_subscribers: [...people(2), { id: U + '0500', email: 'old@example.org', platform: 'ab', status: 'subscribed', last_confirmation_sent_at: null, subscribed_at: OWNER_STATEMENT_AT }, { id: U + '0501', email: 'older@example.org', platform: 'ab', status: 'subscribed', subscribed_at: '2027-02-01T00:00:00Z' }] }), m = mailer()
     expect([await countConfirmed(s.supabase, 'ab'), await countUnproven(s.supabase, 'ab'), await countUnproven(s.supabase, 'et')]).toEqual([2, 2, 0])
     expect(await startIssue({ supabase: s.supabase, id: U + '0901', seen: SEEN, now: NOW })).toEqual({ kind: 'started', total: 2 })
     expect(await sendIssueBatch({ pause: NO_PAUSE, supabase: s.supabase, resend: m.resend, issue: await readIssue(s.supabase, U + '0901') as IssueRow })).toEqual({ kind: 'done', sent: 2, failed: 0 })

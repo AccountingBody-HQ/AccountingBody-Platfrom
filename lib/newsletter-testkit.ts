@@ -30,7 +30,9 @@ export function store(tables: { newsletter_sends?: Row[]; email_subscribers?: Ro
       update: (c: Row) => { mode = 'update'; change = c; return q }, insert: (c: Row) => { mode = 'insert'; change = c; return q },
       eq: (k: string, v: unknown) => { tests.push(r => r[k] === v); return q }, in: (k: string, v: unknown[]) => { tests.push(r => v.includes(r[k])); return q },
       is: (k: string, v: null) => { tests.push(r => (r[k] ?? null) === v); return q }, not: (k: string, _is: 'is', v: null) => { tests.push(r => (r[k] ?? null) !== v); return q },
-      gt: (k: string, v: string) => { tests.push(r => String(r[k]) > v); return q }, gte: (k: string, v: string) => { tests.push(r => r[k] != null && String(r[k]) >= v); return q },
+      gt: (k: string, v: string) => { tests.push(r => String(r[k]) > v); return q }, lt: (k: string, v: string) => { tests.push(r => r[k] != null && Date.parse(String(r[k])) < Date.parse(v)); return q },
+      // The one form the library uses: `<column>.not.is.null,<column>.lt.<moment>` (either holds).
+      or: (rule: string) => { const m = /^(\w+)\.not\.is\.null,(\w+)\.lt\.(\S+)$/.exec(rule); if (!m) throw new Error('the test kit does not know this rule: ' + rule); tests.push(r => (r[m[1]] ?? null) !== null || (r[m[2]] != null && Date.parse(String(r[m[2]])) < Date.parse(m[3]))); return q }, gte: (k: string, v: string) => { tests.push(r => r[k] != null && String(r[k]) >= v); return q },
       order: () => { sorted = true; return q }, limit: (n: number) => { most = n; return q }, maybeSingle: () => { single = true; return q },
       then: (done: (v: unknown) => void) => done(run()),
     }
@@ -51,4 +53,4 @@ export function mailer(refuse: (to: string) => boolean = () => false, before: (t
 }
 
 /** `n` people of a site who confirmed (their confirmation is on record), numbered from 1. */
-export const people = (n: number, platform = 'ab', over: Row = {}): Row[] => Array.from({ length: n }, (_, i) => ({ id: U + String(i + 1).padStart(4, '0'), email: `p${i + 1}@example.org`, platform, status: 'subscribed', last_confirmation_sent_at: '2026-12-01T10:00:00Z', ...over }))
+export const people = (n: number, platform = 'ab', over: Row = {}): Row[] => Array.from({ length: n }, (_, i) => ({ id: U + String(i + 1).padStart(4, '0'), email: `p${i + 1}@example.org`, platform, status: 'subscribed', last_confirmation_sent_at: '2026-12-01T10:00:00Z', subscribed_at: '2026-12-01T10:05:00Z', ...over }))
