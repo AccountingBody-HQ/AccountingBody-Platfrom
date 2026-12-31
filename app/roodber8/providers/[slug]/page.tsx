@@ -593,7 +593,7 @@ export default async function ProviderDetailPage({
                     <div className="flex items-center gap-2 flex-wrap">
                       <MetricChip label="fetched" value={run.jobs_fetched} />
                       <MetricChip label="inserted" value={run.jobs_inserted} />
-                      <MetricChip label="dedup" value={run.jobs_deduplicated} />
+                      <MetricChip label="duplicates" value={run.jobs_deduplicated} />
                       <MetricChip label="rejected" value={run.jobs_rejected} />
                       <span className="text-xs" style={{ color: ADMIN_COLORS.textMuted }}>
                         {run.duration_ms ? `${(run.duration_ms / 1000).toFixed(1)}s` : '—'}

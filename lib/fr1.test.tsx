@@ -18,7 +18,7 @@ const TEAM = getAdminPath(), read = (path: string) => readFileSync(path, 'utf8')
 
 describe('FR1: which pages stand in the team\'s frame', () => {
   it('the area and its sign-in page, however the address is written, and no public page', () => {
-    for (const path of [`/${TEAM}`, `/${TEAM}/`, `/${TEAM}/submissions`, `/${TEAM}/articles/x`, `/${TEAM}-login`, `/${TEAM}-login/`, `//${TEAM}/jobs`]) expect([path, isTeamPage(path, TEAM)]).toEqual([path, true])
+    for (const path of [`/${TEAM}`, `/${TEAM}/`, `/${TEAM}/submissions`, `/${TEAM}/articles/x`, `/${TEAM}-login`, `/${TEAM}-login/`, `//${TEAM}/jobs`, `/${TEAM}%2Dlogin`, `/${TEAM.slice(0, 1)}%${TEAM.charCodeAt(1).toString(16)}${TEAM.slice(2)}-login`]) expect([path, isTeamPage(path, TEAM)]).toEqual([path, true])
     for (const path of ['/', '/jobs', '/free-courses', `/articles/${TEAM}`]) expect([path, isTeamPage(path, TEAM)]).toEqual([path, false])
   })
   const SECRET = 'x'.repeat(40), PASS = 'invented'
@@ -46,7 +46,7 @@ describe('FR1: what the team\'s frame holds', () => {
     expect(html).toContain('<html lang="en-GB">'); expect(html).toContain('href="#main-content"'); expect(html).toContain('<main id="main-content" tabindex="-1" class="flex-1 focus:outline-none"><p>An invented page</p></main>')
     expect(html).not.toMatch(/<script|<iframe|<footer|<nav|https?:\/\/|padding-top/i)
     const imports = read('components/layout/TeamFrame.tsx').split('\n').filter(l => /^import .* from /.test(l)).map(l => l.split(' from ')[1])
-    expect(imports).toEqual(["'next'", "'react'", "'@/components/NavigationWatch'", "'@/components/RouteProgressBar'", "'@/components/ScrollToTop'"])
+    expect(imports).toEqual(["'next'", "'react'", "'@/components/NavigationWatch'", "'@/components/RouteProgressBar'", "'@/components/ScrollToTop'", "'./TeamFrameWatch'"])
   })
   it('in no search result', async () => {
     const { teamMetadata } = await import('../components/layout/TeamFrame')
@@ -62,6 +62,33 @@ describe('FR1: what the team\'s frame holds', () => {
     const page = read(`app/${TEAM}-login/page.tsx`)
     for (const id of ['team-password', 'team-code']) { expect(page).toContain(`htmlFor="${id}"`); expect(page).toContain(`id="${id}"`) }
     expect(page).toContain('autoComplete="current-password"'); expect(page).toContain('role="alert"'); expect(page).toContain('    }).catch(() => null)\n'); expect(page).not.toContain('outline: "none"'); expect(page).toMatch(/<h1 /)
+  })
+})
+
+describe('FR2: a move out of the team\'s area loads the page anew', () => {
+  it('the area and its sign-in page are one place; any other first part is another', async () => {
+    const { areaOf } = await import('../components/layout/TeamFrameWatch')
+    expect([areaOf('/x-area'), areaOf('/x-area/jobs/1'), areaOf('/x-area-login'), areaOf('/'), areaOf('/jobs'), areaOf('/x-area-login-x')]).toEqual(['x-area', 'x-area', 'x-area', '', 'jobs', 'x-area-login-x'])
+  })
+  it('the watch reloads only when the area changes, and holds no address', () => {
+    const watch = read('components/layout/TeamFrameWatch.tsx')
+    expect(watch).toContain('if (home.current === null) { home.current = areaOf(pathname); return }'); expect(watch).toContain('if (areaOf(pathname) !== home.current) window.location.reload()'); expect(watch).not.toContain(TEAM)
+    expect(read('components/layout/TeamFrame.tsx')).toContain('        <TeamFrameWatch />\n        <main ')
+  })
+  it('the keys of the release line stand among the keys that end, in the order of their days', async () => {
+    const { KEY_ENDS, keysEnding } = await import('./site-settings')
+    expect(KEY_ENDS.map(k => [k.name, k.ends])).toEqual([['AB_POST_TOKEN', '2027-03-27'], ['AB_BACKUP_KEY', '2027-03-27'], ['AB_CODESPACE_KEY', '2027-03-28'], ['AB_VIDEO_KEY', '2027-03-29']])
+    expect([keysEnding(Date.parse('2027-02-24T12:00:00Z')), keysEnding(Date.parse('2027-02-26T12:00:00Z')), keysEnding(Date.parse('2027-02-28T12:00:00Z'))]).toEqual([0, 3, 4])
+  })
+  it('the papers name the framework that the site is built with', () => {
+    const major = (JSON.parse(read('package.json')) as { dependencies: Record<string, string> }).dependencies.next.replace(/^\D*/, '').split('.').slice(0, 2).join('.')
+    for (const paper of ['CLAUDE.md', 'README.md']) expect([paper, read(paper).match(/Next\.js (\d+\.\d+)/)?.[1]]).toEqual([paper, major])
+  })
+  it('every box of the book maker that has a label is tied to it', () => {
+    const page = read(`app/${TEAM}/ab-press/page.tsx`); expect(page.match(/<label className=/g)).toBeNull(); expect(page).toContain('<label htmlFor="abp-title"')
+  })
+  it('for good says what the backups keep', () => {
+    const page = read(`app/${TEAM}/recycle-bin/page.tsx`); expect(page.match(/\$\{BACKUPS\}/g)).toHaveLength(2); expect(page).toContain("const BACKUPS = 'The backups of the database keep what they hold until they run out.'")
   })
 })
 
@@ -82,13 +109,15 @@ describe('FR1: a course\'s files where a learner looks', () => {
     expect(course.indexOf('<a href="#course-files"')).toBeLessThan(course.indexOf('{/* Curriculum */}')); expect(course.match(/id="course-files"/g)).toHaveLength(2)
   })
   it('a file of the whole course stands in every lesson of either kind of course; a file of one lesson only in its own', () => {
-    expect(lesson).toContain('const wholeFiles = plannedCourse ? plannedCourse.files.filter(f => f.lesson === null) : isPlanned ? [] : await filesOfCourse(course.id)')
+    expect(lesson).toContain('const wholeFiles = plannedCourse ? plannedCourse.files.filter(f => f.lesson === null) : siteTexts(await filesOfCourse(course.id), isEthioTax)')
     expect(lesson).toContain('<PlannedFiles files={wholeFiles} title={FILES_PUBLIC.title} />'); expect(lesson).toContain('files={plannedCourse.files.filter(f => f.lesson?.slug === lessonSlug)}')
     expect(lesson.indexOf('files={wholeFiles}')).toBeLessThan(lesson.indexOf('Ready to continue?'))
   })
   it('the desk says where the file will be found', async () => {
     const { FILES_WORDING: W } = await import('./course-files-wording')
-    expect(W.addedWhole).toContain('at the end of every lesson'); expect(W.added).toContain('in the lesson you named'); expect(read('components/course-planner/FilesStage.tsx')).toContain('setGood(whole ? W.addedWhole : W.added)')
+    expect(W.addedWhole).toContain('at the end of every lesson'); expect(W.added).toContain('in the lesson you named.'); expect(W.added).not.toContain('every lesson')
+    // FR2: the sentence follows the choice made, not the kind of course.
+    const stage = read('components/course-planner/FilesStage.tsx'); expect(stage).toContain("const forAll = whole || lesson === ''"); expect(stage).toContain('setGood(forAll ? W.addedWhole : W.added)')
   })
 })
 

@@ -49,6 +49,7 @@ const day = (iso: string): string => londonDate(iso)
 
 type Asked = { what: 'restore' | 'delete'; item: BinItem } | { what: 'empty'; until: string; count: number }
 const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
+const BACKUPS = 'The backups of the database keep what they hold until they run out.'
 const MAYBE = 'No answer came. It may be done already: load the page again and look before you repeat it.'
 
 export default function RecycleBinPage() {
@@ -226,8 +227,8 @@ export default function RecycleBinPage() {
             </h2>
             <p id="bin-ask-more" className="text-sm mb-6" style={C.muted}>
               {asked.what === 'restore' ? <>Put this back? {CONFIRM_TEXT}</>
-                : asked.what === 'empty' ? `${asked.count === 1 ? 'The one item' : `All ${asked.count.toLocaleString('en-GB')} items`} in it will be deleted for good. This cannot be undone, and none of them can be restored after it.`
-                : asked.item.restored_at ? 'It was restored, so only this saved copy goes. The restored one stays where it is.' : 'This cannot be undone, and it cannot be restored after it.'}
+                : asked.what === 'empty' ? `${asked.count === 1 ? 'The one item' : `All ${asked.count.toLocaleString('en-GB')} items`} in it will be deleted for good. This cannot be undone, and none of them can be restored after it. ${BACKUPS}`
+                : asked.item.restored_at ? 'It was restored, so only this saved copy goes. The restored one stays where it is.' : `This cannot be undone, and it cannot be restored after it. ${BACKUPS}`}
             </p>
             <div className="flex gap-3 justify-end">
               <button ref={stay} type="button" onClick={close} disabled={busy} className={`px-5 py-2 rounded-xl text-sm font-semibold ${RING}`} style={C.idle}>

@@ -83,7 +83,7 @@ describe('CF1: the pieces on the pages', () => {
     expect(readFileSync('components/course-planner/CoursePlanner.tsx', 'utf8')).toMatch(/<FilesStage apiBase=\{apiBase\} courseId=\{detail\.id\}/)
   })
   it('the public page of an older course shows its files under the same heading, and a planned course\'s are read as before', () => {
-    expect(page).toContain('const files = planned ? [] : await filesOfCourse(course.id)')
+    expect(page).toContain('const files = planned ? [] : siteTexts(await filesOfCourse(course.id), isEthioTax)')
     expect(page).toContain('{files.length > 0 && <div id="course-files" className="mt-8 scroll-mt-24"><PlannedFiles files={files} title={FILES_PUBLIC.title} /></div>}')
     expect(page).toContain('{planned && planned.files.length > 0 && <div id="course-files" className="mt-8 scroll-mt-24"><PlannedFiles files={planned.files} title={FILES_PUBLIC.title} lessons={`/free-courses/${course.slug}/learn`} /></div>}')
   })
