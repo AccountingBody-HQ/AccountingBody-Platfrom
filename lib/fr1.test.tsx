@@ -1,0 +1,115 @@
+// @vitest-environment node
+// FR1: the team's area in a frame of its own; the Content Studio buttons; a course's files where a learner looks; for good out of the bin.
+import { readFileSync } from 'node:fs'
+import { NextRequest } from 'next/server'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createAdminSession, getAdminPath, isTeamPage } from './middleware-logic'
+import { TEAM_FRAME_HEADER } from './team-frame'
+
+vi.mock('@/components/RouteProgressBar', () => ({ default: () => null }))
+vi.mock('@/components/NavigationWatch', () => ({ default: () => null }))
+const S = vi.hoisted(() => ({ signedIn: true, calls: [] as string[], count: 1 as number | null, error: null as unknown, reports: [] as string[] }))
+vi.mock('./report-error', () => ({ reportServerError: (label: string) => { S.reports.push(label) } }))
+vi.mock('./admin-auth', () => ({ isAuthenticated: async () => S.signedIn, signedOutResponse: () => new Response('{}', { status: 401 }) }))
+vi.mock('./supabase-server', () => ({ getServerSupabase: () => ({ from: (table: string) => ({ delete: () => { const end = (how: string) => (column: string, value: string) => { S.calls.push(`${table} ${how} ${column} ${value}`); return Promise.resolve({ error: S.error, count: S.error ? null : S.count }) }; return { eq: end('eq'), lte: end('lte'), lt: end('lt') } } }) }) }))
+
+const TEAM = getAdminPath(), read = (path: string) => readFileSync(path, 'utf8')
+
+describe('FR1: which pages stand in the team\'s frame', () => {
+  it('the area and its sign-in page, however the address is written, and no public page', () => {
+    for (const path of [`/${TEAM}`, `/${TEAM}/`, `/${TEAM}/submissions`, `/${TEAM}/articles/x`, `/${TEAM}-login`, `/${TEAM}-login/`, `//${TEAM}/jobs`]) expect([path, isTeamPage(path, TEAM)]).toEqual([path, true])
+    for (const path of ['/', '/jobs', '/free-courses', `/articles/${TEAM}`]) expect([path, isTeamPage(path, TEAM)]).toEqual([path, false])
+  })
+  const SECRET = 'x'.repeat(40), PASS = 'invented'
+  const ask = async (path: string, headers: Record<string, string> = {}, signedIn = true) => {
+    vi.stubEnv('ADMIN_SESSION_SECRET', SECRET); vi.stubEnv('ADMIN_SECRET', PASS)
+    const { default: proxy } = await import('../proxy')
+    const cookie = signedIn ? { cookie: `admin_token=${await createAdminSession(SECRET, PASS)}` } : {}
+    return proxy(new NextRequest(`https://accountingbody.com${path}`, { headers: { ...headers, ...cookie } as Record<string, string> }))
+  }
+  afterEach(() => vi.unstubAllEnvs())
+  const passed = (res: Response) => res.headers.get(`x-middleware-request-${TEAM_FRAME_HEADER}`)
+  it('the door writes the header for them alone, and throws away what a caller sends under its name', async () => {
+    expect(passed(await ask(`/${TEAM}/submissions?search=ada`))).toBe('1'); expect(passed(await ask(`/${TEAM}-login`, {}, false))).toBe('1')
+    expect(passed(await ask('/jobs'))).toBeNull(); expect(passed(await ask('/jobs', { [TEAM_FRAME_HEADER]: '1' }))).toBeNull()
+  })
+  it('the header\'s name and the frame hold no address of the area', () => {
+    for (const file of ['lib/team-frame.ts', 'components/layout/TeamFrame.tsx', 'proxy.ts', 'app/layout.tsx']) expect(read(file)).not.toContain(TEAM)
+  })
+})
+
+describe('FR1: what the team\'s frame holds', () => {
+  it('the page and the way past the menu; no script, no public menu or footer, no cookie question, nothing of another company', async () => {
+    const { default: TeamFrame } = await import('../components/layout/TeamFrame')
+    const html = renderToStaticMarkup(<TeamFrame><p>An invented page</p></TeamFrame>)
+    expect(html).toContain('<html lang="en-GB">'); expect(html).toContain('href="#main-content"'); expect(html).toContain('<main id="main-content" tabindex="-1" class="flex-1 focus:outline-none"><p>An invented page</p></main>')
+    expect(html).not.toMatch(/<script|<iframe|<footer|<nav|https?:\/\/|padding-top/i)
+    const imports = read('components/layout/TeamFrame.tsx').split('\n').filter(l => /^import .* from /.test(l)).map(l => l.split(' from ')[1])
+    expect(imports).toEqual(["'next'", "'react'", "'@/components/NavigationWatch'", "'@/components/RouteProgressBar'", "'@/components/ScrollToTop'"])
+  })
+  it('in no search result', async () => {
+    const { teamMetadata } = await import('../components/layout/TeamFrame')
+    expect(teamMetadata('https://accountingbody.com', '/icon.svg?v=3')).toMatchObject({ robots: { index: false, follow: false }, title: { default: 'Admin Console' } })
+  })
+  it('the layout chooses it before anything public is read or drawn', () => {
+    const layout = read('app/layout.tsx'), at = layout.indexOf("if (headersList.get(TEAM_FRAME_HEADER) === '1') return <TeamFrame>{children}</TeamFrame>")
+    expect(at).toBeGreaterThan(layout.indexOf('export default async function RootLayout')); expect(at).toBeLessThan(layout.indexOf('await Promise.all([\n    getCachedBrowsableJobsCount'))
+    expect(at).toBeLessThan(layout.indexOf('<CookieConsent')); expect(at).toBeLessThan(layout.indexOf('<VercelStatistics')); expect(at).toBeLessThan(layout.indexOf('cf-turnstile-script'))
+    expect(layout.indexOf("=== '1') {\n    return teamMetadata(")).toBeGreaterThan(0)
+  })
+  it('the sign-in page: each box has its label, an error is read out, and a lost answer frees the button', () => {
+    const page = read(`app/${TEAM}-login/page.tsx`)
+    for (const id of ['team-password', 'team-code']) { expect(page).toContain(`htmlFor="${id}"`); expect(page).toContain(`id="${id}"`) }
+    expect(page).toContain('autoComplete="current-password"'); expect(page).toContain('role="alert"'); expect(page).toContain('    }).catch(() => null)\n'); expect(page).not.toContain('outline: "none"'); expect(page).toMatch(/<h1 /)
+  })
+})
+
+describe('FR1: the Content Studio button of a section opens that section\'s tool', () => {
+  it('Questions: the maker of practice questions, both buttons; Articles: the study notes', async () => {
+    const { studioTools } = await import('../components/content-studio/tools'), at = (id: string) => studioTools(`/${TEAM}`).find(t => t.id === id)!.href
+    const links = (file: string) => (read(file).match(/href="[^"]*content-studio[^"]*"/g) ?? []).map(l => l.slice(6, -1))
+    expect(links(`app/${TEAM}/questions/page.tsx`)).toEqual([at('make'), at('make')]); expect(links(`app/${TEAM}/articles/page.tsx`)).toEqual([at('notes')])
+  })
+})
+
+describe('FR1: a course\'s files where a learner looks', () => {
+  const course = read('app/free-courses/[slug]/page.tsx'), lesson = read('app/free-courses/[slug]/learn/[lessonSlug]/page.tsx')
+  it('a line at the top of the course\'s page counts them and leads to them', async () => {
+    const { FILES_PUBLIC } = await import('./course-files-wording')
+    expect([FILES_PUBLIC.jump(1), FILES_PUBLIC.jump(3)]).toEqual(['1 file to download', '3 files to download'])
+    expect(course).toContain('given = planned ? planned.files.length : files.length'); expect(course).toContain('{given > 0 && <p'); expect(course).toContain('<a href="#course-files"')
+    expect(course.indexOf('<a href="#course-files"')).toBeLessThan(course.indexOf('{/* Curriculum */}')); expect(course.match(/id="course-files"/g)).toHaveLength(2)
+  })
+  it('a file of the whole course stands in every lesson of either kind of course; a file of one lesson only in its own', () => {
+    expect(lesson).toContain('const wholeFiles = plannedCourse ? plannedCourse.files.filter(f => f.lesson === null) : isPlanned ? [] : await filesOfCourse(course.id)')
+    expect(lesson).toContain('<PlannedFiles files={wholeFiles} title={FILES_PUBLIC.title} />'); expect(lesson).toContain('files={plannedCourse.files.filter(f => f.lesson?.slug === lessonSlug)}')
+    expect(lesson.indexOf('files={wholeFiles}')).toBeLessThan(lesson.indexOf('Ready to continue?'))
+  })
+  it('the desk says where the file will be found', async () => {
+    const { FILES_WORDING: W } = await import('./course-files-wording')
+    expect(W.addedWhole).toContain('at the end of every lesson'); expect(W.added).toContain('in the lesson you named'); expect(read('components/course-planner/FilesStage.tsx')).toContain('setGood(whole ? W.addedWhole : W.added)')
+  })
+})
+
+describe('FR1: out of the recycle bin for good', () => {
+  const ID = '11111111-1111-4111-8111-111111111111', NOW = '2026-12-31T20:40:01.123456+00:00'
+  const post = async (body: unknown) => { const { POST } = await import(`../app/api/${TEAM}/recycle-bin/route`); const res = await POST(new NextRequest('https://accountingbody.com/x', { method: 'POST', body: JSON.stringify(body) })) as Response; return [res.status, await res.json()] }
+  beforeEach(() => { Object.assign(S, { signedIn: true, calls: [], count: 1, error: null, reports: [] }) })
+  it('one item, by its id alone', async () => {
+    expect(await post({ action: 'delete', id: ID })).toEqual([200, { success: true, removed: 1 }]); expect(S.calls).toEqual([`admin_recycle_bin eq id ${ID}`])
+    S.count = 0; expect((await post({ action: 'delete', id: ID }))[0]).toBe(404)
+  })
+  it('all of them, up to the newest that the screen showed: what is deleted meanwhile stays', async () => {
+    S.count = 7; expect(await post({ action: 'empty', until: NOW })).toEqual([200, { success: true, removed: 7 }]); expect(S.calls).toEqual([`admin_recycle_bin lte deleted_at ${NOW}`])
+    S.count = 0; expect(await post({ action: 'empty', until: NOW })).toEqual([200, { success: true, removed: 0 }])
+  })
+  it('nothing goes without a sign-in, an id or a moment', async () => {
+    for (const body of [{ action: 'delete' }, { action: 'delete', id: 'x' }, { action: 'empty' }, { action: 'empty', until: 'now' }, { action: 'empty', until: '2026-12-31' }, { action: 'empty', until: 5 }, { action: 'all' }]) expect([body, (await post(body))[0]]).toEqual([body, 400])
+    S.signedIn = false; expect((await post({ action: 'empty', until: NOW }))[0]).toBe(401); expect(S.calls).toEqual([])
+  })
+  it('a refusal says that nothing changed; without an answer it is not known; both are reported', async () => {
+    S.error = { code: '42501' }; expect(await post({ action: 'delete', id: ID })).toEqual([500, { error: 'Could not delete it. Nothing was changed.' }])
+    S.error = {}; expect(await post({ action: 'empty', until: NOW })).toEqual([500, { error: 'It is not known whether this was done. Load the page again and look before you repeat it.' }]); expect(S.reports).toHaveLength(2)
+  })
+})

@@ -2,6 +2,9 @@
 // GET: the newest 200 items, without their saved copies. Expired copies are
 // removed first (best effort).
 // POST { action: 'restore', id }: puts one item back in one transaction.
+// POST { action: 'delete', id }: FR1: one item leaves the bin for good.
+// POST { action: 'empty', until }: FR1: every item deleted up to that moment leaves for good. `until` is the day and time of
+// the newest item on the screen, so that what somebody deletes meanwhile stays.
 
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -11,6 +14,7 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { settleRestoredSet } from '@/lib/question-article-link'
 import { refreshQuestionCaches } from '@/lib/question-cache'
 import { RESTORE_ARTICLE_TAKEN } from '@/lib/question-publish-checks'
+import { reportServerError } from '@/lib/report-error'
 import { BIN_TABLE, errorCode, purgeExpired, restoreFromBin, type BinPayload } from '@/lib/recycle-bin'
 
 export const runtime = 'nodejs'
@@ -18,6 +22,9 @@ export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const MOMENT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/
+const BIN_MAYBE = 'It is not known whether this was done. Load the page again and look before you repeat it.'
 
 // Every column except payload (the saved copy never leaves the server).
 const LIST_COLUMNS = 'id, kind, reason, label, row_count, deleted_at, expires_at, restored_at'
@@ -70,16 +77,34 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ items, total: Math.max(count ?? 0, items.length) })
 }
 
+/** For good: no copy is kept of a copy. The answer says how many went. */
+async function removeForGood(supabase: SupabaseClient, what: { id: string } | { until: string }): Promise<NextResponse> {
+  const all = supabase.from(BIN_TABLE).delete({ count: 'exact' })
+  const { error, count } = await ('id' in what ? all.eq('id', what.id) : all.lte('deleted_at', what.until))
+  if (error) {
+    console.error('recycle-bin delete failed', errorCode(error))
+    reportServerError('admin recycle bin delete failed', error, { area: 'admin' })
+    return NextResponse.json({ error: errorCode(error) === 'unknown' ? BIN_MAYBE : 'Could not delete it. Nothing was changed.' }, { status: 500 })
+  }
+  if ('id' in what && count === 0) return NextResponse.json({ error: 'It is not in the recycle bin any more.' }, { status: 404 })
+  return NextResponse.json({ success: true, removed: count ?? 0 })
+}
+
 export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) return signedOutResponse()
 
   const body: unknown = await req.json().catch(() => undefined)
   if (body === undefined) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
-  const { action, id } = (body ?? {}) as { action?: unknown; id?: unknown }
-  if (action !== 'restore') return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
+  const { action, id, until } = (body ?? {}) as { action?: unknown; id?: unknown; until?: unknown }
+  if (action === 'empty') {
+    if (typeof until !== 'string' || !MOMENT_RE.test(until) || Number.isNaN(Date.parse(until))) return NextResponse.json({ error: 'A valid moment is required' }, { status: 400 })
+    return removeForGood(getServerSupabase('admin'), { until })
+  }
+  if (action !== 'restore' && action !== 'delete') return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
   if (typeof id !== 'string' || !UUID_RE.test(id)) return NextResponse.json({ error: 'A valid item id is required' }, { status: 400 })
 
   const supabase = getServerSupabase('admin')
+  if (action === 'delete') return removeForGood(supabase, { id })
   const result = await restoreFromBin(supabase, id)
   if (!result.ok) {
     const status = result.code === 'P0002' ? 404 : result.code === '23505' || result.code === 'P0001' || result.code === '23503' ? 409 : 500

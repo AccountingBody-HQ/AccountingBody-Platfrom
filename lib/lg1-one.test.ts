@@ -83,7 +83,7 @@ describe('LG-1: sharp edges for the Accounting Body logo and favicon', () => {
     expect(createHash('sha256').update(icon).digest('hex').slice(0, 16)).toBe('32df5743439d4d17')
     const layout = read('app/layout.tsx')
     expect(layout.match(/^const AB_ICON_QUERY = '\?v=3'$/gm)).toHaveLength(1)
-    expect(layout.match(/AB_ICON_QUERY/g)).toHaveLength(2)
+    expect(layout.match(/AB_ICON_QUERY/g)).toHaveLength(3)   // FR1: the team's frame has the same icon
   })
 })
 

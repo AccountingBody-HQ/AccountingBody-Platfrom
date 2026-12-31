@@ -88,7 +88,9 @@ describe('PG2: a course that goes out chapter by chapter', () => {
     D.tables.course_files = [file('f1', null, 'Cash workbook'), file('f2', 'l1', 'Sales day book'), file('f3', 'l2', 'Later workbook'), { ...file('f4', null, 'Odd one'), file_key: 'course/x.exe' }]
     expect((await readPlannedCourse('books'))?.files).toEqual([{ title: 'Cash workbook', about: 'A workbook to fill in.', address: '/free-courses/files/f1-0a1b2c3d.xlsx', facts: 'Excel workbook, 0.3 MB', lesson: null }, { title: 'Sales day book', about: 'A workbook to fill in.', address: '/free-courses/files/f2-0a1b2c3d.xlsx', facts: 'Excel workbook, 0.3 MB', lesson: { slug: 'books-l1', title: 'Lesson title 1' } }])
     const page = await show((await import('@/app/free-courses/[slug]/page')).default, { slug: 'books' }), at = await show((await import('@/app/free-courses/[slug]/learn/[lessonSlug]/page')).default, { slug: 'books', lessonSlug: 'books-l1' })
-    expect(page).toContain('Sales day book'); expect(page).toContain('Used in the lesson “Lesson title 1”'); expect(page).not.toContain('Later workbook'); expect(at).toContain('Sales day book'); expect(at).not.toContain('Cash workbook')
+    expect(page).toContain('Sales day book'); expect(page).toContain('Used in the lesson “Lesson title 1”'); expect(page).not.toContain('Later workbook'); expect(at).toContain('Sales day book'); expect(at).toContain('Files for this lesson')
+    // FR1: a file of the whole course stands in every lesson too, under its own heading.
+    expect(at).toContain('Cash workbook'); expect(at).toContain('Files for this course'); expect(at).not.toContain('Later workbook')
     // CL1: the page names no address of ours that the EthioTax Worker would turn into one of its own.
     expect(page).toContain('href="/free-courses/files/f2-0a1b2c3d.xlsx"'); expect(page).not.toContain('media.accountingbody.com/course')
   })

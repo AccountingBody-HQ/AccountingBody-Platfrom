@@ -46,7 +46,7 @@ describe('BP-1 admin screens', () => {
     expect(page).toContain(`adminFetch('/api/${ADMIN}/recycle-bin'`)
     expect(page).not.toMatch(/[^n]fetch\(/)
     for (const words of [
-      'Put this back? {CONFIRM_TEXT}</p>',
+      'Put this back? {CONFIRM_TEXT}</>',
       "import { CONFIRM_TEXT } from '@/lib/question-publish-checks'",
       'The recycle bin is empty. Anything deleted in the admin area is kept here for 90 days.',
       'Replaced by a course save',
@@ -64,6 +64,7 @@ describe('BP-1 admin screens', () => {
 
   it('no admin delete confirmation still says the delete is permanent', () => {
     const files = execFileSync('git', ['ls-files', `app/${ADMIN}`, `components/${ADMIN}`], { encoding: 'utf8' }).split('\n').filter((f) => /\.tsx?$/.test(f))
-    for (const file of files) expect([file, /cannot be undone|permanently/i.test(text(file))]).toEqual([file, false])
+    // FR1: the recycle bin's own delete IS for good, and says so.
+    for (const file of files.filter(f => f !== `app/${ADMIN}/recycle-bin/page.tsx`)) expect([file, /cannot be undone|permanently/i.test(text(file))]).toEqual([file, false])
   })
 })

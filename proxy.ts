@@ -6,7 +6,9 @@ import {
   ADMIN_SIGNED_OUT_INIT,
   decideRequest,
   getAdminPath,
+  isTeamPage,
 } from "./lib/middleware-logic"
+import { TEAM_FRAME_HEADER } from "./lib/team-frame"
 
 export default async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
@@ -49,6 +51,8 @@ export default async function middleware(req: NextRequest) {
   if (decision.platform === 'ethiotax') {
     requestHeaders.set('x-et-platform', 'ethiotax')
   }
+  requestHeaders.delete(TEAM_FRAME_HEADER)
+  if (isTeamPage(pathname, adminPath)) requestHeaders.set(TEAM_FRAME_HEADER, '1')
   const response = NextResponse.next({ request: { headers: requestHeaders } })
   response.cookies.set('x-et-platform', decision.platform, {
     path: '/',

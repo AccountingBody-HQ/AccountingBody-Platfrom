@@ -470,6 +470,15 @@ describe('a batch', () => {
     w.data.email_subscribers[0].status = 'subscribed'; const gone = sendIssueBatch({ pause: NO_PAUSE, supabase: w.supabase, resend: mailer().resend, issue: { ...early, total: 0 }, now: NOW }); expect(await gone).toMatchObject({ why: 'elsewhere' })
     expect(row(w)).toMatchObject({ pending_id: U + '0001', failed: 0, cursor: null, state: 'sending' })
   })
+  it('FR1: a window that gave up on the same subscriber took the mark off while this window\'s e-mail went: the place is written all the same, so nobody gets it twice', async () => {
+    const w = world(people(2)), m = mailer(), send = m.resend.emails.send
+    m.resend.emails.send = (async (...args: Parameters<typeof send>) => { const answer = await send(...args); if (m.sent.length === 1) Object.assign(row(w), { pending_id: null, pending_at: null }); return answer }) as typeof send
+    expect(await run(w, m.resend)).toMatchObject({ kind: 'done', sent: 2 }); expect(m.sent.map(e => e.to)).toEqual(['p1@example.org', 'p2@example.org']); expect(row(w)).toMatchObject({ sent: 2, state: 'sent' })
+    // But a mark that the other window set for SOMEBODY ELSE stands: this window stops and takes nothing off.
+    const v = world(people(2)), n = mailer(), post = n.resend.emails.send
+    n.resend.emails.send = (async (...args: Parameters<typeof post>) => { const answer = await post(...args); Object.assign(row(v), { pending_id: U + '0002', pending_at: NOW.toISOString() }); return answer }) as typeof post
+    expect(await run(v, n.resend)).toMatchObject({ why: 'elsewhere', sent: 0 }); expect(row(v)).toMatchObject({ pending_id: U + '0002', sent: 0, cursor: null })
+  })
   it('NL8: a step over is for the refused subscriber by name: when that one has left the list, the next is sent, not stepped over', async () => {
     const w = world(people(3)), no = mailer(to => to === 'p1@example.org'); expect(await run(w, no.resend)).toMatchObject({ why: 'refused', who: U + '0001' })
     w.data.email_subscribers[0].status = 'unsubscribed'; const m = mailer()

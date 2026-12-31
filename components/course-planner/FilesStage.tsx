@@ -56,7 +56,7 @@ export default function FilesStage({ apiBase, courseId, lessons, locked, onHeld,
     if (!kindOfName(file.name)) { setBad(W.badKind); box.current?.focus(); return }
     const form = new FormData()
     form.set('courseId', courseId); form.set('title', title); form.set('about', about); form.set('lesson', lesson); form.set('file', file)
-    void send('adding', { method: 'POST', body: form }, () => { setGood(W.added); setFile(null); setTitle(''); setAbout(''); setLesson(''); if (box.current) box.current.value = '' })
+    void send('adding', { method: 'POST', body: form }, () => { setGood(whole ? W.addedWhole : W.added); setFile(null); setTitle(''); setAbout(''); setLesson(''); if (box.current) box.current.value = '' })
   }
   const onDelete = (f: CourseFile) => void send('deleting', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ courseId, file: f.id }) }, body => { if (body.left === true) setBad(W.left); else setGood(W.taken) })
   const off = busy !== null || locked, says = busy === 'adding' ? W.adding : busy === 'deleting' ? W.deleting : ''

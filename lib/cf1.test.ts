@@ -78,15 +78,14 @@ describe('CF1: the pieces on the pages', () => {
     expect(stage).toContain('<p className={HELP} style={C.muted}>{whole ? W.helpWhole : W.help}</p>')
     expect(stage).toContain('{!whole && <div><label htmlFor="cf-lesson"')
     expect(stage).toContain('whole = false }')
-    expect(W.helpWhole).toBe('A workbook to fill in, a data set, a form: a learner opens them from the course’s page. Excel (.xlsx), CSV, PDF or Word (.docx), at most 4 MB each and 20 for a course.')
-    expect(W.helpWhole).not.toMatch(/lesson/)
+    expect(W.helpWhole).toBe('A workbook to fill in, a data set, a form: a learner opens them from the course’s page and from every lesson. Excel (.xlsx), CSV, PDF or Word (.docx), at most 4 MB each and 20 for a course.')
     // The planner's own use is unchanged: it does not say `whole`.
     expect(readFileSync('components/course-planner/CoursePlanner.tsx', 'utf8')).toMatch(/<FilesStage apiBase=\{apiBase\} courseId=\{detail\.id\}/)
   })
   it('the public page of an older course shows its files under the same heading, and a planned course\'s are read as before', () => {
     expect(page).toContain('const files = planned ? [] : await filesOfCourse(course.id)')
-    expect(page).toContain('{files.length > 0 && <div className="mt-8"><PlannedFiles files={files} title={FILES_PUBLIC.title} /></div>}')
-    expect(page).toContain('{planned && planned.files.length > 0 && <div className="mt-8"><PlannedFiles files={planned.files} title={FILES_PUBLIC.title} lessons={`/free-courses/${course.slug}/learn`} /></div>}')
+    expect(page).toContain('{files.length > 0 && <div id="course-files" className="mt-8 scroll-mt-24"><PlannedFiles files={files} title={FILES_PUBLIC.title} /></div>}')
+    expect(page).toContain('{planned && planned.files.length > 0 && <div id="course-files" className="mt-8 scroll-mt-24"><PlannedFiles files={planned.files} title={FILES_PUBLIC.title} lessons={`/free-courses/${course.slug}/learn`} /></div>}')
   })
   it('the server reads the course once for each of its three ways, and a planned course still goes through the planner\'s reading', () => {
     expect(server.split('await courseOf(courseId)').length - 1).toBe(3)

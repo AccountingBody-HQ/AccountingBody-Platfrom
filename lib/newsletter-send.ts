@@ -7,7 +7,7 @@
 // - How many at once: at most ISSUE_DAY_ALLOWANCE in any 24 hours, on both sites together (the mail service's free plan);
 //   a larger issue goes out over several days, taken up again by the team (NL6, hoursLoad).
 // - Every e-mail carries its own unsubscribe link and the one-click List-Unsubscribe headers (lib/newsletter-tokens.ts).
-// - Sent once: each e-mail goes out under a key made of the issue's id and the subscriber's id, so the mail service sends it
+// - Sent once: each e-mail goes out under a key made of the issue's id and the subscriber's address, so the mail service sends it
 //   once however often a batch is asked for; the issue's row keeps the last subscriber done (`cursor`) and the counts.
 //   No list of recipients is kept.
 // - The issue's text is plain: paragraphs, and a line that is only an address of one of our two sites becomes the button.
@@ -285,11 +285,17 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   /** The mark of an e-mail on its way, as this call knows it. */
   let pending = issue.pending_id ? { id: issue.pending_id, at: issue.pending_at ?? null } : null
   /** Writes the progress from the place this call stands at; false when another call has moved it. PD1: or has marked somebody
-   * meanwhile (its e-mail is on its way): the place moves only from the mark that this call knows of. */
+   * meanwhile (its e-mail is on its way): the place moves only from the mark that this call knows of, or from none. FR1: a
+   * window that gave up on the same subscriber may have taken the mark off while this call's e-mail went; the place is still this one's. */
   const keep = async (next: { sent: number; failed: number; cursor: string | null }, end: boolean): Promise<boolean | 'error'> => {
-    const write = supabase.from('newsletter_sends').update({ ...next, pending_id: null, pending_at: null, ...(end ? { state: 'sent', finished_at: clock().toISOString() } : {}) }).eq('id', issue.id).eq('state', 'sending')
-    const placed = cursor === null ? write.is('cursor', null) : write.eq('cursor', cursor)
-    const { data, error } = await (pending === null ? placed.is('pending_id', null) : placed.eq('pending_id', pending.id)).select('id')
+    const write = (mark: string | null) => {
+      const row = supabase.from('newsletter_sends').update({ ...next, pending_id: null, pending_at: null, ...(end ? { state: 'sent', finished_at: clock().toISOString() } : {}) }).eq('id', issue.id).eq('state', 'sending')
+      const placed = cursor === null ? row.is('cursor', null) : row.eq('cursor', cursor)
+      return (mark === null ? placed.is('pending_id', null) : placed.eq('pending_id', mark)).select('id')
+    }
+    // Two writes and never one `or`: the data service refuses an update whose `or` names a column that is not selected (42703).
+    let { data, error } = await write(pending?.id ?? null)
+    if (!error && pending !== null && (data as unknown[] | null)?.length === 0) ({ data, error } = await write(null))
     if (error) {
       console.error('admin newsletter progress not recorded', errorCode(error))
       reportServerError('admin newsletter progress not recorded', error, { area: 'admin' })
