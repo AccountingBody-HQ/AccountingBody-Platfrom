@@ -12,7 +12,7 @@ import { BATCH_SIZE, POST_WITH_PEOPLE_ONLY, RETENTION_RULES, dateOrFilter, runDa
 import { ERASED_EMAIL, ERASED_NAME } from './erased-person'
 import { mayEmailEmployer } from './job-expiry'
 import { listingWarnings } from './job-reading'
-import { STRIP_COLUMNS, stripPost, strippedFields, wordsWithout } from './job-strip'
+import { STRIP_COLUMNS, namesIn, stripPost, strippedFields, wordsWithout } from './job-strip'
 import { opsStatusHold } from './ops-status'
 import { getServerSupabase } from './supabase-server'
 import { fakeTables, type FakeTables, type Row } from './test-helpers/fake-rest-tables'
@@ -46,9 +46,15 @@ describe('the words of a post without a person', () => {
     expect(wordsWithout('A bookkeeper for May 2027, extension 12345.', { emails: ['', 'May'], phone: '12345', name: 'May' })).toBe('A bookkeeper for May 2027, extension 12345.')
     expect(wordsWithout('Any text.', { emails: [] })).toBe('Any text.')
     // NL8: a desk or a firm in the name's place is nobody's name.
-    for (const name of ['HR Team', 'Hiring Manager', 'Human Resources', 'Example Accounting Ltd', 'The Recruitment Desk']) expect(wordsWithout(`Write to the ${name}.`, { emails: [], name })).toBe(`Write to the ${name}.`)
+    for (const name of ['HR Team', 'Hiring Manager', 'Human Resources', 'Example Accounting Ltd', 'The Recruitment Desk', 'Example Partners', 'Example Payroll Services', 'Jane Smith & Co', 'Beispiel Steuer GmbH']) expect(wordsWithout(`Write to the ${name}.`, { emails: [], name })).toBe(`Write to the ${name}.`)
     expect(wordsWithout('Write to Chris Teamer.', { emails: [], name: 'Chris Teamer' })).toBe('Write to [removed].')
     expect(wordsWithout('Write to ada.l@example.com. Thanks.', { emails: ['ada.l@example.com'] })).toBe('Write to [removed]. Thanks.')
+    // PD1: a sentence that begins right behind the full stop does not make the address a longer one; a longer one stays.
+    for (const [text, clean] of [['ada.l@example.com.Please apply', '[removed].Please apply'], ['ada.l@example.com.Ask us', '[removed].Ask us'], ['ada.l@example.com.please apply', '[removed].please apply'], ['ada.l@example.com.', '[removed].'], ['ada.l@example.com.au', 'ada.l@example.com.au'], ['ada.l@example.com.org, x', 'ada.l@example.com.org, x'], ['ADA.L@EXAMPLE.COM.Now', '[removed].Now']]) expect(wordsWithout(text, { emails: ['ada.l@example.com'] })).toBe(clean)
+  })
+  it('PD1: a name field that holds a role, a firm or a title beside the person gives the person’s name', () => {
+    for (const [field, names] of [['Jane Smith, HR Manager', ['Jane Smith']], ['HR Manager (Jane Smith)', ['Jane Smith']], ['Dr. Jane Smith', ['Jane Smith']], ['Mr John Paul Jones - Example Ltd', ['John Paul Jones']], ['Jane Smith / Bo Berg', ['Jane Smith', 'Bo Berg']], ['Steve Jobs', ['Steve Jobs']], ['Anne-Marie Lloyd', ['Anne-Marie Lloyd']], ['Jane', []], ['Dr Smith', []], ['HR Team', []], ['', []]] as const) expect([field, namesIn(field)]).toEqual([field, names])
+    expect(wordsWithout('Contact: Jane Smith, HR Manager. JANE SMITH reads every letter; the HR Manager answers.', { emails: [], name: 'Jane Smith, HR Manager' })).toBe('Contact: [removed], HR Manager. [removed] reads every letter; the HR Manager answers.')
   })
 })
 
@@ -145,7 +151,7 @@ describe('7 years from the employer’s last activity (R10, R11)', () => {
     const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
     expect(read('app/api/recruitment/update-employer/route.ts')).toContain('.update({ ...allowedFields, reviewed_at: new Date().toISOString() })')
     expect(read('app/api/jobs/employer/webhook/route.ts')).toContain(".update({ payment_status: 'refunded', status: 'closed', closed_at: new Date().toISOString() })")
-    expect(read('app/privacy-policy/page.tsx')).toContain('which is the day your last post closed, or the last time you sent or changed a brief or we moved it on or answered it.')
+    expect(read('app/privacy-policy/page.tsx')).toContain('which is the day your last post closed (for a post we did not accept, the day you sent it), or the last time you sent or changed a brief or we moved it on or answered it.')
   })
   it('the alarm looks as the clean-up does: late for a record left behind, quiet for one that waits, unknown when it cannot be read', async () => {
     vi.stubEnv('RETENTION_DELETE', 'on')

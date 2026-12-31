@@ -217,8 +217,8 @@ describe('the newsletter screen', () => {
     expect(stopWords('quota', 40, 100, null, 2)).toBe('40 of 100 have gone. 58 wait: the mail service\'s free plan has no e-mail left for today (it counts every e-mail of both sites, not the newsletter alone). Try again in a few hours or tomorrow and press "Go on": nobody gets it twice.')
     expect(stopWords('quota', 40, 100)).not.toMatch(/at most 80|Room begins/)
     // NL8: two noes that say nothing about the address: no step over, and what to do next.
-    expect(stopWords('busy', 40, 100)).toBe('40 of 100 have gone. The mail service had too many requests at that moment (both sites\' other e-mails count too), also after two more tries. Nothing went to the next address. Press "Go on" in a minute.')
-    expect(stopWords('key', 0, 7)).toBe('0 of 7 have gone. The mail service does not accept our key or our sender\'s address, so nothing more can go. This is a fault on our side and not the next address\'s. Look at Settings, "Is everything connected?", then press "Go on".')
+    expect(stopWords('busy', 40, 100)).toBe('40 of 100 have gone. The mail service had too many requests at that moment (both sites\' other e-mails count too), also after two more tries. Nothing went to the next address this time. Press "Go on" in a minute.')
+    expect(stopWords('key', 0, 7)).toBe('0 of 7 have gone. The mail service does not accept our key, our sender\'s address or the e-mail as we made it, so nothing more can go. This is a fault on our side and not the next address\'s. Look at Settings, "Is everything connected?", then press "Go on"; if it stays, the site itself needs a mend.')
     const screen = readFileSync('components/roodber8/NewsletterIssue.tsx', 'utf8')
     expect(screen).toContain("{(send.why === 'refused' || send.why === 'unsure') && <button type=\"button\" onClick={() => goOn(true)}")
     // NL6: the mail service's month; an address that may or may not have got it; those stepped over do not wait.

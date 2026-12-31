@@ -20,18 +20,25 @@ const OVER = ['closed', 'expired', 'rejected']
 const WORDS = ['description', 'excerpt', 'ai_excerpt', 'admin_notes'] as const
 export const STRIP_COLUMNS = `id, status, employer_email, employer_name, employer_phone, application_email, ${WORDS.join(', ')}`
 
-/** A "name" that is a desk or a firm and nobody's own ("HR Team", "Hiring Manager", "Example Accounting Ltd"): it stays in the words. */
-const NO_PERSON = /\b(?:team|manager|hr|human|resources|recruit\w*|hiring|talent|careers?|jobs?|department|dept|office|desk|admin\w*|account(?:s|ing)|ltd|limited|llp|plc|inc|group|company)\b/iu
+/** A part of the name field that is a desk or a firm and nobody's own ("HR Team", "Hiring Manager", "Example Accounting Ltd"): it stays in the words. */
+const NO_PERSON = /\b(?:team|manager|hr|resources|recruit\w*|hiring|careers|department|dept|office|desk|admin\w*|account(?:s|ing)|ltd|limited|llp|plc|inc|gmbh|group|company|partners|associates|services|consult(?:ing|ants|ancy))\b|&\s*co\b/iu
+/** The people's names that a name field holds: "Dr Jane Smith, HR Manager" holds "Jane Smith" (PD1). A name of one word is none: it may be any word. */
+export function namesIn(field: string): string[] {
+  return field.split(/\s*[,;()|/]\s*|\s+[-\u2013\u2014]\s+/u).map(part => part.replace(/^(?:mr|mrs|ms|miss|mx|dr|prof(?:essor)?)\.?\s+/iu, '').trim())
+    .filter(part => /\p{L}\S*\s+\S*\p{L}/u.test(part) && !NO_PERSON.test(part))
+}
+/** Does what follows an address make it a longer one (".au" behind ".com")? A new sentence that begins right behind the full stop does not. */
+const GOES_ON = /^\.[a-z]{2,3}(?![\p{L}\p{N}])/u
 const exact = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const written = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
 /** The words without these details: an address or number as it is written, a name only when it is a full one. */
 export function wordsWithout(text: string, details: { emails: string[]; phone?: string; name?: string }): string {
   let out = text
-  for (const email of details.emails) if (email.includes('@')) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}._%+-])${exact(email)}(?![\\p{L}\\p{N}-]|\\.[\\p{L}\\p{N}])`, 'giu'), ERASED_NAME)
-  const phone = details.phone ?? '', name = details.name ?? ''
+  for (const email of details.emails) if (email.includes('@')) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}._%+-])${exact(email)}(?![\\p{L}\\p{N}-])`, 'giu'), (found, at: number, whole: string) => (GOES_ON.test(whole.slice(at + found.length)) ? found : ERASED_NAME))
+  const phone = details.phone ?? ''
   if (phone.replace(/\D/g, '').length >= 6) out = out.replace(new RegExp(`(?<![\\p{N}+])${exact(phone)}(?!\\p{N})`, 'gu'), ERASED_NAME)
-  if (/\p{L}\S*\s+\S*\p{L}/u.test(name) && !NO_PERSON.test(name)) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${name.split(/\s+/).map(exact).join('\\s+')}(?![\\p{L}\\p{N}])`, 'giu'), ERASED_NAME)
+  for (const name of namesIn(details.name ?? '')) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${name.split(/\s+/).map(exact).join('\\s+')}(?![\\p{L}\\p{N}])`, 'giu'), ERASED_NAME)
   return out
 }
 

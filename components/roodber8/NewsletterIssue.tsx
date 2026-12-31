@@ -14,7 +14,6 @@ type Why = 'refused' | 'link' | 'elsewhere' | 'day' | 'quota' | 'month' | 'unsur
 /** A send that waits or runs, other than the one shown: named with a link to it. */
 export type Waiting = { id: string; platform: Site; subject: string; total: number; sent: number }
 
-/** What the screen says when a send stopped, by the reason. Only an address that was refused, or that may have its e-mail already, can be stepped over. */
 /** A moment as the team reads it: the day and the time in London. */
 export const londonTime = (iso: string): string =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) + ' (London)'
@@ -22,6 +21,7 @@ export const londonTime = (iso: string): string =>
 /** The reasons for which a send only waits (no fault, nobody blamed): said in the calm colour. */
 const WAITS: readonly Why[] = ['day', 'quota', 'month', 'busy']
 
+/** What the screen says when a send stopped, by the reason. Only an address that was refused, or that may have its e-mail already, can be stepped over. */
 export const stopWords = (why: Why, sent: number, total: number, back: string | null = null, failed = 0): string => {
   const far = `${sent.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} have gone.`
   if (why === 'refused') return `The mail service did not take the next address. ${far} "Go on" tries that address again; "Step over this address" leaves it out.`
@@ -34,8 +34,8 @@ export const stopWords = (why: Why, sent: number, total: number, back: string | 
   // NL7: the mail service gave no clear answer (a broken line, a fault on its side). The e-mail may have gone; nobody is blamed.
   if (why === 'unclear') return `${far} The mail service gave no clear answer for the next address, so it may or may not have got the issue. "Go on" tries it again. Within 20 hours of the first try that is safe, because the mail service sends one e-mail only once in 24 hours; later you are asked first.`
   // NL8: neither of these two says anything about the address, so neither offers a step over.
-  if (why === 'busy') return `${far} The mail service had too many requests at that moment (both sites' other e-mails count too), also after two more tries. Nothing went to the next address. Press "Go on" in a minute.`
-  if (why === 'key') return `${far} The mail service does not accept our key or our sender's address, so nothing more can go. This is a fault on our side and not the next address's. Look at Settings, "Is everything connected?", then press "Go on".`
+  if (why === 'busy') return `${far} The mail service had too many requests at that moment (both sites' other e-mails count too), also after two more tries. Nothing went to the next address this time. Press "Go on" in a minute.`
+  if (why === 'key') return `${far} The mail service does not accept our key, our sender's address or the e-mail as we made it, so nothing more can go. This is a fault on our side and not the next address's. Look at Settings, "Is everything connected?", then press "Go on"; if it stays, the site itself needs a mend.`
   // NL7: the mail service's own count for the DAY (every e-mail of both sites), which is not our rule of 80.
   if (why === 'quota') return `${far} ${waits}: the mail service's free plan has no e-mail left for today (it counts every e-mail of both sites, not the newsletter alone). Try again in a few hours or tomorrow and press "Go on": nobody gets it twice.`
   // NL6: the mail service's own count for the month (every e-mail of both sites, not the newsletter alone) is used up.
