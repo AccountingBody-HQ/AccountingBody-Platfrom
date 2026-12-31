@@ -1,6 +1,7 @@
 'use client'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
+import OwnFrame from '@/components/layout/OwnFrame'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -143,6 +144,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="admin-shell min-h-screen flex">
+      <OwnFrame />
 
       {/* SIDEBAR */}
       {menuOpen && <div aria-hidden="true" className="fixed inset-0 z-40 lg:hidden" style={{ background: 'rgba(0,0,0,0.6)' }} onClick={closeMenu} />}

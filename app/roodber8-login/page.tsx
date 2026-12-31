@@ -1,6 +1,7 @@
 'use client'
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import OwnFrame from "@/components/layout/OwnFrame"
 
 export default function AdminLoginPage() {
   const [password, setPassword] = useState("")
@@ -37,6 +38,7 @@ export default function AdminLoginPage() {
           <p style={{ fontSize: "24px", fontWeight: "700", color: "#ffffff", marginBottom: "8px" }}>Accounting Body</p>
           <h1 style={{ fontSize: "14px", fontWeight: "400", fontFamily: "inherit", letterSpacing: "normal", color: "#94a3b8" }}>Admin Console</h1>
         </div>
+        <OwnFrame />
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: "16px" }}>
             <label htmlFor="team-password" style={{ display: "block", fontSize: "13px", color: "#94a3b8", marginBottom: "8px" }}>

@@ -22,7 +22,7 @@ export function teamMetadata(site: string, icon: string): Metadata {
 export default function TeamFrame({ children }: { children: ReactNode }) {
   return (
     <html lang="en-GB">
-      <body className="antialiased min-h-screen flex flex-col" style={{ background: '#080d1a' }}>
+      <body data-frame="team" className="antialiased min-h-screen flex flex-col" style={{ background: '#080d1a' }}>
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-navy-950 focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-navy-950"

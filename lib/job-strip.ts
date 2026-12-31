@@ -29,8 +29,10 @@ const FULL = /\p{L}\S*\s+\S*\p{L}/u
  * a person there is a role or a place ("Jane Smith, Addis Ababa"), and a place must stay in the words. "Smith, Jane" is one person, written both ways. */
 export function namesIn(field: string): string[] {
   const plain = field.replace(TITLE, '').trim(), turned = /^(\p{L}[\p{L}'\u2019-]+),\s*(\p{L}[\p{L}'\u2019-]+)(?:\s*[,(|:]\s*(.*)|\s+[-\u2013\u2014]\s+(.*))?$/u.exec(plain)
-  // FR2: a turned name may have its role or its place behind it ("Smith, Jane, HR Manager"): the person is the turned name, and what follows stays.
-  if (turned && !NO_PERSON.test(`${turned[1]} ${turned[2]}`)) return [`${turned[2]} ${turned[1]}`, `${turned[1]}, ${turned[2]}`]
+  // FR2, FR3: a turned name may have its role or its place behind it ("Smith, Jane, HR Manager"). When a FULL name stands behind it
+  // ("Example, Nairobi, Jane Smith"), the first two words were a firm and a place: the old rule finds the person.
+  const rest = (turned?.[3] ?? turned?.[4] ?? '').split(/\s*[;/,()|:]\s*|\s+and\s+|\s+&\s+(?!co\b)|\s+[-\u2013\u2014]\s+|\s+at\s+/iu).map(part => part.trim()).filter(part => FULL.test(part) && !NO_PERSON.test(part))
+  if (turned && !NO_PERSON.test(`${turned[1]} ${turned[2]}`)) return [`${turned[2]} ${turned[1]}`, `${turned[1]}, ${turned[2]}`, ...rest]
   return plain.split(/\s*[;/]\s*|\s+and\s+|\s+&\s+(?!co\b)/iu).flatMap(side => side.split(/\s*[,()|:]\s*|\s+[-\u2013\u2014]\s+|\s+at\s+/iu).map(part => part.trim()).filter(part => FULL.test(part) && !NO_PERSON.test(part)).slice(0, 1))
 }
 /** Does what follows an address make it a longer one (".au" or ".AU" behind ".com")? A new sentence that begins right behind the full stop does not,

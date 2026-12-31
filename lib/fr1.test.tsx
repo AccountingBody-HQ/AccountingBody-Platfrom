@@ -1,5 +1,6 @@
 // @vitest-environment node
 // FR1: the team's area in a frame of its own; the Content Studio buttons; a course's files where a learner looks; for good out of the bin.
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { NextRequest } from 'next/server'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -89,6 +90,20 @@ describe('FR2: a move out of the team\'s area loads the page anew', () => {
   })
   it('for good says what the backups keep', () => {
     const page = read(`app/${TEAM}/recycle-bin/page.tsx`); expect(page.match(/\$\{BACKUPS\}/g)).toHaveLength(2); expect(page).toContain("const BACKUPS = 'The backups of the database keep what they hold until they run out.'")
+  })
+})
+
+describe('FR3: a team page reached inside the site from a public page loads anew, once', () => {
+  it('only when the frame is not the team\'s and the page was not itself just loaded', async () => {
+    const { wrongFrame, FRAME_MARK } = await import('../components/layout/OwnFrame')
+    expect(FRAME_MARK).toBe('team')
+    expect([wrongFrame(undefined, 'https://x/', 'https://x/t/jobs'), wrongFrame('public', 'https://x/', 'https://x/t'), wrongFrame('team', 'https://x/', 'https://x/t'), wrongFrame(undefined, 'https://x/t', 'https://x/t'), wrongFrame(undefined, '', 'https://x/t')]).toEqual([true, true, false, false, true])
+  })
+  it('the team\'s frame carries the mark, and the shell and the sign-in page draw the check; no public file does', () => {
+    expect(read('components/layout/TeamFrame.tsx')).toContain('<body data-frame="team" '); expect(read('app/layout.tsx')).not.toContain('data-frame')
+    expect(read(`app/${TEAM}/AdminShell.tsx`)).toContain('      <OwnFrame />\n'); expect(read(`app/${TEAM}-login/page.tsx`)).toContain('        <OwnFrame />\n')
+    const users = execFileSync('git', ['grep', '-l', 'layout/OwnFrame', '--', 'app', 'components'], { encoding: 'utf8' }).trim().split('\n').sort()
+    expect(users).toEqual([`app/${TEAM}-login/page.tsx`, `app/${TEAM}/AdminShell.tsx`].sort()); expect(read('components/layout/OwnFrame.tsx')).not.toContain(TEAM)
   })
 })
 
