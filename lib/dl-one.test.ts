@@ -594,6 +594,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0087_adviser_acts_studio.sql',
       // 0088: the shelf of the Content Studio, where finished work waits for the owner (release TD5).
       'migrations/0088_studio_shelf.sql',
+      // 0089: the code of the sign "&" in the titles of notes and sets becomes the sign (release CW4).
+      'migrations/0089_titles_plain.sql',
     ])
   })
 

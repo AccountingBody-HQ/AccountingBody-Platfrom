@@ -13,6 +13,7 @@ import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { MAX_ANSWER_CHARS } from './config'
 import { studioForTheDoor } from './http'
+import { normaliseNoteId } from './note'
 import { WORDING } from './wording'
 
 export const SHELF_KINDS = ['questions', 'document', 'explainer', 'upgrade'] as const
@@ -79,7 +80,9 @@ export async function shelfForTheDoor(req: NextRequest): Promise<NextResponse> {
     if (checked.status !== 200) return reply(checked.body, checked.status)
     const problems = against(kind, checked.body)
     if (problems.length > 0) return no(409, WORDING.shelfNotReady, { problems })
-    const { title, taken } = await placeOf(kind, choices, checked.body), score = Number((checked.body.card as Row).score)
+    // CW4: a note's id is kept in its one true spelling, so two pieces for one note are always seen to be for one note.
+    const noteId = normaliseNoteId(choices.noteId), kept = noteId === null ? choices : { ...choices, noteId }
+    const { title, taken } = await placeOf(kind, kept, checked.body), score = Number((checked.body.card as Row).score)
     if (taken.length > 0) return no(409, WORDING.shelfNotReady, { problems: taken })
     if (title === '' || title.length > 300) return no(409, WORDING.shelfNotReady, { problems: [WORDING.shelfNoTitle] })
     const waiting = await shelf().select('id, kind, title').eq('state', 'waiting').limit(SHELF_LIMITS.waiting)
@@ -87,7 +90,7 @@ export async function shelfForTheDoor(req: NextRequest): Promise<NextResponse> {
     const rows = (waiting.data ?? []) as Row[]
     if (rows.some(r => r.kind === kind && r.title === title)) return no(409, WORDING.shelfThere)
     if (rows.length >= SHELF_LIMITS.waiting) return no(409, WORDING.shelfFull)
-    const { data, error } = await shelf().insert({ kind, title, ask: choices, answer, score: Number.isFinite(score) ? Math.round(score) : 0 }).select('id').single()
+    const { data, error } = await shelf().insert({ kind, title, ask: kept, answer, score: Number.isFinite(score) ? Math.round(score) : 0 }).select('id').single()
     if (error || !data) throw failed('not laid down', error)
     return reply({ id: (data as Row).id, title, state: 'waiting' }, 201)
   })

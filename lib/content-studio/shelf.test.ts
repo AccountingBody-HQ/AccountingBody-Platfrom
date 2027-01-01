@@ -59,6 +59,12 @@ describe('laying finished work down (the door)', () => {
     for (const title of ['', 'x'.repeat(301)]) { D.check = { status: 200, body: { ...GOOD, preview: { title } } }; expect((await post(shelfForTheDoor, WORK)).json.problems).toEqual([WORDING.shelfNoTitle]) }
     expect(D.rows).toEqual([])
   })
+  it('CW4: the id of a note is kept in its one true spelling, however it was written; work without a note keeps its choices', async () => {
+    D.check.body = { card: { ok: true, score: 100 }, preview: [], publish: { bundle: {} }, publishProblem: null }
+    await post(shelfForTheDoor, { kind: 'questions', ask: { noteId: ' ab-art-00042 ', level: 'aat', questionCount: 10 }, answer: 'A' })
+    expect(D.rows[0].ask).toEqual({ noteId: 'AB-ART-00042', level: 'aat', questionCount: 10 }); expect(D.asked.at(-1)).toEqual({ mode: 'find', noteId: 'AB-ART-00042' })
+    D.check.body = GOOD; await post(shelfForTheDoor, WORK); expect(D.rows[1].ask).toEqual(NOTE)
+  })
   it('takes its four kinds of work alone, and no choice that says what is asked', async () => {
     for (const bad of [{ ...WORK, kind: 'film' }, { ...WORK, kind: 'video' }, { ...WORK, kind: undefined }, { ...WORK, ask: 'x' }, { ...WORK, ask: [] }, { ...WORK, ask: { ...NOTE, mode: 'film-order' } }, { ...WORK, ask: { ...NOTE, door: 'generate' } }, { ...WORK, answer: ' ' }, { ...WORK, answer: 7 }, { ...WORK, answer: 'x'.repeat(300_001) }]) expect((await post(shelfForTheDoor, bad)).status).toBe(400)
     expect(D.asked).toEqual([]); expect(D.rows).toEqual([])
@@ -120,4 +126,12 @@ it('the table: the server alone, no deletion, its text gone when it is closed (m
   const sql = readFileSync(join(process.cwd(), 'migrations/0088_studio_shelf.sql'), 'utf8')
   for (const x of ['ENABLE ROW LEVEL SECURITY', 'REVOKE ALL ON TABLE public.studio_shelf FROM PUBLIC, anon, authenticated, service_role;', 'GRANT SELECT, INSERT, UPDATE ON TABLE public.studio_shelf TO service_role;', "(state = 'waiting') = (answer <> '')"]) expect(sql).toContain(x)
   expect(sql).not.toMatch(/CREATE POLICY|GRANT[^;]*\b(anon|authenticated|DELETE)\b/)
+})
+
+it('CW4: migration 0089 makes the short texts plain and touches nothing else: no body, no address, no date, nothing of a course', () => {
+  const sql = readFileSync(join(process.cwd(), 'migrations/0089_titles_plain.sql'), 'utf8'), run = sql.replace(/^--.*$/gm, '')
+  const sets = [...run.matchAll(/(\w+) = replace\(replace\((\w+), '&amp;amp;', '&amp;'\), '&amp;', '&'\)/g)].map(m => [m[1], m[2]])
+  expect(sets).toEqual(['title', 'excerpt', 'seo_title', 'seo_description', 'title', 'excerpt', 'topic', 'seo_title', 'seo_description'].map(c => [c, c]))
+  expect(run.match(/\b(UPDATE|DELETE|INSERT|DROP|ALTER|GRANT|TRUNCATE|CREATE)\b/g)).toEqual(['UPDATE', 'UPDATE']); expect(run).not.toMatch(/\bcontent\b|slug|updated_at/)
+  expect(run.match(/status NOT IN \('lesson-draft', 'lesson'\)/g)).toHaveLength(3); expect(run.match(/course_id IS NULL/g)).toHaveLength(3)
 })
