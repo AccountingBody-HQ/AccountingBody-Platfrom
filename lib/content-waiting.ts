@@ -10,9 +10,9 @@ import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 
 /** `person`: which of the Command Centre's lines counts it; null for work that waits for nobody's signature. */
-export interface NextStep { title: string; step: string; href: string; person: 'courseSign' | 'coursePublish' | 'newsSign' | 'newsPublish' | 'filmWatch' | null }
+export interface NextStep { title: string; step: string; href: string; person: 'courseSign' | 'coursePublish' | 'newsSign' | 'newsPublish' | 'filmWatch' | 'shelfRead' | null }
 /** Each group on its own: null when it could not be read. */
-export interface ContentWaiting { courses: NextStep[] | null; news: NextStep[] | null; films: NextStep[] | null }
+export interface ContentWaiting { courses: NextStep[] | null; news: NextStep[] | null; films: NextStep[] | null; /** CW1: what the adviser laid on the Studio's shelf; the Plan tab shows the shelf itself (ShelfDesk). */ shelf: NextStep[] | null }
 type Row = Record<string, unknown>
 const rowsOf = (v: unknown): Row[] => (Array.isArray(v) ? (v as Row[]) : [])
 const db = () => getServerSupabase('admin')
@@ -65,6 +65,12 @@ async function films(base: string): Promise<NextStep[]> {
   const line = await res.json() as VideoLine
   return filmsToWatch(line).map(title => ({ title, step: 'Watch it, then upload it to YouTube', href: `${base}/content-studio?tool=video`, person: 'filmWatch' as const }))
 }
+/** CW1: finished texts on the Studio's shelf (TD5), the longest waiting first. */
+async function shelf(base: string): Promise<NextStep[]> {
+  const read = checkRead(await db().from('studio_shelf').select('title').eq('state', 'waiting').order('created_at', { ascending: true }).limit(100), 'content waiting: shelf')
+  if (!read.ok) throw new Error('shelf not read')
+  return rowsOf(read.data).map(r => ({ title: String(r.title), step: 'Read it, then publish it or send it back', href: `${base}/content-studio`, person: 'shelfRead' as const }))
+}
 const orNull = async (what: string, run: Promise<NextStep[]>): Promise<NextStep[] | null> => {
   try { return await run } catch (error) {
     console.error(`content waiting: ${what} not read`, errorCode(error)); reportServerError('admin content waiting not read', error, { area: 'admin' })
@@ -72,11 +78,11 @@ const orNull = async (what: string, run: Promise<NextStep[]>): Promise<NextStep[
   }
 }
 export async function contentWaiting(base: string): Promise<ContentWaiting> {
-  const [c, n, f] = await Promise.all([orNull('courses', courses(base)), orNull('news', news(base)), orNull('films', films(base))])
-  return { courses: c, news: n, films: f }
+  const [c, n, f, s] = await Promise.all([orNull('courses', courses(base)), orNull('news', news(base)), orNull('films', films(base)), orNull('shelf', shelf(base))])
+  return { courses: c, news: n, films: f, shelf: s }
 }
 /** How many wait for a person, by line; null when it is not known. */
 export function countsOf(w: ContentWaiting): Record<NonNullable<NextStep['person']>, number | null> {
   const count = (list: NextStep[] | null, person: NextStep['person']) => (list === null ? null : list.filter(s => s.person === person).length)
-  return { courseSign: count(w.courses, 'courseSign'), coursePublish: count(w.courses, 'coursePublish'), newsSign: count(w.news, 'newsSign'), newsPublish: count(w.news, 'newsPublish'), filmWatch: count(w.films, 'filmWatch') }
+  return { courseSign: count(w.courses, 'courseSign'), coursePublish: count(w.courses, 'coursePublish'), newsSign: count(w.news, 'newsSign'), newsPublish: count(w.news, 'newsPublish'), filmWatch: count(w.films, 'filmWatch'), shelfRead: count(w.shelf, 'shelfRead') }
 }

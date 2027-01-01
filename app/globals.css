@@ -884,6 +884,20 @@ font { display: inline !important; }
 .note-table-box > table { margin-bottom: 0; }
 .html-content .ce-table-wrap { margin: 0 0 1.5rem; }
 .html-content .ce-table-wrap table { margin-bottom: 0; }
+/* CW1: amounts stand under one another on the right, as in accounts. On a phone the cells are closer together, so that a table of
+   three columns fits; in a wider one the caption and the names of the lines stay in sight while the figures move. */
+.html-content .ce-table :is(th, td).ce-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 640px) {
+  .html-content :is(.ce-table-wrap, .ce-calculation, .ce-journal_entry) :is(th, td) { padding-left: .4rem; padding-right: .4rem; }
+  .html-content :is(.ce-table-wrap, .ce-calculation, .ce-journal_entry) td { font-size: .85rem; }
+  .html-content :is(.ce-table-wrap, .ce-calculation, .ce-journal_entry) th { letter-spacing: .03em; }
+  .html-content .ce-table-wrap { container-type: inline-size; }
+  .html-content .ce-table-wrap > table { overflow: visible; }
+  .html-content .ce-table-wrap caption { position: sticky; left: 0; width: 100cqi; }
+  .html-content .ce-table-wrap :is(th, td):first-child { position: sticky; left: 0; z-index: 1; max-width: 42cqi; }
+  .html-content .ce-table-wrap td:first-child { background: #fff; }
+  .html-content .ce-table-wrap tr:nth-child(even) td:first-child { background: #f8fafc; }
+}
 /* D393: EthioTax look of these blocks - navy text and the exam-tip blue use the EthioTax green family (as ET-4);
    same specificity as the rules above, so these win on EthioTax pages only. */
 :where(html[data-brand="ethiotax"]) .html-content .ce-definition dt,

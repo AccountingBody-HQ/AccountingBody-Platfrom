@@ -6,10 +6,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Row = Record<string, unknown>
-const D = vi.hoisted(() => ({ signedIn: true, rows: [] as Record<string, unknown>[], asked: [] as Record<string, unknown>[], check: { status: 200, body: {} as Record<string, unknown> }, fail: '', reports: [] as string[], n: 0 }))
+const D = vi.hoisted(() => ({ signedIn: true, rows: [] as Record<string, unknown>[], asked: [] as Record<string, unknown>[], check: { status: 200, body: {} as Record<string, unknown> }, fail: '', set: null as string | null, reports: [] as string[], n: 0 }))
 vi.mock('@/lib/admin-auth', () => ({ isAuthenticated: async () => D.signedIn, signedOutResponse: () => NextResponse.json({ error: 'Signed out' }, { status: 401 }) }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: (name: string) => { D.reports.push(name) } }))
-vi.mock('./http', () => ({ studioForTheDoor: async (req: NextRequest) => { const body = await req.json() as Row; D.asked.push(body); return body.mode === 'find' ? NextResponse.json({ note: { title: 'An invented note' } }) : NextResponse.json(D.check.body, { status: D.check.status }) } }))
+vi.mock('./http', () => ({ studioForTheDoor: async (req: NextRequest) => { const body = await req.json() as Row; D.asked.push(body); return body.mode === 'find' ? NextResponse.json({ note: { title: 'An invented note', setMessage: D.set } }) : NextResponse.json(D.check.body, { status: D.check.status }) } }))
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (table: string) => {
   const on: ((r: Row) => boolean)[] = []; let act: 'read' | 'insert' | 'update' = 'read', values: Row = {}
   const run = () => {
@@ -24,14 +24,14 @@ vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (tab
 
 import { handleShelf, shelfForTheDoor, SHELF_LIMITS } from './shelf'
 import { WORDING } from './wording'
-import { publishBody } from '@/components/content-studio/shelf-view'
+import { publishBody, publishedWords } from '@/components/content-studio/shelf-view'
 
 const GOOD = { card: { ok: true, score: 96.4, problems: [], warnings: [] }, preview: { title: 'An invented guide', sections: [] }, ready: true, publishProblem: null }
 const NOTE = { contentType: 'study-note', topic: 'An invented topic', subject: 'taxation', level: 'aat' }, WORK = { kind: 'document', ask: NOTE, answer: 'The whole answer' }
 type Handler = (r: NextRequest) => Promise<NextResponse>
 const post = async (h: Handler, body: unknown) => { const r = await h(new NextRequest('http://x/shelf', { method: 'POST', body: JSON.stringify(body) })); return { status: r.status, json: await r.json() as Row } }
 const get = async (h: Handler, q = '') => { const r = await h(new NextRequest(`http://x/shelf${q}`)); return { status: r.status, json: await r.json() as Row } }
-beforeEach(() => { Object.assign(D, { signedIn: true, check: { status: 200, body: GOOD }, fail: '', n: 0 }); D.rows.length = 0; D.asked.length = 0; D.reports.length = 0; vi.spyOn(console, 'error').mockImplementation(() => {}) })
+beforeEach(() => { Object.assign(D, { signedIn: true, check: { status: 200, body: GOOD }, fail: '', set: null, n: 0 }); D.rows.length = 0; D.asked.length = 0; D.reports.length = 0; vi.spyOn(console, 'error').mockImplementation(() => {}) })
 
 describe('laying finished work down (the door)', () => {
   it('asks the Studio\'s own check as for a pasted answer, and keeps what passed under the title of its page', async () => {
@@ -42,6 +42,12 @@ describe('laying finished work down (the door)', () => {
     const set = { kind: 'questions', ask: { noteId: 'AB-ART-00042', level: 'aat', questionCount: 10 }, answer: 'A' }
     D.check.body = { card: { ok: true, score: 100 }, preview: [], publish: null, publishProblem: null }; expect(await post(shelfForTheDoor, set)).toEqual({ status: 409, json: { error: WORDING.shelfNotReady, problems: [WORDING.notPublishable] } })
     D.check.body = { card: { ok: true, score: 100 }, preview: [], publish: { bundle: {} }, publishProblem: null }; expect((await post(shelfForTheDoor, set)).json.title).toBe('An invented note'); expect(D.asked.at(-1)).toEqual({ mode: 'find', noteId: 'AB-ART-00042' })
+  })
+  it('CW1: a second set for a note is not laid down; one whose note got a set meanwhile cannot be published, and says why', async () => {
+    const set = { kind: 'questions', ask: { noteId: 'AB-ART-00042', level: 'aat', questionCount: 10 }, answer: 'A' }; D.check.body = { card: { ok: true, score: 100 }, preview: [], publish: { bundle: {} }, publishProblem: null }
+    await post(shelfForTheDoor, set); const q = `?id=${String(D.rows[0].id)}`; expect((await get(handleShelf, q)).json.against).toEqual([])
+    D.set = 'This note has a set.'; expect((await get(handleShelf, q)).json.against).toEqual(['This note has a set.']); D.rows.length = 0
+    expect(await post(shelfForTheDoor, set)).toEqual({ status: 409, json: { error: WORDING.shelfNotReady, problems: ['This note has a set.'] } }); expect(D.rows).toEqual([])
   })
   it('work that the check does not pass, or that could not be published, is not kept; its faults are told', async () => {
     D.check.body = { ...GOOD, card: { ok: false, score: 60, problems: [{ message: 'Too short.' }] }, ready: false }; expect(await post(shelfForTheDoor, WORK)).toEqual({ status: 409, json: { error: WORDING.shelfNotReady, problems: ['Too short.'] } })
@@ -95,6 +101,11 @@ describe('the owner\'s side', () => {
     expect(publishBody({ ...w, kind: 'document' }, 'ethiotax')).toEqual({ route: 'publish-note', body: { ...NOTE, door: 'copy', answer: 'A', canonicalOwner: 'ethiotax' } })
     expect(publishBody({ ...w, kind: 'explainer' }, '')).toEqual({ route: 'publish-explainer', body: { ...NOTE, door: 'copy', answer: 'A' } }); expect(publishBody({ ...w, kind: 'upgrade' }, '').route).toBe('publish-upgrade')
     expect(publishBody({ ...w, kind: 'questions' }, '')).toEqual({ route: null, body: { bundle: 'b', articleSlug: 's', registry: 'r' } })
+  })
+  it('CW1: once it is published he is told of a set without its link, and of a line that stayed open', () => {
+    const set = { kind: 'questions' as const, title: 'T' }, answer = { contentId: 'AB-QZ-1', questionCount: 10, linkWarning: 'Not linked.' }
+    expect(publishedWords(set, answer, true)).toBe('Published: T. Not linked.'); expect(publishedWords(set, answer, false)).toBe(`Published: T. Not linked. ${WORDING.shelfNotClosed}`)
+    expect([publishedWords(set, null, true), publishedWords(set, { ...answer, linkWarning: undefined }, true), publishedWords({ kind: 'document', title: 'T' }, answer, true)]).toEqual(Array(3).fill('Published: T.')); expect(WORDING.shelfNotClosed).toContain(WORDING.shelfOnSite.split(':')[0])
   })
 })
 

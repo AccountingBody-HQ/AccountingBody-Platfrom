@@ -5,6 +5,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { RENDER_LABELS, formatAmount, inline } from '@/lib/content-engine/render'
 import type { Block } from '@/lib/content-engine/types'
+import { amountColumns } from '@/lib/note-html'
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" }
 
@@ -39,8 +40,8 @@ export function inlineNodes(text: string): ReactNode[] {
 
 const Label = ({ text }: { text: string }) => <p className="ce-label">{text}</p>
 const Para = ({ text }: { text: string }) => <p>{inlineNodes(text)}</p>
-const Th = ({ text }: { text: string }) => <th scope="col">{inlineNodes(text)}</th>
-const Td = ({ text }: { text: string }) => <td>{inlineNodes(text)}</td>
+const Th = ({ text, num }: { text: string; num?: boolean }) => <th scope="col" className={num ? 'ce-num' : undefined}>{inlineNodes(text)}</th>
+const Td = ({ text, num }: { text: string; num?: boolean }) => <td className={num ? 'ce-num' : undefined}>{inlineNodes(text)}</td>
 const amountCell = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? formatAmount(x) : '')
 
 export function PreviewBlock({ block }: { block: Block }) {
@@ -83,16 +84,18 @@ export function PreviewBlock({ block }: { block: Block }) {
           {block.narrative ? <Para text={block.narrative} /> : null}
         </div>
       )
-    case 'table':
+    case 'table': {
+      const right = amountColumns(block.columns.length, block.rows)
       return (
         <div className="ce-table-wrap" {...BOX}>
           <table className="ce-table">
             <caption>{inlineNodes(block.caption)}</caption>
-            <thead><tr>{block.columns.map((c, i) => <Th key={i} text={c} />)}</tr></thead>
-            <tbody>{block.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <Td key={j} text={c} />)}</tr>)}</tbody>
+            <thead><tr>{block.columns.map((c, i) => <Th key={i} text={c} num={right[i]} />)}</tr></thead>
+            <tbody>{block.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <Td key={j} text={c} num={right[j]} />)}</tr>)}</tbody>
           </table>
         </div>
       )
+    }
     case 'key_point':
       return <aside className="ce-key_point"><Label text={RENDER_LABELS.keyPoint} /><Para text={block.text} /></aside>
     case 'common_mistake':

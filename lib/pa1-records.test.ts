@@ -243,7 +243,7 @@ describe('a network application\'s decision', () => {
 })
 
 describe('what waits for the team', () => {
-  const none = { helpAb: 0, helpEt: 0, contactAb: 0, contactEt: 0, briefs: 0, candidates: 0, firms: 0, firmsReview: 0, jobs: 0, scholarships: 0, providersDown: 0, keysEnding: 0, untoldCandidates: 0, untoldFirms: 0, untoldJobs: 0, courseSign: 0, coursePublish: 0, newsSign: 0, newsPublish: 0, filmWatch: 0 }
+  const none = { helpAb: 0, helpEt: 0, contactAb: 0, contactEt: 0, briefs: 0, candidates: 0, firms: 0, firmsReview: 0, jobs: 0, scholarships: 0, providersDown: 0, keysEnding: 0, untoldCandidates: 0, untoldFirms: 0, untoldJobs: 0, courseSign: 0, coursePublish: 0, newsSign: 0, newsPublish: 0, filmWatch: 0, shelfRead: 0 }
   it('nothing, one, many, and a number that could not be read', () => {
     expect(waitingItems(none, '/x')).toStrictEqual([])
     expect(waitingItems({ ...none, helpEt: 1, jobs: 12, briefs: null }, '/x')).toStrictEqual([
