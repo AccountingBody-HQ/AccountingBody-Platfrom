@@ -126,7 +126,7 @@ const NEW: Record<string, string> = {
   filmOurReading: 'Our reading',
   filmSource: 'Source',
   filmReady: 'Ready: choose a voice and give it to the video maker below.',
-  filmEnd: 'The site adds a page with all sources and the end card.',
+  filmEnd: 'The site adds the end card.',
   filmOrdered: 'The video maker has it. A news film takes about ten minutes. A documentary in one of the warmest voices takes a few hours. It then stands under “Your videos”.',
   validAsAtNeeded: "Please enter the 'Valid as at' date.",
   pasteFirst: "Paste the AI's output first.",

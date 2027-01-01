@@ -88,22 +88,23 @@ describe('the texts of a film', () => {
 })
 
 describe('the maker\'s file', () => {
-  it('holds the checked script with the source of every scene in words and the value behind every figure of a chart', async () => {
+  it('holds the checked script and the value behind every figure of a chart, and names no source anywhere (FS1, his rule of 1 January 2027)', async () => {
     const made = await prepared(), output = filmOutput(made.compiled), card = runGate(JSON.stringify(output), made.compiled)
     expect(card.findings).toEqual([])
     const { name, text } = filmFile(output, made, 'bm_fable'), file = JSON.parse(text)
     expect(name).toBe('why-a-company-can-make-a-profit-and-run-out-of-cash-documentary.json')
-    expect(file).toMatchObject({ format: 'film', film: 'documentary', voice: 'bm_fable', question: output.film.question, series: 'Financial Accounting', madeFrom: 'AB-ART-00101, AB-ART-00102, news:marlow-vale-reports', credits: ['Marlow Vale Bakeries plc, Annual report 2025', `Accounting Body study note: ${ONE.title}`, 'Register of Company Notices, Notice of 14 April 2026', `Accounting Body study note: ${TWO.title}`] })
-    const line = file.script.scenes.find((s: { layout: string }) => s.layout === 'line_chart'); expect(line.elements.map((e: { value: number }) => e.value)).toEqual([39.2e6, 48.5e6, 61e6]); expect(line.sourceLine).toEqual(['Marlow Vale Bakeries plc, Annual report 2025'])
+    expect(file).toMatchObject({ format: 'film', film: 'documentary', voice: 'bm_fable', question: output.film.question, series: 'Financial Accounting', madeFrom: 'AB-ART-00101, AB-ART-00102, news:marlow-vale-reports' })
+    const line = file.script.scenes.find((s: { layout: string }) => s.layout === 'line_chart'); expect(line.elements.map((e: { value: number }) => e.value)).toEqual([39.2e6, 48.5e6, 61e6])
     expect(file.script.scenes.find((s: { layout: string }) => s.layout === 'timeline').elements[0].value).toBeUndefined()
-    // The sources with their addresses, our own texts with a tag that says where a visit came from, and the honest line.
-    expect(file.pack.sources).toEqual(['Marlow Vale Bakeries plc, Annual report 2025 https://example.org/report', 'Register of Company Notices, Notice of 14 April 2026 https://example.org/notice'])
+    for (const held of ['Marlow Vale Bakeries plc, Annual report 2025', 'Register of Company Notices, Notice of', 'example.org', 'sourceLine', 'credits', '"sources"']) expect([held, text.includes(held)]).toEqual([held, false])
+    expect(output.film.scenes.every((s: FilmOutput['film']['scenes'][number]) => Array.isArray(s.sources))).toBe(true)      // the checked script keeps them: the gate holds each scene to its texts
+    // Our own texts with a tag that says where a visit came from, and the honest line.
     expect(file.pack.youtube.read).toContain(`${ONE.title}: https://accountingbody.com/study/financial-accounting/`); expect(file.pack.youtube.read).toContain('https://accountingbody.com/news/marlow-vale-reports?utm_source=youtube&utm_medium=video&utm_campaign=marlow-vale-reports')
     expect(file.pack.podcast.read).toContain('utm_source=podcast'); expect(file.pack.youtube.honest).toBe('This film is written from Accounting Body study notes written or reviewed by a qualified accountant, and from news items published by Accounting Body.\n\nEducation and analysis, not investment, tax or legal advice.')
   })
   it('a film made from a news item alone says so, and claims no more (VF3)', async () => {
     const made = await prepared(SHORT), { pack } = JSON.parse(filmFile(filmOutput(made.compiled) as FilmOutput, made, 'bm_fable').text)
-    expect(pack.youtube.honest).toBe('This film is written from news items published by Accounting Body; the sources behind them are named in the film.\n\nEducation and analysis, not investment, tax or legal advice.')
+    expect(pack.youtube.honest).toBe('This film is written from news items published by Accounting Body.\n\nEducation and analysis, not investment, tax or legal advice.')
     const notes = await prepared({ ...DOC, texts: ['AB-ART-00101', 'AB-ART-00102'] }).catch(() => null)
     if (notes) expect(JSON.parse(filmFile(filmOutput(notes.compiled) as FilmOutput, notes, 'bm_fable').text).pack.youtube.honest).toBe('This film is written from texts of Accounting Body written or reviewed by a qualified accountant.')
   })
@@ -111,7 +112,7 @@ describe('the maker\'s file', () => {
     const made = await prepared(), output = filmOutput(made.compiled) as FilmOutput
     for (const s of output.film.scenes) s.sources = s.sources.filter(id => id === 'm2')
     expect(namedSources(output.film.scenes)).toEqual(['m2']); const file = JSON.parse(filmFile(output, made, 'bf_isabella').text)
-    expect(file.pack.youtube.read).toMatch(/^Read the text behind this film, free of charge:\n.*cash conversion cycle[^\n]*$/i); expect(file.pack.sources).toEqual([])
+    expect(file.pack.youtube.read).toMatch(/^Read the text behind this film, free of charge:\n.*cash conversion cycle[^\n]*$/i)
   })
   it('a news film says that it is no advice', async () => {
     const made = await prepared(SHORT), file = JSON.parse(filmFile(filmOutput(made.compiled), made, 'bf_isabella').text)
@@ -119,7 +120,7 @@ describe('the maker\'s file', () => {
   })
   it('the preview gives every scene its source and an honest length', async () => {
     const made = await prepared(), p = filmPreview(filmOutput(made.compiled), made.compiled)
-    expect([p.minutes, p.scenes.length, p.scenes[1].sourceLine, p.scenes[2].sourceLine]).toEqual([13.5, 24, ['Marlow Vale Bakeries plc, Annual report 2025'], []])
+    expect([p.minutes, p.scenes.length, p.scenes[1].sourceLine, p.scenes[2].sourceLine]).toEqual([13, 24, ['Marlow Vale Bakeries plc, Annual report 2025'], []])
   })
 })
 

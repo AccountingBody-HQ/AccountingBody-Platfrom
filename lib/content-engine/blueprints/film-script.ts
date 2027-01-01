@@ -4,7 +4,7 @@
 // repository draws it. The site never renders video.
 import type { Blueprint, Brief, FilmFormat, FilmMaterial } from '../types'
 
-/** What a scene can look like. The page of sources and the end card are not among them: the site adds both. */
+/** What a scene can look like. The end card is not among them: the site adds it. */
 export const FILM_LAYOUTS = [
   'title_card', 'act_card', 'key_figure', 'timeline', 'bar_chart', 'line_chart', 'quotation',
   'card_grid', 'two_column_compare', 'numbered_process', 'definition_diagram', 'worked_example', 'checklist',
@@ -67,7 +67,7 @@ WHAT THE FILM NEVER DOES: adds a fact, figure, date, name or motive that its mat
 }
 
 const EVIDENCE_RULES: readonly string[] = [
-  'EVIDENCE. Every scene has a "sources" list: the ids of the texts it stands on, exactly as MATERIAL names them ("s1" is a published source, "m1" one of our own study notes). A scene that shows a figure, a date or a quotation names at least one. The site prints the source under the picture; never write a source, an id or a citation in any text.',
+  'EVIDENCE. Every scene has a "sources" list: the ids of the texts it stands on, exactly as MATERIAL names them ("s1" is a published source, "m1" one of our own study notes). A scene that shows a figure, a date or a quotation names at least one. The list holds the scene to its texts and is never shown: a viewer meets our own clean text. Never write a source, an id or a citation in any text.',
   'Every figure and every date on the screen stands in the material of a source that its scene names, unchanged, in digits and with its unit; behind a published item, that is a sentence which cites the source. The title, the question, the thumbnail text, the description, the tags and the summary give no figure and no date that the material does not hold, in digits or in words, no comparison that it does not make ("tripled", "the largest ever"), and no word for wrongdoing or ruin. Never compute, round or compare to a new figure on the screen; where the material works a figure out itself, you may use it.',
   'key_figure: one to three figures worth remembering. "text" is the figure exactly as the material gives it ("£4.2 million", "17%"); "title" says in up to six words what it counts and when.',
   'bar_chart: two to six figures of ONE kind and ONE unit, side by side; line_chart: three to eight figures of one kind over time, the earliest first. "title" is the label or the period ("2024"), "text" is the figure and nothing else ("£1.8 billion", "12.5%", "640"), written with the same currency sign and the same unit in every element, never below zero. The heading says what is measured, the subheading in what unit and for whom. The site draws the shape from the figures: draw a chart only where the shape says something.',
@@ -93,19 +93,19 @@ export const FILM_RULES: Readonly<Record<FilmFormat, readonly string[]>> = {
     'Scene 1 is the title card: a concrete moment, a figure or a puzzle from the material that makes a viewer stay, then the question, spoken in its last line: the site shows it at that moment, so its subheading stays empty. No welcome, no name of the site, no "in this film we will".',
     'The film has three to six ACTS. Each act opens with an act_card: its kicker is "Part one", "Part two" and so on; its heading is the act\'s name, up to nine words, which is also a chapter of the video; its one to three lines say what changes now. Every act has at least two scenes after its card and ends on a line that pulls into the next one. Tell causes and consequences, not a list of topics: "and so" and "but", never "and then".',
     'Explain each special term once, in passing, the moment the story needs it, with an ordinary example.',
-    'The last scene (layout "checklist") returns to the opening, answers the question, and leaves two to four things worth keeping. No farewell and no request to subscribe: the site adds the sources and an end card.',
+    'The last scene (layout "checklist") returns to the opening, answers the question, and leaves two to four things worth keeping. No farewell and no request to subscribe: the site adds an end card.',
   ],
   'news-analysis': [
     '"question" is the one question an accountant would ask about this event ("What does the change do to next year\'s accounts?"); the film answers it.',
     'Scene 1 is the title card and says what happened in its first two lines: who, what, when, how much; its last line asks the question, which the site shows at that moment, so its subheading stays empty. No welcome.',
     'Then: the facts and their evidence; the background a viewer needs; what most reports leave out, the technical point, explained slowly with a figure from the material; our reading, at least one scene marked as such; what it means for the viewer\'s own work.',
-    'The last scene (layout "checklist") says what to watch next, with the dates that the material names, and what is not known yet. No farewell: the site adds the sources, the line that this is education and not advice, and an end card.',
+    'The last scene (layout "checklist") says what to watch next, with the dates that the material names, and what is not known yet. No farewell: the site adds the line that this is education and not advice, and an end card.',
   ],
   'news-brief': [
     '"question" is the one question this news raises for the viewer; the film answers it.',
     'Scene 1 is the title card and says what happened in its first two lines: who, what, when, how much; its last line asks the question, which the site shows at that moment, so its subheading stays empty. No welcome.',
     'Then the facts with their evidence, then why it matters: one scene of our reading, marked as such.',
-    'The last scene (layout "checklist") leaves two or three things to check or to watch. No farewell: the site adds the sources, the line that this is education and not advice, and an end card.',
+    'The last scene (layout "checklist") leaves two or three things to check or to watch. No farewell: the site adds the line that this is education and not advice, and an end card.',
   ],
   // D2, section 8 of the blueprint: several news items in one film, which is the podcast's round-up too.
   'news-round-up': [
@@ -114,11 +114,11 @@ export const FILM_RULES: Readonly<Record<FilmFormat, readonly string[]>> = {
     'Scene 1 is the title card: its first lines name the two or three weightiest items with one fact each; its last line asks the question, which the site shows at that moment, so its subheading stays empty. No welcome, and no word such as "this week" or "today": the film is found for years, so each item is told with its own date.',
     'Each item has two to four scenes: what happened (who, what, when, how much) with its evidence, then what it means for the listener\'s work, in plain words. The first line of each item turns to it in one short sentence, so that a listener hears that a new item begins.',
     'At least one scene is our reading, marked as such: what these items say when they are laid side by side, or why the weightiest matters, with the strongest point against it.',
-    'The last scene (layout "checklist") leaves one thing to check or to watch for each item, up to six. No farewell: the site adds the sources, the line that this is education and not advice, and an end card.',
+    'The last scene (layout "checklist") leaves one thing to check or to watch for each item, up to six. No farewell: the site adds the line that this is education and not advice, and an end card.',
   ],
 }
 export const filmRules = (format: FilmFormat): readonly string[] => [...FILM_RULES[format], ...EVIDENCE_RULES, ...CRAFT_RULES,
-  `The title is the video's title: up to ${FILM_LIMITS.titleChars} characters, plain and exact, a promise the film keeps; never a riddle and never in capitals. thumbnailText is 1 to ${FILM_LIMITS.thumbnailWords} words. The description is ${FILMS[format].descriptionWords.min} to ${FILMS[format].descriptionWords.max} words of plain sentences: what the film tells, and for whom, with no links and no list of sources (the site adds both). tags are ${FILM_LIMITS.tags.min} to ${FILM_LIMITS.tags.max} search phrases, each up to ${FILM_LIMITS.tagChars} characters.`]
+  `The title is the video's title: up to ${FILM_LIMITS.titleChars} characters, plain and exact, a promise the film keeps; never a riddle and never in capitals. thumbnailText is 1 to ${FILM_LIMITS.thumbnailWords} words. The description is ${FILMS[format].descriptionWords.min} to ${FILMS[format].descriptionWords.max} words of plain sentences: what the film tells, and for whom, with no links (the site adds them) and no list of sources. tags are ${FILM_LIMITS.tags.min} to ${FILM_LIMITS.tags.max} search phrases, each up to ${FILM_LIMITS.tagChars} characters.`]
 
 export const FILM_PURPOSE: Readonly<Record<FilmFormat, string>> = {
   documentary: 'A factual film of twelve to twenty-five minutes that follows one question through acts, told only from texts this site has published, with its evidence and its sources on the screen.',

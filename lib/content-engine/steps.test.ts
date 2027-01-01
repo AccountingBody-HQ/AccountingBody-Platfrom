@@ -196,15 +196,15 @@ describe('compiled prompts are unchanged by this batch', () => {
   // fixture prompts of the other kinds changes (compared the same way).
   // VF3: the same two blueprints again: nothing else changes (every brief of the fixtures compared the same way).
   const EXPECTED: Record<string, string> = {
-    'article': 'fe6c86c5438f635b/7e952de8a1721913',
-    'exam-technique-guide': '922f68e8337a533f/f37a062b14f2dc8c',
-    'lesson-script': 'c6ee22c9ee21b53f/3d2badb75be58dde',
-    'practice-question-set': 'ce953de6d230e87a/77a91e42c4b11d9b',
-    'question-explainer': '9655b76ab78e3ce8/f946e6e2aefc1e29',
-    'study-note': 'f4bbf1184a795d90/13de207d6dd2b85c',
-    'subject-overview': 'a1389f04faf74567/0cc606987b101522',
-    'topic-guide': '26c453683979eda7/38cc414ac97931bd',
-    'topic-guide (tax-guide)': 'bed61d029bbd9d01/e21b970d3aa353ce',
+    'article': 'cdc1f9ef836e533e/c75be09f9093594f',
+    'exam-technique-guide': '71335470d46b55ed/2ed468c5df136997',
+    'lesson-script': '73268dda2db013c1/878efc6b670e3078',
+    'practice-question-set': 'efaabcf46fcecc5a/78d8025f980f4ddd',
+    'question-explainer': 'b84278ac62d9e48f/86f0a8b56b4586c5',
+    'study-note': 'bd9c3acf5b3f571b/4ab9ffe84f8200a8',
+    'subject-overview': '5b51bb910a579cce/65766118e8e3a38c',
+    'topic-guide': 'c5c808c4f1a4ebe8/a254ca6c383a3d46',
+    'topic-guide (tax-guide)': '7df5ca674ef295f1/4ae2e08e8ac49e39',
   }
   it('compiles every fixture brief to the same text and id', () => {
     const got: Record<string, string> = {}
