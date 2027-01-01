@@ -1,7 +1,7 @@
 // The adviser's door: every sentence the owner reads about it on the Settings page (TD1A).
 export const DOOR_SCREEN = {
   title: 'The adviser\'s door',
-  help: 'While this door is open, the site looks into our private post box every two minutes for a written answer of a course lesson that the adviser has put there. It goes through the Course Planner\'s own checks and is saved as a draft that no visitor sees. The door cannot publish, sign off, send anything to anyone, delete anything, use the paid AI or read a person\'s data. You read and sign off as before.',
+  help: 'While this door is open, the site looks into our private post box every two minutes for work on a course that the adviser has put there: a written lesson, corrected words in one, a set of questions, a check, or which chapters are to go out first. Each goes through the Course Planner\'s own checks and is saved as a draft that no visitor sees; a new draft set of questions takes the place of the earlier draft. The door cannot publish, sign off, send anything to anyone, take a lesson or a course away, use the paid AI or read a person\'s data. You read and sign off as before.',
   open: 'The door is open.',
   closed: 'The door is closed. Nothing can come through it.',
   since: (when: string) => `Since ${when}.`,
@@ -13,6 +13,8 @@ export const DOOR_SCREEN = {
   notChanged: 'The door could not be changed. It stands as it stood. Try again.',
   actsTitle: 'What came through it',
   actsNone: 'Nothing has come through the door yet.',
-  act: { 'lessons.read': 'Read a course\'s lessons', 'lessons.start': 'Opened a lesson to write', 'lessons.prompt': 'Read a lesson\'s prompt', 'lessons.answer': 'Handed in a lesson', refused: 'A request that was refused' } as Record<string, string>,
+  act: { 'lessons.read': 'Read a course\'s lessons', 'lessons.start': 'Opened a lesson to write', 'lessons.prompt': 'Read a lesson\'s prompt', 'lessons.answer': 'Handed in a lesson',
+    'lessons.text': 'Read one lesson', 'lessons.correct': 'Corrected words in a lesson', 'assessments.read': 'Read a course\'s assessments', 'assessments.text': 'Read one set of questions', 'assessments.start': 'Opened a set of questions to write', 'assessments.again': 'Opened a set of questions to write again', 'assessments.prompt': 'Read the prompt of a set of questions', 'assessments.answer': 'Handed in a set of questions',
+    'quality.read': 'Read a course\'s checks', 'quality.part': 'Chose the chapters to go out first', 'quality.start': 'Opened a check', 'quality.prompt': 'Read a check\'s prompt', 'quality.answer': 'Handed in a check', refused: 'A request that was refused' } as Record<string, string>,
   outcome: { begun: 'begun, not ended', done: 'done', refused: 'refused', failed: 'failed' } as Record<string, string>,
 } as const

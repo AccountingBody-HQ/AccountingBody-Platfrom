@@ -51,7 +51,7 @@ describe('the owner\'s switch of the adviser\'s door', () => {
     const page = readFileSync(join(process.cwd(), 'app/roodber8/settings/page.tsx'), 'utf8'), part = readFileSync(join(process.cwd(), 'app/roodber8/settings/AdviserDoor.tsx'), 'utf8')
     expect(page).toContain('<AdviserDoor first={door} />'); expect(page).toContain('const door = await readDoor()')
     for (const name of ['title', 'help', 'open', 'closed', 'toOpen', 'toClose', 'notRead', 'actsTitle', 'actsNone']) expect(part, name).toContain(`W.${name}`)
-    expect(W.help).toContain('cannot publish, sign off, send anything to anyone, delete anything, use the paid AI or read a person\'s data')
+    expect(W.help).toContain('cannot publish, sign off, send anything to anyone, take a lesson or a course away, use the paid AI or read a person\'s data')
     expect(part).not.toMatch(/localStorage|sessionStorage|document\.cookie|dangerouslySetInnerHTML/)
     expect(readFileSync(join(process.cwd(), 'lib/adviser-door/door.ts'), 'utf8')).not.toMatch(/from\('adviser_door'\)\.(update|insert|delete)/)
   })

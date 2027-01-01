@@ -586,6 +586,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0082_confirmed_at.sql',
       'migrations/0083_newsletter_send_hours.sql',
       'migrations/0084_adviser_door.sql',
+      // 0085: the record of the adviser's door takes the names of the acts of its second stage (release TD2).
+      'migrations/0085_adviser_acts_more.sql',
     ])
   })
 

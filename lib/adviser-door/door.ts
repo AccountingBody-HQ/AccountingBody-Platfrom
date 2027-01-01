@@ -5,10 +5,12 @@
 //     asks nobody anything;
 //   - open, a run (the host's own timetable, every two minutes) reads the requests that have no answer yet from the
 //     post box with the key the site already holds for it (lib/adviser-door/box.ts), at most DOOR_LIMITS.run a run;
-//   - FOUR acts and no other, each built here from checked fields and given to the Course Planner's own lessons tool:
-//     read the stage, open the NEXT lesson's making, its prompt, hand in an answer (which passes the planner's own gate
-//     and is saved as a DRAFT). Never the paid AI ("step"), never "again", "correct", "remove", "clear" or "cancel"
-//     (a making that has gone stale is closed by the lessons tool itself, as on the screen);
+//   - the acts of the list ACTS and no other, each built here from checked fields and given to the Course Planner's own
+//     tools. LESSONS: read the stage or one lesson, open the NEXT lesson's making, its prompt, hand in an answer, correct
+//     the words of one part. TD2: the ASSESSMENTS: the same, and making a draft set again; the CHECKS: the same, and
+//     which chapters are to go out first (without that no check of a part can be made). All of it passes the planner's
+//     own gates and is saved as a DRAFT. Never the paid AI ("step"); never "sign", "publish", "unpublish", "withdraw",
+//     "remove", "clear" or "cancel" (a making that has gone stale is closed by its tool itself, as on the screen);
 //   - every request is WRITTEN DOWN FIRST (public.adviser_acts; a request's name stands once), then done, then answered
 //     in the post box beside the request;
 //   - at most DOOR_LIMITS.hour acts an hour and DOOR_LIMITS.day a day.
@@ -17,51 +19,91 @@
 // The text of an answer is not kept in the record, only its fingerprint.
 import { NextRequest, NextResponse } from 'next/server'
 import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
+import { assessmentsForTheDoor } from '@/lib/course-assessments/http'
 import { lessonsForTheDoor } from '@/lib/course-lessons/http'
+import { qualityForTheDoor } from '@/lib/course-quality/http'
 import { errorCode } from '@/lib/recycle-bin'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { openRequests, requestText, writeAnswer } from './box'
 
-export const DOOR_ACTS = ['lessons.read', 'lessons.start', 'lessons.prompt', 'lessons.answer'] as const
-export type DoorAct = typeof DOOR_ACTS[number]
-export const DOOR_LIMITS = { hour: 30, day: 200, run: 3, unread: 10, startMs: 90_000, inHandMs: 600_000 } as const
+/** TD2: the three tools of the Course Planner the door may ask, each by its own way past the sign-in check. */
+export type DoorTool = 'lessons' | 'assessments' | 'quality'
+type FieldName = 'key' | 'job' | 'text' | 'check' | 'section' | 'block' | 'was' | 'now' | 'chapters'
+/** Every act: the tool it asks, the action it is (null: the tool is only read), the request's own fields beside "act" and "course", and what is added that the caller never says. */
+const ACTS = {
+  'lessons.read': { tool: 'lessons', action: null, fields: [] },
+  'lessons.text': { tool: 'lessons', action: null, fields: ['key'] },
+  'lessons.start': { tool: 'lessons', action: 'start', fields: ['key'] },
+  'lessons.prompt': { tool: 'lessons', action: 'prompt', fields: ['job'] },
+  'lessons.answer': { tool: 'lessons', action: 'answer', fields: ['job', 'text'] },
+  'lessons.correct': { tool: 'lessons', action: 'correct', fields: ['key', 'section', 'block', 'was', 'now'] },
+  'assessments.read': { tool: 'assessments', action: null, fields: [] },
+  'assessments.text': { tool: 'assessments', action: null, fields: ['key'] },
+  'assessments.start': { tool: 'assessments', action: 'start', fields: ['key'] },
+  'assessments.again': { tool: 'assessments', action: 'start', fields: ['key'], more: { again: true } },
+  'assessments.prompt': { tool: 'assessments', action: 'prompt', fields: ['job'] },
+  'assessments.answer': { tool: 'assessments', action: 'answer', fields: ['job', 'text'] },
+  'quality.read': { tool: 'quality', action: null, fields: [] },
+  'quality.part': { tool: 'quality', action: 'part', fields: ['chapters'] },
+  'quality.start': { tool: 'quality', action: 'start', fields: ['check', 'key'] },
+  'quality.prompt': { tool: 'quality', action: 'prompt', fields: ['job'] },
+  'quality.answer': { tool: 'quality', action: 'answer', fields: ['job', 'text'] },
+} as const satisfies Record<string, { tool: DoorTool; action: string | null; fields: readonly FieldName[]; more?: Record<string, unknown> }>
+export type DoorAct = keyof typeof ACTS
+export const DOOR_ACTS = Object.keys(ACTS) as readonly DoorAct[]
+export const DOOR_LIMITS = { hour: 60, day: 300, run: 3, unread: 10, startMs: 90_000, inHandMs: 600_000 } as const
 export const DOOR_WORDING = {
   form: 'The request has not the form the door takes: one act of its list, with that act\'s own fields and no other.',
-  brokenOff: 'An act of this name was begun and broken off: it is not known whether it was done. Read the lessons of the course, then ask again under a new name.',
+  brokenOff: 'An act of this name was begun and broken off: it is not known whether it was done. Read the course again, then ask under a new name.',
   used: 'A request of this name was taken already. Nothing was done a second time; its outcome stands in the record of acts.',
   notWritten: 'The act could not be written down, so it was not done.',
 } as const
-const FIELDS: Readonly<Record<DoorAct, readonly string[]>> = { 'lessons.read': ['act', 'course'], 'lessons.start': ['act', 'course', 'key'], 'lessons.prompt': ['act', 'course', 'job'], 'lessons.answer': ['act', 'course', 'job', 'text'] }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, KEY = /^[a-z0-9]{1,20}$/
 type Row = Record<string, unknown>
 
-export interface DoorRequest { act: DoorAct; course: string; key: string | null; job: string | null; text: string | null }
+/** The texts of one part of a lesson by their places, as the lessons tool's "correct" takes them: plain texts only. */
+const isTexts = (v: unknown): v is Record<string, string> => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
+  const all = Object.entries(v)
+  return all.length > 0 && all.length <= 400 && all.every(([k, t]) => /^[a-z]{1,20}(\.[0-9]{1,3}(\.([0-9]{1,3}|[a-z]{1,20}))?)?$/.test(k) && typeof t === 'string' && t.length <= 4000)
+}
+/** The form of each field. Nothing is passed on that is not of its form. */
+const FORM: Readonly<Record<FieldName, (v: unknown) => boolean>> = {
+  key: v => typeof v === 'string' && KEY.test(v),
+  job: v => typeof v === 'string' && UUID.test(v),
+  text: v => typeof v === 'string' && v.trim() !== '' && v.length <= MAX_ANSWER_CHARS,
+  check: v => v === 'claims' || v === 'academic',
+  section: v => typeof v === 'string' && /^[a-z][a-z-]{0,39}$/.test(v),
+  block: v => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000,
+  was: isTexts, now: isTexts,
+  // The chapters that are to go out first; "the whole course" (null) stays the owner's own choice on the screen.
+  chapters: v => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 100,
+}
+export interface DoorRequest { act: DoorAct; course: string; fields: Partial<Record<FieldName, unknown>> }
 /** The request as the door takes it, or null: exactly the act's own fields, each of its own form. */
 export function doorRequestOf(value: unknown): DoorRequest | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   const v = value as Row, act = DOOR_ACTS.find(a => a === v.act)
   if (!act) return null
-  const names = Object.keys(v), wanted = FIELDS[act]
-  if (names.length !== wanted.length || !wanted.every(n => names.includes(n))) return null
-  if (typeof v.course !== 'string' || !UUID.test(v.course)) return null
-  if (wanted.includes('key') && (typeof v.key !== 'string' || !KEY.test(v.key))) return null
-  if (wanted.includes('job') && (typeof v.job !== 'string' || !UUID.test(v.job))) return null
-  if (wanted.includes('text') && (typeof v.text !== 'string' || v.text.trim() === '' || v.text.length > MAX_ANSWER_CHARS)) return null
-  return { act, course: v.course, key: wanted.includes('key') ? v.key as string : null, job: wanted.includes('job') ? v.job as string : null, text: wanted.includes('text') ? v.text as string : null }
+  const own: readonly FieldName[] = ACTS[act].fields, names = Object.keys(v)
+  if (names.length !== own.length + 2 || !names.includes('course') || !own.every(n => names.includes(n))) return null
+  if (typeof v.course !== 'string' || !UUID.test(v.course) || !own.every(n => FORM[n](v[n]))) return null
+  return { act, course: v.course, fields: Object.fromEntries(own.map(n => [n, v[n]])) }
 }
-/** What the lessons tool is asked, built from the checked fields alone: the action is fixed by the act and is never the caller's word. */
-export function lessonsRequestOf(r: DoorRequest): NextRequest {
-  const at = 'http://door.invalid/lessons'
-  if (r.act === 'lessons.read') return new NextRequest(`${at}?course=${r.course}`, { method: 'GET' })
-  const body = r.act === 'lessons.start' ? { courseId: r.course, action: 'start', key: r.key } : r.act === 'lessons.prompt' ? { courseId: r.course, action: 'prompt', job: r.job } : { courseId: r.course, action: 'answer', job: r.job, text: r.text }
-  return new NextRequest(at, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })
+/** What the tool is asked, built from the checked fields alone: the tool and the action are fixed by the act and are never the caller's word. */
+export function toolRequestOf(r: DoorRequest): { tool: DoorTool; req: NextRequest } {
+  const a: { tool: DoorTool; action: string | null; more?: Record<string, unknown> } = ACTS[r.act], at = `http://door.invalid/${a.tool}`
+  if (a.action === null) return { tool: a.tool, req: new NextRequest(`${at}?course=${r.course}${typeof r.fields.key === 'string' ? `&key=${r.fields.key}` : ''}`, { method: 'GET' }) }
+  return { tool: a.tool, req: new NextRequest(at, { method: 'POST', body: JSON.stringify({ ...r.fields, ...a.more, courseId: r.course, action: a.action }), headers: { 'Content-Type': 'application/json' } }) }
 }
+/** The text a request hands in, for its fingerprint and its length: an answer, or the new words of a correction. null when it hands in none. */
+export const handedIn = (r: DoorRequest): string | null => (typeof r.fields.text === 'string' ? r.fields.text : r.fields.now !== undefined ? JSON.stringify(r.fields.now) : null)
 async function sha256(text: string): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('')
 }
-export interface DoorDeps { now: () => number; lessons: (req: NextRequest) => Promise<NextResponse>; open: () => Promise<string[] | null>; read: (name: string) => Promise<string | null>; write: (name: string, answer: unknown) => Promise<boolean> }
-const LIVE: DoorDeps = { now: () => Date.now(), lessons: lessonsForTheDoor, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
+export interface DoorDeps { now: () => number; tools: Readonly<Record<DoorTool, (req: NextRequest) => Promise<NextResponse>>>; open: () => Promise<string[] | null>; read: (name: string) => Promise<string | null>; write: (name: string, answer: unknown) => Promise<boolean> }
+const LIVE: DoorDeps = { now: () => Date.now(), tools: { lessons: lessonsForTheDoor, assessments: assessmentsForTheDoor, quality: qualityForTheDoor }, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
 export interface DoorRun { open: boolean; found: number | null; done: { name: string; outcome: string }[] }
 
 /**
@@ -121,9 +163,10 @@ async function oneRequest(name: string, deps: DoorDeps): Promise<string> {
   const hour = await count(3_600_000), day = await count(86_400_000)
   if (hour === null || day === null) { reportServerError('adviser door acts not counted', new Error('the record of acts could not be counted'), { area: 'cron' }); return 'not counted' }
   if (hour >= DOOR_LIMITS.hour || day >= DOOR_LIMITS.day) return 'over the limit'     // nothing is used up: it waits
+  const handed = asked ? handedIn(asked) : null
   const row = {
-    request: name, act: asked?.act ?? 'refused', course_id: asked?.course ?? null, lesson_key: asked?.key ?? null, outcome: asked ? 'begun' : 'refused', said: asked ? null : DOOR_WORDING.form,
-    answer_sha: asked?.text ? await sha256(asked.text) : null, answer_chars: asked?.text ? asked.text.length : null,
+    request: name, act: asked?.act ?? 'refused', course_id: asked?.course ?? null, lesson_key: typeof asked?.fields.key === 'string' ? asked.fields.key : null, outcome: asked ? 'begun' : 'refused', said: asked ? null : DOOR_WORDING.form,
+    answer_sha: handed === null ? null : await sha256(handed), answer_chars: handed === null ? null : handed.length,
   }
   const written = await db.from('adviser_acts').insert(row).select('id').single()
   if (written.error || !written.data) {
@@ -135,7 +178,7 @@ async function oneRequest(name: string, deps: DoorDeps): Promise<string> {
   const id = String((written.data as Row).id)
   let status = 500, body: Row = {}
   try {
-    const res = await deps.lessons(lessonsRequestOf(asked)); status = res.status
+    const asks = toolRequestOf(asked), res = await deps.tools[asks.tool](asks.req); status = res.status
     const read: unknown = await res.json().catch(() => ({})); body = typeof read === 'object' && read !== null && !Array.isArray(read) ? read as Row : {}
   } catch (error) { reportServerError('adviser door act failed', error, { area: 'cron' }) }
   const problems = Array.isArray(body.problems) ? body.problems.filter((p): p is string => typeof p === 'string') : []

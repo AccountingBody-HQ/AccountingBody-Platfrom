@@ -18,7 +18,7 @@ import { estimateUsd, formatUsd } from '@/lib/content-studio/cost'
 import { needsDate, readDesign, type ApprovedDesign } from '@/lib/course-lessons/brief'
 import { answered, counted, cutOff, refusedPaste, rejected, unanswered, unpaid, uncounted } from '@/lib/course-lessons/making'
 import { makingStore } from '@/lib/course-making'
-import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, isLive, notLive, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
+import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, isLive, notLive, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, served, usable } from '@/lib/course-planner/http'
 import { chaptersLive, itemChapter } from '@/lib/course-parts'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
@@ -282,7 +282,14 @@ async function deleteDrafts(courseId: string, only: { version: number; key: stri
 }
 
 export async function handleAssessments(req: NextRequest): Promise<NextResponse> {
-  return guarded(req, async () => {
+  return guarded(req, () => assessments(req))
+}
+/** TD2: the same assessments tool for the adviser's door (lib/adviser-door/door.ts), which builds `req` itself from fixed fields. Nothing else may call it. */
+export async function assessmentsForTheDoor(req: NextRequest): Promise<NextResponse> {
+  return served(() => assessments(req))
+}
+async function assessments(req: NextRequest): Promise<NextResponse> {
+  {
     if (req.method === 'GET') {
       const courseId = courseIdOf(req.nextUrl.searchParams.get('course'))
       const c = await readCourse(courseId)
@@ -430,5 +437,5 @@ export async function handleAssessments(req: NextRequest): Promise<NextResponse>
     }
     if (action !== 'step') throw bad()
     return advance(courseId, c, job, null)
-  })
+  }
 }
