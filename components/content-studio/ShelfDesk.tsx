@@ -70,6 +70,13 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
     if (!open || open.against.length > 0 || Boolean(open.first) || busy !== null || (open.kind === 'document' && owner === '')) return
     setBad(null); setBusy('publishing')
     try {
+      // CW4: a set for the same note may have been laid here since this piece was opened: asked once more at the press.
+      if (open.kind === 'upgrade') {
+        const now = await adminFetch(`${apiBase}/shelf?id=${open.id}`)
+        if (!now.ok) { if (!now.signedOut) setBad(await failure(now)); return }
+        const { first } = (await now.json()) as Opened
+        if (first) { setOpen({ ...open, first }); return }
+      }
       const to = publishBody(open, owner)
       const res = await adminFetch(to.route === null ? publishUrl : `${apiBase}/${to.route}`, jsonPost(to.body))
       if (!res.ok) { if (!res.signedOut) setBad(await publishFailure(res)); return }
