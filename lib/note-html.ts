@@ -13,11 +13,13 @@ const FOCUS = ' tabindex="0"', NAMED = ' role="group" aria-label="Table"'
 
 /** A cell that is nothing but an amount (a sign or a currency before it, a percent sign or brackets round it), or an empty one. */
 const AMOUNT = /^[(+\-−–]?\s?[£$€]?\s?[+\-−–]?\d[\d,.]*\s?%?\)?$/, EMPTY = /^[-–—]?$/
+/** CW2: a column of years is no column of amounts: it stays on the left. */
+const YEAR = /^(?:19|20)\d\d$/
 /** The columns of a table that hold amounts and nothing else. The first column names the lines and is never one. */
 export function amountColumns(columns: number, rows: readonly (readonly string[])[]): boolean[] {
   return Array.from({ length: columns }, (_, i) => {
     const cells = rows.map(r => (r[i] ?? '').replace(/\*/g, '').trim())
-    return i > 0 && cells.some(c => AMOUNT.test(c)) && cells.every(c => AMOUNT.test(c) || EMPTY.test(c))
+    return i > 0 && cells.some(c => AMOUNT.test(c) && !YEAR.test(c)) && cells.every(c => AMOUNT.test(c) || EMPTY.test(c))
   })
 }
 /** A table exactly as lib/content-engine/render.ts writes it: its plain cells show which columns hold amounts. */

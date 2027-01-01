@@ -74,6 +74,7 @@ describe('CW1 amounts stand on the right', () => {
   it('a column of amounts only; never the first column, words, a sum in the making or a column without one amount', () => {
     expect(amountColumns(6, [['2027', '60,000', '60 of 100', '-1,050', '', '12%'], ['2028', '£1,057.50', '36,000', '', '', '-'], ['2029', '(320)', '9', '$4', '', '6.5 %']])).toEqual([false, true, false, true, false, true])
     expect(amountColumns(2, [['a', '11,340 ÷ 12'], ['b', '945']])).toEqual([false, false]); expect(amountColumns(2, [['a', '**12,335**'], ['b', '−945']])).toEqual([false, true])
+    expect(amountColumns(2, [['a', '1998'], ['b', '1999']])).toEqual([false, false]); expect(amountColumns(3, [['a', '2026', '2026'], ['b', '2027', '1,950']])).toEqual([false, false, true])
     expect(amountColumns(2, [['a', '60,000'], ['b', '1, 2']])).toEqual([false, false]); expect(amountColumns(3, [['a', '1'], ['b', '2', '3']])).toEqual([false, true, true]); expect(amountColumns(2, [])).toEqual([false, false])
   })
   const table = (rows: string[][], columns = ['Line', 'How', 'Amount']) => renderBlocks([{ type: 'table', caption: 'The budget', columns, rows }])
@@ -87,6 +88,6 @@ describe('CW1 amounts stand on the right', () => {
   })
   it('the styles: on the right, and on a phone the caption and the names of the lines stay in sight', () => {
     const css = readFileSync(join(process.cwd(), 'app/globals.css'), 'utf8'), phone = css.slice(css.indexOf('/* CW1:')).split('\n}\n')[0]
-    expect(phone).toContain('.ce-num { text-align: right;'); expect(phone).toMatch(/caption \{ position: sticky; left: 0; width: 100cqi; \}/); expect(phone).toMatch(/:is\(th, td\):first-child \{ position: sticky;/); expect(phone).toContain('@media (max-width: 640px)')
+    expect(phone).toContain('.ce-num { text-align: right;'); expect(phone).toContain('.ce-table td.ce-num { white-space: nowrap; }'); expect(phone.split('\n').filter(l => l.includes('nowrap'))).toHaveLength(1); expect(phone).toMatch(/caption \{ position: sticky; left: 0; width: 100cqi; \}/); expect(phone).toMatch(/:is\(th, td\):first-child \{ position: sticky;/); expect(phone).toContain('@media (max-width: 640px)')
   })
 })
