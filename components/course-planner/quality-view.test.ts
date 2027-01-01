@@ -14,7 +14,7 @@ const STATE = {
     { key: 'l4', title: 'Practice', state: 'missing', at: '' },
     { key: 'l5', title: 'Cash', state: 'unchecked', at: '' },
   ],
-  items: [{ key: 'a1', title: 'Terms', made: true }, { key: 'a2', title: 'Advise', made: false }],
+  items: [{ key: 'a1', title: 'Terms', made: true, live: true }, { key: 'a2', title: 'Advise', made: false, live: false }],
   review: { key: 'course', state: 'old', at: '2026-12-26T09:10:00Z', lowest: 3, cost: '$0.77', why: 'Its level is no longer offered.' },
   making: { job: 'j1', check: 'claims', key: 'l2', problems: ['One.'], waits: true, why: 'Why it waits.' },
   spent: false, limit: 18, used: 4, unread: 1, costMissing: true, stale: true, staleCost: '$0.12',

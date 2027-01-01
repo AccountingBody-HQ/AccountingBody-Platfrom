@@ -22,7 +22,7 @@ import { refreshCourseCaches } from '@/lib/course-cache'
 import { answered, counted, cutOff, refusedPaste, rejected, unanswered, uncounted, unpaid } from '@/lib/course-lessons/making'
 import { makingStore } from '@/lib/course-making'
 import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, isLive as liveWhole, notLive, onlyFields, readBody, readPlanned, release, reply, served, usable } from '@/lib/course-planner/http'
-import { chapterOf, chaptersLive, chaptersNext } from '@/lib/course-parts'
+import { chapterOf, chaptersLive, chaptersNext, itemChapter } from '@/lib/course-parts'
 import { chaptersWords } from '@/lib/lesson-numbers'
 import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
@@ -351,7 +351,7 @@ async function quality(req: NextRequest): Promise<NextResponse> {
       return reply({
         version: c.design.version,
         lessons: lessonRows,
-        items: c.plan.map(i => ({ key: i.key, title: i.title, made: c.state.some(s => s.kind === 'item' && s.key === i.key && s.state === 'made') })),
+        items: c.plan.map(i => ({ key: i.key, title: i.title, made: c.state.some(s => s.kind === 'item' && s.key === i.key && s.state === 'made'), live: itemChapter(c.design, i) <= chaptersLive(c.planned.course) })),
         review: reviewRow,
         making: running && current ? { job: running.id, check: running.making.check, key: running.making.key, problems: running.making.problems, waits: cause !== null, why: whyOf(cause, most) } : null,
         spent: used >= most, limit: most, used, unread,

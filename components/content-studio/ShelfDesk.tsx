@@ -69,6 +69,8 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
   const onPublish = async () => {
     if (!open || open.against.length > 0 || Boolean(open.first) || busy !== null || (open.kind === 'document' && owner === '')) return
     setBad(null); setBusy('publishing')
+    // CW5: until the publishing itself was asked for, a lost connection means that nothing was published.
+    let sent = false
     try {
       // CW4: a set for the same note may have been laid here since this piece was opened: asked once more at the press.
       if (open.kind === 'upgrade') {
@@ -78,13 +80,14 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
         if (first) { setOpen({ ...open, first }); return }
       }
       const to = publishBody(open, owner)
+      sent = true
       const res = await adminFetch(to.route === null ? publishUrl : `${apiBase}/${to.route}`, jsonPost(to.body))
       if (!res.ok) { if (!res.signedOut) setBad(await publishFailure(res)); return }
       // It is on the site now, whatever becomes of its line on the shelf.
       const answer: unknown = await res.json().catch(() => null), closed = await offList(open.id) || await offList(open.id)
       setGood(publishedWords(open, answer, closed))
       taken(open.id); onPublished?.()
-    } catch { setBad(WORDING.publishUnsure) } finally { setBusy(null) }
+    } catch { setBad(sent ? WORDING.publishUnsure : WORDING.somethingWrong) } finally { setBusy(null) }
   }
   const offList = async (id: string): Promise<boolean> => (await adminFetch(`${apiBase}/shelf`, jsonPost({ action: 'published', id })).catch(() => null))?.ok === true
   // CW1: published earlier, but its line here was not closed: he takes it off himself. Nothing on the site changes. CW2: asked once more, for its text goes.

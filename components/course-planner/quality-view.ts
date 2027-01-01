@@ -12,7 +12,7 @@ export interface LessonRow { key: string; title: string; state: CheckState; day:
 export interface Subject { check: CheckKind; key: string; title: string }
 export interface QualityView {
   lessons: LessonRow[]
-  items: { key: string; title: string; made: boolean }[]
+  items: { key: string; title: string; made: boolean; /** CW5: visitors have it. */ live: boolean }[]
   review: { state: CheckState; day: string; lowest: number; cost: string; why: string }
   making: { job: string; check: CheckKind; key: string; problems: string[]; waits: boolean; why: string } | null
   spent: boolean
@@ -82,7 +82,7 @@ export function qualityOf(body: unknown): QualityView | null {
   const s = isRecord(body.signoff) && text(body.signoff.id) !== '' ? body.signoff : null
   return {
     lessons: records(body.lessons).map(l => ({ key: text(l.key), title: text(l.title), state: stateOf(l.state), day: day(l.at), counts: countsOf(l.counts), cost: text(l.cost), why: text(l.why), live: l.live === true })),
-    items: records(body.items).map(i => ({ key: text(i.key), title: text(i.title), made: i.made === true })),
+    items: records(body.items).map(i => ({ key: text(i.key), title: text(i.title), made: i.made === true, live: i.live === true })),
     review: { state: stateOf(body.review.state), day: day(body.review.at), lowest: whole(body.review.lowest), cost: text(body.review.cost), why: text(body.review.why) },
     making: m ? { job: text(m.job), check: kindOf(m.check), key: text(m.key), problems: texts(m.problems), waits: m.waits === true, why: text(m.why) } : null,
     spent: body.spent === true, limit: whole(body.limit), used: whole(body.used), unread: whole(body.unread), costMissing: body.costMissing === true, stale: body.stale === true, staleCost: text(body.staleCost),

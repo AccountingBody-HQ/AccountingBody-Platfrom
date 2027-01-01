@@ -25,13 +25,15 @@ type Busy = null | 'loading' | 'checking' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string; at?: 'publish' } | null
 const PLACE = 'quality', PUBLISH = 'publish'
 
-export default function QualityStage({ apiBase, courseId, approved, locked, keepLocked, tick, onHeld, onCorrected, onChanged, askAct, forget, questionAt }: {
+export default function QualityStage({ apiBase, courseId, approved, locked, keepLocked, tick, onHeld, onCorrected, onChanged, onView, askAct, forget, questionAt }: {
   apiBase: string; courseId: string; approved: boolean; locked: boolean; /** CS4: for what takes something away: open also while the plan can no longer be used. */ keepLocked: boolean
   /** Changes whenever stage 4 or stage 5 changed something: what is checked is read again. */
   tick: number
   onHeld: (held: boolean) => void
   /** CS5: a sentence of a lesson was corrected here: the stages above read the lessons again. */
   onCorrected: () => void; onChanged: () => void
+  /** CW5: the course as it was read last, for the box that opens first (OwnerStep.tsx), and whether the last read failed. */
+  onView: (view: QualityView | null, unread: boolean) => void
   /** The page's ONE question asks about this stage's acts, and is shown here. */
   askAct: AskAct; forget: (places?: readonly string[]) => void; questionAt: (place: string) => ReactNode
 }) {
@@ -113,6 +115,8 @@ export default function QualityStage({ apiBase, courseId, approved, locked, keep
     if (started) fail(qualityErrorOf(started.body))
     return null
   }
+
+  useEffect(() => { onView(view, unread !== null) }, [onView, view, unread])
 
   /** ONE press, ONE request: the check in hand (`target` null), or a new one. An answer that cannot be used is said; the next request is another press. */
   const run = async (target: Subject | null, again = false) => {
