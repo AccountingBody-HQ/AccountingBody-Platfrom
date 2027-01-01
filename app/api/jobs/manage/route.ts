@@ -18,7 +18,7 @@ function getResend(): Resend {
 // What the holder of the link is shown: the fields the page draws, and no other column of the row. A column added to the
 // table later stays inside until it is named here.
 const SHOWN_FIELDS = [
-  'id', 'title', 'company_name', 'location_text', 'employment_type', 'salary_text', 'qualifications_required',
+  'title', 'company_name', 'location_text', 'employment_type', 'salary_text', 'qualifications_required',
   'apply_method', 'status', 'rejection_reason', 'created_at', 'expires_at',
 ] as const satisfies readonly (keyof Job)[]
 

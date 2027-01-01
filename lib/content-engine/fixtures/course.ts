@@ -141,8 +141,10 @@ export function lessonOutput(compiled: CompiledPrompt = LESSON): LessonOutput {
   const sections = [
     { id: 'where-we-are', blocks: [{ type: 'paragraph', text: `In the operating cycle lesson we followed cash out and back. ${words(50)}` }] },
     { id: 'teaching', blocks: [
+      { type: 'heading', level: 2, text: 'Goods that wait' },
       { type: 'paragraph', text: `Goods wait before they are sold${withSources ? ' [s1]' : ''}. ${words(200)}` },
       { type: 'definition', term: 'Inventory days', text: 'The average number of days goods are held before they are sold.' },
+      { type: 'heading', level: 2, text: 'What a long wait costs' },
       { type: 'paragraph', text: words(190) },
     ] },
     { id: 'worked-example', blocks: [{ type: 'worked_example', title: 'Inventory days at Harbour Tiles', scenario: `Harbour Tiles holds inventory of £140,000 and its cost of sales is £840,000. ${words(120)}`, steps: ['Divide inventory by cost of sales.', 'Multiply by 365.'], answer: 'About 61 days.' }] },

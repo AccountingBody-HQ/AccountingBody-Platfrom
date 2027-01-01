@@ -12,8 +12,8 @@ import { GET, POST } from '@/app/api/jobs/manage/route'
 
 const PAGES = ['app/jobs/manage-listing/ManageListingClient.tsx', 'app/jobs/find-work/manage/FindWorkManageClient.tsx', 'app/jobs/hire-talent/manage/HireTalentManageClient.tsx']
 const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8')
-const SHOWN = ['id', 'title', 'company_name', 'location_text', 'employment_type', 'salary_text', 'qualifications_required', 'apply_method', 'status', 'rejection_reason', 'created_at', 'expires_at']
-const row = { ...Object.fromEntries(SHOWN.map(f => [f, `v-${f}`])), status: 'closed', platform: ['accountingbody'], manage_token: 'tok', quality_score: 3, source_score: 4, admin_notes: 'inside', employer_email: 'a@example.invalid', a_column_of_tomorrow: 'inside' }
+const SHOWN = ['title', 'company_name', 'location_text', 'employment_type', 'salary_text', 'qualifications_required', 'apply_method', 'status', 'rejection_reason', 'created_at', 'expires_at']
+const row = { id: 'inside', ...Object.fromEntries(SHOWN.map(f => [f, `v-${f}`])), status: 'closed', platform: ['accountingbody'], manage_token: 'tok', quality_score: 3, source_score: 4, admin_notes: 'inside', employer_email: 'a@example.invalid', a_column_of_tomorrow: 'inside' }
 
 describe('the pages behind a personal link', () => {
   it.each(PAGES)('%s: every state it returns has exactly one main heading', file => {
@@ -28,7 +28,7 @@ describe('the pages behind a personal link', () => {
     expect(when).toContain('!loading && (')
     for (const word of ['invalid', 'linkRetry']) expect(when).toContain(word)
     expect(src.match(/<h1 ref=\{heading\} tabIndex=\{-1\}/g)!.length).toBe(file.includes('manage-listing') ? 2 : 3)
-    expect(src).toContain('<h1 role="status"')
+    expect(src).not.toContain('<h1 role='); expect(src).toMatch(/if \(loading\) return \(\n {4}<div role="status" [^\n]*\n {6}<h1 /)
   })
   it('the key of the link goes into the address encoded', () => {
     for (const f of PAGES) expect(read(f)).toMatch(/token=' \+ encodeURIComponent\((t|token)\)/)

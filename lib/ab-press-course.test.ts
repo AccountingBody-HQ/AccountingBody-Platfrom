@@ -109,13 +109,13 @@ describe('a lesson in print', () => {
   const sanitise = (t: string) => t.trim()
   it('keeps every block in its form, the answers at its end, and no working mark', () => {
     const sections = printedSections(COURSE, kept)!, text = words(createElement(LessonPrint, { title: 'Records', sections, sanitise })).split('\n').join(' | ')
-    for (const part of ['Records', 'Where we are', 'We  | begin |  here.', 'Definition', 'drawings', 'Who pays', '1,200', 'Till', 'Check your understanding 2 | And then?', '2. | Ask for it.', 'Bank charges', '320.00', 'From the statement', '1. | Tick', 'Check your understanding 1 | What is missing?', 'Common mistake', 'Netting off.', 'Show both.', 'Key point', 'Worked example', 'A month', '2. | Take off', 'It is 90.', 'Key takeaways', 'Keep it']) expect(text).toContain(part)
-    expect(text.indexOf('The bill.')).toBeGreaterThan(text.indexOf('Answers: check your understanding')); expect(text.indexOf('Answers: check')).toBeGreaterThan(text.indexOf('Keep it'))
+    for (const part of ['Records', 'Introduction', 'We  | begin |  here.', 'Key concepts', 'Definition', 'Drawings', 'Who pays', '1,200', 'Till', 'Question 2 | And then?', '2. | Ask for it.', 'Bank charges', '320.00', 'From the statement', '1. | Tick', 'Question 1 | What is missing?', 'Common mistake', 'Netting off.', 'Show both.', 'Key point', 'Worked example', 'A month', '2. | Take off', 'It is 90.', 'Keep it']) expect(text).toContain(part)
+    expect(text.indexOf('The bill.')).toBeGreaterThan(text.indexOf('Answers')); expect(text.indexOf('Answers')).toBeGreaterThan(text.indexOf('Keep it'))
     expect(text).not.toMatch(/\[s1\]|Sources used|A book/)
   })
   it('gives the Word file the same words, its tables as tables', () => {
     const blocks = printedLesson(COURSE, kept)!.body, said = blocks.map(b => b._type === 'tableBlock' ? `T:${b.headers.join('/')}` : b.children.map((c: { text: string }) => c.text).join(''))
-    for (const part of ['Where we are', 'We begin here.', 'drawings: Money an owner takes out.', 'T:Who/Amount', 'T:Account/Debit/Credit', 'Tick', 'Answer: The bill.', 'Common mistake: Netting off.', 'Show both.', 'Worked example: A month', 'Keep it']) expect(said).toContain(part)
+    for (const part of ['Introduction', 'We begin here.', 'Drawings: Money an owner takes out.', 'T:Who/Amount', 'T:Account/Debit/Credit', 'Tick', 'Answer: The bill.', 'Common mistake: Netting off.', 'Show both.', 'A month', 'Keep it']) expect(said).toContain(part)
     expect(blocks.find(b => b.children?.some((c: { text: string; marks: string[] }) => c.text === 'begin' && c.marks.includes('strong')))).toBeDefined()
   })
   it('is left to its page when the blocks cannot be read, and an older article always', () => {
@@ -129,7 +129,7 @@ describe('a lesson in print', () => {
   it('the books draw it, and the contents are told the real first page of each part', () => {
     const course = { chapters: [{ _key: 'c', chapterTitle: 'One', lessons: [{ _id: 'l', title: 'Records', linkedArticles: [{ _id: 'a', title: 'Records', body: [], ...printedLesson(COURSE, kept), quizQuestions: [{ own: true, questionText: 'Why?', options: ['A', 'B'], correctIndex: 0, explanation: 'So.' }] }] }] }] }
     const seen: [number, number][] = [], tree = createElement(BookTemplate, { course, bookType: 'combined', edition: 'E', subtitle: 'Small', onPage: (at: number, page: number) => { seen.push([at, page]) } } as never)
-    expect(words(tree)).toContain('Answers: check your understanding')
+    expect(words(tree)).toContain('Answers')
     const numbers: ((p: { pageNumber: number }) => unknown)[] = []
     const walk = (node: ReactNode): void => { if (Array.isArray(node)) node.forEach(walk); else if (isValidElement(node)) { const el = node as { type: unknown; props: { children?: ReactNode; render?: (p: { pageNumber: number }) => unknown } }; if (el.props.render) numbers.push(el.props.render); walk(typeof el.type === 'function' ? (el.type as (p: unknown) => ReactNode)(el.props) : el.props.children) } }
     walk(tree); expect(numbers.length).toBe(2)

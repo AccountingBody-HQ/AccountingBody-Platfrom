@@ -25,6 +25,7 @@ describe('packs', () => {
     // B3b: the course-assessment blueprint; no pack text changed.
     // E1: the podcast-episode blueprint no longer speaks of the voices; no pack text changed.
     // TD3: three purposes of films no longer ask for sources on the screen (FS1's reading); no pack text changed.
-    expect(PACKS_FINGERPRINT).toBe('17fc9d3be6065907')
+    // ED1: the course-lesson blueprint: its parts' names, headings that name the topics, neighbours introduced before they are named; no pack text changed.
+    expect(PACKS_FINGERPRINT).toBe('5bd18845042fc870')
   })
 })

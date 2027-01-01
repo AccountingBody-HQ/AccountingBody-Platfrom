@@ -6,7 +6,6 @@ import { useFocusOnShow } from '@/lib/form-a11y'
 import { LINK_RETRY_HEADING, MANAGE_LINK_RETRY_TEXT, manageLinkStatus } from '@/lib/message-rules'
 
 interface ManagedJob {
-  id: string
   title: string
   company_name: string
   location_text: string
@@ -100,8 +99,8 @@ export default function ManageListingClient({ token, isEthioTax }: { token: stri
   }
 
   if (loading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: '#f8fafc' }}>
-      <h1 role="status" style={{ color: brand, fontFamily: 'Georgia, serif', fontSize: 16 }}>Loading your listing...</h1>
+    <div role="status" className="min-h-screen flex items-center justify-center" style={{ background: '#f8fafc' }}>
+      <h1 style={{ color: brand, fontFamily: 'Georgia, serif', fontSize: 16 }}>Loading your listing...</h1>
     </div>
   )
 

@@ -197,14 +197,14 @@ describe('course lesson gate: one fault each', () => {
     ['another outcome', o => { o.lesson.outcomesCovered = ['o1'] }, 'lesson.outcomes: "outcomesCovered" must list exactly this lesson\'s outcomes: o2.'],
     ['an outcome too many', o => { o.lesson.outcomesCovered = ['o2', 'o3'] }, 'lesson.outcomes: "outcomesCovered" must list exactly this lesson\'s outcomes: o2.'],
     ['a term it was not given', o => { o.lesson.termsDefined = ['inventory days', 'reorder level'] }, 'lesson.terms: "termsDefined" must list exactly this lesson\'s new terms: inventory days.'],
-    ['a new term with no definition block', o => { section(o, 'teaching').splice(1, 1) }, 'lesson.terms: The new term "inventory days" has no definition block.'],
+    ['a new term with no definition block', o => { section(o, 'teaching').splice(2, 1) }, 'lesson.terms: The new term "inventory days" has no definition block.'],
     ['a term taught earlier, defined again', o => { section(o, 'teaching').push({ type: 'definition', term: 'Operating cycle', text: 'The path of cash through trading.' }) }, 'lesson.terms: "operating cycle" was taught in l2; use it, do not define it again.'],
     ['a worked example on another business', o => { const b = section(o, 'worked-example')[0] as Extract<Block, { type: 'worked_example' }>; b.title = 'Inventory days at a shop'; b.scenario = b.scenario.replace('Harbour Tiles', 'A shop') }, 'lesson.case: The worked example does not name the running case ("Harbour Tiles").'],
-    ['a source nobody kept', o => { (section(o, 'teaching')[2] as Extract<Block, { type: 'paragraph' }>).text += ' [s9]' }, 'lesson.sources: The lesson cites [s9], which is not one of the sources given.'],
-    ['a lesson that cites nothing', o => { const p = section(o, 'teaching')[0] as Extract<Block, { type: 'paragraph' }>; p.text = p.text.replace(' [s1]', '') }, 'lesson.sources: The lesson cites no source; cite each source you rely on as its id in square brackets, like [s1].'],
+    ['a source nobody kept', o => { (section(o, 'teaching')[4] as Extract<Block, { type: 'paragraph' }>).text += ' [s9]' }, 'lesson.sources: The lesson cites [s9], which is not one of the sources given.'],
+    ['a lesson that cites nothing', o => { const p = section(o, 'teaching')[1] as Extract<Block, { type: 'paragraph' }>; p.text = p.text.replace(' [s1]', '') }, 'lesson.sources: The lesson cites no source; cite each source you rely on as its id in square brackets, like [s1].'],
     ['no list of sources used', o => { o.lesson.sections.pop() }, 'lesson.sources: The lesson needs its "sources-used" section: sources were given.'],
     ['a sources item with no id', o => { (section(o, 'sources-used')[0] as Extract<Block, { type: 'paragraph' }>).text = 'The guide to ratios, for the meaning of the figure.' }, 'lesson.sources: Every paragraph of "sources-used" must start with a source id in square brackets, like [s1].'],
-    ['a copied passage', o => { (section(o, 'teaching')[2] as Extract<Block, { type: 'paragraph' }>).text += ` ${PASSAGE.split(' ').slice(10, 40).join(' ')}` }, 'lesson.own-words: The lesson repeats 25 words or more of source s1 word for word; teach it in your own words.'],
+    ['a copied passage', o => { (section(o, 'teaching')[4] as Extract<Block, { type: 'paragraph' }>).text += ` ${PASSAGE.split(' ').slice(10, 40).join(' ')}` }, 'lesson.own-words: The lesson repeats 25 words or more of source s1 word for word; teach it in your own words.'],
     ['a missing part', o => { delete (o.lesson as unknown as Record<string, unknown>).termsDefined }, 'lesson.shape: The lesson is missing its "termsDefined" field.'],
     ['a part too many', o => { (o.lesson as unknown as Record<string, unknown>).video = 'yes' }, 'lesson.shape: The lesson has an unexpected field "video".'],
     ['a list that is not a list', o => { (o.lesson as unknown as Record<string, unknown>).sourcesCited = 's1' }, 'lesson.shape: "sourcesCited" must be a list of texts.'],
@@ -218,17 +218,22 @@ describe('course lesson gate: one fault each', () => {
   // MB2G: a right lesson is not refused because its teacher names the neighbours in his own words.
   it('flags a neighbour that is not named by its title, and refuses nothing for it', () => {
     const flagged = (o: LessonOutput, compiled = LESSON) => { const card = runGate(o, compiled); return [card.ok, card.findings.map(f => `${f.severity} ${f.message}`)] }
-    expect(flagged(changed(o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: words(60) } }))).toEqual([true, ['warning "Where we are" does not name the previous lesson ("The operating cycle").']])
-    expect(flagged(changed(o => { section(o, 'whats-next')[0] = { type: 'paragraph', text: words(25) } }))).toEqual([true, ['warning "What\'s next" does not name the next lesson ("Measuring receivable days").']])
+    expect(flagged(changed(o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: words(60) } }))).toEqual([true, ['warning The introduction does not name the previous lesson ("The operating cycle").']])
+    expect(flagged(changed(o => { section(o, 'whats-next')[0] = { type: 'paragraph', text: words(25) } }))).toEqual([true, ['warning "Looking ahead" does not name the next lesson ("Measuring receivable days").']])
   })
 
+  it('ED1: flags a main part without headings, with one, or with six; refuses nothing for it', () => {
+    const headed = (n: number) => changed(o => { const t = section(o, 'teaching'), rest = t.filter(b => b.type !== 'heading'); t.splice(0, t.length, ...Array.from({ length: n }, (_, i) => ({ type: 'heading', level: 2, text: `Topic ${i + 1}` }) as Block), ...rest) })
+    const seen = (n: number) => { const card = runGate(headed(n), LESSON); return [n, card.ok, card.findings.some(f => f.severity === 'warning' && f.message.includes('should open with a heading'))] }
+    for (const [n, right] of [[0, false], [1, false], [2, true], [5, true], [6, false]] as const) expect(seen(n)).toEqual([n, true, !right])
+  })
   it('reads "&" as "and" in a title, and a term with or without its plural "s"', () => {
     const brief = JSON.parse(JSON.stringify(COURSE_LESSON_BRIEF)) as typeof COURSE_LESSON_BRIEF
     brief.course!.previous!.title = 'Profit & loss for a trader'
     const compiled = mustCompile(brief)
     const named = changed(o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: `In Profit and loss for a trader we met the figures. ${words(50)}` } }, compiled)
     expect(runGate(named, compiled).findings).toEqual([])
-    const definition = (term: string) => changed(o => { (section(o, 'teaching')[1] as Extract<Block, { type: 'definition' }>).term = term; o.lesson.termsDefined = [term] })
+    const definition = (term: string) => changed(o => { (section(o, 'teaching')[2] as Extract<Block, { type: 'definition' }>).term = term; o.lesson.termsDefined = [term] })
     expect(errors(definition('Inventory day'))).toEqual([])
     // Another term in the new term's place: the list and the missing block are refused; the extra block itself is only flagged (B3).
     expect(errors(definition('Stock days'))).toHaveLength(2)
@@ -241,7 +246,7 @@ describe('course lesson gate: one fault each', () => {
   it('names one fault and nothing else for a wrong outcome, a re-defined term and a copied passage', () => {
     expect(errors(changed(o => { o.lesson.outcomesCovered = ['o1'] }))).toHaveLength(1)
     expect(errors(changed(o => { section(o, 'teaching').push({ type: 'definition', term: 'working capital', text: 'Cash tied up in trading.' }) }))).toHaveLength(1)
-    expect(errors(changed(o => { (section(o, 'teaching')[2] as Extract<Block, { type: 'paragraph' }>).text += ` ${PASSAGE.split(' ').slice(0, 26).join(' ')}` }))).toEqual([
+    expect(errors(changed(o => { (section(o, 'teaching')[4] as Extract<Block, { type: 'paragraph' }>).text += ` ${PASSAGE.split(' ').slice(0, 26).join(' ')}` }))).toEqual([
       'lesson.own-words: The lesson repeats 25 words or more of source s1 word for word; teach it in your own words.',
     ])
   })

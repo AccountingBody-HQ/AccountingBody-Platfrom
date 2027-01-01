@@ -19,6 +19,7 @@ import { courseTitleFor, movedLessonSlug } from '@/lib/course-display'
 import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
 import { getPlannedCourse, getPlannedLesson } from '@/lib/course-planned'
 import { timeWords } from '@/lib/course-planned-html'
+import { typeset } from '@/lib/lesson-form'
 import VideoPlayer from '@/components/course/VideoPlayer'
 import { ListenLink } from '@/components/podcast/Podcast'
 import { episodeOf } from '@/lib/podcast/public'
@@ -227,7 +228,7 @@ export default async function FreeCoursesLessonPage({ params }: { params: Promis
                 className="font-display mb-5"
                 style={{ fontSize: 'clamp(2rem, 4vw, 2.8rem)', lineHeight: 1.08, letterSpacing: '-0.03em', color: brand }}
               >
-                {lesson.title}
+                {isPlanned ? typeset(lesson.title) : lesson.title}
               </h1>
               <div style={{
                 height: 3,

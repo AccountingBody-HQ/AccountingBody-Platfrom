@@ -186,6 +186,13 @@ export function lessonPreview(sections: unknown): { id: string; title: string; b
   return sectionsFor(blueprintFor('course-lesson')).filter(s => byId.has(s.id)).map(s => ({ id: s.id, title: s.title, blocks: byId.get(s.id) ?? [] }))
 }
 
+/** The same for a place where nothing may be missing (a public page, a book): null when a part or a block of it is not known. */
+export function wholeLesson(kept: unknown): { id: string; title: string; blocks: Block[] }[] | null {
+  if (!Array.isArray(kept) || kept.length === 0 || !kept.every(x => isRecord(x) && typeof x.id === 'string' && Array.isArray(x.blocks))) return null
+  const whole = lessonPreview(kept), blocksIn = (list: readonly { blocks: unknown[] }[]) => list.reduce((n, x) => n + x.blocks.length, 0)
+  return whole.length === kept.length && blocksIn(whole) === blocksIn(kept) ? whole : null
+}
+
 /** How many words a lesson's kept blocks hold. */
 export function lessonWords(sections: unknown): number {
   return lessonPreview(sections).reduce((n, s) => n + countWords(blocksToText(s.blocks)), 0)

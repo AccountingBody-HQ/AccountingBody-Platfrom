@@ -93,10 +93,11 @@ export const BLOCK_TYPES = [
 ] as const
 export type BlockType = (typeof BLOCK_TYPES)[number]
 
+// `label`: the small words over a box, set by lib/lesson-form.ts alone for a lesson's reader ('' = none). No answer may bring one: the gate refuses a field it does not know.
 export interface HeadingBlock { type: 'heading'; level: 2 | 3; text: string }
 export interface ParagraphBlock { type: 'paragraph'; text: string }
 export interface DefinitionBlock { type: 'definition'; term: string; text: string }
-export interface WorkedExampleBlock { type: 'worked_example'; title: string; scenario: string; steps: string[]; answer: string }
+export interface WorkedExampleBlock { type: 'worked_example'; title: string; scenario: string; steps: string[]; answer: string; label?: string }
 export interface CalculationStep { label: string; working: string; result: string }
 export interface CalculationBlock { type: 'calculation'; title: string; steps: CalculationStep[] }
 export interface JournalLine { account: string; debit: number | null; credit: number | null }
@@ -105,8 +106,8 @@ export interface TableBlock { type: 'table'; caption: string; columns: string[];
 export interface KeyPointBlock { type: 'key_point'; text: string }
 export interface CommonMistakeBlock { type: 'common_mistake'; mistake: string; correction: string }
 export interface ExamTipBlock { type: 'exam_tip'; text: string }
-export interface CheckUnderstandingBlock { type: 'check_understanding'; question: string; answer: string }
-export interface TakeawayBlock { type: 'takeaway'; points: string[] }
+export interface CheckUnderstandingBlock { type: 'check_understanding'; question: string; answer: string; label?: string }
+export interface TakeawayBlock { type: 'takeaway'; points: string[]; label?: string }
 export interface ListBlock { type: 'list'; style: 'bullet' | 'number'; items: string[] }
 
 export type Block =

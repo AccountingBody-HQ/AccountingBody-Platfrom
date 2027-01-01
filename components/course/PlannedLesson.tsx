@@ -5,6 +5,7 @@ import Link from 'next/link'
 import HtmlRenderer from '@/components/HtmlRenderer'
 import type { PlannedFile, PlannedItem, PlannedLessonFacts } from '@/lib/course-planned'
 import { cleanLessonHtml, plannedDay } from '@/lib/course-planned-html'
+import { renamedHtml } from '@/lib/lesson-form'
 import { FILES_PUBLIC } from '@/lib/course-files-wording'
 import { PLANNED_WORDING as W } from '@/lib/course-planned-wording'
 
@@ -15,7 +16,7 @@ export function PlannedLessonBody({ content, facts }: { content: string; facts: 
   return (
     <div className="mb-10">
       <div className="bg-white rounded-2xl px-5 py-6 sm:px-8 sm:py-8" style={{ boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
-        <HtmlRenderer html={cleanLessonHtml(content)} stripLeadingH1 className={MARK} />
+        <HtmlRenderer html={facts.html !== '' ? facts.html : renamedHtml(cleanLessonHtml(content))} stripLeadingH1 className={MARK} />
         {day && <p className="text-sm text-slate-600 leading-relaxed mt-8 pt-5 border-t border-slate-200">{W.asAt(day)}</p>}
       </div>
     </div>
