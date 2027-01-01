@@ -1,5 +1,6 @@
 // What of courses, news and videos waits for the next step (PG1; the blueprint's section 4): the Plan tab of the Content Studio
 // names each with its step, and the Command Centre counts the ones that wait for a person. Reads only.
+import { FILMS_A_RUN, filmsWithPage, pageWaits } from '@/lib/content-studio/film-pages'
 import { handleVideoList, type VideoLine } from '@/lib/content-studio/video-line'
 import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
 import { checkRead } from '@/lib/db-check'
@@ -63,7 +64,10 @@ async function films(base: string): Promise<NextStep[]> {
   const res = await Promise.race([handleVideoList(), new Promise<never>((_, no) => { setTimeout(() => no(new Error('the maker did not answer in time')), MAKER_WAIT_MS).unref?.() })])
   if (!res.ok) throw new Error('films not read')
   const line = await res.json() as VideoLine
-  return filmsToWatch(line).map(title => ({ title, step: 'Watch it, then upload it to YouTube', href: `${base}/content-studio?tool=video`, person: 'filmWatch' as const }))
+  // FM1: a lesson's film that stands on YouTube and not on its page yet waits for the same person, to be made public there.
+  const up = filmsWithPage(line.videos).slice(0, FILMS_A_RUN), waits = await Promise.all(up.map(pageWaits))
+  const step = (title: string, what: string): NextStep => ({ title, step: what, href: `${base}/content-studio?tool=video`, person: 'filmWatch' })
+  return [...up.filter((_, i) => waits[i] === true).map(v => step(v.title, 'Watch it on YouTube and make it public there')), ...filmsToWatch(line).map(title => step(title, 'Watch it, then upload it to YouTube'))]
 }
 /** CW1: finished texts on the Studio's shelf (TD5), the longest waiting first. */
 async function shelf(base: string): Promise<NextStep[]> {

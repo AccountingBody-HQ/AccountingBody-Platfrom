@@ -283,7 +283,7 @@ const NEW: Record<string, string> = {
   onYoutube: 'On YouTube',
   openYoutube: 'Open it on YouTube',
   opensNewTab: ' (opens in a new tab)',
-  studioHelp: 'Watch it there once. When it is right, make it public in YouTube Studio; then press the buttons here.',
+  studioHelp: 'Watch it there once. When it is right, make it public in YouTube Studio.', studioHelpPage: 'The site then shows it on its page by itself within about an hour; the button here does it at once.',
   youtubeSilent: 'YouTube did not answer just now. Nothing was changed. Try again.',
   stillPrivate: 'This video is still private on YouTube. Make it public there first. Nothing was changed.', stillUnlisted: 'This video is “Unlisted” on YouTube: only people with its link know it. Make it public there first. Nothing was changed.',
   onNoteYes: 'Yes, show it', onNoteOlder: ' A newer video of the same name stands in this list: this one is the older.', lookYourself: 'YouTube did not say whether this video is public or only “Unlisted”. Open it on YouTube and look. Nothing was changed.', lookedYes: 'I looked: it is public',

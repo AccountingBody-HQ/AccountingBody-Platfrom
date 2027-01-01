@@ -265,7 +265,7 @@ describe('the screen itself', () => {
 it('MW9: the signer confirms what the public page says of him: that he read the course, not only its checks', () => {
   expect(W.signAsk('A Person')).toBe('Sign this course off as A Person? You confirm that you have read the course, its short summaries and its checks, and that you answer for it.')
   // P1Z: the short summaries stand above the name box, with the words that say whose they are.
-  expect(qualityOf({ ...STATE, short: [{ title: 'One', summary: 'What it says.' }, 7] })?.short).toEqual([{ title: 'One', summary: 'What it says.' }])
+  expect(qualityOf({ ...STATE, short: [{ key: 'l1', title: 'One', summary: 'What it says.' }, 7] })?.short).toEqual([{ key: 'l1', title: 'One', summary: 'What it says.' }])
   const stage = readFileSync(join(process.cwd(), 'components/course-planner/QualityStage.tsx'), 'utf8'); expect(stage.indexOf('view.short.map(')).toBeGreaterThan(0); expect(stage.indexOf('view.short.map(')).toBeLessThan(stage.indexOf('id="cq-name"'))
   expect(W.signHelp).toMatch(/^The person who signs has read the course and its checks, and answers for it\. The public page of the course says that a person read it and signed it off, and names nobody\. /)
 })

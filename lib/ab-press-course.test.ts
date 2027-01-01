@@ -14,7 +14,7 @@ vi.mock('@/lib/coursesNew', () => ({ getCourseBySlug: async (...args: unknown[])
 vi.mock('@/lib/course-planned', () => ({ readPlannedCourse: async () => state.plan, readPlannedTest: async (_: string, key: string) => state.tests[key] ?? null }))
 
 import { readCourseQuestions } from './ab-press-builder'
-import { answerParts, isOut, linesOf, plannedQuestions, printedHtml, printedLesson, printedSections, readBookCourse, TESTS_READ_FAILED } from './ab-press-course'
+import { answerParts, isOut, LESSON_NOT_WHOLE, linesOf, plannedQuestions, printedHtml, printedLesson, printedSections, readBookCourse, TESTS_READ_FAILED } from './ab-press-course'
 import { getAdminPath } from './middleware-logic'
 
 const lesson = (n: number) => ({ id: `L${n}`, title: `Lesson ${n}`, slug: `lesson-${n}`, lessonOrder: n, articles: [{ id: `A${n}`, title: `Lesson ${n}`, slug: `lesson-${n}` }] })
@@ -121,6 +121,10 @@ describe('a lesson in print', () => {
   it('is left to its page when the blocks cannot be read, and an older article always', () => {
     for (const bad of [null, {}, { sections: [] }, { sections: [{ id: 'teaching' }] }]) expect(printedLesson(COURSE, bad)).toBeNull()
     expect(printedLesson({ kind: null }, kept)).toBeNull()
+  })
+  it('is never printed with a piece missing: a block or a section that is not known any more stops the book', () => {
+    const [first, ...rest] = kept.sections
+    for (const odd of [{ sections: [{ ...first, blocks: [...first.blocks, { type: 'table', caption: 'x', columns: ['a'], rows: 'none' }] }, ...rest] }, { sections: [...kept.sections, { id: 'an-old-part', blocks: [{ type: 'paragraph', text: 'x' }] }] }]) expect(() => printedLesson(COURSE, odd)).toThrow(LESSON_NOT_WHOLE)
   })
   it('the books draw it, and the contents are told the real first page of each part', () => {
     const course = { chapters: [{ _key: 'c', chapterTitle: 'One', lessons: [{ _id: 'l', title: 'Records', linkedArticles: [{ _id: 'a', title: 'Records', body: [], ...printedLesson(COURSE, kept), quizQuestions: [{ own: true, questionText: 'Why?', options: ['A', 'B'], correctIndex: 0, explanation: 'So.' }] }] }] }] }
