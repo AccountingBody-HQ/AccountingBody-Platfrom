@@ -18,10 +18,6 @@ export const PLANNED_WORDING = {
   startTest: 'Start',
   backToLesson: 'Back to the lesson',
   toCourse: 'To the course',
-  sourcesTitle: 'Sources used',
-  sourcesHelp: 'This lesson cites these sources. What it says with one of them was checked against it before the course was signed off.',
-  noSources: 'This lesson cites no source: it teaches general knowledge of the subject.',
-  source: (publisher: string, day: string) => `${publisher}${day ? `${publisher ? ', read' : 'Read'} on ${day}` : ''}`,
   asAt: (day: string) => `Rates, limits and dates in this lesson are as they stood on ${day}. Check the current ones before you rely on them.`,
   made: 'What a lesson says with a source was checked against that source, and a person read the course and signed it off before it was published. It is education, not professional advice. Always free.',
 } as const

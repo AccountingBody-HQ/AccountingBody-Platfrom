@@ -9,7 +9,7 @@ import { unstable_cache } from 'next/cache'
 import { guardCachedRead } from '@/lib/cache-guard'
 import { blueprintFor, renderBlocks, sectionBlocks, sectionsFor, validateBlocks } from '@/lib/content-engine'
 import { escapeHtml } from '@/lib/content-engine/render'
-import { plannedLessonHtml } from '@/lib/course-planned-html'
+import { cleanLessonHtml } from '@/lib/course-planned-html'
 import { errorCode } from '@/lib/recycle-bin'
 import { withOneRetry } from '@/lib/read-retry'
 import { reportServerError } from '@/lib/report-error'
@@ -40,14 +40,14 @@ export function londonDay(at: string): string {
   return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 }
 
-/** The item's text as safe HTML: its own blueprint's sections in order, checked blocks only, each mark a link to the list of sources. */
-function htmlOf(kind: 'analysis' | 'brief', sections: Row[], sources: readonly NewsSource[]): string {
+/** The item's text as safe HTML: its own blueprint's sections in order, checked blocks only, and no source mark (OW1: a reader sees our own text; the kept sources serve the checks). */
+function htmlOf(kind: 'analysis' | 'brief', sections: Row[]): string {
   const wanted = sectionsFor(blueprintFor(kind === 'analysis' ? 'news-analysis' : 'news-brief')).filter(s => s.id !== 'sources-used')
   const html = wanted.flatMap(s => {
     const blocks = sectionBlocks(s.title, validateBlocks(sections.find(x => x.id === s.id)?.blocks, 'news').blocks)
     return blocks.length > 0 ? [`<h2>${escapeHtml(s.title)}</h2>\n${renderBlocks(blocks)}`] : []
   }).join('\n')
-  return plannedLessonHtml(html, sources)
+  return cleanLessonHtml(html)
 }
 
 /** One row as a list shows it; null when it is no item a visitor may see. A withdrawn item keeps its title and its reasons, never its summary. */
@@ -69,7 +69,7 @@ export function newsFromRow(r: Row): NewsItem | null {
   if (!entry) return null
   if (entry.withdrawn) return { ...entry, html: '', sources: [], interest: '' }
   const sources = listOf(r.sources).map(s => ({ mark: str(s.mark), title: str(s.title), publisher: str(s.publisher), address: str(s.address), readOn: str(s.readOn), official: s.kind === 'official' })).filter(s => /^s[1-9][0-9]?$/.test(s.mark) && s.title !== '')
-  const html = htmlOf(entry.kind, listOf(r.sections), sources), interest = str(r.interest).trim()
+  const html = htmlOf(entry.kind, listOf(r.sections)), interest = str(r.interest).trim()
   return html === '' ? null : { ...entry, html, sources, interest: /^none\.?$/i.test(interest) ? '' : interest }
 }
 

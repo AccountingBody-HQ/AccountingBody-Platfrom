@@ -95,7 +95,9 @@ describe('what the screen reads', () => {
 describe('the rules of the screen, held to its source', () => {
   it('every text is the lessons tool\'s wording; a lesson is shown from its blocks, never as HTML; nothing is kept on the device', () => {
     expect(STAGE).not.toMatch(/dangerouslySetInnerHTML|localStorage|sessionStorage|indexedDB|document\.cookie|window\.confirm/)
-    expect(STAGE).toContain('<NotePreview sections={reading.sections} />')
+    expect(STAGE).toContain('<NotePreview sections={cleanLessonSections(reading.sections)} />')
+    // OW1: the reading panel says which of the two it shows: the reader's clean text, or (while correcting) the working marks.
+    expect(STAGE).toContain('{correcting ? W.marksShown : W.marksHidden}'); expect(W.marksHidden).toContain('no source mark'); expect(W.marksShown).toContain('No reader ever sees them')
     expect(STAGE.match(/>[A-Z][a-z]+ [a-z]+[^<{]*</g) ?? []).toEqual([])
     for (const name of ['stageTitle', 'stageHelp', 'frozenNote', 'writeNext', 'writeAll', 'continueLesson', 'pauseAll', 'cancelLesson', 'outsideHelp', 'showPrompt', 'checkAnswer', 'removeLast', 'clearAll', 'writeAgain', 'keepThem', 'answerRefused', 'lessonSaved', 'allWritten']) expect(STAGE, name).toContain(`W.${name}`)
   })

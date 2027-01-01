@@ -1,46 +1,23 @@
-// The body of a lesson of a planned course (release B5): the lesson itself, the day its facts hold for, the sources it
-// cites, and the tests that follow it. The page around it (bar, contents, "mark complete") is every
+// The body of a lesson of a planned course (release B5): the lesson itself as our own clean text (OW1: no source mark
+// and no list of sources), the day its facts hold for, and the tests that follow it. The page around it (bar, contents, "mark complete") is every
 // course's. No state and no script: everything here is made on the server.
 import Link from 'next/link'
 import HtmlRenderer from '@/components/HtmlRenderer'
 import type { PlannedFile, PlannedItem, PlannedLessonFacts } from '@/lib/course-planned'
-import { plannedDay, plannedLessonHtml, sourceNumber } from '@/lib/course-planned-html'
+import { cleanLessonHtml, plannedDay } from '@/lib/course-planned-html'
 import { FILES_PUBLIC } from '@/lib/course-files-wording'
 import { PLANNED_WORDING as W } from '@/lib/course-planned-wording'
 
-const MARK = "[&>h2:first-child]:mt-0 [&_.lesson-mark]:ml-0.5 [&_.lesson-mark]:text-[0.7em] [&_.lesson-mark]:leading-none [&_.lesson-mark+.lesson-mark]:before:content-[',_'] [&_details]:my-4 [&_details]:rounded-xl [&_details]:border [&_details]:border-slate-200 [&_details]:p-4 [&_summary]:cursor-pointer [&_summary]:font-semibold"
+const MARK = "[&>h2:first-child]:mt-0 [&_details]:my-4 [&_details]:rounded-xl [&_details]:border [&_details]:border-slate-200 [&_details]:p-4 [&_summary]:cursor-pointer [&_summary]:font-semibold"
 
 export function PlannedLessonBody({ content, facts }: { content: string; facts: PlannedLessonFacts }) {
   const day = plannedDay(facts.validAsAt)
   return (
     <div className="mb-10">
       <div className="bg-white rounded-2xl px-5 py-6 sm:px-8 sm:py-8" style={{ boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
-        <HtmlRenderer html={plannedLessonHtml(content, facts.sources)} stripLeadingH1 className={MARK} />
+        <HtmlRenderer html={cleanLessonHtml(content)} stripLeadingH1 className={MARK} />
         {day && <p className="text-sm text-slate-600 leading-relaxed mt-8 pt-5 border-t border-slate-200">{W.asAt(day)}</p>}
       </div>
-      {facts.sources.length === 0 && <p className="text-sm text-slate-600 mt-4 px-5 sm:px-8">{W.noSources}</p>}
-      {facts.sources.length > 0 && (
-        <section aria-labelledby="sources-used" className="bg-white rounded-2xl px-5 py-6 sm:px-8 mt-4" style={{ boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
-          <h2 id="sources-used" className="font-display text-navy-950 text-lg mb-1">{W.sourcesTitle}</h2>
-          <p className="text-sm text-slate-600 mb-4">{W.sourcesHelp}</p>
-          <ol className="space-y-3">
-            {facts.sources.map(s => {
-              const note = W.source(s.publisher, plannedDay(s.readOn))
-              return (
-                <li key={s.mark} id={`source-${sourceNumber(s.mark)}`} className="flex gap-3 text-sm text-slate-700 scroll-mt-40 rounded-lg target:bg-gold-50">
-                  <span className="shrink-0 w-6 text-right font-semibold text-navy-950">{sourceNumber(s.mark)}.</span>
-                  <span className="min-w-0 break-words">
-                    {s.address.startsWith('https://')
-                      ? <a href={s.address} target="_blank" rel="noopener noreferrer" className="font-medium text-navy-950 underline underline-offset-2 hover:no-underline">{s.title}<span className="sr-only"> (opens in a new tab)</span></a>
-                      : <span className="font-medium text-navy-950">{s.title}</span>}
-                    {note && <span className="block text-slate-600">{note}</span>}
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
-        </section>
-      )}
     </div>
   )
 }

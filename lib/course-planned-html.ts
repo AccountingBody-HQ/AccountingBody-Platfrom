@@ -4,17 +4,21 @@
 export interface PlannedSource { mark: string; title: string; publisher: string; address: string; readOn: string }
 
 const LAST = /<h2>Sources used<\/h2>[\s\S]*$/
-/** The number a source has on the page: s3 → 3. */
-export const sourceNumber = (mark: string): string => mark.slice(1)
-
+/** A source mark with the space before it: " [s3]". */
+const MARKS = / ?\[s[1-9][0-9]?\]/g
 /**
- * The lesson without its written "Sources used" section (the page lists the kept sources itself, with their addresses),
- * and with each mark "[s1]" as a small link to that list. A mark that names no kept source is taken out: a visitor is
- * never sent to a source that is not there. Text inside a tag is never touched.
+ * A course lesson or a news item as its reader sees it (OW1, the owner's direction of 1 January 2027): our own finished text. The
+ * written "Sources used" section and every source mark ("[s3]") are taken out: they are the working marks of the claims
+ * check, kept in the stored draft and never shown to a reader. Text inside a tag is never touched.
  */
-export function plannedLessonHtml(html: string, sources: readonly PlannedSource[]): string {
-  const known = new Set(sources.map(s => s.mark))
-  return html.replace(LAST, '').split(/(<[^>]*>)/).map(part => (part.startsWith('<') ? part : part.replace(/ ?\[(s[1-9][0-9]?)\]/g, (_, mark: string) => (known.has(mark) ? `<sup class="lesson-mark"><a href="#source-${sourceNumber(mark)}" aria-label="Source ${sourceNumber(mark)}">${sourceNumber(mark)}</a></sup>` : '')))).join('').trim()
+export function cleanLessonHtml(html: string): string {
+  return html.replace(LAST, '').split(/(<[^>]*>)/).map(part => (part.startsWith('<') ? part : part.replace(MARKS, ''))).join('').trim()
+}
+
+/** The same for a lesson still held as checked blocks (the planner's reading panel): no "sources-used" section, no mark in any word. */
+export function cleanLessonSections<T extends { id: string }>(sections: readonly T[]): T[] {
+  const clean = (v: unknown): unknown => typeof v === 'string' ? v.replace(MARKS, '') : Array.isArray(v) ? v.map(clean) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v
+  return sections.filter(s => s.id !== 'sources-used').map(s => clean(s) as T)
 }
 
 /** "2 hours", "1 hour 30 minutes", "45 minutes": the time a course asks, rounded to half an hour from one hour on. */

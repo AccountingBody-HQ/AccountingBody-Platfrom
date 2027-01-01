@@ -25,7 +25,7 @@ const ask = async (body: object) => { const r = await handlePrompt(new NextReque
 beforeEach(() => {
   DB.fail = ''
   DB.tables = {
-    articles: [{ id: ID, title: 'What working capital is', slug: 'lesson-wc-l1', content: '<p>Goods wait before they are sold [s2].</p>', status: 'lesson', canonical_owner: 'accountingbody', content_id: null }, { id: DRAFT, title: 'What a working draft is', slug: 'd', content: '<p>x</p>', status: 'lesson-draft' },
+    articles: [{ id: ID, title: 'What working capital is', slug: 'lesson-wc-l1', content: '<p>Goods wait before they are sold [s2].</p>\n<h2>Sources used</h2>\n<p>[s2] What a guide says of stock.</p>', status: 'lesson', canonical_owner: 'accountingbody', content_id: null }, { id: DRAFT, title: 'What a working draft is', slug: 'd', content: '<p>x</p>', status: 'lesson-draft' },
       { id: HIDDEN, title: 'What a working hidden lesson is', slug: 'h', content: '<p>x</p>', status: 'lesson' }, { id: 'n', title: 'What working time is', content_id: 'AB-ART-00007', category_title: 'Costing', status: 'published' }],
     course_lesson_articles: [{ lesson_id: 'l1', article_id: ID }, { lesson_id: 'l2', article_id: DRAFT }, { lesson_id: 'l3', article_id: HIDDEN }],
     course_lessons: [{ id: 'l1', slug: 'what-it-is', course_id: 'c1' }, { id: 'l2', slug: 'draft', course_id: 'c1' }, { id: 'l3', slug: 'hidden', course_id: 'c2' }],

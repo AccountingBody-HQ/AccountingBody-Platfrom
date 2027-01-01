@@ -30,7 +30,7 @@ vi.mock('@/lib/supabase-server', () => {
 import * as ReactModule from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { optionsOf, readPlannedCourse, readPlannedLesson, readPlannedTest } from './course-planned'
-import { plannedDay, plannedLessonHtml, timeCode, timeWords } from './course-planned-html'
+import { cleanLessonHtml, cleanLessonSections, plannedDay, timeCode, timeWords } from './course-planned-html'
 import { PLANNED_WORDING as W } from './course-planned-wording'
 ;(globalThis as { React?: unknown }).React = ReactModule
 
@@ -132,10 +132,19 @@ describe('what a visitor may read of a planned course', () => {
 })
 
 describe('a lesson\'s text', () => {
-  const sources = [{ mark: 's1', title: 'T', publisher: '', address: '', readOn: '' }]
-  it('loses the written list of sources; a mark becomes a link to the kept source, or goes', () => {
-    const html = plannedLessonHtml('<p>A fact [s1], another [s2] and [s12].</p><a title="[s1]">x</a>\n<h2>Sources used</h2><p>[s1] said</p>', sources)
-    expect(html).toBe('<p>A fact<sup class="lesson-mark"><a href="#source-1" aria-label="Source 1">1</a></sup>, another and.</p><a title="[s1]">x</a>')
+  it('OW1: a course lesson is our own clean text: no written list of sources and no mark, known or not; a tag is never touched', () => {
+    expect(cleanLessonHtml('<h2>One</h2>\n<p>A fact [s1], another [s2][s3] and [s12]. Not a mark: [s0], [s123], [S1], [1].</p><a title="[s1]">x</a>\n<h2>Sources used</h2><p>[s1] said</p>'))
+      .toBe('<h2>One</h2>\n<p>A fact, another and. Not a mark: [s0], [s123], [S1], [1].</p><a title="[s1]">x</a>')
+    expect(cleanLessonHtml('<p>No mark here.</p>')).toBe('<p>No mark here.</p>')
+  })
+  it('OW1: the planner\'s reading panel shows the same: the part "sources-used" goes, and a mark goes from every word of every block', () => {
+    const sections = [
+      { id: 'teaching', title: 'The teaching', blocks: [{ type: 'paragraph', text: 'A sale is recorded [s1]. So is a refund [s2][s3].' }, { type: 'table', rows: [['Cash [s4]', '10']], caption: 'A table [s5]' }] },
+      { id: 'sources-used', title: 'Sources used', blocks: [{ type: 'paragraph', text: '[s1] What was taken.' }] },
+    ]
+    const before = JSON.stringify(sections)
+    expect(cleanLessonSections(sections)).toEqual([{ id: 'teaching', title: 'The teaching', blocks: [{ type: 'paragraph', text: 'A sale is recorded. So is a refund.' }, { type: 'table', rows: [['Cash', '10']], caption: 'A table' }] }])
+    expect(JSON.stringify(sections)).toBe(before)
   })
   it('says a time and a day as people do', () => {
     expect([0, 3, 41, 60, 61, 90, 151].map(timeWords)).toEqual(['', '5 minutes', '45 minutes', '1 hour', '1 hour 30 minutes', '1 hour 30 minutes', '3 hours'])
@@ -145,12 +154,11 @@ describe('a lesson\'s text', () => {
 })
 
 describe('the pages', () => {
-  it('the lesson: its text, its sources with their addresses, its day, the tests that follow; no study-note card and no untrue credit', async () => {
+  it('OW1: the lesson: its text as our own (no mark, no list of sources, no address of a source), its day, the tests that follow; no study-note card and no untrue credit', async () => {
     const { default: page } = await import('@/app/free-courses/[slug]/learn/[lessonSlug]/page')
     const html = await show(page, { slug: 'books', lessonSlug: 'books-l1' })
-    expect(html).toContain('<a href="#source-1" aria-label="Source 1">1</a>')
-    expect(html).toMatch(/id="source-1"[\s\S]*?href="https:\/\/example\.org\/records" target="_blank" rel="noopener noreferrer"[\s\S]*?The Tax Office, read on 1 December 2026/)
-    expect(html).toMatch(/id="source-2"[\s\S]*?A printed handbook<\/span><span class="block text-slate-600">Read on 2 December 2026/)
+    expect(html).toContain('A sale is recorded on the day. So is a refund and more.')
+    for (const x of ['#source-', 'id="source-', 'example.org/records', 'The Tax Office', 'A printed handbook', 'Sources used', 'What the model wrote', 'day [s1]', '[s2]', '[s7]', 'lesson-mark']) expect([x, html.includes(x)]).toEqual([x, false])
     expect(html).not.toContain('What the model wrote'); expect(html).not.toContain('Hidden'); expect(html).not.toContain('[s7]')
     expect(html).toContain(W.asAt('30 November 2026')); expect(html).toContain('About 10 minutes')
     expect(html).toContain('href="/free-courses/books/test/a1"'); expect(html).not.toContain('/test/a2')
@@ -161,7 +169,7 @@ describe('the pages', () => {
     const { default: page } = await import('@/app/free-courses/[slug]/learn/[lessonSlug]/page')
     const html = await show(page, { slug: 'ordinary', lessonSlug: 'ordinary-l1' })
     for (const x of ['View original article', 'Study Notes', 'Old note [s1]', 'Written or reviewed by qualified accountants']) expect(html).toContain(x)
-    for (const x of [W.made, W.sourcesTitle, W.testOffer, 'About 5']) expect(html).not.toContain(x)
+    for (const x of [W.made, W.testOffer, 'About 5']) expect(html).not.toContain(x)
   })
   it('the course: outcomes, who it is for, what is needed, its time and its tests; the label says what the page shows', async () => {
     const { default: page } = await import('@/app/free-courses/[slug]/page')
@@ -193,18 +201,20 @@ describe('the pages', () => {
   it('says nothing the legal rules forbid: no promise of a qualification, and that it is education and not advice', () => {
     // One sentence names the certificate of completion, and says in the same breath what it is not.
     expect(W.certificate('Final check')).toContain('not a qualification')
-    const all = JSON.stringify({ ...W, certificate: undefined, growingCertificate: undefined }) + W.asAt('x') + W.source('p', 'd')
+    const all = JSON.stringify({ ...W, certificate: undefined, growingCertificate: undefined }) + W.asAt('x')
     expect(all).not.toMatch(/accredit|certif|qualif|guarantee|expert|official|endorse/i)
     expect(W.made).toContain('not professional advice'); expect(W.made).toContain('a person read the course and signed it off')
   })
 })
 
 describe('the words are true of every planned course (MW6)', () => {
-  it('a lesson that cites a source says it was checked; one that cites none says so, and claims no check', () => {
+  it('OW1: a lesson is drawn as our own text: with a source or without one, no list of sources, no mark and no word of a source beside it', () => {
     const source = { mark: 's1', title: 'A guide', publisher: 'P', address: 'https://example.org/a', readOn: '2026-12-01' }
-    const draw = (sources: typeof source[]) => renderToStaticMarkup(createElement(PlannedLessonBody, { content: '<h2>One</h2><p>Text.</p>', facts: { sources, validAsAt: null, minutes: 5 } }))
-    expect(draw([source])).toContain(W.sourcesHelp); expect(draw([source])).not.toContain(W.noSources)
-    expect(draw([])).toContain(W.noSources); expect(draw([])).not.toContain(W.sourcesHelp); expect(draw([])).not.toContain('checked')
+    const draw = (sources: typeof source[]) => renderToStaticMarkup(createElement(PlannedLessonBody, { content: '<h2>One</h2><p>Text [s1].</p>\n<h2>Sources used</h2>\n<p>[s1] A guide.</p>', facts: { sources, validAsAt: null, minutes: 5 } }))
+    for (const html of [draw([source]), draw([])]) {
+      expect(html).toContain('<p>Text.</p>')
+      for (const x of ['Sources used', '[s1]', 'A guide', 'example.org', 'lesson-mark', 'cites', '<sup', '<ol']) expect(html).not.toContain(x)
+    }
   })
   it('nothing is said of a check of the tests or of a sentence without a source, and no team of people stands over a planned course', () => {
     expect(W.made).toBe('What a lesson says with a source was checked against that source, and a person read the course and signed it off before it was published. It is education, not professional advice. Always free.')
@@ -227,6 +237,6 @@ describe('MB5F: the right answer is the option, not its place', () => {
   })
 })
 
-it('D1b: two marks side by side are read as two sources, never as "12"', () => {
-  for (const f of ['components/course/PlannedLesson.tsx', 'components/news/News.tsx']) expect(readFileSync(join(process.cwd(), f), 'utf8')).toContain("[&_.lesson-mark+.lesson-mark]:before:content-[',_']")
+it('OW1: no page of a reader draws a source mark or a list of sources any more', () => {
+  for (const f of ['components/course/PlannedLesson.tsx', 'components/news/News.tsx']) expect(readFileSync(join(process.cwd(), f), 'utf8')).not.toMatch(/lesson-mark|sourceNumber|sources\.map|sourcesTitle|plannedLessonHtml/)
 })

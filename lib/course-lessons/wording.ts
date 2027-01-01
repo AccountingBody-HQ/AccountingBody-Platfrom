@@ -76,6 +76,8 @@ export const LESSONS_WORDING = {
   correctUnsure: 'No answer came, so it is not known whether this correction was saved. Your words are still in the box. Copy them, close this box and open it again: it then shows what is saved.',
   correctOpen: 'Correct the text',
   correctDone: 'Finish correcting',
+  marksHidden: 'This is the lesson as its readers see it: our own text, with no source mark and no list of sources.',
+  marksShown: 'The marks in square brackets, such as [s3], and the part “Sources used” are working marks: the claims check reads them to test a sentence against its source. Keep a mark where it stands. No reader ever sees them.',
   correctModeHelp: 'Press “Correct” below the part you want to put right. The other parts stay as they are, and no AI is asked. A line break inside a text becomes a space.',
   correctPart: 'Correct',
   correctPartNamed: (section: string, n: number) => `Correct part ${n} of “${section}”`,
