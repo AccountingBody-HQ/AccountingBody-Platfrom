@@ -41,6 +41,7 @@ describe('the parts of a lesson', () => {
     expect(openingOf(shown[7].blocks[0])).toBe('All is entered. The next lesson, \u201cCash and profit\u201d, shows where it went. \u201cAgain\u201d is not touched.')
     const one = (id: string, text: string, before = 'Two sides', after = 'Double entry') => openingOf(readerSections([{ id, title: '', blocks: [p(text)] }], { topics: [], before, after })[0].blocks[0])
     expect(one('where-we-are', '"Two sides" showed you how.')).toBe('The previous lesson, \u201cTwo sides\u201d, showed you how.')
+    expect(one('where-we-are', '"Two sides" means that each event is entered twice.')).toBe('\u201cTwo sides\u201d means that each event is entered twice.')
     expect(one('where-we-are', 'With "Two sides" the year was entered.')).toBe('With the previous lesson, \u201cTwo sides\u201d, the year was entered.')
     expect(one('where-we-are', 'In the previous lesson, "Two sides", you saw it.')).toBe('In the previous lesson, \u201cTwo sides\u201d, you saw it.')
     expect(one('whats-next', 'The next lesson, Double entry, takes them.')).toBe('The next lesson, \u201cDouble entry\u201d, takes them.')
@@ -87,12 +88,17 @@ describe('printed signs', () => {
     ['He said "yes" and "no".', 'He said \u201cyes\u201d and \u201cno\u201d.'], ['**"Bold"** and ("in")', '**\u201cBold\u201d** and (\u201cin\u201d)'], ["a line reading 'transfer 2,000' could be", 'a line reading \u2018transfer 2,000\u2019 could be'],
     ["the customers' balances and two months' time", 'the customers\u2019 balances and two months\u2019 time'], ['charge = (cost - residual value) \u00f7 years', 'charge = (cost \u2212 residual value) \u00f7 years'], ['9,750 x 20% = 1,950', '9,750 \u00d7 20% = 1,950'], ['a well-known one, 2024-25', 'a well-known one, 2024-25'], ['-3,200 and (-5)', '\u22123,200 and (\u22125)'], ['box x marks', 'box x marks'],
     ['10 - 12 days', '10 - 12 days'], ['Bank - current account', 'Bank - current account'], ['12 x £20 = £240', '12 \u00d7 £20 = £240'], ['=SUMIF(A:A,"Sales",B:B)', '=SUMIF(A:A,"Sales",B:B)'], ["the line '£500' alone", 'the line \u2018£500\u2019 alone'], ['a "non-" word', 'a \u201cnon-\u201d word'], ['"\'Yes,\' he said"', '\u201c\u2018Yes,\u2019 he said\u201d'], ['profit = revenue - costs', 'profit = revenue \u2212 costs'],
+    ['Look at Bank - current account; the change = new - old.', 'Look at Bank - current account; the change = new \u2212 old.'], ['In Bank - current account, interest = 5,000 - 200, and it is paid.', 'In Bank - current account, interest = 5,000 \u2212 200, and it is paid.'],
+    // From a lesson of the first course: a chain of sums goes on behind each semicolon.
+    ['revenue - cost = gross profit; - expenses = operating profit; - tax = profit.', 'revenue \u2212 cost = gross profit; \u2212 expenses = operating profit; \u2212 tax = profit.'],
+    ['£500 - £200 is £300', '£500 \u2212 £200 is £300'], ['a fee of £200 - £500', 'a fee of £200 - £500'], ['£1,200.50 - £900', '£1,200.50 \u2212 £900'], ['£500 - $200', '£500 - $200'], ['**-£200** and -5', '**\u2212£200** and \u22125'], ['=A1&"-"&B1', '=A1&"-"&B1'], ['=B2*SUMIF(A:A,"Sales",B:B)', '=B2*SUMIF(A:A,"Sales",B:B)'],
+    ['a non-"cash" item, a "non-" word', 'a non-\u201ccash\u201d item, a \u201cnon-\u201d word'], ["in the '90s the owners' share", 'in the \u201990s the owners\u2019 share'],
   ])('%s', (typed, printed) => expect(typeset(typed)).toBe(printed))
 })
 
 it('ED2: a step of a calculation has the true minus without an equals sign; a term keeps the small letter of its name', () => {
-  const [s] = readerSections([{ id: 'teaching', title: '', blocks: [{ type: 'calculation', title: 'Spread', steps: [{ label: 'Amount', working: 'cost - residual value', result: 'the rest' }] }, { type: 'definition', term: 'iXBRL', text: 'x' }, { type: 'definition', term: 'e-invoice', text: 'x' }] }])
-  expect(s.blocks).toEqual([{ type: 'calculation', title: 'Spread', steps: [{ label: 'Amount', working: 'cost \u2212 residual value', result: 'the rest' }] }, { type: 'definition', term: 'iXBRL', text: 'x' }, { type: 'definition', term: 'E-invoice', text: 'x' }])
+  const [s] = readerSections([{ id: 'teaching', title: '', blocks: [{ type: 'calculation', title: 'Spread', steps: [{ label: 'Bank - current account', working: 'cost - residual value', result: 'the rest' }] }, { type: 'definition', term: 'iXBRL', text: 'x' }, { type: 'definition', term: 'e-invoice', text: 'x' }] }])
+  expect(s.blocks).toEqual([{ type: 'calculation', title: 'Spread', steps: [{ label: 'Bank - current account', working: 'cost \u2212 residual value', result: 'the rest' }] }, { type: 'definition', term: 'iXBRL', text: 'x' }, { type: 'definition', term: 'E-invoice', text: 'x' }])
 })
 it('ED2: what the screen was sent is read by its form', () => {
   expect(besideFrom({ topics: [{ opens: 'a', heading: 'A', lead: true }, 7, { opens: 'b', heading: 'B' }], before: 'x', after: 3 })).toEqual({ topics: [{ opens: 'a', heading: 'A', lead: true }, { opens: 'b', heading: 'B', lead: false }], before: 'x', after: '' })

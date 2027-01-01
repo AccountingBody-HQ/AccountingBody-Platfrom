@@ -95,7 +95,7 @@ describe('the form and the wording (D465)', () => {
     }
     expect(read('components/layout/nav-data.ts').split("description: 'List your own vacancy free — checked by our team, live for 60 days' },").length - 1).toBe(2)
     expect(read('app/page.tsx').split('<span>Post a job free →</span>').length - 1).toBe(2)
-    expect(read('app/jobs/post-a-job/page.tsx')).toContain("facts={['Free to post', 'Reviewed within 24 hours', 'Live for 60 days']}")
+    expect(read('app/jobs/post-a-job/page.tsx')).toContain("facts={['Free to post', 'Reviewed within 24 hours', 'Live for 60 days', 'First in the jobs list for 30 days']}")
   })
   it('employer email: no payment thanks; employer-typed text is escaped', () => {
     const emails = read('lib/jobEmails.ts')

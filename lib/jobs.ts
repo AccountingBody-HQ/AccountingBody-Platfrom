@@ -477,6 +477,8 @@ export interface ListingPage extends ListingFilters {
   sortBy: ListingSort
   limit: number
   offset: number
+  /** DJ1: ids that stand before the plain list and are left out of it; part of the cache key. */
+  without?: string[]
 }
 
 function normaliseText(value: string | undefined, lowercase: boolean): string | undefined {
@@ -564,6 +566,13 @@ export const DEFAULT_LIST_ORDER = [
   { column: 'id', ascending: false },
 ] as const
 
+// DJ1 (the owner, 1 January 2027): a job that an employer posted with us stands first in the plain list for its first
+// 30 days, ALL of them, the newest first. `most` is only the bound of one request: the ids are written into the
+// address of the next question, and a hundred fit; one beyond it stands at its own day. The change of 11 November had
+// dropped this with the old feed score. The rest follows in DEFAULT_LIST_ORDER, without them: nothing is shown twice and the
+// total stays what it is. A search with words and a chosen sort keep their own order.
+export const DIRECT_FIRST = { days: 30, most: 100 } as const
+
 // The ranked search's RETURNS TABLE columns (migrations/0004) minus
 // description, which the listings card never renders: the default list
 // returns rows of exactly the same shape as the ranked search.
@@ -572,12 +581,11 @@ const LISTING_ROW_COLUMNS = JOB_COLUMNS
   .filter(column => column !== 'description' && column !== 'salary_is_predicted')
   .join(', ')
 
-// One page of the default list: the same filters as getActiveDirectJobs's
-// count path (search words never reach here), ordered by DEFAULT_LIST_ORDER.
-// Deliberately written out like that count path rather than sharing a
-// builder, so neither existing path changes; jobs-speed.test.ts checks that
-// both apply the same filters. Errors throw, so nothing is cached for them.
-async function getDefaultOrderJobs(page: ListingPage): Promise<ListingJob[]> {
+// The plain list's rows, before their order: the same filters as getActiveDirectJobs's
+// count path (search words never reach here). Deliberately written out like that count
+// path rather than sharing a builder, so neither existing path changes; jobs-speed.test.ts
+// checks that both apply the same filters. Errors throw, so nothing is cached for them.
+function defaultListRows(page: ListingFilters) {
   const supabase = getSupabase('publicHeavyRead')
   const nowIso = new Date().toISOString()
   const qualificationsOrFilter = page.qualifications && page.qualifications.length > 0
@@ -605,9 +613,22 @@ async function getDefaultOrderJobs(page: ListingPage): Promise<ListingJob[]> {
   if (qualificationsOrFilter) query = query.or(qualificationsOrFilter)
 
   for (const { column, ...options } of DEFAULT_LIST_ORDER) query = query.order(column, options)
+  return query
+}
 
-  const { data, error } = await query.range(page.offset, page.offset + page.limit - 1)
+/** One page of the default list. `without`: the direct jobs that stand before it, left out here. */
+async function getDefaultOrderJobs(page: ListingPage): Promise<ListingJob[]> {
+  const rows = defaultListRows(page)
+  const { data, error } = await (page.without?.length ? rows.not('id', 'in', `(${page.without.join(',')})`) : rows).range(page.offset, page.offset + page.limit - 1)
   if (error) throw readProblem('default jobs list query failed', error)
+  return (data ?? []) as unknown as ListingJob[]
+}
+
+/** The direct jobs that stand first under these filters. */
+async function fetchDirectFirst(filters: ListingFilters): Promise<ListingJob[]> {
+  const since = new Date(Date.now() - DIRECT_FIRST.days * 24 * 60 * 60 * 1000).toISOString()
+  const { data, error } = await defaultListRows(filters).eq('source', 'employer').gte('published_at', since).range(0, DIRECT_FIRST.most - 1)
+  if (error) throw readProblem('direct jobs of the list query failed', error)
   return (data ?? []) as unknown as ListingJob[]
 }
 
@@ -639,6 +660,9 @@ function withHiddenCopies<T extends ListingFilters>(value: T): T {
 const cachedListingJobs = cache(guardCachedRead(['listing-jobs'],
   unstable_cache(fetchListingJobs, ['listing-jobs'], { revalidate: 300, tags: ['jobs', 'jobs:listings'] })
 ))
+const cachedDirectFirst = cache(guardCachedRead(['listing-direct-first'],
+  unstable_cache(fetchDirectFirst, ['listing-direct-first'], { revalidate: 300, tags: ['jobs', 'jobs:listings'] })
+))
 const cachedListingJobsCount = cache(guardCachedRead(['listing-jobs-count'],
   unstable_cache(fetchListingJobsCount, ['listing-jobs-count'], { revalidate: 300, tags: ['jobs', 'jobs:listings'] })
 ))
@@ -647,19 +671,50 @@ const cachedListingJobsCount = cache(guardCachedRead(['listing-jobs-count'],
 // can reach the cache with an un-normalised key.
 export const RELEVANCE_FALLBACK_LOG = 'jobs list: relevance order failed with no search words, showing the default order'
 
+export const DIRECT_FIRST_LOG = 'jobs list: the direct jobs could not be read first, showing the plain list'
+
+/** The filters of a page alone: the key under which its direct jobs are kept, the same for every page of a list. */
+function normaliseFiltersOf(page: ListingPage): ListingFilters {
+  const filters: Partial<ListingPage> = { ...page }
+  delete filters.sortBy; delete filters.limit; delete filters.offset; delete filters.without
+  return filters as ListingFilters
+}
+
+// A page of the plain list with the direct jobs before it: page 1 begins with them, and the pages after it move on by as
+// many places, so no job is missed or shown twice. When they cannot be read the plain list is shown, in which they stand
+// at their own day.
+async function defaultListPage(page: ListingPage): Promise<ListingJob[]> {
+  const { limit, offset } = page, filters = normaliseFiltersOf(page)
+  let first: ListingJob[]
+  try {
+    first = await cachedDirectFirst(filters)
+  } catch (error) {
+    // Reported as well as logged: in November this order went missing and nobody was told.
+    console.error(DIRECT_FIRST_LOG)
+    reportServerError('direct jobs of the list read failed', error, { area: 'public' })
+    return cachedListingJobs(page)
+  }
+  if (first.length === 0) return cachedListingJobs(page)
+  const here = first.slice(offset, offset + limit), left = limit - here.length
+  if (left <= 0) return here
+  const rest = await cachedListingJobs({ ...page, limit: left, offset: Math.max(0, offset - first.length), without: first.map(j => j.id) })
+  return [...here, ...rest]
+}
+
 // A visitor who chooses 'Most relevant' with no search words still gets the
 // ranked search; if it fails, they get the default order instead of an
 // error. The fallback happens outside the cache, so the relevance entry
 // never stores default-order rows. A search with words is never replaced.
 export async function getCachedListingJobs(params: ListingQuery): Promise<ListingJob[]> {
   const page = withHiddenCopies(normaliseListingPage(params))
+  if (page.sortBy === 'default') return defaultListPage(page)
   if (page.sortBy !== 'relevance' || page.search) return cachedListingJobs(page)
   try {
     return await cachedListingJobs(page)
   } catch {
     // Fixed text only: no request values, no upstream message.
     console.error(RELEVANCE_FALLBACK_LOG)
-    return cachedListingJobs({ ...page, sortBy: 'default' })
+    return defaultListPage({ ...page, sortBy: 'default' })
   }
 }
 

@@ -7,7 +7,7 @@ import {
   getCachedListingJobsCount, getCachedActiveJobCountries, countryListFromPrecounts, COUNTRY_LIST_LOG, jobsTotalSource, resetJobsTotalSourceWarning,
   normaliseListingPage, normaliseListingFilters, isUnfilteredListing, siteCountKey,
   filterPrecountKey, getPrecountedFilterTotal, FILTER_TOTAL_LOG,
-  DEFAULT_LIST_ORDER, PRECOUNT_MAX_AGE_MS, JOBS_TOTAL_LOG, RELEVANCE_FALLBACK_LOG,
+  DEFAULT_LIST_ORDER, PRECOUNT_MAX_AGE_MS, JOBS_TOTAL_LOG, RELEVANCE_FALLBACK_LOG, DIRECT_FIRST, DIRECT_FIRST_LOG,
 } from './jobs'
 import { resetCacheGuard } from './cache-guard'
 
@@ -34,7 +34,7 @@ type Answer = { data?: unknown; count?: number | null; error: unknown; status?: 
 // A recording fake: every builder call is written to `calls` (per query,
 // starting at .from()), and each query settles with the answer scripted
 // for its table ('site_counts', 'jobs') or for .rpc().
-interface Script { site_counts?: Answer; jobs?: Answer; rpc?: Answer }
+interface Script { site_counts?: Answer; jobs?: Answer; rpc?: Answer; /** DJ1: the direct jobs asked for before the plain list. */ direct?: Answer }
 let script: Script
 let queries: Array<{ table: string; calls: Array<[string, ...unknown[]]> }>
 let rpcCalls: Array<[string, unknown]>
@@ -43,15 +43,17 @@ function fakeClient() {
   let current: { table: string; calls: Array<[string, ...unknown[]]> } | null = null
   const settle = () => {
     const table = current?.table ?? ''
+    if (table === 'direct') return Promise.resolve({ data: [], count: null, status: 200, error: null, ...script.direct })
     const answer = (script as Record<string, Answer | undefined>)[table] ?? { data: null, count: null, error: null }
     return Promise.resolve({ data: null, count: null, status: 200, ...answer })
   }
   const builder: Record<string, unknown> = {}
   const chain = (name: string) => (...args: unknown[]) => {
     current?.calls.push([name, ...args])
+    if (current && name === 'eq' && args[0] === 'source' && args[1] === 'employer') current.table = 'direct'
     return builder
   }
-  for (const name of ['select', 'eq', 'contains', 'or', 'in', 'ilike', 'like', 'gte', 'lte', 'textSearch', 'order', 'range']) {
+  for (const name of ['not', 'select', 'eq', 'contains', 'or', 'in', 'ilike', 'like', 'gte', 'lte', 'textSearch', 'order', 'range']) {
     builder[name] = chain(name)
   }
   builder.from = (table: string) => {
@@ -290,6 +292,56 @@ describe('default jobs list (no search words, no chosen sort)', () => {
       ['order', 'id', { ascending: false }],
     ])
     expect(calls[calls.length - 1]).toEqual(['range', 24, 47])
+  })
+
+  describe('DJ1: jobs posted by employers stand first', () => {
+    const direct = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `d${i + 1}`, source: 'employer' }))
+    const plain = { data: [{ id: 'j1' }, { id: 'j2' }], error: null }
+    it('thirty days, all of them, under the same filters, the newest first', async () => {
+      script.jobs = plain; script.direct = { data: direct(2), error: null }
+      const rows = await getCachedListingJobs({ platform: 'ab', limit: 24, offset: 0, locationCountry: 'United Kingdom', remoteOnly: true })
+      expect(rows.map(r => r.id)).toEqual(['d1', 'd2', 'j1', 'j2'])
+      const [asked] = tableQueries('direct'), calls = asked.calls
+      expect(DIRECT_FIRST).toEqual({ days: 30, most: 100 })
+      expect(calls).toContainEqual(['eq', 'status', 'active']); expect(calls).toContainEqual(['eq', 'location_country', 'United Kingdom']); expect(calls).toContainEqual(['eq', 'location_remote', true]); expect(calls).toContainEqual(['contains', 'platform', ['ab']])
+      expect(calls).toContainEqual(['gte', 'published_at', new Date(NOW.getTime() - 30 * 86_400_000).toISOString()])
+      expect(calls.filter(c => c[0] === 'order').map(c => c[1])).toEqual(['published_at', 'created_at', 'id']); expect(calls.at(-1)).toEqual(['range', 0, 99])
+    })
+    it('the rest leaves them out, and every page moves on by as many places: none is missed or shown twice', async () => {
+      script.jobs = plain; script.direct = { data: direct(3), error: null }
+      for (const offset of [0, 24, 48]) await getCachedListingJobs({ platform: 'ab', limit: 24, offset })
+      const rest = tableQueries('jobs')
+      expect(rest.map(q => q.calls.at(-1))).toEqual([['range', 0, 20], ['range', 21, 44], ['range', 45, 68]])
+      for (const q of rest) expect(q.calls).toContainEqual(['not', 'id', 'in', '(d1,d2,d3)'])
+      expect(new Set(cacheCalls.filter(c => c.keyParts[0] === 'listing-direct-first').map(c => JSON.stringify(c.args))).size).toBe(1)
+    })
+    it('a page smaller than their number goes on with them on the next', async () => {
+      script.jobs = plain; script.direct = { data: direct(5), error: null }
+      expect((await getCachedListingJobs({ platform: 'ab', limit: 3, offset: 0 })).map(r => r.id)).toEqual(['d1', 'd2', 'd3'])
+      expect(tableQueries('jobs')).toHaveLength(0)
+      expect((await getCachedListingJobs({ platform: 'ab', limit: 3, offset: 3 })).map(r => r.id)).toEqual(['d4', 'd5', 'j1', 'j2'])
+      expect(tableQueries('jobs')[0].calls.at(-1)).toEqual(['range', 0, 0])
+    })
+    it('thirty of them fill the first page and go on to the second; the plain list begins after the last', async () => {
+      script.jobs = plain; script.direct = { data: direct(30), error: null }
+      expect((await getCachedListingJobs({ platform: 'ab', limit: 24, offset: 0 })).map(r => r.id)).toEqual(direct(24).map(d => d.id))
+      const second = await getCachedListingJobs({ platform: 'ab', limit: 24, offset: 24 })
+      expect(second.slice(0, 7).map(r => r.id)).toEqual(['d25', 'd26', 'd27', 'd28', 'd29', 'd30', 'j1']); expect(tableQueries('jobs')[0].calls.at(-1)).toEqual(['range', 0, 17])
+    })
+    it('when they cannot be read the plain list is shown, whole, with one fixed log line', async () => {
+      script.jobs = plain; script.direct = { data: null, error: { message: 'timeout zqx' } }
+      expect((await getCachedListingJobs({ platform: 'ab', limit: 24, offset: 24 })).map(r => r.id)).toEqual(['j1', 'j2'])
+      expect(logLines()).toEqual([DIRECT_FIRST_LOG]); expect(tableQueries('jobs')[0].calls.at(-1)).toEqual(['range', 24, 47])
+    })
+    it('a search with words and a chosen sort ask for none', async () => {
+      await getCachedListingJobs({ platform: 'ab', search: 'tax' }); await getCachedListingJobs({ platform: 'ab', sortBy: 'salary_high' })
+      expect(tableQueries('direct')).toHaveLength(0)
+    })
+    it('the list says why, in the same number of days', () => {
+      const screen = readFileSync(join(process.cwd(), 'app/jobs/listings/JobListingsClient.tsx'), 'utf8')
+      expect(screen).toContain(`come first for ${DIRECT_FIRST.days} days`); expect(screen).toContain("sortBy === DEFAULT_SORT && activeSearch.trim() === '' && displayedPage === 1 && jobs.some(j => j.source === 'employer')"); expect(screen).toContain('Posted by the employer')
+      expect(readFileSync(join(process.cwd(), 'app/jobs/post-a-job/page.tsx'), 'utf8')).toContain(`First in the jobs list for ${DIRECT_FIRST.days} days`)
+    })
   })
 
   it('never orders by source_score, quality_score or is_featured', () => {

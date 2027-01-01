@@ -87,6 +87,9 @@ const PUBLIC_EMPLOYMENT_TYPES: EmploymentType[] = ['permanent', 'contract', 'par
 const EMPLOYMENT_OPTIONS: { value: EmploymentType; label: string }[] =
   PUBLIC_EMPLOYMENT_TYPES.map(value => ({ value, label: EMPLOYMENT_TYPE_LABELS[value] }))
 
+/** What decides the order of the plain list (lib/jobs.ts, DIRECT_FIRST: thirty days). */
+export const DIRECT_FIRST_NOTE = 'Jobs posted here by employers come first for 30 days. The rest follow, newest first.'
+
 const SORT_OPTIONS: { value: SortBy; label: string }[] = [
   { value: 'relevance',   label: 'Most relevant' },
   { value: 'recent',      label: 'Most recent' },
@@ -612,7 +615,7 @@ function JobCard({ job, saved, pending, onSave, now }: {
         )}
         {isEmployer && (
           <span className="inline-flex items-center rounded-full bg-gold-50 border border-gold-200 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-gold-600">
-            Direct
+            Posted by the employer
           </span>
         )}
         {job.is_featured && (
@@ -1086,6 +1089,10 @@ export default function JobListingsClient({ isEthioTax, countryOptions: derivedC
                       <p className="text-xs text-slate-400 mt-1">
                         {summary.detail}
                       </p>
+                    )}
+                    {/* DJ1: why these stand first is said where they do. */}
+                    {sortBy === DEFAULT_SORT && activeSearch.trim() === '' && displayedPage === 1 && jobs.some(j => j.source === 'employer') && (
+                      <p className="text-xs text-slate-600 mt-1">{DIRECT_FIRST_NOTE}</p>
                     )}
                   </div>
 
