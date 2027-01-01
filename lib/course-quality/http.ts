@@ -21,7 +21,7 @@ import { readDesign, type ApprovedDesign } from '@/lib/course-lessons/brief'
 import { refreshCourseCaches } from '@/lib/course-cache'
 import { answered, counted, cutOff, refusedPaste, rejected, unanswered, uncounted, unpaid } from '@/lib/course-lessons/making'
 import { makingStore } from '@/lib/course-making'
-import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, isLive as liveWhole, notLive, onlyFields, readBody, readPlanned, release, reply, usable } from '@/lib/course-planner/http'
+import { MAX_ANSWER_BODY_CHARS, Refusal, bad, call, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, isLive as liveWhole, notLive, onlyFields, readBody, readPlanned, release, reply, served, usable } from '@/lib/course-planner/http'
 import { chapterOf, chaptersLive, chaptersNext } from '@/lib/course-parts'
 import { chaptersWords } from '@/lib/lesson-numbers'
 import { checkRead } from '@/lib/db-check'
@@ -292,7 +292,14 @@ const isLive = (c: Course): boolean => liveWhole(c.planned)
 const nothingNew = (c: Course): boolean => isLive(c) || (chaptersLive(c.planned.course) > 0 && chaptersNext(c.planned.course) === chaptersLive(c.planned.course))
 
 export async function handleQuality(req: NextRequest): Promise<NextResponse> {
-  return guarded(req, async () => {
+  return guarded(req, () => quality(req))
+}
+/** TD2: the same quality tool for the adviser's door (lib/adviser-door/door.ts), which builds `req` itself from fixed fields. Nothing else may call it. */
+export async function qualityForTheDoor(req: NextRequest): Promise<NextResponse> {
+  return served(() => quality(req))
+}
+async function quality(req: NextRequest): Promise<NextResponse> {
+  {
     if (req.method === 'GET') {
       const q = req.nextUrl.searchParams
       const courseId = courseIdOf(q.get('course'))
@@ -461,5 +468,5 @@ export async function handleQuality(req: NextRequest): Promise<NextResponse> {
     }
     if (action !== 'step') throw bad()
     return advance(courseId, c, job, null)
-  })
+  }
 }

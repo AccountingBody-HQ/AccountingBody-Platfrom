@@ -1,4 +1,5 @@
 // TD1A: the adviser's door, held from the outside: closed until opened, no public address, four acts, written down first, a request once, limits.
+import { DOOR_SCREEN } from './wording'
 import { readFileSync, readdirSync, statSync, existsSync } from 'fs'
 import { join } from 'path'
 import { NextRequest, NextResponse } from 'next/server'
@@ -21,7 +22,7 @@ vi.mock('@/lib/supabase-server', () => ({
     },
   }),
 }))
-import { DOOR_ACTS, DOOR_LIMITS, DOOR_WORDING, doorRequestOf, lessonsRequestOf, runDoor, unquoted, type DoorDeps } from './door'
+import { DOOR_ACTS, DOOR_LIMITS, DOOR_WORDING, doorRequestOf, toolRequestOf, runDoor, unquoted, type DoorDeps } from './door'
 import { BOX_API, WRITE_WAITS_MS, boxAddress, openRequests, requestText, writeAnswer } from './box'
 
 const C = '94a71e39-6bb2-4ecf-84a8-2693f6280af3', JOB = '11111111-2222-4333-8444-555555555555'
@@ -30,7 +31,7 @@ let answer: { status: number; body: unknown } = { status: 200, body: { lessons: 
 let box: Record<string, string | null> = {}, answers: Record<string, unknown> = {}, boxDown = false, writeFails = false, clock = NOW
 const deps = (): DoorDeps => ({
   now: () => clock,
-  lessons: async (req: NextRequest) => { D.log.push('lessons'); asked.push({ method: req.method, url: req.url, body: req.method === 'GET' ? null : await req.json() }); return NextResponse.json(answer.body, { status: answer.status }) },
+  tools: Object.fromEntries((['lessons', 'assessments', 'quality'] as const).map(tool => [tool, async (req: NextRequest) => { D.log.push(tool); asked.push({ method: req.method, url: req.url, body: req.method === 'GET' ? null : await req.json() }); return NextResponse.json(answer.body, { status: answer.status }) }])) as DoorDeps['tools'],
   open: async () => { D.log.push('box listed'); return boxDown ? null : Object.keys(box).filter(n => !(n in answers)).sort() },
   read: async name => { D.log.push(`read ${name}`); return box[name] },
   write: async (name, a) => { D.log.push(`answered ${name}`); if (writeFails) return false; answers[name] = a; return true },
@@ -57,9 +58,9 @@ describe('the door is closed until the owner opens it', () => {
   })
 })
 
-describe('the four acts and no other', () => {
+describe('the acts of the list and no other', () => {
   it('a request is one act of the list with exactly its own fields, each of its own form', () => {
-    expect(DOOR_ACTS).toEqual(['lessons.read', 'lessons.start', 'lessons.prompt', 'lessons.answer'])
+    expect(DOOR_ACTS).toEqual(['lessons.read', 'lessons.text', 'lessons.start', 'lessons.prompt', 'lessons.answer', 'lessons.correct', 'assessments.read', 'assessments.text', 'assessments.start', 'assessments.again', 'assessments.prompt', 'assessments.answer', 'quality.read', 'quality.part', 'quality.start', 'quality.prompt', 'quality.answer'])
     const good = [{ act: 'lessons.read', course: C }, { act: 'lessons.start', course: C, key: 'l4' }, { act: 'lessons.prompt', course: C, job: JOB }, { act: 'lessons.answer', course: C, job: JOB, text: '{"x":1}' }]
     for (const g of good) expect(doorRequestOf(g)).not.toBeNull()
     const bad: unknown[] = [null, [], 'x', {}, { act: 'lessons.step', course: C, job: JOB }, { act: 'lessons.remove', course: C, key: 'l3' }, { act: 'lessons.clear', course: C }, { act: 'lessons.correct', course: C }, { act: 'lessons.cancel', course: C, job: JOB },
@@ -68,15 +69,47 @@ describe('the four acts and no other', () => {
       { act: 'lessons.answer', course: C, job: JOB }, { act: 'lessons.answer', course: C, job: JOB, text: '  ' }, { act: 'lessons.answer', course: C, job: JOB, text: 7 }, { act: 'lessons.answer', course: C, job: JOB, text: 'x'.repeat(300001) }, { act: ['lessons.read'], course: C }]
     for (const b of bad) expect([JSON.stringify(b).slice(0, 80), doorRequestOf(b)]).toEqual([JSON.stringify(b).slice(0, 80), null])
   })
+  const WORDS = { 'points.0': 'One.', 'points.1': 'Two.' }, FIX = { act: 'lessons.correct', course: C, key: 'l2', section: 'worked-example', block: 0, was: WORDS, now: { ...WORDS, 'points.1': 'Three.' } }
+  it('TD2: the assessments, the checks and a correction: each act with its own fields and no other', () => {
+    const good: Record<string, unknown>[] = [{ act: 'lessons.text', course: C, key: 'l1' }, FIX, { act: 'assessments.read', course: C }, { act: 'assessments.text', course: C, key: 'a1' }, { act: 'assessments.start', course: C, key: 'a1' }, { act: 'assessments.again', course: C, key: 'a1' }, { act: 'assessments.prompt', course: C, job: JOB },
+      { act: 'assessments.answer', course: C, job: JOB, text: 'T' }, { act: 'quality.read', course: C }, { act: 'quality.part', course: C, chapters: 1 }, { act: 'quality.start', course: C, check: 'claims', key: 'l1' }, { act: 'quality.start', course: C, check: 'academic', key: 'course' }, { act: 'quality.prompt', course: C, job: JOB }, { act: 'quality.answer', course: C, job: JOB, text: 'T' }]
+    for (const g of good) { expect([g.act, doorRequestOf(g)]).not.toEqual([g.act, null]); expect([g.act, doorRequestOf({ ...g, action: 'publish' })]).toEqual([g.act, null]); expect([g.act, doorRequestOf({ ...g, courseId: C })]).toEqual([g.act, null]); expect([g.act, doorRequestOf({ ...g, course: 'x' })]).toEqual([g.act, null]) }
+    for (const act of ['sign', 'publish', 'unpublish', 'withdraw', 'step', 'cancel', 'remove', 'clear']) for (const tool of ['lessons', 'assessments', 'quality']) for (const more of [{}, { key: 'l1' }, { job: JOB }, { state: 'x' }, { state: 'x', name: 'Adviser' }]) expect([act, tool, doorRequestOf({ act: `${tool}.${act}`, course: C, ...more })]).toEqual([act, tool, null])
+    const bad: unknown[] = [{ act: 'quality.part', course: C, chapters: null }, { act: 'quality.part', course: C, chapters: 0 }, { act: 'quality.part', course: C, chapters: 1.5 }, { act: 'quality.part', course: C, chapters: '1' }, { act: 'quality.part', course: C }, { act: 'quality.start', course: C, check: 'sign', key: 'l1' }, { act: 'quality.start', course: C, key: 'l1' },
+      { act: 'quality.start', course: C, check: 'claims', key: 'l1', again: true }, { ...FIX, block: -1 }, { ...FIX, block: '0' }, { ...FIX, section: '../x' }, { ...FIX, was: [] }, { ...FIX, now: {} }, { ...FIX, now: { 'points.0': 7 } }, { ...FIX, now: { __proto__x: 'a' } }, { ...FIX, now: { 'points.0': 'x'.repeat(4001) } }, { ...FIX, was: undefined }, { act: 'toString', course: C }, { act: 'constructor', course: C }]
+    for (const b of bad) expect([JSON.stringify(b).slice(0, 120), doorRequestOf(b)]).toEqual([JSON.stringify(b).slice(0, 120), null])
+  })
+  it('TD2: each act reaches its own tool, with the action fixed by the act', async () => {
+    const shown = async (r: unknown) => { const { tool, req } = toolRequestOf(doorRequestOf(r)!); return [tool, req.method, req.url, req.method === 'GET' ? null : await req.json()] }
+    expect(await shown({ act: 'lessons.text', course: C, key: 'l1' })).toEqual(['lessons', 'GET', `http://door.invalid/lessons?course=${C}&key=l1`, null])
+    expect(await shown(FIX)).toEqual(['lessons', 'POST', 'http://door.invalid/lessons', { courseId: C, action: 'correct', key: 'l2', section: 'worked-example', block: 0, was: FIX.was, now: FIX.now }])
+    expect(await shown({ act: 'assessments.read', course: C })).toEqual(['assessments', 'GET', `http://door.invalid/assessments?course=${C}`, null])
+    expect(await shown({ act: 'assessments.start', course: C, key: 'a1' })).toEqual(['assessments', 'POST', 'http://door.invalid/assessments', { courseId: C, action: 'start', key: 'a1' }])
+    expect(await shown({ act: 'assessments.again', course: C, key: 'a1' })).toEqual(['assessments', 'POST', 'http://door.invalid/assessments', { courseId: C, action: 'start', key: 'a1', again: true }])
+    expect(await shown({ act: 'quality.part', course: C, chapters: 1 })).toEqual(['quality', 'POST', 'http://door.invalid/quality', { courseId: C, action: 'part', chapters: 1 }])
+    expect(await shown({ act: 'quality.start', course: C, check: 'claims', key: 'l1' })).toEqual(['quality', 'POST', 'http://door.invalid/quality', { courseId: C, action: 'start', check: 'claims', key: 'l1' }])
+    expect(await shown({ act: 'quality.answer', course: C, job: JOB, text: 'T' })).toEqual(['quality', 'POST', 'http://door.invalid/quality', { courseId: C, action: 'answer', job: JOB, text: 'T' }])
+    put('b1', { act: 'quality.read', course: C }); put('b2', { act: 'assessments.text', course: C, key: 'a1' }); await runDoor(deps()); expect(D.log.filter(x => ['lessons', 'assessments', 'quality'].includes(x))).toEqual(['quality', 'assessments'])
+  })
+  it('TD2: a correction leaves the fingerprint and the length of its new words in the record, never the words; an act without a text leaves neither', async () => {
+    put('b3', FIX); answer = { status: 200, body: { state: 'corrected', key: 'l2' } }; await runDoor(deps())
+    expect(D.acts[0]).toMatchObject({ act: 'lessons.correct', lesson_key: 'l2', outcome: 'done', said: 'corrected', answer_chars: JSON.stringify(FIX.now).length }); expect(String(D.acts[0].answer_sha)).toMatch(/^[0-9a-f]{64}$/); expect(JSON.stringify(D.acts)).not.toContain('Three.')
+    put('b4', { act: 'quality.part', course: C, chapters: 1 }); await runDoor(deps()); expect(D.acts[1]).toMatchObject({ act: 'quality.part', lesson_key: null, answer_sha: null, answer_chars: null })
+  })
+  it('TD2: the record\'s own list of names (migration 0085) and the owner\'s words are those of the acts', () => {
+    const sql = readFileSync(join(process.cwd(), 'migrations/0085_adviser_acts_more.sql'), 'utf8'), list = sql.slice(sql.indexOf('CHECK (act IN ('), sql.indexOf('COMMENT ON TABLE'))
+    expect([...list.matchAll(/'([a-z.]+)'/g)].map(m => m[1]).sort()).toEqual([...DOOR_ACTS, 'refused'].sort()); expect(Object.keys(DOOR_SCREEN.act).sort()).toEqual([...DOOR_ACTS, 'refused'].sort())
+    expect(sql).toContain("IF n <> 18 THEN"); expect(sql).not.toMatch(/GRANT|POLICY|DELETE|UPDATE /)
+  })
   it('the lessons tool is asked with an action fixed by the act, built from the checked fields alone', async () => {
-    const shown = async (r: unknown) => { const q = lessonsRequestOf(doorRequestOf(r)!); return [q.method, q.url, q.method === 'GET' ? null : await q.json()] }
+    const shown = async (r: unknown) => { const q = toolRequestOf(doorRequestOf(r)!).req; return [q.method, q.url, q.method === 'GET' ? null : await q.json()] }
     expect(await shown({ act: 'lessons.read', course: C })).toEqual(['GET', `http://door.invalid/lessons?course=${C}`, null])
     expect(await shown({ act: 'lessons.start', course: C, key: 'l4' })).toEqual(['POST', 'http://door.invalid/lessons', { courseId: C, action: 'start', key: 'l4' }])
     expect(await shown({ act: 'lessons.prompt', course: C, job: JOB })).toEqual(['POST', 'http://door.invalid/lessons', { courseId: C, action: 'prompt', job: JOB }])
     expect(await shown({ act: 'lessons.answer', course: C, job: JOB, text: 'T' })).toEqual(['POST', 'http://door.invalid/lessons', { courseId: C, action: 'answer', job: JOB, text: 'T' }])
     // No word of the door's own code names an action that spends, writes over or deletes.
     const src = readFileSync(join(process.cwd(), 'lib/adviser-door/door.ts'), 'utf8').replace(/^\s*\/\/.*$/gm, '')
-    expect(src.match(/action: '[a-z]+'/g)).toEqual(["action: 'start'", "action: 'prompt'", "action: 'answer'"]); expect(src).not.toMatch(/\bagain\s*:|'again'|handleLessons|isAuthenticated/)
+    expect(src.match(/action: '[a-z]+'/g)).toEqual(['start', 'prompt', 'answer', 'correct', 'start', 'start', 'prompt', 'answer', 'part', 'start', 'prompt', 'answer'].map(x => `action: '${x}'`)); expect(src.match(/.*(\bagain\s*:|\.again').*/g)?.map(l => l.trim())).toEqual(["'assessments.again': { tool: 'assessments', action: 'start', fields: ['key'], more: { again: true } },"]); expect(src).not.toMatch(/handle(Lessons|Assessments|Quality)|isAuthenticated/)
   })
 })
 
@@ -115,7 +148,7 @@ describe('written down first, done once, answered beside the request, within its
     D.acts.push({ id: 'id0', request: 'd2', act: 'lessons.answer', outcome: 'begun', said: null, at: new Date(NOW - 900_000).toISOString() }); put('d2', { act: 'lessons.answer', course: C, job: JOB, text: 'T' })
     D.rowError = true; expect((await runDoor(deps())).done).toEqual([{ name: 'd2', outcome: 'not read' }]); expect(answers).toEqual({}); expect(D.reports).toEqual(['adviser door act not read'])
     D.rowError = false; expect((await runDoor(deps())).done).toEqual([{ name: 'd2', outcome: 'taken already' }]); expect(D.log).not.toContain('lessons')
-    expect(answers.d2).toEqual({ act: 'lessons.answer', outcome: 'broken off', said: null, error: DOOR_WORDING.brokenOff }); expect(DOOR_WORDING.brokenOff).toContain('Read the lessons of the course')
+    expect(answers.d2).toEqual({ act: 'lessons.answer', outcome: 'broken off', said: null, error: DOOR_WORDING.brokenOff }); expect(DOOR_WORDING.brokenOff).toContain('Read the course again')
   })
   it('TD1C: the owner closes the door during a run: the requests behind the one in hand are not begun', async () => {
     for (const n of ['k1', 'k2', 'k3']) put(n, { act: 'lessons.read', course: C })
@@ -123,7 +156,7 @@ describe('written down first, done once, answered beside the request, within its
   })
   it('TD1C: no request is begun once the run has used its ninety seconds; the route gives one begun the rest of five minutes', async () => {
     for (const n of ['m1', 'm2']) put(n, { act: 'lessons.read', course: C })
-    const slow = deps(), lessons = slow.lessons; slow.lessons = async r => { clock += DOOR_LIMITS.startMs; return lessons(r) }
+    const fast = deps(), slow: DoorDeps = { ...fast, tools: { ...fast.tools, lessons: async r => { clock += DOOR_LIMITS.startMs; return fast.tools.lessons(r) } } }
     expect((await runDoor(slow)).done).toEqual([{ name: 'm1', outcome: 'done' }]); expect(DOOR_LIMITS.startMs).toBe(90_000); expect(DOOR_LIMITS.inHandMs).toBeGreaterThanOrEqual(2 * 300_000)
   })
   it('TD1C: requests that cannot be read do not hold up the ones behind them; ten such end the run', async () => {
@@ -152,14 +185,14 @@ describe('written down first, done once, answered beside the request, within its
     expect(D.log).not.toContain('lessons'); expect(D.acts.map(a => [a.request, a.act, a.outcome, a.said])).toEqual(['f1', 'f2', 'f3', 'f4'].map(n => [n, 'refused', 'refused', DOOR_WORDING.form]))
     expect(answers.f1).toEqual({ outcome: 'refused', error: DOOR_WORDING.form })
   })
-  it('the limits: three requests a run; the thirty-first act of an hour and the two-hundred-and-first of a day wait', async () => {
-    expect(DOOR_LIMITS).toMatchObject({ hour: 30, day: 200, run: 3 })
+  it('the limits: three requests a run; the sixty-first act of an hour and the three-hundred-and-first of a day wait', async () => {
+    expect(DOOR_LIMITS).toMatchObject({ hour: 60, day: 300, run: 3 })
     for (const n of ['g1', 'g2', 'g3', 'g4', 'g5']) put(n, { act: 'lessons.read', course: C })
     expect(await runDoor(deps())).toMatchObject({ found: 5, done: [{ name: 'g1' }, { name: 'g2' }, { name: 'g3' }] })
     // TD1C: over the limit a request WAITS: it is not written down, not answered, and its name is not used up.
-    const held = D.acts.length; D.hour = 30; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'over the limit' }]); D.hour = 29; D.day = 200; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'over the limit' }])
+    const held = D.acts.length; D.hour = 60; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'over the limit' }]); D.hour = 59; D.day = 300; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'over the limit' }])
     expect([D.acts.length, answers.g4]).toEqual([held, undefined])
-    D.day = 199; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'done' }, { name: 'g5', outcome: 'done' }]); expect(D.log.filter(x => x === 'lessons')).toHaveLength(5)
+    D.day = 299; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'done' }, { name: 'g5', outcome: 'done' }]); expect(D.log.filter(x => x === 'lessons')).toHaveLength(5)
   })
 })
 
@@ -206,10 +239,10 @@ describe('the post box, read and written with the site\'s own key', () => {
 describe('the rules of the code, held to its source', () => {
   const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8')
   function files(dir: string): string[] { return readdirSync(join(process.cwd(), dir)).flatMap(n => { const p = `${dir}/${n}`; return n === 'node_modules' || n.startsWith('.') ? [] : statSync(join(process.cwd(), p)).isDirectory() ? files(p) : /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : [] }) }
-  it('the way past the sign-in check is used by the door alone: no other file names `served` or `lessonsForTheDoor`, and the door is run by the timetable\'s route alone', () => {
+  it('the way past the sign-in check is used by the door alone: no other file names `served` or one of the three ways (TD2), and the door is run by the timetable\'s route alone', () => {
     const all = [...files('app'), ...files('lib'), ...files('components'), 'proxy.ts']
-    expect(all.filter(f => /\blessonsForTheDoor\b/.test(read(f))).sort()).toEqual(['lib/adviser-door/door.ts', 'lib/course-lessons/http.ts'])
-    expect(all.filter(f => /\bserved\(/.test(read(f))).sort()).toEqual(['lib/course-lessons/http.ts', 'lib/course-planner/http.ts'])
+    for (const tool of ['lessons', 'assessments', 'quality']) expect([tool, all.filter(f => new RegExp(`\\b${tool}ForTheDoor\\b`).test(read(f))).sort()]).toEqual([tool, ['lib/adviser-door/door.ts', `lib/course-${tool}/http.ts`]])
+    expect(all.filter(f => /\bserved\(/.test(read(f))).sort()).toEqual(['lib/course-assessments/http.ts', 'lib/course-lessons/http.ts', 'lib/course-planner/http.ts', 'lib/course-quality/http.ts'])
     expect(all.filter(f => /adviser-door\/door'/.test(read(f))).sort()).toEqual(['app/api/cron/adviser-door/route.ts'])
   })
   it('there is NO public address of the door; the timetable\'s route takes the timetable\'s own key and no input', async () => {
