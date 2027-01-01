@@ -26,11 +26,10 @@ async function call(path: string, init: { method?: string; body?: string } = {},
 }
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** The names of the requests that have no answer yet, in the order of their names; null when the folder could not be read. A post box with no folder "door" has none. TD1C: asked as a git tree, which gives the whole folder (the contents list stops at 1,000 files); a list cut short is not taken for whole. */
+/** The names of the requests that have no answer yet, in the order of their names; null when the folder could not be read. SM2: the folder always stands there (it keeps a file of its own), so "not found" is a fault, a key that lost its right, and is reported; it is never "no requests". TD1C: asked as a git tree, which gives the whole folder (the contents list stops at 1,000 files); a list cut short is not taken for whole. */
 export async function openRequests(ask: Ask = fetch): Promise<string[] | null> {
   const res = await call('/git/trees/main%3Adoor', {}, ask)
   if (!res) return null
-  if (res.status === 404) return []
   const tree: unknown = res.ok ? await res.json().catch(() => null) : null
   if (!isRecord(tree) || !Array.isArray(tree.tree) || tree.truncated !== false) { reportServerError('adviser door box not read', new Error('an unexpected answer'), { area: 'cron', code: String(res.status) }); return null }
   const files = tree.tree.filter(isRecord).filter(f => f.type === 'blob' && typeof f.path === 'string').map(f => f.path as string)

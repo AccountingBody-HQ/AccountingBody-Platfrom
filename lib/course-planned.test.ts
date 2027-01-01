@@ -144,6 +144,9 @@ describe('a lesson\'s text', () => {
     expect(cleanLessonSections([{ id: 'teaching', blocks: [{ type: 'paragraph', text: 'Two spaces  [s1]. Bold **[s2]** gone, italics *[s3][s4]* gone, **kept**, *kept* and card **** 1234.' }] }])).toEqual([{ id: 'teaching', blocks: [{ type: 'paragraph', text: 'Two spaces. Bold gone, italics gone, **kept**, *kept* and card **** 1234.' }] }])
     // TD1C: two bold pieces with only a mark between them stay two.
     expect(cleanLessonSections([{ id: 'teaching', blocks: [{ type: 'paragraph', text: '**Cost** [s1] **Value** and *one* [s2] *two*; **[s3]** first.' }] }])).toEqual([{ id: 'teaching', blocks: [{ type: 'paragraph', text: '**Cost** **Value** and *one* *two*; first.' }] }])
+    // SM2: glued to the word before it, and the place where the first asterisks close a bold piece instead.
+    const shown = (text: string) => (cleanLessonSections([{ id: 'teaching', blocks: [{ type: 'paragraph', text }] }])[0].blocks[0] as { text: string }).text
+    expect(shown('The cost rises.**[s3]** Then it falls.**[s1][s2]**')).toBe('The cost rises. Then it falls.'); expect(shown('**Cost**[s1]** is due**')).toBe('**Cost**** is due**')
     expect(cleanLessonHtml('<p>card **** 1234 and <em>kept</em></p>')).toBe('<p>card **** 1234 and <em>kept</em></p>')
   })
   it('OW1: the planner\'s reading panel shows the same: the part "sources-used" goes, and a mark goes from every word of every block', () => {

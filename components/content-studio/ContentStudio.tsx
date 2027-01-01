@@ -48,6 +48,7 @@ import ExplainMaker from './ExplainMaker'
 import SocialPoster from './SocialPoster'
 import NotesMaker from './NotesMaker'
 import UpgradeMaker from './UpgradeMaker'
+import ShelfDesk from './ShelfDesk'
 import WaitingSteps from './WaitingSteps'
 import VideoTab from './VideoTab'
 import StudioTools, { Mark } from './StudioTools'
@@ -579,6 +580,7 @@ export default function ContentStudio({ apiBase, publishUrl, socialUrl, subjects
           )}
           {plan && !search && (
             <>
+              <ShelfDesk apiBase={apiBase} publishUrl={publishUrl} onPublished={() => void loadPlan()} />
               <WaitingSteps waiting={plan.waiting} />
               <h3 className={`${HEADING} mb-1`}>{WORDING.emptySubjectsTitle}</h3>
               <p className={HELP} style={C.muted}>{WORDING.emptySubjectsHelp}</p>
