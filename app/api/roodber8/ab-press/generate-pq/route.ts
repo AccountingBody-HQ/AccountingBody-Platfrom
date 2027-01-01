@@ -95,6 +95,7 @@ function buildFidelity(course: any, stats: BuildStats): string {
         // The kit prints only the questions that have text, and no study notes.
         const printed = (art.quizQuestions || []).filter((q: any) => hasText(q.questionText || ""))
         for (const q of printed) {
+          if (q.written) continue
           if (!hasAnswer(q.correctIndex)) noAnswer.push(practiceSlug(art.mcqUrl))
           else if (!hasPrintedAnswer(q)) missingOption.push(practiceSlug(art.mcqUrl))
         }

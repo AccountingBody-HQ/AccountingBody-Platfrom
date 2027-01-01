@@ -9,6 +9,8 @@
 // function is its own isolated module instance, so re-registering fonts
 // here does not collide with BookTemplate's own registration).
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import LessonPrint from "@/components/book/LessonPrint"
+import { isTask, TaskQuestion } from "@/components/book/BookTask"
 import React from "react"
 import { Document, Page, Text, View, StyleSheet, Font } from "@react-pdf/renderer"
 
@@ -467,7 +469,7 @@ export function ChapterTemplate({ course, chapterIndex, bookType, subtitle, ques
         </View>
 
         {/* Lessons */}
-        {(ch.lessons || []).map((ls: any, li: number) => (
+        {(ch.lessons || []).map((ls: any, li: number) => showNotes && ls.linkedArticles?.[0]?.sections ? <LessonPrint key={ls._id || li} title={cleanLessonTitle(sanitise(ls.title))} sections={ls.linkedArticles[0].sections} sanitise={sanitise} /> : (
           <View key={ls._id || li}>
             {(!showNotes || !ls.linkedArticles || ls.linkedArticles.length === 0) && !sameTitle(ls.title, ch.chapterTitle) && (
               <Text style={s.lessonTitle}>{cleanLessonTitle(sanitise(ls.title))}</Text>
@@ -521,7 +523,7 @@ export function ChapterTemplate({ course, chapterIndex, bookType, subtitle, ques
           <View>
             <View style={s.sectionRule} />
             <Text style={s.sectionHeader}>End of Chapter Questions</Text>
-            {chapterQuestionList(ch).map(({ q, num }: { q: any; num: number }) => (
+            {chapterQuestionList(ch).map(({ q, num }: { q: any; num: number }) => isTask(q) ? <TaskQuestion key={num} q={q} heading={`Question ${num}`} sanitise={sanitise} /> : (
               <View key={num} style={s.questionWrap} wrap={false}>
                 <Text style={s.questionLabel}>Question {num}</Text>
                 <Text style={s.questionText}>{sanitise(q.questionText)}</Text>

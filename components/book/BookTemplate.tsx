@@ -2,6 +2,8 @@
 // Accounting Body Press - PDF Interior Template
 // KDP 6x9 inch, black and white, Helvetica
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import LessonPrint from "@/components/book/LessonPrint"
+import { isTask, TaskQuestion, TaskReply } from "@/components/book/BookTask"
 import React from "react"
 import { Document, Page, Text, View, StyleSheet, Font } from "@react-pdf/renderer"
 
@@ -497,6 +499,8 @@ function formatExplanation(text: string): React.ReactElement[] {
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 interface BookTemplateProps {
+  /** BK1: told the real page on which each chapter (its place) and the answers (the number of chapters) begin: the contents of a planned course are set from it. */
+  onPage?: (at: number, page: number) => void
   course:   any
   bookType: "combined" | "study" | "practice"
   edition:  string
@@ -505,7 +509,7 @@ interface BookTemplateProps {
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
-export function BookTemplate({ course, bookType, edition, subtitle, pageMap }: BookTemplateProps) {
+export function BookTemplate({ course, bookType, edition, subtitle, pageMap, onPage }: BookTemplateProps) {
   const year         = new Date().getFullYear()
   const showNotes    = bookType === "combined" || bookType === "study"
   const showQuestions = bookType === "combined" || bookType === "practice"
@@ -537,6 +541,10 @@ export function BookTemplate({ course, bookType, edition, subtitle, pageMap }: B
     }
     return list
   }
+
+  // The page number is drawn on every page of a part, so its first page is the smallest it is asked for.
+  const began = new Map<number, number>()
+  const note = (at: number, page: number) => { if (onPage && page < (began.get(at) ?? Infinity)) { began.set(at, page); onPage(at, page) } }
 
   const bookTypeLabel =
     bookType === "combined" ? "Study Text & Practice Kit"
@@ -620,7 +628,7 @@ export function BookTemplate({ course, bookType, edition, subtitle, pageMap }: B
           </View>
 
           {/* Lessons */}
-          {(ch.lessons || []).map((ls: any, li: number) => (
+          {(ch.lessons || []).map((ls: any, li: number) => showNotes && ls.linkedArticles?.[0]?.sections ? <LessonPrint key={ls._id || li} title={sanitise(ls.title)} sections={ls.linkedArticles[0].sections} sanitise={sanitise} /> : (
             <View key={ls._id || li}>
               {(!showNotes || !ls.linkedArticles || ls.linkedArticles.length === 0) && !sameTitle(ls.title, ch.chapterTitle) && (
                 <Text style={s.lessonTitle}>{sanitise(ls.title)}</Text>
@@ -659,7 +667,7 @@ export function BookTemplate({ course, bookType, edition, subtitle, pageMap }: B
             <View>
               <View style={s.sectionRule} />
               <Text style={s.sectionHeader}>End of Chapter Questions</Text>
-              {chapterQuestionList(ch).map(({ q, num }: { q: any; num: number }) => (
+              {chapterQuestionList(ch).map(({ q, num }: { q: any; num: number }) => isTask(q) ? <TaskQuestion key={num} q={q} heading={`Question ${num}`} sanitise={sanitise} /> : (
                 <View key={num} style={s.questionWrap} wrap={false}>
                   <Text style={s.questionLabel}>Question {num}</Text>
                   <Text style={s.questionText}>{sanitise(q.questionText)}</Text>
@@ -674,7 +682,7 @@ export function BookTemplate({ course, bookType, edition, subtitle, pageMap }: B
             </View>
           )}
 
-          <Text style={s.pageNum} render={({ pageNumber }) => String(pageNumber)} fixed />
+          <Text style={s.pageNum} render={({ pageNumber }) => { note(ci, pageNumber); return String(pageNumber) }} fixed />
         </Page>
       ))}
 
@@ -694,7 +702,7 @@ export function BookTemplate({ course, bookType, edition, subtitle, pageMap }: B
             return (
               <View key={ch._key || ci}>
                 <Text style={s.sectionHeader}>Chapter {ci + 1}: {sanitise(ch.chapterTitle)}</Text>
-                {list.map(({ q, num }: { q: any; num: number }) => (
+                {list.map(({ q, num }: { q: any; num: number }) => q.own ? <TaskReply key={num} q={q} number={num} sanitise={sanitise} /> : (
                   <View key={num} style={s.answerWrap}>
                     <Text style={s.answerLabel}>Q{num}: {[0, 1, 2, 3].includes(q.correctIndex) && q.correctIndex < (q.options || []).length ? LETTERS[q.correctIndex] : "–"}</Text>
                     {q.explanation ? <View>{formatExplanation(sanitise(q.explanation))}</View> : null}
@@ -703,7 +711,7 @@ export function BookTemplate({ course, bookType, edition, subtitle, pageMap }: B
               </View>
             )
           })}
-          <Text style={s.pageNum} render={({ pageNumber }) => String(pageNumber)} fixed />
+          <Text style={s.pageNum} render={({ pageNumber }) => { note((course.chapters || []).length, pageNumber); return String(pageNumber) }} fixed />
         </Page>
       )}
 

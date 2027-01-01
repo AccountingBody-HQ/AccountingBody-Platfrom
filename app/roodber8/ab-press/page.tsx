@@ -707,7 +707,7 @@ export default function AbPressPage() {
             >
               <option value="">-- Select a course --</option>
               {courses.map((c: any) => (
-                <option key={c._id} value={c.slug}>{c.title} ({c.slug})</option>
+                <option key={c._id} value={c.slug}>{c.title} ({c.note || c.slug})</option>
               ))}
             </select>
             {error ? <p className="text-red-400 text-xs mt-2">{error}</p> : null}

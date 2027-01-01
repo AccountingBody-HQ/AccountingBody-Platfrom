@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
+import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
 import { getServerSupabase } from '@/lib/supabase-server'
 
 function getSupabase() {
@@ -35,9 +36,9 @@ export async function GET(req: NextRequest) {
     const supabase = getSupabase()
     const { data: courses, error } = await supabase
       .from('courses')
-      .select('id, title, slug, status, level, course_chapters(id)')
-      // A planned course belongs to the course system: it is planned in the Course Planner, not loaded here.
-      .is('kind', null)
+      .select('id, title, slug, status, level, kind, live_chapters, course_chapters(id)')
+      // BK1: a course of the Course Planner can be made into a book as soon as visitors read it: of its published chapters.
+      .or(`kind.is.null,and(kind.eq.${COURSE_KIND_PLANNED},status.eq.published)`)
       .order('title', { ascending: true })
 
     if (error) {
@@ -45,14 +46,18 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Course list failed' }, { status: 500 })
     }
 
-    const formatted = (courses ?? []).map(c => ({
+    const formatted = (courses ?? []).map(c => {
+      const all = Array.isArray(c.course_chapters) ? c.course_chapters.length : 0, live = typeof c.live_chapters === 'number' ? c.live_chapters : all
+      return {
       _id:          c.id,
       title:        c.title,
       slug:         c.slug,
       status:       c.status,
       level:        c.level,
-      chapterCount: Array.isArray(c.course_chapters) ? c.course_chapters.length : 0,
-    }))
+      chapterCount: live,
+      // Said beside the title while only some of its chapters are published.
+      ...(live < all ? { note: `${live} of ${all} chapters published` } : {}),
+    }})
 
     return NextResponse.json({ courses: formatted })
   }

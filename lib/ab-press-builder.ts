@@ -8,7 +8,8 @@
 // buildFidelity() report); export-word/route.ts simply never reads that
 // field.
 import { createHash } from "node:crypto"
-import { getCourseBySlug } from "@/lib/coursesNew"
+import { isOut, isPlanned, plannedQuestions, printedHtml, printedLesson, readBookCourse } from "@/lib/ab-press-course"
+import type { Course } from "@/lib/coursesNew"
 import { htmlToBlocks } from "@/lib/html-to-blocks"
 import { filterForPublication, getPublicationWarnings } from "@/lib/publication-filter"
 import { getServerSupabase } from "@/lib/supabase-server"
@@ -205,21 +206,34 @@ export async function countQuestions(setIds: string[]): Promise<number> {
   return counted
 }
 
+/** The questions printed with each article, and the linked practice sets that are not live (BK1: a planned course has tests of its own instead of links). */
+export async function readCourseQuestions(course: Course, rows: { id: string; mcq_url?: string | null }[]): Promise<{ byArticle: Map<string, any[]>; missing: string[] }> {
+  if (isPlanned(course)) return { byArticle: await plannedQuestions(course), missing: [] }
+  const bySlug = await readBookQuestions(rows.map((a) => a.mcq_url))
+  const byArticle = new Map<string, any[]>(), missing: string[] = []
+  for (const row of rows) {
+    const slug = practiceSlug(row.mcq_url), questions = bySlug.get(slug)
+    if (questions) byArticle.set(row.id, questions)
+    else if (slug) missing.push(slug)
+  }
+  return { byArticle, missing }
+}
+
 // ── Build course in BookTemplate shape ───────────────────────────────────────
 export async function buildCourse(slug: string, stats: BuildStats) {
-  const course = await getCourseBySlug(slug, true)
+  const course = await readBookCourse(slug)
   if (!course) throw new Error("Course not found")
   if (isEmptyCourse(course)) throw new Error(EMPTY_COURSE)
 
   // Fetch full article content (including HTML body and mcq_url)
   const allArticleIds = course.chapters
     .flatMap((ch) => ch.lessons.flatMap((l) => l.articles.map((a) => a.id)))
-  const articleRows = await readBookArticles(allArticleIds, "id, content, mcq_url, status")
+  const articleRows = await readBookArticles(allArticleIds, isPlanned(course) ? "id, content, content_blocks, mcq_url, status" : "id, content, mcq_url, status")
   const articleMap = new Map(articleRows.map((a) => [a.id, a]))
-  for (const a of articleRows) if (a.status !== "published") stats.unpublished.push(a.id)
+  for (const a of articleRows) if (!isOut(a.status)) stats.unpublished.push(a.id)
 
   // All quiz questions of the book, read together.
-  const slugToQuestions = await readBookQuestions(articleRows.map((a) => a.mcq_url))
+  const { byArticle } = await readCourseQuestions(course, articleRows as { id: string; mcq_url?: string | null }[])
 
   const chapters = await Promise.all(
     course.chapters.map(async (ch) => {
@@ -228,12 +242,12 @@ export async function buildCourse(slug: string, stats: BuildStats) {
           const linkedArticles = await Promise.all(
             l.articles.map(async (a) => {
               const row = articleMap.get(a.id)
-              const rawContent = row?.content ?? ""
+              const rawContent = printedHtml(course, row?.content)
               const pubWarnings = getPublicationWarnings(rawContent, filterForPublication(rawContent))
               const body = htmlToBlocks(rawContent, true)
               let quizQuestions: any[] = []
               const setSlug = practiceSlug(row?.mcq_url)
-              const questions = slugToQuestions.get(setSlug)
+              const questions = byArticle.get(a.id)
               if (questions) quizQuestions = questions
               else if (setSlug) stats.mcqNotFound.push(setSlug)
               return {
@@ -243,6 +257,7 @@ export async function buildCourse(slug: string, stats: BuildStats) {
                 excerpt:      a.excerpt ?? "",
                 mcqUrl:       row?.mcq_url ?? "",
                 body,
+                ...printedLesson(course, row?.content_blocks),
                 quizQuestions,
                 publicationWarnings: pubWarnings,
               }
@@ -267,6 +282,7 @@ export async function buildCourse(slug: string, stats: BuildStats) {
     description:  course.description ?? "",
     level:        course.level ?? "",
     categoryTitle: "",
+    ...(isPlanned(course) ? { planned: true } : {}),
     chapters,
   }
 }
