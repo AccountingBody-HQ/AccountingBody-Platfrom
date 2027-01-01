@@ -10,7 +10,7 @@ import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
 import { cleanLessonSections } from '@/lib/course-planned-html'
 import { wholeLesson } from '@/lib/course-lessons/brief'
 import { readerHtml, readerSections } from '@/lib/lesson-form'
-import { readTopics } from '@/lib/lesson-topics'
+import { readBeside } from '@/lib/lesson-topics'
 import { errorCode } from '@/lib/recycle-bin'
 import { getServerSupabase } from '@/lib/supabase-server'
 import type { QuizBankData } from '@/components/QuizBankRenderer'
@@ -92,7 +92,7 @@ export async function readPlannedLesson(articleId: string): Promise<PlannedLesso
   const item = (await rows('lesson', db.from('articles').select('id, read_time, valid_as_at, content_blocks').eq('id', articleId).eq('status', 'lesson').limit(1)))[0]
   if (!item) return { validAsAt: null, minutes: null, html: '' }
   const kept = isRecord(item.content_blocks) ? item.content_blocks.sections : null, sections = wholeLesson(kept)
-  const html = sections === null ? '' : readerHtml(readerSections(cleanLessonSections(sections), (await readTopics([articleId], 'publicRead')).get(articleId)))
+  const html = sections === null ? '' : readerHtml(readerSections(cleanLessonSections(sections), (await readBeside([articleId], 'publicRead')).get(articleId)))
   return { validAsAt: str(item.valid_as_at) || null, minutes: num(item.read_time) || null, html }
 }
 
@@ -125,7 +125,7 @@ export async function readPlannedTest(slug: string, key: string): Promise<QuizBa
 }
 
 // Kept for an hour, as the course and its lessons are; the tag `courses` renews all of them when a course goes live or is taken back.
-const COURSE_KEY = ['public-planned-course', 'by-chapters'], LESSON_KEY = ['public-planned-lesson', 'one-form'], TEST_KEY = ['public-planned-test']
+const COURSE_KEY = ['public-planned-course', 'by-chapters'], LESSON_KEY = ['public-planned-lesson', 'one-form', 'beside'], TEST_KEY = ['public-planned-test']
 const guardedCourse = guardCachedRead(COURSE_KEY, (slug: string) => unstable_cache(readPlannedCourse, COURSE_KEY, { revalidate: 3600, tags: ['courses', `course:${slug}`] })(slug))
 const guardedLesson = guardCachedRead(LESSON_KEY, (id: string) => unstable_cache(readPlannedLesson, LESSON_KEY, { revalidate: 3600, tags: ['courses'] })(id))
 const guardedTest = guardCachedRead(TEST_KEY, (slug: string, key: string) => unstable_cache(readPlannedTest, TEST_KEY, { revalidate: 3600, tags: ['courses', `course:${slug}`] })(slug, key))

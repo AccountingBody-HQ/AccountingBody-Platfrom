@@ -33,7 +33,7 @@ import { readItems, servingKeys } from '@/lib/course-assessments/brief'
 import { SHORT_SUMMARY, answerOf, blockAt, copiedAnew, nearlyCopied, faultOf, fieldsOf, holdsMark, marksInWords, marksMoved, newFindings, samePlaces, wholeText, withBlock, withWords } from './correct'
 import { briefSha, earlierSummaryOf, lessonBriefOf, lessonItemOf, lessonNumber, lessonTextFields, lessonPreview, lessonWords, londonDay, needsDate, notAfter, readDesign, taxDateOf, type ApprovedDesign } from './brief'
 import { CUT_OFF_PROBLEM, LESSON_MAKING_LIMITS, answered, counted, requestsCounted, cutOff, isCurrentLesson, lessonPromptOf, newLessonMaking, readLessonMaking, refusedPaste, rejected, spentCause, unanswered, unpaid, uncounted, type LessonMaking, type LessonSpent } from './making'
-import { readTopics } from '@/lib/lesson-topics'
+import { readBeside } from '@/lib/lesson-topics'
 import { LESSONS_WORDING as W } from './wording'
 
 /** The answer room of one lesson (700 to 2,200 words as blocks in JSON). */
@@ -356,7 +356,7 @@ async function lessons(req: NextRequest): Promise<NextResponse> {
         const w = c.written.find(x => x.key === key)
         if (!w) throw new Refusal(404, W.lessonNotFound)
         const sections = typeof w.blocks === 'object' && w.blocks !== null ? (w.blocks as Row).sections : null
-        return reply({ key: w.key, title: w.title, summary: w.summary, sections: lessonPreview(sections), topics: (await readTopics([w.item], 'admin')).get(w.item) ?? [], started: await startedFrom(courseId) })
+        return reply({ key: w.key, title: w.title, summary: w.summary, sections: lessonPreview(sections), beside: (await readBeside([w.item], 'admin')).get(w.item) ?? null, started: await startedFrom(courseId) })
       }
       const jobs = await jobsOf(courseId)
       const running = jobOf(jobs.find(j => j.state === 'running'))

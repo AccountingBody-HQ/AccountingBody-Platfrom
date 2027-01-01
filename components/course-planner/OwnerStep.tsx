@@ -143,7 +143,7 @@ export default function OwnerStep({ apiBase, courseId, title, view, unread, off,
           <p className="text-xs mb-1" style={C.muted}>{W.ownPlace(at + 1, parts.length)} · {shown.part.kind === 'lesson' ? W.ownLesson : W.ownTest}</p>
           <h3 id="ow-reading" ref={head} tabIndex={-1} className="text-lg font-bold text-white mb-3 scroll-mt-20">{shown.part.title}</h3>
           {shown.part.summary !== '' && <p className="text-xs mb-3" style={C.muted}><span className="font-bold text-white">{W.ownShort}</span> {shown.part.summary}</p>}
-          {shown.lesson && <div className="html-content bg-white rounded-xl p-4 sm:p-6 mb-4"><NotePreview sections={readerSections(cleanLessonSections(shown.lesson.sections), shown.lesson.topics)} /></div>}
+          {shown.lesson && <div className="html-content bg-white rounded-xl p-4 sm:p-6 mb-4"><NotePreview sections={readerSections(cleanLessonSections(shown.lesson.sections), shown.lesson.beside)} /></div>}
           {shown.item && <div className="bg-white rounded-xl p-4 sm:p-6 mb-4 text-sm text-slate-800"><ItemReading item={shown.item} /></div>}
           {moves}
           <p className="text-xs mt-3" style={C.muted}>{W.ownChange}</p>

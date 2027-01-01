@@ -11,7 +11,7 @@ import { reportServerError } from "@/lib/report-error"
 import { renderToBuffer } from "@react-pdf/renderer"
 import React from "react"
 import { ChapterTemplate } from "@/components/book/ChapterTemplate"
-import { isOut, isPlanned, printedHtml, printedLesson, printedTopics, readBookCourse } from "@/lib/ab-press-course"
+import { isOut, isPlanned, printedHtml, printedLesson, printedBeside, readBookCourse } from "@/lib/ab-press-course"
 import { htmlToBlocks } from "@/lib/html-to-blocks"
 import { courseKey, EMPTY_COURSE, hasAnswer, hasPrintedAnswer, isEmptyCourse, practiceSlug, readBookArticles, readCourseQuestions } from "@/lib/ab-press-builder"
 
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     const chapterArticleIds = targetChapter.lessons.flatMap((l: any) => l.articles.map((a: any) => a.id))
     const articleRows = await readBookArticles(chapterArticleIds, isPlanned(rawCourse) ? "id, content, content_blocks, mcq_url, status" : "id, content, mcq_url, status")
     const articleMap = new Map(articleRows.map((a: any) => [a.id, a]))
-    const topics = await printedTopics(rawCourse, chapterArticleIds)
+    const beside = await printedBeside(rawCourse, chapterArticleIds)
     const { byArticle } = await readCourseQuestions(rawCourse, articleRows)
 
     let chapterQuestionCount = 0
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
           slug:    a.slug,
           excerpt: a.excerpt ?? "",
           body:    bodyBlocks,
-          ...printedLesson(rawCourse, row?.content_blocks, topics.get(a.id)),
+          ...printedLesson(rawCourse, row?.content_blocks, beside.get(a.id)),
           quizQuestions,
         }
       })
