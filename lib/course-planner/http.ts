@@ -61,6 +61,14 @@ export const bad = () => new Refusal(400, W.somethingWrong)
 
 export async function guarded(req: NextRequest, run: () => Promise<NextResponse>): Promise<NextResponse> {
   if (!(await isAuthenticated(req))) return signedOutResponse()
+  return served(run)
+}
+/**
+ * TD1A: the answering half of `guarded`, WITHOUT the sign-in check: a refusal gets its own sentence, anything else is
+ * reported and answered with the fixed one. ONLY the adviser's door may use it (lib/adviser-door/door.ts), after it has
+ * checked its own pass; every screen's route goes through `guarded`. A test holds that nothing else names it.
+ */
+export async function served(run: () => Promise<NextResponse>): Promise<NextResponse> {
   try {
     return await run()
   } catch (error) {

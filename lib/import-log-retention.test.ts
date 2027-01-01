@@ -477,6 +477,8 @@ describe('import log clean-up setup', () => {
       { path: '/api/cron/google-indexing', schedule: '17 8 * * *' },
       // SC-4 (D714): the daily scholarship link check, re-pinned on purpose.
       { path: '/api/cron/check-scholarships', schedule: '23 4 * * *' },
+      // TD1A: the adviser's door, every two minutes (it does nothing while the owner's switch is closed).
+      { path: '/api/cron/adviser-door', schedule: '*/2 * * * *' },
     ])
   })
 

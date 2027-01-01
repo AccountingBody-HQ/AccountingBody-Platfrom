@@ -345,7 +345,7 @@ describe('G6 scope: only the planned lines change', () => {
     // SC-4 (D714): one cron line added (the daily scholarship link check), re-pinned on purpose.
     // C1: the frame rule lets the press-to-play video player in.
     // P1Z: the header lets a page play the podcast's sound from our store (lib/podcast/pages.test.tsx); re-pinned on purpose.
-    ['vercel.json', '58cdec4ca89a46408d7aee3c72b61fcefffdfe0461511ce784e93a5d6d7c8a4b'],
+    ['vercel.json', 'eb7b58abd712bd89f3453411182c52fe6345b852121d74c2e085f56bf95c60fd'],
     ['proxy.ts', '2f9748689e3024f33012e1a97783ec97a9a3555977593a66486594aba1c88637'],
     // BP-2 (B): getAdminPath treats an empty ADMIN_PATH like unset.
     // FR1, FR2: isTeamPage and the frame's header (lib/fr1.test.tsx); both re-pinned on purpose.
