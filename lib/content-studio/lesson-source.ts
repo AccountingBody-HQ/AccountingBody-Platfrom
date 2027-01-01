@@ -1,6 +1,7 @@
 // A lesson of a published planned course as the source of its video, its short or its podcast episode (release YL1): the same
 // shape as a study note, with its own address and the course's own level and subject. Only a lesson that visitors can open is
 // ever a source; a draft is never read here. Server only.
+import { cleanLessonHtml } from '@/lib/course-planned-html'
 import { COURSE_KIND_PLANNED, LESSON_STATUS_LIVE } from '@/lib/course-kinds'
 import { checkRead } from '@/lib/db-check'
 import { getServerSupabase } from '@/lib/supabase-server'
@@ -49,9 +50,10 @@ export async function readLessonSource(article: string): Promise<NoteRead> {
   const plan = checkRead(await db.from('course_plans').select('brief').eq('course_id', place.course.id).limit(1).maybeSingle(), 'content studio: course plan')
   if (!plan.ok) return { kind: 'error' }
   const brief = isRecord((plan.data as Row | null)?.brief) ? (plan.data as { brief: Row }).brief : {}
-  // A lesson's own marks ([s2], its second source) mean nothing in a film, whose prompt numbers the lesson's PARTS that way (E1).
+  // A lesson's own marks ([s2], its second source) mean nothing in a film, whose prompt numbers the lesson's PARTS that way (E1);
+  // OW1: its written "Sources used" part goes with them, so no film, short or episode reads out a list of sources.
   const note: StudyNote = {
-    contentId: idFor(row.id), title: text(row.title), slug: text(row.slug), category: text(brief.subject), categoryTitle: '', eticpaLevel: null, eticpaModule: null, html: text(row.content).replace(/\s?\[s\d{1,2}\]/g, ''), setTitle: null,
+    contentId: idFor(row.id), title: text(row.title), slug: text(row.slug), category: text(brief.subject), categoryTitle: '', eticpaLevel: null, eticpaModule: null, html: cleanLessonHtml(text(row.content)), setTitle: null,
     home: row.canonical_owner === 'ethiotax' ? 'ethiotax.com' : 'accountingbody.com',
     lesson: { course: text(place.course.title), path: `/free-courses/${text(place.course.slug)}/learn/${text(place.lesson.slug)}`, level: text(brief.level) },
   }

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderDocument, sectionBlocks } from '@/lib/content-engine/render'
 import { ONE_OF_EACH } from '@/lib/content-engine/fixtures/blocks'
 import type { Block, BlueprintSection, DocumentOutput } from '@/lib/content-engine/types'
+import { readableNoteHtml } from '@/lib/note-html'
 import NotePreview, { inlineNodes } from './NotePreview'
 
 vi.stubGlobal('React', React)
@@ -30,7 +31,8 @@ const HOSTILE = [
 function both(sections: { title: string; blocks: Block[] }[]): [string, string] {
   const defs = sections.map((s, i) => ({ id: `s${i}`, title: s.title }) as BlueprintSection)
   const output = { document: { sections: sections.map((s, i) => ({ id: `s${i}`, blocks: s.blocks })) } } as unknown as DocumentOutput
-  const page = renderDocument(output, defs).replace(/\n(?=<|$)/g, '')
+  // OW1: the page as it is SHOWN: a box that scrolls takes the keyboard's focus there (lib/note-html.ts), and so it does on the screen.
+  const page = readableNoteHtml(renderDocument(output, defs)).replace(/\n(?=<|$)/g, '')
   // The screen gets its sections through documentPreview, which drops a repeated title heading as the page does (D391).
   const shown = sections.map(s => ({ title: s.title, blocks: sectionBlocks(s.title, s.blocks) }))
   const preview = renderToStaticMarkup(createElement(NotePreview, { sections: shown })).replace(/&#x27;/g, '&#39;')
@@ -49,6 +51,7 @@ describe('the note preview', () => {
     const [preview, page] = both([{ title: 'Topic overview', blocks: ONE_OF_EACH }, { title: 'Key terms', blocks: ONE_OF_EACH.slice(0, 3) }])
     expect(preview).toBe(page)
     expect(preview).toContain('<details><summary>Show answer</summary>')
+    for (const box of ['ce-table-wrap', 'ce-calculation', 'ce-journal_entry']) expect(preview).toContain(`<div class="${box}" tabindex="0" role="group" aria-label="Table">`)
   })
 
   it('equals the published page for every hostile or marked text in every field of every block', () => {

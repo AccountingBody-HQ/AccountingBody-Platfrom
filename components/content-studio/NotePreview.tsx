@@ -8,6 +8,9 @@ import type { Block } from '@/lib/content-engine/types'
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" }
 
+// OW1: a wide table scrolls inside its own box; with a keyboard only when the box can take the focus (as the public page's lib/note-html.ts does).
+const BOX = { tabIndex: 0, role: 'group', 'aria-label': 'Table' } as const
+
 /**
  * The engine's inline text as elements: inline() escapes the text and adds
  * only <strong>/<em> pairs, always nested; they become elements and the
@@ -60,7 +63,7 @@ export function PreviewBlock({ block }: { block: Block }) {
       )
     case 'calculation':
       return (
-        <div className="ce-calculation">
+        <div className="ce-calculation" {...BOX}>
           <Label text={RENDER_LABELS.calculation} />
           <table>
             <caption>{inlineNodes(block.title)}</caption>
@@ -71,7 +74,7 @@ export function PreviewBlock({ block }: { block: Block }) {
       )
     case 'journal_entry':
       return (
-        <div className="ce-journal_entry">
+        <div className="ce-journal_entry" {...BOX}>
           <table>
             <caption>{inlineNodes(block.title)}</caption>
             <thead><tr><Th text="Account" /><Th text="Debit" /><Th text="Credit" /></tr></thead>
@@ -82,7 +85,7 @@ export function PreviewBlock({ block }: { block: Block }) {
       )
     case 'table':
       return (
-        <div className="ce-table-wrap">
+        <div className="ce-table-wrap" {...BOX}>
           <table className="ce-table">
             <caption>{inlineNodes(block.caption)}</caption>
             <thead><tr>{block.columns.map((c, i) => <Th key={i} text={c} />)}</tr></thead>

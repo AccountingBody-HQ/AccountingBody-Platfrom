@@ -42,10 +42,10 @@ describe('what leaves the server', () => {
     D.asked = []; expect(await readNewsItem('ab', 'nowhere')).toEqual({ item: null, ok: true }); expect(D.asked).toHaveLength(2)
     for (const secret of ['brief', 'facts_check', 'signed', 'checked', 'model', 'prompt', 'quality', 'mark', 'subject', 'id,', '*']) expect([secret, NEWS_COLUMNS.includes(secret)]).toEqual([secret, false])
   })
-  it('a row becomes an item: its sections in their own order, checked blocks only, every mark a link to a source that is there', () => {
+  it('a row becomes an item: its sections in their own order, checked blocks only, and no source mark (OW1)', () => {
     const n = newsFromRow(row('one'))!
     expect(n.html.indexOf('What happened')).toBeLessThan(n.html.indexOf('Our reading')); expect(n.html).not.toContain('What it gave')
-    expect(n.html).toContain('Stock &amp; '); expect(n.html).not.toContain('a tag'); expect(n.html).toContain('href="#source-1"'); expect(n.html).not.toContain('s9')
+    expect(n.html).toContain('Stock &amp; '); expect(n.html).not.toContain('a tag'); expect(n.html).toContain('Our reading is that it matters.'); for (const x of ['#source-', '[s', 'lesson-mark', 's9']) expect([x, n.html.includes(x)]).toEqual([x, false])
     expect([n.publishedOn, londonDay('2026-07-01T23:30:00Z'), londonDay('nonsense')]).toEqual(['2026-12-04', '2026-07-02', ''])
     expect([n.interest, newsFromRow(row('x', { interest: 'We hold shares in it.' }))!.interest, newsFromRow(row('x', { interest: 'None.' }))!.interest]).toEqual(['', 'We hold shares in it.', ''])
   })
@@ -89,10 +89,10 @@ describe('the pages', () => {
     const h = await html(NewsPage())
     for (const t of ['Title of one', 'Summary of two.', 'In brief', 'Analysis', '<h2 class="font-display text-xl', '4 December 2026', 'href="/news/one"', 'href="/news/corrections"', W.closing]) expect(h).toContain(t)
   })
-  it('an item: its text, the fixed closing line, its sources with their kind, and no script in an address', async () => {
+  it('OW1: an item: its text as our own, the fixed closing lines, and no source mark, list of sources or address of a source', async () => {
     const h = await item('one')
-    for (const t of ['Title of one', 'id="source-1"', 'Official source · Harrow Lane Stores plc, read on 4 December 2026', 'Press · The Daily Ledger', W.closing, W.signed, '"@type":"NewsArticle"', '"datePublished":"2026-12-04T23:30:00Z"']) expect([t, h.includes(t)]).toEqual([t, true])
-    expect(h).not.toContain('javascript:'); expect(h).toContain('rel="noopener noreferrer"'); expect(h).not.toContain('Our interest in this story')
+    for (const t of ['Title of one', 'Our reading is that it matters.', W.closing, W.signed, W.wrong, '"@type":"NewsArticle"', '"datePublished":"2026-12-04T23:30:00Z"']) expect([t, h.includes(t)]).toEqual([t, true])
+    for (const t of ['javascript:', 'id="source-', '[s1]', 'lesson-mark', 'Harrow Lane Stores plc, read', 'The Daily Ledger', 'example.org', 'What it gave', 'Our interest in this story']) expect([t, h.includes(t)]).toEqual([t, false])
   })
   it('the sixty newest stand as cards, the older ones as links; under "More news" the titles are one level lower', async () => {
     D.rows = Array.from({ length: 62 }, (_, i) => row(`n${i}`)); const h = await html(NewsPage()); expect(h).toContain(W.older); expect(h).toContain('href="/news/n61"'); expect(h).not.toContain('Summary of n61.'); expect(h).toContain('Summary of n59.')
@@ -111,7 +111,7 @@ describe('the pages', () => {
     expect((await generateMetadata({ params: Promise.resolve({ slug: 'one' }) })).robots).toEqual({ index: false, follow: true }); await expect(item('nowhere')).rejects.toThrow('NOT FOUND')
   })
   it('says nothing the legal rules forbid, names no person as its author and never how it was written', () => {
-    const all = JSON.stringify(W) + W.published('x') + W.corrected('x') + W.interest('x') + W.source('p', 'd')
+    const all = JSON.stringify(W) + W.published('x') + W.corrected('x') + W.interest('x')
     expect(all).not.toMatch(/\bAI\b|artificial|expert|guarantee|accredit|independent|unbiased|exclusive|best/i); expect(W.closing).toBe('Education and analysis, not investment, tax or legal advice.')
     for (const f of ['lib/news-public.ts', 'components/news/News.tsx', 'app/news/page.tsx', 'app/news/[slug]/page.tsx']) expect([f, /localStorage|sessionStorage|document\.cookie|'use client'/.test(read(f))]).toEqual([f, false])
   })
