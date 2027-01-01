@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { reportServerError } from '@/lib/report-error'
-import { getCourseBySlug } from '@/lib/coursesNew'
+import { isPlanned, plannedQuestions, printedHtml, readBookCourse } from '@/lib/ab-press-course'
 import { filterForPublication, getPublicationWarnings } from '@/lib/publication-filter'
 import { countQuestions, courseKey, createSupabaseClient, practiceSlug, readBookArticles, readLiveSets } from '@/lib/ab-press-builder'
 
@@ -22,8 +22,8 @@ export async function GET(req: NextRequest) {
     const slug = searchParams.get('slug')
     if (!slug) return NextResponse.json({ error: 'slug is required' }, { status: 400 })
 
-    // adminMode=true so draft courses can be previewed in AB Press
-    const course = await getCourseBySlug(slug, true)
+    // A draft of an older course can be previewed in AB Press; of a planned course only what is published is read (BK1).
+    const course = await readBookCourse(slug)
     if (!course) return NextResponse.json({ error: 'Course not found' }, { status: 404 })
 
     // Compute stats
@@ -43,6 +43,9 @@ export async function GET(req: NextRequest) {
 
     if (printedIds.length > 0) {
       try {
+        if (isPlanned(course)) {
+          totalQuestions = Array.from((await plannedQuestions(course)).values()).reduce((n, list) => n + list.length, 0)
+        } else {
         // Step 1: the articles' practice links
         const linkRows = await readBookArticles(printedIds, 'id, mcq_url')
         const slugByArticle = new Map<string, string>(linkRows.map(r => [r.id, practiceSlug(r.mcq_url)]))
@@ -62,6 +65,7 @@ export async function GET(req: NextRequest) {
           counted += (await countQuestions(setIds)) * times
         }
         totalQuestions = counted
+        }
       } catch (err) {
         // The count is unknown, not zero.
         console.error('ab-press/preview: question count read failed:', err)
@@ -87,7 +91,7 @@ export async function GET(req: NextRequest) {
     if (allArticleIds.length > 0) {
       try {
         for (const row of await readBookArticles(allArticleIds, 'id, content, mcq_url')) {
-          const rawContent = row.content ?? ''
+          const rawContent = printedHtml(course, row.content)
           const title = articleTitleMap.get(row.id) ?? row.id
 
           const strippedLength = rawContent.replace(/<[^>]+>/g, '').trim().length

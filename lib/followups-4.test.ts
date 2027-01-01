@@ -449,6 +449,15 @@ describe('admin course list', () => {
     expect(state.logs).toStrictEqual([])
   })
 
+  it('a course of the planner that is out in part says how much of it is published', async () => {
+    const row = { id: 'c2', title: 'Small', slug: 'small', status: 'published', level: 'beginner', kind: 'planned', course_chapters: [{ id: 'x' }, { id: 'y' }] }
+    state.db.courses = { data: [{ ...row, live_chapters: 1 }, { ...row, live_chapters: null }], error: null }
+    const { body } = await answerOf(await call()) as { body: { courses: Record<string, unknown>[] } }
+    expect(body.courses.map(c => [c.chapterCount, c.note])).toStrictEqual([[1, '1 of 2 chapters published'], [2, undefined]])
+    // A course that is planned only is asked for by nobody: the question to the database names the published ones.
+    expect(adminSource('/course-factory/load-course')).toContain('.or(`kind.is.null,and(kind.eq.${COURSE_KIND_PLANNED},status.eq.published)`)')
+  })
+
   it('a signed-out call answers 401 and logs and reports nothing', async () => {
     state.db.courses = { data: null, error: DB_PROBLEM }
     session = 'not-a-session'

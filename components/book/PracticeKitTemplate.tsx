@@ -6,6 +6,7 @@
 // Marker Text elements use render() callbacks which fire after layout,
 // so page numbers are always exact — no estimation, no drift.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { isTask, TaskQuestion, TaskReply } from "@/components/book/BookTask"
 import React from "react"
 import { Document, Page, Text, View, StyleSheet, Font } from "@react-pdf/renderer"
 
@@ -71,6 +72,22 @@ const HTU_ATTEMPT_BULLETS = [
   "After completing a topic, check all answers before moving on.",
 ]
 const HTU_MARKING = "Each question carries 2 marks. There is no negative marking."
+// BK1: the kit of a planned course says what its own questions are: some have options, some are tasks of several steps with a
+// model answer and marking points, and each keeps the time it was made for.
+const OWN_KIT = {
+  start: "This Practice and Revision Kit holds the questions and tasks of the course, in the order of its lessons. Every one was written for what a lesson teaches, and the same business often returns from one to the next.",
+  bullets: [
+    "Read the lesson first, then work without looking back.",
+    "The time beside each question is a guide, not a limit.",
+    "Write a task out in full before you turn to its model answer.",
+    "After completing a topic, check all answers before moving on.",
+  ],
+  marking: "Each question with options carries 2 marks. There is no negative marking. Mark a written task yourself against its marking points, which follow its model answer.",
+  explanation: "The answer to a question with options gives the right letter and the reasoning behind it. A written task has a model answer and its marking points.",
+}
+const isOwn = (chapters: ChapterQuestions[]): boolean => chapters.some((c) => c.lessons.some((l) => l.questions.some(({ q }) => q.own)))
+const marksOf = (list: { q: any }[]): number => list.filter(({ q }) => !q.written).length * 2
+const minutesOf = (list: { q: any }[]): number => list.reduce((n, { q }) => n + (q.written ? q.minutes || 20 : 2), 0)
 const HTU_EXPLANATION =
   "Each answer includes: the correct answer letter; a concept explanation; a case-specific walkthrough; and a key takeaway with common pitfall identification."
 
@@ -396,19 +413,19 @@ export function PracticeKitTemplate({
       <Page size={[W, H]} style={s.page}>
         <Text style={s.htuHeading}>How to Use This Book</Text>
         <View style={s.htuRule} />
-        <Text style={s.htuBody}>{HTU_PARA_1}</Text>
+        <Text style={s.htuBody}>{isOwn(qIndex) ? OWN_KIT.start : HTU_PARA_1}</Text>
         <Text style={s.htuBody}>{HTU_PARA_2}</Text>
         <Text style={s.htuSubheading}>How to Attempt Questions</Text>
-        {HTU_ATTEMPT_BULLETS.map((b, i) => (
+        {(isOwn(qIndex) ? OWN_KIT.bullets : HTU_ATTEMPT_BULLETS).map((b, i) => (
           <View key={i} style={s.bulletRow}>
             <Text style={s.bulletDot}>-</Text>
             <Text style={s.bulletText}>{b}</Text>
           </View>
         ))}
         <Text style={s.htuSubheading}>Marking</Text>
-        <Text style={s.htuBody}>{HTU_MARKING}</Text>
+        <Text style={s.htuBody}>{isOwn(qIndex) ? OWN_KIT.marking : HTU_MARKING}</Text>
         <Text style={s.htuSubheading}>Explanation Structure</Text>
-        <Text style={s.htuBody}>{HTU_EXPLANATION}</Text>
+        <Text style={s.htuBody}>{isOwn(qIndex) ? OWN_KIT.explanation : HTU_EXPLANATION}</Text>
       </Page>
 
       {/* ── 3. Table of Contents ── */}
@@ -463,7 +480,7 @@ export function PracticeKitTemplate({
             </View>
             <View style={{ height: 20 }} />
             <Text style={s.chapterIntro}>
-              This chapter contains {chapterTotalQ} questions across {lessons.length} topics. Estimated time: {chapterTotalQ * 2} minutes.
+              This chapter contains {chapterTotalQ} questions across {lessons.length} topics. Estimated time: {minutesOf(lessons.flatMap((l) => l.questions))} minutes.
             </Text>
             <View style={{ height: 12 }} />
             <View wrap={false}>
@@ -477,15 +494,15 @@ export function PracticeKitTemplate({
                 <View key={lesson._id || li} style={[s.tableRow, idx % 2 === 1 ? s.tableRowAlt : {}]}>
                   <Text style={[s.tableCell, { flex: 2 }]}>{cleanLessonTitle(sanitise(lesson.title))}</Text>
                   <Text style={[s.tableCell, s.tableCellRight, { flex: 1 }]}>{questions.length}</Text>
-                  <Text style={[s.tableCell, s.tableCellRight, { flex: 1 }]}>{questions.length * 2}</Text>
-                  <Text style={[s.tableCell, s.tableCellRight, { flex: 1 }]}>{questions.length * 2} mins</Text>
+                  <Text style={[s.tableCell, s.tableCellRight, { flex: 1 }]}>{marksOf(questions) || "-"}</Text>
+                  <Text style={[s.tableCell, s.tableCellRight, { flex: 1 }]}>{minutesOf(questions)} mins</Text>
                 </View>
               ))}
               <View style={s.tableFooterRow}>
                 <Text style={[s.tableFooterCell, { flex: 2 }]}>Chapter Total</Text>
                 <Text style={[s.tableFooterCell, s.tableCellRight, { flex: 1 }]}>{chapterTotalQ}</Text>
-                <Text style={[s.tableFooterCell, s.tableCellRight, { flex: 1 }]}>{chapterTotalQ * 2}</Text>
-                <Text style={[s.tableFooterCell, s.tableCellRight, { flex: 1 }]}>{chapterTotalQ * 2} mins</Text>
+                <Text style={[s.tableFooterCell, s.tableCellRight, { flex: 1 }]}>{marksOf(lessons.flatMap((l) => l.questions))}</Text>
+                <Text style={[s.tableFooterCell, s.tableCellRight, { flex: 1 }]}>{minutesOf(lessons.flatMap((l) => l.questions))} mins</Text>
               </View>
             </View>
             <Text style={s.pageNum} render={({ pageNumber }) => String(pageNumber)} fixed />
@@ -504,10 +521,11 @@ export function PracticeKitTemplate({
                   {sectionMarker("lesson-" + ci + "-" + li, onSectionPage)}
                   <Text style={s.topicLabel}>Topic {ci + 1}.{li + 1}</Text>
                   <Text style={s.topicTitle}>{cleanLessonTitle(sanitise(lesson.title))}</Text>
-                  <Text style={s.topicMeta}>{questions.length} questions  |  {questions.length * 2} marks  |  ~{questions.length * 2} minutes</Text>
+                  {marksOf(questions) === 0 ? <Text style={s.topicMeta}>{`${questions.length} written ${questions.length === 1 ? "task" : "tasks"}  |  ~${minutesOf(questions)} minutes`}</Text> : <Text style={s.topicMeta}>{questions.length} questions  |  {marksOf(questions)} marks  |  ~{minutesOf(questions)} minutes</Text>}
                   <View style={s.topicRule} />
                 </View>
                 {questions.map(({ q, num, chapterLocalNum }) => {
+                  if (isTask(q)) return <TaskQuestion key={num} q={q} heading={q.written ? `Q${chapterLocalNum}  |  Written task  |  ~${minutesOf([{ q }])} mins` : `Q${chapterLocalNum}  |  2 marks  |  ~2 mins`} sanitise={sanitise} />
                   const rawText = sanitise(q.questionText || "")
                   const isScenario = rawText.startsWith("SCENARIO:")
                   const displayText = isScenario ? rawText.slice("SCENARIO:".length).trim() : rawText
@@ -570,6 +588,7 @@ export function PracticeKitTemplate({
                   <View key={lesson._id || li}>
                     <Text style={s.ansTopicHeader}>Topic {ci + 1}.{li + 1}: {cleanLessonTitle(sanitise(lesson.title))}</Text>
                     {questions.map(({ q, num, chapterLocalNum }, qi) => {
+                      if (q.own) return <TaskReply key={num} q={q} number={chapterLocalNum} sanitise={sanitise} />
                       const parsed = parseExplanation(sanitise(q.explanation || ""))
                       const letter = [0, 1, 2, 3].includes(q.correctIndex) && q.correctIndex < (q.options || []).length ? LETTERS[q.correctIndex] : "–"
                       const isLast = qi === questions.length - 1

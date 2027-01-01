@@ -10,7 +10,7 @@ import { reportServerError } from "@/lib/report-error"
 import { renderToBuffer } from "@react-pdf/renderer"
 import React from "react"
 import { FrontmatterTemplate } from "@/components/book/FrontmatterTemplate"
-import { getCourseBySlug } from "@/lib/coursesNew"
+import { readBookCourse } from "@/lib/ab-press-course"
 import { courseKey, EMPTY_COURSE, isEmptyCourse } from "@/lib/ab-press-builder"
 
 export const maxDuration = 60
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
 
     // Only the course/chapter title structure is needed for the TOC —
     // no article content or question fetching here.
-    const rawCourse = await getCourseBySlug(slug, true)
+    const rawCourse = await readBookCourse(slug)
     if (!rawCourse) return NextResponse.json({ error: "Course not found" }, { status: 404 })
     if (isEmptyCourse(rawCourse)) return NextResponse.json({ error: EMPTY_COURSE }, { status: 422 })
     if (chosen && chosen[chosen.length - 1] >= rawCourse.chapters.length) {

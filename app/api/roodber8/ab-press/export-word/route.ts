@@ -8,8 +8,10 @@ import { isAuthenticated, signedOutResponse } from "@/lib/admin-auth"
 import { reportServerError } from "@/lib/report-error"
 import {
   Document, Packer, Paragraph, TextRun, HeadingLevel,
-  AlignmentType, PageBreak, convertInchesToTwip,
+  AlignmentType, PageBreak, Table, TableCell, TableRow, WidthType, convertInchesToTwip,
 } from "docx"
+import { htmlToBlocks } from "@/lib/html-to-blocks"
+import { answerParts, linesOf } from "@/lib/ab-press-course"
 import { buildCourse, BuildStats, EMPTY_COURSE, hasPrintedAnswer } from "@/lib/ab-press-builder"
 
 export const maxDuration = 300
@@ -50,9 +52,23 @@ function spansToRuns(children: any[]): TextRun[] {
   return runs
 }
 
-function blocksToParagraphs(blocks: any[]): Paragraph[] {
+// BK1: a table stands in the Word file too; until then it was left out without a word.
+function tableOf(block: any): Table | null {
+  const rows: string[][] = [block.headers ?? [], ...(block.rows ?? []).map((r: any) => r.cells ?? [])].map((cells: any[]) => cells.map((c) => String(c ?? ""))).filter((cells) => cells.some(hasContent))
+  if (rows.length === 0) return null
+  const columns = Math.max(...rows.map((r) => r.length)), headed = (block.headers ?? []).some((h: any) => hasContent(String(h ?? "")))
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: rows.map((cells, r) => new TableRow({
+      tableHeader: headed && r === 0, cantSplit: true,
+      children: Array.from({ length: columns }, (_, i) => new TableCell({ margins: { top: 40, bottom: 40, left: 80, right: 80 }, children: [new Paragraph({ children: [new TextRun({ text: clean((cells[i] ?? "").replace(/\*\*/g, "")), bold: headed && r === 0, size: 18 })] })] })),
+    })),
+  })
+}
+
+function blocksToParagraphs(blocks: any[]): (Paragraph | Table)[] {
   if (!blocks || !Array.isArray(blocks)) return []
-  const paragraphs: Paragraph[] = []
+  const paragraphs: (Paragraph | Table)[] = []
   let listBuf: any[] = []
   let numCounter = 0
 
@@ -74,6 +90,12 @@ function blocksToParagraphs(blocks: any[]): Paragraph[] {
   }
 
   blocks.forEach(b => {
+    if (b._type === "tableBlock") {
+      flushList()
+      const table = tableOf(b)
+      if (table) paragraphs.push(table, new Paragraph({ children: [], spacing: { after: 80 } }))
+      return
+    }
     if (b._type !== "block") return
     const children = b.children || []
     const rawText = children.map((c: any) => c.text || "").join("")
@@ -117,7 +139,7 @@ export async function POST(req: NextRequest) {
     const title     = subtitle || course.title
     const year      = new Date().getFullYear()
 
-    const allParagraphs: Paragraph[] = []
+    const allParagraphs: (Paragraph | Table)[] = []
 
     allParagraphs.push(
       new Paragraph({ children: [new TextRun({ text: "Accounting Body Press", size: 20, color: "888888" })], alignment: AlignmentType.CENTER, spacing: { after: 200 } }),
@@ -144,7 +166,7 @@ export async function POST(req: NextRequest) {
         )
         ;(ls.linkedArticles || []).forEach((art: any) => {
           if (showNotes) {
-            allParagraphs.push(
+            if (!art.sections) allParagraphs.push(
               new Paragraph({ children: [new TextRun({ text: clean(art.title), bold: true, size: 22, color: "0C1A3D" })], heading: HeadingLevel.HEADING_3, spacing: { before: 160, after: 80 } }),
             )
             if (art.body && art.body.length > 0) {
@@ -158,9 +180,12 @@ export async function POST(req: NextRequest) {
               new Paragraph({ children: [new TextRun({ text: "Practice Questions", bold: true, size: 24, color: "0C1A3D" })], spacing: { before: 240, after: 120 } }),
             )
             art.quizQuestions.forEach((q: any, qi: number) => {
+              if (q.exhibit) {
+                allParagraphs.push(new Paragraph({ children: [new TextRun({ text: clean(q.exhibit.title), bold: true, size: 20, color: "0C1A3D" })], spacing: { before: 120, after: 60 } }), ...blocksToParagraphs(htmlToBlocks(q.exhibit.html)))
+              }
               allParagraphs.push(
                 new Paragraph({ children: [new TextRun({ text: `Question ${qi + 1}`, bold: true, color: "D4A017", size: 18 })], spacing: { after: 60 } }),
-                new Paragraph({ children: [new TextRun({ text: clean(q.questionText) })], spacing: { after: 80 } }),
+                ...linesOf(q.questionText).map((line) => new Paragraph({ children: [new TextRun({ text: clean(line) })], spacing: { after: 80 } })),
               )
               ;(q.options || []).forEach((opt: any, oi: number) => {
                 allParagraphs.push(new Paragraph({ children: [new TextRun(`${LETTERS[oi]}.  ${clean(opt)}`)], indent: { left: convertInchesToTwip(0.25) }, spacing: { after: 60 } }))
@@ -171,9 +196,13 @@ export async function POST(req: NextRequest) {
             )
             art.quizQuestions.forEach((q: any, qi: number) => {
               allParagraphs.push(
-                new Paragraph({ children: [new TextRun({ text: `Q${qi + 1}: ${hasPrintedAnswer(q) ? LETTERS[q.correctIndex] : "–"}`, bold: true, color: "D4A017" })], spacing: { after: 40 } }),
+                new Paragraph({ children: [new TextRun({ text: `Q${qi + 1}${q.written ? "" : `: ${hasPrintedAnswer(q) ? LETTERS[q.correctIndex] : "–"}`}`, bold: true, color: "D4A017" })], spacing: { after: 40 } }),
               )
-              if (q.explanation) {
+              for (const [label, text] of answerParts(q)) {
+                if (label !== "") allParagraphs.push(new Paragraph({ children: [new TextRun({ text: label, bold: true, color: "0C1A3D" })], indent: { left: convertInchesToTwip(0.25) }, spacing: { after: 40 } }))
+                allParagraphs.push(...linesOf(text).map((line) => new Paragraph({ children: [new TextRun(clean(line))], indent: { left: convertInchesToTwip(0.25) }, spacing: { after: 60 } })))
+              }
+              if (q.explanation && !q.own) {
                 allParagraphs.push(new Paragraph({ children: [new TextRun(clean(q.explanation))], indent: { left: convertInchesToTwip(0.25) }, spacing: { after: 80 } }))
               }
             })

@@ -22,8 +22,9 @@ import { isAuthenticated, signedOutResponse } from "@/lib/admin-auth"
 import { reportServerError } from "@/lib/report-error"
 import { Document, Page, Text, View, StyleSheet, Font, renderToBuffer } from "@react-pdf/renderer"
 import React from "react"
-import { getCourseBySlug } from "@/lib/coursesNew"
-import { courseKey, EMPTY_COURSE, hasPrintedAnswer, isEmptyCourse, practiceSlug, readBookArticles, readBookQuestions } from "@/lib/ab-press-builder"
+import { readBookCourse } from "@/lib/ab-press-course"
+import { TaskReply } from "@/components/book/BookTask"
+import { courseKey, EMPTY_COURSE, hasPrintedAnswer, isEmptyCourse, readBookArticles, readCourseQuestions } from "@/lib/ab-press-builder"
 
 export const maxDuration = 300
 
@@ -219,7 +220,7 @@ function AnswersDocument({ course, subtitle, chapterIndexOffset = 0, startNumber
           return (
             <View key={ci}>
               <Text style={s.sectionHeader}>Chapter {ci + chapterIndexOffset + 1}: {sanitise(ch.chapterTitle)}</Text>
-              {list.map(({ q, num }) => (
+              {list.map(({ q, num }) => q.own ? <TaskReply key={num} q={q} number={num} sanitise={sanitise} /> : (
                 <View key={num} style={s.answerWrap}>
                   <Text style={s.answerLabel}>Q{num}: {hasPrintedAnswer(q) ? LETTERS[q.correctIndex] : "–"}</Text>
                   {q.explanation ? <View>{formatExplanation(sanitise(q.explanation))}</View> : null}
@@ -242,7 +243,7 @@ export async function POST(req: NextRequest) {
     const { slug, subtitle, chapterIndex, questionNumberOffset } = body
     if (!slug) return NextResponse.json({ error: "slug is required" }, { status: 400 })
 
-    const rawCourse = await getCourseBySlug(slug, true)
+    const rawCourse = await readBookCourse(slug)
     if (!rawCourse) return NextResponse.json({ error: "Course not found" }, { status: 404 })
 
     if (isEmptyCourse(rawCourse)) return NextResponse.json({ error: EMPTY_COURSE }, { status: 422 })
@@ -255,15 +256,14 @@ export async function POST(req: NextRequest) {
     // here — only quiz questions are rendered on this page), and their questions.
     const allArticleIds = rawCourse.chapters.flatMap((ch) => ch.lessons.flatMap((l) => l.articles.map((a) => a.id)))
     const articleRows = await readBookArticles(allArticleIds, "id, mcq_url")
-    const mcqUrlById = new Map(articleRows.map((a: any) => [a.id, a.mcq_url]))
-    const slugToQuestions = await readBookQuestions(articleRows.map((a: any) => a.mcq_url))
+    const { byArticle } = await readCourseQuestions(rawCourse, articleRows)
 
     const course = {
       chapters: rawCourse.chapters.map((ch) => ({
         chapterTitle: ch.title,
         lessons: ch.lessons.map((l) => ({
           linkedArticles: l.articles.map((a) => ({
-            quizQuestions: slugToQuestions.get(practiceSlug(mcqUrlById.get(a.id))) ?? [],
+            quizQuestions: byArticle.get(a.id) ?? [],
           })),
         })),
       })),

@@ -88,6 +88,7 @@ function buildFidelity(course: any, stats: BuildStats, bookType: string): string
         questions += (art.quizQuestions || []).length
         const printed = showQuestions ? (art.quizQuestions || []) : []
         for (const q of printed) {
+          if (q.written) continue
           if (!hasAnswer(q.correctIndex)) noAnswer.push(practiceSlug(art.mcqUrl))
           else if (!hasPrintedAnswer(q)) missingOption.push(practiceSlug(art.mcqUrl))
         }
@@ -276,6 +277,12 @@ export async function POST(req: NextRequest) {
     })
     // Answers section start page (for combined/practice TOC entry)
     pageMap[(course.chapters || []).length] = currentPage
+
+    // BK1: a planned course is drawn twice, so that its contents name the real pages: the numbers stand at the right of a
+    // dotted line, and a number more or less moves nothing.
+    if ((course as { planned?: boolean }).planned) {
+      await renderToBuffer(React.createElement(BookTemplate, { course, bookType: bookType as any, edition: edition || "2026/27 Edition", subtitle: subtitle || course.title, pageMap: {}, onPage: (at: number, page: number) => { pageMap[at] = page } }) as any)
+    }
 
     const interiorPdf = await renderToBuffer(
       React.createElement(BookTemplate, {
