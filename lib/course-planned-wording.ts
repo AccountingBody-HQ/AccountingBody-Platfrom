@@ -19,5 +19,5 @@ export const PLANNED_WORDING = {
   backToLesson: 'Back to the lesson',
   toCourse: 'To the course',
   asAt: (day: string) => `Rates, limits and dates in this lesson are as they stood on ${day}. Check the current ones before you rely on them.`,
-  made: 'What a lesson says with a source was checked against that source, and a person read the course and signed it off before it was published. It is education, not professional advice. Always free.',
+  made: 'What this course takes from a publication was checked against that publication, and a person read the course and signed it off before it was published. It is education, not professional advice. Always free.',
 } as const

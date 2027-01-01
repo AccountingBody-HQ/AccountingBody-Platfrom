@@ -1,23 +1,23 @@
 // A planned lesson's kept HTML made ready for its page (release B5). Pure: text in, text out. The HTML is the
 // platform's own (rendered from checked blocks, every word escaped); nothing here lets a new tag in.
 
-export interface PlannedSource { mark: string; title: string; publisher: string; address: string; readOn: string }
-
 const LAST = /<h2>Sources used<\/h2>[\s\S]*$/
-/** A source mark with the space before it: " [s3]". */
-const MARKS = / ?\[s[1-9][0-9]?\]/g
+/** A source mark with the spaces before it, ordinary or non-breaking: " [s3]" (OW2). */
+const MARKS = /[ \u00a0]*\[s[1-9][0-9]?\]/g
+/** What a mark that stood alone in bold or italics leaves behind: nothing is said, so nothing is drawn. */
+const EMPTIED = /[ \u00a0]*<(strong|em|b|i)>\s*<\/\1>|[ \u00a0]*\*\*\*\*/g
 /**
  * A course lesson or a news item as its reader sees it (OW1, the owner's direction of 1 January 2027): our own finished text. The
  * written "Sources used" section and every source mark ("[s3]") are taken out: they are the working marks of the claims
  * check, kept in the stored draft and never shown to a reader. Text inside a tag is never touched.
  */
 export function cleanLessonHtml(html: string): string {
-  return html.replace(LAST, '').split(/(<[^>]*>)/).map(part => (part.startsWith('<') ? part : part.replace(MARKS, ''))).join('').trim()
+  return html.replace(LAST, '').split(/(<[^>]*>)/).map(part => (part.startsWith('<') ? part : part.replace(MARKS, ''))).join('').replace(EMPTIED, '').trim()
 }
 
 /** The same for a lesson still held as checked blocks (the planner's reading panel): no "sources-used" section, no mark in any word. */
 export function cleanLessonSections<T extends { id: string }>(sections: readonly T[]): T[] {
-  const clean = (v: unknown): unknown => typeof v === 'string' ? v.replace(MARKS, '') : Array.isArray(v) ? v.map(clean) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v
+  const clean = (v: unknown): unknown => typeof v === 'string' ? v.replace(MARKS, '').replace(EMPTIED, '') : Array.isArray(v) ? v.map(clean) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v
   return sections.filter(s => s.id !== 'sources-used').map(s => clean(s) as T)
 }
 
