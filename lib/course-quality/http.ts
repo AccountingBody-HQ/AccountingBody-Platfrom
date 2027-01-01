@@ -393,7 +393,8 @@ async function quality(req: NextRequest): Promise<NextResponse> {
     }
     if (action === 'part') {
       onlyFields(body, ['courseId', 'action', 'chapters'])
-      const wanted = body.chapters, all = c.design.chapters.length
+      // CW7: the number of ALL its chapters is the whole course, said in a number: so the last chapter too is made ready without a person's choice. Nothing goes out by it.
+      const all = c.design.chapters.length, wanted = body.chapters === all ? null : body.chapters
       if (wanted !== null && !(typeof wanted === 'number' && Number.isInteger(wanted) && wanted >= 1 && wanted < all)) throw bad()
       if (isLive(c)) throw new Refusal(409, W.liveStands)
       if (wanted !== null && wanted <= chaptersLive(c.planned.course)) throw new Refusal(409, W.partRefused)

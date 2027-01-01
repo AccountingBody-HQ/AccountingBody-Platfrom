@@ -12,8 +12,10 @@ import { handleVideoList, type MadeVideo, type VideoLine } from './video-line'
 import { actOnVideo, type Done } from './video-publish'
 
 export interface FilmPages { /** null: the maker's list could not be read, or there is no key for it. */ looked: number | null; placed: number; waiting: number }
-/** At most this many films are looked up at YouTube in one run; the others have their turn an hour later. */
+/** At most this many films are looked up at YouTube in one run; the others have their turn in the next hours. */
 export const FILMS_A_RUN = 8
+/** The maker's list comes in pages of twenty of every kind; a lesson's film may stand far behind shorts and episodes. */
+const PAGES = 6
 
 /** The lesson films that stand on YouTube and have one page of their own; the newest of each name. */
 export const filmsWithPage = (videos: readonly MadeVideo[]): MadeVideo[] => videos.filter(v => v.good && v.youtube !== null && v.clock !== null && noteOfMade(v) !== null && !newerStands(v, videos))
@@ -27,16 +29,31 @@ export async function pageWaits(v: MadeVideo): Promise<boolean | null> {
   return !(read.data as { state: string; public_address: string | null }[]).some(m => m.state === 'published' || m.public_address === youtubeAddress(v.youtube as string))
 }
 
-export async function filmsOntoPages(act: (action: string, tag: unknown) => Promise<Done> = actOnVideo): Promise<FilmPages> {
-  const res = await handleVideoList()
-  const line = res.ok ? await res.json() as VideoLine : null
-  if (!line?.on) return { looked: null, placed: 0, waiting: 0 }
-  let looked = 0, placed = 0, waiting = 0
-  for (const v of filmsWithPage(line.videos)) {
-    if (looked >= FILMS_A_RUN) break
-    if ((await pageWaits(v)) !== true) continue
-    looked += 1
-    if ((await act('on-note', v.tag)).status === 200) placed += 1; else waiting += 1
+/** Every film of the maker, as far back as PAGES go; null when one page could not be read: a part of the list could hide that a newer film stands. */
+async function allFilms(): Promise<MadeVideo[] | null> {
+  const all: MadeVideo[] = []
+  for (let page = 1; page <= PAGES; page++) {
+    const res = await handleVideoList(page), line = res.ok ? await res.json() as VideoLine : null
+    if (!line?.on) return null
+    all.push(...line.videos.filter(v => !all.some(x => x.tag === v.tag)))
+    if (!line.more) break
   }
-  return { looked, placed, waiting }
+  return all
+}
+/** A few of the films that wait, another few each hour: films that cannot go on (still private, a changed text) never hold back the ones behind them. */
+export const turnOf = <T>(waits: readonly T[], hour: number): T[] => {
+  if (waits.length <= FILMS_A_RUN) return [...waits]
+  const from = (hour * FILMS_A_RUN) % waits.length
+  return [...waits.slice(from), ...waits.slice(0, from)].slice(0, FILMS_A_RUN)
+}
+
+export async function filmsOntoPages(act: (action: string, tag: unknown) => Promise<Done> = actOnVideo, now = Date.now()): Promise<FilmPages> {
+  const all = await allFilms()
+  if (!all) return { looked: null, placed: 0, waiting: 0 }
+  const waits: MadeVideo[] = []
+  for (const v of filmsWithPage(all)) if ((await pageWaits(v)) === true) waits.push(v)
+  const look = turnOf(waits, Math.floor(now / 3_600_000))
+  let placed = 0
+  for (const v of look) if ((await act('on-note', v.tag)).status === 200) placed += 1
+  return { looked: look.length, placed, waiting: waits.length - placed }
 }

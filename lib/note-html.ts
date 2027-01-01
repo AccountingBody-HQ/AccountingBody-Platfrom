@@ -1,7 +1,7 @@
 // lib/note-html.ts — small repairs of a stored text's HTML when it is shown (VW1). The stored text is never changed.
 // A wide table or a long line of code scrolls inside its own box: with a mouse and a finger that works by itself, with
 // a keyboard only when the box can take the focus. A table that stands in no box gets one, so that on a phone it
-// scrolls there and does not push the whole page sideways. Amounts in a table of the content engine are lined up on the
+// scrolls there and does not push the whole page sideways. A text has no main heading of its own (CW7). Amounts in a table of the content engine are lined up on the
 // right (CW1). Pure.
 
 /** The boxes that scroll: our own, the Content Studio's three and the older notes' one (app/globals.css). */
@@ -32,8 +32,11 @@ function amountsRight(html: string): string {
   })
 }
 
+/** CW7: the page's own title is its one main heading. Some older texts hold a second one of their own (seen on the live site, lk9): it is shown as a heading of the next level, with its attributes, so a link to it still works. */
+const oneTitle = (html: string): string => html.replace(/<(\/?)h1(?=[\s>])/gi, '<$1h2')
+
 export function readableNoteHtml(stored: string): string {
-  const html = amountsRight(stored)
+  const html = oneTitle(amountsRight(stored))
   let out = '', at = 0, depth = 0, own = false
   const boxes: boolean[] = [] // the open div and figure tags outside our own box: true for one that scrolls
   for (const m of Array.from(html.matchAll(TAG))) {
