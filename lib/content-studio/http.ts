@@ -314,6 +314,9 @@ function reviewerText(p: Prepared, body: Body): string {
 
 export async function handlePlan(req: NextRequest): Promise<NextResponse> {
   if (!(await isAuthenticated(req))) return signedOutResponse()
+  return planned(req)
+}
+async function planned(req: NextRequest): Promise<NextResponse> {
   return guarded(async () => {
     const params = req.nextUrl.searchParams
     const group = params.get('group')
@@ -361,6 +364,9 @@ export async function handlePlan(req: NextRequest): Promise<NextResponse> {
 
 export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
   if (!(await isAuthenticated(req))) return signedOutResponse()
+  return prompted(req)
+}
+async function prompted(req: NextRequest): Promise<NextResponse> {
   return guarded(async () => {
     const body = await readBody(req)
     if (body.mode === 'find') {
@@ -489,6 +495,9 @@ export async function handlePrompt(req: NextRequest): Promise<NextResponse> {
 
 export async function handleCheck(req: NextRequest): Promise<NextResponse> {
   if (!(await isAuthenticated(req))) return signedOutResponse()
+  return checked(req)
+}
+async function checked(req: NextRequest): Promise<NextResponse> {
   return guarded(async () => {
     const body = await readBody(req)
     if (body.mode === 'review') {
@@ -527,6 +536,19 @@ export async function handleCheck(req: NextRequest): Promise<NextResponse> {
       ...(body.basis !== undefined && body.basis !== basisOf(p.compiled.text) ? { textMoved: true } : {}),
     })
   })
+}
+
+/** TD4: what the adviser's door may ask of the Studio, and it alone: to READ. The plan; a search; a note's own facts; the prompt of one piece of work; the check of an answer, which keeps nothing. Never the paid AI (handleGenerate), an order of a film, or a publication; those have no way past the sign-in. */
+const DOOR_KINDS = ['questions', 'document', 'explainer', 'upgrade', 'video', 'film'], DOOR_READS = ['search', 'find', 'film-news']
+export async function studioForTheDoor(req: NextRequest): Promise<NextResponse> {
+  if (req.method === 'GET') {
+    const res = await planned(req), plan = await res.json() as Body
+    // What waits for the owner names the addresses of his own pages: it is for his screen.
+    return reply(Object.fromEntries(Object.entries(plan).filter(([k]) => k !== 'waiting')), res.status)
+  }
+  const asked = await req.clone().json() as Body, mode = String(asked.mode)
+  if ('door' in asked) return DOOR_KINDS.includes(mode) ? checked(req) : refusal(bad())
+  return DOOR_KINDS.includes(mode) || DOOR_READS.includes(mode) ? prompted(req) : refusal(bad())
 }
 
 /** A short mark of the text a set is written from; the screen sends it back with every step. */

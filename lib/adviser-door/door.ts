@@ -13,6 +13,7 @@
 //     "remove", "clear" or "cancel" (a making that has gone stale is closed by its tool itself, as on the screen);
 //     TD3: the NEWS DESK, for a DRAFT alone: read, its prompt, save a new draft, change a draft's words, its facts check.
 //     Never "publish", "correct", "declare", "withdraw" or "remove", and no check of a published item;
+//     TD4: the CONTENT STUDIO, to READ alone: its plan, a search, a note's facts, a prompt, the check of an answer (nothing is kept);
 //   - every request is WRITTEN DOWN FIRST (public.adviser_acts; a request's name stands once), then done, then answered
 //     in the post box beside the request;
 //   - at most DOOR_LIMITS.hour acts an hour and DOOR_LIMITS.day a day.
@@ -21,19 +22,21 @@
 // The text of an answer is not kept in the record, only its fingerprint.
 import { NextRequest, NextResponse } from 'next/server'
 import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
+import { studioForTheDoor } from '@/lib/content-studio/http'
 import { assessmentsForTheDoor } from '@/lib/course-assessments/http'
 import { lessonsForTheDoor } from '@/lib/course-lessons/http'
 import { qualityForTheDoor } from '@/lib/course-quality/http'
+import { getAdminPath } from '@/lib/middleware-logic'
 import { handleNewsDesk } from '@/lib/news-desk/http'
 import { errorCode } from '@/lib/recycle-bin'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { openRequests, requestText, writeAnswer } from './box'
 
-/** TD2: the three tools of the Course Planner the door may ask, each by its own way past the sign-in check. TD3: and the News desk, for its DRAFTS alone. */
-export type DoorTool = 'lessons' | 'assessments' | 'quality' | 'news'
-type FieldName = 'key' | 'job' | 'text' | 'check' | 'section' | 'block' | 'was' | 'now' | 'chapters' | 'id' | 'mark' | 'item' | 'answer' | 'of' | 'title' | 'summary' | 'texts'
-/** Every act: the tool it asks, the action it is (null: the tool is only read), the request's own fields beside "act" (and "course", which a news item has not), and what is added that the caller never says. */
+/** TD2: the three tools of the Course Planner the door may ask, each by its own way past the sign-in check. TD3: and the News desk, for its DRAFTS alone. TD4: and the Content Studio, to READ alone. */
+export type DoorTool = 'lessons' | 'assessments' | 'quality' | 'news' | 'studio'
+type FieldName = 'key' | 'job' | 'text' | 'check' | 'section' | 'block' | 'was' | 'now' | 'chapters' | 'id' | 'mark' | 'item' | 'answer' | 'of' | 'title' | 'summary' | 'texts' | 'group' | 'offset' | 'q' | 'what' | 'noteId' | 'kind' | 'ask'
+/** Every act: the tool it asks, the action it is (null: the tool is only read), the request's own fields beside "act" (and "course", which a news item and the Studio have not), and what is added that the caller never says. */
 const ACTS = {
   'lessons.read': { tool: 'lessons', action: null, fields: [] },
   'lessons.text': { tool: 'lessons', action: null, fields: ['key'] },
@@ -59,6 +62,14 @@ const ACTS = {
   'news.edit': { tool: 'news', action: 'edit', fields: ['id', 'mark', 'title', 'summary', 'texts'] },
   'news.checkprompt': { tool: 'news', action: 'facts-prompt', fields: ['id', 'mark'] },
   'news.checksave': { tool: 'news', action: 'facts-save', fields: ['id', 'mark', 'answer', 'of'], more: { door: 'copy' } },
+  'studio.plan': { tool: 'studio', action: null, fields: [] },
+  'studio.list': { tool: 'studio', action: null, fields: ['group', 'offset'] },
+  'studio.search': { tool: 'studio', action: null, fields: ['q', 'offset'] },
+  'studio.lookup': { tool: 'studio', action: 'search', fields: ['what'], more: { kinds: 'notes-and-lessons' } },
+  'studio.note': { tool: 'studio', action: 'find', fields: ['noteId'] },
+  'studio.news': { tool: 'studio', action: 'film-news', fields: [] },
+  'studio.prompt': { tool: 'studio', action: 'the kind', fields: ['kind', 'ask'] },
+  'studio.check': { tool: 'studio', action: 'the kind', fields: ['kind', 'ask', 'answer'], more: { door: 'copy' } },
 } as const satisfies Record<string, { tool: DoorTool; action: string | null; fields: readonly FieldName[]; more?: Record<string, unknown> }>
 export type DoorAct = keyof typeof ACTS
 export const DOOR_ACTS = Object.keys(ACTS) as readonly DoorAct[]
@@ -95,26 +106,37 @@ const FORM: Readonly<Record<FieldName, (v: unknown) => boolean>> = {
   of: v => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v),
   answer: v => typeof v === 'string' && v.trim() !== '' && v.length <= MAX_ANSWER_CHARS,
   title: v => typeof v === 'string' && v.trim() !== '' && v.length <= 400, summary: v => typeof v === 'string' && v.trim() !== '' && v.length <= 1000,
+  group: v => v === 1 || v === 2, offset: v => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100_000,
+  q: v => typeof v === 'string' && v.trim() !== '' && v.length <= 200, what: v => typeof v === 'string' && v.trim() !== '' && v.length <= 300,
+  noteId: v => typeof v === 'string' && v.trim() !== '' && v.length <= 300,
+  kind: v => typeof v === 'string' && ['questions', 'document', 'explainer', 'upgrade', 'video', 'film'].includes(v),
+  // The Studio reads the choices of a piece of work itself and refuses a field it does not know; what it is asked to do is never among them.
+  ask: v => typeof v === 'object' && v !== null && !Array.isArray(v) && JSON.stringify(v).length <= 20_000 && !['mode', 'kind', 'door', 'answer'].some(k => k in v),
   // The desk reads the item and the boxes itself, and refuses a field it does not know.
   item: v => typeof v === 'object' && v !== null && !Array.isArray(v) && JSON.stringify(v).length <= 200_000,
   texts: v => Array.isArray(v) && v.length > 0 && v.length <= 600 && v.every(t => typeof t === 'object' && t !== null && Object.keys(t).sort().join() === 'at,text' && typeof t.at === 'string' && /^[a-z-]{1,40}(\.[a-z0-9]{1,8}){1,3}$/.test(t.at) && typeof t.text === 'string' && t.text.length <= 4000),
 }
-export interface DoorRequest { act: DoorAct; /** null: an act of the News desk. */ course: string | null; fields: Partial<Record<FieldName, unknown>> }
+export interface DoorRequest { act: DoorAct; /** null: an act of the News desk or the Studio. */ course: string | null; fields: Partial<Record<FieldName, unknown>> }
 /** The request as the door takes it, or null: exactly the act's own fields, each of its own form. */
 export function doorRequestOf(value: unknown): DoorRequest | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   const v = value as Row, act = DOOR_ACTS.find(a => a === v.act)
   if (!act) return null
   const own: readonly FieldName[] = ACTS[act].fields, names = Object.keys(v)
-  const news = ACTS[act].tool === 'news'
-  if (names.length !== own.length + (news ? 1 : 2) || !own.every(n => names.includes(n))) return null
-  if (!(news || (typeof v.course === 'string' && UUID.test(v.course))) || !own.every(n => FORM[n](v[n]))) return null
-  return { act, course: news ? null : String(v.course), fields: Object.fromEntries(own.map(n => [n, v[n]])) }
+  const free = ACTS[act].tool === 'news' || ACTS[act].tool === 'studio'
+  if (names.length !== own.length + (free ? 1 : 2) || !own.every(n => names.includes(n))) return null
+  if (!(free || (typeof v.course === 'string' && UUID.test(v.course))) || !own.every(n => FORM[n](v[n]))) return null
+  return { act, course: free ? null : String(v.course), fields: Object.fromEntries(own.map(n => [n, v[n]])) }
 }
 /** What the tool is asked, built from the checked fields alone: the tool and the action are fixed by the act and are never the caller's word. */
 export function toolRequestOf(r: DoorRequest): { tool: DoorTool; req: NextRequest } {
   const a: { tool: DoorTool; action: string | null; more?: Record<string, unknown> } = ACTS[r.act], at = `http://door.invalid/${a.tool}`
   if (a.tool === 'news') return { tool: a.tool, req: a.action === null ? new NextRequest(`${at}${typeof r.fields.id === 'string' ? `?id=${r.fields.id}` : ''}`, { method: 'GET' }) : new NextRequest(at, { method: 'POST', body: JSON.stringify({ ...r.fields, ...a.more, action: a.action }), headers: { 'Content-Type': 'application/json' } }) }
+  if (a.tool === 'studio') {
+    if (a.action === null) return { tool: a.tool, req: new NextRequest(`${at}?${new URLSearchParams(Object.entries(r.fields).map(([k, v]) => [k, String(v)]))}`, { method: 'GET' }) }
+    const { kind, ask, ...rest } = r.fields
+    return { tool: a.tool, req: new NextRequest(at, { method: 'POST', body: JSON.stringify({ ...(ask as Row | undefined), ...rest, ...a.more, mode: kind ?? a.action }), headers: { 'Content-Type': 'application/json' } }) }
+  }
   if (a.action === null) return { tool: a.tool, req: new NextRequest(`${at}?course=${r.course}${typeof r.fields.key === 'string' ? `&key=${r.fields.key}` : ''}`, { method: 'GET' }) }
   return { tool: a.tool, req: new NextRequest(at, { method: 'POST', body: JSON.stringify({ ...r.fields, ...a.more, courseId: r.course, action: a.action }), headers: { 'Content-Type': 'application/json' } }) }
 }
@@ -136,7 +158,7 @@ export async function newsDrafts(req: NextRequest, desk: (r: NextRequest) => Pro
   }
   return desk(req)
 }
-const LIVE: DoorDeps = { now: () => Date.now(), tools: { lessons: lessonsForTheDoor, assessments: assessmentsForTheDoor, quality: qualityForTheDoor, news: newsDrafts }, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
+const LIVE: DoorDeps = { now: () => Date.now(), tools: { lessons: lessonsForTheDoor, assessments: assessmentsForTheDoor, quality: qualityForTheDoor, news: newsDrafts, studio: studioForTheDoor }, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
 export interface DoorRun { open: boolean; found: number | null; done: { name: string; outcome: string }[] }
 
 /**
@@ -177,6 +199,12 @@ export function withoutSigner(body: Row): Row {
   if (!('signoff' in body)) return body
   const s = body.signoff
   return { ...body, signoff: typeof s === 'object' && s !== null ? { current: (s as Row).current === true } : null }
+}
+
+/** TD4: the address of the team's area never goes into the post box, whichever tool's reply names it. */
+export function withoutTeamAddress(body: Row): Row {
+  const at = getAdminPath()
+  return at === '' ? body : JSON.parse(JSON.stringify(body).split(`/${at}`).join('/[team]')) as Row
 }
 
 /** The request's name stands in the record already: another run has it in hand, or an earlier one did it and its answer did not reach the post box. It is never done twice. */
@@ -227,6 +255,6 @@ async function oneRequest(name: string, deps: DoorDeps): Promise<string> {
   const said = unquoted(typeof body.error === 'string' ? body.error : problems[0] ?? (typeof body.state === 'string' ? body.state : ''))
   const closed = await db.from('adviser_acts').update({ outcome, said: said === '' ? null : said }).eq('id', id)
   if (closed.error) reportServerError('adviser door outcome not written', closed.error, { area: 'cron', code: errorCode(closed.error) })
-  await deps.write(name, { act: asked.act, outcome, status, body: withoutSigner(body) })
+  await deps.write(name, { act: asked.act, outcome, status, body: withoutTeamAddress(withoutSigner(body)) })
   return outcome
 }

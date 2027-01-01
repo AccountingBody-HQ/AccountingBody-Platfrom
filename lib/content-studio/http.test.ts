@@ -42,7 +42,7 @@ vi.mock('@anthropic-ai/sdk', () => ({
   },
 }))
 
-import { handleCheck, handleGenerate, handlePlan, handlePrompt, MAX_BODY_CHARS } from './http'
+import { handleCheck, handleGenerate, handlePlan, handlePrompt, MAX_BODY_CHARS, studioForTheDoor } from './http'
 
 let db: FakeDb
 beforeEach(() => {
@@ -104,6 +104,25 @@ describe('every handler checks the session first', () => {
     }
     expect(db.reads).toEqual([])
     expect(state.aiCalls).toEqual([])
+  })
+})
+
+describe('the adviser\'s door reads the Studio (TD4)', () => {
+  it('without a session: the plan without what waits for the owner, a prompt, a search, a check; the same as on the screen', async () => {
+    const plan = await get(); state.signedIn = false
+    const res = await studioForTheDoor(new NextRequest('http://localhost/x')), seen = await res.json() as Record<string, unknown>
+    expect(res.status).toBe(200); expect('waiting' in plan.json).toBe(true); expect('waiting' in seen).toBe(false); expect(Object.keys(seen).sort()).toEqual(Object.keys(plan.json).filter(k => k !== 'waiting').sort())
+    const prompt = await post(studioForTheDoor, { mode: 'questions', ...TEN }); expect(prompt.status).toBe(200); expect(prompt.json.text).toBe(compiledFor(NOTE_ROW, TEN).text)
+    expect((await post(studioForTheDoor, { mode: 'find', noteId: 'AB-ART-00042' })).status).toBe(200)
+    const checked = await post(studioForTheDoor, { mode: 'questions', ...TEN, door: 'copy', answer: '{}' }); expect(checked.status).toBe(200); expect(checked.json.publish).toBeNull()
+    expect(state.aiCalls).toEqual([])
+  })
+  it('refuses every mode that orders, makes a file or asks for more than reading, and never reaches the AI', async () => {
+    for (const mode of ['film-order', 'film-maker', 'order', 'maker', 'production', 'review', 'find-set', 'generate', '', undefined]) for (const more of [{}, { door: 'copy' }, { door: 'generate' }]) expect([mode, (await post(studioForTheDoor, { mode, ...TEN, ...more })).status]).toEqual([mode, 400])
+    // Each with the very fields its own handler takes: only the door's own list stands between.
+    const film = { film: 'documentary', topic: 'An invented question', texts: ['AB-ART-00042'], voice: 'slow_fable', answer: '{}' }
+    for (const body of [{ mode: 'find-set', set: 'AB-SET-00001' }, { mode: 'review', ...TEN, answer: '{}' }, { mode: 'film-order', ...film }, { mode: 'film-maker', ...film }]) expect([body.mode, (await post(studioForTheDoor, body)).status]).toEqual([body.mode, 400])
+    expect(db.reads).toEqual([]); expect(state.aiCalls).toEqual([])
   })
 })
 

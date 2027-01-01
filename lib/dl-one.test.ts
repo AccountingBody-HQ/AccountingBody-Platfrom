@@ -590,6 +590,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0085_adviser_acts_more.sql',
       // 0086: the same list takes the names of the News desk's acts (release TD3).
       'migrations/0086_adviser_acts_news.sql',
+      // 0087: and the names of the Content Studio's reading acts (release TD4).
+      'migrations/0087_adviser_acts_studio.sql',
     ])
   })
 
