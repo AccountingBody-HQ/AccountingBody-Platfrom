@@ -141,7 +141,7 @@ export const INVALID_FIXTURES: InvalidFixture[] = [
   { check: 'lesson.case', compiled: LESSON, severity: 'error', raw: lesson(o => { const b = section(o, 'worked-example')[0] as Extract<Block, { type: 'worked_example' }>; b.title = 'Inventory days at a shop'; b.scenario = b.scenario.replace('Harbour Tiles', 'A shop') }) },
   { check: 'lesson.neighbours', compiled: LESSON, severity: 'warning', raw: lesson(o => { section(o, 'where-we-are')[0] = { type: 'paragraph', text: words(60) } }) },
   { check: 'lesson.sources', compiled: LESSON, severity: 'error', raw: lesson(o => { (section(o, 'sources-used')[0] as Paragraph).text = 'The guide to ratios, for the meaning of the figure.' }) },
-  { check: 'lesson.own-words', compiled: LESSON, severity: 'error', raw: lesson(o => { (section(o, 'teaching')[2] as Paragraph).text += ` ${PASSAGE.split(' ').slice(0, 26).join(' ')}` }) },
+  { check: 'lesson.own-words', compiled: LESSON, severity: 'error', raw: lesson(o => { (section(o, 'teaching')[4] as Paragraph).text += ` ${PASSAGE.split(' ').slice(0, 26).join(' ')}` }) },
   // … and the news item's own checks
   { check: 'news.shape', compiled: NEWS, severity: 'error', raw: news(o => { (o.news as unknown as Record<string, unknown>).video = 'yes' }) },
   { check: 'news.sources', compiled: NEWS, severity: 'error', raw: news(o => { const p = o.news.sections[0].blocks[0] as Paragraph; p.text = p.text.replace(/ \[s1\]/g, '') }) },

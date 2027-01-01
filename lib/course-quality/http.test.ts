@@ -392,7 +392,7 @@ describe('the review of the whole course', () => {
     const p = (await post({ action: 'prompt', job: await start('academic', 'course') })).json.prompt as string
     expect(p).toContain('Level: ACCA level, intermediate')
     expect(p).toContain(`The running case: ${DESIGN.runningCase.name}: `)
-    for (const l of DESIGN.lessons) expect(p).toContain(`LESSON ${l.key} — ${l.title}\nThe teaching\nStock is held for resale`)
+    for (const l of DESIGN.lessons) expect(p).toContain(`LESSON ${l.key} — ${l.title}\nKey concepts\nStock is held for resale`)
     expect(p).toContain('Q1. What is a1?\nA. One\nB. Two\nC. Three\nD. Four\nAnswer: B. Because it is two.')
     expect(p).toContain('Exhibit for every question of this item — The exhibit\nFigures & facts.')
   })

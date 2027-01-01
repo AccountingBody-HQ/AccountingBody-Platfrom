@@ -87,7 +87,7 @@ describe('what the screen reads', () => {
   })
 
   it('reads a written lesson and a prompt, and nothing else as one', () => {
-    expect(lessonTextOf({ key: 'l1', title: 'Alpha', summary: 'S.', started: ['course-check'], sections: [{ id: 'where-we-are', title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })).toEqual({ key: 'l1', title: 'Alpha', summary: 'S.', started: ['course-check'], sections: [{ id: 'where-we-are', title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })
+    expect(lessonTextOf({ key: 'l1', title: 'Alpha', summary: 'S.', started: ['course-check'], sections: [{ id: 'where-we-are', title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })).toEqual({ key: 'l1', title: 'Alpha', summary: 'S.', started: ['course-check'], topics: [], sections: [{ id: 'where-we-are', title: 'Where we are', blocks: [{ type: 'paragraph', text: 'x' }] }] })
     expect([lessonTextOf({ error: W.lessonNotFound }), lessonTextOf({ key: '', sections: [] }), promptTextOf({ prompt: 'P' }), promptTextOf({ prompt: '' }), promptTextOf({ error: 'x' })]).toEqual([null, null, 'P', null, null])
   })
 })
@@ -95,7 +95,7 @@ describe('what the screen reads', () => {
 describe('the rules of the screen, held to its source', () => {
   it('every text is the lessons tool\'s wording; a lesson is shown from its blocks, never as HTML; nothing is kept on the device', () => {
     expect(STAGE).not.toMatch(/dangerouslySetInnerHTML|localStorage|sessionStorage|indexedDB|document\.cookie|window\.confirm/)
-    expect(STAGE).toContain('<NotePreview sections={cleanLessonSections(reading.sections)} />')
+    expect(STAGE).toContain('<NotePreview sections={readerSections(cleanLessonSections(reading.sections), reading.topics)} />')
     // OW1: the reading panel says which of the two it shows: the reader's clean text, or (while correcting) the working marks.
     expect(STAGE).toContain('{correcting ? W.marksShown : W.marksHidden}'); expect(W.marksHidden).toContain('no source mark'); expect(W.marksShown).toContain('No reader ever sees them')
     expect(STAGE.match(/>[A-Z][a-z]+ [a-z]+[^<{]*</g) ?? []).toEqual([])

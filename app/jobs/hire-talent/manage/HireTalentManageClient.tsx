@@ -84,8 +84,8 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
   }
 
   if (loading) return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: '#f8fafc' }}>
-      <h1 role="status" style={{ color: brand, fontFamily: 'Georgia, serif', fontSize: 16 }}>Loading your brief...</h1>
+    <div role="status" className="min-h-screen flex items-center justify-center" style={{ background: '#f8fafc' }}>
+      <h1 style={{ color: brand, fontFamily: 'Georgia, serif', fontSize: 16 }}>Loading your brief...</h1>
     </div>
   )
 

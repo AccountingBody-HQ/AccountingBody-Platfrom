@@ -38,7 +38,7 @@ export function inlineNodes(text: string): ReactNode[] {
   return root
 }
 
-const Label = ({ text }: { text: string }) => <p className="ce-label">{text}</p>
+const Label = ({ text }: { text: string }) => (text === '' ? null : <p className="ce-label">{text}</p>)
 const Para = ({ text }: { text: string }) => <p>{inlineNodes(text)}</p>
 const Th = ({ text, num }: { text: string; num?: boolean }) => <th scope="col" className={num ? 'ce-num' : undefined}>{inlineNodes(text)}</th>
 const Td = ({ text, num }: { text: string; num?: boolean }) => <td className={num ? 'ce-num' : undefined}>{inlineNodes(text)}</td>
@@ -57,7 +57,7 @@ export function PreviewBlock({ block }: { block: Block }) {
     case 'worked_example':
       return (
         <div className="ce-worked_example">
-          <Label text={RENDER_LABELS.workedExample} /><p><strong>{inlineNodes(block.title)}</strong></p><Para text={block.scenario} />
+          <Label text={block.label ?? RENDER_LABELS.workedExample} /><p><strong>{inlineNodes(block.title)}</strong></p><Para text={block.scenario} />
           <ol>{block.steps.map((s, i) => <li key={i}>{inlineNodes(s)}</li>)}</ol>
           <Label text={RENDER_LABELS.answer} /><Para text={block.answer} />
         </div>
@@ -105,12 +105,12 @@ export function PreviewBlock({ block }: { block: Block }) {
     case 'check_understanding':
       return (
         <div className="ce-check_understanding">
-          <Label text={RENDER_LABELS.checkUnderstanding} /><Para text={block.question} />
+          <Label text={block.label ?? RENDER_LABELS.checkUnderstanding} /><Para text={block.question} />
           <details><summary>{RENDER_LABELS.showAnswer}</summary><Para text={block.answer} /></details>
         </div>
       )
     case 'takeaway':
-      return <aside className="ce-takeaway"><Label text={RENDER_LABELS.takeaways} /><ul>{block.points.map((p, i) => <li key={i}>{inlineNodes(p)}</li>)}</ul></aside>
+      return <aside className="ce-takeaway"><Label text={block.label ?? RENDER_LABELS.takeaways} /><ul>{block.points.map((p, i) => <li key={i}>{inlineNodes(p)}</li>)}</ul></aside>
     case 'list': {
       const items = block.items.map((item, i) => <li key={i}>{inlineNodes(item)}</li>)
       return block.style === 'number' ? <ol className="ce-list">{items}</ol> : <ul className="ce-list">{items}</ul>

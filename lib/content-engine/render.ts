@@ -47,7 +47,7 @@ export function formatAmount(amount: number): string {
 
 /** An amount only when it is a real number; otherwise an empty cell. */
 const amountCell = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? formatAmount(x) : '')
-const label = (text: string) => `<p class="ce-label">${escapeHtml(text)}</p>`
+const label = (text: string) => (text === '' ? '' : `<p class="ce-label">${escapeHtml(text)}</p>`)
 const para = (text: string) => `<p>${inline(text)}</p>`
 const th = (text: string) => `<th scope="col">${inline(text)}</th>`
 const td = (text: string) => `<td>${inline(text)}</td>`
@@ -64,7 +64,7 @@ function renderBlock(block: Block): string {
     case 'definition':
       return `<div class="ce-definition">${label(RENDER_LABELS.definition)}<dl><dt>${inline(block.term)}</dt><dd>${inline(block.text)}</dd></dl></div>`
     case 'worked_example':
-      return `<div class="ce-worked_example">${label(RENDER_LABELS.workedExample)}<p><strong>${inline(block.title)}</strong></p>${para(block.scenario)}<ol>${block.steps.map(li).join('')}</ol>${label(RENDER_LABELS.answer)}${para(block.answer)}</div>`
+      return `<div class="ce-worked_example">${label(block.label ?? RENDER_LABELS.workedExample)}<p><strong>${inline(block.title)}</strong></p>${para(block.scenario)}<ol>${block.steps.map(li).join('')}</ol>${label(RENDER_LABELS.answer)}${para(block.answer)}</div>`
     case 'calculation':
       return `<div class="ce-calculation">${label(RENDER_LABELS.calculation)}<table><caption>${inline(block.title)}</caption><thead><tr>${th('Step')}${th('Working')}${th('Result')}</tr></thead><tbody>${block.steps.map(s => `<tr>${td(s.label)}${td(s.working)}${td(s.result)}</tr>`).join('')}</tbody></table></div>`
     case 'journal_entry': {
@@ -84,9 +84,9 @@ function renderBlock(block: Block): string {
     case 'exam_tip':
       return `<aside class="ce-exam_tip">${label(RENDER_LABELS.examTip)}${para(block.text)}</aside>`
     case 'check_understanding':
-      return `<div class="ce-check_understanding">${label(RENDER_LABELS.checkUnderstanding)}${para(block.question)}<details><summary>${escapeHtml(RENDER_LABELS.showAnswer)}</summary>${para(block.answer)}</details></div>`
+      return `<div class="ce-check_understanding">${label(block.label ?? RENDER_LABELS.checkUnderstanding)}${para(block.question)}<details><summary>${escapeHtml(RENDER_LABELS.showAnswer)}</summary>${para(block.answer)}</details></div>`
     case 'takeaway':
-      return `<aside class="ce-takeaway">${label(RENDER_LABELS.takeaways)}<ul>${block.points.map(li).join('')}</ul></aside>`
+      return `<aside class="ce-takeaway">${label(block.label ?? RENDER_LABELS.takeaways)}<ul>${block.points.map(li).join('')}</ul></aside>`
     case 'list': {
       const tag = block.style === 'number' ? 'ol' : 'ul'
       return `<${tag} class="ce-list">${block.items.map(li).join('')}</${tag}>`

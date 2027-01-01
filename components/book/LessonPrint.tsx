@@ -7,6 +7,7 @@ import React from "react"
 import { StyleSheet, Text, View } from "@react-pdf/renderer"
 import { formatAmount, inline, RENDER_LABELS as L } from "@/lib/content-engine/render"
 import type { Block } from "@/lib/content-engine/types"
+import { typeset } from "@/lib/lesson-form"
 import { amountColumns } from "@/lib/note-html"
 
 const NAVY = "#0C1A3D", GOLD = "#C9982A"
@@ -31,6 +32,8 @@ const s = StyleSheet.create({
   after: { marginBottom: 9 },
 })
 type Clean = (text: string) => string
+/** A lesson's own cleaner (ED1): the book's letters hold the printed quotation marks, the minus and the signs of arithmetic, so none is turned back into a typed one. Only what has no shape on paper is taken out. */
+const clean: Clean = (text) => text.replace(/[\u200b-\u200d\ufeff]/g, "").replace(/[\s\u00a0]+/g, " ").trim()
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'" }
 
 /** The engine's text with its bold and italic words. The template's cleaner trims, so the spaces at a piece's ends are put back. */
@@ -60,26 +63,26 @@ function Grid({ caption, columns, rows, right, clean }: { caption: string; colum
     </View>
   )
 }
-const Marked = ({ items, numbers, clean }: { items: string[]; numbers: boolean; clean: Clean }) => <>{items.map((item, i) => <View key={i} style={s.row}><Text style={s.mark}>{numbers ? `${i + 1}.` : "\u2022"}</Text><Text style={s.item}>{words(item, clean)}</Text></View>)}</>
+const Marked = ({ items, numbers, clean }: { items: string[]; numbers: boolean; clean: Clean }) => <>{items.map((item, i) => <View key={i} style={s.row} wrap={false}><Text style={s.mark}>{numbers ? `${i + 1}.` : "\u2022"}</Text><Text style={s.item}>{words(item, clean)}</Text></View>)}</>
 
 /** One block. `number`: the place of a question among the lesson's own, for its answer at the end. */
 function Printed({ block: b, number, clean }: { block: Block; number: number; clean: Clean }) {
   const para = (text: string, style: any = s.small) => <Text style={style}>{words(text, clean)}</Text>
-  const boxed = (label: string, inner: React.ReactNode, whole = true) => <View style={s.box} wrap={!whole}><Text style={s.label} minPresenceAhead={30}>{label}</Text>{inner}</View>
+  const boxed = (label: string, inner: React.ReactNode, whole = true) => <View style={s.box} wrap={!whole}>{label !== "" && <Text style={s.label} minPresenceAhead={30}>{label}</Text>}{inner}</View>
   const amount = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? formatAmount(x) : "")
   switch (b.type) {
     case "heading": return <Text style={b.level === 3 ? s.h3 : s.h2} minPresenceAhead={50}>{words(b.text, clean)}</Text>
     case "paragraph": return para(b.text, s.body)
     case "definition": return boxed(L.definition, <Text style={s.small}><Text style={s.bold}>{clean(b.term)}</Text>{": "}{words(b.text, clean)}</Text>)
-    case "worked_example": return boxed(L.workedExample, <>{para(b.title, [s.small, s.bold])}{para(b.scenario)}<Marked items={b.steps} numbers clean={clean} /><Text style={s.label}>{L.answer}</Text>{para(b.answer)}</>, false)
+    case "worked_example": return boxed(b.label ?? L.workedExample, <>{para(b.title, [s.small, s.bold])}{para(b.scenario)}<Marked items={b.steps} numbers clean={clean} /><View wrap={false}><Text style={s.label}>{L.answer}</Text>{para(b.answer)}</View></>, false)
     case "calculation": return <Grid caption={b.title} columns={["Step", "Working", "Result"]} rows={b.steps.map((x) => [x.label, x.working, x.result])} right={[false, false, true]} clean={clean} />
     case "journal_entry": return <><Grid caption={b.title} columns={["Account", "Debit", "Credit"]} rows={b.lines.map((x) => [x.account, amount(x.debit), amount(x.credit)])} right={[false, true, true]} clean={clean} />{b.narrative ? para(b.narrative) : null}</>
     case "table": return <Grid caption={b.caption} columns={b.columns} rows={b.rows} right={amountColumns(b.columns.length, b.rows)} clean={clean} />
     case "key_point": return boxed(L.keyPoint, para(b.text))
     case "common_mistake": return boxed(L.commonMistake, <>{para(b.mistake)}{para(b.correction)}</>)
     case "exam_tip": return boxed(L.examTip, para(b.text))
-    case "check_understanding": return boxed(`${L.checkUnderstanding} ${number}`, para(b.question))
-    case "takeaway": return boxed(L.takeaways, <Marked items={b.points} numbers={false} clean={clean} />, false)
+    case "check_understanding": return boxed(b.label ?? `${L.checkUnderstanding} ${number}`, para(b.question))
+    case "takeaway": return boxed(b.label ?? L.takeaways, <Marked items={b.points} numbers={false} clean={clean} />, false)
     case "list": return <View style={s.after}><Marked items={b.items} numbers={b.style === "number"} clean={clean} /></View>
     default: return null
   }
@@ -88,26 +91,33 @@ function Printed({ block: b, number, clean }: { block: Block; number: number; cl
 /** The boxes that stand on one page whole. */
 const WHOLE = new Set<string>(["definition", "key_point", "common_mistake", "exam_tip", "check_understanding"])
 
+/** ED1: the first block of a part that is kept on one page with the part's heading, so that no heading stands alone at the foot of a page. A long table or a worked example may run on to the next page and is not among them. */
+const withHeading = (b: Block | undefined): boolean => b !== undefined && (WHOLE.has(b.type) || b.type === "paragraph" || b.type === "journal_entry" || b.type === "calculation" || (b.type === "table" && b.rows.length <= 18))
+
 /** The answers that the lesson asks for, in order. */
 export const answersOf = (sections: { blocks: Block[] }[]): string[] => sections.flatMap((x) => x.blocks).flatMap((b) => (b.type === "check_understanding" ? [b.answer] : []))
 
 /** The whole lesson. Its parts stand side by side in the page's own flow, never inside one tall box, which the PDF maker cannot break well. */
-export default function LessonPrint({ title, sections, sanitise: clean }: { title: string; sections: { id: string; title: string; blocks: Block[] }[]; sanitise: Clean }) {
+export default function LessonPrint({ title, sections }: { title: string; sections: { id: string; title: string; blocks: Block[] }[]; sanitise: Clean }) {
   const answers = answersOf(sections)
+  const opening = title !== "" && sections[0]?.blocks[0]?.type === "paragraph"
   let asked = 0
   return (
     <>
-      {title !== "" && <Text style={s.lesson} minPresenceAhead={90}>{clean(title)}</Text>}
-      {sections.map((x) => (
+      {/* ED1: a lesson's title never stands alone at the foot of a page: it is kept with its first heading and the text under it. */}
+      {title !== "" && !opening && <Text style={s.lesson} minPresenceAhead={90}>{clean(typeset(title))}</Text>}
+      {sections.map((x, n) => (
         <React.Fragment key={x.id}>
           {/* A heading is kept with a box that cannot be broken; before other text it asks for a few lines of room. */}
-          {WHOLE.has(x.blocks[0]?.type)
+          {n === 0 && opening
+            ? <View wrap={false}><Text style={s.lesson}>{clean(typeset(title))}</Text><Text style={s.h2}>{clean(x.title)}</Text><Printed block={x.blocks[0]} number={0} clean={clean} /></View>
+            : withHeading(x.blocks[0])
             ? <View wrap={false}><Text style={s.h2}>{clean(x.title)}</Text><Printed block={x.blocks[0]} number={x.blocks[0].type === "check_understanding" ? ++asked : 0} clean={clean} /></View>
             : <Text style={s.h2} minPresenceAhead={80}>{clean(x.title)}</Text>}
-          {x.blocks.map((b, i) => i === 0 && WHOLE.has(b.type) ? null : <Printed key={i} block={b} number={b.type === "check_understanding" ? ++asked : 0} clean={clean} />)}
+          {x.blocks.map((b, i) => i === 0 && withHeading(b) ? null : <Printed key={i} block={b} number={b.type === "check_understanding" ? ++asked : 0} clean={clean} />)}
         </React.Fragment>
       ))}
-      {answers.length > 0 && <Text style={s.h2} minPresenceAhead={60}>Answers: check your understanding</Text>}
+      {answers.length > 0 && <Text style={s.h2} minPresenceAhead={60}>Answers</Text>}
       {answers.length > 0 && <View style={s.after}><Marked items={answers} numbers clean={clean} /></View>}
     </>
   )
@@ -135,15 +145,15 @@ export function plainBlocks(sections: { title: string; blocks: Block[] }[]): any
       if (b.type === "heading") add(b.text, { style: b.level === 3 ? "h3" : "h2" })
       else if (b.type === "paragraph") add(b.text)
       else if (b.type === "definition") named(b.term, b.text)
-      else if (b.type === "worked_example") { add(`${L.workedExample}: ${b.title}`, { style: "h3" }); add(b.scenario); list(b.steps, "number"); named(L.answer, b.answer) }
+      else if (b.type === "worked_example") { add(b.label === "" ? b.title : `${L.workedExample}: ${b.title}`, { style: "h3" }); add(b.scenario); list(b.steps, "number"); named(L.answer, b.answer) }
       else if (b.type === "calculation") table(b.title, ["Step", "Working", "Result"], b.steps.map((y) => [y.label, y.working, y.result]))
       else if (b.type === "journal_entry") { table(b.title, ["Account", "Debit", "Credit"], b.lines.map((y) => [y.account, amount(y.debit), amount(y.credit)])); if (b.narrative) add(b.narrative) }
       else if (b.type === "table") table(b.caption, b.columns, b.rows)
       else if (b.type === "key_point") named(L.keyPoint, b.text)
       else if (b.type === "exam_tip") named(L.examTip, b.text)
       else if (b.type === "common_mistake") { named(L.commonMistake, b.mistake); add(b.correction) }
-      else if (b.type === "check_understanding") { named(L.checkUnderstanding, b.question); named(L.answer, b.answer) }
-      else if (b.type === "takeaway") { named(L.takeaways, ""); list(b.points, "bullet") }
+      else if (b.type === "check_understanding") { named(b.label ?? L.checkUnderstanding, b.question); named(L.answer, b.answer) }
+      else if (b.type === "takeaway") { if (b.label !== "") named(L.takeaways, ""); list(b.points, "bullet") }
       else if (b.type === "list") list(b.items, b.style === "number" ? "number" : "bullet")
     }
   }

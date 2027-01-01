@@ -185,14 +185,14 @@ describe('the handler: one lesson at a time, in order, saved at once', () => {
     expect([saved.status, saved.json.state, saved.json.key, saved.json.number, saved.json.total]).toEqual([201, 'saved', 'l1', 1, TOTAL])
     expect(state.aiCalls).toEqual([])
     const item = table('articles')[0]
-    expect([item.status, item.slug, item.content_id, item.ai_searchable, item.model, item.title, typeof item.content, (item.content as string).indexOf('<h2>Where we are</h2>') >= 0]).toEqual(['lesson-draft', 'lesson-working-capital-for-a-small-trader-l1', null, false, 'outside-ai', DESIGN.lessons[0].title, 'string', true])
+    expect([item.status, item.slug, item.content_id, item.ai_searchable, item.model, item.title, typeof item.content, (item.content as string).indexOf('<h2>Introduction</h2>') >= 0]).toEqual(['lesson-draft', 'lesson-working-capital-for-a-small-trader-l1', null, false, 'outside-ai', DESIGN.lessons[0].title, 'string', true])
     expect([table('course_chapters').length, table('course_lessons').length, table('course_lesson_articles').length]).toEqual([2, TOTAL, 1])
     expect(table('content_source_uses')).toEqual([{ source_id: sourceId, article_id: item.id, used_for: 's1' }])
     expect([jobs()[0].state, jobs()[0].error_code, jobs()[0].cost_micros, makingOf(jobs()[0]).outside]).toEqual(['done', null, 0, 1])
     const s = (await state_()).json as { lessons: { state: string; words: number }[]; written: number }
     expect([s.written, s.lessons[0].state, s.lessons[0].words > 600, s.lessons[1].state]).toEqual([1, 'written', true, 'next'])
     const read = await send(handleLessons, 'GET', undefined, `?course=${courseId}&key=l1`)
-    expect([(read.json.sections as { title: string }[]).map(x => x.title).slice(0, 3), (await send(handleLessons, 'GET', undefined, `?course=${courseId}&key=l2`)).json]).toEqual([['Where we are', 'The teaching', 'Worked example'], { error: W.lessonNotFound }])
+    expect([(read.json.sections as { title: string }[]).map(x => x.title).slice(0, 3), (await send(handleLessons, 'GET', undefined, `?course=${courseId}&key=l2`)).json]).toEqual([['Introduction', 'Key concepts', 'Worked example'], { error: W.lessonNotFound }])
   })
 
   it('lesson l2 is told what l1 said, as written, and the terms l1 introduced', async () => {
@@ -934,8 +934,8 @@ describe('a lesson adapted from a note of our own', () => {
 describe('a correction', () => {
   type Shown = { sections: { id: string; blocks: { type: string; text?: string; points?: string[] }[] }[]; summary: string }
   const shown = async (key = 'l1') => (await send(handleLessons, 'GET', undefined, `?course=${courseId}&key=${key}`)).json as unknown as Shown
-  const teaching = async (key = 'l1') => ((await shown(key)).sections.find(s => s.id === 'teaching') as Shown['sections'][number]).blocks[0].text as string
-  const say = (now: string, was: string, more: Record<string, unknown> = {}) => post({ action: 'correct', key: 'l1', section: 'teaching', block: 0, was: { text: was }, now: { text: now }, ...more })
+  const teaching = async (key = 'l1') => ((await shown(key)).sections.find(s => s.id === 'teaching') as Shown['sections'][number]).blocks[1].text as string
+  const say = (now: string, was: string, more: Record<string, unknown> = {}) => post({ action: 'correct', key: 'l1', section: 'teaching', block: 1, was: { text: was }, now: { text: now }, ...more })
   const item = () => table('articles').find(a => String(a.slug).endsWith('-l1')) as Row
 
   it('puts other words in the place of a sentence, in the blocks and on the page, and nothing else changes; the AI is not asked', async () => {
@@ -965,10 +965,10 @@ describe('a correction', () => {
     for (const now of [`${was} And more [s2].`, was.replace(' [s1]', ''), `${was} <b>Now</b>`, '  ', was]) { const r = await say(now, was); answers.push([r.status, r.json.error]) }
     expect(answers).toEqual([[422, W.correctAdds('[s2]')], [422, W.correctDrops('[s1]')], [422, W.correctMarkup], [422, W.correctEmpty], [422, W.correctSame]])
     const next = (await shown()).sections.find(s => s.id === 'whats-next')?.blocks[0].text as string
-    const copied = await say(`${next} ${PASSAGE}`, next, { section: 'whats-next' })
+    const copied = await say(`${next} ${PASSAGE}`, next, { section: 'whats-next', block: 0 })
     expect(copied).toMatchObject({ status: 422, json: { error: expect.stringMatching(/^The corrected lesson would repeat a passage of “.+” word for word\. Nothing was saved\./) } })
-    const d = (await shown()).sections.find(s => s.id === 'teaching')?.blocks[1] as { term?: string; text?: string }
-    const term = await post({ action: 'correct', key: 'l1', section: 'teaching', block: 1, was: { term: d.term, text: d.text }, now: { term: 'Another term', text: d.text } })
+    const d = (await shown()).sections.find(s => s.id === 'teaching')?.blocks[2] as { term?: string; text?: string }
+    const term = await post({ action: 'correct', key: 'l1', section: 'teaching', block: 2, was: { term: d.term, text: d.text }, now: { term: 'Another term', text: d.text } })
     expect([term.status, term.json.error, (term.json.problems as string[]).length > 0]).toEqual([422, W.correctRefused, true])
     expect(item()).toEqual(before)
   })

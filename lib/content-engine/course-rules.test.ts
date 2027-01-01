@@ -32,9 +32,9 @@ describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   // B3b: the course-assessment blueprint moves the fingerprint, so the three ids and versions change; no other character does.
   it.each<[string, CompiledPrompt, string]>([
-    ['course-design', DESIGN, '9c96b347b67a1ab6/a03388d6af0c0e41'],
-    ['course-lesson', LESSON, '6e8f60665cc59ac7/e6e9b43528a407ef'],
-    ['course-lesson (no sources)', NO_SOURCES, 'a0eae42d9fa31ed2/68c90e9c1b5043fd'],
+    ['course-design', DESIGN, 'af3d21deb22570ad/5120bd299196368c'],
+    ['course-lesson', LESSON, 'ee635a02bb36aebc/7de34906d3a0d2c9'],
+    ['course-lesson (no sources)', NO_SOURCES, '9969e1083adff3f2/f6482c9a20bc6a62'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
@@ -289,10 +289,10 @@ describe('course lesson gate: the tightened rules', () => {
     ['one practice question', o => { section(o, 'practice').pop() }, 'blocks.required: Section "practice" has 1 check_understanding block; it must have 2 to 4.'],
     ['five practice questions', o => { const p = section(o, 'practice'); p.push({ ...p[0] }, { ...p[0] }, { ...p[0] }) }, 'blocks.required: Section "practice" has 5 check_understanding blocks; it must have 2 to 4.'],
     ['a new term defined twice', o => { section(o, 'teaching').push({ type: 'definition', term: 'inventory days', text: 'How long goods wait.' }) }, 'lesson.terms: The new term "inventory days" has 2 definition blocks; define it once.'],
-    ['a citation in capitals beside a good one', o => { para(o, 'teaching', 2).text += ' [S1]' }, 'lesson.sources: A citation is written "[S1]"; write each source as its own id in square brackets, like [s1][s2].'],
-    ['a citation in round brackets beside a good one', o => { para(o, 'teaching', 2).text += ' (s1)' }, 'lesson.sources: A citation is written "(s1)"; write each source as its own id in square brackets, like [s1][s2].'],
-    ['OW2: a citation used as a word of its sentence', o => { para(o, 'teaching', 2).text += ' According to [s1], goods wait longer in winter.' }, 'lesson.sources: A citation is used as a word of its sentence ("According to [s1], goods wait longer"). A reader never sees a citation, so the sentence must read whole without it: say the statement in words and put the citation after it.'],
-    ['a web address', o => { para(o, 'teaching', 2).text += ' See https://example.com/ratios.' }, 'links.internal: Section 2, block 3: contains a web link; links are not allowed in the content.'],
+    ['a citation in capitals beside a good one', o => { para(o, 'teaching', 4).text += ' [S1]' }, 'lesson.sources: A citation is written "[S1]"; write each source as its own id in square brackets, like [s1][s2].'],
+    ['a citation in round brackets beside a good one', o => { para(o, 'teaching', 4).text += ' (s1)' }, 'lesson.sources: A citation is written "(s1)"; write each source as its own id in square brackets, like [s1][s2].'],
+    ['OW2: a citation used as a word of its sentence', o => { para(o, 'teaching', 4).text += ' According to [s1], goods wait longer in winter.' }, 'lesson.sources: A citation is used as a word of its sentence ("According to [s1], goods wait longer"). A reader never sees a citation, so the sentence must read whole without it: say the statement in words and put the citation after it.'],
+    ['a web address', o => { para(o, 'teaching', 4).text += ' See https://example.com/ratios.' }, 'links.internal: Section 2, block 5: contains a web link; links are not allowed in the content.'],
   ])('refuses %s', (_name, change, message) => {
     expect(findings(lesson(change), LESSON, 'error')).toEqual([message])
   })
@@ -311,7 +311,7 @@ describe('course lesson gate: the tightened rules', () => {
 
   it('names a look-alike citation when it is the only one, beside the missing citation', () => {
     for (const odd of ['[S1]', '(s1)', '[s1, s2]']) {
-      const errors = findings(lesson(o => { const p = para(o, 'teaching', 0); p.text = p.text.replace('[s1]', odd) }), LESSON, 'error')
+      const errors = findings(lesson(o => { const p = para(o, 'teaching', 1); p.text = p.text.replace('[s1]', odd) }), LESSON, 'error')
       expect(errors).toContain(`lesson.sources: A citation is written "${odd}"; write each source as its own id in square brackets, like [s1][s2].`)
       expect(errors).toContain('lesson.sources: The lesson cites no source; cite each source you rely on as its id in square brackets, like [s1].')
     }
@@ -322,10 +322,10 @@ describe('course lesson gate: the tightened rules', () => {
     expect([findings(extra, LESSON, 'error'), findings(extra, LESSON, 'warning')]).toEqual([[], ['lesson.terms: The lesson defines "Receivable days", which is not one of its new terms; a definition block is for a new term: decide whether it stays, or is explained in a paragraph.']])
     const list = lesson(o => { o.lesson.sourcesCited = [] })
     expect([findings(list, LESSON, 'error'), findings(list, LESSON, 'warning')]).toEqual([[], ['lesson.sources: "sourcesCited" does not list exactly the sources cited in the text (s1); the text\'s citations are the ones kept.']])
-    const moved = lesson(o => { const p = para(o, 'teaching', 0); p.text = p.text.replace(' [s1]', ''); para(o, 'where-we-are', 0).text += ' [s1]' })
+    const moved = lesson(o => { const p = para(o, 'teaching', 1); p.text = p.text.replace(' [s1]', ''); para(o, 'where-we-are', 0).text += ' [s1]' })
     expect([findings(moved, LESSON, 'error'), findings(moved, LESSON, 'warning')]).toEqual([[], ['lesson.sources: The teaching itself cites no source, though another section does; check that what the teaching says of a rule, a rate or a requirement is supported.']])
     expect(citedSources(moved.lesson.sections)).toEqual(['s1'])
-    expect(citedSources(lesson(o => { para(o, 'teaching', 0).text += ' [s2][s1] (s3) [S4]' }).lesson.sections)).toEqual(['s1', 's2'])
+    expect(citedSources(lesson(o => { para(o, 'teaching', 1).text += ' [s2][s1] (s3) [S4]' }).lesson.sections)).toEqual(['s1', 's2'])
     expect([citedSources(null), citedSources([{ id: 'sources-used', blocks: [{ type: 'paragraph', text: '[s9] x' }] }])]).toEqual([[], []])
   })
 
@@ -385,7 +385,7 @@ describe('course lesson gate: the tightened rules', () => {
   })
 
   it('does not count a source as cited when only the list of sources names it', () => {
-    const errors = findings(lesson(o => { const p = para(o, 'teaching', 0); p.text = p.text.replace(' [s1]', '') }), LESSON, 'error')
+    const errors = findings(lesson(o => { const p = para(o, 'teaching', 1); p.text = p.text.replace(' [s1]', '') }), LESSON, 'error')
     expect(errors.sort()).toEqual([
       'lesson.sources: "sources-used" must list exactly the sources cited in the text (none), each once.',
       'lesson.sources: The lesson cites no source; cite each source you rely on as its id in square brackets, like [s1].',
@@ -393,7 +393,7 @@ describe('course lesson gate: the tightened rules', () => {
   })
 
   it('refuses far too little teaching, and only flags a little too little', () => {
-    const thin = lesson(o => { o.lesson.sections[1].blocks = [{ type: 'paragraph', text: `Goods wait before they are sold [s1]. ${words(130)}` }, section(o, 'teaching')[1]]; (section(o, 'worked-example')[0] as Extract<Block, { type: 'worked_example' }>).steps.push(words(150)) })
+    const thin = lesson(o => { o.lesson.sections[1].blocks = [{ type: 'paragraph', text: `Goods wait before they are sold [s1]. ${words(130)}` }, section(o, 'teaching')[2]]; (section(o, 'worked-example')[0] as Extract<Block, { type: 'worked_example' }>).steps.push(words(150)) })
     const refused = findings(thin, LESSON, 'error')
     expect(refused).toHaveLength(1)
     expect(refused[0]).toMatch(new RegExp(`^words\\.section: Section "teaching" has 1[0-6][0-9] words; fewer than ${LESSON_TEACHING_FLOOR} is refused \\(it should have 350 to 900\\)\\.$`))
@@ -409,7 +409,7 @@ describe('course lesson gate: the tightened rules', () => {
     const compiled = mustCompile(many)
     const ids = many.sources.map(s => s.id)
     const o = lesson(l => {
-      para(l, 'teaching', 0).text = `Goods wait before they are sold ${ids.map(id => `[${id}]`).join('')}. ${words(200)}`
+      para(l, 'teaching', 1).text = `Goods wait before they are sold ${ids.map(id => `[${id}]`).join('')}. ${words(200)}`
       l.lesson.sourcesCited = ids
       l.lesson.sections[6].blocks = ids.map(id => ({ type: 'paragraph', text: `[${id}] What the lesson took from it.` }))
     }, compiled)
@@ -418,11 +418,11 @@ describe('course lesson gate: the tightened rules', () => {
   })
 
   it('uses the lesson path words for a section, so a screen can find the place', () => {
-    const card = runGate(lesson(o => { para(o, 'teaching', 2).text += ' <b>' }), LESSON)
+    const card = runGate(lesson(o => { para(o, 'teaching', 4).text += ' <b>' }), LESSON)
     const paths = card.findings.map(f => f.path ?? '')
     expect(paths.length).toBeGreaterThan(0)
     expect(paths.every(p => p === 'lesson' || p.startsWith('lesson.sections'))).toBe(true)
-    expect(paths.some(p => p.startsWith('lesson.sections[1].blocks[2]'))).toBe(true)
+    expect(paths.some(p => p.startsWith('lesson.sections[1].blocks[4]'))).toBe(true)
     expect(describePath('lesson.sections[1].blocks[2]')).toBe('Section 2, block 3')
     expect(describePath('courseDesign.media')).toBe('The "media" field')
   })

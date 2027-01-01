@@ -596,6 +596,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0088_studio_shelf.sql',
       // 0089: the code of the sign "&" in the titles of notes and sets becomes the sign (release CW4).
       'migrations/0089_titles_plain.sql',
+      // 0090: the topic headings of the first course's lessons, in a table of their own beside the signed text (release ED1).
+      'migrations/0090_lesson_topics.sql',
     ])
   })
 

@@ -106,8 +106,8 @@ describe('what a visitor may read of a planned course', () => {
   it('nothing of a draft, of an ordinary course, or at an address that is no course', async () => {
     for (const slug of ['draft-one', 'ordinary', 'nowhere']) { expect(await readPlannedCourse(slug)).toBeNull(); expect(await readPlannedTest(slug, 'a1')).toBeNull() }
     D.tables.articles[0].status = 'lesson-draft'
-    expect(await readPlannedLesson('A1')).toEqual({ validAsAt: null, minutes: null })
-    expect(await readPlannedLesson('A9')).toEqual({ validAsAt: null, minutes: null })
+    expect(await readPlannedLesson('A1')).toEqual({ validAsAt: null, minutes: null, html: '' })
+    expect(await readPlannedLesson('A9')).toEqual({ validAsAt: null, minutes: null, html: '' })
   })
   it('a test: its questions in order, a case beside its question; an item of an older design or a strange key is none', async () => {
     const quiz = await readPlannedTest('books', 'a1')
@@ -120,15 +120,23 @@ describe('what a visitor may read of a planned course', () => {
     // A strange address asks the database nothing.
     D.fail = 'courses'; expect(await readPlannedTest('books', '../a1')).toBeNull()
   })
+  it('ED1: a lesson is drawn from its checked blocks in the one form, under its kept headings, with no working mark; a failed read of the headings is an error', async () => {
+    const item = D.tables.articles.find(a => a.id === 'A1')!
+    item.content_blocks = { sections: [{ id: 'where-we-are', blocks: [{ type: 'paragraph', text: 'We begin [s1].' }] }, { id: 'teaching', blocks: [{ type: 'paragraph', text: 'Goods wait [s2].' }, { type: 'paragraph', text: 'They cost money.' }] }, { id: 'sources-used', blocks: [{ type: 'paragraph', text: '[s1] A guide' }] }] }
+    D.tables.course_lesson_topics = [{ article_id: 'A1', place: 1, opens: 'Goods', heading: 'Stock that waits', lead: false }, { article_id: 'A2', place: 1, opens: 'They', heading: 'Of another lesson', lead: false }]
+    expect((await readPlannedLesson('A1')).html).toBe('<h2>Introduction</h2>\n<p class="ce-paragraph">We begin.</p>\n<h2>Stock that waits</h2>\n<p class="ce-paragraph">Goods wait.</p>\n<p class="ce-paragraph">They cost money.</p>')
+    D.fail = 'course_lesson_topics'; await expect(readPlannedLesson('A1')).rejects.toThrow('the headings could not be read')
+    D.fail = ''; item.content_blocks = { sections: [{ id: 'an-old-part', blocks: [] }] }; expect((await readPlannedLesson('A1')).html).toBe('')
+  })
   it('OW2: a lesson\'s page shows no source, so none is read for it: one read, of the lesson itself', async () => {
-    D.fail = 'content_source_uses'; expect(await readPlannedLesson('A1')).toEqual({ validAsAt: '2026-11-30', minutes: 10 })
+    D.fail = 'content_source_uses'; expect(await readPlannedLesson('A1')).toEqual({ validAsAt: '2026-11-30', minutes: 10, html: '' })
     expect(readFileSync(join(process.cwd(), 'lib/course-planned.ts'), 'utf8')).not.toMatch(/content_source_uses|content_sources/)
   })
   it('a failed read is an error, never an empty course', async () => {
     for (const table of ['courses', 'course_designs', 'course_lessons', 'question_sets', 'questions']) { D.fail = table; await expect(readPlannedCourse('books')).rejects.toThrow('could not be read (57014)') }
     D.fail = 'articles'; await expect(readPlannedLesson('A1')).rejects.toThrow('lesson could not be read')
     // OW2: the kept sources are not read for a lesson's page, so their failure cannot fail it.
-    D.fail = 'content_sources'; expect(await readPlannedLesson('A1')).toEqual({ validAsAt: '2026-11-30', minutes: 10 })
+    D.fail = 'content_sources'; expect(await readPlannedLesson('A1')).toEqual({ validAsAt: '2026-11-30', minutes: 10, html: '' })
     D.fail = 'question_cases'; await expect(readPlannedTest('books', 'a1')).rejects.toThrow('exhibits could not be read')
   })
 })
@@ -221,7 +229,7 @@ describe('the pages', () => {
 
 describe('the words are true of every planned course (MW6)', () => {
   it('OW1: a lesson is drawn as our own text: no list of sources, no mark and no word of a source beside it', () => {
-    const html = renderToStaticMarkup(createElement(PlannedLessonBody, { content: '<h2>One</h2><p>Text [s1].</p>\n<h2>Sources used</h2>\n<p>[s1] A guide.</p>', facts: { validAsAt: null, minutes: 5 } }))
+    const html = renderToStaticMarkup(createElement(PlannedLessonBody, { content: '<h2>One</h2><p>Text [s1].</p>\n<h2>Sources used</h2>\n<p>[s1] A guide.</p>', facts: { validAsAt: null, minutes: 5, html: '' } }))
     {
       expect(html).toContain('<p>Text.</p>')
       for (const x of ['Sources used', '[s1]', 'A guide', 'example.org', 'lesson-mark', 'cites', '<sup', '<ol']) expect(html).not.toContain(x)

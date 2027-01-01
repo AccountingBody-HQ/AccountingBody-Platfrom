@@ -243,7 +243,8 @@ describe('listing manage link', () => {
     net.rows.jobs = [{ ...job }]
     const answer = await answerOf(await get(TOKEN))
     expect(answer.status).toBe(200)
-    expect(answer.body.job.id).toBe(JOB_ID)
+    expect(answer.body.job.title).toBe(job.title)
+    expect(answer.body.job.id).toBeUndefined()
     expect(state.reports).toStrictEqual([])
   })
 

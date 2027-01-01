@@ -302,10 +302,10 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
 
   // The neighbours, in words: a warning, not a refusal. A teacher names the lesson before in his own words, and a right lesson is not refused for it.
   if (course.previous && sections.has('where-we-are') && nameKey(textOf('where-we-are')).indexOf(nameKey(course.previous.title)) < 0) {
-    warn('lesson.neighbours', `"Where we are" does not name the previous lesson ("${course.previous.title.slice(0, 80)}").`, 'lesson.sections')
+    warn('lesson.neighbours', `The introduction does not name the previous lesson ("${course.previous.title.slice(0, 80)}").`, 'lesson.sections')
   }
   if (course.next && sections.has('whats-next') && nameKey(textOf('whats-next')).indexOf(nameKey(course.next.title)) < 0) {
-    warn('lesson.neighbours', `"What's next" does not name the next lesson ("${course.next.title.slice(0, 80)}").`, 'lesson.sections')
+    warn('lesson.neighbours', `"Looking ahead" does not name the next lesson ("${course.next.title.slice(0, 80)}").`, 'lesson.sections')
   }
 
   // Practice: two to four questions (none at all is reported by the gate itself).
@@ -317,7 +317,9 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
   // The teaching: its range is advised by the gate itself; far too little is refused.
   if (sections.has('teaching')) {
     const n = countWords(textOf('teaching'))
-    const spec = COURSE_LESSON.sections[1]
+    const spec = COURSE_LESSON.sections[1], blocks = sections.get('teaching') ?? [], topics = blocks.filter(b => b.type === 'heading' && b.level === 2).length
+    // ED1: the main part reads as a textbook's: under headings that name its topics.
+    if (blocks[0]?.type !== 'heading' || topics < 2 || topics > 5) warn('blocks.required', 'The main part ("teaching") should open with a heading of level 2 and have two to five of them, each naming its topic.', 'lesson.sections')
     if (n < LESSON_TEACHING_FLOOR) error('words.section', `Section "teaching" has ${n} words; fewer than ${LESSON_TEACHING_FLOOR} is refused (it should have ${spec.minWords} to ${spec.maxWords}).`, 'lesson.sections')
   }
 
