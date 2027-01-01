@@ -886,7 +886,8 @@ font { display: inline !important; }
 .html-content .ce-table-wrap table { margin-bottom: 0; }
 /* CW1: amounts stand under one another on the right, as in accounts. On a phone the cells are closer together, so that a table of
    three columns fits; in a wider one the caption and the names of the lines stay in sight while the figures move. */
-.html-content .ce-table :is(th, td).ce-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.html-content .ce-table :is(th, td).ce-num { text-align: right; font-variant-numeric: tabular-nums; }
+.html-content .ce-table td.ce-num { white-space: nowrap; }
 @media (max-width: 640px) {
   .html-content :is(.ce-table-wrap, .ce-calculation, .ce-journal_entry) :is(th, td) { padding-left: .4rem; padding-right: .4rem; }
   .html-content :is(.ce-table-wrap, .ce-calculation, .ce-journal_entry) td { font-size: .85rem; }

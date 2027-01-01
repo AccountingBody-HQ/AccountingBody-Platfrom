@@ -40,7 +40,7 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
   const [rows, setRows] = useState<ShelfRow[] | null>(null), [unread, setUnread] = useState(false)
   const [open, setOpen] = useState<Opened | null>(null), [busy, setBusy] = useState<null | 'opening' | 'publishing' | 'back'>(null)
   const [opening, setOpening] = useState<string | null>(null)
-  const [owner, setOwner] = useState<OwnerId | ''>(''), [line, setLine] = useState<string | null>(null)
+  const [owner, setOwner] = useState<OwnerId | ''>(''), [line, setLine] = useState<string | null>(null), [onSite, setOnSite] = useState(false)
   const [bad, setBad] = useState<string | null>(null), [good, setGood] = useState<string | null>(null)
   const panel = useRef<HTMLDivElement>(null)
 
@@ -55,7 +55,7 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
   useEffect(() => { void load() }, [load])
   useEffect(() => { if (open) panel.current?.focus() }, [open])
 
-  const close = () => { setOpen(null); setOwner(''); setLine(null); setBad(null) }
+  const close = () => { setOpen(null); setOwner(''); setLine(null); setBad(null); setOnSite(false) }
   const onRead = async (id: string) => {
     close(); setGood(null); setBusy('opening'); setOpening(id)
     try {
@@ -79,9 +79,9 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
     } catch { setBad(WORDING.publishUnsure) } finally { setBusy(null) }
   }
   const offList = async (id: string): Promise<boolean> => (await adminFetch(`${apiBase}/shelf`, jsonPost({ action: 'published', id })).catch(() => null))?.ok === true
-  // CW1: published earlier, but its line here was not closed: he takes it off himself. Nothing on the site changes.
+  // CW1: published earlier, but its line here was not closed: he takes it off himself. Nothing on the site changes. CW2: asked once more, for its text goes.
   const onOffList = async () => {
-    if (!open || busy !== null) return
+    if (!open || !onSite || busy !== null) return
     setBad(null); setBusy('back')
     const { id, title } = open
     if (await offList(id)) { setGood(WORDING.shelfOffList(title)); taken(id) } else setBad(WORDING.somethingWrong)
@@ -137,8 +137,14 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
                 <div className="flex items-center gap-2 flex-wrap">
                   <button type="button" className={BUTTON} style={C.success} disabled={busy !== null || open.against.length > 0 || (open.kind === 'document' && owner === '')} onClick={() => void onPublish()}>{busy === 'publishing' ? WORDING.publishing : WORDING.publish}</button>
                   {line === null && <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => setLine('')}>{WORDING.shelfBack}</button>}
-                  {(open.against.length > 0 || bad !== null) && <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => void onOffList()}>{WORDING.shelfOnSite}</button>}
+                  {(open.against.length > 0 || bad !== null || onSite) && <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} aria-expanded={onSite} onClick={() => setOnSite(o => !o)}>{WORDING.shelfOnSite}</button>}
                 </div>
+                {onSite && (
+                  <div className="mt-4" role="group" aria-label={WORDING.shelfOnSite}>
+                    <p className={`${HELP} mb-2`} style={C.warningText}>{WORDING.shelfOnSiteAsk}</p>
+                    <button type="button" className={BUTTON} style={C.active} disabled={busy !== null} onClick={() => void onOffList()}>{WORDING.shelfOnSiteSure}</button>
+                  </div>
+                )}
                 {line !== null && (
                   <div className="mt-4">
                     <label htmlFor="cs-shelf-line" className={`${HEADING} block mb-1`}>{WORDING.shelfBackLabel}</label>

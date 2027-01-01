@@ -40,6 +40,8 @@ const PINNED: Record<string, string> = {
   shelfNotClosed: 'It is published. Its line here could not be closed just now: open it here again later and choose "It is on the site already".',
   // CW1
   shelfOnSite: 'It is on the site already: take it off this list',
+  // CW2
+  shelfOnSiteAsk: 'Only if you have seen it on the site. Its text here goes, and nothing on the site changes.', shelfOnSiteSure: 'Yes, I have seen it there: take it off',
   shelfNotReady: 'The Studio\'s check found something, so it was not laid on the shelf.', shelfNoTitle: 'The title is missing or too long.', shelfThere: 'A piece of work of this kind and title is waiting already.', shelfFull: 'Thirty pieces of work are waiting already.', shelfGone: 'This piece of work is no longer waiting. Load the page again.', shelfLineNeeded: 'Say in a line what should be different (3 to 500 characters).',
   waitingTitle: 'Courses, news and videos: the next step of each', waitingHelp: 'What is in the making now. Nothing here goes out by itself.', waitingNone: 'Nothing is in the making.', waitingOpen: 'Open',
   emptySubjectsTitle: 'Empty mock-exam subjects',

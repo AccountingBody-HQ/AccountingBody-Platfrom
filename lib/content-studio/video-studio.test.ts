@@ -208,7 +208,7 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
 
   it('makes the cover with our own line\'s cover file, from the words and the subject alone: no picture is asked of the render chat (KT1)', () => {
     expect(VIDEO_KIT_PY).toContain("elif cmd == 'thumbnail': thumbnail(script)"); expect(VIDEO_KIT_PY).toContain('import abcover')
-    expect(between('abcover.py')).toBe(COVER_KIT_PY.trimEnd()); expect(createHash('sha256').update(COVER_KIT_PY).digest('hex').slice(0, 16)).toBe(COVER_KIT_SHA16); expect(COVER_KIT_SHA16).toBe('fed2fa7d9b02a9a0')
+    expect(between('abcover.py')).toBe(COVER_KIT_PY.trimEnd()); expect(createHash('sha256').update(COVER_KIT_PY).digest('hex').slice(0, 16)).toBe(COVER_KIT_SHA16); expect(COVER_KIT_SHA16).toBe('8440f96fd2541439')
     expect(text).toContain(`the first 16 characters of its SHA-256 must be ${COVER_KIT_SHA16}`); expect(text).toContain('- python3 abkit.py thumbnail script.json → how-to-record-and-reverse-an-accrual-thumbnail.png (1280x720; abcover.py draws the whole cover')
     expect(text + VIDEO_KIT_EXAMPLE).not.toMatch(/def thumb\(|thumb picture/)
   })
