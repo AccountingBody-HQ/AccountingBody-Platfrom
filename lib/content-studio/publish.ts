@@ -32,7 +32,8 @@ export function publishPayloadOf(
   let bundle: NormalisedBundle
   try {
     const result = normalise(output.questionSet)
-    if (result.warnings.length > 0) return notReady
+    // CW3: what the site's own normaliser found is said, not only that something was found.
+    if (result.warnings.length > 0) return { ok: false, message: [WORDING.notPublishable, ...result.warnings.slice(0, 3)].join(' ') }
     bundle = result.bundle
   } catch {
     return notReady
