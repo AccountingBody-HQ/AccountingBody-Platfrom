@@ -358,10 +358,14 @@ describe('course lesson gate: the tightened rules', () => {
 
   it('OW2: a citation that is a word of its sentence is found; one that follows its statement is not', () => {
     const found = (text: string) => marksAsWords(text).length
-    // Found: a leaning word runs into it; it opens a sentence; it stands alone in brackets; "see" and "according to" always.
-    for (const bad of ['According to [s1], the limit is ten.', 'The rule is in [s2] and the rate elsewhere.', 'As [s1] says, it is due.', '[s3] says so.', 'It is due. [s3][s4] explain why.', 'It is due ([s4]).', 'It is due (see [s4]).', 'See [s2].', 'Kept by [s1]\u00a0and others.', 'The source [s1] gives it.']) expect([bad, found(bad)]).toEqual([bad, 1])
-    // Not found: the mark follows a statement that reads whole without it, also after a word that can end a sentence.
-    for (const good of ['A sale is recorded on the day [s1].', 'A sale is recorded [s1][s2], and a refund too [s3].', 'That is what it amounts to [s5].', 'This is what the guidance says [s6].', 'Keep the record for six years [s1]; longer for land [s2].', 'No mark here.', 'It is paid in [brackets] and (s1) is no mark.']) expect([good, found(good)]).toEqual([good, 0])
+    // Found: the mark is the object or the subject of its sentence.
+    for (const bad of ['According to [s1], the limit is ten.', 'The rule is in [s2] and the rate elsewhere.', 'As [s1] says, it is due.', '[s3] says so.', 'It is due. [s3][s4] explain why.', 'It is due ([s4]).', 'It is due (see [s4]).', 'See [s2].', 'It is due. See [s2] for the rate.', 'Kept by [s1]\u00a0and others.', 'The source [s1] gives it.',
+      // OW3, the examples of OW2's reading that were let through:
+      'The limit is set out in [s1].', 'The guidance at [s1] says the limit is ten.', 'The guidance on [s1] says so.', 'It is paid as per [s3].', 'Refer to [s2] for the detail.']) expect([bad, found(bad)]).toEqual([bad, 1])
+    // Not found: the mark follows a statement that reads whole without it, also after a word that can end a statement.
+    for (const good of ['A sale is recorded on the day [s1].', 'A sale is recorded [s1][s2], and a refund too [s3].', 'That is what it amounts to [s5].', 'This is what the guidance says [s6].', 'Keep the record for six years [s1]; longer for land [s2].', 'No mark here.', 'It is paid in [brackets] and (s1) is no mark.',
+      // OW3, the examples of OW2's reading that were refused wrongly:
+      'Goods wait longer in winter. [s1] Stock is then counted twice.', 'That is what it amounts to [s5], and no more is due.', 'Record each receipt by its source [s1].', 'The profit is lower, as you can see [s2].', 'These are the records the business relies on [s3].', 'Is it due? [s2] It is.']) expect([good, found(good)]).toEqual([good, 0])
     expect(marksAsWords('One line is fine [s1].\nAccording to [s2], this one is not.')).toEqual(['According to [s2], this one is not.'])
   })
   it('leaves a bracket alone when it does not point at a kept source', () => {
