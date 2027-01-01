@@ -11,6 +11,8 @@
 //     which chapters are to go out first (without that no check of a part can be made). All of it passes the planner's
 //     own gates and is saved as a DRAFT. Never the paid AI ("step"); never "sign", "publish", "unpublish", "withdraw",
 //     "remove", "clear" or "cancel" (a making that has gone stale is closed by its tool itself, as on the screen);
+//     TD3: the NEWS DESK, for a DRAFT alone: read, its prompt, save a new draft, change a draft's words, its facts check.
+//     Never "publish", "correct", "declare", "withdraw" or "remove", and no check of a published item;
 //   - every request is WRITTEN DOWN FIRST (public.adviser_acts; a request's name stands once), then done, then answered
 //     in the post box beside the request;
 //   - at most DOOR_LIMITS.hour acts an hour and DOOR_LIMITS.day a day.
@@ -22,15 +24,16 @@ import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
 import { assessmentsForTheDoor } from '@/lib/course-assessments/http'
 import { lessonsForTheDoor } from '@/lib/course-lessons/http'
 import { qualityForTheDoor } from '@/lib/course-quality/http'
+import { handleNewsDesk } from '@/lib/news-desk/http'
 import { errorCode } from '@/lib/recycle-bin'
 import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { openRequests, requestText, writeAnswer } from './box'
 
-/** TD2: the three tools of the Course Planner the door may ask, each by its own way past the sign-in check. */
-export type DoorTool = 'lessons' | 'assessments' | 'quality'
-type FieldName = 'key' | 'job' | 'text' | 'check' | 'section' | 'block' | 'was' | 'now' | 'chapters'
-/** Every act: the tool it asks, the action it is (null: the tool is only read), the request's own fields beside "act" and "course", and what is added that the caller never says. */
+/** TD2: the three tools of the Course Planner the door may ask, each by its own way past the sign-in check. TD3: and the News desk, for its DRAFTS alone. */
+export type DoorTool = 'lessons' | 'assessments' | 'quality' | 'news'
+type FieldName = 'key' | 'job' | 'text' | 'check' | 'section' | 'block' | 'was' | 'now' | 'chapters' | 'id' | 'mark' | 'item' | 'answer' | 'of' | 'title' | 'summary' | 'texts'
+/** Every act: the tool it asks, the action it is (null: the tool is only read), the request's own fields beside "act" (and "course", which a news item has not), and what is added that the caller never says. */
 const ACTS = {
   'lessons.read': { tool: 'lessons', action: null, fields: [] },
   'lessons.text': { tool: 'lessons', action: null, fields: ['key'] },
@@ -49,6 +52,13 @@ const ACTS = {
   'quality.start': { tool: 'quality', action: 'start', fields: ['check', 'key'] },
   'quality.prompt': { tool: 'quality', action: 'prompt', fields: ['job'] },
   'quality.answer': { tool: 'quality', action: 'answer', fields: ['job', 'text'] },
+  'news.read': { tool: 'news', action: null, fields: [] },
+  'news.text': { tool: 'news', action: null, fields: ['id'] },
+  'news.prompt': { tool: 'news', action: 'prompt', fields: ['item'] },
+  'news.save': { tool: 'news', action: 'save', fields: ['item', 'answer'], more: { door: 'copy' } },
+  'news.edit': { tool: 'news', action: 'edit', fields: ['id', 'mark', 'title', 'summary', 'texts'] },
+  'news.checkprompt': { tool: 'news', action: 'facts-prompt', fields: ['id', 'mark'] },
+  'news.checksave': { tool: 'news', action: 'facts-save', fields: ['id', 'mark', 'answer', 'of'], more: { door: 'copy' } },
 } as const satisfies Record<string, { tool: DoorTool; action: string | null; fields: readonly FieldName[]; more?: Record<string, unknown> }>
 export type DoorAct = keyof typeof ACTS
 export const DOOR_ACTS = Object.keys(ACTS) as readonly DoorAct[]
@@ -58,6 +68,7 @@ export const DOOR_WORDING = {
   brokenOff: 'An act of this name was begun and broken off: it is not known whether it was done. Read the course again, then ask under a new name.',
   used: 'A request of this name was taken already. Nothing was done a second time; its outcome stands in the record of acts.',
   notWritten: 'The act could not be written down, so it was not done.',
+  draftOnly: 'The door changes a draft of the News desk only. This item is published or withdrawn: what happens to it is the owner\'s, on the desk.',
 } as const
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, KEY = /^[a-z0-9]{1,20}$/
 type Row = Record<string, unknown>
@@ -79,31 +90,53 @@ const FORM: Readonly<Record<FieldName, (v: unknown) => boolean>> = {
   was: isTexts, now: isTexts,
   // The chapters that are to go out first; "the whole course" (null) stays the owner's own choice on the screen.
   chapters: v => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 100,
+  id: v => typeof v === 'string' && UUID.test(v),
+  mark: v => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v),
+  of: v => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v),
+  answer: v => typeof v === 'string' && v.trim() !== '' && v.length <= MAX_ANSWER_CHARS,
+  title: v => typeof v === 'string' && v.trim() !== '' && v.length <= 400, summary: v => typeof v === 'string' && v.trim() !== '' && v.length <= 1000,
+  // The desk reads the item and the boxes itself, and refuses a field it does not know.
+  item: v => typeof v === 'object' && v !== null && !Array.isArray(v) && JSON.stringify(v).length <= 200_000,
+  texts: v => Array.isArray(v) && v.length > 0 && v.length <= 600 && v.every(t => typeof t === 'object' && t !== null && Object.keys(t).sort().join() === 'at,text' && typeof t.at === 'string' && /^[a-z-]{1,40}(\.[a-z0-9]{1,8}){1,3}$/.test(t.at) && typeof t.text === 'string' && t.text.length <= 4000),
 }
-export interface DoorRequest { act: DoorAct; course: string; fields: Partial<Record<FieldName, unknown>> }
+export interface DoorRequest { act: DoorAct; /** null: an act of the News desk. */ course: string | null; fields: Partial<Record<FieldName, unknown>> }
 /** The request as the door takes it, or null: exactly the act's own fields, each of its own form. */
 export function doorRequestOf(value: unknown): DoorRequest | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   const v = value as Row, act = DOOR_ACTS.find(a => a === v.act)
   if (!act) return null
   const own: readonly FieldName[] = ACTS[act].fields, names = Object.keys(v)
-  if (names.length !== own.length + 2 || !names.includes('course') || !own.every(n => names.includes(n))) return null
-  if (typeof v.course !== 'string' || !UUID.test(v.course) || !own.every(n => FORM[n](v[n]))) return null
-  return { act, course: v.course, fields: Object.fromEntries(own.map(n => [n, v[n]])) }
+  const news = ACTS[act].tool === 'news'
+  if (names.length !== own.length + (news ? 1 : 2) || !own.every(n => names.includes(n))) return null
+  if (!(news || (typeof v.course === 'string' && UUID.test(v.course))) || !own.every(n => FORM[n](v[n]))) return null
+  return { act, course: news ? null : String(v.course), fields: Object.fromEntries(own.map(n => [n, v[n]])) }
 }
 /** What the tool is asked, built from the checked fields alone: the tool and the action are fixed by the act and are never the caller's word. */
 export function toolRequestOf(r: DoorRequest): { tool: DoorTool; req: NextRequest } {
   const a: { tool: DoorTool; action: string | null; more?: Record<string, unknown> } = ACTS[r.act], at = `http://door.invalid/${a.tool}`
+  if (a.tool === 'news') return { tool: a.tool, req: a.action === null ? new NextRequest(`${at}${typeof r.fields.id === 'string' ? `?id=${r.fields.id}` : ''}`, { method: 'GET' }) : new NextRequest(at, { method: 'POST', body: JSON.stringify({ ...r.fields, ...a.more, action: a.action }), headers: { 'Content-Type': 'application/json' } }) }
   if (a.action === null) return { tool: a.tool, req: new NextRequest(`${at}?course=${r.course}${typeof r.fields.key === 'string' ? `&key=${r.fields.key}` : ''}`, { method: 'GET' }) }
   return { tool: a.tool, req: new NextRequest(at, { method: 'POST', body: JSON.stringify({ ...r.fields, ...a.more, courseId: r.course, action: a.action }), headers: { 'Content-Type': 'application/json' } }) }
 }
 /** The text a request hands in, for its fingerprint and its length: an answer, or the new words of a correction. null when it hands in none. */
-export const handedIn = (r: DoorRequest): string | null => (typeof r.fields.text === 'string' ? r.fields.text : r.fields.now !== undefined ? JSON.stringify(r.fields.now) : null)
+export const handedIn = (r: DoorRequest): string | null => (typeof r.fields.text === 'string' ? r.fields.text : typeof r.fields.answer === 'string' ? r.fields.answer : r.fields.now !== undefined ? JSON.stringify(r.fields.now) : r.fields.texts !== undefined ? JSON.stringify(r.fields.texts) : null)
 async function sha256(text: string): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('')
 }
 export interface DoorDeps { now: () => number; tools: Readonly<Record<DoorTool, (req: NextRequest) => Promise<NextResponse>>>; open: () => Promise<string[] | null>; read: (name: string) => Promise<string | null>; write: (name: string, answer: unknown) => Promise<boolean> }
-const LIVE: DoorDeps = { now: () => Date.now(), tools: { lessons: lessonsForTheDoor, assessments: assessmentsForTheDoor, quality: qualityForTheDoor }, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
+/** TD3: the News desk for the door. An act on a kept item is done on a DRAFT alone: the item is read first, and a published or withdrawn one is the owner's (the desk itself would also take a new check of a published item). */
+export async function newsDrafts(req: NextRequest, desk: (r: NextRequest) => Promise<NextResponse> = handleNewsDesk): Promise<NextResponse> {
+  if (req.method === 'GET') return desk(req)
+  const body = await req.clone().json() as Row
+  if ('id' in body) {
+    const found = await desk(new NextRequest(`http://door.invalid/news?id=${String(body.id)}`, { method: 'GET' }))
+    if (found.status !== 200) return found
+    const item = ((await found.json()) as Row).item as Row | null
+    if (item?.status !== 'draft') return NextResponse.json({ error: DOOR_WORDING.draftOnly }, { status: 409 })
+  }
+  return desk(req)
+}
+const LIVE: DoorDeps = { now: () => Date.now(), tools: { lessons: lessonsForTheDoor, assessments: assessmentsForTheDoor, quality: qualityForTheDoor, news: newsDrafts }, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
 export interface DoorRun { open: boolean; found: number | null; done: { name: string; outcome: string }[] }
 
 /**
@@ -138,8 +171,9 @@ async function isOpen(): Promise<boolean> {
 /** What the record of acts keeps of a sentence: the checks quote short pieces of the handed-in text between double marks; the record keeps none of them (TD1C). */
 export const unquoted = (said: string): string => said.replace(/"[^\n]*"|\u201c[^\n]*\u201d/g, '"…"').slice(0, 600)
 
-/** FS1 (TD2's reading): what the checks tool says of a sign-off names the person who signed. The post box is told only whether one is in force; no person's name goes there. */
+/** FS1 (TD2's reading): what the checks tool says of a sign-off names the person who signed. The post box is told only whether one is in force; no person's name goes there. TD3: nor the interest a signer declared on a news item. */
 export function withoutSigner(body: Row): Row {
+  if (typeof body.item === 'object' && body.item !== null && !Array.isArray(body.item)) return { ...body, item: Object.fromEntries(Object.entries(body.item).filter(([k]) => k !== 'interest')) }
   if (!('signoff' in body)) return body
   const s = body.signoff
   return { ...body, signoff: typeof s === 'object' && s !== null ? { current: (s as Row).current === true } : null }
