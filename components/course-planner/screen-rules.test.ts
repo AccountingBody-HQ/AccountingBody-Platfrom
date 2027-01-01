@@ -65,7 +65,7 @@ function strayTexts(file: ts.SourceFile): string[] {
 
 describe('the Course Planner screen source', () => {
   it('finds the screen files', () => {
-    expect(FILES.sort()).toEqual(['AssessmentsStage.tsx', 'CorrectBox.tsx', 'CoursePlanner.tsx', 'FilesStage.tsx', 'LessonsStage.tsx', 'QualityStage.tsx', 'assessments-view.ts', 'correct-view.ts', 'lessons-view.ts', 'planner-view.ts', 'quality-view.ts'])
+    expect(FILES.sort()).toEqual(['AssessmentsStage.tsx', 'CorrectBox.tsx', 'CoursePlanner.tsx', 'FilesStage.tsx', 'ItemReading.tsx', 'LessonsStage.tsx', 'OwnerStep.tsx', 'QualityStage.tsx', 'assessments-view.ts', 'correct-view.ts', 'lessons-view.ts', 'owner-view.ts', 'planner-view.ts', 'quality-view.ts'])
   })
 
   it('holds no visible text of its own', () => {
@@ -85,12 +85,12 @@ describe('the Course Planner screen source', () => {
     }
   })
 
-  it('calls the server only through adminFetch, and only from the four screen files (the planner and its stages 4, 5 and 6)', () => {
-    for (const file of ['CoursePlanner.tsx', 'LessonsStage.tsx', 'AssessmentsStage.tsx', 'QualityStage.tsx']) {
+  it('calls the server only through adminFetch, and only from the screen files (the planner, its stages 4, 5 and 6, and the owner\'s box)', () => {
+    for (const file of ['CoursePlanner.tsx', 'LessonsStage.tsx', 'AssessmentsStage.tsx', 'QualityStage.tsx', 'OwnerStep.tsx']) {
       const screen = readFileSync(path.join(FOLDER, file), 'utf8')
       expect([file, screen.includes("from '@/lib/admin-fetch'"), /(^|[^a-zA-Z])fetch\(/.test(screen)]).toEqual([file, true, false])
     }
-    for (const file of ['planner-view.ts', 'lessons-view.ts', 'assessments-view.ts', 'quality-view.ts']) expect([file, /(^|[^a-zA-Z])fetch\(|adminFetch\(/.test(readFileSync(path.join(FOLDER, file), 'utf8'))]).toEqual([file, false])
+    for (const file of ['planner-view.ts', 'lessons-view.ts', 'assessments-view.ts', 'quality-view.ts', 'owner-view.ts', 'ItemReading.tsx']) expect([file, /(^|[^a-zA-Z])fetch\(|adminFetch\(/.test(readFileSync(path.join(FOLDER, file), 'utf8'))]).toEqual([file, false])
   })
 
   it('opens an outside address in a new tab without handing the page over, and only an https one', () => {
@@ -205,7 +205,7 @@ describe('the Course Planner screen source', () => {
     const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
     expect(screen).toContain("import AssessmentsStage from './AssessmentsStage'")
     expect(screen.indexOf('<AssessmentsStage ')).toBeGreaterThan(screen.indexOf('<LessonsStage '))
-    expect(screen).toContain("<AssessmentsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + correctedTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />")
+    expect(screen).toContain("<AssessmentsStage live={live} apiBase={apiBase} courseId={detail.id} approved={approved} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + correctedTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />")
     expect(screen).toContain('onChanged={() => { void loadDetail(detail.id); setLessonsTick(t => t + 1) }}')
     expect(screen).toContain("|| busy === 'finding' || lessonsHeld || assessmentsHeld || qualityHeld")
     const stage = readFileSync(path.join(FOLDER, 'AssessmentsStage.tsx'), 'utf8')
@@ -230,6 +230,7 @@ describe('the Course Planner screen source', () => {
       cannotCheck: ['Why.'], waitsDesign: [18], costs: [14], upTo: ['$0.68'], putRight: ['No source'], designSpent: [18], unreadRecords: [2], requestsUsed: [4, 18], staleMaking: ['$0.12'], lessonsTitle: [2, 5], stateFresh: ['1 May 2026'], counts: [{ supported: 4, notSupported: 1, noSource: 1, calculationWrong: 2, missed: 1, aside: 1 }], asideTitle: [2], moreFindings: [2], lowest: [3],
       checkOf: ['T'], againOf: ['T'], againAsk: ['T'], readOf: ['T'], showPromptOf: ['T'], inHand: ['T'], working: ['T'], savedClaims: ['T', 2, 1], savedReview: [3], panelTitle: ['T'], panelBy: ['m', '1 May 2026'], missedTitle: [2], unlisted: [2], borneOut: [2], sources: [['s1', 's2']], sourceLine: ['s1', 'T', 'P'], score: [3], places: [['l1', 'course']],
       openLesson: ['2', 'T'], openItem: ['a1', 'T'], signSummary: [{ notSupported: 1, noSource: 2, calculationWrong: 0, missed: 1, aside: 1, lowestScore: 3, uncited: 1 }], signAsk: ['A Person'], signedBy: ['A Person', '1 May 2026'],
+      ownReady: ['Chapter 2: T'], ownPlace: [1, 9], ownNext: ['T'], ownNotOpened: [2], ownAsk: ['Chapter 2: T', 'A Person'], ownSigned: ['Chapter 2: T'], ownPublishAsk: ['Chapter 2: T'], ownDone: ['Chapter 2: T'], ownRest: ['Chapters 1 to 2', 4],
     }
     const texts: [string, string][] = []
     for (const [key, value] of Object.entries(QUALITY_WORDING)) {
@@ -248,7 +249,7 @@ describe('the Course Planner screen source', () => {
   it('stage 6 stands under stage 5, is told when a lesson or an assessment changed, and its unsaved work holds the page', () => {
     const screen = readFileSync(path.join(FOLDER, 'CoursePlanner.tsx'), 'utf8')
     expect(screen.indexOf('<QualityStage ')).toBeGreaterThan(screen.indexOf('<AssessmentsStage '))
-    expect(screen).toContain("<QualityStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onCorrected={() => setCorrectedTick(t => t + 1)} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />")
+    expect(screen).toContain("<QualityStage apiBase={apiBase} courseId={detail.id} approved={approved} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onCorrected={() => setCorrectedTick(t => t + 1)} onChanged={() => { void loadDetail(detail.id) }} onView={onView} askAct={askAct} forget={forget} questionAt={questionAt} />")
     const stage = readFileSync(path.join(FOLDER, 'QualityStage.tsx'), 'utf8')
     expect(stage).toContain('const res = await adminFetch(`${apiBase}/quality${query}`, init)')
     expect(stage).toContain("const held = holdsWork({ answer: outside?.answer, running: busy === 'checking', checked: typed })")
@@ -258,7 +259,7 @@ describe('the Course Planner screen source', () => {
 
   it('stage 6 renders its title and what it waits for before a design is approved, and nothing else', () => {
     const none = () => undefined
-    const html = renderToStaticMarkup(createElement(QualityStage, { apiBase: '/api/x/course-planner', courseId: 'c', approved: false, locked: false, keepLocked: false, tick: 0, onHeld: none, onCorrected: none, onChanged: none, askAct: none, forget: none, questionAt: () => null }))
+    const html = renderToStaticMarkup(createElement(QualityStage, { apiBase: '/api/x/course-planner', courseId: 'c', approved: false, locked: false, keepLocked: false, tick: 0, onHeld: none, onCorrected: none, onChanged: none, onView: none, askAct: none, forget: none, questionAt: () => null }))
     expect(html).toContain(QUALITY_WORDING.stageTitle)
     expect(html).toContain(QUALITY_WORDING.waitForDesign)
     expect(html).not.toContain('<button')

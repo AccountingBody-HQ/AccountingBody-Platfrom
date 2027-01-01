@@ -15,13 +15,14 @@ import AssessmentsStage from './AssessmentsStage'
 import FilesStage, { type FileLesson } from './FilesStage'
 import QualityStage from './QualityStage'
 import LessonsStage from './LessonsStage'
+import OwnerStep from './OwnerStep'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useSubjectsList } from '@/components/subjects/use-subjects-list'
 import { BUTTON, C, CARD, FIELD, HEADING, HELP, NOTE } from '@/components/content-studio/styles'
 import { PLANNER_WORDING as W } from '@/lib/course-planner/wording'
 import { LESSONS_WORDING as LW } from '@/lib/course-lessons/wording'
 import { QUALITY_WORDING as QW } from '@/lib/course-quality/wording'
-import { qualityBodies } from './quality-view'
+import { qualityBodies, type QualityView } from './quality-view'
 import {
   EMPTY_FORM, alreadyKeptOf, bodies, detailOf, discardedBy, errorOf, formChanged, formReady, levelOptions, namedOf, numberOf, pasteStays, promptOfBody, proposalsOf, request, stagesShown, stateName, stepOf, subjectOptions, wasCut,
   withSaved, workingLine, type CourseDetail, type Note, type PlanForm, type Proposal,
@@ -31,6 +32,7 @@ type Busy = null | 'loading' | 'saving' | 'deleting' | 'adding' | 'finding' | 'd
 type Message = { tone: 'danger' | 'success'; text: string } | null
 const EMPTY_SOURCE = { title: '', publisher: '', address: '', note: '' }
 
+type Part = 'own' | 'plan' | 'lessons' | 'items' | 'files' | 'checks'
 const NO_LESSONS: readonly FileLesson[] = []
 export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initialCourse }: { apiBase: string; subjectsUrl: string; toolsBase: string; initialCourse?: string }) {
   const subjects = useSubjectsList(subjectsUrl)
@@ -63,6 +65,10 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const [qualityHeld, setQualityHeld] = useState(false)
   const [filesHeld, setFilesHeld] = useState(false)
   const [itemsTick, setItemsTick] = useState(0)
+  /** CW5: the part of the page that is shown (null: the one that opens first), and what stage 6 read of the course. Every part stays on the page, hidden, so nothing typed or running in it is lost. */
+  const [chosen, setChosen] = useState<Part | null>(null)
+  const [quality, setQuality] = useState<{ view: QualityView | null; unread: boolean }>({ view: null, unread: false })
+  const onView = useCallback((view: QualityView | null, unread: boolean) => setQuality({ view, unread }), [])
 
   const fail = (text: string) => setMessage({ tone: 'danger', text })
 
@@ -382,6 +388,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
     const done = await send('design', request('POST', bodies.approve(detail.id, detail.design.version)))
     if (done !== null) {
       setWarnings([])
+      // CW5: the page stays where the person works; the box of the next step opens first the next time.
+      setChosen('plan')
       await loadDetail(detail.id)
       setMessage({ tone: 'success', text: W.designApproved })
     }
@@ -425,6 +433,11 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
   const waiting = busy !== null
   const locked = waiting || live
   const view = detail?.design?.view ?? null
+  const approved = detail?.versions.some(v => v.state === 'approved') ?? false
+  // CW5: what opens first is the owner's next step; while the course has no approved design, or its plan can no longer be used, the plan.
+  const parts: [Part, string][] = !stages ? [] : [...(approved ? [['own', W.viewOwn] as [Part, string]] : []), ['plan', W.viewPlan], ['lessons', W.viewLessons], ['items', W.viewItems], ...(approved ? [['files', W.viewFiles] as [Part, string]] : []), ['checks', W.viewChecks]]
+  const first: Part = approved && detail?.unusable !== true ? 'own' : 'plan'
+  const part: Part = chosen !== null && parts.some(([p]) => p === chosen) ? chosen : parts.length > 0 ? first : 'plan'
 
   const field = (id: string, label: string, help: string, control: React.ReactNode) => (
     <div>
@@ -443,7 +456,8 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
         <Compass size={20} style={C.gold} />
         <h2 className="text-xl font-bold text-white">{W.pageTitle}</h2>
       </div>
-      <p className="text-sm mb-6" style={C.muted}>{W.pageIntro}</p>
+      {/* CW5: how planning works is said while there is nothing else to show; an open course begins with its own name. */}
+      {parts.length === 0 && <p className="text-sm mb-6" style={C.muted}>{W.pageIntro}</p>}
 
       <div aria-live="polite" id="cp-status" tabIndex={-1}>
         {message && (
@@ -458,6 +472,22 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
         {busy === 'loading' && <p className="text-xs mb-6 text-white">{W.loadingCourse}</p>}
       </div>
 
+      {detail && parts.length > 0 && (
+        <>
+          <p className="text-base font-bold text-white mb-3 break-words">{detail.form.title}</p>
+          <nav aria-label={W.viewsLabel} className="flex items-center gap-2 flex-wrap mb-6">
+            {parts.map(([p, label]) => <button key={p} type="button" className={BUTTON} style={part === p ? C.active : C.idle} aria-current={part === p ? 'true' : undefined} onClick={() => setChosen(p)}>{label}</button>)}
+          </nav>
+        </>
+      )}
+
+      {detail && stages && approved && (
+        <div hidden={part !== 'own'}>
+          <OwnerStep key={detail.id} apiBase={apiBase} courseId={detail.id} title={detail.form.title} view={quality.view} unread={quality.unread} off={waiting || blocked} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        </div>
+      )}
+
+      <div hidden={part !== 'plan'}>
       {(selected === 'new' || detail) && (
         <div className={CARD} style={C.card}>
           <h2 className={`${HEADING} mb-4`}>{W.stage1Title}</h2>
@@ -782,20 +812,30 @@ export default function CoursePlanner({ apiBase, subjectsUrl, toolsBase, initial
         </div>
       )}
 
+      </div>
+
       {detail && stages && (
-        <LessonsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={correctedTick} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id); setLessonsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        <div hidden={part !== 'lessons'}>
+          <LessonsStage live={live} apiBase={apiBase} courseId={detail.id} approved={approved} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={correctedTick} onHeld={setLessonsHeld} onChanged={() => { void loadDetail(detail.id); setLessonsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        </div>
       )}
 
       {detail && stages && (
-        <AssessmentsStage live={live} apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + correctedTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        <div hidden={part !== 'items'}>
+          <AssessmentsStage live={live} apiBase={apiBase} courseId={detail.id} approved={approved} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + correctedTick} onHeld={setAssessmentsHeld} onChanged={() => { void loadDetail(detail.id); setItemsTick(t => t + 1) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        </div>
       )}
 
-      {detail && stages && detail.versions.some(v => v.state === 'approved') && (
-        <FilesStage apiBase={apiBase} courseId={detail.id} lessons={detail.frozen && view ? view.chapters.flatMap(c => c.lessons.map(l => ({ key: l.id, title: l.title }))) : NO_LESSONS} locked={waiting} onHeld={setFilesHeld} askAct={askAct} questionAt={questionAt} />
+      {detail && stages && approved && (
+        <div hidden={part !== 'files'}>
+          <FilesStage apiBase={apiBase} courseId={detail.id} lessons={detail.frozen && view ? view.chapters.flatMap(c => c.lessons.map(l => ({ key: l.id, title: l.title }))) : NO_LESSONS} locked={waiting} onHeld={setFilesHeld} askAct={askAct} questionAt={questionAt} />
+        </div>
       )}
 
       {detail && stages && (
-        <QualityStage apiBase={apiBase} courseId={detail.id} approved={detail.versions.some(v => v.state === 'approved')} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onCorrected={() => setCorrectedTick(t => t + 1)} onChanged={() => { void loadDetail(detail.id) }} askAct={askAct} forget={forget} questionAt={questionAt} />
+        <div hidden={part !== 'checks'}>
+          <QualityStage apiBase={apiBase} courseId={detail.id} approved={approved} locked={waiting || blocked} keepLocked={waiting || unsaved} tick={lessonsTick + itemsTick} onHeld={setQualityHeld} onCorrected={() => setCorrectedTick(t => t + 1)} onChanged={() => { void loadDetail(detail.id) }} onView={onView} askAct={askAct} forget={forget} questionAt={questionAt} />
+        </div>
       )}
     </div>
   )

@@ -674,6 +674,8 @@ describe('PG2: a course published chapter by chapter', () => {
     const lessons = (body: Row) => send(handleLessons, 'POST', { courseId, ...body }), tests = (body: Row) => send(handleAssessments, 'POST', { courseId, ...body }), stands = { status: 409, json: { error: PW.partStands } }
     const list = (await send(handleLessons, 'GET', undefined, `?course=${courseId}`)).json.lessons as { live: boolean }[], items = (await send(handleAssessments, 'GET', undefined, `?course=${courseId}`)).json as { items: { key: string; state: string }[]; drafts: number }
     expect(list.map(l => l.live)).toEqual(DESIGN.lessons.map((_, i) => i < first)); const made = items.items.filter(i => i.state === 'published').map(i => i.key); expect(made.length).toBeGreaterThan(0); expect(items.drafts).toBe(0)
+    // CW5: the quality account says so too, for the box that lists what is still to be read.
+    await choose(null); const told = (await read()).json.items as { key: string; live: boolean }[]; expect(told.filter(i => i.live).map(i => i.key)).toEqual(made); expect(told.length).toBeGreaterThan(made.length)
     expect(await lessons({ action: 'start', key: `l${first}`, again: true })).toEqual(stands); expect(await lessons({ action: 'remove', key: `l${first}` })).toEqual(stands); expect(await lessons({ action: 'clear', written: first })).toEqual(stands)
     expect(await lessons({ action: 'correct', key: 'l1', section: 'teaching', block: 0, was: 'a', now: 'b' })).toEqual(stands)
     expect(await tests({ action: 'start', key: made[0], again: true })).toEqual(stands); expect(await tests({ action: 'remove', key: made[0] })).toEqual(stands); expect(await tests({ action: 'clear', drafts: made.length })).toEqual(stands)

@@ -14,7 +14,8 @@ import { ASSESSMENTS_WORDING as W } from '@/lib/course-assessments/wording'
 import { PLANNER_WORDING as PW } from '@/lib/course-planner/wording'
 import { numberOf, request } from './planner-view'
 import { heldOf, promptTextOf } from './lessons-view'
-import { assessmentAnswerOf, assessmentBodies, assessmentErrorOf, assessmentsOf, itemTextOf, nextItem, offWhy, optionLetter, rowWords, type AssessmentsView, type ItemRow, type ItemText } from './assessments-view'
+import { assessmentAnswerOf, assessmentBodies, assessmentErrorOf, assessmentsOf, itemTextOf, nextItem, offWhy, rowWords, type AssessmentsView, type ItemRow, type ItemText } from './assessments-view'
+import ItemReading from './ItemReading'
 
 type Busy = null | 'loading' | 'making' | 'working'
 type Message = { tone: 'danger' | 'success'; text: string } | null
@@ -355,33 +356,7 @@ export default function AssessmentsStage({ live, apiBase, courseId, approved, lo
                 <button type="button" className={BUTTON} style={C.idle} onClick={() => { setReading(null); readFrom.current?.focus() }}>{W.close}</button>
               </div>
               <div className="bg-white rounded-xl p-6 mb-2 text-sm text-slate-800">
-                {reading.exhibit && (
-                  <div className="mb-4">
-                    <p className="text-inherit font-bold mb-1">{W.exhibit}: {reading.exhibit.title}</p>
-                    {reading.exhibit.paragraphs.map((p, i) => <p key={i} className="text-inherit mb-2 whitespace-pre-line">{p}</p>)}
-                  </div>
-                )}
-                <ol className="flex flex-col gap-4">
-                  {reading.questions.map((q, n) => (
-                    <li key={n}>
-                      <p className="text-inherit font-bold mb-1">{W.question(n + 1)} <span className="font-normal text-slate-500">({W.marks(q.points)}; {W.tests(q.lesson, q.outcome)})</span></p>
-                      <p className="text-inherit mb-2 whitespace-pre-line">{q.text}</p>
-                      {q.options.length > 0 && (
-                        <ul className="mb-2">
-                          {q.options.map((o, i) => <li key={i} className={i === q.correct ? 'font-bold' : ''}>{optionLetter(i)}. {o}{i === q.correct ? ` (${W.correct})` : ''}</li>)}
-                        </ul>
-                      )}
-                      {q.explanation !== '' && <p className="text-inherit mb-2 whitespace-pre-line"><span className="font-bold">{W.explanation}: </span>{q.explanation}</p>}
-                      {q.modelAnswer !== '' && <p className="text-inherit mb-2 whitespace-pre-line"><span className="font-bold">{W.modelAnswer}: </span>{q.modelAnswer}</p>}
-                      {q.markingPoints.length > 0 && (
-                        <>
-                          <p className="text-inherit font-bold mb-1">{W.markingPoints}</p>
-                          <ul className="list-disc pl-5">{q.markingPoints.map((m, i) => <li key={i}>{m}</li>)}</ul>
-                        </>
-                      )}
-                    </li>
-                  ))}
-                </ol>
+                <ItemReading item={reading} />
               </div>
             </div>
           )}

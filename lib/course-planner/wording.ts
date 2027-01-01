@@ -93,6 +93,8 @@ export const PLANNER_WORDING = {
   // ── The screen ─────────────────────────────────────────────────────────────
   menuLabel: 'Course Planner',
   pageTitle: 'Course Planner',
+  // CW5: one part of the page at a time; the numbers are the stages' own, which many sentences name.
+  viewsLabel: 'Parts of this course', viewOwn: 'Your next step', viewPlan: 'Plan and design (1–3)', viewLessons: 'Lessons (4)', viewItems: 'Tests (5)', viewFiles: 'Media and files', viewChecks: 'Checks and publishing (6–7)',
   pageIntro: 'Plan a course in seven stages: say what the course is for, gather its sources, let the AI draft the design for you to approve, have its lessons written from it, have its assessments made, then have everything checked, sign it off, and publish it. Visitors see nothing of a course before you publish it.',
   liveNote: 'This course is published, so nothing of it can be changed here. To change it, take the course back first: with the button here, or in stage 7.',
   backToCourses: 'All courses',
