@@ -42,11 +42,12 @@ function against(kind: ShelfKind, body: Row): string[] {
   if (card.ok === true && last === '' && (kind === 'questions' ? body.publish !== null && body.publish !== undefined : body.ready === true)) return []
   return said.length > 0 || last !== '' ? [...said, ...(last !== '' ? [last] : [])] : [WORDING.notPublishable]
 }
-/** The name it has on the shelf: the page's title; for a set of questions, the title of the note it belongs to. */
-async function titleOf(kind: ShelfKind, choices: Row, body: Row): Promise<string> {
-  if (kind !== 'questions') return str(isRecord(body.preview) ? body.preview.title : '').trim()
-  const res = await studioForTheDoor(ask({ mode: 'find', noteId: choices.noteId })), found: unknown = await res.json()
-  return str(isRecord(found) && isRecord(found.note) ? found.note.title : '').trim()
+/** The name it has on the shelf: the page's title; for a set of questions, the title of the note it belongs to. And what the note of a
+ *  set says against another one (CW1): a note has one set, so a second could never be published. */
+async function placeOf(kind: ShelfKind, choices: Row, body: Row): Promise<{ title: string; taken: string[] }> {
+  if (kind !== 'questions') return { title: str(isRecord(body.preview) ? body.preview.title : '').trim(), taken: [] }
+  const res = await studioForTheDoor(ask({ mode: 'find', noteId: choices.noteId })), found: unknown = await res.json(), note = isRecord(found) && isRecord(found.note) ? found.note : {}
+  return { title: str(note.title).trim(), taken: str(note.setMessage) === '' ? [] : [str(note.setMessage)] }
 }
 async function guarded(run: () => Promise<NextResponse>): Promise<NextResponse> {
   try { return await run() } catch (error) {
@@ -71,7 +72,8 @@ export async function shelfForTheDoor(req: NextRequest): Promise<NextResponse> {
     if (checked.status !== 200) return reply(checked.body, checked.status)
     const problems = against(kind, checked.body)
     if (problems.length > 0) return no(409, WORDING.shelfNotReady, { problems })
-    const title = await titleOf(kind, choices, checked.body), score = Number((checked.body.card as Row).score)
+    const { title, taken } = await placeOf(kind, choices, checked.body), score = Number((checked.body.card as Row).score)
+    if (taken.length > 0) return no(409, WORDING.shelfNotReady, { problems: taken })
     if (title === '' || title.length > 300) return no(409, WORDING.shelfNotReady, { problems: [WORDING.shelfNoTitle] })
     const waiting = await shelf().select('id, kind, title').eq('state', 'waiting').limit(SHELF_LIMITS.waiting)
     if (waiting.error) throw failed('waiting not read', waiting.error)
@@ -101,7 +103,7 @@ export async function handleShelf(req: NextRequest): Promise<NextResponse> {
       const row = data as Row | null, kind = SHELF_KINDS.find(k => k === row?.kind)
       if (!row || !kind || row.state !== 'waiting' || !isRecord(row.ask)) return no(404, WORDING.shelfGone)
       const checked = await checkOf(kind, row.ask, str(row.answer))
-      return reply({ id, kind, title: row.title, ask: row.ask, answer: row.answer, ...(checked.status === 200 ? { check: checked.body, against: against(kind, checked.body) } : { check: null, against: [str(checked.body.error) || WORDING.somethingWrong] }) })
+      return reply({ id, kind, title: row.title, ask: row.ask, answer: row.answer, ...(checked.status === 200 ? { check: checked.body, against: [...against(kind, checked.body), ...(await placeOf(kind, row.ask, checked.body)).taken] } : { check: null, against: [str(checked.body.error) || WORDING.somethingWrong] }) })
     }
     const raw = await req.text()
     let body: unknown = null

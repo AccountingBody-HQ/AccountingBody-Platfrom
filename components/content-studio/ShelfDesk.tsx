@@ -9,7 +9,7 @@ import { WORDING } from '@/lib/content-studio/wording'
 import NotePreview, { PreviewBlock } from './NotePreview'
 import Say from './Say'
 import type { OwnerId } from './notes-view'
-import { publishBody } from './shelf-view'
+import { publishBody, publishedWords } from './shelf-view'
 import { BUTTON, C, FIELD, FOCUS, HEADING, HELP, NOTE } from './styles'
 import { cardLines, failure, jsonPost, publishFailure, type CardView, type PreviewQuestion } from './view'
 
@@ -73,10 +73,19 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
       const res = await adminFetch(to.route === null ? publishUrl : `${apiBase}/${to.route}`, jsonPost(to.body))
       if (!res.ok) { if (!res.signedOut) setBad(await publishFailure(res)); return }
       // It is on the site now, whatever becomes of its line on the shelf.
-      const closed = await adminFetch(`${apiBase}/shelf`, jsonPost({ action: 'published', id: open.id })).catch(() => null)
-      setGood(WORDING.shelfPublished(open.title) + (closed?.ok ? '' : ` ${WORDING.shelfNotClosed}`))
+      const answer: unknown = await res.json().catch(() => null), closed = await offList(open.id) || await offList(open.id)
+      setGood(publishedWords(open, answer, closed))
       taken(open.id); onPublished?.()
     } catch { setBad(WORDING.publishUnsure) } finally { setBusy(null) }
+  }
+  const offList = async (id: string): Promise<boolean> => (await adminFetch(`${apiBase}/shelf`, jsonPost({ action: 'published', id })).catch(() => null))?.ok === true
+  // CW1: published earlier, but its line here was not closed: he takes it off himself. Nothing on the site changes.
+  const onOffList = async () => {
+    if (!open || busy !== null) return
+    setBad(null); setBusy('back')
+    const { id, title } = open
+    if (await offList(id)) { setGood(WORDING.shelfOffList(title)); taken(id) } else setBad(WORDING.somethingWrong)
+    setBusy(null)
   }
   const onBack = async () => {
     if (!open || line === null || busy !== null) return
@@ -128,6 +137,7 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
                 <div className="flex items-center gap-2 flex-wrap">
                   <button type="button" className={BUTTON} style={C.success} disabled={busy !== null || open.against.length > 0 || (open.kind === 'document' && owner === '')} onClick={() => void onPublish()}>{busy === 'publishing' ? WORDING.publishing : WORDING.publish}</button>
                   {line === null && <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => setLine('')}>{WORDING.shelfBack}</button>}
+                  {(open.against.length > 0 || bad !== null) && <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => void onOffList()}>{WORDING.shelfOnSite}</button>}
                 </div>
                 {line !== null && (
                   <div className="mt-4">

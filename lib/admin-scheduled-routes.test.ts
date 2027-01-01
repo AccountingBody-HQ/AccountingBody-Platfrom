@@ -581,8 +581,9 @@ const scenarios: Scenario[] = [
     // WK4: the five short lists are read side by side, no longer one after the other.
     // PA1: one list of help requests in the place of two, and the seven numbers of what waits, read beside them.
     // PG1: the courses and the news in the making, for what waits for a person.
-    healthy: { status: 'page', dbRequests: 36 },
-    stalled: { waits: 3, status: 'page', dbRequests: 36 },
+    // CW1: the texts on the Studio's shelf, one more.
+    healthy: { status: 'page', dbRequests: 37 },
+    stalled: { waits: 3, status: 'page', dbRequests: 37 },
   },
 ]
 

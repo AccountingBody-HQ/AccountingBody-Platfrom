@@ -121,19 +121,20 @@ describe('the next step of everything in the making', () => {
     expect(filmsToWatch({ videos: [video({ title: 'New', on: '2026-12-22' }), video({ title: 'Old' }), video({ name: 'b', title: 'Up', youtube: 'abcdefghijk' }), video({ name: 'c', title: 'Bad', good: false }), video({ name: 'd-episode', title: 'Sound', files: [{ id: 1, name: 'd.mp3', kind: 'sound' }] })] })).toEqual(['New'])
   })
   it('are read for the page and counted for the Command Centre; a sign-off of an earlier state is none', async () => {
-    W.tables = { courses: [{ id: 'c1', title: 'One' }, { id: 'c2', title: 'Two' }, { id: 'c3', title: 'Three' }], course_designs: [{ course_id: 'c1', state: 'approved' }, { course_id: 'c2', state: 'draft' }], course_signoffs: [{ state_stamp: 'now' }], news_items: [{ title: 'N', text_mark: 'b', checked_mark: 'b', signed_mark: null }] }
+    W.tables = { courses: [{ id: 'c1', title: 'One' }, { id: 'c2', title: 'Two' }, { id: 'c3', title: 'Three' }], course_designs: [{ course_id: 'c1', state: 'approved' }, { course_id: 'c2', state: 'draft' }], course_signoffs: [{ state_stamp: 'now' }], news_items: [{ title: 'N', text_mark: 'b', checked_mark: 'b', signed_mark: null }], studio_shelf: [{ title: 'Accruals: ten questions' }, { title: 'Prepayments' }] }
     W.rpc = { course_quality_state: { c1: [part('claims', 'fresh')] }, course_state_stamp: { c1: 'now' } }; W.made = Response.json({ videos: [video({})] })
     const all = await contentWaiting('/x')
     expect(all.courses).toEqual([{ title: 'One', href: '/x/course-planner?course=c1', step: 'Signed: publish it', person: 'coursePublish' }, { title: 'Two', href: '/x/course-planner?course=c2', step: 'Read its design and approve it', person: null }, { title: 'Three', href: '/x/course-planner?course=c3', step: 'Make its design', person: null }])
-    expect(countsOf(all)).toEqual({ courseSign: 0, coursePublish: 1, newsSign: 1, newsPublish: 0, filmWatch: 1 })
+    expect(countsOf(all)).toEqual({ courseSign: 0, coursePublish: 1, newsSign: 1, newsPublish: 0, filmWatch: 1, shelfRead: 2 }); expect(all.shelf?.[0]).toEqual({ title: 'Accruals: ten questions', step: 'Read it, then publish it or send it back', href: '/x/content-studio', person: 'shelfRead' })
+    expect(W.calls).toContainEqual(['studio_shelf', 'eq', 'state', 'waiting']); expect(renderToStaticMarkup(<WaitingSteps waiting={all} />)).not.toContain('ten questions')
     W.rpc.course_state_stamp = { c1: 'later' }; W.made = Response.json({ videos: [] }); expect(countsOf(await contentWaiting('/x'))).toMatchObject({ courseSign: 1, coursePublish: 0, filmWatch: 0 })
     expect(W.calls).toContainEqual(['course_signoffs', 'is', 'withdrawn_at', null])
   })
   it('one group that could not be read is said, and hides none of the others', async () => {
-    W.tables = { courses: new Error('x'), news_items: [{ title: 'N', text_mark: 'b' }] }; W.made = Response.json({}, { status: 502 })
-    const all = await contentWaiting('/x'); expect([all.courses, all.news?.length, all.films]).toEqual([null, 1, null]); expect(countsOf(all)).toMatchObject({ courseSign: null, newsSign: 0, filmWatch: null })
+    W.tables = { courses: new Error('x'), studio_shelf: new Error('x'), news_items: [{ title: 'N', text_mark: 'b' }] }; W.made = Response.json({}, { status: 502 })
+    const all = await contentWaiting('/x'); expect([all.courses, all.news?.length, all.films]).toEqual([null, 1, null]); expect(countsOf(all)).toMatchObject({ courseSign: null, newsSign: 0, filmWatch: null, shelfRead: null })
     const html = renderToStaticMarkup(<WaitingSteps waiting={all} />); expect(html).toContain('The courses could not be read just now.'); expect(html).toContain('News · Have its facts checked'); expect(html).not.toContain('Nothing is in the making.')
-    expect(renderToStaticMarkup(<WaitingSteps waiting={{ courses: [], news: [], films: [] }} />)).toContain('Nothing is in the making.')
+    expect(renderToStaticMarkup(<WaitingSteps waiting={{ courses: [], news: [], films: [], shelf: [] }} />)).toContain('Nothing is in the making.')
     W.tables = { courses: [{ id: 'c1', title: 'One' }], course_designs: [{ course_id: 'c1', state: 'approved' }] }; W.rpc = { course_quality_state: { c1: new Error('x') } }; expect((await contentWaiting('/x')).courses).toBeNull()
   })
   it('a video maker that does not answer holds the page six seconds at the most', async () => {

@@ -22,6 +22,7 @@ const KINDS = {
   coursePublish: ['signed course to publish', 'signed courses to publish', 'content-studio'],
   newsSign: ['news item to read and sign', 'news items to read and sign', 'news-desk'],
   newsPublish: ['signed news item to publish', 'signed news items to publish', 'news-desk'],
+  shelfRead: ['finished text to read and publish', 'finished texts to read and publish', 'content-studio'],
   filmWatch: ['finished video to watch', 'finished videos to watch', 'content-studio?tool=video'],
   keysEnding: ['key of the site ends soon', 'keys of the site end soon', 'settings'],
   providersDown: ['job provider is down', 'job providers are down', 'providers'],
