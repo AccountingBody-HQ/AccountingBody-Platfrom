@@ -26,14 +26,14 @@ async function call(path: string, init: { method?: string; body?: string } = {},
 }
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** The names of the requests that have no answer yet, in the order of their names; null when the folder could not be read. A post box with no folder "door" has none. */
+/** The names of the requests that have no answer yet, in the order of their names; null when the folder could not be read. A post box with no folder "door" has none. TD1C: asked as a git tree, which gives the whole folder (the contents list stops at 1,000 files); a list cut short is not taken for whole. */
 export async function openRequests(ask: Ask = fetch): Promise<string[] | null> {
-  const res = await call('/contents/door?ref=main', {}, ask)
+  const res = await call('/git/trees/main%3Adoor', {}, ask)
   if (!res) return null
   if (res.status === 404) return []
-  const list: unknown = res.ok ? await res.json().catch(() => null) : null
-  if (!Array.isArray(list)) { reportServerError('adviser door box not read', new Error('an unexpected answer'), { area: 'cron', code: String(res.status) }); return null }
-  const files = list.filter(isRecord).filter(f => f.type === 'file' && typeof f.name === 'string').map(f => f.name as string)
+  const tree: unknown = res.ok ? await res.json().catch(() => null) : null
+  if (!isRecord(tree) || !Array.isArray(tree.tree) || tree.truncated !== false) { reportServerError('adviser door box not read', new Error('an unexpected answer'), { area: 'cron', code: String(res.status) }); return null }
+  const files = tree.tree.filter(isRecord).filter(f => f.type === 'blob' && typeof f.path === 'string').map(f => f.path as string)
   const answered = new Set(files.flatMap(n => ANSWER_FILE.exec(n)?.[1] ?? []))
   return files.flatMap(n => REQUEST_FILE.exec(n)?.[1] ?? []).filter(n => !answered.has(n)).sort()
 }
@@ -46,14 +46,21 @@ export async function requestText(name: string, ask: Ask = fetch): Promise<strin
   if (file.type !== 'file' || file.encoding !== 'base64' || typeof file.content !== 'string' || typeof file.size !== 'number' || file.size > REQUEST_MOST_BYTES) return ''
   try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(file.content.replace(/\s/g, '')), c => c.charCodeAt(0))) } catch { return '' }
 }
-/** Writes the answer beside the request. True when it stands there now (also when it stood already). */
-export async function writeAnswer(name: string, answer: unknown, ask: Ask = fetch): Promise<boolean> {
-  const bytes = new TextEncoder().encode(JSON.stringify(answer)); let text = ''
+/** The tries of one answer and the waits between them. */
+export const WRITE_WAITS_MS = [0, 2_000, 5_000] as const
+const pause = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) })
+/** Writes the answer beside the request, tried three times (TD1C: another commit in the same moment, or a slow GitHub, must not lose a finished act's answer). True when it stands there now (also when it stood already). */
+export async function writeAnswer(name: string, answer: unknown, ask: Ask = fetch, wait: (ms: number) => Promise<void> = pause): Promise<boolean> {
+  const bytes = new TextEncoder().encode(JSON.stringify(answer)); let text = '', last = 'none'
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  const res = await call(`/contents/door/${name}.answer.json`, { method: 'PUT', body: JSON.stringify({ message: `door: ${name} answered`, content: btoa(text), branch: 'main' }) }, ask)
-  if (!res) return false
-  // 422: a file of that name stands already (an earlier run wrote it).
-  if (res.status === 201 || res.status === 200 || res.status === 422) return true
-  reportServerError('adviser door answer not written', new Error('an unexpected answer'), { area: 'cron', code: String(res.status) })
+  const body = JSON.stringify({ message: `door: ${name} answered`, content: btoa(text), branch: 'main' })
+  for (const ms of WRITE_WAITS_MS) {
+    if (ms > 0) await wait(ms)
+    const res = await call(`/contents/door/${name}.answer.json`, { method: 'PUT', body }, ask)
+    // 422: a file of that name stands already (a try before this one reached GitHub and its reply did not reach us).
+    if (res && (res.status === 201 || res.status === 200 || res.status === 422)) return true
+    last = res ? String(res.status) : 'none'
+  }
+  reportServerError('adviser door answer not written', new Error('an unexpected answer'), { area: 'cron', code: last })
   return false
 }

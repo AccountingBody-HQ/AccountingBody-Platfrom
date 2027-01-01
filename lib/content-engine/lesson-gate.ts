@@ -148,11 +148,11 @@ export function changedFigures(text: string, figures: readonly { label: string; 
 /**
  * OW3 (the reading of OW2): three kinds of word before a mark.
  * NEEDS: the mark is their object wherever the sentence goes ("as per [s1].", "According to [s1], …", "set out in [s1].", "the guidance at [s1] says"). A false alarm here costs one rewording; a miss leaves a reader a broken sentence.
- * SEES: "see" when it opens a sentence or a bracket ("See [s2].", "(see [s4])"); "as you can see [s2]." reads whole.
+ * SEES: "see" when it opens a sentence, a bracket or a part after a comma, and "see also" ("See [s2].", "(see [s4])", "For more, see [s2]."); "as you can see [s2]." reads whole.
  * LEANS: words that can also end a statement ("what it amounts to [s5].", "by its source [s1]."): the mark is their object only when a word follows it directly.
  */
 const NEEDS = /(?:^|[^A-Za-z])(?:per|according to|in|by|from|under|at)[ \u00a0]*$/i
-const SEES = /(?:^|[.!?(]["\u201d]?[ \u00a0]*)see[ \u00a0]*$/i
+const SEES = /(?:(?:^|[.!?(,;]["\u201d]?[ \u00a0]*)see|(?:^|[^A-Za-z])see also)[ \u00a0]*$/i
 const LEANS = /(?:^|[^A-Za-z])(?:to|of|on|with|as|and|or|that|source|sources|says|say|states|state|shows|show|explains|explain|gives|give)[ \u00a0]*$/i
 const GOES_ON = /^[A-Za-z]/
 /**

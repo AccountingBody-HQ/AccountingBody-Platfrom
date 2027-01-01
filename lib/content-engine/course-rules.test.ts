@@ -361,7 +361,9 @@ describe('course lesson gate: the tightened rules', () => {
     // Found: the mark is the object or the subject of its sentence.
     for (const bad of ['According to [s1], the limit is ten.', 'The rule is in [s2] and the rate elsewhere.', 'As [s1] says, it is due.', '[s3] says so.', 'It is due. [s3][s4] explain why.', 'It is due ([s4]).', 'It is due (see [s4]).', 'See [s2].', 'It is due. See [s2] for the rate.', 'Kept by [s1]\u00a0and others.', 'The source [s1] gives it.',
       // OW3, the examples of OW2's reading that were let through:
-      'The limit is set out in [s1].', 'The guidance at [s1] says the limit is ten.', 'The guidance on [s1] says so.', 'It is paid as per [s3].', 'Refer to [s2] for the detail.']) expect([bad, found(bad)]).toEqual([bad, 1])
+      'The limit is set out in [s1].', 'The guidance at [s1] says the limit is ten.', 'The guidance on [s1] says so.', 'It is paid as per [s3].', 'Refer to [s2] for the detail.',
+      // TD1C, the sure gains of OW3's reading:
+      'For more, see [s2].', 'It is due (see also [s4]).', 'See also [s1].']) expect([bad, found(bad)]).toEqual([bad, 1])
     // Not found: the mark follows a statement that reads whole without it, also after a word that can end a statement.
     for (const good of ['A sale is recorded on the day [s1].', 'A sale is recorded [s1][s2], and a refund too [s3].', 'That is what it amounts to [s5].', 'This is what the guidance says [s6].', 'Keep the record for six years [s1]; longer for land [s2].', 'No mark here.', 'It is paid in [brackets] and (s1) is no mark.',
       // OW3, the examples of OW2's reading that were refused wrongly:

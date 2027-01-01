@@ -142,6 +142,8 @@ describe('a lesson\'s text', () => {
     expect(cleanLessonHtml('<p>Two spaces  [s1]. A hard one\u00a0[s2]. Bold <strong>[s3]</strong> and <em> [s4]</em> gone, <strong>kept</strong>.</p>')).toBe('<p>Two spaces. A hard one. Bold and gone, <strong>kept</strong>.</p>')
     // OW3: a mark alone in bold or italics goes with them; four asterisks that no mark left stand as they were.
     expect(cleanLessonSections([{ id: 'teaching', blocks: [{ type: 'paragraph', text: 'Two spaces  [s1]. Bold **[s2]** gone, italics *[s3][s4]* gone, **kept**, *kept* and card **** 1234.' }] }])).toEqual([{ id: 'teaching', blocks: [{ type: 'paragraph', text: 'Two spaces. Bold gone, italics gone, **kept**, *kept* and card **** 1234.' }] }])
+    // TD1C: two bold pieces with only a mark between them stay two.
+    expect(cleanLessonSections([{ id: 'teaching', blocks: [{ type: 'paragraph', text: '**Cost** [s1] **Value** and *one* [s2] *two*; **[s3]** first.' }] }])).toEqual([{ id: 'teaching', blocks: [{ type: 'paragraph', text: '**Cost** **Value** and *one* *two*; first.' }] }])
     expect(cleanLessonHtml('<p>card **** 1234 and <em>kept</em></p>')).toBe('<p>card **** 1234 and <em>kept</em></p>')
   })
   it('OW1: the planner\'s reading panel shows the same: the part "sources-used" goes, and a mark goes from every word of every block', () => {

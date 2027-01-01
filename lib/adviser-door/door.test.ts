@@ -5,38 +5,38 @@ import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const NOW = 1_798_771_100_000
-const D = vi.hoisted(() => ({ open: true as boolean | 'error' | 'no row' | 'yes' | null, acts: [] as Record<string, unknown>[], insertError: '' as string, countError: false, hour: 0, day: 0, log: [] as string[], reports: [] as string[] }))
+const D = vi.hoisted(() => ({ open: true as boolean | 'error' | 'no row' | 'yes' | null, acts: [] as Record<string, unknown>[], insertError: '' as string, countError: false, hour: 0, day: 0, log: [] as string[], reports: [] as string[], closeAfter: 0, rowError: false, at: 1_798_771_100_000 }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: (name: string, _e: unknown, more?: { code?: string }) => { D.reports.push(more?.code ? `${name} (${more.code})` : name) } }))
 vi.mock('@/lib/supabase-server', () => ({
   getServerSupabase: () => ({
     from: (table: string) => {
-      if (table === 'adviser_door') return { select: () => ({ eq: () => ({ maybeSingle: async () => { D.log.push('door read'); return D.open === 'error' ? { data: null, error: { code: '57014' } } : D.open === 'no row' ? { data: null, error: null } : { data: { open: D.open }, error: null } } }) }) }
+      if (table === 'adviser_door') return { select: () => ({ eq: () => ({ maybeSingle: async () => { D.log.push('door read'); if (D.closeAfter > 0 && D.log.filter(x => x === 'door read').length > D.closeAfter) return { data: { open: false }, error: null }; return D.open === 'error' ? { data: null, error: { code: '57014' } } : D.open === 'no row' ? { data: null, error: null } : { data: { open: D.open }, error: null } } }) }) }
       return {
         select: (_c: string, o?: { head?: boolean }) => o?.head
           ? { gte: async (_n: string, since: string) => { const hour = Date.parse(since) > 1_798_771_100_000 - 4_000_000; D.log.push(hour ? 'count hour' : 'count day'); return D.countError ? { count: null, error: { code: '57014' } } : { count: hour ? D.hour : D.day, error: null } } }
-          : {},
-        insert: (row: Record<string, unknown>) => ({ select: () => ({ single: async () => { D.log.push('written'); if (D.insertError || D.acts.some(a => a.request === row.request)) return { data: null, error: { code: D.insertError || '23505' } }; D.acts.push({ ...row, id: `id${D.acts.length}` }); return { data: { id: `id${D.acts.length - 1}` }, error: null } } }) }),
+          : { eq: (_n: string, request: string) => ({ maybeSingle: async () => { D.log.push('row read'); return D.rowError ? { data: null, error: { code: '57014' } } : { data: D.acts.find(a => a.request === request) ?? null, error: null } } }) },
+        insert: (row: Record<string, unknown>) => ({ select: () => ({ single: async () => { D.log.push('written'); if (D.insertError || D.acts.some(a => a.request === row.request)) return { data: null, error: { code: D.insertError || '23505' } }; D.acts.push({ at: new Date(D.at).toISOString(), ...row, id: `id${D.acts.length}` }); return { data: { id: `id${D.acts.length - 1}` }, error: null } } }) }),
         update: (change: Record<string, unknown>) => ({ eq: async (_n: string, id: string) => { D.log.push('outcome'); Object.assign(D.acts.find(a => a.id === id) ?? {}, change); return { error: null } } }),
       }
     },
   }),
 }))
-import { DOOR_ACTS, DOOR_LIMITS, DOOR_WORDING, doorRequestOf, lessonsRequestOf, runDoor, type DoorDeps } from './door'
-import { BOX_API, boxAddress, openRequests, requestText, writeAnswer } from './box'
+import { DOOR_ACTS, DOOR_LIMITS, DOOR_WORDING, doorRequestOf, lessonsRequestOf, runDoor, unquoted, type DoorDeps } from './door'
+import { BOX_API, WRITE_WAITS_MS, boxAddress, openRequests, requestText, writeAnswer } from './box'
 
 const C = '94a71e39-6bb2-4ecf-84a8-2693f6280af3', JOB = '11111111-2222-4333-8444-555555555555'
 const asked: { method: string; url: string; body: unknown }[] = []
 let answer: { status: number; body: unknown } = { status: 200, body: { lessons: [] } }
-let box: Record<string, string | null> = {}, answers: Record<string, unknown> = {}, boxDown = false, writeFails = false
+let box: Record<string, string | null> = {}, answers: Record<string, unknown> = {}, boxDown = false, writeFails = false, clock = NOW
 const deps = (): DoorDeps => ({
-  now: () => NOW,
+  now: () => clock,
   lessons: async (req: NextRequest) => { D.log.push('lessons'); asked.push({ method: req.method, url: req.url, body: req.method === 'GET' ? null : await req.json() }); return NextResponse.json(answer.body, { status: answer.status }) },
   open: async () => { D.log.push('box listed'); return boxDown ? null : Object.keys(box).filter(n => !(n in answers)).sort() },
   read: async name => { D.log.push(`read ${name}`); return box[name] },
   write: async (name, a) => { D.log.push(`answered ${name}`); if (writeFails) return false; answers[name] = a; return true },
 })
 const put = (name: string, request: unknown) => { box[name] = typeof request === 'string' ? request : JSON.stringify(request) }
-beforeEach(() => { Object.assign(D, { open: true, acts: [], insertError: '', countError: false, hour: 0, day: 0, log: [], reports: [] }); asked.length = 0; answer = { status: 200, body: { lessons: [] } }; box = {}; answers = {}; boxDown = false; writeFails = false })
+beforeEach(() => { Object.assign(D, { open: true, acts: [], insertError: '', countError: false, hour: 0, day: 0, log: [], reports: [], closeAfter: 0, rowError: false, at: NOW }); clock = NOW; asked.length = 0; answer = { status: 200, body: { lessons: [] } }; box = {}; answers = {}; boxDown = false; writeFails = false })
 
 describe('the door is closed until the owner opens it', () => {
   it('closed: a run reads the switch and asks nobody anything: not the post box, not the lessons tool; nothing is written', async () => {
@@ -86,7 +86,7 @@ describe('written down first, done once, answered beside the request, within its
     expect(await runDoor(deps())).toEqual({ open: true, found: 1, done: [{ name: 'b2-start', outcome: 'done' }] })
     expect(D.log).toEqual(['door read', 'box listed', 'read b2-start', 'count hour', 'count day', 'written', 'lessons', 'outcome', 'answered b2-start'])
     expect(asked).toEqual([{ method: 'POST', url: 'http://door.invalid/lessons', body: { courseId: C, action: 'start', key: 'l4' } }])
-    expect(D.acts).toEqual([{ id: 'id0', request: 'b2-start', act: 'lessons.start', course_id: C, lesson_key: 'l4', outcome: 'done', said: null, answer_sha: null, answer_chars: null }])
+    expect(D.acts).toEqual([{ id: 'id0', at: new Date(NOW).toISOString(), request: 'b2-start', act: 'lessons.start', course_id: C, lesson_key: 'l4', outcome: 'done', said: null, answer_sha: null, answer_chars: null }])
     expect(answers).toEqual({ 'b2-start': { act: 'lessons.start', outcome: 'done', status: 201, body: { job: JOB, key: 'l4', number: 4, total: 12 } } })
   })
   it('a handed-in answer: its fingerprint and length are kept, never its text; an answer the planner\'s gate sends back is "refused" with the first reason', async () => {
@@ -101,11 +101,42 @@ describe('written down first, done once, answered beside the request, within its
     answer = { status: 500, body: { error: 'Something went wrong.' } }; put('c4', { act: 'lessons.read', course: C })
     expect((await runDoor(deps())).done).toEqual([{ name: 'c4', outcome: 'failed' }]); expect(D.acts[3]).toMatchObject({ outcome: 'failed' })
   })
-  it('a request is done ONCE: when its answer could not be written, the next run does not do it again and says so', async () => {
-    writeFails = true; put('d1', { act: 'lessons.start', course: C, key: 'l4' }); answer = { status: 201, body: { job: JOB } }
-    expect((await runDoor(deps())).done).toEqual([{ name: 'd1', outcome: 'done' }]); expect(answers).toEqual({})
-    writeFails = false; D.log.length = 0
-    expect((await runDoor(deps())).done).toEqual([{ name: 'd1', outcome: 'taken already' }]); expect(D.log).not.toContain('lessons'); expect(answers).toEqual({ d1: { error: DOOR_WORDING.used } }); expect(D.acts).toHaveLength(1)
+  it('a request is done ONCE: when its answer could not be written, a later run does not do it again and says what the record holds', async () => {
+    writeFails = true; put('d1', { act: 'lessons.start', course: C, key: 'l4' }); answer = { status: 409, body: { error: 'Lessons are written in order.' } }
+    expect((await runDoor(deps())).done).toEqual([{ name: 'd1', outcome: 'refused' }]); expect(answers).toEqual({})
+    // TD1C: a young act may still be on its way in another run: nothing is written over its answer.
+    writeFails = false; clock = NOW + DOOR_LIMITS.inHandMs - 1; D.log.length = 0
+    expect((await runDoor(deps())).done).toEqual([{ name: 'd1', outcome: 'in hand' }]); expect(answers).toEqual({}); expect(D.log).not.toContain('lessons')
+    clock = NOW + DOOR_LIMITS.inHandMs
+    expect((await runDoor(deps())).done).toEqual([{ name: 'd1', outcome: 'taken already' }]); expect(D.log).not.toContain('lessons'); expect(D.acts).toHaveLength(1)
+    expect(answers).toEqual({ d1: { act: 'lessons.start', outcome: 'refused', said: 'Lessons are written in order.', error: DOOR_WORDING.used } })
+  })
+  it('TD1C: an act that a broken run left "begun" is never done again, and is said to be broken off; a record that cannot be read leaves it waiting', async () => {
+    D.acts.push({ id: 'id0', request: 'd2', act: 'lessons.answer', outcome: 'begun', said: null, at: new Date(NOW - 900_000).toISOString() }); put('d2', { act: 'lessons.answer', course: C, job: JOB, text: 'T' })
+    D.rowError = true; expect((await runDoor(deps())).done).toEqual([{ name: 'd2', outcome: 'not read' }]); expect(answers).toEqual({}); expect(D.reports).toEqual(['adviser door act not read'])
+    D.rowError = false; expect((await runDoor(deps())).done).toEqual([{ name: 'd2', outcome: 'taken already' }]); expect(D.log).not.toContain('lessons')
+    expect(answers.d2).toEqual({ act: 'lessons.answer', outcome: 'broken off', said: null, error: DOOR_WORDING.brokenOff }); expect(DOOR_WORDING.brokenOff).toContain('Read the lessons of the course')
+  })
+  it('TD1C: the owner closes the door during a run: the requests behind the one in hand are not begun', async () => {
+    for (const n of ['k1', 'k2', 'k3']) put(n, { act: 'lessons.read', course: C })
+    D.closeAfter = 1; expect((await runDoor(deps())).done).toEqual([{ name: 'k1', outcome: 'done' }]); expect(D.acts).toHaveLength(1)
+  })
+  it('TD1C: no request is begun once the run has used its ninety seconds; the route gives one begun the rest of five minutes', async () => {
+    for (const n of ['m1', 'm2']) put(n, { act: 'lessons.read', course: C })
+    const slow = deps(), lessons = slow.lessons; slow.lessons = async r => { clock += DOOR_LIMITS.startMs; return lessons(r) }
+    expect((await runDoor(slow)).done).toEqual([{ name: 'm1', outcome: 'done' }]); expect(DOOR_LIMITS.startMs).toBe(90_000); expect(DOOR_LIMITS.inHandMs).toBeGreaterThanOrEqual(2 * 300_000)
+  })
+  it('TD1C: requests that cannot be read do not hold up the ones behind them; ten such end the run', async () => {
+    for (const n of ['n1', 'n2', 'n3', 'n4']) box[n] = null
+    put('n5', { act: 'lessons.read', course: C }); expect((await runDoor(deps())).done.map(d => d.outcome)).toEqual(['not read', 'not read', 'not read', 'not read', 'done'])
+    for (let i = 10; i < 30; i++) box[`a${i}`] = null
+    expect((await runDoor(deps())).done).toHaveLength(DOOR_LIMITS.unread)
+  })
+  it('TD1C: the record keeps no piece of a handed-in text that a check quotes; the adviser\'s own answer file has the sentence whole', async () => {
+    const said = 'A citation is used as a word of its sentence ("According to [s1], the limit"). See “the rule” too.'
+    expect(unquoted(said)).toBe('A citation is used as a word of its sentence ("…"). See "…" too.'); expect(unquoted('x'.repeat(700))).toHaveLength(600)
+    answer = { status: 200, body: { state: 'running', problems: [said] } }; put('q1', { act: 'lessons.answer', course: C, job: JOB, text: 'T' }); await runDoor(deps())
+    expect(JSON.stringify(D.acts)).not.toContain('the limit'); expect(JSON.stringify(answers.q1)).toContain('the limit')
   })
   it('an act that cannot be written down, or cannot be counted, is NOT done and waits', async () => {
     D.insertError = '57014'; put('e1', { act: 'lessons.start', course: C, key: 'l4' })
@@ -121,14 +152,14 @@ describe('written down first, done once, answered beside the request, within its
     expect(D.log).not.toContain('lessons'); expect(D.acts.map(a => [a.request, a.act, a.outcome, a.said])).toEqual(['f1', 'f2', 'f3', 'f4'].map(n => [n, 'refused', 'refused', DOOR_WORDING.form]))
     expect(answers.f1).toEqual({ outcome: 'refused', error: DOOR_WORDING.form })
   })
-  it('the limits: three requests a run; the thirty-first act of an hour and the two-hundred-and-first of a day are refused and written down', async () => {
-    expect(DOOR_LIMITS).toEqual({ hour: 30, day: 200, run: 3 })
+  it('the limits: three requests a run; the thirty-first act of an hour and the two-hundred-and-first of a day wait', async () => {
+    expect(DOOR_LIMITS).toMatchObject({ hour: 30, day: 200, run: 3 })
     for (const n of ['g1', 'g2', 'g3', 'g4', 'g5']) put(n, { act: 'lessons.read', course: C })
     expect(await runDoor(deps())).toMatchObject({ found: 5, done: [{ name: 'g1' }, { name: 'g2' }, { name: 'g3' }] })
-    D.hour = 30; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'refused' }, { name: 'g5', outcome: 'refused' }]); expect(answers.g4).toEqual({ outcome: 'refused', error: DOOR_WORDING.tooMany(true) })
-    D.hour = 29; D.day = 200; put('g6', { act: 'lessons.read', course: C }); await runDoor(deps()); expect(answers.g6).toEqual({ outcome: 'refused', error: DOOR_WORDING.tooMany(false) })
-    D.day = 199; put('g7', { act: 'lessons.read', course: C }); expect((await runDoor(deps())).done).toEqual([{ name: 'g7', outcome: 'done' }])
-    expect(D.log.filter(x => x === 'lessons')).toHaveLength(4)
+    // TD1C: over the limit a request WAITS: it is not written down, not answered, and its name is not used up.
+    const held = D.acts.length; D.hour = 30; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'over the limit' }]); D.hour = 29; D.day = 200; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'over the limit' }])
+    expect([D.acts.length, answers.g4]).toEqual([held, undefined])
+    D.day = 199; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'done' }, { name: 'g5', outcome: 'done' }]); expect(D.log.filter(x => x === 'lessons')).toHaveLength(5)
   })
 })
 
@@ -142,10 +173,10 @@ describe('the post box, read and written with the site\'s own key', () => {
   })
   it('the requests that wait: files of the door\'s own name form on the main branch that have no answer beside them, in order; the key goes in the header alone', async () => {
     vi.stubEnv('AB_VIDEO_KEY', 'github_pat_0123456789abcdefghij'); const seen: { url: string; auth: string | null; method: string }[] = []
-    const ask = (async (url: string, init: RequestInit) => { seen.push({ url, auth: new Headers(init.headers).get('authorization'), method: init.method ?? 'GET' }); return res(200, [{ name: 'z9-x.request.json', type: 'file' }, { name: 'b.request.json', type: 'file' }, { name: 'a.request.json', type: 'file' }, { name: 'a.answer.json', type: 'file' }, { name: 'c.request.json', type: 'dir' }, { name: 'Bad Name.request.json', type: 'file' }, { name: 'd.request.json.bak', type: 'file' }, { name: 'LOOK', type: 'file' }]) }) as unknown as typeof fetch
-    expect(await openRequests(ask)).toEqual(['b', 'z9-x']); expect(seen).toEqual([{ url: `${BOX_API}/contents/door?ref=main`, auth: 'Bearer github_pat_0123456789abcdefghij', method: 'GET' }])
+    const ask = (async (url: string, init: RequestInit) => { seen.push({ url, auth: new Headers(init.headers).get('authorization'), method: init.method ?? 'GET' }); return res(200, { truncated: false, tree: [{ path: 'z9-x.request.json', type: 'blob' }, { path: 'b.request.json', type: 'blob' }, { path: 'a.request.json', type: 'blob' }, { path: 'a.answer.json', type: 'blob' }, { path: 'c.request.json', type: 'tree' }, { path: 'Bad Name.request.json', type: 'blob' }, { path: 'd.request.json.bak', type: 'blob' }, { path: 'LOOK', type: 'blob' }] }) }) as unknown as typeof fetch
+    expect(await openRequests(ask)).toEqual(['b', 'z9-x']); expect(seen).toEqual([{ url: `${BOX_API}/git/trees/main%3Adoor`, auth: 'Bearer github_pat_0123456789abcdefghij', method: 'GET' }])
     expect(await openRequests((async () => res(404, { message: 'Not Found' })) as unknown as typeof fetch)).toEqual([])
-    for (const bad of [async () => res(500, 'x'), async () => res(200, { not: 'a list' }), async () => res(200, 'not json'), async () => { throw new Error('down') }]) expect(await openRequests(bad as unknown as typeof fetch)).toBeNull()
+    for (const bad of [async () => res(500, 'x'), async () => res(200, { not: 'a tree' }), async () => res(200, { tree: [], truncated: true }), async () => res(200, { tree: [] }), async () => res(200, 'not json'), async () => { throw new Error('down') }]) expect(await openRequests(bad as unknown as typeof fetch)).toBeNull()
     vi.stubEnv('AB_VIDEO_KEY', 'a key with spaces'); let asks = 0
     expect(await openRequests((async () => { asks++; return res(200, []) }) as unknown as typeof fetch)).toBeNull(); expect(asks).toBe(0); vi.unstubAllEnvs()
   })
@@ -162,8 +193,12 @@ describe('the post box, read and written with the site\'s own key', () => {
     const ask = (status: number) => (async (url: string, init: RequestInit) => { sent.push({ url, method: init.method ?? 'GET', body: JSON.parse(String(init.body)) }); return res(status, {}) }) as unknown as typeof fetch
     expect(await writeAnswer('a1', { outcome: 'done', body: { say: 'é — ok' } }, ask(201))).toBe(true)
     expect(sent[0]).toMatchObject({ url: `${BOX_API}/contents/door/a1.answer.json`, method: 'PUT', body: { branch: 'main', message: 'door: a1 answered' } }); expect(JSON.parse(Buffer.from(sent[0].body.content, 'base64').toString('utf8'))).toEqual({ outcome: 'done', body: { say: 'é — ok' } })
-    expect(await writeAnswer('a1', {}, ask(422))).toBe(true); expect(await writeAnswer('a1', {}, ask(409))).toBe(false); expect(await writeAnswer('a1', {}, ask(500))).toBe(false)
-    expect(await writeAnswer('a1', {}, (async () => { throw new Error('down') }) as unknown as typeof fetch)).toBe(false)
+    expect(await writeAnswer('a1', {}, ask(422))).toBe(true)
+    // TD1C: three tries, with waits between them; the report comes once, after the last.
+    const waits: number[] = [], wait = async (ms: number) => { waits.push(ms) }; D.reports = []
+    sent.length = 0; expect(await writeAnswer('a1', {}, ask(409), wait)).toBe(false); expect([sent.length, waits, D.reports]).toEqual([3, [2000, 5000], ['adviser door answer not written (409)']]); expect(WRITE_WAITS_MS).toEqual([0, 2000, 5000])
+    let n = 0; expect(await writeAnswer('a1', {}, (async () => { n++; if (n === 1) throw new Error('down'); return res(n === 2 ? 409 : 201, {}) }) as unknown as typeof fetch, wait)).toBe(true); expect(n).toBe(3)
+    expect(await writeAnswer('a1', {}, (async () => { throw new Error('down') }) as unknown as typeof fetch, wait)).toBe(false)
     expect(await writeAnswer('big', { text: 'x'.repeat(400_000) }, ask(201))).toBe(true); vi.unstubAllEnvs()
   })
 })
@@ -179,7 +214,7 @@ describe('the rules of the code, held to its source', () => {
   })
   it('there is NO public address of the door; the timetable\'s route takes the timetable\'s own key and no input', async () => {
     expect(existsSync(join(process.cwd(), 'app/api/adviser-door'))).toBe(false)
-    const route = await import('@/app/api/cron/adviser-door/route'); expect(Object.keys(route).sort()).toEqual(['GET', 'dynamic', 'fetchCache', 'maxDuration'])
+    const route = await import('@/app/api/cron/adviser-door/route'); expect(Object.keys(route).sort()).toEqual(['GET', 'dynamic', 'fetchCache', 'maxDuration']); expect(route.maxDuration).toBe(300)
     vi.stubEnv('CRON_SECRET', 'the-timetable-key'); put('a1', { act: 'lessons.read', course: C })
     expect((await route.GET(new NextRequest('https://x/api/cron/adviser-door'))).status).toBe(401)
     expect((await route.GET(new NextRequest('https://x/api/cron/adviser-door', { headers: { authorization: 'Bearer wrong' } }))).status).toBe(401)
