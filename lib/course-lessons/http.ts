@@ -25,7 +25,7 @@ import { checkRead } from '@/lib/db-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { readSubjects } from '@/lib/subjects'
 import {
-  MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, notLive, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, usable,
+  MAX_ANSWER_BODY_CHARS, Refusal, bad, call, changeable, notLive, costMicros, countedFor, courseIdOf, courseRequests, db, guarded, idleMarker, onlyFields, readBody, readPlanned, release, reply, served, usable,
   type SourceView,
 } from '@/lib/course-planner/http'
 import { PLAN_LIMITS } from '@/lib/course-planner/plan'
@@ -339,7 +339,14 @@ async function advance(courseId: string, c: Course, job: Job, outside: string | 
 }
 
 export async function handleLessons(req: NextRequest): Promise<NextResponse> {
-  return guarded(req, async () => {
+  return guarded(req, () => lessons(req))
+}
+/** TD1A: the same lessons tool for the adviser's door, which has checked its own pass and builds `req` itself from fixed fields. Nothing else may call it. */
+export async function lessonsForTheDoor(req: NextRequest): Promise<NextResponse> {
+  return served(() => lessons(req))
+}
+async function lessons(req: NextRequest): Promise<NextResponse> {
+  {
     if (req.method === 'GET') {
       const courseId = courseIdOf(req.nextUrl.searchParams.get('course'))
       const c = await readCourse(courseId)
@@ -497,5 +504,5 @@ export async function handleLessons(req: NextRequest): Promise<NextResponse> {
     }
     if (action !== 'step') throw bad()
     return advance(courseId, c, job, null)
-  })
+  }
 }

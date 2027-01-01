@@ -818,7 +818,8 @@ describe('admin route sources', () => {
     // NL6: 108 → 109 — an e-mail's clock hour that could not be counted.
     // NL6B: 109 → 111 — the mark of an e-mail on its way not written, not cleared. CF1: 111 → 112 — the files of a course not read before its delete.
     // FR1: 112 → 113 — a delete out of the recycle bin that failed.
-    expect(calls).toHaveLength(113)
+    // TD1A: 113 → 114 — the owner's switch of the adviser's door that could not be changed.
+    expect(calls).toHaveLength(114)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

@@ -26,6 +26,8 @@ describe('function region', () => {
       { path: '/api/cron/google-indexing', schedule: '17 8 * * *' },
       // SC-4 (D714): the daily scholarship link check, re-pinned on purpose.
       { path: '/api/cron/check-scholarships', schedule: '23 4 * * *' },
+      // TD1A: the adviser's door, every two minutes (it does nothing while the owner's switch is closed).
+      { path: '/api/cron/adviser-door', schedule: '*/2 * * * *' },
     ])
   })
 
@@ -39,6 +41,6 @@ describe('function region', () => {
     const lines = text.split('\n')
     const line = '  "regions": ["dub1"],'
     expect(lines.filter((x) => x === line)).toHaveLength(1)
-    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('d7803e8de796700353a5d38a36aeaa4a25a542ac4a0f38a4f312465f1700b974')
+    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('dbfb144b9be66ea847f519e07d265088f1a405a5850bf7ecf229897dcd9a1191')
   })
 })

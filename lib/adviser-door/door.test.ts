@@ -1,0 +1,196 @@
+// TD1A: the adviser's door, held from the outside: closed until opened, no public address, four acts, written down first, a request once, limits.
+import { readFileSync, readdirSync, statSync, existsSync } from 'fs'
+import { join } from 'path'
+import { NextRequest, NextResponse } from 'next/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const NOW = 1_798_771_100_000
+const D = vi.hoisted(() => ({ open: true as boolean | 'error' | 'no row' | 'yes' | null, acts: [] as Record<string, unknown>[], insertError: '' as string, countError: false, hour: 0, day: 0, log: [] as string[], reports: [] as string[] }))
+vi.mock('@/lib/report-error', () => ({ reportServerError: (name: string, _e: unknown, more?: { code?: string }) => { D.reports.push(more?.code ? `${name} (${more.code})` : name) } }))
+vi.mock('@/lib/supabase-server', () => ({
+  getServerSupabase: () => ({
+    from: (table: string) => {
+      if (table === 'adviser_door') return { select: () => ({ eq: () => ({ maybeSingle: async () => { D.log.push('door read'); return D.open === 'error' ? { data: null, error: { code: '57014' } } : D.open === 'no row' ? { data: null, error: null } : { data: { open: D.open }, error: null } } }) }) }
+      return {
+        select: (_c: string, o?: { head?: boolean }) => o?.head
+          ? { gte: async (_n: string, since: string) => { const hour = Date.parse(since) > 1_798_771_100_000 - 4_000_000; D.log.push(hour ? 'count hour' : 'count day'); return D.countError ? { count: null, error: { code: '57014' } } : { count: hour ? D.hour : D.day, error: null } } }
+          : {},
+        insert: (row: Record<string, unknown>) => ({ select: () => ({ single: async () => { D.log.push('written'); if (D.insertError || D.acts.some(a => a.request === row.request)) return { data: null, error: { code: D.insertError || '23505' } }; D.acts.push({ ...row, id: `id${D.acts.length}` }); return { data: { id: `id${D.acts.length - 1}` }, error: null } } }) }),
+        update: (change: Record<string, unknown>) => ({ eq: async (_n: string, id: string) => { D.log.push('outcome'); Object.assign(D.acts.find(a => a.id === id) ?? {}, change); return { error: null } } }),
+      }
+    },
+  }),
+}))
+import { DOOR_ACTS, DOOR_LIMITS, DOOR_WORDING, doorRequestOf, lessonsRequestOf, runDoor, type DoorDeps } from './door'
+import { BOX_API, boxAddress, openRequests, requestText, writeAnswer } from './box'
+
+const C = '94a71e39-6bb2-4ecf-84a8-2693f6280af3', JOB = '11111111-2222-4333-8444-555555555555'
+const asked: { method: string; url: string; body: unknown }[] = []
+let answer: { status: number; body: unknown } = { status: 200, body: { lessons: [] } }
+let box: Record<string, string | null> = {}, answers: Record<string, unknown> = {}, boxDown = false, writeFails = false
+const deps = (): DoorDeps => ({
+  now: () => NOW,
+  lessons: async (req: NextRequest) => { D.log.push('lessons'); asked.push({ method: req.method, url: req.url, body: req.method === 'GET' ? null : await req.json() }); return NextResponse.json(answer.body, { status: answer.status }) },
+  open: async () => { D.log.push('box listed'); return boxDown ? null : Object.keys(box).filter(n => !(n in answers)).sort() },
+  read: async name => { D.log.push(`read ${name}`); return box[name] },
+  write: async (name, a) => { D.log.push(`answered ${name}`); if (writeFails) return false; answers[name] = a; return true },
+})
+const put = (name: string, request: unknown) => { box[name] = typeof request === 'string' ? request : JSON.stringify(request) }
+beforeEach(() => { Object.assign(D, { open: true, acts: [], insertError: '', countError: false, hour: 0, day: 0, log: [], reports: [] }); asked.length = 0; answer = { status: 200, body: { lessons: [] } }; box = {}; answers = {}; boxDown = false; writeFails = false })
+
+describe('the door is closed until the owner opens it', () => {
+  it('closed: a run reads the switch and asks nobody anything: not the post box, not the lessons tool; nothing is written', async () => {
+    D.open = false; put('a1', { act: 'lessons.read', course: C })
+    expect(await runDoor(deps())).toEqual({ open: false, found: null, done: [] }); expect([D.log, D.acts, answers]).toEqual([['door read'], [], {}])
+  })
+  it('only the word true opens it: a door with no row, an empty word or another word is closed', async () => {
+    put('a1', { act: 'lessons.read', course: C })
+    for (const word of ['no row', null, 'yes'] as const) { D.open = word; expect([word, (await runDoor(deps())).open]).toEqual([word, false]) }
+    expect(D.acts).toEqual([]); expect(D.log.filter(x => x !== 'door read')).toEqual([])
+  })
+  it('a switch that cannot be read is a closed door, and is reported', async () => {
+    D.open = 'error'; put('a1', { act: 'lessons.read', course: C }); expect((await runDoor(deps())).open).toBe(false); expect(D.reports).toEqual(['adviser door switch not read (57014)']); expect(D.log).toEqual(['door read'])
+  })
+  it('open with nothing waiting, or with a post box that cannot be read: nothing is done', async () => {
+    expect(await runDoor(deps())).toEqual({ open: true, found: 0, done: [] })
+    boxDown = true; put('a1', { act: 'lessons.read', course: C }); expect(await runDoor(deps())).toEqual({ open: true, found: null, done: [] }); expect(D.acts).toEqual([]); expect(D.log).not.toContain('lessons')
+  })
+})
+
+describe('the four acts and no other', () => {
+  it('a request is one act of the list with exactly its own fields, each of its own form', () => {
+    expect(DOOR_ACTS).toEqual(['lessons.read', 'lessons.start', 'lessons.prompt', 'lessons.answer'])
+    const good = [{ act: 'lessons.read', course: C }, { act: 'lessons.start', course: C, key: 'l4' }, { act: 'lessons.prompt', course: C, job: JOB }, { act: 'lessons.answer', course: C, job: JOB, text: '{"x":1}' }]
+    for (const g of good) expect(doorRequestOf(g)).not.toBeNull()
+    const bad: unknown[] = [null, [], 'x', {}, { act: 'lessons.step', course: C, job: JOB }, { act: 'lessons.remove', course: C, key: 'l3' }, { act: 'lessons.clear', course: C }, { act: 'lessons.correct', course: C }, { act: 'lessons.cancel', course: C, job: JOB },
+      { act: 'lessons.start', course: C, key: 'l4', again: true }, { act: 'lessons.start', course: C, key: 'l4', action: 'step' }, { act: 'lessons.read', course: C, action: 'clear' }, { act: 'lessons.read' }, { act: 'lessons.read', course: 'x' },
+      { act: 'lessons.start', course: C }, { act: 'lessons.start', course: C, key: 'L4!' }, { act: 'lessons.start', course: C, key: 4 }, { act: 'lessons.prompt', course: C, job: 'x' }, { act: 'lessons.prompt', course: C, key: 'l4' },
+      { act: 'lessons.answer', course: C, job: JOB }, { act: 'lessons.answer', course: C, job: JOB, text: '  ' }, { act: 'lessons.answer', course: C, job: JOB, text: 7 }, { act: 'lessons.answer', course: C, job: JOB, text: 'x'.repeat(300001) }, { act: ['lessons.read'], course: C }]
+    for (const b of bad) expect([JSON.stringify(b).slice(0, 80), doorRequestOf(b)]).toEqual([JSON.stringify(b).slice(0, 80), null])
+  })
+  it('the lessons tool is asked with an action fixed by the act, built from the checked fields alone', async () => {
+    const shown = async (r: unknown) => { const q = lessonsRequestOf(doorRequestOf(r)!); return [q.method, q.url, q.method === 'GET' ? null : await q.json()] }
+    expect(await shown({ act: 'lessons.read', course: C })).toEqual(['GET', `http://door.invalid/lessons?course=${C}`, null])
+    expect(await shown({ act: 'lessons.start', course: C, key: 'l4' })).toEqual(['POST', 'http://door.invalid/lessons', { courseId: C, action: 'start', key: 'l4' }])
+    expect(await shown({ act: 'lessons.prompt', course: C, job: JOB })).toEqual(['POST', 'http://door.invalid/lessons', { courseId: C, action: 'prompt', job: JOB }])
+    expect(await shown({ act: 'lessons.answer', course: C, job: JOB, text: 'T' })).toEqual(['POST', 'http://door.invalid/lessons', { courseId: C, action: 'answer', job: JOB, text: 'T' }])
+    // No word of the door's own code names an action that spends, writes over or deletes.
+    const src = readFileSync(join(process.cwd(), 'lib/adviser-door/door.ts'), 'utf8').replace(/^\s*\/\/.*$/gm, '')
+    expect(src.match(/action: '[a-z]+'/g)).toEqual(["action: 'start'", "action: 'prompt'", "action: 'answer'"]); expect(src).not.toMatch(/\bagain\s*:|'again'|handleLessons|isAuthenticated/)
+  })
+})
+
+describe('written down first, done once, answered beside the request, within its limits', () => {
+  it('an act: the row is written BEFORE the lessons tool is called; the outcome is written beside the row; the answer is put into the post box', async () => {
+    answer = { status: 201, body: { job: JOB, key: 'l4', number: 4, total: 12 } }; put('b2-start', { act: 'lessons.start', course: C, key: 'l4' })
+    expect(await runDoor(deps())).toEqual({ open: true, found: 1, done: [{ name: 'b2-start', outcome: 'done' }] })
+    expect(D.log).toEqual(['door read', 'box listed', 'read b2-start', 'count hour', 'count day', 'written', 'lessons', 'outcome', 'answered b2-start'])
+    expect(asked).toEqual([{ method: 'POST', url: 'http://door.invalid/lessons', body: { courseId: C, action: 'start', key: 'l4' } }])
+    expect(D.acts).toEqual([{ id: 'id0', request: 'b2-start', act: 'lessons.start', course_id: C, lesson_key: 'l4', outcome: 'done', said: null, answer_sha: null, answer_chars: null }])
+    expect(answers).toEqual({ 'b2-start': { act: 'lessons.start', outcome: 'done', status: 201, body: { job: JOB, key: 'l4', number: 4, total: 12 } } })
+  })
+  it('a handed-in answer: its fingerprint and length are kept, never its text; an answer the planner\'s gate sends back is "refused" with the first reason', async () => {
+    answer = { status: 200, body: { state: 'running', key: 'l4', retry: true, problems: ['A citation is used as a word of its sentence.', 'Another.'] } }; put('c1', { act: 'lessons.answer', course: C, job: JOB, text: 'the whole answer' })
+    expect((await runDoor(deps())).done).toEqual([{ name: 'c1', outcome: 'refused' }])
+    expect(D.acts[0]).toMatchObject({ act: 'lessons.answer', outcome: 'refused', said: 'A citation is used as a word of its sentence.', answer_chars: 16 })
+    expect(String(D.acts[0].answer_sha)).toMatch(/^[0-9a-f]{64}$/); expect(JSON.stringify(D.acts)).not.toContain('the whole answer')
+    answer = { status: 201, body: { state: 'saved', key: 'l4', score: 100 } }; put('c2', { act: 'lessons.answer', course: C, job: JOB, text: 'the whole answer' })
+    expect((await runDoor(deps())).done).toEqual([{ name: 'c2', outcome: 'done' }]); expect(D.acts[1]).toMatchObject({ outcome: 'done', said: 'saved' })
+    answer = { status: 409, body: { error: 'Lessons are written in order.' } }; put('c3', { act: 'lessons.start', course: C, key: 'l9' })
+    expect((await runDoor(deps())).done).toEqual([{ name: 'c3', outcome: 'refused' }]); expect(D.acts[2]).toMatchObject({ outcome: 'refused', said: 'Lessons are written in order.' })
+    answer = { status: 500, body: { error: 'Something went wrong.' } }; put('c4', { act: 'lessons.read', course: C })
+    expect((await runDoor(deps())).done).toEqual([{ name: 'c4', outcome: 'failed' }]); expect(D.acts[3]).toMatchObject({ outcome: 'failed' })
+  })
+  it('a request is done ONCE: when its answer could not be written, the next run does not do it again and says so', async () => {
+    writeFails = true; put('d1', { act: 'lessons.start', course: C, key: 'l4' }); answer = { status: 201, body: { job: JOB } }
+    expect((await runDoor(deps())).done).toEqual([{ name: 'd1', outcome: 'done' }]); expect(answers).toEqual({})
+    writeFails = false; D.log.length = 0
+    expect((await runDoor(deps())).done).toEqual([{ name: 'd1', outcome: 'taken already' }]); expect(D.log).not.toContain('lessons'); expect(answers).toEqual({ d1: { error: DOOR_WORDING.used } }); expect(D.acts).toHaveLength(1)
+  })
+  it('an act that cannot be written down, or cannot be counted, is NOT done and waits', async () => {
+    D.insertError = '57014'; put('e1', { act: 'lessons.start', course: C, key: 'l4' })
+    expect((await runDoor(deps())).done).toEqual([{ name: 'e1', outcome: 'not written' }]); expect(D.log).not.toContain('lessons'); expect(answers).toEqual({}); expect(D.reports).toEqual(['adviser door act not written'])
+    D.insertError = ''; D.countError = true
+    expect((await runDoor(deps())).done).toEqual([{ name: 'e1', outcome: 'not counted' }]); expect(D.log).not.toContain('lessons'); expect(D.acts).toEqual([]); expect(answers).toEqual({})
+    D.countError = false; box.e1 = null
+    expect((await runDoor(deps())).done).toEqual([{ name: 'e1', outcome: 'not read' }]); expect(D.acts).toEqual([])
+  })
+  it('a request in another form: written down as refused, answered plainly, nothing done', async () => {
+    put('f1', { act: 'lessons.step', course: C, job: JOB }); put('f2', { act: 'lessons.start', course: C, key: 'l4', again: true }); put('f3', 'not json'); box.f4 = ''
+    expect((await runDoor(deps())).done.map(d => d.outcome)).toEqual(['refused', 'refused', 'refused']); expect((await runDoor(deps())).done).toEqual([{ name: 'f4', outcome: 'refused' }])
+    expect(D.log).not.toContain('lessons'); expect(D.acts.map(a => [a.request, a.act, a.outcome, a.said])).toEqual(['f1', 'f2', 'f3', 'f4'].map(n => [n, 'refused', 'refused', DOOR_WORDING.form]))
+    expect(answers.f1).toEqual({ outcome: 'refused', error: DOOR_WORDING.form })
+  })
+  it('the limits: three requests a run; the thirty-first act of an hour and the two-hundred-and-first of a day are refused and written down', async () => {
+    expect(DOOR_LIMITS).toEqual({ hour: 30, day: 200, run: 3 })
+    for (const n of ['g1', 'g2', 'g3', 'g4', 'g5']) put(n, { act: 'lessons.read', course: C })
+    expect(await runDoor(deps())).toMatchObject({ found: 5, done: [{ name: 'g1' }, { name: 'g2' }, { name: 'g3' }] })
+    D.hour = 30; expect((await runDoor(deps())).done).toEqual([{ name: 'g4', outcome: 'refused' }, { name: 'g5', outcome: 'refused' }]); expect(answers.g4).toEqual({ outcome: 'refused', error: DOOR_WORDING.tooMany(true) })
+    D.hour = 29; D.day = 200; put('g6', { act: 'lessons.read', course: C }); await runDoor(deps()); expect(answers.g6).toEqual({ outcome: 'refused', error: DOOR_WORDING.tooMany(false) })
+    D.day = 199; put('g7', { act: 'lessons.read', course: C }); expect((await runDoor(deps())).done).toEqual([{ name: 'g7', outcome: 'done' }])
+    expect(D.log.filter(x => x === 'lessons')).toHaveLength(4)
+  })
+})
+
+describe('the post box, read and written with the site\'s own key', () => {
+  const res = (status: number, body: unknown) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
+  const b64 = (s: string) => Buffer.from(s).toString('base64').replace(/(.{60})/g, '$1\n')
+  it('on our host the address is GitHub\'s and nothing changes it; only a copy on a developer\'s machine may name a stand-in', () => {
+    expect(BOX_API).toBe('https://api.github.com/repos/AccountingBody-HQ/ab-post')
+    expect(boxAddress({ VERCEL: '1', ADVISER_DOOR_BOX_URL: 'http://127.0.0.1:9' })).toBe(BOX_API); expect(boxAddress({ VERCEL_ENV: 'production', ADVISER_DOOR_BOX_URL: 'http://127.0.0.1:9' })).toBe(BOX_API)
+    expect(boxAddress({ ADVISER_DOOR_BOX_URL: ' ' })).toBe(BOX_API); expect(boxAddress({})).toBe(BOX_API); expect(boxAddress({ ADVISER_DOOR_BOX_URL: 'http://127.0.0.1:9' })).toBe('http://127.0.0.1:9')
+  })
+  it('the requests that wait: files of the door\'s own name form on the main branch that have no answer beside them, in order; the key goes in the header alone', async () => {
+    vi.stubEnv('AB_VIDEO_KEY', 'github_pat_0123456789abcdefghij'); const seen: { url: string; auth: string | null; method: string }[] = []
+    const ask = (async (url: string, init: RequestInit) => { seen.push({ url, auth: new Headers(init.headers).get('authorization'), method: init.method ?? 'GET' }); return res(200, [{ name: 'z9-x.request.json', type: 'file' }, { name: 'b.request.json', type: 'file' }, { name: 'a.request.json', type: 'file' }, { name: 'a.answer.json', type: 'file' }, { name: 'c.request.json', type: 'dir' }, { name: 'Bad Name.request.json', type: 'file' }, { name: 'd.request.json.bak', type: 'file' }, { name: 'LOOK', type: 'file' }]) }) as unknown as typeof fetch
+    expect(await openRequests(ask)).toEqual(['b', 'z9-x']); expect(seen).toEqual([{ url: `${BOX_API}/contents/door?ref=main`, auth: 'Bearer github_pat_0123456789abcdefghij', method: 'GET' }])
+    expect(await openRequests((async () => res(404, { message: 'Not Found' })) as unknown as typeof fetch)).toEqual([])
+    for (const bad of [async () => res(500, 'x'), async () => res(200, { not: 'a list' }), async () => res(200, 'not json'), async () => { throw new Error('down') }]) expect(await openRequests(bad as unknown as typeof fetch)).toBeNull()
+    vi.stubEnv('AB_VIDEO_KEY', 'a key with spaces'); let asks = 0
+    expect(await openRequests((async () => { asks++; return res(200, []) }) as unknown as typeof fetch)).toBeNull(); expect(asks).toBe(0); vi.unstubAllEnvs()
+  })
+  it('a request\'s text is read whole from the main branch; a folder, a file too large or of another coding is no request; a failed read is told apart', async () => {
+    vi.stubEnv('AB_VIDEO_KEY', 'github_pat_0123456789abcdefghij'); const urls: string[] = []
+    const file = (more: Record<string, unknown>) => (async (url: string) => { urls.push(url); return res(200, { type: 'file', encoding: 'base64', size: 40, content: b64('{"act":"lessons.read","course":"é"}'), ...more }) }) as unknown as typeof fetch
+    expect(await requestText('a1', file({}))).toBe('{"act":"lessons.read","course":"é"}'); expect(urls).toEqual([`${BOX_API}/contents/door/a1.request.json?ref=main`])
+    for (const more of [{ type: 'dir' }, { encoding: 'none' }, { size: 700_001 }, { content: 7 }, { content: '!!!' }, { content: Buffer.from([0xff, 0xfe]).toString('base64') }]) expect([JSON.stringify(more), await requestText('a1', file(more))]).toEqual([JSON.stringify(more), ''])
+    for (const bad of [async () => res(404, { message: 'Not Found' }), async () => res(200, 'not json'), async () => { throw new Error('down') }]) expect(await requestText('a1', bad as unknown as typeof fetch)).toBeNull()
+    vi.unstubAllEnvs()
+  })
+  it('an answer is put beside its request on the main branch; one that stands already counts as written; anything else is a failure', async () => {
+    vi.stubEnv('AB_VIDEO_KEY', 'github_pat_0123456789abcdefghij'); const sent: { url: string; method: string; body: Record<string, string> }[] = []
+    const ask = (status: number) => (async (url: string, init: RequestInit) => { sent.push({ url, method: init.method ?? 'GET', body: JSON.parse(String(init.body)) }); return res(status, {}) }) as unknown as typeof fetch
+    expect(await writeAnswer('a1', { outcome: 'done', body: { say: 'é — ok' } }, ask(201))).toBe(true)
+    expect(sent[0]).toMatchObject({ url: `${BOX_API}/contents/door/a1.answer.json`, method: 'PUT', body: { branch: 'main', message: 'door: a1 answered' } }); expect(JSON.parse(Buffer.from(sent[0].body.content, 'base64').toString('utf8'))).toEqual({ outcome: 'done', body: { say: 'é — ok' } })
+    expect(await writeAnswer('a1', {}, ask(422))).toBe(true); expect(await writeAnswer('a1', {}, ask(409))).toBe(false); expect(await writeAnswer('a1', {}, ask(500))).toBe(false)
+    expect(await writeAnswer('a1', {}, (async () => { throw new Error('down') }) as unknown as typeof fetch)).toBe(false)
+    expect(await writeAnswer('big', { text: 'x'.repeat(400_000) }, ask(201))).toBe(true); vi.unstubAllEnvs()
+  })
+})
+
+describe('the rules of the code, held to its source', () => {
+  const read = (f: string) => readFileSync(join(process.cwd(), f), 'utf8')
+  function files(dir: string): string[] { return readdirSync(join(process.cwd(), dir)).flatMap(n => { const p = `${dir}/${n}`; return n === 'node_modules' || n.startsWith('.') ? [] : statSync(join(process.cwd(), p)).isDirectory() ? files(p) : /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : [] }) }
+  it('the way past the sign-in check is used by the door alone: no other file names `served` or `lessonsForTheDoor`, and the door is run by the timetable\'s route alone', () => {
+    const all = [...files('app'), ...files('lib'), ...files('components'), 'proxy.ts']
+    expect(all.filter(f => /\blessonsForTheDoor\b/.test(read(f))).sort()).toEqual(['lib/adviser-door/door.ts', 'lib/course-lessons/http.ts'])
+    expect(all.filter(f => /\bserved\(/.test(read(f))).sort()).toEqual(['lib/course-lessons/http.ts', 'lib/course-planner/http.ts'])
+    expect(all.filter(f => /adviser-door\/door'/.test(read(f))).sort()).toEqual(['app/api/cron/adviser-door/route.ts'])
+  })
+  it('there is NO public address of the door; the timetable\'s route takes the timetable\'s own key and no input', async () => {
+    expect(existsSync(join(process.cwd(), 'app/api/adviser-door'))).toBe(false)
+    const route = await import('@/app/api/cron/adviser-door/route'); expect(Object.keys(route).sort()).toEqual(['GET', 'dynamic', 'fetchCache', 'maxDuration'])
+    vi.stubEnv('CRON_SECRET', 'the-timetable-key'); put('a1', { act: 'lessons.read', course: C })
+    expect((await route.GET(new NextRequest('https://x/api/cron/adviser-door'))).status).toBe(401)
+    expect((await route.GET(new NextRequest('https://x/api/cron/adviser-door', { headers: { authorization: 'Bearer wrong' } }))).status).toBe(401)
+    D.open = false; const ok = await route.GET(new NextRequest('https://x/api/cron/adviser-door?act=lessons.step', { headers: { authorization: 'Bearer the-timetable-key' } }))
+    expect([ok.status, await ok.json()]).toEqual([200, { open: false, found: null, done: 0 }])
+    vi.stubEnv('CRON_SECRET', ''); expect((await route.GET(new NextRequest('https://x/api/cron/adviser-door'))).status).toBe(503); vi.unstubAllEnvs()
+    expect(read('vercel.json')).toContain('{ "path": "/api/cron/adviser-door", "schedule": "*/2 * * * *" }')
+  })
+  it('the migration: two tables, closed at first, the server alone, a request once, no answer text', () => {
+    const sql = read('migrations/0084_adviser_door.sql')
+    for (const x of ['open       boolean     NOT NULL DEFAULT false', "INSERT INTO public.adviser_door (id, open) VALUES (1, false);", 'CONSTRAINT adviser_acts_request_once UNIQUE (request)', 'ENABLE ROW LEVEL SECURITY', 'REVOKE ALL ON TABLE public.adviser_acts FROM PUBLIC, anon, authenticated, service_role;', 'GRANT SELECT, UPDATE ON TABLE public.adviser_door TO service_role;', 'GRANT SELECT, INSERT, UPDATE ON TABLE public.adviser_acts TO service_role;']) expect(sql).toContain(x)
+    expect(sql).not.toMatch(/CREATE POLICY|GRANT[^;]*\b(anon|authenticated)\b|DELETE ON/); expect(sql).not.toMatch(/answer_text|email|name\s+text|pass_id|run_id/)
+  })
+})

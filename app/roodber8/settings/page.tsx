@@ -5,6 +5,8 @@ import { readSubjectsWithSource } from '@/lib/subjects'
 import { SUBJECTS_WORDING } from '@/lib/subjects-wording'
 import { askServices } from '@/lib/service-check'
 import { KEY_ENDS, SETTING_GROUPS, WARN_DAYS, daysLeft } from '@/lib/site-settings'
+import AdviserDoor from './AdviserDoor'
+import { readDoor } from '@/lib/adviser-door/state'
 import { version as nextVersion } from 'next/package.json'
 
 export const dynamic = 'force-dynamic'
@@ -23,6 +25,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   // LE-1 (D566): say so when the built-in list stands in for the table.
   const { subjects, fromTable } = await readSubjectsWithSource()
   const services = asked ? await askServices() : null
+  const door = await readDoor()
   const qualifications = [
     ...subjects.filter(s => s.kind === 'exam-body').map(s => (s.shown ? s.name : `${s.name} (hidden)`)),
     'ETICPA CPA',
@@ -89,6 +92,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
         ))}
       </section>
+
+      <AdviserDoor first={door} />
 
       <section aria-labelledby="platform" className="rounded-2xl border p-6" style={CARD}>
         <h2 id="platform" className="text-white font-bold text-sm mb-3">Platform</h2>

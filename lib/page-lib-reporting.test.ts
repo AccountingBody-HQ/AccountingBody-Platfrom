@@ -715,7 +715,7 @@ const LOG_ONLY: Record<string, string> = {
   'lib/jobs.ts:getCachedListingJobs': 'relevance order with no search words falls back to the default order',
   'lib/jobs.ts:getPrecountedFilterTotal': 'a missing, stale or unreadable pre-counted row falls back to a live count',
   'lib/providers.ts:logProviderError': 'a failed error log write is logged with its code and the import goes on; it runs once per job, so no report per row',
-  'lib/course-lessons/http.ts:handleLessons': 'a lesson\'s making record could not be started: the admin gets the lessons tool\'s sentence; code only',
+  'lib/course-lessons/http.ts:lessons': 'a lesson\'s making record could not be started: the admin gets the lessons tool\'s sentence; code only',
   'lib/course-assessments/http.ts:handleAssessments': 'an assessment item\'s making record could not be started: the admin gets the assessments tool\'s sentence; code only',
   'lib/course-quality/http.ts:handleQuality': 'a quality check\'s making record could not be started: the admin gets the quality tool\'s sentence; code only',
   'lib/course-assessments/http.ts:deleteDrafts': 'a course\'s draft assessment sets could not be deleted: the admin gets the assessments tool\'s sentence and nothing is taken away; the rows hold no visitor data; code only',
