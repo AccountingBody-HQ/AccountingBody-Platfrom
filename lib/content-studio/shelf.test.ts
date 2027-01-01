@@ -17,7 +17,7 @@ vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (tab
     if (act === 'insert') { const row = { id: `00000000-0000-4000-8000-${String(++D.n).padStart(12, '0')}`, state: 'waiting', line: null, created_at: `2027-01-01T10:0${D.n}:00Z`, closed_at: null, ...values }; D.rows.push(row); return { data: [row], error: null } }
     const hit = D.rows.filter(r => on.every(f => f(r))); if (act === 'update') hit.forEach(r => Object.assign(r, values)); return { data: hit, error: null }
   }
-  const q = { select: () => q, order: () => q, limit: () => q, eq: (c: string, v: unknown) => { on.push(r => r[c] === v); return q }, insert: (v: Row) => { act = 'insert'; values = v; return q }, update: (v: Row) => { act = 'update'; values = v; return q },
+  const q = { select: () => q, order: () => q, limit: () => q, eq: (c: string, v: unknown) => { on.push(r => (c === 'ask->>noteId' ? (r.ask as Row).noteId : r[c]) === v); return q }, insert: (v: Row) => { act = 'insert'; values = v; return q }, update: (v: Row) => { act = 'update'; values = v; return q },
     single: async () => { const r = run(); return { data: r.data?.[0] ?? null, error: r.error } }, maybeSingle: async () => { const r = run(); return { data: r.data?.[0] ?? null, error: r.error } }, then: (ok: (v: unknown) => unknown) => Promise.resolve(run()).then(ok) }
   return q
 } }) }))
@@ -89,6 +89,13 @@ describe('the owner\'s side', () => {
     D.check.body = { ...GOOD, ready: false, publishProblem: 'The title is taken.' }; const one = (await get(handleShelf, `?id=${id}`)).json
     expect(one).toMatchObject({ id, kind: 'document', ask: NOTE, answer: 'The whole answer', against: ['The title is taken.'] })
     D.check = { status: 404, body: { error: 'The note is gone.' } }; expect((await get(handleShelf, `?id=${id}`)).json).toMatchObject({ check: null, against: ['The note is gone.'] })
+  })
+  it('CW3: a better version of a note waits while a set for the same note waits; no other piece does', async () => {
+    const lay = (kind: string, noteId: string, title: string) => { const id = `00000000-0000-4000-8000-${String(++D.n).padStart(12, '0')}`; D.rows.push({ id, kind, title, ask: { noteId, level: 'aat' }, answer: 'A', score: 90, state: 'waiting', line: null, created_at: '', closed_at: null }); return id }
+    const first = async (id: string) => (await get(handleShelf, `?id=${id}`)).json.first
+    const up = lay('upgrade', 'AB-ART-00042', 'The note'), set = lay('questions', 'AB-ART-00042', 'The set'), other = lay('upgrade', 'AB-ART-00043', 'Another note'), twin = lay('upgrade', 'AB-ART-00042', 'Its twin')
+    expect([await first(up), await first(twin), await first(set), await first(other)]).toEqual([WORDING.shelfSetFirst, WORDING.shelfSetFirst, null, null])
+    await post(handleShelf, { action: 'published', id: set }); expect([await first(up), await first(twin)]).toEqual([null, null])
   })
   it('closes it once: published, or sent back with a line; its text goes', async () => {
     await post(shelfForTheDoor, WORK); const id = D.rows[0].id

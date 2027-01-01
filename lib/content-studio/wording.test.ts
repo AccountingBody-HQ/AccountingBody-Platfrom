@@ -41,7 +41,7 @@ const PINNED: Record<string, string> = {
   // CW1
   shelfOnSite: 'It is on the site already: take it off this list',
   // CW2
-  shelfOnSiteAsk: 'Only if you have seen it on the site. Its text here goes, and nothing on the site changes.', shelfOnSiteSure: 'Yes, I have seen it there: take it off',
+  shelfOnSiteAsk: 'Only if you have seen it on the site. Its text here goes, and nothing on the site changes.', shelfOnSiteSure: 'Yes, I have seen it there: take it off', shelfSetFirst: 'A set of questions for this same note waits in this list too. Publish that set first, or send it back: it was written from the note as it stands today.',
   shelfNotReady: 'The Studio\'s check found something, so it was not laid on the shelf.', shelfNoTitle: 'The title is missing or too long.', shelfThere: 'A piece of work of this kind and title is waiting already.', shelfFull: 'Thirty pieces of work are waiting already.', shelfGone: 'This piece of work is no longer waiting. Load the page again.', shelfLineNeeded: 'Say in a line what should be different (3 to 500 characters).',
   waitingTitle: 'Courses, news and videos: the next step of each', waitingHelp: 'What is in the making now. Nothing here goes out by itself.', waitingNone: 'Nothing is in the making.', waitingOpen: 'Open',
   emptySubjectsTitle: 'Empty mock-exam subjects',
@@ -335,7 +335,7 @@ const PINNED_FUNCTIONS = [
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
 const OPTION_LISTS = ['shelfKind', 'waitingUnread', 'waitingKind', 'filmVoiceOptions', 'videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'lineOther', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
-const NEW_FUNCTIONS = ['lineLost', 'onNote', 'onNoteAsk', 'onNoteDone', 'storeNearlyFull', 'storeUsed', 'filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'shelfScore', 'shelfMade', 'shelfPublished', 'shelfOffList', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'socialPostRefused', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
+const NEW_FUNCTIONS = ['lineLost', 'onNote', 'onNoteAsk', 'onNoteDone', 'storeNearlyFull', 'storeUsed', 'filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'shelfScore', 'shelfMade', 'shelfPublished', 'shelfOffList', 'shelfNext', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'socialPostRefused', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
   'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen',
   // QF-4c (D525): under the level, for a qualification added in the Subjects list.
   'noteLevelTagged',
@@ -406,7 +406,7 @@ describe('the Content Studio wording', () => {
   it('holds exactly the new texts, and nothing else', () => {
     for (const [key, text] of Object.entries(NEW)) expect([key, WORDING[key as keyof typeof WORDING]]).toEqual([key, text])
     expect(WORDING.questionLabel(4)).toBe('Question 4')
-    expect([WORDING.shelfScore(96), WORDING.shelfMade('1 January'), WORDING.shelfPublished('T'), WORDING.shelfOffList('T')]).toEqual(['score 96', 'laid here 1 January', 'Published: T.', 'Taken off the list: T.'])
+    expect([WORDING.shelfScore(96), WORDING.shelfMade('1 January'), WORDING.shelfPublished('T'), WORDING.shelfOffList('T'), WORDING.shelfNext('T')]).toEqual(['score 96', 'laid here 1 January', 'Published: T.', 'Taken off the list: T.', 'Read the next one: T'])
     expect(WORDING.shelfKind).toEqual({ questions: 'Practice questions', document: 'Study note or guide', explainer: 'Question explainer', upgrade: 'Better version of a note' })
     expect(WORDING.setFound('Accruals practice questions', 'ethiotax.com')).toBe('Found: Accruals practice questions · Home: ethiotax.com')
     expect(WORDING.explaining(7)).toBe('Explaining question 7')

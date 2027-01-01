@@ -13,7 +13,7 @@ import { publishBody, publishedWords } from './shelf-view'
 import { BUTTON, C, FIELD, FOCUS, HEADING, HELP, NOTE } from './styles'
 import { cardLines, failure, jsonPost, publishFailure, type CardView, type PreviewQuestion } from './view'
 
-interface Opened { id: string; kind: ShelfKind; title: string; ask: Record<string, unknown>; answer: string; check: { card: CardView; preview: unknown; publish?: unknown } | null; against: string[] }
+interface Opened { id: string; kind: ShelfKind; title: string; ask: Record<string, unknown>; answer: string; check: { card: CardView; preview: unknown; publish?: unknown } | null; against: string[]; /** What has to be published before it (CW3). */ first?: string | null }
 const day = (at: string) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })
 
 function Shown({ kind, preview }: { kind: ShelfKind; preview: unknown }) {
@@ -41,7 +41,7 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
   const [open, setOpen] = useState<Opened | null>(null), [busy, setBusy] = useState<null | 'opening' | 'publishing' | 'back'>(null)
   const [opening, setOpening] = useState<string | null>(null)
   const [owner, setOwner] = useState<OwnerId | ''>(''), [line, setLine] = useState<string | null>(null), [onSite, setOnSite] = useState(false)
-  const [bad, setBad] = useState<string | null>(null), [good, setGood] = useState<string | null>(null)
+  const [bad, setBad] = useState<string | null>(null), [good, setGood] = useState<string | null>(null), [next, setNext] = useState<ShelfRow | null>(null)
   const panel = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
@@ -57,16 +57,17 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
 
   const close = () => { setOpen(null); setOwner(''); setLine(null); setBad(null); setOnSite(false) }
   const onRead = async (id: string) => {
-    close(); setGood(null); setBusy('opening'); setOpening(id)
+    close(); setGood(null); setNext(null); setBusy('opening'); setOpening(id)
     try {
       const res = await adminFetch(`${apiBase}/shelf?id=${id}`)
       if (!res.ok) { if (!res.signedOut) setBad(await failure(res)); return }
       setOpen((await res.json()) as Opened)
     } catch { setBad(WORDING.somethingWrong) } finally { setBusy(null); setOpening(null) }
   }
-  const taken = (id: string) => { setRows(r => (r ?? []).filter(x => x.id !== id)); close() }
+  // CW3: with many pieces waiting, the sentence and the way to the next piece stand above the list, where the eye and the focus go.
+  const taken = (id: string) => { const all = rows ?? [], at = all.findIndex(x => x.id === id), left = all.filter(x => x.id !== id); setNext(left[at] ?? left[0] ?? null); setRows(r => (r ?? []).filter(x => x.id !== id)); close() }
   const onPublish = async () => {
-    if (!open || open.against.length > 0 || busy !== null || (open.kind === 'document' && owner === '')) return
+    if (!open || open.against.length > 0 || Boolean(open.first) || busy !== null || (open.kind === 'document' && owner === '')) return
     setBad(null); setBusy('publishing')
     try {
       const to = publishBody(open, owner)
@@ -100,9 +101,11 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
   const lines = open?.check ? cardLines(open.check.card) : null
   return (
     <section aria-labelledby="plan-shelf" className="mb-6">
-      <h3 id="plan-shelf" className={`${HEADING} mb-1`}>{WORDING.shelfTitle}</h3>
+      <h3 id="plan-shelf" className={`${HEADING} mb-1`}>{WORDING.shelfTitle}{rows !== null && rows.length > 0 && ` (${rows.length})`}</h3>
       <p className={HELP} style={C.muted}>{WORDING.shelfHelp}</p>
       {unread && <p className={`${NOTE} mb-2`} style={C.warning}>{WORDING.shelfUnread} <button type="button" className="underline text-inherit" onClick={() => void load()}>{WORDING.shelfAgain}</button></p>}
+      <Say good news={good} text={good === null ? null : <>{good}{next && <button type="button" className="block mt-2 underline text-inherit text-left" disabled={busy !== null} onClick={() => void onRead(next.id)}>{WORDING.shelfNext(next.title)}</button>}</>} className="mb-3" />
+      <Say text={open === null ? bad : null} className="mb-3" />
       {rows !== null && rows.length === 0 && <p className="text-xs" style={C.muted}>{WORDING.shelfNone}</p>}
       <ul className="flex flex-col gap-2">
         {(rows ?? []).map(r => (
@@ -122,6 +125,7 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
                 {open.against.length > 0 && (
                   <div className={`${NOTE} mb-4`} style={C.warning}><p className="text-inherit">{WORDING.shelfAgainst}</p><ul className="list-disc pl-5 mt-1">{open.against.map((p, i) => <li key={i}>{p}</li>)}</ul></div>
                 )}
+                {open.first && <p className={`${NOTE} mb-4`} style={C.warning}>{open.first}</p>}
                 {lines && lines.warnings.length > 0 && <><h4 className={`${HEADING} mb-1`}>{lines.warningsTitle}</h4><ul className="list-disc pl-5 mb-4 text-xs text-white">{lines.warnings.map((p, i) => <li key={i}>{p}</li>)}</ul></>}
                 {open.check && <div className="mb-4"><Shown kind={open.kind} preview={open.check.preview} /></div>}
                 {open.kind === 'document' && open.against.length === 0 && (
@@ -135,10 +139,11 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
                   </div>
                 )}
                 <div className="flex items-center gap-2 flex-wrap">
-                  <button type="button" className={BUTTON} style={C.success} disabled={busy !== null || open.against.length > 0 || (open.kind === 'document' && owner === '')} onClick={() => void onPublish()}>{busy === 'publishing' ? WORDING.publishing : WORDING.publish}</button>
+                  <button type="button" className={BUTTON} style={C.success} disabled={busy !== null || open.against.length > 0 || Boolean(open.first) || (open.kind === 'document' && owner === '')} onClick={() => void onPublish()}>{busy === 'publishing' ? WORDING.publishing : WORDING.publish}</button>
                   {line === null && <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} onClick={() => setLine('')}>{WORDING.shelfBack}</button>}
                   {(open.against.length > 0 || bad !== null || onSite) && <button type="button" className={BUTTON} style={C.idle} disabled={busy !== null} aria-expanded={onSite} onClick={() => setOnSite(o => !o)}>{WORDING.shelfOnSite}</button>}
                 </div>
+                <Say text={bad} className="mt-3" />
                 {onSite && (
                   <div className="mt-4" role="group" aria-label={WORDING.shelfOnSite}>
                     <p className={`${HELP} mb-2`} style={C.warningText}>{WORDING.shelfOnSiteAsk}</p>
@@ -157,8 +162,6 @@ export default function ShelfDesk({ apiBase, publishUrl, onPublished }: { apiBas
           </li>
         ))}
       </ul>
-      <Say text={bad} className="mt-3" />
-      <Say good text={good} className="mt-3" />
     </section>
   )
 }

@@ -72,6 +72,12 @@ describe('publishPayloadOf', () => {
     const broken = { ...card, output: { ...output, questionSet: { questions: [] } } }
     expect(publishPayloadOf(NOTE, c, broken, 'copy')).toEqual({ ok: false, message: WORDING.notPublishable })
     const q = output.questionSet.questions[0]
+    // CW3: bare digits as answers read as places; the question is named, and at most three faults are told.
+    const digits = { ...q, options: ['2', '3', '4', '5'], correctIndex: 2 }
+    const said = publishPayloadOf(NOTE, c, { ...card, output: { ...output, questionSet: { questions: [q, digits] } } }, 'copy')
+    expect(said).toEqual({ ok: false, message: `${WORDING.notPublishable} Q2: could not work out the correct answer. Set it in the pasted text and paste again.` })
+    const many = publishPayloadOf(NOTE, c, { ...card, output: { ...output, questionSet: { questions: [digits, digits, digits, digits] } } }, 'copy')
+    expect(many.ok === false && many.message.match(/Q\d/g)).toEqual(['Q1', 'Q2', 'Q3'])
     const emptyExplanation = { ...card, output: { ...output, questionSet: { questions: [{ ...q, explanation: '' }] } } }
     expect(publishPayloadOf(NOTE, c, emptyExplanation, 'copy')).toEqual({ ok: false, message: WORDING.notPublishable })
   })

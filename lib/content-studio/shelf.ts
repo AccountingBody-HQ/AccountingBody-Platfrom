@@ -49,6 +49,13 @@ async function placeOf(kind: ShelfKind, choices: Row, body: Row): Promise<{ titl
   const res = await studioForTheDoor(ask({ mode: 'find', noteId: choices.noteId })), found: unknown = await res.json(), note = isRecord(found) && isRecord(found.note) ? found.note : {}
   return { title: str(note.title).trim(), taken: str(note.setMessage) === '' ? [] : [str(note.setMessage)] }
 }
+/** CW3: a set is checked against its note as the note stands, so a better version of a note waits until the set that waits for the same note is out. */
+async function setFirst(kind: ShelfKind, choices: Row): Promise<string | null> {
+  if (kind !== 'upgrade') return null
+  const { data, error } = await shelf().select('id').eq('state', 'waiting').eq('kind', 'questions').eq('ask->>noteId', str(choices.noteId)).limit(1)
+  if (error) throw failed('sets not read', error)
+  return Array.isArray(data) && data.length > 0 ? WORDING.shelfSetFirst : null
+}
 async function guarded(run: () => Promise<NextResponse>): Promise<NextResponse> {
   try { return await run() } catch (error) {
     console.error('[studio shelf] request failed:', errorCode(error))
@@ -103,7 +110,7 @@ export async function handleShelf(req: NextRequest): Promise<NextResponse> {
       const row = data as Row | null, kind = SHELF_KINDS.find(k => k === row?.kind)
       if (!row || !kind || row.state !== 'waiting' || !isRecord(row.ask)) return no(404, WORDING.shelfGone)
       const checked = await checkOf(kind, row.ask, str(row.answer))
-      return reply({ id, kind, title: row.title, ask: row.ask, answer: row.answer, ...(checked.status === 200 ? { check: checked.body, against: [...against(kind, checked.body), ...(await placeOf(kind, row.ask, checked.body)).taken] } : { check: null, against: [str(checked.body.error) || WORDING.somethingWrong] }) })
+      return reply({ id, kind, title: row.title, ask: row.ask, answer: row.answer, first: await setFirst(kind, row.ask), ...(checked.status === 200 ? { check: checked.body, against: [...against(kind, checked.body), ...(await placeOf(kind, row.ask, checked.body)).taken] } : { check: null, against: [str(checked.body.error) || WORDING.somethingWrong] }) })
     }
     const raw = await req.text()
     let body: unknown = null
