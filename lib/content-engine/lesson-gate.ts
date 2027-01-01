@@ -145,6 +145,33 @@ export function changedFigures(text: string, figures: readonly { label: string; 
   return out
 }
 
+/** Words that always need what follows them: with a mark next, the mark IS the sentence's word ("see [s2].", "According to [s1], …"). */
+const NEEDS = /(?:^|[^A-Za-z])(?:see|per|source|sources|according to)[ \u00a0]*$/i
+/** Words that lean on what follows unless the sentence ends there ("as [s1] says" leans; "what it amounts to [s3]." does not). */
+const LEANS = /(?:^|[^A-Za-z])(?:to|in|by|from|of|under|with|as|and|or|that|says|say|states|state|shows|show|explains|explain|gives|give)[ \u00a0]*$/i
+const ENDS = /^[ \u00a0]*(?:[.!?;:)\]"\u201d]|$)/
+/**
+ * OW2: the places where a citation is used as a word of its sentence, so that the sentence would read broken with the mark
+ * taken out (a reader never sees a mark): a mark that opens a sentence ("[s1] says …"), one that a leaning word runs into
+ * ("According to [s1], …"), and one that stands alone in brackets ("([s1])"). Each place is given with a few words round it.
+ */
+export function marksAsWords(text: string): string[] {
+  const found: string[] = [], RUN = /(?:\[s[0-9]+\][ \u00a0]*)+/g
+  for (const line of text.split('\n')) {
+    RUN.lastIndex = 0
+    let m: RegExpExecArray | null
+    while ((m = RUN.exec(line)) !== null) {
+      const before = line.slice(0, m.index), after = line.slice(m.index + m[0].length)
+      const opens = /(?:^|[.!?]["\u201d)]*)[ \u00a0]*$/.test(before) && /^[A-Za-z]/.test(after)
+      const alone = /\([ \u00a0]*$/.test(before) && /^[ \u00a0]*\)/.test(after)
+      if (opens || alone || NEEDS.test(before) || (LEANS.test(before) && !ENDS.test(after))) found.push(`${before.slice(-30).replace(/^.*[.!?]["\u201d)]*\s+/, '')}${m[0]}${after.slice(0, 20)}`.trim())
+    }
+  }
+  return found
+}
+const AS_WORD = (place: string): string => `A citation is used as a word of its sentence ("${place.slice(0, 70)}"). A reader never sees a citation, so the sentence must read whole without it: say the statement in words and put the citation after it.`
+export const markAsWordMessage = AS_WORD
+
 /** The source ids a lesson cites, in the order of their first citation, read from the text of every section before "sources-used". Never throws. */
 export function citedSources(sections: unknown): string[] {
   const found: string[] = []
@@ -300,6 +327,7 @@ export function checkLesson(add: Add, part: Record<string, unknown>, compiled: C
   for (const odd of lookAlikeCitations(bodyText, kept.length).slice(0, 3)) {
     error('lesson.sources', `A citation is written "${odd.slice(0, 40)}"; write each source as its own id in square brackets, like [s1][s2].`, 'lesson.sections')
   }
+  for (const place of marksAsWords(bodyText).slice(0, 3)) error('lesson.sources', AS_WORD(place), 'lesson.sections')
   if (sourcesCited) {
     for (const id of sourcesCited) {
       if (kept.indexOf(id) < 0) error('lesson.sources', `"sourcesCited" names "${id.slice(0, 20)}", which is not one of the sources given.`, 'lesson.sourcesCited')

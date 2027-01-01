@@ -1,4 +1,4 @@
-// A planned course as visitors read it (release B5): what its approved design promises, the sources of a lesson and
+// A planned course as visitors read it (release B5): what its approved design promises, the day a lesson's facts hold for and
 // the questions of its tests. A course and its tests are read from a PUBLISHED planned course, a lesson from an item of
 // the status `lesson`, which only a published course's lessons have: a draft is never read here, whatever address is asked for. A failed read throws, so a page shows its error page and nothing half-read is cached.
 import { cache } from 'react'
@@ -7,7 +7,6 @@ import { guardCachedRead } from '@/lib/cache-guard'
 import { fileFacts } from '@/lib/course-files-view'
 import { filesFrom } from '@/lib/course-files-rows'
 import { COURSE_KIND_PLANNED } from '@/lib/course-kinds'
-import type { PlannedSource } from '@/lib/course-planned-html'
 import { errorCode } from '@/lib/recycle-bin'
 import { getServerSupabase } from '@/lib/supabase-server'
 import type { QuizBankData } from '@/components/QuizBankRenderer'
@@ -17,7 +16,8 @@ export type ItemKind = 'quiz' | 'case' | 'exercise'
 export interface PlannedItem { key: string; kind: ItemKind; title: string; questions: number; /** Those the player can mark: a written answer has no mark. */ marked: number; after: string }
 export interface PlannedCourse { /** PG2: of a course that goes out chapter by chapter, how many chapters stand here, how many it will have, and the names of those that follow; null of a whole course. */ growing: { now: number; of: number; next: string[] } | null; audience: string; prerequisites: string[]; outcomes: string[]; minutes: number; items: PlannedItem[]; /** PG2: what it gives its learners; `lesson` is the address of the lesson a file is used in, or null. */ files: PlannedFile[] }
 export interface PlannedFile { title: string; about: string; address: string; facts: string; lesson: { slug: string; title: string } | null }
-export interface PlannedLessonFacts { sources: PlannedSource[]; validAsAt: string | null; minutes: number | null }
+/** OW2: a lesson's page shows no source (OW1), so none is read for it. */
+export interface PlannedLessonFacts { validAsAt: string | null; minutes: number | null }
 
 type Row = Record<string, unknown>
 const isRecord = (v: unknown): v is Row => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -86,14 +86,8 @@ export async function readPlannedCourse(slug: string): Promise<PlannedCourse | n
 export async function readPlannedLesson(articleId: string): Promise<PlannedLessonFacts> {
   const db = getServerSupabase('publicRead')
   const item = (await rows('lesson', db.from('articles').select('id, read_time, valid_as_at').eq('id', articleId).eq('status', 'lesson').limit(1)))[0]
-  if (!item) return { sources: [], validAsAt: null, minutes: null }
-  const uses = await rows('citations', db.from('content_source_uses').select('source_id, used_for').eq('article_id', articleId).limit(100))
-  const found = uses.length ? await rows('sources', db.from('content_sources').select('id, title, publisher, address, read_on').in('id', uses.map(u => u.source_id)).limit(100)) : []
-  const sources = uses.flatMap(u => {
-    const s = found.find(f => f.id === u.source_id)
-    return s && /^s[1-9][0-9]?$/.test(str(u.used_for)) ? [{ mark: str(u.used_for), title: str(s.title), publisher: str(s.publisher), address: str(s.address), readOn: str(s.read_on) }] : []
-  }).sort((a, b) => Number(a.mark.slice(1)) - Number(b.mark.slice(1)))
-  return { sources, validAsAt: str(item.valid_as_at) || null, minutes: num(item.read_time) || null }
+  if (!item) return { validAsAt: null, minutes: null }
+  return { validAsAt: str(item.valid_as_at) || null, minutes: num(item.read_time) || null }
 }
 
 /** A question's options without the empty ones, and the place of the right one among them (-1 when it is empty itself). */

@@ -106,8 +106,8 @@ describe('what a visitor may read of a planned course', () => {
   it('nothing of a draft, of an ordinary course, or at an address that is no course', async () => {
     for (const slug of ['draft-one', 'ordinary', 'nowhere']) { expect(await readPlannedCourse(slug)).toBeNull(); expect(await readPlannedTest(slug, 'a1')).toBeNull() }
     D.tables.articles[0].status = 'lesson-draft'
-    expect(await readPlannedLesson('A1')).toEqual({ sources: [], validAsAt: null, minutes: null })
-    expect(await readPlannedLesson('A9')).toEqual({ sources: [], validAsAt: null, minutes: null })
+    expect(await readPlannedLesson('A1')).toEqual({ validAsAt: null, minutes: null })
+    expect(await readPlannedLesson('A9')).toEqual({ validAsAt: null, minutes: null })
   })
   it('a test: its questions in order, a case beside its question; an item of an older design or a strange key is none', async () => {
     const quiz = await readPlannedTest('books', 'a1')
@@ -120,13 +120,15 @@ describe('what a visitor may read of a planned course', () => {
     // A strange address asks the database nothing.
     D.fail = 'courses'; expect(await readPlannedTest('books', '../a1')).toBeNull()
   })
-  it('a lesson\'s sources stand in the order of their marks', async () => {
-    D.tables.content_source_uses.unshift({ source_id: 'S3', article_id: 'A1', used_for: 's10' })
-    expect((await readPlannedLesson('A1')).sources.map(x => x.mark)).toEqual(['s1', 's2', 's10'])
+  it('OW2: a lesson\'s page shows no source, so none is read for it: one read, of the lesson itself', async () => {
+    D.fail = 'content_source_uses'; expect(await readPlannedLesson('A1')).toEqual({ validAsAt: '2026-11-30', minutes: 10 })
+    expect(readFileSync(join(process.cwd(), 'lib/course-planned.ts'), 'utf8')).not.toMatch(/content_source_uses|content_sources/)
   })
   it('a failed read is an error, never an empty course', async () => {
     for (const table of ['courses', 'course_designs', 'course_lessons', 'question_sets', 'questions']) { D.fail = table; await expect(readPlannedCourse('books')).rejects.toThrow('could not be read (57014)') }
-    D.fail = 'content_sources'; await expect(readPlannedLesson('A1')).rejects.toThrow('sources could not be read')
+    D.fail = 'articles'; await expect(readPlannedLesson('A1')).rejects.toThrow('lesson could not be read')
+    // OW2: the kept sources are not read for a lesson's page, so their failure cannot fail it.
+    D.fail = 'content_sources'; expect(await readPlannedLesson('A1')).toEqual({ validAsAt: '2026-11-30', minutes: 10 })
     D.fail = 'question_cases'; await expect(readPlannedTest('books', 'a1')).rejects.toThrow('exhibits could not be read')
   })
 })
@@ -136,6 +138,9 @@ describe('a lesson\'s text', () => {
     expect(cleanLessonHtml('<h2>One</h2>\n<p>A fact [s1], another [s2][s3] and [s12]. Not a mark: [s0], [s123], [S1], [1].</p><a title="[s1]">x</a>\n<h2>Sources used</h2><p>[s1] said</p>'))
       .toBe('<h2>One</h2>\n<p>A fact, another and. Not a mark: [s0], [s123], [S1], [1].</p><a title="[s1]">x</a>')
     expect(cleanLessonHtml('<p>No mark here.</p>')).toBe('<p>No mark here.</p>')
+    // OW2: any run of spaces before a mark goes with it, a non-breaking one too; a mark that stood alone in bold leaves nothing.
+    expect(cleanLessonHtml('<p>Two spaces  [s1]. A hard one\u00a0[s2]. Bold <strong>[s3]</strong> and <em> [s4]</em> gone, <strong>kept</strong>.</p>')).toBe('<p>Two spaces. A hard one. Bold and gone, <strong>kept</strong>.</p>')
+    expect(cleanLessonSections([{ id: 'teaching', blocks: [{ type: 'paragraph', text: 'Two spaces  [s1]. Bold **[s2]** gone, **kept**.' }] }])).toEqual([{ id: 'teaching', blocks: [{ type: 'paragraph', text: 'Two spaces. Bold gone, **kept**.' }] }])
   })
   it('OW1: the planner\'s reading panel shows the same: the part "sources-used" goes, and a mark goes from every word of every block', () => {
     const sections = [
@@ -208,16 +213,16 @@ describe('the pages', () => {
 })
 
 describe('the words are true of every planned course (MW6)', () => {
-  it('OW1: a lesson is drawn as our own text: with a source or without one, no list of sources, no mark and no word of a source beside it', () => {
-    const source = { mark: 's1', title: 'A guide', publisher: 'P', address: 'https://example.org/a', readOn: '2026-12-01' }
-    const draw = (sources: typeof source[]) => renderToStaticMarkup(createElement(PlannedLessonBody, { content: '<h2>One</h2><p>Text [s1].</p>\n<h2>Sources used</h2>\n<p>[s1] A guide.</p>', facts: { sources, validAsAt: null, minutes: 5 } }))
-    for (const html of [draw([source]), draw([])]) {
+  it('OW1: a lesson is drawn as our own text: no list of sources, no mark and no word of a source beside it', () => {
+    const html = renderToStaticMarkup(createElement(PlannedLessonBody, { content: '<h2>One</h2><p>Text [s1].</p>\n<h2>Sources used</h2>\n<p>[s1] A guide.</p>', facts: { validAsAt: null, minutes: 5 } }))
+    {
       expect(html).toContain('<p>Text.</p>')
       for (const x of ['Sources used', '[s1]', 'A guide', 'example.org', 'lesson-mark', 'cites', '<sup', '<ol']) expect(html).not.toContain(x)
     }
   })
   it('nothing is said of a check of the tests or of a sentence without a source, and no team of people stands over a planned course', () => {
-    expect(W.made).toBe('What a lesson says with a source was checked against that source, and a person read the course and signed it off before it was published. It is education, not professional advice. Always free.')
+    // OW2: a reader sees no source mark (OW1), so the sentence names what was checked in words a reader can follow; it still claims no check of a sentence that rests on no publication.
+    expect(W.made).toBe('What this course takes from a publication was checked against that publication, and a person read the course and signed it off before it was published. It is education, not professional advice. Always free.')
     expect(W.neededNothing).toBe('No earlier course or knowledge is asked for.')
     const page = readFileSync(join(process.cwd(), 'app/free-courses/[slug]/page.tsx'), 'utf8')
     expect(page).toContain('{planned\n                  ? <p className="font-display text-navy-950 text-lg">{name}</p>\n')

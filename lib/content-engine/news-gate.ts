@@ -6,7 +6,7 @@ import { LESSON_LIMITS } from './blueprints/course-lesson'
 import { NEWS_BLOCKS, NEWS_LIMITS } from './blueprints/news'
 import { blocksToText, isRecord, validateBlocks } from './blocks'
 import { designKey } from './design-gate'
-import { amountsOf, citedSources, copiedShare, copiesRun, lookAlikeCitations } from './lesson-gate'
+import { amountsOf, citedSources, copiedShare, copiesRun, lookAlikeCitations, markAsWordMessage, marksAsWords } from './lesson-gate'
 import type { Block, CheckId, CompiledPrompt, Severity } from './types'
 
 type Add = (check: CheckId, severity: Severity, message: string, path?: string) => void
@@ -314,6 +314,7 @@ export function checkNews(add: Add, part: Record<string, unknown>, compiled: Com
   const cited = citedSources(part.sections)
   for (const id of cited) if (kept.indexOf(id) < 0) error('news.sources', `The item cites [${id}], which is not one of the sources given.`)
   for (const odd of lookAlikeCitations(bodyText, kept.length).slice(0, 3)) error('news.sources', `A citation is written "${odd.slice(0, 40)}"; write each source as its own id in square brackets, like [s1][s2].`)
+  for (const place of marksAsWords(bodyText).slice(0, 3)) error('news.sources', markAsWordMessage(place))
   if (cited.length > L.cited) error('news.sources', `The item cites ${cited.length} sources; it may cite at most ${L.cited}.`)
   const list = part.sourcesCited
   if (!Array.isArray(list) || !list.every(x => typeof x === 'string')) { if ('sourcesCited' in part) error('news.shape', '"sourcesCited" must be a list of source ids.', 'news.sourcesCited') }

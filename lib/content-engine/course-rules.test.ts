@@ -15,7 +15,7 @@ import { STUDY_NOTE_BRIEF } from './fixtures/briefs'
 import { COURSE_DESIGN_BRIEF, COURSE_LESSON_BRIEF, DESIGN, LESSON, PASSAGE, designOutput, lessonOutput, section, words } from './fixtures/course'
 import { mustCompile } from './fixtures/invalid'
 import { runGate } from './gate'
-import { amountsOf, changedFigures, citedSources, copiedPlaces, copiedShare, lookAlikeCitations } from './lesson-gate'
+import { amountsOf, changedFigures, citedSources, copiedPlaces, copiedShare, lookAlikeCitations, marksAsWords } from './lesson-gate'
 import { FORBIDDEN_PHRASES, FORBIDDEN_PHRASE_LIST } from './packs/house-style'
 import type { Block, Brief, CompiledPrompt, CourseDesignOutput, LessonOutput } from './types'
 
@@ -32,9 +32,9 @@ describe('the three course prompts are pinned', () => {
   // Their texts live partly beside the blueprints, outside the packs fingerprint: any change must change these lines on purpose.
   // B3b: the course-assessment blueprint moves the fingerprint, so the three ids and versions change; no other character does.
   it.each<[string, CompiledPrompt, string]>([
-    ['course-design', DESIGN, '43b2b4aeddc1058f/bbaf7d347fb29d66'],
-    ['course-lesson', LESSON, 'c8dfc5eace272dd2/fd09ebdc20b1fe35'],
-    ['course-lesson (no sources)', NO_SOURCES, '0f9083ec011fef9a/6b03b2ecd76c80fe'],
+    ['course-design', DESIGN, '76ffa6394fca3717/11c9eed9b876624d'],
+    ['course-lesson', LESSON, 'd8ebaf6ae04edf4a/ff9d09436d070b73'],
+    ['course-lesson (no sources)', NO_SOURCES, '9733c213873211e2/ea03f89948dce3ee'],
   ])('%s', (_name, compiled, pin) => {
     expect(`${compiled.promptId}/${sha16(compiled.text)}`).toBe(pin)
   })
@@ -291,6 +291,7 @@ describe('course lesson gate: the tightened rules', () => {
     ['a new term defined twice', o => { section(o, 'teaching').push({ type: 'definition', term: 'inventory days', text: 'How long goods wait.' }) }, 'lesson.terms: The new term "inventory days" has 2 definition blocks; define it once.'],
     ['a citation in capitals beside a good one', o => { para(o, 'teaching', 2).text += ' [S1]' }, 'lesson.sources: A citation is written "[S1]"; write each source as its own id in square brackets, like [s1][s2].'],
     ['a citation in round brackets beside a good one', o => { para(o, 'teaching', 2).text += ' (s1)' }, 'lesson.sources: A citation is written "(s1)"; write each source as its own id in square brackets, like [s1][s2].'],
+    ['OW2: a citation used as a word of its sentence', o => { para(o, 'teaching', 2).text += ' According to [s1], goods wait longer in winter.' }, 'lesson.sources: A citation is used as a word of its sentence ("According to [s1], goods wait longer"). A reader never sees a citation, so the sentence must read whole without it: say the statement in words and put the citation after it.'],
     ['a web address', o => { para(o, 'teaching', 2).text += ' See https://example.com/ratios.' }, 'links.internal: Section 2, block 3: contains a web link; links are not allowed in the content.'],
   ])('refuses %s', (_name, change, message) => {
     expect(findings(lesson(change), LESSON, 'error')).toEqual([message])
@@ -355,6 +356,14 @@ describe('course lesson gate: the tightened rules', () => {
     expect(flagged('Trade UK')).toEqual(['design.case: The running case\'s name ("Trade UK") is a single word once "The" and its company ending are taken off, so any sentence that uses that word reads as naming the case; give the case a name of two words or more.'])
   })
 
+  it('OW2: a citation that is a word of its sentence is found; one that follows its statement is not', () => {
+    const found = (text: string) => marksAsWords(text).length
+    // Found: a leaning word runs into it; it opens a sentence; it stands alone in brackets; "see" and "according to" always.
+    for (const bad of ['According to [s1], the limit is ten.', 'The rule is in [s2] and the rate elsewhere.', 'As [s1] says, it is due.', '[s3] says so.', 'It is due. [s3][s4] explain why.', 'It is due ([s4]).', 'It is due (see [s4]).', 'See [s2].', 'Kept by [s1]\u00a0and others.', 'The source [s1] gives it.']) expect([bad, found(bad)]).toEqual([bad, 1])
+    // Not found: the mark follows a statement that reads whole without it, also after a word that can end a sentence.
+    for (const good of ['A sale is recorded on the day [s1].', 'A sale is recorded [s1][s2], and a refund too [s3].', 'That is what it amounts to [s5].', 'This is what the guidance says [s6].', 'Keep the record for six years [s1]; longer for land [s2].', 'No mark here.', 'It is paid in [brackets] and (s1) is no mark.']) expect([good, found(good)]).toEqual([good, 0])
+    expect(marksAsWords('One line is fine [s1].\nAccording to [s2], this one is not.')).toEqual(['According to [s2], this one is not.'])
+  })
   it('leaves a bracket alone when it does not point at a kept source', () => {
     expect(lookAlikeCitations('See (s172) of the Act, [note 1], (IAS 2), [s1] and (FRS 102).', 1)).toEqual([])
     expect(lookAlikeCitations('As [S2] and (s1; s3) say, and [s1][s2].', 3)).toEqual(['[S2]', '(s1; s3)'])

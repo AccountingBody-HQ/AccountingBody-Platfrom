@@ -169,7 +169,7 @@ export const COURSE_LESSON: Blueprint = {
     'Teach only this lesson\'s aim and outcomes. Do not run ahead into what a later lesson will teach.',
     'A definition block is used only for this lesson\'s NEW TERMS: exactly one block for each, with the term written as COURSE gives it.',
     'Use the running case, with its name and its figures as given, for the worked example. Do not bring another business into the worked example.',
-    'When SOURCES gives sources, rely on them: say only what they support, in your own words, and cite each one you rely on as its id in square brackets, like [s1] (two at one place: [s1][s2]). Never write a source\'s address, and never cite a source that is not given.',
+    'When SOURCES gives sources, rely on them: say only what they support, in your own words, and cite each one you rely on as its id in square brackets, like [s1] (two at one place: [s1][s2]). A reader never sees a citation: put it after the statement it supports, and never use it as a word of the sentence (not "According to [s1], …", not "[s1] says …"), so that every sentence reads whole with the citations taken out. Never write a source\'s address, and never cite a source that is not given.',
     'Name the neighbours in words only: the previous lesson in "where-we-are" and the next lesson in "whats-next" by their titles. Never write an address: the site adds the links.',
     'The answer\'s "title" is this lesson\'s title, exactly as given.',
   ],
