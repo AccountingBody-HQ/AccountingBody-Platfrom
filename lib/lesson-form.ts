@@ -9,25 +9,31 @@ export interface LessonSection { id: string; title: string; blocks: Block[] }
 /** A heading over a place of the main part. `opens`: the first words of the block it stands over. `lead`: those words are themselves the heading ("**Unsold stock.** What you …"), so they are not printed twice. */
 export interface TopicHeading { opens: string; heading: string; lead: boolean }
 
+/** What stands beside a lesson's text and not in it: its kept headings, and the names of the lessons just before and just after it ('' when there is none). */
+export interface Beside { topics: readonly TopicHeading[]; before: string; after: string }
+export const NOTHING_BESIDE: Beside = { topics: [], before: '', after: '' }
+
 export const PART_TITLES: Readonly<Record<string, string>> = {
   'where-we-are': 'Introduction', teaching: 'Key concepts', 'worked-example': 'Worked example', practice: 'Check your understanding', summary: 'Summary', 'whats-next': 'Looking ahead',
 }
 /** The names these parts had in lessons written before ED1, for a lesson that can only be shown from its kept page. */
 const EARLIER: readonly (readonly [string, string])[] = [['Where we are', PART_TITLES['where-we-are']], ['The teaching', PART_TITLES.teaching], ['Practice', PART_TITLES.practice], ['What&#39;s next', PART_TITLES['whats-next']]]
 
-/** Printed signs for typed ones: “ ” ‘ ’ and the true minus. Asterisks are the marks of bold and italic words and count as nothing. */
-export function typeset(text: string): string {
-  const before = (at: number) => { let i = at - 1; while (i >= 0 && text[i] === '*') i--; return i < 0 ? '' : text[i] }
-  const opens = (at: number) => /^$|[\s([\u2018\u201c\u2013\u2014/-]/.test(before(at))
+/** Printed signs for typed ones: “ ” ‘ ’, the true minus and the multiplication sign. Asterisks are the marks of bold and italic words and count as nothing. A hyphen between spaces is a minus only in a sum (`sum`: a text with an equals sign, or a step of a calculation): "10 - 12 days" and "Bank - current account" keep theirs. A spreadsheet formula is a code to copy and is left as it is typed. */
+export function typeset(text: string, sum = text.includes(' = ')): string {
+  if (/=[A-Z][A-Z.]+\(/.test(text)) return text
+  const last = (at: number) => { let i = at - 1; while (i >= 0 && text[i] === '*') i--; return i }
+  const opens = (at: number): boolean => { const i = last(at); return i < 0 || /[\s([\u2018\u201c\u2013\u2014/]/.test(text[i]) || (/["']/.test(text[i]) && opens(i)) }
   return text
     .replace(/["']/g, (sign, at: number) => {
       if (sign === '"') return opens(at) ? '\u201c' : '\u201d'
-      return opens(at) && /^\*{0,2}[A-Za-z0-9]/.test(text.slice(at + 1)) && /[^\s*]\*{0,2}'(?![A-Za-z0-9])/.test(text.slice(at + 1)) ? '\u2018' : '\u2019'
+      return opens(at) && /^\*{0,2}[A-Za-z0-9£$€]/.test(text.slice(at + 1)) && /[^\s*]\*{0,2}'(?![A-Za-z0-9])/.test(text.slice(at + 1)) ? '\u2018' : '\u2019'
     })
-    .replace(/ - /g, ' \u2212 ').replace(/([\d%)]) x (?=[\d(])/g, '$1 \u00d7 ').replace(/(^|[\s(\u00f7\u00d7=])-(?=[£$€]?\d)/g, '$1\u2212')
+    .replace(/ - /g, sum ? ' \u2212 ' : ' - ').replace(/([\d%)]) x (?=[£$€]?[\d(])/g, '$1 \u00d7 ').replace(/(^|[\s(\u00f7\u00d7=])-(?=[£$€]?\d)/g, '$1\u2212')
 }
-const typesetAll = (v: unknown): unknown => (typeof v === 'string' ? typeset(v) : Array.isArray(v) ? v.map(typesetAll) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'type' || k === 'style' ? x : typesetAll(x)])) : v)
-const capital = (term: string): string => term.replace(/^(\*{0,2})([a-z])/, (_, stars: string, first: string) => stars + first.toUpperCase())
+const typesetAll = (v: unknown, sum?: boolean): unknown => (typeof v === 'string' ? typeset(v, sum || undefined) : Array.isArray(v) ? v.map(x => typesetAll(x, sum)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'type' || k === 'style' ? x : typesetAll(x, sum)])) : v)
+/** "debit" is shown "Debit"; "iXBRL" and "eBay" keep the letter they begin with. */
+const capital = (term: string): string => term.replace(/^(\*{0,2})([a-z])(?![A-Z])/, (_, stars: string, first: string) => stars + first.toUpperCase())
 
 /** The first words of a block, whatever its kind. */
 export function openingOf(b: Block): string {
@@ -56,38 +62,46 @@ function byTopic(blocks: readonly Block[], kept: readonly TopicHeading[]): Lesso
   const own = blocks[0]?.type === 'heading'
   let at = 0
   for (const b of blocks) {
-    if (own && b.type === 'heading' && b.level === 2) { begin(b.text); continue }
-    const found = own ? -1 : kept.findIndex((h, i) => i >= at && openingOf(b).startsWith(h.opens))
+    if (own && b.type === 'heading' && b.level === 2) {
+      // Two headings in a row: the second stands under the first, so that neither is lost.
+      if (out.length > 0 && out[out.length - 1].blocks.length === 0) out[out.length - 1].blocks.push({ ...b, level: 3 }); else begin(b.text)
+      continue
+    }
+    const found = own ? -1 : kept.findIndex((h, i) => i >= at && (b.type === 'definition' ? b.term === h.opens : openingOf(b).startsWith(h.opens)))
     if (found >= 0) { begin(kept[found].heading); at = found + 1 }
     if (out.length === 0) begin(PART_TITLES.teaching)
     out[out.length - 1].blocks.push(found >= 0 && kept[found].lead ? withoutLead(b) : b)
   }
-  // A heading with nothing under it is no heading: a level-3 heading or a second heading may follow at once, an empty part may not.
+  // A last heading with nothing under it is no heading.
   return out.filter(s => s.blocks.length > 0)
 }
 
-/** A neighbour lesson is introduced before it is named (the owner, 1 January 2027): "In “Records …” you saw" reads "In the previous lesson, “Records …”, you saw"; a sentence that begins with the next lesson's name begins "The next lesson, “…”,". Lessons written since are asked for it in so many words; a text that has it already stays. */
-function neighbours(id: string, blocks: readonly Block[]): Block[] {
+/** A neighbour lesson is introduced before it is named (the owner, 1 January 2027): "In “Records …” you saw" reads "In the previous lesson, “Records …”, you saw"; a sentence that begins with the next lesson's name begins "The next lesson, “…”,". Only the lesson that really stands before or after is introduced so: any other quoted words are left as they are. Lessons written since are asked for it in so many words; a text that has it already stays. */
+const sameName = (a: string, b: string): boolean => { const n = (t: string) => t.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/&/g, 'and').replace(/[^a-z0-9']+/g, ' ').trim(); return n(a) !== '' && n(a) === n(b) }
+function neighbours(id: string, blocks: readonly Block[], { before, after }: Beside): Block[] {
   let done = false
   return blocks.map(b => {
     if (done || b.type !== 'paragraph') return b
-    const text = id === 'where-we-are'
-      ? b.text.replace(/^(In |With |)"([^"\n]{3,200})"(?= [a-z])/, (_, lead: string, name: string) => `${lead}${lead === '' ? 'The' : 'the'} previous lesson, "${name}",`)
-      : b.text.replace(/(^|[.?!] )"([^"\n]{3,200})"(?= [a-z])/, '$1The next lesson, "$2",').replace(/^The next lesson, ([A-Z][^",.]{2,200}),(?= [a-z])/, 'The next lesson, "$1",')
+    // The name written without quotation marks, as in one lesson of the first course.
+    const bare = `The next lesson, ${after},`
+    const text = id === 'whats-next' && after !== '' && b.text.startsWith(bare) ? `The next lesson, "${after}",${b.text.slice(bare.length)}`
+      : id === 'where-we-are'
+      ? b.text.replace(/^(In |With |)"([^"\n]{3,200})"(?= [a-z])/, (whole, lead: string, name: string) => (sameName(name, before) ? `${lead}${lead === '' ? 'The' : 'the'} previous lesson, "${name}",` : whole))
+      : b.text.replace(/(^|[.?!] )"([^"\n]{3,200})"(?= [a-z])/, (whole, lead: string, name: string) => (sameName(name, after) ? `${lead}The next lesson, "${name}",` : whole))
     done = text !== b.text
     return done ? { ...b, text } : b
   })
 }
 
 /** A lesson as its reader sees it. Takes the sections after the working marks are out (cleanLessonSections). */
-export function readerSections(sections: readonly LessonSection[], kept: readonly TopicHeading[] = []): LessonSection[] {
+export function readerSections(sections: readonly LessonSection[], beside: Beside = NOTHING_BESIDE): LessonSection[] {
   let question = 0
   return sections.flatMap(s => {
-    const parts = s.id === 'teaching' ? byTopic(s.blocks, kept) : [{ ...s, title: PART_TITLES[s.id] ?? s.title, blocks: s.id === 'where-we-are' || s.id === 'whats-next' ? neighbours(s.id, s.blocks) : s.blocks }]
+    const parts = s.id === 'teaching' ? byTopic(s.blocks, beside.topics) : [{ ...s, title: PART_TITLES[s.id] ?? s.title, blocks: s.id === 'where-we-are' || s.id === 'whats-next' ? neighbours(s.id, s.blocks, beside) : s.blocks }]
     return parts.map(p => ({
       ...p, title: typeset(p.title),
       blocks: p.blocks.map(block => {
-        const b = typesetAll(block) as Block
+        const b = typesetAll(block, block.type === 'calculation') as Block
         if (b.type === 'definition') return { ...b, term: capital(b.term) }
         if (b.type === 'check_understanding') return { ...b, label: `Question ${++question}` }
         if ((b.type === 'worked_example' && s.id === 'worked-example') || (b.type === 'takeaway' && s.id === 'summary')) return { ...b, label: '' }
@@ -107,4 +121,11 @@ export const renamedHtml = (html: string): string => EARLIER.reduce((t, [was, no
 export function topicsFrom(rows: readonly Record<string, unknown>[]): TopicHeading[] {
   return rows.filter(r => typeof r.opens === 'string' && r.opens !== '' && typeof r.heading === 'string' && r.heading.trim() !== '')
     .sort((a, b) => Number(a.place) - Number(b.place)).map(r => ({ opens: r.opens as string, heading: (r.heading as string).trim(), lead: r.lead === true }))
+}
+
+/** What the planner's screen was sent beside a lesson's text; anything of another form is nothing. */
+export function besideFrom(v: unknown): Beside {
+  const r = typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {}
+  const rows = Array.isArray(r.topics) ? r.topics.filter((x): x is Record<string, unknown> => typeof x === 'object' && x !== null).map((x, i) => ({ ...x, place: i })) : []
+  return { topics: topicsFrom(rows), before: typeof r.before === 'string' ? r.before : '', after: typeof r.after === 'string' ? r.after : '' }
 }

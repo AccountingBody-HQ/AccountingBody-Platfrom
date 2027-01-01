@@ -8,7 +8,7 @@
 // buildFidelity() report); export-word/route.ts simply never reads that
 // field.
 import { createHash } from "node:crypto"
-import { isOut, isPlanned, plannedQuestions, printedHtml, printedLesson, printedTopics, readBookCourse } from "@/lib/ab-press-course"
+import { isOut, isPlanned, plannedQuestions, printedHtml, printedLesson, printedBeside, readBookCourse } from "@/lib/ab-press-course"
 import type { Course } from "@/lib/coursesNew"
 import { htmlToBlocks } from "@/lib/html-to-blocks"
 import { filterForPublication, getPublicationWarnings } from "@/lib/publication-filter"
@@ -230,7 +230,7 @@ export async function buildCourse(slug: string, stats: BuildStats) {
     .flatMap((ch) => ch.lessons.flatMap((l) => l.articles.map((a) => a.id)))
   const articleRows = await readBookArticles(allArticleIds, isPlanned(course) ? "id, content, content_blocks, mcq_url, status" : "id, content, mcq_url, status")
   const articleMap = new Map(articleRows.map((a) => [a.id, a]))
-  const topics = await printedTopics(course, allArticleIds)
+  const beside = await printedBeside(course, allArticleIds)
   for (const a of articleRows) if (!isOut(a.status)) stats.unpublished.push(a.id)
 
   // All quiz questions of the book, read together.
@@ -258,7 +258,7 @@ export async function buildCourse(slug: string, stats: BuildStats) {
                 excerpt:      a.excerpt ?? "",
                 mcqUrl:       row?.mcq_url ?? "",
                 body,
-                ...printedLesson(course, row?.content_blocks, topics.get(a.id)),
+                ...printedLesson(course, row?.content_blocks, beside.get(a.id)),
                 quizQuestions,
                 publicationWarnings: pubWarnings,
               }

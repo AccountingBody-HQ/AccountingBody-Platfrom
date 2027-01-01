@@ -426,7 +426,7 @@ export default function LessonsStage({ live, apiBase, courseId, approved, locked
               {!shut && making && <p className="text-xs mb-2" style={C.muted}>{W.correctWaits}</p>}
               {correcting && <p className="text-xs mb-2" style={C.muted}>{W.correctModeHelp}</p>}
               <p className="text-xs mb-2" style={C.muted}>{correcting ? W.marksShown : W.marksHidden}</p>
-              {!correcting ? <div id="cl-reading" className="html-content bg-white rounded-xl p-6 mb-2"><NotePreview sections={readerSections(cleanLessonSections(reading.sections), reading.topics)} /></div> : (
+              {!correcting ? <div id="cl-reading" className="html-content bg-white rounded-xl p-6 mb-2"><NotePreview sections={readerSections(cleanLessonSections(reading.sections), reading.beside)} /></div> : (
                 // The page's own look is laid on each part alone: a button and a box below it keep the look of this screen.
                 <div id="cl-reading" className="bg-white rounded-xl p-6 mb-2">
                   <div className="html-content"><h2>{W.correctSummaryTitle}</h2><p className="ce-paragraph">{inlineNodes(reading.summary)}</p></div>

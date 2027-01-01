@@ -118,6 +118,10 @@ describe('a lesson in print', () => {
     for (const part of ['Introduction', 'We begin here.', 'Drawings: Money an owner takes out.', 'T:Who/Amount', 'T:Account/Debit/Credit', 'Tick', 'Answer: The bill.', 'Common mistake: Netting off.', 'Show both.', 'A month', 'Keep it']) expect(said).toContain(part)
     expect(blocks.find(b => b.children?.some((c: { text: string; marks: string[] }) => c.text === 'begin' && c.marks.includes('strong')))).toBeDefined()
   })
+  it('ED2: takes its kept headings and its neighbours as the page does', () => {
+    const sections = printedSections(COURSE, { sections: [{ id: 'where-we-are', blocks: [{ type: 'paragraph', text: '"Records" showed it.' }] }, { id: 'teaching', blocks: [{ type: 'paragraph', text: 'Goods wait.' }] }] }, { topics: [{ opens: 'Goods', heading: 'Stock', lead: false }], before: 'Records', after: '' })!
+    expect([sections[1].title, (sections[0].blocks[0] as { text: string }).text]).toEqual(['Stock', 'The previous lesson, \u201cRecords\u201d, showed it.'])
+  })
   it('is left to its page when the blocks cannot be read, and an older article always', () => {
     for (const bad of [null, {}, { sections: [] }, { sections: [{ id: 'teaching' }] }]) expect(printedLesson(COURSE, bad)).toBeNull()
     expect(printedLesson({ kind: null }, kept)).toBeNull()

@@ -7,8 +7,8 @@ import { COURSE_KIND_PLANNED } from "@/lib/course-kinds"
 import { readPlannedCourse, readPlannedTest } from "@/lib/course-planned"
 import { plainBlocks } from "@/components/book/LessonPrint"
 import type { Block } from "@/lib/content-engine/types"
-import { readerSections, renamedHtml, type TopicHeading } from "@/lib/lesson-form"
-import { readTopics } from "@/lib/lesson-topics"
+import { readerSections, renamedHtml, type Beside } from "@/lib/lesson-form"
+import { readBeside } from "@/lib/lesson-topics"
 import { wholeLesson } from "@/lib/course-lessons/brief"
 import { cleanLessonHtml, cleanLessonSections } from "@/lib/course-planned-html"
 import { getCourseBySlug, type Course } from "@/lib/coursesNew"
@@ -50,7 +50,7 @@ export const printedHtml = (course: { kind?: string | null }, html: string | nul
 
 export interface PrintedSection { id: string; title: string; blocks: Block[] }
 /** A planned lesson's checked blocks without the working marks; null for an older article, and for a lesson whose blocks cannot be read (its HTML is printed then). */
-export function printedSections(course: { kind?: string | null }, blocks: unknown, topics?: readonly TopicHeading[]): PrintedSection[] | null {
+export function printedSections(course: { kind?: string | null }, blocks: unknown, beside?: Beside): PrintedSection[] | null {
   const kept = isPlanned(course) && typeof blocks === "object" && blocks !== null ? (blocks as { sections?: unknown }).sections : null
   const sound = Array.isArray(kept) && kept.length > 0 && kept.every((x) => typeof x?.id === "string" && Array.isArray(x?.blocks))
   // The titles of the sections belong to the lesson's own form and are not kept with each lesson.
@@ -58,16 +58,16 @@ export function printedSections(course: { kind?: string | null }, blocks: unknow
   // The reading leaves out a section or a block that it does not know; a screen may, a book may not (BK1's reading).
   const whole = wholeLesson(kept)
   if (whole === null) throw new Error(LESSON_NOT_WHOLE)
-  return readerSections(cleanLessonSections(whole), topics)
+  return readerSections(cleanLessonSections(whole), beside)
 }
 /** What the templates draw of a planned lesson: its sections, and the same as plain blocks for the Word file and the page count. */
-export function printedLesson(course: { kind?: string | null }, blocks: unknown, topics?: readonly TopicHeading[]): { sections: PrintedSection[]; body: any[] } | null {
-  const sections = printedSections(course, blocks, topics)
+export function printedLesson(course: { kind?: string | null }, blocks: unknown, beside?: Beside): { sections: PrintedSection[]; body: any[] } | null {
+  const sections = printedSections(course, blocks, beside)
   return sections === null ? null : { sections, body: plainBlocks(sections) }
 }
 
-/** The topic headings of a planned course's lessons, by item; none of an older course. */
-export const printedTopics = async (course: { kind?: string | null }, ids: readonly string[]): Promise<Map<string, TopicHeading[]>> => (isPlanned(course) ? readTopics(ids, "admin") : new Map())
+/** What stands beside the text of a planned course's lessons, by item; nothing of an older course. */
+export const printedBeside = async (course: { kind?: string | null }, ids: readonly string[]): Promise<Map<string, Beside>> => (isPlanned(course) ? readBeside(ids, "admin") : new Map())
 
 /** True when visitors can read the article: a planned course's published lessons have a status of their own. */
 export const isOut = (status: unknown): boolean => status === "published" || status === "lesson"

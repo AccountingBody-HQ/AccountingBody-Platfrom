@@ -5,7 +5,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import NotePreview from '@/components/content-studio/NotePreview'
-import { openingOf, readerHtml, readerSections, renamedHtml, topicsFrom, typeset, type LessonSection, type TopicHeading } from './lesson-form'
+import { openingOf, readerHtml, readerSections, renamedHtml, topicsFrom, besideFrom, typeset, type Beside, type LessonSection, type TopicHeading } from './lesson-form'
 import { readableNoteHtml } from './note-html'
 import type { Block } from '@/lib/content-engine/types'
 
@@ -19,9 +19,10 @@ const lesson: LessonSection[] = [
   { id: 'whats-next', title: 'x', blocks: [p('All is entered. "Cash and profit" shows where it went. "Again" is not touched.')] },
 ]
 const topics: TopicHeading[] = [{ opens: 'Start here', heading: 'First things', lead: false }, { opens: '**Unsold stock.**', heading: 'Unsold stock', lead: true }, { opens: 'The end', heading: "The owner's part", lead: false }]
+const beside: Beside = { topics, before: 'Records to keep', after: 'Cash and profit' }
 
 describe('the parts of a lesson', () => {
-  const shown = readerSections(lesson, topics)
+  const shown = readerSections(lesson, beside)
   it('take the names a textbook gives them, and the main part stands under its topics', () => {
     expect(shown.map(s => s.title)).toEqual(['Introduction', 'First things', 'Unsold stock', 'The owner\u2019s part', 'Worked example', 'Check your understanding', 'Summary', 'Looking ahead'])
     expect(new Set(shown.map(s => s.id)).size).toBe(shown.length)
@@ -38,24 +39,39 @@ describe('the parts of a lesson', () => {
   it('the neighbours are introduced before they are named, once each', () => {
     expect(openingOf(shown[0].blocks[0])).toBe('In the previous lesson, \u201cRecords to keep\u201d, you saw that it\u2019s the owner\u2019s \u201cown\u201d money. Then \u201cthis\u201d came.')
     expect(openingOf(shown[7].blocks[0])).toBe('All is entered. The next lesson, \u201cCash and profit\u201d, shows where it went. \u201cAgain\u201d is not touched.')
-    const one = (id: string, text: string) => openingOf(readerSections([{ id, title: '', blocks: [p(text)] }])[0].blocks[0])
+    const one = (id: string, text: string, before = 'Two sides', after = 'Double entry') => openingOf(readerSections([{ id, title: '', blocks: [p(text)] }], { topics: [], before, after })[0].blocks[0])
     expect(one('where-we-are', '"Two sides" showed you how.')).toBe('The previous lesson, \u201cTwo sides\u201d, showed you how.')
     expect(one('where-we-are', 'With "Two sides" the year was entered.')).toBe('With the previous lesson, \u201cTwo sides\u201d, the year was entered.')
     expect(one('where-we-are', 'In the previous lesson, "Two sides", you saw it.')).toBe('In the previous lesson, \u201cTwo sides\u201d, you saw it.')
     expect(one('whats-next', 'The next lesson, Double entry, takes them.')).toBe('The next lesson, \u201cDouble entry\u201d, takes them.')
     expect(one('whats-next', 'The next lesson, "Double entry", takes them.')).toBe('The next lesson, \u201cDouble entry\u201d, takes them.')
   })
+  it('ED2: only the lesson that really stands there is introduced so: a quoted term, an earlier lesson or an unknown neighbour is left as it is', () => {
+    const one = (id: string, text: string, before: string, after: string) => openingOf(readerSections([{ id, title: '', blocks: [p(text)] }], { topics: [], before, after })[0].blocks[0])
+    expect(one('where-we-are', '"Cash basis" means money in and out.', 'Two sides', '')).toBe('\u201cCash basis\u201d means money in and out.')
+    expect(one('where-we-are', '"Two sides" showed you how.', '', '')).toBe('\u201cTwo sides\u201d showed you how.')
+    expect(one('whats-next', 'You know it all. "Margin" is a word to keep.', 'x', '')).toBe('You know it all. \u201cMargin\u201d is a word to keep.')
+    expect(one('whats-next', 'The next lesson, however, is long.', 'x', 'Two sides')).toBe('The next lesson, however, is long.')
+    expect(one('where-we-are', '"The builder\'s price & cost" ended it.', "The Builder\u2019s price and cost", '')).toBe('The previous lesson, \u201cThe builder\u2019s price & cost\u201d, ended it.')
+    expect(one('whats-next', 'The next lesson, Accruals, prepayments and matching, sorts them.', 'x', 'Accruals, prepayments and matching')).toBe('The next lesson, \u201cAccruals, prepayments and matching\u201d, sorts them.')
+  })
   it('only the first paragraph that names a neighbour is changed', () => {
-    const two = readerSections([{ id: 'whats-next', title: '', blocks: [p('"Cash" shows it.'), p('"Cash" shows more.')] }])[0].blocks.map(openingOf)
+    const two = readerSections([{ id: 'whats-next', title: '', blocks: [p('"Cash" shows it.'), p('"Cash" shows more.')] }], { topics: [], before: '', after: 'Cash' })[0].blocks.map(openingOf)
     expect(two).toEqual(['The next lesson, \u201cCash\u201d, shows it.', '\u201cCash\u201d shows more.'])
   })
-  it('the kept lesson itself is not changed', () => { const before = JSON.stringify(lesson); readerSections(lesson, topics); expect(JSON.stringify(lesson)).toBe(before) })
+  it('the kept lesson itself is not changed', () => { const before = JSON.stringify(lesson); readerSections(lesson, beside); expect(JSON.stringify(lesson)).toBe(before) })
 })
 
 describe('headings', () => {
-  const titles = (blocks: Block[], kept: TopicHeading[] = []) => readerSections([{ id: 'teaching', title: '', blocks }], kept).map(s => `${s.title}:${s.blocks.length}`)
+  const titles = (blocks: Block[], kept: TopicHeading[] = []) => readerSections([{ id: 'teaching', title: '', blocks }], { topics: kept, before: '', after: '' }).map(s => `${s.title}:${s.blocks.length}`)
   it('a lesson that brings its own stands under them, and kept ones are not laid over it', () => {
     expect(titles([{ type: 'heading', level: 2, text: 'Debits' }, p('a'), { type: 'heading', level: 3, text: 'small' }, p('b'), { type: 'heading', level: 2, text: 'Credits' }, p('c')], [{ opens: 'a', heading: 'Z', lead: false }])).toEqual(['Debits:3', 'Credits:1'])
+  })
+  it('ED2: of two headings in a row neither is lost; a definition is found by its whole term', () => {
+    const shown = readerSections([{ id: 'teaching', title: '', blocks: [{ type: 'heading', level: 2, text: 'Costs' }, { type: 'heading', level: 2, text: 'Fixed' }, p('a')] }])
+    expect(shown).toEqual([{ id: 'teaching', title: 'Costs', blocks: [{ type: 'heading', level: 3, text: 'Fixed' }, p('a')] }])
+    const term = (t: string): Block => ({ type: 'definition', term: t, text: 'x' })
+    expect(titles([term('contribution margin'), term('contribution')], [{ opens: 'contribution', heading: 'Contribution', lead: false }])).toEqual(['Key concepts:1', 'Contribution:1'])
   })
   it('with none at all there is one plain name; one whose block has changed is left out', () => {
     expect(titles([p('a'), p('b')])).toEqual(['Key concepts:2'])
@@ -69,18 +85,28 @@ describe('headings', () => {
 describe('printed signs', () => {
   it.each([
     ['He said "yes" and "no".', 'He said \u201cyes\u201d and \u201cno\u201d.'], ['**"Bold"** and ("in")', '**\u201cBold\u201d** and (\u201cin\u201d)'], ["a line reading 'transfer 2,000' could be", 'a line reading \u2018transfer 2,000\u2019 could be'],
-    ["the customers' balances and two months' time", 'the customers\u2019 balances and two months\u2019 time'], ['(cost - residual value) \u00f7 years', '(cost \u2212 residual value) \u00f7 years'], ['9,750 x 20% = 1,950', '9,750 \u00d7 20% = 1,950'], ['a well-known one, 2024-25', 'a well-known one, 2024-25'], ['-3,200 and (-5)', '\u22123,200 and (\u22125)'], ['box x marks', 'box x marks'],
+    ["the customers' balances and two months' time", 'the customers\u2019 balances and two months\u2019 time'], ['charge = (cost - residual value) \u00f7 years', 'charge = (cost \u2212 residual value) \u00f7 years'], ['9,750 x 20% = 1,950', '9,750 \u00d7 20% = 1,950'], ['a well-known one, 2024-25', 'a well-known one, 2024-25'], ['-3,200 and (-5)', '\u22123,200 and (\u22125)'], ['box x marks', 'box x marks'],
+    ['10 - 12 days', '10 - 12 days'], ['Bank - current account', 'Bank - current account'], ['12 x £20 = £240', '12 \u00d7 £20 = £240'], ['=SUMIF(A:A,"Sales",B:B)', '=SUMIF(A:A,"Sales",B:B)'], ["the line '£500' alone", 'the line \u2018£500\u2019 alone'], ['a "non-" word', 'a \u201cnon-\u201d word'], ['"\'Yes,\' he said"', '\u201c\u2018Yes,\u2019 he said\u201d'], ['profit = revenue - costs', 'profit = revenue \u2212 costs'],
   ])('%s', (typed, printed) => expect(typeset(typed)).toBe(printed))
 })
 
+it('ED2: a step of a calculation has the true minus without an equals sign; a term keeps the small letter of its name', () => {
+  const [s] = readerSections([{ id: 'teaching', title: '', blocks: [{ type: 'calculation', title: 'Spread', steps: [{ label: 'Amount', working: 'cost - residual value', result: 'the rest' }] }, { type: 'definition', term: 'iXBRL', text: 'x' }, { type: 'definition', term: 'e-invoice', text: 'x' }] }])
+  expect(s.blocks).toEqual([{ type: 'calculation', title: 'Spread', steps: [{ label: 'Amount', working: 'cost \u2212 residual value', result: 'the rest' }] }, { type: 'definition', term: 'iXBRL', text: 'x' }, { type: 'definition', term: 'E-invoice', text: 'x' }])
+})
+it('ED2: what the screen was sent is read by its form', () => {
+  expect(besideFrom({ topics: [{ opens: 'a', heading: 'A', lead: true }, 7, { opens: 'b', heading: 'B' }], before: 'x', after: 3 })).toEqual({ topics: [{ opens: 'a', heading: 'A', lead: true }, { opens: 'b', heading: 'B', lead: false }], before: 'x', after: '' })
+  for (const odd of [null, undefined, [], 'x']) expect(besideFrom(odd)).toEqual({ topics: [], before: '', after: '' })
+})
 it('the planner draws exactly what the page shows', () => {
-  const shown = readerSections(lesson, topics), preview = renderToStaticMarkup(createElement(NotePreview, { sections: shown }))
+  const shown = readerSections(lesson, beside), preview = renderToStaticMarkup(createElement(NotePreview, { sections: shown }))
   const plain = (html: string) => html.replace(/\n/g, '').replace(/ tabindex="0"| role="group"| aria-label="Table"/gi, '').replace(/&#x27;/g, '&#39;')
   expect(plain(preview)).toBe(plain(readableNoteHtml(readerHtml(shown))))
 })
 it('in the book a title stands with its first text, an answer with its label, and a bullet with its words', () => {
   const src = readFileSync(join(process.cwd(), 'components/book/LessonPrint.tsx'), 'utf8')
   expect(src).toContain('<View key={i} style={s.row} wrap={false}>'); expect(src).toContain('<View wrap={false}><Text style={s.label}>{L.answer}</Text>{para(b.answer)}</View>')
+  expect(src).toContain('b.lines.length <= 12'); expect(src).toContain('b.steps.length <= 12'); expect(src).toContain('b.rows.length <= 18 && b.rows.flat().join("").length <= 1600')
   expect(src).toContain(': withHeading(x.blocks[0])'); expect(src).toContain('i === 0 && withHeading(b) ? null')
   expect(src).toMatch(/n === 0 && opening\n\s+\? <View wrap=\{false\}><Text style=\{s\.lesson\}>/)
 })

@@ -8,7 +8,7 @@ import { QUALITY_WORDING as QW } from '@/lib/course-quality/wording'
 import { correctBody, openedOf, rowsFor, savedOf, typedOver } from './correct-view'
 import type { LessonText } from './lessons-view'
 
-const LESSON: LessonText = { key: 'l1', title: 'Days', summary: 'A short summary.', started: [], topics: [], sections: [
+const LESSON: LessonText = { key: 'l1', title: 'Days', summary: 'A short summary.', started: [], beside: { topics: [], before: '', after: '' }, sections: [
   { id: 'teaching', title: 'The teaching', blocks: [{ type: 'paragraph', text: 'Goods wait.' }, { type: 'list', style: 'bullet', items: ['Count them [s1].', 'Weigh them.'] }] },
 ] }
 const file = (name: string) => readFileSync(join(process.cwd(), 'components/course-planner', name), 'utf8')

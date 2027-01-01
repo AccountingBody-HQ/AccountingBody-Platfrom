@@ -31,6 +31,7 @@ import * as ReactModule from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { optionsOf, readPlannedCourse, readPlannedLesson, readPlannedTest } from './course-planned'
 import { cleanLessonHtml, cleanLessonSections, plannedDay, timeCode, timeWords } from './course-planned-html'
+import { readBeside } from './lesson-topics'
 import { PLANNED_WORDING as W } from './course-planned-wording'
 ;(globalThis as { React?: unknown }).React = ReactModule
 
@@ -125,6 +126,19 @@ describe('what a visitor may read of a planned course', () => {
     item.content_blocks = { sections: [{ id: 'where-we-are', blocks: [{ type: 'paragraph', text: 'We begin [s1].' }] }, { id: 'teaching', blocks: [{ type: 'paragraph', text: 'Goods wait [s2].' }, { type: 'paragraph', text: 'They cost money.' }] }, { id: 'sources-used', blocks: [{ type: 'paragraph', text: '[s1] A guide' }] }] }
     D.tables.course_lesson_topics = [{ article_id: 'A1', place: 1, opens: 'Goods', heading: 'Stock that waits', lead: false }, { article_id: 'A2', place: 1, opens: 'They', heading: 'Of another lesson', lead: false }]
     expect((await readPlannedLesson('A1')).html).toBe('<h2>Introduction</h2>\n<p class="ce-paragraph">We begin.</p>\n<h2>Stock that waits</h2>\n<p class="ce-paragraph">Goods wait.</p>\n<p class="ce-paragraph">They cost money.</p>')
+    // ED2: the neighbours' names come from the course itself, by the lessons' own order.
+    item.content_blocks = { sections: [{ id: 'where-we-are', blocks: [{ type: 'paragraph', text: '"Lesson title 2" comes later.' }] }, { id: 'whats-next', blocks: [{ type: 'paragraph', text: 'Done. "Lesson title 2" goes on.' }] }] }
+    expect((await readPlannedLesson('A1')).html).toBe('<h2>Introduction</h2>\n<p class="ce-paragraph">\u201cLesson title 2\u201d comes later.</p>\n<h2>Looking ahead</h2>\n<p class="ce-paragraph">Done. The next lesson, \u201cLesson title 2\u201d, goes on.</p>')
+    // The second lesson is told the first as the one before; a lesson of another course with the same place is none.
+    const second = D.tables.articles.find(a => a.id === 'A2')!; second.status = 'lesson'
+    second.content_blocks = { sections: [{ id: 'where-we-are', blocks: [{ type: 'paragraph', text: '"Lesson title 1" showed it.' }] }] }
+    D.tables.course_lessons.unshift({ id: 'LX', course_id: 'C9', title: 'Of another course', lesson_key: 'l1' })
+    expect((await readPlannedLesson('A2')).html).toContain('The previous lesson, \u201cLesson title 1\u201d, showed it.')
+    // Lessons of two courses asked together: each is told the neighbours of its own course.
+    D.tables.course_lessons.push({ id: 'LY', course_id: 'C9', title: 'The other second', lesson_key: 'l2' }); D.tables.course_lesson_articles.push({ lesson_id: 'LX', article_id: 'AX' })
+    const both = await readBeside(['A1', 'AX', 'A-none'], 'admin')
+    expect([both.get('A1')?.after, both.get('AX')?.after, both.get('A-none')]).toEqual(['Lesson title 2', 'The other second', { topics: [], before: '', after: '' }])
+    for (const table of ['course_lesson_articles', 'course_lessons']) { D.fail = table; await expect(readPlannedLesson('A1')).rejects.toThrow('could not be read') }
     D.fail = 'course_lesson_topics'; await expect(readPlannedLesson('A1')).rejects.toThrow('the headings could not be read')
     D.fail = ''; item.content_blocks = { sections: [{ id: 'an-old-part', blocks: [] }] }; expect((await readPlannedLesson('A1')).html).toBe('')
   })

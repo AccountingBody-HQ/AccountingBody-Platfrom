@@ -1,7 +1,7 @@
 // Pure helpers of the planner's stage 4, the lessons (the lessons release, B3): the request bodies (the exact
 // shapes the server reads) and what a server answer holds. Runs in the browser; nothing here asks the server or
 // keeps anything on the device.
-import { topicsFrom, type TopicHeading } from '@/lib/lesson-form'
+import { besideFrom, type Beside } from '@/lib/lesson-form'
 import type { Block } from '@/lib/content-engine/types'
 import { LESSONS_WORDING as W } from '@/lib/course-lessons/wording'
 
@@ -32,7 +32,7 @@ export interface LessonsView {
   date: string
   estimates: { one: string; all: string; most: string; note: string }
 }
-export interface LessonText { key: string; title: string; summary: string; /** CS7: the kinds of other makings a correction would end. */ started: string[]; /** ED1: the headings kept beside a lesson that brings none. */ topics: TopicHeading[]; sections: { id: string; title: string; blocks: Block[] }[] }
+export interface LessonText { key: string; title: string; summary: string; /** CS7: the kinds of other makings a correction would end. */ started: string[]; /** ED2: what stands beside its text: kept headings, and its neighbours' names. */ beside: Beside; sections: { id: string; title: string; blocks: Block[] }[] }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -102,7 +102,7 @@ export function lessonAnswerOf(ok: boolean, body: unknown): LessonAnswer {
 
 export function lessonTextOf(body: unknown): LessonText | null {
   if (!isRecord(body) || !Array.isArray(body.sections) || text(body.key) === '') return null
-  return { key: text(body.key), title: text(body.title), summary: text(body.summary), started: texts(body.started), topics: topicsFrom(records(body.topics)), sections: records(body.sections).map(s => ({ id: text(s.id), title: text(s.title), blocks: (Array.isArray(s.blocks) ? s.blocks : []) as Block[] })) }
+  return { key: text(body.key), title: text(body.title), summary: text(body.summary), started: texts(body.started), beside: besideFrom(body.beside), sections: records(body.sections).map(s => ({ id: text(s.id), title: text(s.title), blocks: (Array.isArray(s.blocks) ? s.blocks : []) as Block[] })) }
 }
 
 export function promptTextOf(body: unknown): string | null {
