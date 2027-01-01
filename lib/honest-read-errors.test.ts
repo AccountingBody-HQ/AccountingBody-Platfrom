@@ -287,9 +287,9 @@ describe('listing manage screen', () => {
 
   it('shows the try-again panel with the shared texts and keeps the invalid-link panel', () => {
     expect(source).toContain('if (linkRetry) return (')
-    expect(source).toContain('{LINK_RETRY_HEADING}</h2>')
+    expect(source).toContain('{LINK_RETRY_HEADING}</h1>')
     expect(source).toContain('{MANAGE_LINK_RETRY_TEXT}</p>')
-    expect(source).toContain('>Invalid Link</h2>')
+    expect(source).toContain('>Invalid Link</h1>')
     expect(source.indexOf('if (linkRetry) return (')).toBeLessThan(source.indexOf('if (invalid || !job) return ('))
     expect(LINK_RETRY_HEADING).toBe('Please Try Again')
     expect(MANAGE_LINK_RETRY_TEXT.length).toBeGreaterThan(20)

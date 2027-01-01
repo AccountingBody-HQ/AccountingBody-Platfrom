@@ -33,7 +33,7 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
     setToken(t)
     // The answer's status decides between "invalid link" and "try again"; a
     // body that is not JSON (for example a gateway error page) counts as empty.
-    fetch('/api/recruitment/get-profile?token=' + t + '&type=employer')
+    fetch('/api/recruitment/get-profile?token=' + encodeURIComponent(t) + '&type=employer')
       .then(async r => ({ httpStatus: r.status, body: await r.json().catch(() => null) }))
       .then(({ httpStatus, body }) => {
         const data = body?.data
@@ -85,7 +85,7 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
 
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: '#f8fafc' }}>
-      <p style={{ color: brand, fontFamily: 'Georgia, serif', fontSize: 16 }}>Loading your brief...</p>
+      <h1 role="status" style={{ color: brand, fontFamily: 'Georgia, serif', fontSize: 16 }}>Loading your brief...</h1>
     </div>
   )
 
@@ -95,7 +95,7 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: '#fee2e2' }}>
           <svg className="w-8 h-8" fill="none" stroke="#ef4444" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
         </div>
-        <h2 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>Invalid Link</h2>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>Invalid Link</h1>
         <p className="text-slate-500">This link is invalid or your brief is no longer open for updates. Please contact us if you need help.</p>
       </div>
     </div>
@@ -107,7 +107,7 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: '#fee2e2' }}>
           <svg className="w-8 h-8" fill="none" stroke="#ef4444" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
         </div>
-        <h2 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>{LINK_RETRY_HEADING}</h2>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>{LINK_RETRY_HEADING}</h1>
         <p className="text-slate-500">{MANAGE_LINK_RETRY_TEXT}</p>
       </div>
     </div>
@@ -119,7 +119,7 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: '#f0fdf4' }}>
           <svg className="w-8 h-8" fill="none" stroke="#16a34a" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
         </div>
-        <h2 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: brand }}>Brief Updated</h2>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: brand }}>Brief Updated</h1>
         <p className="text-slate-500 text-center">Your hiring brief has been updated successfully. We will be in touch shortly.</p>
       </div>
     </div>

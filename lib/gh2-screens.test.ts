@@ -41,7 +41,7 @@ describe('the two screens behind an e-mail link', () => {
     const s = read(f)
     expect(s).toContain("        if (answer && typeof answer.error === 'string') setServerSentence(answer.error)\n")
     expect(s).toContain("useFocusOnShow<HTMLHeadingElement>(status === 'success' || (!loading && (status === 'invalid' || status === 'linkRetry')))")
-    expect(s.split('<h2 ref={heading} tabIndex={-1}').length - 1).toBe(3)
+    expect(s.split('<h1 ref={heading} tabIndex={-1}').length - 1).toBe(3)
   })
 })
 
