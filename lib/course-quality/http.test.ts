@@ -626,8 +626,10 @@ describe('PG2: a course published chapter by chapter', () => {
   it('says what can be chosen, takes a number of chapters or the whole course, and nothing else', async () => {
     expect(DESIGN.chapters).toHaveLength(2)
     expect(await part()).toEqual({ chapters: DESIGN.chapters.map(c => c.title), next: null, live: 0 })
-    for (const odd of [0, 2, 1.5, '1', undefined, -1]) expect((await choose(odd)).status).toBe(400)
+    for (const odd of [0, 3, 1.5, '1', undefined, -1]) expect((await choose(odd)).status).toBe(400)
     expect((await choose(1)).json).toEqual({ success: true }); expect(await part()).toMatchObject({ next: 1 })
+    // CW7: the number of all its chapters is the whole course.
+    expect((await choose(2)).json).toEqual({ success: true }); expect(await part()).toMatchObject({ next: null }); await choose(1)
     expect((await choose(null)).json).toEqual({ success: true }); expect(await part()).toMatchObject({ next: null })
   })
   it('the first chapter is checked, reviewed, signed and published alone; the review is told that more follows, and only what these lessons teach', async () => {

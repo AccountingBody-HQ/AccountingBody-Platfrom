@@ -103,7 +103,7 @@ const FORM: Readonly<Record<FieldName, (v: unknown) => boolean>> = {
   section: v => typeof v === 'string' && /^[a-z][a-z-]{0,39}$/.test(v),
   block: v => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000,
   was: isTexts, now: isTexts,
-  // The chapters that are to go out first; "the whole course" (null) stays the owner's own choice on the screen.
+  // How many chapters are to go out next; the number of all of them is the whole course (CW7). Choosing signs and publishes nothing.
   chapters: v => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 100,
   id: v => typeof v === 'string' && UUID.test(v),
   mark: v => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v),
