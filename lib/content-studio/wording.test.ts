@@ -33,6 +33,12 @@ const PINNED: Record<string, string> = {
   tabPlan: 'Plan',
   tabMake: 'Make practice questions',
   planTitle: 'What to make next',
+  // TD5: the shelf: work the adviser finished, ready for the owner to read.
+  shelfTitle: 'Ready for you to read', shelfHelp: 'Your adviser wrote these and they passed the checks. Read one, then publish it or send it back with a line. Nobody else sees them until you publish.', shelfNone: 'Nothing is waiting for you here.',
+  shelfUnread: 'The work that is ready for you could not be read just now.', shelfAgain: 'Try again',
+  shelfRead: 'Read it', shelfClose: 'Close', shelfOpening: 'Opening it and checking it again…', shelfAgainst: 'It cannot be published as it stands. Send it back with a line.', shelfBack: 'Send it back', shelfBackLabel: 'What should be different? One or two lines.', shelfBackGo: 'Send it back now', shelfBackDone: 'It went back with your line. Your adviser reads it and writes it again.',
+  shelfNotClosed: 'It is published. Its line here could not be closed just now: open the page again later.',
+  shelfNotReady: 'The Studio\'s check found something, so it was not laid on the shelf.', shelfNoTitle: 'The title is missing or too long.', shelfThere: 'A piece of work of this kind and title is waiting already.', shelfFull: 'Thirty pieces of work are waiting already.', shelfGone: 'This piece of work is no longer waiting. Load the page again.', shelfLineNeeded: 'Say in a line what should be different (3 to 500 characters).',
   waitingTitle: 'Courses, news and videos: the next step of each', waitingHelp: 'What is in the making now. Nothing here goes out by itself.', waitingNone: 'Nothing is in the making.', waitingOpen: 'Open',
   emptySubjectsTitle: 'Empty mock-exam subjects',
   emptySubjectsHelp: 'These subjects have no practice questions yet. Each needs 50 questions before its mock exam opens.',
@@ -324,8 +330,8 @@ const PINNED_FUNCTIONS = [
   'otherTitle', 'found', 'generateHelp', 'stepProgress', 'score', 'problems',
   'warnings', 'checkerNotes', 'publishTitle', 'published', 'where', 'notePublished',
 ]
-const OPTION_LISTS = ['waitingUnread', 'waitingKind', 'filmVoiceOptions', 'videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'lineOther', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
-const NEW_FUNCTIONS = ['lineLost', 'onNote', 'onNoteAsk', 'onNoteDone', 'storeNearlyFull', 'storeUsed', 'filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'socialPostRefused', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
+const OPTION_LISTS = ['shelfKind', 'waitingUnread', 'waitingKind', 'filmVoiceOptions', 'videoFromOptions', 'filmKindOptions', 'filmKindHelp', 'filmNewsKind', 'lineFile', 'lineOther', 'levelOptions', 'typeOptions', 'subjectOptions', 'moduleOptions', 'ownerOptions', 'videoLengthOptions', 'videoVoiceOptions']
+const NEW_FUNCTIONS = ['lineLost', 'onNote', 'onNoteAsk', 'onNoteDone', 'storeNearlyFull', 'storeUsed', 'filmRemove', 'filmTextGone', 'filmTooLittle', 'lineOpen', 'linePlayer', 'replacePart', 'shelfScore', 'shelfMade', 'shelfPublished', 'questionLabel', 'setHome', 'setFound', 'explaining', 'explainerWhere', 'explainerHome', 'explainerPublished', 'upgradeHome', 'upgraded', 'socialPosted', 'socialPostRefused', 'generateHelpShorten', 'scriptSummary', 'sceneHeading',
   'planResultsTitle', 'showingOf', 'queue1Title', 'subjectQuestions', 'subjectNotes', 'findChosen',
   // QF-4c (D525): under the level, for a qualification added in the Subjects list.
   'noteLevelTagged',
@@ -396,6 +402,8 @@ describe('the Content Studio wording', () => {
   it('holds exactly the new texts, and nothing else', () => {
     for (const [key, text] of Object.entries(NEW)) expect([key, WORDING[key as keyof typeof WORDING]]).toEqual([key, text])
     expect(WORDING.questionLabel(4)).toBe('Question 4')
+    expect([WORDING.shelfScore(96), WORDING.shelfMade('1 January'), WORDING.shelfPublished('T')]).toEqual(['score 96', 'laid here 1 January', 'Published: T.'])
+    expect(WORDING.shelfKind).toEqual({ questions: 'Practice questions', document: 'Study note or guide', explainer: 'Question explainer', upgrade: 'Better version of a note' })
     expect(WORDING.setFound('Accruals practice questions', 'ethiotax.com')).toBe('Found: Accruals practice questions · Home: ethiotax.com')
     expect(WORDING.explaining(7)).toBe('Explaining question 7')
     expect(WORDING.upgradeHome('ethiotax.com')).toBe('Home: ethiotax.com (unchanged).')

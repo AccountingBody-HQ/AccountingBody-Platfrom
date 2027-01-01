@@ -14,6 +14,7 @@
 //     TD3: the NEWS DESK, for a DRAFT alone: read, its prompt, save a new draft, change a draft's words, its facts check.
 //     Never "publish", "correct", "declare", "withdraw" or "remove", and no check of a published item;
 //     TD4: the CONTENT STUDIO, to READ alone: its plan, a search, a note's facts, a prompt, the check of an answer (nothing is kept);
+//     TD5: and laying a FINISHED piece of work, which that check has passed, on the owner's shelf, and reading how it went. He publishes it or sends it back;
 //   - every request is WRITTEN DOWN FIRST (public.adviser_acts; a request's name stands once), then done, then answered
 //     in the post box beside the request;
 //   - at most DOOR_LIMITS.hour acts an hour and DOOR_LIMITS.day a day.
@@ -23,6 +24,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
 import { studioForTheDoor } from '@/lib/content-studio/http'
+import { shelfForTheDoor } from '@/lib/content-studio/shelf'
 import { assessmentsForTheDoor } from '@/lib/course-assessments/http'
 import { lessonsForTheDoor } from '@/lib/course-lessons/http'
 import { qualityForTheDoor } from '@/lib/course-quality/http'
@@ -33,8 +35,8 @@ import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { openRequests, requestText, writeAnswer } from './box'
 
-/** TD2: the three tools of the Course Planner the door may ask, each by its own way past the sign-in check. TD3: and the News desk, for its DRAFTS alone. TD4: and the Content Studio, to READ alone. */
-export type DoorTool = 'lessons' | 'assessments' | 'quality' | 'news' | 'studio'
+/** TD2: the three tools of the Course Planner the door may ask, each by its own way past the sign-in check. TD3: and the News desk, for its DRAFTS alone. TD4: and the Content Studio, to READ alone. TD5: and its shelf, where finished work waits for the owner. */
+export type DoorTool = 'lessons' | 'assessments' | 'quality' | 'news' | 'studio' | 'shelf'
 type FieldName = 'key' | 'job' | 'text' | 'check' | 'section' | 'block' | 'was' | 'now' | 'chapters' | 'id' | 'mark' | 'item' | 'answer' | 'of' | 'title' | 'summary' | 'texts' | 'group' | 'offset' | 'q' | 'what' | 'noteId' | 'kind' | 'ask'
 /** Every act: the tool it asks, the action it is (null: the tool is only read), the request's own fields beside "act" (and "course", which a news item and the Studio have not), and what is added that the caller never says. */
 const ACTS = {
@@ -70,6 +72,8 @@ const ACTS = {
   'studio.news': { tool: 'studio', action: 'film-news', fields: [] },
   'studio.prompt': { tool: 'studio', action: 'the kind', fields: ['kind', 'ask'] },
   'studio.check': { tool: 'studio', action: 'the kind', fields: ['kind', 'ask', 'answer'], more: { door: 'copy' } },
+  'studio.shelf': { tool: 'shelf', action: null, fields: [] },
+  'studio.keep': { tool: 'shelf', action: 'keep', fields: ['kind', 'ask', 'answer'] },
 } as const satisfies Record<string, { tool: DoorTool; action: string | null; fields: readonly FieldName[]; more?: Record<string, unknown> }>
 export type DoorAct = keyof typeof ACTS
 export const DOOR_ACTS = Object.keys(ACTS) as readonly DoorAct[]
@@ -123,7 +127,7 @@ export function doorRequestOf(value: unknown): DoorRequest | null {
   const v = value as Row, act = DOOR_ACTS.find(a => a === v.act)
   if (!act) return null
   const own: readonly FieldName[] = ACTS[act].fields, names = Object.keys(v)
-  const free = ACTS[act].tool === 'news' || ACTS[act].tool === 'studio'
+  const free = ['news', 'studio', 'shelf'].includes(ACTS[act].tool)
   if (names.length !== own.length + (free ? 1 : 2) || !own.every(n => names.includes(n))) return null
   if (!(free || (typeof v.course === 'string' && UUID.test(v.course))) || !own.every(n => FORM[n](v[n]))) return null
   return { act, course: free ? null : String(v.course), fields: Object.fromEntries(own.map(n => [n, v[n]])) }
@@ -132,6 +136,8 @@ export function doorRequestOf(value: unknown): DoorRequest | null {
 export function toolRequestOf(r: DoorRequest): { tool: DoorTool; req: NextRequest } {
   const a: { tool: DoorTool; action: string | null; more?: Record<string, unknown> } = ACTS[r.act], at = `http://door.invalid/${a.tool}`
   if (a.tool === 'news') return { tool: a.tool, req: a.action === null ? new NextRequest(`${at}${typeof r.fields.id === 'string' ? `?id=${r.fields.id}` : ''}`, { method: 'GET' }) : new NextRequest(at, { method: 'POST', body: JSON.stringify({ ...r.fields, ...a.more, action: a.action }), headers: { 'Content-Type': 'application/json' } }) }
+  // The shelf has one thing to take and one to tell: what is laid down goes as it is, each field of its form.
+  if (a.tool === 'shelf') return { tool: a.tool, req: a.action === null ? new NextRequest(at, { method: 'GET' }) : new NextRequest(at, { method: 'POST', body: JSON.stringify(r.fields), headers: { 'Content-Type': 'application/json' } }) }
   if (a.tool === 'studio') {
     if (a.action === null) return { tool: a.tool, req: new NextRequest(`${at}?${new URLSearchParams(Object.entries(r.fields).map(([k, v]) => [k, String(v)]))}`, { method: 'GET' }) }
     const { kind, ask, ...rest } = r.fields
@@ -158,7 +164,7 @@ export async function newsDrafts(req: NextRequest, desk: (r: NextRequest) => Pro
   }
   return desk(req)
 }
-const LIVE: DoorDeps = { now: () => Date.now(), tools: { lessons: lessonsForTheDoor, assessments: assessmentsForTheDoor, quality: qualityForTheDoor, news: newsDrafts, studio: studioForTheDoor }, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
+const LIVE: DoorDeps = { now: () => Date.now(), tools: { lessons: lessonsForTheDoor, assessments: assessmentsForTheDoor, quality: qualityForTheDoor, news: newsDrafts, studio: studioForTheDoor, shelf: shelfForTheDoor }, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
 export interface DoorRun { open: boolean; found: number | null; done: { name: string; outcome: string }[] }
 
 /**
@@ -216,7 +222,7 @@ async function stoodAlready(name: string, deps: DoorDeps): Promise<string> {
   // A run lasts five minutes at most: a younger act may still be on its way, and its own answer is the one to have.
   if (Number.isFinite(at) && deps.now() - at < DOOR_LIMITS.inHandMs) return 'in hand'
   const outcome = String(row.outcome)
-  await deps.write(name, { act: row.act, outcome: outcome === 'begun' ? 'broken off' : outcome, said: row.said ?? null, error: outcome === 'begun' ? DOOR_WORDING.brokenOff : DOOR_WORDING.used })
+  await deps.write(name, withoutTeamAddress({ act: row.act, outcome: outcome === 'begun' ? 'broken off' : outcome, said: row.said ?? null, error: outcome === 'begun' ? DOOR_WORDING.brokenOff : DOOR_WORDING.used }))
   return 'taken already'
 }
 

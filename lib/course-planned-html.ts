@@ -6,6 +6,9 @@ const LAST = /<h2>Sources used<\/h2>[\s\S]*$/
 const MARKS = /[ \u00a0]*\[s[1-9][0-9]?\]/g
 /** OW3: a mark that stands alone in bold or italics goes WITH them ("**[s3]**", "*[s1]*", the tags of the same): nothing is said there, so nothing is drawn, and no other asterisk or tag is touched. */
 const WRAPPED = /(?:[ \u00a0]+|(?<![^\s(]))(\*\*|\*|__|_)(?:[ \u00a0]*\[s[1-9][0-9]?\])+[ \u00a0]*\1/g
+/** SM2: the same glued to the word before it ("rises.**[s3]**"). Only where these asterisks OPEN a bold piece: an even number of pairs stands before them. */
+const GLUED = /\*\*(?:\[s[1-9][0-9]?\])+\*\*/g
+const opens = (found: string, at: number, whole: string): string => (whole.slice(0, at).split('**').length % 2 === 1 ? '' : found)
 const EMPTIED = /[ \u00a0]*<(strong|em|b|i)>\s*<\/\1>/g
 /**
  * A course lesson or a news item as its reader sees it (OW1, the owner's direction of 1 January 2027): our own finished text. The
@@ -18,7 +21,7 @@ export function cleanLessonHtml(html: string): string {
 
 /** The same for a lesson still held as checked blocks (the planner's reading panel): no "sources-used" section, no mark in any word. */
 export function cleanLessonSections<T extends { id: string }>(sections: readonly T[]): T[] {
-  const clean = (v: unknown): unknown => typeof v === 'string' ? v.replace(WRAPPED, '').replace(MARKS, '') : Array.isArray(v) ? v.map(clean) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v
+  const clean = (v: unknown): unknown => typeof v === 'string' ? v.replace(WRAPPED, '').replace(GLUED, opens).replace(MARKS, '') : Array.isArray(v) ? v.map(clean) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v
   return sections.filter(s => s.id !== 'sources-used').map(s => clean(s) as T)
 }
 

@@ -592,6 +592,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0086_adviser_acts_news.sql',
       // 0087: and the names of the Content Studio's reading acts (release TD4).
       'migrations/0087_adviser_acts_studio.sql',
+      // 0088: the shelf of the Content Studio, where finished work waits for the owner (release TD5).
+      'migrations/0088_studio_shelf.sql',
     ])
   })
 
