@@ -28,6 +28,7 @@ describe('function region', () => {
       { path: '/api/cron/check-scholarships', schedule: '23 4 * * *' },
       // TD1A: the adviser's door, every two minutes (it does nothing while the owner's switch is closed).
       { path: '/api/cron/adviser-door', schedule: '*/2 * * * *' },
+      { path: '/api/cron/film-pages', schedule: '41 * * * *' },
     ])
   })
 
@@ -41,6 +42,6 @@ describe('function region', () => {
     const lines = text.split('\n')
     const line = '  "regions": ["dub1"],'
     expect(lines.filter((x) => x === line)).toHaveLength(1)
-    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('dbfb144b9be66ea847f519e07d265088f1a405a5850bf7ecf229897dcd9a1191')
+    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('44dc5a221aba9afb678960983fcf8e8bec852896a034bd60ce0f3bd1eb526602')
   })
 })

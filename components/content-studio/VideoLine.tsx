@@ -98,7 +98,7 @@ function Ways({ apiBase, video, kept, newer, askAct, look }: { apiBase: string; 
     <div className="mb-3">
       {video.youtube
         ? <><p className="text-xs mb-1" style={C.successText}>{WORDING.onYoutube}: <a className="underline" style={C.gold} href={youtubeAddress(video.youtube)} target="_blank" rel="noopener noreferrer">{WORDING.openYoutube}<span className="sr-only">{WORDING.opensNewTab}</span></a></p>
-          <p className="text-xs mb-2" style={C.muted}>{WORDING.studioHelp}</p></>
+          <p className="text-xs mb-2" style={C.muted}>{WORDING.studioHelp}{note ? ` ${WORDING.studioHelpPage}` : ''}</p></>
         : null}
       <div className="flex flex-wrap items-center gap-2">
         {!video.youtube && <button type="button" className={BUTTON} style={C.active} disabled={busy} onClick={() => void act('to-youtube', WORDING.videoWorking, WORDING.uploadOrdered, false)}><Upload size={14} aria-hidden="true" />{WORDING.toYoutube}</button>}

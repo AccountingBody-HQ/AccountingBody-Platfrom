@@ -16,7 +16,7 @@ const lesson = (n: number, live: boolean) => ({ key: `l${n}`, title: `Lesson ${n
 const BODY = {
   version: 1, lessons: [lesson(1, true), lesson(2, false), lesson(3, false)],
   items: [{ key: 'a1', title: 'Old test', made: true, live: true }, { key: 'a2', title: 'New test', made: true, live: false }, { key: 'a3', title: 'Not made', made: false, live: false }],
-  review: { state: 'fresh', lowest: 4 }, ready: true, state: 'stamp-1', short: [{ title: 'Lesson 2', summary: 'What it says.' }],
+  review: { state: 'fresh', lowest: 4 }, ready: true, state: 'stamp-1', short: [{ key: 'l1', title: 'Lesson 2', summary: 'Of another.' }, { key: 'l2', title: 'Lesson 2', summary: 'What it says.' }],
   part: { chapters: ['Start', 'Records', 'Tax', 'Plans'], next: 2, live: 1 }, live: { on: false, address: '/free-courses/small' },
 }
 const view = (over: Record<string, unknown> = {}): QualityView => qualityOf({ ...BODY, ...over }) as QualityView
@@ -69,8 +69,11 @@ describe('the owner\'s next step', () => {
   })
 
   it('signs first and publishes only after the signature, both for the texts this page shows, and only after the question', () => {
-    expect(SOURCE).toContain("const signed = by === null ? '' : await act(qualityBodies.sign(courseId, stamp, by))")
-    expect(SOURCE).toContain("const out = signed === '' ? await act(qualityBodies.publish(courseId, stamp)) : signed")
+    expect(SOURCE).toContain("const signed = by === null ? '' : await act(qualityBodies.sign(courseId, stamp, by), W.ownLostSign)")
+    expect(SOURCE).toContain("const out = signed === '' ? await act(qualityBodies.publish(courseId, stamp), W.ownLostPublish) : signed")
+    // No answer is not a refusal: nothing is said to have failed that may have been done (the reading of CW5).
+    expect(SOURCE).toContain('catch { return lost }'); expect(SOURCE).toContain('out !== W.ownLostPublish ?')
+    for (const said of [W.ownLostSign, W.ownLostPublish]) expect(said).toContain('it is not known whether')
     expect([SOURCE.split('void go(').length - 1, SOURCE.split('askAct(() => void go(view.state, ').length - 1]).toEqual([2, 2])
     // Another text than the one opened is not "opened", and a press that succeeded is not made twice on the same account.
     expect(SOURCE).toContain("if (seen.current !== '') { setOpened([]); setShown(null); forget([PLACE]) }")

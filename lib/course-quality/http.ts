@@ -40,7 +40,7 @@ type SubjectState = 'missing' | 'uncited' | 'unchecked' | 'old' | 'fresh' | 'mad
 interface StateRow { kind: string; key: string; state: SubjectState; stamp: string; check: string }
 interface KeptCheck { id: string; kind: CheckKind; key: string; model: string; at: string; result: Row }
 interface Job { id: string; state: string; making: CheckMaking; marker: string; cost: number }
-interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; plan: DesignItem[]; state: StateRow[]; whole: string; written: WrittenLesson[]; /** P1Z: what search results show of each written lesson. */ short: { title: string; summary: string }[]; checks: KeptCheck[] }
+interface Course { planned: Awaited<ReturnType<typeof readPlanned>>; design: ApprovedDesign; plan: DesignItem[]; state: StateRow[]; whole: string; written: WrittenLesson[]; /** P1Z: what search results show of each written lesson. */ short: { key: string; title: string; summary: string }[]; checks: KeptCheck[] }
 
 const store = makingStore('course checks', { lost: W.makingLost, pasteLost: W.pasteLost, gone: W.makingGone, busy: W.stepBusy, over: W.makingOver })
 
@@ -102,7 +102,7 @@ async function readCourse(courseId: string): Promise<Course> {
     // PG2: only the lessons of the chapters that go out next are read, checked and signed.
     if (!state.some(s => s.kind === 'claims' && s.key === l.key)) continue
     written.push({ key: l.key, title: str(item.title).trim() || l.title, sections: checkedSections(isRecord(item.content_blocks) ? item.content_blocks.sections : null), sources: cited })
-    short.push({ title: l.title, summary: str(item.ai_summary) })
+    short.push({ key: l.key, title: l.title, summary: str(item.ai_summary) })
   }
   const kept = await rows(supabase.from('course_checks').select('id, kind, subject_key, model, checked_at, result').eq('course_id', courseId).limit(200), 'kept checks')
   const checks: KeptCheck[] = kept.filter(k => isSubject(k.kind, k.subject_key)).map(k => ({ id: str(k.id), kind: k.kind as CheckKind, key: str(k.subject_key), model: str(k.model), at: str(k.checked_at), result: isRecord(k.result) ? k.result : {} }))

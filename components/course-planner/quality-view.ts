@@ -26,7 +26,7 @@ export interface QualityView {
   /** The fingerprint of the course as this page shows it: a signature is given for exactly this. */
   state: string
   /** P1Z: the short summary of each lesson, as search results show it. */
-  short: { title: string; summary: string }[]
+  short: { key: string; title: string; summary: string }[]
   summary: { notSupported: number; noSource: number; calculationWrong: number; missed: number; aside: number; lowestScore: number; uncited: number }
   signoff: { id: string; signer: string; day: string; current: boolean; /** PG2: the published chapters rest on it. */ standing: boolean } | null
   /** PG2: the course's chapters by name, how many go out next (null: the whole course) and how many visitors read. */
@@ -88,7 +88,7 @@ export function qualityOf(body: unknown): QualityView | null {
     spent: body.spent === true, limit: whole(body.limit), used: whole(body.used), unread: whole(body.unread), costMissing: body.costMissing === true, stale: body.stale === true, staleCost: text(body.staleCost),
     ready: body.ready === true, state: text(body.state),
     summary: { notSupported: whole(summary.notSupported), noSource: whole(summary.noSource), calculationWrong: whole(summary.calculationWrong), missed: whole(summary.missed), aside: whole(summary.aside), lowestScore: whole(summary.lowestScore), uncited: whole(summary.uncited) },
-    short: records(body.short).map(l => ({ title: text(l.title), summary: text(l.summary) })),
+    short: records(body.short).map(l => ({ key: text(l.key), title: text(l.title), summary: text(l.summary) })),
     signoff: s ? { id: text(s.id), signer: text(s.signer), day: day(s.at), current: s.current === true, standing: s.standing === true } : null,
     part: { chapters: isRecord(body.part) ? texts(body.part.chapters) : [], next: isRecord(body.part) && typeof body.part.next === 'number' ? whole(body.part.next) : null, live: isRecord(body.part) ? whole(body.part.live) : 0 },
     live: { on: isRecord(body.live) && body.live.on === true, address: isRecord(body.live) && /^\/free-courses\/[a-z0-9-]+$/.test(text(body.live.address)) ? text(body.live.address) : '' },

@@ -25,7 +25,7 @@ export function partName(view: Pick<QualityView, 'part'>): string | null {
 /** The lessons and then the tests of what goes out next, in the order in which they are read; those that visitors have are left out. */
 export function readingOf(view: Pick<QualityView, 'lessons' | 'items' | 'short'>): ReadingPart[] {
   return [
-    ...view.lessons.filter(l => !l.live).map(l => ({ kind: 'lesson' as const, key: l.key, title: l.title, summary: view.short.find(s => s.title === l.title)?.summary ?? '' })),
+    ...view.lessons.filter(l => !l.live).map(l => ({ kind: 'lesson' as const, key: l.key, title: l.title, summary: view.short.find(s => s.key === l.key)?.summary ?? '' })),
     ...view.items.filter(i => i.made && !i.live).map(i => ({ kind: 'test' as const, key: i.key, title: i.title, summary: '' })),
   ]
 }

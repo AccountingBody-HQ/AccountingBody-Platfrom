@@ -75,6 +75,8 @@ export const QUALITY_WORDING = {
   ownYes: 'Yes, sign and publish', ownSigned: (part: string) => `${part} is signed off. One press is left.`, ownPublish: 'Publish it',
   ownPublishAsk: (part: string) => `Publish ${part} now? Every visitor can read it within a minute. You can take it back at any time.`, ownPublishYes: 'Yes, publish it',
   ownNotOut: 'It is signed off, but it was not published just now. Press “Publish it”.',
+  ownLostSign: 'The connection was lost before the answer came, so it is not known whether the signature was kept. Nothing was published. The course is read again now, and what stands below is how it is.',
+  ownLostPublish: 'The connection was lost before the answer came, so it is not known whether it was published. The course is read again now, and what stands below is how it is.',
   ownDone: (part: string) => `${part} is published. Visitors can read it within a minute.`,
   ownRest: (live: string, n: number) => `${live} of ${n} ${live.startsWith('Chapters') ? 'are' : 'is'} on the site. What follows is being written and checked. Nothing needs you now.`,
   ownLive: 'The whole course is on the site. Nothing needs you now.', ownMaking: 'The first part of this course is still being written and checked. Nothing needs you now.',

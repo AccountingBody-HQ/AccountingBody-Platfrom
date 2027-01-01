@@ -14,6 +14,9 @@ import { getCourseBySlug, type Course } from "@/lib/coursesNew"
 /** What the admin sees when a planned course's tests could not be read whole. */
 export const TESTS_READ_FAILED = "Could not read the tests of this course, so nothing was made. Please try again in a minute."
 
+/** What the admin sees when a lesson no longer passes the rules for its blocks: a book is never made with a piece missing. */
+export const LESSON_NOT_WHOLE = "A lesson of this course could not be read whole, so nothing was made. Please tell your adviser."
+
 export interface BookExhibit { title: string; html: string }
 export interface BookQuestion {
   questionText: string
@@ -49,7 +52,12 @@ export function printedSections(course: { kind?: string | null }, blocks: unknow
   const kept = isPlanned(course) && typeof blocks === "object" && blocks !== null ? (blocks as { sections?: unknown }).sections : null
   const sound = Array.isArray(kept) && kept.length > 0 && kept.every((x) => typeof x?.id === "string" && Array.isArray(x?.blocks))
   // The titles of the sections belong to the lesson's own form and are not kept with each lesson.
-  return sound ? cleanLessonSections(lessonPreview(kept) as PrintedSection[]) : null
+  if (!sound) return null
+  const whole = lessonPreview(kept) as PrintedSection[]
+  // The reading leaves out a section or a block that it does not know; a screen may, a book may not (BK1's reading).
+  const blocksIn = (list: { blocks: unknown[] }[]) => list.reduce((n, x) => n + x.blocks.length, 0)
+  if (whole.length !== kept.length || blocksIn(whole) !== blocksIn(kept)) throw new Error(LESSON_NOT_WHOLE)
+  return cleanLessonSections(whole)
 }
 /** What the templates draw of a planned lesson: its sections, and the same as plain blocks for the Word file and the page count. */
 export function printedLesson(course: { kind?: string | null }, blocks: unknown): { sections: PrintedSection[]; body: any[] } | null {

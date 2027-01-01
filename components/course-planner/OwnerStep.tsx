@@ -76,22 +76,22 @@ export default function OwnerStep({ apiBase, courseId, title, view, unread, off,
     setBusy(false)
   }
 
-  /** One act of the server: '' when it was done, or the sentence that says why not (null: signed out, which the page says itself). */
-  const act = async (body: unknown): Promise<string | null> => {
+  /** One act of the server: '' when it was done, or the sentence that says why not (null: signed out, which the page says itself). `lost`: what is said when no answer came, for then the act may have been done. */
+  const act = async (body: unknown, lost: string): Promise<string | null> => {
     try {
       const res = await adminFetch(`${apiBase}/quality`, request('POST', body))
       if (res.signedOut) return null
       return res.ok ? '' : qualityErrorOf(await res.json())
-    } catch { return W.somethingWrong }
+    } catch { return lost }
   }
 
   /** The signature (when it is still wanted) and then the publishing, both for exactly the texts this page shows. */
   const go = async (stamp: string, called: string, by: string | null) => {
     setMessage(null); setBusy(true)
-    const signed = by === null ? '' : await act(qualityBodies.sign(courseId, stamp, by))
-    const out = signed === '' ? await act(qualityBodies.publish(courseId, stamp)) : signed
+    const signed = by === null ? '' : await act(qualityBodies.sign(courseId, stamp, by), W.ownLostSign)
+    const out = signed === '' ? await act(qualityBodies.publish(courseId, stamp), W.ownLostPublish) : signed
     if (out === '') { setSpent(view); setShown(null); setMessage({ tone: 'success', text: W.ownDone(called) }) }
-    else if (out !== null) setMessage({ tone: 'danger', text: signed === '' && by !== null ? `${W.ownNotOut} ${out}` : out })
+    else if (out !== null) setMessage({ tone: 'danger', text: signed === '' && by !== null && out !== W.ownLostPublish ? `${W.ownNotOut} ${out}` : out })
     setBusy(false)
     onChanged()
   }
