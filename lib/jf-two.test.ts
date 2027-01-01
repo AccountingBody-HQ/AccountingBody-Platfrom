@@ -513,6 +513,9 @@ describe('G7 scope and identity', () => {
     // W0-1 C3, C4: class names of the pager context line (centred) and of a
     // disabled Previous/Next (muted).
     const NON_VISIBLE = new Set<string>([
+      // DJ1 (D1366): who posted a job, why those jobs stand first, and the condition and class of that line.
+      'Posted by the employer', 'Jobs posted here by employers come first for 30 days. The rest follow, newest first.',
+      '&& displayedPage === 1 && jobs.some(j => j.source ===', 'text-xs text-slate-600 mt-1',
       // WK6: what the salary filter compares, and its two chips without a currency.
       'Compared in each job&apos;s own currency. Jobs that state no salary are left out.', 'text-xs text-slate-500 mt-2 leading-relaxed',
       'Min salary ${filters.salaryMin}', 'Max salary ${filters.salaryMax}',

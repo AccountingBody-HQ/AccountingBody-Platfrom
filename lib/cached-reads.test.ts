@@ -215,6 +215,7 @@ describe('cache settings are unchanged', () => {
     await getCachedListingJobs({ platform: 'ab' })
     await getCachedListingJobsCount({ platform: 'ab' })
     expect(cacheCalls.map(c => [c.keyParts, c.options])).toEqual([
+      [['listing-direct-first'], { revalidate: 300, tags: ['jobs', 'jobs:listings'] }],
       [['listing-jobs'], { revalidate: 300, tags: ['jobs', 'jobs:listings'] }],
       [['listing-jobs-count'], { revalidate: 300, tags: ['jobs', 'jobs:listings'] }],
     ])

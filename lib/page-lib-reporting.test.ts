@@ -564,6 +564,7 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError('admin job count read failed', new Error('admin job count read failed'), { area: 'admin' })",
   ],
   'lib/note-practice.ts:notePracticeQuiz': ["reportServerError('note practice questions read failed', error, { area: 'public' })"],
+  'lib/jobs.ts:defaultListPage': ["reportServerError('direct jobs of the list read failed', error, { area: 'public' })"],
   'lib/jobs.ts:getBrowsableJobsTotal': ["reportServerError('job count read failed', error, { area: 'public' })"],
   // W21: the admin's newsletter tool. Each fault of the list, the mail service or the record is reported once, by its label only.
   'lib/newsletter-send.ts:sendOne': ["reportServerError('admin newsletter send threw', error, { area: 'admin' })"],

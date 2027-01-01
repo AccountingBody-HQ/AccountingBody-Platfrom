@@ -19,19 +19,25 @@ export const PART_TITLES: Readonly<Record<string, string>> = {
 /** The names these parts had in lessons written before ED1, for a lesson that can only be shown from its kept page. */
 const EARLIER: readonly (readonly [string, string])[] = [['Where we are', PART_TITLES['where-we-are']], ['The teaching', PART_TITLES.teaching], ['Practice', PART_TITLES.practice], ['What&#39;s next', PART_TITLES['whats-next']]]
 
-/** Printed signs for typed ones: “ ” ‘ ’, the true minus and the multiplication sign. Asterisks are the marks of bold and italic words and count as nothing. A hyphen between spaces is a minus only in a sum (`sum`: a text with an equals sign, or a step of a calculation): "10 - 12 days" and "Bank - current account" keep theirs. A spreadsheet formula is a code to copy and is left as it is typed. */
-export function typeset(text: string, sum = text.includes(' = ')): string {
-  if (/=[A-Z][A-Z.]+\(/.test(text)) return text
+/** Printed signs for typed ones: “ ” ‘ ’, the true minus and the multiplication sign. Asterisks are the marks of bold and italic words and count as nothing. A hyphen between spaces is a minus only in a sum: in the working of a calculation's step (`sum`), in the part of a sentence that holds the equals sign, or between two sums of money of which the first is the larger, which no range is. "10 - 12 days" and "Bank - current account" keep theirs. A spreadsheet formula is a code to copy and is left as it is typed. */
+const MONEY_LESS = /(?<![\d.,])([£$€])([\d,]+(?:\.\d+)?) - (?=\1([\d,]+(?:\.\d+)?))/g
+const num = (v: string): number => Number(v.replaceAll(',', ''))
+const minus = (text: string): string => text.split(/((?:[.?!;:]|(?<!\d),)\s+|,\s+(?=\D))/).map((part, i) => (part.includes(' = ') ? part.replace(i > 0 ? /(^| )- /g : /( )- /g, '$1\u2212 ') : part)).join('')
+  .replace(MONEY_LESS, (whole, sign: string, a: string, b: string) => (num(a) > num(b) ? `${sign}${a} \u2212 ` : whole))
+export function typeset(text: string, sum = false): string {
+  if (/=[A-Z][A-Z.]+\(|=\$?[A-Z]{1,3}\$?\d+(?![\d%])/.test(text)) return text
   const last = (at: number) => { let i = at - 1; while (i >= 0 && text[i] === '*') i--; return i }
   const opens = (at: number): boolean => { const i = last(at); return i < 0 || /[\s([\u2018\u201c\u2013\u2014/]/.test(text[i]) || (/["']/.test(text[i]) && opens(i)) }
-  return text
+  return (sum ? text.replace(/ - /g, ' \u2212 ') : minus(text))
     .replace(/["']/g, (sign, at: number) => {
-      if (sign === '"') return opens(at) ? '\u201c' : '\u201d'
+      if (sign === '"') return opens(at) || (text[at - 1] === '-' && /[A-Za-z0-9]/.test(text[at + 1] ?? '')) ? '\u201c' : '\u201d'
+      if (/^\d0s\b/.test(text.slice(at + 1))) return '\u2019' // the '90s
       return opens(at) && /^\*{0,2}[A-Za-z0-9£$€]/.test(text.slice(at + 1)) && /[^\s*]\*{0,2}'(?![A-Za-z0-9])/.test(text.slice(at + 1)) ? '\u2018' : '\u2019'
     })
-    .replace(/ - /g, sum ? ' \u2212 ' : ' - ').replace(/([\d%)]) x (?=[£$€]?[\d(])/g, '$1 \u00d7 ').replace(/(^|[\s(\u00f7\u00d7=])-(?=[£$€]?\d)/g, '$1\u2212')
+    .replace(/([\d%)]) x (?=[£$€]?[\d(])/g, '$1 \u00d7 ').replace(/(^\*{0,2}|[\s(\u00f7\u00d7=]\*{0,2})-(?=[£$€]?\d)/g, '$1\u2212')
 }
-const typesetAll = (v: unknown, sum?: boolean): unknown => (typeof v === 'string' ? typeset(v, sum || undefined) : Array.isArray(v) ? v.map(x => typesetAll(x, sum)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'type' || k === 'style' ? x : typesetAll(x, sum)])) : v)
+/** `sums`: in a calculation the working of a step is a sum; its title, its label and its result are words like any other. */
+const typesetAll = (v: unknown, sums?: boolean, name?: string): unknown => (typeof v === 'string' ? typeset(v, sums === true && name === 'working') : Array.isArray(v) ? v.map(x => typesetAll(x, sums)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'type' || k === 'style' ? x : typesetAll(x, sums, k)])) : v)
 /** "debit" is shown "Debit"; "iXBRL" and "eBay" keep the letter they begin with. */
 const capital = (term: string): string => term.replace(/^(\*{0,2})([a-z])(?![A-Z])/, (_, stars: string, first: string) => stars + first.toUpperCase())
 
@@ -86,8 +92,8 @@ function neighbours(id: string, blocks: readonly Block[], { before, after }: Bes
     const bare = `The next lesson, ${after},`
     const text = id === 'whats-next' && after !== '' && b.text.startsWith(bare) ? `The next lesson, "${after}",${b.text.slice(bare.length)}`
       : id === 'where-we-are'
-      ? b.text.replace(/^(In |With |)"([^"\n]{3,200})"(?= [a-z])/, (whole, lead: string, name: string) => (sameName(name, before) ? `${lead}${lead === '' ? 'The' : 'the'} previous lesson, "${name}",` : whole))
-      : b.text.replace(/(^|[.?!] )"([^"\n]{3,200})"(?= [a-z])/, (whole, lead: string, name: string) => (sameName(name, after) ? `${lead}The next lesson, "${name}",` : whole))
+      ? b.text.replace(/^(In |With |)"([^"\n]{3,200})"(?= (?!means\b|refers\b)[a-z])/, (whole, lead: string, name: string) => (sameName(name, before) ? `${lead}${lead === '' ? 'The' : 'the'} previous lesson, "${name}",` : whole))
+      : b.text.replace(/(^|[.?!] )"([^"\n]{3,200})"(?= (?!means\b|refers\b)[a-z])/, (whole, lead: string, name: string) => (sameName(name, after) ? `${lead}The next lesson, "${name}",` : whole))
     done = text !== b.text
     return done ? { ...b, text } : b
   })

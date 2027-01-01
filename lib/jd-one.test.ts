@@ -260,7 +260,9 @@ describe('G3 read switch off: every reader asks exactly what it asked before', (
     vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     const list = await jobs.getCachedListingJobs({ platform: 'ab' })
-    expect(methods(state.queries[0])).toStrictEqual(['select', 'eq', 'contains', 'or', 'order', 'order', 'order', 'range'])
+    // DJ1: the direct jobs are asked for first (none is young enough here), then the list exactly as before.
+    expect(methods(state.queries[0])).toStrictEqual(['select', 'eq', 'contains', 'or', 'order', 'order', 'order', 'eq', 'gte', 'range'])
+    expect(methods(state.queries[1])).toStrictEqual(['select', 'eq', 'contains', 'or', 'order', 'order', 'order', 'range'])
     expect(ids(list)).toStrictEqual(['e1', 's4', 's3', 's2', 's1', 'p4', 'k1', 'p3', 'b1', 'p2', 'a2', 'a1', 'p1'])
 
     state.queries.length = 0
@@ -327,7 +329,8 @@ describe('G3 read switch on: every reader hides marked copies', () => {
 
   it('the default list adds the filter once and returns no marked row', async () => {
     const list = await jobs.getCachedListingJobs({ platform: 'ab' })
-    expect(state.queries[0].calls.filter(([name]) => name === 'is')).toStrictEqual([HIDE])
+    for (const query of state.queries) expect(query.calls.filter(([name]) => name === 'is')).toStrictEqual([HIDE])
+    expect(state.queries).toHaveLength(2)
     expect(ids(list).sort()).toStrictEqual(['e1', 'p1', 'p2', 'p3', 'p4', 's1', 's2', 's3', 's4'])
   })
 

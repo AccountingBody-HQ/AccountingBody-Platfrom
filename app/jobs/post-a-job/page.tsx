@@ -30,7 +30,7 @@ export default async function PostAJobPage() {
         intro={isEthioTax
           ? 'Reach the Ethiopian accounting and finance community worldwide. Posting is free.'
           : 'Reach thousands of qualified accounting and finance professionals. Posting is free.'}
-        facts={['Free to post', 'Reviewed within 24 hours', 'Live for 60 days']}
+        facts={['Free to post', 'Reviewed within 24 hours', 'Live for 60 days', 'First in the jobs list for 30 days']}
       />
       <PostAJobClient isEthioTax={isEthioTax} />
     </div>

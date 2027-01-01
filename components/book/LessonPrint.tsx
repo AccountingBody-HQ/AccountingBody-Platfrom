@@ -91,8 +91,8 @@ function Printed({ block: b, number, clean }: { block: Block; number: number; cl
 /** The boxes that stand on one page whole. */
 const WHOLE = new Set<string>(["definition", "key_point", "common_mistake", "exam_tip", "check_understanding"])
 
-/** ED1: the first block of a part that is kept on one page with the part's heading, so that no heading stands alone at the foot of a page. A long table or a worked example may run on to the next page and is not among them. */
-const withHeading = (b: Block | undefined): boolean => b !== undefined && (WHOLE.has(b.type) || b.type === "paragraph" || (b.type === "journal_entry" && b.lines.length <= 12) || (b.type === "calculation" && b.steps.length <= 12) || (b.type === "table" && b.rows.length <= 18 && b.rows.flat().join("").length <= 1600))
+/** ED1: the first block of a part that is kept on one page with the part's heading, so that no heading stands alone at the foot of a page. A long table, a very wordy entry or calculation, or a worked example may run on to the next page and is not among them. */
+const withHeading = (b: Block | undefined): boolean => b !== undefined && (WHOLE.has(b.type) || b.type === "paragraph" || (b.type === "journal_entry" && b.lines.length <= 12 && JSON.stringify(b).length <= 2400) || (b.type === "calculation" && b.steps.length <= 12 && JSON.stringify(b).length <= 2400) || (b.type === "table" && b.rows.length <= 18 && b.rows.flat().join("").length <= 1600))
 
 /** The answers that the lesson asks for, in order. */
 export const answersOf = (sections: { blocks: Block[] }[]): string[] => sections.flatMap((x) => x.blocks).flatMap((b) => (b.type === "check_understanding" ? [b.answer] : []))

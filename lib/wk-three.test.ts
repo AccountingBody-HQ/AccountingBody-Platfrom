@@ -25,7 +25,8 @@ describe('the plain list and its count', () => {
     await getActiveDirectJobs({ platform: 'ab', qualifications: ['acca'], countOnly: true })
     await getActiveDirectJobs({ platform: 'ab', qualifications: ['icaew'], countOnly: true })
     // The import stores ACA for ICAEW.
-    expect(ors()).toEqual([ACCA, ACCA, ACCA.replaceAll('acca', 'icaew').replace('"ACCA"', '"ICAEW","ACA"')])
+    // The list asks twice (DJ1): the direct jobs that stand first, then the rest, both under the same words.
+    expect(ors()).toEqual([ACCA, ACCA, ACCA, ACCA.replaceAll('acca', 'icaew').replace('"ACCA"', '"ICAEW","ACA"')])
   })
   it('a word that could break out of the filter keeps only its letters', async () => {
     await getActiveDirectJobs({ platform: 'ab', qualifications: ['a"}),x.eq.1'], countOnly: true })
@@ -39,7 +40,7 @@ describe('posted within', () => {
   it('compares the day the card shows, in the list and in its number', async () => {
     await getCachedListingJobs({ platform: 'ab', postedWithin: 7, limit: 20, offset: 0 })
     await getActiveDirectJobs({ platform: 'ab', postedWithin: 7, countOnly: true })
-    expect(calls.filter(([n]) => n === 'gte').map(([, c]) => c)).toEqual(['published_at', 'published_at'])
+    expect(calls.filter(([n]) => n === 'gte').map(([, c]) => c)).toEqual(['published_at', 'published_at', 'published_at', 'published_at']) // the direct jobs: the chosen days and their own thirty
   })
 })
 
