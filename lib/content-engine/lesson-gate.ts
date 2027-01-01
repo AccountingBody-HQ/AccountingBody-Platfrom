@@ -145,15 +145,21 @@ export function changedFigures(text: string, figures: readonly { label: string; 
   return out
 }
 
-/** Words that always need what follows them: with a mark next, the mark IS the sentence's word ("see [s2].", "According to [s1], …"). */
-const NEEDS = /(?:^|[^A-Za-z])(?:see|per|source|sources|according to)[ \u00a0]*$/i
-/** Words that lean on what follows unless the sentence ends there ("as [s1] says" leans; "what it amounts to [s3]." does not). */
-const LEANS = /(?:^|[^A-Za-z])(?:to|in|by|from|of|under|with|as|and|or|that|says|say|states|state|shows|show|explains|explain|gives|give)[ \u00a0]*$/i
-const ENDS = /^[ \u00a0]*(?:[.!?;:)\]"\u201d]|$)/
+/**
+ * OW3 (the reading of OW2): three kinds of word before a mark.
+ * NEEDS: the mark is their object wherever the sentence goes ("as per [s1].", "According to [s1], …", "set out in [s1].", "the guidance at [s1] says"). A false alarm here costs one rewording; a miss leaves a reader a broken sentence.
+ * SEES: "see" when it opens a sentence or a bracket ("See [s2].", "(see [s4])"); "as you can see [s2]." reads whole.
+ * LEANS: words that can also end a statement ("what it amounts to [s5].", "by its source [s1]."): the mark is their object only when a word follows it directly.
+ */
+const NEEDS = /(?:^|[^A-Za-z])(?:per|according to|in|by|from|under|at)[ \u00a0]*$/i
+const SEES = /(?:^|[.!?(]["\u201d]?[ \u00a0]*)see[ \u00a0]*$/i
+const LEANS = /(?:^|[^A-Za-z])(?:to|of|on|with|as|and|or|that|source|sources|says|say|states|state|shows|show|explains|explain|gives|give)[ \u00a0]*$/i
+const GOES_ON = /^[A-Za-z]/
 /**
  * OW2: the places where a citation is used as a word of its sentence, so that the sentence would read broken with the mark
- * taken out (a reader never sees a mark): a mark that opens a sentence ("[s1] says …"), one that a leaning word runs into
- * ("According to [s1], …"), and one that stands alone in brackets ("([s1])"). Each place is given with a few words round it.
+ * taken out (a reader never sees a mark). A mark that opens a sentence is its subject when a small letter follows
+ * ("[s1] says …"); a capital there begins the next sentence, and the mark belongs to the one before ("… in winter. [s1] Stock is …").
+ * Each place is given with a few words round it.
  */
 export function marksAsWords(text: string): string[] {
   const found: string[] = [], RUN = /(?:\[s[0-9]+\][ \u00a0]*)+/g
@@ -162,9 +168,9 @@ export function marksAsWords(text: string): string[] {
     let m: RegExpExecArray | null
     while ((m = RUN.exec(line)) !== null) {
       const before = line.slice(0, m.index), after = line.slice(m.index + m[0].length)
-      const opens = /(?:^|[.!?]["\u201d)]*)[ \u00a0]*$/.test(before) && /^[A-Za-z]/.test(after)
+      const opens = /(?:^|[.!?]["\u201d)]*)[ \u00a0]*$/.test(before) && /^[a-z]/.test(after)
       const alone = /\([ \u00a0]*$/.test(before) && /^[ \u00a0]*\)/.test(after)
-      if (opens || alone || NEEDS.test(before) || (LEANS.test(before) && !ENDS.test(after))) found.push(`${before.slice(-30).replace(/^.*[.!?]["\u201d)]*\s+/, '')}${m[0]}${after.slice(0, 20)}`.trim())
+      if (opens || alone || NEEDS.test(before) || SEES.test(before) || (LEANS.test(before) && GOES_ON.test(after))) found.push(`${before.slice(-30).replace(/^.*[.!?]["\u201d)]*\s+/, '')}${m[0]}${after.slice(0, 20)}`.trim())
     }
   }
   return found
