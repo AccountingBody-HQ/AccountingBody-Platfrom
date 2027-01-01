@@ -121,10 +121,10 @@ export const filmRules = (format: FilmFormat): readonly string[] => [...FILM_RUL
   `The title is the video's title: up to ${FILM_LIMITS.titleChars} characters, plain and exact, a promise the film keeps; never a riddle and never in capitals. thumbnailText is 1 to ${FILM_LIMITS.thumbnailWords} words. The description is ${FILMS[format].descriptionWords.min} to ${FILMS[format].descriptionWords.max} words of plain sentences: what the film tells, and for whom, with no links (the site adds them) and no list of sources. tags are ${FILM_LIMITS.tags.min} to ${FILM_LIMITS.tags.max} search phrases, each up to ${FILM_LIMITS.tagChars} characters.`]
 
 export const FILM_PURPOSE: Readonly<Record<FilmFormat, string>> = {
-  documentary: 'A factual film of twelve to twenty-five minutes that follows one question through acts, told only from texts this site has published, with its evidence and its sources on the screen.',
+  documentary: 'A factual film of twelve to twenty-five minutes that follows one question through acts, told only from texts this site has published, with its evidence on the screen.',
   'news-analysis': 'A film of six to twelve minutes on one published news analysis: what happened, what stands behind it, the technical point most reports leave out, our reading said to be ours, and what to watch.',
-  'news-brief': 'A film of two to four minutes on one published news item: what happened, with its sources, and why it matters.',
-  'news-round-up': 'A film of five to thirteen minutes on several published news items, one after the other: what happened, with its sources, what each means for the listener\'s work, and what they say together. Its sound is the round-up of the podcast.',
+  'news-brief': 'A film of two to four minutes on one published news item: what happened and why it matters.',
+  'news-round-up': 'A film of five to thirteen minutes on several published news items, one after the other: what happened, what each means for the listener\'s work, and what they say together. Its sound is the round-up of the podcast.',
 }
 export const DOCUMENTARY: Blueprint = { id: 'documentary-script', version: '1.0.0', contentTypes: ['documentary-script'], purpose: FILM_PURPOSE.documentary, output: 'film', sections: [], totalWords: FILMS.documentary.words, rules: [...filmRules('documentary')] }
 export const NEWS_FILM: Blueprint = { id: 'news-film-script', version: '1.0.0', contentTypes: ['news-film-script'], purpose: FILM_PURPOSE['news-analysis'], output: 'film', sections: [], totalWords: FILMS['news-analysis'].words, rules: [...filmRules('news-analysis')] }

@@ -1,9 +1,12 @@
 // Films in the Content Studio (C6, D2): the texts are read again from the database, their sources are numbered through, the checked
 // script becomes the maker's one file, and nothing is stored. No company, person or figure here is real.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { compilePrompt, isCompiled, runGate, type FilmOutput } from '@/lib/content-engine'
 import { FILM_MATERIALS, filmOutput } from '@/lib/content-engine/fixtures/film'
+import { FILM_PURPOSE } from '@/lib/content-engine/blueprints/film-script'
 import { MAX_OUTPUT_TOKENS_SCRIPT } from './config'
 import { fakeWriteClient, fakeWriteDb, type FakeWriteDb } from './fixtures/fake-write-db'
 import { NOTE_ROW, TAX_ROW } from './fixtures/notes'
@@ -52,6 +55,14 @@ describe('the choices of a film', () => {
     expect(parseFilmChoices({ ...DOC, topic: '  Why\n cash? ', validAsAt: '2026-04-06' })).toEqual({ ...DOC, topic: 'Why cash?', validAsAt: '2026-04-06' })
     for (const wrong of [null, [], { ...DOC, film: 'opera' }, { ...DOC, topic: ' ' }, { ...DOC, topic: 7 }, { ...DOC, topic: 'x'.repeat(201) }, { ...DOC, texts: [] }, { ...DOC, texts: 'AB-ART-00101' }, { ...DOC, texts: ['AB-ART-1', 'AB-ART-1'] }, { ...DOC, texts: Array.from({ length: 9 }, (_, i) => `AB-ART-${i}`) }, { ...DOC, texts: ['news:../x'] }, { ...DOC, texts: ['AB-QZ-1'] }, { ...DOC, validAsAt: 'soon' },
       { ...SHORT, topic: 'x' }, { ...SHORT, texts: ['AB-ART-00101'] }, { ...SHORT, texts: ['news:a-b', 'news:c-d'] }]) expect(parseFilmChoices(wrong)).toBeNull()
+  })
+})
+
+describe('the prompt of a film', () => {
+  it('TD3: in none of the four formats does its purpose or its text ask for a source on the screen or by name (his rule of 1 January 2027)', () => {
+    for (const [format, purpose] of Object.entries(FILM_PURPOSE)) expect([format, /source/i.test(purpose)]).toEqual([format, false])
+    const src = readFileSync(join(process.cwd(), 'lib/content-engine/compiler.ts'), 'utf8')
+    expect(src).not.toContain('Name those sources'); expect(src).toContain('In a "sources" list give those ids, never')
   })
 })
 
