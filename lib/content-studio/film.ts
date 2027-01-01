@@ -126,20 +126,21 @@ function pageOf(text: FilmText, outlet: 'youtube' | 'podcast'): string {
   return `${text.link}?${outlet === 'youtube' ? 'utm_source=youtube&utm_medium=video' : 'utm_source=podcast&utm_medium=audio'}&utm_campaign=${encodeURIComponent(text.id.slice(5))}`
 }
 export const FILM_HONEST = 'This film is written from texts of Accounting Body written or reviewed by a qualified accountant.'
-/** A film made from news items alone rests on them and on the sources they name. */
+/** A film made from news items alone rests on them. No film names its sources to a viewer (the owner, 1 January 2027: clean text, no footnote, no list). */
 export const FILM_HONEST_MIXED = 'This film is written from Accounting Body study notes written or reviewed by a qualified accountant, and from news items published by Accounting Body.'
-export const FILM_HONEST_NEWS = 'This film is written from news items published by Accounting Body; the sources behind them are named in the film.'
+export const FILM_HONEST_NEWS = 'This film is written from news items published by Accounting Body.'
 
 /** The ids that the scenes name, each once, in the order in which the film first shows them. */
 export const namedSources = (scenes: readonly FilmScene[]): string[] => Array.from(new Set(scenes.flatMap(s => s.sources)))
 
-/** The one file the video maker works from: the checked script, the figure behind every piece of a chart, and the sources in words. */
+/** The one file the video maker works from: the checked script, and the figure behind every piece of a chart. No source goes with it: none is drawn, spoken or listed. */
 export function filmFile(output: FilmOutput, made: Extract<FilmMade, { ok: true }>, voice: FilmVoice): { name: string; text: string } {
   const film = made.compiled.brief.film as NonNullable<Brief['film']>, stem = fileStemOf(output.title).slice(0, 74).replace(/-+$/, '') + (film.format === 'documentary' ? '-documentary' : '-news')
-  const lineOf = new Map(filmSources(film.materials).map(s => [s.id, s.line] as const)), named = namedSources(output.film.scenes)
+  const named = namedSources(output.film.scenes)
   const scenes = output.film.scenes.map(s => {
     const chart = s.layout === 'bar_chart' || s.layout === 'line_chart' ? chartOf(s.elements.map(e => e.text)) : null
-    return { ...s, sourceLine: s.sources.flatMap(id => lineOf.get(id) ?? []), elements: s.elements.map((e, i) => ({ ...e, ...(chart?.ok ? { value: chart.values[i] } : {}) })) }
+    const shown = Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'sources')) as Omit<typeof s, 'sources'>
+    return { ...shown, elements: s.elements.map((e, i) => ({ ...e, ...(chart?.ok ? { value: chart.values[i] } : {}) })) }
   })
   const used = made.texts.filter((_, i) => named.some(id => made.places.get(id)?.from === i)), pages = used.length > 0 ? used : made.texts
   const read = (outlet: 'youtube' | 'podcast') => `Read ${pages.length === 1 ? 'the text' : 'the texts'} behind this film, free of charge:\n${pages.map(t => `${t.title}: ${pageOf(t, outlet)}`).join('\n')}`
@@ -148,8 +149,8 @@ export function filmFile(output: FilmOutput, made: Extract<FilmMade, { ok: true 
   const note = made.texts.find(t => t.note !== null)?.note
   return { name: `${stem}.json`, text: JSON.stringify({
     title: output.title, fileStem: stem, format: 'film', film: film.format, question: output.film.question, thumbnailText: output.film.thumbnailText, series: film.format === 'documentary' ? (note ? seriesOf(note.category) : '') : 'News and analysis',
-    voice, madeFrom: made.texts.map(t => t.id).join(', '), credits: named.flatMap(id => lineOf.get(id) ?? []), script: { scenes },
-    pack: { description: output.film.description, tags: output.film.tags, sources: named.flatMap(id => { const p = made.places.get(id); return p && p.address !== '' ? [`${p.line} ${p.address}`] : [] }),
+    voice, madeFrom: made.texts.map(t => t.id).join(', '), script: { scenes },
+    pack: { description: output.film.description, tags: output.film.tags,
       youtube: { read: read('youtube'), honest }, podcast: { read: read('podcast'), honest } },
   }, null, 1) }
 }
@@ -158,7 +159,7 @@ export function filmFile(output: FilmOutput, made: Extract<FilmMade, { ok: true 
 export interface FilmPreview extends Omit<VideoPreview, 'scenes'> { question: string; scenes: (FilmScene & { sourceLine: string[] })[] }
 export function filmPreview(output: FilmOutput, compiled: CompiledPrompt): FilmPreview {
   const lineOf = new Map(filmSources(compiled.brief.film?.materials ?? []).map(s => [s.id, s.line] as const)), { question, thumbnailText, description, tags, scenes } = output.film
-  // The calm pace of the kit with its pauses: about 128 words a minute; the page of sources and the end card add some twenty seconds.
+  // The calm pace of the kit with its pauses: about 128 words a minute; the end card adds some ten seconds.
   const words = scenes.reduce((n, s) => n + s.narration.reduce((m, l) => m + countWords(l), 0), 0)
-  return { title: output.title, thumbnailText, description, tags: tags.slice(), minutes: Math.max(0.5, Math.round((words / 128 + 0.35) * 2) / 2), question, scenes: scenes.map(s => ({ ...s, sourceLine: s.sources.flatMap(id => lineOf.get(id) ?? []) })) }
+  return { title: output.title, thumbnailText, description, tags: tags.slice(), minutes: Math.max(0.5, Math.round((words / 128 + 0.2) * 2) / 2), question, scenes: scenes.map(s => ({ ...s, sourceLine: s.sources.flatMap(id => lineOf.get(id) ?? []) })) }
 }

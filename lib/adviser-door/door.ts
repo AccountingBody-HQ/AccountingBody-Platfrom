@@ -136,7 +136,14 @@ async function isOpen(): Promise<boolean> {
   return (door.data as Row | null)?.open === true
 }
 /** What the record of acts keeps of a sentence: the checks quote short pieces of the handed-in text between double marks; the record keeps none of them (TD1C). */
-export const unquoted = (said: string): string => said.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, '"…"').slice(0, 600)
+export const unquoted = (said: string): string => said.replace(/"[^\n]*"|\u201c[^\n]*\u201d/g, '"…"').slice(0, 600)
+
+/** FS1 (TD2's reading): what the checks tool says of a sign-off names the person who signed. The post box is told only whether one is in force; no person's name goes there. */
+export function withoutSigner(body: Row): Row {
+  if (!('signoff' in body)) return body
+  const s = body.signoff
+  return { ...body, signoff: typeof s === 'object' && s !== null ? { current: (s as Row).current === true } : null }
+}
 
 /** The request's name stands in the record already: another run has it in hand, or an earlier one did it and its answer did not reach the post box. It is never done twice. */
 async function stoodAlready(name: string, deps: DoorDeps): Promise<string> {
@@ -186,6 +193,6 @@ async function oneRequest(name: string, deps: DoorDeps): Promise<string> {
   const said = unquoted(typeof body.error === 'string' ? body.error : problems[0] ?? (typeof body.state === 'string' ? body.state : ''))
   const closed = await db.from('adviser_acts').update({ outcome, said: said === '' ? null : said }).eq('id', id)
   if (closed.error) reportServerError('adviser door outcome not written', closed.error, { area: 'cron', code: errorCode(closed.error) })
-  await deps.write(name, { act: asked.act, outcome, status, body })
+  await deps.write(name, { act: asked.act, outcome, status, body: withoutSigner(body) })
   return outcome
 }

@@ -22,7 +22,7 @@ vi.mock('@/lib/supabase-server', () => ({
     },
   }),
 }))
-import { DOOR_ACTS, DOOR_LIMITS, DOOR_WORDING, doorRequestOf, toolRequestOf, runDoor, unquoted, type DoorDeps } from './door'
+import { DOOR_ACTS, DOOR_LIMITS, DOOR_WORDING, doorRequestOf, toolRequestOf, runDoor, unquoted, withoutSigner, type DoorDeps } from './door'
 import { BOX_API, WRITE_WAITS_MS, boxAddress, openRequests, requestText, writeAnswer } from './box'
 
 const C = '94a71e39-6bb2-4ecf-84a8-2693f6280af3', JOB = '11111111-2222-4333-8444-555555555555'
@@ -96,6 +96,12 @@ describe('the acts of the list and no other', () => {
     expect(D.acts[0]).toMatchObject({ act: 'lessons.correct', lesson_key: 'l2', outcome: 'done', said: 'corrected', answer_chars: JSON.stringify(FIX.now).length }); expect(String(D.acts[0].answer_sha)).toMatch(/^[0-9a-f]{64}$/); expect(JSON.stringify(D.acts)).not.toContain('Three.')
     put('b4', { act: 'quality.part', course: C, chapters: 1 }); await runDoor(deps()); expect(D.acts[1]).toMatchObject({ act: 'quality.part', lesson_key: null, answer_sha: null, answer_chars: null })
   })
+  it('FS1: the checks of a signed course are told without the name of the person who signed: whether a sign-off is in force, and nothing else of it', async () => {
+    put('b5', { act: 'quality.read', course: C }); answer = { status: 200, body: { ready: true, signoff: { id: 'x', signer: 'A Person', at: '2027-01-01T10:00:00Z', current: true }, live: { on: false } } }; await runDoor(deps())
+    expect((answers.b5 as { body: unknown }).body).toEqual({ ready: true, signoff: { current: true }, live: { on: false } }); expect(JSON.stringify([answers, D.acts])).not.toContain('A Person')
+    for (const [given, told] of [[null, null], ['A Person', null], [{ signer: 'A Person' }, { current: false }], [{ current: 'A Person' }, { current: false }]]) expect(withoutSigner({ signoff: given })).toEqual({ signoff: told })
+    expect(withoutSigner({ lessons: [] })).toEqual({ lessons: [] })
+  })
   it('TD2: the record\'s own list of names (migration 0085) and the owner\'s words are those of the acts', () => {
     const sql = readFileSync(join(process.cwd(), 'migrations/0085_adviser_acts_more.sql'), 'utf8'), list = sql.slice(sql.indexOf('CHECK (act IN ('), sql.indexOf('COMMENT ON TABLE'))
     expect([...list.matchAll(/'([a-z.]+)'/g)].map(m => m[1]).sort()).toEqual([...DOOR_ACTS, 'refused'].sort()); expect(Object.keys(DOOR_SCREEN.act).sort()).toEqual([...DOOR_ACTS, 'refused'].sort())
@@ -167,7 +173,7 @@ describe('written down first, done once, answered beside the request, within its
   })
   it('TD1C: the record keeps no piece of a handed-in text that a check quotes; the adviser\'s own answer file has the sentence whole', async () => {
     const said = 'A citation is used as a word of its sentence ("According to [s1], the limit"). See “the rule” too.'
-    expect(unquoted(said)).toBe('A citation is used as a word of its sentence ("…"). See "…" too.'); expect(unquoted('x'.repeat(700))).toHaveLength(600)
+    expect(unquoted(said)).toBe('A citation is used as a word of its sentence ("…"). See "…" too.'); expect(unquoted('Says ("he said "twice" so") here.')).toBe('Says ("…") here.'); expect(unquoted('x'.repeat(700))).toHaveLength(600)
     answer = { status: 200, body: { state: 'running', problems: [said] } }; put('q1', { act: 'lessons.answer', course: C, job: JOB, text: 'T' }); await runDoor(deps())
     expect(JSON.stringify(D.acts)).not.toContain('the limit'); expect(JSON.stringify(answers.q1)).toContain('the limit')
   })

@@ -24,6 +24,6 @@ describe('packs', () => {
     // MB2F: the course-design blueprint says a lesson's example is ONE sentence; no pack text changed.
     // B3b: the course-assessment blueprint; no pack text changed.
     // E1: the podcast-episode blueprint no longer speaks of the voices; no pack text changed.
-    expect(PACKS_FINGERPRINT).toBe('65cb94b85c26fdc8')
+    expect(PACKS_FINGERPRINT).toBe('ec3943c7afe83d93')
   })
 })
